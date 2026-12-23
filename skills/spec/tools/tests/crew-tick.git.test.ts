@@ -57,7 +57,8 @@ function computer(at: TestRepo) {
   mkdirSync(join(at.root, "claude/sessions"), { recursive: true });
   // Somebody else is the coordinator, so no tick starts one.
   valueOf(takeTurn(hub.open(), "test", now + 24 * 60 * 60_000));
-  const world = { runner, asyncRunner, claudeHome: join(at.root, "claude"), now: () => new Date(now) };
+  // It moves on with every look, because the look that confirms a start has to read the remote after the first one.
+  const world = { runner, asyncRunner, claudeHome: join(at.root, "claude"), now: () => new Date(++now) };
   function as(session: string, cwd: string) {
     const deps: CrewDeps = crewDepsOn(runner, { ...world, env: { CLAUDE_CODE_SESSION_ID: session }, sessions: [liveSession({ sessionId: session, cwd, status: "busy" })],
       place: (spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(root, { ...systemPlaceDeps(), ...world, env: {}, home: at.root })) });

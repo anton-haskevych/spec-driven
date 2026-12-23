@@ -103,6 +103,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `board/main-behind.ts` | Why the main folder stays behind, for people | 7 |
 | `core/spec-docs.ts` | A spec's documents on disk or in a commit. One from a commit has no `dir` | 7 |
 | `mainline/main-documents.ts`, `committed-files.ts` | Main's spec documents in the hub, moved from tip to tip | 7 |
+| `core/on-demand.ts` | An answer that is worked out when somebody asks, for a phase's text | 7 |
 | `tests/committed-tree.ts` | Commits with files for a stubbed Git | 7 |
 | `close/verdict.ts` | Decides whether it is safe to close | |
 

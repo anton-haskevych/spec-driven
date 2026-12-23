@@ -40,6 +40,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-a-second-look-needs-newer-data.md` — [phase 7+, load-bearing] — confirming a decision needs a read after it
 - `gotcha-facts-that-move-without-an-event.md` — [phase 7+] — CI, pushes and GitHub outages leave no trace
 - `gotcha-renames-hide-half-of-a-change.md` — [phase 7+] — always --no-renames when moving copies
+- `gotcha-a-phase-summary-renders-its-markdown.md` — [phase 7+] — worked out on demand, don't read it for every phase
 - `gotcha-one-silent-app-is-not-everybody.md` — [phase 7+] — one unavailable source must not void the others
 - `docs/specs/_ledger/gotcha-apple-git-wrapper-doubles-every-call.md` — [general] — On a Mac /usr/bin/git is a wrapper that doubles every call
 

@@ -1,13 +1,14 @@
 import { parseArgs } from "node:util";
 import { boardLine, treeAheadLine } from "../../context/board-lines";
 import { gitAt } from "../../core/git";
+import { defaultBranch } from "../../core/run";
 import { isGateItem } from "../../core/gate";
 import { parkOf } from "../../core/park";
-import { resolveSpec, type SpecFolder } from "../../core/spec-folders";
-import { diskReader } from "../../core/spec-docs";
+import { listSpecs, resolveSpec, type SpecFolder } from "../../core/spec-folders";
+import { diskReader, docsOf, type AnySpec } from "../../core/spec-docs";
 import type { PhaseState } from "../../core/spec-state";
-import { loadNodes } from "../../graph/nodes";
-import type { SpecNode } from "../../graph/nodes";
+import { nodesFromSpecs, type SpecNode } from "../../graph/nodes";
+import { mainDocuments } from "../../mainline/load";
 import type { SpecState } from "../../core/spec-state";
 import { refsToPhase } from "../../phases/review-refs";
 import { approvalOf } from "../../questions/gate";
@@ -21,7 +22,7 @@ import { readAssignments } from "./assignments";
 import { fileHistory, restoreIds } from "./history";
 
 export async function showPlan(root: string, name: string, args: string[], deps: PlanReadDeps,
-  preview: (plans: PlanSource) => Promise<string>) {
+  preview: (plans: PlanSource, nodes: Nodes) => Promise<string>) {
   const usage = "usage: plan show <spec> [--phase <id>] [--json]";
   let options;
   try {
@@ -32,9 +33,10 @@ export async function showPlan(root: string, name: string, args: string[], deps:
   const plans = keepingStates(readPlansAt(root, deps, new Date()));
   const problem = sourceProblem(root, plans, name);
   if (problem) return "plan: " + problem;
-  const view = planView(root, folder, plans, deps, options.phase);
+  const nodes = nodesAround(root, folder, plans, deps);
+  const view = planView(root, folder, plans, new Map(nodes), deps, options.phase);
   if (!view.phases.length && !view.history.length) return "plan: no " + (options.phase ? "phase " + options.phase : "phases") + " in " + name;
-  const readiness = await preview(plans);
+  const readiness = await preview(plans, nodes);
   return options.json ? JSON.stringify({ ...view, readiness }) : render(view) + "\n" + readiness;
 }
 
@@ -50,7 +52,19 @@ function phaseTasks(phase: PhaseState, plan?: JoinedPlan, history?: JoinedPlan["
   });
 }
 
-export function wholeSpecRefs(name: string, nodes: Map<string, SpecNode<SpecFolder>>, state: (spec: SpecFolder) => SpecState) {
+type Nodes = Map<string, SpecNode<AnySpec>>;
+
+// The spec that is shown comes from this checkout, where somebody may be editing it. The others come from main, and only
+// one that main doesn't have yet is read here.
+function nodesAround(root: string, folder: SpecFolder, plans: PlanSource, deps: PlanReadDeps): Nodes {
+  const branch = defaultBranch(root, deps.runner);
+  const main = (branch === undefined ? undefined : mainDocuments(gitAt(root, deps.runner), branch))?.specs() ?? [];
+  const onMain = new Set(main.map(({ name }) => name));
+  const here = listSpecs(root).filter(({ name }) => name !== folder.name && !onMain.has(name));
+  return nodesFromSpecs<AnySpec>([folder, ...main, ...here], plans);
+}
+
+export function wholeSpecRefs<S extends AnySpec>(name: string, nodes: ReadonlyMap<string, SpecNode<S>>, state: (spec: S) => SpecState) {
   const refs: string[] = [];
   for (const [other, node] of nodes) {
     if (other === name) continue;
@@ -65,25 +79,24 @@ export function wholeSpecRefs(name: string, nodes: Map<string, SpecNode<SpecFold
   return refs;
 }
 
-function planView(root: string, folder: SpecFolder, plans: PlanSource, deps: PlanReadDeps, selected?: string) {
+function planView(root: string, folder: SpecFolder, plans: PlanSource, nodes: Nodes, deps: PlanReadDeps, selected?: string) {
   const { name } = folder;
   const plan = plans.joined(name);
   const state = plans.state(folder);
   const stored = !plan ? fileHistory(diskReader(folder.dir)) : undefined;
-  const nodes = loadNodes(root, plans);
   const { waiting } = readySet(state, nodes);
   const { rows, warnings } = readAssignments(gitAt(root, deps.runner), "hub");
   const ahead = plan && treeAheadLine(plan, diskReader(folder.dir), true);
   if (ahead) warnings.push(ahead);
-  const states = new Map([[name, state]]);
+  const states = new Map<string, SpecState>([[name, state]]);
   for (const { spec } of nodes.values()) {
     if (spec.name === name) continue;
-    if (!plans.isJoined(spec.name) && hasBoardBanner(diskReader(spec.dir)("progress.md") ?? "")) {
+    if (!plans.isJoined(spec.name) && hasBoardBanner(docsOf(spec).read("progress.md") ?? "")) {
       warnings.push("Unavailable board references from " + spec.name);
       nodes.delete(spec.name);
     } else states.set(spec.name, plans.state(spec));
   }
-  const stateFor = (spec: SpecFolder) => states.get(spec.name) ?? plans.state(spec);
+  const stateFor = (spec: AnySpec) => states.get(spec.name) ?? plans.state(spec);
   const whole = wholeSpecRefs(name, nodes, stateFor);
   const phases = state.phases.filter(p => !selected || p.id === selected).map(phase => {
     const tasks = phaseTasks(phase, plan, stored?.phases);

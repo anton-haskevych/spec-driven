@@ -137,11 +137,12 @@ export function planSourceOf(record: RecordRead, pending = 0): PlanSource {
 
 // For a command that looks at every spec more than once and writes nothing: each folder is read once.
 export function keepingStates(plans: PlanSource): PlanSource {
-  const kept = new Map<string, SpecState<AnySpec>>();
+  const kept = new Map<string | AnySpec, SpecState<AnySpec>>();
   return { ...plans, state(spec, read) {
-    if (read || spec.dir === undefined) return plans.state(spec, read);
-    const state = kept.get(spec.dir) ?? plans.state(spec);
-    kept.set(spec.dir, state);
+    if (read) return plans.state(spec, read);
+    const key = spec.dir ?? spec;
+    const state = kept.get(key) ?? plans.state(spec);
+    kept.set(key, state);
     return { ...state, spec };
   } };
 }

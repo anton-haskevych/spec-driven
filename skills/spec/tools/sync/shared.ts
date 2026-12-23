@@ -64,3 +64,11 @@ export function sharedClaims(git: Git): Result<RemoteClaimListing> | undefined {
     return asked.ok && asked.value?.at ? claimListing(hub, project) : undefined;
   });
 }
+
+// Where main was in the last round, for a question that needs nothing else.
+export function sharedMain(git: Git): Shared["main"] {
+  return fromHub(git, (hub, project) => {
+    const main = storedMain(hub, project);
+    return main.ok ? main.value : undefined;
+  });
+}
