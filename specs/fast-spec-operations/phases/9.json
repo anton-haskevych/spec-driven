@@ -50,7 +50,21 @@
     {
       "id": "9.3",
       "text": "The next prompt and a reopened session catch up on what was missed, tried with a real `claude --resume`",
-      "done": false
+      "done": true,
+      "evidence": "2fa5a527d7a0554ce5007152b2f425f8899bda13 on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-23T23:30:07.370Z",
+      "doneBy": "c7afea54-eb30-4238-9614-245f3f31163f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "c7afea54-eb30-4238-9614-245f3f31163f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "9.4",
