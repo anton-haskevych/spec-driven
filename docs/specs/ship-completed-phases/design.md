@@ -64,17 +64,23 @@ Working ── explicit request ──> finish handoffs and check the branch
 
 | Situation | What Anton sees |
 |---|---|
+| Asked while phase 3 is being built | “I'll open one PR once phase 3 is handed off. Phases 1 and 2 are ready. If phase 3 is complete by then, it goes in too.” Nothing new starts. |
 | 1 and 2 complete, 3–5 untouched | “Opening one PR for phases 1 and 2. Phases 3–5 will wait for the merge.” |
-| Phase 3 has partial work, including an abandoned handoff | “No PR opened. Phase 3 has unfinished changes on the branch. I kept them intact.” Name the task, owner and next action. |
+| Phase 3 has partial work, including an abandoned handoff | “No PR yet. Phase 3 has unfinished changes on the shared branch. Finishing 3.4 and 3.5 first, then the PR opens by itself.” If it waits for Anton, name the question. |
+| Phase 3 is half built, but only in its own folder | “Opening one PR for phases 1 and 2. Phase 3 isn't finished, so it stays out. Its work is safe.” |
 | Nothing new since the previous release | “Everything completed so far has already shipped.” |
 | The request repeats or another overseer takes control | “PR #42 already covers phases 1 and 2. I’m tracking that PR.” |
-| Green and held | “PR #42 passed checks and is waiting for review. Later phases are still on hold.” |
-| Closed without merging | “PR #42 closed without merging. The work is preserved. No phases were credited.” |
-| Merged with work left | “PR #42 merged phases 1 and 2. I’m restoring the workspace.” Once confirmed, report “Phase 3 started.” If still waiting, name the pause or blocker. |
+| Checks failed, or changes requested | “PR #42 needs a fix: <what>. The PR's worker is on it. Later phases still wait.” |
+| Green and held | “PR #42 passed checks and is waiting for review since 14:10. Later phases are still on hold.” |
+| Someone tries to start phase 4 meanwhile | “Phase 4 waits for PR #42 (phases 1 and 2), in review since 14:10. It starts after the merge.” |
+| GitHub doesn't answer | “GitHub hasn't answered since 14:10. I don't know yet whether the PR was created. I check again by myself.” |
+| The overseer was closed during the review | Reopening it or taking over, also on another machine, continues with the same PR. A merge made meanwhile is picked up. |
+| Closed without merging | “PR #42 was closed without merging. Nothing is lost, and none of it counts as shipped. Work is stopped until you say ‘reopen it’ or ‘carry on without it’.” |
+| Merged with work left | “PR #42 merged phases 1 and 2. I’m getting the branch ready for the next phase.” Once confirmed, report “Phase 3 started.” If still waiting, name the pause or blocker. |
 
 These examples describe observable results. Commands use structured facts to determine state. The user never has to supply a branch, token, phase list or recovery command.
 
-Before opening, keep new work stopped for this spec while existing owners reach a verified handoff. If preparation fails before a possible send, remove only the unused release attempt. Keep a blocked request visible, honor any explicit pause and let the overseer resolve the named work within existing authority. Do not silently expand the release to finish a different phase. After a possible send, reconcile first.
+Before opening, keep new work stopped for this spec while existing owners reach a verified handoff. Keep a blocked request visible until it opens or is cancelled, honor any explicit pause and let the overseer resolve the named work within existing authority. Work that was already running may finish and join, and Anton is told so at the start. Never start another phase for the release, except to finish a partial one that is already on the branch. After a possible send, reconcile first.
 
 While the PR is open, only work needed for that PR can move it. New pushes for unrelated phases would restart CI. Review comments and genuine CI fixes stay with the assigned babysitter and require fresh evidence. A held review can outlive the worker. Check the PR even then. A closed PR, cancelled request, lost reply or controller transfer cannot grant merge or release authority.
 
@@ -88,6 +94,9 @@ On merge, attribute exactly the included work. Leave outstanding verification, d
 | Keep branch-capable checks with implementation | Split all remote or browser tests into follow-ups | The environment alone says little about when a check can run. |
 | Reuse protected plan revisions for repairs | Move individual checkboxes in sequence | A split can strand a pending approval or accidentally unblock a consumer. |
 | Explicit request and a complete branch comparison | Automatically ship each finished lane or filter the PR description | The branch may contain unticked changes, and the user decides when to release. |
+| The request is the hold, kept on the spec document until the next branch is ready | A separate hold on the PR document | Recording the merge and continuing both replace the PR document, and the hold is needed exactly between the two. |
+| Every push onto the shared branch saves whose work it was | Save it when a worker is closed. Or read it from Git alone | It covers sessions a person started and the PR worker's fixes. Git can't tell whose an unticked commit is when a lane holds several phases. |
+| A half-built lane stays out and never stops the next step | Wait until every lane is clean | Otherwise a good merge ends in a stuck spec. |
 | One durable hold per requested release | One scheduling skip, or a general pause | The first expires. A general pause also blocks legitimate babysitting and recovery. |
 | Phase membership saved with the PR | Treat the current lane as its history | The same lane can deliver different phases across several PRs. |
 | Reuse continuation from verified main | Keep pushing the old branch or build against a second branch during CI | The original branch can disappear. A concurrent copy can miss fixes and confuse attribution. |
