@@ -22,9 +22,9 @@ import type { QuestionRow } from "../../questions/list";
 import { appOf } from "../../runtime/identity";
 import { legacyEffect } from "../../runtime/legacy-writer";
 import { EditInProgress } from "../../workspaces/edit-marker";
-import { askingCrew, inspectionOf } from "./asking-crew";
+import { inspectionOf } from "./asking-crew";
 import { deliveryNotices } from "./delivery";
-import type { ReleasingCrew } from "./releasing-crew";
+import { releasingCrew } from "./releasing-crew";
 import { secondLook } from "./second-look";
 import { startCheck } from "./start-check";
 import type { ObserveBoard } from "./targeted-launch";
@@ -90,7 +90,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
   async function afterRelease(world: TickWorld, facts: CrewFacts): Promise<TickWorld | undefined> {
     const { run } = facts;
     if (!releaseIn(world, run.spec)) return world;
-    const step = await legacyEffect(root, runner, () => releaseTurn({ root, spec: run.spec, crew: () => releasing(factsOf(crews, run.id), crews, by), deps, world, running: run.state === "running", background }));
+    const step = await legacyEffect(root, runner, () => releaseTurn({ root, spec: run.spec, crew: () => releasingCrew(factsOf(crews, run.id), crews, by), deps, world, running: run.state === "running", background }));
     if (!step.ok) report.forYou.push(`Release of ${run.spec} · ${step.reason}. The next tick tries again.`);
     if (!step.ok) return world;
     report.done.push(...step.value.done);
@@ -194,11 +194,6 @@ export function crewBoard(pass: CrewPass, report: Report) {
   const pickOf = ({ spec, target }: Worker) => picks.get(rowKey({ spec, phase: target }));
 
   return { choose, starting, decided: () => decided, problem: () => problem };
-}
-
-function releasing(facts: CrewFacts, { store }: ProjectCrews, by: string): ReleasingCrew {
-  const { run } = facts;
-  return { runner: run.runner, sentFor: askingCrew(facts).sentFor, isOurs: () => store.read().runs.some(({ id, overseer, state }) => id === run.id && overseer === by && state === "running") };
 }
 
 // What the last worker of each phase that is not started again said.

@@ -1,0 +1,116 @@
+import { afterEach, expect, test } from "bun:test";
+import { checkWorker } from "../commands/crew/check-worker";
+import { answerForCrew, askForCrew } from "../commands/crew/crew-questions";
+import { directWork } from "../commands/crew/direct-crew";
+import { previewCrew } from "../commands/crew/preview-crew";
+import { continueShipping, releaseFinished } from "../commands/crew/ship-crew";
+import { showCrew } from "../commands/crew/show-crew";
+import { selectionWorld } from "../commands/crew/tick-ports";
+import { NOW } from "./board-factories";
+import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { OWN } from "./crew-tick-fast";
+import { liveSession } from "./factories";
+import { FIX } from "./lane-world";
+
+let crew: CrewInHub | undefined;
+afterEach(() => { crew?.cleanup(); crew = undefined; });
+
+const OTHER = "4efef1e3-0f75-4623-beeb-95b1e6509824";
+const ALPHA = ["--spec", "alpha"];
+
+async function started(options?: Parameters<typeof crewInHub>[0]) {
+  const f = crew = await crewInHub(options);
+  await f.tick();
+  const as = (session: string) => ({ ...f.deps, env: { CLAUDE_CODE_SESSION_ID: session } });
+  return { ...f, as,
+    show: (deps = f.deps, args = ALPHA) => showCrew(f.root, args, f.crews, deps),
+    check: (id: string) => checkWorker(f.root, [id], f.crews, f.deps, () => selectionWorld(f.board(), NOW)),
+    direct: (args: string[], deps = f.deps) => directWork(f.root, args, f.crews, deps, async (command) => "ran " + command.join(" ")),
+    preview: (spec = "alpha") => previewCrew(f.root, spec, f.crews, f.deps, { board: f.board() }),
+  };
+}
+
+test("an overseer sees its crew, and whoever may take it over also sees what it was doing", async () => {
+  const f = await started();
+  expect(askForCrew([...ALPHA, "Which studio first?", "--about", "alpha", "--phase", "2"], f.crews, f.deps)).toContain("Question 1 saved");
+  const own = await f.show();
+  expect(own).toContain("alpha execute 1 · dead0001 · started");
+  expect(own).toContain("Question 1 · alpha 2 · Which studio first? · open");
+  expect(own).toEndWith("Overseer: this session");
+  const sessions = [liveSession({ sessionId: OTHER, cwd: f.root, status: "busy" })];
+  f.deps.liveSessions = () => ({ ok: true, value: sessions });
+  const gone = await f.show(f.as(OTHER));
+  expect(gone).toContain("Saved work and history are context only");
+  expect(gone).toContain('"name":"alpha"');
+  expect(gone).toEndWith(`Overseer: ${OWN} (closed). Next: crew start --spec alpha`);
+  sessions.push(liveSession({ sessionId: OWN, cwd: f.root, status: "idle" }));
+  expect(await f.show(f.as(OTHER))).toEndWith(`Overseer: idle overseer ${OWN}. Next: crew start --spec alpha --replace ${OWN}, only when the user asks for it`);
+  expect(await f.show(f.deps, ["--spec", "beta"])).toBe("Overseer: none. The crew on beta was never started. Next: crew start --spec beta");
+});
+
+test("a check says what the next tick would say about a worker, and changes nothing", async () => {
+  const f = await started();
+  expect(await f.check("6c003866")).toBe("crew check: 6c003866 is no worker of a crew in this project");
+  expect(await f.check("dead0001")).toContain("alpha execute 1 · dead0001 still running. Checked again on the next tick");
+  Object.assign(f.git, { head: FIX, own: 1 });
+  f.state.tasks["1"] = 1;
+  f.die();
+  f.later();
+  const said = await f.check("dead0001");
+  expect(said).toContain("Ready again: alpha execute 1 · worker not running (no job or process left) · 1 of 2 tasks done");
+  expect(said).toEndWith("The next tick closes it");
+  expect(f.workers()).toMatchObject([{ state: "started" }]);
+  await f.tick("--no-launch");
+  expect(await f.check("dead0001")).toBe(said.replace(" The next tick closes it", ""));
+});
+
+test("only its overseer changes work of a crew, and before the start only the plan can be corrected", async () => {
+  const f = await started();
+  const answer = ["question", "answer", "alpha", "q1", "yes"];
+  expect(await f.direct([...ALPHA, ...answer])).toBe("ran question answer alpha q1 yes");
+  // What an overseer from before the hub still says.
+  expect(await f.direct([...ALPHA, "a".repeat(16), ...answer])).toBe("ran question answer alpha q1 yes");
+  expect(await f.direct([...ALPHA, ...answer], f.as(OTHER))).toBe("crew direct: another session took this crew over");
+  expect(await f.direct([...ALPHA, "ship", "beta", "auto"])).toStartWith("usage");
+  expect(await f.direct([...ALPHA, "claim", "take", "alpha", "1"])).toStartWith("usage");
+  expect(await f.direct(["--spec", "beta", "plan", "show", "beta"], f.as(OTHER))).toBe("ran plan show beta");
+  expect(await f.direct(["--spec", "beta", "ship", "beta", "auto"])).toContain("before the crew starts only plan show and plan revise run");
+});
+
+test("the board's crew leaves a spec alone that has a crew of its own", async () => {
+  const f = await started({});
+  const [board] = f.runs();
+  f.add({ runs: [{ ...board!, id: "own", spec: "beta", overseer: OTHER }] });
+  expect(await f.direct(["ship", "alpha", "auto"])).toBe("ran ship alpha auto");
+  expect(await f.direct(["ship", "beta", "auto"])).toBe("crew direct: beta has a crew of its own");
+});
+
+test("a question holds its phase until it is answered", async () => {
+  const f = crew = await crewInHub();
+  expect(askForCrew([...ALPHA, "Go?", "--about", "alpha", "--phase", "1"], f.crews, f.deps)).toContain('crew answer --spec alpha 1 "<their words>"');
+  await f.tick();
+  expect(f.workers().map(({ target }) => target)).toEqual(["2"]);
+  expect(answerForCrew([...ALPHA, "2", "yes"], f.crews, f.deps)).toBe("crew answer: question 2 is not open");
+  expect(answerForCrew([...ALPHA, "1", "yes"], f.crews, f.deps)).toBe("Question 1 is answered");
+});
+
+test("a preview names what would start, who holds the rest, and starts nobody", async () => {
+  const f = await started({ spec: "alpha", workers: 2 });
+  const preview = await f.preview();
+  expect(preview).toContain("assigned 1 until close-out");
+  expect(f.sent()).toBe(1);
+  f.die();
+  f.later();
+  await f.tick("--no-launch");
+  expect(await f.preview()).toStartWith("Crew picks 1");
+  f.change({ state: "paused" });
+  expect(await f.preview()).toBe("Crew picks none · the crew is paused");
+});
+
+test("nothing ships for a paused crew or a stranger", async () => {
+  const f = await started();
+  expect(await continueShipping(f.root, ALPHA, f.crews, f.as(OTHER))).toBe("crew continue: another session took this crew over");
+  f.change({ state: "paused" });
+  expect(await releaseFinished(f.root, ALPHA, f.crews, f.deps)).toContain("crew release: this crew is paused");
+  expect(await releaseFinished(f.root, [...ALPHA, "--attribute", "abcdef1"], f.crews, f.deps)).toStartWith("usage");
+});

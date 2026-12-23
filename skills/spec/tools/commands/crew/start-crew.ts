@@ -2,11 +2,11 @@ import { parseArgs } from "node:util";
 import { gitAt, runnerName } from "../../core/git";
 import type { Result } from "../../core/result";
 import type { CrewDeps } from "../../crew/deps";
-import { whoseRun } from "../../crew/overseer";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
 import type { CrewRun } from "../../crew/rules/crews";
 import { changeRun, onTheBoardsCrew, startCrew } from "../../crew/rules/starting";
 import { handOff, pause, resumeCrew, takeOver } from "../../crew/rules/takeover";
+import { whoDirects } from "../../crew/who-directs";
 import { SPEC_NAME } from "../../launch/title";
 import type { Liveness } from "../../runtime/liveness";
 import type { LiveSession } from "../../sessions/live";
@@ -69,10 +69,9 @@ function lead({ store }: ProjectCrews, run: CrewRun, own: string, { replace, lim
   return { ok: true, value: describe(before === own ? "already yours" : before === undefined ? "taken over" : "taken over from " + before, now) };
 }
 
-// Whether the one who directs a crew still runs. Both apps can read Claude's list, and nobody can tell for Codex Desktop.
+// Whether the one who directs a crew still runs.
 function overseerLiveness(recorded: string, sessions: readonly LiveSession[], own: string): Liveness {
-  const seen = whoseRun(recorded, sessions, own);
-  const verdict = seen.kind === "other" && seen.otherApp ? whoseRun(recorded, sessions, undefined) : seen;
+  const verdict = whoDirects(recorded, sessions, own);
   if (verdict.kind === "take-over") return { kind: "ended", proof: "not-running" };
   return verdict.kind === "other" && verdict.problem ? { kind: "unknown", reason: verdict.problem } : { kind: "running" };
 }

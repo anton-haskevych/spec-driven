@@ -8,7 +8,7 @@ import { existsSync, realpathSync, mkdirSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { withControl, changed } from "../../crew/controller";
-import { transferContext } from "./transfer-context";
+import { transferContext, type SavedCrew } from "./transfer-context";
 import { monitorStatus } from "./monitor-status";
 import { executionDeps } from "./runtime";
 import { parseArgs } from "node:util";
@@ -19,7 +19,7 @@ import { isoTimestamp } from "../../core/schedule";
 import { type RunFileStore, runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { appMoveRefusal, overseerLine, whoseRun, type App, type OverseerVerdict } from "../../crew/overseer";
 import { controllerToken, newRunFile, parseRunFile, transferOwner, type Caps } from "../../crew/run-state";
-import { SPEC_NAME } from "../../launch/title";
+import { parseLaunchTitle, SPEC_NAME } from "../../launch/title";
 import { loadSettings } from "../../playbook/settings";
 import { ownSessionId } from "../../sessions/own";
 import { systemSpecBranchStarter, type SpecBranchStarter } from "./spec-branch";
@@ -46,11 +46,16 @@ export async function crewOverseer(projectDir: string, args: readonly string[], 
     return "Controller: " + controllerToken(text) + "\n" + line + pending + "\n" + monitoring;
   }
   const owner = verdict.value.kind === "other" ? verdict.value.id : verdict.value.from;
-  const context = await betweenWrites(() => transferContext(projectDir, deps, text, owner));
+  const context = await betweenWrites(() => transferContext(projectDir, deps, savedIn(text), owner));
   if (store.value.read() !== text) return "crew overseer: run changed during observation";
   const status = released && (verdict.value.kind !== "other" || !verdict.value.problem || verdict.value.unseen)
     ? "Overseer: " + owner + " handed off control" : line;
   return [context, monitoring, "Observed controller: " + controllerToken(text, owner), status].join("\n");
+}
+
+function savedIn(text: string): SavedCrew {
+  const { spec, launched, unanswered } = parseRunFile(text);
+  return { text, ...(spec !== undefined && { spec }), specs: [...launched.flatMap(({ title }) => parseLaunchTitle(title)?.spec ?? []), ...unanswered.map((asked) => asked.spec)] };
 }
 
 export async function crewStart(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerHosts), startSpecBranch: SpecBranchStarter = systemSpecBranchStarter(deps)): Promise<string> {

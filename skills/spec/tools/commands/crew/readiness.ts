@@ -1,9 +1,7 @@
 import { observeRoom, capacityLine } from "./monitor-status";
 import type { BoardInputs } from "../../board/inputs";
 import { boardMe, loadObservedBoardInputs } from "../../board/load";
-import { gitAt } from "../../core/git";
 import { ownerOf } from "../../core/people";
-import { branchHistory } from "../../crew/branch-history";
 import { type CrewDeps, runFileStore } from "../../crew/deps";
 import { machineFree } from "../../crew/machine";
 import { overseerLine, whoseRun } from "../../crew/overseer";
@@ -13,12 +11,11 @@ import { inspectionIn, parseRunFile, type RunFile } from "../../crew/run-state";
 import { boardSpecOffered, scopeWorld } from "../../crew/scope";
 import { proposedShipAlone } from "../../ready/independent-groups";
 import { neighborsOf } from "../../ready/neighbors";
-import { existingSpecBranches, specBranchRefusal } from "../../crew/spec-branch-start";
-import { inFlightOverlaps } from "../../graph/overlap";
 import { planWriteProblem } from "../../plan/read-plans";
 import { loadSettings } from "../../playbook/settings";
 import { ownSessionId } from "../../sessions/own";
 import { boardCrewOn } from "./overseer";
+import { branchProblem, firstConflict } from "./before-start";
 import { selectionWorld } from "./tick-ports";
 import { selectWork } from "./tick-selection";
 import { closedWork } from "../../crew/closed-work";
@@ -26,31 +23,7 @@ import { workersOf } from "../../crew/read-workers";
 import { awaitedWork, readUnlanded } from "../../crew/held-work";
 
 async function startProblem(root: string, spec: string, inputs: BoardInputs, deps: CrewDeps, shipAlone: string[]) {
-  const busy = await boardCrewOn(root, deps, spec);
-  if (busy) return busy;
-  const plan = inputs.plans.joined(spec);
-  if (plan?.spec.specBranch || !plan) return;
-  const git = gitAt(root, deps.runner);
-  const existing = existingSpecBranches(git, spec);
-  if (!existing.ok) return existing.reason;
-  const cutFrom = inputs.base.sha;
-  const history = await branchHistory(git, root, deps.asyncRunner, cutFrom, spec, existing.value);
-  if ("reason" in history) return history.reason;
-  return specBranchRefusal({ spec, plan, specBranch: { cutFrom, shipAlone, isolated: history.isolated }, existing: existing.value,
-    graph: { nodes: inputs.nodes, neighbors: neighborsOf(inputs.nodes, folder => inputs.states.get(folder.name) ?? inputs.plans.state(folder)) } });
-}
-
-function firstConflict(world: ReturnType<typeof selectionWorld>, spec: string) {
-  for (const row of world.ready) {
-    if (row.next !== "execute") return row.stale ?? row.next + " first";
-    if (row.treeBusy) return row.phase + " tree busy · " + row.treeBusy;
-    if (row.onlyOn || row.readyIn) return row.phase + " needs publication";
-    if (!row.safe) {
-      const clash = inFlightOverlaps(world.nodes, spec, new Set(row.sharesWith))[0];
-      return row.phase + (clash ? " overlaps " + clash.other + " on " + clash.shared.join(", ") + ". Inspect the edits."
-        : " waits for shared files");
-    }
-  }
+  return await boardCrewOn(root, deps, spec) ?? branchProblem(root, spec, inputs, deps, shipAlone);
 }
 
 const unavailable = (reason: string) => "Crew conditional · " + reason;

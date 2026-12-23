@@ -24,8 +24,8 @@ export const CREW_RELEASE_USAGE = "crew release --spec <spec> --controller <curr
 
 // Ships what is finished, on the user's word. Asking again reports where the first request stands.
 export async function crewRelease(root: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerHosts)): Promise<string> {
-  const request = parseRequest(args);
-  if (!request) return `usage: ${CREW_RELEASE_USAGE}`;
+  const request = parseRelease(args);
+  if (!request?.controller) return `usage: ${CREW_RELEASE_USAGE}`;
   const { spec } = request;
   const store = runFileStore(root, deps.runner, spec);
   if (!store.ok) return store.reason;
@@ -34,8 +34,10 @@ export async function crewRelease(root: string, args: readonly string[], deps: C
   const { state } = parseRunFile(text);
   if (state !== "running" && !request.stop) return `crew release: this run is ${state}, so nothing would move. Next: crew resume, then ask again`;
   const at = { root, spec, crew: () => releasingIn(store.value), deps };
-  return withControl(store.value, text, changed, () => request.stop ? stop(at) : request.attribute ? attribute(at, request.attribute) : ask(at));
+  return withControl(store.value, text, changed, () => releaseAsAsked(at, request));
 }
+
+export const releaseAsAsked = (at: Advance, { stop: stops, attribute: given }: Omit<ReleaseAsked, "spec">): Promise<string> => stops ? stop(at) : given ? attribute(at, given) : ask(at);
 
 async function ask(at: Advance): Promise<string> {
   const { root, spec, deps } = at;
@@ -101,22 +103,23 @@ function commitsOn(git: Git, branch: string, named: string): string[] | string {
   return commits.length === 0 || stray ? `${stray ?? named} is not on ${branch}` : commits;
 }
 
-interface Request {
+export interface ReleaseAsked {
   spec: string;
-  controller: string;
+  // What an overseer was known by before the hub.
+  controller?: string;
   stop: boolean;
   attribute?: { commits: string; by: string };
 }
 
 const COMMITS = /^[0-9a-f]{7,64}(\.\.[0-9a-f]{7,64})?$/;
 
-function parseRequest(args: readonly string[]): Request | undefined {
+export function parseRelease(args: readonly string[]): ReleaseAsked | undefined {
   try {
     const { values } = parseArgs({ args: [...args], strict: true, options: { spec: { type: "string" }, controller: { type: "string" }, stop: { type: "boolean" }, attribute: { type: "string" }, by: { type: "string" } } });
     const { spec, controller, stop: stops = false, attribute: commits, by } = values;
-    if (!spec || !SPEC_NAME.test(spec) || !controller || (commits === undefined) !== (by === undefined) || (stops && commits)) return undefined;
+    if (!spec || !SPEC_NAME.test(spec) || (commits === undefined) !== (by === undefined) || (stops && commits)) return undefined;
     if (commits !== undefined && !COMMITS.test(commits)) return undefined;
-    return { spec, controller, stop: stops, ...(commits && by && { attribute: { commits, by } }) };
+    return { spec, ...(controller && { controller }), stop: stops, ...(commits && by && { attribute: { commits, by } }) };
   } catch {
     return undefined;
   }
