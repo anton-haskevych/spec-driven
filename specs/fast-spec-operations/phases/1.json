@@ -48,7 +48,21 @@
     {
       "id": "1.3",
       "text": "`bun run verify` and CI fail on an unused production file",
-      "done": false
+      "done": true,
+      "evidence": "e75ce9fb007f32bd3cded5d57977eb1f6e65499a on origin/feat/fast-spec-operations-pr-a",
+      "doneAt": "2026-12-23T01:35:49.167Z",
+      "doneBy": "f712d63a-c3ab-467a-9bcd-a30d694c8334",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "f712d63a-c3ab-467a-9bcd-a30d694c8334"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-a"
     },
     {
       "id": "1.4",
