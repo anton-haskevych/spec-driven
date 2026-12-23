@@ -34,7 +34,8 @@ async function startProblem(root: string, spec: string, inputs: BoardInputs, dep
   const cutFrom = inputs.base.sha;
   const history = await branchHistory(git, root, deps.asyncRunner, cutFrom, spec, existing.value);
   if ("reason" in history) return history.reason;
-  return specBranchRefusal({ spec, plan, specBranch: { cutFrom, shipAlone, isolated: history.isolated }, existing: existing.value });
+  return specBranchRefusal({ spec, plan, specBranch: { cutFrom, shipAlone, isolated: history.isolated }, existing: existing.value,
+    graph: { nodes: inputs.nodes, neighbors: neighborsOf(inputs.nodes, folder => inputs.states.get(folder.name) ?? inputs.plans.state(folder)) } });
 }
 
 function firstConflict(world: ReturnType<typeof selectionWorld>, spec: string) {

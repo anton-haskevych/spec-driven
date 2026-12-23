@@ -175,7 +175,7 @@ async function projectInputs(
   const { docs: prDocs, sightings } = observedPrDocs([...states.keys()], plans, prs, isAncestor);
   const evidence = gitMergeEvidence(git, base.branch, true);
   const endedAt = (number: number) => prs !== "local" && prs.ok ? prs.value.find(row => row.number === number)?.closedAt : undefined;
-  const merged = sync ? owedMerges({ states, nodes, joined: plans.joined, prs: spec => prDocs.get(spec) ?? plans.prs(spec) }, evidence, endedAt) : [];
+  const merged = prs !== "local" ? owedMerges({ states, nodes, joined: plans.joined, prs: spec => prDocs.get(spec) ?? plans.prs(spec) }, evidence, endedAt) : [];
   if (sync && (sightings.length > 0 || merged.length > 0)) await legacyEffect(projectDir, runner, () => sync(git, { sightings, merged, isAncestor, evidence }, plans));
   const thisHost = hostname();
   return {
@@ -187,7 +187,7 @@ async function projectInputs(
     worktreePaths: paths ?? workspaces.map((workspace) => workspace.path),
     counts: { ...counts, duplicates },
     backlogCount: backlog.length,
-    prs, prDocs,
+    prs, prDocs, owedMerges: merged,
     prLinks: prLinks(states, workspaces, (spec) => prDocs.get(spec) ?? plans.prs(spec)),
     sessionDocs: withLocalWork(recentSessionDocs(plans, now), thisHost, paths ?? [], runner),
     thisHost,

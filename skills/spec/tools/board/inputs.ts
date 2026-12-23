@@ -1,3 +1,4 @@
+import type { MergedPr } from "../plan/merge-proof";
 import type { HeldClaim } from "../claims/rules";
 import type { Result } from "../core/result";
 import type { PrRow } from "../pr/checks/rollup";
@@ -58,6 +59,8 @@ export interface BoardInputs {
   prs: Result<PrRow[]> | "local";
   // Spec → its PR documents as GitHub has them now; only specs on layout 2.
   prDocs: ReadonlyMap<string, readonly PrDoc[]>;
+  // Merged PRs a waiting phase needs that are proven but not written on their phases yet.
+  owedMerges?: readonly MergedPr[];
   // Spec → PR numbers its pr-opening.md links, oldest first.
   prLinks: ReadonlyMap<string, readonly number[]>;
   // Session documents from the record, newest write first; empty with the board off.

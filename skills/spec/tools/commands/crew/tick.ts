@@ -47,6 +47,8 @@ export interface TickWorld {
   delegated?: boolean;
   claimSample?: import("../../board/inputs").ClaimSample;
   prFailure?: string;
+  // Merges a waiting phase needs that this read could prove but did not write: a background pass writes nothing.
+  owedMerges?: import("../../board/inputs").BoardInputs["owedMerges"];
   handoffs?: ReadonlyMap<string, string>;
   joinedActivity?: import("../../board/inputs").BoardInputs["joinedActivity"];
   prs?: readonly import("../../pr/checks/rollup").PrRow[];

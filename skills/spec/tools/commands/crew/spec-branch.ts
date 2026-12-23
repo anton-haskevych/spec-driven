@@ -18,6 +18,7 @@ import { gitAt, type Git } from "../../core/git";
 import { recordPortsOf } from "../../core/git-seams";
 import { defaultBranch } from "../../core/run";
 import { cutSpecBranch, existingSpecBranches, startPlan, type StartSeen } from "../../crew/spec-branch-start";
+import { boardGraph, type BoardGraph } from "../../ready/board-graph";
 import { boardBase } from "../../plan/board-base";
 import { deliveryBranch } from "../../plan/docs/pr-doc";
 import { validateRecordDoc } from "../../plan/kinds";
@@ -49,7 +50,7 @@ export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec:
   const history = prior?.spec.specBranch ? undefined :
     await branchHistory(git, projectDir, systemAsyncRunner, base.value.tip, spec, existing.value);
   if (history && "reason" in history) return refused(history.reason);
-  const prepared = await ensurePlan({ projectDir, git, branch, port, base: base.value }, { spec, shipAlone, existing: existing.value, history, prior }, deps);
+  const prepared = await ensurePlan({ projectDir, git, branch, port, base: base.value }, { spec, shipAlone, existing: existing.value, history, graph: boardGraph(view.value), prior }, deps);
   if ("reason" in prepared) return refused(prepared.reason);
   let seen: StartSeen | undefined;
   const intent = { spec, cutFrom: prepared.tip, cutAt: deps.now().toISOString(), shipAlone, ...(history?.isolated && { isolated: history.isolated }) };
@@ -64,7 +65,7 @@ export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec:
 
 async function ensurePlan(
   project: { projectDir: string; git: Git; branch: string; port: RecordPort; base: { projectDir: string; tip: string } },
-  request: { spec: string; shipAlone: string[]; existing: ExistingBranch[]; history?: BranchHistory; prior: ReturnType<typeof readWritablePlan> }, deps: PhaseDeps,
+  request: { spec: string; shipAlone: string[]; existing: ExistingBranch[]; history?: BranchHistory; graph: BoardGraph; prior: ReturnType<typeof readWritablePlan> }, deps: PhaseDeps,
 ): Promise<{ reason: string } | { tip: string; lines: string[] }> {
   const { projectDir, git, branch, port, base } = project;
   const { spec, shipAlone, existing, history } = request;
@@ -80,7 +81,7 @@ async function ensurePlan(
     const { planned } = preview.value;
     if (planned.spec.joinedFrom !== base.tip || planned.left.length)
       return { reason: planned.left.join("; ") || "The default branch moved during enrollment." };
-    const reason = specBranchRefusal({ spec, plan: planned, existing, specBranch: { cutFrom: base.tip, shipAlone, isolated: history.isolated } });
+    const reason = specBranchRefusal({ spec, plan: planned, existing, graph: request.graph, specBranch: { cutFrom: base.tip, shipAlone, isolated: history.isolated } });
     if (reason) return { reason };
     const write = stampedBy(git, deps.env, projectDir, deps.now())(newSpecPlan(planned, "join", () => {}));
     const result = await writeRecord(port, write, { validate: validateRecordDoc, maxOps: JOIN_MAX_OPS, boardSession: deps.boardSession });

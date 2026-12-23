@@ -40,7 +40,24 @@ function proofsOf(plan: JoinedPlan, docs: readonly PrDoc[], { number, endedAt }:
   return docs.filter((doc) => doc.number === number).flatMap((doc) => mergeProofs(plan.phases, docs, doc, evidence, endedAt));
 }
 
-export interface MergeWaits {
+interface MergeWait {
+  // The open phase that waits, then the producer it waits for.
+  phase: string;
+  spec: string;
+  id: string;
+}
+
+export function mergeWaits(state: SpecState, nodes: ReadonlyMap<string, SpecNode>): MergeWait[] {
+  return state.phases.filter((phase) => !phase.done).flatMap((phase) => phase.edges.needsMerged.flatMap((ref) => {
+    const resolved = resolvePhaseRef(ref, state, nodes);
+    return resolved.kind === "unknown" ? [] : resolved.phases.filter(({ merged }) => !merged).map(({ label }) => {
+      const at = label.indexOf("#");
+      return { phase: phase.id, spec: at < 0 ? state.spec.name : label.slice(0, at), id: label.slice(at + 1) };
+    });
+  }));
+}
+
+export interface MergeWorld {
   states: ReadonlyMap<string, SpecState>;
   nodes: ReadonlyMap<string, SpecNode>;
   joined(spec: string): JoinedPlan | undefined;
@@ -49,18 +66,9 @@ export interface MergeWaits {
 
 // Merged PRs that an open phase still waits on and that can be proven now. An older plugin records the merge alone,
 // so this looks again on every foreground read while something waits.
-export function owedMerges({ states, nodes, joined, prs }: MergeWaits, evidence: MergeEvidence, endedAt: (number: number) => string | undefined): MergedPr[] {
+export function owedMerges({ states, nodes, joined, prs }: MergeWorld, evidence: MergeEvidence, endedAt: (number: number) => string | undefined): MergedPr[] {
   const waited = new Map<string, Set<string>>();
-  for (const state of states.values()) {
-    for (const ref of state.phases.filter((phase) => !phase.done).flatMap((phase) => phase.edges.needsMerged)) {
-      const resolved = resolvePhaseRef(ref, state, nodes);
-      if (resolved.kind === "unknown") continue;
-      for (const { label, merged } of resolved.phases) {
-        const [spec, id] = label.includes("#") ? label.split("#") : [state.spec.name, label];
-        if (!merged && spec && id) waited.set(spec, (waited.get(spec) ?? new Set()).add(id));
-      }
-    }
-  }
+  for (const { spec, id } of [...states.values()].flatMap((state) => mergeWaits(state, nodes))) waited.set(spec, (waited.get(spec) ?? new Set()).add(id));
   return [...waited].flatMap(([spec, ids]) => {
     const plan = joined(spec);
     const docs = prs(spec) ?? [];

@@ -93,7 +93,7 @@ export async function refill({ token, store, edits, pending, codex, remaining, u
     }
     const { starts, capacity, uncertain } = await fillSlots(result, ports, report, slots, world, next);
     const launched = starts.length;
-    report.forYou.push(...result.reasons);
+    report.forYou.push(...result.notices, ...result.reasons);
     if (edits.size > observed && !await saveLateEdits(store, next, edits)) report.forYou.push("Crew run changed. Observe again.");
     else if (edits.size) report.done.push("Waiting for a board edit · crew wait with the current controller");
     return { kind: "scheduled", report, started: starts, reconciled: closed, questions, pending: questions,
