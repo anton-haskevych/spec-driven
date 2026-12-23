@@ -16,7 +16,21 @@
     {
       "id": "1.2",
       "text": "Represent a verified merge separately from completion and deployment in plan input, revision and readiness. Round-trip existing plans and reject an unsupported release reference without losing its intent.",
-      "done": false
+      "done": true,
+      "evidence": "ad5b9f0144d90ddda53a588506b21a52d456a399 on origin/feat/ship-completed-phases-pr-a",
+      "doneAt": "2026-12-23T02:16:39.287Z",
+      "doneBy": "86820e54-2b41-4ed2-aa1b-d8232da45c7c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "86820e54-2b41-4ed2-aa1b-d8232da45c7c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-a"
     },
     {
       "id": "1.3",
