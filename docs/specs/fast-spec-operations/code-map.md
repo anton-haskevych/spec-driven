@@ -27,7 +27,9 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `tests/simulator/` | Random orders against rules, actions and tables | 4 |
 | `crew/crew-store.ts` | Runs, workers and the queue in the hub. Saves only what changed | 5 |
 | `crew/run-notes.ts` | What a crew remembers from tick to tick, and its questions | 5 |
-| `crew/move/` | Moves the old crew files in. A later release deletes it | 5 |
+| `crew/move/` | `old-*` read the old files, `settle.ts` decides who keeps a place, `move-*` are the steps. A later release deletes it | 5 |
+| `crew/read-workers.ts` | The workers of a project as rows, for whoever only looks | 5 |
+| `crew/rules/entering.ts` | What `claim take` does with the row it finds, and tabs | 5 |
 | `sync/keep-current.ts` | What every waiting session calls. Decides whether a round is due, holds the lease | 6 |
 | `sync/round.ts`, `fetch.ts`, `tips.ts`, `rules.ts` | One round with the remote. `send.ts` joins in phase 8 | 6, 8 |
 | `sync/main-folder.ts` | The folder that has main open | 6 |

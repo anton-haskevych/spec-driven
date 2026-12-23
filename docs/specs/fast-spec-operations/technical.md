@@ -248,7 +248,9 @@ It prints every open point at once, then the one sentence. The sentence states o
 
 ## 7. Rules, actions and the simulator
 
-**Rules** are plain functions: state and a fact in, new state and actions out. No Git, files, processes, clock or random ids inside. They live with their domain: `crew/rules/` (`crews.ts` holds the rows, `slots.ts`, `slot-queue.ts`, `worker-life.ts`, `takeover.ts`, `held-by-questions.ts`, `worker-need.ts`), `claims/rules.ts`, `claims/release-rules.ts`, `sync/rules.ts`.
+**Rules** are plain functions: state and a fact in, new state and actions out. No Git, files, processes, clock or random ids inside. They live with their domain: `crew/rules/` (`crews.ts` holds the rows, `slots.ts`, `slot-queue.ts`, `worker-life.ts`, `takeover.ts`, `entering.ts`, `held-by-questions.ts`, `worker-need.ts`), `claims/rules.ts`, `claims/release-rules.ts`, `sync/rules.ts`.
+
+**A session enters its phase through one rule** (`crew/rules/entering.ts`). It finds the row of the crew that sent it, of the tab it was opened in, its own from before it stopped, somebody else's, or none. A tab gets its row before its terminal opens, and gives its slot back when no session takes the phase within 10 minutes. Any session of this computer may keep a tab's promise, in any free folder.
 
 **A permission and a fact are saved differently.** Taking a slot, sending a start and waking a worker need the overseer of a running crew, checked in the same change that saves them. What was seen (it started, it never arrived, it ended) saves over an unchanged row, whoever brings it. Otherwise a takeover in the middle of a start would lose the worker's id.
 

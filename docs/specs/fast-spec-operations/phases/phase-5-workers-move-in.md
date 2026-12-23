@@ -5,25 +5,27 @@
 **Outcome:** crews stop getting stuck on old notes, locks and half-finished launches, and specs no longer block each other's launches. Highest risk of the spec: restart all sessions after this release.
 
 **Files to touch** (under `skills/spec/tools/` unless noted):
-- `crew/crew-store.ts` and `crew/run-notes.ts` (built, no caller yet), `crew/move/` (new)
+- `crew/crew-store.ts`, `crew/run-notes.ts`, `crew/move/`, `crew/rules/entering.ts` (built, no caller yet), `crew/read-workers.ts`
 - `crew/*`, `commands/crew/*`, `commands/{claim,launch,trees,context}.ts`, `context/worker-startup.ts`, `trees/prune-guard.ts`, `plan/revision/assignments.ts`, `runtime/codex/{ordinary-crew,ordinary-work}.ts`
 - `skills/spec/oversee-crew.md`, `crew-brief.md`
 
 ## Implementation guidance
 
-Done: the stores with the simulator's steps on them (5.1) and the version gate (5.9). `research/phase-5/` has the map of every reader and writer, which of crew's 84 files go or stay, and what the council decided.
+Done: the stores with the simulator's steps on them (5.1), the version gate (5.9), and without a caller yet the move and the rule for entering a phase. `research/phase-5/` has the map of every reader and writer, which of crew's 84 files go or stay, and what the council decided.
 
 **Order from here.** Nothing is released before the last step, so the branch may hold both for a while.
 
-1. **The move** in `crew/move/`, a folder a later release deletes: `technical.md` §8. A lenient reader of its own (don't import `run-state.ts` or `reservations-document.ts`, they go), a plain function from file texts and host answers to rows, and the steps around it. Fixtures from the real files of this repo and CRM with names, ids and paths replaced. **No command calls it until step 4.**
-2. **Readers first,** one per commit, through one function that returns `CrewRun` and `Worker` and still reads the old files with the move's reader: plan revision, `trees`, closed work, wait, coordinator, Codex entry, the judging in the tick.
+1. **The move** is built and tested in `crew/move/`, a folder a later release deletes. `moveCrews` takes ports. Step 4 gives it the real ones: `judge` asks the hosts and measures the folder of an ended worker, `exclusively` is `withWorkspaceLease`. The command that moves can't hold its own writer lease, so the move runs before `dispatchLegacy`.
+2. **Readers.** `workersOf` (`crew/read-workers.ts`) returns the hub's rows, read from the old files until step 4. Plan revision, `trees`, closed work and the check for ended workers use it. Left: wait, coordinator, Codex entry and the judging in the tick (`worker-facts`, `holds`, `held-work`, `gather-liveness`, `watched-workers`, `ordinary-picks`, `settle-launch`). Those feed the writers, so convert them together with step 4 where a half step costs more than it helps.
 3. **Runs:** start, continue, pause, takeover, finish, then questions and notes.
 4. **Workers and the queue in one commit:** launch, tab, `claim take` and release, message, close, Codex shutdown. The move is switched on in it. A tab in files and a launch in the hub would share a slot.
 5. **Delete** what `technical.md` §9 lists with its tests, the `knip.jsonc` entries of phase 4 and 5, and `SlotQueue.tail`.
 
-**Rules that are still missing.**
+**Rules for the switch.**
 
-- `claim take` needs one rule, `enter`: my row (bind the full session id, note the claim), my tab, somebody else's, or none (`enroll`). A tab gets a `starting` row without a run before its terminal opens. It is settled by its session id, and it has 10 minutes instead of 2.
+- `claim take` calls `enter` (`crew/rules/entering.ts`), then `claimed` once it has the claim, and `givesBack` when the claim is refused or released. `listedAs` is the name its host gives this session, `claimIsFree` is set after `phaseRefusal` passed. `launch` calls `openTab` before it opens a terminal and withdraws the row when that fails.
+- `ownershipCheck` refuses every write of a session whose row ended. A worker resumed by hand hears that before `enter` can give it its place back (5.11), so the check has to look at the host first.
+- `workersOf` returns the workers of one project. After the switch it filters by project, because the hub holds the whole computer.
 - Until phase 8 a claim is released under a hub lease named after it, taken only when no row occupies. The claims function of `crewStore` reports it as `releasing` meanwhile. Today the reservation's transaction covers that race.
 - A question of a crew needs a command that agents call. Today the overseer edits the run file (`oversee-crew.md` §5).
 
