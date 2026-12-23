@@ -1,14 +1,15 @@
 # In-flight state
 
 **Session ended:** 2026-12-23
-**PR group:** C, phases 3 to 5. Every task is done.
+**PR group:** C, phases 3 to 5 and 5b. Every task is done. Phase 5a waits for the release.
 
 ## Before the PR opens
 
-- The pre-PR checks in `pr-opening.md` are not ticked. `bun run verify` passed on the last code commit of phase 5.
-- **Nobody recorded that the move ran on copies of this repo's and CRM's real state folders**, or that an older plugin refuses to write afterwards. That is the check with the most risk. Set `SPEC_HUB` and `HOME`, and never use the real folders.
+- The pre-PR checks in `pr-opening.md` are not ticked. `bun run verify` has to pass on the candidate.
+- The check with the most risk is done: the move ran on copies of all three projects and older versions refuse to write afterwards, see `research/phase-5b/2026-12-23-5b.6-rehearsal.md`.
+- Never run this branch's tools in a real project before the release. A command that changes something moves its crews for good. Set `SPEC_HUB` and `HOME`.
 - The version is still 2.100.0. Bump it with `bun scripts/version.ts --set`.
-- The release note starts with: running crews finish first, then every session restarts.
+- The release note starts with: running crews finish first, then every session restarts. Crews that nobody directs any more come in paused.
 
 ## Known and left
 

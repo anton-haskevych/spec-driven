@@ -1,6 +1,7 @@
 import { questionCommand, QUESTION_USAGE } from "./commands/question";
 import { CARD_USAGE, cardCommand } from "./commands/card";
 import type { Assignment } from "./crew/assignment";
+import type { CrewDeps } from "./crew/deps";
 import { contextPack, systemContextDeps } from "./commands/context";
 import { parseContextRequest } from "./context/request";
 import { doctorCommand, DOCTOR_USAGE } from "./commands/doctor";
@@ -102,6 +103,6 @@ const asksHow = (args: readonly string[]) => args.slice(0, 2).includes("--help")
 const printsUsage = ([name, ...args]: readonly string[]) => name === undefined || !Object.hasOwn(COMMANDS, name) || asksHow(args);
 
 // A command as a Claude session types it.
-export function runForSession(argv: readonly string[], projectDir: string, ...how: Parameters<typeof dispatchForSession> extends [unknown, unknown, unknown, ...infer Rest] ? Rest : never): Promise<string> {
-  return printsUsage(argv) ? run(argv, projectDir) : dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, given), ...how);
+export function runForSession(argv: readonly string[], projectDir: string, deps?: CrewDeps, options?: Parameters<typeof dispatchForSession>[4]): Promise<string> {
+  return printsUsage(argv) ? run(argv, projectDir) : dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, given), deps, options);
 }

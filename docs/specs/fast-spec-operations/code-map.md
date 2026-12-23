@@ -28,7 +28,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/actions/tick.ts` | What a crew does each time it looks. The simulator plays it too | 5 |
 | `crew/worker-ports.ts`, `worker-liveness.ts` | What hosts, folders and the board say about a worker, and whether it runs | 5 |
 | `crew/launch-ports.ts`, `prepare-worker.ts` | A new worker's folder and first message | 5 |
-| `crew/project-crews.ts` | Opens the crews for one command, with the claims of every clone | 5 |
+| `crew/project-crews.ts` | Opens the crews for one command, with the claims of every clone. `notMoved` says why this clone has no rows yet | 5, 5b |
 | `crew/at-work.ts`, `holds.ts`, `closed-work.ts` | Who holds a phase, what dependents wait for, and what ended workers say about trying again | 5 |
 | `commands/crew/start-check.ts` | Whether one phase may start now, from values | 5 |
 | `commands/crew/tick-crew.ts`, `crew-board.ts` | The tick on rows: its report, and what the board says to one crew | 5 |
@@ -48,11 +48,11 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `runtime/codex/crew-row.ts` | The row a crew sent a Codex worker with, and what its session may do by it | 5 |
 | `commands/crew/tick-world.ts` | The board and GitHub as one tick reads them | 5 |
 | `crew/claim-evidence.ts` | Whether the sessions behind claims still run, for whoever only looks | 5 |
-| `commands/crew/open-crews.ts` | Opens the crews for one command and moves the old files first | 5 |
+| `commands/crew/open-crews.ts` | Opens the crews for one command and moves the old files first, unless it only looks. `reachOf` in `arriving-worker.ts` says which | 5, 5b |
 | `commands/crew/crew-commands.ts`, `launch-request.ts` | The new `crew` command, and which worker an overseer asks for | 5 |
 | `crew/assignment.ts`, `context/worker-startup.ts` | What a crew's worker was sent to do, as its first commands need it | 5 |
 | `crew/run-notes.ts` | What a crew remembers from tick to tick, and its questions | 5 |
-| `crew/move/` | `old-*` read the old files, `settle.ts` decides who keeps a place, `move-*` are the steps. A later release deletes it | 5 |
+| `crew/move/` | `old-*` read the old files, `settle.ts` decides who keeps a place and which crew goes on, `move-*` are the steps. A later release deletes it | 5 |
 | `crew/read-workers.ts` | The workers of a project as rows, for whoever only looks | 5 |
 | `crew/rules/entering.ts` | What `claim take` does with the row it finds, and tabs | 5 |
 | `sync/keep-current.ts` | What every waiting session calls. Decides whether a round is due, holds the lease | 6 |
