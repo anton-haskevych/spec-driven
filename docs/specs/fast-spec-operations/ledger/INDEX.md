@@ -6,7 +6,8 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Gotchas
 - `gotcha-startup-refuses-when-a-listed-file-is-missing.md` — [general, load-bearing] — startup follows imports, list only what nobody imports
 - `gotcha-a-worker-that-ended-can-run-again.md` — [phase 2, 4, 5] — take slot, target and folder again first
-- `gotcha-catch-up-does-not-move-an-open-folder.md` — [phase 2a, 6] — it fails silently, use a fast-forward merge
+- `gotcha-catch-up-does-not-move-an-open-folder.md` — [phase 6, 10] — move a folder only through core/fast-forward.ts
+- `gotcha-who-stopped-comes-from-record-commits.md` — [phase 7, 9, 10] — session documents are gone after a hand-off
 - `gotcha-verify-tests-almost-nothing-for-a-deletion.md` — [general] — run affected unit tests by name, no real Git sweep
 - `gotcha-an-unused-export-can-carry-a-live-test.md` — [general] — read the dropped cases, re-point live rules
 - `gotcha-dead-parameters-hide-behind-live-functions.md` — [general] — Knip misses unused parameters and branches, read the callers
