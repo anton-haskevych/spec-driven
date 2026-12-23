@@ -185,7 +185,21 @@
     {
       "id": "4.10",
       "text": "Named case: a pause asked for while another overseer takes over stays in force, and the new overseer can pause and hand off",
-      "done": false
+      "done": true,
+      "evidence": "4002efbf7e6bef003e2872ea423e1eb321559087 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T10:01:48.553Z",
+      "doneBy": "b35c4dab-9c4f-498d-b108-e09d52c4e56b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "b35c4dab-9c4f-498d-b108-e09d52c4e56b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     }
   ]
 }
