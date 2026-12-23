@@ -16,7 +16,7 @@ import { runIdentity } from "../../crew/background-admission";
 import { type Grant, activeGrant, pendingPause, storedGrant, witnessed } from "../../crew/run-authority";
 import { machineDirectory, machineIndex } from "../../crew/machine-index";
 import { parseRunFile } from "../../crew/run-state";
-import { runFileStore, type RunFileStore } from "../../crew/deps";
+import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
 import { withScheduledHost } from "../../runtime/codex/scheduled-crew";
 import { type CandidateAssets, inspectCandidate } from "../../runtime/codex/candidate";
 import { loadWorkspaces } from "../../workspaces/list";
@@ -52,7 +52,7 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
         epoch: index.epoch, runtime: run.owner.session.source.runtime, repository: run.repository })?.id === id;
   };
   const sample: Observation = { sources: {} };
-  if (!await needsPass(store, text, grant, wake, sample) || !current())
+  if (!await needsPass(deps, store, text, grant, wake, sample) || !current())
     return current() && store.read() === text ? sample : undefined;
   sample.pass = "unavailable";
   const currentPackage = () => {
@@ -88,7 +88,7 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
   return sample;
 }
 
-async function needsPass(store: RunFileStore, text: string, grant: Grant, { local, remote, trigger }: Wake, sample: Observation) {
+async function needsPass(deps: CrewDeps, store: RunFileStore, text: string, grant: Grant, { local, remote, trigger }: Wake, sample: Observation) {
   const { binding } = grant;
   const { runtime } = binding;
   const { path } = store;
@@ -99,7 +99,7 @@ async function needsPass(store: RunFileStore, text: string, grant: Grant, { loca
     row.state === "owned" && row.handle.reservation.run === basename(path)
     && row.handle.reservation.generation === binding.generation && observedMessage(row.handle) === null);
   if (!pending && (grant.stage === "watch" || (grant.stage === "routine" && !queued && !(timer && retryDue(text))))) {
-    const reason = await checkRun(store, text, grant, remote, (kind, ok) => { sample.sources[kind] = ok; });
+    const reason = await checkRun(store, text, grant, remote, (kind, ok) => { sample.sources[kind] = ok; }, deps);
     if (!reason || (reason.kind === "unavailable" && (grant.version === 1 || !timer)) || store.read() !== text) return false;
   }
   return true;

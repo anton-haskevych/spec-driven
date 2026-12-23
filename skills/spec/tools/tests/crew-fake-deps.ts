@@ -37,9 +37,9 @@ export function claudeWorkersIn(deps: CrewDeps): ClaudeWorkers {
   if (!jobs.ok) return { jobs: new Map(), processes: [], processesUnread: jobs.reason };
   const own = deps.env.CLAUDE_CODE_SESSION_ID;
   return {
-    jobs: new Map(jobs.value.flatMap(job => job.id ? [[job.id, { sessionId: job.sessionId, settled: endedJob(job), updatedAt: "2026-10-01T00:00:00Z" }] as const] : [])),
+    jobs: new Map(jobs.value.flatMap(job => job.id ? [[job.id, { sessionId: job.sessionId, cwd: job.cwd, settled: endedJob(job), updatedAt: "2026-10-01T00:00:00Z" }] as const] : [])),
     processes: [...own ? [{ sessionId: own, state: "live" as const }] : [],
-      ...jobs.value.filter(job => !endedJob(job)).map(job => ({ sessionId: job.sessionId, ...(job.id && { jobId: job.id }), state: "live" as const }))],
+      ...jobs.value.filter(job => !endedJob(job)).map(job => ({ sessionId: job.sessionId, ...(job.id && { jobId: job.id }), state: "live" as const, ...(job.waitingFor && { waitingFor: job.waitingFor }) }))],
   };
 }
 

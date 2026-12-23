@@ -115,7 +115,7 @@ async function finished(verify: () => Promise<unknown>): Promise<CodexFacts> {
 
 async function assignedFacts(rpc: ProbeRpc, handle: WorkerHandle): Promise<CodexFacts> {
   const status = await workerStatus(rpc, handle);
-  if (status.active) return codex("running");
+  if (status.active) return { runtime: "codex", turn: "running", ...(status.agent.waitingFor && { waitingFor: status.agent.waitingFor }) };
   if (!status.terminal) return codex({ unread: status.agent.waitingFor ?? "worker turn unverified" });
   return finished(() => shutdownOf(rpc, handle, status));
 }

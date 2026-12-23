@@ -164,7 +164,7 @@ test.each(["current", "legacy held", "legacy removed"])("resume charges once thr
   worker.followups[0]!.input = { id: "continued", type: "userMessage", content: input };
   const receipt = readFileSync(messageFile(handle), "utf8");
   worker.host.recovery = () => true;
-  expect(await worker.host.observeForWait!(["codex-worker"])).toMatchObject({ value: [{ identityUnverified: true }] });
+  expect(await codexAnswer(worker.host, handle)).toBe("? Delivery unconfirmed. Preserve this worker.");
   expect(readFileSync(messageFile(handle), "utf8")).toBe(receipt);
   expect(acquireClaimLock(entry)).toBeUndefined();
   if (scenario !== "current") {

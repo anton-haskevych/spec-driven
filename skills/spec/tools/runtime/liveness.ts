@@ -23,7 +23,8 @@ export type ClaudeFacts = {
 };
 
 export type CodexFacts =
-  | { runtime: "codex"; turn: "running" | Unread }
+  | { runtime: "codex"; turn: "running"; waitingFor?: string }
+  | { runtime: "codex"; turn: Unread }
   | { runtime: "codex"; turn: "finished"; shutdown: "verified" | Unread };
 
 export type WorkerFacts = ClaudeFacts | CodexFacts | { runtime: "not-started" } | { runtime: "other-machine" };
@@ -33,11 +34,12 @@ export type EndProof = "job-settled" | "handed-off" | "process-gone" | "pid-reus
 export type Liveness =
   | { kind: "running" }
   | { kind: "ended"; proof: EndProof }
-  | { kind: "unknown"; reason: string };
+  // "starting": sent moments ago, and its process has not shown up yet.
+  | { kind: "unknown"; reason: string; starting?: true };
 
 const running: Liveness = { kind: "running" };
 const ended = (proof: EndProof): Liveness => ({ kind: "ended", proof });
-const unknown = (reason: string): Liveness => ({ kind: "unknown", reason });
+const unknown = (reason: string) => ({ kind: "unknown", reason } as const);
 
 export function livenessOf(facts: WorkerFacts): Liveness {
   switch (facts.runtime) {
@@ -66,7 +68,7 @@ function claudeLiveness(facts: ClaudeFacts): Liveness {
   if (process === "idle") return idleLiveness(facts);
   if (typeof process === "object") return unknown(process.unread);
   if (job === "settled") return ended("job-settled");
-  if (justSent) return unknown("just started");
+  if (justSent) return process === "none" ? { ...unknown("just started"), starting: true } : unknown("its process stopped moments ago");
   if (process === "gone") return ended("process-gone");
   if (process === "reused") return ended("pid-reused");
   return typeof job === "object" ? unknown(job.unread) : ended("not-running");

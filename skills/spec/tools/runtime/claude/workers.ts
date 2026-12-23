@@ -42,8 +42,8 @@ function readProcesses(dir: string, runner: Runner, probe?: Probe): Listed<Claud
   const checked = checkSessionProcesses(runner, undefined, probe)(sessions);
   if (!checked.ok) return { unread: "cannot check processes: " + checked.reason };
   const rows = checked.value.map(({ session, verdict }): ClaudeProcess => {
-    const { sessionId, jobId, parkedJobId, status } = session;
-    return { sessionId, state: verdict === "live" && status === "idle" ? "idle" : verdict, ...(jobId && { jobId }), ...(parkedJobId && { parkedJobId }) };
+    const { sessionId, jobId, parkedJobId, status, waitingFor } = session;
+    return { sessionId, state: verdict === "live" && status === "idle" ? "idle" : verdict, ...(jobId && { jobId }), ...(parkedJobId && { parkedJobId }), ...(waitingFor && { waitingFor }) };
   });
   return { rows, unread };
 }

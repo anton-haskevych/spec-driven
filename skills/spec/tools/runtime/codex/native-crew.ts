@@ -1,4 +1,4 @@
-import { observeWorkers, workerSignals } from "./worker-signals";
+import { workerSignals } from "./worker-signals";
 import { workerRpc } from "./worker-rpc";
 import { join } from "node:path";
 import type { Agent } from "../../sessions/agents";
@@ -105,7 +105,8 @@ export function nativeCrew(context: Context): NativeCrew {
   const pinned = new Map<string, WorkerHandle>();
   const host: NativeCrew = {
     own, sessions, revision: context.revision,
-    workers: refs => codexFacts(rpc, refs),
+    // A long wait can outlive the command's own connection.
+    workers: refs => codexFacts(signals?.current() ?? rpc, refs),
     history: (owner, root) => codexHistory(rpc, owner, root),
     lastTurn: id => rows.get(id)?.text,
     agents: () => complete ? { ok: true, value: Array.from(rows.values(), row => row.agent) }
@@ -140,13 +141,6 @@ export function nativeCrew(context: Context): NativeCrew {
     subscribe(ids, wake) {
       signals = workerSignals(ids, wake);
       return () => { signals?.close(); signals = undefined; };
-    },
-    async observeForWait(ids) {
-      await signals?.ready;
-      return observeWorkers(signals?.current() ?? rpc, ids, () => workers().filter(h => {
-        const original = pinned.get(crewId(h.session));
-        return original && sameWorker(original, h);
-      }));
     },
     async observe(ids) {
       const agents = await Promise.all(ids.flatMap(id => {

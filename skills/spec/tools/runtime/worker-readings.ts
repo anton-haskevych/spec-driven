@@ -21,6 +21,8 @@ export interface ClaudeProcess {
   // The conversation went on as this job, so this process no longer speaks for it.
   parkedJobId?: string;
   state: "live" | "idle" | "gone" | "reused" | Unread;
+  // It shows a dialog that only a person can answer. The job file still says "working" then.
+  waitingFor?: string;
 }
 
 export interface ClaudeWorkers {

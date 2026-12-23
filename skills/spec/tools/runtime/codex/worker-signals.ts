@@ -1,28 +1,8 @@
 import { isRecord } from "../../core/frontmatter";
 import { systemAsyncRunner } from "../../core/run";
-import type { Result } from "../../core/result";
-import type { Agent } from "../../sessions/agents";
-import { crewId } from "../crew-host";
-import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
 import { localDaemon } from "./probe";
 import { connectPickup } from "./pickup-native";
 import type { ProbeRpc } from "./probe-rpc";
-import { inspect, unverified } from "./worker-status";
-
-export async function observeWorkers(rpc: ProbeRpc, ids: readonly string[], workers: () => WorkerHandle[]): Promise<Result<Agent[]>> {
-  const rows = workers();
-  const handles = ids.map(id => rows.find(h => crewId(h.session) === id));
-  const verified = handles.filter(h => h !== undefined);
-  if (verified.length !== ids.length) return { ok: false, reason: "unverified worker assignment" };
-  const agents = await Promise.all(verified.map(async handle => {
-    try { return (await inspect(rpc, handle)).agent; }
-    catch (error) { return unverified(handle, error); }
-  }));
-  const latest = workers();
-  if (verified.some(handle => !latest.some(row => sameWorker(row, handle))))
-    return { ok: false, reason: "worker assignment changed during observation" };
-  return { ok: true, value: agents };
-}
 
 async function connect(frame: Parameters<typeof connectPickup>[1], lost: () => void) {
   const daemon = await localDaemon(systemAsyncRunner);

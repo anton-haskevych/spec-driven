@@ -13,8 +13,8 @@ const SETTLED_IN: [ProcessFact, string[]][] = [
 ];
 const JUST_SENT: [ProcessFact, string[]][] = [
   ["live", ["running", "running", "running", "running"]],
-  ["gone", ["job-settled", "? just started", "? just started", "? just started"]],
-  ["reused", ["job-settled", "? just started", "? just started", "? just started"]],
+  ["gone", ["job-settled", "? its process stopped moments ago", "? its process stopped moments ago", "? its process stopped moments ago"]],
+  ["reused", ["job-settled", "? its process stopped moments ago", "? its process stopped moments ago", "? its process stopped moments ago"]],
   ["none", ["job-settled", "? just started", "? just started", "? just started"]],
   [{ unread: "process list" }, ["? process list", "? process list", "? process list", "? process list"]],
 ];

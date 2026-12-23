@@ -108,7 +108,7 @@ async function crewOn({ repo, git, claudeHome }: Origin, spec: string, lanes: La
       sitterIs: (state: Agent["state"]) => { deps.agents = () => ({ ok: true, value: [{ id: SITTER_JOB, sessionId: `${SITTER_JOB}-0`, cwd: realpathSync(work.shared().dir), kind: "background", state, name: `${spec} babysit default` }] }); },
       paused: (action: "pause" | "resume") => crew([action, ...control()], (args) => setPaused(root, action, args, deps)),
       continue: () => crew(["continue", ...control()], (args) => continueCrew(root, args, deps)),
-      wait: () => crew(["wait", ...controller(), "--timeout", "2m"], (args) => crewWait(root, args, { env: deps.env, runner, asyncRunner, clock: fakeClock() })),
+      wait: () => crew(["wait", ...controller(), "--timeout", "2m"], (args) => crewWait(root, args, { ...deps, clock: fakeClock() })),
       // A plan correction by the overseer.
       direct: (...command: string[]) => crew(["direct", "--spec", spec, controllerToken(runText()), ...command], (args) => Promise.resolve(directCrew(root, args, deps, async (each) => phaseCommand(root, each.slice(1), deps)))),
     };

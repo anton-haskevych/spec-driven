@@ -89,6 +89,34 @@ function claudeFacts(readings: WorkerReadings, worker: string, justSent: boolean
     ...(job && "sessionId" in job && job.inFlight && { inFlight: true }) };
 }
 
+export interface WorkerDetails {
+  sessionId?: string;
+  cwd?: string;
+  // A dialog that only a person can answer.
+  waitingFor?: string;
+  // It stopped at the end of a turn and nothing it started can wake it.
+  turnEnded?: true;
+}
+
+export function workerDetails({ claude, codex, now }: WorkerReadings, worker: string): WorkerDetails {
+  const thread = codexThread(worker);
+  if (thread !== undefined) {
+    const reading = codex.find(({ ref }) => ref.thread === thread);
+    const facts = reading?.facts;
+    return { sessionId: thread, ...(reading?.ref.handle && { cwd: reading.ref.handle.reservation.cwd }),
+      ...(facts?.turn === "running" && facts.waitingFor && { waitingFor: facts.waitingFor }) };
+  }
+  const id = shortId(worker);
+  const own = claude.processes.filter(process => belongsTo(id, process) && !process.parkedJobId);
+  const process = processFact(claude, own);
+  const read = claude.jobs.get(id);
+  const job = read && "sessionId" in read ? read : undefined;
+  const waitingFor = own.find(({ state, waitingFor }) => state === "live" && waitingFor)?.waitingFor;
+  const stopped = process === "idle" && !!job && !job.inFlight && (job.asking || job.settled || !recent(job.updatedAt, now));
+  return { ...(job && { sessionId: job.sessionId }), ...(job?.cwd && { cwd: job.cwd }),
+    ...(waitingFor && { waitingFor }), ...(stopped && { turnEnded: true as const }) };
+}
+
 const unreadCodex = (unread: string): CodexFacts => ({ runtime: "codex", turn: { unread } });
 
 function handleFacts({ codex, messageNow }: WorkerReadings, handle: WorkerHandle): CodexFacts {

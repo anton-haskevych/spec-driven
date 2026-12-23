@@ -22,7 +22,6 @@ import type { pendingLaunches } from "../../crew/ordinary-picks";
 import type { CrewScope } from "../../crew/scope";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { controllerToken, parseRunFile, type RunFile, type LaunchedEntry } from "../../crew/run-state";
-import type { Agent } from "../../sessions/agents";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import type { CrewLaunchResult } from "./launch-session";
 import type { TickWorld, TickPorts, Report } from "./tick";
@@ -36,7 +35,6 @@ interface Refill {
   codex: readonly CodexReading[];
   remaining: readonly LaunchedEntry[];
   unlanded: readonly UnlandedPhase[];
-  agents: readonly Agent[];
   world: TickWorld;
   ports: TickPorts;
   report: Report;
@@ -50,7 +48,7 @@ interface Refill {
   scope: CrewScope;
 }
 
-export async function refill({ token, inspected, store, edits, pending, codex, remaining, unlanded, agents, ports, report, world, run, next, projectDir, deps, complete, closed, paused, scope }: Refill) {
+export async function refill({ token, inspected, store, edits, pending, codex, remaining, unlanded, ports, report, world, run, next, projectDir, deps, complete, closed, paused, scope }: Refill) {
   // Pausing (or a run that stood down or finished) closes sessions out but never starts new ones; neither
   // does a run that doesn't say whose it is, since every pick and launch is offered to the runner.
   const { released, confirmed, receipt } = await recoverLaunches(projectDir, deps, next, world.claims, codex);
@@ -73,7 +71,7 @@ export async function refill({ token, inspected, store, edits, pending, codex, r
   const current = parseRunFile(next);
   const recovered = [...pending.recovered, ...current.launched.filter(entry => confirmed.has(entry.title))];
   const record = run.runner && current.state !== "finished" && deps.pass?.grant.version !== 1
-    ? sampleDecision(store, deps, next, agents, world, scope, recovered) : undefined;
+    ? sampleDecision(store, deps, next, codex, world, scope, recovered) : undefined;
   const awaited = awaitedWork(work.holds, work.records, unlanded);
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
     holds, awaited, slots, edits, closed: closedWork(readClosedLaunches(work.repository), unlanded),
