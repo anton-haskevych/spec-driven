@@ -6,6 +6,7 @@ area: [tools, sub-commands]
 domain: [spec-workflow]
 scope: [feature, bugfix]
 related:
+  - fast-spec-operations: Starts after B ships and moves this crew code into the hub. B is built to fit it.
   - overseer-delivery: Reuse readiness decisions, protected replanning and assignment checks.
   - fast-reliable-crews: Extend verified close-out, controller transfer and ordinary scheduling.
   - safe-to-close: Keep publication and cleanup checks correct across branch changes.

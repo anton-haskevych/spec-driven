@@ -17,9 +17,11 @@
 
 ## Implementation guidance
 
+Follow [the hub decision](../ledger/decision-fit-the-hub.md). Keep reading a PR from GitHub in one function that takes a spec and returns what it saw. Phase 4's wait calls it, and later the sync can.
+
 Bind actual membership when a candidate is submitted. Resolve by repository, number, base, branch and head. Support both initial and continued branch names. Require fresh lookup for ambiguity. Protect historical PRs from stale sightings and another PR that happens to point at the same commit.
 
-Project delivery by phase and covered tasks. Keep the old phase credited while its lane is reused. Avoid marking untouched work merged. Handle old records lacking the new fields and preserve unrelated data through read, replacement and archive. Cover the online board writer as well as direct commands. A stale installed writer cannot silently rewrite active release history.
+Project delivery by phase and covered tasks. Keep the old phase credited while its lane is reused. Avoid marking untouched work merged. Handle old records lacking the new fields and preserve unrelated data through read, replacement and archive. Cover the online board writer as well as direct commands. An older version is refused by the spec's layout.
 
 Extend the existing continuation transaction. Verify a merge on the default branch, use exact merged-head evidence for a squash, preserve the old checkout when necessary, and protect outstanding changes and claims. Exercise lost replies at each publication boundary. Recover the same branch on retry. Respect an intentional pause and skip empty continuation.
 
