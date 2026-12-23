@@ -7,11 +7,9 @@ import type { Session } from "./fake-hosts";
 import { folderOf, PROJECT, titleOf } from "./plan";
 import type { Luck } from "./processes";
 
-type Crew = "crew-alpha" | "crew-beta";
-
 // One thing that happens. `which` picks among whatever is there at that moment.
 export type Event =
-  | { what: "tick" | "whole tick" | "wake" | "pause" | "resume" | "hand off" | "take over" | "answer" | "own session"; crew: Crew }
+  | { what: "tick" | "whole tick" | "wake" | "pause" | "resume" | "hand off" | "take over" | "answer" | "own session"; crew: string }
   | { what: "go on"; which: number; luck: Luck }
   | { what: "session"; which: number; does: "claims" | "finishes" | "asks" | "dies" | "leaves edits" | "gives back" }
   | { what: "by hand" | "crash"; which: number }
@@ -19,7 +17,7 @@ export type Event =
   | { what: "restart" | "origin goes" | "origin is back" };
 
 const which = fc.nat(11);
-const crew = fc.constantFrom<Crew>("crew-alpha", "crew-beta");
+const crew = fc.constantFrom("crew-alpha", "crew-beta");
 const of = <const What extends Event["what"]>(...what: What[]) => fc.constantFrom(...what);
 
 export const events: fc.Arbitrary<Event[]> = fc.array(fc.oneof(
@@ -117,7 +115,7 @@ export function act(computer: Computer, session: Session, does: Extract<Event, {
 }
 
 // A person opens a session and takes a phase in it.
-function ownSession(computer: Computer, crew: Crew): void {
+function ownSession(computer: Computer, crew: string): void {
   const { plan, hosts } = computer;
   const free = plan.find((phase) => crew.endsWith(phase.spec) && !phase.done && phase.needs.length === 0);
   if (!free) return;

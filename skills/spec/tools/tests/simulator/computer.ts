@@ -22,12 +22,14 @@ const HERE = "mac", PERSON = "anton";
 export const newRuns = (): CrewRun[] => ["alpha", "beta"].map((spec, at) =>
   ({ id: "crew-" + spec, project: PROJECT, commonDir: "/crm/.git", spec, overseer: `o${at + 1}`, runner: PERSON, state: "running", workers: 4 - at, babysitters: 1, startedAt: at }));
 
+export interface Start { runs: readonly CrewRun[]; workers?: readonly Worker[] }
+
 // One computer with two crews: real rules and actions, everything around them made up. `violations` holds what was seen
 // going wrong at the moment it happened.
-export function computer(crewsOf: (initial: { runs: CrewRun[] }, claims: () => readonly ClaimRow[]) => CrewStore = crewsInMemory) {
+export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimRow[]) => CrewStore = crewsInMemory, start: Start = { runs: newRuns() }) {
   const plan = newPlan();
   let claims: readonly ClaimRow[] = [];
-  const store = crewsOf({ runs: newRuns() }, () => claims);
+  const store = crewsOf(start, () => claims);
   const origin = fakeRemote();
   const jobs = processes();
   const violations: string[] = [];

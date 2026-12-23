@@ -33,9 +33,9 @@ export function wrongNow({ store, plan, hosts, violations }: Computer): string[]
 }
 
 // After a tick that nobody disturbed: a crew that runs, with work it could start and a free slot, has started it.
-export function idle({ store, plan, hosts, runOf }: Computer, crew: string): string[] {
+export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
   const crews = store.read();
-  const run = runOf(crew.slice("crew-".length));
+  const run = crews.runs.find(({ id }) => id === crew)!;
   const placed = live(crews);
   const own = placed.filter((worker) => worker.run === run.id && worker.kind === "execute").length;
   const promised = crews.queue.places.filter(({ demand, offeredUntil }) => demand.crew !== run.id && offeredUntil !== undefined).length;

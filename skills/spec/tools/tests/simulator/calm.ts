@@ -4,21 +4,20 @@ import { act, apply } from "./events";
 import { wrongNow } from "./checks";
 import { names } from "./fake-hosts";
 
-const CREWS = ["crew-alpha", "crew-beta"] as const;
-
 // The trouble is over: everything answers, and both crews have an overseer who ticks. Now everything that got stuck has to
 // come loose without anybody's help.
 export async function calmDown(computer: Computer): Promise<string[]> {
   const { store, jobs, hosts, origin, plan } = computer;
+  const crews = store.read().runs.map(({ id }) => id);
   origin.offline = false;
   for (const { id } of jobs.waiting()) await jobs.finish(id);
   const paused = store.read().runs.filter(({ state }) => state === "paused").map(({ id }) => id);
-  for (const id of CREWS) computer.editRun(id, (run) => takeOver(run, { by: "last-" + id, asked: true, overseer: { kind: "running" } }));
+  for (const id of crews) computer.editRun(id, (run) => takeOver(run, { by: "last-" + id, asked: true, overseer: { kind: "running" } }));
   const started = () => store.read().workers.filter(({ state }) => state !== "withdrawn").length;
-  const before = paused.length === CREWS.length ? started() : undefined;
+  const before = paused.length === crews.length ? started() : undefined;
   const round = async () => {
     computer.pass(130_000);
-    for (const crew of CREWS) await apply(computer, { what: "whole tick", crew });
+    for (const crew of crews) await apply(computer, { what: "whole tick", crew });
   };
   await round();
   await round();
@@ -42,7 +41,7 @@ async function finishEverything(computer: Computer, round: () => Promise<void>):
   for (const phase of plan) Object.assign(phase, { asked: false, edits: 0 });
   // A person who resumed something long ago closes it.
   for (const session of hosts.sessions) if (session.byHand) act(computer, session, "dies");
-  for (const crew of CREWS) computer.editRun(crew, (run) => {
+  for (const { id } of computer.store.read().runs) computer.editRun(id, (run) => {
     const again = pause(run);
     return again.ok ? resumeCrew(again.value, run.overseer ?? "") : again;
   });
