@@ -58,14 +58,19 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/read-workers.ts` | The workers of a project as rows, for whoever only looks | 5 |
 | `crew/rules/entering.ts` | What `claim take` does with the row it finds, and tabs | 5 |
 | `sync/keep-current.ts` | What every waiting session calls. Decides whether a round is due, holds the lease | 6 |
-| `sync/round.ts`, `fetch.ts`, `tips.ts`, `rules.ts` | One round with the remote. `send.ts` joins in phase 8 | 6, 8 |
+| `sync/round.ts`, `fetch.ts`, `tips.ts`, `rules.ts` | One round with the remote. It only reads | 6 |
 | `sync/main-folder.ts` | The folder that has main open | 6 |
 | `record/confirmed.ts`, `git-history.ts`, `event-rules.ts`, `confirm-write.ts` | Board documents in the hub, and one event per commit | 6 |
 | `pr/seen-pulls.ts`, `pull-event-rules.ts` | Open PRs as last seen on GitHub | 6 |
 | `crew/wait-shared.ts` | What the hub says, compared with what the last tick saw | 6 |
 | `workspaces/clone-hub.ts` | How a command tells the hub what it pushed | 6 |
 | `claims/claim-store.ts` | Confirmed claims in the hub | 6 |
-| `claims/settle.ts` | Releasing ended ones | 8 |
+| `claims/release-ended.ts` | Releasing the claims of ended sessions. Not there yet | 8 |
+| `record/unsent.ts` | The changes that wait, and how they stop waiting | 8 |
+| `record/save-change.ts`, `with-unsent.ts` | Plans and saves one change, and what people see with it. No command calls them yet | 8 |
+| `record/next-group.ts` | Which changes can go now, and what a waiting one holds | 8 |
+| `record/sending-turn.ts` | Who sends, decided with the save | 8 |
+| `sync/send.ts`, `sender.ts`, `sender-ports.ts`, `start-sender.ts`, `sender-main.ts` | One push, the loop around it, its Git and plans, who starts it, and the process | 8 |
 | `hooks/hub-news.ts`, `after-step.ts`, `sessions/news-rules.ts` | Telling a session, and what concerns it | 9 |
 | `sync/branches.ts`, `saved-edits.ts`, `sessions/saved-edits-rules.ts` | Work on the remote as it is made | 10 |
 | `commands/finish.ts`, `close/step-rules.ts` | Closing | 11 |
