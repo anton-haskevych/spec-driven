@@ -69,5 +69,20 @@
       },
       "doneIn": "ship-completed-phases-pr-b"
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-22T20:10:00-08:00",
+    "by": "3ebfb200-88e0-41ec-90fb-b147d21b63e2",
+    "note": "**Phase 3 is done. For the phase 3a worker.**\n\n**Ask these** (`plan/delivery-history.ts`, plain functions): `uncoveredTasks(phase)` is what no release carried, `phaseShipped(phase, prDocs)` whether the finished work shipped, `phasesToShip(phases, plan, prDocs)` what the next PR is about. Proof is per task, in `phase.merges`. Why: `ledger/principle-ask-the-phase-not-the-group.md`.\n\n**The reader:** `observePrs(asyncRunner, cwd, numbers)` in `pr/observe.ts` gives `read`, `missing` or `unknown` per number. A `PrReading` becomes a `PrObserved` with `prObservedOfRow`. Checked against GitHub.\n\n**Already in `crew continue`** (`commands/crew/continue.ts`)\n- It proves the old PR on its phases before lanes are reset. If that write fails it stops and says to run it again.\n- `unfinishedGroups(plan, docs)` also counts a lane whose phase was finished after the merge.\n- A shipped phase that can't be proven (a task without a commit) moves to the archive's group `pr<N>`.\n\n**Left for 3a**\n- After a squash `continue` still refuses with \"preserve outstanding work on <lane>\": the lane check compares with main only. My real-Git case merges with a merge commit for that reason. `merges[].head` tells which history shipped.\n- The archive name `pr<N>`, closed PRs and independent groups are unchanged. `isArchivedPr` (`plan/pr-sync.ts`) already keeps sightings away from an archive.\n- close-check says \"isn't merged back\" for a finished lane after a squash and a continuation. `merge-back` clears it.\n\n**Fixtures:** `tests/release-credit.test.ts` has a `Board` for whole release cycles without Git (40 ms). \"two releases merged on github.com\" in `tests/release-contents.git.test.ts` runs the real `crew continue` (6 s).\n\n**Known gap:** a PR opened without `pr open` has no saved membership. A phase finished after its merge reads as merged until its lane goes on.\n\n**For 4a:** `pr open` now accepts a branch whose PR merged, for finished work that PR didn't carry (`pr/actions/next-pr.ts`). It asks `phasesToShip` for title and body, so an interim release should pass its sealed phases there.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "3ebfb200-88e0-41ec-90fb-b147d21b63e2"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
