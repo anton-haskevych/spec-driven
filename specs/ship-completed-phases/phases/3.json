@@ -29,7 +29,7 @@
     },
     {
       "id": "3.4",
-      "text": "Extend continuation to verify merge and squash evidence, preserve work beyond the shipped head and recover missing or surviving old trees. Reconcile repeated and lost replies using the same branch transaction.",
+      "text": "Extend continuation to verify merge and squash evidence, preserve work beyond the shipped head and recover missing or surviving old trees. A lane left out of the release, or an independent group at work, never stops it. Reconcile repeated and lost replies using the same branch transaction.",
       "done": false
     },
     {

@@ -1,6 +1,6 @@
 {
   "name": "ship-completed-phases",
-  "planVersion": 22,
+  "planVersion": 23,
   "phases": [
     "1",
     "2",
