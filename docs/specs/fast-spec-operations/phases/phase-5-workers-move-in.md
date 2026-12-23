@@ -5,42 +5,34 @@
 **Outcome:** crews stop getting stuck on old notes, locks and half-finished launches, and specs no longer block each other's launches. Highest risk of the spec: restart all sessions after this release.
 
 **Files to touch** (under `skills/spec/tools/` unless noted):
-- `crew/crew-store.ts`, `crew/run-notes.ts`, `crew/move/`, `crew/rules/entering.ts`, `crew/actions/tick.ts`, `crew/worker-ports.ts` (built, no caller yet), `crew/read-workers.ts`
+- `crew/crew-store.ts`, `crew/run-notes.ts`, `crew/move/`, `crew/rules/entering.ts`, `crew/actions/tick.ts`, `crew/worker-ports.ts`, `crew/read-workers.ts`
 - `crew/*`, `commands/crew/*`, `commands/{claim,launch,trees,context}.ts`, `context/worker-startup.ts`, `trees/prune-guard.ts`, `plan/revision/assignments.ts`, `runtime/codex/{ordinary-crew,ordinary-work}.ts`
 - `skills/spec/oversee-crew.md`, `crew-brief.md`
 
 ## Implementation guidance
 
-Done: the stores with the simulator's steps on them (5.1), the version gate (5.9), and without a caller yet the move, the rule for entering a phase, the tick, all ports, and the first new command. `research/phase-5/` has the map of every reader and writer, which of crew's 84 files go or stay, and what the council decided.
+Done: every command works on the rows, on both hosts, and the first one that changes something moves the old files. `research/phase-5/` has the plans, what each test protects and the council's decisions.
 
-**Order from here** (council of December 23, `research/phase-5/2026-12-23-5.2-council-plan.md`). The new commands are built beside the old ones, on rows only, and one small commit switches all entrances. The branch works after every commit, and nothing is released before the last step.
+**Left, in this order.** Nothing is released before the last step.
 
-1. **Shared tick and ports: done, without a caller.** `crew/actions/tick.ts` is the tick, and the simulator plays that one. `crew/worker-ports.ts` asks hosts, folders and the board about a worker, `crew/launch-ports.ts` places and briefs one (through `crew/prepare-worker.ts`, which today's launch uses as well), `crew/move/move-ports.ts` does it for the move. `toldTo` and `objection` of the launch ports come from the command: what the overseer wrote, and `startCheck` asked again. An edit in progress stays with the caller, not in the row.
-2. **Values first: done.** `selectWork`, `completionProblem`, `decisionScope`, `boardScope`, the plan inspection, `deliveryNotices` and reviews take values. `commands/crew/start-check.ts` is the check before a start, `targeted-launch.ts` only reads the old files for it. What the old side adds from its text is `decidedIn`, `inspectionIn` and `sentForIn`. On rows the same facts are `closedWork(...)` alone, `{ reader: overseer, note: run_notes.plan }` and `launch.review`.
-3. **New entrances,** each with the tests of the command it replaces moved over in the same commit.
-   - Done: `commands/crew/start-crew.ts` (start, takeover, pause, resume, hand off) on `crew/project-crews.ts`, which opens the hub for one command. `crew/at-work.ts` says who is at work, for the tick, the launch and the preview.
-   - Done: `commands/crew/tick-crew.ts` (the tick with finish, release and report, `crewPass` for the coordinator's own pass), `launch-worker.ts` and `message-worker.ts`. They share `crew-board.ts` (what the board says to one crew), `crew-workers.ts` (all ports, ready to use), `asking-crew.ts` (a crew's rows as the picker wants them) and `second-look.ts`. `crew/settle-ended.ts` gives back claims and Claude's idle sessions, `crew/ended-work.ts` writes the line about an end, `crew/rules/heard.ts` decides what the overseer has heard.
-   - Done: `claim take`, release and tabs. `commands/claim.ts` and `commands/launch.ts` are the final commands already. They talk to a port (`claims/phase-places.ts`), answered by `placesInFiles`/`tabsInFiles` today and by `placesInHub`/`tabsInHub` (`commands/crew/phase-places.ts`) after the switch. So the switch only changes `systemClaimDeps` and `systemLaunchDeps`, and deletes `commands/claim-files.ts` and `passOn` with it (`--continue` needs nothing, the last worker of a phase says it).
-   - Done: the wait. `commands/crew/wait-crew.ts` compares the crew with its last look (`crew/watch-crew.ts`, `crew/last-look.ts`), which the tick saves as `run_notes.seen`. While somebody holds the lease `COORDINATOR` (`crew/coordinator-turn.ts`) it ends only for `news` in `run_notes.told` or a change of overseer.
-   - Done: the coordinator. `crew/coordinate-crews.ts` is its loop, `commands/crew/background-ticks.ts` starts it (`startCoordinator`), gives it its ports and runs one tick of a crew in a process of its own (`tickOnce`). `coordinator-main.ts` has the two new modes `--coordinate` and `--tick` beside the old ones. A run knows its overseer's Claude folder (`home`).
-   - Done: what the overseer calls beside that, each in its own file under `commands/crew/`: `show-crew.ts` (`crew overseer`), `check-worker.ts`, `direct-crew.ts`, `ship-crew.ts` (release and continue), `preview-crew.ts` (for `ready --order` and a proposed plan), `crew-questions.ts` (`crew ask`, `crew answer`: new commands, because the overseer edits the run file by hand today).
-   - Done: how a crew's Claude worker enters. `commands/crew/arriving-worker.ts` runs a changing command with the crews at hand (`dispatchWithCrews`): it gives a session that was given up its place back, finds the row this worker was sent for, enters it and hands on the `Assignment`. `ownershipCheck` takes rows.
-   - Done: `commands/crew/open-crews.ts` (`withCrews`) opens the hub for one command and moves the clone first when that is still to do. `ProjectCrews.heldUp` says why nobody new may start, and the tick, the launch, tabs and `claim take` listen to it. `commands/crew/crew-commands.ts` is the new `crew` command.
-   - Next: the Codex entry, then the readers. Both are described in `research/phase-5/2026-12-23-5.2-switch-map.md`.
-4. **The switch.** The same map says what each entrance does then, which part of each old file stays and which files go, so nobody has to read them again. The Codex entry can't stand beside the old one in use, so it is written with the switch. One test goes through the real entrances with a hub, a fake host and no Git: old files, move, tick, `claim take`, end, next phase starts. A second one lets the launcher die after sending.
-5. **Delete** in green commits what `technical.md` §9 lists, the `knip.jsonc` entries of phase 4 and 5, `SlotQueue.tail`, and `binding` in `dispatchLegacy`. What is left of the old tests then protects file formats only.
+1. **Delete the replaced code (5.6),** in green commits.
+   - `bun run unused` is red on purpose. It lists what lost its last caller in the files that keep a part. The two `ignore` lines at the end of its list in `knip.jsonc` are the whole files that go. `research/phase-5/2026-12-23-5.2-switch-map.md` says what stays of each file. `commands/crew/targeted-launch.ts` goes whole as well, `ObserveBoard` and the tick's types are in `tick-world.ts`.
+   - Read the tests before they go. `crew-targeted`, `crew-edit-wait`, `crew-tick-scope`, `crew-readiness`, `crew-completion`, `crew-ordinary-holds`, `plan-inspection`, `release-schedule` and `crew-recovery` reach live rules (`selectWork`, `startCheck`, delivery) through the old tick. Give those cases the rows (`crewInHub` with `extra`) or the rule itself. `crew-ordinary-git` with its helpers, and whatever only counts reservations, receipts or grants, goes without a replacement.
+   - Then `crew/old-workers.ts`, `SlotQueue.tail`, `binding` in `dispatchLegacy`, and `CrewDeps` without `pass`, `afterSelection` and `machine`. `selectWork` still asks `deps.machine?.automatic` for the look at the folder's lock and for the next choices.
+2. **5.5** has its parts tested (`crew overseer`, waking an ended worker), not the whole story: all sessions closed, one look, one resume.
+3. **5.7** `oversee-crew.md`, `crew-brief.md`, and the `crew` part of `SKILL.md` and `native-entry.md`: no `Controller:` line, no `--controller`, no run file. `handoff.md` can drop `--continue`, which `claim release` accepts and ignores. Then "Where state lives" in `AGENTS.md`.
+4. `verify`, and the real commands once with a fake Claude (`ledger/gotcha-run-the-real-commands-once-with-a-fake-claude.md`).
 
-**Rules for the switch.**
+**Rules the commands follow.**
 
 - A crew's worker keeps its row when it releases its claim, and `close` ends it. Only a person's session gives its place back.
 - A tab keeps its place for ten minutes also when no terminal could be opened, because the user opens it by hand then.
 - `ownershipCheck` refuses every write of a session whose row ended. A worker resumed by hand would hear that before `enter` can give it its place back (5.11), so `dispatchWithCrews` looks at the host first.
-- `workersOf` returns the workers of one project. After the switch it filters by project, because the hub holds the whole computer.
 - Whoever releases the claim of an ended session takes `holdForRelease` (`crew/crew-store.ts`) first and gives it back after. A session that releases its own claim needs none.
 - An overseer is known by its session. `--controller` is accepted and ignored, because a resumed overseer may have the old text in its conversation.
 - A tick has no lock. "Has a worker already" is quiet.
 - A crew's own tick reports what became of its workers, also when another crew's tick closed them: the rows that left since its overseer last looked (`run_notes.told`).
-- `crew start` needs no observation first. `--replace <overseer>` is the user's word, an overseer that ended is replaced without it, an idle one is not. `--from` is ignored and no `Controller:` line is printed, so `oversee-crew.md` changes with the switch.
+- `crew start` needs no observation first. `--replace <overseer>` is the user's word, an overseer that ended is replaced without it, an idle one is not. `--from` is ignored and no `Controller:` line is printed.
 
 The coordinator keeps its job but holds its turn in the hub. Any version may take over, and every command works without it. A running crew with an overseer has automatic starts, there is no flag for it.
 
