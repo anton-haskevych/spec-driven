@@ -113,7 +113,7 @@ async function claimInputs(checkout: Checkout, deps: Readers, { action, spec }: 
     return { ok: true, value: { baseStates, layout, activity: joinedActivity([joined], trees, () => prs.value, branch) } };
   }
   const held = new Set(previous.map(c => c.workspace));
-  const scan = await scanListedWorkspaces(git, deps.asyncRunner, tip.value, held, trees);
+  const scan = await scanListedWorkspaces(deps.asyncRunner, tip.value, held, trees);
   if (!scan.ok) return scan;
   const views = workspaceStates(scan.value.scans, name => name === spec);
   const ownState = views.find(view => view.path === currentPath)?.states.get(spec);

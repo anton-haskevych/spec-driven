@@ -3,6 +3,7 @@ import { alignColumns } from "../core/columns";
 import { INVALID_OWNER } from "../core/people";
 import { ago, agoInSeconds, clock, lane, monthDay, prCell, rowName, sessionCell, stamp, workspaceCell, workspaceName } from "./cells";
 import type { AttentionRow, Board, FlightRow, ReadyRow } from "./model";
+import { mainBehindText } from "./main-behind";
 import { focusSection } from "./render-focus";
 import { personSection } from "./render-person";
 
@@ -123,6 +124,8 @@ export function attentionCells(row: AttentionRow, now: Date, readOnly = false): 
     case "main-ahead":
       if (readOnly) return [`${row.branch} has ${counted(row.commits, "commit")} not on origin`, `since ${ago(new Date(row.since), now)} ago${row.conflict ? " · conflicts with origin" : ""}`];
       return [`${row.branch} has ${counted(row.commits, "commit")} not on origin`, `since ${ago(new Date(row.since), now)} ago → ${row.conflict ? "origin changed the same lines: spec.ts resolve-docs" : "push them: spec.ts push"}, in the ${row.branch} checkout`];
+    case "main-behind":
+      return [mainBehindText(row)];
     case "prune":
       if (readOnly) return [`${row.trees} merged ${row.trees === 1 ? "tree" : "trees"}`];
       return [`prune ${row.trees} merged ${row.trees === 1 ? "tree" : "trees"}`, "handoffs clean up completed groups within their own spec"];
@@ -162,10 +165,11 @@ function footer(board: Board): string {
   ].join("\n");
 }
 
-function sourceWarnings({ footer: { prs, prsNote, sessions } }: Board): string[] {
+function sourceWarnings({ generatedAt, footer: { prs, prsNote, sessions, foldersCheckedAt } }: Board): string[] {
   return [
     ...(prs ? [`PRs unavailable: ${prs}`] : []),
     ...(prsNote ? [`PRs ${prsNote}`] : []),
     ...(sessions ? [`sessions unavailable: ${sessions}`] : []),
+    ...(foldersCheckedAt ? [`edits by hand checked up to ${ago(new Date(foldersCheckedAt), new Date(generatedAt))} ago`] : []),
   ];
 }

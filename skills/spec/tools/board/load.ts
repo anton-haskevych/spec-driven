@@ -16,8 +16,9 @@ import type { StoredRuntimeClaimDeps } from "../claims/read-stored-runtime";
 import { remoteClaims } from "../claims/remote";
 import { loadRuntimeBoardClaimInputs, type RuntimeBoardClaimInputs } from "./runtime-claim-inputs";
 import { hostname } from "node:os";
-import { withLocalWork } from "./local-work";
+import { lookAtFolders, type FolderLook, type SeenSession } from "./folder-look";
 import { mainAhead } from "./main-ahead";
+import { mainBehind } from "./main-behind";
 import { readSessions, registeredSources, SESSION_KEPT_DAYS } from "../sessions/list";
 import type { SessionDoc } from "../sessions/session-doc";
 import type { PlanSource } from "../plan/read-plans";
@@ -25,7 +26,6 @@ import { recordViewOf, type ReadFrom } from "../record/read";
 import { loadLiveSessions, type LiveSession } from "../sessions/live";
 import { psProcStarts } from "../sessions/proc-starts";
 import { readShared, type Shared, type SharedPulls } from "../sync/shared";
-import { scanListedWorkspaces, type WorkspaceScanResult } from "../workspaces/scan";
 import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
 import { loadWorkspaceViews } from "../workspaces/views";
 import type { BoardInputs, WorkspaceView } from "./inputs";
@@ -62,7 +62,7 @@ interface BoardBase {
 }
 
 const LOCAL_LIVENESS: Result<LiveSession[]> = { ok: false, reason: "--local skips sessions" };
-const NO_SCAN: WorkspaceScanResult = { scans: [], counts: { merged: 0, unknownBase: 0, unreadable: 0 } };
+const NO_FOLDERS: FolderLook = { scans: [], sessionDocs: [], counts: { merged: 0, unknownBase: 0, unreadable: 0 } };
 
 // Board.me: the configured git name, absent when git has none.
 export function boardMe(projectDir: string, runner: Runner): string | undefined {
@@ -81,7 +81,7 @@ export async function loadRuntimeBoardInputs(
   const start = await loadBoardBase(projectDir, request, runners, now);
   if (!start.ok) return start;
   if (!request.from) runners = localGitReaders(runners);
-  const { git, mainline, shared } = start.value;
+  const { mainline, shared } = start.value;
   const { record } = mainline.plans;
   if (record.kind === "newer") return { ok: false, reason: `unsupported board layout ${record.layout}` };
   if (record.kind === "none" && record.problem) return { ok: false, reason: record.problem };
@@ -96,10 +96,12 @@ export async function loadRuntimeBoardInputs(
     now: () => now.toISOString(),
   });
   if (!observed.ok) return observed;
-  const { worktrees, claimedWorktreePaths } = observed.value;
-  const scan = await scanListedWorkspaces(git, runners.asyncRunner, mainline.base.sha, claimedWorktreePaths, worktrees);
-  if (!scan.ok) return scan;
-  const project = await projectInputs(start.value, scan.value, worktrees, runners.runner);
+  const { worktrees, claimedWorktreePaths, snapshot } = observed.value;
+  const seen = !snapshot.coverage.length || snapshot.coverage.some(({ state }) => state === "unavailable") ? undefined
+    : snapshot.sessions.map(({ cwd, status, changedAt }) => ({ cwd, busy: status === "busy", at: Date.parse(changedAt) }));
+  const folders = await foldersOf(start.value, worktrees, claimedWorktreePaths, seen, runners.asyncRunner);
+  if (!folders.ok) return folders;
+  const project = await projectInputs(start.value, folders.value, worktrees);
   if (local) {
     const states = [project, ...project.workspaces].flatMap(view => [...view.states.values()]);
     const problem = planProblem(project.plans, states.map(state => state.spec));
@@ -134,8 +136,8 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   const start = await loadBoardBase(projectDir, request, runners, now);
   if (!start.ok) return start;
   const sessions = request.local ? "local" : loadLiveSessions(runners.claudeHome, psProcStarts(runners.runner));
-  const { runner, asyncRunner } = localGitReaders(runners);
-  const { git, shared, mainline: { base, states } } = start.value;
+  const { asyncRunner } = localGitReaders(runners);
+  const { git, shared, mainline: { states } } = start.value;
   const trees = loadWorkspaces(git);
   const ownFiles = heldClaims(git, sessions === "local" ? LOCAL_LIVENESS : sessions, states, trees);
   const listed = shared && (shared.claims.ok ? remoteClaims(shared.claims.value) : shared.claims);
@@ -144,9 +146,10 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   const claimSample = { local: ownFiles.map(row => row.claim), ...(listed?.ok && { remote: listed.value }) };
   const local = withoutTakenOver(ownFiles, remote.value);
   const forceLive = new Set(local.map((held) => held.claim.workspace));
-  const scanned = trees.ok ? await scanListedWorkspaces(git, asyncRunner, base.sha, forceLive, trees.value) : trees;
-  if (trees.ok && !scanned.ok) return scanned;
-  const project = await projectInputs(start.value, scanned.ok ? scanned.value : NO_SCAN, trees.ok ? trees.value : undefined, runner);
+  const seen = sessions === "local" || !sessions.ok ? undefined : sessions.value.map(({ cwd, status, updatedAt }) => ({ cwd, busy: status === "busy", at: updatedAt.getTime() }));
+  const folders = trees.ok ? await foldersOf(start.value, trees.value, forceLive, seen, asyncRunner) : { ok: true as const, value: NO_FOLDERS };
+  if (!folders.ok) return folders;
+  const project = await projectInputs(start.value, folders.value, trees.ok ? trees.value : undefined);
   return { ok: true, value: {
     ...project,
     sessions,
@@ -155,7 +158,12 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   } };
 }
 
-async function projectInputs({ projectDir, git, mainline, lists: asked, now }: BoardBase, { scans, counts }: WorkspaceScanResult, trees: readonly Workspace[] | undefined, runner: Runner): Promise<ProjectInputs> {
+function foldersOf({ projectDir, git, now, mainline: { base, plans }, shared }: BoardBase, trees: readonly Workspace[], forceLive: ReadonlySet<string>, sessions: readonly SeenSession[] | undefined, asyncRunner: AsyncRunner): Promise<Result<FolderLook>> {
+  return lookAtFolders({ git, asyncRunner, now, trees, forceLive, sessions, baseSha: base.sha, own: checkoutRoot(git, projectDir), thisHost: hostname(),
+    docs: recentSessionDocs(plans, now), tips: shared?.tips ?? [], remembers: shared !== undefined });
+}
+
+async function projectInputs({ projectDir, git, mainline, shared, lists: asked, now }: BoardBase, { scans, counts, sessionDocs, oldestCheck }: FolderLook, trees: readonly Workspace[] | undefined): Promise<ProjectInputs> {
   const { base, commonDir, nodes, states, stages, backlog, settings, duplicates, plans } = mainline;
   const ahead = mainAhead(git, base);
   const workspaces = loadWorkspaceViews(scans, nodes, plans.isJoined);
@@ -163,7 +171,7 @@ async function projectInputs({ projectDir, git, mainline, lists: asked, now }: B
   const lists = await asked;
   const prs = lists ? prRows(lists, settings.checks.external) : "local";
   const { docs: prDocs, merged } = unrecordedPrs({ states, nodes, plans, rows: prs !== "local" && prs.ok ? prs.value : [], defaultBranch: base.branch }, gitAncestry(git), gitMergeEvidence(git, base.branch, true));
-  const thisHost = hostname();
+  const behind = mainBehind(git, shared?.mainFolder, trees ?? [], base.branch);
   return {
     repo: repoName(commonDir),
     currentPath: checkoutRoot(git, projectDir),
@@ -175,9 +183,9 @@ async function projectInputs({ projectDir, git, mainline, lists: asked, now }: B
     backlogCount: backlog.length,
     prs, prDocs, owedMerges: prs === "local" ? [] : merged, ...(lists?.note !== undefined && { prsNote: lists.note }),
     prLinks: prLinks(states, workspaces, (spec) => (prDocs.get(spec) ?? plans.prs(spec))?.filter((doc) => !isArchivedPr(doc))),
-    sessionDocs: withLocalWork(recentSessionDocs(plans, now), thisHost, paths ?? [], runner),
-    thisHost,
-    ...(ahead ? { mainAhead: ahead } : {}),
+    sessionDocs: trees ? sessionDocs : recentSessionDocs(plans, now),
+    thisHost: hostname(),
+    ...(ahead ? { mainAhead: ahead } : {}), ...(behind && { mainBehind: behind }), ...(oldestCheck !== undefined && { oldestCheck }),
   };
 }
 

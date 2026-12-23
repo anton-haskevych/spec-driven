@@ -3,7 +3,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "board-command.git.test.ts": "base refresh, worktree identity and owner metadata from real Git",
   "board-inputs.git.test.ts": "loadBoardInputs: claims from origin's refs and a scan of a claimed worktree",
   "board-joined-golden.git.test.ts": "joined and file plans read together with live worktree and claim evidence",
-  "board-local-work.git.test.ts": "withLocalWork: counts this machine's trees as they are now in git",
   "card-command.git.test.ts": "independent numbering, published settings and real cross-host source replay",
   "card-load-command.git.test.ts": "a bulk import and number reassignment land as one published record commit",
   "claim-command.git.test.ts": "branch and claim refs, takeover rollback and cross-worktree ownership",
@@ -81,7 +80,6 @@ export const REAL_GIT_CAP = 75;
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "board-inputs.git.test.ts": "one repo per file in phase 9",
-  "board-local-work.git.test.ts": "one repo per file in phase 9",
   "claim-command.git.test.ts": "branch and claim refs, takeover rollback and cross-worktree ownership",
   "claims-store.git.test.ts": "one repo per file in phase 9",
   "codex-packaged-entry.git.test.ts": "one repo per file in phase 9",

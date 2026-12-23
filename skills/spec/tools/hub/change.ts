@@ -13,6 +13,18 @@ export interface Unsent {
   actor: string;
 }
 
+export interface FolderRow {
+  path: string;
+  head: string;
+  main: string;
+  mergeBase: string;
+  committed: string;
+  edited: string | null;
+  editedSpecs: string | null;
+  checkedAt: number | null;
+  busy: number;
+}
+
 // A refusal undoes everything the edit did. "bookkeeping" says openly that nobody needs to hear about this one.
 export type Edit<T> = { ok: true; value: T; events: readonly NewEvent[] | "bookkeeping"; unsent?: readonly Unsent[] } | { ok: false; reason: string };
 
@@ -105,6 +117,19 @@ export const bookkeeping = {
   forgetMainFolder(hub: Hub, commonDir: string): Result<void> {
     return write(hub, (db) => {
       db.run("DELETE FROM main_folders WHERE common_dir = ?", [commonDir]);
+      return { ok: true, value: undefined };
+    });
+  },
+  // All folders of a clone. Of two looks at the same time the later one counts.
+  rememberFolders(hub: Hub, commonDir: string, rows: readonly FolderRow[]): Result<void> {
+    return write(hub, (db) => {
+      db.run("DELETE FROM folders WHERE common_dir = ? AND path NOT IN (SELECT value FROM json_each(?))", [commonDir, JSON.stringify(rows.map(({ path }) => path))]);
+      for (const { path, head, main, mergeBase, committed, edited, editedSpecs, checkedAt, busy } of rows) db.run(`INSERT INTO folders
+        (path, common_dir, head, main, merge_base, committed, edited, edited_specs, checked_at, busy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (path) DO UPDATE SET common_dir = excluded.common_dir, head = excluded.head, main = excluded.main, merge_base = excluded.merge_base,
+          committed = excluded.committed, edited = excluded.edited, edited_specs = excluded.edited_specs, checked_at = excluded.checked_at, busy = excluded.busy
+        WHERE coalesce(excluded.checked_at, 0) >= coalesce(checked_at, 0) OR head <> excluded.head`,
+      [path, commonDir, head, main, mergeBase, committed, edited, editedSpecs, checkedAt, busy]);
       return { ok: true, value: undefined };
     });
   },

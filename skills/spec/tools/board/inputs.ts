@@ -10,6 +10,7 @@ import type { SpecNode } from "../graph/nodes";
 import type { PlanSource } from "../plan/read-plans";
 import type { PhaseActivity } from "./activity";
 import type { MainAhead } from "./main-ahead";
+import type { MainBehind } from "./main-behind";
 
 export type { HeldClaim };
 
@@ -73,5 +74,9 @@ export interface BoardInputs {
   thisHost: string;
   // Commits on the local default branch that origin's lacks; absent when there are none.
   mainAhead?: MainAhead;
+  // Edits that keep the main folder from following main.
+  mainBehind?: MainBehind;
+  // When the files of the folder that waits longest were read.
+  oldestCheck?: number;
   ownSessionId?: string;
 }

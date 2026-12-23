@@ -83,6 +83,7 @@ export function buildBoard(inputs: BoardView, now: Date, me?: string): Board {
       backlog: inputs.backlogCount,
       duplicates,
       ...unavailable(inputs),
+      ...(inputs.oldestCheck !== undefined && now.getTime() - inputs.oldestCheck >= 60_000 && { foldersCheckedAt: new Date(inputs.oldestCheck).toISOString() }),
       ...(focus.otherSessions.length > 0 ? { otherSessions: focus.otherSessions } : {}),
     },
   };

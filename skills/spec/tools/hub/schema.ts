@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 4;
+export const SCHEMA = 5;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 1;
 
@@ -10,11 +10,11 @@ interface Table {
   // Limits across rows, by name.
   indexes?: Record<string, string>;
   // Where the rows come from after the file was damaged.
-  comesBackFrom: "a new hub" | "the remote" | "the sessions" | "the damaged file";
+  comesBackFrom: "a new hub" | "the remote" | "the sessions" | "the folders" | "the damaged file";
 }
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent"
-  | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders"
+  | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders"
   | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
@@ -59,6 +59,13 @@ const TABLES: Record<TableName, Table> = {
   branches: { comesBackFrom: "the remote", columns: "project TEXT, name TEXT, tip TEXT NOT NULL, PRIMARY KEY (project, name)" },
   // What keeps a clone's main folder behind, and for which commits that was worked out.
   main_folders: { comesBackFrom: "the remote", columns: "common_dir TEXT PRIMARY KEY, judged TEXT NOT NULL, in_the_way TEXT NOT NULL, behind INTEGER NOT NULL" },
+  // What each folder of a clone holds beside main, saved by workspaces/folder-store.ts. Lists are JSON. Without `checked_at`
+  // nobody read its files.
+  folders: {
+    comesBackFrom: "the folders",
+    columns: `path TEXT PRIMARY KEY, common_dir TEXT NOT NULL, head TEXT NOT NULL, main TEXT NOT NULL, merge_base TEXT NOT NULL, committed TEXT NOT NULL,
+      edited TEXT, edited_specs TEXT, checked_at INTEGER, busy INTEGER NOT NULL`,
+  },
   // One column per field of CrewRun and Worker (crew/rules/crews.ts), saved by crew/crew-store.ts.
   runs: {
     comesBackFrom: "the damaged file",

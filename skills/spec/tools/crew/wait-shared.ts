@@ -13,8 +13,9 @@ import { reviewOf } from "./wait-pr";
 import type { WatchScope } from "./wait-scope";
 import { changeReason, type Facts } from "./wait-state";
 
-// What the last tick saw of the things people share, and when it had read them.
+// What the last tick saw of the things people share.
 export interface Sampled {
+  // When it had decided. A PR that was settled before that is read once more.
   at: number;
   board: Facts;
   claims: Facts;
@@ -30,8 +31,7 @@ export interface SharedWatch {
 
 const ROUND_EVERY_MS = 15_000;
 
-// The remote as the hub has it, compared with what the last tick saw. Each part counts only once it was read after that
-// tick: an older copy differs because the tick knew more.
+// The remote as the hub has it, compared with what the last tick saw there. A part that nobody has read yet is no change.
 export function sharedWatch(opened: Result<Upkeep>, scope: WatchScope, sampled: Sampled, isOurs: (session: string) => boolean = () => false): SharedWatch {
   if (!opened.ok) return { stamp: () => "", change: () => undefined, async sync() { if (opened.reason !== NO_ORIGIN) throw Error(opened.reason); return undefined; } };
   const upkeep = opened.value;
@@ -62,7 +62,7 @@ export function sharedWatch(opened: Result<Upkeep>, scope: WatchScope, sampled: 
     if (!pulls.ok) throw Error(pulls.reason);
     const changed = [...sampled.reviews].find(([number, version]) => {
       const seen = pulls.value.get(Number(number));
-      return seen && seen !== "unread" && seen.seenAt > sampled.at && reviewOf(seen.pull) !== version;
+      return seen && seen !== "unread" && reviewOf(seen.pull) !== version;
     });
     return changed && `PR #${changed[0]} review changed`;
   }
@@ -70,8 +70,8 @@ export function sharedWatch(opened: Result<Upkeep>, scope: WatchScope, sampled: 
   function compare(): string | undefined {
     const seen = upkeep.freshness();
     if (!seen.ok) throw Error(seen.reason);
-    return (seen.value.claims > sampled.at ? changeReason(sampled.claims, claims()) : undefined)
-      ?? (seen.value.record > sampled.at ? changeReason(sampled.board, board()) : undefined)
+    return (seen.value.claims ? changeReason(sampled.claims, claims()) : undefined)
+      ?? (seen.value.record ? changeReason(sampled.board, board()) : undefined)
       ?? reviewed();
   }
 
@@ -83,7 +83,7 @@ export function sharedWatch(opened: Result<Upkeep>, scope: WatchScope, sampled: 
       try { return compare(); } catch { return undefined; }
     },
     async sync(): Promise<string | undefined> {
-      await upkeep.current({ every: ROUND_EVERY_MS, after: sampled.at });
+      await upkeep.current({ every: ROUND_EVERY_MS });
       const found = compare();
       if (found) return found;
       const seen = upkeep.freshness();

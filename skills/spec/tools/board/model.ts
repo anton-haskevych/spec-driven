@@ -119,6 +119,8 @@ export type AttentionRow =
   // The local default branch holds commits origin's doesn't: spec docs committed and never published.
   // `conflict`: origin moved and changed the same lines, so a push's sync refuses; resolve-docs lands it.
   | { kind: "main-ahead"; branch: string; commits: number; since: string; conflict?: boolean }
+  // The main folder didn't follow main, because it would have changed these edited files.
+  | { kind: "main-behind"; branch: string; commits: number; paths: string[] }
   // Merged worktrees by ancestry; `trees prune` also finds squash-merged ones by their PR's head.
   | { kind: "prune"; trees: number }
   // A card every covering phase of has merged (close it with evidence), or a done card with one still open.
@@ -246,6 +248,8 @@ export interface Board {
     // From when the PRs are, once GitHub stopped answering.
     prsNote?: string;
     sessions?: string;
+    // When the files of the folder that waits longest were read. Absent while that is under a minute ago.
+    foldersCheckedAt?: string;
     observation?: string[];
     // This repo's sessions on no focus row; only when the FOCUS lane has rows.
     otherSessions?: FocusSession[];
