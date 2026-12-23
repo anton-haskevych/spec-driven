@@ -5,7 +5,8 @@
   "file": "phases/phase-6-one-sync-per-project.md",
   "needs": [
     "3",
-    "2"
+    "2",
+    "2a"
   ],
   "pr": "D",
   "code": true,
