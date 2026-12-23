@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { prClaimId } from "../claims/pr-claim";
+import { pushClaim } from "../claims/remote";
 import { claimCommand, type ClaimDeps } from "../commands/claim";
 import { continueCrew } from "../commands/crew/continue";
 import { launchCommand } from "../commands/launch";
@@ -11,6 +12,7 @@ import { prMerge } from "../commands/pr/merge";
 import { publishDocsReport } from "../commands/publish-docs";
 import { pushReport } from "../commands/push";
 import { recordCommand, systemRecordDeps } from "../commands/record";
+import { gitAt } from "../core/git";
 import type { RunOptions, Runner } from "../core/run";
 import { readReservations } from "../crew/machine-participants";
 import { controllerToken, newRunFile } from "../crew/run-state";
@@ -123,6 +125,11 @@ describe("a release holds its spec (real git)", () => {
     expect(await take(lane, "first", "1", SESSION)).toStartWith("claim refused:");
     expect(originClaim("first", "1")).toBe("");
     expect(readReservations(join(realpathSync(repo.dir), ".git"))).toEqual([]);
+
+    // An older version with a stale board copy claims without asking. Whoever reads the claims sees it.
+    const older = { spec: "first", phase: "2", sessionId: "older", workspace: second.dir, claimedAt: NOW.toISOString() };
+    pushClaim(gitAt(second.dir, isolatedRunner), { claim: older, holder: { user: "spec-tests", host: "desktop" } }, { kind: "absent" });
+    expect(work.check()).toMatchObject({ kind: "blocked", by: [{ phase: "2", reason: expect.stringContaining("older") }] });
   }, LONG);
 
   test("a lost answer keeps the claim where the other side can find it, and the next try settles it", async () => {
