@@ -148,7 +148,21 @@
     {
       "id": "8.8",
       "text": "The simulator covers two people, grouped sending and lost replies",
-      "done": false
+      "done": true,
+      "evidence": "606071f53b9f5549579f023a9def9cc9407c54ba on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-23T22:27:58.348Z",
+      "doneBy": "18008a24-493c-45cb-8153-f83e562e4f47",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "18008a24-493c-45cb-8153-f83e562e4f47"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "8.9",
