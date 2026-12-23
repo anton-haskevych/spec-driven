@@ -104,7 +104,7 @@ test("refuses a spec that exists only on a branch", async () => {
 test("a phase ticked only in the checkout cannot be marked deployed on main", async () => {
   const checkout = published();
   const local = tree.write(dir + "/progress.md", "- [x] Phase 2 — P2 → phases/phase-2.md\n");
-  expect(await phaseCommand(tree.root, ["deployed", SPEC, "2", "--land"], undefined, phaseDeps(checkout)))
+  expect(await phaseCommand(tree.root, ["deployed", SPEC, "2", "--land"], phaseDeps(checkout)))
     .toBe("phase deployed: Phase 2 is not ticked; only a finished phase can be deployed");
   expect(readFileSync(local, "utf8")).toStartWith("- [x] Phase 2");
 });
@@ -115,7 +115,7 @@ test("me with no configured git name writes nothing", async () => {
 });
 
 test("phase deployed with a missing phase keeps its usage", async () => {
-  expect(await phaseCommand(tree.root, ["deployed", "billing"], undefined, phaseDeps())).toBe("usage: phase deployed <spec> <phase> [--date YYYY-MM-DD] [--land]");
+  expect(await phaseCommand(tree.root, ["deployed", "billing"], phaseDeps())).toBe("usage: phase deployed <spec> <phase> [--date YYYY-MM-DD] [--land]");
 });
 
 test("branch docs stay on the feature PR even if main uses another policy", () => {

@@ -9,7 +9,7 @@ import type { FlightRow } from "./model";
 import { flightTargets } from "./flight-targets";
 import { resolvedPhaseKeys, rowKey, splitKey } from "./phase-keys";
 
-export { specNode, isOnBoard } from "./flight-targets";
+export { isOnBoard } from "./flight-targets";
 
 export interface WorkspaceReady {
   workspace: string;

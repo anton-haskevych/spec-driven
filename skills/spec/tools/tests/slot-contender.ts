@@ -1,4 +1,4 @@
-import { withCrewHost } from "../runtime/crew-host";
+import { withSessionHost } from "../runtime/crew-host";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { nativeCrew } from "../runtime/codex/native-crew";
 import { join } from "node:path";
@@ -32,7 +32,7 @@ const contend = async () => {
   } else if (!result.reason.includes("capacity reached")) throw Error(result.reason);
 };
 if (folder === "first") await contend();
-else await withCrewHost(nativeCrew({
+else await withSessionHost(nativeCrew({
   own: { source: LOCAL_CODEX, id: "controller" }, cwd: root, root, revision: "sha256:" + "c".repeat(64),
   rpc: { close() {}, async request(method) { throw Error(method); } }, workers: () => [],
 }), contend);

@@ -14,8 +14,7 @@ import { CLAUDE_CODE_SOURCE, claudeSessionRef } from "../../sessions/session-doc
 import { withWorkspaceLease } from "../../workspaces/coordination";
 import { sameSource } from "../identity";
 import { legacyWriterRefusal } from "../legacy-writer";
-import { bindClaudeRead } from "./paired-context";
-import type { ClaudePairedDeps } from "./paired-entry";
+import { bindClaudeRead, type ClaudePairedDeps } from "./paired-context";
 
 const refused = { ok: false, reason: "cannot verify this Claude observation and the current writer contract" } as const;
 

@@ -22,7 +22,7 @@ import { fullCommit } from "../../core/commit";
 import { run } from "../../dispatch";
 import { loadWorkspaces, type Workspace } from "../../workspaces/list";
 import { ownerOf } from "../../workspaces/owner";
-import { crewId, withCrewHost } from "../crew-host";
+import { crewId, withSessionHost } from "../crew-host";
 import { sameSession } from "../identity";
 import { dispatchLegacy } from "../legacy-writer";
 import { codexIdentity, type CodexEntryDeps } from "./entry";
@@ -131,7 +131,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       host.recovery = handle => {
         const saved = control.value.read();
         if (!saved || controllerToken(saved) !== token || parseRunFile(saved).overseer !== crewId(own)) return false;
-        const run = withCrewHost(host, () => runIdentity(control.value, saved, handle.reservation.machine));
+        const run = withSessionHost(host, () => runIdentity(control.value, saved, handle.reservation.machine));
         return run?.run === handle.reservation.run && run.generation === handle.reservation.generation
           && parseRunFile(saved).launched.filter(row => row.id === crewId(handle.session)).length === 1;
       };
@@ -210,7 +210,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       }
       return result;
     }, { binding: pickup(), refusal: dir => closed(dir) ?? changed() });
-    const value = await withCrewHost(host, dispatch);
+    const value = await withSessionHost(host, dispatch);
     return { ok: true as const, value };
   } finally { rpc.close(); }
 }

@@ -1,12 +1,14 @@
 import { expect, test } from "bun:test";
 import { buildBoard } from "../board/lanes";
-import { pickRows } from "../crew/pick";
+import { eligiblePicks, firstPicks, type PickInputs } from "../crew/pick";
 import { readSpecDoc } from "../plan/docs/spec-doc";
 import { joinedSpecState } from "../plan/state-source";
 import { specLayout } from "../pr/groups";
 import { boardInputs, NOW, specFixture } from "./board-factories";
 import { phaseState } from "./factories";
 import { phaseDoc, specDoc } from "./record-factories";
+
+const pickRows = (input: PickInputs) => firstPicks(eligiblePicks(input), input.slots);
 
 test("live picks advance calendar prerequisites within the original spec positions and keep hosting available", () => {
   const phases = [

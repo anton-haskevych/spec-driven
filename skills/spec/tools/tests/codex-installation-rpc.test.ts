@@ -3,7 +3,7 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AsyncRunner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { inspectCandidate, type CandidateAssets } from "../runtime/codex/candidate";
 import { configuredCodexCatalog, configuredCodexInstallation } from "../runtime/codex/installation-rpc";
 import { copyCandidateFiles } from "./packaged-entry-fixture";

@@ -8,7 +8,7 @@ import { controllerToken, newRunFile, transferOwner } from "../crew/run-state";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { nativeCrew } from "../runtime/codex/native-crew";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
-import { withCrewHost } from "../runtime/crew-host";
+import { withSessionHost } from "../runtime/crew-host";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { boardInputs, readyRow, specFixture } from "./board-factories";
@@ -78,7 +78,7 @@ function unsentCrew(path: string, stoppedAt: StoppedAt, revision: string) {
     return ok({ data: [], nextCursor: null });
   } };
   const host = () => nativeCrew({ own: { source: LOCAL_CODEX, id: "controller" }, cwd: root, root: "/plugin", revision, rpc, workers: () => [] });
-  const command = (words: string[], act: () => Promise<string>) => withCrewHost(host(), () => dispatchLegacy(root, words, deps.runner, act, { refusal: "none" }));
+  const command = (words: string[], act: () => Promise<string>) => withSessionHost(host(), () => dispatchLegacy(root, words, deps.runner, act, { refusal: "none" }));
   const ports = tickPorts({ ready: [readyRow()] }, []);
   return { file, common, lane, state, launched: ports.calls.launched, rows: () => readReservations(common),
     launch: () => command(["crew", "launch"], () => crewLaunch(root, ["execute", "alpha", "1"], deps,

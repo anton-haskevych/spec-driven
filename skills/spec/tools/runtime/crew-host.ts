@@ -51,7 +51,6 @@ const binding = new AsyncLocalStorage<SessionHost | CrewHost>();
 export function withSessionHost<T>(host: SessionHost, work: () => T): T {
   return binding.run(host, work);
 }
-export const withCrewHost = withSessionHost;
 export function sessionHost() {
   return binding.getStore();
 }

@@ -2,8 +2,6 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { recordCommand } from "../commands/record";
-import type { LocalPilot } from "../runtime/workflow-capabilities";
-import { run } from "../spec";
 import { fakeCheckout, joinedCheckout, recordDeps } from "./command-deps";
 import { createTree, JOINED_STUB, type Tree } from "./tree";
 
@@ -32,11 +30,9 @@ test("status reads the local state without fetching and sync distinguishes an em
   expect(await record("sync")).toBe("record: origin unreachable; no local copy · nothing queued");
 });
 
-test("record rejects bad arguments and remains unavailable in a local pilot", async () => {
+test("record rejects bad arguments", async () => {
   const checkout = fakeCheckout({ commonDir: join(tree.root, ".git") });
   const record = (...args: string[]) => recordCommand(tree.root, args, recordDeps(checkout));
   expect(await record("drop", "x")).toBe("usage: record status | sync | drop <n> | export <spec> [--unjoin]");
   expect(await record()).toBe("usage: record status | sync | drop <n> | export <spec> [--unjoin]");
-  const pilot: LocalPilot = { kind: "local-pilot", mode: "execute", spec: "alpha", phase: "1" };
-  expect(await run(["record", "status"], tree.root, { workflow: pilot })).toContain("record unavailable in local-pilot");
 });

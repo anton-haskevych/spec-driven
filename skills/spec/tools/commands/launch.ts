@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Result } from "../core/result";
 import { ranOutOfTime, systemRunner, type Runner } from "../core/run";
-import { sessionLaunch, type SessionLaunch } from "../launch/command-line";
+import { type SessionLaunch } from "../launch/command-line";
 import { checkoutPath, launchRequest, LAUNCH_USAGE, terminalWord } from "../launch/request";
 import { inCheckout, prepareClaude } from "../runtime/claude/launch";
 import { launchedLine, launchInBackground } from "../launch/background";
@@ -19,8 +19,6 @@ import { placeDepsFor } from "../trees/place-system";
 import { renderPlacement, systemPlaceDeps } from "./trees";
 
 export { LAUNCH_USAGE } from "../launch/command-line";
-
-export type { PlaceFn } from "../launch/place-for-launch";
 
 interface LaunchArgs {
   positionals: string[];
@@ -106,12 +104,6 @@ function parseLaunchArgs(projectDir: string, args: readonly string[]): Result<La
 function regularFile(path: string): boolean {
   try { return lstatSync(path).isFile(); }
   catch { return false; }
-}
-
-export function launchReport(projectDir: string, args: readonly string[], env: Env = process.env, runner: Runner = systemRunner): string {
-  const launch = sessionLaunch(projectDir, args, env);
-  if (!launch.ok) return `launch: ${launch.reason}`;
-  return openTerminal(launch.value, env, runner);
 }
 
 function openTerminal(launch: SessionLaunch, env: Env, runner: Runner): string {

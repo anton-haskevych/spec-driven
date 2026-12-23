@@ -7,8 +7,7 @@ import { parseJson } from "../../core/json";
 import { terminalWord } from "../../launch/request";
 import { META_PATH } from "../../record/layout";
 import { sessionDocPath } from "../../sessions/session-doc";
-import { attempt, notePin, orientationBinding } from "../claude/file-bindings";
-import type { StageB } from "../claude/handoff-authority-question";
+import { attempt, notePin, orientationBinding, type StageB } from "../claude/file-bindings";
 import type { ReleaseScope } from "../native-claim-archive";
 import { GENERATION, type WriterInstallation } from "../writer-contract";
 import { verifiedFiles } from "./completed-files";
@@ -101,7 +100,7 @@ export function priorClaudeFile(git: Git, scope: Scope, file: string, first: Tra
       orientation, head, path: files.path, note, action: "handoff", noteTurn: recorded.turn, destination, history } as const;
     const claude = attempt(proposal, marker.claude.turn);
     if (saved === JSON.stringify({ schema: 1, binding, nonce, head, plan: { kind: "files" }, claude })
-      && pin === notePin(proposal, pickup, work, recorded.turn, "active")) return true;
+      && pin === notePin(proposal, pickup, work, recorded.turn)) return true;
   }
   return false;
 }

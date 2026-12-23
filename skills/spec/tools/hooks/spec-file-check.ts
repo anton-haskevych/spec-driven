@@ -7,8 +7,8 @@ import { systemRunner, type Runner } from "../core/run";
 
 const WATCHED_TOOLS = new Set(["Write", "Edit", "MultiEdit"]);
 
-export function issuesForWrittenFile(filePath: string, projectDir: string, runner: Runner = systemRunner, readOnlyBoard = false): Issue[] {
-  return createFileChecker(projectDir, runner, readOnlyBoard)(filePath);
+export function issuesForWrittenFile(filePath: string, projectDir: string, runner: Runner = systemRunner): Issue[] {
+  return createFileChecker(projectDir, runner)(filePath);
 }
 
 export function hookResponse(payload: unknown, fallbackDir: string, runner: Runner = systemRunner): string | undefined {

@@ -5,13 +5,10 @@ import { isRecord } from "../../core/frontmatter";
 import { stateDirIn } from "../../core/git";
 import { parseJson } from "../../core/json";
 import type { Result } from "../../core/result";
-import { systemRunner } from "../../core/run";
 import { sameSession } from "../identity";
 import type { DrainedApproval, DrainedRequest } from "../writer-drained";
 import { runDrainedTransition } from "./drained-transition";
 import { readRestartHost } from "./host-restart";
-import type { RestartCatalogs } from "./installed-restart";
-import { managedReaders } from "./managed";
 
 type Action = DrainedRequest["action"];
 const stale = { ok: false, reason: "Recovery evidence changed or is unavailable. Keep the current writer contract." } as const;
@@ -43,12 +40,12 @@ function prompt(approval: DrainedApproval, binding: string) {
   return { question, answer };
 }
 
-export async function nativeRebind(stage: "question" | "reply", action: Action, readers?: RestartCatalogs): Promise<Result<string | true>> {
+export async function nativeRebind(stage: "question" | "reply", action: Action): Promise<Result<string | true>> {
   try {
     if ((stage !== "question" && stage !== "reply") || (action !== "rollback" && action !== "rebind")) return stale;
-    const host = await readRestartHost(stage, readers);
+    const host = await readRestartHost(stage);
     if (!host.ok) return stale;
-    const { input, common, originKey, capture, catalogs, unchanged, holder } = host;
+    const { input, common, originKey, capture, unchanged, holder } = host;
     if (input.executionPath !== join(import.meta.dir, "../../../../..", "skills/spec/SKILL.md")
       || !capture.matchesRequest(action + " writers")) return stale;
     const before = marker(common);
@@ -73,7 +70,7 @@ export async function nativeRebind(stage: "question" | "reply", action: Action, 
         return declined;
       }
       return { ok: true, value: true };
-    }, { runner: systemRunner, readers: managedReaders, ...(catalogs && { catalogs: () => catalogs }) });
+    });
     if (stage === "question") return question && !result.ok ? { ok: true, value: question } : stale;
     return refused ? declined : result;
   } catch { return stale; }

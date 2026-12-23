@@ -31,8 +31,3 @@ export function isAlive(pid: number): boolean {
   return probeProcess(pid) === "alive";
 }
 
-// The pid a pid file names, when that process is still running.
-export function livePid(path: string): number | undefined {
-  const pid = Number(readText(path));
-  return Number.isInteger(pid) && pid > 0 && isAlive(pid) ? pid : undefined;
-}

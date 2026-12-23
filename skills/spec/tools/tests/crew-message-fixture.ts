@@ -11,7 +11,7 @@ import { runFileStore } from "../crew/deps";
 import { newRunFile, withLaunched } from "../crew/run-state";
 import { bootstrapPin } from "../crew/worker-ownership";
 import { dispatchLegacy } from "../runtime/legacy-writer";
-import { withCrewHost } from "../runtime/crew-host";
+import { withSessionHost } from "../runtime/crew-host";
 import { nativeCrew } from "../runtime/codex/native-crew";
 import { messageWorker } from "../runtime/codex/worker-message";
 import { assignmentDigest, type WorkerInput } from "../runtime/codex/worker-start-native";
@@ -73,7 +73,7 @@ export function messageFixture(root: string) {
   const host = nativeCrew({ own, cwd, root: "/plugin", revision: "sha256:" + "b".repeat(64), rpc,
     workers: () => readReservations(common)?.flatMap(row => row.state === "owned" ? [row.handle] : []) ?? [] });
   host.recovery = () => true;
-  Object.assign(r, { repository: common, run: "run.md", generation: withCrewHost(host, () => runIdentity(store.value, text, "mac")!.generation) });
+  Object.assign(r, { repository: common, run: "run.md", generation: withSessionHost(host, () => runIdentity(store.value, text, "mac")!.generation) });
   r.checkout = { head: "c".repeat(40), branch: "feat/alpha", hold: false };
   r.checkout.bootstrap = bootstrapPin(r, handle.session, assignmentDigest(input));
   if (!store.value.read()) {
@@ -84,7 +84,7 @@ export function messageFixture(root: string) {
   const send = async (body = "Keep this correction private", resume = false) => {
     await host.refresh("wait");
     const args = [job, body, ...(resume ? ["--resume"] : [])];
-    return withCrewHost(host, () => dispatchLegacy(cwd, ["crew", "message", ...args], deps.runner,
+    return withSessionHost(host, () => dispatchLegacy(cwd, ["crew", "message", ...args], deps.runner,
       () => messageWorker(rpc, cwd, undefined, args, host, "/plugin", deps), { refusal: "none" }));
   };
   return { handle, cwd, deps, saved, path, messages, frames, state, send, items, host, store: store.value };
@@ -108,7 +108,7 @@ export async function verifyInterruptedMessage(root: string) {
   const jobs = f.host.agents();
   expect(jobs.ok && jobs.value[0]).toMatchObject({ state: "working" });
   const reserve = () => admitBackground(f.store, f.deps, f.store.read()!, { kind: "execute", spec: "beta", id: "1" });
-  const result = await withCrewHost(f.host, () => dispatchLegacy(f.cwd, ["crew", "tick"], f.deps.runner,
+  const result = await withSessionHost(f.host, () => dispatchLegacy(f.cwd, ["crew", "tick"], f.deps.runner,
     async () => JSON.stringify(await reserve()), { refusal: "none" }));
   expect(JSON.parse(result)).toMatchObject({ ok: true });
   expect(f.messages()).toHaveLength(1);

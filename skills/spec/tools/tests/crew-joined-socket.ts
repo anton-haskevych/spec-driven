@@ -4,7 +4,7 @@ import type { Runner } from "../core/run";
 import { readReservations } from "../crew/machine-participants";
 import { pickupFor } from "../crew/pickup";
 import { nativeCrew } from "../runtime/codex/native-crew";
-import { withCrewHost } from "../runtime/crew-host";
+import { withSessionHost } from "../runtime/crew-host";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { withWorkspaceLease } from "../workspaces/coordination";
 import { crewDepsOn } from "./crew-fake-deps";
@@ -173,7 +173,7 @@ export async function refusedContext(state: State, runner: Runner) {
   const args = ["context", "execute", "alpha", "1"];
   const held = await withWorkspaceLease(cwd, runner, async () => {
     const run = () => dispatchLegacy(cwd, args, runner, async () => { throw Error("dispatched"); }, { refusal: "none", binding: pickupFor(cwd, args, deps, handle) });
-    await expect(withCrewHost(host, run)).rejects.toThrow("worker pickup refused before dispatch");
+    await expect(withSessionHost(host, run)).rejects.toThrow("worker pickup refused before dispatch");
     return { ok: true, value: true };
   });
   expect(held.ok).toBeTrue();

@@ -5,7 +5,6 @@ import { parseArgs } from "node:util";
 import { listSpecs } from "../core/spec-folders";
 import { systemRunner, type Runner } from "../core/run";
 import { nodesFromSpecs } from "../graph/nodes";
-import type { LocalPilot } from "../runtime/workflow-capabilities";
 import { readPlansAt, type PlanReadDeps } from "../plan/read-plans";
 import { specLayout } from "../pr/groups";
 import { buildOrder, shipAloneSuggestions } from "../ready/build-order";
@@ -29,17 +28,13 @@ export function parseReadyArgs(args: readonly string[]): ReadyRequest | string {
   }
 }
 
-export async function readyCommand(projectDir: string, args: readonly string[], workflow?: LocalPilot, runner: Runner = systemRunner): Promise<string> {
+export async function readyCommand(projectDir: string, args: readonly string[], runner: Runner = systemRunner): Promise<string> {
   const request = parseReadyArgs(args);
   if (typeof request === "string") return request;
-  if (!request.order) return readyFor(projectDir, request.spec, { runner, workflow }, new Date());
+  if (!request.order) return readyFor(projectDir, request.spec, { runner }, new Date());
   const order = orderReport(projectDir, request.spec, runner);
-  if (workflow || order.startsWith("ready:")) return order;
+  if (order.startsWith("ready:")) return order;
   return order + "\n" + await crewPreview(projectDir, request.spec, { ...executionDeps(), runner });
-}
-
-export function readyReport(projectDir: string, specName: string | undefined, runner: Runner = systemRunner, now: Date = new Date()): string {
-  return readyFor(projectDir, specName, { runner }, now);
 }
 
 function readyFor(projectDir: string, specName: string | undefined, deps: PlanReadDeps, now: Date): string {

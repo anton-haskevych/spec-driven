@@ -1,7 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Git } from "../core/git";
 import { pushCommit } from "../publish/push-commit";
-import { loadSettings } from "../playbook/settings";
 import { UNREADABLE, type IntentRun, type IntentRunners } from "../record/outbox";
 import type { IntentPlanners } from "../record/overlay";
 import { readTickIntent, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
@@ -37,18 +36,6 @@ export const INTENT_PLANNERS: IntentPlanners = {
     return intent && isDeepStrictEqual(intent, args) && (!intent.unpushed || PUSHED_COMMIT.test(intent.evidence)) ? tickPlan(intent) : UNREADABLE;
   },
 };
-
-export function managedCardRunners(git: Git, generation: string, dir: string): IntentRunners {
-  return {
-    ...intentRunners(git),
-    [MANAGED_SOURCE]: (args, managed) => {
-      const intent = managed && readManagedSource(args);
-      if (!intent || intent.generation !== generation) return UNREADABLE;
-      const settings = loadSettings(dir);
-      return settings.docs === "main" && settings.board.record ? managedSourcePlan(intent) : UNREADABLE;
-    },
-  };
-}
 
 // What a flush sends: a tick made offline pushes its commit first, so the record never names a commit
 // origin doesn't have.

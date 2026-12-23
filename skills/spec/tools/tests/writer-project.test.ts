@@ -4,19 +4,16 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { CLAIM_REFS } from "../claims/remote-payload";
 import type { WorkerReservation } from "../crew/worker-ownership";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { interactiveFile, type PendingInteractiveLaunch } from "../launch/managed-terminal-state";
 import { prBranch } from "../plan/docs/pr-doc";
 import { blobVersion } from "../record/document";
 import { RECORD_REF } from "../record/layout";
 import { outboxDir, queueIntent } from "../record/outbox";
-import { inspectCandidate } from "../runtime/codex/candidate";
 import type { NativeWorkspace } from "../runtime/codex/managed";
-import { discoverWriterPair, type WriterSourceEvidence } from "../runtime/codex/writer-pair";
 import { managedWriterPort } from "../runtime/codex/writer-project";
 import { sessionKey } from "../runtime/identity";
 import { CLAUDE_CODE_SOURCE, sessionDocPath } from "../sessions/session-doc";
-import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { sessionDoc } from "./record-factories";
 import { claimDocument, runtimeSession } from "./runtime-claim-factories";
 import { stubRunner, type CannedRuns } from "./stub-runner";
@@ -135,32 +132,6 @@ test("only complete matched origin claim advertisements count", async () => {
   expect(result.value.remoteDocuments).toMatchObject([{ holder, sha: tip, document: { claim: { ref: peer } } }]);
   expect((await fixture([[["git", "fetch"], { code: 1 }], ...remote]).read()).ok).toBeFalse();
   expect((await fixture([[[...refs, claims, RECORD_REF], {}], ...remote]).read()).ok).toBeFalse();
-});
-
-test("a local claim arriving between observations overrides native exclusion of a moved idle chat", async () => {
-  const { deps } = fixture();
-  const codex = realpathSync(join(import.meta.dir, "../../../.."));
-  const claude = join(other, "plugin");
-  copyCandidateFiles(claude);
-  const candidate = inspectCandidate(claude);
-  if (!candidate.ok) throw Error(candidate.reason);
-  const { revision, version } = candidate.value;
-  let observations = 0;
-  const run = (change: boolean) => discoverWriterPair(cwd, "codex", managedWriterPort(async (_, source) => {
-    const local = source.runtime === "codex";
-    const root = local ? codex : claude;
-    if (local && change && ++observations === 2)
-      tree.write("repo/.git/spec-board/claims/alpha#1.json", JSON.stringify(claimDocument({ ref: peer }).record));
-    const value: WriterSourceEvidence = { source, cwd, state: "complete",
-      installations: [{ id: "spec-driven@trial", root, version, enabled: true }],
-      sessions: local ? [{ ref: own, cwd, loaded: [{ kind: "codex-skill", path: join(root, "skills/spec/SKILL.md"), revisionAtLoad: revision }] }]
-        : [{ ref: peer, cwd: other, loaded: "not-participating" }],
-    };
-    return { ok: true, value };
-  }, deps));
-  expect((await run(false)).ok).toBeTrue();
-  expect((await run(true)).ok).toBeFalse();
-  expect(observations).toBe(2);
 });
 
 const revision = "sha256:" + "a".repeat(64);

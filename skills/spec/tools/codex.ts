@@ -7,13 +7,12 @@ import { ordinaryContext, localReport, simpleRead } from "./runtime/codex/ordina
 import { ordinaryWork } from "./runtime/codex/ordinary-work";
 import { resolveIdentity } from "./runtime/resolve-identity";
 import { LOCAL_CODEX } from "./runtime/sessions";
-import { isPlanningMode } from "./runtime/workflow-capabilities";
+import { isPlanningMode } from "./context/planning";
 import { ordinaryPlanning } from "./runtime/codex/ordinary-planning";
-import { shortInvocation, parseOrdinary, parseInvocation, parseObservationInvocation } from "./runtime/codex/invocation";
+import { shortInvocation, parseOrdinary, parseObservationInvocation } from "./runtime/codex/invocation";
 import { systemAsyncRunner, systemRunner } from "./core/run";
-import { findSpecs } from "./core/spec-folders";
 import { inspectCandidate } from "./runtime/codex/candidate";
-import { runCodexEntry, type CodexEntryDeps } from "./runtime/codex/entry";
+import type { CodexEntryDeps } from "./runtime/codex/entry";
 import { runCodexObservation } from "./runtime/codex/observe";
 import { connectPickup } from "./runtime/codex/pickup-native";
 import { writerReadiness } from "./runtime/codex/writer-readiness";
@@ -41,20 +40,14 @@ function ordinary(input: Parsed, cwd: string, deps: CodexEntryDeps) {
   return ordinaryWork(request, cwd, deps);
 }
 
-function standard(args: string[]) {
-  return shortInvocation(args) || !args.slice(0, args.indexOf("--") < 0 ? args.length : args.indexOf("--")).includes("--legacy-project");
-}
-
 export function runCodexCommand(args: string[], cwd: string, deps: CodexEntryDeps) {
-  if (standard(args)) return ordinary(parseOrdinary(args, deps.assets.root), cwd, deps);
-  const parsed = parseInvocation(args, deps.assets.root, name => findSpecs(cwd, name).length > 0);
-  return runCodexEntry({ cwd, ...parsed }, deps);
+  return ordinary(parseOrdinary(args, deps.assets.root), cwd, deps);
 }
 
 async function main(): Promise<void> {
   const args = Bun.argv.slice(2);
   const root = join(import.meta.dir, "../../..");
-  const input = (shortInvocation(args) || args[0] === "--skill" || args[0] === "--request" || args[0] === "--revision") && standard(args)
+  const input = shortInvocation(args) || args[0] === "--skill" || args[0] === "--request" || args[0] === "--revision"
     ? parseOrdinary(args, root) : undefined;
   if (input && !input.revision && simpleRead(input)) {
     const result = await read(input, process.cwd(), root, { runner: systemRunner, env: process.env });

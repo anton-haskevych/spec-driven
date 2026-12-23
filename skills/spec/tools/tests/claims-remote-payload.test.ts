@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { claimRef, decodeRemotePayload, encodeRemotePayload, pushOutcome, remoteHolderName } from "../claims/remote-payload";
+import { claimRef, decodeRemotePayload, encodeRemotePayload, remoteHolderName } from "../claims/remote-payload";
+import { pushOutcome } from "../core/remote-push";
 import type { Claim } from "../claims/store";
 
 const CLAIM: Claim = { spec: "alpha", phase: "4a", sessionId: "s1", sessionName: "alpha execute 4a", workspace: "/work/crm", branch: "feat/alpha", claimedAt: "2026-10-01T20:00:00.000Z" };

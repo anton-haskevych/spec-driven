@@ -3,9 +3,12 @@ import { isRecord } from "../core/frontmatter";
 import type { Result } from "../core/result";
 import { parseJson } from "../core/json";
 import type { ClaudeSource, SessionRef } from "../runtime/sessions";
-import type { SessionPhaseClaim } from "./snapshot-held";
 
-export interface StoredSessionClaim extends SessionPhaseClaim {
+export interface StoredSessionClaim {
+  spec: string;
+  phase: string;
+  ref: SessionRef;
+  sessionName?: string;
   workspace: string;
   claimedAt: string;
   branch?: string;

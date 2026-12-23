@@ -2,11 +2,10 @@ import { buildRuntimeBoard } from "../board/runtime-board";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { run } from "../spec";
 import { contextPack } from "../commands/context";
 import { phaseCommand } from "../commands/phase";
 import { doctorReport } from "../commands/doctor";
-import { readyReport } from "../commands/ready";
+import { readyCommand } from "../commands/ready";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
@@ -85,8 +84,8 @@ describe("one-spec readers of a joined spec (real git)", () => {
     expect(runner.recordFetches).toBe(1);
   });
 
-  test("ready reads the joined spec's phases from the record", () => {
-    expect(readyReport(repo.dir, "alpha", isolatedRunner, NOW)).toBe("Ready now: 2 Phase 2\n\nPR (no pr field): phases 1 ✓, 2");
+  test("ready reads the joined spec's phases from the record", async () => {
+    expect(await readyCommand(repo.dir, ["alpha"], isolatedRunner)).toBe("Ready now: 2 Phase 2\n\nPR (no pr field): phases 1 ✓, 2");
   });
 
   test("the doctor and the spec-file hook never fetch, and skip the frozen progress.md", () => {
@@ -108,8 +107,8 @@ describe("one-spec readers of a joined spec (real git)", () => {
     expect(runner.recordFetches).toBe(1);
   });
 
-  test("a spec that needs a joined spec's finished phase is unblocked by the record's marks", () => {
-    expect(readyReport(repo.dir, "beta", isolatedRunner, NOW)).toStartWith("Ready now: 1 Use");
+  test("a spec that needs a joined spec's finished phase is unblocked by the record's marks", async () => {
+    expect(await readyCommand(repo.dir, ["beta"], isolatedRunner)).toStartWith("Ready now: 1 Use");
   });
 
   test("a joined spec whose record tasks are all done is finished, though its progress.md is a stub", () => {
@@ -122,30 +121,20 @@ describe("one-spec readers of a joined spec (real git)", () => {
   test("a tick and a move name tasks by id on a joined spec, and the files stay alone", async () => {
     const deps = { runner: isolatedRunner, env: {}, now: () => NOW };
     const before = readFileSync(spec("phases/phase-2.md"), "utf8");
-    expect(await phaseCommand(repo.dir, ["tick", "alpha", "2", "#1"], undefined, deps)).toBe('phase tick: no task "#1" in phase 2; alpha is on the board, where a task is named by its id. Open tasks:\n2.1 second');
-    expect(await phaseCommand(repo.dir, ["move", "alpha", "9.9", "--to", "2"], undefined, deps)).toBe("phase move: no task 9.9 in alpha");
+    expect(await phaseCommand(repo.dir, ["tick", "alpha", "2", "#1"], deps)).toBe('phase tick: no task "#1" in phase 2; alpha is on the board, where a task is named by its id. Open tasks:\n2.1 second');
+    expect(await phaseCommand(repo.dir, ["move", "alpha", "9.9", "--to", "2"], deps)).toBe("phase move: no task 9.9 in alpha");
     expect(readFileSync(spec("phases/phase-2.md"), "utf8")).toBe(before);
   });
 
-  test("local context and both doctor paths preserve joined warnings without managed repair advice", async () => {
+  test("a pack says how to repair files that disagree with the board", async () => {
     const path = spec("phases/phase-2.md");
     const before = readFileSync(path, "utf8");
-    const workflow = { kind: "local-pilot", mode: "execute", spec: "alpha", phase: "2" } as const;
-    const deps = { workflow, runner: isolatedRunner };
     try {
       writeFileSync(path, before.replace("- [ ] frozen two", "- [x] second"));
       const request = { mode: "execute", name: "alpha", hint: "2" };
       const managed = await contextPack(repo.dir, request, contextDeps({ runner: isolatedRunner }));
       expect(managed).toContain("Run join alpha --from-tree");
       expect(managed).toContain("run join alpha --tidy");
-      const local = await contextPack(repo.dir, request, contextDeps(deps));
-      expect(local).toContain("Tree is ahead");
-      expect(local).toContain("read-only");
-      const full = await run(["doctor", "alpha"], repo.dir, deps);
-      const file = await run(["doctor", "alpha", "--file", "phases/phase-2.md"], repo.dir, deps);
-      expect(full).toContain("still has checkboxes");
-      expect(file).toContain("1 errors");
-      for (const report of [local, full, file]) expect(report).not.toMatch(/join alpha|spec\.ts|merge the default branch/);
     } finally {
       writeFileSync(path, before);
     }

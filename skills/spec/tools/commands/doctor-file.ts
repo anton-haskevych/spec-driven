@@ -1,25 +1,10 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { BACKLOG_DIR, CLOSED_DIR } from "../backlog/items";
-import { readTextIfExists } from "../core/files";
-import { checkBacklogItem } from "../doctor/backlog-item";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { resolveSpec } from "../core/spec-folders";
 import type { parseDoctorFiles } from "../doctor/file-selectors";
 import { formatIssues, type Issue } from "../doctor/issue";
 import type { Runner } from "../core/run";
 import { createFileChecker } from "../doctor/file-check";
-
-export function ideaDoctor(root: string, slug: string): string {
-  const files = ["", CLOSED_DIR].flatMap((folder) => {
-    const file = join(root, BACKLOG_DIR, folder, slug + ".md");
-    const text = readTextIfExists(file);
-    return text === undefined ? [] : [{ file, text, closed: !!folder }];
-  });
-  const [item] = files;
-  if (!item || files.length !== 1) return "doctor: expected one open or closed idea file";
-  const issues = checkBacklogItem(item.file, item.text, item.closed);
-  return issues.length ? formatIssues(issues, root) : "doctor: clean (1 idea)";
-}
 
 type Selection = NonNullable<ReturnType<typeof parseDoctorFiles>>;
 type Result = { path: string; issues: Issue[]; refusal?: string };
@@ -64,11 +49,11 @@ function summary(results: Result[], batch: boolean) {
   return `doctor: ${errors} errors, ${warnings} warnings` + (batch ? ` (${unit})` : "");
 }
 
-export function doctorFileReport(projectDir: string, selection: Selection, runner: Runner, readOnlyBoard: boolean): string {
+export function doctorFileReport(projectDir: string, selection: Selection, runner: Runner): string {
   const spec = resolveSpec(projectDir, selection.spec);
   if (typeof spec === "string") return `doctor: ${spec}`;
   const project = realpathSync(projectDir);
-  const check = createFileChecker(project, runner, readOnlyBoard);
+  const check = createFileChecker(project, runner);
   const results = selection.paths.map(path => inspect(spec.dir, path, check, selection.batch));
   const first = results[0];
   if (!selection.batch && first) {

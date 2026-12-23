@@ -11,7 +11,7 @@ import { isRecord } from "../../core/frontmatter";
 import { checkoutPaths, gitAt, stateDirIn, type Git } from "../../core/git";
 import { parseJson } from "../../core/json";
 import { systemRunner, type Runner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { terminalWord } from "../../launch/request";
 import { INTENT_PLANNERS } from "../../plan/intents";
 import { readFieldIntent } from "../../plan/ops/field";
@@ -44,14 +44,6 @@ function queueAt(common: string) {
   if (files.some(f => !f.isFile() || !/^[1-9]\d*\.json$/.test(f.name) || lstatSync(join(dir, f.name)).nlink !== 1)) return;
   const entries = listOutbox(dir, [LOCAL_CODEX, CLAUDE_CODE_SOURCE]);
   if (entries.length === files.length) return entries;
-}
-
-export function pendingRecordCount(common: string): number | null {
-  try {
-    const state = lstatSync(stateDirIn(common), { throwIfNoEntry: false });
-    if (state && !state.isDirectory()) return null;
-    return queueAt(common)?.length ?? null;
-  } catch { return null; }
 }
 
 function copyAt(common: string, now: Date) {

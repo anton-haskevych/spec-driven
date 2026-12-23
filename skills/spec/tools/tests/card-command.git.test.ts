@@ -7,11 +7,6 @@ import { INTENT_PLANNERS } from "../plan/intents";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { viewOf } from "./fake-record";
 import { cardDoc } from "./record-factories";
-import { managedCardsRemote } from "./managed-cards-remote";
-import { pairedCards } from "./paired-cards-remote";
-import { installedCardSource } from "./installed-codex-card-cases";
-import { installedClaudeCard } from "./installed-claude-card-cases";
-import { withSettings } from "./tree";
 
 const NOW = new Date("2026-11-13T10:00:00+00:00");
 const REAL_GIT_MS = 60_000;
@@ -99,53 +94,6 @@ describe("card add, source, update, list and check (real git)", () => {
       "c4 · p2 · idea · open — Organizer accounts · directory · covered by directory\n  “Organizers manage their own listing.” — backlog, 2026-09-23\ncard: 1 open card",
     );
   }, REAL_GIT_MS);
-});
-
-describe.each(["prep", "create"] as const)("installed Claude planning card source in %s (real git)", mode => {
-  let repo: TestRepo;
-  beforeAll(() => {
-    repo = repoWithOrigin("installed-claude-source-");
-    withSettings(repo, { people: ["spec-tests"] });
-    repo.write("docs/specs/alpha/seed.md", "Keep both events.\n");
-    repo.commitAll("planning seed");
-    repo.git("push", "-q", "origin", "main");
-  });
-  afterAll(() => repo?.cleanup());
-  test("preserves the registered planning actor and Codex sees the verbatim source",
-    () => installedClaudeCard(repo, isolatedRunner, mode), 240_000);
-});
-
-describe("installed Codex card source (real git)", () => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("installed-source-"); });
-  afterAll(() => repo?.cleanup());
-  test("adds exactly one user-supplied quote and retains an offline source for its original editor",
-    () => installedCardSource(repo, isolatedRunner), 240_000);
-});
-
-describe("private paired card edits (real git)", () => {
-  let repo: TestRepo;
-  beforeAll(() => {
-    repo = repoWithOrigin("spec-paired-card-");
-    withSettings(repo, { people: ["Alex Lane"] });
-    repo.commitAll("board settings");
-    repo.git("push", "-q", "origin", "main");
-  });
-  afterAll(() => repo.cleanup());
-  test("paired edits and immutable sources retain original approval and attribution across replay",
-    () => pairedCards(repo, isolatedRunner), 150_000);
-});
-
-describe("private card import and source replay (real git)", () => {
-  let repo: TestRepo;
-  beforeAll(() => {
-    repo = repoWithOrigin("spec-managed-card-");
-    withSettings(repo);
-    repo.commitAll("board settings");
-    repo.git("push", "-q", "origin", "main");
-  });
-  afterAll(() => repo.cleanup());
-  test("same native IDs keep their own quotes across replay and lost responses", () => managedCardsRemote(repo, isolatedRunner), REAL_GIT_MS);
 });
 
 describe("the card intent", () => {

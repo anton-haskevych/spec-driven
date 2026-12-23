@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { phaseActivity } from "../board/activity";
 import { rowKey } from "../board/phase-keys";
@@ -11,7 +11,7 @@ import { notesForPhase, phaseInFlightFile } from "../core/in-flight";
 import { isOffered, ownerOf } from "../core/people";
 import { samePhase } from "../core/phase-title";
 import type { Result } from "../core/result";
-import { resolveSpec, type SpecFolder } from "../core/spec-folders";
+import { type SpecFolder } from "../core/spec-folders";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { hasFinishedStatus, type SpecNode } from "../graph/nodes";
 import { isOpen } from "../graph/neighborhood";
@@ -136,18 +136,6 @@ export function readyPlan(
   const refusal = takeRefusal(spec, id, { layout, currentPath, ownState: state, baseState: baseStates.get(spec), activity });
   if (refusal) return { ok: false, reason: refusal };
   return { ok: true, value: { phase, state, active: activity.has(rowKey(request)) } };
-}
-
-export async function laterStart(cwd: string, target: PickupTarget, git: Git, actor: { own: SessionRef; user: string },
-  read: () => Promise<Result<RuntimeBoardInputs>>) {
-  if (target.docs !== "main") return;
-  const folder = resolveSpec(cwd, target.spec);
-  if (typeof folder === "string" || lstatSync(join(folder.dir, phaseInFlightFile(target.phase)), { throwIfNoEntry: false })) return;
-  const board = await read();
-  if (!board.ok || board.value.base.sha === target.head) return;
-  const fresh = { ...target, fresh: true } as const;
-  const plan = pickupPlan(board.value, fresh, actor, git);
-  if (plan.ok && plan.value.after) return { target: fresh, prior: plan.value.after.phase, main: board.value.base.sha };
 }
 
 export function pickupPlan(

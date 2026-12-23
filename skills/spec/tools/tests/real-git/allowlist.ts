@@ -10,11 +10,9 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "claims-live.git.test.ts": "independent origins, published status and release after lost replies",
   "claims-remote.git.test.ts": "remote port contract on gitRemotePort; the holder from git; pushers racing on a bare origin",
   "claims-store.git.test.ts": "claimsDir: every worktree of a clone shares git's common dir",
-  "codex-entry.git.test.ts": "aliased and occupied checkout roots, shared Git directory and stored plans",
   "codex-packaged-entry.git.test.ts": "the copied Codex CLI reaches stored context in a real workspace",
   "commit-onto.git.test.ts": "commitOnto: builds a commit on another branch's tip with plumbing, leaving the checkout alone",
   "context-stored-runtime.git.test.ts": "persisted handoff, publication and recovery across separate host processes",
-  "crew-launch.git.test.ts": "independent receiver starts, lease checks and lost-response recovery",
   "crew-overseer-command.git.test.ts": "ordinary serial and parallel lane creation and claim publication on a file origin",
   "crew-tick.git.test.ts": "remote claims, independent lane histories and process restart receipts",
   "deployed-land.git.test.ts": "deployed phase publication on main, idempotence and unchanged checkout",
@@ -32,7 +30,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "mainline-record.git.test.ts": "the board's base reads joined specs from the record ref in one fetch",
   "owner-command.git.test.ts": "published owner changes from a named person or configured Git identity",
   "page-process.git.test.ts": "one page server per clone, keyed by git's common dir",
-  "pilot-workspace.git.test.ts": "a separate clone has its own common dir; a sibling worktree does not",
   "plan-changed-hook.git.test.ts": "planChangedResponse reads a joined spec's record version from origin",
   "plan-changed-writes.git.test.ts": "plan version attribution across a published checkout and another actor",
   "plan-command.git.test.ts": "creation on the published base and a competing progress file during send",
@@ -44,7 +41,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "publish-commands.git.test.ts": "remote pushes, merge-back, safe closure and recovery from partial publication",
   "publish.git.test.ts": "publish-docs: git merge-tree lands spec docs on main or names the conflict",
   "push.git.test.ts": "pushBranch: push flags (no hooks, no prompt, timeout) against a real origin",
-  "question-command.git.test.ts": "installed actor attribution and reply loss across independent clones",
   "record-command.git.test.ts": "native queue isolation and actual mirror refresh",
   "record-export.git.test.ts": "published history, unjoin recovery and rejoining",
   "record-mirror.git.test.ts": "the record's local copy: git archive of each tip into the common dir",
@@ -71,11 +67,10 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "trees-prune.git.test.ts": "ancestry, worktree removal, branch protection and intervening edits",
   "trees-setup.git.test.ts": "copyIncludedFiles: copies only gitignored files .worktreeinclude lists",
   "trees-uncommitted.git.test.ts": "hasUncommittedChanges: edited tracked and new untracked files, from git status",
-  "workflow-capabilities.git.test.ts": "packaged CLI, independent review and reservation recovery",
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 74;
+export const REAL_GIT_CAP = 68;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
@@ -83,7 +78,6 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "board-local-work.git.test.ts": "one repo per file in phase 9",
   "claim-command.git.test.ts": "branch and claim refs, takeover rollback and cross-worktree ownership",
   "claims-store.git.test.ts": "one repo per file in phase 9",
-  "codex-entry.git.test.ts": "aliased and occupied checkout roots, shared Git directory and stored plans",
   "codex-packaged-entry.git.test.ts": "one repo per file in phase 9",
   "commit-onto.git.test.ts": "one repo per file in phase 9",
   "context-stored-runtime.git.test.ts": "persisted handoff, publication and recovery across separate host processes",
@@ -99,7 +93,6 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "mainline-base-cache.git.test.ts": "one repo per file in phase 9",
   "owner-command.git.test.ts": "published owner changes from a named person or configured Git identity",
   "page-process.git.test.ts": "one repo per file in phase 9",
-  "pilot-workspace.git.test.ts": "one repo per file in phase 9",
   "plan-changed-hook.git.test.ts": "one repo per file in phase 9",
   "plan-changed-writes.git.test.ts": "plan version attribution across a published checkout and another actor",
   "plan-command.git.test.ts": "creation on the published base and a competing progress file during send",
@@ -124,5 +117,4 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "trees-acquire.git.test.ts": "one repo per file in phase 9",
   "trees-setup.git.test.ts": "one repo per file in phase 9",
   "trees-uncommitted.git.test.ts": "one repo per file in phase 9",
-  "workflow-capabilities.git.test.ts": "packaged CLI, independent review and reservation recovery",
 };

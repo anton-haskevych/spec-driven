@@ -1,8 +1,5 @@
 import { expect, test } from "bun:test";
-import { ordinaryActivity, workerActions, type WorkerHistory } from "../runtime/codex/worker-activity";
-import { lifecycleFixture } from "./worker-lifecycle-fixture";
-import { nativeThread } from "./codex-fixture";
-import { createTree } from "./tree";
+import { workerActions } from "../runtime/codex/worker-activity";
 import { scanWorkerPages } from "../runtime/codex/worker-pages";
 
 test("worker history follows each cursor exactly once and checks identities across pages", async () => {
@@ -38,41 +35,3 @@ test("only owned command exits and corroborated helper references inform a clean
   ]) expect(workerActions(worker, [action])).toBeUndefined();
 });
 
-test.each(["active", "missing", "reparented", "unknown", "empty", "late", "no report", "incomplete", "ok"])(
-  "subagent completion reports require independent history and terminal evidence (%s)", async fault => {
-    const tree = createTree("worker-helper-");
-    try {
-      const handle = await lifecycleFixture(tree).owned();
-      const { reservation: { cwd }, session: { id } } = handle;
-      const child = { ...nativeThread("helper", cwd, id).thread, createdAt: 1, ephemeral: false, sessionId: id };
-      const event = { id: "event", type: "subAgentActivity", agentThreadId: child.id, kind: "completed" };
-      const command = { type: "commandExecution", id: "read", command: "ls", cwd, status: "completed",
-        source: "agent", processId: null, exitCode: 0 };
-      let reads = 0;
-      const page = (data: object[]) => ({ ok: true, value: { data, nextCursor: null } } as const);
-      const read: WorkerHistory = async call => {
-        if (call.method === "thread/list") return page(call.archived || fault === "missing" ? [] : [child]);
-        expect(call.threadId).toBe(child.id);
-        if (call.method === "thread/read") {
-          const status = fault === "active" || (++reads > 1 && fault === "late") ? { type: "active", activeFlags: [] } : child.status;
-          return { ok: true, value: { thread: { ...child, status, parentThreadId: fault === "reparented" ? "other" : id } } };
-        }
-        if (call.method === "thread/turns/list") return page([{ id: "work", status: "completed" }]);
-        if (call.method === "thread/items/list") return page(fault === "empty" ? [] : [
-          { turnId: "work", item: { id: "final", type: "agentMessage", phase: "final_answer", text: fault === "no report" ? "" : "done" } },
-          { turnId: "work", item: fault === "incomplete" ? { ...command, exitCode: null } : command },
-        ]);
-        if (fault === "unknown") return { ok: false, reason: "unavailable" };
-        return page([]);
-      };
-      const result = ordinaryActivity(handle, [command, event], read, new AbortController().signal);
-      if (fault === "unknown") await expect(result).rejects.toThrow();
-      else {
-        const observation = await result;
-        expect(observation.descendants).toBe("unknown");
-        expect(observation.reason).toBe(fault === "ok" ? "2 commands, 1 helper, OS descendants unverified"
-          : fault === "missing" ? "helper ancestry unverified" : "helper activity unverified");
-      }
-    } finally { tree.cleanup(); }
-  },
-);

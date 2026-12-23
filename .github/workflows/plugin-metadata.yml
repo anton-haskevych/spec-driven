@@ -40,9 +40,9 @@ jobs:
           TARGET=$(git rev-parse HEAD^)
           target=$(mktemp -d)
           lock=skills/spec/tools/tests/real-git/test-debt.lock.json
-          input=$(git ls-tree --name-only "${TARGET:?missing event target}" -- "$lock")
-          git archive --format=tar "$TARGET" -- "${input:-skills}" | tar -xf - -C "$target"
+          git archive --format=tar "${TARGET:?missing event target}" -- "$lock" | tar -xf - -C "$target"
           bun skills/spec/tools/tests/real-git/debt-check.ts "$target"
           bun check
           bun lint
+          bun run unused
           bun test

@@ -10,7 +10,7 @@ import { gitAt, gitCommonDir } from "../core/git";
 import type { Runner } from "../core/run";
 import { readReservations } from "../crew/machine-participants";
 import { crewCheck } from "../commands/crew/check";
-import { crewId, withCrewHost, type CrewHost } from "../runtime/crew-host";
+import { crewId, withSessionHost, type CrewHost } from "../runtime/crew-host";
 import { crewDepsOn } from "./crew-fake-deps";
 import { agent } from "./crew-tick-fast";
 
@@ -31,7 +31,7 @@ export async function retainedClaim(cwd: string, runner: Runner, worker: string,
   const deps = crewDepsOn(runner, { env: { CODEX_THREAD_ID: host.own.id },
     machine: { automatic: true, host: r.machine, directory: () => cwd + "/no-machine" } });
   deps.workers.codex = async refs => refs.map(() => ({ runtime: "codex", turn: "finished", shutdown: "verified" }));
-  const line = await withCrewHost(host, () => crewCheck(cwd, [id], deps));
+  const line = await withSessionHost(host, () => crewCheck(cwd, [id], deps));
   expect(line.includes("not merged back"), line).toBe(!merged);
   expect(readReservations(common.value)).toEqual(rows);
   return merged ? claimRaces(row, runner) : undefined;

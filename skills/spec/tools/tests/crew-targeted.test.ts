@@ -293,6 +293,22 @@ test("a transport exception after intent cannot be treated as a failed preparati
   expect(sends).toBe(1);
 });
 
+test.each(["placement", "dispatch"])("a run replaced during %s keeps the reservation and never writes into the new run", async stage => {
+  const f = target();
+  const file = join(f.root, ".git/spec-board/crew/run.md");
+  const next = readFileSync(file, "utf8").replace(/^started: .*$/m, "started: later");
+  const replaceAt = (at: string) => { if (at === stage) writeFileSync(file, next); };
+  const run = f.deps.runner.run;
+  f.deps.runner.run = (argv, options) => {
+    if (argv[1] === "--bg") replaceAt("dispatch");
+    return run(argv, options);
+  };
+  expect(await f.launch("go", () => replaceAt("placement"))).not.toContain("Launched:");
+  expect(readFileSync(file, "utf8")).toBe(next);
+  expect(f.rows()).toHaveLength(1);
+  expect(f.deps.runner.calls.filter(c => c[1] === "--bg")).toHaveLength(stage === "placement" ? 0 : 1);
+});
+
 test("a launch refused after its folder was bound and before the send gives its reservation back", async () => {
   const f = target();
   const file = join(f.root, ".git/spec-board/crew/run.md");

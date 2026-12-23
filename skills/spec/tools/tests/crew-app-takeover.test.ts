@@ -11,7 +11,7 @@ import { runFileStore } from "../crew/deps";
 import { readReservations } from "../crew/machine-participants";
 import { activeGrant, issueGrant } from "../crew/run-authority";
 import { controllerToken, parseRunFile, withState } from "../crew/run-state";
-import { withCrewHost, type CrewHost } from "../runtime/crew-host";
+import { withSessionHost, type CrewHost } from "../runtime/crew-host";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, tickPorts, type RunSetup } from "./crew-tick-fast";
@@ -49,7 +49,7 @@ function pausedCrew(owner: App, setup: RunSetup = {}) {
     observeBoard: async () => ({ ok: false, reason: "offline" }),
     sessions: [liveSession({ sessionId: idIn[app], cwd: root, status: "busy" })] });
   const as = <T>(app: App, act: (deps: ReturnType<typeof depsIn>) => Promise<T>) =>
-    app === "Codex" ? withCrewHost(codexHost, () => act(depsIn(app))) : act(depsIn(app));
+    app === "Codex" ? withSessionHost(codexHost, () => act(depsIn(app))) : act(depsIn(app));
   const take = (app: App, flag: "--replace" | "--from" = "--replace") => as(app, async deps => {
     const token = /^Observed controller: (\S+)$/m.exec(await crewOverseer(root, ["--spec", "alpha"], deps))![1]!;
     return crewStart(root, ["--spec", "alpha", flag, token], deps);

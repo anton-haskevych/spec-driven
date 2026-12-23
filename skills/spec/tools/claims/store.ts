@@ -4,7 +4,7 @@ import { isRecord, stringField } from "../core/frontmatter";
 import { stateDir, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { parseJson } from "../core/json";
-import { changeIfUnchanged, readIfPresent, removeIfUnchanged, sweepLeftovers } from "./atomic-file";
+import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "./atomic-file";
 import { isLegacyClaimRecord } from "./document";
 
 export interface Claim {
@@ -39,10 +39,6 @@ export function claimFile(dir: string, spec: string, phase: string): string {
   return join(dir, `${spec}#${phase}.json`);
 }
 
-export function takeClaim(dir: string, claim: Claim, isStale: IsStale): TakeOutcome {
-  return attemptClaim(dir, claim, isStale).outcome;
-}
-
 export function attemptClaim(dir: string, claim: Claim, isStale: IsStale): { outcome: TakeOutcome; undo?: () => boolean } {
   mkdirSync(dir, { recursive: true });
   const file = claimFile(dir, claim.spec, claim.phase);
@@ -68,12 +64,6 @@ export function attemptClaim(dir: string, claim: Claim, isStale: IsStale): { out
 
 export function releaseClaims(dir: string, sessionId: string, spec: string, phase?: string): Claim[] {
   return removeClaims(dir, sessionId, (claim) => claim.sessionId === sessionId && claim.spec === spec && (phase === undefined || claim.phase === phase));
-}
-
-// `removable` must never be true for a live claim; the caller decides from claimStatus.
-export function pruneClaims(dir: string, sessionId: string, removable: (claim: Claim) => boolean, now: Date): Claim[] {
-  sweepLeftovers(dir, now);
-  return removeClaims(dir, sessionId, removable);
 }
 
 function removeClaims(dir: string, sessionId: string, matches: (claim: Claim) => boolean): Claim[] {

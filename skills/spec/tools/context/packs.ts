@@ -16,7 +16,6 @@ import type { HeldPhases } from "../claims/live";
 import { exactPhase } from "./select-phase";
 import { firstUnheld } from "./held-phases";
 import { workerReferences, locationOf, type PackReferences } from "./references";
-import { pilotAllows, type LocalPilot } from "../runtime/workflow-capabilities";
 import { phaseBlock } from "./phase-block";
 import { inFlightBlock, workerNotes, wholeNotes } from "./in-flight";
 
@@ -33,9 +32,7 @@ export interface PackInput {
   settings?: string;
   lifecycle?: { status: string; stopped: boolean };
   stale?: string;
-  workflow?: LocalPilot;
   managedPhase?: string;
-  inlineReferences?: true;
   startup?: string;
 }
 
@@ -55,19 +52,18 @@ function lifecycleLine({ lifecycle }: PackInput): string[] {
   return [lifecycle.stopped ? `Stop execution: spec is ${lifecycle.status}. Inspection only.` : `Effective spec status: ${lifecycle.status}`];
 }
 
-function nextChunk({ state, ready, held, workflow, lifecycle, managedPhase, unavailableClaims }: PackInput): string {
+function nextChunk({ state, ready, held, lifecycle, managedPhase, unavailableClaims }: PackInput): string {
   if (unavailableClaims) return "Ownership unavailable. Check before selecting work. " + unavailableClaims;
-  if (workflow || managedPhase !== undefined) {
-    const id = workflow ? workflow.phase : managedPhase;
-    const phase = id && exactPhase(state.phases, id);
+  if (managedPhase !== undefined) {
+    const phase = managedPhase && exactPhase(state.phases, managedPhase);
     if (!phase) return "Requested phase unavailable. Stop and check the target.";
     const status = phaseStatus(phase, ready);
     const available = status === "ready" && !lifecycle?.stopped;
-    const heading = (!workflow || workflow.mode === "resume") && available ? "Next chunk" : "Requested phase";
+    const heading = available ? "Next chunk" : "Requested phase";
     const items = available ? phase.summary?.nextRun ?? [] : [];
     return [
       `### ${heading}: Phase ${phase.id} — ${phase.name} (${status})`,
-      ...parkLine(state, phase.id, workflow), ...items.map((item) => `- ${item}`),
+      ...parkLine(state, phase.id), ...items.map((item) => `- ${item}`),
     ].join("\n");
   }
   if (lifecycle?.stopped) return "";
@@ -79,10 +75,10 @@ function nextChunk({ state, ready, held, workflow, lifecycle, managedPhase, unav
 }
 
 export function resumePack(input: PackInput): string {
-  const { state, doctor, relations, ready, playbooks, settings, stale, workflow } = input;
+  const { state, doctor, relations, ready, playbooks, settings, stale } = input;
   return [
     `Stage A orientation. ${DELIVERY_CHECK} Recover any omitted required handoffs in full before acting.`,
-    ...staleLine(stale, workflow),
+    ...staleLine(stale),
     ...optionalLine(settings),
     ...lifecycleLine(input),
     `### Status table\n${renderStatusTable(state)}`,
@@ -109,8 +105,8 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
     `Picked: Phase ${phase.id} — ${phase.name} (${pickNote})`,
     ...optionalLine(status === "ready" ? undefined : worker && phase.done
       ? `All tasks of phase ${phase.id} are done. Do only what your brief asks for, such as the merge back or a review. Without that, stop.` : `Stop execution: Phase ${phase.id} is ${status}. Inspection only.`),
-    ...parkLine(state, phase.id, input.workflow, worker),
-    ...staleLine(input.stale, input.workflow),
+    ...parkLine(state, phase.id, worker),
+    ...staleLine(input.stale),
     ...optionalLine(input.settings),
     ...(phase.code ? [] : [TASK_PHASE_NOTE]),
     ...(worker ? [
@@ -121,14 +117,13 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
       "### Required handoffs\n" + (wholeNotes(workerNotes(state, phase).selected) || "(none)"),
     ] : ["### Ready set\n" + renderReadySet(input.ready), phaseBlock(phase)]),
     ledgerBlock(references.ledgerIndex, phase.id),
-    input.inlineReferences && references.codeMap.text !== undefined
-      ? "### Code map\n" + references.codeMap.text : codeMapBlock(references.codeMap, phase.entry, worker ? phase.id : undefined),
+    codeMapBlock(references.codeMap, phase.entry, worker ? phase.id : undefined),
     projectLessonsBlock(input, phase.entry),
-    `### CLAUDE.md\n${fileBlock(references.instructions.text, input.inlineReferences || worker ? Infinity : SMALL_FILE_LIMIT, locationOf(references.instructions))}`,
+    `### CLAUDE.md\n${fileBlock(references.instructions.text, worker ? Infinity : SMALL_FILE_LIMIT, locationOf(references.instructions))}`,
     renderExecutePlaybooks(input.playbooks, phase.playbook, input.unresolvedMatches),
-    worker ? workerReferences(references.stable) : stableReferencesBlock(references.stable, input.inlineReferences),
+    worker ? workerReferences(references.stable) : stableReferencesBlock(references.stable),
     `### Related specs\n${relations}`,
-    worker ? "Other handoffs are available in the saved result if scope expands." : inFlightBlock(state.spec.dir, own, notes.filter((note) => !own.includes(note)), input.inlineReferences),
+    worker ? "Other handoffs are available in the saved result if scope expands." : inFlightBlock(state.spec.dir, own, notes.filter((note) => !own.includes(note))),
     `### Doctor\n${doctor}`,
   ].join("\n\n");
 }
@@ -138,7 +133,7 @@ function nextChunkAbsent(ready: ReadySet, skipped: readonly string[]): string {
   return ready.waiting.length > 0 ? "No phase is ready; see the ready set." : "All phases complete — see pr-opening.md for the PR gate.";
 }
 
-function parkLine(state: SpecState, phaseId: string, workflow?: LocalPilot, worker = false): string[] {
+function parkLine(state: SpecState, phaseId: string, worker = false): string[] {
   const park = lastPark(state.inFlight ?? [], phaseId);
   if (!park) return [];
   if (worker) return [park.answer ? "Answered: see required handoffs below." : "Parked: stop and check the full question below."];
@@ -147,11 +142,10 @@ function parkLine(state: SpecState, phaseId: string, workflow?: LocalPilot, work
   }
   if (park.answer) return [`Answered ${park.answer.at}: "${park.answer.text}" (Phase ${phaseId} asked "${park.question}"). Build on it.`];
   const advice = park.recommend ? ` · recommend ${park.recommend}` : "";
-  return [`Parked: Phase ${phaseId} asks "${park.question}"${advice}. Unanswered: ${workflow ? "stop and ask the user." : "ask the user; a crew worker hands off."}`];
+  return [`Parked: Phase ${phaseId} asks "${park.question}"${advice}. Unanswered: ask the user; a crew worker hands off.`];
 }
 
-function staleLine(stale: string | undefined, workflow?: LocalPilot): string[] {
-  if (stale && workflow && !pilotAllows(workflow, "review")) return [`Stale: ${stale} (stop before building unless the user explicitly approves proceeding. Local review unavailable.)`];
+function staleLine(stale: string | undefined): string[] {
   return stale ? [`Stale: ${stale} (propose \`/spec review\` to re-plan before building on it)`] : [];
 }
 
@@ -159,27 +153,24 @@ function optionalLine(line: string | undefined): string[] {
   return line ? [line] : [];
 }
 
-function stableReferencesBlock(references: PackReferences["stable"], inline = false): string {
-  if (inline) return references.map(ref => ref.text?.trim()
-    ? "### " + ref.name + "\n" + ref.text
-    : "Missing — " + locationOf(ref) + ". Stop until available.").join("\n\n");
+function stableReferencesBlock(references: PackReferences["stable"]): string {
   const lines = references.map((ref) => ref.text === undefined
     ? `- Missing — ${locationOf(ref)}. Stop until available.`
     : `- Linked — ${ref.name} (${kilobytes(ref.text)})`);
   return ["### Read now (not inlined)", ...lines].join("\n");
 }
 
-function projectLessonsBlock({ lessons, workflow, managedPhase, startup }: PackInput, phaseEntry: string | undefined): string {
+function projectLessonsBlock({ lessons, managedPhase, startup }: PackInput, phaseEntry: string | undefined): string {
   const paths = outlineMarkdown(phaseEntry ?? "").codeSpans.map((span) => span.code).filter((code) => PATH_LIKE.test(code));
   const matching = lessonsForFiles(lessons, paths);
   const { shown } = splitAtBudget(matching.map(pointToLesson), PROJECT_LESSONS_LIMIT, String);
   const recall = managedPhase !== undefined
     ? "read the applicable project lessons before editing matching files"
-    : workflow || startup
+    : startup
     ? "run `lessons recall <file…>` through the verified entry before edits, including when native feedback is unavailable"
     : "the edit hook shows its rule before you change a matching file";
   const hiddenNote = shown.length < matching.length
-    ? `\n${matching.length - shown.length} more lessons match; ${workflow || startup || managedPhase !== undefined ? recall : "the edit hook shows each before its file changes, or run `spec.ts lessons recall <file…>`"}.`
+    ? `\n${matching.length - shown.length} more lessons match; ${startup || managedPhase !== undefined ? recall : "the edit hook shows each before its file changes, or run `spec.ts lessons recall <file…>`"}.`
     : "";
   const coverage = phaseEntry === undefined || shown.length < matching.length ? "Partial" : "Complete";
   const heading = `### Project lessons for this phase's files (${matching.length} match, most-seen first)`;

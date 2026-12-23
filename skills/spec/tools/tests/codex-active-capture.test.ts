@@ -1,30 +1,29 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
-import type { captureActiveCodex } from "../runtime/codex/active-capture";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { inspectCandidate, type CandidateAssets } from "../runtime/codex/candidate";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { writerSelectionReader, type WriterSelectionSession } from "../runtime/codex/writer-selection";
 import { nativeThread } from "./codex-fixture";
-import { copyTestPackage } from "./review-package";
+import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
 let cwd: string;
 let assets: CandidateAssets;
-let capture: typeof captureActiveCodex;
+let capture: typeof import("../runtime/codex/active-capture").capture;
 const ref = { id: "initiator", source: LOCAL_CODEX };
 
 beforeAll(async () => {
   tree = createTree("active-capture-");
   cwd = realpathSync(tree.root);
   const root = join(cwd, "candidate");
-  await copyTestPackage(root, ["codex/active-capture.ts"]);
+  copyCandidateFiles(root, { includeTests: false });
   const found = inspectCandidate(root);
   if (!found.ok) throw Error(found.reason);
   assets = found.value;
-  capture = (await import(join(root, "skills/spec/tools/runtime/codex/active-capture.ts"))).captureActiveCodex;
+  capture = (await import(join(root, "skills/spec/tools/runtime/codex/active-capture.ts"))).capture;
 });
 afterAll(() => tree?.cleanup());
 

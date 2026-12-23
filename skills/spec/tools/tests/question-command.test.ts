@@ -14,7 +14,7 @@ afterEach(() => tree.cleanup());
 function questions() {
   const checkout = joinedCheckout(tree);
   const deps = phaseDeps({ ...checkout, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW });
-  const run = (...args: string[]) => questionCommand(tree.root, args, undefined, deps);
+  const run = (...args: string[]) => questionCommand(tree.root, args, deps);
   return { run, record: checkout.record };
 }
 
@@ -43,7 +43,7 @@ test("the park asks a gate question; the tick takes its evidence from the answer
     phaseDoc({ id: "4", gate: "design", tasks: [task({ id: "4.1", text: "Gate: design agreed with Anton", gate: true }), task({ id: "4.2", text: "build" })] }),
   ]);
   const deps = phaseDeps({ ...checkout, env: { CLAUDE_CODE_SESSION_ID: "s2" }, now: () => NOW });
-  const phase = (...args: string[]) => phaseCommand(tree.root, args, undefined, deps);
+  const phase = (...args: string[]) => phaseCommand(tree.root, args, deps);
   expect(await phase("tick", "alpha", "4", "4.1")).toEndWith('phase tick: "Gate: design agreed with Anton" records an approval; answer its gate question (phase unpark) or tick it with --evidence "<who approved, when>"');
   expect(await phase("park", "alpha", "4", "Is the design agreed?", "--recommend", "yes")).toContain('question: q1 open on phase 4 — "Is the design agreed?" · recommend: yes');
   expect(await phase("unpark", "alpha", "4", "agreed, go")).toContain('question: q1 answered on phase 4: "agreed, go"');

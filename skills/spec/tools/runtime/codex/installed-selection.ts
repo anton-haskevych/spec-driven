@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Result } from "../../core/result";
 import { systemAsyncRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { sameSession, sameSource } from "../identity";
 import { peerInstallation } from "./peer-selection";
 import { configuredCodexCatalog } from "./installation-rpc";

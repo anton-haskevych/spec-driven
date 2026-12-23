@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { parkEntries, parkOf } from "../core/park";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
-import { joinedSpecState, stateSourceFor, withLiveTasks } from "../plan/state-source";
+import { joinedSpecState, stateSourceFor, composePhase, taskLine } from "../plan/state-source";
 import { viewOf } from "./fake-record";
 import { phaseDoc, questionDoc, specDoc, task } from "./record-factories";
 import { createTree, type Tree } from "./tree";
@@ -31,7 +31,9 @@ const FROZEN_ENTRY = [
 
 const read = (files: Record<string, string>) => (path: string) => files[path];
 
-describe("withLiveTasks", () => {
+const withLiveTasks = (body: string, tasks: readonly Parameters<typeof taskLine>[0][]) => composePhase(body, tasks.map(taskLine)).entry;
+
+describe("composePhase", () => {
   test("replaces the frozen Deliverables section with the live tasks, ids first, prose kept", () => {
     const tasks = [task({ id: "2.1", text: "one", done: true, evidence: "0651e4e" }), task({ id: "2.2", text: "two" })];
     expect(withLiveTasks("# Phase 2\n\n## Deliverables\n\n- [x] frozen\n\n## Notes\n\n- keep\n", tasks)).toBe(

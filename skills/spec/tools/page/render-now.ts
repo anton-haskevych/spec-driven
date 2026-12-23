@@ -9,13 +9,6 @@ export function nowView(model: PageModel, now: Date): string {
   return [needsBlock(model, now), sessionsLane(model, now), movingLane(model, now), finishedToday(model, now)].join("");
 }
 
-export function snapshotNow(model: PageModel, now: Date): string {
-  const rows = model.needs.rows.map(({ question, ...row }) => row);
-  const needs = needsBlock({ ...model, needs: { ...model.needs, rows } }, now);
-  const sessions = model.sessions.length ? sessionsLane(model, now) : "";
-  return needs + sessions + movingLane(model, now, true) + finishedToday(model, now);
-}
-
 // The count is the viewer's rows, so the box lists those (shown + "N more"); other people's rows fold apart.
 function needsBlock(model: PageModel, now: Date): string {
   const mine = model.needs.rows.filter((row) => !isOthers(row, model));

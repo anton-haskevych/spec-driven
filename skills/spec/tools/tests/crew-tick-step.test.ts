@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { INVALID_OWNER } from "../core/people";
-import { groupKey, pickRows, workKey } from "../crew/pick";
+import { eligiblePicks, firstPicks, groupKey, workKey, type PickInputs } from "../crew/pick";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { actionLines, nextAction } from "../crew/tick-step";
 import type { SpecState } from "../core/spec-state";
@@ -12,6 +12,8 @@ const worker = { spec: "checkout", sub: "execute", phase: "3" };
 const babysitter = { spec: "checkout", sub: "babysit", group: "B" };
 const agent = (state: Agent["state"], waitingFor?: string): Agent => ({ id: "a1", sessionId: "a1-0", cwd: "/t", kind: "background", state, ...(waitingFor ? { waitingFor } : {}) });
 const entry = { id: "a1", title: "checkout execute 3", at: "2026-10-12T21:00:00-07:00" };
+
+const pickRows = (input: PickInputs) => firstPicks(eligiblePicks(input), input.slots);
 
 describe("nextAction", () => {
   test("a running worker: blocked on a prompt → attach; its turn ended → hand off; anything else → wait", () => {
@@ -30,7 +32,7 @@ describe("nextAction", () => {
   });
 });
 
-describe("pickRows", () => {
+describe("picks for free slots", () => {
   const states = new Map<string, SpecState>([["tasks", { spec: { name: "tasks", dir: "/s" }, hasProgress: true, phases: [phaseState({ id: "1", code: false })] }]]);
 
   test("takes execute rows in board order, one per spec, up to the free slots", () => {

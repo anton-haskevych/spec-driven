@@ -15,7 +15,8 @@ import { CLAUDE_CODE_SOURCE } from "../../sessions/session-doc";
 import { canonicalPath } from "../../workspaces/list";
 import { claudeSessionReader } from "../claude/sessions";
 import type { SessionRef, SessionSnapshot } from "../sessions";
-import { codexIdentity, verifyCodexSession, type CodexEntryDeps } from "./entry";
+import { codexIdentity, type CodexEntryDeps } from "./entry";
+import { verifyCodexSession } from "./verify-session";
 import type { ManagedReaderDeps } from "./managed";
 import { connectReadOnly } from "./transport";
 

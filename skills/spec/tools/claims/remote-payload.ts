@@ -2,7 +2,7 @@ import { isRecord, stringField } from "../core/frontmatter";
 import { parseJson } from "../core/json";
 import { claimFromRecord, type Claim } from "./store";
 
-export { pushOutcome, type PushOutcome } from "../core/remote-push";
+export { type PushOutcome } from "../core/remote-push";
 
 export interface Holder {
   user: string;

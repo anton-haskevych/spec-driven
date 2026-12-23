@@ -4,8 +4,6 @@ import type { WorkerHandle } from "./worker-ownership";
 
 export const messageFile = (handle: WorkerHandle) => attemptFile(handle.reservation) + ".message";
 
-export type StoppedWorker = WorkerHandle & { observedMessage?: string };
-
 // An unreadable or unresolved message keeps the previous shutdown from freeing a slot.
 export function observedMessage(handle: WorkerHandle) {
   try {

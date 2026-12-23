@@ -1,5 +1,5 @@
 import type { WorkerHandle } from "../../crew/worker-ownership";
-import { withCrewHost } from "../crew-host";
+import { withSessionHost } from "../crew-host";
 import { LOCAL_CODEX } from "../sessions";
 import { jobInventory } from "../claude/job-inventory";
 import { systemRunner } from "../../core/run";
@@ -21,7 +21,7 @@ export async function withScheduledHost(pkg: CandidateAssets, grant: Grant, owne
     const host = nativeCrew({ own: { id: owner, source: LOCAL_CODEX }, cwd, ...pkg, workers, rpc, delegation: grant });
     host.inventory = (home, bound) => jobInventory(home, bound, systemRunner);
     host.recovery = current;
-    return await withCrewHost(host, async () => {
+    return await withSessionHost(host, async () => {
       await host.refresh();
       await pass();
     });

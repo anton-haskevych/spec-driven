@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { loadAgents, ownedAgents, parseAgents } from "../sessions/agents";
+import { loadAgents, parseAgents } from "../sessions/agents";
 import { stubRunner } from "./stub-runner";
 
 const fixture = () => Bun.file(join(import.meta.dir, "fixtures", "claude-agents.json")).text();
@@ -40,15 +40,6 @@ describe("parseAgents", () => {
   test("anything but an array of sessions is refused, not read as empty", () => {
     expect(parseAgents("{}")).toEqual({ ok: false, reason: "claude agents --json printed no session list" });
     expect(parseAgents("not json").ok).toBe(false);
-  });
-});
-
-describe("ownedAgents", () => {
-  test("keeps only sessions inside this repo's worktrees", async () => {
-    const parsed = parseAgents(await fixture());
-    if (!parsed.ok) throw new Error(parsed.reason);
-    const names = ownedAgents(parsed.value, ["/repo", "/trees/checkout-pr-a", "/trees/checkout-pr-b"]).map((agent) => agent.name);
-    expect(names).toEqual(["bg-launch-probe", "repo-93", "checkout execute 1", "checkout execute 2"]);
   });
 });
 

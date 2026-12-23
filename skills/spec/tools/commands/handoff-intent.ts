@@ -1,25 +1,18 @@
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { createExclusive, readIfPresent } from "../claims/atomic-file";
+import { readIfPresent } from "../claims/atomic-file";
 import { decodeClaimRecord } from "../claims/document";
-import type { ManagedClaimDeps } from "../claims/managed";
-import { matchingMirror, validHolder } from "../claims/managed-owner";
+import { matchingMirror, validHolder, type ClaimCaller } from "../claims/managed-owner";
 import { claimOriginKey } from "../claims/managed-store";
-import { readRelease, releaseHandoff } from "../claims/release-recovery";
+import { readRelease, type HandoffRequest } from "../claims/release-recovery";
 import { decodeRemoteClaimDocument, validClaimSha } from "../claims/remote-documents";
 import { isRecord } from "../core/frontmatter";
 import { gitAt, stateDir, type Git } from "../core/git";
 import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
-import type { HandoffRequest } from "../publish/managed-handoff";
-import { sameSession, sameSource, sessionKey } from "../runtime/identity";
-import type { SessionSnapshot } from "../runtime/sessions";
-import type { VerifyLease } from "../workspaces/coordination";
-import type { HandoffContext, HandoffRecovery } from "./handoff-recovery";
+import { sameSession, sessionKey } from "../runtime/identity";
 
-type Actor = Pick<ManagedClaimDeps, "own" | "holder" | "runner">;
-type Reader = Actor & { refreshSessions(): Promise<Result<SessionSnapshot>> };
 type Target = { spec: string; phase: string; generation: string };
 interface Scope extends Target {
   dir: string;
@@ -31,13 +24,13 @@ interface Scope extends Target {
 
 const missing = { ok: false, reason: "missing or changed handoff intent, preserve ownership and reconcile" } as const;
 
-function intentFile(parent: string, target: Omit<Scope, "file">, { own, holder }: Actor) {
+function intentFile(parent: string, target: Omit<Scope, "file">, { own, holder }: ClaimCaller) {
   const { generation, dir, origin, spec, phase, branch, head } = target;
   const key = JSON.stringify([sessionKey(own), holder.host, holder.user, generation, dir, origin, spec, phase, branch, head]);
   return join(parent, Bun.CryptoHasher.hash("sha256", key, "hex") + ".json");
 }
 
-function scopeAt(git: Git, dir: string, target: Target, actor: Actor): Result<Scope> {
+function scopeAt(git: Git, dir: string, target: Target, actor: ClaimCaller): Result<Scope> {
   const { generation, spec, phase } = target;
   const { holder } = actor;
   if (!generation || generation.trim() !== generation || !spec || !phase || !validHolder(holder)) return missing;
@@ -53,7 +46,7 @@ function scopeAt(git: Git, dir: string, target: Target, actor: Actor): Result<Sc
   return { ok: true, value: { ...scope, file: intentFile(state.value, scope, actor) } };
 }
 
-function matchesRequest(value: unknown, scope: Scope, { own, holder }: Actor): value is HandoffRequest {
+function matchesRequest(value: unknown, scope: Scope, { own, holder }: ClaimCaller): value is HandoffRequest {
   if (!isRecord(value) || !isRecord(value.expected) || !isRecord(value.plan)) return false;
   const { spec, phase, head, expected, plan, note, docs, defaultBranch } = value;
   if (spec !== scope.spec || phase !== scope.phase || head !== scope.head || expected.originKey !== scope.origin ||
@@ -89,38 +82,7 @@ function serialize(generation: string, request: HandoffRequest): string {
   return JSON.stringify({ schemaVersion: 1, generation, request });
 }
 
-export function rememberHandoff({ git, dir, claims, request }: HandoffContext, generation: string): Result<VerifyLease> {
-  const scope = scopeAt(git, dir, { generation, spec: request.spec, phase: request.phase }, claims);
-  if (!scope.ok || !matchesRequest(request, scope.value, claims)) return missing;
-  const { file } = scope.value;
-  const text = serialize(generation, request);
-  const held = claims.verifyLease();
-  if (!held.ok) return held;
-  if (!privateDirectory(file, true)) return missing;
-  createExclusive(file, text, crypto.randomUUID());
-  const current = (): Result<true> => read(file) === text ? { ok: true, value: true } : missing;
-  return current().ok ? { ok: true, value: current } : missing;
-}
-
-export async function releaseWithIntent(context: HandoffContext, recovery: HandoffRecovery, guard: VerifyLease, generation?: string) {
-  try {
-    const { dir, claims } = context;
-    if (context.request !== recovery.request) return missing;
-    const saved = generation === undefined ? undefined : rememberHandoff(context, generation);
-    if (saved && !saved.ok) return saved;
-    return await releaseHandoff(dir, recovery, {
-      ...claims,
-      get own() { return claims.own; },
-      get holder() { return claims.holder; },
-      verifyLease() {
-        const verified = guard();
-        return verified.ok && saved ? saved.value() : verified;
-      },
-    });
-  } catch { return missing; }
-}
-
-export function publicationIntent(dir: string, target: Target, actor: Actor) {
+export function publicationIntent(dir: string, target: Target, actor: ClaimCaller) {
   const git = gitAt(dir, actor.runner);
   const scope = scopeAt(git, dir, target, actor);
   if (!scope.ok) return;
@@ -133,7 +95,7 @@ export function publicationIntent(dir: string, target: Target, actor: Actor) {
     return { file: scope.value.file, text, request: intent.request };
 }
 
-export function recordedHandoff(dir: string, target: Target, actor: Actor) {
+export function recordedHandoff(dir: string, target: Target, actor: ClaimCaller) {
   const intent = publicationIntent(dir, target, actor);
   if (!intent) return;
   const { file, text, request } = intent;
@@ -141,7 +103,7 @@ export function recordedHandoff(dir: string, target: Target, actor: Actor) {
   if (receipt.ok && publicationIntent(dir, target, actor)?.text === text) return { file, text, receipt };
 }
 
-export function archivedPredecessor(dir: string, target: Target, actor: Actor, head: string) {
+export function archivedPredecessor(dir: string, target: Target, actor: ClaimCaller, head: string) {
   const git = gitAt(dir, actor.runner);
   const current = scopeAt(git, dir, target, actor);
   if (!current.ok || !validClaimSha(head) || current.value.head === head
@@ -156,18 +118,3 @@ export function archivedPredecessor(dir: string, target: Target, actor: Actor, h
   if (receipt.ok && read(file) === text) return { file, text, receipt };
 }
 
-export async function inspectHandoffIntent(dir: string, input: Target, reader: Reader): Promise<Result<HandoffRecovery>> {
-  try {
-    const target = structuredClone(input);
-    const { own, holder } = structuredClone({ own: reader.own, holder: reader.holder });
-    const fresh = await reader.refreshSessions();
-    if (!fresh.ok) return fresh;
-    const { coverage, sessions } = fresh.value;
-    const sources = coverage.filter(entry => sameSource(entry.source, own.source));
-    const live = sessions.filter(session => sameSession(session.ref, own));
-    if (coverage.some(entry => entry.state === "unavailable") || sources.length !== 1 || sources[0]?.state !== "complete" ||
-      live.length !== 1 || live[0]?.cwd !== dir || !sameSession(reader.own, own) || !isDeepStrictEqual(reader.holder, holder)) return missing;
-    const saved = recordedHandoff(dir, target, { own, holder, runner: reader.runner });
-    return saved && sameSession(reader.own, own) && isDeepStrictEqual(reader.holder, holder) ? saved.receipt : missing;
-  } catch { return missing; }
-}

@@ -8,9 +8,6 @@ import { planJoin } from "../plan/join";
 import { manualReadLine } from "../plan/banner";
 import { RECORD_REF } from "../record/layout";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
-import { managedPlanChecks } from "./managed-plan-remote";
-import { withBoardPilot } from "./installed-board-pilot";
-import { installedPlan } from "./installed-plan-cases";
 
 const SETTINGS = "docs/specs/_playbook/settings.md";
 const BOARD_ON = "---\ndocs: main\nboard:\n  record: on\n---\n";
@@ -97,11 +94,6 @@ describe("spec.ts plan apply (real git)", () => {
     expect(repo.git("show", "HEAD:docs/specs/beta/phases/phase-3-deploy.md")).toContain("Deploy");
   }, 60_000);
 
-  test.each([false, true])("private plan creation pins new inputs and preserves a concurrent progress file (race %s)",
-    race => withBoardPilot(repo, isolatedRunner, host => installedPlan(repo, host, {
-      draft: JSON.stringify(DRAFT), race, runner: isolatedRunner,
-    })), 210_000);
-
   test("writes the new spec's plan in one record commit and a stub progress.md in the tree", async () => {
     const answer = await apply();
     expect(answer).toContain("plan: beta is on the board (2 phases, 3 tasks) · progress.md written");
@@ -141,11 +133,6 @@ describe("spec.ts plan apply (real git)", () => {
     expect(await apply()).toBe(`plan: refused, nothing written. The board is off here: ${SETTINGS} on main doesn't say board.record: on.`);
     expect(repo.git("--git-dir", repo.origin, "for-each-ref", "refs/spec-board")).toBe("");
   });
-
-  test("managed edits pin the joined plan, actor and writer generation", async () => {
-    expect(await apply()).toContain("is on the board");
-    await managedPlanChecks(repo, isolatedRunner);
-  }, 30_000);
 
   test("usage", async () => {
     expect(await planCommand(repo.dir, ["apply", "beta"], deps)).toBe("usage: plan apply <spec> --file <draft.json>");

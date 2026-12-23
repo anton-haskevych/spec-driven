@@ -81,6 +81,3 @@ function loadPhase(read: ReadSpecFile, line: PhaseLine, index: number): PhaseSta
   };
 }
 
-export function firstOpenPhase(state: SpecState): PhaseState | undefined {
-  return state.phases.find((phase) => !phase.done);
-}

@@ -1,14 +1,25 @@
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isRecord } from "../skills/spec/tools/core/frontmatter";
 import { parseJson } from "../skills/spec/tools/core/json";
 import { gitRoot } from "../skills/spec/tools/core/spec-folders";
-import { patchPaths, projectPath } from "../skills/spec/tools/hooks/codex-patch";
+import { patchPaths } from "../skills/spec/tools/hooks/codex-patch";
 
 function editedFiles(tool: unknown, input: unknown, cwd: string) {
   if (tool === "apply_patch") return patchPaths(input, cwd)?.changed ?? [];
   if (tool !== "Edit" && tool !== "Write" && tool !== "MultiEdit") return [];
   return isRecord(input) && typeof input.file_path === "string" ? [resolve(cwd, input.file_path)] : [];
+}
+
+function projectPath(root: string, file: string): string | undefined {
+  const path = relative(root, file);
+  if (!path || path === ".." || path.startsWith(`..${sep}`) || isAbsolute(path)) return undefined;
+  let current = root;
+  for (const segment of path.split(sep)) {
+    current = join(current, segment);
+    if (lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) return undefined;
+  }
+  return path;
 }
 
 export async function feedback(root: string, event: unknown): Promise<string | undefined> {

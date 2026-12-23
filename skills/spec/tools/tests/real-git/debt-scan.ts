@@ -97,7 +97,6 @@ function scan(index: Index, paths: string[]) {
       const shape = () => name + "(" + args().map(arg => argument(arg, bindings)).join(",") + ")";
       const cost = costs.get(name.split(".").at(-1)!) ?? (/\.(clone|addWorktree)$/.test(name) ? "repo" : undefined);
       if (cost) emit(call, cost, shape());
-      else if (name === "copyTestPackage") emit(call, "partial-copy", shape(), false);
       else if (/^(Bun\.)?(spawn|spawnSync|execFile|execFileSync|fork)$/.test(name)
         || /^child_process\.(spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)$/.test(name)) {
         // Timeouts and stdio plumbing are not additional process launches.

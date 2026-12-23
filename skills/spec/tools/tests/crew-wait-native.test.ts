@@ -2,7 +2,7 @@ import { assignedWorker } from "./crew-native-fixture";
 import { expect, test } from "bun:test";
 import { crewWait } from "../commands/crew/wait";
 import type { WorkerHandle } from "../crew/worker-ownership";
-import { withCrewHost } from "../runtime/crew-host";
+import { withSessionHost } from "../runtime/crew-host";
 import { nativeCrew } from "../runtime/codex/native-crew";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { nativeThread } from "./codex-fixture";
@@ -30,7 +30,7 @@ test("a quiet Codex wait observes just the watched turn from its first sample", 
     } },
   });
   await host.refresh("wait");
-  const output = await withCrewHost(host, () => crewWait("/repo", ["codex-one"], { runner: strictRunner([]), clock }));
+  const output = await withSessionHost(host, () => crewWait("/repo", ["codex-one"], { runner: strictRunner([]), clock }));
   expect(output).toContain("blocked");
   expect(clock.now()).toBe(40_000);
   expect(calls.filter(call => call.endsWith(" two"))).toEqual([]);
@@ -39,7 +39,7 @@ test("a quiet Codex wait observes just the watched turn from its first sample", 
 
 test("the first terminal sample requires shutdown and a current assignment", async () => {
   const f = await assignedWorker();
-  const read = () => withCrewHost(f.host, () => crewWait("/repo", ["codex-worker"], { clock: fakeClock(), runner: strictRunner([]) }));
+  const read = () => withSessionHost(f.host, () => crewWait("/repo", ["codex-worker"], { clock: fakeClock(), runner: strictRunner([]) }));
   f.history.terminal = true;
   expect(await read()).toContain("Observation unavailable");
   f.history.terminal = false;

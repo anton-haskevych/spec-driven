@@ -13,11 +13,11 @@ import { attemptFile, requestContinuation } from "../crew/pickup-evidence";
 import { pickupFor } from "../crew/pickup";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { participant } from "../crew/machine-participants";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { startIndependent, releaseIndependent } from "../crew/independent";
 import { agent, env as claudeEnv, OWN } from "./crew-tick-fast";
 import { newRunFile } from "../crew/run-state";
-import { withCrewHost, withSessionHost, type CrewHost } from "../runtime/crew-host";
+import { withSessionHost, type CrewHost } from "../runtime/crew-host";
 import { boardWriter } from "../sessions/board-writer";
 import { ownSessionId } from "../sessions/own";
 import { fastCrewDeps } from "./crew-fake-deps";
@@ -60,7 +60,7 @@ test("the same start and launch use the bound native identity, branch starter, p
     gitAnswers: [[["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/alpha-pr-a"], { code: 1 }]],
     machine: { host: "mac", directory: () => directory, automatic: true } });
   try {
-    await withCrewHost(host, async () => {
+    await withSessionHost(host, async () => {
       expect(boardWriter({ env }).ref).toEqual(ref);
       expect(ownSessionId(env)).toBe("codex-" + ref.id);
       expect(await crewStart(repo.dir, ["--spec", "alpha"], deps, async (_, spec) => {
@@ -86,7 +86,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       const args = ["context", "execute", "alpha", "1"];
       const r = worker.handle.reservation;
       const head = deps.runner.run(["git", "rev-parse", "HEAD"], { cwd: lane }).stdout.trim();
-      await withCrewHost({ ...host, own: worker.handle.session }, async () => {
+      await withSessionHost({ ...host, own: worker.handle.session }, async () => {
         const caller = { ...deps, env: { CODEX_THREAD_ID: id } };
         expect(requestContinuation(lane, "alpha", "2", caller)).toBeFalse();
         expect(requestContinuation(lane, "alpha", "1", caller)).toBeTrue();
@@ -94,7 +94,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       });
       const resume = Promise.withResolvers<string>();
       const picking = Promise.withResolvers<void>();
-      const pending = withCrewHost({ ...host, own: worker.handle.session }, () => {
+      const pending = withSessionHost({ ...host, own: worker.handle.session }, () => {
         const pickup = pickupFor(lane, args, { ...deps, env: { CODEX_THREAD_ID: id } }, worker.handle);
         return dispatchLegacy(lane, args, deps.runner, () => { picking.resolve(); return resume.promise; }, { refusal: "none", binding: pickup });
       });

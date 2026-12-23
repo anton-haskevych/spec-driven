@@ -1,15 +1,13 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type RuntimeId } from "../runtime/sessions";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import type { CodexInstallationReader } from "../runtime/codex/installation";
 import { writerHostReader, type WriterHostDeps } from "../runtime/codex/writer-host";
-import { discoverWriterPair, type WriterProjectEvidence, type WriterSourceEvidence } from "../runtime/codex/writer-pair";
-import type { RuntimeId, SessionSnapshot } from "../runtime/sessions";
+import { type WriterSourceEvidence } from "../runtime/codex/writer-pair";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
-import { runtimeSession } from "./runtime-claim-factories";
 import { asyncStubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
@@ -161,89 +159,3 @@ test("a disabled secondary Codex alias stays unresolved even if a different alia
   expect(calls).toEqual(["plugin/installed", "skills/list", "plugin/installed", "skills/list"]);
 });
 
-function pair() {
-  const { deps, records, runner, calls } = fixture();
-  const { codex, claude } = records;
-  claude.row.cwd = other;
-  const snapshot: SessionSnapshot = {
-    coverage: [codex, claude].map(({ ref }) => ({ source: ref.source, state: "complete" })),
-    sessions: [codex, claude].map(({ row }) => runtimeSession(row.ref, { cwd: row.cwd })),
-  };
-  const project: WriterProjectEvidence = {
-    currentPath: cwd, protectedWorkspaces: [{ path: cwd }], holder: { host: "local", user: "owner" },
-    startDirs: new Map(), physicalDirectories: new Map([[cwd, cwd], [other, other]]),
-    documents: [], remoteDocuments: [], activeRegistrations: [], localJobs: [],
-  };
-  const readHost = writerHostReader(deps);
-  const run = (refresh = () => {}) => discoverWriterPair(cwd, "codex", {
-    readHost,
-    async readProject() { return { ok: true, value: project }; },
-    async sessions() {
-      return { ok: true, value: { own: codex.ref, initial: snapshot, async refreshSessions() {
-        refresh();
-        return { ok: true, value: snapshot };
-      } } };
-    },
-  });
-  return { run, project, claude, runner, calls, snapshot, codex };
-}
-
-test("an unresolved job holds both catalogs until a fresh retry verifies participation", async () => {
-  const { run, project, claude, runner, calls } = pair();
-  project.localJobs = [{ ...claude.ref, id: "missing" }];
-  expect((await run()).ok).toBeFalse();
-  expect({ cli: runner.calls, rpc: calls }).toEqual({ cli: [], rpc: [] });
-  project.localJobs = [];
-  expect((await run()).ok).toBeTrue();
-  expect(runner.calls).toHaveLength(2);
-  expect(calls).toEqual(["plugin/installed", "skills/list", "plugin/installed", "skills/list"]);
-});
-
-test("a missing job receipt or unavailable host on refresh prevents both repeat catalog reads", async () => {
-  const { run, project, claude, runner, calls } = pair();
-  project.localJobs = [claude.ref];
-  claude.reply.sessions = [];
-  expect((await run()).ok).toBeFalse();
-  expect({ cli: runner.calls, rpc: calls }).toEqual({ cli: [], rpc: [] });
-  claude.reply.sessions = [claude.row];
-  expect((await run(() => { claude.reply.state = "unsupported"; })).ok).toBeFalse();
-  expect(runner.calls).toHaveLength(1);
-  expect(calls).toEqual(["plugin/installed", "skills/list"]);
-  expect((await run()).ok).toBeFalse();
-  expect(runner.calls).toHaveLength(1);
-  expect(calls).toHaveLength(2);
-});
-
-test("verified exclusive coverage holds mixed use while a closed configured peer still needs both catalogs", async () => {
-  const { run, claude, codex, snapshot, runner, calls } = pair();
-  claude.reply.sessions = [];
-  snapshot.sessions = [runtimeSession(codex.ref, { cwd })];
-  const own = { source: codex.ref.source, state: "complete" } as const;
-  snapshot.coverage = [own, { source: claude.ref.source, state: "verified-absent" }];
-  expect((await run()).ok).toBeFalse();
-  expect({ cli: runner.calls, rpc: calls }).toEqual({ cli: [], rpc: [] });
-  snapshot.coverage = [own, { source: claude.ref.source, state: "complete" }];
-  expect((await run()).ok).toBeTrue();
-  expect(runner.calls).toHaveLength(2);
-  expect(calls).toHaveLength(4);
-});
-
-test("only project participation can exempt a stale chat, and a new load is checked on refresh", async () => {
-  const { run, project, claude, runner } = pair();
-  claude.selection.revisionAtLoad = stale;
-  expect((await run()).ok).toBeTrue();
-  expect(runner.calls).toHaveLength(2);
-  project.localJobs = [claude.ref];
-  expect((await run()).ok).toBeFalse();
-  expect(runner.calls).toHaveLength(2);
-  claude.selection.revisionAtLoad = revision;
-  expect((await run()).ok).toBeTrue();
-  expect((await run(() => { claude.selection.revisionAtLoad = stale; })).ok).toBeFalse();
-  claude.row.loaded = "not-participating";
-  expect((await run()).ok).toBeFalse();
-  project.localJobs = [];
-  project.protectedWorkspaces = [{ path: cwd }, { path: other }];
-  expect((await run()).ok).toBeTrue();
-  claude.reply.sessions = [];
-  expect((await run()).ok).toBeFalse();
-});

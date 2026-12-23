@@ -2,9 +2,8 @@ import { realpathSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX, type CodexSource, type SourceRef } from "../sessions";
 import { sameSource } from "../identity";
-import type { CodexSource, SourceRef } from "../sessions";
 import { inspectCandidate, type CandidateAssets } from "./candidate";
 import { ALIASES } from "./invocation";
 

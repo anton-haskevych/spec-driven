@@ -5,22 +5,26 @@ import { isPhaseId, normalizePhaseHint, parseContextRequest } from "../../contex
 import { gitAt, stateDir } from "../../core/git";
 import type { Result } from "../../core/result";
 import { defaultBranch, systemRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX, type SessionSnapshot } from "../sessions";
 import { SPEC_NAME } from "../../launch/title";
 import { loadSettings } from "../../playbook/settings";
 import type { VerifyLease } from "../../workspaces/coordination";
-import type { SessionSnapshot } from "../sessions";
 import { inspectCandidate } from "../codex/candidate";
-import { readCodexInstallation } from "../codex/installation";
+import { readCodexInstallation, type CodexInstallationReader } from "../codex/installation";
 import { configuredCodexInstallation } from "../codex/installation-rpc";
-import { managedReaders, type NativeWorkspace } from "../codex/managed";
+import { managedReaders, type ManagedReaderDeps, type NativeWorkspace } from "../codex/managed";
 import { installedPair } from "../codex/ownership-entry";
 import { nativeScope } from "../codex/writer-project";
 import { sameSession, sessionKey } from "../identity";
 import { writerFloorRefusal } from "../writer-protection";
 import { readWriterGeneration, verifyWriter } from "../writer-contract";
-import { captureActiveClaude, type ClaudeEntryReceipt } from "./active-capture";
-import type { ClaudePairedDeps } from "./paired-entry";
+import { captureActiveClaude, type ClaudeCaptureDeps, type ClaudeEntryReceipt } from "./active-capture";
+
+export interface ClaudePairedDeps {
+  capture: ClaudeCaptureDeps;
+  managed: ManagedReaderDeps;
+  codex: CodexInstallationReader;
+}
 
 const CHANGED = { ok: false, reason: "cannot verify this Claude context, refresh the installed pair and caller" } as const;
 

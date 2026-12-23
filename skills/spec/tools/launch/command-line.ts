@@ -4,7 +4,7 @@ import { inCheckout, prepareClaude, type SessionLaunch } from "../runtime/claude
 import { launchRequest, terminalWord } from "./request";
 
 export { LAUNCH_USAGE } from "./request";
-export { claudeFlags, shellQuote, type SessionLaunch } from "../runtime/claude/launch";
+export { claudeFlags, type SessionLaunch } from "../runtime/claude/launch";
 
 export function sessionLaunch(projectDir: string, args: readonly string[], env: Env = {}): Result<SessionLaunch> {
   const request = launchRequest(args);

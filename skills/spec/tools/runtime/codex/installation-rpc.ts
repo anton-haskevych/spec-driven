@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Env } from "../../core/env";
 import type { Result } from "../../core/result";
 import { systemAsyncRunner, type AsyncRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { sameSource } from "../identity";
 import { readCodexInstallation, type CodexInstallation, type CodexInstallationReader } from "./installation";
 import { localDaemon } from "./probe";

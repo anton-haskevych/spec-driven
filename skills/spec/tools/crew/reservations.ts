@@ -12,10 +12,6 @@ import {
   bootstrapPin, type OwnedWorker, type StartingWorker,
 } from "./worker-ownership";
 
-export function readWorkerReservations(ctx: ReservationContext): Promise<Result<ReservedWorker[]>> {
-  return transaction(ctx, ({ run, workers }) => ({ ok: true, value: workers.filter(w => reservationOf(w).run === run.run) }));
-}
-
 export function executionRoom({ run, workers }: Snapshot, machine: string) {
   const local = workers.map(reservationOf).filter(r => r.target.kind === "execute");
   const active = local.filter(r => !run.ended?.has(r.launchKey));

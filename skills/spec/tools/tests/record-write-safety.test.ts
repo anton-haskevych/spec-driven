@@ -57,7 +57,7 @@ test("a conflicting runtime cannot become an anonymous writer of direct plans or
 test("a newer phase note cannot be cleared or replaced by an older queued edit", async () => {
   const handoff = { at: "2026-12-11T18:00:00Z", by: "another", note: "Keep me" };
   const deps = fixture({ ...docs, [path]: phaseDoc({ handoff }) });
-  const line = await phaseCommand(tree.root, ["note", spec, "1", "--clear"], undefined, phaseDeps(deps));
+  const line = await phaseCommand(tree.root, ["note", spec, "1", "--clear"], phaseDeps(deps));
   expect(line).toContain("newer");
   expect(deps.record.tip).toBe(deps.tip);
 });
@@ -92,7 +92,7 @@ test("IDs which differ only in punctuation have separate notices and hook thrott
 
 test("a joined phase edit stamps the version it lands and keeps raw extensions", async () => {
   const deps = fixture({ ...docs, [path]: { ...phaseDoc(), extension: [1] } });
-  const line = await phaseCommand(tree.root, ["set", spec, "1", "--title", "Edited"], undefined, phaseDeps(deps));
+  const line = await phaseCommand(tree.root, ["set", spec, "1", "--title", "Edited"], phaseDeps(deps));
   expect(line).toContain("plan v2");
   expect(docOf(deps.record, path)).toMatchObject({ title: "Edited", extension: [1] });
   expect(docOf(deps.record, sessionDocPath(legacyClaudeRef("s1")))).toMatchObject({ spec, planVersion: 2 });
@@ -111,7 +111,7 @@ for (const [key, value, other] of [["owner", "Alex", "Tony"], ["ship", "auto", "
 test("malformed layout metadata and incomplete joined plans cannot authorize file or shared edits", async () => {
   for (const invalid of [{ [META_PATH]: { layout: "future" } }, { [path]: null }, { [specPath]: null }, { [specPath]: specDoc({ name: spec, layout: 99 }) }]) {
     const deps = fixture({ ...docs, ...invalid });
-    const line = await phaseCommand(tree.root, ["set", spec, "1", "--title", "Edited"], undefined, phaseDeps(deps));
+    const line = await phaseCommand(tree.root, ["set", spec, "1", "--title", "Edited"], phaseDeps(deps));
     expect(line).not.toContain("plan v2");
     expect(await writeJoinedField(tree.root, { spec, key: "owner", value: "Taras" }, deps)).toHaveProperty("kind", "refused");
     expect(deps.record.tip).toBe(deps.tip);
@@ -144,7 +144,7 @@ test("a phase answer cannot follow a new question that replaces the one shown", 
     [q1]: { ...question, answer: { text: "no", by: "A", at: now.toISOString() } },
     [q2]: { ...question, id: "q2", question: "Different decision?" },
   }); };
-  const line = await phaseCommand(tree.root, ["unpark", spec, "1", "yes"], undefined, phaseDeps(deps));
+  const line = await phaseCommand(tree.root, ["unpark", spec, "1", "yes"], phaseDeps(deps));
   expect(line).toContain("refused");
   expect(docOf(deps.record, q2)).not.toHaveProperty("answer");
 });

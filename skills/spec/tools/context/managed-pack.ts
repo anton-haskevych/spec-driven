@@ -6,8 +6,7 @@ import { runtimeHolderName } from "../board/runtime-flight";
 import { withBoardLines } from "../commands/context";
 import { doctorReport } from "../commands/doctor";
 import { neighborhoodReport } from "../commands/graph";
-import type { OwnershipDeps } from "../commands/managed-ownership";
-import { committedDocuments, managedPickup, type Pickup, type PickupRequest, type PreparePickup } from "../commands/managed-pickup";
+import { committedDocuments, managedPickup, type Pickup, type PickupDeps, type PickupRequest, type PreparePickup } from "../commands/managed-pickup";
 import { gitAt, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { diskReader, type PhaseState, type SpecState } from "../core/spec-state";
@@ -56,7 +55,7 @@ function verifiedGuidance(git: Git, cwd: string, { head, state, phase }: PinnedP
 }
 
 function render(
-  pickup: Pickup, plan: PinnedPlan, inputs: RuntimeBoardInputs, deps: OwnershipDeps,
+  pickup: Pickup, plan: PinnedPlan, inputs: RuntimeBoardInputs, deps: PickupDeps,
 ): string | undefined {
   const { state, phase } = plan;
   const { currentPath: cwd, plans, nodes, claimsByPhase } = inputs;
@@ -96,7 +95,7 @@ function render(
 }
 
 export async function managedPack(
-  cwd: string, request: PickupRequest, deps: OwnershipDeps, prepare?: PreparePickup,
+  cwd: string, request: PickupRequest, deps: PickupDeps, prepare?: PreparePickup,
 ): Promise<Result<ManagedPack>> {
   let pack: string | undefined;
   const { head } = request;

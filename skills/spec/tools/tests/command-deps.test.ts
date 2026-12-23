@@ -19,7 +19,7 @@ describe("command deps on fakes", () => {
     const checkout = fakeCheckout({ commonDir: join(tree.root, ".git") });
     seedRecord(checkout.record, joinedDocs("alpha", ALPHA_PHASES, { layout: RECORD_LAYOUT }));
     const deps = phaseDeps({ runner: checkout.runner, seams: checkout.seams, env: {} });
-    const line = await phaseCommand(tree.root, ["park", "alpha", "2", "Which way?", "--recommend", "left"], undefined, deps);
+    const line = await phaseCommand(tree.root, ["park", "alpha", "2", "Which way?", "--recommend", "left"], deps);
     expect(line).toBe('question: q1 open on phase 2 — "Which way?" · recommend: left\nHand off; the board shows the question.');
     expect(commitLog(checkout.record)[0]).toBe("record: ask alpha q1");
     expect(docOf(checkout.record, questionDocPath("alpha", "q1"))).toMatchObject({ about: "alpha#2", question: "Which way?" });

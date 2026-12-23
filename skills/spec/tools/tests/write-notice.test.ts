@@ -38,7 +38,7 @@ beforeEach(() => {
 afterEach(() => tree.cleanup());
 
 function rename(ref: SessionRef, title: string) {
-  return phaseCommand(tree.root, ["set", "alpha", "1", "--title", title], undefined, {
+  return phaseCommand(tree.root, ["set", "alpha", "1", "--title", title], {
     ...checkout, now, memoryDir: tree.root,
     env: ref.source.runtime === "codex" ? { CODEX_THREAD_ID: ref.id } : { CLAUDE_CODE_SESSION_ID: ref.id },
     boardSession: { own: ref, sources, verifyLease: () => ({ ok: true, value: true }) },

@@ -6,7 +6,7 @@ import { realpathSync, readFileSync } from "node:fs";
 import { workerRpc } from "../runtime/codex/worker-rpc";
 import { deliverWorkerMessage, messageWorker } from "../runtime/codex/worker-message";
 import { nativeCrew } from "../runtime/codex/native-crew";
-import { withCrewHost } from "../runtime/crew-host";
+import { withSessionHost } from "../runtime/crew-host";
 import { crewTree } from "./crew-tick-fast";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { assignedWorker } from "./crew-native-fixture";
@@ -27,7 +27,7 @@ test("a targeted steer preserves the failed worker read without quoting the resp
     } };
     const host = nativeCrew({ own: f.host.own, cwd: "/work/repo", root: "/plugin", revision: f.host.revision, rpc, workers: () => f.handles });
     await host.refresh("wait");
-    const failure = await withCrewHost(host, () => messageWorker(rpc, cwd, undefined, ["codex-worker", "private instruction"], host, "/plugin", deps))
+    const failure = await withSessionHost(host, () => messageWorker(rpc, cwd, undefined, ["codex-worker", "private instruction"], host, "/plugin", deps))
       .catch((error: Error) => error.message);
     expect(failure).toMatch(/metadata.*thread\/read.*\d+ ms/);
     expect(failure).not.toContain("private");
@@ -86,7 +86,7 @@ test("a held worker cannot prevent a verified peer and independent PR status fro
     await caller.refresh("caller");
     const runner = stubRunner([[["gh", "pr", "view", "871"], { stdout: JSON.stringify(prView({ number: 871, state: "MERGED" })) }],
       [["git", "symbolic-ref"], { stdout: "origin/main\n" }]]);
-    const result = await withCrewHost(caller, () => prStatus(tree.root, ["871"], runner));
+    const result = await withSessionHost(caller, () => prStatus(tree.root, ["871"], runner));
     expect(result).toContain("verdict: merged");
     expect(seen).toEqual(["blocked", "peer"]);
   } finally { pending.resolve(); await sample; tree.cleanup(); }

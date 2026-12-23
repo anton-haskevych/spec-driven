@@ -53,7 +53,7 @@ const read = (dir: string, path: string) => readFileSync(join(dir, path), "utf8"
 describe("phase split", () => {
   test("keeps the original id, file, ticked items and prose; parts take the next free letters", () => {
     const spec = checkout();
-    const output = phaseCommand(tree.root, ["split", "checkout", "7", "Write path", "Audit", "--items", "b:2 c:3"], undefined, phaseDeps());
+    const output = phaseCommand(tree.root, ["split", "checkout", "7", "Write path", "Audit", "--items", "b:2 c:3"], phaseDeps());
     expect(output).toStartWith(
       "split Phase 7: kept 7, added 7b — Write path → phases/phase-7b-write-path.md, 7c — Audit → phases/phase-7c-audit.md",
     );
@@ -68,31 +68,31 @@ describe("phase split", () => {
 
   test("without --items, nothing moves and the parts get a placeholder deliverable", () => {
     const spec = checkout();
-    phaseCommand(tree.root, ["split", "checkout", "7", "Later"], undefined, phaseDeps());
+    phaseCommand(tree.root, ["split", "checkout", "7", "Later"], phaseDeps());
     expect(read(spec.dir, "phases/phase-7-sync.md")).toBe(SYNC);
     expect(read(spec.dir, "phases/phase-7b-later.md")).toContain("- [ ] <specific deliverable>");
   });
 
   test("moving every open item out flips the original's progress box", () => {
     const spec = checkout();
-    phaseCommand(tree.root, ["split", "checkout", "7", "Rest", "--items", "b:1,2,3"], undefined, phaseDeps());
+    phaseCommand(tree.root, ["split", "checkout", "7", "Rest", "--items", "b:1,2,3"], phaseDeps());
     expect(loadSpecStateFromFiles(spec).phases.find((phase) => phase.id === "7")?.done).toBe(true);
   });
 
   test("refuses done, folder-shape and unknown phases, writing nothing", () => {
     const spec = checkout();
-    expect(phaseCommand(tree.root, ["split", "checkout", "6", "X"], undefined, phaseDeps())).toBe(
+    expect(phaseCommand(tree.root, ["split", "checkout", "6", "X"], phaseDeps())).toBe(
       "phase split: Phase 6 is done; add a phase after it with phase add --after 6",
     );
-    expect(phaseCommand(tree.root, ["split", "checkout", "9", "X"], undefined, phaseDeps())).toBe(
+    expect(phaseCommand(tree.root, ["split", "checkout", "9", "X"], phaseDeps())).toBe(
       "phase split: Phase 9 is folder-shaped (phases/phase-9-folder/plan.md); split it by hand",
     );
-    expect(phaseCommand(tree.root, ["split", "checkout", "5", "X"], undefined, phaseDeps())).toStartWith("phase split: no Phase 5 in checkout");
+    expect(phaseCommand(tree.root, ["split", "checkout", "5", "X"], phaseDeps())).toStartWith("phase split: no Phase 5 in checkout");
     expect(read(spec.dir, "progress.md")).toBe(PROGRESS);
   });
 
   test("needs at least one new title", () => {
     checkout();
-    expect(phaseCommand(tree.root, ["split", "checkout", "7"], undefined, phaseDeps())).toStartWith("usage: phase split");
+    expect(phaseCommand(tree.root, ["split", "checkout", "7"], phaseDeps())).toStartWith("usage: phase split");
   });
 });

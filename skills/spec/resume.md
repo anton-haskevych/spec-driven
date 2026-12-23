@@ -6,8 +6,6 @@ On resume, show Stage A and wait. Direct execution joins at Stage B with authori
 
 ## Stage A — Orientation
 
-For a [fresh local pickup](native-entry.md#local-pickup), verify the pinned handoff and exact request before orientation. Preserve the named phase and report unanswered questions. End this turn at A.4. Only on a separate user confirmation, use the original resume request for Stage B. A request for context alone grants no implementation, unpark or publication approval.
-
 ### A.1. Preconditions
 
 Run SKILL.md → *Preconditions*. A prep-stage spec routes to [prep.md](prep.md) — do not run Stage A or Stage B. A legacy spec applies `legacy-layout.md` → `resume` for the substitutions below; it owns the notice text.
@@ -90,7 +88,7 @@ Wait for the user. Do not load Stage B yet — not even speculatively.
 
 - **Direct execute** skips Stage A. Reuse its current supplied execute pack once. An explicit phase, a launch assignment or a claim binds the choice. Only a genuinely automatic pick (including unbound `next`) can be replaced.
 - **Resume** waits for a separate reply. “Yes” or “that one” binds the suggested phase. For an unbound suggestion, accept a clear alternative such as “actually let’s do phase 4 first”. Recheck that phase’s readiness, ownership, open questions and checkout before loading its pack once. Keep explicitly bound or reserved work on its original target. A question, a choice between multiple phases or a request to wait leaves the offer pending. Never ask someone to copy a verification code. Distinguish permission to load from permission to work. For a discussion, stay in conversation and open only what answers the question.
-- **Confirmed resume only** requests one execute pack for the exact choice. On Claude with Bun use `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context execute <name> <phase-id>`. On Codex use the main skill with `execute <spec> <phase>` per [ordinary daily work](native-entry.md#ordinary-daily-work). Only an explicitly isolated pickup keeps the original resume request and adds `--confirmed -- context execute <spec> <phase>`. A reserved pickup cannot change targets.
+- **Confirmed resume only** requests one execute pack for the exact choice. On Claude with Bun use `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context execute <name> <phase-id>`. On Codex use the main skill with `execute <spec> <phase>` per [ordinary daily work](native-entry.md#ordinary-daily-work).
 - Stop on refusal. Only hosts supporting manual loading may proceed without a pack when unavailable. Preserve [legacy substitutions](legacy-layout.md) for legacy specs.
 
 ### B.1. Verify delivery and target before following links

@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { nativeCrew } from "../runtime/codex/native-crew";
 import { bootstrapPin, type WorkerHandle } from "../crew/worker-ownership";
 import { assignmentDigest } from "../runtime/codex/worker-start-native";

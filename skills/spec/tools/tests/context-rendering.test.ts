@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { splitAtBudget } from "../context/text";
 import { loadPackReferences } from "../context/references";
 import { executePack, type PackInput } from "../context/packs";
-import { selectExecutePhase } from "../context/select-phase";
+import { exactPhase, selectExecutePhase } from "../context/select-phase";
 import { phaseState } from "./factories";
 import { parseLesson } from "../lessons/project-ledger";
 
@@ -52,12 +52,10 @@ test("unreadable files retain their failure and never read as empty", () => {
   }
 });
 
-test("guide limit distinguishes exact delivery from clipping, recall survives zero matches", () => {
-  const local: PackInput = { ...input, workflow: { kind: "local-pilot", mode: "execute", spec: "one", phase: "2" } };
-  const render = (length: number) => executePack(local, phase, "chosen", loadPackReferences((path) => path === "CLAUDE.md" ? "a".repeat(length) : undefined));
+test("guide limit distinguishes exact delivery from clipping", () => {
+  const render = (length: number) => executePack(input, phase, "chosen", loadPackReferences((path) => path === "CLAUDE.md" ? "a".repeat(length) : undefined));
   expect(render(3000)).toContain("Complete — CLAUDE.md");
   expect(render(3001)).toContain("Partial — read CLAUDE.md");
-  expect(render(3001)).toContain("run `lessons recall <file…>` through the verified entry before edits");
 });
 
 test("phase selection preserves held-phase skipping and explicit hints without I/O", () => {
@@ -68,14 +66,14 @@ test("phase selection preserves held-phase skipping and explicit hints without I
   expect(selectExecutePhase({ ...input, held: selection.held })).toEqual({ ok: false, reason: "Every ready phase is in flight in another session: 2 (in flight: other). Tell the user and stop." });
 });
 
-test("pilot lesson advice requires explicit entry recall and preserves Claude hook advice", () => {
+test("a worker is told to recall lessons itself, an ordinary session relies on the edit hook", () => {
   const lesson = parseLesson("/lesson.md", "lesson.md", "---\nkind: gotcha\npaths: [src/**]\n---\n# Remember this\n");
   if (!lesson) throw new Error("lesson fixture invalid");
   const references = loadPackReferences(() => undefined);
   const withLesson = { ...input, lessons: [lesson] };
   expect(executePack(withLesson, phase, "chosen", references)).toContain("the edit hook shows its rule");
   for (const lessons of [[lesson], Array.from({ length: 50 }, (_, i) => ({ ...lesson, name: `lesson-${i}.md`, title: "Remember this ".repeat(20) }))]) {
-    const local = executePack({ ...withLesson, lessons, workflow: { kind: "local-pilot", mode: "execute", spec: "one", phase: "2" } }, phase, "chosen", references);
+    const local = executePack({ ...withLesson, lessons, startup: "Verified placement" }, phase, "chosen", references);
     expect(local).toContain("run `lessons recall <file…>` through the verified entry before edits");
     expect(local).not.toContain("the edit hook");
     expect(local).not.toContain("spec.ts lessons recall");
@@ -171,4 +169,11 @@ test("secondary paths in the file cell match alongside direct rows with their le
   const clipped = render(exact + "x");
   expect(clipped).toContain("Partial — inspect code-map.md");
   expect(clipped).not.toContain("xxx");
+});
+
+test("exact selection requires a unique id with the original spelling", () => {
+  const phase = phaseState({ id: "2a" });
+  expect(exactPhase([phase], "2a")).toBe(phase);
+  expect(exactPhase([phase], "2A")).toBeUndefined();
+  expect(exactPhase([phase, phaseState({ id: "2A" })], "2a")).toBeUndefined();
 });

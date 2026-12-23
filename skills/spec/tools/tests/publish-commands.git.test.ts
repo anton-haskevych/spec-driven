@@ -5,12 +5,8 @@ import type { Runner } from "../core/run";
 import { outboxDir, queueIntent } from "../record/outbox";
 import { publishDocsReport } from "../commands/publish-docs";
 import { pushReport } from "../commands/push";
-import { interruptedSave } from "./save-restart";
 import { saveRecovery } from "./save-recovery";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
-import { managedHandoffChecks } from "./managed-handoff";
-import { checkManagedReviewResult } from "./managed-review-result-remote";
-import { managedSyncChecks } from "./managed-sync";
 import { ghPrViewJson } from "./pr-factories";
 import { routeGh, stubRunner } from "./stub-runner";
 
@@ -31,26 +27,6 @@ describe("push and publish-docs commands (real git)", () => {
   afterEach(() => repo.cleanup());
 
   saveRecovery(() => repo, isolatedRunner);
-  test("a packaged author interrupted after acceptance recovers once", () => interruptedSave(repo), 20000);
-  managedHandoffChecks(() => repo, isolatedRunner);
-  managedSyncChecks(() => repo, isolatedRunner);
-
-  test("Claude invitation through local findings and fresh requester inspection", async () => {
-    repo.git("switch", "-q", "main");
-    await checkManagedReviewResult(repo, isolatedRunner, "branch", "local");
-  }, 30_000);
-
-  test.each(["branch", "main"] as const)("Claude invitation through confirmed publication and exact receipt (docs on %s)", async docs => {
-    repo.git("switch", "-q", "main");
-    await checkManagedReviewResult(repo, isolatedRunner, docs, "confirmed");
-  }, 45_000);
-
-  for (const delivery of ["userMessage", "commandExecution"] as const) {
-    test.each(["branch", "main"] as const)(`Claude invitation through verified review delivery (docs on %s, ${delivery})`, async docs => {
-      repo.git("switch", "-q", "main");
-      await checkManagedReviewResult(repo, isolatedRunner, docs, delivery);
-    }, 20_000);
-  }
 
   const sha = () => repo.git("--git-dir", repo.origin, "rev-parse", "--short=7", "main");
 

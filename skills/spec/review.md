@@ -10,8 +10,6 @@ Launch a collegium review panel to evaluate the spec from five independent lense
 
 See `SKILL.md` for layout rules and the extraction-step discipline.
 
-For the [private review receiver](native-review.md#private-review-receiver), keep the review sequence and synthesis rules below. Follow the receiver limits for evidence, commands, changes and commit scope.
-
 ## 0. Preconditions
 
 For ordinary plan review, include the readiness line from `plan show <name>` in the panel’s context. Check a reported overlap against the actual edits and a release wait against the group that must ship first. Use the revised prediction when applying a checked correction. Preserve ownership and approvals.

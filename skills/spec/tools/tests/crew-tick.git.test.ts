@@ -9,31 +9,9 @@ import { readyRow, specFixture } from "./board-factories";
 import { claim, heldClaim, liveSession, phaseState } from "./factories";
 import { crewDepsOn, fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
-import { workerReconnectChecks } from "./codex-worker-reconnect-git";
-import { workerLifecycleChecks } from "./worker-lifecycle-git";
-import { crewWorkerLifecycleChecks } from "./crew-worker-lifecycle-git";
-import { crewRegistryChecks } from "./crew-registry-git";
-import { crewSetupChecks } from "./crew-worker-setup-git";
-import { installedWorkerLab } from "./worker-installed-lab";
-import { checkCrewSeed, checkWorkerSeed } from "./fixtures/codex-lifecycle/crew-setup";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
-import { scheduledWorkerChecks } from "./crew-worker-schedule";
-import { worldScheduleChecks } from "./crew-world-schedule-git";
-import { crewEntryChecks } from "./crew-entry-git";
 import { cannedGh } from "./stub-runner";
 
-scheduledWorkerChecks(repoWithOrigin, isolatedRunner);
-worldScheduleChecks(repoWithOrigin, isolatedRunner);
-crewEntryChecks(repoWithOrigin, isolatedRunner);
-workerReconnectChecks(repoWithOrigin, isolatedRunner);
-workerLifecycleChecks(repoWithOrigin, isolatedRunner);
-crewWorkerLifecycleChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
-crewRegistryChecks(repoWithOrigin, isolatedRunner);
-crewSetupChecks(checkCrewSeed, checkWorkerSeed, isolatedRunner, isolatedAsyncRunner);
-test("installed worker lab holds one receipt across process restart and archives only that exact turn", () =>
-  installedWorkerLab(isolatedRunner), 180000);
-test.each(["thread/start", "turn/start"] as const)("installed worker lab holds lost %s across restart", lost =>
-  installedWorkerLab(isolatedRunner, lost), 90000);
 
 const DONE = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next nothing · servers stopped none";
 

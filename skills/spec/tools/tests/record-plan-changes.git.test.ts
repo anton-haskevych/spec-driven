@@ -1,8 +1,3 @@
-import { ideaCardRequest } from "./idea-card-request";
-import { sourceReplay, sourceReadback, replayReadback, fieldReadback, sourceQueueRace, recordDestination } from "./scoped-record";
-import { scopedCases } from "./scoped-board";
-import { boardPlanCases } from "./board-plan-attempt";
-import { prStatusCommand } from "./pr-status-command";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -12,16 +7,9 @@ import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { SpecDoc } from "../plan/docs/spec-doc";
 import { questionDocPath, specDocPath } from "../plan/kinds";
 import type { QuestionDoc } from "../questions/question-doc";
-import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
+import { isolatedRunner, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo, recordPhase } from "./joined-repo";
 import { phaseDoc, task } from "./record-factories";
-import { boardActionChecks } from "./board-action-remote";
-import { interruptedQuestion, competingQuestion, lostOpening } from "./question-recovery";
-import { exactQuestion, refusedHistory, gateQuestion, cardHistory, lostQuestion } from "./question-coordination";
-import { boardCommands, recordedGit } from "./board-command-fixture";
-import { approvedBatch, interruptedEnd, approvedFields, reconcileOwner, rewrittenHistory, ownerConflict, previewDraft, approvedDraft } from "./board-command-checks";
-import { seedBoardAction } from "./fixtures/board-action-proof";
-import { boardDecisionProof } from "./fixtures/board-decision-proof";
 
 const NOW = new Date("2026-11-12T10:00:00Z");
 // Every command is a fetch and a record push against a local origin, about a second apiece on a loaded Mac.
@@ -36,7 +24,7 @@ const PHASES: PhaseDoc[] = [
 
 function session(copy: WorkingCopy, id: string) {
   const deps = { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => NOW };
-  return (...args: string[]) => Promise.resolve(phaseCommand(copy.dir, args, undefined, deps));
+  return (...args: string[]) => Promise.resolve(phaseCommand(copy.dir, args, deps));
 }
 
 function recordSpec(repo: TestRepo): SpecDoc {
@@ -114,53 +102,4 @@ describe("plan changes while origin is unreachable (real git)", () => {
   }, REAL_GIT_MS * 2);
 });
 
-for (const scenario of ["lost", "conflict", "edit"] as const) {
-  describe("approved board standalone " + scenario, () => {
-    let repo: TestRepo;
-    beforeAll(() => { repo = repoWithOrigin("board-proof-"); });
-    afterAll(() => repo.cleanup());
-    test("preserves the original editor and competing work", async () => {
-      const { runner, unexpected } = recordedGit(isolatedRunner);
-      try {
-        if (scenario === "edit") await boardActionChecks(repo, runner, await seedBoardAction(repo, runner));
-        else await boardDecisionProof(repo, runner, scenario);
-      } finally { expect(unexpected).toEqual([]); }
-    }, 180_000);
-  });
-}
 
-const records = [sourceReplay, sourceReadback, replayReadback, fieldReadback, sourceQueueRace, recordDestination];
-for (const check of [exactQuestion, interruptedQuestion, competingQuestion, lostOpening, refusedHistory, gateQuestion, cardHistory, lostQuestion, approvedBatch, interruptedEnd, approvedFields, reconcileOwner, rewrittenHistory, ownerConflict, previewDraft, approvedDraft, ...boardPlanCases, ...scopedCases, ...records]) {
-  describe("approved board command " + check.name, () => {
-    let repo: TestRepo;
-    beforeAll(() => { repo = repoWithOrigin("board-request-"); });
-    afterAll(() => repo.cleanup());
-    test("checks the approved turn and resulting record", async () => {
-      const f = boardCommands(repo, isolatedRunner);
-      try { await check(repo, { ...f, seed: () => seedBoardAction(repo, f.runner) }); }
-      finally { expect(f.unexpected).toEqual([]); }
-    }, 240_000);
-  });
-}
-
-for (const scenario of ["approve", "head", "closed", "number", "review", "pending", "lost", "base", "readback", "passive", "unchanged", "unselected"] as const) {
-  describe("linked PR status " + scenario, () => {
-    let repo: TestRepo;
-    beforeAll(() => { repo = repoWithOrigin("board-status-"); });
-    afterAll(() => repo.cleanup());
-    test("binds the original request and preserves other work", () => prStatusCommand(repo, isolatedRunner, scenario, seedBoardAction), 180_000);
-  });
-}
-
-describe("single-turn idea card", () => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = repoWithOrigin("idea-request-"); });
-  afterAll(() => repo.cleanup());
-  test("saves the exact attributed origin once after a lost acknowledgement", async () => {
-    const f = boardCommands(repo, isolatedRunner);
-    try {
-      await seedBoardAction(repo, f.runner);
-      await ideaCardRequest(f);
-    } finally { expect(f.unexpected).toEqual([]); }
-  }, 120_000);
-});

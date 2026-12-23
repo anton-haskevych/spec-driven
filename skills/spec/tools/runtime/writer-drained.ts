@@ -156,10 +156,6 @@ function quietState(common: string, release?: CompletedRelease, handoff?: Handof
     : entry.isFile() && (files.includes(entry.name) || OWNER_FILE.test(entry.name)));
 }
 
-export function quietWriterState(common: string) {
-  return quietState(common);
-}
-
 export async function transitionDrained(request: DrainedRequest, deps: Dependencies): Promise<Result<string | true>> {
   try {
     const operation = structuredClone(request);

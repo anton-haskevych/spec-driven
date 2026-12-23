@@ -30,7 +30,7 @@ Follow [resume.md Stage B](resume.md#stage-b--deep-context-load) with the suppli
 
 ## 1. Load the principles
 
-Apply the entry's [workflow capabilities](capabilities.md) before any automatic action below. `local-pilot` skips placement, claims, PR lookup/push and every later push/launch/PR gate; it retains the local work loop and reports those unavailable actions honestly. This applies on both direct and resume entry. Finish recon, preflight and the execution council for code work. Let delegates finish before requesting a [fresh local pickup](native-entry.md#local-pickup) through handoff.
+Apply the entry's [workflow capabilities](capabilities.md) before any automatic action below. This applies on both direct and resume entry. Finish recon, preflight and the execution council for code work.
 
 At every change of checkout or plan (including placement, joining, takeover and merges), apply [Stage B refresh](resume.md#b3-hand-off-to-execute-mode) before the next operation. Check any new file scope before editing.
 
