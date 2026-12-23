@@ -128,9 +128,8 @@ export async function startIndependent(projectDir: string, deps: CrewDeps, spec:
     if ("handle" in match) return crewHost() && sameSession(match.handle.session, own) ? { ok: true, value: undefined } : held;
     if (match.session) return sameSession(match.session, own) ? { ok: true, value: undefined } : held;
     if (!match.backgroundId || own.source.runtime !== "claude" || !own.id.startsWith(match.backgroundId)) return held;
-    const roster = deps.agents();
-    if (!roster.ok || !roster.value.some(a => a.sessionId === own.id && a.cwd === projectDir
-      && a.id === match.backgroundId && a.name === workerTitle(target))) return held;
+    const job = currentReadings(deps, repository).claude.of(match.backgroundId);
+    if (job.sessionId !== own.id || job.cwd !== projectDir || job.title !== workerTitle(target)) return held;
     const ctx = context(projectDir, deps, match.reservation);
     const bound = await attempt(ctx, match, deps).bind(projectDir, own, match.backgroundId);
     return bound.ok ? { ok: true, value: undefined } : bound;

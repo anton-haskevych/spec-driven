@@ -9,7 +9,7 @@ import type { Recheck } from "../../crew/coordinator-process";
 import { systemCrewDeps, type CrewDeps, type RunFileStore } from "../../crew/deps";
 import { crewFilesStamp } from "../../crew/file-stamps";
 import { runWatcher, watchedNow, workerFacts } from "../../crew/watched-workers";
-import { workerReaders } from "./worker-readers";
+import { workerHosts } from "./worker-hosts";
 import type { Grant } from "../../crew/run-authority";
 import { parseRunFile } from "../../crew/run-state";
 import { observations } from "../../crew/wait-loop";
@@ -41,7 +41,7 @@ export function subscribe(target: Target, hint: (kind: Recheck) => void) {
   const specs = spec ? new Set([spec]) : restoredScope(parsed, handledChanges(text, generation)).specs;
   const claude = parsed.launched.filter(({ id }) => !id.startsWith("codex-"));
   const codex = ids.filter(id => id.startsWith("codex-"));
-  const deps = systemCrewDeps(workerReaders);
+  const deps = systemCrewDeps(workerHosts);
   const files = () => crewFilesStamp(repository, run, specs);
   const workers = () => {
     if (!claude.length) return "";

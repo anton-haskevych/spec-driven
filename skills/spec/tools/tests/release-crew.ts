@@ -24,7 +24,7 @@ import { parseBackgrounded } from "../launch/background";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import type { SpecDoc } from "../plan/docs/spec-doc";
 import { prDocPath, specDocPath } from "../plan/kinds";
-import type { Agent } from "../sessions/agents";
+import type { Agent } from "./crew-fake-deps";
 import { crewDepsOn, type CrewDepsOverrides } from "./crew-fake-deps";
 import { fakeClock } from "./fake-clock";
 import { fakeGithub } from "./fake-github";

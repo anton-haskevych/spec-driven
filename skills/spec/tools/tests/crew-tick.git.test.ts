@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewTick } from "../commands/crew/tick";
 import { newRunFile, parseRunFile, withLaunched } from "../crew/run-state";
-import type { Agent } from "../sessions/agents";
+import type { Agent } from "./crew-fake-deps";
 import { readyRow, specFixture } from "./board-factories";
 import { claim, heldClaim, liveSession, phaseState } from "./factories";
 import { crewDepsOn, fastCrewDeps } from "./crew-fake-deps";
@@ -136,13 +136,13 @@ describe("crew tick", () => {
     expect(readFileSync(runPath)).toEqual(before);
   });
 
-  test("an unreadable roster acts on nothing and writes nothing", async () => {
+  test("a session list that cannot be read closes and stops nothing", async () => {
     const runPath = tree.run({ launched: [{ id: "a1", title: "checkout execute 1", at: "t0" }] });
     const before = readFileSync(runPath, "utf8");
     const { fake, calls } = tickPorts({}, []);
-    const result = await crewTick(tree.root, [], deps, { ...fake, agents: () => ({ ok: false, reason: "claude agents failed: down" }) });
-    expect(result).toBe("crew tick: claude agents failed: down");
-    expect(readFileSync(runPath, "utf8")).toBe(before);
+    deps.agents = () => ({ ok: false, reason: "sessions unreadable" });
+    expect(await crewTick(tree.root, [], deps, fake)).toContain("Waiting: checkout execute 1 · cannot be judged: sessions unreadable");
+    expect(parseRunFile(readFileSync(runPath, "utf8")).launched).toEqual(parseRunFile(before).launched);
     expect(calls.stopped).toEqual([]);
   });
 });

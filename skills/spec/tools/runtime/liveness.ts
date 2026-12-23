@@ -23,11 +23,18 @@ export type ClaudeFacts = {
 };
 
 export type CodexFacts =
-  | { runtime: "codex"; turn: "running"; waitingFor?: string }
+  | { runtime: "codex"; turn: "running" }
   | { runtime: "codex"; turn: Unread }
   | { runtime: "codex"; turn: "finished"; shutdown: "verified" | Unread };
 
 export type WorkerFacts = ClaudeFacts | CodexFacts | { runtime: "not-started" } | { runtime: "other-machine" };
+
+const JUST_SENT_MS = 2 * 60_000;
+
+// An unreadable or future time counts as moments ago: it can only make a worker hold.
+export function momentsAgo(at: string | undefined, now: Date): boolean {
+  return !(now.getTime() - Date.parse(at ?? "") >= JUST_SENT_MS);
+}
 
 export type EndProof = "job-settled" | "handed-off" | "process-gone" | "pid-reused" | "turn-finished" | "not-running";
 

@@ -1,7 +1,7 @@
 import { workerSignals } from "./worker-signals";
 import { workerRpc } from "./worker-rpc";
 import { join } from "node:path";
-import type { Agent } from "../../sessions/agents";
+import type { Agent } from "../crew-host";
 import type { LiveSession } from "../../sessions/live";
 import { crewId, type CrewHost } from "../crew-host";
 import { sameSession, sameSource } from "../identity";
@@ -15,7 +15,7 @@ import { workerSources } from "./worker-activity";
 import { scanWorkerPages } from "./worker-pages";
 import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
 import { verifyUnsentRoot, assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
-import { codexFacts, inspect, reader, unverified, workerStatus } from "./worker-status";
+import { codexReadings, inspect, reader, unverified, workerStatus } from "./worker-status";
 export { reader };
 
 interface Context {
@@ -106,7 +106,7 @@ export function nativeCrew(context: Context): NativeCrew {
   const host: NativeCrew = {
     own, sessions, revision: context.revision,
     // A long wait can outlive the command's own connection.
-    workers: refs => codexFacts(signals?.current() ?? rpc, refs),
+    workers: known => codexReadings(signals?.current() ?? rpc, known),
     history: (owner, root) => codexHistory(rpc, owner, root),
     lastTurn: id => rows.get(id)?.text,
     agents: () => complete ? { ok: true, value: Array.from(rows.values(), row => row.agent) }

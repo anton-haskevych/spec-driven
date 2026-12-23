@@ -2,7 +2,7 @@ import { observedMessage } from "../../crew/worker-followup";
 import { reconcileMessage } from "./worker-message-receipt";
 import { isRecord } from "../../core/frontmatter";
 import { launchTitle, parseLaunchTitle } from "../../launch/title";
-import type { Agent } from "../../sessions/agents";
+import type { Agent } from "../crew-host";
 import { crewId } from "../crew-host";
 import { sameSource } from "../identity";
 import { LOCAL_CODEX } from "../sessions";
@@ -17,7 +17,7 @@ import { verifyShutdown } from "./worker-shutdown";
 import { turnItems } from "./worker-observe";
 import { type WorkerStartRpc } from "./worker-start-native";
 import type { CodexFacts, Unread } from "../liveness";
-import type { CodexRef } from "../worker-readings";
+import type { HostReading, KnownWorker } from "../worker-host";
 
 const SHUTDOWN_MS = 15_000;
 
@@ -113,15 +113,21 @@ async function finished(verify: () => Promise<unknown>): Promise<CodexFacts> {
   } catch (error) { return { runtime: "codex", turn: "finished", shutdown: reasonOf(error) }; }
 }
 
-async function assignedFacts(rpc: ProbeRpc, handle: WorkerHandle): Promise<CodexFacts> {
+type Read = Pick<HostReading, "facts" | "waitingFor" | "followedUp">;
+
+async function assignedReading(rpc: ProbeRpc, handle: WorkerHandle): Promise<Read> {
   const status = await workerStatus(rpc, handle);
-  if (status.active) return { runtime: "codex", turn: "running", ...(status.agent.waitingFor && { waitingFor: status.agent.waitingFor }) };
-  if (!status.terminal) return codex({ unread: status.agent.waitingFor ?? "worker turn unverified" });
-  return finished(() => shutdownOf(rpc, handle, status));
+  const { waitingFor } = status.agent;
+  if (status.active) return { facts: codex("running"), ...(waitingFor && { waitingFor }) };
+  if (!status.terminal) return { facts: codex({ unread: waitingFor ?? "worker turn unverified" }) };
+  const read: Pick<HostReading, "followedUp"> = {};
+  const facts = await finished(async () => { read.followedUp = (await shutdownOf(rpc, handle, status)).agent.startupFollowUp; });
+  return { facts, ...read };
 }
 
 // The reservation is gone, so the thread has to prove by itself that it is this launch and that it stopped.
-async function threadFacts(rpc: ProbeRpc, { thread: id, title }: CodexRef): Promise<CodexFacts> {
+async function threadFacts(rpc: ProbeRpc, { id: worker, title }: KnownWorker): Promise<CodexFacts> {
+  const id = threadOf(worker);
   const read = await rpc.request("thread/read", { threadId: id, includeTurns: false });
   if (!read.ok) return codex({ unread: read.reason });
   const thread = isRecord(read.value) && read.value.thread;
@@ -147,12 +153,18 @@ async function threadFacts(rpc: ProbeRpc, { thread: id, title }: CodexRef): Prom
   });
 }
 
-export async function codexFacts(rpc: ProbeRpc, refs: readonly CodexRef[]): Promise<CodexFacts[]> {
+const threadOf = (worker: string) => worker.replace(/^codex-/, "");
+
+export const unreadWorker = (id: string, unread: string): HostReading => ({ id, sessionId: threadOf(id), facts: codex({ unread }) });
+
+export async function codexReadings(rpc: ProbeRpc, known: readonly KnownWorker[]): Promise<HostReading[]> {
   // Side by side: one thread that never answers costs its own time limit, not everyone's.
-  return Promise.all(refs.map(async ref => {
+  return Promise.all(known.map(async worker => {
+    const { id, title, handle } = worker;
     try {
-      if (ref.handle && !sameSource(ref.handle.session.source, LOCAL_CODEX)) return codex({ unread: "it runs in another Codex home" });
-      return await (ref.handle ? assignedFacts(rpc, ref.handle) : threadFacts(rpc, ref));
-    } catch (error) { return codex(reasonOf(error)); }
+      if (handle && !sameSource(handle.session.source, LOCAL_CODEX)) return unreadWorker(id, "it runs in another Codex home");
+      const read = handle ? await assignedReading(rpc, handle) : { facts: await threadFacts(rpc, worker) };
+      return { id, sessionId: threadOf(id), title, ...(handle && { cwd: handle.reservation.cwd }), ...read };
+    } catch (error) { return unreadWorker(id, reasonOf(error).unread); }
   }));
 }

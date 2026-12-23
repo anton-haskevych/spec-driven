@@ -1,29 +1,27 @@
 import { realpathSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { livenessOf } from "../runtime/liveness";
-import type { Agent } from "../sessions/agents";
+import type { HostReading } from "../runtime/worker-host";
 import { runIdentity } from "./background-admission";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { closedLaunches } from "./gather-liveness";
 import { currentReadings, heldWork } from "./held-work";
 import { endedRows, executePicks, rowLiveness, type Hold } from "./holds";
 import type { RunLaunch } from "./settle-launch";
-import { reservationFacts, type CodexReading } from "./worker-facts";
+import { readingOf, reservationFacts, type CodexReading } from "./worker-facts";
 import { participant, readReservations } from "./machine-participants";
 import { receiptId, workerTitle, reservationOf, type ReservedWorker } from "./reservations-document";
 import type { LaunchedEntry, RunFile } from "./run-state";
 import type { Pick } from "./pick";
 
-function matchesJob(row: ReservedWorker, agent: Agent) {
+function matchesJob(row: ReservedWorker, { sessionId, cwd, title }: HostReading) {
   const r = reservationOf(row);
   const session = "handle" in row ? row.handle.session : row.session;
-  return receiptId(row) === agent.id && agent.kind === "background" && agent.cwd === r.cwd
-    && agent.name === workerTitle(r.target) && !!session && session.id === agent.sessionId
-    && !agent.identityUnverified;
+  return cwd === r.cwd && title === workerTitle(r.target) && !!session && session.id === sessionId;
 }
 
 // A run's launches with what is known about each worker, and what its reservations still say.
-export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDeps, run: RunFile, agents: Agent[], at: string,
+export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDeps, run: RunFile, at: string,
   codex: readonly CodexReading[] = []) {
   const extra: Pick[] = [];
   const recovered: LaunchedEntry[] = [];
@@ -41,12 +39,13 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
   const released = closedLaunches(repository).filter(({ fact }) => fact?.run === basename(store.path));
   const workers = records ? records.workers : readReservations(repository) ?? [];
   const local = workers.filter(row => reservationOf(row).run === current?.run);
-  const judge = (entry: LaunchedEntry, worker: ReservedWorker): RunLaunch =>
-    ({ entry, worker, liveness: livenessOf(reservationFacts(readings, worker, entry.at)),
-      ...(agents.some(a => a.id === entry.id && a.startupFollowUp) && { toldToStop: true }) });
+  const judge = (entry: LaunchedEntry, worker: ReservedWorker): RunLaunch => {
+    const reading = readingOf(readings, entry.id);
+    return { entry, worker, reading, liveness: livenessOf(reservationFacts(readings, worker, entry.at)), ...(reading.followedUp && { toldToStop: true }) };
+  };
   for (const entry of run.launched) {
     const worker = local.find(row => receiptId(row) === entry.id && workerTitle(reservationOf(row).target) === entry.title);
-    judged.push(worker ? judge(entry, worker) : { entry, liveness: rowLiveness(entry, readings, released) });
+    judged.push(worker ? judge(entry, worker) : { entry, reading: readingOf(readings, entry.id), liveness: rowLiveness(entry, readings, released) });
   }
   if (!automatic || !records || !current) return pending;
   let holds: Hold[] | undefined;
@@ -68,9 +67,7 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
       judged.push(launch);
       continue;
     }
-    const agent = id && agents.find(a => a.id === id);
-    const freedRows = mine && id && agent && matchesJob(row, agent)
-      && agents.filter(a => a.id === id).length === 1 && !run.launched.some(e => e.id === id) && freed(title);
+    const freedRows = mine && id && matchesJob(row, readingOf(readings, id)) && !run.launched.some(e => e.id === id) && freed(title);
     if (id && freedRows) {
       replaced.push(...freedRows);
       recovered.push({ id, title, at: r.dispatchedAt ?? at });

@@ -6,7 +6,7 @@ import { parseLaunchTitle } from "../launch/title";
 import { sessionHost } from "../runtime/crew-host";
 import { sameSession } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
-import { endedJob, type Agent } from "../sessions/agents";
+import type { HostReading } from "../runtime/worker-host";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import type { CrewDeps } from "./deps";
 import { participants, type RecordedLaunch } from "./machine-participants";
@@ -14,7 +14,8 @@ import { receiptId, reservationOf, targetKey, workerTitle, type ReservedWorker }
 import { describeLiveness, livenessOf, type Liveness } from "../runtime/liveness";
 import { closedLaunches, readWorkers } from "./gather-liveness";
 import { describeHold, launchRowOf, reservationHold, rowHolds } from "./holds";
-import { jobFacts, reservationFacts, type CodexReading, type WorkerReadings } from "./worker-facts";
+import { describeNeed, needOf } from "./watched-workers";
+import { readingOf, reservationFacts, type CodexReading, type WorkerReadings } from "./worker-facts";
 import type { ReservationContext, ReservationRequest, RunCapacity } from "./reservations";
 import type { Caps } from "./run-state";
 import type { StartingWorker } from "./worker-ownership";
@@ -31,14 +32,9 @@ export function canDispatch(repository: string, target: Target, cwd: string, exc
     && (!except || JSON.stringify(record) !== except));
 }
 
-function covered(job: Agent, workers: ReservedWorker[]) {
-  return workers.some(row => {
-    const r = reservationOf(row);
-    if (r.source.runtime !== "claude" || r.cwd !== job.cwd || "handle" in row) return false;
-    if (r.target.kind !== "execute") return false;
-    return !!row.session && sameSession(row.session, { source: CLAUDE_CODE_SOURCE, id: job.sessionId })
-      && (!row.backgroundId || row.backgroundId === job.id);
-  });
+function covered(job: HostReading, workers: ReservedWorker[]) {
+  return workers.some(row => reservationOf(row).source.runtime === "claude" && reservationOf(row).target.kind === "execute"
+    && (receiptId(row) === job.id || ("session" in row && !!job.sessionId && row.session?.id === job.sessionId)));
 }
 
 export type Capacity = Result<RunCapacity> & { heldByRow?: true };
@@ -51,8 +47,6 @@ export function ordinaryCapacity(scope: CapacityScope, current: Assignment, deps
 export function capacityFrom(scope: CapacityScope, current: Assignment, deps: CrewDeps, caps: Caps,
   records: ReturnType<typeof participants>, target?: Target, self?: SessionRef, codex: readonly CodexReading[] = []): Capacity {
   if (!records) return { ok: false, reason: "Unable to verify crew records. Preserve assignments." };
-  const jobs = deps.machine?.inventory?.(scope.claudeHome) ?? deps.agents();
-  if (!jobs.ok) return jobs;
   const { repository, run, generation } = current;
   const local = records.workers.get(repository);
   if (!local) return { ok: false, reason: "Missing machine membership." };
@@ -60,9 +54,11 @@ export function capacityFrom(scope: CapacityScope, current: Assignment, deps: Cr
   const foreign = rows.map(reservationOf).filter(r => r.repository !== repository);
   const launches = [...records.launches.values()];
   const history = launches.filter(entry => entry.repository === repository);
-  if (!target && sessionHost() && deps.machine?.inventory && !scope.epoch && !corroborated(launches, rows, jobs.value))
-    return { ok: false, reason: "Earlier Claude launches cannot be matched to the participating home. Preserve reservations. Next: run any crew command from a Claude session in this project, which confirms its home." };
   const readings = readWorkers(deps, repository, scope.epoch ? scope.claudeHome : undefined, codex);
+  const { listed, incomplete } = readings.claude;
+  if (incomplete) return { ok: false, reason: "Cannot read every Claude session on this computer: " + incomplete + ". Preserve reservations." };
+  if (!target && sessionHost() && !scope.epoch && !corroborated(launches, rows, listed))
+    return { ok: false, reason: "Earlier Claude launches cannot be matched to the participating home. Preserve reservations. Next: run any crew command from a Claude session in this project, which confirms its home." };
   const holding = rowHolds(history, local, readings, closedLaunches(repository));
   if (target) {
     const phase = target.kind === "execute" ? target.id : prClaimId(target.id);
@@ -76,26 +72,19 @@ export function capacityFrom(scope: CapacityScope, current: Assignment, deps: Cr
   }
   const available = { ...caps };
   for (const hold of holding) if (hold.run === run) available[hold.target.kind === "execute" ? "workers" : "babysitters"]--;
-  const jobsToCount = jobs.value.filter(job => {
-    if (job.kind !== "interactive" || job.status !== "idle" || job.state || job.waitingFor || job.identityUnverified || job.id) return true;
-    return records.claims.some(({ claim }) => sameSession(claim.ref, { source: CLAUDE_CODE_SOURCE, id: job.sessionId }))
-      || launches.some(entry => entry.id === job.sessionId || job.sessionId.startsWith(entry.id + "-"));
-  });
-  const tally = executions({ rows, launches, jobs: jobsToCount, repository, readings, self, target });
-  if (!tally.ok) return tally;
+  // A tab that finished its turn counts only while a claim or a launch names it.
+  const jobs = listed.filter(({ id, sessionId, tab, facts }) => !tab || facts.runtime !== "claude" || facts.process !== "idle"
+    || records.claims.some(({ claim }) => sameSession(claim.ref, { source: CLAUDE_CODE_SOURCE, id: sessionId ?? "" }))
+    || launches.some(entry => entry.id === sessionId || entry.id === id));
+  const tally = executions({ rows, launches, jobs, repository, readings, self, target });
   return { ok: true, value: { repository, run, generation, capsAfterUnreservedWork: { workers: Math.max(0, available.workers), babysitters: Math.max(0, available.babysitters) },
-    ...tally.value, otherRepositoryReservations: foreign } };
+    ...tally, otherRepositoryReservations: foreign } };
 }
 
-function jobState(job: Agent) {
-  if (job.state === "blocked" && job.emptyQueue) return "blocked, empty queue, resumption unresolved";
-  return job.state ?? job.status ?? "unknown";
-}
-
-function reservationState(row: ReservedWorker, liveness: Liveness, job?: Agent) {
+function reservationState(row: ReservedWorker, liveness: Liveness, reading: HostReading | undefined) {
   if (liveness.kind === "ended") return describeLiveness(liveness) + ", launch not marked ended yet";
   if (reservationOf(row).run.startsWith("independent/")) return "independent";
-  if (job && !endedJob(job)) return jobState(job);
+  if (liveness.kind === "running" && reading) return describeNeed(needOf({ ...reading, liveness }));
   if (row.state === "starting") return "starting";
   if (row.state === "outcome-unknown" && !row.session) return "dispatch unconfirmed";
   return "shutdown unverified";
@@ -107,17 +96,10 @@ function needsMark(row: ReservedWorker): row is StartingWorker {
   return "reservation" in row && r.source.runtime === "claude" && !r.run.startsWith("independent/") && !r.endedLaunchKey;
 }
 
-// `claude agents` and the job files are two reads. A job only the first one shows cannot be judged.
-function endedListedJob(job: Agent, readings: WorkerReadings) {
-  const facts = jobFacts(readings, job.id ?? job.sessionId);
-  if (facts.runtime === "claude" && facts.job === "none" && facts.process === "none") return endedJob(job);
-  return livenessOf(facts).kind === "ended";
-}
-
 interface Tally {
   rows: ReservedWorker[];
   launches: RecordedLaunch[];
-  jobs: Agent[];
+  jobs: readonly HostReading[];
   repository: string;
   readings: WorkerReadings;
   self?: SessionRef;
@@ -142,28 +124,29 @@ function executions({ rows, launches, jobs, repository, readings, self, target }
       }
     }
     if (r.repository !== repository) otherMachineWorkers++;
-    const job = jobs.find(j => covered(j, [row]));
-    const at = job?.updatedAt ?? r.dispatchedAt;
-    sources.push(`${r.source.runtime} ${workerTitle(r.target)} (${reservationState(row, liveness, job)}${at ? ", " + at : ""})`);
+    const id = receiptId(row) ?? ("session" in row ? row.session?.id : undefined);
+    const reading = id ? readingOf(readings, id) : undefined;
+    const at = reading?.changedAt ?? r.dispatchedAt;
+    sources.push(`${r.source.runtime} ${workerTitle(r.target)} (${reservationState(row, liveness, reading)}${at ? ", " + at : ""})`);
   }
   for (const job of jobs) {
-    if (endedListedJob(job, readings) || covered(job, rows) || (self?.source.runtime === "claude" && job.sessionId === self.id)) continue;
+    const liveness = livenessOf(job.facts);
+    if (liveness.kind === "ended" || covered(job, rows) || (self?.source.runtime === "claude" && job.sessionId === self.id)) continue;
     const prior = launches.find(entry => entry.id === job.id && parseLaunchTitle(entry.title)?.sub === "execute");
-    const parsed = parseLaunchTitle(job.name ?? "");
-    const name = parsed?.sub === "execute" ? job.name : prior?.title;
-    if (name) {
-      otherMachineWorkers++;
-      const at = job.updatedAt ?? prior?.at;
-      sources.push(`claude ${name} (${jobState(job)}${at ? ", " + at : ""})`);
-    } else if ((!parsed && /\bexecute\b/.test(job.name ?? "")) || (!job.name && job.kind === "background"))
-      return { ok: false, reason: "Cannot identify a possible execution. Preserve reservations." } as const;
+    const parsed = parseLaunchTitle(job.title ?? "");
+    // One whose name says nothing may be anybody's execution, so it takes a slot and nothing more.
+    const unnamed = job.title ? !parsed && /\bexecute\b/.test(job.title) : !job.tab;
+    const name = parsed?.sub === "execute" ? job.title : prior?.title ?? (unnamed ? job.title ?? "job " + job.id : undefined);
+    if (!name) continue;
+    otherMachineWorkers++;
+    const at = job.changedAt ?? prior?.at;
+    sources.push(`claude ${name} (${describeNeed(needOf({ ...job, liveness }))}${at ? ", " + at : ""})`);
   }
-  return { ok: true, value: { sources, ended, terminal, otherMachineWorkers } } as const;
+  return { sources, ended, terminal, otherMachineWorkers };
 }
 
-function corroborated(launches: RecordedLaunch[], rows: ReservedWorker[], jobs: Agent[]) {
+function corroborated(launches: RecordedLaunch[], rows: ReservedWorker[], jobs: readonly HostReading[]) {
   const earlier = launches.filter(e => !e.id.startsWith("codex-") && !rows.some(r =>
     receiptId(r) === e.id && reservationOf(r).repository === e.repository && reservationOf(r).run === e.run));
-  return !earlier.length || jobs.some(job => job.id && job.sessionId.startsWith(job.id + "-")
-    && earlier.some(e => e.id === job.id && e.title === job.name));
+  return !earlier.length || jobs.some(job => job.sessionId && earlier.some(e => e.id === job.id && e.title === job.title));
 }

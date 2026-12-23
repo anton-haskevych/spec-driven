@@ -15,7 +15,7 @@ import { writeFileSync, readFileSync, realpathSync } from "node:fs";
 import { crewTick } from "../commands/crew/tick";
 import { crewWait } from "../commands/crew/wait";
 import { crewTree, agent, env, tickPorts } from "./crew-tick-fast";
-import { fastCrewDeps } from "./crew-fake-deps";
+import { claudeHostOf, fastCrewDeps, noCodex } from "./crew-fake-deps";
 import { fakeClock } from "./fake-clock";
 import { waitDeps } from "./wait-deps";
 import { sequencedRunner, stubRunner } from "./stub-runner";
@@ -247,7 +247,7 @@ function busyWorker() {
   const runner = stubRunner([[["git", "rev-parse"], { stdout: root + "/.git" }], [["git", "symbolic-ref"], { code: 1 }],
     [["git", "for-each-ref"], {}], [["git", "ls-remote"], {}]]);
   const deps = { ...waitDeps(root, { runner, clock }), now,
-    workers: { claude: () => readClaudeWorkers(join(root, "home"), ps, probe), codex: async () => [] } };
+    hosts: { claude: claudeHostOf(() => readClaudeWorkers(join(root, "home"), ps, now(), probe)), codex: noCodex } };
   return { root, path, clock, deps, session, job, crash: (after: number) => { crashAt = after; }, [Symbol.dispose]: () => tree.cleanup() };
 }
 

@@ -1,4 +1,3 @@
-import { jobInventory } from "../claude/job-inventory";
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionRef } from "../sessions";
@@ -123,7 +122,7 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   const actor = sessions.find(s => sameSession(s.ref, own));
   if (!actor || actor.parent || actor.status !== "busy" || actor.attention) throw Error("An active Codex root session is required");
   const checkPhase = phaseGuard(repository, cwd, own, spec, words.slice(1));
-  const host = { own, inventory: (home: string, bound?: string) => jobInventory(home, bound, deps.runner), revision: input.revision, sessions: sessions.map(liveSession), sessionScope, checkPhase,
+  const host = { own, revision: input.revision, sessions: sessions.map(liveSession), sessionScope, checkPhase,
     ...(mode === "review" && { reviewSpec: spec }) };
   if (mode === "review" && args[0] === "context" && args[1] === "review")
     return withSessionHost(host, () => ordinaryContext(input, cwd, deps.assets.root, deps.runner, own));

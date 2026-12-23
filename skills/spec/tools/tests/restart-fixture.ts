@@ -7,9 +7,9 @@ import { crewTick } from "../commands/crew/tick";
 import { readReleased } from "../crew/launch-released";
 import { newRunFile } from "../crew/run-state";
 import { planSourceOf } from "../plan/read-plans";
-import type { ClaudeJob, ClaudeProcess } from "../runtime/worker-readings";
+import { snapshotOf, type ClaudeJob, type ClaudeProcess } from "../runtime/claude/snapshot";
 import { boardInputs, NOW, specFixture, workspaceView } from "./board-factories";
-import { fastCrewDeps } from "./crew-fake-deps";
+import { claudeHostOf, fastCrewDeps, noCodex } from "./crew-fake-deps";
 import { env, OWN, tickPorts } from "./crew-tick-fast";
 import { phaseEdges, phaseState } from "./factories";
 import { viewOf } from "./fake-record";
@@ -52,7 +52,7 @@ export function restartCrew({ spec, needs = [] }: { spec?: string; needs?: strin
   };
   const deps = fastCrewDeps(root, { env, now: () => new Date(clock), observeBoard: async () => ({ ok: true, value: board() }),
     machine: { automatic: true, host: "mac", directory: () => join(root, "machine") },
-    workers: { claude: () => ({ jobs, processes }), codex: async () => [] },
+    hosts: { claude: claudeHostOf(() => snapshotOf({ jobs, processes }, new Date(clock))), codex: noCodex },
     place: async () => state.remade ? { ok: true, value: { kind: "added", how: "reused-branch", diverged: true, branch: BRANCH, path: lane, setup: { copied: [] } } }
       : { ok: true, value: { kind: "found", branch: BRANCH, path: lane } } });
   const ok = (stdout = "") => ({ stdout, stderr: "", code: 0 });

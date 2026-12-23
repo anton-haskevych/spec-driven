@@ -35,7 +35,6 @@ import { parseRunFile, withLaunched, withState, type RunFile } from "../../crew/
 import { boardScope, inScope, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
 import type { Task } from "../../plan/docs/phase-doc";
 import type { SpecLayout } from "../../pr/groups";
-import type { Agent } from "../../sessions/agents";
 import type { LiveSession } from "../../sessions/live";
 import { ownSessionId } from "../../sessions/own";
 import type { CrewLaunchRequest, CrewLaunchResult } from "./launch-session";
@@ -72,7 +71,6 @@ export interface TickPorts {
   world(spec?: string): Promise<Result<TickWorld>>;
   // Open spec runs: the whole-board crew leaves their specs alone.
   overseen(): Result<RunFile[]>;
-  agents(): Result<Agent[]>;
   lastWords?(id: string, session: string): string | undefined;
   // `claude rm` keeps the transcript and the worktree: tick never removes a tree.
   stop(id: string): void;
@@ -144,14 +142,12 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
   const run = parseRunFile(original);
   const scope = tickScope(spec, ports, loaded.value.layouts);
   if (!scope.ok) return unavailable(`crew tick: ${scope.reason}`);
-  const agents = ports.agents();
-  if (!agents.ok) return unavailable(`crew tick: ${agents.reason}`);
   const world = scopeWorld(loaded.value, scope.value.scope);
   const report: Report = { done: [...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
-  return reconcileTick({ initial, store, flags, deps, ports, projectDir }, world, agents.value, scope.value.scope, run, original, report);
+  return reconcileTick({ initial, store, flags, deps, ports, projectDir }, world, scope.value.scope, run, original, report);
 }
 
-async function reconcileTick({ store, flags, deps, ports, projectDir }: TickContext, world: TickWorld, agents: Agent[],
+async function reconcileTick({ store, flags, deps, ports, projectDir }: TickContext, world: TickWorld,
   scope: CrewScope, run: RunFile, original: string, report: Report): Promise<Plan> {
   const { spec } = flags;
   const at = isoTimestamp(deps.now());
@@ -161,7 +157,7 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   const records = automatic && participant(repository, false);
   const codex = records ? await askCodex(deps, repository, records) : [];
   if (automatic) await adoptLostReplies(store, deps, original, repository);
-  const pending = pendingLaunches(store, original, deps, run, agents, at, codex);
+  const pending = pendingLaunches(store, original, deps, run, at, codex);
   if (!pending) return unavailable("crew tick: cannot verify outstanding assignments");
   report.forYou.push(...pending.warnings);
   const launches = pending.judged.filter(({ entry }) => !pending.replaced.includes(entry));
@@ -170,7 +166,7 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   run.launched = [...run.launched.filter(e => !pending.replaced.includes(e)), ...pending.recovered];
   const updated = consumePickup(withLaunched(original, run.launched), pending.recovered);
   if (original === updated ? store.read() !== original : !changeIfUnchanged(store.path, original, updated)) return unavailable(changed);
-  const pass = { store, repository, deps, world, root: projectDir, ports, agents, codex, at };
+  const pass = { store, repository, deps, world, root: projectDir, ports, codex, at };
   const { settled, releasedClaim, edits, stopped } = await settleLaunches({ ...pass, control: ownControl(deps) }, launches, report);
   if (stopped) return unavailable([...report.done, "crew tick: close-out not finished · " + stopped + ". The next tick tries again."].join("\n"));
   const others = automatic && deps.pass?.grant.version !== 1 && world.sessions.ok

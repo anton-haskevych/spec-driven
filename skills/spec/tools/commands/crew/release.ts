@@ -17,12 +17,12 @@ import { upgradeIfBehind } from "../../plan/upgrade-send";
 import { writeRelease } from "../../plan/write-release";
 import { advanceRelease, type Advance } from "./advance-release";
 import { changed, controllerProblem, withControl } from "./controller";
-import { workerReaders } from "./worker-readers";
+import { workerHosts } from "./worker-hosts";
 
 export const CREW_RELEASE_USAGE = "crew release --spec <spec> --controller <current> [--stop | --attribute <commit | from..to> --by <phase | pr>]";
 
 // Ships what is finished, on the user's word. Asking again reports where the first request stands.
-export async function crewRelease(root: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerReaders)): Promise<string> {
+export async function crewRelease(root: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerHosts)): Promise<string> {
   const request = parseRequest(args);
   if (!request) return `usage: ${CREW_RELEASE_USAGE}`;
   const { spec } = request;

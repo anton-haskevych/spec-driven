@@ -1,7 +1,7 @@
 import type { CrewWaitDeps } from "../commands/crew/wait";
 import type { PollClock } from "../pr/babysit/poll";
 import type { Runner } from "../core/run";
-import type { Agent } from "../sessions/agents";
+import type { Agent } from "./crew-fake-deps";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { env } from "./crew-tick-fast";
 import { fakeClock } from "./fake-clock";

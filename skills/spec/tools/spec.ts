@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { workerReaders } from "./commands/crew/worker-readers";
+import { workerHosts } from "./commands/crew/worker-hosts";
 import { expandNamedTick } from "./crew/short-command";
 import { systemCrewDeps } from "./crew/deps";
 import { ownershipCheck } from "./crew/ownership-check";
@@ -31,7 +31,7 @@ if (import.meta.main) {
       const ordinary = () => dispatchLegacy(project, args, systemRunner,
         (assigned, worker) => run(args, project, { assigned, worker }), {
           refusal: ownershipCheck(project, args, claudeSessionRef(process.env), { runner: systemRunner }),
-          binding: pickupFor(project, args, systemCrewDeps(workerReaders)),
+          binding: pickupFor(project, args, systemCrewDeps(workerHosts)),
         });
       const pickup = () => routeClaudePickup(project, args, ordinary);
       console.log(await dispatchClaude(project, args, () => routeClaudeObservation(project, args, pickup)));

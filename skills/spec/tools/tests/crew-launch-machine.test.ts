@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { launchCrewSession, type CrewLaunchRequest } from "../commands/crew/launch-session";
 import { runFileStore } from "../crew/deps";
 import { newRunFile } from "../crew/run-state";
-import type { Agent } from "../sessions/agents";
+import type { Agent } from "./crew-fake-deps";
 import type { Placement } from "../trees/place";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { createTree, type Tree } from "./tree";
@@ -37,12 +37,12 @@ describe("crew launch on a full machine", () => {
     expect((await launch({ ...execute(), subCommand: "babysit", target: "A" }, working(6))).text).toBe(PLACED);
   });
 
-  test("an unreadable roster launches nothing", async () => {
+  test("an unreadable session list launches nothing", async () => {
     tree = createTree("crew-launch-machine-");
     tree.write(".git/spec-board/crew/run.md", newRunFile({ overseer: "o1", runner: "anton", started: "2026-11-17T10:00:00-08:00", caps: { workers: 9, babysitters: 1 } }));
-    const deps = fastCrewDeps(tree.root, { agents: () => ({ ok: false, reason: "claude agents failed: down" }) });
+    const deps = fastCrewDeps(tree.root, { agents: () => ({ ok: false, reason: "sessions unreadable" }) });
     const store = runFileStore(tree.root, deps.runner);
     if (!store.ok) throw new Error(store.reason);
-    expect((await launchCrewSession(execute(), store.value, deps, placeBusy)).text).toBe("crew launch: claude agents failed: down");
+    expect((await launchCrewSession(execute(), store.value, deps, placeBusy)).text).toContain("preserve reservations");
   });
 });

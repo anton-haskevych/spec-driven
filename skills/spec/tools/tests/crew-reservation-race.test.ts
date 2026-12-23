@@ -97,9 +97,9 @@ test("a launch that outwaits its bound names the holder and keeps no slot", asyn
 test("a pass waits for a launch step and acts on what it wrote", async () => {
   const path = tree.write(".git/spec-board/crew/run.md", newRunFile({ overseer: OWN, runner: "anton", started: "then",
     caps: { workers: 1, babysitters: 1 } }));
-  const deps = fastCrewDeps(tree.root, { env });
+  const deps = fastCrewDeps(tree.root, { env, agents: () => ({ ok: true, value: [{ ...agent("j1", "blocked", "alpha babysit A"), waitingFor: "input needed" }] }) });
   const store = unwrap(runFileStore(tree.root, deps.runner));
-  const { fake } = tickPorts({}, [agent("j1", "done", "alpha babysit A")]);
+  const { fake } = tickPorts({}, []);
   const step = Promise.withResolvers<void>();
   const launching = withControl(store, store.read(), undefined, async () => {
     await step.promise;
@@ -109,5 +109,5 @@ test("a pass waits for a launch step and acts on what it wrote", async () => {
   await Bun.sleep(30);
   step.resolve();
   await launching;
-  expect(await pass).toContain("Waiting: alpha babysit A");
+  expect(await pass).toContain("Needs you: alpha babysit A");
 });

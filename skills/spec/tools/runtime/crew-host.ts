@@ -2,10 +2,9 @@ import type { WorkerHandle } from "../crew/worker-ownership";
 import type { BackgroundSession } from "../launch/background";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Result } from "../core/result";
-import type { Agent } from "../sessions/agents";
 import type { LiveSession } from "../sessions/live";
 import type { SessionRef } from "./sessions";
-import type { WorkerReaders } from "./worker-readings";
+import type { WorkerHost } from "./worker-host";
 
 export type GuardSend = <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => Promise<T>;
 export type SaveRoot = (session: SessionRef, digest: string) => Promise<boolean>;
@@ -20,7 +19,6 @@ export interface NativeJob {
 // A single verified command may traverse many existing command handlers. Bind
 // its native evidence to that async call only, never to process.env or disk.
 export interface SessionHost {
-  inventory?(home: string, bound?: string): Result<Agent[]>;
   own: SessionRef;
   revision: string;
   sessions: LiveSession[];
@@ -35,7 +33,7 @@ export interface CrewHost extends SessionHost {
   waitScope?: { spec?: string };
   agents(): Result<Agent[]>;
   refresh(): Promise<void>;
-  workers?: WorkerReaders["codex"];
+  workers?: WorkerHost["list"];
   subscribe?(ids: readonly string[], wake: () => void): () => void;
   observe?(ids: readonly string[]): Promise<Result<Agent[]>>;
   history?(owner: string, root: string): Promise<string[] | undefined>;
@@ -74,4 +72,17 @@ export interface CrewRuntime {
   prepare(cwd: string, args: readonly string[]): Result<Prepared>;
   report(id: string, session?: string): string | undefined;
   stop(id: string): void;
+}
+
+// A row of the Codex roster.
+export interface Agent {
+  id: string;
+  sessionId: string;
+  name: string;
+  cwd: string;
+  kind: "background";
+  state: "working" | "done" | "blocked" | "failed";
+  waitingFor?: string;
+  startupFollowUp?: true;
+  identityUnverified?: true;
 }

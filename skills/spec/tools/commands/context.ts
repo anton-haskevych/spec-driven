@@ -29,7 +29,7 @@ import { systemRunner } from "../core/run";
 import { heldByOthers, type HeldRead } from "../claims/live";
 import { claimEvidence } from "../crew/claim-evidence";
 import { systemCrewDeps } from "../crew/deps";
-import { workerReaders } from "./crew/worker-readers";
+import { workerHosts } from "./crew/worker-hosts";
 import { specsInFlight } from "../context/held-phases";
 import { defaultClaudeHome } from "../sessions/live";
 import { systemClaimsHere, type ClaimsHereReader } from "../context/claims-here";
@@ -69,7 +69,7 @@ export function systemContextDeps(): ContextDeps {
   return {
     runner: systemRunner,
     readHeld: (projectDir) => heldByOthers(projectDir, { runner: systemRunner, claudeHome: defaultClaudeHome(), env: process.env,
-      evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerReaders), commonDir, claims) }),
+      evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts), commonDir, claims) }),
     readClaimsHere: systemClaimsHere,
     env: process.env,
     ...(memory ? { memory } : {}),

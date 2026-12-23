@@ -1,6 +1,6 @@
 import { systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { runWatcher } from "../../crew/watched-workers";
-import { workerReaders } from "./worker-readers";
+import { workerHosts } from "./worker-hosts";
 import { join } from "node:path";
 import { confirmedCoordinator, sendRecheck } from "../../crew/coordinator-process";
 import { machineDirectory } from "../../crew/machine-index";
@@ -20,7 +20,7 @@ export type CrewWaitDeps = CrewDeps & { clock: PollClock };
 const SESSION_ID = /^[0-9a-z-]+$/i;
 
 // Ids come as argv: the Bash tool's zsh doesn't split `$ids`, which once read every worker as gone.
-export async function crewWait(projectDir: string, args: readonly string[], deps: CrewWaitDeps = { ...systemCrewDeps(workerReaders), clock: systemClock }): Promise<string> {
+export async function crewWait(projectDir: string, args: readonly string[], deps: CrewWaitDeps = { ...systemCrewDeps(workerHosts), clock: systemClock }): Promise<string> {
   const request = parseWaitArgs(args);
   if (!request.ok) return request.reason;
   const { ids, controller } = request.value;

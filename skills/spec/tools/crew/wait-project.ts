@@ -8,7 +8,7 @@ import { basename } from "node:path";
 import { hostname } from "node:os";
 import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { gitAt, stateDirIn } from "../core/git";
-import { isAlive } from "../core/pid-file";
+import { probeProcess } from "../core/pid-file";
 import type { AsyncRunner, Runner } from "../core/run";
 import { decisionScope, restoredScope, saveScope, type DecisionInputs } from "./wait-scope";
 import type { CrewScope } from "./scope";
@@ -190,7 +190,7 @@ export async function withProjectWait(root: string, { runner, asyncRunner = asyn
   const path = stateDirIn(identity.repository, "wait-" + digest(own));
   const prior = readIfPresent(path);
   const token = String(process.pid);
-  if ((prior && (!/^[1-9]\d*$/.test(prior) || isAlive(Number(prior)))) || !changeIfUnchanged(path, prior, token)) return "crew wait: already waiting for this overseer";
+  if ((prior && (!/^[1-9]\d*$/.test(prior) || probeProcess(Number(prior)) !== "gone")) || !changeIfUnchanged(path, prior, token)) return "crew wait: already waiting for this overseer";
   try {
     const result = await wait(match.routine ?? watchProject(store, runner, asyncRunner, match.text, ids));
     const latest = store.read();

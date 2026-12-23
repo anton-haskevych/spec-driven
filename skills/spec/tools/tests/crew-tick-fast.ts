@@ -1,6 +1,6 @@
 import type { TickPorts, TickWorld } from "../commands/crew/tick";
 import { newRunFile, withLaunched, type LaunchedEntry } from "../crew/run-state";
-import type { Agent } from "../sessions/agents";
+import type { Agent, FakeCrewDeps } from "./crew-fake-deps";
 import { liveSession } from "./factories";
 import { createTree, type Tree } from "./tree";
 
@@ -26,7 +26,7 @@ export function crewTree(): Tree & { run(setup?: RunSetup): string } {
 
 export function tickPorts(world: Partial<TickWorld>, agents: Agent[]) {
   const calls = { stopped: [] as string[], launched: [] as string[] };
-  const fake: Omit<TickPorts, "overseen"> = {
+  const fake: Omit<TickPorts, "overseen"> & Pick<FakeCrewDeps, "agents"> = {
     world: async () => ({ ok: true, value: { sessions: { ok: true, value: [liveSession({ sessionId: OWN })] }, claims: [], ready: [], states: new Map(), layouts: new Map(), ...world } }),
     agents: () => ({ ok: true, value: agents }),
     lookup: () => ({ kind: "none" }),

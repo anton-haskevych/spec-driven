@@ -7,25 +7,28 @@ import type { Runner } from "../../core/run";
 import { readSession, type ProcessSession } from "../../sessions/live";
 import { checkSessionProcesses } from "../../sessions/proc-starts";
 import type { Unread } from "../liveness";
-import type { ClaudeJob, ClaudeProcess, ClaudeWorkers } from "../worker-readings";
+import type { HostSnapshot } from "../worker-host";
+import { snapshotOf, type ClaudeJob, type ClaudeProcess } from "./snapshot";
 
 const JOB_ID = /^[0-9a-f]{8}$/;
 const SETTLED = ["done", "stopped", "failed"];
 
 // Processes first. A worker that resumes in between then shows as a job that changed moments ago.
-export function readClaudeWorkers(home: string, runner: Runner, probe?: Probe): ClaudeWorkers {
+export function readClaudeWorkers(home: string, runner: Runner, now: Date, probe?: Probe): HostSnapshot {
   const processes = listed(join(home, "sessions"), dir => readProcesses(dir, runner, probe));
   const jobs = listed(join(home, "jobs"), readJobs);
-  return {
+  const incomplete = [jobs, processes].find(({ unread, absent }) => unread && !absent)?.unread;
+  return snapshotOf({
     processes: processes.rows ?? [], jobs: new Map(jobs.rows),
     ...(processes.unread && { processesUnread: processes.unread }), ...(jobs.unread && { jobsUnread: jobs.unread }),
-  };
+    ...(incomplete && { incomplete }),
+  }, now);
 }
 
-interface Listed<Row> { rows?: Row[]; unread?: string }
+interface Listed<Row> { rows?: Row[]; unread?: string; absent?: true }
 
 function listed<Row>(dir: string, read: (dir: string) => Listed<Row>): Listed<Row> {
-  try { return existsSync(dir) ? read(dir) : { unread: "no " + dir }; }
+  try { return existsSync(dir) ? read(dir) : { unread: "no " + dir, absent: true }; }
   catch { return { unread: "cannot read " + dir }; }
 }
 
@@ -42,8 +45,8 @@ function readProcesses(dir: string, runner: Runner, probe?: Probe): Listed<Claud
   const checked = checkSessionProcesses(runner, undefined, probe)(sessions);
   if (!checked.ok) return { unread: "cannot check processes: " + checked.reason };
   const rows = checked.value.map(({ session, verdict }): ClaudeProcess => {
-    const { sessionId, jobId, parkedJobId, status, waitingFor } = session;
-    return { sessionId, state: verdict === "live" && status === "idle" ? "idle" : verdict, ...(jobId && { jobId }), ...(parkedJobId && { parkedJobId }), ...(waitingFor && { waitingFor }) };
+    const { sessionId, jobId, parkedJobId, status, waitingFor, name, cwd } = session;
+    return { sessionId, cwd, state: verdict === "live" && status === "idle" ? "idle" : verdict, ...(name && { name }), ...(jobId && { jobId }), ...(parkedJobId && { parkedJobId }), ...(waitingFor && { waitingFor }) };
   });
   return { rows, unread };
 }

@@ -2,7 +2,7 @@ import { claimEvidence } from "../crew/claim-evidence";
 import { endedWorkers } from "../crew/closed-work";
 import { closedLaunches } from "../crew/gather-liveness";
 import { systemCrewDeps } from "../crew/deps";
-import { workerReaders } from "./crew/worker-readers";
+import { workerHosts } from "./crew/worker-hosts";
 import { autoPruneSpec } from "../crew/spec-scope";
 import { crewHost } from "../runtime/crew-host";
 import { homedir } from "node:os";
@@ -29,7 +29,7 @@ export type TreesDeps = PlaceDeps & { spawner?: Spawner; assigned?: string };
 
 export function systemPlaceDeps(): PlaceDeps {
   return { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), env: process.env, home: homedir(),
-    evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerReaders), commonDir, claims),
+    evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts), commonDir, claims),
     endedWorkers: (commonDir, work, tree) => endedWorkers(closedLaunches(commonDir), work, tree) };
 }
 

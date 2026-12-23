@@ -106,8 +106,8 @@ test("the same start and launch use the bound native identity, branch starter, p
       expect(await sibling.value.cancel()).toMatchObject({ ok: true });
       rmdirSync(lane);
       let turn: "running" | "finished" = "finished";
-      const close = () => releaseWorker(file.value, deps, text, { worker, control: () => true, codex: [{ ref: { thread: id, title: entry.title, handle: worker.handle },
-        facts: turn === "running" ? { runtime: "codex", turn } : { runtime: "codex", turn, shutdown: "verified" } }] });
+      const close = () => releaseWorker(file.value, deps, text, { worker, control: () => true, codex: [{ known: { id: entry.id, title: entry.title, handle: worker.handle },
+        reading: { id: entry.id, facts: turn === "running" ? { runtime: "codex", turn } : { runtime: "codex", turn, shutdown: "verified" } } }] });
       expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("shutdown") });
       const journal = beginRetirement(text, worker, { entry, log: "recover", repeat: false });
       expect(interruptedRetirement(journal, [worker])).toBe(text);

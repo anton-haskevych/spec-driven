@@ -1,4 +1,4 @@
-import { workerReaders } from "../../commands/crew/worker-readers";
+import { workerHosts } from "../../commands/crew/worker-hosts";
 import { pauseIdentity, pendingPause } from "../../crew/run-authority";
 import { inputHistory } from "./worker-inputs";
 import { reserveMessage, type Authority } from "./worker-message-receipt";
@@ -71,7 +71,7 @@ function refuseClosedWorker(repository: string, id: string) {
   throw Error("Refused: " + (fact ? closedLaunch(fact) : "this worker's launch was closed.") + " Start a new worker instead.");
 }
 
-export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string, deps = systemCrewDeps(workerReaders), expectedAuthority?: string) {
+export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string, deps = systemCrewDeps(workerHosts), expectedAuthority?: string) {
   const [id, text, option] = args;
   const resume = option === "--resume";
   if (!id || !text?.trim() || args.length !== (resume ? 3 : 2)) throw Error("crew message <job-id> <text> [--resume]");
@@ -92,7 +92,7 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
     if (!run || run.overseer !== crewId(host.own) || run.spec !== spec || run.state !== "running" || pauseIdentity(saved) !== decision || pendingPause(store.value, saved))
       throw Error("Check the current overseer and run before messaging");
     const row = jobs.value.some(job => job.id === id)
-      ? pendingLaunches(store.value, saved, deps, run, jobs.value, deps.now().toISOString())?.judged.find(launch => launch.entry.id === id)?.worker : undefined;
+      ? pendingLaunches(store.value, saved, deps, run, deps.now().toISOString())?.judged.find(launch => launch.entry.id === id)?.worker : undefined;
     if (row?.state !== "owned" || row.handle.session.source.runtime !== "codex")
       throw Error("No matching Codex worker in this run");
     return row;

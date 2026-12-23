@@ -8,7 +8,7 @@ import { readReservations } from "../crew/machine-participants";
 import { ownershipCheck } from "../crew/ownership-check";
 import { newRunFile, withLaunched } from "../crew/run-state";
 import { dispatchLegacy } from "../runtime/legacy-writer";
-import type { Agent } from "../sessions/agents";
+import type { Agent } from "./crew-fake-deps";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, env, OWN } from "./crew-tick-fast";

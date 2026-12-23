@@ -5,14 +5,12 @@ import { adoptLostReplies } from "../../crew/lost-reply";
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { whoseRun } from "../../crew/overseer";
 import { controllerToken, parseRunFile } from "../../crew/run-state";
-import type { Agent } from "../../sessions/agents";
 import type { LiveSession } from "../../sessions/live";
 import { withControl } from "./controller";
 import { recoverRetirement, settleLaunches, type Pass, type SettledLaunches } from "./tick-settle";
 import type { Report } from "./tick";
 
 interface OtherRuns extends Omit<Pass, "control"> {
-  agents: Agent[];
   sessions: readonly LiveSession[];
   own: string | undefined;
 }
@@ -53,11 +51,11 @@ async function settleRun(pass: OtherRuns, report: Report): Promise<SettledLaunch
 }
 
 async function settleHeld(pass: OtherRuns, before: string, store: RunFileStore, report: Report): Promise<SettledLaunches> {
-  const { deps, repository, agents, codex, at } = pass;
+  const { deps, repository, codex, at } = pass;
   const text = recoverRetirement(store, repository, deps, before);
   if (!text) return NOTHING;
   await adoptLostReplies(store, deps, text, repository);
-  const pending = pendingLaunches(store, text, deps, parseRunFile(text), agents, at, codex);
+  const pending = pendingLaunches(store, text, deps, parseRunFile(text), at, codex);
   const ended = pending?.judged.filter(({ liveness }) => liveness.kind === "ended") ?? [];
   const token = controllerToken(text);
   return ended.length ? settleLaunches({ ...pass, control: current => controllerToken(current) === token }, ended, report) : NOTHING;

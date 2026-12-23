@@ -15,6 +15,7 @@ import { legacyClaudeRef, ownSessionId } from "../sessions/own";
 import { backgroundCapacity, rosterObservation } from "./background-capacity";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { machineDirectory, machineIndex, prepareMachine, unavailable } from "./machine-index";
+import { currentReadings } from "./held-work";
 import { recordedLaunch } from "./launch-receipt";
 import { readReservations } from "./machine-participants";
 import { reserveOnMachine } from "./managed-run-capacity";
@@ -72,7 +73,7 @@ export async function admitBackground(store: RunFileStore, deps: CrewDeps, text:
     if (!live || live.epoch !== index.epoch || !verify().ok || store.read() !== text) return unavailable;
     if (!deps.machine?.observe && !deps.machine?.automatic && (live.configured.length !== 1 || !isDeepStrictEqual(live.configured[0], owner.session.source))) return unavailable;
     const observed = deps.machine?.observe
-      ? await deps.machine.observe(live, sample) : rosterObservation(live, sample, crewHost()?.agents() ?? deps.agents(), deps.runner, owner.session.source);
+      ? await deps.machine.observe(live, sample) : rosterObservation(live, sample, currentReadings(deps, repository).claude, deps.runner);
     if (!observed.ok) return observed;
     if (observed.value.inventory.sample !== sample || live.revision !== machineIndex(directory)?.revision) return unavailable;
     const capacity = backgroundCapacity(live, current, observed.value, deps.machine?.automatic);
@@ -128,10 +129,9 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
     recorded: (id: string) => recordedLaunch(saved.reservation, id),
     async receipt(backgroundId: string, native?: { thread: string; turn: string }) {
       if (!native) {
-        const roster = deps.machine?.automatic && deps.agents();
-        const job = roster && roster.ok && roster.value.find(a => a.id === backgroundId && a.sessionId.startsWith(backgroundId)
-          && a.cwd === saved.reservation.cwd && a.name === workerTitle(saved.reservation.target));
-        return (await replace({ ...saved, backgroundId, ...(job && { session: legacyClaudeRef(job.sessionId) }) })).ok;
+        const { sessionId, cwd, title } = deps.machine?.automatic ? currentReadings(deps, ctx.repository).claude.of(backgroundId) : {};
+        const own = sessionId && cwd === saved.reservation.cwd && title === workerTitle(saved.reservation.target);
+        return (await replace({ ...saved, backgroundId, ...(own && { session: legacyClaudeRef(sessionId) }) })).ok;
       }
       const session = { id: native.thread, source: saved.reservation.source };
       if (crewId(session) !== backgroundId) return false;

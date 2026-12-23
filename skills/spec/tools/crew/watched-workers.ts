@@ -7,7 +7,10 @@ import { launchRowOf, reservationHold, rowLiveness } from "./holds";
 import { reservationOf } from "./reservations-document";
 import type { LaunchedEntry } from "./run-state";
 import { digest, type Facts } from "./wait-state";
-import { workerDetails, type CodexReading, type WorkerDetails, type WorkerReadings } from "./worker-facts";
+import type { HostReading } from "../runtime/worker-host";
+import { readingOf, type CodexReading, type WorkerReadings } from "./worker-facts";
+
+export type WorkerDetails = Pick<HostReading, "sessionId" | "cwd" | "waitingFor" | "turnEnded">;
 
 export interface WatchedWorker extends WorkerDetails {
   id: string;
@@ -29,7 +32,7 @@ export function needOf({ liveness, waitingFor, turnEnded }: Pick<WatchedWorker, 
   return turnEnded ? { kind: "turn-ended" } : { kind: "nothing" };
 }
 
-function describeNeed(need: Need): string {
+export function describeNeed(need: Need): string {
   if (need.kind === "person") return "waits for " + need.waitingFor;
   if (need.kind === "turn-ended") return "ended its turn and still holds its work";
   return need.kind === "nothing" ? "working" : need.text;
@@ -62,7 +65,7 @@ export function judgeRun({ run, entries, repository }: WatchedRun, records: Reco
     const launch = { ...entry, repository, run };
     const row = records.workers.find(worker => reservationOf(worker).run === run && launchRowOf(worker, [launch]));
     const liveness = row ? reservationHold(row, [launch], readings).liveness : rowLiveness(entry, readings, released);
-    return { ...(row && { cwd: reservationOf(row).cwd }), id: entry.id, title: entry.title, liveness, ...workerDetails(readings, entry.id) };
+    return { ...(row && { cwd: reservationOf(row).cwd }), ...readingOf(readings, entry.id), id: entry.id, title: entry.title, liveness };
   });
 }
 

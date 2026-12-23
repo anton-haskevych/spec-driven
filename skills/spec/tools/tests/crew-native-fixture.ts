@@ -12,8 +12,8 @@ import { nativeThread } from "./codex-fixture";
 // The verdict on one Codex worker, by its saved handle or by the thread of a row that outlived it.
 export async function codexAnswer(host: Pick<CrewHost, "workers">, handle: WorkerHandle, reserved = true): Promise<string> {
   const title = workerTitle(handle.reservation.target);
-  const [facts] = await host.workers!([{ thread: handle.session.id, title, ...(reserved && { handle }) }]);
-  const liveness = livenessOf(facts!);
+  const [reading] = await host.workers!([{ id: "codex-" + handle.session.id, title, ...(reserved && { handle }) }]);
+  const liveness = livenessOf(reading!.facts);
   return liveness.kind === "ended" ? liveness.proof : liveness.kind === "running" ? "running" : "? " + liveness.reason;
 }
 

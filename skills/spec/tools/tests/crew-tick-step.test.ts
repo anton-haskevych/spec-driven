@@ -2,33 +2,31 @@ import { describe, expect, test } from "bun:test";
 import { INVALID_OWNER } from "../core/people";
 import { eligiblePicks, firstPicks, groupKey, workKey, type PickInputs } from "../crew/pick";
 import { specLayout, type SpecLayout } from "../pr/groups";
-import { actionLines, nextAction } from "../crew/tick-step";
+import { needLines } from "../crew/tick-step";
+import { needOf } from "../crew/watched-workers";
 import type { SpecState } from "../core/spec-state";
-import type { Agent } from "../sessions/agents";
 import { readyRow } from "./board-factories";
 import { phaseState } from "./factories";
 
 const worker = { spec: "checkout", sub: "execute", phase: "3" };
 const babysitter = { spec: "checkout", sub: "babysit", group: "B" };
-const agent = (state: Agent["state"], waitingFor?: string): Agent => ({ id: "a1", sessionId: "a1-0", cwd: "/t", kind: "background", state, ...(waitingFor ? { waitingFor } : {}) });
+const running = { liveness: { kind: "running" } } as const;
 const entry = { id: "a1", title: "checkout execute 3", at: "2026-10-12T21:00:00-07:00" };
 
 const pickRows = (input: PickInputs) => firstPicks(eligiblePicks(input), input.slots);
 
-describe("nextAction", () => {
-  test("a running worker: blocked on a prompt → attach; its turn ended → hand off; anything else → wait", () => {
-    expect(nextAction(worker, agent("blocked", "permission prompt"))).toEqual({ kind: "attach", waitingFor: "permission prompt" });
-    for (const state of ["blocked", "done"] as const) expect(nextAction(worker, agent(state))).toEqual({ kind: "hand-off" });
-    for (const job of [agent("working"), agent("unknown"), undefined]) expect(nextAction(worker, job)).toEqual({ kind: "wait" });
+describe("what the overseer does about a worker that has not ended", () => {
+  const lines = (title: Parameters<typeof needLines>[1], ...needs: Parameters<typeof needOf>) => needLines(entry, title, needOf(...needs));
+
+  test("a dialog → attach; its turn ended → hand off; cannot be judged → wait; anything else → nothing", () => {
+    expect(lines(worker, { ...running, waitingFor: "permission prompt" })).toEqual(["Needs you: checkout execute 3 · a1 waits on permission prompt → claude attach a1"]);
+    expect(lines(worker, { ...running, turnEnded: true })).toEqual(['Hand off now → SendMessage "checkout execute 3" (a1 ended its turn on text)']);
+    expect(lines(worker, { liveness: { kind: "unknown", reason: "no list" } })).toEqual([expect.stringMatching(/^Waiting: checkout execute 3 · cannot be judged: no list/)]);
+    for (const quiet of [running, { liveness: { kind: "unknown", reason: "just started", starting: true } } as const]) expect(lines(worker, quiet)).toEqual([]);
   });
 
-  test("a running babysitter that ended its turn waits for CI", () => {
-    expect(nextAction(babysitter, agent("blocked"))).toEqual({ kind: "wait" });
-  });
-
-  test("attach and hand-off print the line the overseer acts on", () => {
-    expect(actionLines(entry, { kind: "attach", waitingFor: "permission prompt" })).toEqual(["Needs you: checkout execute 3 · a1 waits on permission prompt → claude attach a1"]);
-    expect(actionLines(entry, { kind: "hand-off" })).toEqual(['Hand off now → SendMessage "checkout execute 3" (a1 ended its turn on text)']);
+  test("a babysitter that ended its turn waits for CI", () => {
+    expect(lines(babysitter, { ...running, turnEnded: true })).toEqual([]);
   });
 });
 

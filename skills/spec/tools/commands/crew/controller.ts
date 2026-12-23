@@ -2,7 +2,7 @@ import { observeControl } from "../../crew/run-authority";
 import { mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { createExclusive, readIfPresent, removeIfUnchanged } from "../../claims/atomic-file";
-import { isAlive } from "../../core/pid-file";
+import { probeProcess } from "../../core/pid-file";
 import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
 import { controllerToken, parseRunFile } from "../../crew/run-state";
 import { SPEC_NAME } from "../../launch/title";
@@ -26,7 +26,7 @@ export async function withControl<T>(store: RunFileStore, before: string | undef
   const previous = readIfPresent(path);
   if (previous) {
     const pid = Number(previous.split(" ")[0]);
-    if (!Number.isSafeInteger(pid) || pid < 1 || isAlive(pid) || !removeIfUnchanged(path, previous)) return busy;
+    if (!Number.isSafeInteger(pid) || pid < 1 || probeProcess(pid) !== "gone" || !removeIfUnchanged(path, previous)) return busy;
   }
   const id = crypto.randomUUID();
   const token = process.pid + " " + id;

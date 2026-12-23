@@ -1,4 +1,4 @@
-import { workerReaders } from "./worker-readers";
+import { workerHosts } from "./worker-hosts";
 import { ownerPending } from "../../crew/decisions";
 import { betweenWrites } from "../../workspaces/admission";
 import { askCodex, heldWork, readRecordedWork, readRecords } from "../../crew/held-work";
@@ -53,7 +53,7 @@ export async function crewOverseer(projectDir: string, args: readonly string[], 
   return [context, monitoring, "Observed controller: " + controllerToken(text, owner), status].join("\n");
 }
 
-export async function crewStart(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerReaders), startSpecBranch: SpecBranchStarter = systemSpecBranchStarter(deps)): Promise<string> {
+export async function crewStart(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerHosts), startSpecBranch: SpecBranchStarter = systemSpecBranchStarter(deps)): Promise<string> {
   const flags = parseFlags(args, { from: { type: "string" }, replace: { type: "string" }, workers: { type: "string" }, babysitters: { type: "string" }, "ship-alone": { type: "string" } });
   const caps = flags ? parseCaps(flags.values) : undefined;
   const shipAlone = flags ? shipAloneGroups(flags) : undefined;

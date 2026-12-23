@@ -1,23 +1,23 @@
 import { hostname } from "node:os";
 import { basename } from "node:path";
-import type { ClaudeJob, ClaudeWorkers } from "../runtime/worker-readings";
+import type { HostReading, HostSnapshot } from "../runtime/worker-host";
+import { momentsAgo } from "../runtime/liveness";
 import { legacyClaudeRef } from "../sessions/own";
 import { reservationContext, runIdentity } from "./background-admission";
 import type { CrewDeps, RunFileStore } from "./deps";
-import { readRecords } from "./held-work";
+import { currentReadings, readRecords } from "./held-work";
 import { recordedIds } from "./holds";
 import { workerTitle, type ReservedWorker } from "./reservations-document";
 import { updateBackground } from "./reservations";
-import { settledLongEnough } from "./worker-facts";
 import type { StartingWorker } from "./worker-ownership";
 
 // The job a reservation without a worker id was sent for: same name and folder, and created after it. Two of them
 // prove nothing, and neither does a list that could not be read in full.
-export function lostJob({ reservation: r }: StartingWorker, { jobs, jobsUnread }: ClaudeWorkers, known: ReadonlySet<string>): { id: string; job: ClaudeJob } | undefined {
-  if (jobsUnread || r.source.runtime !== "claude" || !r.dispatchedAt) return;
+export function lostJob({ reservation: r }: StartingWorker, { listed, incomplete }: HostSnapshot, known: ReadonlySet<string>): HostReading | undefined {
+  if (incomplete || r.source.runtime !== "claude" || !r.dispatchedAt) return;
   const sent = Date.parse(r.dispatchedAt);
-  const found = [...jobs].flatMap(([id, job]) => "sessionId" in job && !known.has(id) && job.name === workerTitle(r.target)
-    && job.cwd === r.cwd && Date.parse(job.createdAt ?? "") >= sent ? [{ id, job }] : []);
+  const found = listed.filter(({ id, title, cwd, createdAt }) => !known.has(id) && title === workerTitle(r.target)
+    && cwd === r.cwd && Date.parse(createdAt ?? "") >= sent);
   return found.length === 1 ? found[0] : undefined;
 }
 
@@ -32,11 +32,11 @@ export async function adoptLostReplies(store: RunFileStore, deps: CrewDeps, text
     && r.generation === current.generation && r.machine === current.owner.machine);
   if (!lost.length) return;
   const known = recordedIds(records);
-  const workers = deps.workers.claude();
+  const { claude } = currentReadings(deps, repository);
   for (const row of lost) {
-    const found = lostJob(row, workers, known);
+    const found = lostJob(row, claude, known);
     // Its launcher may be about to save the id itself.
-    if (found && settledLongEnough(found.job.createdAt, deps.now()))
-      await updateBackground(reservationContext(store, deps, current, text), row, { ...row, backgroundId: found.id, session: legacyClaudeRef(found.job.sessionId) });
+    if (found?.sessionId && !momentsAgo(found.createdAt, deps.now()))
+      await updateBackground(reservationContext(store, deps, current, text), row, { ...row, backgroundId: found.id, session: legacyClaudeRef(found.sessionId) });
   }
 }

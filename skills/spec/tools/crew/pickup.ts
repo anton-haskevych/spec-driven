@@ -6,7 +6,9 @@ import { gitAt, gitCommonDir } from "../core/git";
 import { crewHost, sessionHost } from "../runtime/crew-host";
 import { sameSession, sameSource } from "../runtime/identity";
 import { claudeSessionRef } from "../sessions/session-doc";
+import { livenessOf } from "../runtime/liveness";
 import { runIdentity } from "./background-admission";
+import { currentReadings } from "./held-work";
 import { runFileName, runFileStore, type CrewDeps } from "./deps";
 import { readReservations } from "./machine-participants";
 import { pickupScope } from "./pickup-scope";
@@ -26,13 +28,8 @@ function request(args: readonly string[]) {
 
 function currentJob(row: ReservedWorker, deps: CrewDeps, id: string) {
   if (sessionHost() || row.state !== "outcome-unknown" || !row.backgroundId || !id.startsWith(row.backgroundId + "-")) return false;
-  const jobs = deps.agents();
-  if (!jobs.ok) return false;
-  const matches = jobs.value.filter(job => job.id === row.backgroundId || job.sessionId === id);
-  const job = matches[0];
-  return matches.length === 1 && job?.sessionId === id && job.id === row.backgroundId && !job.identityUnverified
-    && job.kind === "background" && job.state === "working" && job.cwd === row.reservation.cwd
-    && job.name === workerTitle(row.reservation.target);
+  const { sessionId, cwd, title, facts } = currentReadings(deps, row.reservation.repository).claude.of(row.backgroundId);
+  return sessionId === id && livenessOf(facts).kind !== "ended" && cwd === row.reservation.cwd && title === workerTitle(row.reservation.target);
 }
 
 export function pickupFor(cwd: string, args: readonly string[], deps: CrewDeps, native?: WorkerHandle) {

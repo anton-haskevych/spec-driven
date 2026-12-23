@@ -128,7 +128,7 @@ test.each(["PR merged", ""])("a babysitter whose launch reply was lost is found 
         [["git", "rev-list", "--count", "--first-parent", "--no-merges", "a".repeat(40) + ".." + "b".repeat(40)], { stdout: "1" }],
       ],
       place: async () => ({ ok: true, value: { kind: "found", branch: "feat/alpha", path: lane } }) });
-    deps.workers.codex = refs => f.host().workers!(refs);
+    deps.hosts.codex = { name: "codex", list: known => f.host().workers!(known) };
     const tick = async () => {
       const host = f.host();
       await host.refresh("roster");

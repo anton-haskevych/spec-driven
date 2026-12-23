@@ -1,5 +1,6 @@
-import { sessionPresence } from "../runtime/session-presence";
-import type { SessionSnapshot } from "../runtime/sessions";
+import { sameSession, sameSource } from "../runtime/identity";
+import { livenessOf, type WorkerFacts } from "../runtime/liveness";
+import type { SessionRef, SessionSnapshot } from "../runtime/sessions";
 import type { ClaimDocument } from "./document";
 import { inactiveClaimStatus, type InactiveClaimContext } from "./inactive-status";
 import type { ClaimStatus } from "./rules";
@@ -13,9 +14,18 @@ interface SnapshotClaimContext extends InactiveClaimContext {
   snapshot: SessionSnapshot;
 }
 
+// Only Claude lists every session it has. A Codex thread is also unloaded while it waits.
+function sessionFacts(ref: SessionRef, { sessions, coverage }: SessionSnapshot): WorkerFacts {
+  const listed = sessions.some((session) => sameSession(ref, session.ref));
+  if (ref.source.runtime === "codex") return { runtime: "codex", turn: listed ? "running" : { unread: "its thread is not loaded" } };
+  const covered = coverage.filter(({ source }) => sameSource(ref.source, source));
+  const complete = covered.length === 1 && covered[0]?.state !== "unavailable";
+  return { runtime: "claude", job: "none", process: listed ? "live" : complete ? "none" : { unread: "the session list is incomplete" }, justSent: false };
+}
+
 export function heldClaimsFromSnapshot(documents: readonly ClaimDocument[], context: SnapshotClaimContext): SnapshotHeldClaim[] {
   return documents.map((document) => {
-    const presence = sessionPresence(document.claim.ref, context.snapshot);
-    return { document, status: presence === "absent" ? inactiveClaimStatus(document.claim, context) : presence };
+    const { kind } = livenessOf(sessionFacts(document.claim.ref, context.snapshot));
+    return { document, status: kind === "ended" ? inactiveClaimStatus(document.claim, context) : kind === "running" ? "live" : "unknown" };
   });
 }

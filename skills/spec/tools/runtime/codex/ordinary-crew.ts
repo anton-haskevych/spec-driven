@@ -1,7 +1,6 @@
-import { workerReaders } from "../../commands/crew/worker-readers";
+import { workerHosts } from "../../commands/crew/worker-hosts";
 import { pauseIdentity } from "../../crew/run-authority";
 import { betweenWrites } from "../../workspaces/admission";
-import { jobInventory } from "../claude/job-inventory";
 import { existsSync, realpathSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
@@ -136,7 +135,6 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
           && parseRunFile(saved).launched.filter(row => row.id === crewId(handle.session)).length === 1;
       };
     }
-    host.inventory = (home, bound) => jobInventory(home, bound, deps.runner);
     if (worker && !desktopWorker && currentTurn?.status !== "inProgress") throw Error(invalid);
     const preview = args[0] === "ready" && args.includes("--order");
     if (worker && args[0] === "context" && args[1] === "execute" && !handoff) await host.refresh("checkout");
@@ -173,11 +171,11 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     }
     const pickup = () => {
       if (handoff && worker) {
-        const bound = pickupFor(cwd, ["context", "execute", spec!, target!], systemCrewDeps(workerReaders), worker);
+        const bound = pickupFor(cwd, ["context", "execute", spec!, target!], systemCrewDeps(workerHosts), worker);
         if (!bound || !("overlap" in bound)) throw Error("Handoff assignment changed");
         return bound;
       }
-      return worker && (pickupFor(cwd, args, systemCrewDeps(workerReaders), worker)
+      return worker && (pickupFor(cwd, args, systemCrewDeps(workerHosts), worker)
         ?? (worker.reservation.target.kind === "execute" ? { effect: worker.reservation } : undefined));
     };
     const changed = () => {
@@ -199,7 +197,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       const refused = changed();
       if (refused) throw Error(refused);
       if (request.controller && args[0] === "crew" && args[1] === "message")
-        return messageWorker(rpc, cwd, spec, args.slice(2), host, root, systemCrewDeps(workerReaders), initial ? pauseIdentity(initial) : undefined);
+        return messageWorker(rpc, cwd, spec, args.slice(2), host, root, systemCrewDeps(workerHosts), initial ? pauseIdentity(initial) : undefined);
       const result = await run(args, cwd, { assigned, worker: reservation });
       if (worker && currentTurn && args[0] === "session" && args[1] === "end") {
         const store = runFileStore(cwd, deps.runner, worker.reservation.run === "run.md" ? undefined : spec);
@@ -207,7 +205,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
         const shutdown = await betweenWrites(() => captureShutdown({ handle: { ...handle, turn: currentTurn.id }, signal: AbortSignal.timeout(10000),
           read: ({ method, ...params }) => rpc.request(method, params) }).catch(() => undefined));
         // Older and interrupted handoffs still have the full terminal turn to inspect.
-        if (store.ok && shutdown) await recordShutdown(store.value, systemCrewDeps(workerReaders), worker, shutdown);
+        if (store.ok && shutdown) await recordShutdown(store.value, systemCrewDeps(workerHosts), worker, shutdown);
       }
       return result;
     }, { binding: pickup(), refusal: dir => closed(dir) ?? changed() });

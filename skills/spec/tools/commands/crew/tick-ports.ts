@@ -34,7 +34,6 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
     },
     lookup: branch => prLookup(ghClient(projectDir, deps.runner), branch),
     overseen: () => openSpecRuns(projectDir, deps.runner),
-    agents: () => deps.agents(),
     lastWords: (id, session) => crewRuntime(deps).report(id, session),
     stop: crewRuntime(deps).stop,
     launch: (request) => launchCrewSession(request, store, deps, deps.place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())))),

@@ -79,7 +79,7 @@ test.each(["one", "two"])("a delayed %s placement never discards the other recei
   const durable = Promise.withResolvers<void>();
   const poll = setInterval(() => { if (read().length) durable.resolve(); }, 10);
   const pending = dispatchLegacy(root, ["crew", "tick"], deps.runner, () =>
-    crewTick(root, [], deps, { world: fake.world, agents: fake.agents }), { refusal: "none" });
+    crewTick(root, [], deps, { world: fake.world }), { refusal: "none" });
   try {
     try {
       await Promise.race([durable.promise, pending]);
@@ -150,7 +150,7 @@ async function retireDuringReply(store: RunFileStore, deps: CrewDeps, root: stri
   const entry = parseRunFile(text).launched[0]!;
   const worker = readReservations(common)?.[0];
   if (worker?.state !== "owned" || !worker.handle.reservation.checkout?.shutdown) throw Error("missing shutdown");
-  const codex = [{ ref: { thread: "first", title: entry.title, handle: worker.handle }, facts: { runtime: "codex", turn: "finished", shutdown: "verified" } as const }];
+  const codex = [{ known: { id: entry.id, title: entry.title, handle: worker.handle }, reading: { id: entry.id, facts: { runtime: "codex", turn: "finished", shutdown: "verified" } as const } }];
   const outcome = { entry, log: "closed first", repeat: false };
   const intent = beginRetirement(text, worker, outcome);
   const durable = Promise.withResolvers<void>();

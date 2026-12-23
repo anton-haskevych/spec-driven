@@ -5,6 +5,7 @@ import { resolveSpec } from "../core/spec-folders";
 import { parseLaunchTitle, type LaunchTitle } from "../launch/title";
 import type { PrRow } from "../pr/checks/rollup";
 import type { Liveness } from "../runtime/liveness";
+import type { HostReading } from "../runtime/worker-host";
 import { EditInProgress } from "../workspaces/edit-marker";
 import { workerHead, doneTaskIds } from "./build-launch-released";
 import { delivered } from "./completion";
@@ -23,6 +24,7 @@ export interface RunLaunch {
   entry: LaunchedEntry;
   worker?: ReservedWorker;
   liveness: Liveness;
+  reading: HostReading;
   // Somebody wrote to it before it claimed its phase. That is a person's choice, so the phase is not restarted by itself.
   toldToStop?: boolean;
 }

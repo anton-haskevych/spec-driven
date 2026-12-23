@@ -1,4 +1,4 @@
-import { workerReaders } from "./worker-readers";
+import { workerHosts } from "./worker-hosts";
 import { fullCommit } from "../../core/commit";
 import { gitAt, type Git } from "../../core/git";
 import { isRecord, stringField } from "../../core/frontmatter";
@@ -70,7 +70,7 @@ function continuationPort(port: RecordPort, git: Git, branch: string, base: stri
   } };
 }
 
-export async function continueCrew(root: string, args: readonly string[], deps = systemCrewDeps(workerReaders)) {
+export async function continueCrew(root: string, args: readonly string[], deps = systemCrewDeps(workerHosts)) {
   const [flag, spec, option, token] = args;
   if (flag !== "--spec" || !spec || !SPEC_NAME.test(spec) || option !== "--controller" || !token || args.length !== 4)
     return "usage: " + CONTINUE_USAGE;
