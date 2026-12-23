@@ -44,7 +44,7 @@ export function crewStore(hub: Hub, claims: () => readonly ClaimRow[]): CrewStor
   };
 }
 
-function readCrews(db: Database, claims: readonly ClaimRow[]): Crews {
+export function readCrews(db: Database, claims: readonly ClaimRow[]): Crews {
   // The order says who was on a phase last.
   const workers = db.query<Worker, []>(`SELECT ${columns(WORKER)} FROM workers ORDER BY made_at, rowid`).all().map(asRow);
   const runs = db.query<CrewRun, []>(`SELECT ${columns(RUN)} FROM runs ORDER BY started_at, rowid`).all().map(asRow);

@@ -23,6 +23,7 @@
     "skills/spec/tools/crew/actions/*.ts",
     "skills/spec/tools/crew/rules/{crews,slots,takeover,worker-life}.ts",
     "skills/spec/tools/crew/{crew-store,run-notes}.ts",
+    "skills/spec/tools/crew/move/*.ts",
     "skills/spec/tools/{core/run-action,claims/release,claims/release-rules}.ts"
   ],
   // A name its own file still uses is live. Tests may import it.

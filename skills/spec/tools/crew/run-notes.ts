@@ -55,6 +55,13 @@ export function ask(hub: Hub, by: string, run: string, { spec, phase, text }: Pi
   }));
 }
 
+// As they stood in the old run notes.
+export function importQuestions(db: Database, questions: readonly ({ run: string } & CrewQuestion)[]): void {
+  for (const { run, number, spec, phase, text, askedAt, answer, answeredAt } of questions)
+    db.run("INSERT INTO crew_questions (run, number, spec, phase, text, asked_at, answer, answered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      [run, number, spec ?? null, phase ?? null, text, askedAt, answer ?? null, answeredAt ?? null]);
+}
+
 export function answer(hub: Hub, by: string, run: string, number: number, words: string, now: number): Result<void> {
   return change(hub, (db) => asOverseer(db, by, run, ({ project }) => {
     const open = db.query<{ spec: string | null; phase: string | null }, [string, number]>("SELECT spec, phase FROM crew_questions WHERE run = ? AND number = ? AND answer IS NULL").get(run, number);
