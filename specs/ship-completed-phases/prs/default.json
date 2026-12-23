@@ -2,7 +2,7 @@
   "group": "default",
   "branch": "feat/ship-completed-phases",
   "number": 141,
-  "state": "green",
+  "state": "merged",
   "headRefOid": "19c586584da0f1bcf81e5746e5f2fab33ac51991",
   "delivery": {
     "number": 141,
@@ -69,5 +69,6 @@
         ]
       }
     ]
-  }
+  },
+  "mergedSha": "ebe5881d6aa55af8030c6a03a1fa29cdc367396f"
 }

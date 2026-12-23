@@ -1,5 +1,7 @@
 {
   "group": "B",
   "branch": "feat/ship-completed-phases-pr-b",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 141,
+  "mergedSha": "ebe5881d6aa55af8030c6a03a1fa29cdc367396f"
 }
