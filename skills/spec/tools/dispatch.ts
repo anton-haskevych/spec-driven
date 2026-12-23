@@ -10,6 +10,7 @@ import { graphCommand } from "./commands/graph";
 import { LAUNCH_USAGE, launchCommand } from "./commands/launch";
 import { lessonsCommand } from "./commands/lessons";
 import { BOARD_USAGE, boardCommand, systemBoardDeps } from "./commands/board";
+import { assignmentIn } from "./crew/pickup";
 import { CLAIM_USAGE, claimCommand, systemClaimDeps } from "./commands/claim";
 import { CREW_USAGE, crewCommand } from "./commands/crew";
 import { FOCUS_USAGE, focusCommand } from "./commands/focus";
@@ -93,7 +94,7 @@ export async function run(argv: readonly string[], projectDir: string, deps: Com
   if (name === "trees" && deps.assigned) return treesCommand(projectDir, args, { ...systemPlaceDeps(), assigned: deps.assigned });
   if (deps.worker && name === "context") {
     const request = parseContextRequest(args, candidate => candidate === deps.worker?.target.spec);
-    return contextPack(projectDir, request, { ...systemContextDeps(), worker: deps.worker });
+    return contextPack(projectDir, request, { ...systemContextDeps(), worker: assignmentIn(deps.worker) });
   }
   if (deps.worker && name === "claim") return claimCommand(projectDir, args, { ...systemClaimDeps(projectDir, deps.worker), assigned: true });
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;

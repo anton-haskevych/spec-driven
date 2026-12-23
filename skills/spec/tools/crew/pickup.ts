@@ -1,29 +1,30 @@
 import { realpathSync } from "node:fs";
 import { dirname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { normalizePhaseHint, parseContextRequest } from "../context/request";
 import { gitAt, gitCommonDir } from "../core/git";
 import { callerContext } from "../runtime/caller-context";
 import { sameSession, sameSource } from "../runtime/identity";
 import { claudeSessionRef } from "../sessions/session-doc";
 import { livenessOf } from "../runtime/liveness";
+import { startsOn, type Assignment } from "./assignment";
+import { tookClaim } from "./claim-state";
+import { endedWorkers } from "./closed-work";
+import { workersOf } from "./read-workers";
 import { runIdentity } from "./background-admission";
 import { currentReadings } from "./held-work";
 import { runFileName, runFileStore, type CrewDeps } from "./deps";
 import { readReservations } from "./machine-participants";
 import { pickupScope } from "./pickup-scope";
 import { workerTitle, reservationOf, type ReservedWorker } from "./reservations-document";
-import type { WorkerHandle } from "./worker-ownership";
+import type { WorkerHandle, WorkerReservation } from "./worker-ownership";
 
-function request(args: readonly string[]) {
-  const [cmd, action, spec, phase] = args;
-  if (cmd === "context") {
-    const { mode, name, hint } = parseContextRequest(args.slice(1), () => true);
-    if (mode === "execute" && name && hint) return { spec: name, phase: normalizePhaseHint(hint) };
-  }
-  if (args.length === 2 && cmd === "join" && action) return { spec: action };
-  if (args.length === 4 && ((cmd === "trees" && action === "place") || (cmd === "claim" && action === "take")))
-    return { spec, phase };
+// The same from a reservation, until the crews are rows.
+export function assignmentIn(r: WorkerReservation): Assignment {
+  const { target, cwd, user, run, repository, checkout } = r;
+  const { branch, head, progress } = checkout ?? {};
+  return { spec: target.spec, phase: target.id, cwd, person: user, ofSpecCrew: run === runFileName(target.spec), hasClaimed: tookClaim(r),
+    ...(branch && { branch }), ...(head && { head }), ...(progress && { progress }),
+    ended: endedWorkers(workersOf(repository), { spec: target.spec, phase: target.id }, cwd) };
 }
 
 function currentJob(row: ReservedWorker, deps: CrewDeps, id: string) {
@@ -33,7 +34,7 @@ function currentJob(row: ReservedWorker, deps: CrewDeps, id: string) {
 }
 
 export function pickupFor(cwd: string, args: readonly string[], deps: CrewDeps, native?: WorkerHandle) {
-  const command = request(args);
+  const command = startsOn(args);
   if (!command) return native?.reservation.target.kind === "execute" ? { effect: native.reservation } : undefined;
   if (callerContext() && !native) return;
   const own = claudeSessionRef(deps.env);
