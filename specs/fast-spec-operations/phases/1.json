@@ -1,7 +1,7 @@
 {
   "id": "1",
   "title": "Remove unused code and keep it out",
-  "outcome": "nothing you'd notice, but about a quarter of the plugin's code disappears and every later step gets smaller. Low risk: 45 days of sessions show nobody runs it.",
+  "outcome": "nothing you'd notice, but nearly half of the plugin's production code is gone (97,600 to 54,700 lines) and every later step gets smaller. Low risk: 45 days of sessions show nobody runs it.",
   "file": "phases/phase-1-remove-unused-code.md",
   "needs": [],
   "pr": "A",
