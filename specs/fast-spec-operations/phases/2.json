@@ -82,5 +82,20 @@
       },
       "doneIn": "fast-spec-operations-pr-b"
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-22T23:08:37-08:00",
+    "by": "5fa8b08e-1acd-4530-a229-00711e8cc679",
+    "note": "Done: 2.9 and 2.5. Everything else is open. Skip recon, preflight and council: they are in `research/phase-2/`. The council note's *Adopted* table is the plan, `technical.md` §2 has the interface.\n\n**What exists now**\n- `crew/watched-workers.ts`: `needOf` (what a worker needs), `workerFacts`, `watchedNow`, `runWatcher`. `crew wait`, its baseline and the coordinator use them. `crew/file-stamps.ts` replaced the file watches.\n- `workerDetails` in `crew/worker-facts.ts` and the process/job matching beside it are Claude knowledge. They move into the Claude adapter.\n\n**Next, in this order, each step green**\n1. 2.4: the tick still decides from raw job states. Give `RunLaunch` the worker's details and replace `nextAction` (`crew/tick-step.ts`) with `needOf`. Then `endedJob`, `jobInventory`, `sessionPresence`, `loadAgents` and `ordinaryRoster` go. Roster rows (`Agent`) come from the adapter's readings. `isAlive` callers use `probeProcess(…) !== \"gone\"`.\n2. 2.1: `runtime/worker-host.ts` and Claude's adapter, `deps.hosts` instead of `deps.workers`, `scheduledRuntime` and `machine.inventory`. Only `currentReadings` calls `listNow`.\n3. 2.2: Codex adapter on plain `KnownWorker` data, 5 s per silent request (`connectPickup` uses 15 s). Its files must stop importing `crew/`. Order of a start: create, name, gate, `turn/start`.\n4. 2.6: `release-worker.ts:58` reads the worker again through its host and needs the same last turn. `runIdentity` (`background-admission.ts:39`) hashes the caller's source, so a run changes identity when it changes apps: derive it from the run file and keep the values older versions computed. `appMoveRefusal` stops refusing for ended workers.\n5. 2.8: `crew/tell-worker.ts` from `runtime/codex/worker-message*.ts`. The real try is done, results in `technical.md` §2. Only the code is open.\n6. 2.3, 2.7: `crewHost()` goes, `CallerContext`, boundary test both ways.\n\n**Know this**\n- `crew-worker-message.test.ts` \"a pre-upgrade held babysitter…\" fails on main too (line 40, `confirm` answers true after a turn without a final report). `confirm` goes in step 4: check there whether the rule still matters.\n- A Codex worker is seen within seconds only by a Codex overseer, through its status event. A Claude overseer reads it every 20 s.\n- A Claude worker that exits cleanly without finishing, within 2 minutes of its last change, stays \"starting\" until those minutes are over.\n- `crew-check` and `crew-spec-run` tests still feed `claude agents`. They change with step 1.\n- Main's code for a comparison: `git archive origin/main` into a temp folder. A hook redirects commands aimed at the main checkout back to this tree.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "5fa8b08e-1acd-4530-a229-00711e8cc679"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
