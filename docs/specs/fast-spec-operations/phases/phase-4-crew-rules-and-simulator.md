@@ -25,6 +25,7 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 ## Phase-local notes
 
 - `ship-completed-phases` ships `crew/rules/release-hold.ts` (`mayStart`, `mayPush`) and `crew/rules/release-contents.ts` before this phase. Use them in the simulator. Two named cases: a release and a claim at the same moment, in both orders, and a claim between the recorded merge and `crew continue`.
+- A pause lost to a takeover, reproduced on 2.99.0: `crew pause` writes its marker and waits for the lock, another session takes over with `--replace`, and the crew keeps running. The leftover marker then blocks the new overseer's `crew pause` and `crew handoff` until `crew resume`. Cause: `pauseIdentity` (`crew/run-authority.ts`) hashes the overseer's token, and `transfer` (`commands/crew/overseer.ts`) doesn't look for a waiting pause. The replay is in the main checkout, `.git/evidence/fast-spec-operations/pause-during-takeover.test.ts`. Phase 5 fixes it.
 - The rules only say what to do. Lost replies and half-finished launches happen while doing it, so `core/run-action.ts` runs in the simulator too, with a crash before and after every step. It gets its store as an interface with one in memory. Phase 5 adds the real one.
 - These files have no caller before phase 5 either. Add them to the exception in `knip.jsonc`.
 - `fast-check` is a dev dependency. It must not reach the shipped package (`packaged-imports.test.ts`).
