@@ -126,7 +126,21 @@
     {
       "id": "9.7",
       "text": "The old plan notices, their temp memory and the 'tell the overseer' texts are deleted",
-      "done": false
+      "done": true,
+      "evidence": "2fa5a527d7a0554ce5007152b2f425f8899bda13 on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-23T23:30:26.552Z",
+      "doneBy": "c7afea54-eb30-4238-9614-245f3f31163f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "c7afea54-eb30-4238-9614-245f3f31163f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "9.8",
