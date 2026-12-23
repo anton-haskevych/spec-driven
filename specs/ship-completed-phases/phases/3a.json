@@ -35,7 +35,21 @@
     {
       "id": "3.5",
       "text": "Prove a second numbered PR and a new worker merge-back through the ordinary caller after branch deletion. Exercise competing claims, old record reads and a restart between merge and continuation.",
-      "done": false
+      "done": true,
+      "evidence": "df530088da057e21bd7cc4a91aac3d89eb7e8464 on origin/feat/ship-completed-phases-pr-b",
+      "doneAt": "2026-12-23T04:32:04.466Z",
+      "doneBy": "89f8c1cb-19eb-4cbd-9ed5-f63a23216fb7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "89f8c1cb-19eb-4cbd-9ed5-f63a23216fb7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-b"
     }
   ]
 }
