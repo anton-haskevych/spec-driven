@@ -18,12 +18,9 @@
   ],
   // Waiting on events and reading them after a place in the list start with phase 9 of fast-spec-operations,
   // and giving a claim back as an action with phase 8.
-  // The last two lines are what the hub replaced. They are deleted next, in phase 5 (task 5.6), and these lines with them.
   "ignore": [
     "skills/spec/tools/hub/{wait,events}.ts",
-    "skills/spec/tools/claims/{release,release-rules}.ts",
-    "skills/spec/tools/crew/{background-admission,background-capacity,background-enrollment,capacity-lock,claim-state,controller,coordinator,coordinator-process,decisions,independent,known-worker,launch-receipt,launch-recovery,launch-released,launch-withdrawal,lost-reply,machine-accounting,machine-index,machine-participants,managed-run-capacity,message-receipt,monitor-status,old-workers,ordinary-capacity,ordinary-picks,ordinary-recovery,pickup,pickup-evidence,release-worker,reservation-instance,reservation-transaction,reservations,reservations-document,resume-admission,retirement,run-authority,run-state,sent-worker,settle-claims,settle-launch,settle-messages,slot-admission,slot-recheck,slot-store,tell-worker,wait-local,worker-authority,worker-facts,worker-followup,worker-ownership}.ts",
-    "skills/spec/tools/commands/crew/{check,coordinator-signals,coordinator-start,direct,launch,launch-admission,launch-control,launch-session,message,monitor-status,overseer,pause,readiness,replaceable-rows,scheduled-tick,settle-other-runs,tick,tick-notices,tick-refill,tick-settle,wait}.ts"
+    "skills/spec/tools/claims/{release,release-rules}.ts"
   ],
   // A name its own file still uses is live. Tests may import it.
   "ignoreExportsUsedInFile": true,

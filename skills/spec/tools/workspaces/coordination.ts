@@ -62,26 +62,17 @@ export function withLegacyLease<T>(
   return withLease(projectDir, runner, "legacy", (_, dir) => action(dir), overlap, recheck);
 }
 
-// Only the dispatcher owning this exact legacy token can nest an exclusive crew transaction.
-export function withCrewLease<T>(
-  projectDir: string, runner: Runner, action: (verifyLease: VerifyLease) => Promise<Result<T>>,
-  overlap?: LeaseOverlap,
-) {
-  return withLease(projectDir, runner, "crew", action, overlap);
-}
-
 async function withLease<T>(
   projectDir: string, runner: Runner, mode: Mode,
   action: (verifyLease: VerifyLease, dir: string, seal: SealPublication) => Promise<Result<T>>, overlap?: LeaseOverlap, recheck?: () => void,
 ): Promise<Result<T>> {
   const nonce = crypto.randomUUID();
-  const issuer = mode === "crew" && overlap ? activeLegacyFile()?.slice(-36) : undefined;
-  let token: string = overlap ? (issuer ?? nonce) + "|" + overlap.scope : nonce;
+  let token: string = overlap ? nonce + "|" + overlap.scope : nonce;
   const dir = leaseDirectory(projectDir, runner, true);
   if (!dir.ok) return dir;
   const file = join(dir.value, mode !== "legacy" ? EXCLUSIVE : LEGACY + process.pid + "-" + nonce);
   try {
-    if (!issuer) recordOwner(dir.value, nonce);
+    recordOwner(dir.value, nonce);
     const refused = acquire(dir.value, file, token, nonce);
     if (refused) {
       forgetOwner(dir.value, nonce);
@@ -93,7 +84,7 @@ async function withLease<T>(
 
   let active = true;
   const verifyLease: VerifyLease = () => {
-    if (!active || (mode === "crew" && enclosingWriter.getStore()?.verify().ok === false)) return changed;
+    if (!active) return changed;
     const current = leaseDirectory(projectDir, runner, false);
     try {
       active = current.ok && current.value === dir.value && lstatSync(file).isFile() && readIfPresent(file) === token;

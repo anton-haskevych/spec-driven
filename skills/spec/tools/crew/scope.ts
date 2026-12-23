@@ -1,13 +1,6 @@
 import { isOffered, ownerOf } from "../core/people";
 import { hasFinishedStatus, type SpecNode } from "../graph/nodes";
-import type { Result } from "../core/result";
-import type { Runner } from "../core/run";
-import { parseLaunchTitle } from "../launch/title";
 import type { SpecLayout } from "../pr/groups";
-import type { LiveSession } from "../sessions/live";
-import { listRunFiles, runFileStore } from "./deps";
-import { whoseRun } from "./overseer";
-import { parseRunFile, type RunFile } from "./run-state";
 
 // What a decision needs to know of a crew, wherever the crew is kept.
 export interface CrewTerms {
@@ -47,33 +40,5 @@ export function scopeWorld<World extends ScopedWorld>(world: World, scope: CrewS
 }
 
 export function isRunOpen(run: Pick<CrewTerms, "state">): boolean {
-  return run.state !== "stood-down" && run.state !== "finished";
-}
-
-// Not liveness: workers outlive their overseer, so a dead overseer's spec stays overseen.
-export function specRun(projectDir: string, runner: Runner, spec: string): Result<RunFile | undefined> {
-  const store = runFileStore(projectDir, runner, spec);
-  if (!store.ok) return store;
-  const text = store.value.read();
-  const run = text === undefined ? undefined : parseRunFile(text);
-  return { ok: true, value: run && run.state !== "finished" ? run : undefined };
-}
-
-export function openSpecRuns(projectDir: string, runner: Runner): Result<RunFile[]> {
-  const listed = listRunFiles(projectDir, runner);
-  if (!listed.ok) return listed;
-  const runs = listed.value.flatMap(({ spec, store }) => {
-    const text = spec === undefined ? undefined : store.read();
-    const run = text === undefined ? undefined : parseRunFile(text);
-    return run && run.state !== "finished" ? [{ ...run, spec }] : [];
-  });
-  return { ok: true, value: runs };
-}
-
-export function overseenLines(runs: readonly RunFile[], sessions: readonly LiveSession[], own: string | undefined): string[] {
-  return runs.flatMap((run) => {
-    if (whoseRun(run.overseer, sessions, own).kind !== "take-over") return [];
-    const workers = run.launched.filter((entry) => parseLaunchTitle(entry.title)?.sub === "execute").length;
-    return [`Overseen: ${run.spec} (no live overseer, ${workers} ${workers === 1 ? "worker" : "workers"})`];
-  });
+  return run.state === "running";
 }

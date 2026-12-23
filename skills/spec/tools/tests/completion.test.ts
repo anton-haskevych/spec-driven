@@ -1,0 +1,76 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
+import { completionProblem, delivered } from "../crew/completion";
+import { prDocPath, questionDocPath } from "../plan/kinds";
+import { planSourceOf } from "../plan/read-plans";
+import { summarizeChecks } from "../pr/checks/checks";
+import { CLAIM_REFS } from "../claims/remote-payload";
+import { RECORD_REF } from "../record/layout";
+import { dropEntry, outboxDir, queueIntent } from "../record/outbox";
+import { fastCrewDeps } from "./crew-fake-deps";
+import { claim } from "./factories";
+import { viewOf } from "./fake-record";
+import { check } from "./pr-factories";
+import { joinedDocs, phaseDoc, prDoc, questionDoc, task } from "./record-factories";
+import { createTree, type Tree } from "./tree";
+
+const head = "a".repeat(40);
+const complete = phaseDoc({ code: false, tasks: [task({ done: true })] });
+const docs = joinedDocs("alpha", [complete], { layout: 4 });
+
+let tree: Tree, root: string;
+beforeEach(() => { tree = createTree("completion-"); root = realpathSync(tree.root); });
+afterEach(() => tree.cleanup());
+
+// Why the crew on alpha can't end yet, from a board that origin still has unless it says otherwise.
+function problem(input: Record<string, unknown>, { live = true, moved = "" } = {}) {
+  const view = viewOf(input);
+  const plans = planSourceOf({ kind: "read", view, live });
+  const state = plans.state({ name: "alpha", dir: root });
+  const tip = view.tip.kind === "at" ? view.tip.sha : "";
+  const deps = fastCrewDeps(root, { gitAnswers: [[["git", "ls-remote", "--refs", "origin", RECORD_REF, CLAIM_REFS + "/alpha/*"], { stdout: (moved || tip) + "\t" + RECORD_REF }]] });
+  return completionProblem("alpha", { plans, states: new Map([["alpha", state]]), claims: [], unlanded: [] }, root, deps);
+}
+
+test("a crew ends only when the whole published plan is done and nobody waits for an answer", () => {
+  expect(problem(docs)).toBeUndefined();
+  expect(problem(joinedDocs("alpha", [complete], { phases: ["1", "2"] }))).toBeDefined();
+  expect(problem(docs, { live: false })).toBe("current published board unavailable");
+  const path = questionDocPath("alpha", "q1");
+  for (const question of [{}, questionDoc({ about: "alpha#1" }), questionDoc({ about: "alpha#2", answer: { by: "me", at: "now", text: "yes" } })])
+    expect(problem({ ...docs, [path]: question })).toBeDefined();
+});
+
+test("a change that is still on its way, a claim here and a board that moved keep the crew", () => {
+  const dir = outboxDir(join(root, ".git"));
+  const queue = (spec: string) => queueIntent(dir, { session: "worker", command: "tick", args: { spec } }, new Date());
+  queue("beta");
+  const pending = queue("alpha");
+  expect(problem(docs)).toContain("unpublished board change");
+  dropEntry(dir, pending);
+  expect(problem(docs)).toBeUndefined();
+  expect(problem(docs, { moved: "b".repeat(40) })).toContain("published board or ownership changed");
+  tree.write(".git/spec-board/claims/alpha#1.json", JSON.stringify(claim({ spec: "alpha", phase: "1", workspace: root })));
+  expect(problem(docs)).toBe("local ownership unresolved");
+});
+
+test("finished code has to be delivered first", () => {
+  const code = joinedDocs("alpha", [{ ...complete, code: true }], { layout: 4 });
+  const pr = prDoc({ group: "default", branch: "feat/alpha", number: 7, state: "open" });
+  const path = prDocPath("alpha", "default");
+  expect(problem(code)).toContain("PR delivery unverified");
+  expect(problem({ ...code, [path]: pr })).toContain("PR delivery unverified");
+  expect(problem({ ...code, [path]: { ...pr, state: "merged" } })).toBeUndefined();
+});
+
+test("review delivery needs green checks on the recorded held head", () => {
+  const doc = prDoc({ state: "open", number: 5, branch: "feat/alpha", headRefOid: head });
+  const row = { number: 5, branch: doc.branch, url: "url", draft: false, state: "OPEN" as const, headRefOid: head,
+    labels: ["hold-for-review"], checks: summarizeChecks([check()], []) };
+  expect(delivered(doc, [row])).toBeTrue();
+  for (const change of [{ headRefOid: "b".repeat(40) }, { checks: undefined }, { labels: [] },
+    { checks: summarizeChecks([check({ bucket: "fail" })], []) }])
+    expect(delivered(doc, [{ ...row, ...change }])).toBeFalse();
+  expect(delivered(doc, [row], "auto")).toBeFalse();
+});

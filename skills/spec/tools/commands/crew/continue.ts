@@ -1,4 +1,3 @@
-import { workerHosts } from "./worker-hosts";
 import { fullCommit } from "../../core/commit";
 import { gitAt, type Git } from "../../core/git";
 import { isRecord, stringField } from "../../core/frontmatter";
@@ -6,12 +5,10 @@ import { parseJson } from "../../core/json";
 import { isOffered } from "../../core/people";
 import { NETWORK } from "../../core/remote-push";
 import { defaultBranch } from "../../core/run";
-import { SPEC_NAME } from "../../core/spec-folders";
-import { runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
+import { type CrewDeps } from "../../crew/deps";
 import { joinRelease } from "../../crew/join-release";
 import { keptWorkLines, readKeptWork } from "../../crew/kept-work";
-import { parseRunFile } from "../../crew/run-state";
-import { releasingIn, type ReleasingCrew } from "./releasing-crew";
+import { type ReleasingCrew } from "./releasing-crew";
 import { unpublishedPlan } from "../../crew/worker-progress";
 import { hasFinishedStatus } from "../../graph/nodes";
 import { boardBase } from "../../plan/board-base";
@@ -36,9 +33,7 @@ import { RECORD_REF } from "../../record/layout";
 import { gitRecordPort, type RecordPort } from "../../record/ref";
 import { writeRecord } from "../../record/write";
 import { stampedBy } from "../../sessions/facts";
-import { changed, controllerProblem, withControl } from "../../crew/controller";
 
-export const CONTINUE_USAGE = "crew continue --spec <spec> --controller <current>";
 const uncertain = "Publication unconfirmed. Recheck this run with crew continue before launching.";
 
 // The merge removes specBranch. Recover its actual ship-alone choices from
@@ -61,7 +56,7 @@ function priorCut(git: Git, spec: string, tip: string, merged: PrDoc) {
 function continuationPort(port: RecordPort, git: Git, branch: string, base: string, current: () => boolean): RecordPort {
   const ref = "refs/heads/" + branch;
   return { ...port, push(commit, lease) {
-    if (lease.kind !== "at" || !current()) return { kind: "failed", reason: changed };
+    if (lease.kind !== "at" || !current()) return { kind: "failed", reason: "another session took this crew over" };
     const refs = [base + ":" + ref, commit + ":" + RECORD_REF];
     const result = git.run(["push", "--porcelain", "--atomic", "--no-verify", "--no-follow-tags", "--recurse-submodules=no",
       "--force-with-lease=" + ref + ":", "--force-with-lease=" + RECORD_REF + ":" + lease.sha, "origin", ...refs],
@@ -69,18 +64,6 @@ function continuationPort(port: RecordPort, git: Git, branch: string, base: stri
     if (!result.code) return { kind: "pushed" };
     return staleSpecLease(result, refs, RECORD_REF) ? { kind: "refused" } : { kind: "offline", reason: uncertain };
   } };
-}
-
-export async function continueCrew(root: string, args: readonly string[], deps = systemCrewDeps(workerHosts)) {
-  const [flag, spec, option, token] = args;
-  if (flag !== "--spec" || !spec || !SPEC_NAME.test(spec) || option !== "--controller" || !token || args.length !== 4)
-    return "usage: " + CONTINUE_USAGE;
-  const store = runFileStore(root, deps.runner, spec);
-  if (!store.ok) return store.reason;
-  const text = store.value.read();
-  if (!text || controllerProblem(text, deps, token) || parseRunFile(text).spec !== spec) return changed;
-  if (parseRunFile(text).state !== "running") return "crew continue: preserve the paused or finished run";
-  return withControl(store.value, text, changed, async () => (await continueOwned(root, spec, releasingIn(store.value), deps)).text);
 }
 
 // `nothing-left`: everything that ships through this branch has shipped, and a release that was under way is over.

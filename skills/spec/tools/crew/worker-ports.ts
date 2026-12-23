@@ -11,7 +11,7 @@ import { startOf, type LaunchPorts } from "./actions/launch";
 import type { MessagePorts } from "./actions/message";
 import type { CrewStore } from "./actions/worker-row";
 import { assignmentLine } from "./brief";
-import { ownCommits } from "./build-launch-released";
+import { ownCommits } from "./finished-work";
 import type { CrewDeps } from "./deps";
 import { blindness, distrusted } from "./gather-liveness";
 import { occupies, type Closing, type Worker } from "./rules/crews";

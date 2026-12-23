@@ -1,6 +1,6 @@
 import type { PollClock } from "../pr/babysit/poll";
 import type { CrewAtWork } from "./crew-store";
-import { waitReason } from "./wait-loop";
+import { HEARTBEAT, waitLoop } from "./wait-loop";
 import type { CrewWatch } from "./watch-crew";
 
 // Keeps every running crew going while its overseer is quiet. It only notices that a crew should look again. The look
@@ -69,6 +69,6 @@ async function lookAfter(crew: CrewAtWork, isAtWork: () => boolean, ports: Coord
 }
 
 async function staysQuiet(watch: CrewWatch, clock: PollClock): Promise<boolean> {
-  const reason = await waitReason({ ids: [], timeoutMs: LOOK_AGAIN_MS, intervalMs: LOOK_AGAIN_MS }, clock, watch, watch);
-  return reason.kind === "heartbeat";
+  const reason = await waitLoop({ timeoutMs: LOOK_AGAIN_MS, intervalMs: LOOK_AGAIN_MS }, clock, watch, watch);
+  return reason.startsWith(HEARTBEAT);
 }

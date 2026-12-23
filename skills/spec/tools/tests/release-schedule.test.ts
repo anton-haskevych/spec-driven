@@ -1,15 +1,12 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync, realpathSync } from "node:fs";
-import { crewTick } from "../commands/crew/tick";
+import { describe, expect, test } from "bun:test";
+import type { Hold } from "../crew/holds";
+import { crewChoices } from "./crew-choices";
 import type { TickWorld } from "../commands/crew/tick-world";
-import type { Agent } from "./crew-fake-deps";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { readySet } from "../ready/ready-set";
 import { boardFacts } from "../crew/wait-board";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { readyRow } from "./board-factories";
-import { fastCrewDeps } from "./crew-fake-deps";
-import { agent, crewTree, env, tickPorts } from "./crew-tick-fast";
 import { joinedDocs, phaseDoc, prDoc, releaseRequest, sealedRelease, task } from "./record-factories";
 import type { ReleaseRequest } from "../plan/docs/release-doc";
 import { planSourceOf } from "../plan/read-plans";
@@ -21,43 +18,29 @@ const check = phaseDoc({ id: "11a", code: false, needsMerged: ["11"], tasks: [ta
 const merges = [{ number: 7, head: "b", mergedSha: "c", tasks: ["11.1"] }];
 
 describe("what a tick says about releases", () => {
-  let tree: ReturnType<typeof crewTree>;
-  beforeEach(() => { tree = crewTree(); });
-  afterEach(() => tree.cleanup());
-  const tick = async (world: Partial<TickWorld>, args: string[] = [], agents: Agent[] = []) => {
-    const { fake, calls } = tickPorts(world, agents);
-    const root = realpathSync(tree.root);
-    const text = await crewTick(root, ["--spec", SPEC, ...args], fastCrewDeps(root, { env }), fake);
-    return { text, launched: calls.launched };
-  };
+  const tick = (world: Partial<TickWorld>, more: Parameters<typeof crewChoices>[1] = {}) => crewChoices(world, { spec: SPEC, run: { runner: "anton-haskevych" }, ...more });
 
   const looped = () => planned([build, check, phaseDoc({ id: "12", pr: "B", needs: ["11a"] }), phaseDoc({ id: "14", pr: "C" })]);
 
-  test("a loop is shown with its path and the independent phase still starts", async () => {
-    tree.run({ spec: SPEC, workers: 2 });
+  test("a loop is shown with its path and the independent phase still starts", () => {
     const { plans: _reads, ...rest } = looped().world;
-    const { text, launched } = await tick({ ...rest, ready: [readyRow({ spec: SPEC, phase: "14", prGroup: "C" })] });
+    const { text, starts } = tick({ ...rest, ready: [readyRow({ spec: SPEC, phase: "14", prGroup: "C" })] });
     expect(text).toMatch(/Dead end · .*merge 11.*final PR.*12/);
     expect(text).toContain("crew direct");
-    expect(launched).toEqual([`${SPEC} 14`]);
+    expect(starts).toEqual([`${SPEC} 14`]);
   });
 
-  test("the loop is shown while nothing may start, and saved as delivered", async () => {
-    const path = tree.run({ spec: SPEC });
-    const { text, launched } = await tick(looped().world, ["--no-launch"]);
-    expect(text).toContain("Dead end");
-    expect(launched).toEqual([]);
-    expect(readFileSync(path, "utf8")).toContain("Scheduling decisions");
+  test("the loop is shown while nothing may start", () => {
+    expect(tick(looped().world, { paused: true })).toMatchObject({ starts: [], text: expect.stringContaining("Dead end") });
   });
 
-  test("an ordinary wait says nothing; a verified merge names who records the check", async () => {
-    tree.run({ spec: SPEC });
-    expect((await tick(planned([build, check], ["A"], [prDoc({ group: "A", number: 7, state: "green" })]).world)).text).not.toContain("11a");
-    const { text } = await tick(planned([{ ...build, merges }, check], ["A"]).world);
+  test("an ordinary wait says nothing; a verified merge names who records the check", () => {
+    expect((tick(planned([build, check], ["A"], [prDoc({ group: "A", number: 7, state: "green" })]).world)).text).not.toContain("11a");
+    const { text } = tick(planned([{ ...build, merges }, check], ["A"]).world);
     expect(text).toContain("Release check: alpha 11a can be verified now · anton-haskevych records it · 11.2 Read the installed version");
   });
 
-  test("after an external merge the check comes first, and its evidence starts the consumer once", async () => {
+  test("after an external merge the check comes first, and its evidence starts the consumer once", () => {
     const consumer = phaseDoc({ id: "12", pr: "B", needs: ["11a"] });
     const checked = { ...check, tasks: check.tasks.map((item) => ({ ...item, done: true, evidence: "2.98.0 installed, 2026-12-22" })) };
     const held = [prDoc({ group: "A", number: 7, state: "green" })];
@@ -70,20 +53,18 @@ describe("what a tick says about releases", () => {
     // An empty crew sleeps on these facts, so each step has to change them.
     expect(merged.facts).not.toEqual(green.facts);
     expect(recorded.facts).not.toEqual(merged.facts);
-    tree.run({ spec: SPEC });
-    expect((await tick(green)).launched).toEqual([]);
-    expect((await tick(merged)).launched).toEqual([]);
-    expect((await tick(recorded)).launched).toEqual([`${SPEC} 12`]);
-    tree.run({ spec: SPEC, workers: 2, launched: [{ id: "n1", title: `${SPEC} execute 12`, at: "t" }] });
-    expect((await tick(recorded, [], [agent("n1", "working", `${SPEC} execute 12`)])).launched).toEqual([]);
+    expect(tick(green).starts).toEqual([]);
+    expect(tick(merged).starts).toEqual([]);
+    expect(tick(recorded).starts).toEqual([`${SPEC} 12`]);
+    const holds: Hold[] = [{ source: "worker", target: { kind: "execute", spec: SPEC, id: "12" }, liveness: { kind: "running" } }];
+    expect(tick(recorded, { holds }).starts).toEqual([]);
   });
 
-  test("a merge that can't be matched to the work is a question, never a silent wait", async () => {
-    tree.run({ spec: SPEC });
+  test("a merge that can't be matched to the work is a question, never a silent wait", () => {
     const merged = [prDoc({ group: "A", number: 7, state: "merged", mergedSha: "c" })];
-    expect((await tick(planned([build, check], ["A"], merged).world)).text).toContain("not proven to hold 11.1");
+    expect((tick(planned([build, check], ["A"], merged).world)).text).toContain("not proven to hold 11.1");
     // A background pass sees the proof but writes nothing: it asks for the tick that does.
-    const owed = await tick({ ...planned([build, check], ["A"], merged).world, owedMerges: [{ spec: SPEC, number: 7, phases: ["11"] }] });
+    const owed = tick({ ...planned([build, check], ["A"], merged).world, owedMerges: [{ spec: SPEC, number: 7, phases: ["11"] }] });
     expect(owed.text).toContain("A normal crew tick records it");
   });
 });

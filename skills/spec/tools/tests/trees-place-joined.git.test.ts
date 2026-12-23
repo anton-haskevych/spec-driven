@@ -3,7 +3,7 @@ import { loadObservedBoardInputs } from "../board/load";
 import { loadClaimWorld } from "../claims/world";
 import { takeRefusal } from "../claims/rules";
 import { dropEntry, outboxDir, queueIntent } from "../record/outbox";
-import { unwrap } from "./crew-tick-fixture";
+import { valueOf as unwrap } from "./hub-fixture";
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";

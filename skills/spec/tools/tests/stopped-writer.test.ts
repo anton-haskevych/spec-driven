@@ -6,8 +6,7 @@ import { launchScope } from "../crew/pickup-scope";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { beginPruneRun, recordPruneRun } from "../trees/prune-background";
 import { recordedState, takeClearedNotices } from "../workspaces/abandoned-lock";
-import { crewLeaseProblem, withCrewLease, withWorkspaceLease } from "../workspaces/coordination";
-import { closingCrew } from "./closing-crew";
+import { crewLeaseProblem, withWorkspaceLease } from "../workspaces/coordination";
 import { hangingCommand } from "./stopped-writer";
 import { asyncStubRunner, gitStub } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
@@ -26,35 +25,35 @@ function fixture() {
   return { repository, git, write, state: join(repository, "spec-board") };
 }
 
-test.each(["SIGTERM", "SIGKILL"] as const)("a cleanup stopped with %s no longer blocks a close-out on its spec", async signal => {
-  const f = await closingCrew(tree);
-  const repository = join(f.root, ".git");
-  const cleanup = await hangingCommand(repository, f.root, CLEANUP);
+test.each(["SIGTERM", "SIGKILL"] as const)("a cleanup stopped with %s no longer keeps work on its spec from starting", async signal => {
+  const root = realpathSync(tree.root), repository = join(root, ".git");
+  mkdirSync(repository);
+  const git = gitStub({ commonDir: repository });
+  const inTheWay = () => crewLeaseProblem(repository, launchScope(repository, { spec: "alpha", phase: "1" }));
+  const cleanup = await hangingCommand(repository, root, CLEANUP);
   try {
-    expect(await f.close()).toMatchObject({ ok: false, reason: expect.stringContaining(`process ${cleanup.pid} is still running`) });
+    expect(inTheWay()).toContain(`process ${cleanup.pid} is still running`);
     await cleanup.stop(signal);
     const survivor = `left by process ${cleanup.pid}, which has ended · process ${cleanup.started} it started is still running (sleep)`;
-    expect(await f.close()).toMatchObject({ ok: false, reason: expect.stringContaining(survivor) });
-    expect(f.targets()).toEqual(["1", "2"]);
+    expect(inTheWay()).toContain(survivor);
   } finally { await cleanup.finish(); }
-  expect(await f.close()).toMatchObject({ ok: true });
-  expect(f.targets()).toEqual(["2"]);
+  expect(inTheWay()).toBeUndefined();
+  expect(await withWorkspaceLease(root, git, async verify => verify())).toMatchObject({ ok: true });
   expect(takeClearedNotices()).toEqual(["Lock cleared: alpha · left by a stopped cleanup. Nothing to do."]);
   expect(locks(repository)).toEqual([]);
   // Its job is free as well.
-  const again = await treesCommand(f.root, ["prune", "--auto", "--spec", "alpha"], { runner: gitStub({ commonDir: repository }),
-    asyncRunner: asyncStubRunner([]), env: {}, home: f.root, claudeHome: f.root, spawner: () => process.pid });
+  const again = await treesCommand(root, ["prune", "--auto", "--spec", "alpha"], { runner: git, asyncRunner: asyncStubRunner([]), env: {}, home: root, claudeHome: root, spawner: () => process.pid });
   expect(again).toStartWith("Pruning merged trees in the background");
 });
 
 test("a stopped command without a scope blocks nobody, and a preview only looks", async () => {
   const { repository, git, write } = fixture();
-  const command = await hangingCommand(repository, repository, ["crew", "tick"], { crew: "x" });
+  const command = await hangingCommand(repository, repository, ["crew", "tick"], { exclusive: true });
   await command.stop("SIGKILL");
   await command.finish();
   const before = locks(repository);
   expect(before.some(name => name === "workspace.lock")).toBeTrue();
-  const scope = launchScope(repository, { kind: "execute", spec: "alpha", id: "1" });
+  const scope = launchScope(repository, { spec: "alpha", phase: "1" });
   expect(crewLeaseProblem(repository, scope)).toBeUndefined();
   expect(locks(repository)).toEqual(before);
   const tick = () => dispatchLegacy(repository, ["crew", "tick"], git, async () => "Tick", { refusal: "none" });
@@ -87,7 +86,7 @@ test("without a readable process list the lock is taken, and then nobody clears 
   const bin = join(repository, "bin");
   mkdirSync(bin);
   writeFileSync(join(bin, "ps"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-  const command = await hangingCommand(repository, repository, ["crew", "tick"], { env: { PATH: bin + ":" + process.env.PATH }, crew: "x" });
+  const command = await hangingCommand(repository, repository, ["crew", "tick"], { env: { PATH: bin + ":" + process.env.PATH }, exclusive: true });
   await command.stop("SIGKILL");
   await command.finish();
   expect(locks(repository).some(name => name.startsWith("lock-owner-"))).toBeFalse();
@@ -96,7 +95,7 @@ test("without a readable process list the lock is taken, and then nobody clears 
 
 test("a dead process's record never clears someone else's lock", async () => {
   const { repository, write, state } = fixture();
-  const command = await hangingCommand(repository, repository, ["crew", "tick"], { crew: "x" });
+  const command = await hangingCommand(repository, repository, ["crew", "tick"], { exclusive: true });
   await command.stop("SIGKILL");
   await command.finish();
   const nonce = locks(repository).find(name => name.startsWith("lock-owner-"))!.slice(11, 47);
@@ -125,11 +124,11 @@ test("a pass recorded by an older version clears the same way", async () => {
 
 test("two writers that find the same dead lock never run together", async () => {
   const { repository, git } = fixture();
-  const command = await hangingCommand(repository, repository, ["crew", "tick"], { crew: "x" });
+  const command = await hangingCommand(repository, repository, ["crew", "tick"], { exclusive: true });
   await command.stop("SIGKILL");
   await command.finish();
   let inside = 0;
-  const enter = () => withCrewLease(repository, git, async () => {
+  const enter = () => withWorkspaceLease(repository, git, async () => {
     expect(++inside).toBe(1);
     await Bun.sleep(5);
     inside--;

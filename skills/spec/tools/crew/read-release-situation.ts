@@ -19,9 +19,9 @@ import { observePrs, type PrReading } from "../pr/observe";
 import { listOutbox, outboxDir } from "../record/outbox";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import type { CrewDeps } from "./deps";
-import { readRecords } from "./held-work";
+import { workersOf } from "./read-workers";
 import { checkRelease } from "./read-release-contents";
-import { reservationOf } from "./reservations-document";
+import { occupies } from "./rules/crews";
 import { reviewAt, type SentFor } from "./review-launches";
 import { leadsTo, type PrSeen, type ReleaseSituation } from "./rules/release-step";
 
@@ -35,7 +35,7 @@ export interface ReleaseNow {
 }
 
 export interface ReleaseLook {
-  // The run file, which remembers the reviews a worker was started for.
+  // The reviews a worker was started for.
   sentFor: SentFor;
   stuck: ReadonlyMap<string, string>;
 }
@@ -66,10 +66,10 @@ export function finalPrWorker(git: Git, spec: string): Result<boolean> {
   if (!common.ok) return common;
   const local = readClaimDocuments(stateDirIn(common.value, "claims"), CLAUDE_CODE_SOURCE);
   if (!local.ok) return { ok: false, reason: `can't read the claims on this machine (${local.reason})` };
-  const records = readRecords(common.value);
-  if (typeof records === "string") return { ok: false, reason: records };
+  const workers = workersOf(common.value);
+  if (!workers.ok) return workers;
   return { ok: true, value: [...claims.value, ...local.value].some(({ claim }) => claim.spec === spec && isFinal(prClaimGroup(claim.phase)))
-    || records.workers.map((row) => reservationOf(row).target).some((target) => target.kind === "babysit" && target.spec === spec && isFinal(target.id)) };
+    || workers.value.some((worker) => occupies(worker) && worker.kind === "babysit" && worker.spec === spec && isFinal(worker.target)) };
 }
 
 export function unsentPush(git: Git, spec: string): boolean {

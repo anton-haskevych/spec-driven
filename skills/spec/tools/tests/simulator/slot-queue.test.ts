@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import * as fc from "fast-check";
-import { advanceQueue, roomFor, type SlotQueue } from "../../crew/rules/slot-queue";
+import { advanceQueue, type SlotQueue } from "../../crew/rules/slot-queue";
 import { holdsInEveryOrder } from "./random-orders";
 
 const SLOTS = 3, OFFER_LASTS = 45_000;
@@ -16,7 +16,7 @@ const step: fc.Arbitrary<Step> = fc.record({
 // Crews that ask, take what they are offered, die and come back. Who asked first and until when an offer counts is
 // written down here, apart from the queue.
 function crewsInLine() {
-  let queue: SlotQueue<Want> = { tail: 0, places: [] };
+  let queue: SlotQueue<Want> = { places: [] };
   let now = 0, busy = 0;
   let asked: string[] = [];
   const dead = new Set<string>(), offerEnds = new Map<string, number>();
@@ -44,10 +44,9 @@ function crewsInLine() {
   };
   return ({ what, crew, seconds }: Step) => {
     events[what](crew, seconds);
-    const told = asked.filter((each) => roomFor(queue.places, world(), each).available > 0);
     queue = advanceQueue(queue, world());
     for (const each of offers()) if (!offerEnds.has(each)) offerEnds.set(each, now + OFFER_LASTS);
-    return { asked, busy, told, offers: offers(), places: queue.places.map(({ demand }) => demand.crew) };
+    return { asked, busy, offers: offers(), places: queue.places.map(({ demand }) => demand.crew) };
   };
 }
 
@@ -55,10 +54,9 @@ test("free slots go to crews in the order they asked, and none stays empty while
   await holdsInEveryOrder(fc.array(step, { maxLength: 60, size: "max" }), (steps) => {
     const after = crewsInLine();
     for (const each of steps) {
-      const { asked, told, places, offers, busy } = after(each);
+      const { asked, places, offers, busy } = after(each);
       expect(places, "one place each, in the order they asked").toEqual(asked);
       expect(offers, "the first in line come first, up to the free slots").toEqual(asked.slice(0, SLOTS - busy));
-      expect(told, "a crew that asks for its room hears the same").toEqual(offers);
     }
   }, 1500);
 });

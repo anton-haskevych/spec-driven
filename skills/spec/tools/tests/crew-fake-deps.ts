@@ -6,8 +6,6 @@ import { claudeHost, type ClaudeHostDeps } from "../runtime/claude/worker-host";
 import { snapshotOf } from "../runtime/claude/snapshot";
 import type { HostSnapshot, WorkerHost } from "../runtime/worker-host";
 import type { LiveSession } from "../sessions/live";
-import { CLAUDE_CODE_SOURCE } from "../sessions/own";
-import { enrolled } from "./machine-fixture";
 import { asyncStubRunner, gitStub, stubRunner, type CannedRuns } from "./stub-runner";
 
 export const CREW_NOW = new Date("2026-10-12T22:00:00-07:00");
@@ -51,7 +49,6 @@ export function crewDepsOn(runner: Runner, overrides: CrewDepsOverrides = {}): F
   const other = asyncStubRunner([]);
   const deps: FakeCrewDeps = {
     runner,
-    machine: { host: "mac", directory: common => enrolled(common, [common], [CLAUDE_CODE_SOURCE]).directory },
     asyncRunner: { run: async (argv, options) => argv[0] === "claude" ? runner.run(argv, options) : other.run(argv, options) },
     claudeHome: "/nonexistent-claude-home",
     env: {},

@@ -47,9 +47,9 @@ export interface UpkeepPorts extends RoundPorts {
   follow(hub: Hub, main: { name: string; tip: string }): Promise<void>;
 }
 
-export type OpenUpkeep = (projectDir: string, runner: Runner, network: AsyncRunner) => Result<Upkeep>;
+export type OpenUpkeep = (projectDir: string, runner: Runner, network: AsyncRunner, now?: () => number) => Result<Upkeep>;
 
-export const openUpkeep: OpenUpkeep = (projectDir, runner, network) => {
+export const openUpkeep: OpenUpkeep = (projectDir, runner, network, now = Date.now) => {
   const git = gitAt(projectDir, runner);
   const common = gitCommonDir(git);
   if (!common.ok) return common;
@@ -64,11 +64,11 @@ export const openUpkeep: OpenUpkeep = (projectDir, runner, network) => {
     hub.value.close();
     return project;
   }
-  bookkeeping.pruneEvents(hub.value, Date.now());
-  return { ok: true, value: upkeepOn(hub.value, project.value, gitPorts(project.value, { commonDir: common.value, cwd: mainDir, runner, network })) };
+  bookkeeping.pruneEvents(hub.value, now());
+  return { ok: true, value: upkeepOn(hub.value, project.value, gitPorts(project.value, { commonDir: common.value, cwd: mainDir, runner, network }, now)) };
 };
 
-function gitPorts(project: string, clone: Clone): UpkeepPorts {
+function gitPorts(project: string, clone: Clone, now: () => number): UpkeepPorts {
   const { cwd, runner, network } = clone;
   const git = gitAt(cwd, runner);
   const port = gitRecordPort(git);
@@ -78,11 +78,11 @@ function gitPorts(project: string, clone: Clone): UpkeepPorts {
     return trees.ok ? trees.value.flatMap(({ branch, isMain }) => (branch && !isMain ? [branch] : [])) : [];
   };
   return {
-    now: Date.now,
+    now,
     history: gitHistory(git, port),
     pulls: (numbers) => observePrs(network, cwd, numbers),
     async remote(known) {
-      const began = new Date();
+      const began = new Date(now());
       const state = await readRemote({ cwd, git, network }, branches(), known);
       if (state.ok) recordReadPortOn(git, port).markFetched(began);
       return state;

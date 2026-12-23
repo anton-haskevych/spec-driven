@@ -6,7 +6,7 @@ import type { Choice } from "../../crew/actions/tick";
 import { closedWork, type ClosedWork } from "../../crew/closed-work";
 import { completionProblem } from "../../crew/completion";
 import type { CrewDeps } from "../../crew/deps";
-import type { AtWork } from "../../crew/held-work";
+import type { AtWork } from "../../crew/at-work";
 import type { LaunchWorld } from "../../crew/launch-ports";
 import type { Pick as Work } from "../../crew/pick";
 import { inspectionLine, recordInspection, uninspected } from "../../crew/plan-inspection";

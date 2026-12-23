@@ -6,10 +6,12 @@ import { previewCrew } from "../commands/crew/preview-crew";
 import { continueShipping, releaseFinished } from "../commands/crew/ship-crew";
 import { showCrew } from "../commands/crew/show-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
-import { NOW } from "./board-factories";
+import { joinedPhaseMarks, joinedSpecState } from "../plan/state-source";
+import { boardInputs, NOW, specFixture } from "./board-factories";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import { OWN } from "./crew-tick-fast";
-import { liveSession } from "./factories";
+import { heldClaim, liveSession, phaseState } from "./factories";
+import { phaseDoc, specDoc } from "./record-factories";
 import { FIX } from "./lane-world";
 
 let crew: CrewInHub | undefined;
@@ -105,6 +107,45 @@ test("a preview names what would start, who holds the rest, and starts nobody", 
   expect(await f.preview()).toStartWith("Crew picks 1");
   f.change({ state: "paused" });
   expect(await f.preview()).toBe("Crew picks none · the crew is paused");
+});
+
+test("a preview follows the saved order through needs, lanes and closed phases", async () => {
+  const f = crew = await crewInHub({ spec: "alpha", workers: 2 });
+  const fixture = specFixture("alpha");
+  const specBranch = { cutFrom: "main", shipAlone: [] };
+  const needs: Record<string, string[]> = { "4b": ["4a"], "4c": ["4a"], "4e": ["4b"] };
+  const ids = ["2", "3", "4a", "4c", "4b", "4e", "4f"];
+  const phases = ids.map((id) => phaseDoc({ id, pr: id.startsWith("4") ? "C" : "B", needs: needs[id] ?? [], ...(id === "4f" && { retired: { reason: "deferred" } }) }));
+  const plan = { spec: specDoc({ name: "alpha", phases: ids, preferredOrder: [["4a"], ["3"], ["4b"], ["4e"], ["4c"]], specBranch }), phases };
+  fixture.node.specBranch = specBranch;
+  const picks = async (...done: string[]) => {
+    for (const { id, tasks } of phases) if (done.includes(id)) tasks[0]!.done = true;
+    fixture.state = joinedSpecState(fixture.node.spec, () => undefined, plan);
+    fixture.node.phases = joinedPhaseMarks(plan);
+    const text = await previewCrew(f.root, "alpha", f.crews, f.deps, { board: boardInputs([fixture], { sessions: { ok: true, value: [] } }) });
+    return /^Crew picks (.*?) ·/.exec(text)?.[1];
+  };
+  expect(await picks("2")).toBe("4a, 3");
+  expect(await picks("4a", "3")).toBe("4b");
+  expect(await picks("4b")).toBe("4e");
+  plan.spec.preferredOrder = [["4c", "4e"]];
+  expect(await picks()).toBe("4c");
+  expect(await picks("4c", "4e")).toBe("none");
+});
+
+test("a preview tells a shared file, somebody else's spec and an unread host apart", async () => {
+  const f = crew = await crewInHub();
+  const files = { phases: [phaseState()], codeMapPaths: ["src/calendar.ts"] };
+  const own = specFixture("alpha", files), other = specFixture("other", files);
+  own.node.specBranch = { cutFrom: "main", shipAlone: [] };
+  const board = boardInputs([own, other], { claims: [heldClaim("live", { spec: "other" })], sessions: { ok: true, value: [] } });
+  const preview = () => previewCrew(f.root, "alpha", f.crews, f.deps, { board });
+  expect(await preview()).toContain("other on src/calendar.ts");
+  own.node.meta.owner = "different-owner";
+  expect(await preview()).toContain("different-owner");
+  delete own.node.meta.owner;
+  board.sessions = { ok: false, reason: "host offline" };
+  expect(await preview()).toBe("Crew conditional · host offline");
 });
 
 test("nothing ships for a paused crew or a stranger", async () => {

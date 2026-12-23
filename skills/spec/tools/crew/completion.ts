@@ -87,7 +87,6 @@ export function completionProblem(spec: string, world: Evidence, root: string, d
   if (plan.phases.some(p => p.tasks.some(t => t.unpushed) || (!p.retired && !phaseDocDone(p)))) return "unfinished publication";
   const delivery = deliveryProblem(state, plans, world.prs ?? []);
   if (delivery) return delivery;
-  if (!deps.machine?.automatic) return;
   const common = gitCommonDir(git);
   if (!common.ok) return common.reason;
   const local = readClaimDocuments(stateDirIn(common.value, "claims"), CLAUDE_CODE_SOURCE);

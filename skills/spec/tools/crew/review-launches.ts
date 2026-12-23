@@ -1,6 +1,5 @@
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
-import { sectionLines } from "../core/markdown-sections";
 import type { Runner } from "../core/run";
 
 const launchedFor = (review: number, pr: number) => "relaunched for review " + review + " · #" + pr;
@@ -11,9 +10,6 @@ export function reviewMarker(review: number, pr: number, target: string): string
 
 // Whether a worker was started with this marker already.
 export type SentFor = (marker: string) => boolean;
-
-export const sentForIn = (runText: string): SentFor => (marker) =>
-  ["Review launches", "Log"].some(section => sectionLines(runText, section).some(line => line.includes(marker)));
 
 // The review that asks for changes at this head, unless a worker was already started for it. A push moves the head, so
 // an answered review is no longer news on any machine.

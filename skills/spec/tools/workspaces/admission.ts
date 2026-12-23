@@ -42,8 +42,6 @@ export async function awaitAdmission<T>(operation: string, attempt: () => Promis
   }
 }
 
-export const yieldWriter = (delay: number) => outsideWrites(() => Bun.sleep(delay));
-
 // A slow read that changes nothing, such as a fetch. Others may write meanwhile, so decide after it, never before.
 export function outsideWrites<T>(observe: () => Promise<T>): Promise<T> {
   const writer = enclosingWriter.getStore();

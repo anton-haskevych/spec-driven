@@ -99,7 +99,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
     const own = (path: string, head?: string) => !!last && (closed.lastIn(path) === last || (!!head && last.closing?.endHead === head));
     const issue = closed.problem ?? handoffProblem(world, work, deps, own, placed)
       ?? (folder && !noted ? foreignEdits(work, folder, closed, unfinished, deps.runner) : undefined)
-      ?? (deps.machine?.automatic ? workspaceProblem(projectDir, deps, work) : undefined)
+      ?? workspaceProblem(projectDir, deps, work)
       ?? (row && sharedLaneProblem(row, world, deps.runner, projectDir, placed, own));
     if (issue instanceof EditInProgress) edits.set(issue.name, issue.fingerprint);
     else if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
@@ -128,7 +128,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
     }
   }
   const picks = selection.map(p => relaunches.includes(p) || world.handoffs?.has(rowKey(p)) ? { ...p, relaunch: true as const } : p);
-  return { picks, questions: eligible.questions, reasons, notices: [...loops.map(({ line }) => line), ...followUps], edits, fallback: deps.machine?.automatic ? queue : undefined };
+  return { picks, questions: eligible.questions, reasons, notices: [...loops.map(({ line }) => line), ...followUps], edits, fallback: queue };
 }
 
 function noProgress({ spec, phase }: Pick, words?: string): string {
@@ -211,5 +211,5 @@ function canContinue(world: TickWorld, work: Pick) {
 function workspaceProblem(projectDir: string, deps: CrewDeps, work: Pick) {
   const common = gitCommonDir(gitAt(projectDir, deps.runner));
   if (!common.ok) return common.reason;
-  return crewLeaseProblem(common.value, launchScope(common.value, { kind: "execute", spec: work.spec, id: work.phase }));
+  return crewLeaseProblem(common.value, launchScope(common.value, work));
 }

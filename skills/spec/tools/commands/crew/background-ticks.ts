@@ -6,7 +6,7 @@ import type { CrewDeps } from "../../crew/deps";
 import { projectCrews } from "../../crew/project-crews";
 import { heardIn, withNews } from "../../crew/heard-note";
 import { notesOf, remember } from "../../crew/run-notes";
-import { upkeepFor } from "../../crew/wait-project";
+import { openUpkeep } from "../../sync/keep-current";
 import { watchCrew } from "../../crew/watch-crew";
 import type { Lease } from "../../hub/lease";
 import { openHub, read, type Hub } from "../../hub/open";
@@ -70,7 +70,7 @@ export function coordinatorPorts(hub: Hub, turn: Lease, { tick, clock, deps }: M
     watch(crew) {
       const crews = projectCrews(hub, crew.mainDir, deps.runner, clock.now);
       if (!crews.ok) throw Error(crews.reason);
-      const upkeep = upkeepFor(deps, crew.mainDir);
+      const upkeep = (deps.upkeep ?? openUpkeep)(crew.mainDir, deps.runner, deps.asyncRunner, () => deps.now().getTime());
       return { watch: watchCrew(crews.value, crew.id, deps, upkeep), close() { if (upkeep.ok) upkeep.value.close(); } };
     },
     wantsRetry: (crew) => heardIn(told(crew))?.retry === true,

@@ -10,7 +10,7 @@ export interface Place<D extends Demand> {
   offeredUntil?: number;
 }
 
-export interface SlotQueue<D extends Demand> { tail: number; places: readonly Place<D>[] }
+export interface SlotQueue<D extends Demand> { places: readonly Place<D>[] }
 
 export interface Line<D extends Demand> {
   // Slots without a worker, promised ones included.
@@ -29,31 +29,10 @@ const stillStands = <D extends Demand>({ now, waits }: Line<D>) => ({ demand, of
 export function advanceQueue<D extends Demand>(queue: SlotQueue<D>, line: Line<D>, asks?: D): SlotQueue<D> {
   const standing = queue.places.filter(stillStands(line));
   const known = standing.some(({ demand }) => demand.crew === asks?.crew);
-  const tail = asks && !known ? queue.tail + 1 : queue.tail;
   const places = !asks ? standing
     : known ? standing.map(place => place.demand.crew === asks.crew ? { ...place, demand: asks } : place)
-      : [...standing, { demand: asks, position: tail }];
+      : [...standing, { demand: asks, position: (standing.at(-1)?.position ?? 0) + 1 }];
   const unoffered = places.filter(place => place.offeredUntil === undefined);
   const next = unoffered.slice(0, Math.max(0, line.free - (places.length - unoffered.length)));
-  return { tail, places: places.map(place => next.includes(place) ? { ...place, offeredUntil: line.now + OFFER_MS } : place) };
-}
-
-export interface Room {
-  // Its rank among the crews without an offer.
-  rank?: number;
-  offered: boolean;
-  // How many slots this crew could take now.
-  available: number;
-}
-
-// What one crew can count on, without changing the line.
-export function roomFor<D extends Demand>(places: readonly Place<D>[], line: Line<D>, crew: string | undefined): Room {
-  const standing = places.filter(stillStands(line));
-  const unoffered = standing.filter(place => place.offeredUntil === undefined);
-  const own = standing.find(({ demand }) => demand.crew === crew);
-  const offered = own?.offeredUntil !== undefined;
-  const rank = own && !offered ? unoffered.indexOf(own) + 1 : undefined;
-  const unpromised = line.free - (standing.length - unoffered.length);
-  const next = offered || (rank !== undefined && rank <= unpromised);
-  return { rank, offered, available: Math.max(0, unpromised - unoffered.length) + (next && line.free ? 1 : 0) };
+  return { places: places.map(place => next.includes(place) ? { ...place, offeredUntil: line.now + OFFER_MS } : place) };
 }

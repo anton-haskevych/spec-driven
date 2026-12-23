@@ -1,16 +1,14 @@
-import type { LaunchedEntry } from "../../crew/run-state";
 import { questionLine, type QuestionRow } from "../../questions/list";
 import type { Report } from "./tick-world";
 
 export type SchedulingResult = {
-  kind: "unavailable" | "busy";
+  kind: "unavailable";
   message: string;
 } | {
   kind: "scheduled";
   report: Report;
-  started: LaunchedEntry[];
+  started: { id: string; title: string }[];
   reconciled: number;
-  observation: "verified" | "unavailable";
   capacity: boolean;
   uncertain: string[];
   questions: QuestionRow[];

@@ -1,10 +1,10 @@
 import { expect } from "bun:test";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { crewCaller } from "../runtime/codex/caller-sessions";
-import { bootstrapPin, type WorkerHandle } from "../crew/worker-ownership";
+import type { Worker } from "../crew/rules/crews";
 import { assignmentDigest } from "../runtime/codex/worker-start-native";
 import { livenessOf } from "../runtime/liveness";
-import { knownWorker } from "../crew/known-worker";
+import { knownWorker } from "../crew/worker-ports";
 import { workerStart } from "../crew/start-request";
 import { codexHost } from "../runtime/codex/worker-host";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
@@ -12,20 +12,16 @@ import { nativeThread } from "./codex-fixture";
 
 export const codexOn = (rpc: ProbeRpc) => codexHost(async () => ({ ok: true, value: rpc }));
 
-// The verdict on one Codex worker, by its saved handle or by the thread of a row that outlived it.
-export async function codexAnswer(rpc: ProbeRpc, handle: WorkerHandle, reserved = true): Promise<string> {
-  const { id, title, assignment } = knownWorker(handle);
-  const [reading] = await codexOn(rpc).list([{ id, title, ...(reserved && { assignment }) }]);
+// The verdict on one Codex worker, by its row or by its thread alone.
+export async function codexAnswer(rpc: ProbeRpc, row: Worker, launched = true): Promise<string> {
+  const { id, title, assignment } = knownWorker(row);
+  const [reading] = await codexOn(rpc).list([{ id, title, ...(launched && { assignment }) }]);
   const liveness = livenessOf(reading!.facts);
   return liveness.kind === "ended" ? liveness.proof : liveness.kind === "running" ? "running" : "? " + liveness.reason;
 }
 
-export function worker(cwd: string): WorkerHandle {
-  return { session: { source: LOCAL_CODEX, id: "worker" }, turn: "original",
-    reservation: { repository: "/work/repo/.git", source: LOCAL_CODEX, run: "run-alpha.md", generation: "g",
-      slot: 1, launchKey: "a", revision: "sha256:" + "a".repeat(64), machine: "mac", user: "me",
-      target: { kind: "execute", spec: "alpha", id: "1" }, cwd } };
-}
+export const worker = (cwd: string): Worker => ({ id: "a", project: "crm", run: "r", host: "codex", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", madeAt: 0,
+  state: "started", slot: 1, session: "codex-worker", turn: "original", cwd, branch: "feat/alpha-pr-a", launch: { revision: "sha256:" + "a".repeat(64), head: "c".repeat(40) } });
 
 export const ok = (value: unknown) => ({ ok: true as const, value });
 const page = (...data: unknown[]) => ok({ data, nextCursor: null });
@@ -116,7 +112,7 @@ export function nativeFixture() {
   }};
   const host = crewCaller({ own, cwd, revision: "sha256:" + "a".repeat(64), rpc });
   const codex = codexOn(rpc);
-  const closes = async (handle: WorkerHandle) => await codexAnswer(rpc, handle) === "turn-finished";
+  const closes = async (row: Worker) => await codexAnswer(rpc, row) === "turn-finished";
   const start = (subCommand: string, spec: string, target: string, brief: string, hold = false) => codex.start(workerStart({ runtime: "codex", cwd: lane, title: [spec, subCommand, target].join(" "),
     request: { subCommand, spec, target, hold }, brief: { text: brief, file: "" }, revision: "sha256:" + "a".repeat(64) }), async (_, issue) => void issue());
   return { history, change, host, codex, closes, start, lane, calls, actions, rootActions, followups, rpc, complete(next = "completed") { status = next; },
@@ -141,8 +137,6 @@ export async function completedWorker(status = "completed", finals = 1, helperFi
 
 export async function assignedWorker() {
   const f = await completedWorker();
-  const { reservation: r, session } = f.original;
-  r.checkout = { branch: "feat/alpha-pr-a", head: "c".repeat(40), hold: false };
-  r.checkout.bootstrap = bootstrapPin(r, session, assignmentDigest(JSON.parse(f.input())));
+  f.original.digest = assignmentDigest(JSON.parse(f.input()));
   return f;
 }

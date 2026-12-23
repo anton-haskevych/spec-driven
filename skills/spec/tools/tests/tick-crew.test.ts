@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import type { Worker } from "../crew/rules/crews";
 import { readyRow } from "./board-factories";
+import { editMarker } from "./edit-markers";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import { OWN } from "./crew-tick-fast";
 import { FIX } from "./lane-world";
@@ -194,4 +195,87 @@ test("a plan that changed is read before its phase starts, and the code accepts 
   expect((await asked()).code).toBe(stale.code);
   expect((await asked("--inspected", stale.code)).line).toBeUndefined();
   expect((await asked()).line).toBeUndefined();
+});
+
+test("a finished phase is offered once origin can be read, although nobody could tell when its worker ended", async () => {
+  const f = await started({ spec: "alpha", needs: ["1"] });
+  Object.assign(f.git, { head: FIX, own: 2, offline: true });
+  f.state.done = ["1"];
+  f.die();
+  expect(await f.tick()).toContain("cannot tell whether it reached the shared branch");
+  expect(await f.launch("execute", "alpha", "1", "--note", "go")).toContain("cannot tell whether it reached the shared branch");
+  expect(f.sent()).toBe(1);
+  f.git.offline = false;
+  expect(await f.tick()).toContain("1 launched");
+  expect(f.brief()).toContain("Only the merge back is left");
+});
+
+test("a stray new file of landed work keeps nobody out, and an edited one does", async () => {
+  const f = await started();
+  f.state.done = ["1"];
+  Object.assign(f.git, { head: FIX, own: 1, merged: true, status: " M src/a.ts\0" });
+  f.die();
+  expect(await f.tick()).toContain("1 file with unsaved edits of alpha execute 1");
+  expect(f.sent()).toBe(1);
+  f.git.status = "?? notes.txt\0";
+  await f.tick();
+  expect(f.brief("2")).toContain("notes.txt");
+});
+
+test("a worker in a folder that was made again knows that unsaved edits are gone", async () => {
+  const f = await started();
+  f.state.remade = true;
+  f.die();
+  await f.tick();
+  expect(f.brief()).toContain("This folder was made again from the branch feat/alpha-pr-a. Its commits are here.");
+  expect(f.brief()).toContain("Merge origin/feat/alpha-pr-a here before you change anything.");
+});
+
+test("the last words of a worker that got nowhere are passed on", async () => {
+  const f = await started();
+  const { claude } = f.deps.hosts;
+  f.deps.hosts.claude = { ...claude, lastWords: async () => "I could not\nfind the file." };
+  f.die();
+  await f.tick();
+  f.die();
+  expect(await f.tick()).toContain('Not trying again. Last words: "I could not find the file.".');
+});
+
+test("work that can't be prepared gives its slot to the next, and a start without an answer keeps it", async () => {
+  const f = crew = await crewInHub({});
+  const asked: string[] = [];
+  f.extra.ready = ["one", "two"].map((spec) => readyRow({ spec }));
+  f.extra.nodes = undefined;
+  f.deps.place = async (spec) => { asked.push(spec); return { ok: false, reason: "disk full" }; };
+  await f.tick();
+  expect(asked).toEqual(["one", "two"]);
+  delete f.extra.ready;
+  delete f.extra.nodes;
+  const lost = crew = await crewInHub();
+  f.cleanup();
+  lost.state.lost = true;
+  expect(await lost.tick()).toContain("nobody knows yet whether its start arrived");
+  expect(await lost.tick()).toContain("0 launched");
+  expect(lost.workers()).toMatchObject([{ state: "uncertain", slot: 1 }]);
+});
+
+test("a board edit is waited for before and while a folder is made, and an unknown lock is named", async () => {
+  const f = crew = await crewInHub();
+  const waits = async () => {
+    expect(await f.tick()).toContain("Waiting for a board edit · crew wait\nTick: 0 closed out · 0 launched · 0 for you");
+    expect(await f.wait("--timeout", "1m")).toBe("heartbeat");
+    rmSync(marker);
+    expect(await f.wait()).toBe("Board edit changed");
+  };
+  let marker = editMarker(f.tree, "alpha", "9");
+  await waits();
+  const { place } = f.deps;
+  f.deps.place = (...args) => { marker = editMarker(f.tree, "alpha", "9"); return place!(...args); };
+  await waits();
+  f.deps.place = place;
+  const unknown = f.tree.write(".git/spec-board/workspace.legacy-transfer", "unknown");
+  expect(await f.tick()).toContain("workspace.legacy-transfer");
+  expect([f.sent(), existsSync(unknown)]).toEqual([0, true]);
+  rmSync(unknown);
+  expect(await f.tick()).toContain("1 launched");
 });

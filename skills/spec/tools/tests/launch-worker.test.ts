@@ -1,6 +1,14 @@
 import { afterEach, expect, test } from "bun:test";
 import type { Worker } from "../crew/rules/crews";
+import { askForCrew, answerForCrew } from "../commands/crew/crew-questions";
+import { phaseInFlightFile } from "../core/in-flight";
+import { planSourceOf } from "../plan/read-plans";
+import { HOLD_LABEL } from "../pr/checks/rollup";
+import { boardInputs, specFixture } from "./board-factories";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { heldClaim, phaseEdges, phaseState } from "./factories";
+import { viewOf } from "./fake-record";
+import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { FIX } from "./lane-world";
 
 let crew: CrewInHub | undefined;
@@ -113,4 +121,107 @@ test("nobody is woken without a free slot, its folder or a running crew, and a l
   expect(await f.message("dead0001", "--resume")).toContain("nobody knows whether dead0001 got it");
   expect(await f.message("dead0001", "--resume")).toContain("Don't send it again");
   expect(f.woken).toEqual([]);
+});
+
+// A crew whose board has one phase in lane A, for a rule that lane-world's board can't show.
+async function onePhase(crew: Parameters<typeof crewInHub>[0] = {}) {
+  const f = await newCrew(crew);
+  const phase = phaseState({ edges: phaseEdges({ declared: true, pr: "A" }) });
+  const spec = specFixture("alpha", { phases: [phase] });
+  if (crew?.spec) spec.node.specBranch = { cutFrom: "a".repeat(40), shipAlone: [] };
+  const board = boardInputs([spec], { sessions: { ok: true, value: [] } });
+  f.deps.observeBoard = async () => ({ ok: true, value: board });
+  const { place } = f.deps;
+  // Happens while the folder is made.
+  const meanwhile = (happen: () => void) => { f.deps.place = async (...args) => { happen(); return place!(...args); }; };
+  return { ...f, phase, spec, board, meanwhile };
+}
+
+test("a dependency that appears before the start, or while the folder is made, stops it", async () => {
+  const f = await onePhase();
+  const block = () => { f.phase.edges.needs = ["missing"]; };
+  block();
+  expect(await f.launch("execute", "alpha", "1")).not.toContain("Launched:");
+  expect(f.workers()).toEqual([]);
+  f.phase.edges.needs = [];
+  f.meanwhile(block);
+  expect(await f.launch("execute", "alpha", "1")).not.toContain("Launched:");
+  expect(f.workers()).toMatchObject([{ state: "withdrawn" }]);
+  expect(f.sent()).toBe(0);
+});
+
+test("a parked phase starts with the answer its overseer saved, and with nothing else", async () => {
+  const f = await onePhase();
+  f.spec.state.inFlight = [{ file: phaseInFlightFile("1"), text: "## Needs you\n- Parked then: Which?\n" }];
+  const launch = () => f.launch("execute", "alpha", "1", "--note", 'Anton answered: "Yes, the first"');
+  expect(await launch()).toContain('waits for an answer to "Which?"');
+  expect(askForCrew(["Which?", "--about", "alpha", "--phase", "1"], f.crews, f.deps)).toContain("Question 1 saved");
+  expect(await launch()).toContain("waits for an answer");
+  answerForCrew(["1", "Yes, the first"], f.crews, f.deps);
+  expect(await f.launch("execute", "alpha", "1", "--note", "answered q1")).toContain("waits for an answer");
+  expect(await launch()).toContain("Launched:");
+});
+
+test("a finished group starts again only for a new request for changes on its held head", async () => {
+  const f = await onePhase();
+  const head = "a".repeat(40);
+  f.phase.done = true;
+  const launch = () => f.launch("execute", "alpha", "1", "--note", "requested changes on #7");
+  expect(await launch()).toContain("its held PR has no new changes request");
+  f.board.prs = { ok: true, value: [{ branch: "feat/alpha-pr-a", state: "OPEN", number: 7, draft: false, url: "pr", labels: [HOLD_LABEL], headRefOid: head, review: "changes-requested" }] };
+  const { run } = f.deps.runner;
+  f.deps.runner.run = (argv, options) => argv[0] === "gh" && argv[2]?.endsWith("/7/reviews") ? { code: 0, stdout: JSON.stringify([{ id: 42, state: "CHANGES_REQUESTED", commit_id: head }]), stderr: "" } : run(argv, options);
+  expect(await launch()).toContain("Launched:");
+  expect(f.workers()[0]?.launch?.review).toContain("review 42 · #7");
+  f.jobs.get("dead0001")!.settled = true;
+  f.die();
+  f.later();
+  expect(await launch()).toContain("its held PR has no new changes request");
+});
+
+test("a review of the shared PR goes to that PR's worker, not to a lane", async () => {
+  const f = await onePhase({ spec: "alpha" });
+  f.phase.done = true;
+  expect(await f.launch("execute", "alpha", "1")).toContain("crew launch babysit alpha default hold --review");
+  expect(f.sent()).toBe(0);
+});
+
+test("a half-done phase that was handed off goes on in its folder once the hand-off is published", async () => {
+  const f = await onePhase({ spec: "alpha" });
+  f.board.joinedActivity = new Map([["alpha#1", { wipIn: [f.lane], tickedIn: [] }]]);
+  const handoff = { by: "previous", at: "2026-12-17T20:00:00Z", note: "Continue at 1.2" };
+  const publish = (live: boolean, saved: boolean) => {
+    const docs = joinedDocs("alpha", [phaseDoc({ pr: "A", tasks: [task({ done: true }), task({ id: "1.2" })], ...(saved && { handoff }) })], { specBranch: f.spec.node.specBranch });
+    f.board.plans = planSourceOf({ kind: "read", live, view: viewOf(docs) });
+  };
+  for (const [live, saved] of [[true, false], [false, true]] as const) {
+    publish(live, saved);
+    expect(await f.launch("execute", "alpha", "1")).not.toContain("Launched:");
+  }
+  publish(true, true);
+  expect(await f.launch("execute", "alpha", "1")).toContain("Launched:");
+});
+
+test("files shared with work in flight elsewhere need a note, and nothing goes past a clash that appeared since", async () => {
+  const f = await onePhase({ spec: "alpha" });
+  const shared = ".github/ci-change-map.yml", note = ["--note", "Keep their filter and add ours"];
+  const other = specFixture("directory", { phases: [phaseState()], codeMapPaths: [shared] });
+  f.spec.node.codeMapPaths = [shared, "ops/check.ts"];
+  Object.assign(f.board, boardInputs([f.spec, other], { sessions: { ok: true, value: [] }, claims: [heldClaim("live", { spec: "directory", phase: "1", workspace: "/directory" })] }));
+  expect(await f.launch("execute", "alpha", "1")).toContain(`overlaps directory on ${shared}`);
+  f.meanwhile(() => { other.node.codeMapPaths = [shared, "ops/check.ts"]; });
+  expect(await f.launch("execute", "alpha", "1", ...note)).not.toContain("Launched:");
+  f.meanwhile(() => {});
+  expect(await f.launch("execute", "alpha", "1", ...note)).toContain("Launched:");
+});
+
+test("a worker on another spec keeps shared files to itself only while it is there", async () => {
+  const f = await onePhase({ spec: "alpha" });
+  const other = specFixture("directory", { phases: [phaseState()], codeMapPaths: ["src/shared.ts"] });
+  f.spec.node.codeMapPaths = ["src/shared.ts"];
+  Object.assign(f.board, boardInputs([f.spec, other], { sessions: { ok: true, value: [] } }));
+  f.add({ workers: [{ id: "x", project: f.crews.project, host: "codex", kind: "execute", spec: "directory", target: "1", title: "directory execute 1", madeAt: 0, state: "started", slot: 6, session: "codex-x" }] });
+  expect(await f.launch("execute", "alpha", "1")).toContain("alpha 1 held · shares 1 file (src/shared.ts) with directory execute 1");
+  f.crews.store.change((all) => ({ ok: true, value: { ...all, workers: all.workers.map((worker) => worker.id === "x" ? { ...worker, state: "ended" } : worker) } }));
+  expect(await f.launch("execute", "alpha", "1")).toContain("Launched:");
 });

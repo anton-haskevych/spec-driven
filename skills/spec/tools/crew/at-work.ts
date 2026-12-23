@@ -3,13 +3,24 @@ import { prClaimGroup } from "../claims/pr-claim";
 import type { Runner } from "../core/run";
 import type { Result } from "../core/result";
 import { livenessOf, type Liveness } from "../runtime/liveness";
-import { closedWork } from "./closed-work";
+import { closedWork, type ClosedWork } from "./closed-work";
 import { worldOf } from "./ended-work";
-import { awaitedWork, type AtWork } from "./held-work";
-import type { Hold } from "./holds";
-import type { Pick } from "./pick";
+import { describeHold, executePicks, type Hold } from "./holds";
+import { unlandedReason, type UnlandedPhase } from "./landed-work";
+import type { AwaitedWork, Pick } from "./pick";
+import { rowKey } from "../core/row-key";
 import { unlandedWork, type LandedWorld } from "./read-landed-work";
 import { isSession, occupies, type Worker } from "./rules/crews";
+
+// Everybody else at work, without the start that is being checked.
+export interface AtWork {
+  holds: readonly Hold[];
+  // Each claim with what is known of its session, ended ones too.
+  claims: readonly Hold[];
+  unlanded: readonly UnlandedPhase[];
+  awaited: readonly AwaitedWork[];
+  closed: ClosedWork;
+}
 
 interface Now {
   // The workers of this project, in the order they were made.
@@ -29,8 +40,17 @@ export function atWorkNow({ workers, seen, world, specs, root, runner }: Now): A
   const closed = closedWork({ ok: true, value: workers }, unlanded);
   // The board shows a phase of a plan in files as open until its branch is merged.
   const isFinished = ({ spec, phase }: Pick) => worldOf(world, spec, closed.last({ spec, phase })?.cwd).states.get(spec)?.phases.some(({ id, done }) => id === phase && done) === true;
-  return { holds, claims: world.claims.map((held) => claimHoldOf(held, workers)), unlanded, awaited: awaitedWork(holds, { workers: [] }, unlanded),
+  return { holds, claims: world.claims.map((held) => claimHoldOf(held, workers)), unlanded, awaited: awaitedWork(holds, unlanded),
     closed: { ...closed, again: closed.again.filter((work) => !isFinished(work)) } };
+}
+
+// What dependents wait on: work somebody may still push, then finished work that has not landed.
+function awaitedWork(holds: readonly Hold[], unlanded: readonly UnlandedPhase[]): AwaitedWork[] {
+  const awaited = new Map<string, AwaitedWork>();
+  const add = (work: AwaitedWork) => { if (!awaited.has(rowKey(work))) awaited.set(rowKey(work), work); };
+  for (const hold of holds) for (const work of executePicks([hold])) add({ ...work, reason: describeHold(hold) });
+  for (const { spec, phase, landed } of unlanded) add({ spec, phase, reason: unlandedReason(spec, landed) });
+  return [...awaited.values()];
 }
 
 // A crew's worker that was sent to this folder and may still need it as it was. No session or claim shows it at first.
@@ -41,7 +61,7 @@ export function workerSentTo(workers: Result<readonly Worker[]>, folder: string)
 
 function holdOf({ id, kind, spec, target, session, state }: Worker, seen: ReadonlyMap<string, { liveness: Liveness }>): Hold {
   const liveness: Liveness = state === "started" ? seen.get(id)?.liveness ?? { kind: "unknown", reason: "nobody asked its host" } : { kind: "unknown", reason: "it is starting" };
-  return { source: "reservation", target: { kind, spec, id: target }, launchKey: id, ...(session !== undefined && { workerId: session }), liveness };
+  return { source: "worker", target: { kind, spec, id: target }, ...(session !== undefined && { workerId: session }), liveness };
 }
 
 // A claim whose session has a row is that worker's. The tick settles the others.

@@ -105,7 +105,6 @@ function readQueue(db: Database): SlotQueue<Waiting> {
   const rows = db.query<{ position: number; run: string; target: string; offeredUntil: number | null }, []>(
     "SELECT position, run, target, offered_until AS offeredUntil FROM slot_queue ORDER BY position").all();
   return {
-    tail: rows.at(-1)?.position ?? 0,
     places: rows.map(({ position, run, target, offeredUntil }) => ({ position, demand: { crew: run, target }, ...(offeredUntil !== null && { offeredUntil }) })),
   };
 }

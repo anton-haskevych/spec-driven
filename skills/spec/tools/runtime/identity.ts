@@ -18,7 +18,7 @@ export function sameSession(first: SessionRef, second: SessionRef): boolean {
 
 const CODEX_ID = "codex-";
 
-// How run files, claims and rows name a session: one token that is safe as an argument.
+// How claims and rows name a session: one token that is safe as an argument.
 export function crewId(ref: SessionRef): string {
   return ref.source.runtime === "claude" ? ref.id : CODEX_ID + ref.id;
 }

@@ -1,8 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { phaseDocPath, questionDocPath } from "../plan/kinds";
-import { storedGrant, issueGrant } from "../crew/run-authority";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { questionDoc } from "./record-factories";
 import { releaseCrews } from "./release-crew";
@@ -38,7 +35,7 @@ describe("after a requested PR merged (real git)", () => {
       { op: "update", path: phaseDocPath("paused", "3"), patch: { gate: "outward", tasks: phase("3").tasks.map((task) => ({ ...task, text: "Gate: Anton approves the switch", gate: true })) } },
       { op: "create", path: questionDocPath("paused", "q1"), doc: { ...questionDoc({ about: "paused#3:3.1", kind: "gate", question: "Switch it on?" }) } },
     ]));
-    expect(await here.paused("pause")).toContain("stood-down");
+    expect(await here.paused("pause")).toContain("paused");
     github.squash(42);
     expect(await here.tick()).toContain("held while this run is paused");
     expect(release()?.pr).toBe(42);
@@ -60,15 +57,10 @@ describe("after a requested PR merged (real git)", () => {
   }, LONG);
 
   test("a background pass sees the merge, changes nothing and calls the overseer", async () => {
-    const { here, github, launched, release, at, pr } = await opened("passed", { A: { 1: 1 }, B: { 2: 1 } });
-    const file = join(here.root, ".git/spec-board/crew/run-passed.md");
-    const binding = { repository: join(here.root, ".git"), checkout: here.root, machine: "mac", epoch: "one", revision: "sha256:" + "a".repeat(64), runtime: "claude" as const, generation: "a".repeat(64) };
-    writeFileSync(file, issueGrant(readFileSync(file, "utf8"), binding));
-    const grant = storedGrant(readFileSync(file, "utf8"))!;
-    const pass = at(repo, undefined, { pass: { grant, authorized: () => true, currentPackage: () => true } });
-    expect(await pass.tick()).toContain("its next step is yours");
+    const { here, github, launched, release, pr } = await opened("passed", { A: { 1: 1 }, B: { 2: 1 } });
+    expect(await here.pass()).toContain("its next step is yours");
     github.squash(42);
-    expect(await pass.tick()).toContain("its next step is yours: run the normal crew tick");
+    expect(await here.pass()).toContain("its next step is yours: run the normal crew tick");
     expect(release()?.pr).toBe(42);
     expect(pr().state).not.toBe("merged");
     expect(launched).toEqual([]);
@@ -102,6 +94,8 @@ describe("after a requested PR merged (real git)", () => {
     github.squash(42);
     expect(await here.continue()).toContain("Nothing is left to continue");
     expect(release()).toBeUndefined();
+    // This one writes down what it sees of the PR, so the board it read is no longer the newest.
+    await here.tick();
     expect(await here.tick()).toContain("Finished: last");
     expect(launched).toEqual([]);
   }, LONG);

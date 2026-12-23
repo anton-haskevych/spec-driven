@@ -103,7 +103,7 @@ async function passOver(pass: CrewPass): Promise<SchedulingResult> {
   if (reviewsChanged && !background) report.forYou.push("Held PR review changed. Check the current head and review before acting.");
   if (saved) report.forYou.push(`What was told could not be saved: ${saved}`);
   const pending = [...decided.questions];
-  return { kind: "scheduled", report, started, reconciled: ends.length, observation: "verified", capacity, uncertain, pending, complete: decided.finished,
+  return { kind: "scheduled", report, started, reconciled: ends.length, capacity, uncertain, pending, complete: decided.finished,
     questions: background ? [] : pending.filter((row) => fresh.has(questionKey(row))), prerequisite: !decided.finished && !started.length && !capacity };
 }
 
@@ -149,12 +149,12 @@ function needsOf(worker: Worker, looked: readonly Looked[], { seen }: Pick<CrewW
 }
 
 function startReport(tried: readonly Tried[], own: readonly Worker[], calledOff: ReadonlySet<string>) {
-  const result = { done: [] as string[], forYou: [] as string[], started: [] as { id: string; title: string; at: string }[], uncertain: [] as string[], capacity: false };
+  const result = { done: [] as string[], forYou: [] as string[], started: [] as { id: string; title: string }[], uncertain: [] as string[], capacity: false };
   for (const { choice: { title, spec, target }, ran } of tried) {
     const row = "row" in ran ? ran.row : undefined;
     if (row?.state === "started") {
       const { id } = knownWorker(row);
-      result.started.push({ id, title, at: "" });
+      result.started.push({ id, title });
       result.done.push(launchedLine(id, title));
     } else if (ran.kind === "waits") {
       result.capacity = true;

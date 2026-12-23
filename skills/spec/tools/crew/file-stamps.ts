@@ -2,8 +2,6 @@ import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { stateDirIn } from "../core/git";
 import { specRoots } from "../core/spec-folders";
-import { readReservations } from "./machine-participants";
-import { reservationOf } from "./reservations-document";
 
 // Size and time of the files a crew's decisions come from. File events came late or never, so the wait compares this.
 function stampOf(folder: string, accept: (name: string) => boolean): string[] {
@@ -25,14 +23,4 @@ export function filesStamp(commonDir: string, workers: readonly { cwd?: string; 
     ...stampOf(join(state, "claims"), (name) => name.endsWith(".json") && specs.has(name.split("#")[0]!)),
     ...stampOf(join(state, "outbox"), () => true),
   ].join("\n");
-}
-
-// The same with the old crew files, which the hub replaces.
-export function crewFilesStamp(repository: string, run: string, specs: ReadonlySet<string>): string {
-  const workers = readWorkers(repository).filter((row) => row.run === run && specs.has(row.target.spec)).map(({ cwd, target: { spec } }) => ({ cwd, spec }));
-  return [filesStamp(repository, workers, specs), ...stampOf(join(stateDirIn(repository), "crew"), (name) => name === run || name === "reservations.json")].join("\n");
-}
-
-function readWorkers(repository: string) {
-  try { return (readReservations(repository) ?? []).map(reservationOf); } catch { return []; }
 }

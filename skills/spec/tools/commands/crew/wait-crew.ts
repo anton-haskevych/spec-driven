@@ -12,9 +12,9 @@ import type { CrewRun } from "../../crew/rules/crews";
 import { heardIn } from "../../crew/heard-note";
 import { strangerRefusal } from "../../crew/rules/takeover";
 import { waitLoop, type WaitRequest } from "../../crew/wait-loop";
-import { upkeepFor } from "../../crew/wait-project";
 import { watchCrew, type CrewWatch } from "../../crew/watch-crew";
 import type { CrewDeps } from "../../crew/deps";
+import { openUpkeep } from "../../sync/keep-current";
 import type { PollClock } from "../../pr/babysit/poll";
 import { SPEC_NAME } from "../../launch/title";
 import { callerContext } from "../../runtime/caller-context";
@@ -33,7 +33,7 @@ export async function waitForCrew(root: string, args: readonly string[], crews: 
   if (!by) return "crew wait: cannot identify the calling overseer";
   const run = crewOf(crews, by, request.value.spec ?? callerContext()?.waitScope?.spec);
   if (!run.ok) return `crew wait: ${run.reason}`;
-  const upkeep = upkeepFor(deps, root);
+  const upkeep = (deps.upkeep ?? openUpkeep)(root, deps.runner, deps.asyncRunner, () => deps.now().getTime());
   try {
     const watch = forOverseer(watchCrew(crews, run.value.id, deps, upkeep), { crews, run: run.value.id, by, deps });
     return await onlyOne(crews.commonDir, by, () => waitLoop(request.value, deps.clock, watch, watch));
@@ -84,7 +84,7 @@ function parseWait(args: readonly string[]): Result<WaitRequest & { spec?: strin
     if (spec !== undefined && !SPEC_NAME.test(spec)) return { ok: false, reason: `usage: ${WAIT_USAGE}` };
     const timeoutMs = durationMs(timeout), intervalMs = durationMs(interval);
     if (!timeoutMs || !intervalMs) return { ok: false, reason: "crew wait: --timeout and --interval take a duration like 30m, 20s or 1h" };
-    return { ok: true, value: { ids: [], timeoutMs, intervalMs, ...(spec && { spec }) } };
+    return { ok: true, value: { timeoutMs, intervalMs, ...(spec && { spec }) } };
   } catch {
     return { ok: false, reason: `usage: ${WAIT_USAGE}` };
   }

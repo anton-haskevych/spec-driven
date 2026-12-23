@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 import { SPEC_NAME } from "../launch/title";
 
-export const CREW_TICK_USAGE = "crew tick [<spec> | --spec <spec>] [--no-launch] [--inspected <code>] [--controller <value>]";
+export const CREW_TICK_USAGE = "crew tick [<spec> | --spec <spec>] [--no-launch] [--inspected <code>]";
 
 export function parseTickArgs(args: readonly string[]) {
   try {

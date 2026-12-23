@@ -14,11 +14,9 @@ import { currentSpecLayout } from "../record/layout";
 import { listOutbox, outboxDir } from "../record/outbox";
 import type { LeaseOverlap } from "../workspaces/coordination";
 import { editDetails } from "../workspaces/edit-marker";
-import type { WorkerReservation } from "./worker-ownership";
 
-type Target = WorkerReservation["target"];
 
-export function allowsEdit(scope: string, repository: string, target: Target, cwd?: string) {
+export function allowsEdit(scope: string, repository: string, target: { spec: string; id: string }, cwd?: string) {
   const edit = editDetails(scope, repository);
   return !!edit && (!cwd || (cwd !== edit.root && realpathSync.native(cwd) === cwd))
     && target.spec !== edit.spec && edit.allowed.includes(target.spec + "#" + target.id);
@@ -70,7 +68,7 @@ export function editScope(cwd: string, args: readonly string[], deps: PlanReadDe
       const [common, spec, id, tree] = tuple;
       return common === repository && typeof spec === "string" && typeof id === "string"
         && (tree === null || (typeof tree === "string" && !!tree))
-        && allowsEdit(scope, repository, { kind: "execute", spec, id }, tree ?? undefined);
+        && allowsEdit(scope, repository, { spec, id }, tree ?? undefined);
     } };
   } catch { return; }
 }

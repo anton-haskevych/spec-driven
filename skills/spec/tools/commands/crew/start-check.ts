@@ -5,7 +5,7 @@ import { normalizePhaseHint } from "../../context/request";
 import type { PhaseEdges } from "../../core/phase-edges";
 import type { Result } from "../../core/result";
 import { rowKey } from "../../core/row-key";
-import type { AtWork } from "../../crew/held-work";
+import type { AtWork } from "../../crew/at-work";
 import { awaitsMergeBack, type ClosedWork } from "../../crew/closed-work";
 import type { CrewDeps } from "../../crew/deps";
 import { describeHold, type Hold } from "../../crew/holds";

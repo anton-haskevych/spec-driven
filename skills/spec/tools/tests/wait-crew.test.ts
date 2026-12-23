@@ -7,6 +7,8 @@ import { remember, notesOf } from "../crew/run-notes";
 import { questionDocPath } from "../plan/kinds";
 import { planSourceOf } from "../plan/read-plans";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { HOLD_LABEL, toPrRows } from "../pr/checks/rollup";
+import { heldClaim } from "./factories";
 import { viewOf } from "./fake-record";
 import { OWN } from "./crew-tick-fast";
 import { valueOf } from "./hub-fixture";
@@ -117,4 +119,75 @@ test("an answer on the remote ends a wait, and a claim of this crew's own worker
   shared.after(50_000, () => shared.write(docs(true)));
   expect(await f.wait()).toContain("alpha q1");
   expect(f.clock.now()).toBeGreaterThanOrEqual(50_000);
+});
+
+const PR = { number: 41, headRefName: "feat/alpha", headRefOid: "head", labels: [{ name: HOLD_LABEL }], reviewDecision: "CHANGES_REQUESTED" };
+const review = (id: string) => ({ ...PR, state: "OPEN", latestReviews: [{ id, state: "CHANGES_REQUESTED" }] });
+
+// The board that both the ticks and the waits of a crew read.
+function sharedBoard(f: CrewInHub) {
+  const shared = sharedOrigin(f.now), docs = joinedDocs("alpha", [phaseDoc({ tasks: [task()] })]);
+  shared.write(docs);
+  f.extra.plans = planSourceOf({ kind: "read", live: true, view: viewOf(docs) });
+  return shared;
+}
+
+// A crew whose last tick saw a held PR, and an origin that still has it.
+async function heldPr() {
+  const f = await ticked();
+  const shared = sharedBoard(f);
+  const see = (id: string) => { f.extra.prs = toPrRows([review(id)], [], []); return f.tick(); };
+  const github = (id: string, state: "OPEN" | "MERGED" = "OPEN") => shared.origin.pulls.set(41, { ...toPrRows([], [{ ...review(id), state }], [])[0]!, repository: "o/r" });
+  await see("first");
+  github("first");
+  f.waiting.upkeep = shared.upkeep(f.clock);
+  return { ...f, shared, see, github, [Symbol.dispose]: () => shared[Symbol.dispose]() };
+}
+
+test("a second review of the same held commit ends a wait once somebody looked, and so does its merge", async () => {
+  using f = await heldPr();
+  f.shared.after(20_000, () => f.github("second"));
+  expect(await f.wait()).toBe("PR #41 review changed");
+  expect(f.clock.now()).toBeGreaterThanOrEqual(20_000);
+  // GitHub out of reach is no change.
+  f.extra.prFailure = "review offline";
+  await f.see("first");
+  delete f.extra.prFailure;
+  await f.see("second");
+  expect(await f.wait("--timeout", "70s")).toBe("heartbeat");
+  f.github("second", "MERGED");
+  expect(await f.wait()).toBe("PR #41 review changed");
+});
+
+test("hours without the remote end no wait, and what happened meanwhile does once it is back", async () => {
+  using f = await heldPr();
+  const HOUR = 3_600_000, { origin, calls } = f.shared;
+  origin.offline = true;
+  while (f.clock.now() < 2 * HOUR) expect(await f.wait()).toMatch(/^heartbeat · the remote could not be read since \d\d:\d\d \(origin unreachable\)$/);
+  expect(calls.remote).toBeLessThanOrEqual(2 * 60 + 5);
+  origin.offline = false;
+  f.github("first", "MERGED");
+  const back = f.clock.now();
+  expect(await f.wait()).toBe("PR #41 review changed");
+  expect(f.clock.now() - back).toBeLessThanOrEqual(95_000);
+});
+
+test("somebody elsewhere who gives a phase back while a tick decides ends the next wait", async () => {
+  const f = await ticked();
+  using shared = sharedBoard(f);
+  const { sha } = shared.origin.take("peer", "alpha", "2")!;
+  const peer = heldClaim("remote", { spec: "alpha", phase: "2", workspace: "/peer" });
+  Object.assign(f.extra, { claims: [peer], claimSample: { local: [], remote: [{ claim: peer.claim, sha }] } });
+  await f.tick();
+  f.waiting.upkeep = shared.upkeep(f.clock);
+  expect(await f.wait("--timeout", "20s")).toBe("heartbeat");
+  shared.origin.free("alpha", "2");
+  expect(await f.wait()).toBe("alpha 2 remote ownership cleared");
+});
+
+test("one overseer waits once at a time", async () => {
+  const f = await ticked();
+  const first = f.wait("--timeout", "1m");
+  expect(await f.wait()).toBe("crew wait: already waiting for this overseer");
+  expect(await first).toBe("heartbeat");
 });

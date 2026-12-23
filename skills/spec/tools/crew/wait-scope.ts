@@ -8,7 +8,6 @@ import type { ClaimSample } from "../board/inputs";
 import type { PrRow } from "../pr/checks/rollup";
 import type { PlanSource } from "../plan/read-plans";
 import { boardSpecOffered, inScope, type CrewScope, type CrewTerms } from "./scope";
-import type { Facts } from "./wait-state";
 
 export interface DecisionInputs {
   nodes?: ReadonlyMap<string, SpecNode>;
@@ -59,24 +58,6 @@ export function decisionScope(run: CrewTerms, assigned: Iterable<string>, world:
         if (phases || world.nodes?.has(target)) include(target, phases);
       }
     }
-  }
-  return { specs, producers, excluded, boardRunner: run.spec ? undefined : run.runner };
-}
-
-export function saveScope(saved: Facts, scope: WatchScope) {
-  for (const name of scope.specs) saved.set("watch " + name, "1");
-  for (const name of scope.excluded) saved.set("exclude " + name, "1");
-  for (const [name, ids] of scope.producers) saved.set("producer " + name, [...ids].join(" "));
-}
-
-export function restoredScope(run: CrewTerms, assigned: Iterable<string>, saved: Facts): WatchScope {
-  const specs = new Set(run.spec ? [run.spec] : assigned);
-  const producers = new Map<string, Set<string>>();
-  const excluded = new Set<string>();
-  for (const [key, value] of saved) {
-    if (key.startsWith("watch ")) specs.add(key.slice(6));
-    if (key.startsWith("exclude ")) excluded.add(key.slice(8));
-    if (key.startsWith("producer ")) producers.set(key.slice(9), new Set(value.split(" ")));
   }
   return { specs, producers, excluded, boardRunner: run.spec ? undefined : run.runner };
 }

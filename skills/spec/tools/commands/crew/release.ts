@@ -4,9 +4,7 @@ import { gitAt, runnerName, type Git } from "../../core/git";
 import { NETWORK } from "../../core/remote-push";
 import { isoTimestamp } from "../../core/schedule";
 import { SPEC_NAME } from "../../core/spec-folders";
-import { runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { readReleaseSituation } from "../../crew/read-release-situation";
-import { parseRunFile } from "../../crew/run-state";
 import { deliveryBranch } from "../../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { askRelease, attributeCommits, endRelease } from "../../plan/ops/release";
@@ -16,26 +14,7 @@ import { recordWorld } from "../../plan/record-send";
 import { upgradeIfBehind } from "../../plan/upgrade-send";
 import { writeRelease } from "../../plan/write-release";
 import { advanceRelease, type Advance } from "./advance-release";
-import { changed, controllerProblem, withControl } from "../../crew/controller";
-import { releasingIn } from "./releasing-crew";
-import { workerHosts } from "./worker-hosts";
 
-export const CREW_RELEASE_USAGE = "crew release --spec <spec> --controller <current> [--stop | --attribute <commit | from..to> --by <phase | pr>]";
-
-// Ships what is finished, on the user's word. Asking again reports where the first request stands.
-export async function crewRelease(root: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerHosts)): Promise<string> {
-  const request = parseRelease(args);
-  if (!request?.controller) return `usage: ${CREW_RELEASE_USAGE}`;
-  const { spec } = request;
-  const store = runFileStore(root, deps.runner, spec);
-  if (!store.ok) return store.reason;
-  const text = store.value.read();
-  if (!text || controllerProblem(text, deps, request.controller) || parseRunFile(text).spec !== spec) return changed;
-  const { state } = parseRunFile(text);
-  if (state !== "running" && !request.stop) return `crew release: this run is ${state}, so nothing would move. Next: crew resume, then ask again`;
-  const at = { root, spec, crew: () => releasingIn(store.value), deps };
-  return withControl(store.value, text, changed, () => releaseAsAsked(at, request));
-}
 
 export const releaseAsAsked = (at: Advance, { stop: stops, attribute: given }: Omit<ReleaseAsked, "spec">): Promise<string> => stops ? stop(at) : given ? attribute(at, given) : ask(at);
 

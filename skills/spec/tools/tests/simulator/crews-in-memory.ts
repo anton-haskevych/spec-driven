@@ -6,7 +6,7 @@ import type { Crews, CrewRun, Worker } from "../../crew/rules/crews";
 // out here, as it would be by SQLite.
 export function crewsInMemory(initial: { runs: readonly CrewRun[]; workers?: readonly Worker[] }, claims: () => readonly ClaimRow[]): CrewStore {
   const throughText = ({ claims: _, ...crews }: Crews): Omit<Crews, "claims"> => JSON.parse(JSON.stringify(crews));
-  let saved = throughText({ workers: [], claims: [], queue: { tail: 0, places: [] }, ...initial });
+  let saved = throughText({ workers: [], claims: [], queue: { places: [] }, ...initial });
   const read = () => ({ ...saved, claims: claims() });
   return {
     read,
