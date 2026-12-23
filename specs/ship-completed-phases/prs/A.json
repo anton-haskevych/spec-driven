@@ -2,6 +2,8 @@
   "group": "A",
   "branch": "feat/ship-completed-phases-pr-a",
   "number": 140,
-  "state": "green",
-  "headRefOid": "b8542f6f2f385176a3c582110ed35d5ed6d25967"
+  "state": "merged",
+  "headRefOid": "b8542f6f2f385176a3c582110ed35d5ed6d25967",
+  "mergedAt": "2026-12-23",
+  "mergedSha": "92541c7454ab26baff49f77598d00bdf3be45682"
 }
