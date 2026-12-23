@@ -105,13 +105,15 @@ The hub only knows what someone wrote. A crash writes nothing. So `crew wait` an
 ```ts
 export interface WorkerHost {
   readonly name: "claude" | "codex";
-  // onIdentity saves who it is before any work is sent. When saving fails, nothing is sent.
-  start(request: StartRequest, onIdentity: (id: StartIdentity) => Promise<boolean>): Promise<Started | NotStarted | StartUncertain>;
+  // The gate checks, saves who the worker is and issues the send, all inside the caller's lock. When it refuses, nothing is sent.
+  start(request: StartRequest, gate: SendGate<StartIdentity>): Promise<Started | NotStarted | StartUncertain>;
   find(start: StartIdentity): Promise<Found | Absent | Unknown>;   // settles an uncertain start
-  list(known: string[]): Promise<Result<HostReading[]>>;           // a failed read is never an empty list
-  send(session: string, message: Message): Promise<Delivered | NotDelivered | SendUncertain>;
-  findSend(session: string, message: Message): Promise<Found | Absent | Unknown>;
-  stop(session: string): Promise<Result<void>>;
+  list(known: KnownWorker[]): Promise<HostReading[]>;              // one per known worker, a failed read says so in its reading
+  listNow?(known: KnownWorker[]): HostReading[];                   // for a decision under a lock, only where the host can answer at once
+  send(worker: KnownWorker, message: Message, gate: SendGate<SendAttempt>): Promise<Delivered | NotDelivered | SendUncertain>;
+  findSend(worker: KnownWorker, attempt: SendAttempt): Promise<Found | Absent | Unknown>;
+  stop(worker: KnownWorker): Promise<Result<void>>;
+  lastWords(worker: KnownWorker): Promise<string | undefined>;
   hint?(sessions: string[], wake: () => void): () => void;         // may shorten a wait, never needed
 }
 ```
@@ -119,17 +121,20 @@ export interface WorkerHost {
 | Action | Claude | Codex |
 |---|---|---|
 | start | `claude --bg …`, id read from its output | `thread/start` and `turn/start`, first input read back |
-| find | By launch title and time (`crew/lost-reply.ts`) | By the thread id `onIdentity` saved, checked with the input digest (`recoverTurn`, `emptyRoot`). Without the id nothing can be found, so it is saved between `thread/start` and `turn/start`, as `saveRoot` does today (`runtime/codex/native-crew.ts:192`) |
+| find | By launch title and time (`crew/lost-reply.ts`) | By the thread id `onIdentity` saved, checked with the input digest (`recoverTurn`, `emptyRoot`). Without the id nothing can be found, so the gate saves it right before `turn/start`. An empty thread alone doesn't prove that nothing was sent, so a slot is freed only with the launcher's `.unsent` mark as well |
 | list | `~/.claude/jobs`, `~/.claude/sessions` and the process table, damage limited to one job (`runtime/claude/workers.ts:56`) | The threads it is asked for, because Codex can't say which are ours: `thread/read` and turns, 5 s limit per thread, in parallel |
-| send | `claude --bg --resume <id>`, for an ended and for an idle session. Phase 2 tries both once for real | `turn/steer`, or `thread/resume` and `turn/start` |
+| send | `claude --bg --resume <full session id>` without any flag, for an ended session that is still listed | `turn/steer`, or `thread/resume` and `turn/start` |
 | stop | `claude stop`, `claude rm`, results checked | Interrupt, end background terminals, prove it |
 | hint | None | `thread/status/changed` |
 
+- **What `claude --bg --resume` does** (tried for real on December 22 with 2.1.357). A stopped session that is still listed wakes under its own id with its saved name, model and permissions. An idle one gets a **copy** under a new id and never sees the text. A short id or any flag makes a copy too. A removed session comes back without its name and permissions. So only an ended, listed worker is sent to this way. An id in the output that isn't the worker's own means a copy: it is stopped and removed, and the send counts as `NotDelivered` only when that is confirmed.
+- **A question in Claude's own dialog** leaves the job file at `working`. Only the session file says `waitingFor`.
+- **One answer to "what does this worker need?"** `needOf` (`crew/watched-workers.ts`) says nothing, a person, turn ended, ended or unknown. The wait, the coordinator and the tick use it. A live process that hangs counts as running.
 - **`NotStarted` gives the slot back at once.** Only `StartUncertain` keeps it until `find` answers.
 - **The adapter returns `HostReading`:** a session id and what the host knows. Crew code adds the claim and builds the `WorkerFacts` that `livenessOf` takes. A host can't know a claim.
-- **Telling a worker is not an adapter action.** `crew/tell-worker.ts` decides: a session that is working gets an addressed event (from phase 9), an idle or ended one gets `send`. Until phase 9 a working Claude worker is told as today, by the `SendMessage` line the tick prints. If `send` can't reach an idle Claude session, that line stays for it too.
+- **Telling a worker is not an adapter action.** `crew/tell-worker.ts` decides: a session that is working gets an addressed event (from phase 9), an idle or ended one gets `send`. Until phase 9 a working Claude worker is told as today, by the `SendMessage` line the tick prints. An idle one is told by that line too, because `send` can't reach it.
 - **An uncertain start or send is never repeated.** It is looked up first. An uncertain message keeps its worker from being closed.
-- **Only the worker half of the bound host goes** (`crewHost()`). `SessionHost` also carries who is calling and what a Codex planning session may publish (`publish/save-scope.ts:59`, `commands/plan.ts:86`, `sessions/own.ts:13`). It stays, renamed `CallerContext` and bound on Claude too. Phase 12 passes it openly.
+- **Only the worker half of the bound host goes** (`crewHost()`). `SessionHost` also carries who is calling and what a Codex planning session may publish (`publish/save-scope.ts:59`, `commands/plan.ts:86`, `sessions/own.ts:13`). It stays, renamed `CallerContext`. Phase 12 passes it openly.
 - **`livenessOf` (`runtime/liveness.ts`) is the only judge** of running, ended or unknown. Everything in wave 1's list of 11 other answers calls it or is deleted.
 - Hosts are chosen from the worker's row, so a Claude overseer can also close a Codex worker.
 
