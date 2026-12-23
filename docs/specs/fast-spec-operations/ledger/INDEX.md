@@ -20,6 +20,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-an-older-copy-looks-like-news.md` — [phase 6+, load-bearing] — compare only what was read after the tick
 - `gotcha-commands-can-be-late-too.md` — [phase 5+, load-bearing] — note the newest event before a push
 - `gotcha-tests-reach-the-hub.md` — [general] — SPEC_HUB in every process a test starts
+- `docs/specs/_ledger/gotcha-bun-spawn-ignores-later-env-changes.md` — [general] — a child without env misses what the preload set
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone

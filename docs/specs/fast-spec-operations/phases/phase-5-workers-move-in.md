@@ -38,3 +38,4 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 - Reading a missing `reservations.json` as "no workers" is what older code does. That is why the floor file comes before moving anything.
 - Moving or restoring a project folder voids today's machine index for every project. The hub must not have that weakness.
 - Delete CRM's leftover `crew-rows-*` files as part of the import.
+- `hub/schema.ts` is at 2 since phase 6. The crew tables come with 3. `knip.jsonc` ignores only `hub/{wait,events}.ts` now.

@@ -32,5 +32,3 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 - `publish-docs` pushes have no time limit today. Give every network call one.
 - A person's changes carry their name into the event, so the text can say who.
 - As built: the page's 60 s board load is the shared board load and keeps its own reads until phase 7. `pr wait` keeps its CI read, because no round asks about CI.
-- For phase 7: `main_folders` says what keeps a main folder behind. Nothing shows it to a person yet, so the board has to. `branches` and `pulls` are filled too.
-- `hub/schema.ts` is at 2. Phase 5 adds its tables with 3.
