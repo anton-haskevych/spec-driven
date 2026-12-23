@@ -4,7 +4,7 @@ import { recordNotices } from "./tick-notices";
 import { basename, dirname, join } from "node:path";
 import { crewLock } from "../../claims/crew-lock";
 import { renderTick, unavailable, type SchedulingResult } from "./tick-result";
-import { betweenWrites } from "../../workspaces/admission";
+import { awaitAdmission, betweenWrites, contention, yieldWriter } from "../../workspaces/admission";
 import { executionDeps } from "./runtime";
 import { completionProblem } from "../../crew/completion";
 import { refill } from "./tick-refill";
@@ -22,7 +22,7 @@ import type { RunLaunch } from "../../crew/settle-launch";
 import { settleOtherRuns } from "./settle-other-runs";
 import { ownControl, recoverRetirement, settleLaunches } from "./tick-settle";
 import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
-import { controllerProblem, withControl, changed } from "./controller";
+import { controllerHolder, controllerProblem, withControl, changed } from "./controller";
 import { settleClaims } from "../../crew/settle-claims";
 import { askCodex, readUnlanded } from "../../crew/held-work";
 import { participant } from "../../crew/machine-participants";
@@ -98,18 +98,27 @@ export async function scheduleCrew(projectDir: string, args: readonly string[], 
   const store = runFileStore(projectDir, deps.runner, spec);
   if (!store.ok) return unavailable(`crew tick: ${store.reason}`);
   const ports = { ...systemTickPorts(projectDir, store.value, deps), ...overrides };
-  const initial = store.value.read();
-  if (initial === undefined) return unavailable(spec ? `crew tick: no run-${spec}.md yet; run crew start --spec ${spec} first` : "crew tick: no run.md yet; run crew start first");
-  const problem = deps.pass ? (!deps.pass.authorized(initial) && changed) : controllerProblem(initial, deps, flags.controller);
+  const first = store.value.read();
+  if (first === undefined) return unavailable(spec ? `crew tick: no run-${spec}.md yet; run crew start --spec ${spec} first` : "crew tick: no run.md yet; run crew start first");
+  const problemIn = (text: string) => deps.pass ? (!deps.pass.authorized(text) && changed) : controllerProblem(text, deps, flags.controller);
+  const problem = problemIn(first);
   if (problem) return unavailable(problem);
   const { path } = store.value;
   const pass = crewLock(join(dirname(dirname(path)), "schedule-" + basename(path)));
   if (!pass) return { kind: "busy", message: "Crew already scheduling this run. Recheck after the current pass." };
   try {
-    const plan = await withControl<Plan>(store.value, initial, unavailable(changed), () =>
-      ownedTick({ initial, store: store.value, flags, deps, ports, projectDir }));
-    const result = typeof plan === "function" ? await betweenWrites(plan) : plan;
-    return await recordNotices(store.value, initial, deps, result);
+    // A launch holds the controller for a moment at each step and may write its receipt meanwhile.
+    const plan = await awaitAdmission<Plan>("crew tick", async () => {
+      const initial = store.value.read();
+      const moved = initial === undefined ? changed : problemIn(initial);
+      if (initial === undefined || moved) return { ok: true, value: unavailable(moved || changed) };
+      const busy = contention(controllerHolder(store.value) + " still works on this run. The next tick tries again.");
+      return withControl<Result<Plan>>(store.value, initial, busy, async () =>
+        ({ ok: true, value: await ownedTick({ initial, store: store.value, flags, deps, ports, projectDir }) }));
+    }, yieldWriter);
+    if (!plan.ok) return unavailable(plan.reason);
+    const result = typeof plan.value === "function" ? await betweenWrites(plan.value) : plan.value;
+    return await recordNotices(store.value, first, deps, result);
   } finally { pass.release(); }
 }
 

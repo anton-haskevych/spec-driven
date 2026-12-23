@@ -343,7 +343,7 @@ test("a launch refused after its folder was bound and before the send gives its 
   };
   const request = { subCommand: "execute" as const, spec: "alpha", target: "1", hold: false, notes: [] };
   const result = await launchCrewSession(request, { path: file, projectDir: f.root, read, write: text => writeFileSync(file, text) }, f.deps, place);
-  expect(result.text).toContain("controller or assignment changed");
+  expect(result.text).toContain("the run or its controller changed");
   expect(result.uncertain).toBeUndefined();
   expect(f.deps.runner.calls.some(c => c[1] === "--bg")).toBeFalse();
   expect(f.rows()).toEqual([]);

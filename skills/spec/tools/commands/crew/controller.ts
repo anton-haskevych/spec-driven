@@ -10,13 +10,19 @@ import { ownSessionId } from "../../sessions/own";
 
 export const changed = "Crew controller changed. Observe the selected run again.";
 
+const lockPath = (store: RunFileStore) => join(dirname(dirname(store.path)), "controller-" + basename(store.path) + ".pid");
+
+export function controllerHolder(store: RunFileStore) {
+  const pid = readIfPresent(lockPath(store))?.split(" ")[0];
+  return pid ? "process " + pid : "another command";
+}
+
 // Separate from the run's own CAS lock. A controller can write several receipts
 // while a host effect is outstanding, but a successor must not pass it.
 export async function withControl<T>(store: RunFileStore, before: string | undefined,
   busy: T, action: () => Promise<T> | T): Promise<T> {
-  const dir = dirname(dirname(store.path));
-  mkdirSync(dir, { recursive: true });
-  const path = join(dir, "controller-" + basename(store.path) + ".pid");
+  const path = lockPath(store);
+  mkdirSync(dirname(path), { recursive: true });
   const previous = readIfPresent(path);
   if (previous) {
     const pid = Number(previous.split(" ")[0]);

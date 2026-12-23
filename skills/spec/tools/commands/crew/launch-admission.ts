@@ -15,7 +15,8 @@ export function cancellation(attempt: Attempt, store: RunFileStore, control: Ret
     const first = typeof issue === "string" ? issue : issue.reason;
     const freed = await serializeLaunch(store, () => attempt.cancel(nothingSent));
     if (!freed.ok) return { uncertain: true as const, text: first + " · its slot is still reserved: " + freed.reason + ". The next tick checks it again." };
-    await control(async current => {
+    // Only an automatic start leaves its key on the run. Any other launch has nothing here to wait for.
+    if (storedGrant(store.read() ?? "")?.attempt === attempt.launchKey) await control(async current => {
       const grant = storedGrant(current);
       if (grant?.attempt !== attempt.launchKey) return;
       const { attempt: _, ...prior } = grant;

@@ -105,8 +105,10 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     if (candidate instanceof EditInProgress) return waiting(candidate);
     mergeBack = candidate.mergeBack;
   }
-  const admission = await reserveSelection(request, store, deps, control);
-  if (!admission) return { text: "crew launch: selected run changed or named setup in progress" };
+  const reserved = await reserveSelection(request, store, deps, control);
+  if (!reserved.ok) return { text: "crew launch: " + reserved.reason };
+  const admission = reserved.value;
+  if (!admission) return { text: "crew launch: the run's automatic start was already used or changed" };
   if (admission instanceof EditInProgress) return waiting(admission);
   if (!admission.ok) {
     if (admission.reason.startsWith("machine capacity reached")) {
@@ -130,8 +132,9 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     if (typeof replaces === "string") return cancel("crew launch: " + replaces);
     const review = selected?.review ?? finalPrReview(root, request, deps);
     const pin = review && checkout ? { ...checkout, review } : checkout;
-    const bound = await control(() => attempt.bind(tree, pin));
-    if (!bound) return cancel("crew launch: the run or its controller changed before dispatch");
+    const held = await control(() => attempt.bind(tree, pin));
+    if (!held.ok) return cancel("crew launch: not dispatched · " + held.reason);
+    const bound = held.value;
     if (bound instanceof EditInProgress) return cancel(bound);
     if (!bound.ok) return cancel("crew launch: not dispatched · " + bound.reason);
     const blocker = async () => {
@@ -197,17 +200,17 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
   try {
     const send = async <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => {
       const blocked = await blocker();
-      const pending = !blocked && await control(async current => {
+      const held = blocked ? { ok: false as const, reason: blocked } : await control(async current => {
         if (deps.pass?.grant.version === 1 && storedGrant(current)?.attempt !== attempt.launchKey) return;
         if (!attempt.current()) return;
         sent = true;
         return { reply: issue() };
       });
-      if (!pending) {
+      if (!held.ok || !held.value) {
         if (boundary) attempt.unsent();
-        throw Error("crew launch: " + (blocked ?? "controller or assignment changed"));
+        throw Error("crew launch: " + (held.ok ? "its assignment changed" : held.reason));
       }
-      return pending.reply;
+      return held.value.reply;
     };
     const save: typeof attempt.saveRoot = (...args) => serializeLaunch(store, () => attempt.saveRoot(...args));
     const session = await send(() => start(brief, message, save, send));
@@ -217,8 +220,9 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
     const launched = { id: session.value.id, title, at };
     const { thread, turn } = session.value;
     if (!await serializeLaunch(store, () => attempt.receipt(launched.id, thread && turn ? { thread, turn } : undefined))) return uncertain;
-    if (!await control(async current => attempt.recorded(launched.id) && appendReceipt(store, current, launched, review, replaces))) return uncertain;
-    return { text, launched };
+    const receipt = await control(async current => attempt.recorded(launched.id) && appendReceipt(store, current, launched, review, replaces));
+    if (!receipt.ok) return { uncertain: true, text: "crew launch: started " + launched.id + " but its receipt is not saved · " + receipt.reason + ". Preserve the slot and reconcile before retrying." };
+    return receipt.value ? { text, launched } : uncertain;
   } catch (error) {
     if (!sent) return cancellation(attempt, store, control)(error instanceof Error ? error.message : String(error), true);
     return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };
