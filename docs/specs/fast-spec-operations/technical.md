@@ -65,6 +65,9 @@ events    (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, project TEXT, spec
 leases    (name TEXT PRIMARY KEY, holder TEXT, epoch INTEGER, until INTEGER)
 pulls     (project TEXT, number INTEGER, head TEXT, state TEXT, review TEXT, seen_at INTEGER,
            PRIMARY KEY (project, number))                -- last seen on GitHub
+folders   (path TEXT PRIMARY KEY, common_dir TEXT, head TEXT, main TEXT, merge_base TEXT, committed TEXT, edited TEXT, edited_specs TEXT,
+           checked_at INTEGER, busy INTEGER)              -- what each folder of a clone holds beside main
+main_documents (project TEXT, path TEXT, body TEXT, PRIMARY KEY (project, path))   -- of the commit in synced.docs_tip
 
 CREATE UNIQUE INDEX one_worker_per_target ON workers (project, spec, kind, target) WHERE state IN ('starting','uncertain','started');
 CREATE UNIQUE INDEX one_worker_per_folder ON workers (cwd) WHERE state IN ('starting','uncertain','started') AND cwd IS NOT NULL;
@@ -177,7 +180,7 @@ Three guards make a slow or sleeping round harmless. Each is checked inside the 
 - The stored record tip is still the one noted in step 1. Then the walk starts there, an older tip is left alone, and a record that was replaced on the remote is read again as a whole. A command that wrote only walks forward.
 - A claim with a claim event newer than the one noted in step 1 is skipped. Someone took or released it here meanwhile. The same rule holds for a command that slept between its push and the hub.
 
-**Freshness has one time per part** (`synced.record_at`, `claims_at`, each PR's `seen_at`), set after the part was stored. A crew's tick notes when it had read everything (`sampled` in the run file), and a wait compares only parts read after that. An older copy would look like news.
+**Freshness has one time per part** (`synced.record_at`, `claims_at`, each PR's `seen_at`), set after the part was stored. Ticks and waits both read the hub, so a wait compares content only, and skips a part nobody has read yet.
 
 **An outage wakes nobody.** The wait's heartbeat and the coordinator's status say since when the remote can't be read.
 
