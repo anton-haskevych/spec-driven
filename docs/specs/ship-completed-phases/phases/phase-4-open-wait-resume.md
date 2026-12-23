@@ -12,12 +12,14 @@
 **Files to touch** (relative to `skills/spec/tools/` unless otherwise specified)
 
 - `skills/spec/{oversee-crew,babysit,execute,handoff,native-entry,SKILL}.md` and README
-- `commands/crew/{launch-session,tick,tick-refill,targeted-launch,delivery,transfer-context}.ts`, `crew/{delivery-hold,independent,run-state,wait-project,wait-board}.ts`
-- `runtime/codex/ordinary-crew.ts`, `claims/rules.ts`, `commands/merge-back.ts`, `publish/{merge-back,managed-lane}.ts`
+- `commands/crew/{launch-session,tick,tick-refill,targeted-launch,delivery,transfer-context}.ts`, `crew/rules/delivery-hold.ts` (new), `crew/{independent,wait-project,wait-board}.ts`
+- `runtime/codex/ordinary-crew.ts`, `claims/rules.ts`, `commands/merge-back.ts`, `publish/merge-back.ts`
 - `commands/{claim,claim-push,push}.ts`, `claims/{world,remote-take,remote}.ts`, `plan/intents.ts` and `publish/push.ts`
 - `pr/actions/{open,pr-text,hold,merge}.ts`, `context/babysit-pack.ts`, `board/{flight-targets,flight-pr,attention}.ts` and review routing
 
 ## Implementation guidance
+
+Follow [the hub decision](../ledger/decision-fit-the-hub.md). The request and the hold live on the board, not in the run file. In `claims/rules.ts` pass new facts in. It already reads the bound host, which `fast-spec-operations` phase 2 removes, so add no second read.
 
 Bind the natural request to the current named controller before the next worker can be placed. Reconcile existing work and freeze the verified release before sending. A pending launch can race the request. Test both orders. Inspect all workers first and keep the shared hold until an unambiguous outcome. Restrict only this spec. A concurrent independent spec can continue.
 
@@ -33,7 +35,7 @@ The tasks are on the board: `phase tick ship-completed-phases 4 <task-id>` close
 
 Extend `tests/crew-tick-scope.test.ts`, `crew-edit-wait.test.ts`, `pr-open.git.test.ts`, `publish-merge-back.git.test.ts` and the [ordinary entry fixture](../research/2026-12-20-craft-delivery.md). Run the full [release B checklist](../pr-opening.md) with no manual branch work, fabricated held result or extra user prompt. Verify the other host's actual shared entry and report any live host behavior left unverified.
 
-Race ordinary claim take against the hold from two clones in both orders at one disposable origin. Exercise both hosts through `commands/claim.ts` and `claims/remote-take.ts`. Use `claims/managed-store.ts` only as an atomic-write precedent. Include retries, offline fallback and an incompatible writer. Inspect local claims, reservations, remote refs and launches. A stale sitter checkout ahead of the sealed tip must leave that tip and GitHub unchanged on claim, direct save and open.
+Race ordinary claim take against the hold from two clones in both orders at one disposable origin. Exercise both hosts through `commands/claim.ts` and `claims/remote-take.ts`. Prove the order from the contract: hold then read claims, claim then read the hold. Include retries, a lost answer on each side and one older version that is refused. Inspect local claims, reservations, remote refs and launches. A stale sitter checkout ahead of the sealed tip must leave that tip and GitHub unchanged on claim, direct save and open.
 
 Repeat a blocked request across tick and takeover without enlarging the release. Report whether a PR exists, which work remains eligible and who can resolve the blocker. After merge distinguish recovery in progress from a confirmed start. Verify exactly one successor starts when eligible and none under a pause.
 

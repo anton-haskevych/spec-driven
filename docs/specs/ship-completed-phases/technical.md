@@ -27,7 +27,7 @@ Use one traversal for equivalent prerequisite lists in both directions, includin
 
 Route follow-up evidence through the authorized release owner's ordinary update with the task ID and observed result. The overseer tracks the wait and reads back publication. It cannot tick on the owner's behalf by virtue of controlling the crew. Show the missing authority or evidence if the owner cannot proceed.
 
-In A, let the running controller use its existing bounded board wait with no jobs when an identified release follow-up is outstanding. Recheck before sleeping so a just-published result is seen. A published completion or deployment wakes ordinary scheduling. A timeout only triggers observation. Keep user pauses and ownership checks. B extends that wait to changes visible only on GitHub.
+In A, let the running controller use its existing bounded board wait with no jobs when an identified release follow-up is outstanding. Recheck before sleeping so a just-published result is seen. A published completion or deployment wakes ordinary scheduling. A timeout only triggers observation. Keep user pauses and ownership checks. B extends that wait to changes visible only on GitHub: one function reads the PR and records what it saw on the board, and the wait wakes on the board.
 
 ### Detection and repair
 
@@ -61,9 +61,9 @@ A new decision reads a coherent published plan and a pinned Git comparison. Retu
 
 Inspect **all** phases and assignments before projecting the PR list. Never filter out unfinished phases before checking blockers. Do not require the whole spec to be done. Exclude unrelated approval questions only when their scope is established and cannot affect this release. If a phase mixes done and future tasks, apply the safe correction from phase 1 where genuinely separable. A partial implementation cannot become “unstarted” through a rename, split, dropped checkbox or a missing workspace.
 
-At verified close-out, retain enough of the existing assignment and publication to associate phase, task IDs, initial commit, published lane tip and integrated tip. Record partial versus complete, including a park before the first tick. Keep this evidence on the existing phase record with the handoff, independent of disposable local checkout paths. Reconcile an interrupted write against stable assignment identity before retiring. No full repository scan on each tick.
+When a launch is closed (`crew/settle-launch.ts`), save on the phase record: phase, task IDs, initial commit, published lane tip and integrated tip, and whether the work was complete. Include a park before the first tick. Keep it independent of local checkout paths. No full repository scan on each tick.
 
-Reuse the closing-worker receipt. Write evidence directly with the expected phase and question versions, without queueing it. Read back the exact expected change before releasing the reservation. Compare progress at retirement with that confirmed snapshot. A concurrent task, question or publication change still blocks retirement. After a lost reply reconcile the same assignment before repeating any effect.
+The write is a plan operation keyed by the assignment, so repeating it changes nothing and it can be planned again on a newer record. It never keeps a worker, slot, claim or folder. If it fails, the worker still closes and the next tick tries again from the commits. Until it is on the remote, the release check answers **reconcile** and names the gap. The check reads published documents only, never queued changes.
 
 For an explicit release, pin the repository, default branch and tip, integration branch and tip, merge base, affected plan versions and relevant record identities. Compare the complete proposed diff with proven contributions since the previous release. Account for merge-only resolutions, renames, deletes, modes, docs already on main, docs still unique to the branch, work after the last tick and unrelated commits. Use Git objects and NUL-safe path reads. A list of files or commit messages alone cannot prove content. Establish both directions, every included change is present and every effective candidate change is accounted for.
 
@@ -80,7 +80,7 @@ Keep the board as the shared source of truth. Extend the typed readers, writers 
 | Phase publication evidence | Assignment identity, task IDs, start, lane and integration commits, completion at handoff | Retain across retirement. Never discard an unresolved earlier contribution when another worker takes over. |
 | Default PR document, optional `delivery` | Existing run identity, release intent, base ref and commit, reviewed head, plan revision, included phase IDs with their completed task IDs and proven commits | Persist the selection before any possible open. Bind the returned PR number to this attempt. Refresh check evidence after a legitimate fix. |
 | Archived integration PR | Exact membership, reviewed head, number, merge commit, method when known and time | Preserve on continuation. Resolve historical work from these memberships. Never treat an archive as a current lane. |
-| Named run | The pending request and reference to the active delivery while work is held | Survive takeover and restart. Reconcile from the published record and GitHub before acting. User pause and review hold remain independent. |
+| Default PR document, while a release is wanted | The pending request, who asked, and the hold | On the board, so takeover, restart and the other app find it. The run file holds nothing about it. Reconcile with GitHub before acting. User pause and review hold remain independent. |
 
 Use existing PR fields where they already carry identity. Never store credentials, customer evidence, raw transcripts or machine-specific paths in shared release facts. Preserve unrelated extensions when updating documents. Clear only the previous attempt's fields on a new delivery. Reject invalid or contradictory active data for this spec without preventing unrelated reads.
 
@@ -100,9 +100,9 @@ Use existing PR fields where they already carry identity. Never store credential
 
 **Serialization.** Establish the request under existing scoped controller and admission checks before the next refill. Recheck pending launches and local and remote claims. Let existing writers finish a verified handoff before sealing the candidate. While preparing, do not start successors. Before launch and at the last publication boundary, enforce the same shared hold for automatic picks, targeted and independent starts, claims and both integration pushes, including the save after documentation publication. Revalidate ownership, active delivery and branch tip under the existing writer lease. Use the existing conditional branch and board transaction for races where a branch lease alone would admit a stale writer. No global lock across CI.
 
-Publish the preparation hold before relying on a local run flag. A competing claim take and hold acquisition must contend on the same published record version. Use an actual conditional record update alongside the claim ref, as on atomic release. Recheck ownership after acquisition. If the claim wins, drain its handoff before sealing. If the hold wins, the stale claimant must leave no claim or dispatch. An offline writer cannot enter this release.
+Publish the hold with a direct conditional record write, never through the offline queue. It counts once the remote has it. Then settle the race by order: **the hold is written, then the claims are read. A claim is pushed, then the hold is read, before any work starts.** Whoever comes second sees the first. A claim that finds a hold is withdrawn. A hold that finds a claim stays and waits for that worker's handoff before sealing. A claim push stays one create-only ref with no record write. Without an answer from the remote, neither side goes ahead.
 
-Apply this in ordinary `mirrorTake`, including retries. A definite loser undoes only its own tentative local claim and reservation. Reconcile uncertain writes before cleanup. Check the published attempt before claim-triggered saves, direct pushes, queued saves, opening and draft promotion. Skip pushing an already published candidate. Refuse a different sitter HEAD before it can move the branch. A permitted fix must build on the recorded tip, publish conditionally and renew candidate, CI and review evidence.
+Read the hold once in ordinary claim taking, after the push succeeded, and only for a spec with an integration branch. A withdrawn claim undoes only its own ref, local claim and reservation. Every push to the integration branch asks the same rule: claim-triggered saves, direct pushes, queued saves, opening and draft promotion. Skip pushing an already published candidate. Refuse a different sitter HEAD before it can move the branch. A permitted fix must build on the recorded tip, publish conditionally and renew candidate, CI and review evidence.
 
 | Event | Required action |
 |---|---|
@@ -120,10 +120,22 @@ A code merge confers no permission for deployment, content publication, credenti
 
 ## Integration and compatibility
 
-Before first publishing a merge prerequisite in A or a hold in B, prove the affected plan is protected against incompatible writers. A local installation check cannot protect another clone. Exercise an older scheduler, claim taker and online PR sync in a second clone, including stale cached state. Check actual effects on refs, the plan and assignments. Use existing per-spec version checks where they cover the write. If protection is unavailable, withhold that operation before mutation and explain which participant needs updating. Recheck on ordinary retry. Keep other specs usable.
+**Older versions are refused, not supported.** Phase 1 added a layout per spec (`record/layout.ts`, `supportsSpecLayout`). A spec that gets a hold is raised to a new layout number in the same write, so an older plugin refuses that spec alone. Test that refusal once for claim, tick and PR sync. If the layout can't be raised, no release is opened. Sessions are restarted after the update.
 
-Use the [fixture and placement map](research/2026-12-20-craft-delivery.md). Under `skills/spec/tools/`, keep graph decisions in `ready/delivery.ts`, candidate evidence in `crew/phase-evidence.ts`, attribution in `plan/delivery-history.ts` and the shared hold predicate in `crew/delivery-hold.ts`. Keep Git, GitHub, time and host calls in existing adapters. Reuse `commands/crew/continue.ts` and `plan/revision/save.ts`. No parallel scheduler, background service, copied delivery branch or extra review panel.
+Use the [fixture and placement map](research/2026-12-20-craft-delivery.md). Under `skills/spec/tools/`, keep graph decisions in `ready/delivery.ts`, what a candidate contains in `crew/rules/release-contents.ts`, the hold in `crew/rules/delivery-hold.ts` and attribution in `plan/delivery-history.ts`. The two `rules/` files are plain functions: no Git, files, processes, clock, random ids or bound host. Callers gather the facts. Keep Git, GitHub, time and host calls in existing adapters. Reuse `commands/crew/continue.ts` and `plan/revision/save.ts`. No parallel scheduler, background service, copied delivery branch or extra review panel.
 
-Test both legacy files and joined records, ordinary Claude and Codex entry, current and historical PR readers, and existing pinned workers. An older writer must not clear an active hold, erase recorded membership or dispatch a phase whose prerequisite it cannot read. Exercise online board sync as a writer. Use existing writer compatibility controls and explicit readback, without silently raising the board layout or disabling local status. If compatibility cannot be established, preserve the run and withhold only the affected new operation. Verify that ordinary work can recover after an update. No bulk backfill.
+Test joined records, ordinary Claude and Codex entry, and current and historical PR readers. File specs keep their current PR behavior. Verify that ordinary work can recover after an update. No bulk backfill.
+
+## 5. Fit with fast-spec-operations
+
+That spec starts after B is released. [The decision](ledger/decision-fit-the-hub.md) lists the rules B follows for it.
+
+| B delivers | It can later |
+|---|---|
+| Request, hold, contents and proof on the board | Mirror them as confirmed documents, with nothing to import |
+| Rules as plain functions | Run them in its simulator |
+| Claim, then read the hold | Keep that order when claims move to the hub |
+| One function that observes a PR | Call it from the sync, for every waiting crew |
+| One rule before a push to the integration branch | Ask it before its automatic pushes |
 
 The [release checklist](pr-opening.md) defines acceptance. Use synthetic records and a disposable bare origin with simulated host and GitHub replies. A passing replay establishes local behavior only. After an authorized plugin release, its release owner records the installed version and verifies the normal workflow in a disposable project. Do not hold this implementation PR open for its own installed proof.
