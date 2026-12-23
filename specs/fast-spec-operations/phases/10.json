@@ -12,7 +12,7 @@
   "tasks": [
     {
       "id": "10.1",
-      "text": "Commits reach the remote feature branch without anyone pushing, and a PR in review isn't restarted by each one",
+      "text": "Commits reach the remote feature branch without anyone pushing, a PR in review isn't restarted by each one, and nothing is pushed to a branch a release holds",
       "done": false
     },
     {
