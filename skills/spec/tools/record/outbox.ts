@@ -14,7 +14,7 @@ import { isPlainObject, parseDoc } from "./document";
 import { replayProblem } from "./intent-actor";
 import type { RecordPort } from "./ref";
 import { firstPush, reconcileAttempt, trackPush, type Attempt } from "./replay";
-import { writeRecord, type RecordPlan, type StoreWrite, type WriteOptions } from "./write";
+import { writeRecord, type PreparedPlan, type RecordPlan, type StoreWrite, type WriteOptions } from "./write";
 
 export interface Intent {
   session: string | undefined;
@@ -35,7 +35,7 @@ export const UNREADABLE: RecordPlan = () => ({ refused: "this queued change can'
 
 // A runner may do its own network step before it plans (a queued tick pushes its commit first); when that
 // can't reach origin the entry stays queued.
-export type IntentRun = RecordPlan | { offline: string };
+export type IntentRun = PreparedPlan | { offline: string };
 export type IntentRunner<T = IntentRun> = (args: unknown, managed?: boolean, originalActor?: SessionActor) => T;
 export type IntentRunners = Readonly<Record<string, IntentRunner>>;
 
