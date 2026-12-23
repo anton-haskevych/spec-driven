@@ -29,6 +29,8 @@ Use the phase entries for full edit lists. These are the decision points shared 
 | `skills/spec/tools/pr/observe.ts` | Reads several PRs from GitHub and writes nothing | 3 |
 | `skills/spec/tools/pr/actions/next-pr.ts` | When a branch whose PR merged may carry a second one | 3 |
 | `skills/spec/tools/tests/release-credit.test.ts` | Fixture and replay: lanes A, B, A, C, A over three squash-merged releases, no Git | 3, 3a |
+| `skills/spec/tools/crew/join-release.ts` | Where the next branch starts, so old lanes merge cleanly after a squash | 3a |
+| `skills/spec/tools/crew/kept-work.ts` | Names lanes with their own work and late pushes to the old branch | 3a |
 
 ## Existing files touched
 

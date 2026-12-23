@@ -12,13 +12,13 @@
 **Files to touch** (relative to `skills/spec/tools/` unless otherwise specified)
 
 - `commands/crew/continue.ts`, `plan/ops/{spec-branch,continue-branch}.ts`, `crew/branch-history.ts`
-- `trees/{place,acquire,prune-rules}.ts`, `close/gather.ts`, `commands/crew/delivery.ts`
+- `crew/{join-release,kept-work,read-release-contents}.ts`, `commands/merge-back.ts`, `commands/crew/delivery.ts`, `pr/actions/open.ts`
 
 ## Implementation guidance
 
-Extend the existing transaction in `crew continue`. `continueOwned` is over 70 lines, so take the lane checks out of it first, as a plain function over what was read about each lane.
+Extend the existing transaction in `crew continue`. `continueOwned` is over 70 lines, so split it first. The lane checks became a report (`crew/kept-work.ts`), because continuing touches no lane.
 
-Verify the merge on the default branch and use exact merged-head evidence for a squash. A lane whose tip is inside the shipped head starts from the new base. A lane with work of its own is kept as it is and named, and its next worker brings the new branch in. Protect outstanding changes and claims. Exercise lost replies at each publication boundary and recover the same branch on retry. Respect an intentional pause and skip an empty continuation.
+Verify the merge on the default branch and use exact merged-head evidence for a squash. After one, the new branch starts at a join commit ([why](../ledger/decision-the-next-branch-knows-what-shipped.md)), so no lane is moved: every lane is kept as it is, the ones with work of their own are named, and the next worker brings the new branch in. Protect outstanding changes and claims. Exercise lost replies at each publication boundary and recover the same branch on retry. Respect an intentional pause and skip an empty continuation.
 
 ## Deliverables
 
