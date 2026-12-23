@@ -22,7 +22,7 @@ import { neighborsOf } from "../../ready/neighbors";
 import { ownSessionId } from "../../sessions/own";
 import { inspectionOf } from "./asking-crew";
 import { branchProblem, firstConflict } from "./before-start";
-import { crewWorkers } from "./crew-workers";
+import { seenNow } from "./crew-workers";
 import { selectionWorld } from "./tick-ports";
 import { selectWork } from "./tick-selection";
 
@@ -101,7 +101,7 @@ interface Preview {
 async function describe({ root, spec, crews, deps, facts, world, inputs }: Preview): Promise<string> {
   const { run } = facts;
   const workers = facts.crews.workers.filter(({ project }) => project === run.project);
-  const seen = await askHosts(root, crews, deps, workers.filter(({ state }) => state === "started"));
+  const seen = await seenNow(crews, root, deps, workers);
   const others = atWorkNow({ workers, seen, world, specs: [spec], root, runner: deps.runner });
   const room = Math.max(0, run.workers - workers.filter((worker) => worker.run === run.id && occupies(worker) && worker.kind === "execute").length);
   const ahead = facts.crews.queue.places.filter(({ demand }) => demand.crew !== run.id).length;
@@ -120,12 +120,6 @@ async function describe({ root, spec, crews, deps, facts, world, inputs }: Previ
     unread.length && `read before they start · ${unread.map(({ phase, changed }) => `${phase}: ${changed.join("; ")}`).join(" · ")}`,
     question && `${question.kind === "gate" ? "approval" : "decision"} ${question.about}`,
     !inputs.plans.isJoined(spec) && "conditional on board enrollment"].filter(Boolean).join(" · ");
-}
-
-async function askHosts(root: string, crews: ProjectCrews, deps: CrewDeps, workers: CrewFacts["crews"]["workers"]) {
-  const ports = crewWorkers(crews, root, deps);
-  await Promise.all(workers.map((worker) => ports.liveness(worker)));
-  return ports.seen;
 }
 
 function slotsLine({ run, crews }: CrewFacts): string {

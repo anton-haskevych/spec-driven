@@ -1,10 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { checkWorker } from "../commands/crew/check-worker";
 import { answerForCrew, askForCrew } from "../commands/crew/crew-questions";
 import { directWork } from "../commands/crew/direct-crew";
 import { previewCrew } from "../commands/crew/preview-crew";
 import { continueShipping, releaseFinished } from "../commands/crew/ship-crew";
 import { showCrew } from "../commands/crew/show-crew";
+import { startOrTakeOver } from "../commands/crew/start-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
 import { joinedPhaseMarks, joinedSpecState } from "../plan/state-source";
 import { boardInputs, NOW, specFixture } from "./board-factories";
@@ -48,6 +51,31 @@ test("an overseer sees its crew, and whoever may take it over also sees what it 
   sessions.push(liveSession({ sessionId: OWN, cwd: f.root, status: "idle" }));
   expect(await f.show(f.as(OTHER))).toEndWith(`Overseer: idle overseer ${OWN}. Next: crew start --spec alpha --replace ${OWN}, only when the user asks for it`);
   expect(await f.show(f.deps, ["--spec", "beta"])).toBe("Overseer: none. The crew on beta was never started. Next: crew start --spec beta");
+});
+
+test("after everything was closed at once one look shows who ended where, and each can be woken where it stopped", async () => {
+  const f = await started();
+  const sitter = join(f.root, "sitter");
+  mkdirSync(join(sitter, ".git"), { recursive: true });
+  f.deps.place = async () => ({ ok: true, value: { kind: "found", branch: "feat/alpha", path: sitter } });
+  expect(await f.launch("babysit", "alpha", "A")).toContain("Launched");
+  // The computer went down: no tick saw it, and the next overseer is another session.
+  f.processes.length = 0;
+  f.later();
+  f.processes.push({ sessionId: OTHER, state: "live" });
+  f.deps.env = { CLAUDE_CODE_SESSION_ID: OTHER };
+  f.deps.liveSessions = () => ({ ok: true, value: [liveSession({ sessionId: OTHER, cwd: f.root, status: "busy" })] });
+  const look = await f.show();
+  expect(look).toContain(`alpha execute 1 · dead0001 · not running (no job or process left) · ${f.lane}`);
+  expect(look).toContain(`alpha babysit A · dead0002 · not running (no job or process left) · ${sitter}`);
+  expect(look).toContain("crew message <id> --resume");
+  // Looking changes nothing.
+  expect(f.workers().map(({ state }) => state)).toEqual(["started", "started"]);
+  expect(await startOrTakeOver(f.root, ALPHA, f.crews, f.deps, async () => ({ ok: true, lines: [] }))).toContain("taken over from " + OWN);
+  f.jobs.get("dead0001")!.settled = true;
+  expect(await f.message("dead0001", "--resume")).toBe("dead0001 has the message and works again");
+  expect(await f.show()).toContain("alpha execute 1 · dead0001 · started");
+  expect(f.workers()[0]).toMatchObject({ state: "started", slot: 1, cwd: f.lane, target: "1" });
 });
 
 test("a check says what the next tick would say about a worker, and changes nothing", async () => {

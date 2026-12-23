@@ -9,7 +9,9 @@ import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crew
 import { occupies, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { freeSlots } from "../../crew/rules/slots";
 import { MACHINE_WORKERS } from "../../crew/machine";
-import { knownWorker } from "../../crew/worker-ports";
+import { knownWorker, type Seen } from "../../crew/worker-ports";
+import { describeLiveness } from "../../runtime/liveness";
+import { seenNow, type CrewWorkers } from "./crew-workers";
 import { SPEC_NAME } from "../../launch/title";
 import { ownSessionId } from "../../sessions/own";
 import { betweenWrites } from "../../workspaces/admission";
@@ -29,7 +31,7 @@ export async function showCrew(root: string, args: readonly string[], crews: Pro
   const start = `crew start${spec ? ` --spec ${spec}` : ""}`;
   if (!run || run.state === "finished") return `Overseer: none. ${spec ? `The crew on ${spec}` : "The crew of the whole board"} ${run ? "is finished" : "was never started"}. Next: ${start}`;
   const facts = factsOf(crews, run.id, rows);
-  const saved = crewLines(facts).join("\n"), now = standing(crews, facts, deps.now().getTime());
+  const saved = crewLines(facts, await seenNow(crews, root, deps, workersOfRun(rows, run))).join("\n"), now = standing(crews, facts, deps.now().getTime());
   const own = ownSessionId(deps.env);
   if (run.overseer !== undefined && run.overseer === own) return [saved, now, "Overseer: this session"].join("\n");
   const sessions = deps.liveSessions();
@@ -45,22 +47,24 @@ function directedBy({ overseer }: CrewRun, start: string, verdict: ReturnType<ty
 
 const LAST_LEFT = 10;
 
-// What its overseer would have to know, from the rows alone.
-function crewLines({ run, crews, questions }: CrewFacts): string[] {
+// What its overseer would have to know. A worker that ended while nobody looked still has its place in the rows.
+function crewLines({ run, crews, questions }: CrewFacts, seen: CrewWorkers["seen"]): string[] {
   const { spec, state, runner, workers, babysitters, startedAt } = run;
   const own = workersOfRun(crews, run);
+  const isGone = ({ id }: Worker) => seen.get(id)?.liveness.kind === "ended";
   return [
     `Crew on ${spec ?? "the whole board"} · ${state} · for ${runner} · started ${at(startedAt)} · ${workers} workers, ${babysitters} babysitters`,
-    ...own.filter(occupies).map(workerLine),
-    ...own.filter((worker) => !occupies(worker)).slice(-LAST_LEFT).map(workerLine),
+    ...own.filter(occupies).map((worker) => workerLine(worker, seen.get(worker.id))),
+    ...own.some((worker) => occupies(worker) && isGone(worker)) ? ["Those not running have ended. The next crew tick closes them and starts their phases again. To go on in the same session: crew message <id> --resume"] : [],
+    ...own.filter((worker) => !occupies(worker)).slice(-LAST_LEFT).map((worker) => workerLine(worker)),
     ...questions.map(({ number, spec: on, phase, text, answer }) => `Question ${number}${on ? ` · ${[on, phase].filter(Boolean).join(" ")}` : ""} · ${text} · ${answer === undefined ? "open" : `answered: ${answer}`}`),
   ];
 }
 
-function workerLine(worker: Worker): string {
+function workerLine(worker: Worker, now?: Seen): string {
   const { title, state, cwd, leftAt, leftWhy, claimedAt, astray } = worker;
   const left = leftAt !== undefined && !occupies(worker) ? `${state} ${at(leftAt)}${leftWhy ? ` (${leftWhy})` : ""}` : state;
-  return [title, knownWorker(worker).id, left, claimedAt !== undefined && occupies(worker) && "has its claim", astray && "runs again, its place was taken", cwd].filter(Boolean).join(" · ");
+  return [title, knownWorker(worker).id, now?.liveness.kind === "ended" ? describeLiveness(now.liveness) : left, claimedAt !== undefined && occupies(worker) && "has its claim", astray && "runs again, its place was taken", cwd].filter(Boolean).join(" · ");
 }
 
 function standing({ hub }: ProjectCrews, { run, crews }: CrewFacts, now: number): string {

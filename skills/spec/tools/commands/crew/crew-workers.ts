@@ -33,6 +33,13 @@ export function crewWorkers(crews: ProjectCrews, root: string, deps: CrewDeps, l
   return Object.assign(asked, starts);
 }
 
+// What the hosts say about these workers, for whoever only looks.
+export async function seenNow(crews: ProjectCrews, root: string, deps: CrewDeps, workers: readonly Worker[]): Promise<CrewWorkers["seen"]> {
+  const ports = crewWorkers(crews, root, deps);
+  await Promise.all(workers.filter(({ state }) => state === "started").map((worker) => ports.liveness(worker)));
+  return ports.seen;
+}
+
 export const workerWorld = (crews: ProjectCrews, deps: CrewDeps): WorkerWorld => ({ deps, store: crews.store, folderOf: folderFinder(crews),
   doneTasks: ({ kind, spec, target }, folder) => doneTaskIds(readLocalPlans(folder, deps, deps.now()), folder, { kind, spec, target }) });
 
