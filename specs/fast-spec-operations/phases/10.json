@@ -25,11 +25,6 @@
       "done": false
     },
     {
-      "id": "10.4",
-      "text": "Picking up brings an existing folder up to date when it is clean, and says so when it can't",
-      "done": false
-    },
-    {
       "id": "10.5",
       "text": "The pack shows the saved edits and when they were saved",
       "done": false

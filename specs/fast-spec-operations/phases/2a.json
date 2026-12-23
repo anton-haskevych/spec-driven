@@ -18,6 +18,11 @@
       "id": "2a.2",
       "text": "The pack shows who stopped, when, how far, the note and open questions",
       "done": false
+    },
+    {
+      "id": "10.4",
+      "text": "Picking up brings an existing folder up to date when it is clean, and says so when it can't",
+      "done": false
     }
   ]
 }
