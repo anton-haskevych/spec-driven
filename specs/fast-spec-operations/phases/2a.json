@@ -1,0 +1,23 @@
+{
+  "id": "2a",
+  "title": "Picking up starts from the latest work",
+  "outcome": "",
+  "file": "phases/phase-2a-picking-up-starts-from-the-latest-work.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2a.1",
+      "text": "The pack reads the spec documents of the branch being continued, and shows the other person's claim",
+      "done": false
+    },
+    {
+      "id": "2a.2",
+      "text": "The pack shows who stopped, when, how far, the note and open questions",
+      "done": false
+    }
+  ]
+}

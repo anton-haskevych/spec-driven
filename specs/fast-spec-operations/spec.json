@@ -1,9 +1,10 @@
 {
   "name": "fast-spec-operations",
-  "planVersion": 2,
+  "planVersion": 3,
   "phases": [
     "1",
     "2",
+    "2a",
     "3",
     "4",
     "5",
