@@ -14,7 +14,7 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "Save on the phase what each push onto the integration branch brought in. Write it from merge-back, keyed by the old and new tip, for crew workers and for sessions a person started, including handoffs before the first tick and the second push after the docs. Closing a worker stays unchanged. A gap blocks the release, never the crew, and running merge-back again fills it.",
+      "text": "Save who brought which range onto the integration branch, as one chain that lives with the branch: from merge-back for a lane's work, handoffs before the first tick and the second push after the docs included, and from push for the PR sitter's fixes. Send it through the existing queue, so a lost reply repairs itself. Closing a worker stays unchanged. A gap blocks the release, never the crew.",
       "done": false
     },
     {
