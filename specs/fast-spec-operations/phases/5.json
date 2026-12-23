@@ -61,7 +61,21 @@
     {
       "id": "5.9",
       "text": "Every hub write and every changing command checks `min_writer`, and nothing reads `writer-floor.json` any more",
-      "done": false
+      "done": true,
+      "evidence": "0ad801763414356b67fe2d9086967081a6ca892a on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T10:26:30.376Z",
+      "doneBy": "8345b686-3a8f-44c3-95df-f8bb8e9cce40",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "8345b686-3a8f-44c3-95df-f8bb8e9cce40"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "5.10",
