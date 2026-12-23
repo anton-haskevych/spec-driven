@@ -1,10 +1,13 @@
+import { isDeepStrictEqual } from "node:util";
 import { isPlainObject } from "../record/document";
-import { RECORD_LAYOUT } from "../record/layout";
+import { supportsSpecLayout } from "../record/layout";
 import { withoutUndefined } from "../core/read-fields";
 import type { MergeMethod } from "../playbook/settings";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
+import { withDelivery } from "./delivery-history";
+import type { Delivery } from "./docs/delivery-doc";
 import { DEFAULT_PR_GROUP, readPrDoc, type PrDoc, type PrState } from "./docs/pr-doc";
 import { isLaneGroup } from "./docs/spec-branch-rules";
 import { readSpecDoc, type SpecBranch, type SpecDoc } from "./docs/spec-doc";
@@ -28,6 +31,8 @@ export interface PrObserved {
 export interface PrSighting {
   spec: string;
   seen: PrObserved;
+  // What the PR carries, from the session that submitted it.
+  delivery?: Delivery;
 }
 
 const SYNCED = ["number", "state", "headRefOid", "mergedAt", "mergedSha", "method"] as const;
@@ -91,10 +96,10 @@ export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAnces
     before ??= view;
     const ops: RecordOp[] = [];
     let ended = false;
-    for (const { spec, seen } of sightings) {
+    for (const { spec, seen, delivery } of sightings) {
       const specDoc = readSpecDoc(view.doc(specDocPath(spec))).doc;
       if (!specDoc || specDoc.name !== spec) return { refused: `${spec} is not on the board` };
-      if (specDoc.layout > RECORD_LAYOUT) return { refused: `unsupported layout for ${spec}` };
+      if (!supportsSpecLayout(specDoc.layout)) return { refused: `unsupported layout for ${spec}` };
       const docs = readSpecPrDocs(view, spec);
       const fresh = docs.filter((doc) => !staleForDoc(specDoc, doc, seen, isAncestor));
       const doc = matchPrDoc(fresh, seen);
@@ -102,7 +107,9 @@ export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAnces
       if (!doc) return { refused: `PR #${seen.number} (${seen.branch}) matches no PR group of ${spec}` };
       const path = prDocPath(spec, doc.group);
       if (view.version(path) !== before.version(path)) return { refused: `${path} changed since observation` };
-      const after = prDocAfter(doc, seen);
+      const synced = prDocAfter(doc, seen);
+      const submitted = withDelivery(synced ?? doc, delivery);
+      const after = isDeepStrictEqual(submitted, doc) ? undefined : submitted;
       if (after) ops.push({ op: "replace", path: prDocPath(spec, doc.group), doc: after });
       const modeEnd = modeEndOps(specDoc, docs, after ?? doc);
       if (modeEnd.length && !samePrSet(before, view, spec)) return { refused: `${spec} changed since observation` };
@@ -122,7 +129,8 @@ function withPrExtensions(view: RecordView, op: RecordOp): RecordOp {
   if (op.op !== "replace" || !isPlainObject(op.doc)) return op;
   const raw = view.doc(op.path);
   if (!isPlainObject(raw)) return op;
-  const extra = Object.entries(raw).filter(([key]) => !SYNCED.some((field) => field === key));
+  // A delivery describes one PR number, so it never follows the document to another.
+  const extra = Object.entries(raw).filter(([key]) => key !== "delivery" && !SYNCED.some((field) => field === key));
   return { ...op, doc: { ...Object.fromEntries(extra), ...op.doc } };
 }
 

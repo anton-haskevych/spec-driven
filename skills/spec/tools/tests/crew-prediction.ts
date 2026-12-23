@@ -33,6 +33,8 @@ export async function checkPrediction(cwd: string, home: string, git: (...args: 
   const answer = await command("ready", "alpha", "--order");
   expect(snapshot()).toEqual(before);
   expect(answer).toContain("Crew picks " + (parallel ? "1, 2" : "1") + " ·");
+  if (parallel) expect(answer).toContain("read before they start · 3: 3.2 Verify on production");
+  else expect(answer).not.toContain("read before");
 }
 
 export async function parallelTick(cwd: string, home: string, socket: ReturnType<typeof import("./crew-joined-socket").joinedSocket>,

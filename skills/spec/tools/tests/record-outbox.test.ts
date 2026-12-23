@@ -54,6 +54,15 @@ describe("the outbox of intents", () => {
     expect(listOutbox(dir)[0]?.refused).toBeUndefined();
   });
 
+  test("a change an older session could not read the spec for is sent by the next flush", async () => {
+    queueIntent(dir, { session: "s1", command: "add", args: "a" }, NOW);
+    const older: IntentRunners = { ...runners, add: () => () => ({ refused: "alpha is not on the board" }) };
+    expect((await flushOutbox(record, dir, older, options))).toMatchObject({ refused: [{ n: 1 }], pending: 1 });
+    expect((await flushOutbox(record, dir, older, options))).toMatchObject({ refused: [], pending: 1 });
+    expect(await flushOutbox(record, dir, runners, options)).toMatchObject({ sent: 1, pending: 0 });
+    expect(listAtTip(record)).toEqual({ items: ["a"] });
+  });
+
   test("entries take the next free number, never another's", () => {
     expect(queueIntent(dir, { session: "s1", command: "add", args: "a" }, NOW)).toBe(1);
     expect(queueIntent(dir, { session: "s2", command: "add", args: "b" }, NOW)).toBe(2);

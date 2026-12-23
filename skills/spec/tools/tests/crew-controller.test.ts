@@ -5,7 +5,7 @@ import { pauseIdentity, pauseFile, storedGrant, issueGrant, activeGrant, witness
 import { setPaused } from "../commands/crew/pause";
 import { expect, test } from "bun:test";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { directCrew } from "../commands/crew/controller";
+import { directCrew } from "../commands/crew/direct";
 import { crewStart } from "../commands/crew/overseer";
 import { ordinaryRequest } from "../runtime/codex/invocation";
 import { crewRequest } from "../runtime/codex/ordinary-crew";

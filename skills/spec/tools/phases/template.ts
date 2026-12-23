@@ -1,5 +1,6 @@
 export interface PhaseFileEdges {
   needs?: readonly string[];
+  needsMerged?: readonly string[];
   needsDeployed?: readonly string[];
   sameFilesAs?: readonly string[];
   pr?: string;
@@ -60,6 +61,7 @@ export function phaseFileText({ id, title, edges, items, onBoard }: PhaseFileInp
 
 function frontmatter(edges: PhaseFileEdges): string {
   const lines = [`needs: ${idList(edges.needs ?? [])}`];
+  if (edges.needsMerged?.length) lines.push(`needs-merged: ${idList(edges.needsMerged)}`);
   if (edges.needsDeployed?.length) lines.push(`needs-deployed: ${idList(edges.needsDeployed)}`);
   if (edges.sameFilesAs?.length) lines.push(`same-files-as: ${idList(edges.sameFilesAs)}`);
   if (edges.pr) lines.push(`pr: ${edges.pr}`);

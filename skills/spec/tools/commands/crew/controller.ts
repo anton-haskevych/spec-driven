@@ -5,7 +5,6 @@ import { createExclusive, readIfPresent, removeIfUnchanged } from "../../claims/
 import { isAlive } from "../../core/pid-file";
 import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
 import { controllerToken, parseRunFile } from "../../crew/run-state";
-import { withControllerWrite } from "../../record/controller-write";
 import { SPEC_NAME } from "../../launch/title";
 import { ownSessionId } from "../../sessions/own";
 
@@ -39,28 +38,6 @@ export function controllerProblem(text: string, deps: CrewDeps, token?: string) 
   if (!own || own !== run.overseer) return "Overseer: " + (run.overseer ?? "unknown") + " · " + changed;
   if (run.controllerMachine && run.controllerMachine !== deps.machine?.host) return "Crew belongs to another machine";
   if ((token !== undefined || run.transferred) && token !== controllerToken(text)) return changed;
-}
-
-// These are the only ordinary board operations the overseer performs for
-// another phase. Independent commands and worker pickups keep their own actor.
-export function directCrew(root: string, args: readonly string[], deps: CrewDeps,
-  execute: (command: string[]) => Promise<string>) {
-  const named = args[0] === "--spec";
-  const spec = named ? args[1] : undefined;
-  const [token, ...command] = args.slice(named ? 2 : 0);
-  const [verb, action, name] = command;
-  const target = verb === "ship" || verb === "spec-status" ? action : name;
-  const allowed = verb === "ship" || verb === "spec-status" || (verb === "question" && action === "answer")
-    || (verb === "phase" && ["set", "add", "split", "move", "task", "park", "unpark", "note"].includes(action ?? ""));
-  if (!token || !allowed || !target || !SPEC_NAME.test(target) || (named && spec !== target)) return "crew direct: invalid target";
-  const store = runFileStore(root, deps.runner, spec);
-  if (!store.ok) return store.reason;
-  const text = store.value.read();
-  if (!text) return changed;
-  const problem = controllerProblem(text, deps, token);
-  if (problem) return problem;
-  return withControl(store.value, text, changed, () => inRunScope(root, deps, text, target,
-    "crew direct: target belongs to another run", () => withControllerWrite(token, () => execute(command))));
 }
 
 // Named setup and board admission contend only for this target. The board

@@ -1,7 +1,8 @@
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
 import type { SpecLayout } from "../pr/groups";
-import type { BuildOrder, ShipAloneSuggestion } from "./build-order";
+import type { BuildOrder } from "./build-order";
+import type { ShipAloneSuggestion } from "./independent-groups";
 import { isWip, type ReadySet } from "./ready-set";
 
 export function renderReadySet(set: ReadySet): string {
@@ -53,7 +54,7 @@ function laneLines(layout: SpecLayout, suggestions: readonly ShipAloneSuggestion
     .map(({ group, lane, ids }) => `${group} ${ids.join(",")}${lane.shipsAlone ? " (ships alone)" : ""}`);
   const fresh = suggestions.filter((suggestion) => !layout.groups.get(suggestion.group)?.shipsAlone);
   const reason = ({ group, targets }: ShipAloneSuggestion) =>
-    `${group} (${targets.join(", ")} ${targets.length === 1 ? "is a needs-deployed target" : "are needs-deployed targets"})`;
+    `${group} (${targets.join(", ")} ${targets.length === 1 ? "is a release target" : "are release targets"})`;
   return [
     `Lanes: ${open.length > 0 ? open.join(" · ") : "none open"}`,
     fresh.length > 0 ? `Ships alone? ${fresh.map(reason).join(" · ")}` : undefined,

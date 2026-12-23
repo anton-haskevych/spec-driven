@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { hasEvidence, tickedItemText } from "../core/checkbox";
 import { parseFrontmatter } from "../core/frontmatter";
 import type { PhaseState, SpecState } from "../core/spec-state";
+import { waitsForRelease } from "../plan/docs/release-checks";
 import { error, warning, type Issue } from "./issue";
 
 const SELF_CHECK = /\b(verif\w*|qa|manual test\w*|smoke test\w*|open (a )?pr|pull request)\b/i;
@@ -21,8 +22,8 @@ function checkPhase(file: string, phase: PhaseState): Issue[] {
   if (phase.code) return [];
 
   const issues: Issue[] = [];
-  if (SELF_CHECK.test(phase.name)) {
-    issues.push(warning(file, `task phase "${phase.name}" looks like checking our own work; that belongs in pr-opening.md, not a phase`));
+  if (SELF_CHECK.test(phase.name) && !waitsForRelease(phase.edges)) {
+    issues.push(warning(file, `task phase "${phase.name}" looks like checking our own work; that belongs in pr-opening.md, not a phase. A check that only the release makes possible waits for it: needs-merged or needs-deployed`));
   }
   if (phase.edges.pr) {
     issues.push(warning(file, `task phase has pr: ${phase.edges.pr}, but task phases open no PR; drop the field`));

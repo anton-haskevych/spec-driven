@@ -3,13 +3,11 @@ import type { Git } from "../core/git";
 import { pushCommit } from "../publish/push-commit";
 import { UNREADABLE, type IntentRun, type IntentRunners } from "../record/outbox";
 import type { IntentPlanners } from "../record/overlay";
-import { readTickIntent, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
+import { pushedCommit, readTickIntent, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
 import type { RecordPlan } from "../record/write";
 import { PLAN_INTENTS, planIntentRunner, type PlanCommand } from "./plan-intents";
 import { FIELD_COMMAND, fieldPlan, readFieldIntent } from "./ops/field";
 import { CARD_COMMAND, cardIntentPlan, MANAGED_SOURCE, managedSourcePlan, readCardIntent, readManagedSource } from "../cards/intents";
-
-const PUSHED_COMMIT = /^([0-9a-f]{40}) on origin\/(\S+)/;
 
 // Plan changes, phase state, spec fields and card edits need no network step of their own: overlay and flush run the same plan.
 const PLAN_RUNNERS = {
@@ -33,12 +31,12 @@ export const INTENT_PLANNERS: IntentPlanners = {
   },
   tick: (args) => {
     const intent = readTickIntent(args);
-    return intent && isDeepStrictEqual(intent, args) && (!intent.unpushed || PUSHED_COMMIT.test(intent.evidence)) ? tickPlan(intent) : UNREADABLE;
+    return intent && isDeepStrictEqual(intent, args) && (!intent.unpushed || pushedCommit(intent.evidence)) ? tickPlan(intent) : UNREADABLE;
   },
 };
 
 // What a flush sends: a tick made offline pushes its commit first, so the record never names a commit
-// origin doesn't have.
+// origin doesn't have. One the plan would refuse pushes nothing.
 export function intentRunners(git: Git): IntentRunners {
   return {
     ...PLAN_RUNNERS,
@@ -66,11 +64,15 @@ function replayTick(intent: TickIntent): RecordPlan {
 }
 
 function sendQueuedTick(git: Git, intent: TickIntent, plan: (tick: TickIntent) => RecordPlan): IntentRun {
-  const commit = PUSHED_COMMIT.exec(intent.evidence);
-  if (!commit?.[1] || !commit[2]) return UNREADABLE;
-  const pushed = pushCommit(git, commit[1], commit[2]);
-  if (pushed.kind === "offline") return { offline: pushed.reason };
-  if (pushed.kind === "gone") return () => ({ refused: pushed.reason });
+  const commit = pushedCommit(intent.evidence);
+  if (!commit) return UNREADABLE;
   const { unpushed: _sent, ...sent } = intent;
-  return plan(sent);
+  let pushed: ReturnType<typeof pushCommit> | undefined;
+  return (view) => {
+    const planned = plan(sent)(view);
+    if ("refused" in planned) return planned;
+    pushed ??= pushCommit(git, commit.sha, commit.branch);
+    if (pushed.kind === "offline") return { kind: "offline", reason: pushed.reason };
+    return pushed.kind === "gone" ? { refused: pushed.reason } : planned;
+  };
 }

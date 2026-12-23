@@ -9,7 +9,7 @@ import { babysitLogger, type BabysitLogger } from "../babysit/log";
 import type { PollClock } from "../babysit/poll";
 import type { PrView } from "../checks/types";
 import { ghClient, prLookup } from "../gh";
-import { groupBranch, pickGroup, specLayout, type PrGroup } from "../groups";
+import { groupBranch, phasesOnBranch, pickGroup, specLayout, type PrGroup } from "../groups";
 import { laneHeadRefusal } from "./lane-head";
 import { ghWrites } from "./gh-writes";
 import { prBody, prTitle } from "./pr-text";
@@ -18,6 +18,8 @@ import { readPlansAt } from "../../plan/read-plans";
 import type { Env } from "../../core/env";
 import { prObservedOf } from "../../plan/pr-observed";
 import type { PrObserved } from "../../plan/pr-sync";
+import { deliveryOf } from "../../plan/delivery-history";
+import { gitMergeEvidence } from "../../plan/merge-proof";
 import { recordPr, type PrSyncDeps } from "../../plan/pr-sync-send";
 
 export interface OpenRequest {
@@ -57,7 +59,14 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
   const prior = plans.prs(spec.name)?.find(p => p.branch === branch && p.number);
   if (prior && (existing.kind !== "found" || prior.number !== existing.view.number))
     return "pr open: reconcile recorded PR #" + prior.number + " before opening";
-  const recorded = async (line: string, seen: PrObserved) => (joined ? [...(await recordPr(projectDir, joined, seen, "pr open", recordDeps(deps))), line].join("\n") : line);
+  const ships = new Set(phasesOnBranch(layout, branch).map((phase) => phase.id));
+  // The phases finished when this PR was submitted, kept with it: work ticked later was not in it.
+  const recorded = async (line: string, seen: PrObserved) => {
+    if (!joined) return line;
+    const base = defaultBranch(projectDir, deps.runner);
+    const delivery = base && seen.headRefOid ? deliveryOf(joined.phases.filter((phase) => ships.has(phase.id)), { number: seen.number, base, head: seen.headRefOid }, gitMergeEvidence(git, base)) : undefined;
+    return [...(await recordPr(projectDir, joined, seen, "pr open", recordDeps(deps), delivery)), line].join("\n");
+  };
   if (existing.kind === "found" && existing.view.state === "OPEN") return reportOrMarkReady(existing.view, request.draft, projectDir, deps, log, recorded);
 
   const opened = createPr(projectDir, git, branch, { path: relative(projectDir, spec.dir), name: spec.name, group: group.value }, request.draft, deps.runner);

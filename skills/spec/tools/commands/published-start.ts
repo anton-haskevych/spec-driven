@@ -69,7 +69,7 @@ export function publishedStart(git: Git, cwd: string, target: PickupTarget, own:
     || !previous?.done || !previous.entry || !prior?.done || prior.entry !== previous.entry || prior.id !== previous.id
     || !next?.entry || next.id !== phase || next.done || base.phases[1]?.pointer !== next.pointer || base.phases[1]?.id !== phase
     || !isDeepStrictEqual(next.edges.needs, [previous.id])
-    || next.edges.pr !== previous.edges.pr || next.edges.needsDeployed.length || next.edges.sameFilesAs.length) return;
+    || next.edges.pr !== previous.edges.pr || next.edges.needsMerged.length || next.edges.needsDeployed.length || next.edges.sameFilesAs.length) return;
   const dir = relative(cwd, state.spec.dir) + "/";
   if (!isSpecDocPath(dir) || state.spec.name !== spec || base.spec.name !== spec) return;
   const first = dir + previous.pointer;

@@ -1,4 +1,5 @@
 import { compareSchedule } from "../core/schedule";
+import { prerequisiteRefs } from "../core/phase-edges";
 import type { SpecState } from "../core/spec-state";
 import { isFinished, type SpecNode } from "../graph/nodes";
 import { inFlightOverlaps } from "../graph/overlap";
@@ -28,7 +29,7 @@ export function unblockCounts(states: ReadonlyMap<string, SpecState>, nodes: Rea
     if (node && isFinished(node)) continue;
     state.phases.forEach((phase, index) => {
       if (phase.done) return;
-      const refs = [...phaseNeeds(state, phase, index), ...phase.edges.needsDeployed];
+      const refs = prerequisiteRefs(phase.edges, phaseNeeds(state, phase, index));
       const keys = new Set(resolvedPhaseKeys(refs, state, nodes).map((target) => target.key));
       for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
     });

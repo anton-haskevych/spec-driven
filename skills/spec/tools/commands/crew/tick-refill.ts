@@ -10,6 +10,7 @@ import type { UnlandedPhase } from "../../crew/landed-work";
 import type { CodexReading } from "../../crew/worker-facts";
 import { activeGrant } from "../../crew/run-authority";
 import { phaseDocDone } from "../../plan/state-source";
+import { recordInspection } from "../../crew/plan-inspection";
 import { selectWork } from "./tick-selection";
 import { recoverLaunches } from "../../crew/launch-recovery";
 import { sampleDecision, withPendingEdits } from "../../crew/wait-project";
@@ -28,6 +29,7 @@ import type { TickWorld, TickPorts, Report } from "./tick";
 
 interface Refill {
   token?: string;
+  inspected?: string;
   store: RunFileStore;
   edits: Map<string, string>;
   pending: NonNullable<ReturnType<typeof pendingLaunches>>;
@@ -48,7 +50,7 @@ interface Refill {
   scope: CrewScope;
 }
 
-export async function refill({ token, store, edits, pending, codex, remaining, unlanded, agents, ports, report, world, run, next, projectDir, deps, complete, closed, paused, scope }: Refill) {
+export async function refill({ token, inspected, store, edits, pending, codex, remaining, unlanded, agents, ports, report, world, run, next, projectDir, deps, complete, closed, paused, scope }: Refill) {
   // Pausing (or a run that stood down or finished) closes sessions out but never starts new ones; neither
   // does a run that doesn't say whose it is, since every pick and launch is offered to the runner.
   const { released, confirmed, receipt } = await recoverLaunches(projectDir, deps, next, world.claims, codex);
@@ -61,6 +63,13 @@ export async function refill({ token, store, edits, pending, codex, remaining, u
   if (!work) return unavailable("crew tick: cannot verify outstanding assignments");
   const holds = work.holds.filter(({ target, source }) => target.kind === "execute" && source !== "claim");
   const slots = Math.max(0, run.caps.workers - holds.filter(hold => hold.run === basename(store.path)).length);
+  // Only the overseer's own tick says the plan was read. A background pass holds what changed.
+  if (!deps.pass && "spec" in scope && run.state !== "finished") {
+    const inspection = recordInspection(next, world, scope.spec, holds, inspected);
+    if (inspection.problem) report.forYou.push(inspection.problem);
+    if (inspection.text !== next && !changeIfUnchanged(store.path, next, inspection.text)) return unavailable("Crew run changed. Observe again.");
+    next = inspection.text;
+  }
   const current = parseRunFile(next);
   const recovered = [...pending.recovered, ...current.launched.filter(entry => confirmed.has(entry.title))];
   const record = run.runner && current.state !== "finished" && deps.pass?.grant.version !== 1
@@ -93,7 +102,7 @@ export async function refill({ token, store, edits, pending, codex, remaining, u
     }
     const { starts, capacity, uncertain } = await fillSlots(result, ports, report, slots, world, next);
     const launched = starts.length;
-    report.forYou.push(...result.reasons);
+    report.forYou.push(...result.notices, ...result.reasons);
     if (edits.size > observed && !await saveLateEdits(store, next, edits)) report.forYou.push("Crew run changed. Observe again.");
     else if (edits.size) report.done.push("Waiting for a board edit · crew wait with the current controller");
     return { kind: "scheduled", report, started: starts, reconciled: closed, questions, pending: questions,

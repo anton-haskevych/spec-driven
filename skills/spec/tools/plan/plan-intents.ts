@@ -125,7 +125,7 @@ function positionLists(value: unknown): Read<number[][]> {
 
 function edgesOf(value: unknown): Read<AddIntent["edges"]> {
   if (!isPlainObject(value)) return MISSING;
-  const lists = ["needs", "needsDeployed", "sameFilesAs"].map((key) => [key, optional(value[key], texts)] as const);
+  const lists = ["needs", "needsMerged", "needsDeployed", "sameFilesAs"].map((key) => [key, optional(value[key], texts)] as const);
   const pr = optional(value.pr, text);
   const code = value.code === undefined || typeof value.code === "boolean" ? value.code : MISSING;
   if (pr === MISSING || code === MISSING || lists.some(([, list]) => list === MISSING)) return MISSING;
@@ -135,13 +135,14 @@ function edgesOf(value: unknown): Read<AddIntent["edges"]> {
 function fieldsOf(value: unknown): Read<PhaseFields> {
   if (!isPlainObject(value)) return MISSING;
   const needs = optional(value.needs, texts);
+  const needsMerged = optional(value.needsMerged, texts);
   const needsDeployed = optional(value.needsDeployed, texts);
   const sameFilesAs = optional(value.sameFilesAs, texts);
   const pr = value.pr === null ? null : optional(value.pr, text);
   const gate = value.gate === null || value.gate === undefined || isGateKind(value.gate) ? value.gate : MISSING;
   const title = optional(value.title, text);
   const outcome = value.outcome === undefined || typeof value.outcome === "string" ? value.outcome : MISSING;
-  const fields = { needs, needsDeployed, sameFilesAs, pr, gate, title, outcome };
+  const fields = { needs, needsMerged, needsDeployed, sameFilesAs, pr, gate, title, outcome };
   if (Object.values(fields).some((field) => field === MISSING)) return MISSING;
   return Object.fromEntries(Object.entries(fields).filter(([, field]) => field !== undefined));
 }

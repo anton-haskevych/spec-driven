@@ -1,4 +1,5 @@
 import { phaseInFlightFile, notesForPhase } from "../core/in-flight";
+import { prerequisiteRefs } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { phaseNeeds } from "../ready/ready-set";
 import { phasesInRef } from "../graph/relations";
@@ -10,7 +11,7 @@ export function workerNotes(state: SpecState, phase: PhaseState) {
   const selected = new Set(notesForPhase(notes, phase.id, phase.edges.pr));
   const ids = state.phases.map(p => p.id);
   const index = ids.indexOf(phase.id);
-  const dependencies = [...phaseNeeds(state, phase, index), ...phase.edges.needsDeployed, ...phase.edges.sameFilesAs];
+  const dependencies = [...prerequisiteRefs(phase.edges, phaseNeeds(state, phase, index)), ...phase.edges.sameFilesAs];
   const files = new Set(dependencies.flatMap(ref => phasesInRef(ref.replace(/^phase\s+/i, ""), ids)).map(phaseInFlightFile));
   for (const note of notes) if (files.has(note.file)) selected.add(note);
   return { selected: [...selected], other: notes.filter(note => !selected.has(note)) };

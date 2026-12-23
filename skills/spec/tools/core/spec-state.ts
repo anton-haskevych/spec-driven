@@ -18,6 +18,9 @@ export interface PhaseState {
   name: string;
   done: boolean;
   deployed: boolean;
+  // Every current task is in a delivery verified on the default branch. Only the record can say so.
+  merged?: boolean;
+  openAfterDeploy?: boolean;
   deployedOn?: string;
   pointer: string;
   edges: PhaseEdges;

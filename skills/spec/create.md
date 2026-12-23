@@ -104,11 +104,12 @@ Draft the implementation phases, **then stop and agree on them with the user bef
 
 - A **code phase** (the default) is a unit of *code that ships* — a change set that leaves the codebase functional and tested at its end.
 - A **task phase** (`code: false`) is work outside the repo that produces something real: a published page or post, a recorded video, sent emails, a signed agreement. Use it when the spec's value depends on that work (record the interview → build the page → publish and distribute). Its sub-checkboxes are concrete actions with a visible result, not TDD commits. If a task needs code, that part is its own code phase, linked by `needs`.
-- **Never create a "Verification" phase, a "Manual QA" phase, or an "Open PR" phase.** Verification, QA, and PR-opening are not phases — they live in `pr-opening.md` (scaffolded below; semantics in `SKILL.md`). If you're about to write "Phase N — Verification," stop: that content is `pr-opening.md`'s pre-PR checks.
+- **Never create a "Verification" phase, a "Manual QA" phase, or an "Open PR" phase.** Checks the branch can run stay with the phase that builds the thing or in `pr-opening.md` (scaffolded below; semantics in `SKILL.md`). If you're about to write "Phase N — Verification," stop: that content is `pr-opening.md`'s pre-PR checks.
+- **For every check, ask what has to exist before it can pass.** Local Playwright or a sandbox that runs the branch: keep it in the phase. This change merged, published or deployed: it becomes a follow-up task phase that waits for the release, never a deliverable of the phase that ships it (SKILL.md → *Per-phase entry rules*).
 
 For each planned phase, prepare:
 - **Phase goal** — what ships at the end of this phase
-- **Edges** — `needs`, `needs-deployed`, `same-files-as`, and a `pr` group, in the phase file's frontmatter (SKILL.md → *Phase edges*), or in the draft when the board is on (§6 → *With the board on*). Parallelism is computed from these; don't list it by hand.
+- **Edges** — `needs`, `needs-merged`, `needs-deployed`, `same-files-as`, and a `pr` group, in the phase file's frontmatter (SKILL.md → *Phase edges*), or in the draft when the board is on (§6 → *With the board on*). Parallelism is computed from these; don't list it by hand.
 - **Gate** — `gate: design` when the user must agree a design before it's built, `gate: outward` when the phase publishes, sends or deploys on their word (SKILL.md → *Phase edges*). Add a `- [ ] Gate: <what is approved, by whom>` deliverable at the point the approval is needed. Most phases have no gate.
 - **Shape** — read [archetypes.md](archetypes.md), plus `docs/specs/_playbook/archetypes.md` if the project has one. When a phase follows a known shape (harness-first, guardrail-alone, expand-bake-contract, …), set `shape: <name>` in its frontmatter and apply that shape's edges and traps.
 - **Files to touch** — paths that will be edited or created
@@ -293,6 +294,7 @@ One file per phase that chose flat-file shape in *Plan — the phasing gate*. Th
 ```markdown
 ---
 needs: [<phase ids, spec#phase, or a whole spec (also one still in prep) that must land first; [] if none>]
+needs-merged: [<phases whose merge must be proven first; omit if none>]
 needs-deployed: [<phases that must be deployed first; omit if none>]
 same-files-as: [<phases editing the same files; omit if none>]
 pr: <PR group label; omit for a task phase>
@@ -338,13 +340,13 @@ Use the crew prediction returned with the draft result. Explain the first useful
 
 When `spec.ts settings` says `board record on`, the plan is written in one batch with `plan apply` (SKILL.md → *Plan changes*):
 
-1. **Phase files hold the prose.** Write each from the template above, but leave `needs`, `needs-deployed`, `same-files-as` and `pr` out of the frontmatter (`gate`, `code`, `due`, `shape` and `playbook` stay), and put this sentence where the Deliverables list was: ``The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.``
+1. **Phase files hold the prose.** Write each from the template above, but leave `needs`, `needs-merged`, `needs-deployed`, `same-files-as` and `pr` out of the frontmatter (`gate`, `code`, `due`, `shape` and `playbook` stay), and put this sentence where the Deliverables list was: ``The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.``
 2. **Don't write `progress.md`.** `plan apply` writes its stub.
 3. **Write the draft** to your scratchpad as JSON, one entry per phase, in order:
    ```json
    { "phases": [
      { "id": "1", "title": "<Name>", "outcome": "<the Outcome line>", "file": "phases/phase-1-<slug>.md",
-       "needs": [], "needsDeployed": ["<id>"], "sameFilesAs": ["<id>"], "pr": "A", "code": true, "gate": "design",
+       "needs": [], "needsMerged": ["<id>"], "needsDeployed": ["<id>"], "sameFilesAs": ["<id>"], "pr": "A", "code": true, "gate": "design",
        "tasks": ["<deliverable 1>", "Gate: design agreed with <who>"] }
    ] }
    ```

@@ -218,7 +218,8 @@ describe("pr open on a joined spec (real git)", () => {
     ]);
     const line = await prOpen(tree.dir, ["alpha", "--draft"], { runner: routeGh(stub, isolatedRunner), clock: fakeClock(), now: () => new Date("2026-11-12T10:00:00Z"), env: {} });
     expect(line).toBe("PR: #33 opened as a draft · https://github.com/acme/app/pull/33");
-    expect(onRecord(prDocPath("alpha", "default"))).toEqual({ group: "default", branch: "feat/alpha", state: "draft", number: 33, headRefOid: tree.git("rev-parse", "HEAD") });
+    const head = tree.git("rev-parse", "HEAD");
+    expect(onRecord(prDocPath("alpha", "default"))).toEqual({ group: "default", branch: "feat/alpha", state: "draft", number: 33, headRefOid: head, delivery: { number: 33, base: "main", head, phases: [] } });
     const before = repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
     const next = sequencedRunner([[["gh", "pr", "view", "feat/alpha"], [{
       stdout: JSON.stringify(prView({ number: 33, headRefName: "feat/alpha", state: "OPEN", isDraft: false })),
