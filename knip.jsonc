@@ -6,7 +6,7 @@
     "skills/spec/tools/runtime/codex/record-status.ts!",
     // The hooks the manifests and skills/spec/SKILL.md register.
     "skills/spec/tools/hooks/{spec-writes,unsaved-work,codex,lesson-recall,plan-changed,spec-file-check,context-budget}.ts!",
-    // crew/coordinator-process.ts starts this file by path.
+    // commands/crew/background-ticks.ts starts this file by path.
     "skills/spec/tools/commands/crew/coordinator-main.ts!",
     "scripts/*.ts"
   ],
@@ -16,16 +16,14 @@
     "!skills/**/tests/**!",
     "!**/fixtures/**"
   ],
-  // Waiting on events and reading them after a place in the list start with phases 5 and 9 of fast-spec-operations.
-  // The crew's rules, actions and stores get their callers when phase 5 switches the commands to the hub.
+  // Waiting on events and reading them after a place in the list start with phase 9 of fast-spec-operations,
+  // and giving a claim back as an action with phase 8.
+  // The last two lines are what the hub replaced. They are deleted next, in phase 5 (task 5.6), and these lines with them.
   "ignore": [
     "skills/spec/tools/hub/{wait,events}.ts",
-    "skills/spec/tools/crew/actions/*.ts",
-    "skills/spec/tools/crew/rules/{crews,entering,heard,slots,starting,takeover,worker-life}.ts",
-    "skills/spec/tools/crew/{assignment,at-work,claimant,coordinator-turn,coordinate-crews,crew-facts,last-look,watch-crew,who-directs,crew-store,ended-work,run-notes,project-crews,settle-ended,worker-ports,launch-ports,worker-liveness}.ts",
-    "skills/spec/tools/crew/move/*.ts",
-    "skills/spec/tools/commands/crew/{arriving-worker,crew-commands,open-crews,background-ticks,check-worker,crew-questions,direct-crew,preview-crew,ship-crew,show-crew,phase-places,wait-crew,start-crew,tick-crew,launch-worker,message-worker,crew-board,crew-workers,asking-crew,second-look,leaderless-crews}.ts",
-    "skills/spec/tools/{core/run-action,claims/release,claims/release-rules}.ts"
+    "skills/spec/tools/claims/{release,release-rules}.ts",
+    "skills/spec/tools/crew/{background-admission,background-capacity,background-enrollment,capacity-lock,claim-state,controller,coordinator,coordinator-process,decisions,independent,known-worker,launch-receipt,launch-recovery,launch-released,launch-withdrawal,lost-reply,machine-accounting,machine-index,machine-participants,managed-run-capacity,message-receipt,monitor-status,old-workers,ordinary-capacity,ordinary-picks,ordinary-recovery,pickup,pickup-evidence,release-worker,reservation-instance,reservation-transaction,reservations,reservations-document,resume-admission,retirement,run-authority,run-state,sent-worker,settle-claims,settle-launch,settle-messages,slot-admission,slot-recheck,slot-store,tell-worker,wait-local,worker-authority,worker-facts,worker-followup,worker-ownership}.ts",
+    "skills/spec/tools/commands/crew/{check,coordinator-signals,coordinator-start,direct,launch,launch-admission,launch-control,launch-session,message,monitor-status,overseer,pause,readiness,replaceable-rows,scheduled-tick,settle-other-runs,tick,tick-notices,tick-refill,tick-settle,wait}.ts"
   ],
   // A name its own file still uses is live. Tests may import it.
   "ignoreExportsUsedInFile": true,

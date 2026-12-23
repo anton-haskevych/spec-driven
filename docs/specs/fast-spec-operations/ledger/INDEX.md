@@ -4,6 +4,8 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-a-finished-phase-of-a-file-plan-looks-open.md` — [phase 5, 7, 9] — read ended work in the worker's own folder
+- `gotcha-run-the-real-commands-once-with-a-fake-claude.md` — [phase 5+] — coordinator and ticks need real processes once
 - `gotcha-startup-refuses-when-a-listed-file-is-missing.md` — [general, load-bearing] — startup follows imports, list only what nobody imports
 - `gotcha-a-worker-that-ended-can-run-again.md` — [phase 2, 4, 5] — take slot, target and folder again first
 - `gotcha-a-run-identity-comes-from-its-file.md` — [phase 4, 5] — use runIdentity, older cross-app runs differ
