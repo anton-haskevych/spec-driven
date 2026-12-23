@@ -44,7 +44,7 @@
     },
     {
       "id": "8.7",
-      "text": "Import of unsent changes, claims and unfinished document publishing from every known clone, record layout raised, restart message",
+      "text": "Import of unsent changes and claims from every known clone. Old document publishing files are put away and an unfinished one is named, not imported. Record layout raised, restart message",
       "done": false
     },
     {
