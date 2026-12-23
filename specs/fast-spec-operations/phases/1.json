@@ -10,7 +10,21 @@
     {
       "id": "1.1",
       "text": "Delete the 133 production files nothing refers to, with their tests and helpers",
-      "done": false
+      "done": true,
+      "evidence": "5f80345561efa66c3fd394a91948d7f42e4efa44 on origin/feat/fast-spec-operations-pr-a",
+      "doneAt": "2026-12-23T00:52:26.974Z",
+      "doneBy": "02e38191-d9b4-43fc-8c1d-16c99313aac4",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "02e38191-d9b4-43fc-8c1d-16c99313aac4"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-a"
     },
     {
       "id": "1.2",
