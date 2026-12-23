@@ -4,8 +4,8 @@ import { originClaimListing } from "../../claims/origin-claims";
 import { decodeOriginClaimListing } from "../../claims/remote-read";
 import { CLAIM_REFS } from "../../claims/remote-payload";
 import { gitCommonDir, stateDirIn, type Git } from "../../core/git";
-import { readReservations } from "../../crew/machine-participants";
-import { reservationOf } from "../../crew/reservations-document";
+import { workersOf } from "../../crew/read-workers";
+import { occupies } from "../../crew/rules/crews";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { sessionKey } from "../../runtime/identity";
 
@@ -27,12 +27,10 @@ export function readAssignments(git: Git) {
     rows.push({ spec: claim.spec, phase: claim.phase, holder: sessionKey(claim.ref), version: JSON.stringify(claim) });
   }
   if (existsSync(common.value)) {
-    const workers = readReservations(common.value);
-    if (!workers) warnings.push("Cannot verify crew reservations");
-    for (const worker of workers ?? []) {
-      const { target, user, launchKey } = reservationOf(worker);
-      if (target.kind === "execute") rows.push({ spec: target.spec, phase: target.id, holder: user + " (" + worker.state + ")", version: launchKey });
-    }
+    const workers = workersOf(common.value);
+    if (!workers.ok) warnings.push("Workers unavailable: " + workers.reason);
+    else for (const worker of workers.value) if (occupies(worker) && worker.kind === "execute")
+      rows.push({ spec: worker.spec, phase: worker.target, holder: worker.title + " (" + worker.state + ")", version: worker.id });
   }
   const remotes = git.out(["remote"]);
   if (!remotes.ok) warnings.push(remotes.reason);

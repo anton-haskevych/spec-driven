@@ -1,8 +1,8 @@
 import { callerContext } from "../runtime/caller-context";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { readReservations } from "../crew/machine-participants";
-import { reservationOf } from "../crew/reservations-document";
+import { workersOf } from "../crew/read-workers";
+import { nameOf, occupies } from "../crew/rules/crews";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { legacyWriterRefusal } from "../runtime/legacy-writer";
 import { loadSessionProcesses } from "../sessions/live";
@@ -48,11 +48,12 @@ export function pruneGuard(projectDir: string, deps: Pick<PlaceDeps, "runner" | 
       const busy = treeOccupant(candidate.path, { sessions, claims: [], worktreePaths: [candidate.path] });
       if (busy) return "prune stopped: " + busy;
       const common = gitCommonDir(git);
-      const workers = common.ok && readReservations(common.value);
-      if (!workers || workers.some(row => {
-        const worker = reservationOf(row);
-        return worker.cwd === candidate.path || (candidate.branch && worker.checkout?.branch === candidate.branch);
-      })) return "prune stopped: reserved or unverifiable checkout";
+      if (!common.ok) return "prune stopped: " + common.reason;
+      const workers = workersOf(common.value);
+      if (!workers.ok) return "prune stopped: " + workers.reason;
+      const there = workers.value.find((worker) => (occupies(worker) || worker.astray)
+        && (worker.cwd === candidate.path || (candidate.branch !== undefined && worker.branch === candidate.branch)));
+      if (there) return "prune stopped: the worker on " + nameOf(there) + " has it";
       const refusal = legacyWriterRefusal(projectDir, deps.runner, (claim) =>
         canonicalPath(claim.workspace) === candidate.path || (!!candidate.branch && claim.branch === candidate.branch));
       if (refusal) return "writer protection: " + refusal;
