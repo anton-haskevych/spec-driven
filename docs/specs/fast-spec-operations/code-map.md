@@ -65,7 +65,13 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/wait-shared.ts` | What the hub says, compared with what the last tick saw | 6 |
 | `workspaces/clone-hub.ts` | How a command tells the hub what it pushed | 6 |
 | `claims/claim-store.ts` | Confirmed claims in the hub | 6 |
-| `claims/release-ended.ts` | Releasing the claims of ended sessions. Not there yet | 8 |
+| `claims/take-claim.ts`, `claim-attempts.ts` | Taking a phase on origin first, and what is left when no answer came | 8 |
+| `claims/on-this-computer.ts` | How every command reads claims | 8 |
+| `claims/release.ts` | Deletes a claim's ref, then its row | 8 |
+| `commands/take-claim.ts`, `release-claim.ts` | The two commands: places, release hold, words | 8 |
+| `sync/settle-attempts.ts` | The sender finishes or undoes attempts whose command is gone | 8 |
+| `publish/held-commits.ts` | Commits that wait for a release, under refs of their own | 8 |
+| `crew/settle-ended.ts`, `claims/release-rules.ts` | Releasing the claims of ended sessions, and why one stays | 8 |
 | `record/unsent.ts` | The changes that wait, and how they stop waiting | 8 |
 | `record/save-change.ts`, `with-unsent.ts` | Plans and saves one change, and what people see with it | 8 |
 | `record/changes-here.ts` | How every command reaches them: save, what waits, let them leave, what was not kept. Swapped by tests through `seams` | 8 |
@@ -103,7 +109,6 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `record/ref.ts` | The board record on the remote | |
 | `tests/runtime-boundaries.test.ts` | Enforces who may import whom | |
 | `scripts/phase-tests.ts` (repo root) | Chooses what `verify` runs | |
-| `claims/store.ts` | Local claims today | |
 | `board/load.ts` | The slow step many commands share | 7 |
 | `board/folder-look.ts`, `workspaces/scan.ts`, `folders.ts`, `folder-rules.ts`, `folder-store.ts` | What each folder holds beside main, and which ones are read again | 7 |
 | `board/main-behind.ts` | Why the main folder stays behind, for people | 7 |
