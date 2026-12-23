@@ -49,10 +49,10 @@ export async function lookAtFolders({ git, asyncRunner, baseSha, now, trees, for
   const reported = withReportedWork(docs, thisHost, paths);
   const scan = await scanListedWorkspaces(asyncRunner, baseSha, forceLive, trees, {
     known: remembers ? knownFolders(git) : new Map(), now: now.getTime(), activity: sessions && activityIn(sessions, paths), always: new Set([own, ...reported]),
+    keep(folders) { if (remembers) rememberFolders(git, folders); },
   });
   if (!scan.ok) return scan;
   const { scans, counts, folders } = scan.value;
-  if (remembers) rememberFolders(git, folders);
   const checks = scans.flatMap(({ workspace }) => folders.get(workspace.path)?.files?.at ?? []);
   return { ok: true, value: {
     scans, counts, ...(checks.length && { oldestCheck: Math.min(...checks) }),

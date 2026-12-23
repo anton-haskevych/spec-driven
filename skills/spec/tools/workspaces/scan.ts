@@ -14,13 +14,15 @@ export interface WorkspaceScan {
 export interface WorkspaceScanResult {
   scans: WorkspaceScan[];
   counts: { merged: number; unknownBase: number; unreadable: number };
-  // By path: what is known of each folder now. Only a scan with a memory fills it.
+  // By path: what is known of each folder now.
   folders: ReadonlyMap<string, FolderFacts>;
 }
 
 // What earlier scans found, and what to look at again. `always` also reads folders whose commits are all on main.
 export interface ScanMemory extends CheckRequest {
   known: ReadonlyMap<string, FolderFacts>;
+  // Also called when time ran out, so the next scan carries on from there.
+  keep(folders: ReadonlyMap<string, FolderFacts>): void;
 }
 
 export const SCAN_CONCURRENCY = 8;
@@ -42,6 +44,8 @@ export async function scanListedWorkspaces(runner: AsyncRunner, baseSha: string,
   }));
   const check = memory && foldersToCheck(listed.filter(({ kind, path }) => kind === "live" || memory.always.has(path)), memory);
   const read = await Promise.all(listed.map((folder) => readFolder(bounded, folder, baseSha, memory, check)));
+  const folders = new Map(read.flatMap(({ workspace: { path }, facts }) => (facts ? [[path, facts] as const] : [])));
+  memory?.keep(folders);
   // A folder that was not read in time would silently be missing from what is ready and what may start.
   if (bounded.timeout) return { ok: false, reason: bounded.timeout };
   const live = read.filter(({ kind }) => kind === "live");
@@ -51,7 +55,7 @@ export async function scanListedWorkspaces(runner: AsyncRunner, baseSha: string,
     value: {
       scans: live.flatMap(({ workspace, facts, specs }) => (facts ? [{ workspace, specs }] : [])),
       counts: { merged: count("merged"), unknownBase: count("unknown-base"), unreadable: count("unreadable") + live.filter(({ facts }) => !facts).length },
-      folders: new Map(read.flatMap(({ workspace: { path }, facts }) => (facts ? [[path, facts] as const] : []))),
+      folders,
     },
   };
 }

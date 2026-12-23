@@ -16,11 +16,12 @@ afterEach(() => { process.env.SPEC_HUB = shared; home[Symbol.dispose](); });
 // A clone whose folders are only what these say. `asked` holds each command as "folder command".
 function clone(names: readonly string[]) {
   const folders = new Map(names.map((name) => [`/w/${name}`, { head: `${name}-1`, base: "main-1", commits: "", edits: "", ahead: 1 }]));
-  const asked: string[] = [];
+  const asked: string[] = [], slow = new Set<string>();
   const asyncRunner: AsyncRunner = { async run(argv, options) {
     const folder = folders.get(options?.cwd ?? "")!;
     const command = argv.find((each) => ["merge-base", "diff", "status", "rev-list"].includes(each))!;
     asked.push(`${options?.cwd?.slice(3)} ${command}`);
+    if (slow.has(asked.at(-1)!)) return { code: 124, stdout: "", stderr: "timed out after 1 ms" };
     const known = argv.includes("pushed-elsewhere") ? 0 : folder.ahead;
     const stdout = { "merge-base": folder.base, diff: folder.commits, status: folder.edits, "rev-list": String(known) }[command]!;
     return { code: 0, stdout, stderr: "" };
@@ -32,7 +33,7 @@ function clone(names: readonly string[]) {
   ]));
   let now = 1_000_000_000;
   return {
-    folders, asked, later: (minutes: number) => { now += minutes * 60_000; }, now: () => now,
+    folders, asked, slow, later: (minutes: number) => { now += minutes * 60_000; }, now: () => now,
     async look(rest: { sessions?: SeenSession[]; docs?: SessionDoc[]; tips?: string[]; remembers?: boolean; main?: string } = {}) {
       asked.length = 0;
       const trees = [...folders].map(([path, { head }]): Workspace => ({ path, head, branch: path, detached: false, locked: false, prunable: false, isMain: path === "/w/main" }));
@@ -79,6 +80,14 @@ test("an edit by hand shows once its folder is the one that waited longest", asy
   at.later(2);
   expect((await at.look()).asked).toEqual(["a status", "main status"]);
   expect(await at.look()).toMatchObject({ specs: { c: ["auth"] }, asked: ["b status", "c status"] });
+});
+
+test("a look that ran out of time keeps what it read, and the next one carries on from there", async () => {
+  const at = clone(FOUR);
+  at.slow.add("c status");
+  await expect(at.look()).rejects.toThrow("timed out in /w/c");
+  at.slow.clear();
+  expect((await at.look()).asked).toEqual(["c diff", "c merge-base", "c status"]);
 });
 
 test("without a hub every folder is read each time", async () => {

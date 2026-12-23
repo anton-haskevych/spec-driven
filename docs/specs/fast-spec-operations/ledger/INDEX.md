@@ -38,6 +38,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-a-second-look-needs-newer-data.md` — [phase 7+, load-bearing] — confirming a decision needs a read after it
 - `gotcha-facts-that-move-without-an-event.md` — [phase 7+] — CI, pushes and GitHub outages leave no trace
 - `gotcha-renames-hide-half-of-a-change.md` — [phase 7+] — always --no-renames when moving copies
+- `gotcha-one-silent-app-is-not-everybody.md` — [phase 7+] — one unavailable source must not void the others
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
@@ -48,6 +49,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Domain
 
 ## Decisions
+- `decision-a-merge-base-is-kept.md` — [phase 7+] — stored with head and main tip, up to 0.36 s each in CRM
 - `decision-a-read-names-its-source.md` — [phase 7+] — hub for showing, origin for releasing, clone for hooks
 - `decision-delete-the-pr-hold-code.md` — [phase 1] — PR-hold files go now, commit noted in codex-runtime-support
 - `decision-saved-edits-in-every-repository.md` — [phase 10] — public ones too, the secrets filter protects
