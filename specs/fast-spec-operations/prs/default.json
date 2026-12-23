@@ -2,7 +2,7 @@
   "group": "default",
   "branch": "crew/fast-spec-operations-e75d19eeb8c5",
   "number": 144,
-  "state": "green",
+  "state": "merged",
   "headRefOid": "9e11a279e86b7916cf66b6cf468294f3af9e1b63",
   "delivery": {
     "number": 144,
@@ -122,5 +122,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-23",
+  "mergedSha": "8b35c4745cfcaef8e449774506a39f30c2149ac7",
+  "method": "squash"
 }
