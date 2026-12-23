@@ -40,7 +40,8 @@ export interface ReleaseSituation {
 
 export type ReleaseStep =
   | { kind: "wait"; for: string }
-  | { kind: "ask"; about: string }
+  // `uncounted`: the merge is a fact, so the only way on is without counting the checked work as shipped.
+  | { kind: "ask"; about: string; uncounted?: true }
   | { kind: "finish"; phases: string[] }
   | { kind: "seal" }
   | { kind: "unseal"; because: string }
@@ -104,7 +105,7 @@ function withPr(situation: ReleaseSituation, sealed: SealedRelease, pr: Extract<
   const { number, state, head, held, review, holdsSeal } = pr;
   if (state === "merged") {
     if (holdsSeal === true) return { kind: "continue", number };
-    if (holdsSeal === false) return { kind: "ask", about: `PR #${number} merged at ${head.slice(0, 7)} without ${sealed.head.slice(0, 7)}, the checked work of phase ${sealed.phases.map(({ id }) => id).join(", ")}` };
+    if (holdsSeal === false) return { kind: "ask", uncounted: true, about: `PR #${number} merged at ${head.slice(0, 7)} without ${sealed.head.slice(0, 7)}, the checked work of phase ${sealed.phases.map(({ id }) => id).join(", ")}` };
     return { kind: "wait", for: `the commits of PR #${number}, to see what it merged` };
   }
   if (release.pr !== number) return { kind: "save-number", number };

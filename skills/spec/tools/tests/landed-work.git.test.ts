@@ -12,7 +12,7 @@ import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from 
 import { joinedDocs, phaseDoc, prDoc, task } from "./record-factories";
 
 const SHARED = "feat/alpha";
-let repo: TestRepo, lane: WorkingCopy;
+let repo: TestRepo, lane: WorkingCopy, beta: { tree: WorkingCopy; main: WorkingCopy };
 const heads: Record<"ticked" | "merged" | "snapshot" | "fix", string> = { ticked: "", merged: "", snapshot: "", fix: "" };
 const reached = (branch = SHARED) => reachedOn(gitAt(repo.dir, isolatedRunner), branch);
 const commitOn = (copy: WorkingCopy, message: string) => {
@@ -36,6 +36,7 @@ beforeAll(() => {
   lane.git("merge", "-q", "--no-ff", "--no-edit", "origin/main");
   heads.snapshot = lane.git("rev-parse", "HEAD");
   heads.fix = commitOn(lane, "late fix");
+  beta = { tree: repo.addWorktree("beta", "feat/beta-pr-a"), main: repo.clone("beta-main") };
 });
 afterAll(() => { repo.cleanup(); });
 
@@ -69,9 +70,8 @@ test("without origin what the last copy holds still counts, and the rest is unre
 
 test("a lane that went on after a squash merge owes only what came later", () => {
   const spec = "beta", shared = "crew/beta-0123456789ab";
-  const tree = repo.addWorktree("beta", "feat/beta-pr-a");
+  const { tree, main } = beta;
   const shipped = commitOn(tree, "beta one");
-  const main = repo.clone("beta-main");
   main.git("fetch", "-q", tree.dir, "HEAD");
   main.git("merge", "-q", "--squash", "FETCH_HEAD");
   main.git("commit", "-qm", "beta (#7)");

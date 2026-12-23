@@ -16,7 +16,7 @@ export function releaseStepLines(spec: string, step: ReleaseStep, { release, con
     case "wait":
       return { done: [say(`${release.pr ? `PR #${release.pr} covers ${carried}. ` : readyLine(contents)}Waiting for ${step.for}. Nothing else starts on ${spec} meanwhile.`)], forYou: [] };
     case "ask":
-      return { done: [], forYou: [say(`waits for you: ${step.about}. ${wayOut(step, release)}`)] };
+      return { done: [], forYou: [say(`waits for you: ${step.about}. ${wayOut(spec, step, release)}`)] };
     case "launch":
       return { done: [], forYou: [say(`${release.pr ? `PR #${release.pr}` : `one PR for ${carried}`}: ${step.because} → ${launchLine(spec, step)}`)] };
     case "closed":
@@ -32,7 +32,8 @@ function launchLine(spec: string, step: Extract<ReleaseStep, { kind: "launch" }>
   return `crew launch babysit ${spec} default [hold]${review}`;
 }
 
-function wayOut({ about }: { about: string }, { sealed, pr }: ReleaseRequest): string {
+function wayOut(spec: string, { about, uncounted }: Extract<ReleaseStep, { kind: "ask" }>, { sealed, pr }: ReleaseRequest): string {
+  if (uncounted) return `Read what it merged. To go on without counting that work as shipped: crew continue --spec ${spec}. It stays in its lanes and goes into the next release`;
   if (/^commit |nobody recorded/.test(about)) return "Look at the commits, then say whose they are: crew release --attribute <commit | from..to> --by <phase | pr>";
   return sealed && pr ? "Settle it, or close the PR" : "Settle it and the release goes on by itself, or drop the request: crew release --stop";
 }

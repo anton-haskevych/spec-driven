@@ -98,7 +98,7 @@ describe("with a PR", () => {
   test("a merge that holds the sealed work goes on, whatever else it holds", () => {
     const merged = (holdsSeal: boolean | "unknown") => numbered({ pr: open({ state: "merged", head: "updated", holdsSeal }), tip: "foreign", sitter: true });
     expect(kind(merged(true))).toBe("continue");
-    expect(kind(merged(false))).toBe("ask");
+    expect(releaseStep(merged(false))).toMatchObject({ kind: "ask", uncounted: true });
     expect(kind(merged("unknown"))).toBe("wait");
   });
 

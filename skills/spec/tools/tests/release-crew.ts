@@ -6,7 +6,7 @@ import { crewLaunch } from "../commands/crew/launch";
 import { crewStart } from "../commands/crew/overseer";
 import { setPaused } from "../commands/crew/pause";
 import { crewRelease } from "../commands/crew/release";
-import { crewTick, type TickPorts } from "../commands/crew/tick";
+import { crewTick } from "../commands/crew/tick";
 import { crewWait } from "../commands/crew/wait";
 import { prMerge } from "../commands/pr/merge";
 import { prOpen } from "../commands/pr/open";
@@ -67,10 +67,10 @@ async function crewOn({ repo, git, claudeHome }: Origin, spec: string, lanes: La
     const runText = () => readFileSync(file, "utf8");
     const controller = () => ["--controller", controllerToken(runText())];
     const control = () => ["--spec", spec, ...controller()];
-    const tick = (ports: Partial<TickPorts> = {}) => crewTick(root, control(), deps, { launch: async ({ target }) => {
+    const tick = (...args: string[]) => crewTick(root, [...control(), ...args], deps, { launch: async ({ target }) => {
       launched.push(target);
       return { text: `Launched: ${spec} execute ${target}`, launched: { id: `n${launched.length}`, title: `${spec} execute ${target}`, at: "t" } };
-    }, ...ports });
+    } });
     return {
       root, runText, deps, control, tick,
       run: () => tree.write(`.git/spec-board/crew/run-${spec}.md`, newRunFile({ spec, overseer: session, runner: "spec-tests", started: "then", caps: { workers: 2, babysitters: 1 } })),
@@ -97,6 +97,14 @@ async function crewOn({ repo, git, claudeHome }: Origin, spec: string, lanes: La
   };
   return {
     work, github, launched, at, tip, sitterTree,
+    anotherMachine: () => repo.clone(`${spec}-second`),
+    // The folder of whoever works on a branch that came later.
+    treeOn: (branch: string) => {
+      repo.git("fetch", "-q", "origin");
+      const tree = repo.addWorktree(branch.replaceAll("/", "-"), branch);
+      tree.git("reset", "-q", "--hard", `origin/${branch}`);
+      return tree;
+    },
     release: () => doc<SpecDoc>(specDocPath(spec)).release,
     spec: () => doc<SpecDoc>(specDocPath(spec)),
     pr: (group = "default") => doc<PrDoc>(prDocPath(spec, group)),

@@ -59,10 +59,11 @@ function blockers({ phases, writers }: ReleaseFacts): Blocker[] {
     ...writers.map(({ phase, session }): Blocker => ({ phase, why: "writer", reason: `${session} can still push to the branch; wait for its handoff` })),
     ...phases.filter(({ shipped }) => !shipped).flatMap(({ id, done, onBranch, question }): Blocker[] => {
       if (typeof onBranch === "object" || (onBranch === "none" && !done)) return [];
-      if (!done) return [{ phase: id, why: "unfinished", reason: "it is unfinished and part of it is on the branch; finish it first" }];
+      const asked: Blocker[] = question ? [{ phase: id, why: "question", reason: `it waits for an answer to "${question}"` }] : [];
+      if (!done) return [{ phase: id, why: "unfinished", reason: "it is unfinished and part of it is on the branch; finish it first" }, ...asked];
       if (onBranch === "none") return [{ phase: id, why: "unmerged", reason: "it is finished, but it was never merged back" }];
       if (onBranch === "some") return [{ phase: id, why: "unmerged", reason: "it is finished, but part of it was never merged back" }];
-      return question ? [{ phase: id, why: "question", reason: `it waits for an answer to "${question}"` }] : [];
+      return asked;
     }),
   ];
 }

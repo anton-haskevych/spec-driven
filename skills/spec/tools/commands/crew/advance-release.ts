@@ -87,8 +87,13 @@ function seal({ spec }: Omit<Advance, "stuck">, { plan, pinned, situation: { rel
   const { specBranch } = plan.spec;
   if (!specBranch || !pinned || contents?.kind !== "eligible") return { problem: "the branch changed while it was checked" };
   const sealed = { branch: deliveryBranch(spec, specBranch), ...pinned, shipAlone: specBranch.shipAlone, phases: contents.phases };
-  const left = contents.leftOut.length ? ` ${namePhases(contents.leftOut)} stays out, and its work is kept.` : "";
+  const left = contents.leftOut.length ? ` ${leftOutLine(contents.leftOut)}` : "";
   return write(sealRelease(spec, release.id, sealed), `${namePhases(contents.phases.map(({ id }) => id))} checked at ${pinned.head.slice(0, 7)}.${left}`);
+}
+
+function leftOutLine(phases: readonly string[]): string {
+  const named = namePhases(phases);
+  return `${named[0]?.toUpperCase()}${named.slice(1)} ${phases.length === 1 ? "stays out, and its" : "stay out, and their"} work is kept.`;
 }
 
 // The PR document gets what was sealed, also when whoever opened the PR stopped before saying so.
