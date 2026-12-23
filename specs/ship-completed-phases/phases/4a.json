@@ -22,7 +22,7 @@
     },
     {
       "id": "4.4",
-      "text": "Follow the exact PR through CI, held review with no jobs, fixes, an external approval, merge and closure by comparing what the PR reader returns. Route review to the correct sitter, invalidate changed evidence and recover lost replies without duplicate effects.",
+      "text": "Follow the exact PR through CI, held review with no jobs, fixes, an external approval, merge and closure by comparing what the PR reader returns. A sitter's fix and a merge of main move the seal with them. Route review to the correct sitter once per review, invalidate changed evidence and recover lost replies without duplicate effects.",
       "done": false
     },
     {
