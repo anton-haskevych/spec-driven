@@ -1,27 +1,26 @@
-# Phase 1 · Preserve instructions across handoffs
+# Phase 1 · A new overseer knows what Anton said
 
-**Goal:** Give an ordinary named or board-wide takeover a fresh briefing that preserves Anton’s original intent.
+**Goal:** Instructions are kept per crew, and any new overseer reads them.
 
-**Outcome:** A successor can recover the current mission and an early correction even when the old chat is unavailable. Private notes use local disk space, and missing context is flagged.
+**Outcome:** you never repeat yourself to a new overseer, and "what are you holding me to?" gets a straight answer. You still start the new chat yourself. Low risk.
 
-**Files to touch** (relative to `skills/spec/tools/`, including new modules where needed)
+**Files to touch** (under `skills/spec/tools/`)
 
-- `crew/overseer-history.ts`
-- `crew/overseer-instructions.ts`
-- `crew/run-state.ts`
-- `commands/crew/transfer-context.ts`
-- `commands/crew/overseer.ts`
-- `runtime/claude/controller-history.ts`
-- `runtime/codex/controller-history.ts`
-- `tests/crew-overseer-command.test.ts`
-- `tests/crew-run-store.test.ts`
-- `tests/crew-overseer-instructions.test.ts`
+- `crew/rules/instructions.ts`, `crew/crew-actions.ts`, `crew/overseer/instruction-store.ts`, `crew/overseer/briefing.ts` (new)
+- `commands/crew/note.ts`, `commands/crew/instructions.ts`, `runtime/overseer-chat.ts` with one implementation per app (new)
+- `hub/schema.ts`, `commands/crew.ts`, `commands/crew/overseer.ts`, `commands/crew/tick.ts`, and the lists `crew/crew-actions.ts` replaces
+- `commands/crew/transfer-context.ts`, `runtime/claude/controller-history.ts`, `runtime/codex/controller-history.ts` (replaced)
+- `skills/spec/oversee-crew.md`
 
 ## Implementation guidance
 
-Start with the [observed clipping and origin failures](../research/2026-12-21-wave-1-crew-lifecycle.md#what-a-successor-actually-learns). Use [the private record contract](../technical.md#1-capture-and-brief) on real ordinary entry, decision and takeover paths. A model can decide relevance, but original wording, order and pending input must survive a crash before it writes a summary. Keep exact text out of shared artifacts.
+First check the table in [technical.md §1](../technical.md#1-what-this-builds-on) against the code. Then follow [§3](../technical.md#3-instructions).
 
-Adopt an existing run on its next verified owner action. Keep board-wide and named scope separate even in one checkout. Preserve applicable words through two takeovers and distinguish a new crew with the same name. Recover authoritative work from current sources. Keep the existing history fallback for older runs and disclose gaps.
+The two history readers become `messages` in `runtime/overseer-chat.ts`. Today they drop ids and senders, and everything typed while the overseer works. In this phase the interface has only `messages`. Each later method comes with its first caller.
+
+`crew/` has 96 files at its top level. New ones go into `crew/overseer/`, rules into `crew/rules/`, where a test keeps them free of files and clocks.
+
+`oversee-crew.md` says when to note: whenever Anton says something that still counts after this turn, before acting on it.
 
 ## Deliverables
 
@@ -29,4 +28,6 @@ The tasks are on the board: `phase tick overseer-continuity 1 <task-id>` closes 
 
 ## Phase-local notes
 
-Read the [storage and reader findings](../research/2026-12-21-wave-2-continuation.md#continuity-records-and-readers). Check strict discovery and writer compatibility. A peer request embedded in a user-role item cannot change the overseer's job.
+`run_overseers` has to be here, not in phase 3: a person's message can already be left behind by a takeover done by hand.
+
+A crew that was running before this phase has no instructions yet. Its briefing shows the person's messages from the current overseer's chat instead.
