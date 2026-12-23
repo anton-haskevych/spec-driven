@@ -17,7 +17,7 @@
   "tasks": [
     {
       "id": "4.3",
-      "text": "Open or recover exactly one integration PR from the sealed candidate and store the contents check's own result as what the PR carries. Use the included phases for the pack, PR text and review, enforce the same rule at the command boundary and preserve normal final and separate PRs.",
+      "text": "Seal the candidate, launch the sitter, and open or recover exactly one integration PR from it. A seal that turns invalid before a PR exists goes back to waiting and still ends in an open PR. Store the contents check's own result as what the PR carries. Use the included phases for the pack, PR text and review, and preserve normal final and separate PRs.",
       "done": false
     },
     {
