@@ -23,11 +23,12 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-a-running-row-can-be-a-session-that-just-ended.md` — [phase 5, 8, 9] — a message with resume can wake a paused crew's worker
 - `docs/specs/_ledger/gotcha-bun-spawn-ignores-later-env-changes.md` — [general] — a child without env misses what the preload set
 - `docs/specs/_ledger/gotcha-tests-run-from-the-repo-root.md` — [general] — Run `bun test` from the repo root, with exact files
+- `gotcha-an-open-session-is-no-end-and-no-start.md` — [phase 5, 8, 9, 11] — hand-off keeps the row, a fresh wake-up can look ended
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
 - `principle-confirmed-and-unsent-stay-apart.md` — [phase 3+, load-bearing] — the visible value is computed from both
-- `principle-a-green-simulator-proves-nothing-by-itself.md` — [phase 5, 6, 8, 9, load-bearing] — break each rule on purpose, from a green run
+- `principle-a-green-simulator-proves-nothing-by-itself.md` — [phase 5, 6, 8, 9, load-bearing] — break each rule, play production code, keep fakes awkward
 - `principle-permission-and-fact-are-saved-differently.md` — [phase 5, 8] — only a save that starts work asks for the overseer
 
 ## Domain
