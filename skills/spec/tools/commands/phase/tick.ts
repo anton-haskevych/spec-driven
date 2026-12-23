@@ -1,5 +1,5 @@
 import { renderWritten } from "../../plan/phase-writer";
-import { parseFlags } from "./args";
+import { parseFlags } from "../../phases/args";
 import type { PhaseContext } from "./context";
 
 export const TICK_USAGE = 'phase tick <spec> <phase> "<item prefix>"|#N|<task-id> [--evidence <text>]';

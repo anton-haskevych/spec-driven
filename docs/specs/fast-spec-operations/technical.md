@@ -6,7 +6,7 @@ Paths start at `skills/spec/tools/` unless noted. Facts come from `research/` (w
 
 ## 1. The hub
 
-**File:** `~/.spec-driven/hub.sqlite`, next to today's `crew/` folder (`crew/machine-index.ts:16`). `SPEC_HUB` overrides it, for tests only.
+**File:** `~/.spec-driven/hub.sqlite`, next to today's `crew/` folder (`crew/machine-index.ts:16`). `SPEC_HUB` names another folder, for tests only.
 
 **One module opens it:** `hub/open.ts`. Nothing else imports `bun:sqlite`.
 
@@ -16,8 +16,8 @@ Paths start at `skills/spec/tools/` unless noted. Facts come from `research/` (w
 | `busy_timeout` | 5000 | Bun's default is 0 |
 | `synchronous` | `FULL` | Unsent changes can't be rebuilt |
 | Writes | `BEGIN IMMEDIATE` | A plain transaction failed 176 of 450 times under load |
-| Close | `close(true)` | An open handle at exit can block others |
-| `sqlite_version()` | 3.51.3 or later, or 3.50.7, or 3.44.6 | Older ones can corrupt a WAL file. Refuse to write and name the Bun version to install |
+| Close | `close(true)` | Fails loudly when a statement was left open |
+| `sqlite_version()` | 3.51.3 or later, or 3.50.7, or 3.44.6 | Older ones can corrupt a WAL file. Refuse, and say what to update: Bun on Linux, macOS on a Mac, where SQLite comes with the system |
 
 No Git, host or network call happens inside a transaction. Queries name their columns, never `SELECT *`.
 
@@ -38,7 +38,7 @@ No Git, host or network call happens inside a transaction. Queries name their co
 ### Tables
 
 ```sql
-meta      (key TEXT PRIMARY KEY, value TEXT)            -- hub_id, schema, min_writer
+meta      (key TEXT PRIMARY KEY, value TEXT)            -- hub_id, min_writer. The schema number is PRAGMA user_version
 projects  (id TEXT PRIMARY KEY, remote TEXT, main_tip TEXT, record_tip TEXT, fetched_at INTEGER)
 clones    (common_dir TEXT PRIMARY KEY, project TEXT, main_dir TEXT)
 moves     (common_dir TEXT, move TEXT, stage TEXT, PRIMARY KEY (common_dir, move))   -- section 8
@@ -70,33 +70,33 @@ CREATE UNIQUE INDEX one_worker_per_slot   ON workers (slot) WHERE state IN ('sta
 
 The final columns are settled in the phase that first uses each table. These rules hold throughout.
 
-1. **There are two ways to write, both in `hub/change.ts`.** `change` is for facts that people or sessions care about: state, event and unsent row in one transaction, refused without an event. `bookkeeping` is a typed list of named operations without one (`renewLease`, `markFetched`, `recordAttempt`, `setMoveStage`, `advanceTold`, `pruneEvents`). Each phase adds its own names. Both check `min_writer` inside the transaction, so a process that was already running when it rose stops too.
+1. **There are two ways to write, both in `hub/change.ts`.** `change` is for facts that people or sessions care about: state, event and unsent row in one transaction, refused when it changed something without an event. The function it is given is synchronous. `bookkeeping` is a typed list of named operations without one (`renewLease`, `markFetched`, `recordAttempt`, `setMoveStage`, `advanceTold`, `pruneEvents`). Each phase adds its own names. Both check `min_writer` inside the transaction, so a process that was already running when it rose stops too.
 2. **`documents` holds only what the remote confirmed.** A local change is an operation in `unsent` (command, arguments, actor, as `record/outbox.ts` stores today). What people see is one function, `visibleDocuments(confirmed, unsent, planners)` in `record/visible-documents.ts`. It grows out of `overlayIntents` (`record/overlay.ts:12`) with one difference: that one leaves out a change whose push got no answer, so a tick would look undone. Here such a change is planned again over the confirmed version, and does nothing when it is already in it. A row leaves `unsent` in the transaction that stores the version containing it.
 3. **The database enforces what must never happen:** two workers on one target, in one folder or on one slot. Babysitters have no slot. A start also counts live execute workers, so a seventh is refused even if one has no slot (section 8).
 4. **A claim owns "who works on this phase".** `workers.target` says what was launched, `sessions.spec` what a session wants news about. Neither is read to answer who holds a phase.
 5. **`workers.state` is the launch lifecycle, not liveness.** Three states occupy: `starting`, `uncertain`, `started`. Three have left: `ended`, only from a proof `livenessOf` returned. `released`, when an open session gives its phase back. `withdrawn`, when nothing was sent or the start was refused. Ordinary sessions that take a phase have a row as well, as today (`crew/independent.ts`), with no run.
 6. **A worker that left can come back.** Before it is messaged or resumed, `resume` takes slot, target and folder again in one transaction, and refuses when one is taken. A worker resumed by hand is noticed by the 2 s check, which also covers workers that left in the last hour. It gets its row back when everything is free. Otherwise the overseer is told, and nothing new starts in that folder.
 7. **Event kinds are typed** in `hub/event-kinds.ts`, and each consumer handles every kind, checked by the compiler. `text` is for people and never parsed. `unsent` stores its kind and arguments untyped, because their types and readers already live in `plan/plan-intents.ts` and `cards/intents.ts`.
-8. **Events are kept for 14 days.** A cursor is a pair of `hub_id` and number. One from another hub, or older than the oldest event, gets a full reload.
-9. **Every table names in `schema.ts` where it comes back from** after damage: the remote, the hosts, or the damaged file. The compiler refuses a table without it.
+8. **Events are kept for 14 days.** A cursor is a pair of `hub_id` and number. One from another hub, or older than the oldest event, gets a full reload. The newest event always stays, so a quiet month doesn't void every cursor.
+9. **Every table names in `schema.ts` where it comes back from** after damage: the remote, the sessions, or the damaged file. The compiler refuses a table without it. Tables marked with the damaged file are copied by `hub/replace.ts`.
 
-**Project identity:** the normalized `origin` address. Two clones of one project share its rows. A repository without an origin uses its common directory. `hub/project-id.ts` decides this once per process.
+**Project identity:** the normalized `origin` address. Two clones of one project share its rows. A repository without an origin uses its common directory. `hub/project-id.ts` decides this from the address and the folder.
 
 **Schema changes** only add tables and columns. `min_writer` stops versions that would write wrongly. A version below it refuses with `This session runs an older plugin. Restart it to continue.`
 
-**Rebuild** (`hub/replace.ts`, with each table's refill passed in)**.** We have never seen a damaged file, and killing 72 writers produced none, so this stays small.
+**Rebuild** (`hub/replace.ts`)**.** We have never seen a damaged file, and killing 72 writers produced none, so this stays small.
 
 - Only on proven damage: `SQLITE_CORRUPT`, `SQLITE_NOTADB` or a failed `quick_check`. A full disk, a refused permission or a sandbox is an error to show, never a reason to rebuild.
-- The damaged file is not renamed, because another process may have it open. Under a lock file a new `hub-<n+1>.sqlite` with a new `hub_id` is written beside it, and every open takes the highest number. A process that has the older one open stops with `The hub was replaced. Run this again.` after its next write or poll, and a write that landed in the old file in that moment is reported as not saved.
+- The damaged file is not renamed, because another process may have it open. A new `hub-<n+1>.sqlite` with a new `hub_id` is created beside it, and every open takes the highest number. There is no lock file: the new file is created first, then the damaged one's write lock is taken where that still works, then the rows are copied, all in the new file's first transaction. Whoever opens an unfinished one completes it. A file written by a newer plugin is never replaced. A process that has the older one open stops with `The hub was replaced. Run this again.` after its next write or poll, and a write that landed in the old file in that moment is reported as not saved.
 - `workers`, `runs`, `slot_queue`, a run's questions and log, `messages` and `unsent` are copied from the damaged file as far as it can be read. Documents and claims come from the remote. Hosts only check the workers: they don't know a worker's run, slot or target. A running worker without a row is named, and nothing starts in its folder.
-- Phase 3 delivers the replacement and the message. Each later phase adds the refill of its own tables.
+- Phase 3 delivers the replacement, the copying and the message. Each later phase marks its own tables.
 - `sessions` is gone too. The hook the skill registered adds its session again and gives it a full reload.
 
 ### Waiting
 
-`hub/wait.ts` keeps one connection and reads `max(seq)` every 200 ms. It returns the events after a given number that match a filter (project, specs, workers). Reading costs about 14 µs. All waits use it: `crew wait`, `pr wait`, the coordinator and the board page.
+`hub/wait.ts` keeps one connection and reads `max(seq)` every 200 ms. It returns the events after a given number that a given function wants. Reading costs about 14 µs. All waits use it: `crew wait`, `pr wait`, the coordinator and the board page.
 
-The hub only knows what someone wrote. A crash writes nothing. So `crew wait` and the coordinator pass a check into the wait: every 2 s it lists the watched workers through the adapter, judges them with `livenessOf` and writes what changed as events.
+The hub only knows what someone wrote. A crash writes nothing. So `crew wait` and the coordinator wait at most 2 s at a time and check in between: that lists the watched workers through the adapter, judges them with `livenessOf` and writes what changed as events.
 
 ## 2. The worker adapter
 

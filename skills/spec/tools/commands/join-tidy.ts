@@ -2,7 +2,7 @@ import { join, relative } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { gitAt, type Git } from "../core/git";
 import { landOnMain, type MainEditPlan } from "../core/land-on-main";
-import { defaultBranch } from "../core/run";
+import { NO_DEFAULT_BRANCH, defaultBranch } from "../core/run";
 import { isoTimestamp } from "../core/schedule";
 import { findSpecs } from "../core/spec-folders";
 import { baseProject } from "../mainline/load";
@@ -12,7 +12,6 @@ import { planTidy, type TidiedFile } from "../plan/tidy";
 import { tidyHolders, type TidyHolders } from "../plan/tidy-holders";
 import type { JoinDeps } from "./join";
 import { boardRefusal } from "../sessions/board-writer";
-import { NO_DEFAULT_BRANCH } from "./push";
 
 interface Tidying {
   spec: string;

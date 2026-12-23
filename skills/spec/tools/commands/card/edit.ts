@@ -8,7 +8,7 @@ import { SOURCE_ROLES, type SourceRole } from "../../cards/source-doc";
 import { oneOf } from "../../core/read-fields";
 import type { PhaseDeps } from "../../plan/phase-writer";
 import { loadSettings } from "../../playbook/settings";
-import { parseFlags } from "../phase/args";
+import { parseFlags } from "../../phases/args";
 import { cardFlags, choices, originOf, type CardFlags } from "./flags";
 import { refusedLine, sendCardIntent } from "./send";
 

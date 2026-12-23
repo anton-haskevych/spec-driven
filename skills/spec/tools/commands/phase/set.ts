@@ -1,8 +1,8 @@
 import { renderWritten } from "../../plan/phase-writer";
-import { parsePhaseSet } from "./args";
+import { parsePhaseSet } from "../../phases/args";
 import type { PhaseContext } from "./context";
 
-export { SET_USAGE } from "./args";
+export { SET_USAGE } from "../../phases/args";
 
 export function phaseSet(context: PhaseContext, args: readonly string[]): string | Promise<string> {
   const parsed = parsePhaseSet(args);

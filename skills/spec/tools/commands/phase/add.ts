@@ -1,5 +1,5 @@
 import { renderWritten } from "../../plan/phase-writer";
-import { idList, parseCodeFlag, parseFlags } from "./args";
+import { idList, parseCodeFlag, parseFlags } from "../../phases/args";
 import type { PhaseContext } from "./context";
 
 export const ADD_USAGE = 'phase add <spec> "<title>" [--after <id>] [--needs a,b] [--needs-merged a,b] [--needs-deployed a,b] [--pr X] [--code false] [--task "<deliverable>"]…';

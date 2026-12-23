@@ -1,5 +1,5 @@
-import { GATE_KINDS, isGateKind } from "../../core/gate";
-import type { PhaseFields } from "../../phases/set";
+import { GATE_KINDS, isGateKind } from "../core/gate";
+import type { PhaseFields } from "./set";
 
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 

@@ -168,6 +168,8 @@ function failedToRun(cause: unknown): RunResult {
   return { code: COMMAND_NOT_FOUND, stdout: "", stderr: cause instanceof Error ? cause.message : String(cause) };
 }
 
+export const NO_DEFAULT_BRANCH = "can't tell the default branch (no origin/HEAD, no gh) — nothing pushed";
+
 export function defaultBranch(cwd: string, runner: Runner): string | undefined {
   const originHead = runner.run(["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], { cwd });
   if (originHead.code === 0 && originHead.stdout.trim()) return originHead.stdout.trim().replace(/^origin\//, "");

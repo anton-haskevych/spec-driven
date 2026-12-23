@@ -1,7 +1,7 @@
 import { parseFrontmatter } from "../core/frontmatter";
 import { parsePhaseEdges } from "../core/phase-edges";
 import { parsePhaseLines } from "../core/progress";
-import { entryTasks, taskKey } from "../plan/entry-tasks";
+import { entryTasks, taskKey } from "./entry-tasks";
 
 export type PlanPart = "checkboxes" | "edges" | "phase list";
 

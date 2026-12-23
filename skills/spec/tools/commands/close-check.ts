@@ -3,7 +3,7 @@ import { relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { pendingSave } from "../publish/save-attempt";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
-import { defaultBranch, systemRunner, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
 import { gatherCloseFacts, type CloseScope } from "../close/gather";
 import { readClosePlan } from "../close/plan";
@@ -15,7 +15,6 @@ import { loadSettings } from "../playbook/settings";
 import { ghClient } from "../pr/gh";
 import { specLayout } from "../pr/groups";
 import { laneBranches } from "../trees/prune-rules";
-import { NO_DEFAULT_BRANCH } from "./push";
 
 export const CLOSE_CHECK_USAGE = "close-check <spec-name> [--json] [--also <path>]…";
 

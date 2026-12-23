@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import type { Env } from "../core/env";
 import { join } from "node:path";
 import { gitAt, type Git } from "../core/git";
-import { defaultBranch, systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH, defaultBranch, systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
 import type { Result } from "../core/result";
 import { isoTimestamp } from "../core/schedule";
 import { findSpecs } from "../core/spec-folders";
@@ -28,7 +28,6 @@ import { phaseDocPath, prDocPath, questionDocPath, specDocPath, validateRecordDo
 import { landBanner } from "../plan/land-banner";
 import { joinFromTree } from "./join-from-tree";
 import { joinTidy } from "./join-tidy";
-import { NO_DEFAULT_BRANCH } from "./push";
 
 export const JOIN_USAGE = "join <spec> [--from-tree | --tidy]";
 const FROM_TREE = "--from-tree";

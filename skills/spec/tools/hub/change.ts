@@ -1,0 +1,90 @@
+import type { Database } from "bun:sqlite";
+import type { Result } from "../core/result";
+import type { NewEvent } from "./event-kinds";
+import { onHub, refuseOldPlugin, refuseReplaced, type Hub } from "./open";
+import { projectOf } from "./project-id";
+
+export interface Unsent {
+  project: string;
+  commonDir: string;
+  kind: string;
+  args: unknown;
+  actor: string;
+}
+
+// A refusal undoes everything the edit did.
+export type Edit<T> = { ok: true; value: T; events: readonly NewEvent[]; unsent?: readonly Unsent[] } | { ok: false; reason: string };
+
+// For facts that people or sessions care about: the state, its events and what to send, all or nothing.
+// The edit is synchronous and calls no Git, host or network, because every other writer waits for it.
+export function change<T>(hub: Hub, edit: (db: Database) => Edit<T>): Result<T> {
+  return write(hub, (db) => {
+    const before = changesOf(db);
+    const result = edit(db);
+    if (result instanceof Promise) throw Error("a hub change must be synchronous");
+    if (!result.ok) return result;
+    if (!result.events.length && (result.unsent?.length || changesOf(db) !== before)) throw Error("a hub change needs an event");
+    const at = Date.now();
+    for (const event of result.events) addEvent(db, event, at);
+    for (const row of result.unsent ?? []) addUnsent(db, row, at);
+    return { ok: true, value: result.value };
+  });
+}
+
+const KEEP_EVENTS_MS = 14 * 24 * 60 * 60 * 1000;
+
+// Writes that nobody needs to hear about. Each has a name and does one thing.
+export const bookkeeping = {
+  rememberClone(hub: Hub, clone: { commonDir: string; mainDir: string; origin?: string }): Result<string> {
+    const { id, remote } = projectOf(clone.origin, clone.commonDir);
+    return write(hub, (db) => {
+      db.run("INSERT INTO projects (id, remote) VALUES (?, ?) ON CONFLICT (id) DO NOTHING", [id, remote ?? null]);
+      db.run(`INSERT INTO clones (common_dir, project, main_dir) VALUES (?, ?, ?)
+        ON CONFLICT (common_dir) DO UPDATE SET project = excluded.project, main_dir = excluded.main_dir`, [clone.commonDir, id, clone.mainDir]);
+      return { ok: true, value: id };
+    });
+  },
+  // The newest event stays, so the numbers a session remembers keep their meaning.
+  pruneEvents(hub: Hub, now: number): Result<void> {
+    return write(hub, (db) => {
+      db.run(`DELETE FROM events WHERE seq < (SELECT max(seq) FROM events)
+        AND seq < coalesce((SELECT min(seq) FROM events WHERE at >= ?), (SELECT max(seq) FROM events))`, [now - KEEP_EVENTS_MS]);
+      return { ok: true, value: undefined };
+    });
+  },
+};
+
+function write<T>(hub: Hub, work: (db: Database) => Result<T>): Result<T> {
+  return onHub(hub, () => {
+    const { db } = hub;
+    db.run("PRAGMA query_only = OFF");
+    try {
+      db.run("BEGIN IMMEDIATE");
+      refuseReplaced(hub);
+      refuseOldPlugin(db);
+      const result = work(db);
+      db.run(result.ok ? "COMMIT" : "ROLLBACK");
+      // A file with a damaged header can't be locked while it is replaced, so this change may be in the old one only.
+      if (result.ok) refuseReplaced(hub);
+      return result;
+    } finally {
+      // A full disk has already undone it.
+      if (db.inTransaction) db.run("ROLLBACK");
+      db.run("PRAGMA query_only = ON");
+    }
+  });
+}
+
+function changesOf(db: Database): number {
+  return db.query<{ n: number }, []>("SELECT total_changes() AS n").get()?.n ?? 0;
+}
+
+function addEvent(db: Database, event: NewEvent, at: number): void {
+  db.run("INSERT INTO events (at, project, spec, phase, kind, person, by_session, to_session, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [at, event.project, event.spec ?? null, event.phase ?? null, event.kind, event.person ?? null, event.bySession ?? null, event.toSession ?? null, event.text]);
+}
+
+function addUnsent(db: Database, row: Unsent, at: number): void {
+  db.run("INSERT INTO unsent (project, common_dir, kind, args, actor, made_at) VALUES (?, ?, ?, ?, ?, ?)",
+    [row.project, row.commonDir, row.kind, JSON.stringify(row.args), row.actor, at]);
+}

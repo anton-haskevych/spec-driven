@@ -2,7 +2,7 @@ import { relative } from "node:path";
 import { loadBacklog } from "../../backlog/items";
 import { backlogCardIntent, importCardPlan } from "../../cards/backlog-card";
 import type { PhaseDeps } from "../../plan/phase-writer";
-import { parseFlags } from "../phase/args";
+import { parseFlags } from "../../phases/args";
 import { coverProblems, landNewCard } from "./add";
 import { refusedLine } from "./send";
 

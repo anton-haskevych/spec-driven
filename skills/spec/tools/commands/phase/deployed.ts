@@ -1,7 +1,7 @@
 import { isoDay } from "../../core/schedule";
 import { deployedOnMain } from "../../phases/deployed-land";
 import { renderWritten } from "../../plan/phase-writer";
-import { parseFlags } from "./args";
+import { parseFlags } from "../../phases/args";
 import type { PhaseContext } from "./context";
 
 export const DEPLOYED_USAGE = "phase deployed <spec> <phase> [--date YYYY-MM-DD] [--land]";

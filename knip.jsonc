@@ -16,6 +16,8 @@
     "!skills/**/tests/**!",
     "!**/fixtures/**"
   ],
+  // Nothing opens the hub before the crew stores do. Phase 5 of fast-spec-operations removes this.
+  "ignore": ["skills/spec/tools/hub/**"],
   // A name its own file still uses is live. Tests may import it.
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": ["@types/bun"]

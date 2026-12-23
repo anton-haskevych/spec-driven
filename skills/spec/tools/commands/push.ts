@@ -1,5 +1,5 @@
 import { gitAt } from "../core/git";
-import { defaultBranch, systemRunner, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
 import { pushBranch, pushResult } from "../publish/push";
 import { remoteLine } from "../publish/render";
 import { laneRefusal } from "../pr/load-layout";
@@ -15,7 +15,6 @@ import type { PushWatch } from "../publish/push-watch";
 import { systemPhaseDeps } from "./phase/context";
 
 export const PUSH_USAGE = "push";
-export const NO_DEFAULT_BRANCH = "can't tell the default branch (no origin/HEAD, no gh) — nothing pushed";
 
 export function pushReport(projectDir: string, _args: readonly string[], runner: Runner = systemRunner, watch?: PushWatch): string {
   const branch = defaultBranch(projectDir, runner);
