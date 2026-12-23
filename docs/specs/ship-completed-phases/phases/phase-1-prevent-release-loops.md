@@ -15,7 +15,7 @@ shape: guardrail-alone
 - `skills/spec/{SKILL,create,update,review,execute,oversee-crew,native-entry}.md`, README and `doctor/task-phases.ts`
 - `core/phase-edges.ts`, `plan/docs/{phase-doc,spec-plan}.ts`, `plan/state-source.ts`, `ready/{delivery,ready-set,refs}.ts` and plan input, export and graph consumers
 - `commands/crew/{overseer,controller,proposed-readiness,tick-ports,targeted-launch}.ts`, `runtime/codex/ordinary-crew.ts` and `plan/revision/{scope,transfer,preview,save}.ts`
-- `ready/build-order.ts`, `commands/crew/{readiness,tick-refill,wait}.ts`, `crew/{edit-scope,managed-tick-picks,wait-project,wait-board}.ts` and `runtime/codex/phase-structure-source.ts`
+- `ready/build-order.ts`, `commands/crew/{readiness,tick-refill,wait}.ts`, `crew/{edit-scope,managed-tick-picks,wait-project,wait-board}.ts`
 - `plan/{record-tick,intents,ops/tick,ops/task,docs/pr-doc,pr-sync,delivery-history}.ts`, `pr/actions/open.ts` and `plan/read-plans.ts`
 
 ## Implementation guidance
