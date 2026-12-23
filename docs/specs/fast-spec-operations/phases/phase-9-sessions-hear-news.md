@@ -11,9 +11,9 @@
 
 ## Implementation guidance
 
-Follow `technical.md` §4. Which events concern a session is a plain function, taken out of `decisionScope` (`crew/wait-scope.ts:33`) so that `crew wait` and the hook give the same answer: its spec and phase, the specs in its `needs`, its claims, messages addressed to it. Test that function, and keep the hook thin.
+Follow `technical.md` §4. What concerns a session is a plain function (`sessions/news-rules.ts`): it compares what the session last heard with the confirmed board. What a spec waits for is `graph/needed-work.ts`, for `crew wait` and the hook. Keep the hook thin.
 
-Move the session's place in the list only after the text was printed. A repeat is fine, a miss is not.
+Save what a session heard only after the text was printed. A repeat is fine, a miss is not.
 
 Write plain facts, no commands. Text that sounds like a system order can be ignored by the model as an injection.
 
