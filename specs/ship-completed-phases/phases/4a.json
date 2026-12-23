@@ -38,7 +38,21 @@
     {
       "id": "4.4",
       "text": "Follow the exact PR through CI, held review with no jobs, fixes, an external approval, merge and closure by comparing what the PR reader returns. A sitter's fix and a merge of main move the seal with them. Route review to the correct sitter once per review, invalidate changed evidence and recover lost replies without duplicate effects.",
-      "done": false
+      "done": true,
+      "evidence": "8e651ef8bd2f540c41cd1b08cac0f2edf6e79536 on origin/feat/ship-completed-phases-pr-b",
+      "doneAt": "2026-12-23T05:41:10.143Z",
+      "doneBy": "bbb32952-972d-4d8d-891e-f9976d639868",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "bbb32952-972d-4d8d-891e-f9976d639868"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-b"
     },
     {
       "id": "4.5",
