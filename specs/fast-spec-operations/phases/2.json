@@ -32,7 +32,21 @@
     {
       "id": "2.5",
       "text": "`crew wait` ends within seconds when a worker finishes, asks, is blocked, or dies while marked working",
-      "done": false
+      "done": true,
+      "evidence": "f6a52a394df4c76dd1bd6e8cb86b7c54df1903da on origin/feat/fast-spec-operations-pr-b",
+      "doneAt": "2026-12-23T07:08:08.051Z",
+      "doneBy": "5fa8b08e-1acd-4530-a229-00711e8cc679",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "5fa8b08e-1acd-4530-a229-00711e8cc679"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-b"
     },
     {
       "id": "2.6",
