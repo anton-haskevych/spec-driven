@@ -23,6 +23,7 @@ export interface Agent {
   state?: "working" | "done" | "blocked" | "stopped" | "failed" | "unknown";
   waitingFor?: string;
   updatedAt?: string;
+  createdAt?: string;
 }
 
 // `agents` is what the fake Claude lists. A test may replace it later.
@@ -73,8 +74,8 @@ function listedBy(deps: FakeCrewDeps): HostSnapshot {
   if (!listed.ok) return snapshotOf({ jobs: new Map(), processes: [], processesUnread: listed.reason, incomplete: listed.reason }, deps.now());
   const own = deps.env.CLAUDE_CODE_SESSION_ID;
   const rows = listed.value;
-  const jobs = rows.flatMap(({ id, sessionId, cwd, name, state, waitingFor, updatedAt = LONG_AGO, ...more }) => id
-    ? [[id, { sessionId, cwd, name, updatedAt, settled: ended({ sessionId, cwd, state, ...more }), asking: state === "blocked" && !waitingFor }] as const] : []);
+  const jobs = rows.flatMap(({ id, sessionId, cwd, name, state, waitingFor, updatedAt = LONG_AGO, createdAt, ...more }) => id
+    ? [[id, { sessionId, cwd, name, updatedAt, createdAt, settled: ended({ sessionId, cwd, state, ...more }), asking: state === "blocked" && !waitingFor }] as const] : []);
   return snapshotOf({
     jobs: new Map(jobs),
     processes: [...own ? [{ sessionId: own, state: "live" as const }] : [],

@@ -1,5 +1,4 @@
 import type { Action, Answer, Gate } from "../../core/run-action";
-import type { RuntimeId } from "../../runtime/sessions";
 import { describeLiveness, type Liveness } from "../../runtime/liveness";
 import type { KnownWorker, Message, WorkerHost } from "../../runtime/worker-host";
 import type { Result } from "../../core/result";
@@ -9,7 +8,7 @@ import { afterMessage, ended, fateOfMessage } from "../rules/worker-life";
 
 export interface MessagePorts {
   me: string;
-  hosts: Record<RuntimeId, Pick<WorkerHost, "send" | "findSend">>;
+  hostOf(worker: Worker): Pick<WorkerHost, "send" | "findSend">;
   known(worker: Worker): KnownWorker;
   liveness(worker: Worker): Promise<Liveness>;
   measure(worker: Worker): Promise<Closing>;
@@ -44,9 +43,9 @@ function inItsPlace({ crews, now }: MessagePorts, worker: Worker): Result<Worker
 }
 
 async function send(ports: MessagePorts, worker: Worker, message: Message, gate: Gate<Worker>): Promise<Answer<Worker>> {
-  const { hosts, known, me, now } = ports;
+  const { hostOf, known, me, now } = ports;
   let telling = worker;
-  const outcome = await hosts[worker.host].send(known(worker), message, async (attempt, issue) => {
+  const outcome = await hostOf(worker).send(known(worker), message, async (attempt, issue) => {
     const placed = inItsPlace(ports, worker);
     if (!placed.ok) return placed.reason;
     const row = { ...placed.value, message: attempt, sender: me, sentAt: now() };
@@ -62,10 +61,10 @@ async function send(ports: MessagePorts, worker: Worker, message: Message, gate:
   return next(afterMessage(telling));
 }
 
-async function lookUp({ hosts, known, liveness, measure, now }: MessagePorts, worker: Worker): Promise<Answer<Worker>> {
+async function lookUp({ hostOf, known, liveness, measure, now }: MessagePorts, worker: Worker): Promise<Answer<Worker>> {
   const { message } = worker;
   if (!message) return wait("nothing was sent to it");
-  const { kind: lookup } = await hosts[worker.host].findSend(known(worker), message);
+  const { kind: lookup } = await hostOf(worker).findSend(known(worker), message);
   const seen = await liveness(worker);
   const fate = fateOfMessage(worker, { lookup, liveness: seen }, now());
   if (fate === undefined) return wait("nobody can tell yet whether its message arrived");

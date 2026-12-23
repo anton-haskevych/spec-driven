@@ -55,8 +55,8 @@ test("only a host adapter calls its host, and only livenessOf judges what the ho
     .filter(file => !file.endsWith("x") && !allowed(relative(tools, file)))
     .flatMap(file => read(readFileSync(file, "utf8")).map(text => relative(tools, file) + ": " + text));
   expect(found(hostCalls, path => HOST.test(path))).toEqual([]);
-  // worker-facts adds what the crew knows to the host's facts before anyone judges them.
-  expect(found(judgedFacts, path => HOST.test(path) || ["runtime/liveness.ts", "crew/worker-facts.ts"].includes(path))).toEqual([]);
+  // worker-liveness (and worker-facts, until the commands use the hub) adds what the crew knows to the host's facts before anyone judges them.
+  expect(found(judgedFacts, path => HOST.test(path) || ["runtime/liveness.ts", "crew/worker-facts.ts", "crew/worker-liveness.ts"].includes(path))).toEqual([]);
   for (const leak of ['if (facts.process === "gone") close();', "const done = reading.facts.turn", "const { job, process } = worker.facts;"])
     expect(judgedFacts(leak), leak).not.toBeEmpty();
   for (const leak of ['run(["claude", "stop", id])', 'rpc.request("turn/start", {})']) expect(hostCalls(leak), leak).not.toBeEmpty();

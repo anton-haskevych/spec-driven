@@ -11,7 +11,7 @@ import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
 import { isSession, nameOf, occupies, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { claimed, enter } from "../../crew/rules/entering";
 import type { Admission } from "../../crew/rules/slots";
-import { livenessOfWorker } from "../../crew/worker-facts";
+import { livenessOfWorker } from "../../crew/worker-liveness";
 import type { Liveness } from "../../runtime/liveness";
 import { fakeRemote } from "../fake-remote";
 import { crewsInMemory } from "./crews-in-memory";
@@ -77,7 +77,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   function ports(self: Process): LookAfterPorts {
     const claude = hosts.hostFor(self, "claude"), codex = hosts.hostFor(self, "codex");
     return {
-      me: self.id, hosts: { claude, codex }, isGone: jobs.isGone, now: () => now, crews: () => store.read(),
+      me: self.id, hostOf: ({ host }) => ({ claude, codex })[host], isGone: jobs.isGone, now: () => now, crews: () => store.read(),
       liveness: (worker) => liveness(self, worker),
       async measure({ title }) {
         await self.outside(`measure ${title}`);

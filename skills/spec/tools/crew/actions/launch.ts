@@ -1,6 +1,5 @@
 import type { Action, Answer, Gate } from "../../core/run-action";
 import type { Result } from "../../core/result";
-import type { RuntimeId } from "../../runtime/sessions";
 import type { StartIdentity, StartRequest, WorkerHost } from "../../runtime/worker-host";
 import type { Worker } from "../rules/crews";
 import { afterStartLookup, afterTabOpened, arrived, withdrawn } from "../rules/worker-life";
@@ -10,7 +9,8 @@ export type Place = Required<Pick<Worker, "cwd">> & Pick<Worker, "branch" | "lau
 export interface LaunchPorts {
   // The process that runs this. It is the sender of what it starts.
   me: string;
-  hosts: Record<RuntimeId, Pick<WorkerHost, "start" | "find">>;
+  // The app it runs in, as the person it was started for has it.
+  hostOf(worker: Worker): Pick<WorkerHost, "start" | "find">;
   // Finds the folder or makes it. A second time gives the same one.
   place(worker: Worker): Promise<Result<Place>>;
   request(worker: Worker): Promise<Result<StartRequest>>;
@@ -50,11 +50,11 @@ async function place({ place, now }: LaunchPorts, worker: Worker, gate: Gate<Wor
   return next(refused === undefined ? placed : withdrawn(worker, refused, now()));
 }
 
-async function start({ hosts, request, now }: LaunchPorts, worker: Worker, gate: Gate<Worker>): Promise<Answer<Worker>> {
+async function start({ hostOf, request, now }: LaunchPorts, worker: Worker, gate: Gate<Worker>): Promise<Answer<Worker>> {
   const prepared = await request(worker);
   if (!prepared.ok) return next(withdrawn(worker, prepared.reason, now()));
   let sent = worker;
-  const outcome = await hosts[worker.host].start(prepared.value, async ({ thread }, issue) => {
+  const outcome = await hostOf(worker).start(prepared.value, async ({ thread }, issue) => {
     const row: Worker = { ...worker, state: "uncertain", sentAt: now(), ...(thread && { thread: thread.id, digest: thread.digest }) };
     return gate(row, () => {
       sent = row;
@@ -65,14 +65,15 @@ async function start({ hosts, request, now }: LaunchPorts, worker: Worker, gate:
   return outcome.kind === "not-started" ? next(withdrawn(sent, outcome.reason, now())) : wait(outcome.reason);
 }
 
-async function lookUp({ hosts, isGone, now }: LaunchPorts, worker: Worker): Promise<Answer<Worker>> {
-  const found = await hosts[worker.host].find(startOf(worker), worker.sender === undefined || isGone(worker.sender));
+async function lookUp({ hostOf, isGone, now }: LaunchPorts, worker: Worker): Promise<Answer<Worker>> {
+  const found = await hostOf(worker).find(startOf(worker), worker.sender === undefined || isGone(worker.sender));
   const after = afterStartLookup(worker, found, now());
   if (after) return next(after);
   return wait(found.kind === "unknown" ? found.reason : "it was sent a moment ago and can still arrive");
 }
 
-function startOf({ title, cwd, sentAt, thread, digest }: Worker): StartIdentity {
+// What its host needs to find a start again.
+export function startOf({ title, cwd, sentAt, thread, digest }: Worker): StartIdentity {
   return {
     title, cwd: cwd ?? "", ...(sentAt !== undefined && { sentAt: new Date(sentAt).toISOString() }),
     ...(thread !== undefined && digest !== undefined && { thread: { id: thread, digest } }),

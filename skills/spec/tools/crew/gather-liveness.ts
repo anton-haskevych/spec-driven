@@ -20,15 +20,23 @@ type Records = Pick<NonNullable<ReturnType<typeof participants>>, "workers" | "l
 // Another Claude home would list its own sessions and none of these workers, so everyone would look dead.
 function homeProblem(claude: HostSnapshot, deps: CrewDeps, confirmed: string | undefined): string | undefined {
   if (confirmed && confirmed !== deps.claudeHome) return "this session uses another Claude home than the crews on this computer";
-  const own = callerContext() ? undefined : ownSessionId(deps.env);
-  if (!own) return confirmed ? undefined : "no Claude session has confirmed this Claude home yet";
+  if (!confirmed && !ownClaudeSession(deps)) return "no Claude session has confirmed this Claude home yet";
+  return blindness(claude, deps);
+}
+
+const ownClaudeSession = (deps: Pick<CrewDeps, "env">) => callerContext() ? undefined : ownSessionId(deps.env);
+
+// A session that can't find itself in the list, in a sandbox for example, can't conclude anything from who is missing.
+export function blindness(claude: HostSnapshot, deps: Pick<CrewDeps, "env">): string | undefined {
+  const own = ownClaudeSession(deps);
+  if (!own) return;
   const { sessionId, facts } = claude.of(own);
   return sessionId === own && livenessOf(facts).kind === "running" ? undefined
     : "the Claude session list does not show this session";
 }
 
 // A list from the wrong home shows none of the others.
-function distrusted({ of, listed, incomplete }: HostSnapshot, unread: string): HostSnapshot {
+export function distrusted({ of, listed, incomplete }: HostSnapshot, unread: string): HostSnapshot {
   const doubt = ({ turnEnded, ...reading }: HostReading): HostReading => {
     const facts = reading.facts.runtime === "claude" ? doubted(reading.facts, unread) : reading.facts;
     return { ...reading, facts, ...(facts === reading.facts && turnEnded && { turnEnded }) };

@@ -33,7 +33,7 @@ export function workerHead(projectDir: string, runner: Runner, { cwd, checkout }
 }
 
 // First parent, because a merge of main also brings in commits that are not merges.
-function ownCommits(git: Git, start: string | undefined, end: string | undefined): number | undefined {
+export function ownCommits(git: Git, start: string | undefined, end: string | undefined): number | undefined {
   if (!start || !end) return;
   const count = git.out(["rev-list", "--count", "--first-parent", "--no-merges", start + ".." + end]);
   return count.ok && /^\d+$/.test(count.value) ? Number(count.value) : undefined;

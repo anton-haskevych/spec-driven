@@ -49,6 +49,8 @@ export interface LaunchFacts {
   review?: string;
   // Of the plugin.
   revision?: string;
+  // Claude's folder it was started from. Another one knows nothing of it.
+  home?: string;
   person?: string;
 }
 

@@ -11,7 +11,7 @@ import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
 import type { OpenUpkeep } from "../sync/keep-current";
 import type { PlaceFn } from "../launch/place-for-launch";
-import type { WorkerHosts } from "../runtime/worker-host";
+import type { WorkerHost, WorkerHosts } from "../runtime/worker-host";
 import { defaultClaudeHome, loadLiveSessions, type LiveSession } from "../sessions/live";
 import { psProcStarts } from "../sessions/proc-starts";
 import type { BackgroundObservation } from "./background-capacity";
@@ -39,6 +39,8 @@ export interface CrewDeps {
   liveSessions: () => Result<LiveSession[]>;
   // An entry point supplies both. Which one a worker belongs to comes from its record, never from who asks.
   hosts: WorkerHosts;
+  // Claude with another folder than this session's own, for a worker that was started from there.
+  claudeAt?(home: string): WorkerHost;
 }
 
 export function systemCrewDeps(hosts: WorkerHosts): CrewDeps {
