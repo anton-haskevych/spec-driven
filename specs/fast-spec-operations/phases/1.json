@@ -86,7 +86,21 @@
     {
       "id": "1.5",
       "text": "Remove the guidance for deleted flows from `skills/` and mark the retired parts in `codex-runtime-support`",
-      "done": false
+      "done": true,
+      "evidence": "e75ce9fb007f32bd3cded5d57977eb1f6e65499a on origin/feat/fast-spec-operations-pr-a",
+      "doneAt": "2026-12-23T01:36:00.478Z",
+      "doneBy": "f712d63a-c3ab-467a-9bcd-a30d694c8334",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "f712d63a-c3ab-467a-9bcd-a30d694c8334"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-a"
     },
     {
       "id": "1.6",
