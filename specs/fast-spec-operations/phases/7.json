@@ -13,7 +13,21 @@
     {
       "id": "7.1",
       "text": "Board inputs come from the hub, with the age of the remote part shown",
-      "done": false
+      "done": true,
+      "evidence": "7069e5f9ac04d76d7d4bd72d35b384cfac1b8704 on origin/feat/fast-spec-operations-pr-d",
+      "doneAt": "2026-12-23T14:44:19.695Z",
+      "doneBy": "d9ddc0e3-b7b1-48f5-8243-4b911a98c355",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d9ddc0e3-b7b1-48f5-8243-4b911a98c355"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-d"
     },
     {
       "id": "7.2",
