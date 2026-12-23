@@ -38,7 +38,7 @@ const short = (value: unknown) => digest(value).slice(0, 8);
 export function uninspected(text: string, view: PlanView, spec: string): Uninspected[] {
   const records = readRecords(text);
   const takenOver = records?.controller !== short(controllerToken(text));
-  return openPhases(view, spec).flatMap((phase) => {
+  return openPhases(view, spec).filter(isPickable).flatMap((phase) => {
     const inputs = inputsOf(view, spec, phase);
     const seen = records?.phases.get(phase.id);
     const naming = takenOver || !seen ? namesRelease(view, spec, phase) : [];
@@ -84,6 +84,9 @@ function codeOf(text: string, view: PlanView, spec: string, waiting: readonly Un
   return short([controllerToken(text), openPhases(view, spec).filter(({ id }) => ids.has(id)).map((phase) => [phase.id, ...inputsOf(view, spec, phase)])]);
 }
 
+// No worker picks a release check, and it already waits for what it checks.
+const isPickable = ({ code, edges }: PhaseState) => code || !waitsForRelease(edges);
+
 function openPhases({ states }: PlanView, spec: string): PhaseState[] {
   return states.get(spec)?.phases.filter((phase) => !phase.done && !phase.deployed) ?? [];
 }
@@ -105,7 +108,6 @@ function inputsOf({ layouts, phaseTasks }: PlanView, spec: string, phase: PhaseS
 }
 
 function namesRelease({ phaseTasks }: PlanView, spec: string, phase: PhaseState): string[] {
-  if (!phase.code && waitsForRelease(phase.edges)) return [];
   return (phaseTasks?.(spec, phase.id) ?? []).filter((task) => !task.done && NAMES_A_RELEASE.test(task.text)).map(({ id, text }) => show([id, text]));
 }
 

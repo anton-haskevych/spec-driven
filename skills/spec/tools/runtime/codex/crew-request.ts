@@ -6,6 +6,8 @@ import { SPEC_NAME } from "../../launch/title";
 export const invalid = "Crew command does not match the selected skill and assignment";
 const common = new Set(["doctor", "lessons", "graph", "gates", "settings", "playbooks", "ready", "context",
   "board", "list", "claim", "phase", "question", "session", "record", "pr", "close-check", "spec-status"]);
+// The plan files an overseer corrects are committed on its own checkout, which crew start leaves behind origin.
+const overseer = new Set(["crew", "ship", "sync-main"]);
 const worker = new Set(["join", "trees", "push", "merge-back", "publish-docs", "sync-main", "resolve-docs"]);
 
 export function crewRequest({ alias, mode, words, revision, positionals }: OrdinaryRequest) {
@@ -22,7 +24,7 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
     ["crew", "overseer", ...(spec ? ["--spec", spec] : [])] : ["context", mode, spec!, target!];
   const [command, action, name, phase] = args;
   if (controller && command === "plan") throw Error("Use crew direct with the observed controller for plan corrections, or --before-start when no run exists");
-  if (!command || (!common.has(command) && !(controller ? command === "crew" || command === "ship" : worker.has(command)))) throw Error(invalid);
+  if (!command || (!common.has(command) && !(controller ? overseer : worker).has(command))) throw Error(invalid);
   const hold = mode === "babysit" && words[2] === "hold";
   if (command === "crew") {
     const i = args.indexOf("--spec");

@@ -2,11 +2,14 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, realpathSync } from "node:fs";
 import { crewTick } from "../commands/crew/tick";
 import type { TickWorld } from "../commands/crew/tick";
+import type { Agent } from "../sessions/agents";
+import type { PrDoc } from "../plan/docs/pr-doc";
+import { readySet } from "../ready/ready-set";
 import { boardFacts } from "../crew/wait-board";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { readyRow } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
-import { crewTree, env, tickPorts } from "./crew-tick-fast";
+import { agent, crewTree, env, tickPorts } from "./crew-tick-fast";
 import { phaseDoc, prDoc, task } from "./record-factories";
 import { planned, SPEC } from "./release-world";
 
@@ -18,8 +21,8 @@ describe("what a tick says about releases", () => {
   let tree: ReturnType<typeof crewTree>;
   beforeEach(() => { tree = crewTree(); });
   afterEach(() => tree.cleanup());
-  const tick = async (world: Partial<TickWorld>, args: string[] = []) => {
-    const { fake, calls } = tickPorts(world, []);
+  const tick = async (world: Partial<TickWorld>, args: string[] = [], agents: Agent[] = []) => {
+    const { fake, calls } = tickPorts(world, agents);
     const root = realpathSync(tree.root);
     const text = await crewTick(root, ["--spec", SPEC, ...args], fastCrewDeps(root, { env }), fake);
     return { text, launched: calls.launched };
@@ -49,6 +52,27 @@ describe("what a tick says about releases", () => {
     expect((await tick(planned([build, check], ["A"], [prDoc({ group: "A", number: 7, state: "green" })]).world)).text).not.toContain("11a");
     const { text } = await tick(planned([{ ...build, merges }, check], ["A"]).world);
     expect(text).toContain("Release check: alpha 11a can be verified now · anton-haskevych records it · 11.2 Read the installed version");
+  });
+
+  test("after an external merge the check comes first, and its evidence starts the consumer once", async () => {
+    const consumer = phaseDoc({ id: "12", pr: "B", needs: ["11a"] });
+    const checked = { ...check, tasks: check.tasks.map((item) => ({ ...item, done: true, evidence: "2.98.0 installed, 2026-12-22" })) };
+    const held = [prDoc({ group: "A", number: 7, state: "green" })];
+    const world = (phases: PhaseDoc[], prs: PrDoc[] = []) => {
+      const { plans, world: { plans: _needsGit, ...rest } } = planned(phases, ["A"], prs);
+      const ready = readySet(rest.states!.get(SPEC)!, rest.nodes!).ready.filter(({ code }) => code).map(({ id, edges }) => readyRow({ spec: SPEC, phase: id, prGroup: edges.pr }));
+      return { ...rest, ready, facts: boardFacts(plans, { specs: new Set([SPEC]), producers: new Map(), excluded: new Set() }) };
+    };
+    const [green, merged, recorded] = [world([build, check, consumer], held), world([{ ...build, merges }, check, consumer]), world([{ ...build, merges }, checked, consumer])];
+    // An empty crew sleeps on these facts, so each step has to change them.
+    expect(merged.facts).not.toEqual(green.facts);
+    expect(recorded.facts).not.toEqual(merged.facts);
+    tree.run({ spec: SPEC });
+    expect((await tick(green)).launched).toEqual([]);
+    expect((await tick(merged)).launched).toEqual([]);
+    expect((await tick(recorded)).launched).toEqual([`${SPEC} 12`]);
+    tree.run({ spec: SPEC, workers: 2, launched: [{ id: "n1", title: `${SPEC} execute 12`, at: "t" }] });
+    expect((await tick(recorded, [], [agent("n1", "working", `${SPEC} execute 12`)])).launched).toEqual([]);
   });
 
   test("a merge that can't be matched to the work is a question, never a silent wait", async () => {
