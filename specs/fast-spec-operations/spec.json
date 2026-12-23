@@ -53,6 +53,15 @@
           "phase": "2",
           "unfinished": true
         }
+      },
+      {
+        "from": "d4139355bec17f10deade6ed9c234903a5c9c2f8",
+        "to": "c0a2e97b8978d72b0fb192c7b7c8bbdfbfe8a1ee",
+        "by": {
+          "lane": "B",
+          "phase": "2",
+          "unfinished": true
+        }
       }
     ]
   }
