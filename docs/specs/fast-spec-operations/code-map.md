@@ -37,6 +37,10 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/settle-ended.ts`, `ended-work.ts`, `rules/heard.ts` | Claims and sessions of who ended, the line about it, and what the overseer heard | 5 |
 | `commands/crew/start-crew.ts` | Start, takeover, pause, resume and hand-off on rows | 5 |
 | `crew/crew-store.ts` | Runs, workers and the queue in the hub. Saves only what changed | 5 |
+| `claims/phase-places.ts`, `commands/crew/phase-places.ts`, `commands/claim-files.ts` | The place a session or a tab has beside its claim: the port, the hub's answer and the old files' answer | 5 |
+| `crew/claimant.ts` | The session behind a claim as a worker | 5 |
+| `crew/crew-facts.ts`, `last-look.ts`, `watch-crew.ts` | One crew as its rows describe it, what its last look saw, and the comparison with now | 5 |
+| `commands/crew/wait-crew.ts`, `crew/coordinator-turn.ts` | The overseer's wait on rows, and whether a coordinator has its turn | 5 |
 | `crew/run-notes.ts` | What a crew remembers from tick to tick, and its questions | 5 |
 | `crew/move/` | `old-*` read the old files, `settle.ts` decides who keeps a place, `move-*` are the steps. A later release deletes it | 5 |
 | `crew/read-workers.ts` | The workers of a project as rows, for whoever only looks | 5 |
