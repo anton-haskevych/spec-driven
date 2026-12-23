@@ -6,6 +6,8 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Gotchas
 - `gotcha-a-held-tick-changes-what-people-see.md` — [phase 8, 9, 10, 11, load-bearing] — direct writes compare with plans.published
 - `gotcha-a-release-can-overtake-its-own-changes.md` — [phase 8, 10, 11, load-bearing] — a claim goes only after its session's changes left
+- `gotcha-one-lease-name-has-one-length.md` — [phase 8+] — a longer one looks like a broken clock and is taken over
+- `gotcha-a-closed-tab-still-has-its-place.md` — [phase 8, 9, 11] — look after people's rows before releasing claims
 - `gotcha-record-layout-means-two-things.md` — [phase 8] — the board needs a layout name of its own
 - `gotcha-min-writer-has-to-be-stored.md` — [phase 8] — only the move raises it, older versions need the old lease
 - `gotcha-a-finished-phase-of-a-file-plan-looks-open.md` — [phase 5, 7, 9] — read ended work in the worker's own folder
