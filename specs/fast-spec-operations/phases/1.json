@@ -140,20 +140,5 @@
       },
       "doneIn": "fast-spec-operations-pr-a"
     }
-  ],
-  "handoff": {
-    "at": "2026-12-22T17:24:18-08:00",
-    "by": "2de59fcd-1beb-4bb5-ac99-b3d4d112bd32",
-    "note": "# In-flight state\n\n**Session ended:** 2026-12-22\n**Active phase:** 1 — Remove unused code and keep it out\n\n## Where things stand\n\n- Done and pushed: the pilot (`bbb57ed5`) and all unused exports (`0b5dd113`). Types, lint and Knip are clean. The affected unit tests and the startup tests pass.\n- Task 1.4 is half done: the exports are gone, but nothing fails yet when a new one appears. That is the gate, step 3 in the phase file.\n- Task 1.5 is half done: `skills/` is clean, the marks in `codex-runtime-support` are open.\n- Tasks 1.2, 1.3 and 1.7 are open. No code is half done.\n\n## Implicit context\n\n- `crew-worker-message.test.ts` (\"a pre-upgrade held babysitter…\") fails on `main` too. Not from this branch. Say so in the PR.\n- Many real Git test files were edited again (68 left) and none ran after the edits, by the rule in `AGENTS.md`. Say so in the PR. `record-readers`, `board-inputs`, `claims-store`, `claims-live` and `claims-remote` now call live functions in place of deleted wrappers, so look there first if CI fails.\n- The startup list in `candidate.ts` was pruned and extended by hand to match the test. Step 2 replaces it.\n- `test-debt.lock.json` is stale until step 4, so `test:fast` fails.\n- The branch was 3 docs commits behind `main` at the start of the session.\n- The last `verify` ended red on one test: `record-tick.test.ts` (\"repeating a tick by the same actor…\"), 259 others passed. It passes alone. It reads plan memory another test file left in the temp folder for the same session id. Give that test its own session id or memory folder.\n\n## Pick up from here\n\n- Start with the borrowed types. Copy the tools from `research/phase-1/tools/` to a scratch folder and drop `.txt`. Run `runtime-reach.ts <root> <out.json>` for the list. After moving types run `drop-exports.ts <out.txt>` once more, since a moved type can free others.\n- Then the startup check, the gate, the lock.\n- `docs/specs/codex-runtime-support/workflow-parity.md` is read by a test on `main`. Its `codex/PreToolUse` row must stay until this branch merges, so leave that row out of the marks. This branch no longer checks it.\n",
-    "actor": {
-      "ref": {
-        "source": {
-          "runtime": "claude",
-          "key": "claude-code"
-        },
-        "id": "2de59fcd-1beb-4bb5-ac99-b3d4d112bd32"
-      },
-      "host": "Antons-Laptop.local"
-    }
-  }
+  ]
 }
