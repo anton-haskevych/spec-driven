@@ -1,7 +1,10 @@
 {
   "group": "A",
   "branch": "feat/fast-spec-operations-pr-a",
-  "state": "open",
   "number": 139,
-  "headRefOid": "9ba0858749c510a9cf23265acebaf3c3f0d3a4ab"
+  "state": "merged",
+  "headRefOid": "9ba0858749c510a9cf23265acebaf3c3f0d3a4ab",
+  "mergedAt": "2026-12-22",
+  "mergedSha": "5da9eefa83124c7ca7580f9a6262bcce871177a0",
+  "method": "squash"
 }
