@@ -28,7 +28,7 @@ one, for a full audit or when Anton asks.
 A spec's `pr-opening.md` may add a check that names an exact file or command and the risk it covers. Run it once per
 candidate. Older specs ask for full, fast or wide Git suites. Those lines no longer apply: `bun run verify` replaces them.
 
-`bun run verify` runs `bun check`, `bun lint` and focused `bun test`. It runs six test files at a time and should finish
+`bun run verify` runs `bun check`, `bun lint`, `bun run unused` (Knip), the Codex startup check and focused `bun test`. It runs six test files at a time and should finish
 within ten seconds. If it takes longer, say so and name the slowest file. It selects edited unit tests, otherwise
 direct unit test callers of changed files, otherwise the playbook and settings smoke tests. It includes
 uncommitted and untracked changes. For a different starting commit set `VERIFY_BASE` to that commit.

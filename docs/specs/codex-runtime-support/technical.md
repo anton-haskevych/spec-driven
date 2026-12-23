@@ -1,5 +1,7 @@
 # Technical contracts
 
+> **Partly retired, December 22, 2026.** These parts describe deleted code and bind nothing: the local pilot, every section titled *private* (2m to 2w, 4g, 4i, 4j), *Phase 3m*, *Selected interactive launches in 3p* and *Earlier private implementation*. The [code map](code-map.md) lists what replaced them.
+
 Historical starting facts: `research/2026-11-08-runtime-seams.md` and `research/2026-11-08-codex-capabilities.md`. Current foundations are in `code-map.md`; native observations remain bounded historical evidence. Reuse implemented contracts instead of rebuilding them to match illustrative targets.
 
 ## Entry and permissions

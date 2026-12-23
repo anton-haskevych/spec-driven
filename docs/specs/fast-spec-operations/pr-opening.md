@@ -18,7 +18,7 @@ Publishing a plugin version is a separate step on Anton's word. The release note
 ## Pre-PR checks
 
 - [ ] gate: pre-pr
-- [ ] After deleting files: `codex-candidate.test.ts` and `codex-recovery-assets.test.ts` pass. `verify` may skip them.
+- [ ] After adding or deleting an entry, hook or instruction file: `codex-candidate.test.ts` and `codex-recovery-assets.test.ts` pass.
 - [ ] What `technical.md` §9 lists for the PR's phases is deleted, tests included. Knip is clean.
 - [ ] The guidance in `skills/spec/` matches the new behavior and got no longer.
 - [ ] `AGENTS.md` still describes where state lives and how writes work.
