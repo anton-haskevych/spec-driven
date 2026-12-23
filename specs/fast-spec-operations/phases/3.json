@@ -142,5 +142,21 @@
       },
       "doneIn": "fast-spec-operations-pr-c"
     }
+  ],
+  "merges": [
+    {
+      "number": 143,
+      "head": "72e6d224ceedb86893bdb15f5ab373a8a79e3498",
+      "mergedSha": "60c1030bf75ec4d040ef7d3c2b64e095a3fd8fea",
+      "tasks": [
+        "3.1",
+        "3.2",
+        "3.3",
+        "3.4",
+        "3.5",
+        "3.6",
+        "3.7"
+      ]
+    }
   ]
 }
