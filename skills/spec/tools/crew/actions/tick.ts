@@ -16,7 +16,8 @@ export interface TickPorts {
   by: string;
   store: CrewStore;
   workers: LookAfterPorts;
-  settleClaims(): Promise<void>;
+  // Gives back what the sessions that ended still hold.
+  settle(looked: readonly Looked[]): Promise<void>;
   // Reads the board now and says what this crew would start, best first, given the crews as they were a moment ago.
   choose(crews: Crews): Promise<Iterable<Choice>>;
   newId(): string;
@@ -29,7 +30,7 @@ export interface Tried { choice: Choice; ran: Ran<Worker> | { kind: "waits" | "n
 
 export async function tick(ports: TickPorts, run: string): Promise<{ looked: Looked[]; tried: Tried[] }> {
   const looked = await lookAfterAll(ports);
-  await ports.settleClaims();
+  await ports.settle(looked);
   // Before the board: whoever finishes a phase in between is then somebody new on it, and it isn't started again.
   const seen = ports.store.read();
   return { looked, tried: await startChoices(ports, run, seen, await ports.choose(seen)) };

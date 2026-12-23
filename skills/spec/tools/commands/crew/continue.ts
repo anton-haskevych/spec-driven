@@ -7,10 +7,11 @@ import { isOffered } from "../../core/people";
 import { NETWORK } from "../../core/remote-push";
 import { defaultBranch } from "../../core/run";
 import { SPEC_NAME } from "../../core/spec-folders";
-import { runFileStore, systemCrewDeps, type CrewDeps, type RunFileStore } from "../../crew/deps";
+import { runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { joinRelease } from "../../crew/join-release";
 import { keptWorkLines, readKeptWork } from "../../crew/kept-work";
 import { parseRunFile } from "../../crew/run-state";
+import { releasingIn, type ReleasingCrew } from "./releasing-crew";
 import { unpublishedPlan } from "../../crew/worker-progress";
 import { hasFinishedStatus } from "../../graph/nodes";
 import { boardBase } from "../../plan/board-base";
@@ -79,7 +80,7 @@ export async function continueCrew(root: string, args: readonly string[], deps =
   const text = store.value.read();
   if (!text || controllerProblem(text, deps, token) || parseRunFile(text).spec !== spec) return changed;
   if (parseRunFile(text).state !== "running") return "crew continue: preserve the paused or finished run";
-  return withControl(store.value, text, changed, async () => (await continueOwned(root, spec, store.value, text, deps)).text);
+  return withControl(store.value, text, changed, async () => (await continueOwned(root, spec, releasingIn(store.value), deps)).text);
 }
 
 // `nothing-left`: everything that ships through this branch has shipped, and a release that was under way is over.
@@ -89,8 +90,7 @@ const held = (text: string): Continued => ({ kind: "held", text });
 interface Run {
   root: string;
   spec: string;
-  store: RunFileStore;
-  text: string;
+  crew: ReleasingCrew;
   deps: CrewDeps;
   git: Git;
   branch: string;
@@ -109,19 +109,19 @@ function currentPlan({ root, spec, deps, git }: Run) {
   return { plan, last, docs, tip: plans.record.view.tip.sha };
 }
 
-// For whoever holds the run's control. `text` is the run file as it is now.
-export async function continueOwned(root: string, spec: string, store: RunFileStore, text: string, deps: CrewDeps): Promise<Continued> {
+// For the overseer of this crew.
+export async function continueOwned(root: string, spec: string, crew: ReleasingCrew, deps: CrewDeps): Promise<Continued> {
   const git = gitAt(root, deps.runner);
   const branch = defaultBranch(root, deps.runner);
   const port = gitRecordPort(git);
   if (!branch || !port) return held("crew continue: cannot verify origin and the default branch");
-  const run = { root, spec, store, text, deps, git, branch, port };
+  const run = { root, spec, crew, deps, git, branch, port };
   const unseen = await recordUnseenMerge(run);
   if (unseen) return held(unseen);
   const now = currentPlan(run);
   if (!now || now.plan.spec.status === "paused" || hasFinishedStatus(now.plan.spec) || now.plan.spec.stale)
     return held("crew continue: verify the current published plan and run");
-  if (!isOffered(now.plan.spec.owner, parseRunFile(text).runner ?? "")) return held("crew continue: " + spec + " belongs to " + now.plan.spec.owner + ". Their crew continues it");
+  if (!isOffered(now.plan.spec.owner, crew.runner)) return held("crew continue: " + spec + " belongs to " + now.plan.spec.owner + ". Their crew continues it");
   return now.plan.spec.specBranch ? verified(run) : publishNext(run, now);
 }
 
@@ -154,7 +154,7 @@ function verified(run: Run): Continued {
 }
 
 async function publishNext(run: Run, { last, tip }: NonNullable<ReturnType<typeof currentPlan>>): Promise<Continued> {
-  const { root, spec, store, text, deps, git, branch, port } = run;
+  const { root, spec, crew, deps, git, branch, port } = run;
   if (last.state !== "merged" || !last.number || !last.mergedSha || !fullCommit(last.mergedSha))
     return held("crew continue: no merged integration PR");
   const cut = priorCut(git, spec, tip, last);
@@ -187,7 +187,7 @@ async function publishNext(run: Run, { last, tip }: NonNullable<ReturnType<typeo
   const from = joinRelease(git, base.value.tip, { spec, number: last.number, head: pr.value.headRefOid }, evidence);
   if (!from.ok) return held("crew continue: " + from.reason);
   const intent = { spec, shipAlone: cut.shipAlone, isolated: true as const, cutFrom: from.value, cutAt: deps.now().toISOString() };
-  const atomic = continuationPort(port, git, deliveryBranch(spec, intent), from.value, () => store.read() === text);
+  const atomic = continuationPort(port, git, deliveryBranch(spec, intent), from.value, () => crew.isOurs());
   const save = stampedBy(git, deps.env, root, deps.now())(continuePlan(intent, proven.plan, proven.docs, pr.value.closedAt));
   const written = await writeRecord(atomic, save, { validate: validateRecordDoc, snapshot: true });
   if (written.kind === "refused" || written.kind === "failed") return held("crew continue: " + written.reason);

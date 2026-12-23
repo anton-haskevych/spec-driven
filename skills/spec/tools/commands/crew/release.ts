@@ -1,4 +1,3 @@
-import { sentForIn } from "../../crew/review-launches";
 import { parseArgs } from "node:util";
 import { fullCommit } from "../../core/commit";
 import { gitAt, runnerName, type Git } from "../../core/git";
@@ -18,6 +17,7 @@ import { upgradeIfBehind } from "../../plan/upgrade-send";
 import { writeRelease } from "../../plan/write-release";
 import { advanceRelease, type Advance } from "./advance-release";
 import { changed, controllerProblem, withControl } from "../../crew/controller";
+import { releasingIn } from "./releasing-crew";
 import { workerHosts } from "./worker-hosts";
 
 export const CREW_RELEASE_USAGE = "crew release --spec <spec> --controller <current> [--stop | --attribute <commit | from..to> --by <phase | pr>]";
@@ -33,7 +33,7 @@ export async function crewRelease(root: string, args: readonly string[], deps: C
   if (!text || controllerProblem(text, deps, request.controller) || parseRunFile(text).spec !== spec) return changed;
   const { state } = parseRunFile(text);
   if (state !== "running" && !request.stop) return `crew release: this run is ${state}, so nothing would move. Next: crew resume, then ask again`;
-  const at = { root, spec, store: store.value, deps };
+  const at = { root, spec, crew: () => releasingIn(store.value), deps };
   return withControl(store.value, text, changed, () => request.stop ? stop(at) : request.attribute ? attribute(at, request.attribute) : ask(at));
 }
 
@@ -61,9 +61,9 @@ async function report(at: Advance): Promise<string> {
 }
 
 // Drops the request, or carries on without a PR that was closed. Never while a PR could still appear or is open.
-async function stop({ root, spec, store, deps }: Advance): Promise<string> {
+async function stop({ root, spec, crew, deps }: Advance): Promise<string> {
   const refused = (reason: string) => `crew release: ${reason}. The request stays`;
-  const read = await readReleaseSituation(root, spec, deps, { sentFor: sentForIn(store.read() ?? ""), stuck: new Map() });
+  const read = await readReleaseSituation(root, spec, deps, { sentFor: crew().sentFor, stuck: new Map() });
   if (!read.ok) return refused(read.reason);
   if (!read.value) return `Release of ${spec} · there is no request`;
   const { plan, observed, situation: { release, pr, sitter } } = read.value;

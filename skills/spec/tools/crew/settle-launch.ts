@@ -1,17 +1,15 @@
 import { existsSync } from "node:fs";
 import { changeIfUnchanged } from "../claims/atomic-file";
 import { gitAt } from "../core/git";
-import { resolveSpec } from "../core/spec-folders";
 import { parseLaunchTitle, type LaunchTitle } from "../launch/title";
-import type { PrRow } from "../pr/checks/rollup";
 import type { Liveness } from "../runtime/liveness";
 import type { HostReading } from "../runtime/worker-host";
 import { EditInProgress } from "../workspaces/edit-marker";
 import { workerHead, doneTaskIds } from "./build-launch-released";
-import { delivered } from "./completion";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { offerAgain, type LandedWork } from "./landed-work";
-import { lastLaunch, phaseLanded, sharesLane, type LandedWorld } from "./read-landed-work";
+import { lastLaunch, phaseLanded, sharesLane } from "./read-landed-work";
+import { sitterLanded, worldOf, type EndedWorld as SettleWorld } from "./ended-work";
 import { releaseWorker } from "./release-worker";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 import { beginRetirement, finishRetirement, type Retirement } from "./retirement";
@@ -28,10 +26,6 @@ export interface RunLaunch {
   reading: HostReading;
   // Somebody wrote to it before it claimed its phase. That is a person's choice, so the phase is not restarted by itself.
   toldToStop?: boolean;
-}
-
-export interface SettleWorld extends LandedWorld {
-  prs?: readonly PrRow[];
 }
 
 export interface SettleContext {
@@ -52,23 +46,9 @@ export type Settled =
   | { kind: "stop"; reason: string }
   | { kind: "edit"; edit: EditInProgress };
 
-// A phase whose spec is not on the board is read from the worker's own folder, where its boxes were ticked.
-function worldOf(world: SettleWorld, spec: string, cwd: string | undefined): LandedWorld {
-  if (!world.plans || world.plans.joined(spec) || !cwd || !existsSync(cwd)) return world;
-  const folder = resolveSpec(cwd, spec);
-  return typeof folder === "string" ? world : { ...world, states: new Map(world.states).set(spec, world.plans.state(folder)) };
-}
-
-// A babysitter's work is its PR. Offering it again is the PR moment's job.
-function sitterLanded(world: SettleWorld, { spec, group = "" }: LaunchTitle): LandedWork {
-  const plans = world.plans?.published ?? world.plans;
-  const pr = plans?.prs(spec)?.find(doc => doc.group.toLowerCase() === group.toLowerCase());
-  if (!pr) return { kind: "unknown", reason: "the board has no PR for group " + group };
-  return delivered(pr, world.prs ?? [], plans?.joined(spec)?.spec.ship) ? { kind: "landed" } : { kind: "unfinished", missing: "tasks" };
-}
 
 function launchLanded(ctx: Pick<SettleContext, "deps" | "world" | "root" | "workers">, title: LaunchTitle, { worker }: RunLaunch, endHead: string | undefined): LandedWork {
-  if (title.sub === "babysit") return sitterLanded(ctx.world, title);
+  if (title.sub === "babysit") return sitterLanded(ctx.world, title.spec, title.group ?? "");
   const work = { spec: title.spec, phase: title.phase ?? "" };
   const known = worker ? undefined : ctx.workers();
   const closed = worker ? { ...(endHead && { endHead }) } : lastLaunch(ctx.world, work, { workers: known?.ok ? known.value : [], listed: [work] }, gitAt(ctx.root, ctx.deps.runner));

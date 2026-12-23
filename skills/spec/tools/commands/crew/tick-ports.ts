@@ -25,17 +25,24 @@ import type { TickPorts } from "./tick";
 
 const hostOf = (deps: CrewDeps, { id }: KnownWorker) => deps.hosts[codexThread(id) === undefined ? "claude" : "codex"];
 
-export function systemTickPorts(projectDir: string, store: RunFileStore, deps: CrewDeps): TickPorts {
+// The board and GitHub as a tick reads them. A background look writes nothing.
+export function systemBoards(projectDir: string, deps: CrewDeps, background: boolean): Pick<TickPorts, "world"> & Required<Pick<TickPorts, "lookup">> {
   return {
     async world(spec) {
       const own = ownSessionId(deps.env);
-      const inputs = await betweenWrites(() => (deps.pass ? loadObservedBoardInputs : loadBoardInputs)(projectDir, { local: false, reviews: true, ...(own ? { ownSessionId: own } : {}) }, deps));
+      const inputs = await betweenWrites(() => (background ? loadObservedBoardInputs : loadBoardInputs)(projectDir, { local: false, reviews: true, ...(own ? { ownSessionId: own } : {}) }, deps));
       if (!inputs.ok) return inputs;
       const world = selectionWorld(inputs.value, deps.now());
       const planChange = spec === undefined ? undefined : planChangeOf(spec, inputs.value.plans, deps);
       return { ok: true, value: { ...world, ...(planChange ? { planChange } : {}) } };
     },
     lookup: branch => prLookup(ghClient(projectDir, deps.runner), branch),
+  };
+}
+
+export function systemTickPorts(projectDir: string, store: RunFileStore, deps: CrewDeps): TickPorts {
+  return {
+    ...systemBoards(projectDir, deps, !!deps.pass),
     overseen: () => openSpecRuns(projectDir, deps.runner),
     lastWords: worker => hostOf(deps, worker).lastWords(worker),
     stop: worker => hostOf(deps, worker).stop(worker),

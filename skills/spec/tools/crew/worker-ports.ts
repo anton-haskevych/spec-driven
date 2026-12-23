@@ -3,7 +3,8 @@ import { parseJson } from "../core/json";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import type { HostReading, KnownWorker, WorkerHost } from "../runtime/worker-host";
+import type { Liveness } from "../runtime/liveness";
+import type { HostReading, HostSnapshot, KnownWorker, WorkerHost } from "../runtime/worker-host";
 import { isOwner, ownerIn, ownerNow, processTable } from "../workspaces/abandoned-lock";
 import type { ClosePorts } from "./actions/close";
 import { startOf, type LaunchPorts } from "./actions/launch";
@@ -13,7 +14,7 @@ import { assignmentLine } from "./brief";
 import { ownCommits } from "./build-launch-released";
 import type { CrewDeps } from "./deps";
 import { blindness, distrusted } from "./gather-liveness";
-import type { Closing, Worker } from "./rules/crews";
+import { occupies, type Closing, type Worker } from "./rules/crews";
 import { livenessOfWorker } from "./worker-liveness";
 
 // What the crew's actions ask about a worker, answered by its host, its folder and its board. What an answer means is
@@ -28,11 +29,27 @@ export interface WorkerWorld {
   doneTasks(worker: Worker, folder: string): string[] | undefined;
 }
 
-type WorkerPorts = Pick<LaunchPorts, "me" | "isGone"> & ClosePorts & MessagePorts & { hostOf(worker: Worker): WorkerHost };
+// What its host said about a worker, as far as somebody may have to act on it.
+export type Seen = { liveness: Liveness } & Pick<HostReading, "waitingFor" | "turnEnded">;
 
+export type WorkerPorts = Pick<LaunchPorts, "me" | "isGone"> & ClosePorts & Omit<MessagePorts, "hostOf"> & {
+  hostOf(worker: Worker): WorkerHost;
+  // The last answer about each worker that was asked for.
+  seen: ReadonlyMap<string, Seen>;
+  // Whether it ended, asked again now, and whether that session is this worker's. A short id can be used again.
+  stillEnded(worker: Worker): Promise<boolean>;
+};
+
+// For one pass: Claude's list is read once and again before anybody is given up.
 export function workerPorts(world: WorkerWorld): WorkerPorts {
   const { deps, store } = world;
   const { runner } = deps;
+  const seen = new Map<string, Seen>();
+  const lists: ClaudeLists = new Map();
+  async function judge(worker: Worker): Promise<HostReading & { liveness: Liveness }> {
+    const reading = await look(deps, worker, lists);
+    return { ...reading, liveness: livenessOfWorker(worker, reading, store.read().claims, deps.now().getTime()) };
+  }
   const hostOf = (worker: Worker) => hostIn(deps, worker);
   return {
     get me() { return thisProcess(runner); },
@@ -41,7 +58,22 @@ export function workerPorts(world: WorkerWorld): WorkerPorts {
     crews: () => store.read(),
     hostOf,
     known: knownWorker,
-    liveness: async (worker) => livenessOfWorker(worker, await look(deps, worker), store.read().claims, deps.now().getTime()),
+    seen,
+    async liveness(worker) {
+      let now = await judge(worker);
+      if (now.liveness.kind === "ended" && worker.host === "claude" && occupies(worker)) {
+        lists.clear();
+        now = await judge(worker);
+      }
+      const { liveness, waitingFor, turnEnded } = now;
+      seen.set(worker.id, { liveness, ...(waitingFor && { waitingFor }), ...(turnEnded && { turnEnded }) });
+      return liveness;
+    },
+    async stillEnded(worker) {
+      lists.clear();
+      const { liveness, title, cwd } = await judge(worker);
+      return liveness.kind === "ended" && title === worker.title && cwd === worker.cwd;
+    },
     measure: (worker) => measure(world, worker),
     async lateSession(worker) {
       if (worker.sentAt === undefined || worker.cwd === undefined) return undefined;
@@ -57,11 +89,14 @@ function hostIn({ hosts, claudeHome, claudeAt }: WorkerWorld["deps"], { host, la
   return host === "claude" && home !== undefined && home !== claudeHome && claudeAt ? claudeAt(home) : hosts[host];
 }
 
-async function look(deps: WorkerWorld["deps"], worker: Worker): Promise<HostReading> {
+type ClaudeLists = Map<WorkerHost, HostSnapshot>;
+
+async function look(deps: WorkerWorld["deps"], worker: Worker, lists: ClaudeLists = new Map()): Promise<HostReading> {
   const known = knownWorker(worker);
   const host = hostIn(deps, worker);
   if (host.listNow) {
-    const claude = host.listNow();
+    const claude = lists.get(host) ?? host.listNow();
+    lists.set(host, claude);
     const blind = host === deps.hosts.claude ? blindness(claude, deps) : undefined;
     return (blind ? distrusted(claude, blind) : claude).of(known.id);
   }

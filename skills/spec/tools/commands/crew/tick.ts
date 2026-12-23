@@ -28,6 +28,7 @@ import { askCodex, readUnlanded } from "../../crew/held-work";
 import { participant } from "../../crew/machine-participants";
 import { reservationOf } from "../../crew/reservations-document";
 import { deliveryNotices } from "./delivery";
+import { releasingIn } from "./releasing-crew";
 import { releaseIn, releaseTurn } from "./tick-release";
 import { parseLaunchTitle } from "../../launch/title";
 import { pendingLaunches } from "../../crew/ordinary-picks";
@@ -178,7 +179,7 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   const claims = automatic && deps.pass?.grant.version !== 1 ? await settleClaims(projectDir, repository, deps, codex) : undefined;
   report.done.push(...claims?.done ?? []);
   report.forYou.push(...claims?.waiting ?? []);
-  const release = await releaseTurn({ root: projectDir, spec, store, deps, world, running: run.state === "running" });
+  const release = await releaseTurn({ root: projectDir, spec, crew: () => releasingIn(store), deps, world, running: run.state === "running", background: !!deps.pass });
   report.done.push(...release.done);
   report.forYou.push(...release.forYou);
   if (releasedClaim || others?.releasedClaim || claims?.released || release.wrote) {

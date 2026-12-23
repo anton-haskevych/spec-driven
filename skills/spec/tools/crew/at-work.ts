@@ -12,7 +12,7 @@ interface Now {
   // The workers of this project, in the order they were made.
   workers: readonly Worker[];
   // What their hosts said last, by worker.
-  seen: ReadonlyMap<string, Liveness>;
+  seen: ReadonlyMap<string, { liveness: Liveness }>;
   world: LandedWorld & { claims: readonly HeldClaim[] };
   // Whose finished work is checked against the shared branch.
   specs: Iterable<string>;
@@ -27,8 +27,8 @@ export function atWorkNow({ workers, seen, world, specs, root, runner }: Now): A
     closed: closedWork({ ok: true, value: workers }, unlanded) };
 }
 
-function holdOf({ id, kind, spec, target, session, state }: Worker, seen: ReadonlyMap<string, Liveness>): Hold {
-  const liveness: Liveness = state === "started" ? seen.get(id) ?? { kind: "unknown", reason: "nobody asked its host" } : { kind: "unknown", reason: "it is starting" };
+function holdOf({ id, kind, spec, target, session, state }: Worker, seen: ReadonlyMap<string, { liveness: Liveness }>): Hold {
+  const liveness: Liveness = state === "started" ? seen.get(id)?.liveness ?? { kind: "unknown", reason: "nobody asked its host" } : { kind: "unknown", reason: "it is starting" };
   return { source: "reservation", target: { kind, spec, id: target }, launchKey: id, ...(session !== undefined && { workerId: session }), liveness };
 }
 

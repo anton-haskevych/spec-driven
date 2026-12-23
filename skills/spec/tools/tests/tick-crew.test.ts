@@ -1,0 +1,197 @@
+import { afterEach, expect, test } from "bun:test";
+import { existsSync, rmSync } from "node:fs";
+import type { Worker } from "../crew/rules/crews";
+import { readyRow } from "./board-factories";
+import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { OWN } from "./crew-tick-fast";
+import { FIX } from "./lane-world";
+import { phaseDoc, questionDoc, task } from "./record-factories";
+import { planned } from "./release-world";
+
+let crew: CrewInHub | undefined;
+afterEach(() => { crew?.cleanup(); crew = undefined; });
+async function started(options?: Parameters<typeof crewInHub>[0]) {
+  const f = crew = await crewInHub(options);
+  expect(await f.tick()).toContain("1 launched");
+  expect(f.brief()).toContain("phase 1");
+  return f;
+}
+
+test("a finished phase whose commits are only on the lane is started again to merge it back, and only for that", async () => {
+  const f = await started();
+  expect(f.workers()).toMatchObject([{ state: "started", slot: 1, target: "1", cwd: f.lane }]);
+  Object.assign(f.git, { head: FIX, own: 2 });
+  f.state.done = ["1"];
+  f.die();
+  const report = await f.tick();
+  expect(report).toContain("Ready again: alpha execute 1 · worker not running (no job or process left) · its commits have not reached the shared branch. The next worker runs merge-back.");
+  expect(report).toContain("Launched: background dead0002 · alpha execute 1\nTick: 1 closed out · 1 launched · 0 for you");
+  expect(f.brief()).toContain("Only the merge back is left");
+  f.git.merged = true;
+  f.die();
+  await f.tick();
+  expect(f.brief("2")).toContain("phase 2");
+  expect(f.workers().map(({ state, target }) => [target, state])).toEqual([["1", "ended"], ["1", "ended"], ["2", "started"]]);
+});
+
+test.each(["alpha", undefined])("half-done work goes on in its folder, and the next worker hears about the edits (crew: %p)", async (spec) => {
+  const f = await started({ spec });
+  f.state.tasks["1"] = 1;
+  Object.assign(f.git, { head: FIX, own: 1, status: " M src/a.ts\0?? new\nname.md\0" });
+  f.die();
+  expect(await f.tick()).toContain(`Ready again: alpha execute 1 · worker not running (no job or process left) · 1 of 2 tasks done · 2 files with unsaved edits in ${f.lane}.`);
+  expect(f.sent()).toBe(2);
+  expect(f.brief()).toContain("Unsaved edits from an earlier worker: 2 files (src/a.ts, new?name.md)");
+});
+
+test("nothing starts in a folder that can't be read, and by itself it is tried again only after a while", async () => {
+  const f = await started();
+  f.die();
+  f.git.code = 128;
+  expect(await f.tick()).toContain("cannot be read");
+  expect(f.sent()).toBe(1);
+  f.git.code = 0;
+  f.git.offline = true;
+  f.deps.place = async () => ({ ok: false, reason: "disk full" });
+  expect(await f.tick()).toContain("alpha 1 not launched: disk full");
+  f.later(-9);
+  await f.pass();
+  expect(f.workers().filter(({ state }) => state === "withdrawn")).toHaveLength(2);
+  await f.pass();
+  expect(f.workers().filter(({ state }) => state === "withdrawn")).toHaveLength(3);
+  expect(await f.tick("--no-launch")).toContain("alpha execute 1 came to nothing: disk full.");
+});
+
+test("two tries without progress stop the phase and keep others out of its edits", async () => {
+  const f = await started();
+  f.git.status = " M src/a.ts\0";
+  f.die();
+  expect(await f.tick()).toContain("1 launched");
+  f.die();
+  const report = await f.tick();
+  expect(report).toContain("Settled: alpha execute 1");
+  expect(report).toContain("No progress: alpha execute 1 · 2 tries ended with no new commit or task. Not trying again. Next: crew launch execute alpha 1 --note");
+  expect(report).toContain("alpha 2 held · 1 file with unsaved edits of alpha execute 1");
+  expect(f.sent()).toBe(2);
+});
+
+test("a paused crew closes what ended and starts nothing", async () => {
+  const f = await started();
+  f.crews.store.change((all) => ({ ok: true, value: { ...all, runs: all.runs.map((run) => ({ ...run, state: "paused" })) } }));
+  f.die();
+  const report = await f.tick();
+  expect(report).toContain("Ready again: alpha execute 1");
+  expect(report).toContain("Relaunch held (pausing): alpha 1");
+  expect(f.workers()).toMatchObject([{ state: "ended", closing: { endHead: expect.any(String), ownCommits: 0 } }]);
+  expect(f.sent()).toBe(1);
+});
+
+test("what became of a worker is told once, also when somebody else closed it", async () => {
+  const f = await started();
+  f.die();
+  const other = await f.pass();
+  expect(other).toMatchObject({ kind: "scheduled", started: [{ title: "alpha execute 1" }], questions: [] });
+  // Only something it has to act on wakes the overseer.
+  expect(f.heard()?.news).toBeUndefined();
+  expect(await f.tick()).toContain("Ready again: alpha execute 1");
+  expect(await f.tick()).not.toContain("Ready again");
+});
+
+test("a question is shown once, wakes the overseer when somebody else saw it first, and is shown again to the next one", async () => {
+  const f = await started();
+  f.extra.questions = [{ ...questionDoc({ id: "q1", about: "alpha#2" }), spec: "alpha", version: "v1" }];
+  expect(await f.pass()).toMatchObject({ questions: [], pending: [{ id: "q1" }] });
+  expect(f.heard()?.news).toBe(true);
+  expect(await f.tick()).toContain("Decide: q1");
+  expect(f.heard()?.news).toBeUndefined();
+  expect(await f.tick()).not.toContain("Decide: q1");
+  f.crews.store.change((all) => ({ ok: true, value: { ...all, runs: all.runs.map((run) => ({ ...run, overseer: "somebody-else" })) } }));
+  expect(await f.tick()).toBe("crew tick: another session took this crew over");
+  f.deps.env = { CLAUDE_CODE_SESSION_ID: "somebody-else" };
+  f.processes.push({ sessionId: "somebody-else", state: "live" });
+  expect(await f.tick()).toContain("Decide: q1");
+});
+
+test("the claim of a session that ended goes back, and its idle session leaves Claude's list", async () => {
+  const f = await started();
+  const claim = (phase: string, sessionId: string) => f.tree.write(`.git/spec-board/claims/alpha#${phase}.json`, JSON.stringify({ spec: "alpha", phase, sessionId, workspace: f.lane, claimedAt: "2026-10-12T20:00:00-07:00" }));
+  const session = "dead0001-1234-4567-8912-123456789abc";
+  const mine = claim("1", session), tab = claim("2", "ab12cd34-0000-4000-8000-000000000000");
+  f.jobs.get("dead0001")!.settled = true;
+  f.processes[1]!.state = "idle";
+  f.processes.push({ sessionId: "ab12cd34-0000-4000-8000-000000000000", state: "idle" });
+  await f.tick("--no-launch");
+  // It has its claim, so its turn is over and it isn't.
+  expect(f.workers()).toMatchObject([{ state: "started" }]);
+  expect([existsSync(mine), existsSync(tab), f.removed]).toEqual([true, true, []]);
+  rmSync(mine);
+  f.processes.pop();
+  const report = await f.tick("--no-launch");
+  expect(report).toContain("Settled: alpha execute 2 · its session ended. The phase is free again.");
+  expect(existsSync(tab)).toBe(false);
+  expect(f.removed).toEqual(["stop dead0001", "rm dead0001"]);
+});
+
+test("the claim of a worker that crashed goes back with its place", async () => {
+  const f = await started();
+  const file = f.tree.write(".git/spec-board/claims/alpha#1.json", JSON.stringify({ spec: "alpha", phase: "1", sessionId: "dead0001-1234-4567-8912-123456789abc", workspace: f.lane, claimedAt: "2026-10-12T20:00:00-07:00" }));
+  f.die();
+  expect(await f.tick("--no-launch")).not.toContain("The phase is free again");
+  expect([existsSync(file), f.workers()[0]?.state]).toEqual([false, "ended"]);
+});
+
+test("a crew waits for a slot while six workers are at work, and starts as soon as one is free", async () => {
+  const f = crew = await crewInHub();
+  const busy = (slot: number): Worker => ({ id: "x" + slot, project: "elsewhere", host: "codex", kind: "execute", spec: "other", target: String(slot), title: "other execute " + slot, madeAt: 0, state: "started", slot, session: "codex-t" + slot });
+  f.add({ workers: [1, 2, 3, 4, 5, 6].map(busy) });
+  expect(await f.tick()).toContain("alpha 1 waits for a slot: every slot is taken or promised to a crew that asked first");
+  expect([f.sent(), f.heard()?.retry]).toEqual([0, true]);
+  f.crews.store.change((all) => ({ ok: true, value: { ...all, workers: all.workers.map((worker) => worker.slot === 3 ? { ...worker, state: "released", slot: undefined } : worker) } }));
+  expect(await f.tick()).toContain("1 launched");
+  expect(f.workers().at(-1)).toMatchObject({ spec: "alpha", slot: 3 });
+});
+
+test("the crew of the whole board leaves a spec to its own crew, and says when nobody directs that one", async () => {
+  const f = crew = await crewInHub({});
+  const [board] = f.runs();
+  f.add({ runs: [{ ...board!, id: "own", spec: "alpha", overseer: OWN }] });
+  expect(await f.tick()).toBe("Tick: 0 closed out · 0 launched · 0 for you");
+  f.crews.store.change((all) => ({ ok: true, value: { ...all, runs: all.runs.map((run) => run.id === "own" ? { ...run, overseer: "closed-long-ago" } : run) } }));
+  expect(await f.tick()).toContain("Overseen: alpha (no live overseer, 0 workers)");
+  expect(f.sent()).toBe(0);
+});
+
+test("a crew is finished only with everything done and delivered, and nobody at work", async () => {
+  const f = await started();
+  f.state.done = ["1", "2"];
+  Object.assign(f.git, { merged: true });
+  expect(await f.tick()).not.toContain("Finished");
+  f.die();
+  expect(await f.tick()).toContain("alpha held · ");
+  expect(f.runs()).toMatchObject([{ state: "running" }]);
+});
+
+test("a plan that changed is read before its phase starts, and the code accepts exactly what was read", async () => {
+  const f = crew = await crewInHub();
+  const show = (text: string) => {
+    const { world: { plans: _needsGit, ...world }, phaseTasks } = planned([phaseDoc({ id: "11", pr: "A", tasks: [task({ id: "11.1", text })] })]);
+    Object.assign(f.extra, world, { phaseTasks, ready: [readyRow({ spec: "alpha", phase: "11", prGroup: "A" })] });
+  };
+  const asked = async (...flags: string[]) => {
+    const text = await f.tick("--no-launch", ...flags);
+    return { text, line: /Read before it starts: alpha (.*?)\. A check/.exec(text)?.[1], code: /sound: crew tick alpha --inspected (\w+)/.exec(text)?.[1] ?? "none" };
+  };
+  show("Build the reader");
+  expect((await asked()).line).toBeUndefined();
+  show("Check the reader on the live site");
+  const first = await asked();
+  expect(first.line).toBe("11: 11.1 Check the reader on the live site");
+  show("Check the reader after the switch");
+  const stale = await asked("--inspected", first.code);
+  expect(stale.text).toContain("no longer matches");
+  // Another look, or one that nobody reads, accepts nothing.
+  await f.pass();
+  expect((await asked()).code).toBe(stale.code);
+  expect((await asked("--inspected", stale.code)).line).toBeUndefined();
+  expect((await asked()).line).toBeUndefined();
+});

@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { workerSentTo } from "../crew/sent-worker";
-import { FIX, restartCrew } from "./restart-fixture";
+import { FIX } from "./lane-world";
+import { restartCrew } from "./restart-fixture";
 
 let crew: ReturnType<typeof restartCrew> | undefined;
 afterEach(() => { crew?.cleanup(); });

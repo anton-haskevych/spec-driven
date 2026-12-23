@@ -1,0 +1,44 @@
+// What the overseer of a crew has heard. So nothing is told twice, and what another process found out isn't lost.
+export interface Heard {
+  // Whoever took the crew over hears again what is still open.
+  by: string;
+  // Workers that left, as `leftMark` names them.
+  left: readonly string[];
+  // Digests of what waits for its answer.
+  open: readonly string[];
+  reviews?: string;
+  // Something waits that it has not heard yet.
+  news?: true;
+  // A start found no slot, or nobody knows what came of it. So another look is worth it although nothing changed.
+  retry?: true;
+}
+
+export interface Findings {
+  by: string;
+  // Not the overseer's own look. It can say nothing to the overseer, only leave a note that there is something to hear.
+  background: boolean;
+  left: readonly string[];
+  open: readonly string[];
+  reviews?: string;
+  retry: boolean;
+}
+
+export interface Hearing {
+  heard: Heard;
+  // Of `open`, what it hears now for the first time.
+  fresh: ReadonlySet<string>;
+  reviewsChanged: boolean;
+}
+
+export function hear(before: Heard | undefined, { by, background, left, open, reviews, retry }: Findings): Hearing {
+  const known = new Set(before?.by === by ? before.open : []);
+  const fresh = new Set(open.filter((each) => !known.has(each)));
+  const reviewsChanged = before?.reviews !== reviews;
+  const told = background ? { left: before?.left ?? [], open: open.filter((each) => known.has(each)), reviews: before?.reviews } : { left, open, reviews };
+  const { reviews: seen, ...rest } = told;
+  const news = background && (fresh.size > 0 || reviewsChanged);
+  return { heard: { by, ...rest, ...(seen !== undefined && { reviews: seen }), ...(news && { news }), ...(retry && { retry }) }, fresh, reviewsChanged };
+}
+
+// A worker can come back and leave once more.
+export const leftMark = ({ id, leftAt = 0 }: { id: string; leftAt?: number }): string => `${id}@${leftAt}`;

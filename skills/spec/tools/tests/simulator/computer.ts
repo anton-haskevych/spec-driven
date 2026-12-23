@@ -144,7 +144,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   }
 
   const tick = (runId: string, by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody") => jobs.start(by, async (self) => {
-    await tickOf({ by, store, workers: ports(self), settleClaims: () => settleClaims(self), choose: (crews) => choose(self, runId, crews), newId: () => `w${++made}`, atOnce: 1 }, runId);
+    await tickOf({ by, store, workers: ports(self), settle: () => settleClaims(self), choose: (crews) => choose(self, runId, crews), newId: () => `w${++made}`, atOnce: 1 }, runId);
   });
 
   const message = (runId: string, workerId: string, resume: boolean) => {

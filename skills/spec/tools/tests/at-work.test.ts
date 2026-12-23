@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { atWorkNow } from "../crew/at-work";
 import type { Worker } from "../crew/rules/crews";
-import type { Liveness } from "../runtime/liveness";
 import { heldClaim } from "./factories";
 import { strictRunner } from "./stub-runner";
 
@@ -10,7 +9,7 @@ const row = (target: string, more: Partial<Worker> = {}): Worker => ({ id: "w" +
 
 test("whoever has a place holds its phase, and what depends on it is told why", () => {
   const workers = [row("1"), row("2", { state: "uncertain", session: undefined }), row("3", { state: "ended", closing: {} }), row("B", { kind: "babysit", run: undefined })];
-  const seen = new Map<string, Liveness>([["w1", { kind: "running" }]]);
+  const seen = new Map([["w1", { liveness: { kind: "running" as const } }]]);
   const claims = [heldClaim("live", { spec: "tags", phase: "1", sessionId: "c0ffee11-full" }), heldClaim("remote", { spec: "tags", phase: "pr-C", sessionId: "somebody" })];
   const { holds, claims: held, awaited, closed } = atWorkNow({ workers, seen, world: { claims, states: new Map(), layouts: new Map() }, specs: ["tags"], root: "/crm", runner: strictRunner([]) });
   expect(holds.map(({ target, liveness }) => [target.kind, target.id, liveness.kind])).toEqual([["execute", "1", "running"], ["execute", "2", "unknown"], ["babysit", "B", "unknown"]]);

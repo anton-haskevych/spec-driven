@@ -1,0 +1,59 @@
+import { join } from "node:path";
+import { startOrTakeOver } from "../commands/crew/start-crew";
+import { selectionWorld } from "../commands/crew/tick-ports";
+import type { TickPorts, TickWorld } from "../commands/crew/tick";
+import { notesOf } from "../crew/run-notes";
+import { crewBoards, crewPass, heardIn, tickCrew } from "../commands/crew/tick-crew";
+import { projectCrews } from "../crew/project-crews";
+import type { CrewRun, Worker } from "../crew/rules/crews";
+import { NOW } from "./board-factories";
+import { OWN } from "./crew-tick-fast";
+import { liveSession } from "./factories";
+import { hubFolder, valueOf } from "./hub-fixture";
+import { laneWorld } from "./lane-world";
+
+const PS_SELF = `${process.pid} ${process.pid} 1 Mon Oct 12 21:00:00 2026 bun\n`;
+
+// A crew in a hub of its own that ticks and launches for real, up to `claude --bg`.
+export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { workers?: number } = { spec: "alpha" }) {
+  const { spec, workers = 1 } = options;
+  const world = laneWorld(options);
+  const { root, deps, board, later, tree } = world;
+  const { run } = deps.runner;
+  const answers: Record<string, string> = { "git config user.name": "anton", "git --no-optional-locks worktree list --porcelain": `worktree ${root}\nHEAD ${"a".repeat(40)}\nbranch refs/heads/main\n` };
+  deps.runner.run = (argv, given) => {
+    const known = argv[0] === "ps" ? PS_SELF : answers[argv.join(" ")];
+    return known === undefined ? run(argv, given) : { stdout: known, stderr: "", code: 0 };
+  };
+  deps.liveSessions = () => ({ ok: true, value: [liveSession({ sessionId: OWN, cwd: root, status: "busy" })] });
+  const hub = hubFolder();
+  const crews = valueOf(projectCrews(hub.open(), root, deps.runner, world.now));
+  const started = await startOrTakeOver(root, [...spec ? ["--spec", spec] : [], "--workers", String(workers), "--babysitters", "1"], crews, deps, async () => ({ ok: true, lines: [] }));
+  if (!started.startsWith("Crew: started")) throw Error(started);
+  // What a test adds to the board.
+  const extra: Partial<TickWorld> = {};
+  const boards: Pick<TickPorts, "world" | "lookup"> = {
+    world: async () => ({ ok: true, value: { ...selectionWorld(board(), NOW), sessions: deps.liveSessions(), ...extra } }),
+    lookup: () => ({ kind: "none" }),
+  };
+  const runs = () => crews.store.read().runs;
+  return {
+    ...world, crews, hub, extra, runs,
+    common: join(root, ".git"),
+    workers: () => crews.store.read().workers,
+    heard: () => heardIn(valueOf(notesOf(crews.hub, runs()[0]!.id)).told),
+    tick(...flags: string[]) {
+      later();
+      return tickCrew(root, [...spec ? ["--spec", spec] : [], ...flags], crews, deps, boards);
+    },
+    // As the coordinator does it for this crew.
+    pass() {
+      later();
+      const { id, overseer = "" } = runs()[0]!;
+      return crewPass({ root, crews, deps, run: id, by: overseer, background: true, noLaunch: false, boards: { ...crewBoards(root, deps, true), ...boards } });
+    },
+    add: (given: { runs?: CrewRun[]; workers?: Worker[] }) => valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: [...all.runs, ...given.runs ?? []], workers: [...all.workers, ...given.workers ?? []] } }))),
+    cleanup() { hub[Symbol.dispose](); tree.cleanup(); },
+  };
+}
+export type CrewInHub = Awaited<ReturnType<typeof crewInHub>>;
