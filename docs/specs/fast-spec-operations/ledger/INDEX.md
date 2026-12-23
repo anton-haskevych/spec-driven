@@ -23,6 +23,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-an-older-copy-looks-like-news.md` — [phase 6+, load-bearing] — compare only what was read after the tick
 - `gotcha-commands-can-be-late-too.md` — [phase 5+, load-bearing] — note the newest event before a push
 - `gotcha-a-trial-run-moves-the-crew-files.md` — [general, load-bearing] — never run the branch in a real clone, `ready` moves files
+- `gotcha-one-status-uses-every-core.md` — [phase 7+] — folders take turns, act only on what was read now
 - `gotcha-tests-of-a-command-need-a-round-first.md` — [phase 7+] — the dispatcher asks the remote, use roundFor in tests
 - `gotcha-tests-reach-the-hub.md` — [general] — SPEC_HUB in every process a test starts
 - `gotcha-a-running-row-can-be-a-session-that-just-ended.md` — [phase 5, 8, 9] — a message with resume can wake a paused crew's worker
@@ -39,6 +40,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-facts-that-move-without-an-event.md` — [phase 7+] — CI, pushes and GitHub outages leave no trace
 - `gotcha-renames-hide-half-of-a-change.md` — [phase 7+] — always --no-renames when moving copies
 - `gotcha-one-silent-app-is-not-everybody.md` — [phase 7+] — one unavailable source must not void the others
+- `docs/specs/_ledger/gotcha-apple-git-wrapper-doubles-every-call.md` — [general] — On a Mac /usr/bin/git is a wrapper that doubles every call
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
