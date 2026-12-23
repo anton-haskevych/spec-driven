@@ -39,7 +39,9 @@ Use the phase entries for full edit lists. These are the decision points shared 
 | `skills/spec/tools/commands/crew/advance-release.ts`, `skills/spec/tools/commands/crew/release.ts` | Takes the steps, for every tick and for `crew release` | 4a |
 | `skills/spec/tools/plan/ops/release.ts`, `skills/spec/tools/plan/write-release.ts` | Every write to the request, straight to origin | 4a |
 | `skills/spec/tools/crew/open-sealed-release.ts` | What `pr open` may create: exactly the seal | 4a |
-| `skills/spec/tools/tests/release-requested.git.test.ts`, `skills/spec/tools/tests/fake-github.ts` | Fixture and replay: a crew on a real origin with a GitHub that remembers its PRs | 4a |
+| `skills/spec/tools/crew/merge-sealed-release.ts`, `skills/spec/tools/crew/review-launches.ts` | What the PR's worker may merge, and what a review says about the PR's current commit | 4a |
+| `skills/spec/tools/tests/release-crew.ts`, `skills/spec/tools/tests/fake-github.ts` | Fixture: a crew on a real origin, as Claude or through the Codex entry, with a GitHub that remembers PRs, reviews and CI | 4a |
+| `skills/spec/tools/tests/release-requested.git.test.ts`, `release-reviewed`, `release-resumed`, `release-codex` | Replays: request to second release, review, after the merge, and the mixed plan from wave 4 on Codex | 4a |
 
 ## Existing files touched
 
