@@ -29,7 +29,21 @@
     {
       "id": "1.2",
       "text": "Move the borrowed types to the live files that own them, and delete the files and dead branches that frees",
-      "done": false
+      "done": true,
+      "evidence": "d4c32930e763c0fac365ef2963b7e2801b3479ff on origin/feat/fast-spec-operations-pr-a",
+      "doneAt": "2026-12-23T01:31:39.255Z",
+      "doneBy": "f712d63a-c3ab-467a-9bcd-a30d694c8334",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "f712d63a-c3ab-467a-9bcd-a30d694c8334"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-a"
     },
     {
       "id": "1.3",
