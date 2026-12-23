@@ -16,7 +16,8 @@ import { joinedNotes } from "./phase-notes";
 import type { QuestionDoc } from "../questions/question-doc";
 import { readSpecQuestions } from "../questions/read";
 
-export type SpecSource = (spec: SpecFolder) => SpecState;
+// `read` replaces the folder on disk, for documents of another branch.
+export type SpecSource = (spec: SpecFolder, read?: ReadSpecFile) => SpecState;
 
 export interface JoinedPlan {
   spec: SpecDoc;
@@ -28,10 +29,10 @@ export interface JoinedPlan {
 const RUN_LIMIT = 5;
 
 export function stateSourceFor(view: RecordView | undefined, lookup = (name: string) => view && readJoinedPlan(view, name)): SpecSource {
-  return (spec) => {
+  return (spec, read) => {
     const plan = lookup(spec.name);
-    if (!plan) return loadSpecStateFromFiles(spec);
-    return { ...joinedSpecState(spec, diskReader(spec.dir), plan), reviewed: existsSync(join(spec.dir, "reviews")) };
+    if (!plan) return loadSpecStateFromFiles(spec, read);
+    return { ...joinedSpecState(spec, read ?? diskReader(spec.dir), plan), reviewed: existsSync(join(spec.dir, "reviews")) };
   };
 }
 

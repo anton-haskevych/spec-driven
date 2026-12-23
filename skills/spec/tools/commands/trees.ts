@@ -1,3 +1,4 @@
+import { counted } from "../core/counted";
 import { claimEvidence } from "../crew/claim-evidence";
 import { endedWorkers } from "../crew/closed-work";
 import { workerSentTo } from "../crew/sent-worker";
@@ -9,7 +10,7 @@ import { crewHost } from "../runtime/crew-host";
 import { homedir } from "node:os";
 import { gitAt, stateDir } from "../core/git";
 import type { Result } from "../core/result";
-import { commitCount, freshnessLine } from "../trees/freshness";
+import { freshnessLine } from "../trees/freshness";
 import { placeTree, type PlaceDeps, type Placement } from "../trees/place";
 import { pruneGuard } from "../trees/prune-guard";
 import { placeDepsFor } from "../trees/place-system";
@@ -75,7 +76,7 @@ export function renderPlacement(placed: Result<Placement>): string {
   const lines = placement.rootNotice ? [placement.rootNotice] : [];
   const stale = freshnessLine(placement.freshness, placement.branch);
   if (placement.kind === "found") {
-    const moved = placement.freshness?.kind === "moved" ? ` · brought up to date (+${commitCount(placement.freshness.commits)})` : "";
+    const moved = placement.freshness?.kind === "moved" ? ` · brought up to date (+${counted(placement.freshness.commits, "commit")})` : "";
     return [...lines, `Tree: ${placement.path} · ${placement.branch} · existing${moved}`, ...(stale ? [stale] : [])].join("\n");
   }
   lines.push(`Tree: ${placement.path} · ${placement.branch} · ${HOW[placement.how]}${placement.offline ? ` (offline: ${placement.offline})` : ""}`);

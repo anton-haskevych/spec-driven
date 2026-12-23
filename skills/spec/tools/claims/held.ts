@@ -26,13 +26,16 @@ export function heldClaims(git: Git, sessions: Result<LiveSession[]>, baseStates
   return claims.map((claim) => ({ claim, status: claimStatus(claim, context) }));
 }
 
+// `unchecked` says why origin could not be asked. The list is then empty, which is not the same as "nobody".
+export type RemoteHeld = Result<HeldClaim[]> & { unchecked?: string };
+
 // A mirrored claim must match the target and holder as well as the legacy Claude identity.
-export function remoteHeldClaims(git: Git, local: readonly HeldClaim[], observed?: (rows: import("./remote").RemoteClaim[]) => void): Result<HeldClaim[]> {
+export function remoteHeldClaims(git: Git, local: readonly Pick<HeldClaim, "claim">[], observed?: (rows: import("./remote").RemoteClaim[]) => void): RemoteHeld {
   if (!git.out(["remote", "get-url", "origin"]).ok) return { ok: true, value: [] };
   const fetched = fetchClaims(git);
   if (!fetched.ok) return fetched.invalid
     ? { ok: false, reason: `cannot verify origin claims: ${fetched.reason}` }
-    : { ok: true, value: [] };
+    : { ok: true, value: [], unchecked: fetched.reason };
   observed?.(fetched.value);
   const here = readHolder(git, hostname());
   const value = fetched.value.flatMap<HeldClaim>(({ claim, holder }) => {

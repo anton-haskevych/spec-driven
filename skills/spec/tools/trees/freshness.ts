@@ -1,3 +1,4 @@
+import { counted } from "../core/counted";
 import { fastForward, distanceFrom } from "../core/fast-forward";
 import { gitAt, type Git } from "../core/git";
 import { previewPaths } from "../core/preview-paths";
@@ -39,7 +40,7 @@ export function standingOf(git: Git, commit: string, published: string): Exclude
   if (!distance.ok) return { kind: "unknown", why: distance.reason };
   const { ahead, behind } = distance.value;
   if (behind === 0) return { kind: "current" };
-  return ahead === 0 ? { kind: "behind", commits: behind, why: "" } : { kind: "behind", commits: behind, why: `it also has ${commitCount(ahead)} of its own`, merge: true };
+  return ahead === 0 ? { kind: "behind", commits: behind, why: "" } : { kind: "behind", commits: behind, why: `it also has ${counted(ahead, "commit")} of its own`, merge: true };
 }
 
 export function unread(branch: string, reason: string): Freshness {
@@ -54,9 +55,5 @@ export function freshnessLine(freshness: Freshness | undefined, branch: string):
   if (freshness?.kind !== "behind") return undefined;
   const { commits, why, merge } = freshness;
   const next = merge ? `Merge origin/${branch} here before you change anything.` : "The folder was left alone.";
-  return `${NOT_UP_TO_DATE} ${commitCount(commits)} on origin/${branch} ${commits === 1 ? "is" : "are"} missing here, because ${why}. ${next}`;
-}
-
-export function commitCount(n: number): string {
-  return `${n} ${n === 1 ? "commit" : "commits"}`;
+  return `${NOT_UP_TO_DATE} ${counted(commits, "commit")} on origin/${branch} ${commits === 1 ? "is" : "are"} missing here, because ${why}. ${next}`;
 }

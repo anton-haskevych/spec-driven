@@ -1,3 +1,4 @@
+import { counted } from "../core/counted";
 import { serializeDoc } from "../record/document";
 import type { RecordOp } from "../record/plan-writes";
 import { viewWith, type RecordView } from "../record/view";
@@ -33,9 +34,9 @@ export function loadPlan(docs: LoadDocs, options: { moveTaken: boolean }, see: S
     for (const doc of docs.tags) end.set(tagDocPath(String(doc.name)), doc);
     const problems = [...quotesInTheWay(view, docs, freed), ...boardProblems(view, end)].toSorted();
     if (problems.length > 0) return { refused: shortList(problems) };
-    for (const move of moves) see(`card load: ${move.from} → ${move.to} (${count(move.sources, "source")})`);
-    see(`card load: ${count(docs.cards.length, "card")}, ${count(docs.sources.length, "source")} and ${count(docs.tags.length, "tag")} on the board`);
-    return { ops: opsFor(view, end), message: `record: card load (${count(docs.cards.length, "card")})` };
+    for (const move of moves) see(`card load: ${move.from} → ${move.to} (${counted(move.sources, "source")})`);
+    see(`card load: ${counted(docs.cards.length, "card")}, ${counted(docs.sources.length, "source")} and ${counted(docs.tags.length, "tag")} on the board`);
+    return { ops: opsFor(view, end), message: `record: card load (${counted(docs.cards.length, "card")})` };
   };
 }
 
@@ -89,10 +90,6 @@ function shortList(problems: readonly string[]): string {
 
 function listed(ids: readonly string[]): string {
   return ids.length === 1 ? ids[0]! : `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}`;
-}
-
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 function idOf(path: string): string {

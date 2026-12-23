@@ -1,3 +1,4 @@
+import { counted } from "../core/counted";
 import { distanceFrom, fastForward, type FastForward } from "../core/fast-forward";
 import type { Git } from "../core/git";
 import { mergeTree } from "../core/merge-tree";
@@ -53,9 +54,9 @@ export function syncLine(sync: MainSync): string | undefined {
     case "up-to-date":
       return `Synced: ${sync.branch} already matches origin`;
     case "updated":
-      return `Synced: ${sync.branch} ${sync.merged ? "merged with" : "fast-forwarded to"} origin/${sync.branch} (+${commits(sync.commits)})`;
+      return `Synced: ${sync.branch} ${sync.merged ? "merged with" : "fast-forwarded to"} origin/${sync.branch} (+${counted(sync.commits, "commit")})`;
     case "refused":
-      return `sync-main: ${sync.reason} — ${sync.branch} left as it was${sync.behind > 0 ? `, ${commits(sync.behind)} behind origin; spec files here may be stale` : ""}${sync.next ? ` — ${sync.next}` : ""}`;
+      return `sync-main: ${sync.reason} — ${sync.branch} left as it was${sync.behind > 0 ? `, ${counted(sync.behind, "commit")} behind origin; spec files here may be stale` : ""}${sync.next ? ` — ${sync.next}` : ""}`;
   }
 }
 
@@ -68,8 +69,4 @@ function mergeCommit(git: Git, tip: string, branch: string, source: string): Res
 
 function whyNotMoved({ inTheWay, reason }: Extract<FastForward, { ok: false }>): string {
   return inTheWay.length > 0 ? `local edits are in the way (${previewPaths(inTheWay)}); commit or stash them, then run sync-main` : reason;
-}
-
-function commits(n: number): string {
-  return `${n} commit${n === 1 ? "" : "s"}`;
 }

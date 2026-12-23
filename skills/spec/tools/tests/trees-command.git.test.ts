@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { treesCommand } from "../commands/trees";
@@ -122,6 +122,10 @@ describe("trees place (real git)", () => {
       taras = repo.clone("taras");
       taras.git("checkout", "-q", branch);
     });
+    beforeEach(() => {
+      inTree("fetch", "-q", "origin", branch);
+      inTree("reset", "-q", "--hard", "origin/" + branch);
+    });
 
     test("is brought up to date and says by how much", async () => {
       tarasPushes("one.md");
@@ -156,10 +160,10 @@ describe("trees place (real git)", () => {
       const own = inTree("rev-parse", "HEAD");
       expect(await place()).toContain(`because it also has 1 commit of its own. Merge origin/${branch} here before you change anything.`);
       expect(inTree("rev-parse", "HEAD")).toBe(own);
-      inTree("reset", "-q", "--hard", before);
     });
 
     test("stays when a session starts working there during the fetch", async () => {
+      tarasPushes("four.md");
       const before = inTree("rev-parse", "HEAD");
       const slow: PlaceDeps["asyncRunner"] = { async run(argv, options) {
         const result = await isolatedAsyncRunner.run(argv, options);

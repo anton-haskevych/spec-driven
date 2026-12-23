@@ -15,7 +15,8 @@ import { boardLine, treeAheadLine } from "../context/board-lines";
 import { planAuthorLine } from "../context/plan-author";
 import { babysitPack } from "../context/babysit-pack";
 import { specLayout } from "../pr/groups";
-import { executePack, resumePack, type PackInput } from "../context/packs";
+import { executePack, resumePack, unpickedPack, type PackInput } from "../context/packs";
+import { pickUp, systemOriginReads, type OriginReads, type PickedUp } from "../context/pick-up";
 import { neighborhoodReport } from "./graph";
 import { hasFinishedStatus, loadNodes } from "../graph/nodes";
 import { readySet } from "../ready/ready-set";
@@ -34,7 +35,7 @@ import { specsInFlight } from "../context/held-phases";
 import { defaultClaudeHome } from "../sessions/live";
 import { systemClaimsHere, type ClaimsHereReader } from "../context/claims-here";
 import { loadPackReferences } from "../context/references";
-import { selectExecutePhase } from "../context/select-phase";
+import { phaseInView, selectExecutePhase } from "../context/select-phase";
 import { coverLines, coveringCards } from "../cards/cover";
 import type { Env } from "../core/env";
 import { sessionLine, sessionsOnSpec } from "../sessions/list";
@@ -44,6 +45,8 @@ import { recordViewOf } from "../record/read";
 
 const DOCTOR_LINES = 6;
 const PACK_MODES = new Set(["resume", "status", "execute", "route", "babysit"]);
+// The modes that lead into work somebody may have started.
+const CONTINUING_MODES = new Set(["resume", "execute", "route"]);
 const INFERRING_MODES = new Set(["resume", "status", "execute"]);
 const CONVERSATION_FIRST = "If this conversation already resumed or executed another spec, use that one instead (re-run `spec.ts context <mode> <that spec>`).";
 const NOTHING_HERE = "No spec named, and nothing in this tree points at one (no claim here, no changed spec files).";
@@ -57,6 +60,7 @@ export interface ContextDeps extends PlanReadDeps {
   unavailableClaims?: string;
   readHeld: HeldReader;
   readClaimsHere: ClaimsHereReader;
+  origin?: OriginReads;
   observer?: SessionRef;
   env?: Env;
   now?: () => Date;
@@ -71,6 +75,7 @@ export function systemContextDeps(): ContextDeps {
     readHeld: (projectDir) => heldByOthers(projectDir, { runner: systemRunner, claudeHome: defaultClaudeHome(), env: process.env,
       evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts), commonDir, claims) }),
     readClaimsHere: systemClaimsHere,
+    origin: systemOriginReads(systemRunner),
     env: process.env,
     ...(memory ? { memory } : {}),
   };
@@ -113,10 +118,10 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
     const problem = planProblem(plans, specs);
     if (problem) return "Status unavailable: " + problem;
   }
-  const state = plans.state(specs[0]);
-  const hasLedger = existsSync(join(state.spec.dir, "ledger", "INDEX.md"));
+  const found = plans.state(specs[0]);
+  const hasLedger = existsSync(join(found.spec.dir, "ledger", "INDEX.md"));
   if (deps.worker && !hasLedger) return "Stop: missing ledger/INDEX.md. Check the spec layout before proceeding.";
-  if (!state.hasProgress || (!hasLedger && (!deps.localPlans || request.mode === "execute"))) return "";
+  if (!found.hasProgress || (!hasLedger && (!deps.localPlans || request.mode === "execute"))) return "";
 
   const nodes = loadNodes(projectDir, plans);
   const doctor = hasLedger
@@ -124,28 +129,34 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
     : "Ledger unavailable in this view. Validate in the working checkout.";
   const mode = request.mode === "route" ? "resume" : request.mode;
   const history = request.name ? { dir: projectDir, runner: deps.runner } : undefined;
-  const block = (body: string) => packBlock(state.spec.name, mode, inferredFrom, withBoardLines(plans, state.spec, body, deps, history));
+  const block = (body: string) => packBlock(found.spec.name, mode, inferredFrom, withBoardLines(plans, found.spec, body, deps, history));
   if (mode === "babysit") {
-    const plan = plans.joined(state.spec.name);
-    return block(babysitPack({ state, doctor, settings: settingsLine(projectDir), layout: specLayout(state, plan?.spec.specBranch), plan, prs: plans.prs(state.spec.name) }, request.hint));
+    const plan = plans.joined(found.spec.name);
+    return block(babysitPack({ state: found, doctor, settings: settingsLine(projectDir), layout: specLayout(found, plan?.spec.specBranch), plan, prs: plans.prs(found.spec.name) }, request.hint));
   }
-  const held = await deps.readHeld(projectDir);
-  if ("ok" in held) return `context: ${held.reason}`;
-  const relations = neighborhoodReport(nodes, state.spec.name, projectDir, specsInFlight(held, state.spec.name));
+  const heldHere = await deps.readHeld(projectDir);
+  if ("ok" in heldHere) return `context: ${heldHere.reason}`;
+  // An assigned worker's folder was brought up to date at launch, and its phase is its own.
+  const origin = CONTINUING_MODES.has(request.mode) && !deps.worker ? deps.origin : undefined;
+  const before = { projectDir, runner: deps.runner, plans, state: found, held: heldHere, ownSession: ownRef(deps)?.id, now: deps.now?.() ?? new Date() };
+  const picked: PickedUp = !CONTINUING_MODES.has(request.mode) ? { state: found, held: heldHere, lines: [], elsewhere: [] }
+    : await pickUp(before, (state, held) => phaseInView({ state, held, ready: readySet(state, nodes) }, mode === "execute" ? request.hint : undefined), origin);
+  const { state, held } = picked;
+  const relations = neighborhoodReport(nodes, name, projectDir, specsInFlight(held, name));
   const ready = readySet(state, nodes);
   const settings = settingsLine(projectDir);
   const node = nodes.get(state.spec.name);
   const lifecycle = node?.status ? { status: node.status, stopped: node.status === "paused" || hasFinishedStatus(node) } : undefined;
-  const common = { state, doctor, relations, ready, held, settings, lifecycle, stale: node?.meta.stale, unavailableClaims: deps.unavailableClaims };
+  const common = { state, doctor, relations, ready, held, settings, lifecycle, stale: node?.meta.stale, unavailableClaims: deps.unavailableClaims, pickedUp: picked.lines };
   let body: string;
   if (mode === "execute") {
-    const picked = selectExecutePhase(common, request.hint);
-    if (!picked.ok) body = picked.reason;
+    const selected = selectExecutePhase(common, request.hint);
+    if (!selected.ok) body = unpickedPack({ ...common, playbooks: [], lessons: [] }, selected.reason, picked.elsewhere);
     else {
-      const { phase } = picked.value;
+      const { phase } = selected.value;
       const startup = deps.worker && await workerStartup(projectDir, deps.runner, deps.worker, plans, state, phase);
       const input = { ...common, startup, lessons: loadProjectLessons(projectDir) };
-      body = executeBody(projectDir, input, picked.value);
+      body = executeBody(projectDir, input, selected.value, picked.read);
       if (deps.worker) return retainResult(block(body), wholeNotes(workerNotes(state, phase).other));
     }
   } else body = resumePack({ ...common, playbooks: playbooksForSpec(projectDir, state.spec), lessons: [] });
@@ -180,9 +191,13 @@ function sessionLinesFor(plans: PlanSource, spec: string, deps: BoardLineDeps): 
   const view = recordViewOf(plans.record);
   if (!view) return [];
   const now = deps.now?.() ?? new Date();
-  const own = deps.observer ?? (deps.env ? claudeSessionRef(deps.env) : undefined);
+  const own = ownRef(deps);
   const planVersion = plans.joined(spec)?.spec.planVersion;
   return sessionsOnSpec(view, spec, own && { ref: own, host: hostname() }, now).map((doc) => sessionLine(doc, now, planVersion));
+}
+
+function ownRef({ observer, env }: Pick<ContextDeps, "observer" | "env">): SessionRef | undefined {
+  return observer ?? (env ? claudeSessionRef(env) : undefined);
 }
 
 function packBlock(spec: string, mode: string, inferredFrom: string | undefined, body: string): string {
@@ -191,8 +206,8 @@ function packBlock(spec: string, mode: string, inferredFrom: string | undefined,
   return `${header}\n${note}${body}\n</spec-pack>`;
 }
 
-function executeBody(projectDir: string, input: Omit<PackInput, "playbooks">, { phase, note }: { phase: PhaseState; note: string }): string {
-  const references = loadPackReferences(diskReader(input.state.spec.dir));
+function executeBody(projectDir: string, input: Omit<PackInput, "playbooks">, { phase, note }: { phase: PhaseState; note: string }, read = diskReader(input.state.spec.dir)): string {
+  const references = loadPackReferences(read);
   const selection = playbooksForGuide(projectDir, references.instructions.text, phase.playbook);
   return executePack({ ...input, ...selection }, phase, note, references);
 }
