@@ -69,12 +69,13 @@ Inspect **all** phases and assignments before projecting the PR list. Never filt
 
 ```ts
 // SpecDoc.specBranch.pushes: one chain from cutFrom to the tip. It lives exactly as long as the branch.
-interface BranchPush { from: string; to: string; by: { lane: string; phase?: string } | "sitter" }
+interface BranchPush { from: string; to: string; by: LanePusher | "sitter" }
+interface LanePusher { lane: string; phase?: string; unfinished?: true; beside?: string[] }   // as the board knew it then
 ```
 
 A lane's entry names the lane, and the phase from that folder's claim when there is one. Tasks are not repeated: they carry their own commits. The chain belongs to the branch, so it survives a closed PR and ends when the branch ends. After a merge the phases carry the proof (`merges`). Closing a worker (`crew/settle-launch.ts`) has no part in this, so it can never wait for evidence.
 
-Save it as a registered plan intent through `sendRecordIntent`, right after the push, the way a tick does (`plan/record-tick.ts`). A lost reply is then replayed by the next command (`record/outbox.ts`), and the hub turns it into an `unsent` row. The key is the two tips, so a repeat changes nothing. A gap in the chain stays visible and means an older version or a raw `git push`. Give it to a lane only when it is that lane's commits and every phase of the lane is done. Otherwise answer **reconcile** and name the lane. The check reads published documents only, so a queued entry counts once it is sent.
+Save it as a registered plan intent through `sendRecordIntent`, the way a tick does (`plan/record-tick.ts`), but queue it before the push and send it after (built in phase 2). After a crash or a lost push reply the retry finds nothing left to push, and the old tip is gone. The chain is read back from the tip, so an entry whose push never landed is never used. A lost reply is then replayed by the next command (`record/outbox.ts`), and the hub turns it into an `unsent` row. The key is the two tips, so a repeat changes nothing. A gap in the chain stays visible and means an older version or a raw `git push`. Give it to a lane only when it is that lane's commits and every phase of the lane is done. Otherwise answer **reconcile** and name the lane. The check reads published documents only, so a queued entry counts once it is sent.
 
 Git alone was considered: first-parent history names the lane and tasks name their commits. It can't tell whose an unticked commit is when a lane holds several phases, which is the case this check exists for. One push for branch and record together was considered too: every handoff would then compete with every board write.
 
@@ -82,10 +83,12 @@ Git alone was considered: first-parent history names the lane and tasks name the
 
 ```ts
 interface ReleaseFacts {
-  phases: { id: string; lane: string; done: boolean; shipped: boolean; onBranch: "all" | "some" | "none" | "unknown" }[];
-  changes: { commit: string; owner: { phase: string } | "sitter" | "main" | "unknown" }[];
+  phases: (DeliveredPhase & { done: boolean; shipped: boolean; onBranch: "all" | "some" | "none" | { unknown: string }; question?: string })[];
+  changes: { commit: string; paths: string[]; owner: { phase: string } | "sitter" | { unclear: string; lane?: string } }[];
+  unexplained: string[];   // differing paths without a commit
+  dropped: string[];       // changes a merge threw away
   writers: { phase: string; session: string }[];   // can still push to the branch
-  known?: { number: number; state: "open" | "merged" | "closed" } | "uncertain";
+  known?: { number: number; state: string };       // 4a adds the uncertain attempt
 }
 type ReleaseContents =
   | { kind: "eligible"; phases: DeliveredPhase[]; leftOut: string[] }
@@ -94,7 +97,7 @@ type ReleaseContents =
   | { kind: "reconcile"; reason: string; lane?: string };
 ```
 
-Names of fields may change while building, the four answers don't. `crew/read-release-contents.ts` answers every Git question first and is used by the overseer and the opener alike, like the pair `landed-work.ts` and `read-landed-work.ts`. `pr/` doesn't import `crew/`, so `commands/pr/open.ts` passes the result into `openPr`. An `unknown` gives **reconcile**, never a phase that is silently left out. `deliveryOf` does leave it out (`plan/delivery-history.ts:28-34`), so it stays for final and independent PRs. For an interim release the opener stores this result as the PR's `delivery`, so the PR text and the record can't differ.
+`crew/rules/branch-changes.ts` says whose each change is, also as a plain function. Names of fields may change while building, the four answers don't. `crew/read-release-contents.ts` answers every Git question first and is used by the overseer and the opener alike, like the pair `landed-work.ts` and `read-landed-work.ts`. `pr/` doesn't import `crew/`, so `commands/pr/open.ts` passes the result into `openPr`. An `unknown` gives **reconcile**, never a phase that is silently left out. `deliveryOf` does leave it out (`plan/delivery-history.ts:28-34`), so it stays for final and independent PRs. For an interim release the opener stores this result as the PR's `delivery`, so the PR text and the record can't differ.
 
 For an explicit release, pin the repository, default branch and tip, integration branch and tip, merge base, affected plan versions and relevant record identities. Compare the complete proposed diff with the saved pushes since the branch was cut. Account for merge-only resolutions, renames, deletes, modes, docs already on main, docs still unique to the branch, work after the last tick and unrelated commits. Use Git objects and NUL-safe path reads. A list of files or commit messages alone cannot prove content. Establish both directions, every included change is present and every effective candidate change is accounted for.
 
