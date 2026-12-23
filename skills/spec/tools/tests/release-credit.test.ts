@@ -6,7 +6,7 @@ import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { deliveryBranch, type PrDoc } from "../plan/docs/pr-doc";
 import { phaseDocPath, prDocPath, validateRecordDoc } from "../plan/kinds";
 import { mergeProofPlan, owedMerges } from "../plan/merge-proof";
-import { continuePlan } from "../plan/ops/continue-branch";
+import { continuePlan, unfinishedGroups } from "../plan/ops/continue-branch";
 import { phaseStage } from "../plan/phase-stage";
 import { prSyncPlan, readSpecPrDocs, type PrObserved } from "../plan/pr-sync";
 import { planSourceOf } from "../plan/read-plans";
@@ -190,6 +190,30 @@ test("a phase finished after its group's PR merged is still to ship, and its lan
   expect([groupDelivered(doc("A"), [{ id: "1" }], source), groupDelivered(doc("B"), [{ id: "2" }], source)]).toEqual([true, false]);
   board.continueFrom(sha("c1"));
   expect([doc("A")?.state, doc("B")?.state]).toEqual(["merged", "not-opened"]);
+});
+
+test("a lane that sat out a release goes on after the next one", () => {
+  const board = new Board([lane("1", "A"), lane("2", "B"), lane("3", "C")]);
+  board.close("1.1", "2026-12-01T08:00:00Z");
+  board.record(board.merge(board.open(20), "2026-12-01T12:00:00Z"));
+  board.readProofs();
+  board.continueFrom(sha("c1"));
+  board.close("2.1", "2026-12-02T08:00:00Z");
+  board.record(board.merge(board.open(21), "2026-12-02T12:00:00Z"));
+  board.readProofs();
+  board.add("1.2");
+  board.continueFrom(sha("c2"));
+  expect(board.docs().find(({ group }) => group === "A")?.state).toBe("not-opened");
+  expect(board.prsOf("1")).toEqual([{ number: 20, tasks: ["1.1"] }]);
+});
+
+test("an open task on a deployed phase asks for no release, one added before the deploy does", () => {
+  const added = phaseDoc({ pr: "A", tasks: [task({ done: true }), task({ id: "1.2" })], merges: [{ number: 20, head: sha("20a"), mergedSha: sha("20b"), tasks: ["1.1"] }] });
+  const asks = (phase: PhaseDoc) => {
+    const board = new Board([phase]);
+    return [phasesToShip(board.plan().phases, board.plan(), board.docs()).length, unfinishedGroups(board.plan(), board.docs()).size];
+  };
+  expect([asks(added), asks({ ...added, deployed: "2026-12-02" })]).toEqual([[1, 1], [0, 0]]);
 });
 
 test("a shipped phase with a task nobody can prove stays with the PR that shipped it when its lane goes on", () => {

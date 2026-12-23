@@ -18,7 +18,7 @@ import { markReadySafely, type ReadyOutcome } from "./ready-race";
 import { readPlansAt } from "../../plan/read-plans";
 import type { Env } from "../../core/env";
 import { prObservedOf } from "../../plan/pr-observed";
-import type { PrObserved } from "../../plan/pr-sync";
+import { isArchivedPr, isFiledClosedPr, type PrObserved } from "../../plan/pr-sync";
 import { deliveryOf, phasesToShip, uncoveredTasks } from "../../plan/delivery-history";
 import { gitMergeEvidence } from "../../plan/merge-proof";
 import type { JoinedPlan } from "../../plan/state-source";
@@ -57,7 +57,8 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
   if (laneHead) return laneHead;
   const git = gitAt(projectDir, deps.runner);
   const log = babysitLogger(git, deps.now);
-  const existing = prLookup(ghClient(projectDir, deps.runner), branch);
+  const seen = prLookup(ghClient(projectDir, deps.runner), branch);
+  const existing = seen.kind === "found" && isFiledClosedPr(docs, seen.view) ? { kind: "none" as const } : seen;
   if (existing.kind === "failed") return "pr open: " + existing.reason;
   const shipping = phasesOnBranch(layout, branch);
   const ended = existing.kind === "found" && existing.view.state !== "OPEN" ? existing.view : undefined;
@@ -71,7 +72,7 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
     const problem = nextPrProblem(git, ended, { spec: spec.name, branch, base: ended.baseRefName, phases: shipping, plan: joined, docs });
     if (problem) return [...notes, `pr open: ${problem}`].join("\n");
   }
-  const prior = docs?.find(p => p.branch === branch && p.number);
+  const prior = docs?.find(p => p.branch === branch && p.number && !isArchivedPr(p));
   if (prior && (existing.kind !== "found" || prior.number !== existing.view.number))
     return "pr open: reconcile recorded PR #" + prior.number + " before opening";
   const opens = existing.kind !== "found" || !!ended || (existing.view.isDraft && !request.draft);

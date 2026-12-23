@@ -68,11 +68,26 @@ test("a changed plan or existing delivery cannot be reset by a stale continuatio
   for (const change of [
     { [questionDocPath(spec, "q26")]: { ...answer, answer: undefined } },
     { [path("P")]: prDoc({ group: "P", number: 25, state: "open" }) },
-    { [path("pr23")]: prDoc({ group: "pr23" }) },
   ]) {
     const moved = viewOf({ ...records(), ...change });
     expect(edit(moved)).toHaveProperty("refused");
     if (!change[questionDocPath(spec, "q26")])
       expect(continuePlan(intent, readWritablePlan(moved, spec)!, readSpecPrDocs(moved, spec))(moved)).toHaveProperty("refused");
   }
+});
+
+test("a live lane called pr23 keeps its name when PR #23 is filed, and the filed PR stays history", () => {
+  const lane = phaseDoc({ id: "5", pr: "pr23" });
+  const view = viewOf({ ...records(), ...joinedDocs(spec, [phaseDoc({ pr: "O" }), lane], { layout: 4, planVersion: 80 }), [path("pr23")]: prDoc({ ...merged, group: "pr23" }) });
+  const next = apply(view, continuePlan({ ...intent, shipAlone: [] }, readWritablePlan(view, spec)!, readSpecPrDocs(view, spec)));
+  expect(next.doc(path("pr23"))).toEqual(prDoc({ group: "pr23" }));
+  expect(next.doc(path("pr23b"))).toEqual({ ...prior, group: "pr23b" });
+  expect(readWritablePlan(next, spec)!.phases.find(({ id }) => id === "5")?.pr).toBe("pr23");
+  expect(prSyncPlan([{ spec, seen: { ...merged, branch: prior.branch } }], () => true)(next)).toEqual({ unchanged: true });
+  expect(prSyncPlan([{ spec, seen: { number: 25, branch: prior.branch, state: "open" } }], () => false)(next)).toHaveProperty("refused");
+});
+
+test("new work on a phase filed with a shipped PR is told to take a lane", () => {
+  const view = viewOf({ ...records(), ...joinedDocs(spec, [phaseDoc({ pr: "pr12" }), phaseDoc({ id: "2", pr: "P" })], { layout: 4 }), [path("pr12")]: prDoc({ ...merged, group: "pr12", number: 12, branch: "crew/checkout-old" }) });
+  expect(continuePlan({ ...intent, shipAlone: [] }, readWritablePlan(view, spec)!, readSpecPrDocs(view, spec))(view)).toEqual({ refused: expect.stringContaining("phase set checkout 1 --pr") });
 });

@@ -84,11 +84,12 @@ export function mergeProofs(phases: readonly PhaseDoc[], docs: readonly PrDoc[],
   return proofs.length && evidence.onDefault(mergedSha) === "yes" ? proofs : [];
 }
 
-// What the next PR is about: these phases without the finished ones that shipped before.
+// What the next PR is about: these phases without the finished ones that shipped before. A deployed phase owes nothing,
+// also with an open task: that is a mistake in the plan, which the doctor names.
 export function phasesToShip<T extends { id: string }>(phases: readonly T[], plan: { phases: readonly PhaseDoc[] } | undefined, docs: readonly PrDoc[] = []): T[] {
   return phases.filter(({ id }) => {
     const phase = plan?.phases.find((each) => each.id === id);
-    return !phase || !phase.tasks.every((task) => task.done) || !phaseShipped(phase, docs);
+    return !phase || (phase.deployed === undefined && !phase.tasks.every((task) => task.done)) || !phaseShipped(phase, docs);
   });
 }
 

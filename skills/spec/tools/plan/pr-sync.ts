@@ -85,7 +85,22 @@ export function staleForDoc(spec: Pick<SpecDoc, "specBranch">, doc: Pick<PrDoc, 
 
 // A document a new delivery filed under its PR's number. That PR is history: no sighting changes it.
 export function isArchivedPr(doc: Pick<PrDoc, "group" | "number">): boolean {
-  return doc.number !== undefined && doc.group === `pr${doc.number}`;
+  return doc.number !== undefined && archiveNames(doc.number).includes(doc.group);
+}
+
+// A PR closed without a merge and then filed away: its branch is free for the next one.
+export function isFiledClosedPr(docs: readonly PrDoc[] | undefined, pr: { number: number; state: string }): boolean {
+  return pr.state === "CLOSED" && !!docs?.some((doc) => isArchivedPr(doc) && doc.number === pr.number);
+}
+
+// The first free name. A live group can be called pr23 while PR #23 ships, and a name has to stay one word to be claimable.
+export function archiveGroup(number: number, taken: Iterable<string | undefined>): string | undefined {
+  const used = new Set([...taken].map((group) => group?.toLowerCase()));
+  return archiveNames(number).find((name) => !used.has(name));
+}
+
+function archiveNames(number: number): string[] {
+  return ["", ..."bcdefghijklmnopqrstuvwxyz"].map((suffix) => `pr${number}${suffix}`);
 }
 
 // A group's PR is the one on its branch. A renamed branch is still found by the number of the PR that is under way.

@@ -10,7 +10,8 @@ import { laneMergeLines, lanePushLines } from "../publish/merge-back-render";
 import { publishDocs } from "../publish/publish";
 import { systemClaimsHere } from "../context/claims-here";
 import type { PhaseDeps } from "../plan/phase-writer";
-import { readLocalPlans } from "../plan/read-plans";
+import { readLocalPlans, type PlanSource } from "../plan/read-plans";
+import { phaseDocDone } from "../plan/state-source";
 import { pushRecorder, type PushRecorder } from "../plan/record-push";
 import { recordWorld } from "../plan/record-send";
 import { systemPhaseDeps } from "./phase/context";
@@ -50,12 +51,21 @@ function laneHere(projectDir: string, runner: Runner, spec: string, now: Date): 
   const main = defaultBranch(projectDir, runner);
   if (!main) return NO_DEFAULT_BRANCH;
   const layout = loadSpecLayout(projectDir, runner, spec, { fetch: loadSettings(projectDir).board.record, now });
-  if (!layout || layout.mode !== "spec-branch") return `${spec} has no spec branch`;
+  if (!layout || layout.mode !== "spec-branch") return noSpecBranch(readLocalPlans(projectDir, { runner }, now), spec);
   const head = gitAt(projectDir, runner).out(["symbolic-ref", "--short", "-q", "HEAD"]);
   const branch = head.ok ? head.value : "a detached HEAD";
   const group = laneOf(layout, branch);
   if (group === undefined) return `${branch} is not a lane of ${spec}; push your phase from your lane's tree`;
   return { spec, group, branch, specBranch: branchOf(layout, DEFAULT_PR_GROUP), defaultBranch: main };
+}
+
+// Recording the final PR's merge ends the shared branch, and the crew cuts the next one a moment later.
+function noSpecBranch(plans: PlanSource, spec: string): string {
+  const shipped = plans.prs(spec)?.find((doc) => doc.group === DEFAULT_PR_GROUP);
+  const plan = plans.joined(spec);
+  const open = plan?.phases.some((phase) => phase.code && phase.pr && !phase.retired && !phaseDocDone(phase));
+  if (shipped?.state !== "merged" || !open) return `${spec} has no spec branch`;
+  return `PR #${shipped.number} merged and the next shared branch isn't cut yet. Your work is safe on this lane: commit it and run this again after the overseer's crew continue`;
 }
 
 function parseRequest(args: readonly string[]): { spec: string; push: boolean } | string {

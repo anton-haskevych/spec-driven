@@ -80,9 +80,12 @@ describe("specBranchPlan", () => {
     expect("ops" in result && planWrites(record, result.ops, validateRecordDoc).kind).toBe("planned");
   });
 
-  test("a shipped default document no phase reads any more is only reset", () => {
-    const shippedDoc = prDoc({ group: "default", branch: "feat/checkout", state: "merged", number: 1201, mergedSha: "a3ff7fb" });
-    const result = plan()(view({ defaultDoc: shippedDoc }));
-    expect("ops" in result && result.ops.slice(1)).toEqual([{ op: "replace", path: prDocPath(SPEC, "default"), doc: { group: "default", branch: "feat/checkout", state: "not-opened" } }]);
+  test.each(["merged", "closed"] as const)("a %s PR no phase reads any more is filed, and its document starts over", (state) => {
+    const old = prDoc({ group: "default", branch: "feat/checkout", state, number: 1201, ...(state === "merged" && { mergedSha: "a3ff7fb" }) });
+    const result = plan()(view({ defaultDoc: old }));
+    expect("ops" in result && result.ops.slice(1)).toEqual([
+      { op: "create", path: prDocPath(SPEC, "pr1201"), doc: { ...old, group: "pr1201", branch: "feat/checkout-pr-pr1201" } },
+      { op: "replace", path: prDocPath(SPEC, "default"), doc: { group: "default", branch: "feat/checkout", state: "not-opened" } },
+    ]);
   });
 });

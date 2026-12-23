@@ -411,7 +411,11 @@ no change, no extra agent and no question.
 
 When the user wants parallel execution to continue after a merged integration PR, keep the existing run. Verify the remaining phases, assignments, handoffs and current controller. Tell active workers to retain their assignments and finish via merge-back once the new destination is confirmed. Use `crew continue --spec <spec> --controller <current>` in the main checkout. This is separate from transferring control or resuming a pause.
 
-The command verifies the earlier merge on the default branch, keeps its history and the ship-alone choices, and creates a fresh integration branch from the published base together with the board change. It does not launch workers, change the plan, grant approval or move existing checkouts. If the reply is lost, the same command checks the published branch. On a refusal settle the conflict it names and repeat the command. Do not reset branches or remove the run.
+The command verifies the earlier merge on the default branch, keeps its history and the ship-alone choices, and creates a fresh integration branch together with the board change. It does not launch workers, change the plan, grant approval or touch any lane, folder or claim. A lane left out of the release, unsaved edits and running workers never stop it. If the reply is lost, the same command reports the published branch. On a refusal settle what it names and repeat the command. Do not reset branches or remove the run.
+
+After a squash the new branch starts with a commit that has the default branch's content and also knows the shipped commits, so old lanes merge without old conflicts. Those commits show in the next PR's commit list and not in its diff.
+
+`Kept as they are:` names lanes with work of their own. Leave them: the next worker of each runs merge-back first. `Not in PR #N:` names commits pushed to the old branch after its merge. Read them, and have a worker bring them into a lane when they still matter.
 
 After a verified result, use the printed integration branch throughout. Workers already running keep their pinned package and claims. Relay the destination to them and verify merge-back at handoff. Check `ready <spec> --order`, run an ordinary tick and follow §2 for any coordinated launches. Keep the original shipping policy. A historical merge never delivers the new work.
 

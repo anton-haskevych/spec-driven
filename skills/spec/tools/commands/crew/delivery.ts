@@ -5,6 +5,7 @@ import { parseLaunchTitle } from "../../launch/title";
 import { phaseInFlightFile } from "../../core/in-flight";
 import { phasesToShip } from "../../plan/delivery-history";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/pr-doc";
+import { isFiledClosedPr } from "../../plan/pr-sync";
 import { phaseDocDone } from "../../plan/state-source";
 import type { RunFile } from "../../crew/run-state";
 import { boardSpecOffered, inScope, type CrewScope } from "../../crew/scope";
@@ -66,7 +67,8 @@ export function deliveryNotices({ world, run, scope, remaining, pending, unlande
         continue;
       }
       const existing = world.prs?.find(p => p.branch === branch && p.state === "OPEN");
-      const seen = existing ? undefined : lookup?.(branch);
+      const found = existing ? undefined : lookup?.(branch);
+      const seen = found?.kind === "found" && isFiledClosedPr(docs, found.view) ? undefined : found;
       if (seen?.kind === "failed") notices.push(spec + " " + group + " held · " + seen.reason);
       else if (existing || seen?.kind === "found" || doc?.number) {
         const number = existing?.number ?? (seen?.kind === "found" ? seen.view.number : doc?.number);

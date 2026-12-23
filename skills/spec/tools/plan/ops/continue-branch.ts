@@ -2,11 +2,11 @@ import { isDeepStrictEqual } from "node:util";
 import { DEFAULT_PR_GROUP, notOpenedPrDoc, prBranch, type PrDoc } from "../docs/pr-doc";
 import { shipsAloneIn } from "../docs/spec-branch-rules";
 import { phaseShipped, unprovenShipped } from "../delivery-history";
-import { phaseDocPath, prDocPath, specDocPath } from "../kinds";
+import type { PhaseDoc } from "../docs/phase-doc";
+import { prDocPath } from "../kinds";
 import { phaseDocDone, readWritablePlan, type JoinedPlan } from "../state-source";
-import { readSpecPrDocs } from "../pr-sync";
+import { isArchivedPr, readSpecPrDocs } from "../pr-sync";
 import { specBranchPlan, type SpecBranchIntent } from "./spec-branch";
-import type { RecordOp } from "../../record/plan-writes";
 import type { RecordPlan } from "../../record/write";
 
 // Lanes with work no PR has shipped: open phases, and phases finished after the merge.
@@ -28,21 +28,19 @@ export function continuePlan(intent: SpecBranchIntent, before: JoinedPlan, docs:
     if (!intent.isolated || plan.spec.specBranch || !prior?.number || prior.state !== "merged" || !prior.mergedSha
       || !groups.size || plan.phases.some(p => p.code && !p.retired && !p.pr))
       return { refused: "Expected a merged integration PR with unfinished named lanes." };
-    const archive = "pr" + prior.number;
-    if (docs.some(d => d.group.toLowerCase() === archive) || plan.phases.some(p => p.pr?.toLowerCase() === archive))
-      return { refused: "PR history group already in use: " + archive };
-    const next = specBranchPlan(intent)(view);
+    const filed = plan.phases.filter(p => p.pr && groups.has(p.pr) && docs.some(d => d.group === p.pr && isArchivedPr(d) && d.branch !== prBranch(spec, d.group)));
+    if (filed.length) return { refused: filed.map(p => "phase " + p.id + " has new work but is filed with a shipped PR. Give it a lane: phase set " + spec + " " + p.id + " --pr <group>").join("; ") };
+    const stays = (p: PhaseDoc) => !!p.pr && groups.has(p.pr) && !shipsAloneIn(intent, p.pr) && unprovenShipped(p, docs, endedAt);
+    const next = specBranchPlan(intent, { stays, branch: prior.branch })(view);
     if (!("ops" in next)) return next;
-    const moved = plan.phases.filter(p => p.pr && groups.has(p.pr) && !shipsAloneIn(intent, p.pr) && unprovenShipped(p, docs, endedAt));
-    if (moved.length) next.ops = next.ops.map(op => op.op === "update" && op.path === specDocPath(spec) ? { ...op, patch: { ...op.patch, planVersion: plan.spec.planVersion + 1 } } : op);
-    next.ops.push(...moved.map(({ id }): RecordOp => ({ op: "update", path: phaseDocPath(spec, id), patch: { pr: archive } })));
-    next.ops.push({ op: "create", path: prDocPath(spec, archive), doc: { ...prior, group: archive } });
     for (const group of groups) {
       if (shipsAloneIn(intent, group)) continue;
       const doc = docs.find(d => d.group === group);
       if (!doc || doc.branch !== prBranch(spec, group)) return { refused: "Unverified lane " + group };
       if (doc.state === "not-opened" && !doc.number) continue;
-      if (doc.state !== "merged" || doc.number !== prior.number || doc.mergedSha !== prior.mergedSha)
+      // An earlier release may have shipped it, and it sat out the ones since.
+      const shippedBy = [prior, ...docs.filter(isArchivedPr)].some(d => d.number === doc.number && d.mergedSha === doc.mergedSha);
+      if (doc.state !== "merged" || !shippedBy)
         return { refused: "Check existing delivery for lane " + group };
       next.ops.push({ op: "replace", path: prDocPath(spec, group), doc: notOpenedPrDoc(spec, group) });
     }

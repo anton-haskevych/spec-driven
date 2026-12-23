@@ -90,6 +90,8 @@ function readFacts(source: Source, { base, head }: { base: string; head: string 
   if (!writers.ok) return writers;
   const merges = new Map(plan.phases.flatMap((phase) => phase.merges ?? []).map((merge) => [merge.head, merge.mergedSha]));
   const delivered = [...merges].filter(([sha, mergedSha]) => contains(git, base, mergedSha) === true && contains(git, sha, sha) === true).map(([sha]) => sha);
+  // A branch that follows a squash starts at a commit of its own (`joinRelease`). It holds main and changes nothing.
+  delivered.push(cut.cutFrom);
   const candidate = readCandidate(git, base, head, delivered);
   if (!candidate.ok) return candidate;
   const { commits, differs, unexplained, dropped } = candidate.value;

@@ -59,6 +59,8 @@ export async function releaseSpec(repo: TestRepo, runner: Runner, spec: string, 
 
   const api = {
     spec, branch, cutFrom, deps, lane, write,
+    // From here on this lane is built in another folder.
+    moveLane: (group: string, to: WorkingCopy) => void trees.set(`feat/${spec}-pr-${group.toLowerCase()}`, to),
     shared: () => treeOn(branch, `origin/${branch}`),
     commit(tree: WorkingCopy, path: string, text = `${path}\n`): string {
       tree.write(path, text);
@@ -99,11 +101,13 @@ export async function releaseSpec(repo: TestRepo, runner: Runner, spec: string, 
       if (/refused|conflicts/.test(merged)) throw new Error(merged);
       return mergeBackReport(lane(group).dir, [spec, "--push"], deps);
     }),
+    // A worker's first step: the shared branch and main come into the lane.
+    takeIn: (group: string) => mergeBackReport(lane(group).dir, [spec], deps),
     check: () => checkRelease(repo.dir, spec, deps)?.contents,
     // What a merge into main would change, read without the code under test.
-    delivers(): string[] {
+    delivers(from = branch): string[] {
       repo.git("fetch", "-q", "origin");
-      const tree = repo.git("merge-tree", "--write-tree", "origin/main", `origin/${branch}`);
+      const tree = repo.git("merge-tree", "--write-tree", "origin/main", `origin/${from}`);
       return repo.git("diff", "--name-only", "--no-renames", "origin/main", tree).split("\n").filter(Boolean);
     },
   };
