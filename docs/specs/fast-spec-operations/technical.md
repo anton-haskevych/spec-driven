@@ -109,7 +109,7 @@ export interface WorkerHost {
   start(request: StartRequest, gate: SendGate<StartIdentity>): Promise<Started | NotStarted | StartUncertain>;
   find(start: StartIdentity): Promise<Found | Absent | Unknown>;   // settles an uncertain start
   list(known: KnownWorker[]): Promise<HostReading[]>;              // one per known worker, a failed read says so in its reading
-  listNow?(known: KnownWorker[]): HostReading[];                   // for a decision under a lock, only where the host can answer at once
+  listNow?(): HostSnapshot;                                        // for a decision under a lock, only where the host can answer at once
   send(worker: KnownWorker, message: Message, gate: SendGate<SendAttempt>): Promise<Delivered | NotDelivered | SendUncertain>;
   findSend(worker: KnownWorker, attempt: SendAttempt): Promise<Found | Absent | Unknown>;
   stop(worker: KnownWorker): Promise<Result<void>>;
@@ -131,6 +131,7 @@ export interface WorkerHost {
 - **A question in Claude's own dialog** leaves the job file at `working`. Only the session file says `waitingFor`.
 - **One answer to "what does this worker need?"** `needOf` (`crew/watched-workers.ts`) says nothing, a person, turn ended, ended or unknown. The wait, the coordinator and the tick use it. A live process that hangs counts as running.
 - **`NotStarted` gives the slot back at once.** Only `StartUncertain` keeps it until `find` answers.
+- **`listNow` returns a `HostSnapshot`** (done for Claude, `runtime/claude/snapshot.ts`): `of(id)` answers for any id, listed or not, `listed` holds every session the host has, and `incomplete` says that the list hides somebody. Capacity counts sessions no record names, so it needs the whole list. A damaged job takes one slot and stops nothing else.
 - **The adapter returns `HostReading`:** a session id and what the host knows. Crew code adds the claim and builds the `WorkerFacts` that `livenessOf` takes. A host can't know a claim.
 - **Telling a worker is not an adapter action.** `crew/tell-worker.ts` decides: a session that is working gets an addressed event (from phase 9), an idle or ended one gets `send`. Until phase 9 a working Claude worker is told as today, by the `SendMessage` line the tick prints. An idle one is told by that line too, because `send` can't reach it.
 - **An uncertain start or send is never repeated.** It is looked up first. An uncertain message keeps its worker from being closed.
