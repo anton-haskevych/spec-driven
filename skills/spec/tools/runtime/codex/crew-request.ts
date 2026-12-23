@@ -21,6 +21,7 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
   const args = positionals.length && !status ? positionals : controller ?
     ["crew", "overseer", ...(spec ? ["--spec", spec] : [])] : ["context", mode, spec!, target!];
   const [command, action, name, phase] = args;
+  if (controller && command === "plan") throw Error("Use crew direct with the observed controller for plan corrections, or --before-start when no run exists");
   if (!command || (!common.has(command) && !(controller ? command === "crew" || command === "ship" : worker.has(command)))) throw Error(invalid);
   const hold = mode === "babysit" && words[2] === "hold";
   if (command === "crew") {

@@ -15,9 +15,9 @@ function within(plans: Plans, name: unknown) {
   return plan;
 }
 
-function active(plan: JoinedPlan, id: unknown) {
+function active(plan: JoinedPlan, id: unknown, leaving = false) {
   const phase = plan.phases.find(p => p.id === id && !p.retired);
-  if (!phase || phase.deployed) throw Error("Expected an active phase in " + plan.spec.name + ": " + String(id));
+  if (!phase || (phase.deployed && !leaving)) throw Error("Expected an active phase in " + plan.spec.name + ": " + String(id));
   return phase;
 }
 
@@ -41,7 +41,7 @@ function relocate(from: JoinedPlan, source: PhaseDoc, task: Task, to: JoinedPlan
 }
 
 function transfer(from: JoinedPlan, to: JoinedPlan, body: Record<string, unknown>, all: boolean) {
-  const source = active(from, body.fromPhase);
+  const source = active(from, body.fromPhase, true);
   const target = active(to, body.toPhase);
   const open = source.tasks.filter(t => !t.done);
   const ids = all ? open.map(t => t.id) : body.tasks;

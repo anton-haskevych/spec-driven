@@ -5,7 +5,7 @@ import { boardMe, loadObservedBoardInputs } from "../board/load";
 import { buildBoard } from "../board/lanes";
 import { continueCrew, CONTINUE_USAGE } from "./crew/continue";
 import { setPaused } from "./crew/pause";
-import { directCrew } from "./crew/controller";
+import { directCrew } from "./crew/direct";
 import { systemCrewDeps } from "../crew/deps";
 import { ownSessionId } from "../sessions/own";
 import { crewHost } from "../runtime/crew-host";
