@@ -1,3 +1,4 @@
+import { crewId } from "../runtime/identity";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { changeIfUnchanged, readIfPresent } from "../claims/atomic-file";
@@ -5,7 +6,6 @@ import { prClaimId } from "../claims/pr-claim";
 import { claimFile, claimFromRecord, loadClaims, type Claim } from "../claims/store";
 import { stateDirIn } from "../core/git";
 import { parseJson } from "../core/json";
-import { crewId } from "../runtime/crew-host";
 import type { ClaimFact } from "../runtime/liveness";
 import { readReservations } from "./machine-participants";
 import { attemptFile } from "./pickup-evidence";

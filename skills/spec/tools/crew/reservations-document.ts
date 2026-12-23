@@ -3,8 +3,7 @@ import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
 import { terminalWord } from "../launch/request";
 import { launchTitle } from "../launch/title";
-import { crewId } from "../runtime/crew-host";
-import { sessionKey } from "../runtime/identity";
+import { crewId, sessionKey } from "../runtime/identity";
 import { validReservation, type OwnedWorker, type StartingWorker, type WorkerReservation } from "./worker-ownership";
 
 export type ReservedWorker = StartingWorker | OwnedWorker;

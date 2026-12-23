@@ -1,3 +1,4 @@
+import { codexThread } from "../../runtime/identity";
 import { betweenWrites } from "../../workspaces/admission";
 import { ghClient, prLookup } from "../../pr/gh";
 import type { BoardInputs } from "../../board/inputs";
@@ -13,7 +14,6 @@ import type { PlanSource } from "../../plan/read-plans";
 import { specLayout } from "../../pr/groups";
 import { questionRows } from "../../questions/list";
 import { recordViewOf } from "../../record/read";
-import { codexThread } from "../../crew/worker-facts";
 import type { KnownWorker } from "../../runtime/worker-host";
 import type { LiveSession } from "../../sessions/live";
 import { ownSessionId } from "../../sessions/own";

@@ -1,10 +1,11 @@
+import { codexThread } from "../runtime/identity";
 import { realpathSync } from "node:fs";
 import type { Claim as StoredClaim } from "../claims/store";
 import { sessionHost } from "../runtime/crew-host";
 import { livenessOf, type Liveness } from "../runtime/liveness";
 import type { CrewDeps } from "./deps";
 import { askCodex, currentReadings, readRecords } from "./held-work";
-import { claimFacts, codexThread, type CodexReading } from "./worker-facts";
+import { claimFacts, type CodexReading } from "./worker-facts";
 
 type Claim = Pick<StoredClaim, "sessionId">;
 

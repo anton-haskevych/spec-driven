@@ -203,7 +203,8 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         for (const [path, bytes] of history!.preserved) expect(readFileSync(path, "utf8")).toBe(bytes);
         expect(existsSync(history!.deadClaim)).toBeFalse();
         await repairsRunningPlan({ cwd, home, socket, published, oversee: (...args) => invoke(cwd, "controller", "oversee-crew alpha", args) });
-        expect(existsSync(join(home, "claude-called")) && readFileSync(join(home, "claude-called"), "utf8")).toBeFalse();
+        // It starts no Claude worker. It only stops the ones that ended and that nobody oversees.
+        expect(readFileSync(join(home, "claude-called"), "utf8")).toBe(history!.endedJobs.map(id => "stop " + id + "\nrm " + id + "\n").join(""));
         return;
       }
       await second("merge-back", "alpha");

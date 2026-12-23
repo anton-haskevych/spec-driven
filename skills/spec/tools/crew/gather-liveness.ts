@@ -1,3 +1,4 @@
+import { codexThread } from "../runtime/identity";
 import type { Result } from "../core/result";
 import type { HostReading, HostSnapshot } from "../runtime/worker-host";
 import { sessionHost } from "../runtime/crew-host";
@@ -8,7 +9,7 @@ import { knownWorker } from "./known-worker";
 import { readReleased, type ReleasedLaunch } from "./launch-released";
 import type { participants, RecordedLaunch } from "./machine-participants";
 import { receiptId, workerTitle, reservationOf } from "./reservations-document";
-import { codexThread, type CodexReading, type WorkerReadings } from "./worker-facts";
+import { type CodexReading, type WorkerReadings } from "./worker-facts";
 import { observedMessage } from "./worker-followup";
 import type { WorkerReservation } from "./worker-ownership";
 

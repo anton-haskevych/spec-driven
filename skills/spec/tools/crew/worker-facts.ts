@@ -1,3 +1,4 @@
+import { codexThread } from "../runtime/identity";
 import type { Claim } from "../claims/store";
 import { isDeepStrictEqual } from "node:util";
 import { momentsAgo, type ClaimFact, type CodexFacts, type WorkerFacts } from "../runtime/liveness";
@@ -9,7 +10,6 @@ import type { WorkerHandle, WorkerReservation } from "./worker-ownership";
 
 const TAB_OPENS_MS = 10 * 60_000;
 const INDEPENDENT = "independent/";
-const CODEX_ID = "codex-";
 
 export interface CodexReading {
   known: Pick<KnownWorker, "id" | "title">;
@@ -30,10 +30,6 @@ export interface WorkerReadings {
   holdsClaim(worker: string): boolean;
   now: Date;
   host: string;
-}
-
-export function codexThread(id: string): string | undefined {
-  return id.startsWith(CODEX_ID) ? id.slice(CODEX_ID.length) : undefined;
 }
 
 // A tab is reserved before its terminal opens it, and it never gets a row. The time is in its generation (UUIDv7).

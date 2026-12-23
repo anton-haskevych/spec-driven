@@ -1,3 +1,4 @@
+import { crewId } from "../runtime/identity";
 import { isDeepStrictEqual } from "node:util";
 import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { claimOrigin, claimOriginKey } from "../claims/managed-store";
@@ -10,7 +11,6 @@ import { claimFile, claimFromRecord, type Claim } from "../claims/store";
 import { stateDirIn, type Git } from "../core/git";
 import { parseJson } from "../core/json";
 import { NETWORK } from "../core/remote-push";
-import { crewId } from "../runtime/crew-host";
 import { claimedBy, reservedClaimFile } from "./claim-state";
 import { readReservations } from "./machine-participants";
 import { canDispatch } from "./ordinary-capacity";

@@ -1,7 +1,7 @@
+import { crewId } from "../../runtime/identity";
 import { recheckOffers } from "../../crew/slot-recheck";
 import { realpathSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { crewId } from "../../runtime/crew-host";
 import { closedWork, type ClosedWork } from "../../crew/closed-work";
 import { readClosedLaunches } from "../../crew/gather-liveness";
 import { awaitedWork, heldWork } from "../../crew/held-work";

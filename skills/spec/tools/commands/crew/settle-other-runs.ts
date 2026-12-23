@@ -20,14 +20,14 @@ const NOTHING: SettledLaunches = { settled: [], releasedClaim: false, edits: new
 // Runs of this repository that nobody oversees any more. A run with a live overseer is left to it, and so is one
 // whose overseer cannot be judged.
 export async function settleOtherRuns(pass: OtherRuns, report: Report): Promise<SettledLaunches> {
-  const { root, deps, store, sessions, own } = pass;
+  const { root, deps, store } = pass;
   const runs = listRunFiles(root, deps.runner);
   if (!runs.ok) return NOTHING;
   const abandoned = runs.value.filter(run => {
     const text = basename(run.store.path) === basename(store.path) ? undefined : run.store.read();
     if (!text) return false;
     const { overseer, controllerMachine } = parseRunFile(text);
-    return !!overseer && (!controllerMachine || controllerMachine === deps.machine?.host) && whoseRun(overseer, sessions, own).kind === "take-over";
+    return !!overseer && (!controllerMachine || controllerMachine === deps.machine?.host) && isGone(overseer, pass);
   });
   const all = { ...NOTHING, settled: [...NOTHING.settled] };
   for (const { store: other } of abandoned) {
@@ -37,6 +37,13 @@ export async function settleOtherRuns(pass: OtherRuns, report: Report): Promise<
     if (stopped) report.forYou.push("Waiting: " + basename(other.path) + " · " + stopped + ". The next tick tries again.");
   }
   return all;
+}
+
+// Codex Desktop can't say which of its sessions are gone, so only a Claude overseer is ever given up. Every host lists
+// Claude's sessions, so a session of either app can tell.
+function isGone(overseer: string, { sessions, own }: OtherRuns): boolean {
+  const verdict = whoseRun(overseer, sessions, own);
+  return (verdict.kind === "other" && verdict.otherApp ? whoseRun(overseer, sessions, undefined) : verdict).kind === "take-over";
 }
 
 // The same two locks that run's own tick takes, so an overseer that comes back never works beside this.

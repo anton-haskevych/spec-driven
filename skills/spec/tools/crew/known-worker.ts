@@ -1,4 +1,4 @@
-import { crewId } from "../runtime/crew-host";
+import { crewId } from "../runtime/identity";
 import type { KnownWorker } from "../runtime/worker-host";
 import { assignmentLine } from "./brief";
 import { workerTitle } from "./reservations-document";

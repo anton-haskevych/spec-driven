@@ -1,3 +1,4 @@
+import { crewId } from "../runtime/identity";
 import { existsSync } from "node:fs";
 import { readClaimDocuments } from "../claims/read-documents";
 import { stateDirIn, gitAt } from "../core/git";
@@ -13,7 +14,6 @@ import { parseLaunchTitle } from "../launch/title";
 import { listOutbox, outboxDir } from "../record/outbox";
 import { isPlainObject } from "../record/document";
 import type { WatchedWorker } from "./watched-workers";
-import { crewId } from "../runtime/crew-host";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { readReservations } from "./machine-participants";
 import { receiptId, workerTitle, reservationOf } from "./reservations-document";

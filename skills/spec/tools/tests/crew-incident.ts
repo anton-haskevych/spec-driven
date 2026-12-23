@@ -1,3 +1,4 @@
+import { crewId } from "../runtime/identity";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { controllerToken, parseRunFile } from "../crew/run-state";
@@ -10,7 +11,7 @@ import { gitAt, gitCommonDir } from "../core/git";
 import type { Runner } from "../core/run";
 import { readReservations } from "../crew/machine-participants";
 import { crewCheck } from "../commands/crew/check";
-import { crewId, withSessionHost, type CrewHost } from "../runtime/crew-host";
+import { withSessionHost, type CrewHost } from "../runtime/crew-host";
 import { claudeHostOf, crewDepsOn, stoppedCodex } from "./crew-fake-deps";
 import { snapshotOf } from "../runtime/claude/snapshot";
 

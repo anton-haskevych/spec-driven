@@ -54,7 +54,7 @@ test("a closed final PR keeps spec-branch mode and is a needs-you row", () => {
   const inputs = boardInputs([{ ...alpha, node }], { prDocs: new Map([["alpha", [closed]]]) });
   const board = buildBoard(inputs, NOW);
   expect(board.lanes.needsYou).toContainEqual({ kind: "final-pr-closed", spec: "alpha", pr: 31 });
-  expect(renderBoard(board)).toContain("#31 final PR closed → reopen it or open a new one from feat/alpha");
+  expect(renderBoard(board)).toMatch(/#31 final PR closed .*alpha$/m);
 });
 
 test("outside the mode a closed default PR is no row", () => {

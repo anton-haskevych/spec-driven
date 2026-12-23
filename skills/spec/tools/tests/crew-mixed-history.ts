@@ -27,9 +27,11 @@ export function mixedHistory(cwd: string, home: string) {
   }
   save(join(root, "crew/pages"), "old.html", "saved");
   save(join(root, "crew"), "boot.md", "prior boot");
+  // Nobody oversees this run or is behind this claim any more, so a tick closes the workers that ended and frees the
+  // claim. Everything else is history and stays.
   save(join(root, "crew"), "run-old.md", withLaunched(run, entries));
-  // Nobody is behind this claim any more, so a tick frees it. Everything else is history and stays.
+  preserved.pop();
   save(join(root, "claims"), "pr-babysit#8.json", JSON.stringify(claim));
   const [deadClaim] = preserved.pop()!;
-  return { preserved, deadClaim };
+  return { preserved, deadClaim, endedJobs: entries.slice(0, 7).filter((_, i) => i !== 5).map(({ id }) => id) };
 }

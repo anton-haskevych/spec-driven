@@ -1,5 +1,5 @@
+import { crewId } from "../identity";
 import { sendThrough } from "../gated-send";
-import { crewId } from "../crew-host";
 import { LOCAL_CODEX } from "../sessions";
 import type { SendGate, StartIdentity, StartLookup, StartOutcome, StartRequest } from "../worker-host";
 import type { ProbeRpc } from "./probe-rpc";

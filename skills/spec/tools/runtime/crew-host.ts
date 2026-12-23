@@ -34,9 +34,3 @@ export function crewHost() {
   const host = sessionHost();
   return host && "crew" in host ? host : undefined;
 }
-
-// A job name in the original human-readable run file must remain a single
-// argv-safe token. Structured records retain the actual source and native ID.
-export function crewId(ref: SessionRef) {
-  return ref.source.runtime === "claude" ? ref.id : ref.source.runtime + "-" + ref.id;
-}

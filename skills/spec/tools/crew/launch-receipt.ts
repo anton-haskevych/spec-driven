@@ -1,10 +1,10 @@
+import { crewId } from "../runtime/identity";
 import { isDeepStrictEqual } from "node:util";
 import { readReservations } from "./machine-participants";
 import { receiptId, workerTitle, reservationOf } from "./reservations-document";
 import { changeIfUnchanged } from "../claims/atomic-file";
 import { sectionLines, withSection } from "../core/markdown-sections";
 import { isoTimestamp } from "../core/schedule";
-import { crewId } from "../runtime/crew-host";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { recordNativeJob, type ReservationContext } from "./reservations";
 import { consumePickup } from "./retirement";
