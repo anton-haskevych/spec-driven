@@ -1,11 +1,12 @@
 {
   "name": "ship-completed-phases",
-  "planVersion": 14,
+  "planVersion": 15,
   "phases": [
     "1",
     "2",
     "3",
-    "4"
+    "4",
+    "4a"
   ],
   "joinedAt": "2026-12-20T13:35:48-08:00",
   "joinedFrom": "e3e2c67855adebc37eea900192a71b514cc10176",

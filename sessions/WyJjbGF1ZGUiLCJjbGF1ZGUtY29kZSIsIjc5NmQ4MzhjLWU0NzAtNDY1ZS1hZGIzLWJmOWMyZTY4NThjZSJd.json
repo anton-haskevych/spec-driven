@@ -10,11 +10,11 @@
   "host": "Antons-Laptop.local",
   "tree": "review-ship-completed-phases",
   "mode": "review",
-  "lastWriteAt": "2026-12-22T19:14:24-08:00",
+  "lastWriteAt": "2026-12-22T19:14:28-08:00",
   "spec": "ship-completed-phases",
   "branch": "docs/review-ship-completed-phases",
   "title": "review ship-completed-phases",
-  "planVersion": 14,
+  "planVersion": 15,
   "ahead": 0,
   "edited": 1
 }
