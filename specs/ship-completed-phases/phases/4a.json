@@ -1,7 +1,7 @@
 {
   "id": "4a",
   "title": "Open one reviewed PR and resume after merge",
-  "outcome": "",
+  "outcome": "Anton can ask for completed work once, leave the team to handle the review, and see the remaining work resume safely.",
   "file": "phases/phase-4a-open-one-reviewed-pr-and-resume-after-merge.md",
   "needs": [
     "4"
