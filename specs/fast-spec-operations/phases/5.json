@@ -69,7 +69,21 @@
     {
       "id": "5.4",
       "text": "The coordinator takes its turn through the hub and is optional",
-      "done": false
+      "done": true,
+      "evidence": "bf9d3f0638da7627a45a6eac442e7e47b239bae5 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T13:14:07.262Z",
+      "doneBy": "4940ec72-7f66-4089-84f5-564f2a2328c5",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "4940ec72-7f66-4089-84f5-564f2a2328c5"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "5.5",
