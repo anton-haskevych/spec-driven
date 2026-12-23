@@ -10,7 +10,7 @@ import type { PhaseDeps } from "../plan/phase-writer";
 import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord, type FakeRecord } from "./fake-record";
 import { ALPHA_PHASES, joinedDocs } from "./record-factories";
-import { sendHere } from "./send-here";
+import { sendsHere } from "./send-here";
 import { joinedFiles, withSettings, type Tree } from "./tree";
 import { gitStub, notARepoRunner, type GitStubOptions } from "./stub-runner";
 
@@ -54,7 +54,7 @@ export function fieldWriteDeps(overrides: Partial<FieldWriteDeps> = {}): FieldWr
 }
 
 // A saved change is sent before the command answers, as a sender that is always there would.
-const sending = <T extends Seamed & { runner?: Runner }>(overrides: T): T => ({ ...overrides, seams: { startSender: (start) => sendHere(start, overrides.runner ?? notARepoRunner), ...overrides.seams } });
+const sending = <T extends Seamed & { runner?: Runner }>(overrides: T): T => ({ ...overrides, seams: { ...sendsHere(overrides.runner ?? notARepoRunner), ...overrides.seams } });
 
 function asyncOf(runner: Runner): AsyncRunner {
   return { run: async (argv, options) => runner.run(argv, options) };

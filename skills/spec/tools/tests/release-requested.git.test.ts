@@ -42,10 +42,10 @@ describe("one request ships what is finished (real git)", () => {
     const tree = crew.sitterTree();
     expect(await crew.fix(tree, "src/whole/fix.ts", crew.boardAway)).toContain("pushed");
     // Until the board knows whose push that was, nothing is opened, dropped or launched.
-    expect(await crew.open(tree)).toContain("run record sync");
+    expect(await crew.open(tree)).toContain("it is sent by itself, then check again");
     expect(await here.release()).toContain("Waiting for a push that this machine hasn't put on the board yet");
     expect(github.pulls).toEqual([]);
-    await crew.sync();
+    await crew.sendWhatWaits();
     expect(await here.tick()).toContain("crew launch babysit whole default");
     expect(await crew.open(tree)).toContain("PR: #42 opened ready");
     expect(await here.release()).toContain("#42");
@@ -61,7 +61,8 @@ describe("one request ships what is finished (real git)", () => {
     work.commit(tree, "src/whole/updated.ts");
     tree.git("push", "-q", "origin", "HEAD");
     github.squash(42);
-    expect(await here.wait()).toBe("PR #42 review changed");
+    // GitHub and the board both say it, and whichever is read first ends the wait.
+    expect(await here.wait()).toMatch(/^(PR #42 review|whole PR default) changed$/);
     // GitHub deletes the merged branch, and this machine is gone with every folder of the crew.
     repo.git("push", "-q", "origin", "--delete", work.branch);
     const there = crew.at(crew.anotherMachine(), "22222222-2222-3333-4444-555555555555");

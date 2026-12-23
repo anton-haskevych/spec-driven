@@ -4,6 +4,13 @@ import { join } from "node:path";
 import { pageCommand, systemPageDeps, type PageDeps } from "../commands/page";
 import { questionCommand } from "../commands/question";
 import { clearPageState, ensurePageServer, mainCheckoutOf, pagePort, PORT_BASE, type Health, type PageState, type ProcessDeps } from "../page/process";
+import { roundFor } from "./after-round";
+import { phaseDeps } from "./command-deps";
+import { gitAt } from "../core/git";
+import { openHub } from "../hub/open";
+import { unsentChanges } from "../record/unsent";
+import { projectHere } from "../workspaces/clone-hub";
+import { valueOf } from "./hub-fixture";
 import { newerPlugin } from "./newer-plugin";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
@@ -28,9 +35,11 @@ test("without a live host, only the admitted server can answer", async () => {
   let child: ReturnType<typeof Bun.spawn> | undefined;
   try {
     using newer = newerPlugin();
-    const env = { ...pageEnvironment(repo.root), SPEC_HUB: newer.root };
-    const ask = await questionCommand(repo.dir, ["ask", "alpha", "3", "Ship?"], { runner: isolatedRunner, env, now: () => new Date() });
+    const env = { ...pageEnvironment(repo.root), SPEC_HUB: newer.root, NODE_ENV: "test" };
+    await roundFor(repo.dir, new Date());
+    const ask = await questionCommand(repo.dir, ["ask", "alpha", "3", "Ship?"], phaseDeps({ runner: isolatedRunner, env, now: () => new Date() }));
     expect(ask).toContain("q1 open");
+    repo.git("fetch", "-q", "origin", "+refs/spec-board/record:refs/spec-board-remote/record");
     const blob = () => repo.git("rev-parse", "refs/spec-board-remote/record:specs/alpha/questions/q1.json");
     const ifVersion = blob();
     const post = (port: number) => fetch(`http://127.0.0.1:${port}/answer`, {
@@ -63,11 +72,13 @@ test("without a live host, only the admitted server can answer", async () => {
     expect(blob()).toBe(ifVersion);
     writeFileSync(path, JSON.stringify(launch.state));
     expect((await post(port)).status).toBe(200);
-    const saved = blob();
-    expect(saved).not.toBe(ifVersion);
+    const saved = () => {
+      const hub = valueOf(openHub(newer.root));
+      try { return valueOf(unsentChanges(hub, projectHere(gitAt(repo.dir, isolatedRunner))!.project)).map(({ args }) => (args as { text: string }).text); } finally { hub.close(); }
+    };
+    expect(saved()).toEqual(["Go"]);
     newer.start();
     expect(await (await post(port)).text()).toContain("older plugin");
-    expect(blob()).toBe(saved);
   } finally {
     if (child) { child.kill(); await child.exited; }
     repo.cleanup();

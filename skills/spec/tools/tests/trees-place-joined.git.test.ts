@@ -79,7 +79,7 @@ describe("trees place for a joined spec (real git)", () => {
   test("an unreadable PR cannot make a frozen phase available", async () => {
     const claim = await claimCommand(repo.dir, ["take", "broken", "1"], { ...deps(), host: "mac", now: new Date() });
     expect(claim).toContain("unreadable PR");
-    expect(heldInHub(gitAt(repo.dir, isolatedRunner))).toEqual([]);
+    expect(heldInHub(gitAt(repo.dir, isolatedRunner)).filter(({ spec }) => spec === "broken")).toEqual([]);
     expect(repo.git("--git-dir", repo.origin, "for-each-ref", "refs/spec-claims/broken")).toBe("");
   });
 

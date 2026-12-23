@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { cardCommand } from "../commands/card";
 import { contextPack } from "../commands/context";
 import { contextDeps } from "./context-fixture";
+import { afterRound } from "./after-round";
+import { fieldWriteDeps } from "./command-deps";
 import { joinedRepo } from "./joined-repo";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 
@@ -13,8 +15,8 @@ describe("card add, source, update, list and check (real git)", () => {
   let repo: TestRepo;
   let a: WorkingCopy;
   let b: WorkingCopy;
-  const deps = { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW };
-  const card = (tree: WorkingCopy, ...args: string[]) => Promise.resolve(cardCommand(tree.dir, args, deps));
+  const deps = fieldWriteDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => new Date() });
+  const card = (tree: WorkingCopy, ...args: string[]) => afterRound(tree.dir, cardCommand)(tree.dir, args, deps);
 
   beforeAll(() => {
     repo = repoWithOrigin("spec-card-");
@@ -43,14 +45,14 @@ describe("card add, source, update, list and check (real git)", () => {
   }, REAL_GIT_MS);
 
   test("a source is added under its card; a second origin is refused", async () => {
-    expect(await card(b, "source", "c1", "--quote", "still missing", "--app", "gmail", "--at", "2026-11-12")).toBe("card: c1 · source b added (mention, gmail)");
+    expect(await card(b, "source", "c1", "--quote", "still missing", "--app", "gmail", "--at", "2026-11-12")).toBe("card: c1 · source b added (mention, gmail) · saved here, not sent yet");
     expect(await card(b, "source", "c1", "--role", "origin", "--quote", "again", "--app", "gmail")).toBe(
       "card source: refused, nothing written. c1 already has its origin (a); add this one as a mention",
     );
   }, REAL_GIT_MS);
 
   test("an update lands; one read at an older version is refused", async () => {
-    expect(await card(b, "update", "c1", "--priority", "p0", "--due", "2026-11-20")).toBe("card: c1 updated (priority p0 · due 2026-11-20)");
+    expect(await card(b, "update", "c1", "--priority", "p0", "--due", "2026-11-20")).toBe("card: c1 updated (priority p0 · due 2026-11-20) · saved here, not sent yet");
     expect(await card(a, "update", "c1", "--note", "Spec soon", "--if-version", "0".repeat(40))).toStartWith("card update: refused, nothing written. cards/0/c1.json changed");
   }, REAL_GIT_MS);
 
@@ -65,16 +67,16 @@ describe("card add, source, update, list and check (real git)", () => {
   }, REAL_GIT_MS);
 
   test("tags keep the board's spelling, carry details, and group the list", async () => {
-    expect(await card(b, "tag", "c3", "academy ballroom")).toBe("card: c3 tags Academy Ballroom");
-    expect(await card(b, "tag", "Academy Ballroom", "--kind", "customer", "--priority", "p0")).toBe("tag: Academy Ballroom · customer · p0");
+    expect(await card(b, "tag", "c3", "academy ballroom")).toBe("card: c3 tags Academy Ballroom · saved here, not sent yet");
+    expect(await card(b, "tag", "Academy Ballroom", "--kind", "customer", "--priority", "p0")).toBe("tag: Academy Ballroom · customer · p0 · saved here, not sent yet");
     expect(await card(b, "tag", "Academy Ballroom", "--kind", "studio")).toBe('card tag: refused, nothing written. --kind must be customer, area or other, not "studio"');
     const heads = (await card(a, "list")).split("\n").filter((line) => !line.startsWith(" "));
     expect(heads).toEqual(["Academy Ballroom · customer · p0", "Schedule", "No tag", "card: 3 open cards"]);
   }, REAL_GIT_MS);
 
   test("a card ends with why: closed with evidence or dropped with a reason, and leaves the open list", async () => {
-    expect(await card(a, "close", "c1", "merged #12; Chasity told on Nov 13")).toBe('card: c1 done — "merged #12; Chasity told on Nov 13"');
-    expect(await card(b, "drop", "c2", "same ask as c1")).toBe('card: c2 dropped — "same ask as c1"');
+    expect(await card(a, "close", "c1", "merged #12; Chasity told on Nov 13")).toBe('card: c1 done — "merged #12; Chasity told on Nov 13" · saved here, not sent yet');
+    expect(await card(b, "drop", "c2", "same ask as c1")).toBe('card: c2 dropped — "same ask as c1" · saved here, not sent yet');
     expect(await card(a, "close", "c2", "shipped")).toMatch(/^card close: refused, nothing written\. c2 was dropped .+: "same ask as c1"$/);
     expect(await card(a, "close", "c3")).toStartWith("usage: card add");
     expect((await card(a, "list")).split("\n").at(-1)).toBe("card: 1 open card");
@@ -96,8 +98,8 @@ describe("card add, source, update, list and check (real git)", () => {
 describe("card cover on a joined spec, and the pack that shows it (real git)", () => {
   let repo: TestRepo;
   let tree: WorkingCopy;
-  const deps = { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW };
-  const card = (...args: string[]) => Promise.resolve(cardCommand(tree.dir, args, deps));
+  const deps = fieldWriteDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => new Date() });
+  const card = (...args: string[]) => afterRound(tree.dir, cardCommand)(tree.dir, args, deps);
 
   beforeAll(() => {
     repo = joinedRepo("spec-card-cover-");
@@ -109,7 +111,7 @@ describe("card cover on a joined spec, and the pack that shows it (real git)", (
     expect(await card("add", "Featured row keeps events visible", ...QUOTE, "--priority", "p0")).toBe("card: c1 added (asked · p0)");
     expect(await card("cover", "c1", "alpha#9")).toBe("card cover: refused, nothing written. alpha has no phase 9 (phases: 2, 3)");
     expect(await card("cover", "c1", "nope")).toBe("card cover: refused, nothing written. no spec named nope");
-    expect(await card("cover", "c1", "alpha#2")).toBe("card: c1 covered by alpha#2");
+    expect(await card("cover", "c1", "alpha#2")).toBe("card: c1 covered by alpha#2 · saved here, not sent yet");
     const pack = await contextPack(tree.dir, { mode: "execute", name: "alpha" }, contextDeps({ runner: isolatedRunner, now: () => NOW }));
     expect(pack).toContain("Card c1 (p0 · asked) covers phase 2: Featured row keeps events visible\n  “I like having the Upcoming Events, now it doesn't show” — Chasity, imessage, 2026-11-11");
   }, REAL_GIT_MS);

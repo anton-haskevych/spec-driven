@@ -1,7 +1,7 @@
 import { buildRuntimeBoard } from "../board/runtime-board";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { pushClaim } from "./claims-in-hub";
 import { contextPack } from "../commands/context";
 import { systemOriginReads } from "../context/pick-up";
@@ -290,19 +290,19 @@ describe("one-spec readers of a joined spec (real git)", () => {
       calls.length = 0;
       expect(context).toContain("- [x] 2.1 second");
       expect(context).not.toContain("frozen two");
-      repo.git("remote", "set-url", "origin", join(repo.root, "absent.git"));
+      renameSync(repo.origin, repo.origin + ".away");
       const table = JSON.parse(await observe("list", "table", "all", "alpha", "--json"));
       expect(table.specs[0]).toMatchObject({ name: "alpha", progress: { done: 2, total: 2 } });
-      expect(table.warnings).toEqual([expect.stringContaining("cached"), expect.stringContaining("pending")]);
+      expect(table.warnings).toEqual([expect.stringContaining("not sent yet")]);
       expect(runner.recordFetches).toBe(0);
       expect(await observe("status", "alpha", "--local")).toContain("Board: local copy");
       expect(runner.recordFetches).toBe(0);
       expect(calls).toEqual([]);
       expect(waitingHere(git)).toEqual(saved);
+      renameSync(repo.origin + ".away", repo.origin);
       expect(tip()).toBe(baseline);
       expect(repo.git("status", "--porcelain")).toBe("");
     } finally {
-      repo.git("remote", "set-url", "origin", repo.origin);
       clearUnsent(git);
     }
   });

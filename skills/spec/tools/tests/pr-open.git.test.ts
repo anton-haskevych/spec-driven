@@ -5,7 +5,6 @@ import { gitAt, stateDir } from "../core/git";
 import { specStateFrom } from "../core/spec-state";
 import type { RunResult, Runner } from "../core/run";
 import { newerPlugin } from "./newer-plugin";
-import { claimDocument } from "./runtime-claim-factories";
 import { readEvents } from "../pr/babysit/log";
 import { prBody, prTitle } from "../pr/actions/pr-text";
 import { pickGroup } from "../pr/groups";
@@ -112,7 +111,7 @@ describe("pr open", () => {
     expect(events(tree.dir)).toEqual([]);
   });
 
-  test("a qualified claim arriving during CI registration keeps the draft unchanged", async () => {
+  test("a newer plugin that starts during CI registration keeps the draft unchanged", async () => {
     const tree = groupTree();
     const draft = prView({ number: 921, isDraft: true, headRefOid: "1a2b3c4d5e", url: URL });
     const { stub, runner } = gh([
@@ -120,15 +119,16 @@ describe("pr open", () => {
       [["gh", "run", "list"], [{ stdout: "[]" }, { stdout: JSON.stringify([{ databaseId: 3787, status: "queued", conclusion: "" }]) }]],
       [["gh", "pr", "ready"], [{}]],
     ]);
+    using newer = newerPlugin();
     const clock = fakeClock();
     const sleep = clock.sleep;
     clock.sleep = async (ms) => {
-      repo.write(".git/spec-board/claims/billing#1.json", JSON.stringify(claimDocument({ spec: "billing" }).record));
+      newer.start();
       await sleep(ms);
     };
     const line = await open(tree.dir, ["billing", "A"], runner, clock);
     expect(stub.calls.some((call) => call[2] === "ready")).toBe(false);
-    expect(line).toContain("writer protection: qualified claims");
+    expect(line).toContain("writer protection: This session runs an older plugin");
     expect(events(tree.dir)).toEqual([]);
   });
 

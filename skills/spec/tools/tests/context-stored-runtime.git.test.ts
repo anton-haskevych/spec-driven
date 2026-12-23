@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { cpSync, realpathSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
-import type { CodexSource } from "../runtime/sessions";
 import { createContextFixture } from "./context-fixture";
 import { claim } from "./factories";
 import { isolatedRunner, isolatedAsyncRunner, repoWithOrigin, type TestRepo } from "./git-repo";
@@ -10,10 +10,9 @@ import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { board } from "./board-factories";
 import { cannedGh } from "./stub-runner";
 import { gitAt } from "../core/git";
-import { pushClaim } from "./claims-in-hub";
-const codex = { runtime: "codex", key: "fixture-daemon" } as const;
+import { heldInHub, pushClaim } from "./claims-in-hub";
+const ANOTHER = "0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee";
 let repo: TestRepo;
-let claimsDir: string;
 
 beforeEach(() => {
   repo = repoWithOrigin("stored-context-");
@@ -22,17 +21,9 @@ beforeEach(() => {
   for (const id of ["2", "3", "4"]) fixture.write(`phases/phase-${id}.md`, "---\nneeds: []\n---\n- [ ] work\n");
   cpSync(join(fixture.project, "docs"), join(repo.dir, "docs"), { recursive: true });
   fixture.cleanup();
-  claimsDir = join(repo.dir, ".git", "spec-board", "claims");
-  mkdirSync(claimsDir, { recursive: true });
 });
 afterEach(() => repo?.cleanup());
 
-function writeClaim(phase: string, source: CodexSource = codex, id = "other", workspace = "/other-tree") {
-  const text = JSON.stringify({ schemaVersion: 1, spec: "checkout", phase,
-    ref: { source, id }, workspace, claimedAt: "now", sessionName: `Worker ${phase}` });
-  writeFileSync(join(claimsDir, `checkout#${phase}.json`), text);
-  return text;
-}
 
 function observer() {
   const cwd = realpathSync(repo.dir);
@@ -44,7 +35,7 @@ function observer() {
     now: () => "2026-12-11T12:00:00Z",
     runner: { run(argv, options) { commands.push([...argv]); return isolatedRunner.run(argv, options); } },
     asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]),
-    observe: fixtureObserver({ same: nativeThread("same", cwd), another: nativeThread("another", cwd) }, methods),
+    observe: fixtureObserver({ same: nativeThread("same", cwd), [ANOTHER]: nativeThread(ANOTHER, cwd) }, methods),
   };
   const observe = (...command: string[]) => runCodexObservation({ cwd, revision: "verified", command }, deps);
   return { cwd, methods, commands, deps, observe };
@@ -72,7 +63,7 @@ test("read-only named context keeps local and remote work visible without regist
   const { cwd, methods, commands, observe } = observer();
   repo.commitAll("normal checkout");
   repo.addWorktree("other", "feat/other");
-  const local = writeClaim("2", { runtime: "codex", key: "configured-local-daemon" }, "another", cwd);
+  pushClaim(gitAt(repo.dir, isolatedRunner), { holder: { host: hostname(), user: "spec-tests" }, claim: claim({ spec: "checkout", phase: "2", sessionId: `codex-${ANOTHER}`, sessionName: "Worker 2", workspace: cwd }) }, { kind: "absent" });
   const remote = pushClaim(gitAt(repo.dir, isolatedRunner), {
     holder: { host: "desktop", user: "Taras" }, claim: claim({ spec: "checkout", phase: "3" }),
   }, { kind: "absent" });
@@ -89,7 +80,7 @@ test("read-only named context keeps local and remote work visible without regist
   expect(methods.filter((m) => m === "thread/loaded/list")).toHaveLength(1);
   expect(commands.filter((row) => row.includes("ls-remote"))).toHaveLength(1);
   expect(commands.flat()).not.toContain("push");
-  expect(readFileSync(join(claimsDir, "checkout#2.json"), "utf8")).toBe(local);
+  expect(heldInHub(gitAt(repo.dir, isolatedRunner)).map(({ phase }) => phase)).toEqual(["2", "3"]);
   expect(refs()).toBe(before);
   expect(repo.git("status", "--porcelain")).toBe("");
 });

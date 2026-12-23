@@ -26,7 +26,8 @@ const LONGEST_COMMAND_MS = 10 * 60_000;
 
 export function saveAttempt(hub: Hub, project: string, { claim, sha, body }: ReadClaim, pid: number, now: number): Result<void> {
   return change(hub, (db) => {
-    db.run("INSERT INTO claim_attempts (project, spec, phase, sha, session, body, wanted, sender, made_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)",
+    // Tried twice within one second it can be the same commit, and then it is one attempt.
+    db.run("INSERT OR REPLACE INTO claim_attempts (project, spec, phase, sha, session, body, wanted, sender, made_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)",
       [project, claim.spec, claim.phase, sha, claim.sessionId, body, processHolder(pid), now]);
     return { ok: true, value: undefined, events: "bookkeeping" };
   });

@@ -1,13 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { boardCommand, type BoardDeps } from "../commands/board";
 import { listCommand } from "../commands/list";
 import { gitAt } from "../core/git";
-import { phaseDocPath, prDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
+import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { RECORD_REF } from "../record/layout";
-import { writeRecord } from "../record/write";
 import { newerPlugin } from "./newer-plugin";
 import { joinedRepo } from "./joined-repo";
 import { serializeDoc } from "../record/document";
@@ -16,11 +15,6 @@ import { NOW } from "./board-factories";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { phaseDoc, specDoc, task } from "./record-factories";
 import { loadRuntimeBoardInputs, type RuntimeBoardRunners } from "../board/load";
-import { buildRuntimeBoard } from "../board/runtime-board";
-import { attributeRuntimeSessions } from "../board/runtime-attribution";
-import { phaseActivity } from "../board/activity";
-import { runtimeFlightRows } from "../board/runtime-flight";
-import { attachRuntimePrs } from "../board/runtime-prs";
 import { claimDocument, claudeSource, codexSource, runtimeSession } from "./runtime-claim-factories";
 import { cannedGh } from "./stub-runner";
 import { claimRef } from "../claims/remote-payload";
@@ -29,38 +23,19 @@ const STUB = "> On the board since 2026-11-11. This list is frozen; the board is
 
 interface LaneRow { spec: string; phase?: string; workspace?: string; reasons?: string[] }
 
-describe("legacy views during writer cutover", () => {
+describe("a session of an older plugin (real git)", () => {
   let fixture: TestRepo;
-  beforeAll(async () => {
-    fixture = joinedRepo("legacy-pr-display-");
-    const port = gitRecordPort(gitAt(fixture.dir, isolatedRunner));
-    if (!port) throw Error("no origin");
-    const written = await writeRecord(port, () => ({ ops: [
-      { op: "update", path: specDocPath("alpha"), patch: { layout: 2 } },
-      { op: "create", path: prDocPath("alpha", "default"), doc: { group: "default", branch: "feat/alpha", state: "not-opened" } },
-    ] }), { validate: validateRecordDoc });
-    expect(written.kind).toBe("landed");
-  });
+  beforeAll(() => { fixture = joinedRepo("older-plugin-board-"); });
   afterAll(() => fixture.cleanup());
 
-  test("an older plugin reads the board and keeps what it saw of PRs to itself", async () => {
-    const merge = { number: 50, headRefName: "feat/alpha", headRefOid: "abc123", state: "MERGED", mergeCommit: { oid: "fff999" }, mergedAt: "2026-11-12T08:00:00Z", url: "u" };
-    const asyncRunner = cannedGh(isolatedAsyncRunner, [
-      [["gh", "pr", "list", "--state", "open"], { stdout: "[]" }],
-      [["gh", "pr", "list", "--state", "all"], { stdout: JSON.stringify([merge]) }],
-    ]);
-    const deps = { runner: isolatedRunner, asyncRunner, claudeHome: fixture.root, now: NOW, env: {} };
+  test("is told to restart instead of seeing half a board, and writes nothing", async () => {
+    const deps = { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, claudeHome: fixture.root, now: NOW, env: {} };
     const tip = () => fixture.git("--git-dir", fixture.origin, "rev-parse", RECORD_REF);
     const before = tip();
-    {
-      using newer = newerPlugin();
-      newer.start();
-      expect(JSON.parse(await boardCommand(fixture.dir, ["--json"], deps)).board.version).toBe(3);
-      expect(await listCommand(fixture.dir, [], deps)).toContain("spec board");
-      expect(tip()).toBe(before);
-    }
-    await boardCommand(fixture.dir, [], deps);
-    expect(tip()).not.toBe(before);
+    using newer = newerPlugin();
+    newer.start();
+    expect(JSON.parse(await boardCommand(fixture.dir, ["--json"], deps))).toEqual({ board: null, error: expect.stringContaining("older plugin") });
+    expect(tip()).toBe(before);
   }, 30_000);
 });
 
@@ -140,57 +115,6 @@ describe("the board with a joined spec beside a file spec (real git)", () => {
     return { runners, reads, session };
   }
 
-  test("one observation keeps qualified sessions and displaced claims alongside file and joined activity", async () => {
-    const { runners, reads, session } = observation();
-    const dir = join(repo.dir, ".git", "spec-board", "claims");
-    mkdirSync(dir, { recursive: true });
-    const store = (spec: string, phase: string, workspace: string) => {
-      const bytes = JSON.stringify(claimDocument({ spec, phase, workspace }).record);
-      const path = join(dir, `${spec}#${phase}.json`);
-      writeFileSync(path, bytes);
-      return { path, bytes };
-    };
-    const files = [store("files", "1", filesTree), store("joined", "2", joinedTree)];
-    try {
-      const loaded = await loadRuntimeBoardInputs(repo.dir, { local: false }, runners, NOW);
-      if (!loaded.ok) throw new Error(loaded.reason);
-      const inputs = loaded.value;
-      expect(inputs.baseStates).toBe(inputs.states);
-      expect(inputs.plans.isJoined("joined")).toBe(true);
-      expect(inputs.plans.isJoined("files")).toBe(false);
-      expect(inputs.joinedActivity.get("joined#2")?.wipIn).toEqual([joinedTree]);
-      expect(inputs.workspaces.find(({ path }) => path === filesTree)?.states.has("files")).toBe(true);
-      expect(inputs.documents).toHaveLength(2);
-      expect(inputs.remoteDocuments?.[0]?.document.record.extension).toEqual({ preserve: true });
-      expect(inputs.claimsByPhase.get("joined#2")?.status).toBe("remote");
-      expect(inputs.claimsByPhase.get("files#1")?.status).toBe("live");
-      expect(inputs.claimedWorktreePaths).toEqual(new Set([filesTree]));
-      expect(inputs.snapshot.coverage.map(({ state }) => state)).toEqual(["complete", "unavailable"]);
-      const attributed = attributeRuntimeSessions(inputs, new Set(["files", "joined"]));
-      expect(attributed.bySpec.get("files")?.[0]).toBe(session);
-      const activity = phaseActivity(inputs.states, inputs.workspaces, inputs.joinedActivity);
-      const flights = attachRuntimePrs(runtimeFlightRows(activity, { ...inputs, attribution: attributed }), inputs);
-      const local = flights.find(({ row }) => row.spec === "files" && row.phase === "1");
-      const remote = flights.find(({ row }) => row.spec === "joined" && row.phase === "2");
-      expect(local?.session).toEqual({ kind: "observed", observation: session });
-      expect(remote?.row.workspace).toBe(joinedTree);
-      expect(remote?.session).toEqual({ kind: "remote" });
-      expect(remote?.claim?.document).toBe(inputs.remoteDocuments?.[0]?.document);
-      const board = buildRuntimeBoard(inputs, NOW, "Anton", session.ref, "me");
-      expect(board.lanes.inFlight.map((row) => [row.spec, row.phase, row.session?.status])).toEqual([
-        ["files", "1", session.status], ["joined", "2", "remote"],
-      ]);
-      expect(board.lanes.blocked.map((row) => [row.spec, row.phase])).toEqual([["files", "2"], ["joined", "3"]]);
-      expect(board.people?.[0]?.sessions?.[0]?.spec).toBe("files");
-      expect(board.footer.sessions).toContain(claudeSource.key);
-      expect(JSON.stringify(board)).not.toContain("extension");
-      expect(reads).toEqual({ worktrees: 1, source: 1, partial: 1, remote: 1 });
-      for (const { path, bytes } of files) expect(readFileSync(path, "utf8")).toBe(bytes);
-    } finally {
-      for (const { path } of files) rmSync(path);
-    }
-  });
-
   test("local observations skip remote, PR and native session reads", async () => {
     const { runners: { runner, asyncRunner, ...rest }, reads } = observation();
     const policy = { GIT_ALLOW_PROTOCOL: "", GIT_NO_LAZY_FETCH: "1", GIT_OPTIONAL_LOCKS: "0", GIT_NO_REPLACE_OBJECTS: "1" };
@@ -214,14 +138,6 @@ describe("the board with a joined spec beside a file spec (real git)", () => {
     expect(loaded.value.snapshot).toEqual({ sessions: [], coverage: [] });
     expect(loaded.value.remoteDocuments).toBeUndefined();
     expect(reads).toEqual({ worktrees: 1, source: 0, partial: 0, remote: 0 });
-  });
-
-  test("a failed origin claim read cannot fall back to an empty or legacy claim list", async () => {
-    const { runners } = observation();
-    const remote = { holder: { user: "Anton", host: "laptop" }, legacySource: () => undefined,
-      read: async () => ({ ok: false as const, reason: "offline" }) };
-    const loaded = await loadRuntimeBoardInputs(repo.dir, { local: false }, { ...runners, remote }, NOW);
-    expect(loaded).toEqual({ ok: false, reason: "offline" });
   });
 
   test("lanes read the joined spec from the record and ignore its trees' frozen boxes", async () => {

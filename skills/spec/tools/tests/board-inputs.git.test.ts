@@ -1,11 +1,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, renameSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { buildBoard } from "../board/lanes";
 import { bringUpToDate } from "../sync/bring-up-to-date";
 import { boardMe, loadBoardInputs, loadRuntimeBoardInputs, repoName, type BoardRunners } from "../board/load";
-import { pushClaim } from "./claims-in-hub";
+import { forgetClaims, holdInHub, pushClaim } from "./claims-in-hub";
 import { gitAt } from "../core/git";
 import { renderBoard } from "../board/render";
 import { NOW } from "./board-factories";
@@ -63,26 +63,21 @@ describe("loadBoardInputs (real git)", () => {
 
   test("loads claims with their status and scans a claimed worktree even with nothing to diff", async () => {
     const claimed = repo.addWorktree("claimed", "feat/claimed");
-    const claimsDir = join(repo.dir, ".git", "spec-board", "claims");
-    mkdirSync(claimsDir, { recursive: true });
     const claim = { spec: "a", phase: "1", sessionId: "s1", workspace: realpathSync(claimed.dir), claimedAt: "t" };
-    writeFileSync(join(claimsDir, "a#1.json"), JSON.stringify(claim));
+    holdInHub(gitAt(repo.dir, isolatedRunner), claim);
     try {
       const inputs = await loadBoardInputs(repo.dir, { local: true }, runners);
       if (!inputs.ok) throw new Error(inputs.reason);
       expect(inputs.value.claims).toEqual([{ claim, status: "unknown" }]);
       expect(inputs.value.workspaces.map((workspace) => workspace.path)).toContain(realpathSync(claimed.dir));
     } finally {
-      rmSync(claimsDir, { recursive: true, force: true });
+      forgetClaims(gitAt(repo.dir, isolatedRunner));
       repo.git("worktree", "remove", "--force", claimed.dir);
     }
   });
 
   test("adds other machines' claims from origin, skips refs that mirror a local claim, and --local skips origin", async () => {
-    const claimsDir = join(repo.dir, ".git", "spec-board", "claims");
-    mkdirSync(claimsDir, { recursive: true });
     const mine = { spec: "a", phase: "1", sessionId: "s1", workspace: realpathSync(repo.dir), claimedAt: "t" };
-    writeFileSync(join(claimsDir, "a#1.json"), JSON.stringify(mine));
     const desktop = gitAt(repo.clone("desktop-board").dir, isolatedRunner);
     const theirs = { spec: "a", phase: "2", sessionId: "s1", workspace: "/Users/taras/crm", claimedAt: "t" };
     pushClaim(desktop, { claim: mine, holder: { user: "spec-tests", host: hostname() } }, { kind: "absent" });
@@ -94,7 +89,7 @@ describe("loadBoardInputs (real git)", () => {
       const local = await loadBoardInputs(repo.dir, { local: true }, runners);
       expect(local.ok && local.value.claims.map((held) => held.status)).toEqual(["unknown"]);
     } finally {
-      rmSync(claimsDir, { recursive: true, force: true });
+      forgetClaims(gitAt(repo.dir, isolatedRunner));
       for (const ref of ["refs/spec-claims/a/1", "refs/spec-claims/a/2"]) repo.git("--git-dir", repo.origin, "update-ref", "-d", ref);
     }
   });

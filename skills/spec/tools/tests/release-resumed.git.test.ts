@@ -94,8 +94,6 @@ describe("after a requested PR merged (real git)", () => {
     github.squash(42);
     expect(await here.continue()).toContain("Nothing is left to continue");
     expect(release()).toBeUndefined();
-    // This one writes down what it sees of the PR, so the board it read is no longer the newest.
-    await here.tick();
     expect(await here.tick()).toContain("Finished: last");
     expect(launched).toEqual([]);
   }, LONG);

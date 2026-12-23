@@ -9,9 +9,9 @@ import { join } from "node:path";
 import { treesCommand } from "../commands/trees";
 import type { RunOptions } from "../core/run";
 import type { PlaceDeps } from "../trees/place";
+import { holdInHub } from "./claims-in-hub";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { cannedGh } from "./stub-runner";
-import { claimDocument } from "./runtime-claim-factories";
 import { createTree, type Tree } from "./tree";
 
 const recordTreeRoot = (repo: TestRepo, root: string) => repo.write(".git/spec-driven/local.md", `---\nworktrees:\n  root: ${JSON.stringify(root)}\n---\n`);
@@ -66,7 +66,7 @@ describe("trees prune (real git, gh stubbed)", () => {
     repo.git("push", "-q", "-u", "origin", "me/chat");
     repo.addWorktree("busy", "feat/busy");
     const claimed = repo.addWorktree("claimed", "feat/claimed");
-    repo.write(".git/spec-board/claims/x#2.json", JSON.stringify({ spec: "x", phase: "2", sessionId: "gone-session", workspace: realpathSync(claimed.dir), claimedAt: new Date().toISOString() }));
+    holdInHub(gitAt(repo.dir, isolatedRunner), { spec: "x", phase: "2", sessionId: "gone-session", workspace: realpathSync(claimed.dir), claimedAt: new Date().toISOString() });
     claude.write(`sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: "other", cwd: at("busy"), procStart: "start", status: "idle", name: "x execute 1", updatedAt: Date.now() }));
   });
   afterAll(() => {
@@ -103,23 +103,19 @@ describe("trees prune (real git, gh stubbed)", () => {
     expect(output.split("\n")).toEqual(["trees: nothing to prune", `Open sessions can't be read (no ${join(repo.root, "no-claude-home", "sessions")}), so every tree is kept.`]);
   });
 
-  test.each(["--apply", "--auto"])("%s keeps the tree and branch when protection appears during preview", async (mode) => {
+  test.each(["--apply", "--auto"])("%s keeps the tree and branch when a newer plugin starts during the preview", async (mode) => {
     const baseline = deps(merged());
     using newer = newerPlugin();
-    const old = mode === "--apply";
-    const marker = ".git/spec-board/claims/alpha#1.json";
     const asyncRunner: PlaceDeps["asyncRunner"] = { async run(argv, options) {
       const result = await baseline.asyncRunner.run(argv, options);
-      if (argv.includes("merge-base")) old ? newer.start() : repo.write(marker, JSON.stringify(claimDocument({ workspace: at("ff") }).record));
+      if (argv.includes("merge-base")) newer.start();
       return result;
     } };
-    try {
-      const args = old ? ["prune", mode] : ["prune", mode, "--wait", "--spec", "ff"];
-      const line = await treesCommand(repo.dir, args, { ...baseline, asyncRunner });
-      expect(existsSync(at("ff"))).toBe(true);
-      expect(repo.git("branch", "--list", "feat/ff")).toContain("feat/ff");
-      expect(line).toContain("writer protection");
-    } finally { rmSync(join(repo.dir, marker), { force: true }); }
+    const args = mode === "--apply" ? ["prune", mode] : ["prune", mode, "--wait", "--spec", "ff"];
+    const line = await treesCommand(repo.dir, args, { ...baseline, asyncRunner });
+    expect(existsSync(at("ff"))).toBe(true);
+    expect(repo.git("branch", "--list", "feat/ff")).toContain("feat/ff");
+    expect(line).toContain("This session runs an older plugin");
   });
 
   test("a clean commit made after the worktree scan protects both the tree and branch", async () => {

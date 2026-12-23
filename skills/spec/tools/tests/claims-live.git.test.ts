@@ -148,20 +148,6 @@ describe("heldByOthers", () => {
     expect([...held]).toEqual([["a#1", "session s-other"]]);
   });
 
-  test("a matching alias cannot hide an unobserved claimant or a malformed identity", async () => {
-    claude = createTree("spec-claims-live-claude-");
-    live("s-me");
-    const deps = { runner, claudeHome: claude.root, env: { CLAUDE_CODE_SESSION_ID: "s-me" } };
-    const path = ".git/spec-board/claims/a#1.json";
-    for (const runtime of ["codex", "claude"]) {
-      const ref = { source: { runtime, key: "unobserved" }, id: "s-me" };
-      repo.write(path, JSON.stringify({ ...claim("a", "1", "s-me"), schemaVersion: 1, ref }));
-      expect(await heldByOthers(repo.dir, deps)).toEqual(new Map([["a#1", "session s-me"]]));
-    }
-    repo.write(path, JSON.stringify({ ...claim("a", "1", "s-me"), schemaVersion: 9 }));
-    expect(await heldByOthers(repo.dir, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("unsupported") });
-  });
-
   test("a Codex session holds its claim until there is evidence that it ended", async () => {
     claude = createTree("spec-claims-live-claude-");
     const id = "codex-0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee";

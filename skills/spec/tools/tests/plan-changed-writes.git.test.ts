@@ -19,6 +19,7 @@ import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { isolatedAsyncRunner, isolatedRunner, type TestRepo } from "./git-repo";
 import { roundFor } from "./after-round";
 import { contextDeps } from "./context-fixture";
+import { phaseDeps } from "./command-deps";
 import { joinedRepo } from "./joined-repo";
 import { ALPHA_PHASES, joinedDocs, sessionDoc } from "./record-factories";
 
@@ -41,7 +42,7 @@ describe("published plan attribution (real git)", () => {
     const peer = repo.clone("observer");
     const cwd = realpathSync(peer.dir);
     // Each read is late enough for a round of its own.
-    let now = NOW.getTime();
+    let now = Date.now();
     const read = async (mode = "context") => {
       now += 60_000;
       const refs = repo.git("--git-dir", repo.origin, "show-ref");
@@ -56,11 +57,11 @@ describe("published plan attribution (real git)", () => {
       expect(peer.git("status", "--porcelain")).toBe("");
       return result.value;
     };
-    const deps = (id: string) => ({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => NOW });
+    const deps = (id: string) => phaseDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => new Date(now) });
     expect(await read()).toContain("Board: live · plan v1");
     const edit = ["task", "alpha", "2", "--edit", "2.3"];
     expect(await phaseCommand(repo.dir, [...edit, "Shared task"], deps("writer"))).toContain("plan v2");
-    expect(await sessionCommand(repo.dir, ["end"], deps("writer"))).toContain("ended");
+    expect(await sessionCommand(repo.dir, ["end"], deps("writer"))).toContain("ended; its document is removed");
     const line = `Last plan change: v2 by spec-tests on ${hostname()} · claude/claude-code · session writer`;
     const ended = await read();
     expect(ended).toContain("2.3 Shared task");
@@ -151,7 +152,7 @@ describe("a pack tells the session the plan changed since its last pack (real gi
     expect(await pack()).toEqual(["Board: live · plan v1", ""]);
 
     const other = repo.clone("pr-b");
-    const add = { runner: isolatedRunner, env: {}, now: () => NOW };
+    const add = phaseDeps({ runner: isolatedRunner, env: {}, now: () => NOW });
     expect(await phaseCommand(other.dir, ["add", "alpha", "Polish", "--needs", "3"], add)).toStartWith("add: phase 4 — Polish");
 
     expect(await pack()).toEqual(["Board: live · plan v2", "Plan changed since this session loaded it (v1 → v2): phase 4 added"]);
