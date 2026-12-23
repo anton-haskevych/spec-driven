@@ -145,7 +145,21 @@
     {
       "id": "9.8",
       "text": "The simulator checks that every session is told, also after a rebuild and a pruned event list",
-      "done": false
+      "done": true,
+      "evidence": "9eb4e3cda2bd4d79b82d915202cb607ade617c69 on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-23T23:59:39.707Z",
+      "doneBy": "2ab9b741-88f0-406c-b72d-2ce63b25725b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "2ab9b741-88f0-406c-b72d-2ce63b25725b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "9.9",
