@@ -12,7 +12,7 @@ beforeEach(() => { tree = createTree(); });
 afterEach(() => tree.cleanup());
 
 test("repeating a tick by the same actor returns the original evidence without a push", async () => {
-  const ref = legacyClaudeRef("sa");
+  const ref = legacyClaudeRef(crypto.randomUUID());
   const closed = task({ id: "2.3", done: true, doneBy: ref.id, doneBySession: { ref, host: hostname() },
     doneIn: "pr-a", evidence: "a".repeat(40) + " on origin/feat/alpha-pr-a" });
   const checkout = joinedCheckout(tree, [phaseDoc({ id: "2", tasks: [closed] })]);
@@ -26,7 +26,7 @@ test("repeating a tick by the same actor returns the original evidence without a
 test("a gate task accepts explicit evidence without pushing a branch", async () => {
   const gate = task({ id: "2.4", text: "Gate: design agreed with Anton", gate: true });
   const checkout = joinedCheckout(tree, [phaseDoc({ id: "2", tasks: [task({ id: "2.3" }), gate] })]);
-  const deps = phaseDeps({ ...checkout, env: { CLAUDE_CODE_SESSION_ID: "sg" } });
+  const deps = phaseDeps({ ...checkout, env: { CLAUDE_CODE_SESSION_ID: crypto.randomUUID() } });
   const tick = (...flags: string[]) => phaseCommand(tree.root, ["tick", "alpha", "2", "2.4", ...flags], deps);
   const before = checkout.record.tip;
   expect(await tick()).toBe('phase tick: "Gate: design agreed with Anton" records an approval; answer its gate question (phase unpark) or tick it with --evidence "<who approved, when>"');
