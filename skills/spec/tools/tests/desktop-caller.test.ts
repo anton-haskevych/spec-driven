@@ -49,7 +49,7 @@ test("only a live Desktop command can account for its own root outside the share
   }
 });
 
-test("only a verified idle root in this checkout can yield control", async () => {
+test("only a verified idle root can yield control", async () => {
   const observe = async (fields: object) => {
     const result = await scanLoaded({
       close() {},
@@ -59,10 +59,10 @@ test("only a verified idle root in this checkout can yield control", async () =>
       },
     }, LOCAL_CODEX, "now");
     expect(result.reason).toBeUndefined();
-    return whoseRun("codex-" + id, result.snapshot.sessions.map(liveSession), "codex-new", cwd);
+    return whoseRun("codex-" + id, result.snapshot.sessions.map(liveSession), "codex-new");
   };
   expect(await observe({})).toMatchObject({ idle: true });
-  for (const change of [{ forkedFromId: "fork" }, { cwd: "/other" }, { attachedToThreadId: "attached" }])
+  for (const change of [{ forkedFromId: "fork" }, { attachedToThreadId: "attached" }])
     expect(await observe(change)).toMatchObject({ problem: expect.any(String) });
 });
 

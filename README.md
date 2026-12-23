@@ -110,7 +110,7 @@ Install or update `spec-driven` from `anton-haskevych/spec-driven` through Codex
 
 Use `review my-feature` in an independent Codex conversation. Use `update my-feature` to record progress and `handoff my-feature` to leave the next session a note. See [Codex capabilities](skills/spec/capabilities.md) for live operations and recovery.
 
-**After an update**, if a helper path disappears, stop and open a fresh session in the same checkout so the agent can verify the installed copy. Leave any uncertain handoff reservation intact. Hooks may need review again. If they are missing, untrusted or silent, the agent still recalls lessons and validates edits explicitly. No trust change is required.
+**After an update**, if a helper path disappears, stop and open a fresh session in the same checkout so the agent can verify the installed copy. Leave an uncertain handoff as it is. Hooks may need review again. If they are missing, untrusted or silent, the agent still recalls lessons and validates edits explicitly. No trust change is required.
 
 **Version and recovery limits.** Release 2.89.0 added the local board summary. On that version an unrelated frozen plan can prevent a named local status request from returning a table. Preserve the frozen plan and any queued changes. A failed read leaves status unknown. The [workflow inventory](docs/specs/codex-runtime-support/workflow-parity.md#private-caller-evidence) separates private checks from installed support. Two copies with the same version can contain different files.
 

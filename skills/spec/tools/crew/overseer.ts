@@ -7,8 +7,7 @@ export type OverseerVerdict =
   | { kind: "take-over"; from: string; why: "closed" | "parked into this session" }
   | { kind: "other"; id: string; name?: string; idle?: true; problem?: string; unseen?: true; parkedFrom?: string; otherApp?: App };
 
-export function whoseRun(recorded: string | undefined, sessions: readonly LiveSession[], ownId: string | undefined,
-  checkout?: string): OverseerVerdict {
+export function whoseRun(recorded: string | undefined, sessions: readonly LiveSession[], ownId: string | undefined): OverseerVerdict {
   if (!recorded) return { kind: "own" };
   const unknown = (problem: string, unseen?: true): OverseerVerdict => ({ kind: "other", id: recorded, problem, unseen });
   const native = recorded.startsWith("codex-");
@@ -16,7 +15,7 @@ export function whoseRun(recorded: string | undefined, sessions: readonly LiveSe
     return { kind: "other", id: recorded, otherApp: native ? "Codex" : "Claude" };
   let holder = sessions.find(s => s.sessionId === recorded);
   if (!holder && recorded === ownId) return { kind: "own" };
-  if (!holder && native) return unknown("Codex did not report this controller. Desktop activity is unknown", true);
+  if (!holder && native) return unknown("Codex did not report this overseer. Desktop activity is unknown", true);
   if (!holder) return { kind: "take-over", from: recorded, why: "closed" };
   const seen = new Set<string>();
   while (holder.parkedJobId) {
@@ -28,7 +27,6 @@ export function whoseRun(recorded: string | undefined, sessions: readonly LiveSe
   }
   const id = holder.sessionId;
   if (holder.controllerProblem) return unknown(holder.controllerProblem);
-  if (checkout && holder.cwd !== checkout) return unknown("controller checkout differs");
   if (id === ownId) return recorded === ownId ? { kind: "own" }
     : { kind: "take-over", from: recorded, why: "parked into this session" };
   return { kind: "other", id, ...(holder.name && { name: holder.name }),

@@ -76,7 +76,7 @@ async function liveInventory(context: Context, scope: Scope) {
     me = await callingDesktop(rpc, own.id, cwd, now);
     if (me) sessions.push(liveSession(me));
   }
-  if (!me) throw Error("The daemon cannot see this Codex session and no live Desktop controller matched this checkout");
+  if (!me) throw Error("The daemon cannot see this Codex session and no live Desktop overseer matched this checkout");
   const peers = scope === "checkout" && !desktopWorker ? await checkoutPeers(context, now) : undefined;
   if (peers) sessions.push(...peers);
   return { me, sessions, all, peers };

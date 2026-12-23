@@ -12,7 +12,7 @@ Use [the project checkout](native-entry.md#ordinary-daily-work) and the shared m
 
 ## Ordinary crew
 
-The [native crew entry](native-entry.md#ordinary-crew) uses the standard run file, scheduling, lane worktrees, claims, project checks, Git publication and PR flow. A named run needs a spec on the shared record. Only the assigned worker carries out its phase or babysits the assigned PR. Respect project approvals, review holds and writer protection. A protected checkout requiring another writer must stop and preserve the work. A crew assignment does not expand the capabilities of an unrelated observation.
+The [native crew entry](native-entry.md#ordinary-crew) uses the shared crews, scheduling, lane worktrees, claims, project checks, Git publication and PR flow. A named run needs a spec on the shared record. Only the assigned worker carries out its phase or babysits the assigned PR. Respect project approvals, review holds and writer protection. A protected checkout requiring another writer must stop and preserve the work. A crew assignment does not expand the capabilities of an unrelated observation.
 
 ## Project observation
 

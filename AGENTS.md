@@ -59,8 +59,9 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 | Spec documents | `docs/specs/<spec>/`, ordinary files |
 | Plans, cards, questions and sessions for specs on the board | JSON on `refs/spec-board/record` at origin, a ref that is not a branch (`record/`, `plan/docs/`) |
 | Claims on phases | The Git common directory, mirrored to refs on origin (`claims/`) |
-| Crew runs, worker reservations and caches | `spec-board/` in the Git common directory, shared by all worktrees of a clone (`crew/`) |
-| The hub: what the remote last said about each project (board documents, claims, main, open PRs) and what changed, for every project on this machine | `~/.spec-driven/hub.sqlite` (`hub/`). Whoever waits keeps it current (`sync/`). Waits and the page read it, the claim files and the record still decide |
+| Crews, their workers, the six slots, the line for them and questions that are on no board, for every project on this machine | The hub, `~/.spec-driven/hub.sqlite` (`hub/`). Only here: `crew/crew-store.ts` and `crew/run-notes.ts` read and write it |
+| What the remote last said about each project (board documents, claims, main, open PRs) and what changed | The hub too. Whoever waits keeps it current (`sync/`). Waits and the page read it, the claim files and the record still decide |
+| Worker briefs, caches and unsent board changes | `spec-board/` in the Git common directory, shared by all worktrees of a clone |
 
 A spec's plan is either in files or on the board (*joined*). Code that reads or writes plans must handle both. Reads go through `plan/`.
 

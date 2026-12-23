@@ -23,7 +23,7 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
   const args = positionals.length && !status ? positionals : controller ?
     ["crew", "overseer", ...(spec ? ["--spec", spec] : [])] : ["context", mode, spec!, target!];
   const [command, action, name, phase] = args;
-  if (controller && command === "plan") throw Error("Use crew direct with the observed controller for plan corrections, or --before-start when no run exists");
+  if (controller && command === "plan") throw Error("Put crew direct in front of plan corrections");
   if (!command || (!common.has(command) && !(controller ? overseer : worker).has(command))) throw Error(invalid);
   const hold = mode === "babysit" && words[2] === "hold";
   if (command === "crew") {
@@ -35,7 +35,7 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
   }
   if (controller && command === "board") return { spec, target, mode, args: ["crew", ...args], hold, revision, controller };
   if (controller && (command === "phase" || command === "ship" || command === "spec-status"
-    || (command === "question" && action !== "list"))) throw Error("Use crew direct with the observed controller for crew decisions");
+    || (command === "question" && action !== "list"))) throw Error("Put crew direct in front of crew decisions");
   if (command === "claim" && action !== "list") {
     const key = mode === "execute" ? target! : "pr-" + target;
     if (controller || name !== spec || args.includes("--take-over")) throw Error(invalid);

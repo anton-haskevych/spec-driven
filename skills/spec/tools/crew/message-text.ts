@@ -15,7 +15,7 @@ export function babysitterPrefix({ spec, target, hold }: Omit<Sitter, "host">, {
 export function sitterGoesOn(sitter: Sitter, plugin: Plugin) {
   // A woken Claude session keeps its own skill and commands.
   const command = sitter.host === "claude" ? [] : [
-    "Use the controller's installed plugin for this continuation. Keep your original assignment and shipping mode.",
+    "Use the overseer's installed plugin for this continuation. Keep your original assignment and shipping mode.",
     "Read " + plugin.root + "/skills/spec/native-entry.md and babysit.md. Use this command prefix for each operation.",
     babysitterPrefix(sitter, plugin),
   ];

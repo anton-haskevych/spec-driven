@@ -131,7 +131,7 @@ function verified(run: Run): Continued {
     || !git.out(["--no-replace-objects", "merge-base", "--is-ancestor", cut.cutFrom, tip.value]).ok) return held(uncertain);
   const lanes = [...unfinishedGroups(now.plan, now.docs)].filter(group => !shipsAloneIn(cut, group)).map(group => prBranch(spec, group));
   const shipped = now.docs.filter(isArchivedPr).toSorted((a, b) => (b.number ?? 0) - (a.number ?? 0))[0];
-  return { kind: "published", text: ["Spec branch: " + head + " verified from " + cut.cutFrom + ". Keep the same controller and active assignments. Use merge-back for the lanes.",
+  return { kind: "published", text: ["Spec branch: " + head + " verified from " + cut.cutFrom + ". Workers keep their assignments and use merge-back for the lanes.",
     ...keptWorkLines({ lanes: readKeptWork(git, deps.runner, lanes, tip.value),
       ...(shipped?.number && { shipped: { number: shipped.number, branch: readKeptWork(git, deps.runner, [shipped.branch], tip.value) } }) })].join("\n") };
 }
