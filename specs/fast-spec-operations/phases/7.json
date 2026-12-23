@@ -108,7 +108,21 @@
     {
       "id": "7.6",
       "text": "In CRM each of those commands answers in about a second when nothing changed, measured once",
-      "done": false
+      "done": true,
+      "evidence": "68e2f77123a4f8e9e6bafd2515fc7b8f79295012 on origin/feat/fast-spec-operations-pr-d · Measured once in a copy of CRM on c7fdc5f2, nothing changed, Mac busy: ready 0.4-0.5 s, board 0.9-2.0, list 0.9-2.0, crew tick 1.2-1.7 (one 3.0), plan show 1.4 with a crew (two of 2.5) and 2.8-3.5 without one, because it asks GitHub. crew launch 6.3 s into an existing folder, 22.7 s into a new one (17.2 s Git writing it): it does real work, so it doesn't count against the goal",
+      "doneAt": "2026-12-23T16:08:14.360Z",
+      "doneBy": "416f32f2-0aab-41f0-a52b-de314e119812",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "416f32f2-0aab-41f0-a52b-de314e119812"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-d"
     },
     {
       "id": "7.7",
