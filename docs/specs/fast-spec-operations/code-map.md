@@ -27,6 +27,11 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `tests/simulator/` | Random orders against rules, actions and tables | 4 |
 | `crew/actions/tick.ts` | What a crew does each time it looks. The simulator plays it too | 5 |
 | `crew/worker-ports.ts`, `worker-liveness.ts` | What hosts, folders and the board say about a worker, and whether it runs | 5 |
+| `crew/launch-ports.ts`, `prepare-worker.ts` | A new worker's folder and first message | 5 |
+| `crew/project-crews.ts` | Opens the crews for one command, with the claims of every clone | 5 |
+| `crew/at-work.ts`, `closed-work.ts` | Who holds a phase, and what ended workers say about trying again | 5 |
+| `commands/crew/start-check.ts` | Whether one phase may start now, from values | 5 |
+| `commands/crew/start-crew.ts` | Start, takeover, pause, resume and hand-off on rows | 5 |
 | `crew/crew-store.ts` | Runs, workers and the queue in the hub. Saves only what changed | 5 |
 | `crew/run-notes.ts` | What a crew remembers from tick to tick, and its questions | 5 |
 | `crew/move/` | `old-*` read the old files, `settle.ts` decides who keeps a place, `move-*` are the steps. A later release deletes it | 5 |
