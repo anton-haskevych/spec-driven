@@ -2,14 +2,15 @@ import { isRecord, stringField } from "../core/frontmatter";
 import { firstLine } from "../core/git";
 import { parseJson } from "../core/json";
 import type { AsyncRunner } from "../core/run";
-import { toPrRows, type PrRow } from "./checks/rollup";
+import type { PrRow } from "./checks/rollup";
 import { GH_TIMEOUT_MS } from "./gh-lists";
+import { pullAnswer, type PullAnswer } from "./pull-answers";
 
 // A row of the board's list plus the repository that answered. CI isn't asked: `pr wait` reads it.
 export type PrReading = Omit<PrRow, "checks"> & { repository: string };
 
 // `missing`: GitHub says there is no such PR. `unknown`: nobody could say, so it decides nothing.
-export type PrObservation = { kind: "read"; pr: PrReading } | { kind: "missing" } | { kind: "unknown"; reason: string };
+export type PrObservation = { kind: "read"; pr: PrReading; answer: PullAnswer } | { kind: "missing" } | { kind: "unknown"; reason: string };
 
 const FIELDS = "number state isDraft url headRefName headRefOid baseRefName isCrossRepository mergedAt closedAt mergeCommit{oid} reviewDecision labels(first:100){nodes{name}} latestReviews(first:100){nodes{id state submittedAt}}";
 // gh fills the two placeholders from the checkout.
@@ -36,8 +37,8 @@ function observationOf(answer: unknown, number: number, failure: string): PrObse
   const name = repository && stringField(repository, "nameWithOwner");
   const pull = repository?.[aliasOf(number)];
   if (name && isRecord(pull)) {
-    const [row] = toPrRows([], [asGhJson(pull)], []);
-    return row?.number === number ? { kind: "read", pr: { ...row, repository: name } } : { kind: "unknown", reason: `GitHub's answer for #${number} is incomplete` };
+    const answer = pullAnswer(asGhJson(pull));
+    return answer?.row.number === number ? { kind: "read", pr: { ...answer.row, repository: name }, answer } : { kind: "unknown", reason: `GitHub's answer for #${number} is incomplete` };
   }
   const error = errorsOf(answer).find(({ path }) => Array.isArray(path) && path[1] === aliasOf(number));
   if (name && error?.type === "NOT_FOUND") return { kind: "missing" };

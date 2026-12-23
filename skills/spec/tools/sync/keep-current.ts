@@ -5,6 +5,7 @@ import { bookkeeping } from "../hub/change";
 import { newestEvent } from "../hub/events";
 import { LEASE_LOST } from "../hub/lease";
 import { openHub, read, type Hub } from "../hub/open";
+import { fetchPrLists } from "../pr/gh-lists";
 import { observePrs } from "../pr/observe";
 import { gitHistory } from "../record/git-history";
 import { gitRecordPort } from "../record/ref";
@@ -13,12 +14,15 @@ import { loadWorkspaces } from "../workspaces/list";
 import { readRemote } from "./fetch";
 import { followMain, type Clone } from "./main-folder";
 import { runRound, type RoundPorts } from "./round";
-import { roundDue } from "./rules";
+import { PULLS_EVERY_MS, roundDue } from "./rules";
 import { storedMain } from "./tips";
 
 // A little longer than its three calls to the remote can take, so it needs no renewal. Whoever comes later than that
 // finds another epoch and stores nothing.
 const LEASE_MS = 45_000;
+const LOOK_AGAIN_MS = 50;
+// A command of this clone can store its own change in the middle of a round, and then the round's read doesn't count.
+const ROUNDS_FOR_ONE_NEED = 3;
 
 export const NO_ORIGIN = "this project has no origin";
 
@@ -30,13 +34,28 @@ export interface Freshness {
   record: number;
   claims: number;
   pulls: number;
+  // Why GitHub didn't answer when it was last asked.
+  pullsProblem?: string;
+}
+
+export interface Need {
+  // How old the board and the claims may be.
+  every: number;
+  // They must have been read after this.
+  after?: number;
+  // How old the PRs may be, asked only in a round.
+  pulls?: number;
+  // How long to wait for a round that another session is doing. Otherwise it is left to that session.
+  patience?: number;
 }
 
 export interface Upkeep {
   hub: Hub;
   project: string;
-  // Runs a round when one is due and nobody else is at it. Never fails: `freshness` says how it went.
-  current(need: { every: number; after?: number }): Promise<void>;
+  // Runs a round when one is due and nobody else is at it. Never fails. False: the hub is older than what was needed.
+  refresh(need: Need): Promise<boolean>;
+  // For a session that waits: also moves this clone's main folder along. A command that only looks changes no files.
+  current(need: Need): Promise<void>;
   freshness(): Result<Freshness>;
   // The number of the newest event of this project.
   news(): number;
@@ -45,6 +64,7 @@ export interface Upkeep {
 
 export interface UpkeepPorts extends RoundPorts {
   follow(hub: Hub, main: { name: string; tip: string }): Promise<void>;
+  pause(ms: number): Promise<void>;
 }
 
 export type OpenUpkeep = (projectDir: string, runner: Runner, network: AsyncRunner, now?: () => number) => Result<Upkeep>;
@@ -80,7 +100,8 @@ function gitPorts(project: string, clone: Clone, now: () => number): UpkeepPorts
   return {
     now,
     history: gitHistory(git, port),
-    pulls: (numbers) => observePrs(network, cwd, numbers),
+    pause: (ms) => Bun.sleep(ms),
+    pulls: { lists: () => fetchPrLists(cwd, network, undefined, true), observe: (numbers) => observePrs(network, cwd, numbers) },
     async remote(known) {
       const began = new Date(now());
       const state = await readRemote({ cwd, git, network }, branches(), known);
@@ -96,21 +117,31 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
   const freshness = () => freshnessOf(hub, project);
   // Main as this clone's folder last followed it. Another session's round moves main without telling this clone.
   let followed: { tip: string | undefined; at: number } = { tip: undefined, at: 0 };
+  async function refresh({ every, after, pulls = PULLS_EVERY_MS, patience = 0 }: Need): Promise<boolean> {
+    const began = ports.now();
+    const newEnough = ({ record, claims }: Freshness) => (after === undefined ? Math.min(record, claims) >= began - every : Math.min(record, claims) > after);
+    for (let rounds = 0; ;) {
+      const seen = freshness();
+      if (!seen.ok) return false;
+      const { tried, problem, record, claims } = seen.value;
+      const due = roundDue({ now: ports.now(), every, tried, problem: !!problem, read: Math.min(record, claims), ...(after !== undefined && { after }) });
+      if (!due || rounds === ROUNDS_FOR_ONE_NEED || (rounds > 0 && newEnough(seen.value))) return newEnough(seen.value);
+      if (await oneRound(hub, project, holder, ports, pulls)) rounds++;
+      else if (ports.now() - began >= patience) return newEnough(seen.value);
+      else await ports.pause(LOOK_AGAIN_MS);
+    }
+  }
   return {
-    hub, project, freshness,
+    hub, project, freshness, refresh,
     news() {
       const newest = newestEvent(hub, project);
       return newest.ok ? newest.value : 0;
     },
-    async current({ every, after }) {
-      const seen = freshness();
-      if (!seen.ok) return;
-      const { tried, problem, record, claims } = seen.value;
-      if (roundDue({ now: ports.now(), every, tried, problem: !!problem, read: Math.min(record, claims), ...(after !== undefined && { after }) }))
-        await oneRound(hub, project, holder, ports);
+    async current(need) {
+      await refresh(need);
       const main = storedMain(hub, project);
       const tip = main.ok ? main.value?.tip : undefined;
-      if (!main.ok || !main.value || (tip === followed.tip && ports.now() - followed.at < every)) return;
+      if (!main.ok || !main.value || (tip === followed.tip && ports.now() - followed.at < need.every)) return;
       followed = { tip, at: ports.now() };
       await ports.follow(hub, main.value);
     },
@@ -118,16 +149,18 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
   };
 }
 
-async function oneRound(hub: Hub, project: string, holder: string, ports: RoundPorts): Promise<void> {
+// False: somebody else is at it.
+async function oneRound(hub: Hub, project: string, holder: string, ports: RoundPorts, pullsEvery: number): Promise<boolean> {
   const at = ports.now();
   const lease = bookkeeping.takeLease(hub, `sync ${project}`, holder, at, LEASE_MS);
-  if (!lease.ok || !lease.value) return;
+  if (!lease.ok || !lease.value) return !lease.ok;
   try {
-    const problem = await runRound(hub, project, lease.value, ports).catch((error: unknown) => (error instanceof Error ? error.message : String(error)));
+    const problem = await runRound(hub, project, lease.value, ports, pullsEvery).catch((error: unknown) => (error instanceof Error ? error.message : String(error)));
     if (problem !== LEASE_LOST) bookkeeping.markTried(hub, project, at, problem);
   } finally {
     bookkeeping.giveBackLease(hub, lease.value);
   }
+  return true;
 }
 
 interface Row {
@@ -137,12 +170,13 @@ interface Row {
   record: number | null;
   claims: number | null;
   pulls: number | null;
+  pullsProblem: string | null;
 }
 
 function freshnessOf(hub: Hub, project: string): Result<Freshness> {
   const found = read(hub, (db) => db.query<Row, [string]>(`SELECT tried_at AS tried, problem, problem_since AS since, record_at AS record,
-    claims_at AS claims, prs_at AS pulls FROM synced WHERE project = ?`).get(project));
+    claims_at AS claims, prs_at AS pulls, prs_problem AS pullsProblem FROM synced WHERE project = ?`).get(project));
   if (!found.ok) return found;
-  const { tried, problem, since, record, claims, pulls } = found.value ?? {};
-  return { ok: true, value: { ...(tried && { tried }), ...(problem && { problem: { text: problem, since: since ?? 0 } }), record: record ?? 0, claims: claims ?? 0, pulls: pulls ?? 0 } };
+  const { tried, problem, since, record, claims, pulls, pullsProblem } = found.value ?? {};
+  return { ok: true, value: { ...(tried && { tried }), ...(problem && { problem: { text: problem, since: since ?? 0 } }), record: record ?? 0, claims: claims ?? 0, pulls: pulls ?? 0, ...(pullsProblem && { pullsProblem }) } };
 }

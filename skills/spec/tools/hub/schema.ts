@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 
-// Raise SCHEMA when tables are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 3;
+// Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
+export const SCHEMA = 4;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 1;
 
@@ -35,11 +35,12 @@ const TABLES: Record<TableName, Table> = {
   },
   // A row stays when its lease is given back, so epochs only grow.
   leases: { comesBackFrom: "a new hub", columns: "name TEXT PRIMARY KEY, holder TEXT NOT NULL, epoch INTEGER NOT NULL, until INTEGER NOT NULL" },
-  // How far each part of a project was read. The times say when the read began.
+  // How far each part of a project was read. The times say when the read began. GitHub answers for itself: `prs_at` is its
+  // last answer, `prs_tried_at` the last question, and `prs_problem` why there was none.
   synced: {
     comesBackFrom: "the remote",
     columns: `project TEXT PRIMARY KEY, record_tip TEXT, record_at INTEGER, claims_at INTEGER, prs_at INTEGER, main_name TEXT, main_tip TEXT,
-      tried_at INTEGER, problem TEXT, problem_since INTEGER`,
+      tried_at INTEGER, problem TEXT, problem_since INTEGER, prs_tried_at INTEGER, prs_problem TEXT`,
   },
   // Only what the remote confirmed.
   documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, version TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (project, path)" },
@@ -48,11 +49,11 @@ const TABLES: Record<TableName, Table> = {
     columns: `project TEXT, spec TEXT, phase TEXT, session TEXT NOT NULL, person TEXT NOT NULL, machine TEXT NOT NULL, cwd TEXT NOT NULL,
       branch TEXT, taken_at TEXT NOT NULL, remote_sha TEXT NOT NULL, PRIMARY KEY (project, spec, phase)`,
   },
-  // A row without a state is a PR somebody waits for and nobody has read yet.
+  // A row without a state is a PR somebody waits for and nobody has read yet. `answer` is what GitHub said, CI included.
   pulls: {
     comesBackFrom: "the remote",
     columns: `project TEXT, number INTEGER, branch TEXT, head TEXT, state TEXT, draft INTEGER, review TEXT, review_ids TEXT, held INTEGER,
-      seen_at INTEGER, PRIMARY KEY (project, number)`,
+      seen_at INTEGER, answer TEXT, PRIMARY KEY (project, number)`,
   },
   branches: { comesBackFrom: "the remote", columns: "project TEXT, name TEXT, tip TEXT NOT NULL, PRIMARY KEY (project, name)" },
   // What keeps a clone's main folder behind, and for which commits that was worked out.
@@ -96,12 +97,22 @@ export function schemaOf(db: Database): number {
   return db.query<{ user_version: number }, []>("PRAGMA user_version").get()?.user_version ?? 0;
 }
 
-export function addMissingTables(db: Database): void {
+export function addWhatIsMissing(db: Database): void {
   for (const [name, { columns, indexes }] of Object.entries(TABLES)) {
     db.run(`CREATE TABLE IF NOT EXISTS ${name} (${columns})`);
+    addMissingColumns(db, name, columns);
     for (const index of Object.values(indexes ?? {})) db.run(`CREATE ${index.replace("INDEX", "INDEX IF NOT EXISTS")}`);
   }
   db.run(`PRAGMA user_version = ${SCHEMA}`);
+}
+
+// SQLite works out which columns the text names, so nothing here has to.
+function addMissingColumns(db: Database, table: string, columns: string): void {
+  db.run(`CREATE TEMP TABLE wanted (${columns.replace("AUTOINCREMENT", "")})`);
+  const missing = db.query<{ name: string; type: string }, [string]>(`SELECT name, type FROM pragma_table_info('wanted', 'temp')
+    WHERE name NOT IN (SELECT name FROM pragma_table_info(?, 'main'))`).all(table);
+  db.run("DROP TABLE temp.wanted");
+  for (const { name, type } of missing) db.run(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
 }
 
 export function readMeta(db: Database, key: "hub_id" | "min_writer"): string | undefined {

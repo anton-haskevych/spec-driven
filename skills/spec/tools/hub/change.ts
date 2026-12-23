@@ -61,13 +61,12 @@ export const bookkeeping = {
     return write(hub, (db) => ({ ok: true, value: giveBack(db, lease) }));
   },
   // The parts of a project that were read and stored, and when those reads began. A time never goes back.
-  markRead(hub: Hub, project: string, at: Partial<Record<"record" | "claims" | "prs", number>>, { pulls = [], lease }: { pulls?: readonly number[]; lease?: Lease } = {}): Result<void> {
+  markRead(hub: Hub, project: string, at: Partial<Record<"record" | "claims", number>>, lease?: Lease): Result<void> {
     return write(hub, (db) => {
       if (lease && !isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };
       db.run("INSERT INTO synced (project) VALUES (?) ON CONFLICT (project) DO NOTHING", [project]);
-      db.run(`UPDATE synced SET record_at = max(coalesce(record_at, 0), ?), claims_at = max(coalesce(claims_at, 0), ?),
-        prs_at = max(coalesce(prs_at, 0), ?) WHERE project = ?`, [at.record ?? 0, at.claims ?? 0, at.prs ?? 0, project]);
-      for (const number of pulls) db.run("UPDATE pulls SET seen_at = ? WHERE project = ? AND number = ?", [at.prs ?? 0, project, number]);
+      db.run(`UPDATE synced SET record_at = max(coalesce(record_at, 0), ?), claims_at = max(coalesce(claims_at, 0), ?)
+        WHERE project = ?`, [at.record ?? 0, at.claims ?? 0, project]);
       return { ok: true, value: undefined };
     });
   },
@@ -77,6 +76,14 @@ export const bookkeeping = {
       db.run(`INSERT INTO synced (project, tried_at, problem, problem_since) VALUES (?1, ?2, ?3, CASE WHEN ?3 IS NULL THEN NULL ELSE ?2 END)
         ON CONFLICT (project) DO UPDATE SET tried_at = ?2, problem = ?3,
           problem_since = CASE WHEN ?3 IS NULL THEN NULL ELSE coalesce(problem_since, ?2) END`, [project, at, problem ?? null]);
+      return { ok: true, value: undefined };
+    });
+  },
+  // GitHub was asked. An answer has a time of its own (`storePulls`), so a question without one never makes the PRs look fresh.
+  markPullsAsked(hub: Hub, project: string, at: number, problem?: string): Result<void> {
+    return write(hub, (db) => {
+      db.run(`INSERT INTO synced (project, prs_tried_at, prs_problem) VALUES (?1, ?2, ?3)
+        ON CONFLICT (project) DO UPDATE SET prs_tried_at = ?2, prs_problem = ?3`, [project, at, problem ?? null]);
       return { ok: true, value: undefined };
     });
   },

@@ -4,7 +4,7 @@ import type { Result } from "../core/result";
 import { hubFile, hubFolder, newestNumber, wasReplaced } from "./files";
 import { isBusy, isDamage, OLD_PLUGIN, Refusal, refused, REPLACED, sqliteProblem } from "./problems";
 import { copyFromDamaged, refuseNewerFile } from "./replace";
-import { addMissingTables, readMeta, SCHEMA, schemaOf, WRITER, writeMeta } from "./schema";
+import { addWhatIsMissing, readMeta, SCHEMA, schemaOf, WRITER, writeMeta } from "./schema";
 
 const BUSY_MS = 5000;
 
@@ -74,7 +74,7 @@ function useWal(db: Database): void {
 function bringUpToDate(db: Database, folder: string, number: number): void {
   const schema = schemaOf(db);
   if (schema >= SCHEMA) return;
-  addMissingTables(db);
+  addWhatIsMissing(db);
   if (schema > 0) return;
   writeMeta(db, "hub_id", crypto.randomUUID());
   writeMeta(db, "min_writer", String(WRITER));

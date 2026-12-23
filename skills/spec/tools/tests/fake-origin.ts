@@ -6,6 +6,8 @@ import type { DocumentChange, RecordHistory } from "../record/confirmed";
 import { blobVersion } from "../record/document";
 import type { RecordCommit } from "../record/event-rules";
 import type { RemoteState } from "../sync/fetch";
+import { pullAnswer } from "../pr/pull-answers";
+import type { Known } from "../sync/fetch";
 import type { UpkeepPorts } from "../sync/keep-current";
 
 interface Commit extends RecordCommit {
@@ -34,6 +36,10 @@ export function fakeOrigin() {
 
   const origin = {
     offline: false,
+    githubDown: false,
+    // CI by PR number, and the PRs that are in neither of GitHub's lists.
+    ci: new Map<number, "SUCCESS" | "FAILURE">(),
+    unlisted: new Set<number>(),
     claims,
     pulls,
     tip: () => tip,
@@ -85,7 +91,7 @@ export function fakeOrigin() {
       history,
       // What a push leaves behind in the clone that made it.
       knows,
-      state(known: ReadonlySet<string>): Result<RemoteState> {
+      state({ claims: known }: Known): Result<RemoteState> {
         if (origin.offline) return { ok: false, reason: UNREACHABLE };
         knows(tip);
         return { ok: true, value: { ...(tip && { record: tip }), branches: [],
@@ -99,23 +105,43 @@ export function fakeOrigin() {
 export type FakeOrigin = ReturnType<typeof fakeOrigin>;
 
 // What a session needs to keep its project current, on this origin and this clock.
-export function originPorts(origin: FakeOrigin, now: () => number): UpkeepPorts & { calls: { remote: number; pulls: number } } {
+export function originPorts(origin: FakeOrigin, now: () => number): UpkeepPorts & { calls: { remote: number; lists: number; pulls: number } } {
   const clone = origin.clone();
-  const calls = { remote: 0, pulls: 0 };
+  const calls = { remote: 0, lists: 0, pulls: 0 };
   return {
-    calls, now, history: clone.history, follow: async () => {},
+    calls, now, history: clone.history, follow: async () => {}, pause: async () => {},
     async remote(known) {
       calls.remote++;
       return clone.state(known);
     },
-    async pulls(numbers) {
-      calls.pulls++;
-      return new Map(numbers.map((number): [number, PrObservation] => {
-        const pr = origin.pulls.get(number);
-        return [number, origin.offline ? { kind: "unknown", reason: UNREACHABLE } : pr ? { kind: "read", pr } : { kind: "missing" }];
-      }));
+    pulls: {
+      async lists() {
+        calls.lists++;
+        if (origin.offline || origin.githubDown) return { ok: false, reason: UNREACHABLE };
+        const listed = [...origin.pulls.values()].filter(({ number }) => !origin.unlisted.has(number));
+        const open = listed.filter(({ state }) => state === "OPEN");
+        return { ok: true, value: {
+          open: open.map((pr) => ({ ...ghJson(pr), statusCheckRollup: origin.ci.has(pr.number) ? [{ name: "tests", status: "COMPLETED", conclusion: origin.ci.get(pr.number) }] : [] })),
+          recent: listed.map((pr) => ({ ...ghJson(pr), labels: undefined, latestReviews: undefined, reviewDecision: undefined })),
+        } };
+      },
+      async observe(numbers) {
+        calls.pulls++;
+        return new Map(numbers.map((number): [number, PrObservation] => {
+          const pr = origin.pulls.get(number);
+          if (!pr) return [number, { kind: "missing" }];
+          return [number, { kind: "read", pr, answer: pullAnswer(ghJson(pr))! }];
+        }));
+      },
     },
   };
+}
+
+// The same PR as `gh` prints it.
+function ghJson({ number, branch, state, draft, headRefOid, labels = [], review, reviewIds = [] }: PrReading): Record<string, unknown> {
+  return { number, headRefName: branch, headRefOid, state, isDraft: draft, url: "", labels: labels.map((name) => ({ name })),
+    ...(review && { reviewDecision: review.toUpperCase().replace("-", "_") }),
+    latestReviews: reviewIds.map((id) => ({ id: id.split(":")[0], state: id.split(":")[1] })) };
 }
 
 export function pullReading(number: number, rest: Partial<PrReading> = {}): PrReading {

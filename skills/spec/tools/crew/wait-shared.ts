@@ -88,6 +88,7 @@ export function sharedWatch(opened: Result<Upkeep>, scope: WatchScope, sampled: 
       if (found) return found;
       const seen = upkeep.freshness();
       if (seen.ok && seen.value.problem) throw Error(outage(seen.value.problem));
+      if (seen.ok && seen.value.pullsProblem && watched.length) throw Error(outage({ text: seen.value.pullsProblem, since: seen.value.pulls }));
       return undefined;
     },
   };
