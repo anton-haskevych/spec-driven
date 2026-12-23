@@ -64,7 +64,7 @@ claim_attempts (project TEXT, spec TEXT, phase TEXT, sha TEXT, session TEXT, bod
            PRIMARY KEY (project, spec, phase, sha))      -- a claim's commit before its push was answered
 publications (common_dir TEXT, branch TEXT, key TEXT, sender TEXT, progress TEXT, PRIMARY KEY (common_dir, branch))   -- how far publishing documents got
 events    (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, project TEXT, spec TEXT, phase TEXT,
-           kind TEXT, person TEXT, by_session TEXT, to_session TEXT, text TEXT)
+           kind TEXT, person TEXT, by_session TEXT, to_session TEXT, text TEXT, told_at INTEGER)   -- told_at: its session read a change-dropped
 leases    (name TEXT PRIMARY KEY, holder TEXT, epoch INTEGER, until INTEGER)
 pulls     (project TEXT, number INTEGER, head TEXT, state TEXT, review TEXT, seen_at INTEGER,
            PRIMARY KEY (project, number))                -- last seen on GitHub
@@ -179,6 +179,8 @@ One round:
 - **A group is several commits in one push, one per change,** on top of the hub's stored tip. Each commit has the marker its row got when it was saved. Whoever stores a newer board removes the rows whose markers it finds, so after a push without an answer the next look says what landed. A board that is read as a whole is searched for the markers of waiting rows.
 - **A tick's commit goes first,** pushed from the clone in its row. When that folder is gone, the tick is handed back.
 - **What a server rule turns down** is no lost race. The rows stay, and the reason is kept.
+
+**A read takes the board and what waits in one look** (`sharedRecord`), so a change that was just sent is never shown twice or as undone. **Whoever judges or changes the remote's board directly lets the saved changes go first** (`plan/send-first.ts`): plan revise, unjoin, session end, prune.
 
 **A claim is released only after its session's own changes left,** by `claim release` and for ended sessions alike. Otherwise the other person sees a free phase with undone tasks. If they can't leave, the claim stays and says why. Rows that wait for a release hold don't count.
 

@@ -67,7 +67,9 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `claims/claim-store.ts` | Confirmed claims in the hub | 6 |
 | `claims/release-ended.ts` | Releasing the claims of ended sessions. Not there yet | 8 |
 | `record/unsent.ts` | The changes that wait, and how they stop waiting | 8 |
-| `record/save-change.ts`, `with-unsent.ts` | Plans and saves one change, and what people see with it. No command calls them yet | 8 |
+| `record/save-change.ts`, `with-unsent.ts` | Plans and saves one change, and what people see with it | 8 |
+| `record/changes-here.ts` | How every command reaches them: save, what waits, let them leave, what was not kept. Swapped by tests through `seams` | 8 |
+| `plan/send-first.ts` | For commands that change or judge the remote's board directly | 8 |
 | `record/next-group.ts` | Which changes can go now, and what a waiting one holds | 8 |
 | `record/sending-turn.ts` | Who sends, decided with the save | 8 |
 | `sync/send.ts`, `sender.ts`, `sender-ports.ts`, `start-sender.ts`, `sender-main.ts` | One push, the loop around it, its Git and plans, who starts it, and the process | 8 |
@@ -99,7 +101,6 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/wait-loop.ts` | Every wait goes through it | |
 | `crew/coordinator.ts` | The process that keeps crews moving | |
 | `record/ref.ts` | The board record on the remote | |
-| `record/outbox.ts` | Unsent board changes today | |
 | `tests/runtime-boundaries.test.ts` | Enforces who may import whom | |
 | `scripts/phase-tests.ts` (repo root) | Chooses what `verify` runs | |
 | `claims/store.ts` | Local claims today | |
