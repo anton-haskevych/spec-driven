@@ -1,30 +1,52 @@
 {
   "id": "1",
-  "title": "Preserve instructions across handoffs",
-  "outcome": "A successor can recover the current mission and an early correction even when the old chat is unavailable. Private notes use local disk space, and missing context is flagged.",
+  "title": "A new overseer knows what Anton said",
+  "outcome": "you never repeat yourself to a new overseer, and \"what are you holding me to?\" gets a straight answer. You still start the new chat yourself. Low risk.",
   "file": "phases/phase-1-crew-memory.md",
-  "needs": [],
+  "needs": [
+    "fast-spec-operations"
+  ],
   "pr": "A",
   "code": true,
   "tasks": [
     {
       "id": "1.1",
-      "text": "Drive a real manual takeover with a correction outside the last 30 excerpts. Preserve it in private state bound to this run and prove same-name restarts cannot inherit it.",
+      "text": "The table in `technical.md` §1 is checked against the code `fast-spec-operations` left, and corrected",
       "done": false
     },
     {
       "id": "1.2",
-      "text": "Capture initiating and later input on both ordinary hosts with stable source IDs. Distinguish human corrections, delegated prompts, peer requests and notifications, including missing history.",
+      "text": "`run_overseers` gets a row with every start and takeover, and `run_instructions` holds words, meaning and what is replaced. A crew started again under the same name reads nothing old",
       "done": false
     },
     {
       "id": "1.3",
-      "text": "Record decision reasons, scope, open promises and supersession. Reconcile late input and interrupted writes without duplicating or discarding unresolved instructions.",
+      "text": "`crew/crew-actions.ts` replaces every hand-kept list of crew commands, and a missing command doesn't compile",
       "done": false
     },
     {
       "id": "1.4",
-      "text": "Render current guidance and live facts separately on pickup. Exercise two successive transfers and private retirement after confirmed completion for both crew scopes.",
+      "text": "`currentInstructions` alone decides what applies to whom, with a table test: narrower, wider, ended, PR group, split phase",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "`messages` on both apps finds everything a person typed, also while the overseer worked, and nothing our tools or other agents sent",
+      "done": false
+    },
+    {
+      "id": "1.6",
+      "text": "`crew note` saves instructions and names every message it deals with. It refuses when one was skipped or arrived meanwhile",
+      "done": false
+    },
+    {
+      "id": "1.7",
+      "text": "`crew overseer` prints the briefing instead of the last 30 excerpts, tried with two takeovers in a row and a correction nobody noted in the first chat",
+      "done": false
+    },
+    {
+      "id": "1.8",
+      "text": "`crew tick` counts messages nobody noted, `crew instructions` prints what applies, and `oversee-crew.md` says when to note",
       "done": false
     }
   ]

@@ -1,7 +1,7 @@
 {
   "id": "2",
-  "title": "Carry corrections to the right workers",
-  "outcome": "Workers receive corrections that apply to their assignment, including when a slot refills automatically. Unconfirmed delivery can delay that assignment while other work continues.",
+  "title": "Workers hear the corrections that concern them",
+  "outcome": "you correct something once and the right workers follow it, including ones that start by themselves later. Low risk.",
   "file": "phases/phase-2-worker-guidance.md",
   "needs": [
     "1"
@@ -11,22 +11,22 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "Select standing guidance by run, spec, phase, group and role. Test supersession that changes one subject while leaving other restrictions in force.",
+      "text": "Every brief carries the instructions for its work: chosen launch, refill, babysitter and merge-back only",
       "done": false
     },
     {
       "id": "2.2",
-      "text": "Use the same selection for a targeted launch and automatic refill. Verify actual delivered notes for affected and unaffected workers, including merge-back-only assignments.",
+      "text": "`instructionChanges` says which running workers have to be told what, with a table test for narrower, ended and overseer-only ones",
       "done": false
     },
     {
       "id": "2.3",
-      "text": "Steer a verified active worker using the host's existing delivery path. Preserve pending guidance when a title is ambiguous or delivery is uncertain.",
+      "text": "`crew note` saves the messages to workers in the same change, the next tick sends what a crash left, and it prints who was told and who wasn't",
       "done": false
     },
     {
       "id": "2.4",
-      "text": "Reconcile delivery after takeover using the original assignment. Check evidence of compliance before accepting affected work, without blocking independent picks.",
+      "text": "*Extra instructions* in `oversee-crew.md` goes through `crew note`, and says to check the work against the instructions before accepting it",
       "done": false
     }
   ]

@@ -1,33 +1,32 @@
 {
   "id": "4",
-  "title": "Rotate Codex overseers automatically",
-  "outcome": "Codex starts a fresh overseer and links to it before the old conversation fills up. The new chat takes a moment to open, and an unverified start leaves the original work protected.",
+  "title": "Codex moves by itself",
+  "outcome": "a Codex crew keeps going through as many threads as it needs, and the old one links to the new one. Medium risk: Desktop has to show the new thread.",
   "file": "phases/phase-4-codex-rotation.md",
-  "needs": [],
-  "needsDeployed": [
-    "3"
+  "needs": [
+    "5"
   ],
   "pr": "B",
   "code": true,
   "tasks": [
     {
       "id": "4.1",
-      "text": "Connect ordinary root-only pressure and source observations without depending on patch edits. Handle large outputs, a missing path, stale owner signals and inactive neighbors.",
+      "text": "The Codex row *Must be tried for real* in `technical.md` §7 is tried and written down. If something fails, stop and say so",
       "done": false
     },
     {
       "id": "4.2",
-      "text": "Create and record one independent Codex destination. Verify project, source, skill revision and initial input, including lost replies and later steering.",
+      "text": "The Codex `OverseerChat` reads tokens, window and permissions, also behind a 1 MB tool result, and `crew/` doesn't change",
       "done": false
     },
     {
       "id": "4.3",
-      "text": "Wire verified pickup, first permitted action and old-thread redirection through the ordinary Codex controller. Exercise two rotations with a live worker and a late stop.",
+      "text": "The old thread links to the new one, and a message typed there reaches the current overseer. Two rotations in a row, as in phase 5",
       "done": false
     },
     {
       "id": "4.4",
-      "text": "Verify the actual caller with a branch-controlled host fixture. Cover user-visible links, interrupted turns, package discovery and degraded Desktop observation. Update native guidance.",
+      "text": "`native-entry.md` says what is different in Codex, and nothing else",
       "done": false
     }
   ]

@@ -10,11 +10,11 @@
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
   "mode": "review",
-  "lastWriteAt": "2026-12-22T23:43:03-08:00",
+  "lastWriteAt": "2026-12-22T23:43:30-08:00",
   "spec": "overseer-continuity",
   "branch": "main",
   "title": "review overseer-continuity",
-  "planVersion": 2,
-  "ahead": 1,
+  "planVersion": 3,
+  "ahead": 2,
   "edited": 53
 }

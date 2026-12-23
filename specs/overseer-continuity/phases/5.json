@@ -1,33 +1,37 @@
 {
   "id": "5",
-  "title": "Rotate Claude Code overseers automatically",
-  "outcome": "Claude Code opens the next overseer in a named session while workers continue. If a terminal cannot confirm the new session, the crew keeps its work and explains the obstacle.",
+  "title": "Claude Code moves by itself",
+  "outcome": "you start a crew in Claude Code once and it keeps going through as many chats as it needs. The new chat opens in a tab. Low risk.",
   "file": "phases/phase-5-claude-rotation.md",
-  "needs": [],
-  "needsDeployed": [
+  "needs": [
     "3"
   ],
-  "pr": "C",
+  "pr": "B",
   "code": true,
   "tasks": [
     {
       "id": "5.1",
-      "text": "Recognize the current Claude overseer and measure input once per usable sample. Exercise 650K, constrained windows and a resumed session without disturbing other roles.",
+      "text": "`rotationDue` and the overseer's own line after a step, paused crews included. Other sessions keep the 500K and 700K lines",
       "done": false
     },
     {
       "id": "5.2",
-      "text": "Open one named Claude session through a targeted terminal plan. Preserve the invitation and verify the actual receiving root without using the frontmost tab.",
+      "text": "After a summary the overseer is told to read `crew overseer` and rotate",
       "done": false
     },
     {
       "id": "5.3",
-      "text": "Complete takeover and report title, ID and first outcome through the ordinary skill. Cover two rotations, a parked owner, a late pause and a worker finishing during pickup.",
+      "text": "The new chat opens in a tab without taking the focus, or the line to type is printed, through the one function every launch uses",
       "done": false
     },
     {
       "id": "5.4",
-      "text": "Exercise terminal failure and ambiguous submission with the real command builder and controlled terminal fixture. Confirm no duplicate launch, shell prompt leakage or unrequested resume. Update Claude guidance.",
+      "text": "A person's message in an old chat reaches the current overseer, working, waiting or idle, and the old chat says truthfully what happened to it",
+      "done": false
+    },
+    {
+      "id": "5.5",
+      "text": "Two rotations in a row in a fixture with a small limit: same worker, an early correction, a pause during the second",
       "done": false
     }
   ]

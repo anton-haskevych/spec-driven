@@ -1,37 +1,47 @@
 {
   "id": "3",
-  "title": "Preserve stops and recover interrupted switches",
-  "outcome": "A pause survives a change of overseer, and a failed switch can recover without repeating work. A missing acknowledgment may leave a specific action waiting for evidence.",
+  "title": "One command moves the crew to a fresh chat",
+  "outcome": "you say \"move to a fresh chat\" and it happens, with workers running and a pause kept. If the new chat doesn't start, the old one carries on. Medium risk.",
   "file": "phases/phase-3-safe-takeover.md",
   "needs": [
-    "2"
+    "1"
   ],
-  "pr": "A",
+  "pr": "B",
   "code": true,
   "tasks": [
     {
       "id": "3.1",
-      "text": "Reproduce the pending stop during transfer and fix it through ordinary acceptance, queued admission and final send checks. Preserve explicit resume and manual replacement.",
+      "text": "The Claude row *Must be tried for real* in `technical.md` §7 is tried and written down. If something fails, stop and say so",
       "done": false
     },
     {
       "id": "3.2",
-      "text": "Bind a pending switch to a verified run, destination and latest steering. Reject stale owners, duplicate acceptances, early starts and late unauthorized effects.",
+      "text": "`crew/rules/rotation.ts` and `crew/rules/takeover.ts` with a table test for every row of `technical.md` §5. A refusal changes nothing",
       "done": false
     },
     {
       "id": "3.3",
-      "text": "Reconcile an interrupted attempt before and after ownership replacement independently of the old scheduling grant. Exercise restart, deliberate holds and completed-run drain.",
+      "text": "One function starts a session and settles a lost answer, for workers and overseers, with permissions as a plain value",
       "done": false
     },
     {
       "id": "3.4",
-      "text": "Implement the common 650,000-input decision, smaller-window reserve, missing-sample behavior and protection against empty restart loops without changing worker warnings.",
+      "text": "`crew rotate` starts the next overseer with the old chat's permissions, joins an open rotation and cancels one after 10 minutes",
       "done": false
     },
     {
       "id": "3.5",
-      "text": "Drive two transfers through named and board crew fixtures. Verify late corrections, an ongoing worker, a spent approval, lost acknowledgments and first permitted outcomes. Expose the shared host interface and lifecycle instructions.",
+      "text": "The started session takes over in the same change that ends the rotation. Any other one is refused, also after a takeover by an older version",
+      "done": false
+    },
+    {
+      "id": "3.6",
+      "text": "The simulator types, notes, rotates and takes over with a crash between any two steps, and replays the lost pause",
+      "done": false
+    },
+    {
+      "id": "3.7",
+      "text": "`oversee-crew.md` describes one way to rotate, for a person's request and after a summary",
       "done": false
     }
   ]
