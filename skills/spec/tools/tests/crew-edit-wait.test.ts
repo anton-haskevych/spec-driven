@@ -16,7 +16,7 @@ import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, env, tickPorts } from "./crew-tick-fast";
 import { heldClaim, phaseEdges, phaseState } from "./factories";
 import { fakeClock } from "./fake-clock";
-import { waitDeps } from "./wait-deps";
+import { sharedOrigin, waitDeps } from "./wait-deps";
 import { stubRunner } from "./stub-runner";
 
 const spec = "alpha";
@@ -181,10 +181,10 @@ test.each(["2", "alpha#2", "alpha#1-2"])("an open predecessor %s and human work 
 
 test("a remote blocker released between selection and saving wakes an empty crew once", async () => {
   const tree = crewTree();
+  using shared = sharedOrigin();
   try {
     const f = fixture(tree);
     const blocker = heldClaim("remote", { spec, phase: "2", workspace: "/peer" });
-    const sha = "a".repeat(40);
     let held = true;
     const tick = async (release = false) => {
       const world = selectionWorld({ ...f.inputs, claims: held ? [blocker] : [],
@@ -202,10 +202,13 @@ test("a remote blocker released between selection and saving wakes an empty crew
       try { return await run(); } finally { barrier.mockRestore(); }
     };
     const path = join(f.root, ".git/spec-board/crew/run-alpha.md");
-    const wait = () => crewWait(f.root, ["--controller", controllerToken(f.read()), "--timeout", "1s"],
-      waitDeps(f.root, { runner: stubRunner([[["git", "rev-parse"], { stdout: join(f.root, ".git") }],
-        [["git", "symbolic-ref"], { code: 1 }], [["git", "for-each-ref"], {}],
-        [["git", "ls-remote"], { stdout: held ? sha + "\trefs/spec-claims/alpha/2" : "" }]]) }));
+    const clock = fakeClock();
+    const sha = shared.origin.take("peer", spec, "2")!.sha;
+    const wait = () => {
+      if (!held) shared.origin.free(spec, "2");
+      return crewWait(f.root, ["--controller", controllerToken(f.read()), "--timeout", "20s"],
+        waitDeps(f.root, { runner: stubRunner([[["git", "rev-parse"], { stdout: join(f.root, ".git") }]]), clock, upkeep: shared.upkeep(clock) }));
+    };
     await tick();
     expect(f.sends()).toHaveLength(0);
     expect(await wait()).toBe("heartbeat");

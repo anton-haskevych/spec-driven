@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { durationMs } from "../../core/duration";
-import { systemRunner } from "../../core/run";
+import { systemAsyncRunner, systemRunner } from "../../core/run";
+import { openUpkeep } from "../../sync/keep-current";
 import { systemClock } from "../../pr/babysit/poll";
 import { waitForPr, type WaitDeps, type WaitRequest } from "../../pr/babysit/wait";
 
@@ -9,7 +10,7 @@ export const PR_WAIT_USAGE = "pr wait [<pr> | <spec-name> [<group>]] [--sha <sha
 const DEFAULT_TIMEOUT = "25m";
 const DEFAULT_INTERVAL = "30s";
 
-const systemDeps: WaitDeps = { runner: systemRunner, clock: systemClock };
+const systemDeps: WaitDeps = { runner: systemRunner, clock: systemClock, upkeep: (dir) => openUpkeep(dir, systemRunner, systemAsyncRunner) };
 
 export function prWait(projectDir: string, args: readonly string[], deps: WaitDeps = systemDeps): Promise<string> | string {
   const request = parseWaitArgs(args);

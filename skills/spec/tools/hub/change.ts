@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import type { Result } from "../core/result";
 import type { NewEvent } from "./event-kinds";
+import { giveBack, isHeld, LEASE_LOST, take, type Lease } from "./lease";
 import { onHub, refuseOldPlugin, refuseReplaced, type Hub } from "./open";
 import { projectOf } from "./project-id";
 
@@ -42,6 +43,54 @@ export const bookkeeping = {
       db.run(`INSERT INTO clones (common_dir, project, main_dir) VALUES (?, ?, ?)
         ON CONFLICT (common_dir) DO UPDATE SET project = excluded.project, main_dir = excluded.main_dir`, [clone.commonDir, id, clone.mainDir]);
       return { ok: true, value: id };
+    });
+  },
+  // Nothing when somebody else has it.
+  takeLease(hub: Hub, name: string, holder: string, now: number, ms: number): Result<Lease | undefined> {
+    return write(hub, (db) => ({ ok: true, value: take(db, name, holder, now, ms) }));
+  },
+  giveBackLease(hub: Hub, lease: Lease): Result<void> {
+    return write(hub, (db) => ({ ok: true, value: giveBack(db, lease) }));
+  },
+  // The parts of a project that were read and stored, and when those reads began. A time never goes back.
+  markRead(hub: Hub, project: string, at: Partial<Record<"record" | "claims" | "prs", number>>, { pulls = [], lease }: { pulls?: readonly number[]; lease?: Lease } = {}): Result<void> {
+    return write(hub, (db) => {
+      if (lease && !isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };
+      db.run("INSERT INTO synced (project) VALUES (?) ON CONFLICT (project) DO NOTHING", [project]);
+      db.run(`UPDATE synced SET record_at = max(coalesce(record_at, 0), ?), claims_at = max(coalesce(claims_at, 0), ?),
+        prs_at = max(coalesce(prs_at, 0), ?) WHERE project = ?`, [at.record ?? 0, at.claims ?? 0, at.prs ?? 0, project]);
+      for (const number of pulls) db.run("UPDATE pulls SET seen_at = ? WHERE project = ? AND number = ?", [at.prs ?? 0, project, number]);
+      return { ok: true, value: undefined };
+    });
+  },
+  // How the last round went. The time of the first failure stays until one succeeds.
+  markTried(hub: Hub, project: string, at: number, problem?: string): Result<void> {
+    return write(hub, (db) => {
+      db.run(`INSERT INTO synced (project, tried_at, problem, problem_since) VALUES (?1, ?2, ?3, CASE WHEN ?3 IS NULL THEN NULL ELSE ?2 END)
+        ON CONFLICT (project) DO UPDATE SET tried_at = ?2, problem = ?3,
+          problem_since = CASE WHEN ?3 IS NULL THEN NULL ELSE coalesce(problem_since, ?2) END`, [project, at, problem ?? null]);
+      return { ok: true, value: undefined };
+    });
+  },
+  // Rounds ask GitHub about these until they are settled. One that was settled is read once more when the caller saw it
+  // open at `since`, after that reading.
+  watchPulls(hub: Hub, project: string, numbers: readonly number[], since: number): Result<void> {
+    return write(hub, (db) => {
+      for (const number of numbers) db.run(`INSERT INTO pulls (project, number) VALUES (?, ?)
+        ON CONFLICT (project, number) DO UPDATE SET state = NULL WHERE state <> 'OPEN' AND coalesce(seen_at, 0) <= ?`, [project, number, since]);
+      return { ok: true, value: undefined };
+    });
+  },
+  noteMainFolder(hub: Hub, commonDir: string, judged: string, behind: number): Result<void> {
+    return write(hub, (db) => {
+      db.run("UPDATE main_folders SET judged = ?, behind = ? WHERE common_dir = ?", [judged, behind, commonDir]);
+      return { ok: true, value: undefined };
+    });
+  },
+  forgetMainFolder(hub: Hub, commonDir: string): Result<void> {
+    return write(hub, (db) => {
+      db.run("DELETE FROM main_folders WHERE common_dir = ?", [commonDir]);
+      return { ok: true, value: undefined };
     });
   },
   // The newest event stays, so the numbers a session remembers keep their meaning.

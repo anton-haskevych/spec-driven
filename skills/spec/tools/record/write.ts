@@ -34,12 +34,16 @@ export const OLDER_PLUGIN = "record: this plugin is older than the board's layou
 const DEFAULT_MESSAGE = "record: write";
 
 export async function writeRecord(port: RecordPort, plan: PreparedPlan, options: WriteOptions): Promise<StoreWrite> {
+  const began = Date.now();
   const landing = await landOnRef<Record<string, string>, Stopped>(port, (tip) => planEdit(port, tip, plan, options), {
     name: "the board's record",
     beforePush: () => boardRefusal(options),
     pause: options.pause ?? port.retryPause,
   });
-  if (landing.kind === "landed") return { kind: "landed", tip: landing.sha, versions: landing.landed };
+  if (landing.kind === "landed") {
+    port.landed?.(landing.sha, began);
+    return { kind: "landed", tip: landing.sha, versions: landing.landed };
+  }
   return landing.kind === "stopped" ? landing.outcome : landing;
 }
 

@@ -12,7 +12,7 @@ const running: Liveness = { kind: "running" };
 const ended: Liveness = { kind: "ended", proof: "process-gone" };
 const worker = (id: string, liveness: Liveness = running, more: Partial<WatchedWorker> = {}): WatchedWorker =>
   ({ id, title: "alpha execute 1", sessionId: id + "-0", liveness, ...more });
-const request = { ids: [], intervalMs: 20_000, remoteMs: 60_000, timeoutMs: 1_800_000 };
+const request = { ids: [], intervalMs: 20_000, timeoutMs: 1_800_000 };
 
 // Each read gives the next answer, and the last one stays.
 const reads = (...answers: (WatchedWorker[] | string)[]) => ({ async read() {

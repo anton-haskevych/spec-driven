@@ -3,8 +3,9 @@ import { UNKNOWN } from "../core/people";
 import type { Result } from "../core/result";
 import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
+import { beforeClaimPush } from "./confirm-claim";
 import { originClaimListing } from "./origin-claims";
-import { decodeOriginClaimListing } from "./remote-read";
+import { decodeOriginClaimListing, type RemoteClaimListing } from "./remote-read";
 import { claimFromRecord } from "./store";
 import { CLAIM_REFS, claimRef, encodeRemotePayload, type RemotePayload } from "./remote-payload";
 import type { Holder } from "./holder";
@@ -27,13 +28,19 @@ export function pushClaim(git: Git, payload: RemotePayload, lease: Lease): Pushe
   const commit = payloadCommit(git, encodeRemotePayload(payload.claim, payload.holder));
   if (!commit.ok) return { kind: "offline", reason: commit.reason };
   const ref = claimRef(payload.claim.spec, payload.claim.phase);
+  const hub = beforeClaimPush(git);
   const outcome = leasePush(git, ref, lease.kind === "absent" ? "" : lease.sha, `${commit.value}:${ref}`);
-  return outcome.kind === "pushed" ? { kind: "pushed", sha: commit.value } : outcome;
+  if (outcome.kind !== "pushed") return outcome;
+  hub.taken({ ...payload, sha: commit.value });
+  return { kind: "pushed", sha: commit.value };
 }
 
 export function deleteClaim(git: Git, spec: string, phase: string, ownSha: string, destination?: string): PushOutcome {
   const ref = claimRef(spec, phase);
-  return leasePush(git, ref, ownSha, `:${ref}`, destination);
+  const hub = beforeClaimPush(git);
+  const outcome = leasePush(git, ref, ownSha, `:${ref}`, destination);
+  if (outcome.kind === "pushed") hub.released({ spec, phase }, ownSha);
+  return outcome;
 }
 
 export type ClaimRead = Result<RemoteClaim[]> & { invalid?: true };
@@ -41,7 +48,11 @@ export type ClaimRead = Result<RemoteClaim[]> & { invalid?: true };
 export function fetchClaims(git: Git): ClaimRead {
   const listing = originClaimListing(git, { remote: "origin", refs: CLAIM_REFS });
   if (!listing.ok) return listing.offline ? { ok: false, reason: listing.reason } : { ...listing, invalid: true };
-  const decoded = decodeOriginClaimListing(listing.value, () => CLAUDE_CODE_SOURCE);
+  return remoteClaims(listing.value);
+}
+
+export function remoteClaims(listing: RemoteClaimListing): ClaimRead {
+  const decoded = decodeOriginClaimListing(listing, () => CLAUDE_CODE_SOURCE);
   if (!decoded.ok) return { ...decoded, invalid: true };
   const claims: RemoteClaim[] = [];
   for (const { document, holder, sha } of decoded.value) {

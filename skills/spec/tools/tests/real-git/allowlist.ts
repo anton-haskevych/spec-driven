@@ -41,6 +41,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "publish-commands.git.test.ts": "remote pushes, merge-back, safe closure and recovery from partial publication",
   "publish.git.test.ts": "publish-docs: git merge-tree lands spec docs on main or names the conflict",
   "push.git.test.ts": "pushBranch: push flags (no hooks, no prompt, timeout) against a real origin",
+  "sync-upkeep.git.test.ts": "rounds against a real origin: one advertisement, objects by commit id, the folder that has main open, the lease of other commands",
   "record-command.git.test.ts": "native queue isolation and actual mirror refresh",
   "record-export.git.test.ts": "published history, unjoin recovery and rejoining",
   "record-mirror.git.test.ts": "the record's local copy: git archive of each tip into the common dir",
@@ -76,7 +77,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 74;
+export const REAL_GIT_CAP = 75;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {

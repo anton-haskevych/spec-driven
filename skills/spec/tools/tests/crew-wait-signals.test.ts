@@ -8,7 +8,7 @@ import type { WatchedWorker } from "../crew/watched-workers";
 const seen = (id: string, state: "working" | "done" | "unknown"): WatchedWorker[] => [{ id, title: "alpha execute 1",
   liveness: state === "working" ? { kind: "running" } : state === "done" ? { kind: "ended", proof: "turn-finished" } : { kind: "unknown", reason: "no list" } }];
 
-const request = { ids: ["w"], intervalMs: 20, remoteMs: 50, timeoutMs: 100 };
+const request = { ids: ["w"], intervalMs: 2000, timeoutMs: 10_000 };
 
 test("a burst during a read causes one more sample without shifting either deadline", async () => {
   const clock = fakeClock();
@@ -29,26 +29,26 @@ test("a burst during a read causes one more sample without shifting either deadl
     }
     return seen("w", "working");
   } }, watch);
-  expect(samples).toEqual([0, 7, 20, 40]);
-  expect(remote).toEqual([7, 50]);
+  expect(samples).toEqual([0, 7, 2000, 4000]);
+  expect(remote).toEqual([7, 5000]);
   expect([result, closed]).toEqual(["released", 1]);
 });
 
-test("unknown evidence cannot hide a verified review or claim release", async () => {
+test("unknown evidence cannot hide a verified change on the remote", async () => {
   const sources = new Map<string, boolean>();
   const result = await waitLoop(request, fakeClock(), { read: async () => { throw Error("no list"); } }, {
-    handled: new Map(), local: () => undefined, remote: () => { throw Error("offline"); }, reviews: () => "review",
+    handled: new Map(), local: () => undefined, remote: () => "PR #4 review changed",
     observed: (kind, ok) => sources.set(kind, ok),
   });
-  expect(result).toBe("review");
-  expect(Object.fromEntries(sources)).toEqual({ worker: false, remote: false, reviews: true });
+  expect(result).toBe("PR #4 review changed");
+  expect(Object.fromEntries(sources)).toEqual({ worker: false, remote: true });
 });
 
 test("a dropped hint is recovered at the original fallback", async () => {
   const clock = fakeClock();
   let checks = 0;
   expect(await waitLoop(request, clock, { read: async () => seen("w", ++checks === 2 ? "done" : "working") })).toContain("not running");
-  expect([checks, clock.now()]).toEqual([2, 20]);
+  expect([checks, clock.now()]).toEqual([2, 2000]);
 });
 
 test("Codex filters unrelated frames, coalesces duplicates, and resamples after disconnect", async () => {

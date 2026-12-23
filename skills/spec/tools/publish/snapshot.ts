@@ -1,5 +1,6 @@
 import { validClaimSha } from "../claims/remote-documents";
 import { gitFailureReason, type Git } from "../core/git";
+import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RunOptions } from "../core/run";
 import { isSpecDocPath } from "../core/spec-folders";
@@ -25,7 +26,7 @@ export interface SnapshotRequest {
 // `absent`: origin answered, and it has no such branch.
 export type Pin = Result<string> & { absent?: true };
 
-export function pinDefault(git: Git, branch: string, options: Omit<RunOptions, "cwd"> = {}): Pin {
+export function pinDefault(git: Git, branch: string, options: Omit<RunOptions, "cwd"> = NETWORK): Pin {
   const steps = pinSteps(git, branch);
   let step = steps.next();
   while (!step.done) step = steps.next(git.out(step.value, options));
