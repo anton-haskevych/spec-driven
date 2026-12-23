@@ -11,13 +11,18 @@
 
 ## Implementation guidance
 
-Done: the stores with the simulator's steps on them (5.1), the version gate (5.9), and without a caller yet the move, the rule for entering a phase, the tick and the answers of the real hosts. `research/phase-5/` has the map of every reader and writer, which of crew's 84 files go or stay, and what the council decided.
+Done: the stores with the simulator's steps on them (5.1), the version gate (5.9), and without a caller yet the move, the rule for entering a phase, the tick, all ports, and the first new command. `research/phase-5/` has the map of every reader and writer, which of crew's 84 files go or stay, and what the council decided.
 
 **Order from here** (council of December 23, `research/phase-5/2026-12-23-5.2-council-plan.md`). The new commands are built beside the old ones, on rows only, and one small commit switches all entrances. The branch works after every commit, and nothing is released before the last step.
 
-1. **Shared tick and ports: done, without a caller.** `crew/actions/tick.ts` is the tick, and the simulator plays that one. `crew/worker-ports.ts` asks hosts, folders and the board about a worker, `crew/move/move-ports.ts` does it for the move. Still missing: `crew/launch-ports.ts` with `place` and `request`. Take `prepareLaunch` out of `commands/crew/launch-session.ts` for it, so both launches place and brief the same way. `place` also returns `launch.home` (`deps.claudeHome`) for a Claude worker. `request` holds the second look at the board and may refuse. An edit in progress stays with the caller, not in the row.
-2. **Values first.** `selectWork`, `launchCheck`, `completionProblem`, `decisionScope`, `boardScope`, `plan-inspection` and `delivery` take values instead of a run file's text. They need `spec`, `runner`, `state`, the caps, the open questions, and what an ended worker says: offered again, stood down, told which review.
-3. **New entrances,** each with the tests of the command it replaces moved over in the same commit: start, takeover, pause, resume, hand off, finish · tick · launch and message · `claim take`, release and tabs · wait and coordinator · check and overseer · the Codex entry. A question of a crew needs a command that agents call, because the overseer edits the run file today (`oversee-crew.md` §5).
+1. **Shared tick and ports: done, without a caller.** `crew/actions/tick.ts` is the tick, and the simulator plays that one. `crew/worker-ports.ts` asks hosts, folders and the board about a worker, `crew/launch-ports.ts` places and briefs one (through `crew/prepare-worker.ts`, which today's launch uses as well), `crew/move/move-ports.ts` does it for the move. `toldTo` and `objection` of the launch ports come from the command: what the overseer wrote, and `startCheck` asked again. An edit in progress stays with the caller, not in the row.
+2. **Values first: done.** `selectWork`, `completionProblem`, `decisionScope`, `boardScope`, the plan inspection, `deliveryNotices` and reviews take values. `commands/crew/start-check.ts` is the check before a start, `targeted-launch.ts` only reads the old files for it. What the old side adds from its text is `decidedIn`, `inspectionIn` and `sentForIn`. On rows the same facts are `closedWork(...)` alone, `{ reader: overseer, note: run_notes.plan }` and `launch.review`.
+3. **New entrances,** each with the tests of the command it replaces moved over in the same commit.
+   - Done: `commands/crew/start-crew.ts` (start, takeover, pause, resume, hand off) on `crew/project-crews.ts`, which opens the hub for one command. `crew/at-work.ts` says who is at work, for the tick, the launch and the preview.
+   - Next: the tick with finish · launch and message · `claim take`, release and tabs · wait and coordinator · check and overseer · the Codex entry.
+   - The tick: `tick()` with `choose` = the board (`systemTickPorts.world`), `atWorkNow`, `selectWork`. Collect what `liveness` answers per worker for `atWorkNow`. Still without a rows version: settling claims of ended sessions (`holdForRelease`, then today's `releaseExactClaim`), `releaseTurn`, the report of its own workers' ends, `finish`.
+   - `crew continue`, `crew release`, `crew direct` and the preview read run files too and are in no list of the research. They need `crewOn` instead.
+   - A question of a crew needs a command that agents call, because the overseer edits the run file today (`oversee-crew.md` §5).
 4. **The switch** points `commands/crew.ts`, `claim`, `launch`, the coordinator and `codex.ts` at them and turns the move on. The command that moves can't hold its own writer lease, so the move runs before `dispatchLegacy`. One test goes through the real entrances with a hub, a fake host and no Git: old files, move, tick, `claim take`, end, next phase starts. A second one lets the launcher die after sending.
 5. **Delete** in green commits what `technical.md` §9 lists, the `knip.jsonc` entries of phase 4 and 5, and `SlotQueue.tail`. What is left of the old tests then protects file formats only.
 
@@ -30,7 +35,7 @@ Done: the stores with the simulator's steps on them (5.1), the version gate (5.9
 - An overseer is known by its session. `--controller` is accepted and ignored, because a resumed overseer may have the old text in its conversation.
 - A tick has no lock. "Has a worker already" is quiet.
 - A crew's own tick reports what became of its workers, also when another crew's tick closed them: the rows that left since its overseer last looked (`run_notes.told`).
-- `deps.claudeAt` is optional and nobody sets it yet. `commands/crew/worker-hosts.ts` has to, with `CLAUDE_CONFIG_DIR` for the commands and the folder for the lists.
+- `crew start` needs no observation first. `--replace <overseer>` is the user's word, an overseer that ended is replaced without it, an idle one is not. `--from` is ignored and no `Controller:` line is printed, so `oversee-crew.md` changes with the switch.
 
 The coordinator keeps its job but holds its turn in the hub. Any version may take over, and every command works without it. A running crew with an overseer has automatic starts, there is no flag for it.
 

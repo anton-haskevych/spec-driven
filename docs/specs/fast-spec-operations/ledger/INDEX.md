@@ -11,6 +11,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-who-stopped-comes-from-record-commits.md` — [phase 7, 9, 10] — session documents are gone after a hand-off
 - `gotcha-verify-tests-almost-nothing-for-a-deletion.md` — [general] — run affected unit tests by name, no real Git sweep
 - `gotcha-an-unused-export-can-carry-a-live-test.md` — [general] — read the dropped cases, re-point live rules
+- `gotcha-a-shared-type-lives-where-code-runs.md` — [phase 5+] — verify fails when live code imports a type from a waiting file
 - `gotcha-dead-parameters-hide-behind-live-functions.md` — [general] — Knip misses unused parameters and branches, read the callers
 - `docs/specs/_ledger/gotcha-changed-codex-hooks-stop-the-codex-install.md` — [general] — raise a Codex hook change with Anton before merging
 - `docs/specs/_ledger/gotcha-claude-bg-resume-can-start-a-copy.md` — [general] — claude --bg --resume copies an idle session, compare the id
