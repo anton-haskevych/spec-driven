@@ -34,7 +34,21 @@
     {
       "id": "3.2",
       "text": "Build the one function that reads PRs from GitHub: several numbers in one time-limited request, runner passed in, missing and unknown kept apart, everything a sighting needs in the answer, nothing written. Move the held-PR check onto it with the board's own row mapping. Resolve numbered status, review, merge and external sightings against the actual integration PR and repository. Reject ambiguous identical heads and keep historical branches separate.",
-      "done": false
+      "done": true,
+      "evidence": "28c11d71fb610b1ce2be7cfc8255df52c9b4d115 on origin/feat/ship-completed-phases-pr-b",
+      "doneAt": "2026-12-23T04:09:49.946Z",
+      "doneBy": "3ebfb200-88e0-41ec-90fb-b147d21b63e2",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "3ebfb200-88e0-41ec-90fb-b147d21b63e2"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-b"
     },
     {
       "id": "3.3",
