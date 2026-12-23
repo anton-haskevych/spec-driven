@@ -205,7 +205,21 @@
     {
       "id": "8.11",
       "text": "The real Git tests that still expect the old queue's wording or an immediate send are corrected, or deleted when they only described the old queue",
-      "done": false
+      "done": true,
+      "evidence": "d8463bc92451d204839e9aca43f1a43a5f9ec259 on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-23T23:02:31.486Z",
+      "doneBy": "18008a24-493c-45cb-8153-f83e562e4f47",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "18008a24-493c-45cb-8153-f83e562e4f47"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     }
   ],
   "handoff": {
