@@ -1,16 +1,18 @@
-import { existsSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { RunOptions, RunResult } from "./run";
 
 const APPLE_WRAPPER = "/usr/bin/git";
 const XCODE_LINK = "/var/db/xcode_select_link";
+// Without the link nobody chose an Xcode, and the wrapper takes the first of these.
+const DEFAULT_TOOLS = ["/Applications/Xcode.app/Contents/Developer", "/Library/Developer/CommandLineTools"];
 
 let selected: string | undefined;
 function appleGit(): string | undefined {
   if (selected && existsSync(selected)) return selected;
   try {
-    const path = join(readlinkSync(XCODE_LINK), "usr/bin/git");
-    return selected = existsSync(path) ? path : undefined;
+    const chosen = lstatSync(XCODE_LINK, { throwIfNoEntry: false }) ? [readlinkSync(XCODE_LINK)] : DEFAULT_TOOLS;
+    return selected = chosen.map((tools) => join(tools, "usr/bin/git")).find((path) => existsSync(path));
   } catch { return selected = undefined; }
 }
 
