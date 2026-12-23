@@ -1,0 +1,74 @@
+import { isRecord } from "../../core/frontmatter";
+import type { Result } from "../../core/result";
+import { systemAsyncRunner } from "../../core/run";
+import type { HostReading, KnownWorker, SendLookup, SendOutcome, StartLookup, StartOutcome, WorkerHost } from "../worker-host";
+import { threadOf, threadTurns } from "./ordinary-history";
+import { connectPickup } from "./pickup-native";
+import { localDaemon } from "./probe";
+import type { ProbeRpc } from "./probe-rpc";
+import { findThread, startThread } from "./worker-start";
+import { workerRpc } from "./worker-rpc";
+import { findInThread, sendToThread } from "./worker-send";
+import { workerSignals } from "./worker-signals";
+import { codexReadings, threadWords, unreadWorker } from "./worker-status";
+
+// One stream for the whole process, however many crews listen.
+let stream: ReturnType<typeof workerSignals> | undefined;
+function watchThreads(ids: readonly string[], wake: () => void) {
+  const active = stream ?? workerSignals(ids, wake);
+  const remove = stream ? active.subscribe(ids, wake) : active.remove;
+  stream = active;
+  return { ready: active.ready, close() {
+    remove();
+    if (stream === active && active.empty()) {
+      active.close();
+      stream = undefined;
+    }
+  } };
+}
+
+type Connect = (timeoutMs?: number) => Promise<Result<ProbeRpc>>;
+
+// One silent thread may cost a decision this much, and not more.
+const READ_MS = 5_000;
+
+async function connectDaemon(timeoutMs?: number): Promise<Result<ProbeRpc>> {
+  const daemon = await localDaemon(systemAsyncRunner);
+  return daemon.ok ? connectPickup(daemon.value.socketPath, undefined, undefined, timeoutMs) : daemon;
+}
+
+// Interrupting a turn leaves the terminals it opened running, so they are ended too. Then the thread has to show it.
+async function stopThread(rpc: ProbeRpc, threadId: string): Promise<Result<true>> {
+  const [last] = await threadTurns(rpc, threadId);
+  if (last?.status === "inProgress") {
+    const interrupted = await rpc.request("turn/interrupt", { threadId, turnId: last.id });
+    if (!interrupted.ok) return interrupted;
+  }
+  const cleaned = await rpc.request("thread/backgroundTerminals/clean", { threadId });
+  if (!cleaned.ok) return cleaned;
+  const [now] = await threadTurns(rpc, threadId);
+  const left = await rpc.request("thread/backgroundTerminals/list", { threadId, limit: 1 });
+  const none = left.ok && isRecord(left.value) && Array.isArray(left.value.data) && !left.value.data.length;
+  return now?.status !== "inProgress" && none ? { ok: true, value: true } : { ok: false, reason: "it still works after it was interrupted" };
+}
+
+export function codexHost(connect: Connect = connectDaemon): WorkerHost {
+  async function connected<T>(work: (rpc: ProbeRpc) => Promise<T>, failed: (reason: string) => T, timeoutMs?: number): Promise<T> {
+    const connection = await connect(timeoutMs);
+    if (!connection.ok) return failed("cannot reach Codex: " + connection.reason);
+    try { return await work(workerRpc(connection.value)); }
+    catch (error) { return failed(error instanceof Error ? error.message : String(error)); }
+    finally { connection.value.close(); }
+  }
+  return {
+    name: "codex",
+    start: (request, gate) => connected<StartOutcome>(rpc => startThread(rpc, request, gate), reason => ({ kind: "not-started", reason })),
+    find: (start, launcherExited) => connected<StartLookup>(rpc => findThread(rpc, start, launcherExited), reason => ({ kind: "unknown", reason })),
+    list: (known: readonly KnownWorker[]) => connected<HostReading[]>(rpc => codexReadings(rpc, known), reason => known.map(({ id }) => unreadWorker(id, reason)), READ_MS),
+    send: (worker, message, gate) => connected<SendOutcome>(rpc => sendToThread(rpc, worker, message, gate), reason => ({ kind: "not-delivered", reason })),
+    findSend: (worker, attempt) => connected<SendLookup>(rpc => findInThread(rpc, worker, attempt), reason => ({ kind: "unknown", reason }), READ_MS),
+    stop: ({ id }) => connected<Result<true>>(rpc => stopThread(rpc, threadOf(id)), reason => ({ ok: false, reason })),
+    hint: watchThreads,
+    lastWords: ({ id }) => connected<string | undefined>(rpc => threadWords(rpc, threadOf(id)), () => undefined),
+  };
+}

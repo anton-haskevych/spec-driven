@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import type { Git } from "../core/git";
 import { groupInFlightFile, IN_FLIGHT_DIR, LEGACY_IN_FLIGHT, phaseInFlightFile } from "../core/in-flight";
 import type { PhaseState } from "../core/spec-state";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { PickupTarget } from "./managed-pickup-plan";
 
 export function freshNotes(dir: string, phase: PhaseState) {

@@ -1,4 +1,4 @@
-import { sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -37,7 +37,7 @@ export function defaultClaudeHome(env: Readonly<Record<string, string | undefine
 // Each pid's start time in every form this platform records it in.
 export type ProcStarts = ((pids: readonly number[]) => ReadonlyMap<number, string | readonly string[]>) & { verify?: ProcessCheck };
 export type StartDirs = (pids: readonly number[]) => ReadonlyMap<number, string>;
-export interface ProcessSession extends LiveSession { pid: number; procStart: string; kind?: string; jobId?: string }
+export interface ProcessSession extends LiveSession { pid: number; procStart: string; kind?: string; jobId?: string; waitingFor?: string }
 export type ProcessCheck = (sessions: readonly ProcessSession[]) => Result<ProcessSession[]>;
 
 export function parseSessionFile(text: string): ProcessSession | undefined {
@@ -55,12 +55,14 @@ export function parseSessionFile(text: string): ProcessSession | undefined {
   const jobId = stringField(data, "jobId");
   const nameSource = toNameSource(stringField(data, "nameSource"));
   const parkedJobId = stringField(data, "parkedJobId");
+  const waitingFor = stringField(data, "waitingFor");
   return {
     pid,
     sessionId,
     cwd,
     ...(kind && { kind }),
     ...(jobId && { jobId }),
+    ...(waitingFor && { waitingFor }),
     // A tab sent to the background keeps its process and this file, frozen at its last status; the
     // conversation goes on under a new session id, as the job with its own file.
     status: parkedJobId ? "idle" : toSessionStatus(stringField(data, "status")),
@@ -75,10 +77,10 @@ export function parseSessionFile(text: string): ProcessSession | undefined {
 
 export function loadLiveSessions(claudeHome: string, procStarts: ProcStarts, startDirs: StartDirs = () => new Map(),
   needed: "all" | "checkout" | "claude" = "all"): Result<LiveSession[]> {
-  const host = sessionHost();
-  if (host?.sessionScope && needed !== "claude" && needed !== host.sessionScope)
+  const caller = callerContext();
+  if (caller?.sessionScope && needed !== "claude" && needed !== caller.sessionScope)
     return { ok: false, reason: "Full Codex session inventory required" };
-  if (host && !existsSync(join(claudeHome, "sessions"))) return { ok: true, value: [...host.sessions] };
+  if (caller && !existsSync(join(claudeHome, "sessions"))) return { ok: true, value: [...caller.sessions] };
   const observed = loadSessionProcesses(claudeHome, (sessions) => {
     if (procStarts.verify) {
       const verified = procStarts.verify(sessions);
@@ -88,7 +90,7 @@ export function loadLiveSessions(claudeHome: string, procStarts: ProcStarts, sta
     const live = sessions.filter((session) => sameStart(starts.get(session.pid), session.procStart));
     return { ok: true, value: newestPerSession(live) };
   }, startDirs);
-  return host && observed.ok ? { ok: true, value: [...observed.value, ...host.sessions] } : observed;
+  return caller && observed.ok ? { ok: true, value: [...observed.value, ...caller.sessions] } : observed;
 }
 
 export function loadSessionProcesses(claudeHome: string, check: ProcessCheck, startDirs: StartDirs): Result<ProcessSession[]> {

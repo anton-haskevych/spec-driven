@@ -48,16 +48,6 @@ describe("whoseRun", () => {
 
 describe("appMoveRefusal", () => {
   const run = (state: string, handedOff?: true) => ({ ...parseRunFile("---\nstate: " + state + "\n---\n"), ...(handedOff && { handedOff }) });
-  const ended = { target: { kind: "execute", spec: "alpha", id: "4" }, liveness: { kind: "ended", proof: "job-settled" } } as const;
-
-  // The session that handed off can't tick any more, so sending the person back to it would strand the crew.
-  test("leftover work is closed out in the old session, or in a new one after a handoff", () => {
-    expect(appMoveRefusal({ from: "Codex", run: run("stood-down"), open: [ended], asked: true })).toContain("--no-launch there");
-    const refusal = appMoveRefusal({ from: "Codex", run: run("stood-down", true), open: [ended], asked: true });
-    expect(refusal).toContain("new Codex session");
-    expect(refusal).not.toContain("there");
-  });
-
   test("a finished crew is not sent back to be paused", () => {
     expect(appMoveRefusal({ from: "Claude", run: run("finished"), open: [], asked: true })).not.toContain("pause");
   });

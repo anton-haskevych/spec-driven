@@ -1,7 +1,9 @@
+import { startArguments } from "../runtime/claude/background";
+import { claudeFlags } from "../runtime/claude/launch";
 import { describe, expect, test } from "bun:test";
-import { sessionLaunch, type SessionLaunch } from "../launch/command-line";
+import type { SessionLaunch } from "../launch/command-line";
+import { sessionLaunch } from "./session-launch";
 import { launchArgv, pickTerminal } from "../launch/terminal";
-import { launchInBackground } from "../launch/background";
 import { launchCommand } from "../commands/launch";
 import { stubRunner } from "./stub-runner";
 
@@ -220,9 +222,7 @@ describe("launch model and effort", () => {
     expect(launchArgv("orca", pinned, { ORCA_CLI_COMMAND: cli })).toEqual([
       cli, "agent", "launch", "--agent", "claude", "--worktree", "path:/work/crm", "--focus", "--model", "opus", "--effort", "max", "--prompt", giftCards.prompt,
     ]);
-    const runner = stubRunner([[["claude", "--bg"], { stdout: "backgrounded · 8b25966f · gift-cards prep\n" }]]);
-    launchInBackground(pinned, "/w/brief.md", [], runner);
-    expect(runner.calls[0]?.slice(0, 8)).toEqual(["claude", "--bg", "-n", "gift-cards prep", "--model", "opus", "--effort", "max"]);
+    expect(startArguments({ title: pinned.title, cwd: "/w", prompt: pinned.prompt }, claudeFlags(pinned))).toEqual(["-n", "gift-cards prep", "--model", "opus", "--effort", "max", giftCards.prompt]);
   });
 
   test("in Orca an effort without a model hands over the line before anything runs: orca takes --effort only with --model", async () => {

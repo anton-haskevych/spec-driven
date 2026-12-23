@@ -1,9 +1,8 @@
 import * as records from "../crew/machine-participants";
 import { expect, spyOn, test } from "bun:test";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import { withSessionHost } from "../runtime/crew-host";
+import { withCaller } from "../runtime/caller-context";
 import { machineIndex } from "../crew/machine-index";
-import { jobInventory } from "../runtime/claude/job-inventory";
 import { mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readReservations } from "../crew/machine-participants";
@@ -12,8 +11,8 @@ import { startIndependent, releaseIndependent } from "../crew/independent";
 import { admitBackground } from "../crew/background-admission";
 import { runFileStore } from "../crew/deps";
 import { newRunFile, withLaunched } from "../crew/run-state";
-import { ordinaryRoster } from "../sessions/capacity-roster";
-import { fastCrewDeps } from "./crew-fake-deps";
+import { readClaudeWorkers } from "../runtime/claude/workers";
+import { claudeHostOf, fastCrewDeps, noCodex } from "./crew-fake-deps";
 import { agent, env, OWN, tickPorts } from "./crew-tick-fast";
 import { createTree } from "./tree";
 import { withLegacyLease } from "../workspaces/coordination";
@@ -37,7 +36,7 @@ test("cold admission counts current executions across projects independently of 
     const jobs = entries.slice(0, 7).map(({ id, title }, i) =>
       agent(id, i < 3 ? "done" : i < 5 ? "stopped" : i === 5 ? "blocked" : "unknown", title));
     jobs.push(agent("outside", "working", "other execute 1"));
-    const deps = fastCrewDeps(root, { env, agents: () => ordinaryRoster(JSON.stringify(jobs)),
+    const deps = fastCrewDeps(root, { env, agents: () => ({ ok: true, value: jobs }),
       machine: { automatic: true, host: "mac", directory: () => join(root, "machine") } });
     const file = runFileStore(root, deps.runner, "new");
     if (!file.ok) throw Error(file.reason);
@@ -53,9 +52,9 @@ test("cold admission counts current executions across projects independently of 
     expect((await reserve("3")).ok).toBeTrue();
     expect(await reserve("4")).toMatchObject({ ok: false, reason: expect.stringContaining("machine capacity reached") });
     jobs.pop();
-    deps.agents = () => ordinaryRoster("[{}]");
-    expect((await reserve("4")).ok).toBeFalse();
-    deps.agents = () => ordinaryRoster(JSON.stringify(jobs));
+    deps.agents = () => ({ ok: false, reason: "sessions unreadable" });
+    expect(await reserve("4")).toMatchObject({ ok: false, reason: expect.stringContaining("sessions unreadable") });
+    deps.agents = () => ({ ok: true, value: jobs });
     expect((await reserve("4")).ok).toBeTrue();
   } finally { tree.cleanup(); }
 });
@@ -66,21 +65,21 @@ test("two idle Claude tabs with an old execution title leave room, while busy an
     const root = realpathSync(tree.root);
     const home = join(root, "passive");
     const procStart = "Sat Dec 19 22:00:00 2026";
-    const runner = stubRunner([[["ps", "-o"], { stdout: [3131, 4141].map(pid => pid + " " + procStart).join("\n") }]]);
+    const runner = stubRunner([[["ps", "-o"], { stdout: [3131, 4141, 1, 2, 3, 4, 5, 9].map(pid => pid + " " + procStart).join("\n") }]]);
     const tab = (pid: number, status: string, kind?: string) => {
       const session = { pid, sessionId: "tab-" + pid, cwd: root, name: "other execute 13", kind, status, procStart, updatedAt: 1 };
       tree.write("passive/sessions/" + pid + ".json", JSON.stringify(session));
       return session;
     };
     const first = tab(3131, "idle", "interactive");
-    const second = tab(4141, "idle", "interactive");
-    const active = Array.from({ length: 5 }, (_, i) => agent("w" + i, "working", "old execute " + i));
-    const inventory = () => {
-      const observed = jobInventory(home, home, runner);
-      if (!observed.ok) throw Error(observed.reason);
-      return { ok: true as const, value: [...active, ...observed.value] };
-    };
-    const deps = fastCrewDeps(root, { env, agents: inventory, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
+    tab(4141, "idle", "interactive");
+    for (let i = 0; i < 5; i++) {
+      const sessionId = `${i}1234567-1234-4567-8912-123456789abc`;
+      tree.write(`passive/jobs/${i}1234567/state.json`, JSON.stringify({ sessionId, name: "old execute " + i, cwd: root, state: "working" }));
+      tree.write(`passive/sessions/${i + 1}.json`, JSON.stringify({ pid: i + 1, sessionId, cwd: root, status: "busy", procStart, updatedAt: 1 }));
+    }
+    tree.write("passive/sessions/9.json", JSON.stringify({ pid: 9, sessionId: OWN, cwd: root, status: "busy", procStart, updatedAt: 1 }));
+    const deps = fastCrewDeps(root, { env, hosts: { claude: claudeHostOf(() => readClaudeWorkers(home, runner, new Date(), () => {})), codex: noCodex }, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
     const store = runFileStore(root, deps.runner, "next");
     if (!store.ok) throw Error(store.reason);
     const text = newRunFile({ runner: "anton", started: "now", overseer: OWN, spec: "next", caps: { workers: 2, babysitters: 1 } });
@@ -91,8 +90,6 @@ test("two idle Claude tabs with an old execution title leave room, while busy an
       tab(3131, status, "interactive");
       expect(await reserve("1")).toMatchObject(full);
     }
-    tab(3131, "idle");
-    expect(await reserve("1")).toMatchObject(full);
     tab(3131, "idle", "interactive");
     const held = tree.write(".git/spec-board/claims/other#13.json", JSON.stringify(claim({
       spec: "other", phase: "13", sessionId: first.sessionId, workspace: root,
@@ -103,8 +100,8 @@ test("two idle Claude tabs with an old execution title leave room, while busy an
     if (!saved.ok) throw Error(saved.reason);
     expect(await reserve("2")).toMatchObject(full);
     expect(await saved.value.cancel()).toMatchObject({ ok: true });
-    deps.agents = () => ordinaryRoster(JSON.stringify([...active, first, second]));
-    expect((await reserve("1")).ok).toBeTrue();
+    tree.write("passive/jobs/c1234567/state.json", "{");
+    expect(await reserve("1"), "a damaged job takes one slot and stops nothing else").toMatchObject({ ok: false, reason: expect.stringContaining("claude job c1234567 (cannot be judged: cannot read") });
   } finally { tree.cleanup(); }
 });
 
@@ -236,32 +233,6 @@ test("a thrown placement error leaves the independent target available", async (
   } finally { tree.cleanup(); }
 });
 
-test("Claude metadata retains processless jobs across restart and rejects a different home and mismatched identity", () => {
-  const tree = createTree("job-home-");
-  try {
-    const root = realpathSync(tree.root);
-    const home = join(root, ".claude");
-    mkdirSync(join(home, "jobs/00000001/tmp"), { recursive: true });
-    const id = "a1234567";
-    const job = { sessionId: id + "-1234-4567-8912-123456789abc", name: "alpha execute 1", cwd: "/missing", state: "blocked" };
-    const save = (value: typeof job) => tree.write(".claude/jobs/" + id + "/state.json", JSON.stringify(value));
-    const inventory = () => jobInventory(home, home, fastCrewDeps(root).runner);
-    expect(inventory()).toEqual({ ok: true, value: [] });
-    for (const state of ["working", "blocked", "working", "done", "stopped", "failed"]) {
-      save({ ...job, state });
-      const owningRoster = ordinaryRoster(JSON.stringify([{ ...job, state, id, kind: "background" }]));
-      expect(inventory()).toEqual(owningRoster);
-    }
-    save({ ...job, state: "failed" });
-    expect(inventory()).toMatchObject({ value: [{ state: "failed" }] });
-    expect(jobInventory(root, home, fastCrewDeps(root).runner).ok).toBeFalse();
-    const file = save({ ...job, sessionId: crypto.randomUUID() });
-    expect(inventory().ok).toBeFalse();
-    unlinkSync(file);
-    expect(inventory()).toEqual({ ok: true, value: [] });
-  } finally { tree.cleanup(); }
-});
-
 test("a claim arriving during placement prevents dispatch without changing the owner", async () => {
   const tree = createTree("changed-owner-");
   try {
@@ -292,9 +263,9 @@ test("cold Codex cannot adopt a readable empty home as proof that earlier Claude
     tree.write(".git/spec-board/crew/run.md", withLaunched(run, [{ id: "a1234567", title: "old execute 1", at: "then" }]));
     const own = { source: LOCAL_CODEX, id: crypto.randomUUID() };
     const deps = fastCrewDeps(root, { env: { CODEX_THREAD_ID: own.id }, claudeHome: home,
-      machine: { host: "mac", automatic: true, directory: () => directory, inventory: () => ({ ok: true, value: [] }) } });
+      machine: { host: "mac", automatic: true, directory: () => directory } });
     const start = () => startIndependent(root, deps, "new", "1", true);
-    const result = await withSessionHost({ own, sessions: [], revision: "sha256:" + "a".repeat(64) }, start);
+    const result = await withCaller({ own, sessions: [], revision: "sha256:" + "a".repeat(64) }, start);
     expect(result.ok).toBeFalse();
     expect(machineIndex(directory)).toBeUndefined();
     expect(readReservations(join(root, ".git"))).toEqual([]);

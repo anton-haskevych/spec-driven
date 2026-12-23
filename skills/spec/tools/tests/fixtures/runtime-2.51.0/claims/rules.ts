@@ -1,11 +1,11 @@
 import type { PhaseActivity } from "../../../../board/activity";
-import { rowKey } from "../../../../board/phase-keys";
+import { rowKey } from "../../../../core/row-key";
 import type { Result } from "../../../../core/result";
 import type { SpecState } from "../../../../core/spec-state";
 import { sessionLabel } from "../../../../sessions/label";
 import type { LiveSession } from "../../../../sessions/live";
 import { prClaimGroup } from "../../../../claims/pr-claim";
-import { remoteHolderName, type Holder } from "../../../../claims/remote-payload";
+import { remoteHolderName, type Holder } from "../../../../claims/holder";
 import type { Claim } from "./store";
 
 // "remote": another machine's claim, read from origin. claimStatus never returns it: liveness can't be

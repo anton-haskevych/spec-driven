@@ -1,11 +1,12 @@
 import { phaseStage } from "../plan/phase-stage";
-import { DEFAULT_PR_GROUP, prGroupOf, type PrDoc } from "../plan/docs/pr-doc";
+import { prGroupOf, type PrDoc } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import { uncoveredTasks } from "../plan/delivery-history";
 import type { Task } from "../plan/docs/phase-doc";
 import { isLaneGroup } from "../plan/docs/spec-branch-rules";
 import type { JoinedPlan } from "../plan/state-source";
 import type { PhaseActivity } from "./activity";
-import { rowKey } from "./phase-keys";
+import { rowKey } from "../core/row-key";
 
 export interface BranchTree {
   path: string;

@@ -1,8 +1,12 @@
 import { buildRuntimeBoard } from "../board/runtime-board";
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { pushClaim } from "../claims/remote";
 import { contextPack } from "../commands/context";
+import { systemOriginReads } from "../context/pick-up";
+import type { ContextRequest } from "../context/request";
+import { claim as claimOf } from "./factories";
 import { phaseCommand } from "../commands/phase";
 import { doctorReport } from "../commands/doctor";
 import { readyCommand } from "../commands/ready";
@@ -12,6 +16,7 @@ import { resolveSpec } from "../core/spec-folders";
 import { isFinished, loadNodes } from "../graph/nodes";
 import { issuesForWrittenFile } from "../hooks/spec-file-check";
 import { readLocalPlans, specStatesAt } from "../plan/read-plans";
+import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { serializeDoc } from "../record/document";
 import { RECORD_REF } from "../record/layout";
@@ -73,6 +78,96 @@ describe("one-spec readers of a joined spec (real git)", () => {
   });
 
   afterAll(() => repo.cleanup());
+
+  describe("continuing a phase that Taras worked on from another machine", () => {
+    const branch = "feat/alpha";
+    const origin = systemOriginReads(isolatedRunner);
+    const pack = (request: Partial<ContextRequest> = {}) => contextPack(repo.dir, { mode: "execute", name: "alpha", ...request }, contextDeps({ runner: isolatedRunner, now: () => NOW, origin }));
+    const newer = "# Phase 2\n\n**Goal:** two, as Taras left it.\n\n## Deliverables\n";
+    let taras: ReturnType<TestRepo["clone"]>;
+
+    beforeAll(() => {
+      taras = repo.clone("taras");
+      taras.git("checkout", "-q", "-b", branch);
+      taras.write("docs/specs/alpha/phases/phase-2.md", newer);
+      taras.write("docs/specs/alpha/design.md", "# Design\n");
+      taras.commitAll("taras works");
+      taras.git("push", "-q", "origin", branch);
+    });
+    afterAll(() => {
+      repo.git("push", "-q", "origin", "--delete", branch);
+      repo.git("update-ref", "-d", "refs/remotes/origin/" + branch);
+    });
+    afterEach(() => { repo.git("checkout", "-q", "--", "."); });
+
+    test("the documents are the branch's, and linked ones say where to read them", async () => {
+      const text = await pack();
+      expect(text).toContain("two, as Taras left it.");
+      expect(text).toContain("- [ ] 2.1 second");
+      const [, tree] = /show ([0-9a-f]{40}):\.\/<file>/.exec(text) ?? [];
+      expect(repo.git("show", `${tree}:docs/specs/alpha/design.md`)).toBe("# Design");
+      expect(repo.git("status", "--porcelain")).toBe("");
+    });
+
+    test("unsaved edits here are never hidden behind the branch's text", async () => {
+      repo.write("docs/specs/alpha/phases/phase-2.md", "# Phase 2\n\n**Goal:** two, edited here.\n");
+      const text = await pack();
+      expect(text).toContain("two, edited here.");
+      expect(text).toContain(`Changed here and on origin/${branch}, shown as in this folder: phases/phase-2.md.`);
+    });
+
+    test("his claim shows with his last sign, and a pack without a phase still tells it", async () => {
+      const holder = { user: "Taras", host: "tmac" };
+      const claim = claimOf({ spec: "alpha", phase: "2", sessionId: "s-taras", claimedAt: "2026-11-11T14:00:00Z", branch });
+      expect(pushClaim(gitAt(taras.dir, isolatedRunner), { claim, holder }, { kind: "absent" })).toMatchObject({ kind: "pushed" });
+      try {
+        const line = 'Taras still holds phase 2 on tmac, last sign 6h ago: 0 of 1 tasks. Next: 2.1 second. Say "take it over" to take it anyway.';
+        const unpicked = await pack();
+        expect(unpicked).toContain("Every ready phase is in flight in another session: 2 (in flight: Taras@tmac)");
+        expect(unpicked).toContain(line);
+        expect(await pack({ hint: "2" })).toContain(line);
+        expect(await pack({ mode: "resume" })).toContain(line);
+        expect(await pack({ mode: "status" })).not.toContain("Taras");
+      } finally { deleteClaims(); }
+    });
+
+    test("after his hand-off the note names him, whoever edited the plan since", async () => {
+      const as = (name: string, at: string) => gitRecordPort(gitAt(repo.dir, { run: (argv, options) =>
+        isolatedRunner.run(argv, { ...options, env: { ...options?.env, GIT_AUTHOR_NAME: name, GIT_AUTHOR_DATE: at } }) }))!;
+      const write = (name: string, at: string, message: string, doc: Partial<PhaseDoc>) => {
+        const port = as(name, at), tip = port.fetchTip();
+        if (tip.kind !== "at") throw new Error("no record");
+        const text = serializeDoc(phaseDoc({ id: "2", file: "phases/phase-2.md", needs: ["1"], tasks: [task({ id: "2.1", text: "second" })], ...doc }));
+        const commit = port.commit(tip, [{ path: phaseDocPath("alpha", "2"), text }], message);
+        if (!commit.ok) throw new Error(commit.reason);
+        expect(port.push(commit.value, tip)).toMatchObject({ kind: "pushed" });
+      };
+      const handoff = { at: "2026-11-11T14:00:00Z", by: "s-taras", note: "Start with the parser." };
+      write("Taras", "2026-11-11T14:00:00Z", "record: note alpha 2", { handoff });
+      write("Anton", "2026-11-11T19:00:00Z", "record: set alpha (plan v1)", { handoff, outcome: "reworded" });
+      try {
+        expect(await pack()).toContain("Taras stopped here 6h ago: phase 2, 0 of 1 tasks. Next: 2.1 second.");
+      } finally { write("Taras", "2026-11-11T14:00:00Z", "record: note alpha 2", {}); }
+    });
+
+    test("an unreadable claim or an unreachable origin leaves the pack whole and says so", async () => {
+      taras.git("push", "-q", "origin", "HEAD:refs/spec-claims/alpha/2");
+      try {
+        const text = await pack();
+        expect(text).toContain("Picked: Phase 2");
+        expect(text).toContain("Claims of other machines were not checked:");
+      } finally { deleteClaims(); }
+      repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
+      try {
+        const text = await pack();
+        expect(text).toContain("Picked: Phase 2");
+        expect(text).toContain("Claims of other machines were not checked:");
+        expect(text).toContain(`Newer ones on origin/${branch} could not be read`);
+      } finally { repo.git("remote", "set-url", "origin", repo.origin); }
+    });
+
+    const deleteClaims = () => { repo.git("push", "-q", "origin", "--delete", "refs/spec-claims/alpha/2"); };
+  });
 
   test("the pack of a joined spec with a stub progress.md reads the record, fetching once", async () => {
     const runner = counting();

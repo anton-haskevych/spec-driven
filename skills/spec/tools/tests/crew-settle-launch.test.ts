@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { claimFile } from "../claims/store";
 import { crewTick } from "../commands/crew/tick";
 import { admitBackground } from "../crew/background-admission";
-import { runFileStore } from "../crew/deps";
+import { runFileStore, type CrewDeps } from "../crew/deps";
 import type { LandedWork } from "../crew/landed-work";
 import { readReleased, writeReleased } from "../crew/launch-released";
 import { readReservations } from "../crew/machine-participants";
@@ -14,12 +14,12 @@ import { beginRetirement, consumePickup, interruptedRetirement, stoodDownRows } 
 import { newRunFile, parseRunFile, withLaunched } from "../crew/run-state";
 import { startIndependent } from "../crew/independent";
 import { settlementOf } from "../crew/settle-launch";
-import type { ClaudeJob, ClaudeProcess } from "../runtime/worker-readings";
+import { snapshotOf, type ClaudeJob, type ClaudeProcess } from "../runtime/claude/snapshot";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import type { Liveness } from "../runtime/liveness";
 import { readyRow } from "./board-factories";
-import { fastCrewDeps } from "./crew-fake-deps";
-import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
+import { claudeHostOf, claudeIn, fastCrewDeps, noCodex } from "./crew-fake-deps";
+import { crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
 import { unwrap } from "./crew-tick-fixture";
 import { liveSession, phaseEdges, phaseState } from "./factories";
 import { task } from "./record-factories";
@@ -62,7 +62,7 @@ async function crashedCrew({ done = false, merged = false }: { done?: boolean; m
     [["git", "rev-list", "--count", "--first-parent", "--no-merges", START + ".." + FIX], { stdout: "2" }],
     [["git", "rev-parse", "HEAD"], { stdout: FIX }], [["git", "remote", "get-url", "origin"], { code: 2 }],
     ...["a", "b"].map(lane => [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/alpha-pr-" + lane + "^{commit}"], { code: 1 }] as const)];
-  const deps = fastCrewDeps(root, { env, gitAnswers: answers, workers: { claude: () => ({ jobs, processes }), codex: async () => [] },
+  const deps: CrewDeps = fastCrewDeps(root, { env, gitAnswers: answers, hosts: { claude: claudeHostOf(() => snapshotOf({ jobs, processes }, deps.now())), codex: noCodex },
     machine: { automatic: true, host: "mac", directory: () => join(root, "machine") } });
   const store = unwrap(runFileStore(root, deps.runner, "alpha"));
   store.write(newRunFile({ spec: "alpha", runner: "spec-tests", started: "then", overseer: OWN, caps: { workers: 3, babysitters: 1 } }));
@@ -114,7 +114,8 @@ describe("a normal tick", () => {
 
   test("does not restart a phase whose worker was told to stop before it claimed it", async () => {
     const f = await crashedCrew();
-    f.fake.agents = () => ({ ok: true, value: [{ ...agent("dead0001", "done", "alpha execute 1"), startupFollowUp: true }] });
+    const { listNow } = f.deps.hosts.claude;
+    f.deps.hosts.claude = claudeIn(() => f.deps, () => { const { of, ...rest } = listNow!(); return { ...rest, of: id => ({ ...of(id), followedUp: true }) }; });
     f.offer(readyRow({ spec: "alpha", phase: "1" }));
     expect(await f.tick()).toContain("not offered again. To start it: crew launch execute alpha 1");
     await f.tick();
@@ -130,24 +131,23 @@ describe("a normal tick", () => {
   test.each(["blocked", "working"])("closes an idle worker that handed off, and stops its job, although Claude calls it %s", async state => {
     const f = await crashedCrew();
     for (const id of ["dead0001", "dead0002"]) {
-      f.jobs.set(id, { sessionId: session(id), settled: false, ...(state === "blocked" && { asking: true }), updatedAt: SENT });
+      const phase = id.at(-1);
+      f.jobs.set(id, { sessionId: session(id), name: "alpha execute " + phase, cwd: join(f.root, "lane-" + phase), settled: false, ...(state === "blocked" && { asking: true }), updatedAt: SENT });
       f.processes.push({ sessionId: session(id), jobId: id, state: "idle" });
     }
-    f.fake.agents = () => ({ ok: true, value: ["1", "2"].map(phase =>
-      ({ ...agent("dead000" + phase, state, "alpha execute " + phase), cwd: join(f.root, "lane-" + phase) })) });
     const [first] = readReservations(f.common)!;
     const receipt = attemptFile(reservationOf(first!)) + ".claim";
     mkdirSync(dirname(receipt), { recursive: true });
     writeFileSync(receipt, "receipt");
     const claim = f.claim("1", "dead0001");
     const asked = async (phase: string) => (await f.tick("--no-launch")).includes('Hand off now → SendMessage "alpha execute ' + phase);
-    expect(await asked("1"), "it still holds its claim").toBe(state === "blocked");
+    expect(await asked("1"), "it still holds its claim").toBeTrue();
     expect(f.targets()).toEqual(["1", "2"]);
     unlinkSync(claim);
     const report = await f.tick("--no-launch");
     expect(report).toContain("Ready again: alpha execute 1 · worker not running (handed off and idle)");
     // The other one never took its claim, so it is not done.
-    expect(await asked("2")).toBe(state === "blocked");
+    expect(await asked("2")).toBeTrue();
     expect(f.targets()).toEqual(["2"]);
     expect(f.calls.stopped).toEqual(["dead0001"]);
   });
@@ -344,7 +344,7 @@ test("a Codex row whose reservation is gone closes on its release fact, and wait
   const row = { id: "codex-thread-9", title: "alpha execute 2", at: SENT };
   const others = f.run().launched.filter(entry => entry.id !== "dead0002");
   f.store.write(withLaunched(f.store.read()!, [...others, row]));
-  expect(await f.tick("--no-launch")).toMatch(/^Waiting: alpha execute 2 .*no answer from Codex|^Waiting: alpha execute 2 .*Codex thread was not read/m);
+  expect(await f.tick("--no-launch")).toMatch(/^Waiting: alpha execute 2 .*no Codex in this test/m);
   expect(f.run().launched).toContainEqual(row);
   writeReleased(f.common, { schemaVersion: 1, launchKey: "old-key", target: { kind: "execute", spec: "alpha", id: "2" }, run: "run-alpha.md",
     cwd: join(f.root, "lane-2"), source: LOCAL_CODEX, session: "thread-9", at: SENT });

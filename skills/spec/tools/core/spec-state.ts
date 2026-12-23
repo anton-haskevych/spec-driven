@@ -49,8 +49,8 @@ export interface SpecState {
 
 export type ReadSpecFile = (pathInSpec: string) => string | undefined;
 
-export function loadSpecStateFromFiles(spec: SpecFolder): SpecState {
-  return { ...specStateFrom(spec, diskReader(spec.dir)), reviewed: existsSync(join(spec.dir, "reviews")) };
+export function loadSpecStateFromFiles(spec: SpecFolder, read = diskReader(spec.dir)): SpecState {
+  return { ...specStateFrom(spec, read), reviewed: existsSync(join(spec.dir, "reviews")) };
 }
 
 export function diskReader(specDir: string): ReadSpecFile {

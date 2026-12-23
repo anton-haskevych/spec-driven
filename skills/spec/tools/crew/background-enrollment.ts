@@ -27,6 +27,6 @@ export function enrollmentScope(directory: string, repository: string, owner: As
   const configured = [...(previous?.configured ?? [])];
   if (!configured.some(source => sameSource(source, session.source))) configured.push(session.source);
   const repositories = [...new Set([...(previous?.repositories ?? []), repository])];
-  const claudeHome = deps.machine?.inventory && existsSync(deps.claudeHome) ? deps.claudeHome : undefined;
+  const claudeHome = existsSync(deps.claudeHome) ? deps.claudeHome : undefined;
   return { previous, scope: { machine, configured, repositories, ...(claudeHome && { claudeHome }) } };
 }

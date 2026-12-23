@@ -1,4 +1,4 @@
-import { DEFAULT_PR_GROUP } from "../../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { branchOf, laneOf, type SpecLayout } from "../groups";
 
 // In spec-branch mode a PR opens from feat/<spec> (the final PR) or a ship-alone group; a lane's work reaches the

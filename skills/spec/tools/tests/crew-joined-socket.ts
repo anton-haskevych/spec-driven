@@ -3,8 +3,8 @@ import { gitAt, gitCommonDir } from "../core/git";
 import type { Runner } from "../core/run";
 import { readReservations } from "../crew/machine-participants";
 import { pickupFor } from "../crew/pickup";
-import { nativeCrew } from "../runtime/codex/native-crew";
-import { withSessionHost } from "../runtime/crew-host";
+import { crewCaller } from "../runtime/codex/caller-sessions";
+import { withCaller } from "../runtime/caller-context";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { withWorkspaceLease } from "../workspaces/coordination";
 import { crewDepsOn } from "./crew-fake-deps";
@@ -41,6 +41,7 @@ export function joinedSocket(path: string, cwd: string, assets: CandidateAssets)
   const connected = new Set<Peer>();
   let launch = new Set<Peer>();
   let creator: Peer | undefined;
+  const creators = new Set<Peer>();
   function event(method: string, item: object) {
     const frame = JSON.stringify({ method, params: { threadId: state.workerId, turnId: state.turn, item } });
     if (creator && connected.has(creator)) creator.send(frame);
@@ -56,8 +57,9 @@ export function joinedSocket(path: string, cwd: string, assets: CandidateAssets)
       if (method === "thread/turns/list" || method === "thread/items/list" || (method === "thread/read" && params.includeTurns))
         historyReads.push(params.threadId);
       if (method === "initialized") connected.add(ws);
-      if (method === "thread/start") { creator = ws; launch = new Set([ws]); }
-      if (method === "turn/start" && creator !== ws) throw Error("changed worker creator");
+      // Two launches can run side by side, each on its own connection.
+      if (method === "thread/start") { creator = ws; launch = new Set([ws]); creators.add(ws); }
+      if (method === "turn/start" && !creators.has(ws)) throw Error("changed worker creator");
       if (method === "thread/archive") retained.push([...launch].some(c => connected.has(c)));
       if (params?.threadId === state.workerId && !state.input && state.worker) {
         if (method === "thread/read" && params.includeTurns) emptyReads.push(state.name ?? "unnamed");
@@ -168,12 +170,12 @@ export async function refusedContext(state: State, runner: Runner) {
   const { revision, machine } = handle.reservation;
   const deps = crewDepsOn(runner, { env: { CODEX_THREAD_ID: state.workerId },
     machine: { automatic: true, host: machine, directory: () => { throw Error("unexpected capacity read"); } } });
-  const host = nativeCrew({ own: handle.session, cwd, root: "/plugin", revision, workers: () => [handle],
+  const host = crewCaller({ own: handle.session, cwd, revision,
     rpc: { close() {}, async request() { throw Error("unexpected RPC"); } } });
   const args = ["context", "execute", "alpha", "1"];
   const held = await withWorkspaceLease(cwd, runner, async () => {
     const run = () => dispatchLegacy(cwd, args, runner, async () => { throw Error("dispatched"); }, { refusal: "none", binding: pickupFor(cwd, args, deps, handle) });
-    await expect(withSessionHost(host, run)).rejects.toThrow("worker pickup refused before dispatch");
+    await expect(withCaller(host, run)).rejects.toThrow("worker pickup refused before dispatch");
     return { ok: true, value: true };
   });
   expect(held.ok).toBeTrue();

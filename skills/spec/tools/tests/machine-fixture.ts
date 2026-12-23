@@ -12,10 +12,10 @@ export const commonRunner: Runner = {
   },
 };
 
-export function enrolled(root: string, repositories: string[], configured: SourceRef[] = [LOCAL_CODEX, CLAUDE_CODE_SOURCE], machine = "mac") {
+export function enrolled(root: string, repositories: string[], configured: SourceRef[] = [LOCAL_CODEX, CLAUDE_CODE_SOURCE], machine = "mac", claudeHome?: string) {
   const directory = realpathSync(root);
   const prior = machineIndex(directory);
-  const scope = { machine, configured, repositories: [...new Set([...(prior?.repositories ?? []), ...repositories.map(p => realpathSync(p))])] };
+  const scope = { machine, configured, repositories: [...new Set([...(prior?.repositories ?? []), ...repositories.map(p => realpathSync(p))])], ...(claudeHome && { claudeHome }) };
   const result = registerMachine(directory, { scope, runner: commonRunner, verify: () => "reconciled" });
   if (!result.ok) throw Error(result.reason);
   return result.value;

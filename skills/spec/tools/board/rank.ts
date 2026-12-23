@@ -7,7 +7,8 @@ import { isLaneGroup } from "../plan/docs/spec-branch-rules";
 import { phaseNeeds, shareFiles } from "../ready/ready-set";
 import type { FlightRow, ReadyRow } from "./model";
 import type { BoardInputs } from "./inputs";
-import { resolvedPhaseKeys, rowKey } from "./phase-keys";
+import { resolvedPhaseKeys } from "./phase-keys";
+import { rowKey } from "../core/row-key";
 
 // Focus rows first, by lane position (ledger: decision-focus-is-not-priority); then urgency.
 export function rankReady(rows: readonly ReadyRow[]): ReadyRow[] {

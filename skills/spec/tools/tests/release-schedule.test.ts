@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, realpathSync } from "node:fs";
 import { crewTick } from "../commands/crew/tick";
 import type { TickWorld } from "../commands/crew/tick";
-import type { Agent } from "../sessions/agents";
+import type { Agent } from "./crew-fake-deps";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { readySet } from "../ready/ready-set";
 import { boardFacts } from "../crew/wait-board";

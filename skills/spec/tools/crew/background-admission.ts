@@ -1,27 +1,30 @@
+import { crewId } from "../runtime/identity";
 import { workerTitle } from "./reservations-document";
 import { recheckOffers } from "./slot-recheck";
 import { markUnsent } from "./launch-withdrawal";
 import { reserveOrdinary } from "./ordinary-recovery";
 import { canDispatch } from "./ordinary-capacity";
 import { localEnrollment } from "./background-enrollment";
-import { crewHost, crewId } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parseFrontmatter, stringField } from "../core/frontmatter";
 import { isoTimestamp } from "../core/schedule";
-import { legacyClaudeRef, ownSessionId } from "../sessions/own";
+import { legacyClaudeRef, ownSessionId, sessionRefOf } from "../sessions/own";
 import { backgroundCapacity, rosterObservation } from "./background-capacity";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { machineDirectory, machineIndex, prepareMachine, unavailable } from "./machine-index";
+import { currentReadings } from "./held-work";
 import { recordedLaunch } from "./launch-receipt";
 import { readReservations } from "./machine-participants";
 import { reserveOnMachine } from "./managed-run-capacity";
 import { CHANGED, transaction } from "./reservation-transaction";
 import { sameWorker, type WorkerHandle } from "./worker-ownership";
 import { recordNativeRoot, recordNativeJob, removeWorker, updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
-import { parseRunFile } from "./run-state";
+import { CODEX_RUN, parseRunFile } from "./run-state";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { workerAuthority, type WorkerRun } from "./worker-authority";
 import type { StartingWorker } from "./worker-ownership";
 
@@ -29,15 +32,14 @@ const refuse = (reason: string) => ({ ok: false, reason } as const);
 const hash = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
 
 export function runIdentity(store: RunFileStore, text: string, machine: string): WorkerRun | undefined {
-  const { runner, spec, overseer } = parseRunFile(text);
+  const { runner, spec, overseer, identity } = parseRunFile(text);
   const parsed = parseFrontmatter(text);
   const started = parsed.kind === "ok" && stringField(parsed.data, "started");
   if (!runner || !overseer || !started) return;
   const repository = realpathSync.native(dirname(dirname(dirname(store.path))));
   return { repository, run: basename(store.path), runner, spec: spec ?? null,
-    // A verified takeover changes the controller, not the run's outstanding jobs.
-    generation: hash([started, runner, spec, crewHost()?.own.source ?? (parsed.kind === "ok" && stringField(parsed.data, "generation-owner") || overseer), machine]),
-    owner: { machine, user: runner, session: crewHost()?.own ?? legacyClaudeRef(overseer) } };
+    generation: hash([started, runner, spec, identity === CODEX_RUN ? LOCAL_CODEX : identity, machine]),
+    owner: { machine, user: runner, session: sessionRefOf(overseer) } };
 }
 
 export function reservationContext(store: RunFileStore, deps: CrewDeps, current: WorkerRun, text: string): ReservationContext {
@@ -56,7 +58,7 @@ export function reservationContext(store: RunFileStore, deps: CrewDeps, current:
 export async function admitBackground(store: RunFileStore, deps: CrewDeps, text: string, target: ReservationRequest["target"]) {
   const current = runIdentity(store, text, deps.machine?.host ?? hostname());
   const own = ownSessionId(deps.env);
-  if (!current || (deps.pass ? !deps.pass.authorized(text) : (deps.machine?.automatic && !own) || (crewHost() && parseRunFile(text).overseer !== own) || (own && own !== crewId(current.owner.session))) || parseRunFile(text).state !== "running") return unavailable;
+  if (!current || (deps.pass ? !deps.pass.authorized(text) : (deps.machine?.automatic && !own) || (own && own !== crewId(current.owner.session))) || parseRunFile(text).state !== "running") return unavailable;
   const { repository, owner } = current;
   const directory = deps.machine?.directory(repository) ?? machineDirectory();
   const enrollment = deps.machine?.automatic ? localEnrollment(directory, current, deps) : deps.machine?.enrollment;
@@ -65,14 +67,14 @@ export async function admitBackground(store: RunFileStore, deps: CrewDeps, text:
   const ctx = reservationContext(store, deps, current, text);
   const request: ReservationRequest = {
     target, ...(deps.machine?.automatic && { dispatchedAt: isoTimestamp(deps.now()) }), machine: owner.machine, user: owner.user, source: owner.session.source, cwd: repository,
-    revision: crewHost()?.revision ?? "sha256:" + hash([current.generation, target, text]),
+    revision: callerContext()?.revision ?? "sha256:" + hash([current.generation, target, text]),
   };
   const refresh = workerAuthority(current, async (sample, verify) => {
     const live = machineIndex(directory);
     if (!live || live.epoch !== index.epoch || !verify().ok || store.read() !== text) return unavailable;
     if (!deps.machine?.observe && !deps.machine?.automatic && (live.configured.length !== 1 || !isDeepStrictEqual(live.configured[0], owner.session.source))) return unavailable;
     const observed = deps.machine?.observe
-      ? await deps.machine.observe(live, sample) : rosterObservation(live, sample, crewHost()?.agents() ?? deps.agents(), deps.runner, owner.session.source);
+      ? await deps.machine.observe(live, sample) : rosterObservation(live, sample, currentReadings(deps, repository).claude, deps.runner);
     if (!observed.ok) return observed;
     if (observed.value.inventory.sample !== sample || live.revision !== machineIndex(directory)?.revision) return unavailable;
     const capacity = backgroundCapacity(live, current, observed.value, deps.machine?.automatic);
@@ -111,6 +113,8 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
   }
   return {
     launchKey: saved.reservation.launchKey,
+    runtime: saved.reservation.source.runtime,
+    revision: saved.reservation.revision,
     unsent: () => markUnsent(saved),
     // Once its folder is bound, only the sender knows whether anything went out.
     cancel: async (nothingSent = false) => saved.state === "starting" || nothingSent ? withdraw() : refuse("the worker may already have started"),
@@ -118,8 +122,8 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
       if (!canDispatch(ctx.repository, saved.reservation.target, cwd)) return refuse("the phase or its checkout is already taken");
       return replace({ state: "outcome-unknown", reservation: { ...saved.reservation, cwd, ...(checkout && { checkout }) } });
     },
-    async saveRoot(session: NonNullable<StartingWorker["session"]>, digest: string) {
-      const result = await recordNativeRoot(ctx, saved, session, digest);
+    async saveRoot(thread: string, digest: string) {
+      const result = await recordNativeRoot(ctx, saved, { id: thread, source: saved.reservation.source }, digest);
       if (result.ok) saved = result.value;
       return result.ok;
     },
@@ -128,10 +132,9 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
     recorded: (id: string) => recordedLaunch(saved.reservation, id),
     async receipt(backgroundId: string, native?: { thread: string; turn: string }) {
       if (!native) {
-        const roster = deps.machine?.automatic && deps.agents();
-        const job = roster && roster.ok && roster.value.find(a => a.id === backgroundId && a.sessionId.startsWith(backgroundId)
-          && a.cwd === saved.reservation.cwd && a.name === workerTitle(saved.reservation.target));
-        return (await replace({ ...saved, backgroundId, ...(job && { session: legacyClaudeRef(job.sessionId) }) })).ok;
+        const { sessionId, cwd, title } = deps.machine?.automatic ? currentReadings(deps, ctx.repository).claude.of(backgroundId) : {};
+        const own = sessionId && cwd === saved.reservation.cwd && title === workerTitle(saved.reservation.target);
+        return (await replace({ ...saved, backgroundId, ...(own && { session: legacyClaudeRef(sessionId) }) })).ok;
       }
       const session = { id: native.thread, source: saved.reservation.source };
       if (crewId(session) !== backgroundId) return false;

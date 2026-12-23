@@ -1,5 +1,6 @@
 import type { SpecNode } from "../graph/nodes";
-import { DEFAULT_PR_GROUP, type PrDoc } from "../plan/docs/pr-doc";
+import { type PrDoc } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { AttentionRow, FlightRow } from "./model";
 
 // One row per PR group, however many of its phases are built.

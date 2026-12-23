@@ -2,7 +2,6 @@ import { hostname } from "node:os";
 import { isDeepStrictEqual } from "node:util";
 import type { Result } from "../core/result";
 import { gitAt } from "../core/git";
-import { crewHost } from "../runtime/crew-host";
 import { livenessOf, describeLiveness, type Liveness } from "../runtime/liveness";
 import { legacyClaudeRef } from "../sessions/own";
 import { betweenWrites } from "../workspaces/admission";
@@ -12,9 +11,10 @@ import { buildLaunchReleased } from "./build-launch-released";
 import { releaseEndedClaim, type ClaimRelease } from "./claim-recovery";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { currentReadings } from "./held-work";
+import { knownWorker } from "./known-worker";
 import { machineDirectory, machineIndex } from "./machine-index";
 import { readReservations } from "./machine-participants";
-import { reservationOf, type ReservedWorker } from "./reservations-document";
+import { reservationOf, workerTitle, type ReservedWorker } from "./reservations-document";
 import { removeWorker } from "./reservations";
 import { reservationFacts, type CodexReading } from "./worker-facts";
 import { observedMessage } from "./worker-followup";
@@ -54,14 +54,21 @@ export async function releaseWorker(store: RunFileStore, deps: CrewDeps, text: s
     if (!index || index.machine !== machine || !index.repositories.includes(r.repository)) return refuse("this computer or project is not enrolled");
     if (!readReservations(r.repository)?.some(row => isDeepStrictEqual(row, worker))) return refuse("its reservation changed");
     const handle = "handle" in worker ? worker.handle : undefined;
-    const version = handle && observedMessage(handle);
-    const host = crewHost();
-    if (handle && (!host || worker.state !== "owned")) return refuse("only a Codex session can close this worker");
+    const version = observedMessage(r);
     if (version === null) return refuse("a message to it is still unconfirmed");
-    if (handle && !await betweenWrites(() => host!.confirm(handle))) return refuse("its shutdown could not be confirmed");
+    if (handle) {
+      // Only the same turn that was judged may be closed. A resumed worker is somebody's work again.
+      const seen = ended.codex.find(entry => isDeepStrictEqual(entry.handle, handle))?.reading.lastTurn;
+      const [reading] = await betweenWrites(() => deps.hosts[handle.session.source.runtime].list([knownWorker(handle)]));
+      if (!reading) return refuse("its host gave no answer");
+      const now = livenessOf(reading.facts);
+      if (now.kind !== "ended") return refuse("its worker is " + describeLiveness(now));
+      if (reading.lastTurn !== seen) return refuse("its worker went on after it was judged");
+      ended = { ...ended, codex: [{ known: { id: reading.id, title: workerTitle(r.target) }, handle, reading, observedMessage: version }] };
+    }
 
     const ctx = reservationContext(store, deps, current, text);
-    ctx.machineCurrent = () => machineIndex(directory)?.revision === index.revision && (!handle || observedMessage(handle) === version);
+    ctx.machineCurrent = () => machineIndex(directory)?.revision === index.revision && observedMessage(r) === version;
     let refused: string | undefined;
     let claim: ClaimRelease | undefined;
     ctx.retireClaim = unchanged => {

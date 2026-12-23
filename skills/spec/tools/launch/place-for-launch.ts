@@ -1,5 +1,6 @@
 import { prClaimId } from "../claims/pr-claim";
 import type { Result } from "../core/result";
+import { NOT_CHECKED, NOT_UP_TO_DATE } from "../trees/freshness";
 import type { Placement, PlaceOptions } from "../trees/place";
 
 export type PlaceFn = (spec: string, phase: string, options: PlaceOptions) => Promise<Result<Placement>>;
@@ -24,7 +25,7 @@ export async function placeForLaunch({ subCommand, spec, target, onlyFor }: Laun
 }
 
 // The worker's own placement sees its tree as existing, so a fresh tree's setup lines reach it only
-// through the brief.
+// through the brief. So does what its folder lacks: it can't look at origin before it starts.
 export function freshTreeNotes(renderedPlacement: string): string[] {
-  return renderedPlacement.split("\n").filter((line) => line.startsWith("Setup failed:") || line.startsWith("Fresh tree:"));
+  return renderedPlacement.split("\n").filter((line) => ["Setup failed:", "Fresh tree:", NOT_UP_TO_DATE, NOT_CHECKED].some((start) => line.startsWith(start)));
 }

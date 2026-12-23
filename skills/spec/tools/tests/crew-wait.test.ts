@@ -1,69 +1,71 @@
-import { describe, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { crewWait } from "../commands/crew/wait";
+import { waitLoop } from "../crew/wait-loop";
+import { needOf, workerChange, workerFacts, type WatchedWorker } from "../crew/watched-workers";
+import type { Liveness } from "../runtime/liveness";
 import { fakeClock } from "./fake-clock";
-import { sequencedRunner } from "./stub-runner";
+import { strictRunner } from "./stub-runner";
+import { waitDeps } from "./wait-deps";
 
-const roster = (...rows: Array<[string, string, string?]>) => ({
-  stdout: JSON.stringify(rows.map(([id, state, waitingFor]) => ({ id, name: "alpha execute 1", sessionId: `${id}-full`, cwd: "/t", kind: "background", state, ...(waitingFor ? { waitingFor } : {}) }))),
+const running: Liveness = { kind: "running" };
+const ended: Liveness = { kind: "ended", proof: "process-gone" };
+const worker = (id: string, liveness: Liveness = running, more: Partial<WatchedWorker> = {}): WatchedWorker =>
+  ({ id, title: "alpha execute 1", sessionId: id + "-0", liveness, ...more });
+const request = { ids: [], intervalMs: 20_000, remoteMs: 60_000, timeoutMs: 1_800_000 };
+
+// Each read gives the next answer, and the last one stays.
+const reads = (...answers: (WatchedWorker[] | string)[]) => ({ async read() {
+  const answer = answers.length > 1 ? answers.shift()! : answers[0]!;
+  if (typeof answer === "string") throw Error(answer);
+  return answer;
+} });
+
+test.each([
+  ["works", worker("w"), "nothing"],
+  ["shows a dialog", worker("w", running, { waitingFor: "permission" }), "person"],
+  ["ended its turn and holds its phase", worker("w", running, { turnEnded: true }), "turn-ended"],
+  ["ended", worker("w", ended), "ended"],
+  ["cannot be read", worker("w", { kind: "unknown", reason: "no list" }), "unknown"],
+  ["was only just started", worker("w", { kind: "unknown", reason: "just started", starting: true }), "nothing"],
+] as const)("a worker that %s", (_, row, need) => {
+  expect(needOf(row).kind).toBe(need);
+  expect(workerChange(new Map(), [row])).toHaveLength(need === "nothing" ? 0 : 1);
 });
 
-describe("crew wait", () => {
-  test("an existing blocker needs attention on the first read", async () => {
-    const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "blocked", "permission prompt"])]]]);
-    const clock = fakeClock();
-    expect(await crewWait("/repo", ["a1"], { runner, clock })).toBe("a1 blocked (permission prompt)");
-    expect(runner.calls).toHaveLength(1);
-    expect(clock.sleeps).toEqual([]);
-  });
-
-  test("exits on the first change with its line", async () => {
-    const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "working"], ["b2", "working"]), roster(["a1", "working"], ["b2", "working"]), roster(["a1", "done"], ["b2", "working"])]]]);
-    const clock = fakeClock();
-    expect(await crewWait("/repo", ["a1", "b2"], { runner, clock })).toBe("a1 done");
-    expect(clock.sleeps).toEqual([20_000, 20_000]);
-  });
-
-  test("a worker already done when polling starts wakes the overseer immediately", async () => {
-    const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "done"])]]]);
-    const clock = fakeClock();
-    expect(await crewWait("/repo", ["a1"], { runner, clock })).toBe("a1 done");
-    expect(clock.sleeps).toEqual([]);
-  });
-
-  test("a launched id missing from the roster exits at once as gone", async () => {
-    const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "working"])]]]);
-    expect(await crewWait("/repo", ["a1", "b2"], { runner, clock: fakeClock() })).toBe("b2 gone");
-  });
-
-  test("a failed poll is skipped, never read as everyone gone", async () => {
-    const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "working"]), { code: 1, stderr: "service restarting" }, roster(["a1", "blocked", "permission prompt"])]]]);
-    expect(await crewWait("/repo", ["a1"], { runner, clock: fakeClock() })).toBe("a1 blocked (permission prompt)");
-  });
-
-  test("no change by the timeout is the heartbeat", async () => {
-    const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "working"])]]]);
-    const clock = fakeClock();
-    expect(await crewWait("/repo", ["a1", "--timeout", "1m", "--interval", "20s"], { runner, clock })).toBe("heartbeat");
-    expect(clock.now()).toBe(60_000);
-  });
-
-  test("ids are argv words, never a shell-split string; none is a usage line", async () => {
-    const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "working"])]]]);
-    expect(await crewWait("/repo", ["a1 b2"], { runner, clock: fakeClock() })).toBe("crew wait: not a session id: a1 b2");
-    expect(await crewWait("/repo", [], { runner, clock: fakeClock() })).toStartWith("usage: crew wait");
-    expect(await crewWait("/repo", ["a1", "--timeout", "soon"], { runner, clock: fakeClock() })).toBe("crew wait: --timeout and --interval take a duration like 30m, 20s or 1h");
-  });
+test("a handled worker stays quiet until what it needs or its session changes", () => {
+  const asks = worker("w", running, { waitingFor: "permission" });
+  const before = workerFacts([asks]);
+  expect(workerChange(before, [asks])).toEqual([]);
+  expect(workerChange(before, [{ ...asks, waitingFor: "approval" }])).toHaveLength(1);
+  expect(workerChange(before, [{ ...asks, sessionId: "other" }])).toHaveLength(1);
+  expect(workerChange(before, [worker("w")]), "it works again").toHaveLength(1);
+  const unread = (reason: string) => worker("w", { kind: "unknown", reason });
+  expect(workerChange(workerFacts([unread("after 12 ms")]), [unread("after 13 ms")])).toEqual([]);
 });
 
-test("a sustained malformed observation is neither a missing id nor a heartbeat", async () => {
-  const runner = sequencedRunner([[["claude", "agents"], [{ stdout: '[{"id":"a1"}]' }]]]);
+test("a change is reported within seconds, with who it was", async () => {
   const clock = fakeClock();
-  expect(await crewWait("/repo", ["a1"], { runner, clock })).toContain("unavailable");
-  expect(clock.sleeps).toEqual([20_000]);
+  const line = await waitLoop(request, clock, reads([worker("a"), worker("b")], [worker("a"), worker("b")], [worker("a", ended), worker("b")]));
+  expect(line).toStartWith("a alpha execute 1 · not running");
+  expect(clock.now()).toBeLessThanOrEqual(5_000);
 });
 
-test("a quiet half hour uses one roster per interval, including both endpoints", async () => {
-  const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "working"])]]]);
-  expect(await crewWait("/repo", ["a1"], { runner, clock: fakeClock() })).toBe("heartbeat");
-  expect(runner.calls).toHaveLength(91);
+test("one bad read is read again, and only a lasting one ends the wait", async () => {
+  expect(await waitLoop(request, fakeClock(), reads([worker("a")], "list busy", [worker("a", ended)]))).toContain("not running");
+  const clock = fakeClock();
+  expect(await waitLoop(request, clock, reads("no session list"))).toBe("Observation unavailable · no session list");
+  expect(clock.now()).toBeLessThan(20_000);
+});
+
+test("nothing changed by the timeout is the heartbeat", async () => {
+  const clock = fakeClock();
+  expect(await waitLoop({ ...request, timeoutMs: 60_000 }, clock, reads([worker("a")]))).toBe("heartbeat");
+  expect(clock.now()).toBe(60_000);
+});
+
+test("ids are argv words, never a shell-split string; none is a usage line", async () => {
+  const wait = (...args: string[]) => crewWait("/repo", args, waitDeps("/repo", { runner: strictRunner([]) }));
+  expect(await wait("a1 b2")).toBe("crew wait: not a session id: a1 b2");
+  expect(await wait()).toStartWith("usage: crew wait");
+  expect(await wait("a1", "--timeout", "soon")).toBe("crew wait: --timeout and --interval take a duration like 30m, 20s or 1h");
 });

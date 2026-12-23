@@ -25,7 +25,7 @@ import { refsToPhase } from "../../phases/review-refs";
 import { wholeSpecRefs } from "./view";
 import { checkout } from "./publication";
 import { publicationFiles } from "./files";
-import { sessionHost } from "../../runtime/crew-host";
+import { callerContext } from "../../runtime/caller-context";
 
 function fromFiles(folder: SpecFolder, plans: PlanSource): JoinedPlan {
   const state = plans.state(folder);
@@ -99,7 +99,7 @@ function readInput(root: string, plans: PlanSource, spec: string) {
 function readDraft(draft: unknown, spec: string, first: ReturnType<typeof readInput>) {
   if (!isPlainObject(draft) || !Array.isArray(draft.changes ?? []) || Object.keys(draft).some(k => !["changes", "planVersion", "preferredOrder"].includes(k)))
     throw Error("Expected changes and planVersion");
-  if (sessionHost()?.reviewSpec === spec && first.source === "board" && Array.isArray(draft.changes)) {
+  if (callerContext()?.reviewSpec === spec && first.source === "board" && Array.isArray(draft.changes)) {
     for (const edit of draft.changes) {
       const task = edit?.changeTask;
       if (task && task.action !== "add" && !task.ifText) throw Error("Use ifText with the original reviewed wording");

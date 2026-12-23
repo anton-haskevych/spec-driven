@@ -16,7 +16,7 @@ import { ago } from "../board/cells";
 import { claimStatus, holderName, isStale, takeRefusal, unknownReason, type ClaimContext } from "../claims/rules";
 import { attemptClaim, loadClaims, releaseClaims, type Claim, type TakeOutcome } from "../claims/store";
 import { remoteClaimOf, type RemoteClaim } from "../claims/remote";
-import { remoteHolderName } from "../claims/remote-payload";
+import { remoteHolderName } from "../claims/holder";
 import { mirrorRelease, mirrorTake, sameHolder } from "../claims/remote-take";
 import { ownSessionId } from "../sessions/own";
 import { systemBoardDeps, type BoardDeps } from "./board";

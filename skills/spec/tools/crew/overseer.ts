@@ -50,27 +50,24 @@ export function overseerLine(verdict: OverseerVerdict): string {
 export interface AppMove {
   from: App;
   run: RunFile;
-  // Everything launched or reserved for the run, ended workers included until they are closed out.
+  // Everything launched or reserved for the run. Whoever takes it over closes the ended ones, on either host.
   open: readonly Pick<Hold, "target" | "liveness">[];
   asked: boolean;
 }
 
-// Why a crew can't change apps yet, and what to do about it. Only its own app can pause it or close out its workers.
+// Why a crew can't change apps yet, and what to do about it. Only its own app can pause it.
 export function appMoveRefusal({ from, run, open, asked }: AppMove): string | undefined {
   const crew = `This crew belongs to a ${from} session`;
   const successor = `in a new ${from} session that takes the crew over`;
   if (run.state === "finished") return `${crew} and is finished. Nothing is left to take over.`;
   if (run.state !== "stood-down" && run.state !== "paused")
     return `${crew} and is running. Next: pause it there, or ${successor} if that one is gone. Then ask again.`;
-  if (open.length) {
-    const closer = run.handedOff ? successor : `there, or ${successor} if that one is gone`;
-    return `${crew} and ${open.map(describeOpen).join(", ")}. Next: once ended, run crew tick --no-launch ${closer}. Then ask again.`;
-  }
+  const working = open.filter(({ liveness }) => liveness.kind !== "ended");
+  if (working.length) return `${crew} and ${working.map(describeOpen).join(", ")}. Next: ask again once it has ended.`;
   if (!asked && !run.handedOff) return `${crew}, which has not handed it off. If the user asked for this takeover, use --replace <observed>.`;
 }
 
 function describeOpen({ target, liveness }: AppMove["open"][number]): string {
   const work = `${target.kind === "babysit" ? "PR group" : "phase"} ${target.id} of ${target.spec}`;
-  if (liveness.kind === "running") return `${work} is still running`;
-  return liveness.kind === "ended" ? `${work} ended but is not closed out` : `${work} may still be running (${liveness.reason})`;
+  return work + (liveness.kind === "unknown" ? ` may still be running (${liveness.reason})` : " is still running");
 }

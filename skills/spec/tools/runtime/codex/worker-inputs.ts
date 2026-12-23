@@ -1,5 +1,5 @@
 import { isRecord } from "../../core/frontmatter";
-import { digest } from "../../crew/wait-state";
+import { digest } from "../../core/digest";
 import { PAGE_SIZE } from "./decode";
 import { desktopDelivery } from "./worker-observe";
 import { scanWorkerPages, workerToken } from "./worker-pages";

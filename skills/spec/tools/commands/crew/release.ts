@@ -7,7 +7,8 @@ import { SPEC_NAME } from "../../core/spec-folders";
 import { runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { readReleaseSituation } from "../../crew/read-release-situation";
 import { parseRunFile } from "../../crew/run-state";
-import { DEFAULT_PR_GROUP, deliveryBranch } from "../../plan/docs/pr-doc";
+import { deliveryBranch } from "../../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { askRelease, attributeCommits, endRelease } from "../../plan/ops/release";
 import { recordPr } from "../../plan/pr-sync-send";
 import { readRelease } from "../../plan/release-request";
@@ -15,13 +16,13 @@ import { recordWorld } from "../../plan/record-send";
 import { upgradeIfBehind } from "../../plan/upgrade-send";
 import { writeRelease } from "../../plan/write-release";
 import { advanceRelease, type Advance } from "./advance-release";
-import { changed, controllerProblem, withControl } from "./controller";
-import { workerReaders } from "./worker-readers";
+import { changed, controllerProblem, withControl } from "../../crew/controller";
+import { workerHosts } from "./worker-hosts";
 
 export const CREW_RELEASE_USAGE = "crew release --spec <spec> --controller <current> [--stop | --attribute <commit | from..to> --by <phase | pr>]";
 
 // Ships what is finished, on the user's word. Asking again reports where the first request stands.
-export async function crewRelease(root: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerReaders)): Promise<string> {
+export async function crewRelease(root: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerHosts)): Promise<string> {
   const request = parseRequest(args);
   if (!request) return `usage: ${CREW_RELEASE_USAGE}`;
   const { spec } = request;

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { treesCommand } from "../commands/trees";
@@ -103,5 +103,83 @@ describe("trees place (real git)", () => {
     const parsed = JSON.parse(await treesCommand(repo.dir, ["place", "a", "3", "--json"], deps()));
     expect(parsed.placement).toMatchObject({ kind: "added", branch: "feat/a-pr-b", how: "created", path: join(home, "claude-worktrees", "work", "a-pr-b") });
     expect(await treesCommand(repo.dir, ["place", "a", "9"], deps())).toBe("trees: phase 9 is not in a");
+  });
+
+  describe("a folder that is behind its published branch", () => {
+    const branch = "feat/a-pr-a";
+    const inTree = (...args: string[]) => isolatedRunner.run(["git", ...args], { cwd: treePath() }).stdout.trim();
+    let taras: ReturnType<TestRepo["clone"]>;
+    const tarasPushes = (path: string) => {
+      taras.write(path, path);
+      taras.git("add", "-f", path);
+      taras.git("commit", "-q", "-m", path);
+      taras.git("push", "-q", "origin", branch);
+      return taras.git("rev-parse", "HEAD");
+    };
+
+    beforeAll(() => {
+      inTree("push", "-q", "origin", branch);
+      taras = repo.clone("taras");
+      taras.git("checkout", "-q", branch);
+    });
+    beforeEach(() => {
+      inTree("fetch", "-q", "origin", branch);
+      inTree("reset", "-q", "--hard", "origin/" + branch);
+    });
+
+    test("is brought up to date and says by how much", async () => {
+      tarasPushes("one.md");
+      const newest = tarasPushes("two.md");
+      expect(await treesCommand(repo.dir, ["place", "a", "2"], deps())).toBe(`Tree: ${treePath()} · ${branch} · existing · brought up to date (+2 commits)`);
+      expect(inTree("rev-parse", "HEAD")).toBe(newest);
+    });
+
+    test("keeps an ignored file that the newer commits would overwrite", async () => {
+      const before = inTree("rev-parse", "HEAD");
+      const newest = tarasPushes(".env");
+      expect(await treesCommand(repo.dir, ["place", "a", "2"], deps())).toBe([
+        `Tree: ${treePath()} · ${branch} · existing`,
+        `Not up to date: 1 commit on origin/${branch} is missing here, because files here are in the way (.env). The folder was left alone.`,
+      ].join("\n"));
+      expect(inTree("rev-parse", "HEAD")).toBe(before);
+      expect(readFileSync(join(treePath(), ".env"), "utf8")).toBe("SECRET=1");
+      rmSync(join(treePath(), ".env"));
+      await treesCommand(repo.dir, ["place", "a", "2"], deps());
+      expect(inTree("rev-parse", "HEAD")).toBe(newest);
+    });
+
+    test("stays when it has unsaved edits, or commits of its own that nobody published", async () => {
+      tarasPushes("three.md");
+      const before = inTree("rev-parse", "HEAD");
+      writeFileSync(join(treePath(), "half-done.md"), "not committed");
+      const place = () => treesCommand(repo.dir, ["place", "a", "2"], deps());
+      expect(await place()).toContain(`Not up to date: 1 commit on origin/${branch} is missing here, because it has unsaved edits.`);
+      expect(inTree("rev-parse", "HEAD")).toBe(before);
+      rmSync(join(treePath(), "half-done.md"));
+      inTree("commit", "-q", "--allow-empty", "-m", "never pushed");
+      const own = inTree("rev-parse", "HEAD");
+      expect(await place()).toContain(`because it also has 1 commit of its own. Merge origin/${branch} here before you change anything.`);
+      expect(inTree("rev-parse", "HEAD")).toBe(own);
+    });
+
+    test("stays when a session starts working there during the fetch", async () => {
+      tarasPushes("four.md");
+      const before = inTree("rev-parse", "HEAD");
+      const slow: PlaceDeps["asyncRunner"] = { async run(argv, options) {
+        const result = await isolatedAsyncRunner.run(argv, options);
+        if (argv[1] === "fetch") sessionInTree("busy");
+        return result;
+      } };
+      expect(await treesCommand(repo.dir, ["place", "a", "2"], { ...deps(), asyncRunner: slow })).toContain("is busy, a execute 1 is mid-task there");
+      expect(inTree("rev-parse", "HEAD")).toBe(before);
+    });
+
+    test("says when origin can't be asked, and nothing when the branch was never published", async () => {
+      expect(await treesCommand(repo.dir, ["place", "a", "3"], deps())).not.toContain("Not up to date");
+      repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
+      try {
+        expect(await treesCommand(repo.dir, ["place", "a", "2"], deps())).toContain(`Not checked for newer commits: origin/${branch} could not be read (`);
+      } finally { repo.git("remote", "set-url", "origin", repo.origin); }
+    });
   });
 });

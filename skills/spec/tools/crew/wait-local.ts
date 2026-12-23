@@ -1,3 +1,4 @@
+import { crewId } from "../runtime/identity";
 import { existsSync } from "node:fs";
 import { readClaimDocuments } from "../claims/read-documents";
 import { stateDirIn, gitAt } from "../core/git";
@@ -12,14 +13,14 @@ import type { Runner } from "../core/run";
 import { parseLaunchTitle } from "../launch/title";
 import { listOutbox, outboxDir } from "../record/outbox";
 import { isPlainObject } from "../record/document";
-import { endedJob, type Agent } from "../sessions/agents";
-import { crewId } from "../runtime/crew-host";
+import type { WatchedWorker } from "./watched-workers";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { readReservations } from "./machine-participants";
 import { receiptId, workerTitle, reservationOf } from "./reservations-document";
 import type { RunFile } from "./run-state";
 import type { WorkerRun } from "./worker-authority";
-import { digest, type Facts } from "./wait-state";
+import { digest } from "../core/digest";
+import { type Facts } from "./wait-state";
 
 export function watchedSpecs(run: RunFile) {
   return new Set(run.spec ? [run.spec] : run.launched.flatMap(e => parseLaunchTitle(e.title)?.spec ?? []));
@@ -32,7 +33,7 @@ export interface Project {
   runner: Runner;
 }
 
-export function localFacts(project: Project, agents: readonly Agent[], text: string, evaluated?: readonly import("../claims/store").Claim[]): Facts {
+export function localFacts(project: Project, workers: readonly WatchedWorker[], text: string, evaluated?: readonly import("../claims/store").Claim[]): Facts {
   const { specs, identity: { repository } } = project;
   const facts: Facts = new Map();
   for (const claim of evaluated ?? currentClaims(repository)) {
@@ -59,11 +60,11 @@ export function localFacts(project: Project, agents: readonly Agent[], text: str
     facts.set(key, digest([run, generation, launchKey, row.state, id, cwd, "handle" in row && row.handle.turn]));
   }
   for (const entry of project.run.launched) {
-    const job = agents.find(a => a.id === entry.id);
+    const worker = workers.find(({ id }) => id === entry.id);
     const spec = parseLaunchTitle(entry.title)?.spec;
-    if (!job || !spec || !existsSync(job.cwd) || job.name !== entry.title) continue;
-    fileFacts(facts, job.cwd, spec, entry.id);
-    if (endedJob(job)) checkoutFacts(facts, job, project.runner);
+    if (!worker?.cwd || !spec || !existsSync(worker.cwd)) continue;
+    fileFacts(facts, worker.cwd, spec, entry.id);
+    if (worker.liveness.kind === "ended") checkoutFacts(facts, entry.id, worker.cwd, project.runner);
   }
   return facts;
 }
@@ -88,10 +89,10 @@ function fileFacts(facts: Facts, cwd: string, name: string, id: string) {
   }
 }
 
-function checkoutFacts(facts: Facts, job: Agent, runner: Runner) {
-  const git = gitAt(job.cwd, runner);
+function checkoutFacts(facts: Facts, id: string, cwd: string, runner: Runner) {
+  const git = gitAt(cwd, runner);
   const status = git.out(["--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"]);
   const head = git.out(["rev-parse", "HEAD"]);
-  if (!status.ok || !head.ok) throw Error("cannot check handoff for " + job.id);
-  facts.set(job.id + " checkout", digest([head.value, status.value]));
+  if (!status.ok || !head.ok) throw Error("cannot check handoff for " + id);
+  facts.set(id + " checkout", digest([head.value, status.value]));
 }

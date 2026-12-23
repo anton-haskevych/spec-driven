@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 import { gitAt } from "../core/git";
-import { defaultBranch, type Runner } from "../core/run";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { NO_DEFAULT_BRANCH, defaultBranch, type Runner } from "../core/run";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import { loadSettings } from "../playbook/settings";
 import { branchOf, laneOf } from "../pr/groups";
 import { loadSpecLayout } from "../pr/load-layout";
@@ -16,7 +16,6 @@ import { pushGate } from "../plan/push-gate";
 import { pushRecorder, type PushRecorder } from "../plan/record-push";
 import { recordWorld } from "../plan/record-send";
 import { systemPhaseDeps } from "./phase/context";
-import { NO_DEFAULT_BRANCH } from "./push";
 
 export const MERGE_BACK_USAGE = "merge-back <spec-name> [--push]";
 

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { codexHistory } from "../runtime/codex/controller-history";
 import { scanLoaded } from "../runtime/codex/scan";
-import { liveSession } from "../runtime/codex/native-crew";
+import { liveSession } from "../runtime/codex/caller-sessions";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { whoseRun } from "../crew/overseer";
 import { appServer, desktopCaller } from "../runtime/codex/desktop-caller";

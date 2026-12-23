@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { phaseActivity } from "../board/activity";
-import { rowKey } from "../board/phase-keys";
+import { rowKey } from "../core/row-key";
 import type { RuntimeBoardInputs } from "../board/load";
 import { prClaimId } from "../claims/pr-claim";
 import { takeRefusal } from "../claims/rules";
@@ -18,7 +18,7 @@ import { isOpen } from "../graph/neighborhood";
 import { phasesInRef } from "../graph/relations";
 import { readSpecFields } from "../graph/spec-fields";
 import { launchLayout } from "../launch/published";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import { laneOf, phasesOnBranch } from "../pr/groups";
 import { openQuestionOn } from "../questions/on-phase";
 import { readySet } from "../ready/ready-set";

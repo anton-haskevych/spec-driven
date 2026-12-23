@@ -4,15 +4,19 @@ import { prClaimGroup } from "../claims/pr-claim";
 import type { ClaimContext, HeldClaim } from "../claims/rules";
 import type { Claim } from "../claims/store";
 import type { Result } from "../core/result";
-import { DEFAULT_PR_GROUP, prTreeName } from "../plan/docs/pr-doc";
-import { baseBranchOf, isFinalPrGroup, type SpecLayout } from "../pr/groups";
+import { prTreeName } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
+import { baseBranchOf, type SpecLayout } from "../pr/groups";
+import { isFinalPrGroup } from "../plan/docs/default-pr-group";
 import { INVALID_OWNER, isOffered } from "../core/people";
 import type { SpecState } from "../core/spec-state";
 import type { Env } from "../core/env";
 import type { LiveSession } from "../sessions/live";
 import type { Workspace } from "../workspaces/list";
+import type { Pin } from "../publish/snapshot";
 import type { AddedTree } from "./acquire";
-import { describeHolder, findTree, treeHolder, treeOnBranch, type GroupPhases } from "./find";
+import type { Freshness, OpenFolder } from "./freshness";
+import { describeHolder, findTree, treeHolder, treeOnBranch, type GroupPhases, type TreeHolder } from "./find";
 import type { TreeName } from "./naming";
 import type { SetupReport } from "./setup";
 
@@ -25,12 +29,14 @@ export interface PlaceDeps extends BoardRunners {
   evidence?(commonDir: string, claims: readonly Claim[]): Promise<ClaimContext["evidence"]>;
   // The sessions of ended workers of this phase in that tree.
   endedWorkers?(commonDir: string, work: { spec: string; phase: string }, tree: string): (sessionId: string) => boolean;
+  // Why a worker sent to that tree may still need it as it was: no session or claim shows it at first.
+  startingWorker?(commonDir: string, tree: string): string | undefined;
 }
 
 export type Placement = { branch: string; path: string; rootNotice?: string } & (
-  | { kind: "found" }
+  | { kind: "found"; freshness?: Freshness }
   | { kind: "busy"; holder: string }
-  | { kind: "added"; how: AddedTree["kind"]; offline?: string; diverged?: true; setup: SetupReport; bootstrap?: string }
+  | { kind: "added"; how: AddedTree["kind"]; offline?: string; freshness?: Freshness; setup: SetupReport; bootstrap?: string }
 );
 
 // existingOnly: a babysitter needs the tree that holds the PR's code, never a fresh one. The final PR's is the
@@ -42,12 +48,18 @@ export interface PlaceOptions {
   onlyFor?: string;
 }
 
-export interface PlaceWorld {
+export interface Occupants {
+  sessions: Result<LiveSession[]>;
+  claims: HeldClaim[];
+}
+
+export interface PlaceWorld extends Occupants {
   ownSessionId?: string;
   defaultBranch: string;
   worktrees: Workspace[];
-  sessions: Result<LiveSession[]>;
-  claims: HeldClaim[];
+  // Read again: a fetch takes seconds, and somebody can start working meanwhile.
+  occupants(): Occupants;
+  startingWorker?(tree: string): string | undefined;
   activity: ReadonlyMap<string, PhaseActivity>;
   // Base first, then this checkout's own copy: a phase added on a branch isn't on base yet.
   views: SpecState[];
@@ -67,6 +79,8 @@ export interface PlacementDeps {
   loadWorld(spec: string): Promise<Result<PlaceWorld>>;
   addTree(name: TreeName, base: string, world: PlaceWorld): Promise<Result<Placement>>;
   hasUncommittedChanges(path: string): boolean;
+  fetchPublished(branch: string): Promise<Pin>;
+  bringForward(folder: OpenFolder, published: Pin, stay: () => string | undefined): Freshness;
 }
 
 export async function placeTree(request: PlaceRequest, deps: PlacementDeps): Promise<Result<Placement>> {
@@ -87,10 +101,26 @@ export async function placeTree(request: PlaceRequest, deps: PlacementDeps): Pro
   const refused = request.onlyFor === undefined ? undefined : ownerRefusal(spec, world.value.owner, request.onlyFor, found && { branch: found.branch ?? name.branch, path: found.path });
   if (refused) return { ok: false, reason: refused };
   if (!found) return existingOnly ? { ok: false, reason: `no tree for ${name.branch}` } : deps.addTree(name, baseBranchOf(layout, group.value.prGroup, world.value.defaultBranch), world.value);
-  const view = { sessions, claims, worktreePaths: worktrees.map((worktree) => worktree.path), ownSessionId: world.value.ownSessionId, ended: world.value.ended?.(phase, found.path) };
-  const holder = treeHolder(found.path, view, () => deps.hasUncommittedChanges(found.path));
   const branch = found.branch ?? name.branch;
-  return { ok: true, value: holder ? { kind: "busy", branch, path: found.path, holder: describeHolder(holder) } : { kind: "found", branch, path: found.path } };
+  const holderNow = (occupants: Occupants) => treeHolder(found.path, {
+    ...occupants, worktreePaths: worktrees.map((worktree) => worktree.path), ownSessionId: world.value.ownSessionId, ended: world.value.ended?.(phase, found.path),
+  }, () => deps.hasUncommittedChanges(found.path));
+  const busy = (holder: TreeHolder): Result<Placement> => ({ ok: true, value: { kind: "busy", branch, path: found.path, holder: describeHolder(holder) } });
+  const holder = holderNow({ sessions, claims });
+  if (holder) return busy(holder);
+  const published = await deps.fetchPublished(branch);
+  const occupants = world.value.occupants();
+  const arrived = holderNow(occupants);
+  if (arrived) return busy(arrived);
+  const stay = () => reasonToStay(found.path, request, world.value, occupants) ?? (deps.hasUncommittedChanges(found.path) ? "it has unsaved edits" : undefined);
+  const freshness = deps.bringForward({ path: found.path, branch: found.branch }, published, stay);
+  return { ok: true, value: { kind: "found", branch, path: found.path, ...(freshness.kind === "current" ? {} : { freshness }) } };
+}
+
+// Moving a folder under a worker makes other people's commits look like its own, and its saved start commit wrong.
+function reasonToStay(tree: string, { assigned }: PlaceRequest, { ownSessionId, startingWorker }: PlaceWorld, { sessions, claims }: Occupants): string | undefined {
+  if (assigned !== undefined || claims.some(({ claim }) => claim.workspace === tree && claim.sessionId === ownSessionId)) return "you already work here";
+  return sessions.ok ? startingWorker?.(tree) : "nobody can tell who works here";
 }
 
 // The crew asks for a spec its runner may not take; deliberate sessions never pass onlyFor.

@@ -1,3 +1,4 @@
+import { crewId } from "../runtime/identity";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { controllerToken, parseRunFile } from "../crew/run-state";
@@ -10,9 +11,9 @@ import { gitAt, gitCommonDir } from "../core/git";
 import type { Runner } from "../core/run";
 import { readReservations } from "../crew/machine-participants";
 import { crewCheck } from "../commands/crew/check";
-import { crewId, withSessionHost, type CrewHost } from "../runtime/crew-host";
-import { crewDepsOn } from "./crew-fake-deps";
-import { agent } from "./crew-tick-fast";
+import { withCaller, type CallerContext } from "../runtime/caller-context";
+import { claudeHostOf, crewDepsOn, stoppedCodex } from "./crew-fake-deps";
+import { snapshotOf } from "../runtime/claude/snapshot";
 
 export async function retainedClaim(cwd: string, runner: Runner, worker: string, merged: boolean) {
   const common = gitCommonDir(gitAt(cwd, runner));
@@ -22,16 +23,13 @@ export async function retainedClaim(cwd: string, runner: Runner, worker: string,
   if (row?.state !== "owned") throw Error("missing worker");
   const { reservation: r, session } = row.handle;
   const id = crewId(session);
-  const job = { ...agent(id, "done", "alpha execute 1"), sessionId: session.id, cwd: r.cwd };
-  const host: CrewHost = {
+  const host: CallerContext = {
     own: { id: "controller", source: session.source }, revision: r.revision, sessions: [],
-    agents: () => ({ ok: true, value: [job] }), lastTurn: () => "All work finished",
-    async launch() { throw Error("read only"); }, async refresh() {}, async confirm() { throw Error("read only"); },
+    crew: true, async refresh() {},
   };
-  const deps = crewDepsOn(runner, { env: { CODEX_THREAD_ID: host.own.id },
+  const deps = crewDepsOn(runner, { env: { CODEX_THREAD_ID: host.own.id }, hosts: { claude: claudeHostOf(() => snapshotOf({ jobs: new Map(), processes: [] }, new Date())), codex: stoppedCodex },
     machine: { automatic: true, host: r.machine, directory: () => cwd + "/no-machine" } });
-  deps.workers.codex = async refs => refs.map(() => ({ runtime: "codex", turn: "finished", shutdown: "verified" }));
-  const line = await withSessionHost(host, () => crewCheck(cwd, [id], deps));
+  const line = await withCaller(host, () => crewCheck(cwd, [id], deps));
   expect(line.includes("not merged back"), line).toBe(!merged);
   expect(readReservations(common.value)).toEqual(rows);
   return merged ? claimRaces(row, runner) : undefined;

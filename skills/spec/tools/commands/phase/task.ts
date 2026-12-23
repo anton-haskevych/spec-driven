@@ -1,8 +1,8 @@
 import { renderWritten } from "../../plan/phase-writer";
 import type { TaskRequest } from "../../phases/task";
-import { parseFlags } from "./args";
+import { parseFlags } from "../../phases/args";
 import type { PhaseContext } from "./context";
-import { sessionHost } from "../../runtime/crew-host";
+import { callerContext } from "../../runtime/caller-context";
 
 export const TASK_USAGE = 'phase task <spec> <phase> --add "<text>"… | --edit <task-id|#N|prefix> "<text>" | --drop <task-id|#N|prefix> [--if-text "<reviewed wording>"]';
 
@@ -18,7 +18,7 @@ export function phaseTask(context: PhaseContext, args: readonly string[]): strin
   if (original !== undefined && (!original.trim() || request.action === "add")) return `usage: ${TASK_USAGE}`;
   if (request.action !== "add") {
     if (original !== undefined) request.ifText = original;
-    else if (sessionHost()?.reviewSpec === specName && context.isJoined(specName))
+    else if (callerContext()?.reviewSpec === specName && context.isJoined(specName))
       return "phase task: include --if-text with the original board task wording from review context";
   }
   const writer = context.writerFor(specName);

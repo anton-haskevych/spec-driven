@@ -1,6 +1,6 @@
 import { parseItemAssignments } from "../../phases/move-items";
 import { renderWritten } from "../../plan/phase-writer";
-import { parseFlags } from "./args";
+import { parseFlags } from "../../phases/args";
 import type { PhaseContext } from "./context";
 
 export const SPLIT_USAGE = 'phase split <spec> <id> "<title b>" ["<title c>"…] [--items "b:1,2 c:3"]';

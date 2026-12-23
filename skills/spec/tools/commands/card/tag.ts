@@ -4,7 +4,7 @@ import { spellingOf, type TagFields } from "../../cards/tags";
 import { oneOf } from "../../core/read-fields";
 import { PRIORITIES } from "../../core/schedule";
 import type { PhaseDeps } from "../../plan/phase-writer";
-import { parseFlags } from "../phase/args";
+import { parseFlags } from "../../phases/args";
 import { sendCardIntent } from "./send";
 
 const NONE = "none";

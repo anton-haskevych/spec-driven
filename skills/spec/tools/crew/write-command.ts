@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { prClaimId } from "../claims/pr-claim";
 import { normalizePhaseHint } from "../context/request";
 import { resolveSpec } from "../core/spec-folders";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import { findTask } from "../plan/ops/tick";
 import type { PlanSource } from "../plan/read-plans";
 import { phasesOnBranch, pickGroup, specLayout, type SpecLayout } from "../pr/groups";

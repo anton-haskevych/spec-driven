@@ -2,7 +2,7 @@ import { phaseInFlightFile } from "../core/in-flight";
 import { openPark, type ParkEntry } from "../core/park";
 import type { SpecState } from "../core/spec-state";
 import type { BoardInputs } from "./inputs";
-import { rowKey } from "./phase-keys";
+import { rowKey } from "../core/row-key";
 
 export interface ParkedPhase {
   spec: string;

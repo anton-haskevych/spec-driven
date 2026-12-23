@@ -1,4 +1,4 @@
-import { digest } from "./wait-state";
+import { digest } from "../core/digest";
 import { numberField, parseFrontmatter, stringField } from "../core/frontmatter";
 import { setFrontmatterLine } from "../core/frontmatter-patch";
 import { DEFAULT_SETTINGS } from "../playbook/settings";
@@ -36,6 +36,8 @@ export interface RunFile {
   handedOff?: true;
   controllerRevision?: string;
   controllerMachine?: string;
+  // What the reservations of this run are signed with. It stays when another session or app takes the run over.
+  identity?: string;
   // Who the crew works for (`runnerName` at crew start): it picks and launches only their work and shared work.
   runner?: string;
   state?: string;
@@ -57,6 +59,11 @@ const LAUNCHED = /^- (\S+) · (.+) · (\S+)$/;
 const QUESTION = /^- \[(\w+)\] (\S+) (\S+) · /;
 const ANSWER = /^\s+- answer /;
 
+export const CODEX_RUN = "codex";
+
+// How versions before 2.100 signed a run: by app for a Codex overseer, else by the first Claude overseer.
+const derivedIdentity = (overseer: string, first = overseer) => overseer.startsWith("codex-") ? CODEX_RUN : first;
+
 export function parseRunFile(text: string): RunFile {
   const parsed = parseFrontmatter(text);
   const data = parsed.kind === "ok" ? parsed.data : {};
@@ -65,6 +72,7 @@ export function parseRunFile(text: string): RunFile {
   const runner = stringField(data, "runner");
   const state = stringField(data, "state");
   const revision = stringField(data, "controller-revision");
+  const identity = overseer && (stringField(data, "run-identity") ?? derivedIdentity(overseer, stringField(data, "generation-owner")));
   return {
     ...(spec ? { spec } : {}),
     ...(overseer ? { overseer } : {}),
@@ -72,6 +80,7 @@ export function parseRunFile(text: string): RunFile {
     ...(revision?.startsWith("handoff-") && { handedOff: true as const }),
     ...(revision && { controllerRevision: revision }),
     ...(stringField(data, "controller-machine") && { controllerMachine: stringField(data, "controller-machine") }),
+    ...(identity && { identity }),
     ...(runner ? { runner } : {}),
     ...(state ? { state } : {}),
     caps: { workers: numberField(data, "workers") ?? DEFAULT_CAPS.workers, babysitters: numberField(data, "babysitters") ?? DEFAULT_CAPS.babysitters },
@@ -119,13 +128,16 @@ function stampController(text: string, owner: string, machine: string, action: "
 }
 
 export function withOverseer(text: string, overseer: string): string {
-  const prior = parseRunFile(text).overseer;
+  const { overseer: prior, identity } = parseRunFile(text);
   if (prior && prior !== overseer && !prior.startsWith("codex-") && !/^generation-owner:/m.test(text)) {
     const pinned = setFrontmatterLine(text, "generation-owner", prior);
     if (pinned.kind === "ok") text = pinned.text;
   }
   const patched = setFrontmatterLine(text, "overseer", overseer);
-  return patched.kind === "ok" ? patched.text : text;
+  if (patched.kind !== "ok") return text;
+  if (!identity || parseRunFile(patched.text).identity === identity) return patched.text;
+  const kept = setFrontmatterLine(patched.text, "run-identity", identity);
+  return kept.kind === "ok" ? kept.text : text;
 }
 
 export function withState(text: string, state: string): string {

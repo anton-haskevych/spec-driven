@@ -5,7 +5,7 @@ import { loadRuntimeBoardInputs, type RuntimeBoardInputs } from "../../board/loa
 import { validHolder } from "../../claims/managed-owner";
 import { claimOriginKey } from "../../claims/managed-store";
 import { readHolder } from "../../claims/remote";
-import type { Holder } from "../../claims/remote-payload";
+import type { Holder } from "../../claims/holder";
 import { readOriginClaims } from "../../claims/remote-read";
 import type { Env } from "../../core/env";
 import { checkoutPaths, gitAt } from "../../core/git";

@@ -118,8 +118,16 @@ describe("addTree (real git)", () => {
     const local = headOf(lane.tree);
     lane.drop();
     pushedElsewhere();
-    expect(await acquire("main")).toEqual({ ok: true, value: { kind: "reused-branch", path: lane.tree, diverged: true } });
+    expect(await acquire("main")).toEqual({ ok: true, value: { kind: "reused-branch", path: lane.tree,
+      freshness: { kind: "behind", commits: 1, why: "it also has 1 commit of its own", merge: true } } });
     expect(headOf(lane.tree)).toBe(local);
+  });
+
+  test("a kept branch says that nobody could look at the published one", async () => {
+    const lane = await deletedLane();
+    lane.drop();
+    repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
+    expect(await acquire("main")).toMatchObject({ ok: true, value: { kind: "reused-branch", freshness: { kind: "unknown", why: expect.stringContaining("origin/feat/s-pr-b could not be read") } } });
   });
 
   test("a published branch that cannot be fetched is never replaced by a new one", async () => {

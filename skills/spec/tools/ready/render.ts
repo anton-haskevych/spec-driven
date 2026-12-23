@@ -1,5 +1,5 @@
 import type { PhaseState, SpecState } from "../core/spec-state";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
 import type { BuildOrder } from "./build-order";
 import type { ShipAloneSuggestion } from "./independent-groups";

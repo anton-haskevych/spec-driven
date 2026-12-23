@@ -1,7 +1,7 @@
 import { parseLaunchTitle } from "../launch/title";
 import { ownerOf } from "../workspaces/owner";
 import type { PhaseActivity } from "./activity";
-import { splitKey } from "./phase-keys";
+import { splitKey } from "../core/row-key";
 
 interface NamedSession {
   cwd: string;

@@ -4,7 +4,7 @@ import { decisions, observationFailed } from "../../crew/decisions";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { pauseIdentity, witnessed } from "../../crew/run-authority";
 import { parseRunFile } from "../../crew/run-state";
-import { withControl } from "./controller";
+import { withControl } from "../../crew/controller";
 import type { SchedulingResult } from "./tick-result";
 
 export async function recordNotices(store: RunFileStore, original: string, deps: CrewDeps, result: SchedulingResult) {

@@ -2,7 +2,7 @@ import { prClaimId } from "../claims/pr-claim";
 import type { HeldClaim } from "../claims/rules";
 import { changeIfUnchanged } from "../claims/atomic-file";
 import { storedGrant, writeGrant } from "./run-authority";
-import { confirmedNonSend, unchangedPreparation } from "./launch-withdrawal";
+import { markedUnsent, unchangedPreparation } from "./launch-withdrawal";
 import { recoverReceipt } from "./launch-receipt";
 import { releaseUnplacedTab, unplacedTab } from "./independent";
 import { launchScope } from "./pickup-scope";
@@ -63,8 +63,11 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
     const scopes = [undefined, r.cwd].flatMap(cwd => launchScope(r.repository, r.target, cwd)?.scope ?? []);
     const owner = launcher?.launchKey === r.launchKey && launcher;
     const retired = owner && retireLauncher(r.repository, owner, deps.runner, unchanged, scopes);
-    if (row.state === "outcome-unknown" && row.inputDigest) {
-      const receipt = await recoverReceipt(ctx, row, deps, store.value, text, ended(title));
+    const start = row.state === "outcome-unknown" && row.inputDigest && row.session
+      ? await deps.hosts[r.source.runtime].find({ title, cwd: r.cwd, thread: { id: row.session.id, digest: row.inputDigest } }, !!owner && exitedPreparation(r.repository, owner, deps.runner)) : undefined;
+    // The first message proves which launch it is. What the worker did since then, such as a commit, changes nothing.
+    if (row.state === "outcome-unknown" && start?.kind === "found" && start.worker.firstTurn) {
+      const receipt = await recoverReceipt(ctx, row, deps, store.value, text, ended(title), start.worker.firstTurn);
       if (receipt) {
         confirmed.add(title);
         text = receipt;
@@ -73,7 +76,7 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
       }
     }
     if (!owner || run.launched.some(entry => entry.title === title && !ended(title).some(old => old.id === entry.id))) continue;
-    if (ctx.ordinary && (unsentPreparation(row) || (row.state === "outcome-unknown" && await confirmedNonSend(row)))) {
+    if (ctx.ordinary && (unsentPreparation(row) || (row.state === "outcome-unknown" && start?.kind === "absent" && markedUnsent(row)))) {
       if (!exitedPreparation(r.repository, owner, deps.runner) || !unchanged() || !unchangedPreparation(ctx, r, deps)) continue;
       const free = { ...ctx, controlCurrent: () => !!ctx.controlCurrent?.() && canDispatch(r.repository, r.target, r.cwd) };
       const result = await removeWorker(free, row, { kind: "withdrawn" }, "withdraw");

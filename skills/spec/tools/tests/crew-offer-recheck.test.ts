@@ -1,4 +1,4 @@
-import { withControl } from "../commands/crew/controller";
+import { withControl } from "../crew/controller";
 import { readIfPresent } from "../claims/atomic-file";
 import { recheckOffers } from "../crew/slot-recheck";
 import { expect, spyOn, test } from "bun:test";

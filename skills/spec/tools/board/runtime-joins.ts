@@ -1,7 +1,7 @@
 import { sameSession } from "../runtime/identity";
 import type { RuntimeSession, SessionSnapshot } from "../runtime/sessions";
 import { ownerOf } from "../workspaces/owner";
-import { rowKey } from "./phase-keys";
+import { rowKey } from "../core/row-key";
 import type { RuntimeClaimView } from "./runtime-attribution";
 import type { SessionAttribution } from "./session-attribution";
 

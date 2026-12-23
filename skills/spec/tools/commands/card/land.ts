@@ -1,5 +1,5 @@
 import { gitAt } from "../../core/git";
-import { defaultBranch } from "../../core/run";
+import { NO_DEFAULT_BRANCH, defaultBranch } from "../../core/run";
 import { isoTimestamp } from "../../core/schedule";
 import type { See } from "../../cards/plans";
 import { boardBase } from "../../plan/board-base";
@@ -9,7 +9,6 @@ import { loadSettings } from "../../playbook/settings";
 import { recordPortsOf } from "../../core/git-seams";
 import { writeRecord, type RecordPlan } from "../../record/write";
 import { boardStamp } from "../../sessions/facts";
-import { NO_DEFAULT_BRANCH } from "../push";
 import { NO_ORIGIN, refusedLine, writtenReason } from "./send";
 
 // What a write needs from the default branch (its people) and the time it is made.

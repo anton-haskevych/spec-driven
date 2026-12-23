@@ -1,7 +1,6 @@
-import { workerReaders } from "../../commands/crew/worker-readers";
+import { workerHosts } from "../../commands/crew/worker-hosts";
 import { pauseIdentity } from "../../crew/run-authority";
 import { betweenWrites } from "../../workspaces/admission";
-import { jobInventory } from "../claude/job-inventory";
 import { existsSync, realpathSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
@@ -12,7 +11,7 @@ import { readReservations } from "../../crew/machine-participants";
 import { ownershipCheck } from "../../crew/ownership-check";
 import { pickupFor } from "../../crew/pickup";
 import { runFileStore, systemCrewDeps } from "../../crew/deps";
-import { controllerToken, parseRunFile } from "../../crew/run-state";
+import { parseRunFile } from "../../crew/run-state";
 import type { WorkerHandle } from "../../crew/worker-ownership";
 import { ghClient } from "../../pr/gh";
 import type { PrView } from "../../pr/checks/types";
@@ -22,18 +21,22 @@ import { fullCommit } from "../../core/commit";
 import { run } from "../../dispatch";
 import { loadWorkspaces, type Workspace } from "../../workspaces/list";
 import { ownerOf } from "../../workspaces/owner";
-import { crewId, withSessionHost } from "../crew-host";
-import { sameSession } from "../identity";
+import { withCaller } from "../caller-context";
+import { crewId, sameSession } from "../identity";
 import { dispatchLegacy } from "../legacy-writer";
 import { codexIdentity, type CodexEntryDeps } from "./entry";
 import { captureShutdown } from "./worker-shutdown";
-import { recordShutdown, runIdentity } from "../../crew/background-admission";
-import { nativeCrew } from "./native-crew";
+import { recordShutdown } from "../../crew/background-admission";
+import { crewCaller } from "./caller-sessions";
 import { localDaemon } from "./probe";
+import type { ProbeRpc } from "./probe-rpc";
 import { connectPickup } from "./pickup-native";
 import { assignmentTurns } from "./ordinary-history";
-import { assignedThread, handoffCaller, handoffOperation } from "./worker-handoff";
-import { checkBabysitterUpdate, messageWorker } from "./worker-message";
+import { assignedThread, firstInput, handoffCaller, handoffOperation } from "./worker-handoff";
+import { crewMessage } from "../../commands/crew/message";
+import { babysitterPrefix } from "../../crew/tell-worker";
+import { knownWorker } from "../../crew/known-worker";
+import { matchesMessage } from "./interactive-message";
 import { callerOnly } from "./verify-session";
 import { ownsPrClaim, recoverableClaim } from "../../crew/claim-recovery";
 import { canDispatch } from "../../crew/ordinary-capacity";
@@ -52,6 +55,15 @@ function owned(common: string): WorkerHandle[] {
   const record = readReservations(common);
   if (!record) throw Error("Crew state unreadable. Preserve assignments.");
   return record.flatMap(row => row.state === "owned" && row.handle.reservation.checkout !== undefined ? [row.handle] : []);
+}
+
+export async function checkBabysitterUpdate(rpc: ProbeRpc, { session, reservation }: WorkerHandle, turn: string, plugin: { root: string; revision: string }) {
+  const first = await firstInput(rpc, session.id, turn);
+  const text = Array.isArray(first.content) && first.content[0]?.text;
+  if (first.type !== "userMessage" || typeof text !== "string"
+    || !text.split("\n").includes(babysitterPrefix(reservation, plugin))
+    || !matchesMessage(first.content, [{ type: "text", text }, { type: "skill", name: "spec", path: join(plugin.root, "skills/spec/SKILL.md") }]))
+    throw Error("Use the package selected by the overseer for this babysitter continuation");
 }
 
 async function openCrewConnection() {
@@ -104,53 +116,40 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     if (mode === "execute" && ["gates", "settings", "playbooks"].includes(args[0] ?? ""))
       return { ok: true as const, value: await run(args, cwd) };
   }
-  const control = request.controller && args[0] === "crew" && ["tick", "wait", "roster", "message"].includes(args[1] ?? "")
-    ? runFileStore(cwd, deps.runner, spec) : undefined;
-  const initial = control?.ok && control.value.read();
-  const token = initial ? controllerToken(initial) : undefined;
+  const told = request.controller && args[0] === "crew" && args[1] === "message" ? runFileStore(cwd, deps.runner, spec) : undefined;
+  const initial = told?.ok && told.value.read();
   const connected = await connectCrew();
   if (!connected.ok) return connected;
   const rpc = connected.value;
   try {
-    const workers = () => owned(repository);
-    const turns = worker ? await assignmentTurns(rpc, worker) : [];
-    const currentTurn = turns[0];
-    const resumedPr = mode === "babysit" && turns.length > 1;
-    if (worker && currentTurn && mode === "babysit") {
-      if (resumedPr && (currentTurn.status !== "inProgress" || await assignedThread(rpc, worker) !== "active"))
+    const known = worker && knownWorker(worker);
+    const turns = known && await assignmentTurns(rpc, known);
+    const currentTurn = turns?.[0];
+    const resumedPr = mode === "babysit" && !!turns && turns.length > 1;
+    if (worker && known && currentTurn && mode === "babysit") {
+      if (resumedPr && (currentTurn.status !== "inProgress" || (await assignedThread(rpc, known)).status !== "active"))
         throw Error("Continue the original babysitter on its configured server");
       if (worker.reservation.revision !== request.revision) {
         if (!resumedPr) throw Error(invalid);
-        await checkBabysitterUpdate(rpc, worker, currentTurn.id, root, request.revision);
+        await checkBabysitterUpdate(rpc, worker, currentTurn.id, { root, revision: request.revision });
       }
     }
-    const desktopWorker = worker && handoff ? await handoffCaller(rpc, worker, turns) : undefined;
+    const desktopWorker = known && turns && handoff ? await handoffCaller(rpc, known, turns) : undefined;
     const revision = worker?.reservation.revision ?? request.revision;
-    const host = nativeCrew({ own, cwd, root, rpc, workers, revision, controller: request.controller, desktopWorker });
-    if (control?.ok && token && args[1] !== "message") {
-      host.recovery = handle => {
-        const saved = control.value.read();
-        if (!saved || controllerToken(saved) !== token || parseRunFile(saved).overseer !== crewId(own)) return false;
-        const run = withSessionHost(host, () => runIdentity(control.value, saved, handle.reservation.machine));
-        return run?.run === handle.reservation.run && run.generation === handle.reservation.generation
-          && parseRunFile(saved).launched.filter(row => row.id === crewId(handle.session)).length === 1;
-      };
-    }
-    host.inventory = (home, bound) => jobInventory(home, bound, deps.runner);
+    const caller = crewCaller({ own, cwd, rpc, revision, controller: request.controller, desktopWorker });
     if (worker && !desktopWorker && currentTurn?.status !== "inProgress") throw Error(invalid);
     const preview = args[0] === "ready" && args.includes("--order");
-    if (worker && args[0] === "context" && args[1] === "execute" && !handoff) await host.refresh("checkout");
-    else if (callerOnly(args)) await host.refresh("caller");
-    else if (worker && !preview) await host.refresh("sessions");
-    else if (args[0] === "crew" && args[1] === "roster") await host.refresh("roster");
+    if (worker && args[0] === "context" && args[1] === "execute" && !handoff) await caller.refresh("checkout");
+    else if (callerOnly(args)) await caller.refresh("caller");
+    else if (worker && !preview) await caller.refresh("sessions");
     else if (args[0] === "crew" && (args[1] === "wait" || (args[1] === "message" && !args.includes("--resume")))) {
-      host.waitScope = { spec };
-      await host.refresh("wait");
+      caller.waitScope = { spec };
+      await caller.refresh("caller");
     }
-    else await host.refresh();
+    else await caller.refresh();
     if (worker && mode === "execute" && args[0] === "claim" && args[1] === "take") {
       const paths = trees.value.map(t => t.path);
-      if (host.sessions.some(s => s.status === "busy" && s.sessionId !== crewId(own) && ownerOf(s.cwd, paths) === cwd))
+      if (caller.sessions.some(s => s.status === "busy" && s.sessionId !== crewId(own) && ownerOf(s.cwd, paths) === cwd))
         throw Error("Another active Codex session is using the assigned checkout. Preserve the assignment.");
     }
     if (!request.controller && args[0] === "pr" && args[2]) {
@@ -161,10 +160,6 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
           throw Error("PR does not match the assigned branch and commit");
       }
     }
-    if (request.controller && args[0] === "crew" && args[1] === "roster") {
-      const jobs = host.agents();
-      return jobs.ok ? { ok: true as const, value: JSON.stringify(jobs.value) } : jobs;
-    }
     if (request.controller && args[0] === "crew" && !["start", "overseer", "board"].includes(args[1] ?? "")
       && !(args[1] === "direct" && args[4] === "--before-start")) {
       const store = runFileStore(cwd, deps.runner, spec);
@@ -173,11 +168,11 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     }
     const pickup = () => {
       if (handoff && worker) {
-        const bound = pickupFor(cwd, ["context", "execute", spec!, target!], systemCrewDeps(workerReaders), worker);
+        const bound = pickupFor(cwd, ["context", "execute", spec!, target!], systemCrewDeps(workerHosts), worker);
         if (!bound || !("overlap" in bound)) throw Error("Handoff assignment changed");
         return bound;
       }
-      return worker && (pickupFor(cwd, args, systemCrewDeps(workerReaders), worker)
+      return worker && (pickupFor(cwd, args, systemCrewDeps(workerHosts), worker)
         ?? (worker.reservation.target.kind === "execute" ? { effect: worker.reservation } : undefined));
     };
     const changed = () => {
@@ -189,8 +184,8 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     };
     const closed = ownershipCheck(cwd, args, own, { runner: deps.runner });
     const dispatch = () => dispatchLegacy(cwd, args, deps.runner, async (assigned, reservation) => {
-      if (worker && (handoff || resumedPr)) {
-        if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, worker))) throw Error("Worker turn changed before dispatch");
+      if (worker && known && (handoff || resumedPr)) {
+        if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, known))) throw Error("Worker turn changed before dispatch");
         const ending = (args[0] === "session" && args[1] === "end") || (resumedPr && args[0] === "close-check");
         const current = ending ? canDispatch(repository, worker.reservation.target, cwd)
           : resumedPr ? ownsPrClaim(git, worker) : recoverableClaim(git, { state: "owned", handle: worker }, tree.head);
@@ -198,20 +193,19 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       }
       const refused = changed();
       if (refused) throw Error(refused);
-      if (request.controller && args[0] === "crew" && args[1] === "message")
-        return messageWorker(rpc, cwd, spec, args.slice(2), host, root, systemCrewDeps(workerReaders), initial ? pauseIdentity(initial) : undefined);
+      if (told) return crewMessage(told, args.slice(2), systemCrewDeps(workerHosts), { root, revision: caller.revision }, initial ? pauseIdentity(initial) : undefined);
       const result = await run(args, cwd, { assigned, worker: reservation });
       if (worker && currentTurn && args[0] === "session" && args[1] === "end") {
         const store = runFileStore(cwd, deps.runner, worker.reservation.run === "run.md" ? undefined : spec);
         const handle = worker;
-        const shutdown = await betweenWrites(() => captureShutdown({ handle: { ...handle, turn: currentTurn.id }, signal: AbortSignal.timeout(10000),
+        const shutdown = await betweenWrites(() => captureShutdown({ worker: { id: handle.session.id, cwd, turn: currentTurn.id, launchKey: handle.reservation.launchKey }, signal: AbortSignal.timeout(10000),
           read: ({ method, ...params }) => rpc.request(method, params) }).catch(() => undefined));
         // Older and interrupted handoffs still have the full terminal turn to inspect.
-        if (store.ok && shutdown) await recordShutdown(store.value, systemCrewDeps(workerReaders), worker, shutdown);
+        if (store.ok && shutdown) await recordShutdown(store.value, systemCrewDeps(workerHosts), worker, shutdown);
       }
       return result;
     }, { binding: pickup(), refusal: dir => closed(dir) ?? changed() });
-    const value = await withSessionHost(host, dispatch);
+    const value = await withCaller(caller, dispatch);
     return { ok: true as const, value };
   } finally { rpc.close(); }
 }

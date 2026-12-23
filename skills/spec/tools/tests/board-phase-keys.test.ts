@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { resolvedPhaseKeys, rowKey, splitKey } from "../board/phase-keys";
+import { resolvedPhaseKeys } from "../board/phase-keys";
+import { rowKey, splitKey } from "../core/row-key";
 import { phaseState } from "./factories";
 import { boardInputs, specFixture } from "./board-factories";
 

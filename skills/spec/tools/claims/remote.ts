@@ -6,7 +6,8 @@ import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { originClaimListing } from "./origin-claims";
 import { decodeOriginClaimListing } from "./remote-read";
 import { claimFromRecord } from "./store";
-import { CLAIM_REFS, claimRef, encodeRemotePayload, type Holder, type RemotePayload } from "./remote-payload";
+import { CLAIM_REFS, claimRef, encodeRemotePayload, type RemotePayload } from "./remote-payload";
+import type { Holder } from "./holder";
 
 export interface RemoteClaim extends RemotePayload {
   sha: string;

@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { RuntimeBoardInputs } from "../board/load";
 import { readClaimDocuments } from "../claims/read-documents";
 import { joinRemoteClaims } from "../claims/remote-joins";
-import { remoteHolderName, sameHolder, type Holder } from "../claims/remote-payload";
+import { remoteHolderName, sameHolder, type Holder } from "../claims/holder";
 import { heldClaimsFromSnapshot } from "../claims/snapshot-status";
 import { claimsDir } from "../claims/store";
 import type { Git } from "../core/git";

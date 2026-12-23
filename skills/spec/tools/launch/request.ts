@@ -1,8 +1,7 @@
 import { isAbsolute, resolve } from "node:path";
-import { isPrGroup } from "../claims/pr-claim";
 import { isPhaseId, normalizePhaseHint, SUB_COMMANDS } from "../context/request";
 import type { Result } from "../core/result";
-import { SPEC_NAME } from "./title";
+import { isPrGroup, SPEC_NAME } from "./title";
 
 export const LAUNCH_USAGE = "launch <sub-command> <spec-name> [<phase> | <group> [hold]] [--bg --brief <file>]";
 
@@ -11,6 +10,10 @@ export interface LaunchRequest {
   spec: string;
   target?: string;
   hold: boolean;
+}
+
+export function launchPrompt({ subCommand, spec, target, hold }: LaunchRequest): string {
+  return ["/spec-driven:spec", subCommand, spec, target, hold ? "hold" : undefined].filter(Boolean).join(" ");
 }
 
 const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;

@@ -1,6 +1,7 @@
 import type { SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
-import { resolvedPhaseKeys, rowKey } from "./phase-keys";
+import { resolvedPhaseKeys } from "./phase-keys";
+import { rowKey } from "../core/row-key";
 
 export interface DeployWait {
   waiter: string;

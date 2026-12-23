@@ -87,7 +87,7 @@ describe("crew launch", () => {
     expect(await crewLaunch(repo.root, ["execute", "checkout", "3"], fastCrewDeps(repo.root, { env }), placeAt(busy))).toBe("launch: /trees/x is busy, after checkout 2 (s1); not launched");
     const failing = fastCrewDeps(repo.root, { env, claude: [[["claude", "--bg"], { code: 1, stderr: "Workspace not trusted" }]] });
     const result = await crewLaunch(repo.root, ["execute", "checkout", "3"], failing, placeAt(fresh("/trees/y")));
-    expect(result.split("\n").at(-1)).toBe("launch: claude --bg failed: Workspace not trusted");
+    expect(result.split("\n").at(-1)).toBe("crew launch: claude --bg failed: Workspace not trusted");
     expect(readFileSync(join(crew(), "run.md"), "utf8")).toBe(before);
   });
 

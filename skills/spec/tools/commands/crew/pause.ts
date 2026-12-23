@@ -1,4 +1,4 @@
-import { workerReaders } from "./worker-readers";
+import { workerHosts } from "./worker-hosts";
 import { hostname } from "node:os";
 import { parseArgs } from "node:util";
 import { changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged } from "../../claims/atomic-file";
@@ -8,7 +8,7 @@ import { pauseFile, pendingPause, pauseIdentity } from "../../crew/run-authority
 import { setFrontmatterLine } from "../../core/frontmatter-patch";
 import { awaitAdmission, contention, yieldWriter } from "../../workspaces/admission";
 import { SPEC_NAME } from "../../launch/title";
-import { changed, controllerProblem, withControl } from "./controller";
+import { changed, controllerProblem, withControl } from "../../crew/controller";
 
 type Transition = "pause" | "resume" | "handoff";
 
@@ -24,7 +24,7 @@ function transition(store: RunFileStore, before: string, action: Transition, dep
   return "Controller: " + controllerToken(next) + "\nCrew: " + (run.spec ?? "board") + " " + state;
 }
 
-export async function setPaused(root: string, action: Transition, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerReaders)) {
+export async function setPaused(root: string, action: Transition, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerHosts)) {
   const usage = "usage: crew " + action + " [--spec <spec>] --controller <revision>";
   let values;
   try {

@@ -13,11 +13,16 @@ export interface BriefRequest {
   notes: readonly string[];
 }
 
+const workOf = (target: BriefRequest["target"]) => "phase" in target ? `phase ${target.phase}` : `PR group ${target.group}`;
+
+// A Codex worker is recognized by this line of its first message.
+export const assignmentLine = ({ spec, target, tree }: Pick<BriefRequest, "spec" | "target" | "tree">) => `Spec ${spec} · ${workOf(target)} · tree ${tree}`;
+
 export function renderBrief({ overseer, spec, target, tree, ship, specBranch, mergeBack, notes }: BriefRequest): string {
-  const what = "phase" in target ? `phase ${target.phase}` : `PR group ${target.group}`;
+  const what = workOf(target);
   return [
     `You are a crew worker started by the overseer session ${overseer}.`,
-    `Spec ${spec} · ${what} · tree ${tree}`,
+    assignmentLine({ spec, target, tree }),
     ...(specBranch ? [specBranchLine(spec, specBranch)] : []),
     ...(mergeBack ? [mergeBackLine(spec, what, specBranch)] : []),
     `Ship mode for this spec: ${shipText(ship, specBranch !== undefined)}. The overseer handles the PR.`,

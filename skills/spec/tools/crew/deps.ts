@@ -2,7 +2,6 @@ import type { BoardInputs } from "../board/inputs";
 import { SPEC_RUN_FILE } from "./run-state";
 import { hostname } from "node:os";
 import { machineDirectory } from "./machine-index";
-import { crewHost, sessionHost } from "../runtime/crew-host";
 import { existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Env } from "../core/env";
@@ -11,9 +10,7 @@ import { gitAt, stateDir } from "../core/git";
 import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
 import type { PlaceFn } from "../launch/place-for-launch";
-import { loadAgents, type Agent } from "../sessions/agents";
-import { ordinaryRoster } from "../sessions/capacity-roster";
-import type { WorkerReaders } from "../runtime/worker-readings";
+import type { WorkerHosts } from "../runtime/worker-host";
 import { defaultClaudeHome, loadLiveSessions, type LiveSession } from "../sessions/live";
 import { psProcStarts } from "../sessions/proc-starts";
 import type { BackgroundObservation } from "./background-capacity";
@@ -21,12 +18,10 @@ import type { Enrollment, MachineIndex } from "./machine-index";
 
 export interface CrewDeps {
   pass?: { grant: import("./run-authority").Grant; authorized(text: string): boolean; currentPackage(): boolean };
-  scheduledRuntime?: import("../runtime/crew-host").CrewRuntime;
   afterSelection?(root: string, spec: string | undefined, token: string, expected: string): Promise<string>;
   machine?: {
     host: string;
     automatic?: boolean;
-    inventory?(home?: string): Result<Agent[]>;
     enrollment?: Enrollment;
     directory(repository: string): string;
     observe?(index: MachineIndex, sample: string): Promise<Result<BackgroundObservation>>;
@@ -39,29 +34,21 @@ export interface CrewDeps {
   env: Env;
   now: () => Date;
   liveSessions: () => Result<LiveSession[]>;
-  // Evidence about every worker, for livenessOf. An entry point supplies both hosts' readers.
-  workers: WorkerReaders;
-  // `claude agents --json --all`: every background session on this machine, in any repo.
-  agents: () => Result<Agent[]>;
+  // An entry point supplies both. Which one a worker belongs to comes from its record, never from who asks.
+  hosts: WorkerHosts;
 }
 
-export function systemCrewDeps(workers: WorkerReaders): CrewDeps {
+export function systemCrewDeps(hosts: WorkerHosts): CrewDeps {
   const claudeHome = defaultClaudeHome();
   return {
-    workers,
-    machine: { host: hostname(), directory: machineDirectory, automatic: true,
-      inventory(bound) {
-        const host = sessionHost();
-        if (!host) return loadAgents(systemRunner, ordinaryRoster);
-        return host.inventory?.(claudeHome, bound) ?? { ok: false, reason: "Worker inventory unavailable." };
-      } },
+    hosts,
+    machine: { host: hostname(), directory: machineDirectory, automatic: true },
     runner: systemRunner,
     asyncRunner: systemAsyncRunner,
     claudeHome,
     env: process.env,
     now: () => new Date(),
     liveSessions: () => loadLiveSessions(claudeHome, psProcStarts(systemRunner)),
-    agents: () => sessionHost() ? crewHost()?.agents() ?? { ok: true, value: [] } : loadAgents(systemRunner, ordinaryRoster),
   };
 }
 

@@ -1,9 +1,9 @@
+import { codexThread } from "../../runtime/identity";
 import { betweenWrites } from "../../workspaces/admission";
 import { ghClient, prLookup } from "../../pr/gh";
 import type { BoardInputs } from "../../board/inputs";
-import { crewRuntime } from "./runtime";
 import { crewCandidates } from "../../board/lanes";
-import { splitKey } from "../../board/phase-keys";
+import { splitKey } from "../../core/row-key";
 import { loadObservedBoardInputs, loadBoardInputs } from "../../board/load";
 import type { Result } from "../../core/result";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
@@ -14,6 +14,7 @@ import type { PlanSource } from "../../plan/read-plans";
 import { specLayout } from "../../pr/groups";
 import { questionRows } from "../../questions/list";
 import { recordViewOf } from "../../record/read";
+import type { KnownWorker } from "../../runtime/worker-host";
 import type { LiveSession } from "../../sessions/live";
 import { ownSessionId } from "../../sessions/own";
 import { placeTree } from "../../trees/place";
@@ -21,6 +22,8 @@ import { placeDepsFor } from "../../trees/place-system";
 import { systemPlaceDeps } from "../trees";
 import { launchCrewSession } from "./launch-session";
 import type { TickPorts } from "./tick";
+
+const hostOf = (deps: CrewDeps, { id }: KnownWorker) => deps.hosts[codexThread(id) === undefined ? "claude" : "codex"];
 
 export function systemTickPorts(projectDir: string, store: RunFileStore, deps: CrewDeps): TickPorts {
   return {
@@ -34,9 +37,8 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
     },
     lookup: branch => prLookup(ghClient(projectDir, deps.runner), branch),
     overseen: () => openSpecRuns(projectDir, deps.runner),
-    agents: () => deps.agents(),
-    lastWords: (id, session) => crewRuntime(deps).report(id, session),
-    stop: crewRuntime(deps).stop,
+    lastWords: worker => hostOf(deps, worker).lastWords(worker),
+    stop: worker => hostOf(deps, worker).stop(worker),
     launch: (request) => launchCrewSession(request, store, deps, deps.place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())))),
   };
 }

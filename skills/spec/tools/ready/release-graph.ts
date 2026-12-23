@@ -1,7 +1,7 @@
 import { needsCycle, prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
 import { needsOf, sameFileBlockers } from "./ready-set";
 import { resolvePhaseRef, satisfies } from "./refs";

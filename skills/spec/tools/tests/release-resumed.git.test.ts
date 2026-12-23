@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { crewRuntime } from "../commands/crew/runtime";
 import { phaseDocPath, questionDocPath } from "../plan/kinds";
 import { storedGrant, issueGrant } from "../crew/run-authority";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
@@ -66,7 +65,7 @@ describe("after a requested PR merged (real git)", () => {
     const binding = { repository: join(here.root, ".git"), checkout: here.root, machine: "mac", epoch: "one", revision: "sha256:" + "a".repeat(64), runtime: "claude" as const, generation: "a".repeat(64) };
     writeFileSync(file, issueGrant(readFileSync(file, "utf8"), binding));
     const grant = storedGrant(readFileSync(file, "utf8"))!;
-    const pass = at(repo, undefined, { scheduledRuntime: crewRuntime(here.deps), pass: { grant, authorized: () => true, currentPackage: () => true } });
+    const pass = at(repo, undefined, { pass: { grant, authorized: () => true, currentPackage: () => true } });
     expect(await pass.tick()).toContain("its next step is yours");
     github.squash(42);
     expect(await pass.tick()).toContain("its next step is yours: run the normal crew tick");

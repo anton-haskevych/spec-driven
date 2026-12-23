@@ -1,8 +1,7 @@
 import { gitAt } from "../core/git";
 import { landOnMain, type MainEditPlan } from "../core/land-on-main";
-import { defaultBranch, systemRunner, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
 import { findSpecs } from "../core/spec-folders";
-import { NO_DEFAULT_BRANCH } from "../commands/push";
 import { planDeployed, type DeployedRequest } from "./deployed";
 
 export interface DeployedOnMainRequest extends DeployedRequest {

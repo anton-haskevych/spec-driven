@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { isPrGroup } from "../claims/pr-claim";
+import { isPrGroup } from "./title";
 import { fullCommit } from "../core/commit";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";

@@ -1,11 +1,10 @@
 import { join } from "node:path";
-import { NO_DEFAULT_BRANCH } from "../commands/push";
 import { readTextIfExists } from "./files";
 import { parseFrontmatter } from "./frontmatter";
 import { removeFrontmatterLine, setFrontmatterLine } from "./frontmatter-patch";
 import { gitAt } from "./git";
 import { landOnMain, type MainEditPlan, type MainLanding } from "./land-on-main";
-import { defaultBranch, type Runner } from "./run";
+import { NO_DEFAULT_BRANCH, defaultBranch, type Runner } from "./run";
 import { findSpecs } from "./spec-folders";
 
 // One key in a spec's CLAUDE.md, set (value) or removed (no value).

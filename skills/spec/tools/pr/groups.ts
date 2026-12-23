@@ -1,6 +1,7 @@
 import type { Result } from "../core/result";
 import type { PhaseState, SpecState } from "../core/spec-state";
-import { DEFAULT_PR_GROUP, deliveryBranch, prBranch } from "../plan/docs/pr-doc";
+import { deliveryBranch, prBranch } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP, isFinalPrGroup } from "../plan/docs/default-pr-group";
 import { shipsAloneIn } from "../plan/docs/spec-branch-rules";
 import type { SpecBranch } from "../plan/docs/spec-doc";
 
@@ -83,10 +84,6 @@ export function specLayout(state: SpecState, specBranch?: SpecBranch): SpecLayou
 export function branchOf(layout: SpecLayout, group: string): string {
   if (layout.finalPr && group.toLowerCase() === DEFAULT_PR_GROUP) return layout.finalPr.head;
   return layout.groups.get(group)?.branch ?? prBranch(layout.spec, group);
-}
-
-export function isFinalPrGroup(layout: SpecLayout | undefined, group: string | undefined): boolean {
-  return layout?.finalPr !== undefined && group?.toLowerCase() === DEFAULT_PR_GROUP;
 }
 
 export function groupBranch(layout: SpecLayout, group: PrGroup): string {

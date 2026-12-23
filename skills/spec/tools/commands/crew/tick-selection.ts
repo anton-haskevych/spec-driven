@@ -1,5 +1,5 @@
 import { prerequisiteRefs } from "../../core/phase-edges";
-import { rowKey } from "../../board/phase-keys";
+import { rowKey } from "../../core/row-key";
 import { approvalOf } from "../../questions/gate";
 import { unsavedEdits } from "../../trees/uncommitted";
 import { TRIES } from "../../crew/attempts";

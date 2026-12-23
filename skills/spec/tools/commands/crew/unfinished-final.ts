@@ -2,7 +2,7 @@ import type { CrewDeps } from "../../crew/deps";
 import { checkRelease } from "../../crew/read-release-contents";
 import { reviewMarker } from "../../crew/review-launches";
 import { unfinishedReleaseLines } from "../../crew/release-lines";
-import { DEFAULT_PR_GROUP } from "../../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { readLocalPlans } from "../../plan/read-plans";
 import { loadSpecLayout } from "../../pr/load-layout";
 import type { CrewLaunchRequest } from "./launch-session";
