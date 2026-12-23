@@ -83,7 +83,21 @@
     {
       "id": "8.9",
       "text": "Every unsent change is followed by a round, also when nothing else runs and the terminal closes",
-      "done": false
+      "done": true,
+      "evidence": "efe41316724db09fdd2bfbe572d09a0fb979653c on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-23T20:59:21.749Z",
+      "doneBy": "c4311430-7b8b-4bac-89d1-47ac27a09311",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "c4311430-7b8b-4bac-89d1-47ac27a09311"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "8.10",
