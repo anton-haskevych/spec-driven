@@ -19,6 +19,7 @@ One row per lesson that applies to later work. Use the scope tags defined in the
 ## Decisions
 - `decision-fit-the-hub.md` — [phase 2+, load-bearing] — Facts on the board, plain rules, no new local state
 - `decision-release-on-the-spec-document.md` — [phase 2+, load-bearing] — The request is the hold and outlives the merge
+- `decision-the-next-branch-knows-what-shipped.md` — [phase 3a+, load-bearing] — After a squash it starts at a join commit; no lane is reset
 - `decision-release-evidence.md` — [phase 1+] — Credit exact merged work
 - `decision-merge-proof-on-the-phase.md` — [phase 1, 2, 3] — Proof outlives the PR document
 - `decision-reading-the-plan.md` — [phase 1, 4] — Changed phases wait for a printed code
