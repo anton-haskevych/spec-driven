@@ -105,6 +105,8 @@ The final columns are settled in the phase that first uses each table. These rul
 
 The hub only knows what someone wrote. A crash writes nothing. So `crew wait` and the coordinator wait at most 2 s at a time and check in between: that lists the watched workers through the adapter, judges them with `livenessOf` and writes what changed as events.
 
+**What a crew's wait compares** is its last look (`crew/last-look.ts`, saved by the tick as `run_notes.seen`): what each worker needed, what this computer knew, and what the remote had. What the crew started itself is no news. **The coordinator's turn is a lease** (`crew/coordinator-turn.ts`). While it is held, a wait ends only for what is left for the overseer. When it runs out, the wait looks itself. So every command works without a coordinator.
+
 ## 2. The worker adapter
 
 `runtime/worker-host.ts` replaces `CrewHost`, `CrewRuntime`, `WorkerReaders` and the ambient "no host bound means Claude" (`runtime/crew-host.ts:34-79`, about 40 branches).

@@ -26,6 +26,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `docs/specs/_ledger/gotcha-tests-run-from-the-repo-root.md` — [general] — Run `bun test` from the repo root, with exact files
 - `gotcha-an-open-session-is-no-end-and-no-start.md` — [phase 5, 8, 9, 11] — hand-off keeps the row, a fresh wake-up can look ended
 - `gotcha-a-failed-start-is-an-event-too.md` — [phase 5, 8] — a pass woken by its own failed start would never stop
+- `gotcha-a-look-is-saved-as-it-was-before-the-board.md` — [phase 5, 7, 9] — or a change during the tick is lost
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
@@ -43,5 +44,6 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-order-with-overseer-continuity.md` — [phase 5] — that spec waits for this whole one
 - `decision-restart-instead-of-bridging.md` — [general, load-bearing] — old versions are stopped, never bridged
 - `decision-old-crews-stop-starting-before-they-move.md` — [phase 5, 8] — the manifest moves first, so waiting ends
+- `decision-the-coordinator-needs-only-a-lease.md` — [phase 5, 8, 9] — no socket, supervisor or grant any more
 
 ## Workarounds
