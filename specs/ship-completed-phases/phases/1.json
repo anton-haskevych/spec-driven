@@ -11,7 +11,21 @@
     {
       "id": "1.1",
       "text": "Keep branch and sandbox checks with implementation. Teach creation, refinement, review corrections and doctor to preserve genuine after-release checks. Cover local Playwright and deployed-only examples without adding a reviewer.",
-      "done": false
+      "done": true,
+      "evidence": "e4cb8092b225925cc8a7e702d2f19ffd200dd6a7 on origin/feat/ship-completed-phases-pr-a",
+      "doneAt": "2026-12-23T02:36:27.593Z",
+      "doneBy": "05aff143-222b-480a-9007-b6795d06f264",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "05aff143-222b-480a-9007-b6795d06f264"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-a"
     },
     {
       "id": "1.2",
