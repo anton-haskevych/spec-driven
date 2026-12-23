@@ -16,7 +16,21 @@
     {
       "id": "3.4",
       "text": "Extend continuation to verify merge and squash evidence, preserve work beyond the shipped head and recover missing or surviving old trees. A lane left out of the release, or an independent group at work, never stops it. Reconcile repeated and lost replies using the same branch transaction.",
-      "done": false
+      "done": true,
+      "evidence": "df530088da057e21bd7cc4a91aac3d89eb7e8464 on origin/feat/ship-completed-phases-pr-b",
+      "doneAt": "2026-12-23T04:31:57.319Z",
+      "doneBy": "89f8c1cb-19eb-4cbd-9ed5-f63a23216fb7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "89f8c1cb-19eb-4cbd-9ed5-f63a23216fb7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-b"
     },
     {
       "id": "3.5",
