@@ -1,14 +1,18 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+// Loads the command table first, which the crew commands run other commands through.
+import "../dispatch";
 import { checkWorker } from "../commands/crew/check-worker";
 import { answerForCrew, askForCrew } from "../commands/crew/crew-questions";
 import { directWork } from "../commands/crew/direct-crew";
 import { previewCrew } from "../commands/crew/preview-crew";
+import { crewsCommand } from "../commands/crew/crew-commands";
 import { continueShipping, releaseFinished } from "../commands/crew/ship-crew";
 import { showCrew } from "../commands/crew/show-crew";
 import { startOrTakeOver } from "../commands/crew/start-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
+import { takeTurn } from "../crew/coordinator-turn";
 import { joinedPhaseMarks, joinedSpecState } from "../plan/state-source";
 import { boardInputs, NOW, specFixture } from "./board-factories";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
@@ -51,6 +55,21 @@ test("an overseer sees its crew, and whoever may take it over also sees what it 
   sessions.push(liveSession({ sessionId: OWN, cwd: f.root, status: "idle" }));
   expect(await f.show(f.as(OTHER))).toEndWith(`Overseer: idle overseer ${OWN}. Next: crew start --spec alpha --replace ${OWN}, only when the user asks for it`);
   expect(await f.show(f.deps, ["--spec", "beta"])).toBe("Overseer: none. The crew on beta was never started. Next: crew start --spec beta");
+});
+
+test("routine scheduling is told to the overseer of a running crew only, and the answer stays the last line", async () => {
+  const f = await started();
+  // The turn is taken, so no process is started for it.
+  takeTurn(f.crews.hub, "9.9.9", f.deps.now().getTime());
+  const busy = (session: string) => { f.deps.env = { CLAUDE_CODE_SESSION_ID: session }; f.deps.liveSessions = () => ({ ok: true, value: [OWN, session].map((sessionId) => liveSession({ sessionId, cwd: f.root, status: "busy" })) }); };
+  const crew = (name: string) => crewsCommand(f.root, [name, ...ALPHA], f.crews, async () => "", f.deps);
+  busy(OWN);
+  await crew("pause");
+  expect(await crew("start")).toEndWith("paused. Next: crew resume");
+  expect(await crew("start")).not.toContain("Routine scheduling");
+  expect(await crew("resume")).toMatch(/^Routine scheduling is on.*\nCrew: alpha is running$/);
+  busy(OTHER);
+  expect(await crew("tick")).toBe("crew tick: another session took this crew over");
 });
 
 test("after everything was closed at once one look shows who ended where, and each can be woken where it stopped", async () => {

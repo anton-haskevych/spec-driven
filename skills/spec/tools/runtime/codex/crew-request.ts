@@ -42,7 +42,7 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
     if (action === "release" && args.length === 3) args.push(key);
     else if (phase !== key) throw Error(invalid);
   }
-  if (command === "record" && action !== "status" && action !== "sync") throw Error(invalid);
+  if (command === "record" && action !== "status" && action !== "sync" && !(controller && action === "drop")) throw Error(invalid);
   if (command === "question" && action !== "list" && (!controller || (spec && name !== spec))) throw Error(invalid);
   if (command === "phase" && !controller && !["tick", "note", "park", "unpark"].includes(action ?? "")) throw Error(invalid);
   if (command === "phase" && spec && (name !== spec || (!controller && phase !== target))) throw Error(invalid);

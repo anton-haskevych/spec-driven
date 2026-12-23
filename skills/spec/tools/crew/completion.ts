@@ -36,11 +36,13 @@ export function deliveryGroups(layout: SpecLayout) {
   return groups;
 }
 
+// A held PR is out of the crew's hands until its reviewer decided. Then somebody has to merge it or change it.
 export function delivered(doc: PrDoc | undefined, rows: readonly PrRow[], ship?: string) {
   if (!doc) return false;
   if (doc.state === "merged") return true;
   const row = rows.find(p => p.branch === doc.branch && p.number === doc.number);
-  return ship !== "auto" && row?.state === "OPEN" && !row.draft && row.headRefOid === doc.headRefOid
+  const isDecided = row?.review === "approved" || row?.review === "changes-requested";
+  return ship !== "auto" && !isDecided && row?.state === "OPEN" && !row.draft && row.headRefOid === doc.headRefOid
     && !!row.headRefOid && !!row.labels?.includes(HOLD_LABEL) && row.checks?.verdict.kind === "green";
 }
 

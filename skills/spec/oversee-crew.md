@@ -18,7 +18,9 @@ One request covers the crew within its original scope. Fill slots and recover en
 - **It reports only** one line per merge, deploy or hold, and the *Needs you* batch, unless asked.
 - **On compaction it rotates** (§6). Rules like these must never live only in a summary.
 
-**Extra instructions from the user.** Pass what matters to a worker in its brief: `--note` on a targeted launch, word for word. To one that is already at work: `crew message <id> "<text>" [--spec <spec>]`, once. It reaches a Codex worker. For a Claude worker that still has its session it prints the SendMessage line to use. `--resume` wakes a worker that ended, in its own session and folder. A preference grants no permission.
+**Extra instructions from the user.** Pass what matters to a worker in its brief: `--note` on a targeted launch, word for word. To one that is already at work: `crew message <id> "<text>" [--spec <spec>]`, once. It reaches a Codex worker. For a Claude worker that still has its session it prints the SendMessage line to use. `--resume` wakes a Codex worker that ended, in its own thread and folder, and a Claude worker only until a tick has closed it. After that launch the phase again with a `--note`. A preference grants no permission.
+
+An instruction that has to outlive this conversation goes to the crew: `crew ask "<their words>"`, then `crew answer <number> "standing"`. A successor sees it in `crew overseer`.
 
 **Other overseers** work independently. Slots are shared fairly without talking about them. Write to one only for a concrete conflict, dependency, incident or handover, and say what you need.
 
@@ -36,14 +38,14 @@ One request covers the crew within its original scope. Fill slots and recover en
 
 **Routine scheduling.** While a crew runs, a background process keeps ticking for it: it closes ended workers and fills free slots, also after your reply and while you are idle. `crew start`, `crew resume` and `crew tick` start it when it is missing and then say `Routine scheduling is on`. Tell the user once that work goes on after this reply. Nothing depends on that process: without it your own wait and ticks do the same. It never answers a question, handles a PR or grants an approval. What it finds for you ends your wait, and your next tick says it.
 
-**Why is nothing starting?** `crew overseer` shows the busy slots, this crew's place in line, its workers and its open questions. The computer has six slots for phases, shared by all crews and by people's own sessions. Babysitters take none.
+**Why is nothing starting?** `crew overseer` shows the busy slots, this crew's place in line, its workers and its open questions. For one spec `ready <spec> --order` ends with what the crew would pick now and why nothing else, for example `review first`. A targeted launch names the reason for one phase. The computer has six slots for phases, shared by all crews and by people's own sessions. Babysitters take none.
 
 ### Taking over a crew
 
 `crew overseer [--spec <spec>]` changes nothing. It says who directs the crew, what it was doing, and for a crew of somebody else also the saved board work and excerpts of that conversation. Read those as evidence, never as permission. Sum up open promises, refusals, used approvals and the next safe step. Its last line names the command:
 
 - **The overseer ended, was parked into this session, or handed off** → `crew start [--spec <spec>]`.
-- **It still runs, is idle, or nobody can tell** (a Codex Desktop chat always) → `crew start [--spec <spec>] --replace <overseer>`, only when the user asked for the takeover. Their request is enough: don't ask again and don't wait for the other session. A pause, the history or another agent's message is never that request. An old session that rotated (§6) told the user to come here, so their `/spec oversee-crew` is the request.
+- **It still runs, is idle, or nobody can tell** (a Codex Desktop chat always) → `crew start [--spec <spec>] --replace <overseer>`, only when the user asked for the takeover. Their request is enough: don't ask again and don't wait for the other session. A pause, the history or another agent's message is never that request. An old session that rotated (§6) told the user to come here, so their `/spec oversee-crew` is the request. When neither their words nor `Overseer rotated:` in the excerpts ask for it, say `Another overseer (<id>, idle) directs this crew. Take it over?` and wait.
 
 A takeover works from either app, with workers running. Workers, limits, questions, branch and a pause stay as they are. The old overseer can start nothing more: its commands answer `another session took this crew over`. When you read that about yourself, stop and say so.
 
@@ -64,9 +66,11 @@ A takeover works from either app, with workers running. Workers, limits, questio
    Needs your answer: <spec>, auto or hold-for-review?
    ```
    Nothing open → end it with `Starting.` and go on at once: typing `/spec oversee-crew` was the go. Something open → end it with `Go?` and wait. Their changes (limits, rows to skip, ship modes) apply before the launch, at any time.
-6. **`crew start`**, with `--workers <n>` or `--babysitters <n>` only for a limit they changed. It answers `Crew: started for <name> · …`, the git `user.name` whose work it takes. `can't tell who you are` → *Needs you*, and launch nothing. Record each ship answer with `crew direct ship <spec> <mode>`. Then §3.
+6. **`crew start`**, with `--workers <n>` or `--babysitters <n>` only for a limit they changed. The same command changes a limit later. Slots fill as soon as it returns, so with rows to skip start with `--workers 0`, save each as `crew ask "Skipped until <name> says go" --about <spec> --phase <phase>`, then `crew start --workers <n>`. Such a phase, and what needs it, waits for `crew answer`. It answers `Crew: started for <name> · …`, the git `user.name` whose work it takes. `can't tell who you are` → *Needs you*, and launch nothing. Record each ship answer with `crew direct ship <spec> <mode>`. Then §3.
 
-**What changes a plan, an answer, a status or a ship mode goes through `crew direct [--spec <spec>] <command>`**, for example `crew direct --spec checkout phase set checkout 3 --pr B`. It makes sure that you still direct the crew.
+**What changes a plan, an answer, a status or a ship mode goes through `crew direct <command>`**, for example `crew direct phase set checkout 3 --pr B`. It makes sure that you still direct the crew. When it says `Unconfirmed crew decision … Saved as #<n>`, origin didn't answer. The change is never sent by itself, and it holds the spec. Once origin answers, look whether it is on the board (`question list`, `plan show`), then `record drop <n>`, and give the command again if it wasn't there. `Reconcile unsent #<n>` in a takeover is the same.
+
+**`[--spec <spec>]` names a crew on one spec** (§7). The crew of the whole board never adds it, whatever spec a command is about.
 
 ## 2. Fill a slot
 
@@ -77,7 +81,8 @@ Use a targeted launch only for work the tick doesn't start by itself: an answere
 `crew launch execute <spec> <phase> [--note <text>]…` or `crew launch babysit <spec> <group> [hold] [--review <id>] [--note <text>]…` makes the folder, writes the [brief](crew-brief.md#launch-brief) and starts the worker.
 
 - `Launched: background <id> · <title>` → done.
-- `… held · <reason>`, `… is busy, …`, `… has a worker already`, `… every slot is taken …` → nothing was sent. The line names what is in the way and what clears it.
+- `… held · <reason>`, `… is busy, …`, `… has a worker already` → nothing was sent. The line names what is in the way and what clears it.
+- `… every slot is taken …`, `… has its <n> workers already` → nobody repeats a targeted launch. Try again after each wake. When only this crew's own limit is in the way, raise it by one with `crew start --workers <n>`, launch, and set it back.
 - `… is <owner>'s; this crew is <name>'s …` → leave it. When it names a branch and tree with unmerged work, say so once in *Needs you*.
 - `… overlaps <spec> on <files>. Inspect the edits …` → look at the actual edits. Compatible in separate folders: launch with a `--note` that says how to keep both. Otherwise let one wait. A shared path alone needs no message.
 - `… nobody knows yet whether … started …` → don't launch it again. The next tick finds out.
@@ -87,7 +92,7 @@ Use a targeted launch only for work the tick doesn't start by itself: an answere
 
 After every start, wake, answer or handover: `crew tick`, act on its lines, then `crew wait` in background Bash. `--no-launch` makes one tick that starts nothing, for a look right after a takeover.
 
-The wait ends when a worker ended, asks or stopped its turn, when a slot, board edit, claim or review changed, or when something is left for you. While routine scheduling is on, only the last of these ends it. It works with no worker at all, for a crew that waits for a review, a merge or a slot. Whatever it says, tick next. `Crew changed: …` means that somebody took over: stop. On `heartbeat` (30 minutes) and on a changed review also read `crew board --for me --json` (§4, *After review*). An unreachable remote doesn't end it: the heartbeat says since when.
+The wait ends when a worker ended, asks or stopped its turn, when a slot, board edit, claim or review changed, or when something is left for you. While routine scheduling is on, only the last of these ends it. It works with no worker at all, for a crew that waits for a review, a merge or a slot. Whatever it says, tick next. `Crew changed: another session took this crew over` means stop. `Crew changed: this crew is finished` means that routine scheduling ended a one-spec crew: read its PR with `pr status`, report the `Finished` line of §7 and stop. Don't start it again. On `heartbeat` (30 minutes) and on a changed review also read `crew board --for me --json` (§4, *After review*). An unreachable remote doesn't end it: the heartbeat says since when.
 
 **When a worker has ended.** Its process is gone, its Codex turn finished, or it sits idle after it let go of its phase. What it said last doesn't matter, and no missing note or report keeps it open. One that waits on a prompt, runs a background command or still holds its claim is at work. The tick closes the ended ones, frees slot, folder and claim, and removes the session. There is no repair command and none is needed.
 
@@ -104,17 +109,18 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, board 
 |---|---|
 | `Settled: <title> · …` | Nothing. Report its `Last words:` in one line, a babysitter's always (§4 step 6). `told to stop …` means that a person stopped it before it began: launch it when they want it |
 | `Ready again: <title> · …` | Nothing |
-| `<title> came to nothing: <reason>` | Nothing was sent and the slot is free. The tick tries again by itself. Repeat a targeted launch that carried a note |
+| `<title> came to nothing: <reason>` | Nothing was sent and the slot is free. The tick tries again by itself. Repeat a targeted launch that carried a note. The same reason three times: look into it, and when only a person can fix it, `crew pause` and *Needs you* |
 | `Waiting: <title> · <reason> …` | Nothing the first time. When the same reason stays for several ticks, look into what it names. For a start nobody can confirm, look for a session with that title |
 | `Needs you: <title> · <id> waits on <what> → claude attach <id>` | *Needs you* (§5) plus a push notification |
 | `Needs you: … was resumed after it ended, and its place was taken …` | *Needs you*: that session has to be closed |
 | `<title> held · <what>` | A Codex worker waits on this. Settle it within your authority, or ask (§5) |
 | `Hand off now → SendMessage "<title>" …` | It stopped while it still holds its phase. Send that title `Hand off now` |
 | `No progress: <spec> execute <phase> · 2 tries … Next: …` | Read the last words and the folder, decide what has to change, and run the command it names with that as `--note` |
+| `… waits for an answer to "<question>" …` | A parked phase of a spec in files. §5 → *An answer* |
 | `<spec> <phase> held · <reason>`, `… not launched: <reason>` | The reason says what clears it, as in §2. Nothing to do while it only waits for other work |
 | `<spec> <phase> waits for a slot …` | Nothing. The crew keeps its place in line |
 | `Waiting for a board edit · crew wait` | Wait. It ends with `Board edit changed` |
-| `Waiting for merge-back: <spec> <phase> · …` | The crew sends a worker when one of its own did that phase. For anybody else's work run the merge-back yourself, once nobody is in that folder |
+| `Waiting for merge-back: <spec> <phase> · …` | The crew sends a worker when one of its own did that phase. For anybody else's work: `crew launch execute <spec> <phase>`, once nobody is in that folder. It only merges back |
 | `PR group ready: <spec> <group> → the PR moment` | §4 |
 | `<spec> <group> · reconcile PR #<n> …` | A PR is there already. §4 step 2 |
 | `Held PR review changed …` | §4, *After review* |
@@ -122,7 +128,8 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, board 
 | `Question: <q-id> · … (approval) …` | A `Gate:` approval: *Needs you*, once |
 | `Overseen: <spec> (no live overseer, N workers)` | *Needs you* once: `<spec>'s overseer is gone; type /spec oversee-crew <spec> in a fresh session`. This crew leaves that spec alone |
 | `Lock cleared: …` | Nothing. A stopped command had left it |
-| `N workers of the older version still run …` | Nobody new starts until they finished. Ask the user to close those sessions if they are idle |
+| `Moved to the hub. Restart the other open sessions.` | Printed once, above the result. Tell the user |
+| `N workers of the older version still run …`, `… can't be moved to the hub yet: <reason>` | Nobody new starts until that is settled. Ask the user to close those sessions if they are idle |
 
 A refusal that names a lock says who holds it. `process <pid> is still running`: try again. A process it started still runs: look at that one when it stays. `no record of who left it` or `nothing recorded what it started`: report it with the file name. `a publication is running or was stopped`: repeat that publication command in its own session. Never delete a file in `spec-board/`, and never stop a process only to free a lock.
 
@@ -131,7 +138,7 @@ A refusal that names a lock says who holds it. `process <pid> is still running`:
 ## 4. The PR moment
 
 1. **Check the group.** Its phases are complete in `ready <spec>`, no question is open and nobody is assigned. The babysitter checks the pre-PR list on the exact head.
-2. **Is there a PR already?** Look at it and at the babysitters in `crew overseer` first. Never start a second one, and never reopen completed work.
+2. **Is there a PR already?** Look at it and at the babysitters in `crew overseer`. One still runs: leave it. None runs and the PR is open: go on with step 3, the new one continues that PR. It waits for a reviewer: *After review*. Merged or closed: `pr status <n>`. Never open a second PR or reopen completed work.
 3. **Ship mode**: the spec's `ship:`, else settings `pr.ship`, else ask in the *Needs you* batch and launch once they answer. Record the answer with `crew direct [--spec <spec>] ship <spec> <mode>`. If that is refused, launch in the mode they gave all the same.
 4. **One deploy at a time.** When settings have `deploy:` and the group's files (`git diff --name-only origin/<default>...origin/<branch>`) match `deploy.paths`, launch only while no other auto babysitter of such a PR runs.
 5. **Launch**: `crew launch babysit <spec> <group> [hold]` (`hold` for hold-for-review).
@@ -147,7 +154,7 @@ A refusal that names a lock says who holds it. `process <pid> is still running`:
 - `pr-review` → *Needs you* once per PR: `#n is green and labelled hold-for-review. How to review is in the PR.`
 - `pr-approved` → a babysitter without `hold`, with `--note "<reviewer> approved #n: merge on green"`.
 - `pr-changes` → one worker per review, also when it ended without a push: read its last words then. GitHub keeps the decision until the reviewer looks again, so the row outlives the fix.
-  1. The review: `gh api repos/{owner}/{repo}/pulls/<n>/reviews --jq '[.[] | select(.state == "CHANGES_REQUESTED")] | last | {id, commit_id, body}'`. When `commit_id` is no longer the PR's head, the fix is pushed and it is the reviewer's turn. Its comments: `gh api repos/{owner}/{repo}/pulls/<n>/comments --jq '.[] | select(.pull_request_review_id == <id>) | {path, line, body}'`. Check `gh`'s exit code: an error body is valid JSON too.
+  1. The review: `gh api repos/{owner}/{repo}/pulls/<n>/reviews --jq '[.[] | select(.state == "CHANGES_REQUESTED")] | last | {id, commit_id, submitted_at, body}'`. When `commit_id` is no longer the PR's head, the fix is pushed and it is the reviewer's turn. A babysitter in `crew overseer` that ended after `submitted_at` has had this review already. Its comments: `gh api repos/{owner}/{repo}/pulls/<n>/comments --jq '.[] | select(.pull_request_review_id == <id>) | {path, line, body}'`. Check `gh`'s exit code: an error body is valid JSON too.
   2. The final PR of a spec branch: `crew launch babysit <spec> default hold --review <id>`. Any other PR: `crew launch execute <spec> <group's last phase>`, with the extra note `<reviewer> requested changes on #n. Address each comment, push, and save the review outcome in a fresh phase note.` Both take one `--note` per comment (file, line, text).
 
 ## 5. Needs you
@@ -180,7 +187,7 @@ What is on no board is saved with the crew, so a successor sees it: `crew ask [-
 **An answer.** In their words, as said, then a normal tick:
 
 - **On the board**: `crew direct [--spec <spec>] question answer <spec> <q-id> "<their words>" --if-version <v>`. It is refused when somebody answered first or the question changed. The next worker's pack shows the answer.
-- **A spec in files**: save the park's question word for word with `crew ask … --about <spec> --phase <phase>`, then `crew answer`, then `crew launch execute <spec> <phase> --note "<name> answered <question> at <time>: \"<their words>\""`. The worker records it with `phase unpark` first. Never write in a worker's tree yourself.
+- **A spec in files**: save the park's question once, word for word, when you ask it: `crew ask "<question>" --about <spec> --phase <phase>`. When they answer: `crew answer <number> "<their words>"` for that same question, then `crew launch execute <spec> <phase> --note "<name> answered <question> at <time>: \"<their words>\""`. The worker records it with `phase unpark` first. Never write in a worker's tree yourself.
 - **A ship mode**: §4 step 3.
 
 ## 6. Pause, resume, rotate
@@ -206,7 +213,7 @@ What is on no board is saved with the crew, so a successor sees it: `crew ask [-
 2. **`crew overseer --spec <spec>`.** A crew that is there already: *Taking over a crew*, then §6 when it is paused, else §3. Skip the rest of this list.
 3. **Read the order**: `ready <spec> --order` prints `Order:` (batches that run side by side), `Longest:`, `Lanes:`, and when they apply `Ships alone?`, `No lane:`, `Same files:` and `Waiting:`, and what a crew would pick now. Then do *Dead ends* below, and look at the actual edits on shared paths.
 4. **Plan the lanes yourself.** These are your calls, never questions. Each goes on one *Say if wrong* line in the start message.
-   - Every open code phase needs a lane: give each `No lane:` phase one with `--pr <group>`.
+   - Every open code phase needs a lane: give each `No lane:` phase one with `{ "setPhase": { "phase": "3", "fields": { "pr": "B" } } }`.
    - Fold a short lane into the longest chain when that saves a merge. Give `Same files:` pairs one lane.
    - A phase holding two jobs that could run side by side: split it.
    - Ship-alone groups: take the `Ships alone?` suggestions (code another phase needs deployed). Such a group is cut from main and PRs to main, may not need another group's phase, and is frozen once its branch exists.
@@ -283,7 +290,8 @@ The spec's `ship:`, else settings `pr.ship`, else `hold-for-review`: babysit the
 | `Release check: <spec> <phase> can be verified now · <name> records it · …` | No worker runs it. The named person looks at the real release and records what they saw through their ordinary `/spec update <spec>`, with the printed `phase tick … --evidence`. Ask them once in *Needs you*. Nobody records a result they did not see, you neither |
 | `… waits for the merge of … · PR #<n> merged, but it is not proven to hold <tasks>` | Check that work on the default branch, then follow the line |
 | `PR moment: <spec> final PR` | `crew launch babysit <spec> default` (`hold` for hold-for-review). The babysitter opens the PR from its tree on `feat/<spec>`, merges main into it from then on, and in hold-for-review writes *How to review* one section per phase. Report its final line as §4 step 6. While a phase is open and nobody asked for a release, this launch starts nothing and names what is in the way |
-| `Finished: <spec> has no open phase and no session out; run ended` | Report one line (`Finished <spec>: #<n> merged` or `held for your review`) and stop: this overseer is done |
+| `<spec> held · <what>` | Every phase is done and this is still missing, mostly the PR of the line next to it |
+| `Finished: <spec> has no open phase and no session out; run ended` | Report one line (`Finished <spec>: #<n> merged` or `held for your review`) and stop: this overseer is done. For a review after that, `/spec oversee-crew <spec>` starts a crew again, and §4 *After review* applies |
 
 - **A release check blocks nothing it shouldn't.** The board records a merge, `phase deployed` a deployment on the release owner's word. Both end a wait, and the next tick starts what waited.
 - **A plan change by another session** prints a `Notice:` there, and that session messages you. Read `ready <spec> --order` again before the next launch.

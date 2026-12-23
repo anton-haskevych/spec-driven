@@ -1,6 +1,6 @@
 import { isCoordinated } from "../../crew/coordinator-turn";
 import type { CrewDeps } from "../../crew/deps";
-import type { ProjectCrews } from "../../crew/project-crews";
+import { crewOn, type ProjectCrews } from "../../crew/project-crews";
 import { CREW_TICK_USAGE } from "../../crew/short-command";
 import { pluginVersion } from "../../page/process";
 import { systemClock } from "../../pr/babysit/poll";
@@ -40,9 +40,9 @@ export async function crewsCommand(root: string, args: readonly string[], crews:
     case "overseer": return showCrew(root, rest, crews, deps);
     case "check": return checkWorker(root, rest, crews, deps);
     case "wait": return waitForCrew(root, rest, crews, { ...deps, clock: systemClock });
-    case "start": return withScheduling(crews, deps, await startOrTakeOver(root, rest, crews, deps));
-    case "resume": return withScheduling(crews, deps, changeCrew(name, rest, crews, deps));
-    case "tick": return withScheduling(crews, deps, await tickCrew(root, rest, crews, deps));
+    case "start": return withScheduling(crews, rest, deps, await startOrTakeOver(root, rest, crews, deps));
+    case "resume": return withScheduling(crews, rest, deps, changeCrew(name, rest, crews, deps));
+    case "tick": return withScheduling(crews, rest, deps, await tickCrew(root, rest, crews, deps));
     case "pause": case "handoff": return changeCrew(name, rest, crews, deps);
     case "launch": return launchWorker(root, rest, crews, deps);
     case "message": return messageWorker(root, rest, crews, deps, messagePlugin());
@@ -55,12 +55,16 @@ export async function crewsCommand(root: string, args: readonly string[], crews:
   }
 }
 
-// Whoever brings a crew to work makes sure that somebody keeps ticking for it.
-function withScheduling({ hub }: ProjectCrews, deps: CrewDeps, said: string): string {
+// Whoever brings a crew to work makes sure that somebody keeps ticking for it. The command's own answer stays the last line,
+// because that is the one an overseer goes by.
+function withScheduling(crews: ProjectCrews, args: readonly string[], deps: CrewDeps, said: string): string {
+  const { hub, store } = crews;
   const now = deps.now().getTime();
   startCoordinator(hub, now);
-  const line = isCoordinated(hub, now) ? "Routine scheduling is on. New workers start by themselves, also after this reply. PRs and approvals stay with the overseer." : undefined;
-  return [said, line].filter(Boolean).join("\n");
+  const at = args.indexOf("--spec");
+  const run = crewOn(store.read(), crews, at < 0 ? undefined : args[at + 1]);
+  const isScheduled = run?.state === "running" && run.overseer === ownSessionId(deps.env) && isCoordinated(hub, now);
+  return isScheduled ? `Routine scheduling is on. New workers start by themselves, also after this reply. PRs and approvals stay with the overseer.\n${said}` : said;
 }
 
 // What a woken babysitter is told to load.

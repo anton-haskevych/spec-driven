@@ -69,7 +69,7 @@ test("review delivery needs green checks on the recorded held head", () => {
   const row = { number: 5, branch: doc.branch, url: "url", draft: false, state: "OPEN" as const, headRefOid: head,
     labels: ["hold-for-review"], checks: summarizeChecks([check()], []) };
   expect(delivered(doc, [row])).toBeTrue();
-  for (const change of [{ headRefOid: "b".repeat(40) }, { checks: undefined }, { labels: [] },
+  for (const change of [{ headRefOid: "b".repeat(40) }, { checks: undefined }, { labels: [] }, { review: "approved" as const }, { review: "changes-requested" as const },
     { checks: summarizeChecks([check({ bucket: "fail" })], []) }])
     expect(delivered(doc, [{ ...row, ...change }])).toBeFalse();
   expect(delivered(doc, [row], "auto")).toBeFalse();

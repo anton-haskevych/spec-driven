@@ -99,8 +99,8 @@ Use the [ordinary invocation](#ordinary-invocation) in the main checkout. The fi
 
 - **Desktop.** The daemon can report the calling chat as unloaded. The entry then checks the calling app server, its open thread file, the thread and the checkout. That proves only the caller. Workers need the daemon.
 - **Waiting.** Keep one `crew wait` in a yielded shell command and resume that same command until it returns. Then tick. When a tick says `Routine scheduling is on`, you may finish the reply without it.
-- **Decisions.** Direct `plan`, `phase`, `ship`, `spec-status` and `question answer` commands are refused. Put `crew direct [--spec <spec>]` in front, also before the crew starts.
-- **Worker messages.** `crew message <codex-…> "<message>"` steers the running turn. For one that ended, read its last words and add `--resume`: it goes on in the same thread and folder. An acknowledgement means accepted, not done.
+- **Decisions.** Direct `plan`, `phase`, `ship`, `spec-status` and `question answer` commands are refused. Put `crew direct` in front, with `--spec <spec>` for a crew on one spec. Before such a crew starts, only `crew direct --spec <spec> plan show` and `plan revise` run.
+- **Worker messages.** `crew message <codex-…> "<message>"` steers the running turn. For one that ended, read its last words and add `--resume`: it goes on in the same thread and folder. An acknowledgement means accepted, not done. A Claude worker from before a takeover can't be written to from here: for `Hand off now → SendMessage …` ask the user to open `claude attach <id>` and type `Hand off now`.
 - **Workers.** `crew overseer` lists them. Completed chats stay in history. Never use Claude to start, close or review anything.
 
 ### An assigned worker
