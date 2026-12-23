@@ -65,7 +65,7 @@ export function sampleDecision(store: RunFileStore, deps: CrewDeps, text: string
   try {
     const project = projectOf(store, deps.runner, text);
     const { run, identity } = project;
-    const watch = decisionScope(run, world, scope);
+    const watch = decisionScope(run, watchedSpecs(run), world, scope);
     project.specs = watch.specs;
     const entries = run.launched.filter(({ id }) => !recovered.some(e => e.id === id));
     const workers = watchedNow(deps, { ...identity, entries }, codex);
@@ -103,7 +103,7 @@ export function watchProject(store: RunFileStore, runner: Runner, text: string, 
   const project = projectOf(store, runner, text, bound);
   const { identity, run } = project;
   const handled = handledChanges(text, identity.generation);
-  const scope = restoredScope(run, handled);
+  const scope = restoredScope(run, watchedSpecs(run), handled);
   project.specs = scope.specs;
   const shared = sharedWatch(upkeep, scope, { at: Number(handled.get(SAMPLED)) || Date.now(),
     board: group(handled, "board "), claims: group(handled, "remote "), reviews: group(handled, "review ") });

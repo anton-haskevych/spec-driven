@@ -7,9 +7,7 @@ import type { HeldClaim } from "../claims/rules";
 import type { ClaimSample } from "../board/inputs";
 import type { PrRow } from "../pr/checks/rollup";
 import type { PlanSource } from "../plan/read-plans";
-import { boardSpecOffered, inScope, type CrewScope } from "./scope";
-import type { RunFile } from "./run-state";
-import { watchedSpecs } from "./wait-local";
+import { boardSpecOffered, inScope, type CrewScope, type CrewTerms } from "./scope";
 import type { Facts } from "./wait-state";
 
 export interface DecisionInputs {
@@ -31,8 +29,9 @@ export interface WatchScope {
   boardRunner?: string;
 }
 
-export function decisionScope(run: RunFile, world: DecisionInputs, scope: CrewScope): WatchScope {
-  const specs = watchedSpecs(run);
+// What a crew has to hear about: its own specs, those its workers are on, and what these need.
+export function decisionScope(run: CrewTerms, assigned: Iterable<string>, world: DecisionInputs, scope: CrewScope): WatchScope {
+  const specs = new Set(run.spec ? [run.spec] : assigned);
   const excluded = new Set("overseen" in scope ? scope.overseen : []);
   if (!run.spec && run.runner) {
     const candidates = new Set([...world.states.keys(), ...world.ready.map(row => row.spec), ...run.unanswered.map(q => q.spec)]);
@@ -70,8 +69,8 @@ export function saveScope(saved: Facts, scope: WatchScope) {
   for (const [name, ids] of scope.producers) saved.set("producer " + name, [...ids].join(" "));
 }
 
-export function restoredScope(run: RunFile, saved: Facts): WatchScope {
-  const specs = watchedSpecs(run);
+export function restoredScope(run: CrewTerms, assigned: Iterable<string>, saved: Facts): WatchScope {
+  const specs = new Set(run.spec ? [run.spec] : assigned);
   const producers = new Map<string, Set<string>>();
   const excluded = new Set<string>();
   for (const [key, value] of saved) {

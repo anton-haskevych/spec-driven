@@ -9,6 +9,16 @@ import { listRunFiles, runFileStore } from "./deps";
 import { whoseRun } from "./overseer";
 import { parseRunFile, type RunFile } from "./run-state";
 
+// What a decision needs to know of a crew, wherever the crew is kept.
+export interface CrewTerms {
+  // Without one it runs the whole board.
+  spec?: string;
+  runner?: string;
+  state?: string;
+  // Phases with an open question that is on no board.
+  unanswered: readonly { spec: string; phase: string }[];
+}
+
 export type CrewScope = { spec: string } | { overseen: ReadonlySet<string> };
 
 interface ScopedWorld {
@@ -17,7 +27,7 @@ interface ScopedWorld {
 }
 
 // A spec in spec-branch mode belongs to its overseer even after its run ended: its lanes merge back, the board crew's don't.
-export function boardScope(runs: readonly RunFile[], layouts: ReadonlyMap<string, SpecLayout>): { overseen: ReadonlySet<string> } {
+export function boardScope(runs: readonly Pick<CrewTerms, "spec">[], layouts: ReadonlyMap<string, SpecLayout>): { overseen: ReadonlySet<string> } {
   const inMode = [...layouts].filter(([, layout]) => layout.mode === "spec-branch").map(([spec]) => spec);
   return { overseen: new Set([...runs.flatMap((run) => run.spec ?? []), ...inMode]) };
 }
@@ -36,7 +46,7 @@ export function scopeWorld<World extends ScopedWorld>(world: World, scope: CrewS
   return { ...world, ready: kept(world.ready), ...(world.questions ? { questions: kept(world.questions) } : {}) };
 }
 
-export function isRunOpen(run: RunFile): boolean {
+export function isRunOpen(run: Pick<CrewTerms, "state">): boolean {
   return run.state !== "stood-down" && run.state !== "finished";
 }
 

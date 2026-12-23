@@ -3,8 +3,7 @@ import { phasesHeldByQuestions } from "../../crew/rules/held-by-questions";
 import { rowKey } from "../../core/row-key";
 import { describeHold, executePicks, type Hold } from "../../crew/holds";
 import { workKey, type PassedOver, type Pick } from "../../crew/pick";
-import type { RunFile } from "../../crew/run-state";
-import { boardSpecOffered } from "../../crew/scope";
+import { boardSpecOffered, type CrewTerms } from "../../crew/scope";
 import { ownerOf } from "../../core/people";
 import { readySet } from "../../ready/ready-set";
 import type { TickWorld } from "./tick";
@@ -24,7 +23,7 @@ export function describePassedOver(why: PassedOver, holds: readonly Hold[], { st
 const UNANSWERED = "it or a phase it needs has an unanswered question. Next: answer it, then launch with the answer";
 
 // Why the board never offered this phase to the picker.
-export function whyNotOffered(world: TickWorld, run: RunFile, work: Pick): string {
+export function whyNotOffered(world: TickWorld, run: CrewTerms, work: Pick): string {
   const { spec, phase } = work;
   const node = world.nodes?.get(spec);
   if (node?.meta.stale) return "its plan is stale: " + node.meta.stale + ". Next: review the spec";

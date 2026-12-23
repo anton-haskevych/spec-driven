@@ -17,17 +17,15 @@ import { parseRef } from "../../core/phase-ref";
 import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
-import { inspectionLine, uninspected } from "../../crew/plan-inspection";
+import type { Uninspected } from "../../crew/plan-inspection";
 import { releaseFollowUps, releaseLoopLines } from "../../crew/release-check";
 import { eligiblePicks, firstPicks, workKey, type AwaitedWork, type PassedOver, type Pick } from "../../crew/pick";
 import { executePicks, type Hold } from "../../crew/holds";
 import { describePassedOver, whyNotOffered } from "./not-offered";
 import { mayStart } from "../../crew/rules/release-hold";
 import { startOf } from "../../plan/release-request";
-import { continuations, stoodDownRows } from "../../crew/retirement";
-import { boardSpecOffered, inScope, isRunOpen, type CrewScope } from "../../crew/scope";
+import { boardSpecOffered, inScope, isRunOpen, type CrewScope, type CrewTerms } from "../../crew/scope";
 import type { CrewDeps } from "../../crew/deps";
-import { type RunFile } from "../../crew/run-state";
 import type { TickWorld } from "./tick";
 
 const NO_RUNNER = "crew tick: can't tell who runs this crew; run crew start again. Launching nothing";
@@ -41,8 +39,9 @@ export function coordinationAdvice(row: import("../../board/model").ReadyRow) {
 
 interface Selection {
   world: TickWorld;
-  run: RunFile;
-  next: string;
+  run: CrewTerms;
+  // Phases whose plan changed since the overseer read it.
+  unread: readonly Uninspected[];
   projectDir: string;
   deps: CrewDeps;
   paused: boolean;
@@ -61,17 +60,16 @@ interface Selection {
   lastWords?(worker: Worker): string | undefined;
 }
 
-export function selectWork({ world, run, next, projectDir, deps, scope, paused, holds, awaited, slots, source, target, exceptional, placed, closed, noted, lastWords, edits = new Map<string, string>() }: Selection) {
+export function selectWork({ world, run, unread, projectDir, deps, scope, paused, holds, awaited, slots, source, target, exceptional, placed, closed, noted, lastWords, edits = new Map<string, string>() }: Selection) {
   const reasons: string[] = [];
   const loops = "spec" in scope ? releaseLoopLines(world, scope.spec, holds) : [];
   const followUps = "spec" in scope ? releaseFollowUps(world, scope.spec, run.runner) : [];
-  const unread = "spec" in scope ? uninspected(next, world, scope.spec) : [];
   const wanted = (w: Pick) => !target || (w.spec === target.spec && w.phase === target.phase);
   const merging = new Map([...closed.mergeBacks, ...target?.mergeBack ? [target] : []].map(work => [rowKey(work), work]));
-  const offered = new Map(continuations(next).map(work => [rowKey(work), work]));
+  const offered = new Map(closed.again.map(work => [rowKey(work), work]));
   for (const [key, work] of merging) offered.set(key, work);
   const retries = exceptional && target ? [target] : [...offered.values()].filter(w => wanted(w) && inScope(w.spec, scope));
-  const eligible = eligibleWorld(world, run, next, retries, exceptional);
+  const eligible = eligibleWorld(world, run, closed, retries, exceptional);
   const unfinished = (work: Pick) => merging.has(rowKey(work)) || !world.states.get(work.spec)?.phases.find(p => p.id === work.phase)?.done;
   const { runner } = run;
   const published = publishedWork(world, projectDir, deps, reasons, source);
@@ -130,8 +128,7 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
     }
   }
   const picks = selection.map(p => relaunches.includes(p) || world.handoffs?.has(rowKey(p)) ? { ...p, relaunch: true as const } : p);
-  const inspection = "spec" in scope ? inspectionLine(next, world, scope.spec, holds) : undefined;
-  return { picks, questions: eligible.questions, reasons, unread, notices: [...loops.map(({ line }) => line), ...(inspection ? [inspection] : []), ...followUps], edits, fallback: deps.machine?.automatic ? queue : undefined };
+  return { picks, questions: eligible.questions, reasons, notices: [...loops.map(({ line }) => line), ...followUps], edits, fallback: deps.machine?.automatic ? queue : undefined };
 }
 
 function noProgress({ spec, phase }: Pick, words?: string): string {
@@ -175,7 +172,7 @@ function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: 
   };
 }
 
-function eligibleWorld(world: TickWorld, run: RunFile, text: string, retries: readonly Pick[], exceptional?: boolean) {
+function eligibleWorld(world: TickWorld, run: CrewTerms, closed: ClosedWork, retries: readonly Pick[], exceptional?: boolean) {
   const { states, nodes } = world;
   const open = (spec: string) => {
     if (!nodes) return true;
@@ -196,7 +193,7 @@ function eligibleWorld(world: TickWorld, run: RunFile, text: string, retries: re
   const available = (work: Pick, advise = false) => {
     const { spec } = work;
     if (!open(spec) || parked.has(rowKey(work))) return false;
-    if (!exceptional && stoodDownRows(text, work).length) return false;
+    if (!exceptional && closed.stoodDown(work)) return false;
     if (world.handoffs?.has(rowKey(work))) return (run.spec === spec || retries.some(own => rowKey(own) === rowKey(work))) && (advise || canContinue(world, work));
     return true;
   };

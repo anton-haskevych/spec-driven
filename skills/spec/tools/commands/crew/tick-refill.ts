@@ -10,7 +10,8 @@ import type { UnlandedPhase } from "../../crew/landed-work";
 import type { CodexReading } from "../../crew/worker-facts";
 import { activeGrant } from "../../crew/run-authority";
 import { phaseDocDone } from "../../plan/state-source";
-import { recordInspection } from "../../crew/plan-inspection";
+import { inspectionLine, recordInspection, uninspected } from "../../crew/plan-inspection";
+import { decidedIn } from "../../crew/retirement";
 import { selectWork } from "./tick-selection";
 import { recoverLaunches } from "../../crew/launch-recovery";
 import { sampleDecision, withPendingEdits } from "../../crew/wait-project";
@@ -21,7 +22,7 @@ import { unavailable, type SchedulingResult } from "./tick-result";
 import type { pendingLaunches } from "../../crew/ordinary-picks";
 import type { CrewScope } from "../../crew/scope";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
-import { controllerToken, parseRunFile, type RunFile, type LaunchedEntry } from "../../crew/run-state";
+import { controllerToken, inspectionIn, parseRunFile, withInspection, type RunFile, type LaunchedEntry } from "../../crew/run-state";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import type { CrewLaunchResult } from "./launch-session";
 import type { TickWorld, TickPorts, Report } from "./tick";
@@ -63,19 +64,22 @@ export async function refill({ token, inspected, store, edits, pending, codex, r
   const slots = Math.max(0, run.caps.workers - holds.filter(hold => hold.run === basename(store.path)).length);
   // Only the overseer's own tick says the plan was read. A background pass holds what changed.
   if (!deps.pass && "spec" in scope && run.state !== "finished") {
-    const inspection = recordInspection(next, world, scope.spec, holds, inspected);
+    const inspection = recordInspection(inspectionIn(next), world, scope.spec, holds, inspected);
     if (inspection.problem) report.forYou.push(inspection.problem);
-    if (inspection.text !== next && !changeIfUnchanged(store.path, next, inspection.text)) return unavailable("Crew run changed. Observe again.");
-    next = inspection.text;
+    const read = withInspection(next, inspection.note);
+    if (read !== next && !changeIfUnchanged(store.path, next, read)) return unavailable("Crew run changed. Observe again.");
+    next = read;
   }
   const current = parseRunFile(next);
   const recovered = [...pending.recovered, ...current.launched.filter(entry => confirmed.has(entry.title))];
   const record = run.runner && current.state !== "finished" && deps.pass?.grant.version !== 1
     ? sampleDecision(store, deps, next, codex, world, scope, recovered) : undefined;
   const awaited = awaitedWork(work.holds, work.records, unlanded);
-  const history = closedWork(workersOf(work.repository), unlanded);
+  const history = { ...closedWork(workersOf(work.repository), unlanded), ...decidedIn(next) };
+  const seen = inspectionIn(next);
+  const toRead = "spec" in scope ? inspectionLine(seen, world, scope.spec, holds) : undefined;
   const words = await wordsOfStopped(world.ready, history, ports);
-  const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
+  const result = selectWork({ world, run, unread: "spec" in scope ? uninspected(seen, world, scope.spec) : [], projectDir, deps, scope, paused,
     holds, awaited, slots, edits, closed: history, lastWords: launch => words.get(launch) });
   if (deps.pass?.grant.version === 1) restrictSuccessor(result, deps.pass, next, holds.filter(hold => !remaining.some(entry => entry.id === hold.workerId)).length, world, run.spec);
   const { questions } = result;
@@ -101,7 +105,7 @@ export async function refill({ token, inspected, store, edits, pending, codex, r
     }
     const { starts, capacity, uncertain } = await fillSlots(result, ports, report, slots, world, next);
     const launched = starts.length;
-    report.forYou.push(...result.notices, ...result.reasons);
+    report.forYou.push(...result.notices, ...(toRead ? [toRead] : []), ...result.reasons);
     if (edits.size > observed && !await saveLateEdits(store, next, edits)) report.forYou.push("Crew run changed. Observe again.");
     else if (edits.size) report.done.push("Waiting for a board edit · crew wait with the current controller");
     return { kind: "scheduled", report, started: starts, reconciled: closed, questions, pending: questions,

@@ -1,4 +1,5 @@
 import type { Result } from "../core/result";
+import { rowKey } from "../core/row-key";
 import { attemptsWithoutProgress, TRIES } from "./attempts";
 import type { UnlandedPhase } from "./landed-work";
 import type { Pick } from "./pick";
@@ -14,6 +15,10 @@ export interface ClosedWork {
   stopped(work: Pick): boolean;
   // Finished phases of ended workers whose commits are not on the shared branch.
   mergeBacks: readonly Pick[];
+  // Phases a crew's worker left unfinished. The crew goes on with them first.
+  again: readonly Pick[];
+  // The folder of a worker that a person told to stop. Nothing starts its phase again by itself.
+  stoodDown(work: Pick): { cwd?: string } | undefined;
 }
 
 export const workedOn = ({ kind, spec, target }: Worker, work: Pick) => kind === "execute" && spec === work.spec && target === work.phase;
@@ -28,6 +33,12 @@ function newestFirst(workers: readonly Worker[]): Worker[] {
   return workers.filter(({ state, closing }) => state === "ended" && closing).toSorted((a, b) => (b.leftAt ?? 0) - (a.leftAt ?? 0));
 }
 
+// Who was on each phase last. A start that came to nothing changes nothing about its phase.
+function latestOnPhases(workers: readonly Worker[]): Worker[] {
+  const phases = workers.filter(({ kind, state }) => kind === "execute" && state !== "withdrawn");
+  return [...new Map(phases.map((worker) => [rowKey({ spec: worker.spec, phase: worker.target }), worker])).values()];
+}
+
 export function lastEnded(workers: readonly Worker[], work: Pick): Worker | undefined {
   return newestFirst(workers).find((worker) => workedOn(worker, work));
 }
@@ -35,12 +46,15 @@ export function lastEnded(workers: readonly Worker[], work: Pick): Worker | unde
 export function closedWork(workers: Result<readonly Worker[]>, unlanded: readonly UnlandedPhase[]): ClosedWork {
   const ended = workers.ok ? newestFirst(workers.value) : [];
   const on = (work: Pick) => ended.filter((worker) => workedOn(worker, work));
+  const latest = latestOnPhases(workers.ok ? workers.value : []);
   return {
     ...(!workers.ok && { problem: "the ended workers can't be read: " + workers.reason }),
     last: (work) => on(work)[0],
     lastIn: (cwd) => ended.find((worker) => worker.cwd === cwd),
     stopped: (work) => attemptsWithoutProgress(on(work).map(({ closing }) => closing ?? {})) >= TRIES,
     mergeBacks: unlanded.filter((work) => awaitsMergeBack(unlanded, work) && on(work).length > 0).map(({ spec, phase }) => ({ spec, phase, mergeBack: true as const })),
+    again: latest.filter(({ state, run, closing }) => state === "ended" && run !== undefined && !closing?.stoodDown).map(({ spec, target }) => ({ spec, phase: target })),
+    stoodDown: (work) => latest.find((worker) => worker.closing?.stoodDown && workedOn(worker, work)),
   };
 }
 

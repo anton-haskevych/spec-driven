@@ -6,6 +6,7 @@ import { parseJson } from "../core/json";
 import { sectionLines, withSection, withoutSection } from "../core/markdown-sections";
 import { parseLaunchTitle } from "../launch/title";
 import { receiptId, workerTitle, reservationOf, type ReservedWorker } from "./reservations-document";
+import type { ClosedWork } from "./closed-work";
 import type { UnlandedPhase } from "./landed-work";
 import type { Pick as Work } from "./pick";
 import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "./run-state";
@@ -22,7 +23,7 @@ export function stoodDownRows(text: string, work: Work): string[] {
   return sectionLines(text, STOOD_DOWN).filter(line => line.startsWith(stoodDownPrefix(work)));
 }
 
-export function stoodDownTree(row: string, work: Work): string | undefined {
+function stoodDownTree(row: string, work: Work): string | undefined {
   return row.slice(stoodDownPrefix(work).length).split(" · ")[0] || undefined;
 }
 
@@ -32,6 +33,17 @@ function standDown(text: string, title: string, tree: string): string {
   const old = stoodDownRows(text, { spec, phase });
   return withSection(text, STOOD_DOWN, [...sectionLines(text, STOOD_DOWN).filter(line => line.trim() && !old.includes(line)),
     stoodDownPrefix({ spec, phase }) + tree + " · told to stop before it claimed the phase"]);
+}
+
+export const unfinishedIn = (text: string) => [CLOSING, AGAIN].some(key => sectionLines(text, key).length);
+
+// What the run file says about phases whose workers ended. In the hub their rows say it.
+export function decidedIn(text: string): Pick<ClosedWork, "again" | "stoodDown"> {
+  return { again: continuations(text), stoodDown(work) {
+    const rows = stoodDownRows(text, work);
+    const cwd = rows.length === 1 ? stoodDownTree(rows[0]!, work) : undefined;
+    return rows.length ? { ...(cwd && { cwd }) } : undefined;
+  } };
 }
 
 export function continuations(text: string) {

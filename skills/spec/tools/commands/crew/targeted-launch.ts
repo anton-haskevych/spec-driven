@@ -15,8 +15,9 @@ import { unlandedReason, type UnlandedPhase } from "../../crew/landed-work";
 import { claimHold, describeHold, type Hold } from "../../crew/holds";
 import type { CodexReading } from "../../crew/worker-facts";
 import { newChangesRequest, reviewMarker } from "../../crew/review-launches";
-import { stoodDownRows, stoodDownTree } from "../../crew/retirement";
-import { parseRunFile } from "../../crew/run-state";
+import { uninspected } from "../../crew/plan-inspection";
+import { decidedIn } from "../../crew/retirement";
+import { inspectionIn, parseRunFile } from "../../crew/run-state";
 import { boardScope, inScope, openSpecRuns } from "../../crew/scope";
 import { inFlightOverlaps, type Overlap } from "../../graph/overlap";
 import { HOLD_LABEL } from "../../pr/checks/rollup";
@@ -66,9 +67,9 @@ function evidence(board: BoardInputs, work: Work, notes: readonly string[], text
   const park = parkedPhases(board).get(rowKey(work));
   if (park && !answered(text, work, park.park.question, notes))
     return 'waits for an answer to "' + park.park.question + '". Next: launch with the saved answer as --note';
-  const saved = stoodDownRows(text, work);
-  const tree = saved[0] && stoodDownTree(saved[0], work);
-  if (saved.length && (!tree || saved.length !== 1)) return "the run file does not name one folder for its stood-down work";
+  const stopped = decidedIn(text).stoodDown(work);
+  const tree = stopped?.cwd;
+  if (stopped && !tree) return "the run file does not name one folder for its stood-down work";
   // A lane has no PR of its own. A review of the shared one goes to that PR's worker.
   const lane = layout.base.kind === "spec-branch";
   const review = !lane && phase.done && layout.phases.every(p => p.done) && layout.phases.at(-1)?.id === phase.id
@@ -77,7 +78,7 @@ function evidence(board: BoardInputs, work: Work, notes: readonly string[], text
     phases: state.phases.map(p => p === phase ? { ...p, done: false } : p) });
   const handoff = world.handoffs.get(rowKey(work));
   if (tree && handoff && tree !== handoff) return "it was stood down in " + tree + " but handed off in " + handoff;
-  return { world, exceptional: !!(park || saved.length || review), finished: phase.done && !review, lane,
+  return { world, exceptional: !!(park || stopped || review), finished: phase.done && !review, lane,
     selection: { branch: layout.branch, tree: tree ?? handoff, review, edges: phase.edges } };
 }
 
@@ -146,10 +147,10 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
       const checked = { ...selection, coordination: coordinated };
       if (prior && !isDeepStrictEqual(prior, checked)) return held("its branch, dependencies or shared files changed while it was being prepared. Try again");
       const awaited = awaitedWork(holds, others, unlanded);
-      const { picks, edits, reasons } = selectWork({ world: { ...world, ready }, run, next: text, projectDir: root, deps, scope, paused: false,
+      const { picks, edits, reasons } = selectWork({ world: { ...world, ready }, run, unread: run.spec ? uninspected(inspectionIn(text), world, run.spec) : [], projectDir: root, deps, scope, paused: false,
         holds: holds.filter(({ source }) => source !== "claim"), awaited,
         slots: 1, target: finished ? { ...work, mergeBack: true } : work, exceptional: exceptional && !request.picked, placed,
-        closed: closedWork(workersOf(repository), unlanded), noted: !request.picked && request.notes.some(note => note.trim()) });
+        closed: { ...closedWork(workersOf(repository), unlanded), ...decidedIn(text) }, noted: !request.picked && request.notes.some(note => note.trim()) });
       for (const [name, fingerprint] of edits) return new EditInProgress(name, fingerprint);
       if (!picks.some(p => rowKey(p) === rowKey(work))) return reasons[0] ?? held("the board does not offer it");
       prior = structuredClone(checked);

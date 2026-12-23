@@ -16,7 +16,7 @@ import type { SpecNode } from "../../graph/nodes";
 import type { Result } from "../../core/result";
 import { isoTimestamp } from "../../core/schedule";
 import type { SpecState } from "../../core/spec-state";
-import { consumePickup, continuations, dropFinished } from "../../crew/retirement";
+import { consumePickup, continuations, dropFinished, unfinishedIn } from "../../crew/retirement";
 import type { UnlandedPhase } from "../../crew/landed-work";
 import type { RunLaunch } from "../../crew/settle-launch";
 import { settleOtherRuns } from "./settle-other-runs";
@@ -29,6 +29,7 @@ import { participant } from "../../crew/machine-participants";
 import { reservationOf } from "../../crew/reservations-document";
 import { deliveryNotices } from "./delivery";
 import { releaseIn, releaseTurn } from "./tick-release";
+import { parseLaunchTitle } from "../../launch/title";
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { settleMessages } from "../../crew/settle-messages";
 import { adoptLostReplies } from "../../crew/lost-reply";
@@ -201,7 +202,11 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   const next = finished ? withState(offered, "finished") : offered;
   if (next === text ? store.read() !== text : !changeIfUnchanged(store.path, text, next)) return unavailable(changed);
   if (run.state === "running") report.forYou.push(...deliveryNotices({
-    world, run, scope, remaining, unlanded, pending: left.workers.map(row => reservationOf(row).target), lookup: ports.lookup,
+    world, run, scope, unlanded, lookup: ports.lookup,
+    assigned: [...left.workers.map(row => reservationOf(row).target).map(({ id, ...work }) => ({ ...work, target: id })), ...remaining.flatMap(({ title }) => {
+      const { sub, spec: on, phase, group } = parseLaunchTitle(title) ?? {};
+      return on && (sub === "execute" || sub === "babysit") ? [{ kind: sub, spec: on, target: phase ?? group ?? "" }] : [];
+    })],
   }));
   if (flags.noLaunch && run.state === "running" && !finished)
     report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
@@ -218,7 +223,7 @@ function tickScope(spec: string | undefined, ports: TickPorts, layouts: Readonly
 }
 
 function finishRun(spec: string, text: string, world: TickWorld & { unlanded: readonly UnlandedPhase[] }, projectDir: string, deps: CrewDeps, report: Report) {
-  const problem = completionProblem(spec, text, world, projectDir, deps);
+  const problem = completionProblem(spec, world, projectDir, deps) ?? (unfinishedIn(text) ? "outstanding assignment" : undefined);
   if (problem && problem !== "unfinished phase") report.forYou.push(spec + " held · " + problem);
   if (!problem) report.done.push(`Finished: ${spec} has no open phase and no session out; run ended`);
   return !problem;

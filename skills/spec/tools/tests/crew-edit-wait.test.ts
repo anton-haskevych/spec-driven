@@ -1,3 +1,4 @@
+import type { Worker } from "../crew/rules/crews";
 import { closedWork } from "../crew/closed-work";
 import { launchCrewSession } from "../commands/crew/launch-session";
 import * as selection from "../commands/crew/tick-selection";
@@ -164,9 +165,9 @@ test.each(["2", "alpha#2", "alpha#1-2"])("an open predecessor %s and human work 
     const f = fixture(tree, [phase("1", "A", [], true), phase("2", "A", [], true),
       phase("3", "B", [need]), phase("4", "C", [], false, false)]);
     const marker = f.marker();
-    const next = f.read() + "\n## Continue phase\nalpha execute 3\n";
-    const select = (out: { spec: string; phase: string }[], slots = 1) => selectWork({ world: f.world, run: parseRunFile(next),
-      next, projectDir: f.root, deps: f.deps, scope: { spec }, paused: false, closed: closedWork({ ok: true, value: [] }, []), awaited: out.map(work => ({ ...work, reason: "still running" })), slots,
+    const left: Worker = { id: "w", project: "crm", run: "r", host: "claude", kind: "execute", spec, target: "3", title: "alpha execute 3", madeAt: 0, state: "ended", closing: {} };
+    const select = (out: { spec: string; phase: string }[], slots = 1) => selectWork({ world: f.world, run: parseRunFile(f.read()),
+      unread: [], projectDir: f.root, deps: f.deps, scope: { spec }, paused: false, closed: closedWork({ ok: true, value: [left] }, []), awaited: out.map(work => ({ ...work, reason: "still running" })), slots,
       holds: out.map(work => ({ source: "row", target: { kind: "execute", spec: work.spec, id: work.phase }, liveness: { kind: "running" } })) });
     const busy = [{ spec, phase: "2" }];
     expect(f.world.ready.map(row => row.phase)).toContain("3");

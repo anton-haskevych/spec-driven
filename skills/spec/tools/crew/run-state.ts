@@ -111,6 +111,15 @@ export function controllerToken(text: string, effective?: string) {
   return digest([spec, started, overseer, effective ?? overseer, controllerMachine, controllerRevision]);
 }
 
+const INSPECTED = "Inspected plan";
+
+export function inspectionIn(text: string): { reader: string; note?: string } {
+  const note = sectionLines(text, INSPECTED).join("\n");
+  return { reader: controllerToken(text), ...(note && { note }) };
+}
+
+export const withInspection = (text: string, note: string) => withSection(text, INSPECTED, note.split("\n"));
+
 export function transferOwner(text: string, owner: string, machine: string) {
   const moved = withOverseer(text, owner);
   return stampController(moved, owner, machine, moved === text ? "initial" : "moved");

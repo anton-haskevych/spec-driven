@@ -49,7 +49,7 @@ describe("picks for free slots", () => {
       readyRow({ spec: "asked", phase: "5" }),
       readyRow({ spec: "free", phase: "7" }),
     ];
-    expect(pickRows({ ready, states, busy: new Set(["running"]), unanswered: [{ id: "q1", spec: "asked", phase: "5" }], slots: 5, me: "anton", layouts: new Map(), awaited: [] })).toEqual([{ spec: "free", phase: "7" }]);
+    expect(pickRows({ ready, states, busy: new Set(["running"]), unanswered: [{ spec: "asked", phase: "5" }], slots: 5, me: "anton", layouts: new Map(), awaited: [] })).toEqual([{ spec: "free", phase: "7" }]);
   });
 
   test("takes only rows owned by the crew's runner or by nobody; a malformed owner goes to no one", () => {

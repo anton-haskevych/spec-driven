@@ -1,4 +1,5 @@
 import { handledChanges } from "../../crew/wait-state";
+import { watchedSpecs } from "../../crew/wait-local";
 import { restoredScope } from "../../crew/wait-scope";
 import { readIfPresent } from "../../claims/atomic-file";
 import { basename } from "node:path";
@@ -21,7 +22,7 @@ export function subscribe(target: Target, hint: (kind: Recheck) => void) {
   const text = readIfPresent(path) ?? "";
   const parsed = parseRunFile(text);
   const run = basename(path);
-  const specs = spec ? new Set([spec]) : restoredScope(parsed, handledChanges(text, generation)).specs;
+  const specs = spec ? new Set([spec]) : restoredScope(parsed, watchedSpecs(parsed), handledChanges(text, generation)).specs;
   const claude = parsed.launched.filter(({ id }) => !id.startsWith("codex-"));
   const codex = ids.filter(id => id.startsWith("codex-"));
   const deps = systemCrewDeps(workerHosts);

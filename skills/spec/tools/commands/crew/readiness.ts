@@ -7,7 +7,9 @@ import { branchHistory } from "../../crew/branch-history";
 import { type CrewDeps, runFileStore } from "../../crew/deps";
 import { machineFree } from "../../crew/machine";
 import { overseerLine, whoseRun } from "../../crew/overseer";
-import { parseRunFile, type RunFile } from "../../crew/run-state";
+import { decidedIn } from "../../crew/retirement";
+import { uninspected } from "../../crew/plan-inspection";
+import { inspectionIn, parseRunFile, type RunFile } from "../../crew/run-state";
 import { boardSpecOffered, scopeWorld } from "../../crew/scope";
 import { proposedShipAlone } from "../../ready/independent-groups";
 import { neighborsOf } from "../../ready/neighbors";
@@ -109,9 +111,11 @@ function describeSelection({ root, spec, run, next, deps, world, room, inputs }:
   const slots = Math.min(room.slots, room.available);
   const unlanded = readUnlanded(deps, { projectDir: root, repository: room.repository, records: room.records, world, specs: [spec] });
   const awaited = awaitedWork(room.holds, room.records, unlanded);
-  const result = selectWork({ world, run, next: next ?? "", projectDir: root, deps, scope: { spec }, paused: false,
+  const text = next ?? "";
+  const notRead = uninspected(inspectionIn(text), world, spec);
+  const result = selectWork({ world, run, unread: notRead, projectDir: root, deps, scope: { spec }, paused: false,
     source: inputs.plans.published, holds: room.holds, awaited, slots: room.slots,
-    closed: closedWork(workersOf(room.repository), unlanded) });
+    closed: { ...closedWork(workersOf(room.repository), unlanded), ...decidedIn(text) } });
   const eligible = result.picks.map(p => p.phase + ("relaunch" in p ? " (resume)" : ""));
   const picks = eligible.slice(0, slots);
   const held = new Set([...awaited.filter(p => p.spec === spec).map(p => p.phase),
@@ -119,7 +123,7 @@ function describeSelection({ root, spec, run, next, deps, world, room, inputs }:
   const reason = result.reasons[0] ?? (result.edits.size ? "waiting for a board edit" : undefined)
     ?? firstConflict(world, spec) ?? (!room.slots ? "crew capacity reached" : undefined);
   const question = result.questions[0];
-  const unread = result.unread.filter(({ phase }) => !held.has(phase));
+  const unread = notRead.filter(({ phase }) => !held.has(phase));
   return ["Crew picks " + (picks.join(", ") || "none"),
     run.runner + " · " + slots + " free (" + room.slots + " crew, " + machineFree(room.machineBusy) + " machine)", capacityLine(room),
     eligible.length > slots ? "waiting for machine capacity · eligible " + eligible.slice(slots).join(", ") : undefined,

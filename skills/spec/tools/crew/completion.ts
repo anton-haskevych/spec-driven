@@ -2,7 +2,6 @@ import { CLAIM_REFS } from "../claims/remote-payload";
 import { readClaimDocuments } from "../claims/read-documents";
 import type { HeldClaim } from "../claims/rules";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
-import { sectionLines } from "../core/markdown-sections";
 import { openPark } from "../core/park";
 import { NETWORK } from "../core/remote-push";
 import type { SpecState } from "../core/spec-state";
@@ -66,13 +65,12 @@ function deliveryProblem(state: SpecState, plans: PlanSource, rows: readonly PrR
 }
 
 // The board display tolerates offline reads and hides unreadable phases. Neither is completion evidence.
-export function completionProblem(spec: string, text: string, world: Evidence, root: string, deps: CrewDeps) {
+export function completionProblem(spec: string, world: Evidence, root: string, deps: CrewDeps) {
   const { states, claims } = world;
   const plans = world.plans?.published ?? world.plans;
   const state = states.get(spec);
   if (!state?.phases.length || state.phases.some(p => !p.done || p.pendingPush)) return "unfinished phase";
-  if (["Closing worker", "Continue phase"].some(key => sectionLines(text, key).length)
-    || claims.some(h => h.claim.spec === spec)) return "outstanding assignment";
+  if (claims.some(h => h.claim.spec === spec)) return "outstanding assignment";
   if (world.questions?.some(q => q.spec === spec && !q.answer) || state.inFlight?.some(n => openPark(n.text)))
     return "unanswered question";
   const [waiting] = world.unlanded.filter(work => work.spec === spec);
