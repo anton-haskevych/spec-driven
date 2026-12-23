@@ -52,7 +52,21 @@
     {
       "id": "2.9",
       "text": "`claims/rules.ts` is a plain function: no bound host, no way to files",
-      "done": false
+      "done": true,
+      "evidence": "953d2fcab63b05400652ba8e76ae5190abea0346 on origin/feat/fast-spec-operations-pr-b",
+      "doneAt": "2026-12-23T07:02:44.947Z",
+      "doneBy": "5fa8b08e-1acd-4530-a229-00711e8cc679",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "5fa8b08e-1acd-4530-a229-00711e8cc679"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-b"
     }
   ]
 }
