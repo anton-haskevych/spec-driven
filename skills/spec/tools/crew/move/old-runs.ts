@@ -4,8 +4,7 @@ import { childLines, sectionLines } from "../../core/markdown-sections";
 import { parseLaunchTitle } from "../../launch/title";
 import { DEFAULT_SETTINGS } from "../../playbook/settings";
 import { codexThread } from "../../runtime/identity";
-import type { CrewQuestion } from "../run-notes";
-import type { CrewRun, Worker } from "../rules/crews";
+import type { CrewQuestion, CrewRun, Worker } from "../rules/crews";
 
 // Reads the note a crew was kept in before the hub (`run.md`, `run-<spec>.md`). The overseer wrote in it by hand too, so
 // only lines in the shape our commands used count.

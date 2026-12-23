@@ -1,6 +1,6 @@
 import type { Action, Answer } from "../core/run-action";
 import { sameHolder } from "./holder";
-import type { ClaimRow } from "./release-rules";
+import type { ClaimRow } from "./claim-row";
 import { remoteClaimOf } from "./remote";
 import type { RemotePort } from "./remote-take";
 

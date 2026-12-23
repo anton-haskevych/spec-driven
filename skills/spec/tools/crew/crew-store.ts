@@ -1,6 +1,6 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { isDeepStrictEqual } from "node:util";
-import type { ClaimRow } from "../claims/release-rules";
+import type { ClaimRow } from "../claims/claim-row";
 import { change } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import { read, type Hub } from "../hub/open";

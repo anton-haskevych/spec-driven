@@ -1,4 +1,4 @@
-import type { ClaimRow } from "../../claims/release-rules";
+import type { ClaimRow } from "../../claims/claim-row";
 import { crewStore } from "../../crew/crew-store";
 import type { CrewStore } from "../../crew/actions/worker-row";
 import type { CrewRun, Worker } from "../../crew/rules/crews";

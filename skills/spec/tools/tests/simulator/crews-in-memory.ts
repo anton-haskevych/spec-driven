@@ -1,5 +1,5 @@
 import type { CrewStore } from "../../crew/actions/worker-row";
-import type { ClaimRow } from "../../claims/release-rules";
+import type { ClaimRow } from "../../claims/claim-row";
 import type { Crews, CrewRun, Worker } from "../../crew/rules/crews";
 
 // The hub's tables as text. It knows the tables' own limits and nothing of the rules, so a rule that forgets one is found

@@ -3,7 +3,7 @@ import type { Result } from "../core/result";
 import { change, type Edit } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import { read, type Hub } from "../hub/open";
-import type { CrewRun } from "./rules/crews";
+import type { CrewQuestion, CrewRun } from "./rules/crews";
 import { strangerRefusal } from "./rules/takeover";
 
 // What a crew remembers beside its workers: what its last tick saw, what the overseer was told, which plan was read, and
@@ -12,16 +12,6 @@ export interface RunNotes {
   seen?: string;
   told?: string;
   plan?: string;
-}
-
-export interface CrewQuestion {
-  number: number;
-  spec?: string;
-  phase?: string;
-  text: string;
-  askedAt: number;
-  answer?: string;
-  answeredAt?: number;
 }
 
 export function notesOf(hub: Hub, run: string): Result<RunNotes> {

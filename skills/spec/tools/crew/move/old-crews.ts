@@ -1,7 +1,6 @@
 import { isPhaseId } from "../../context/request";
 import { launchTitle } from "../../launch/title";
-import type { CrewQuestion } from "../run-notes";
-import { isSession, sameWork, type CrewRun, type Worker } from "../rules/crews";
+import { isSession, sameWork, type CrewQuestion, type CrewRun, type Worker } from "../rules/crews";
 import { closedLaunch, oldReservations, type OldRow } from "./old-reservations";
 import { oldRun, RUN_FILE, type OldRun } from "./old-runs";
 

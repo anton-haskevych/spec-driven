@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import * as fc from "fast-check";
 import { releaseClaim } from "../../claims/release";
-import type { ClaimRow } from "../../claims/release-rules";
+import type { ClaimRow } from "../../claims/claim-row";
 import type { RemotePort } from "../../claims/remote-take";
 import { runAction } from "../../core/run-action";
 import { fakeRemote } from "../fake-remote";

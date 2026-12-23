@@ -1,5 +1,5 @@
 import { prClaimId } from "../../claims/pr-claim";
-import type { ClaimRow } from "../../claims/release-rules";
+import type { ClaimRow } from "../../claims/claim-row";
 import type { RuntimeId } from "../../runtime/sessions";
 import type { SendAttempt } from "../../runtime/worker-host";
 import type { SlotQueue } from "./slot-queue";
@@ -102,6 +102,17 @@ export interface Worker {
   closing?: Closing;
   // It left, somebody resumed it, and its place was taken. It keeps others out of its folder.
   astray?: true;
+}
+
+// One that is on no board. The overseer asked it for its crew.
+export interface CrewQuestion {
+  number: number;
+  spec?: string;
+  phase?: string;
+  text: string;
+  askedAt: number;
+  answer?: string;
+  answeredAt?: number;
 }
 
 export interface Waiting { crew: string; target: string }

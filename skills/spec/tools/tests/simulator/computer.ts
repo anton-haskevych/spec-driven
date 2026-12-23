@@ -1,4 +1,5 @@
-import { releaseOfEnded, type ClaimRow } from "../../claims/release-rules";
+import type { ClaimRow } from "../../claims/claim-row";
+import { releaseOfEnded } from "../../claims/release-rules";
 import { releaseClaim } from "../../claims/release";
 import type { RemotePort } from "../../claims/remote-take";
 import type { Result } from "../../core/result";
