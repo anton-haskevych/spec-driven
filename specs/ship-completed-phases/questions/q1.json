@@ -5,5 +5,10 @@
   "askedAt": "2026-12-22T17:49:50-08:00",
   "askedBy": "4354c27f-a4aa-4755-bb01-bce1695a7e99",
   "question": "Which verified merge on main delivered A?",
-  "recommend": "Overseer answers with A's PR number, reviewed head and merge commit on origin/main, once verified"
+  "recommend": "Overseer answers with A's PR number, reviewed head and merge commit on origin/main, once verified",
+  "answer": {
+    "text": "PR #140 delivered A: reviewed head b8542f6f2f385176a3c582110ed35d5ed6d25967, squash merge 92541c7454ab26baff49f77598d00bdf3be45682 on origin/main, release 2.98.0. Integrate that main revision into the B lane with merge-back before editing. (overseer: verified the merge commit is an ancestor of origin/main and its tree equals the reviewed head merged onto its parent)",
+    "by": "anton-haskevych",
+    "at": "2026-12-22T18:56:37-08:00"
+  }
 }

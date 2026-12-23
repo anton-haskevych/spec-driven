@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "dab2bb39-6790-4420-a573-3f4f385cc785"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-22T18:56:37-08:00",
+  "spec": "ship-completed-phases",
+  "branch": "main",
+  "planVersion": 1,
+  "ahead": 0,
+  "edited": 53
+}
