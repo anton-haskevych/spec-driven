@@ -53,9 +53,7 @@ true`
 
 **Local progress on Claude.** For `status <spec> [phase] --local` or `list … --local`, show the result above with its warnings and stop. Report any refusal, missing result or `Status unavailable` line as unavailable. Never fetch, reconstruct a frozen plan from files or retry live. A status refusal also ends an ordinary live request.
 
-**Read-only status and lists on Claude.** When the context output starts with `Workflow: paired-observation`, show the requested results and their freshness warnings, then stop. Skip registration, sync, claims and follow-up actions.
-
-**Writer protection.** If the initial context or any later command reports `writer protection:`, stop before edits, launches, claim changes or cleanup. Report the refusal. Preserve the checkout and claims. Do not fall back to manual steps or another dispatcher.
+**Writer protection.** If the initial context or any later command reports `writer protection:`, stop before edits, launches, claim changes or cleanup. Report the refusal. When it says that this session runs an older plugin, ask the user to restart the session. Preserve the checkout and claims. Do not fall back to manual steps or another dispatcher.
 
 **If `$ARGUMENTS` names no spec:** the conversation comes first. A spec this conversation already resumed or executed is the spec, even when a pack above names another; re-run `spec.ts context <mode> <name>` for it. Otherwise use the `<spec-pack>` above when there is one; its `spec=` is the resolved spec. `inferred="true"` means the tool picked it from this tree: a claim taken here (with its phase), else the one spec the branch's changed files belong to. Say which spec you are working on in one line and carry on. If instead a line says the changed files belong to several specs, ask which one. If it says nothing in this tree points at a spec, `execute` takes the board's top ready row, runs it and says so (execute.md §0.2); other modes infer the feature name from the conversation, propose a kebab-case slug and ask the user to confirm before proceeding.
 

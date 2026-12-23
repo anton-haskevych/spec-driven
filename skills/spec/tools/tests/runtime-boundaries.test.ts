@@ -133,14 +133,7 @@ function writtenImports(file: string): string[] {
 }
 
 const HOST_OR_ENTRY_IMPORTS = [
-  "context/managed-pack.ts → commands/context.ts",
-  "context/managed-pack.ts → commands/doctor.ts",
-  "context/managed-pack.ts → commands/graph.ts",
-  "context/managed-pack.ts → commands/managed-pickup.ts",
   "launch/command-line.ts → runtime/claude/launch.ts",
-  "launch/interactive-request-approval.ts → runtime/codex/writer-selection.ts",
-  "publish/managed-sync.ts → commands/managed-pickup-plan.ts",
-  "runtime/managed-edit-checks.ts → commands/managed-pickup-plan.ts",
 ];
 
 test("only entries and host adapters import commands, hooks or a host adapter, in every folder", () => {

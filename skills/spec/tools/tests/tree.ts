@@ -31,7 +31,7 @@ export function createTree(prefix = "spec-tree-"): Tree {
 }
 
 // Anything files can be written into: a temp tree or a test repo's working copy.
-export interface Writable {
+interface Writable {
   write(relativePath: string, text: string): unknown;
 }
 

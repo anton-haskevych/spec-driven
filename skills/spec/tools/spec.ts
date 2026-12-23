@@ -6,8 +6,7 @@ import { ownershipCheck } from "./crew/ownership-check";
 import { pickupFor } from "./crew/pickup";
 import { claudeSessionRef } from "./sessions/session-doc";
 import { dispatchLegacy } from "./runtime/legacy-writer";
-import { routeClaudeObservation } from "./runtime/claude/paired-observation";
-import { routeClaudePickup } from "./runtime/claude/paired-context";
+import { localProgressOr } from "./runtime/claude/local-progress";
 import { dispatchClaude } from "./runtime/claude/published-status";
 import { findProjectDir } from "./core/spec-folders";
 import { systemRunner } from "./core/run";
@@ -33,8 +32,7 @@ if (import.meta.main) {
           refusal: ownershipCheck(project, args, claudeSessionRef(process.env), { runner: systemRunner }),
           binding: pickupFor(project, args, systemCrewDeps(workerHosts)),
         });
-      const pickup = () => routeClaudePickup(project, args, ordinary);
-      console.log(await dispatchClaude(project, args, () => routeClaudeObservation(project, args, pickup)));
+      console.log(await dispatchClaude(project, args, () => localProgressOr(project, args, ordinary)));
     }
   } catch (cause) {
     process.exitCode = 1;

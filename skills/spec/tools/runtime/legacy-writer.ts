@@ -12,18 +12,18 @@ import { gitAt, stateDir } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { gitRoot } from "../core/spec-folders";
+import { olderThanHub } from "../hub/open";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { takeClearedNotices } from "../workspaces/abandoned-lock";
 import { withLegacyLease, type LeaseOverlap } from "../workspaces/coordination";
-import { writerFloorRefusal } from "./writer-protection";
 
 const UNSAFE = "unsafe or unreadable writer state; preserve work and restart with a compatible installation";
 
 type ClaimGuard = (claim: StoredSessionClaim) => boolean;
 
 function checkState(dir: string, protectedClaim?: ClaimGuard): string | undefined {
-  const refusal = writerFloorRefusal(dir);
-  if (refusal) return refusal;
+  const old = olderThanHub();
+  if (old) return old;
   const path = join(dir, "claims");
   const folder = lstatSync(path, { throwIfNoEntry: false });
   if (!folder) return;
@@ -68,8 +68,8 @@ export async function legacyEffect<T>(cwd: string, runner: Runner, action: () =>
   const { pickup, scope = () => pickup?.overlap, operation = "board write", refusal: refuse } = effect;
   const dir = stateDir(gitAt(cwd, runner));
   if (!dir.ok) return dir;
-  const floor = writerFloorRefusal(dir.value);
-  if (floor) return { ok: false, reason: floor };
+  const old = olderThanHub();
+  if (old) return { ok: false, reason: old };
   return awaitAdmission(operation, () => {
     const overlap = scope();
     const recheck = () => {

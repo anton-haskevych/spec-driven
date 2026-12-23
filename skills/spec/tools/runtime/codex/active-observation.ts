@@ -11,7 +11,7 @@ import { readCodexInstallation, type CodexInstallationReader } from "./installat
 import { connectPickup } from "./pickup-native";
 import { socketInstance } from "./writer-instance";
 import { localDaemon } from "./probe";
-import { active, digest, token, type CaptureRequest } from "./active-turn";
+import { active, token, type CaptureRequest } from "./active-turn";
 
 export interface Deps {
   env: Env;

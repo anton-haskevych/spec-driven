@@ -6,7 +6,7 @@ import type { Result } from "../../core/result";
 import { systemAsyncRunner, type AsyncRunner } from "../../core/run";
 import { LOCAL_CODEX } from "../sessions";
 import { sameSource } from "../identity";
-import { readCodexInstallation, type CodexInstallation, type CodexInstallationReader } from "./installation";
+import { readCodexInstallation, type CodexInstallationReader } from "./installation";
 import { localDaemon } from "./probe";
 import { connectProbeRpc, type ProbeRpc } from "./probe-rpc";
 
@@ -17,12 +17,6 @@ interface Dependencies {
 
 type CatalogRequest = Parameters<typeof readCodexInstallation>[0] & { endpoint?: string };
 const UNAVAILABLE = { ok: false, reason: "cannot verify configured Codex installation endpoint" } as const;
-
-export function configuredCodexInstallation(deps?: Dependencies) {
-  const catalog = configuredCodexCatalog(deps);
-  return (input: CatalogRequest, cancel?: AbortSignal): Promise<Result<CodexInstallation>> =>
-    catalog(input, reader => readCodexInstallation(input, reader, cancel));
-}
 
 export function configuredCodexCatalog({ env, runner }: Dependencies = { env: process.env, runner: systemAsyncRunner }) {
   const home = join(homedir(), ".codex");

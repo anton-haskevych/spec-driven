@@ -1,14 +1,20 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { Runner } from "../core/run";
 import { dispatchLegacy, legacyEffect, legacyWriterRefusal } from "../runtime/legacy-writer";
+import { newerPlugin } from "./newer-plugin";
 import { gitStub, notARepoRunner } from "./stub-runner";
 import { claimDocument } from "./runtime-claim-factories";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
-afterEach(() => tree.cleanup());
+let newer: ReturnType<typeof newerPlugin>;
+beforeEach(() => { newer = newerPlugin(); });
+afterEach(() => {
+  tree.cleanup();
+  newer[Symbol.dispose]();
+});
 
 test("a legacy operation cannot enter unknown or upgraded ownership state", () => {
   tree = createTree();
@@ -19,8 +25,6 @@ test("a legacy operation cannot enter unknown or upgraded ownership state", () =
   expect(legacyWriterRefusal(dir, runner)).toContain("managed");
   tree.write("spec-board/claims/alpha#1.json", JSON.stringify({ spec: "alpha", phase: "1", workspace: dir, sessionId: "s", claimedAt: "now" }));
   expect(legacyWriterRefusal(dir, runner)).toBeUndefined();
-  tree.write("spec-board/writer-floor.json", "{}");
-  expect(legacyWriterRefusal(dir, runner)).toBeDefined();
 });
 
 function fixture() {
@@ -42,26 +46,25 @@ const effects = [
   "claim release a", "record sync", "plan apply a", "join a", "phase tick a", "pr status", "question answer a", "card add",
 ];
 
-test("legacy effects refuse a floor published between preflight and admission", async () => {
+test("a command that was admitted stops when a newer plugin starts before it writes", async () => {
   const { dir, runner } = fixture();
   const racing: Runner = {
     run(args, opts) {
-      if (runner.calls.length === 1) tree.write(".git/spec-board/writer-floor.json", "{}");
+      if (runner.calls.length === 1) newer.start();
       return runner.run(args, opts);
     },
   };
   const result = await legacyEffect(dir, racing, async () => { throw Error("unexpected write"); });
-  expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("managed writer") });
+  expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("older plugin") });
 });
 
-test("all legacy effects refuse a mixed floor before dispatch", async () => {
+test("an older plugin changes nothing and still reads. The floor of the versions before it means nothing to it", async () => {
   const { dir, runner } = fixture();
-  const installations = ["codex", "claude"].map((runtime) => ({
-    source: { runtime, key: "home" }, root: "/" + runtime, revision: "sha256:" + "a".repeat(64),
-  }));
-  tree.write(".git/spec-board/writer-floor.json", JSON.stringify({ schema: 1, contract: 1, installations }));
+  tree.write(".git/spec-board/writer-floor.json", "{}");
+  expect(await dispatchLegacy(dir, ["phase", "tick", "a"], runner, async () => "ticked", { refusal: "none" })).toBe("ticked");
+  newer.start();
   for (const command of effects) {
-    await expect(dispatchLegacy(dir, command.split(" "), runner, async () => "unexpected", { refusal: "none" })).rejects.toThrow("managed writer");
+    await expect(dispatchLegacy(dir, command.split(" "), runner, async () => "unexpected", { refusal: "none" })).rejects.toThrow("older plugin");
   }
   for (const name of ["board", "list"]) expect(await dispatchLegacy(dir, [name], runner, async () => "read", { refusal: "none" })).toBe("read");
   expect(await dispatchLegacy(dir, ["page", "c90", "--json"], runner, async () => "read", { refusal: "none" })).toBe("read");
@@ -87,8 +90,8 @@ test("detached maintenance checks current protection even if scheduling succeede
   const { dir, runner } = fixture();
   const args = ["trees", "prune", "--auto"];
   expect(await dispatchLegacy(dir, args, runner, async () => "started", { refusal: "none" })).toBe("started");
-  tree.write(".git/spec-board/writer-floor.json", "malformed");
-  await expect(dispatchLegacy(dir, [...args, "--wait"], runner, async () => "removed", { refusal: "none" })).rejects.toThrow("managed writer");
+  newer.start();
+  await expect(dispatchLegacy(dir, [...args, "--wait"], runner, async () => "removed", { refusal: "none" })).rejects.toThrow("older plugin");
 });
 
 test("a detached page rechecks every answer, including after a qualified claim arrives", async () => {

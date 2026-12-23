@@ -2,9 +2,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { isDeepStrictEqual } from "node:util";
 import type { Git } from "../core/git";
-import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 
 interface Origin {
@@ -77,11 +75,5 @@ export function claimOrigin(git: Git): Result<Origin | undefined> {
 export function claimOriginKey(git: Git): Result<string | undefined> {
   const result = claimOrigin(git);
   return result.ok ? { ok: true, value: result.value?.key } : result;
-}
-
-export function sameMessage(git: Git, sha: string, record: Readonly<Record<string, unknown>>): boolean {
-  const result = git.run(["--no-replace-objects", "cat-file", "commit", sha]);
-  const separator = result.stdout.indexOf("\n\n");
-  return result.code === 0 && separator > 0 && isDeepStrictEqual(parseJson(result.stdout.slice(separator + 2)), record);
 }
 

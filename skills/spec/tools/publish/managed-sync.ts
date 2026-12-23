@@ -1,10 +1,10 @@
 import { validClaimSha } from "../claims/remote-documents";
-import type { PickupTarget } from "../commands/managed-pickup-plan";
 import type { Git } from "../core/git";
 import { uncommittedPaths } from "../workspaces/changes";
 import { pendingSpecDocs } from "./snapshot";
 
-type Location = Pick<PickupTarget, "spec" | "phase" | "branch">;
+interface Location { spec: string; phase: string; branch: string }
+
 export interface LocalSyncWork {
   committed: string[];
   working: string[];

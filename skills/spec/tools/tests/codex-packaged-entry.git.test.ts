@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { cpSync, existsSync, realpathSync } from "node:fs";
+import { cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { hookDir } from "../hooks/codex-state";
 import { createContextFixture } from "./context-fixture";
@@ -77,23 +77,3 @@ test("asset inspection has no native reads and shared modes route through the ca
   expect(await Bun.file(join(root, "skills/spec/SKILL.md")).text()).toContain("native-entry.md");
 });
 
-test("drained writer recovery requires fresh approval and preserves concurrent work", async () => {
-  const { checkDrained } = await import("./writer-drained-fixture");
-  const { isolatedRunner } = await import("./git-repo");
-  await checkDrained(pilot, legacy, realpathSync(tree.root), { root, version, revision }, isolatedRunner);
-}, 90_000);
-
-test("writer recovery cannot activate a project or take approval from command arguments", async () => {
-  const daemon = fixtureDaemon();
-  const before = pilot.git("status", "--porcelain", "--untracked-files=all");
-  const marker = join(pilot.dir, ".git/spec-board/writer-floor.json");
-  expect(await Bun.file(marker).exists()).toBeFalse();
-  for (const args of [[], ["restart"], ["rebind", "--yes"], ["rollback", "--reply", "--reply"], ["rollback", "Yes, roll back"]]) {
-    const result = await cli(["--recover-writers", ...args], daemon.env);
-    expect(result.code).toBe(1);
-    expect(result.stdout).toContain("expected rebind or rollback");
-  }
-  expect(daemon.methods).toEqual([]);
-  expect(pilot.git("status", "--porcelain", "--untracked-files=all")).toBe(before);
-  expect(await Bun.file(marker).exists()).toBeFalse();
-});

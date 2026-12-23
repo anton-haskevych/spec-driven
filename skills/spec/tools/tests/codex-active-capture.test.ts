@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { inspectCandidate, type CandidateAssets } from "../runtime/codex/candidate";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
-import { writerSelectionReader, type WriterSelectionSession } from "../runtime/codex/writer-selection";
 import { nativeThread } from "./codex-fixture";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { createTree, type Tree } from "./tree";
@@ -76,40 +75,6 @@ function fixture() {
   });
   return { input, message, skill, text, turn, latest, thread, plugin, alias, daemon, env, calls, rpc, control, start };
 }
-
-async function selection(row: WriterSelectionSession) {
-  const read = writerSelectionReader({ revision: assets.revision, async read() {
-    return { ok: true, value: { cwd, source: LOCAL_CODEX, state: "complete", sessions: [row] } };
-  } });
-  const result = await read(cwd, LOCAL_CODEX, new AbortController().signal);
-  if (!result.ok) throw Error(result.reason);
-  return result.value.sessions[0]!.loaded;
-}
-
-test("direct active input binds the installed alias without retaining user text or inventing an acknowledgment", async () => {
-  const f = fixture();
-  const first = await f.start();
-  if (!first.ok) throw Error(first.reason);
-  expect(first.value.selectionId).toBe("current");
-  const refreshed = await first.value.refresh();
-  if (!refreshed.ok) throw Error(refreshed.reason);
-  const row = refreshed.value;
-  expect(JSON.stringify(row)).not.toContain(f.text.text);
-  expect(row.receipts).toEqual([{ kind: "codex-skill", ref, cwd, assetsAtLoad: assets, observed: {
-    threadId: ref.id, cwd, turnId: "current", messageId: f.message.id, skill: f.skill,
-  } }]);
-  expect(await selection(row)).toEqual([{ kind: "codex-skill", selectionId: "current", path: f.skill.path, revisionAtLoad: assets.revision }]);
-  const receipt = row.receipts[0]!;
-  if (!("observed" in receipt)) throw Error("expected observed receipt");
-  const mixed = { ...receipt, params: { threadId: ref.id, input: [f.skill] }, result: { turn: f.latest } };
-  expect(await selection({ ...row, receipts: [mixed] })).toEqual([]);
-  for (const patch of [{ threadId: "wrong" }, { cwd: assets.root }, { turnId: "old" }, { messageId: "" }, { skill: f.text }]) {
-    const changed = { ...receipt, observed: { ...receipt.observed, ...patch } };
-    expect(await selection({ ...row, receipts: [changed] })).toEqual([]);
-  }
-  expect(f.control.closed).toBe(2);
-  expect(f.calls.filter(method => method === "plugin/installed")).toHaveLength(2);
-});
 
 test("only the initiating root's single active skill can establish a bootstrap pin", async () => {
   const cases: Array<(f: ReturnType<typeof fixture>) => void> = [
