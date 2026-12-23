@@ -43,9 +43,9 @@
     }
   ],
   "handoff": {
-    "at": "2026-12-22T19:50:33-08:00",
+    "at": "2026-12-22T20:11:17-08:00",
     "by": "97a5269c-0a76-4793-9e6a-383bde4baadd",
-    "note": "**From the overseer, 2026-12-22: findings phase 2's worker left for phase 4a.**\n\n- `pr open` and `crew launch babysit <spec> default` now start nothing while a lane phase is open and no PR exists, eligible or not. 4a has to lift that for eligible contents. `crew continue` needs such a PR.\n- Nothing closes a gap in the saved pushes by hand yet. Before a gap can stop a requested release, give the overseer a way to say whose the commits are.\n- This spec's own branch has gaps, because the installed 2.98.0 doesn't save pushes. Its final PR never asks.\n- `known` has no uncertain attempt yet. 4a is the first phase that can produce one.\n- The typed result is `checkRelease` in `crew/read-release-contents.ts`; the fixture is `tests/release-repo.ts` (`releaseSpec`). Phase 2's own note has the details.\n",
+    "note": "**From the overseer, 2026-12-22: findings phase 2's worker left for phase 4a.**\n\n- `pr open` and `crew launch babysit <spec> default` now start nothing while a lane phase is open and no PR exists, eligible or not. 4a has to lift that for eligible contents. `crew continue` needs such a PR.\n- Nothing closes a gap in the saved pushes by hand yet. Before a gap can stop a requested release, give the overseer a way to say whose the commits are.\n- This spec's own branch has gaps, because the installed 2.98.0 doesn't save pushes. Its final PR never asks.\n- `known` has no uncertain attempt yet. 4a is the first phase that can produce one.\n- The typed result is `checkRelease` in `crew/read-release-contents.ts`; the fixture is `tests/release-repo.ts` (`releaseSpec`). Phase 2's own note has the details.\n\n**From phase 3's worker, for 4a:**\n- `pr open` now accepts a branch whose PR merged, for finished work that PR didn't carry (`pr/actions/next-pr.ts`). It asks `phasesToShip` for title and body, so an interim release should pass its sealed phases there.\n- Known gap: a PR opened without `pr open` has no saved membership. A phase finished after its merge reads as merged until its lane goes on.\n- Release cycles without Git: `Board` in `tests/release-credit.test.ts`. Phase 3's own note has the rest.\n",
     "actor": {
       "ref": {
         "source": {
