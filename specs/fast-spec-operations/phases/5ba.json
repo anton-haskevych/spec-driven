@@ -55,7 +55,21 @@
     {
       "id": "5ba.4",
       "text": "A phase that was stood down before the move is offered again after it",
-      "done": false
+      "done": true,
+      "evidence": "d517f1f0d6ea19845425b1221f0a12aa60d69f72 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T16:07:56.377Z",
+      "doneBy": "388c980e-f4a6-4fa9-ae0d-97091dcacd5f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "388c980e-f4a6-4fa9-ae0d-97091dcacd5f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "5ba.5",
