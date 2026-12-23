@@ -34,6 +34,13 @@ export function ago(then: Date, now: Date): string {
   return minutes > 0 ? DURATION.format({ minutes }) : "<1m";
 }
 
+// For what is read every few seconds.
+export function agoInSeconds(then: Date, now: Date): string {
+  const seconds = Math.max(0, Math.round((now.getTime() - then.getTime()) / 1000));
+  if (seconds >= 60) return ago(then, now);
+  return seconds > 0 ? DURATION.format({ seconds }) : "<1s";
+}
+
 export interface Checkouts {
   here: string;
   mainCheckout?: string;

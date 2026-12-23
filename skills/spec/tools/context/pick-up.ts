@@ -8,7 +8,8 @@ import { phaseInFlightFile } from "../core/in-flight";
 import { NETWORK } from "../core/remote-push";
 import { rowKey } from "../core/row-key";
 import type { Runner } from "../core/run";
-import type { PhaseState, ReadSpecFile, SpecState } from "../core/spec-state";
+import type { ReadSpecFile } from "../core/spec-docs";
+import type { PhaseState, SpecState } from "../core/spec-state";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { phaseDocPath } from "../plan/kinds";
@@ -21,6 +22,7 @@ import { sameHost } from "../sessions/session-doc";
 import { outsideWrites } from "../workspaces/admission";
 import { branchDocuments, type BranchDocuments } from "./branch-documents";
 import { lastWorkLine, type LastWork } from "./last-work";
+import type { SpecFolder } from "../core/spec-folders";
 
 // What a pack asks origin. A route that must stay offline has none.
 export interface OriginReads {
@@ -58,7 +60,7 @@ export interface Before {
   projectDir: string;
   runner: Runner;
   plans: PlanSource;
-  state: SpecState;
+  state: SpecState<SpecFolder>;
   // What other sessions of this machine hold.
   held: HeldPhases;
   ownSession?: string;
@@ -68,7 +70,7 @@ export interface Before {
 // What opens a pack for somebody who continues a spec: who worked on it last, and the documents to show.
 export interface PickedUp {
   lines: string[];
-  state: SpecState;
+  state: SpecState<SpecFolder>;
   held: HeldPhases;
   // Open phases that another machine holds.
   elsewhere: PhaseState[];
@@ -78,12 +80,12 @@ export interface PickedUp {
 type Facts = Before & { claims: ClaimsElsewhere };
 
 // `choose` names the phase the pack is about. It is asked again once the newer documents are read.
-export async function pickUp(before: Before, choose: (state: SpecState, held: HeldPhases) => PhaseState | undefined, origin?: OriginReads): Promise<PickedUp> {
+export async function pickUp(before: Before, choose: (state: SpecState<SpecFolder>, held: HeldPhases) => PhaseState | undefined, origin?: OriginReads): Promise<PickedUp> {
   const claims = await claimsElsewhere(before.projectDir, origin);
   // Origin decides: its holder replaces a stale local one.
   const held = new Map([...before.held, ...claims.claims.flatMap(({ claim, holder }) => holder ? [[rowKey(claim), remoteHolderName({ claim, holder })] as const] : [])]);
   const facts: Facts = { ...before, held, claims };
-  const elsewhereIn = (state: SpecState) => state.phases.filter((phase) => !phase.done && claimOn(claims, state.spec.name, phase.id));
+  const elsewhereIn = (state: SpecState<SpecFolder>) => state.phases.filter((phase) => !phase.done && claimOn(claims, state.spec.name, phase.id));
   const target = choose(before.state, held) ?? elsewhereIn(before.state)[0];
   const documents = target && origin && await documentsOf(target, facts, origin);
   const state = documents?.read ? before.plans.state(before.state.spec, documents.read) : before.state;

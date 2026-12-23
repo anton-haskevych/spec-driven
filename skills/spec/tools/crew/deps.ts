@@ -10,7 +10,7 @@ import { psProcStarts } from "../sessions/proc-starts";
 
 export interface CrewDeps {
   place?: PlaceFn;
-  observeBoard?(): Promise<Result<BoardInputs>>;
+  observeBoard?(after?: number): Promise<Result<BoardInputs>>;
   runner: Runner;
   asyncRunner: AsyncRunner;
   // Keeps the project in step with the remote. Tests put a hub of their own here.

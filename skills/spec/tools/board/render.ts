@@ -1,8 +1,9 @@
 import { counted } from "../core/counted";
 import { alignColumns } from "../core/columns";
 import { INVALID_OWNER } from "../core/people";
-import { ago, clock, lane, monthDay, prCell, rowName, sessionCell, stamp, workspaceCell, workspaceName } from "./cells";
+import { ago, agoInSeconds, clock, lane, monthDay, prCell, rowName, sessionCell, stamp, workspaceCell, workspaceName } from "./cells";
 import type { AttentionRow, Board, FlightRow, ReadyRow } from "./model";
+import { mainBehindText } from "./main-behind";
 import { focusSection } from "./render-focus";
 import { personSection } from "./render-person";
 
@@ -39,10 +40,11 @@ export function renderBoard(board: Board, options: { lane?: Lane; who?: string; 
 }
 
 function header(board: Board, now: Date): string {
-  const { branch, date, mode } = board.base;
+  const { branch, date, mode, readAt } = board.base;
   const sha = board.base.sha.slice(0, SHORT_SHA);
+  const read = readAt && `read ${agoInSeconds(new Date(readAt), now)} ago`;
   const freshness =
-    mode === "fetched" ? `origin/${branch} ${sha} · fetched ${clock(now)}` : `${STALE_BASE[mode]}, origin/${branch} as of ${sha} ${stamp(new Date(date))}`;
+    mode === "fetched" ? `origin/${branch} ${sha} · ${read ?? `fetched ${clock(now)}`}` : `${STALE_BASE[mode]}, origin/${branch} as of ${sha} ${stamp(new Date(date))}${read ? ` · ${read}` : ""}`;
   const { focus, inFlight, ready, blocked, needsYou } = board.lanes;
   const counts = `${focus.length > 0 ? `${focus.length} focus · ` : ""}${inFlight.length} in flight · ${ready.length} ready · ${blocked.length} blocked · ${needsYou.length} ${needsYou.length === 1 ? "needs" : "need"} you`;
   return `spec board · ${board.repo} · ${freshness}\n${counts}`;
@@ -122,6 +124,8 @@ export function attentionCells(row: AttentionRow, now: Date, readOnly = false): 
     case "main-ahead":
       if (readOnly) return [`${row.branch} has ${counted(row.commits, "commit")} not on origin`, `since ${ago(new Date(row.since), now)} ago${row.conflict ? " · conflicts with origin" : ""}`];
       return [`${row.branch} has ${counted(row.commits, "commit")} not on origin`, `since ${ago(new Date(row.since), now)} ago → ${row.conflict ? "origin changed the same lines: spec.ts resolve-docs" : "push them: spec.ts push"}, in the ${row.branch} checkout`];
+    case "main-behind":
+      return [mainBehindText(row)];
     case "prune":
       if (readOnly) return [`${row.trees} merged ${row.trees === 1 ? "tree" : "trees"}`];
       return [`prune ${row.trees} merged ${row.trees === 1 ? "tree" : "trees"}`, "handoffs clean up completed groups within their own spec"];
@@ -161,9 +165,11 @@ function footer(board: Board): string {
   ].join("\n");
 }
 
-function sourceWarnings({ footer: { prs, sessions } }: Board): string[] {
+function sourceWarnings({ generatedAt, footer: { prs, prsNote, sessions, foldersCheckedAt } }: Board): string[] {
   return [
     ...(prs ? [`PRs unavailable: ${prs}`] : []),
+    ...(prsNote ? [`PRs ${prsNote}`] : []),
     ...(sessions ? [`sessions unavailable: ${sessions}`] : []),
+    ...(foldersCheckedAt ? [`edits by hand checked up to ${ago(new Date(foldersCheckedAt), new Date(generatedAt))} ago`] : []),
   ];
 }

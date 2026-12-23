@@ -23,7 +23,7 @@ import { prObservedOf } from "../../plan/pr-observed";
 import { isArchivedPr } from "../../plan/pr-sync";
 import { endRelease } from "../../plan/ops/release";
 import { failureOf, PLAN_OPS, recordPr } from "../../plan/pr-sync-send";
-import { readPlansAt, type PlanSource } from "../../plan/read-plans";
+import { readPlansNow, type PlanSource } from "../../plan/read-plans";
 import { writeRelease } from "../../plan/write-release";
 import { ghClient, prLookup } from "../../pr/gh";
 import { fetchPrLists } from "../../pr/gh-lists";
@@ -84,7 +84,7 @@ const mainPr = (plans: PlanSource, spec: string) => plans.prs(spec)?.find(d => d
 
 // Undefined: the published board can't be trusted for a change right now.
 function currentPlan({ root, spec, deps, git }: Run) {
-  const plans = readPlansAt(root, deps, deps.now());
+  const plans = readPlansNow(root, deps, deps.now());
   const plan = plans.joined(spec);
   const last = mainPr(plans, spec);
   const docs = plans.prs(spec);
@@ -142,7 +142,7 @@ async function publishNext(run: Run, { last, tip }: NonNullable<ReturnType<typeo
     return held("crew continue: no merged integration PR");
   const cut = priorCut(git, spec, tip, last);
   if (!cut) return held("crew continue: cannot verify the previous integration layout");
-  const base = await boardBase(git, branch, "crew continue");
+  const base = boardBase(git, branch, "crew continue");
   if (!base.ok) return held(base.reason);
   const pr = ghClient(root, deps.runner).prView(last.number);
   if (!pr.ok || pr.value.state !== "MERGED" || pr.value.number !== last.number || pr.value.mergeCommit !== last.mergedSha

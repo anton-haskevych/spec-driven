@@ -3,7 +3,7 @@ import { gitAt, type Git } from "../core/git";
 import { mergeTree } from "../core/merge-tree";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
-import { diskReader, type ReadSpecFile } from "../core/spec-state";
+import { diskReader, type ReadSpecFile } from "../core/spec-docs";
 import type { Pin } from "../publish/snapshot";
 
 export interface BranchDocuments {

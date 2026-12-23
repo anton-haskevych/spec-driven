@@ -3,7 +3,7 @@ import { ghClient, prLookup } from "../../pr/gh";
 import type { BoardInputs } from "../../board/inputs";
 import { crewCandidates } from "../../board/lanes";
 import { splitKey } from "../../core/row-key";
-import { loadObservedBoardInputs, loadBoardInputs } from "../../board/load";
+import { loadBoardInputs } from "../../board/load";
 import type { Result } from "../../core/result";
 import type { CrewDeps } from "../../crew/deps";
 import { planShapeOf } from "../../plan/plan-diff";
@@ -13,15 +13,19 @@ import { specLayout } from "../../pr/groups";
 import { questionRows } from "../../questions/list";
 import { recordViewOf } from "../../record/read";
 import type { LiveSession } from "../../sessions/live";
+import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { ownSessionId } from "../../sessions/own";
 import type { TickBoards } from "./tick-world";
 
-// The board and GitHub as a tick reads them. A background look writes nothing.
-export function systemBoards(projectDir: string, deps: CrewDeps, background: boolean): Required<TickBoards> {
+// The board and GitHub as a tick reads them.
+export function systemBoards(projectDir: string, deps: CrewDeps): Required<TickBoards> {
   return {
     async world(spec) {
       const own = ownSessionId(deps.env);
-      const inputs = await betweenWrites(() => (background ? loadObservedBoardInputs : loadBoardInputs)(projectDir, { local: false, reviews: true, ...(own ? { ownSessionId: own } : {}) }, deps));
+      const inputs = await betweenWrites(async () => {
+        await bringUpToDate(projectDir, deps, { now: () => deps.now().getTime() });
+        return loadBoardInputs(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps, deps.now());
+      });
       if (!inputs.ok) return inputs;
       const world = selectionWorld(inputs.value, deps.now());
       const planChange = spec === undefined ? undefined : planChangeOf(spec, inputs.value.plans, deps);

@@ -4,7 +4,8 @@ import { digest } from "../core/digest";
 import { readTextIfExists } from "../core/files";
 import { readInFlight } from "../core/in-flight";
 import { specRoots } from "../core/spec-folders";
-import { diskReader, loadSpecStateFromFiles } from "../core/spec-state";
+import { diskReader } from "../core/spec-docs";
+import { loadSpecStateFromFiles } from "../core/spec-state";
 import { hasBoardBanner } from "../plan/banner";
 import type { Facts } from "./wait-state";
 

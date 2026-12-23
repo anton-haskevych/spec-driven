@@ -1,4 +1,4 @@
-import { boardMe, loadObservedBoardInputs } from "../board/load";
+import { boardMe, loadBoardInputs } from "../board/load";
 import { buildBoard } from "../board/lanes";
 import type { CrewDeps } from "../crew/deps";
 import { ownSessionId } from "../sessions/own";
@@ -21,6 +21,6 @@ async function observeBoard(root: string, args: string[], deps: CrewDeps): Promi
   const parsed = parseBoardArgs(args, true);
   if (typeof parsed === "string") return parsed;
   const now = deps.now();
-  const read = await loadObservedBoardInputs(root, { local: parsed.local, ownSessionId: ownSessionId(deps.env) }, deps, now);
+  const read = await loadBoardInputs(root, { local: parsed.local, ownSessionId: ownSessionId(deps.env) }, deps, now);
   return boardOutput(read.ok ? { ok: true, value: buildBoard(read.value, now, boardMe(root, deps.runner)) } : read, parsed, true);
 }

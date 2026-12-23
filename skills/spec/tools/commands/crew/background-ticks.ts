@@ -93,7 +93,7 @@ export async function tickOnce(id: string, by: string): Promise<"looked" | "unre
   if (root === undefined) return "looked";
   const deps = executionDeps();
   return withCrews(root, deps, "every clone", async (crews) => {
-    const tick = () => crewPass({ root, crews, deps, run: id, by, background: true, noLaunch: false, boards: crewBoards(root, deps, true) });
+    const tick = () => crewPass({ root, crews, deps, run: id, by, background: true, noLaunch: false, boards: crewBoards(root, deps) });
     const thread = codexThread(by);
     const result = thread === undefined ? await tick() : await asCodex(thread, root, tick);
     return result?.kind === "scheduled" ? "looked" : "unread";

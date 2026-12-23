@@ -20,7 +20,7 @@ export async function branchProblem(root: string, spec: string, inputs: BoardInp
   const history = await branchHistory(git, root, deps.asyncRunner, cutFrom, spec, existing.value);
   if ("reason" in history) return history.reason;
   return specBranchRefusal({ spec, plan, specBranch: { cutFrom, shipAlone, isolated: history.isolated }, existing: existing.value,
-    graph: { nodes: inputs.nodes, neighbors: neighborsOf(inputs.nodes, (folder) => inputs.states.get(folder.name) ?? inputs.plans.state(folder)) } });
+    graph: { nodes: inputs.nodes, neighbors: neighborsOf(inputs.nodes, ({ name }) => inputs.states.get(name)) } });
 }
 
 export function firstConflict(world: ReturnType<typeof selectionWorld>, spec: string): string | undefined {

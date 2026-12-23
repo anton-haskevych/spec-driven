@@ -17,6 +17,7 @@ import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath, type SessionDoc } from "../sessions/session-doc";
 import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { isolatedAsyncRunner, isolatedRunner, type TestRepo } from "./git-repo";
+import { roundFor } from "./after-round";
 import { contextDeps } from "./context-fixture";
 import { joinedRepo } from "./joined-repo";
 import { ALPHA_PHASES, joinedDocs, sessionDoc } from "./record-factories";
@@ -39,11 +40,14 @@ describe("published plan attribution (real git)", () => {
   test("Codex reads the Claude task stamp after end, even with another session at the tip, only while live", async () => {
     const peer = repo.clone("observer");
     const cwd = realpathSync(peer.dir);
+    // Each read is late enough for a round of its own.
+    let now = NOW.getTime();
     const read = async (mode = "context") => {
+      now += 60_000;
       const refs = repo.git("--git-dir", repo.origin, "show-ref");
       const result = await runCodexObservation({ cwd, revision: "test", command: [mode, "alpha", "2"] }, {
         env: { CODEX_THREAD_ID: "writer", CLAUDE_CONFIG_DIR: join(repo.root, "empty") },
-        runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, now: () => NOW.toISOString(),
+        runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, now: () => new Date(now).toISOString(),
         assets: { root: cwd, version: "test", revision: "test" },
         observe: fixtureObserver({ writer: nativeThread("writer", cwd) }, []),
       });
@@ -119,6 +123,7 @@ describe("ambiguous plan authors (real git)", () => {
         if (!("ops" in change)) return change;
         return { ...change, alongside: docs.map(doc => ({ op: "create", path: sessionDocPath(doc.ref), doc })) };
       });
+      await roundFor(repo.dir, NOW);
       const pack = await contextPack(repo.dir, { mode: "execute", name: "alpha" }, contextDeps({ runner: isolatedRunner, now: () => NOW }));
       expect(pack).toContain("Board: live · plan v" + version);
       if (version === 6) expect(pack).toContain("Last plan change: v6 by spec-tests on mbp");
@@ -142,7 +147,7 @@ describe("a pack tells the session the plan changed since its last pack (real gi
 
   test("under the Board line, once per version; the first pack only remembers", async () => {
     const deps = contextDeps({ runner: isolatedRunner, now: () => NOW, memory: sessionPlanMemory("sp", memoryDir) });
-    const pack = () => contextPack(repo.dir, { mode: "resume", name: "alpha" }, deps).then((text) => text.split("\n").filter((line) => !line.startsWith("Card ")).slice(1, 3));
+    const pack = () => roundFor(repo.dir, NOW).then(() => contextPack(repo.dir, { mode: "resume", name: "alpha" }, deps)).then((text) => text.split("\n").filter((line) => !line.startsWith("Card ")).slice(1, 3));
     expect(await pack()).toEqual(["Board: live · plan v1", ""]);
 
     const other = repo.clone("pr-b");

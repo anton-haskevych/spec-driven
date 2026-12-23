@@ -20,7 +20,7 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
   const folder = resolveSpec(projectDir, spec);
   if (typeof folder === "string") return `export: ${folder}`;
   const git = gitAt(projectDir, deps.runner);
-  const plans = readPlansWith(git, deps, { fetch: true, now: deps.now() });
+  const plans = readPlansWith(git, deps, { from: "origin", now: deps.now() });
   const problem = planWriteProblem(projectDir, plans, spec);
   if (problem) return `export: refused, nothing written. ${problem}`;
   const plan = plans.joined(spec);

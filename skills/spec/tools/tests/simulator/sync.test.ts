@@ -57,7 +57,7 @@ function world(hubs: readonly [Hub, Hub], project: string) {
     const lease = valueOf(bookkeeping.takeLease(of.hub, project, `holder-${++holder}`, now, LEASE));
     if (!lease) return;
     const begun = valueOf(beginRound(of.hub, project, lease, now));
-    const state = valueOf(clone.state(begun.claims));
+    const state = valueOf(clone.state(begun.known));
     const store = () => {
       const before = snapshot(of.hub, project);
       const owner = of.hub.db.query<{ epoch: number }, [string]>("SELECT epoch FROM leases WHERE name = ?").get(project)?.epoch;

@@ -1,7 +1,6 @@
 import { localGitReaders } from "../core/local-git";
 import { planProblem } from "../plan/progress";
-import { basename, dirname, join } from "node:path";
-import { readTextIfExists } from "../core/files";
+import { basename, dirname } from "node:path";
 import { gitAt, runnerName, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { defaultBranch, type AsyncRunner, type Runner } from "../core/run";
@@ -11,33 +10,36 @@ import { fetchPrLists, type PrLists } from "../pr/gh-lists";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { linkedPrNumbers } from "../pr/resolve";
 import { toPrRows, type PrRow } from "../pr/checks/rollup";
-import { heldClaims, remoteHeldClaims, withoutTakenOver } from "../claims/held";
+import { heldClaims, heldElsewhere, withoutTakenOver } from "../claims/held";
 import type { StoredRuntimeClaimDeps } from "../claims/read-stored-runtime";
+import { remoteClaims } from "../claims/remote";
 import { loadRuntimeBoardClaimInputs, type RuntimeBoardClaimInputs } from "./runtime-claim-inputs";
-import { sameSource } from "../runtime/identity";
-import { legacyEffect } from "../runtime/legacy-writer";
 import { hostname } from "node:os";
-import { withLocalWork } from "./local-work";
+import { lookAtFolders, type FolderLook, type SeenSession } from "./folder-look";
 import { mainAhead } from "./main-ahead";
+import { mainBehind } from "./main-behind";
 import { readSessions, registeredSources, SESSION_KEPT_DAYS } from "../sessions/list";
 import type { SessionDoc } from "../sessions/session-doc";
 import type { PlanSource } from "../plan/read-plans";
-import { recordViewOf } from "../record/read";
+import { recordViewOf, type ReadFrom } from "../record/read";
 import { loadLiveSessions, type LiveSession } from "../sessions/live";
 import { psProcStarts } from "../sessions/proc-starts";
-import { scanListedWorkspaces, type WorkspaceScanResult } from "../workspaces/scan";
+import { readShared, type Shared, type SharedPulls } from "../sync/shared";
 import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
 import { loadWorkspaceViews } from "../workspaces/views";
 import type { BoardInputs, WorkspaceView } from "./inputs";
+import { stamp } from "./cells";
 import { joinedActivity } from "./joined-activity";
-import { observedPrDocs, syncPrDocs, withProvenMerges, type SyncPrs } from "./pr-record";
 import { isArchivedPr } from "../plan/pr-sync";
 import { gitAncestry } from "../plan/pr-sync-send";
-import { gitMergeEvidence, owedMerges } from "../plan/merge-proof";
+import { gitMergeEvidence } from "../plan/merge-proof";
+import { unrecordedPrs } from "../plan/seen-prs";
+import { docsOf, type AnySpec } from "../core/spec-docs";
 
 export const FETCH_TIMEOUT_MS = 10_000;
 
-export interface BoardRequest { reviews?: boolean; local: boolean; ownSessionId?: string }
+// `local`: only what this clone has, without the hub or sessions.
+export interface BoardRequest { local: boolean; ownSessionId?: string }
 
 export interface BoardRunners { runner: Runner; asyncRunner: AsyncRunner; claudeHome: string }
 
@@ -47,17 +49,20 @@ export interface RuntimeBoardRunners extends Omit<StoredRuntimeClaimDeps, "readB
   asyncRunner: AsyncRunner;
 }
 
+type Lists = Result<PrLists> & { note?: string };
+
 interface BoardBase {
   projectDir: string;
   git: Git;
-  runner: Runner;
   now: Date;
   mainline: Mainline;
-  prLists?: Promise<Result<PrLists>>;
+  shared?: Shared;
+  // Absent: nobody asked for PRs.
+  lists?: Promise<Lists>;
 }
 
 const LOCAL_LIVENESS: Result<LiveSession[]> = { ok: false, reason: "--local skips sessions" };
-const NO_SCAN: WorkspaceScanResult = { scans: [], counts: { merged: 0, unknownBase: 0, unreadable: 0 } };
+const NO_FOLDERS: FolderLook = { scans: [], sessionDocs: [], counts: { merged: 0, unknownBase: 0, unreadable: 0 } };
 
 // Board.me: the configured git name, absent when git has none.
 export function boardMe(projectDir: string, runner: Runner): string | undefined {
@@ -65,63 +70,39 @@ export function boardMe(projectDir: string, runner: Runner): string | undefined 
   return me.ok ? me.value : undefined;
 }
 
-export function loadBoardInputs(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date = new Date()): Promise<Result<BoardInputs>> {
-  return withProvenMerges(sync => readBoardInputs(projectDir, request, runners, now, sync));
-}
+// `origin` asks the remote itself, for what is published by it.
+interface RuntimeBoardRequest { local: boolean; from?: "origin"; purpose?: "published-status" }
 
-export function loadObservedBoardInputs(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date = new Date()): Promise<Result<BoardInputs>> {
-  return readBoardInputs(projectDir, request, runners, now);
-}
-
-interface RuntimeBoardRequest { reviews?: boolean; local: boolean; purpose?: "published-status" }
-
+// A board shows what the hub has (sync/bring-up-to-date.ts refreshes it before) and writes nothing.
 export async function loadRuntimeBoardInputs(
   projectDir: string, request: RuntimeBoardRequest, runners: RuntimeBoardRunners, now: Date = new Date(),
 ): Promise<Result<RuntimeBoardInputs>> {
-  if (request.local) runners = localGitReaders(runners);
-  const start = await loadBoardBase(projectDir, request, runners, now);
-  return start.ok ? runtimeInputs(start.value, request.local, runners) : start;
-}
-
-// Only the original single-host display may synchronize observed PR changes.
-export async function loadClaudeDisplayInputs(
-  projectDir: string, request: Pick<BoardRequest, "local">, runners: RuntimeBoardRunners, now: Date,
-): Promise<Result<RuntimeBoardInputs>> {
-  if (request.local) return loadRuntimeBoardInputs(projectDir, request, runners, now);
+  const { local } = request;
   const start = await loadBoardBase(projectDir, request, runners, now);
   if (!start.ok) return start;
-  const { fetch } = start.value.mainline.base;
-  const available = fetch !== "local" && fetch.ok;
-  return runtimeInputs(start.value, request.local, available ? runners : { ...runners, remote: undefined }, async (...args) => { await syncPrDocs(...args); });
-}
-
-async function runtimeInputs(
-  start: BoardBase, local: boolean, runners: RuntimeBoardRunners, sync?: SyncPrs,
-): Promise<Result<RuntimeBoardInputs>> {
-  const { git, mainline, projectDir, now } = start;
+  if (!request.from) runners = localGitReaders(runners);
+  const { mainline, shared } = start.value;
   const { record } = mainline.plans;
   if (record.kind === "newer") return { ok: false, reason: `unsupported board layout ${record.layout}` };
   if (record.kind === "none" && record.problem) return { ok: false, reason: record.problem };
-  const sources = [...registeredSources(record, now), ...(runners.localSources ?? [])];
   const observed = await loadRuntimeBoardClaimInputs(projectDir, {
     runner: runners.runner,
     legacySource: runners.legacySource,
-    localSources: local ? [] : sources,
+    localSources: local ? [] : [...registeredSources(record, now), ...(runners.localSources ?? [])],
     readers: local ? [] : runners.readers,
-    remote: local ? undefined : runners.remote,
+    // Without a hub nobody else's claims are known, and the board says so.
+    remote: request.from ? runners.remote : shared && runners.remote && { ...runners.remote, read: async () => shared.claims },
     readBaseStates: async () => ({ ok: true, value: mainline.states }),
     now: () => now.toISOString(),
   });
   if (!observed.ok) return observed;
-  const { worktrees, claimedWorktreePaths } = observed.value;
-  const scan = await scanListedWorkspaces(git, runners.asyncRunner, mainline.base.sha, claimedWorktreePaths, worktrees);
-  if (!scan.ok) return scan;
-  const { documents, remoteDocuments } = observed.value;
-  const legacy = runners.legacySource;
-  const compatible = legacy && sources.every((source) => sameSource(source, legacy))
-    && documents.every(({ record }) => !Object.hasOwn(record, "schemaVersion"))
-    && remoteDocuments?.every(({ document }) => !Object.hasOwn(document.record, "schemaVersion"));
-  const project = await projectInputs(start, scan.value, worktrees, compatible ? sync : undefined);
+  const { worktrees, claimedWorktreePaths, snapshot } = observed.value;
+  // Edits of an app that can't be asked show like edits by hand: when its document reports work, or when their folder's turn comes.
+  const seen = !snapshot.coverage.some(({ state }) => state !== "unavailable") ? undefined
+    : snapshot.sessions.map(({ cwd, status, changedAt }) => ({ cwd, busy: status === "busy", at: Date.parse(changedAt) }));
+  const folders = await foldersOf(start.value, worktrees, claimedWorktreePaths, seen, runners.asyncRunner);
+  if (!folders.ok) return folders;
+  const project = await projectInputs(start.value, folders.value, worktrees);
   if (local) {
     const states = [project, ...project.workspaces].flatMap(view => [...view.states.values()]);
     const problem = planProblem(project.plans, states.map(state => state.spec));
@@ -130,31 +111,46 @@ async function runtimeInputs(
   return { ok: true, value: { ...project, ...observed.value } };
 }
 
-async function loadBoardBase(projectDir: string, { local, purpose, reviews }: RuntimeBoardRequest, runners: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
-  const branch = defaultBranch(projectDir, runners.runner);
+async function loadBoardBase(projectDir: string, { local, from: asked, purpose }: RuntimeBoardRequest, { runner, asyncRunner }: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
+  const from: ReadFrom = local ? "clone" : asked ?? "hub";
+  if (local) runner = localGitReaders({ runner, asyncRunner }).runner;
+  const branch = defaultBranch(projectDir, runner);
   if (!branch) return { ok: false, reason: local ? "local board requires a cached origin/HEAD" : "no default branch (origin/HEAD is unset and gh did not answer)" };
-  const prLists = local || purpose === "published-status" ? undefined : fetchPrLists(projectDir, runners.asyncRunner, undefined, reviews);
-  const git = gitAt(projectDir, runners.runner);
-  const mainline = await loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, local, now });
-  return mainline.ok ? { ok: true, value: { projectDir, git, runner: runners.runner, now, mainline: mainline.value, prLists } } : mainline;
+  const git = gitAt(projectDir, runner);
+  const shared = from === "hub" ? readShared(git) : undefined;
+  const lists = local || purpose ? undefined : from === "hub" ? Promise.resolve(sharedLists(shared?.pulls)) : fetchPrLists(projectDir, asyncRunner);
+  const mainline = loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, ...(shared && { shared }) });
+  if (!mainline.ok) return mainline;
+  // From here on a partial clone would fetch behind everybody's back.
+  const reading = asked ? git : gitAt(projectDir, localGitReaders({ runner, asyncRunner }).runner);
+  return { ok: true, value: { projectDir, git: reading, now, mainline: mainline.value, ...(shared && { shared }), ...(lists && { lists }) } };
 }
 
-async function readBoardInputs(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date, sync?: SyncPrs): Promise<Result<BoardInputs>> {
-  if (request.local) runners = localGitReaders(runners);
+// What GitHub said last stays good without a new answer. The board then says from when it is.
+function sharedLists(pulls: SharedPulls | undefined): Lists {
+  if (!pulls?.readAt) return { ok: false, reason: pulls?.problem ?? "GitHub wasn't asked yet" };
+  const { readAt, problem, lists } = pulls;
+  return { ok: true, value: lists, ...(problem !== undefined && { note: `as of ${stamp(new Date(readAt))}, because GitHub doesn't answer (${problem})` }) };
+}
+
+export async function loadBoardInputs(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date = new Date()): Promise<Result<BoardInputs>> {
   const start = await loadBoardBase(projectDir, request, runners, now);
   if (!start.ok) return start;
-  const { git, mainline: { base, states } } = start.value;
   const sessions = request.local ? "local" : loadLiveSessions(runners.claudeHome, psProcStarts(runners.runner));
+  const { asyncRunner } = localGitReaders(runners);
+  const { git, shared, mainline: { states } } = start.value;
   const trees = loadWorkspaces(git);
   const ownFiles = heldClaims(git, sessions === "local" ? LOCAL_LIVENESS : sessions, states, trees);
-  const claimSample: import("./inputs").ClaimSample = { local: ownFiles.map(row => row.claim) };
-  const remote = request.local ? { ok: true as const, value: [] } : remoteHeldClaims(git, ownFiles, rows => { claimSample.remote = rows; });
+  const listed = shared && (shared.claims.ok ? remoteClaims(shared.claims.value) : shared.claims);
+  const remote = listed ? heldElsewhere(git, ownFiles, listed) : { ok: true as const, value: [] };
   if (!remote.ok) return remote;
+  const claimSample = { local: ownFiles.map(row => row.claim), ...(listed?.ok && { remote: listed.value }) };
   const local = withoutTakenOver(ownFiles, remote.value);
   const forceLive = new Set(local.map((held) => held.claim.workspace));
-  const scanned = trees.ok ? await scanListedWorkspaces(git, runners.asyncRunner, base.sha, forceLive, trees.value) : trees;
-  if (trees.ok && !scanned.ok) return scanned;
-  const project = await projectInputs(start.value, scanned.ok ? scanned.value : NO_SCAN, trees.ok ? trees.value : undefined, sync);
+  const seen = sessions === "local" || !sessions.ok ? undefined : sessions.value.map(({ cwd, status, updatedAt }) => ({ cwd, busy: status === "busy", at: updatedAt.getTime() }));
+  const folders = trees.ok ? await foldersOf(start.value, trees.value, forceLive, seen, asyncRunner) : { ok: true as const, value: NO_FOLDERS };
+  if (!folders.ok) return folders;
+  const project = await projectInputs(start.value, folders.value, trees.ok ? trees.value : undefined);
   return { ok: true, value: {
     ...project,
     sessions,
@@ -163,22 +159,20 @@ async function readBoardInputs(projectDir: string, request: BoardRequest, runner
   } };
 }
 
-async function projectInputs(
-  { projectDir, git, runner, mainline, prLists, now }: BoardBase,
-  { scans, counts }: WorkspaceScanResult, trees?: readonly Workspace[], sync?: SyncPrs,
-): Promise<ProjectInputs> {
+function foldersOf({ projectDir, git, now, mainline: { base, plans }, shared }: BoardBase, trees: readonly Workspace[], forceLive: ReadonlySet<string>, sessions: readonly SeenSession[] | undefined, asyncRunner: AsyncRunner): Promise<Result<FolderLook>> {
+  return lookAtFolders({ git, asyncRunner, now, trees, forceLive, sessions, baseSha: base.sha, own: checkoutRoot(git, projectDir), thisHost: hostname(),
+    docs: recentSessionDocs(plans, now), tips: shared?.tips ?? [], remembers: shared !== undefined });
+}
+
+async function projectInputs({ projectDir, git, mainline, shared, lists: asked, now }: BoardBase, { scans, counts, sessionDocs, oldestCheck }: FolderLook, trees: readonly Workspace[] | undefined): Promise<ProjectInputs> {
   const { base, commonDir, nodes, states, stages, backlog, settings, duplicates, plans } = mainline;
   const ahead = mainAhead(git, base);
   const workspaces = loadWorkspaceViews(scans, nodes, plans.isJoined);
   const paths = trees?.map((tree) => tree.path);
-  const prs = prLists ? prRows(await prLists, settings.checks.external) : "local";
-  const isAncestor = gitAncestry(git);
-  const { docs: prDocs, sightings } = observedPrDocs([...states.keys()], plans, prs, isAncestor, base.branch);
-  const evidence = gitMergeEvidence(git, base.branch, true);
-  const endedAt = (number: number) => prs !== "local" && prs.ok ? prs.value.find(row => row.number === number)?.closedAt : undefined;
-  const merged = prs !== "local" ? owedMerges({ states, nodes, joined: plans.joined, prs: spec => withReplacedMerges(prDocs.get(spec), plans.prs(spec)) }, evidence, endedAt) : [];
-  if (sync && (sightings.length > 0 || merged.length > 0)) await legacyEffect(projectDir, runner, () => sync(git, { sightings, merged, isAncestor, evidence }, plans));
-  const thisHost = hostname();
+  const lists = await asked;
+  const prs = lists ? prRows(lists, settings.checks.external) : "local";
+  const { docs: prDocs, merged } = unrecordedPrs({ states, nodes, plans, rows: prs !== "local" && prs.ok ? prs.value : [], defaultBranch: base.branch }, gitAncestry(git), gitMergeEvidence(git, base.branch, true));
+  const behind = mainBehind(git, shared?.mainFolder, trees ?? [], base.branch);
   return {
     repo: repoName(commonDir),
     currentPath: checkoutRoot(git, projectDir),
@@ -188,18 +182,12 @@ async function projectInputs(
     worktreePaths: paths ?? workspaces.map((workspace) => workspace.path),
     counts: { ...counts, duplicates },
     backlogCount: backlog.length,
-    prs, prDocs, owedMerges: merged,
+    prs, prDocs, owedMerges: prs === "local" ? [] : merged, ...(lists?.note !== undefined && { prsNote: lists.note }),
     prLinks: prLinks(states, workspaces, (spec) => (prDocs.get(spec) ?? plans.prs(spec))?.filter((doc) => !isArchivedPr(doc))),
-    sessionDocs: withLocalWork(recentSessionDocs(plans, now), thisHost, paths ?? [], runner),
-    thisHost,
-    ...(ahead ? { mainAhead: ahead } : {}),
+    sessionDocs: trees ? sessionDocs : recentSessionDocs(plans, now),
+    thisHost: hostname(),
+    ...(ahead ? { mainAhead: ahead } : {}), ...(behind && { mainBehind: behind }), ...(oldestCheck !== undefined && { oldestCheck }),
   };
-}
-
-// A newer PR's number replaces a merged one's on the same document. Until that is written, the older merge can be proven.
-function withReplacedMerges(seen: readonly PrDoc[] | undefined, recorded: readonly PrDoc[] = []): readonly PrDoc[] {
-  if (!seen) return recorded;
-  return [...seen, ...recorded.filter((doc) => doc.state === "merged" && !seen.some(({ number }) => number === doc.number))];
 }
 
 // Documents from the record that wrote within the week; what each board section does with their age is its own.
@@ -213,11 +201,11 @@ function prRows(lists: Result<PrLists>, externalPatterns: readonly string[]): Re
 }
 
 // A branch's pr-opening.md often links its PR before the docs reach main; a spec on layout 2 links its PR documents.
-function prLinks(states: ReadonlyMap<string, SpecState>, workspaces: readonly WorkspaceView[], prs: (spec: string) => PrDoc[] | undefined): Map<string, number[]> {
+function prLinks(states: ReadonlyMap<string, SpecState<AnySpec>>, workspaces: readonly WorkspaceView[], prs: (spec: string) => PrDoc[] | undefined): Map<string, number[]> {
   const links = new Map<string, number[]>();
   for (const views of [states, ...workspaces.map((workspace) => workspace.states)]) {
     for (const [spec, state] of views) {
-      const numbers = linkedPrNumbers(readTextIfExists(join(state.spec.dir, "pr-opening.md")), prs(spec));
+      const numbers = linkedPrNumbers(docsOf(state.spec).read("pr-opening.md"), prs(spec));
       links.set(spec, [...new Set([...(links.get(spec) ?? []), ...numbers])]);
     }
   }

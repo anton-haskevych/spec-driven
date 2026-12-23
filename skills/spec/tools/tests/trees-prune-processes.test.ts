@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Runner, RunResult } from "../core/run";
-import { BASE_LAYOUT } from "../mainline/base-cache";
 import { specFiles } from "./join-fixtures";
 import { treesCommand } from "../commands/trees";
 import { liveSession } from "./factories";
 import { fetchMain } from "./pin-default";
 import { asyncStubRunner, gitStub } from "./stub-runner";
+import { withCommits } from "./committed-tree";
 import { createTree, type Tree } from "./tree";
 
 const branch = "feat/parked";
@@ -23,6 +23,7 @@ describe("prune checks every process of a resumed Claude session", () => {
   let home: Tree;
   let target: string;
   let git: ReturnType<typeof gitStub>;
+  let published: ReturnType<typeof withCommits>;
 
   beforeEach(() => {
     home = createTree();
@@ -32,10 +33,10 @@ describe("prune checks every process of a resumed Claude session", () => {
     mkdirSync(join(root, "main"));
     home.write("spec-driven/local.md", `---\nworktrees:\n  root: ${JSON.stringify(root)}\n---\n`);
     home.write(`sessions/${newer.pid}.json`, JSON.stringify({ ...newer, cwd: join(root, "main") }));
-    const folder = `spec-board/base/${head}.${BASE_LAYOUT}/docs/specs/parked/`;
-    home.write(folder + "CLAUDE.md", "# Parked");
+    published = withCommits({ run: (argv, options) => git.run(argv, options) });
+    published.write(head, "docs/specs/parked/CLAUDE.md", "# Parked");
     for (const [file, text] of specFiles([{ id: "1", done: true, tasks: [["Delivered", true]] }]))
-      home.write(folder + file, text);
+      published.write(head, "docs/specs/parked/" + file, text);
     const trees = [`worktree ${root}/main`, "HEAD " + head, "branch refs/heads/main", "",
       `worktree ${target}`, "HEAD " + head, "branch refs/heads/" + branch, "", ""];
     const list = ["git", "--no-optional-locks", "worktree", "list", "--porcelain"];
@@ -46,7 +47,6 @@ describe("prune checks every process of a resumed Claude session", () => {
       ...fetchMain(head),
       [["git", "log", "-1", "--format=%cI", head], { stdout: "2026-11-01T00:00:00Z" }],
       [["git", "rev-parse", "--show-prefix"], { stdout: "" }],
-      [["git", "remote", "get-url", "origin"], { code: 1 }],
       [["git", "for-each-ref", "--format=%(refname:short)%09%(upstream:short)", "refs/heads/"], { stdout: `${branch}\torigin/${branch}` }],
       [["git", "worktree", "remove", target], {}],
       [["git", "for-each-ref", "--format=%(refname)%09%(objectname)%09%(worktreepath)%09%(symref)", "refs/heads/" + branch],
@@ -62,7 +62,7 @@ describe("prune checks every process of a resumed Claude session", () => {
 
   function prune(args: string[], ps: (call: number) => RunResult, caller = "other") {
     let calls = 0;
-    const runner: Runner = { run: (argv, options) => argv[0] === "ps" ? ps(++calls) : git.run(argv, options) };
+    const runner: Runner = { run: (argv, options) => argv[0] === "ps" ? ps(++calls) : published.runner.run(argv, options) };
     return treesCommand(join(home.root, "main"), ["prune", ...args], {
       runner, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }], [["git", "--no-replace-objects", "merge-base"], {}]]),
       home: home.root, claudeHome: home.root, env: { CLAUDE_CODE_SESSION_ID: caller },

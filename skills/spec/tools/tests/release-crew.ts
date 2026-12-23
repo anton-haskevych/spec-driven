@@ -125,7 +125,7 @@ async function crewOn({ repo, git, claudeHome, clock }: Origin, spec: string, la
       root, deps, crews,
       tick: (...args: string[]) => crew(["tick", ...own, ...args], (routed) => tickCrew(root, routed, crews, deps)),
       // As the coordinator ticks for this crew.
-      pass: async () => renderTick(await crewPass({ root, crews, deps, run: crews.store.read().runs.find((run) => run.spec === spec && run.commonDir === crews.commonDir)!.id, by: overseer, background: true, noLaunch: false, boards: crewBoards(root, deps, true) })),
+      pass: async () => renderTick(await crewPass({ root, crews, deps, run: crews.store.read().runs.find((run) => run.spec === spec && run.commonDir === crews.commonDir)!.id, by: overseer, background: true, noLaunch: false, boards: crewBoards(root, deps) })),
       // A crew at work with nobody out, whatever it was before.
       run: () => {
         ends((worker) => worker.spec === spec);

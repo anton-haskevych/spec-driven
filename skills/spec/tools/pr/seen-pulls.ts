@@ -1,11 +1,14 @@
 import type { Database } from "bun:sqlite";
+import { isRecord } from "../core/frontmatter";
+import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 import { change } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import { isHeld, LEASE_LOST, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import { HOLD_LABEL, type PrReview, type PrRow } from "./checks/rollup";
-import type { PrReading } from "./observe";
+import type { PrLists } from "./gh-lists";
+import type { PullAnswer } from "./pull-answers";
 import { pullNews, type SeenPull } from "./pull-event-rules";
 
 interface Row {
@@ -26,6 +29,14 @@ export function seenPulls(hub: Hub, project: string): Result<Map<number, PullRea
   return read(hub, (db) => new Map(rowsOf(db, project).map((row) => [row.number, readOf(row)])));
 }
 
+// The two lists as GitHub gave them. Only the first says anything about CI.
+export function storedLists(hub: Hub, project: string): Result<PrLists> {
+  const answers = read(hub, (db) => db.query<{ answer: string }, [string]>("SELECT answer FROM pulls WHERE project = ? AND answer IS NOT NULL ORDER BY number DESC").all(project).map(({ answer }) => parseJson(answer)));
+  if (!answers.ok) return answers;
+  const isOpen = (answer: unknown) => isRecord(answer) && "statusCheckRollup" in answer;
+  return { ok: true, value: { open: answers.value.filter(isOpen), recent: answers.value.filter((answer) => !isOpen(answer)) } };
+}
+
 function rowsOf(db: Database, project: string): Row[] {
   return db.query<Row, [string]>("SELECT number, branch, head, state, draft, review, review_ids, held, seen_at FROM pulls WHERE project = ?").all(project);
 }
@@ -36,20 +47,24 @@ function readOf({ number, branch, head, state, draft, review, review_ids, held, 
     reviewIds: review_ids ? review_ids.split("\n") : [], held: !!held } };
 }
 
-export function storePulls(hub: Hub, project: string, readings: readonly PrReading[], lease: Lease): Result<void> {
+// What GitHub answered at `at`. CI is saved with it and is nobody's news. The first answer of a project is a snapshot, and
+// a PR that was already over when it was first seen is no news either, unless somebody waits for it.
+export function storePulls(hub: Hub, project: string, answers: readonly PullAnswer[], at: number, lease: Lease): Result<void> {
   return change(hub, (db) => {
     if (!isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };
     const known = new Map(rowsOf(db, project).map((row) => [row.number, readOf(row)]));
+    const first = !db.query<{ at: number | null }, [string]>("SELECT prs_at AS at FROM synced WHERE project = ?").get(project)?.at;
     const events: NewEvent[] = [];
-    for (const reading of readings) {
-      const now = seenPull(reading);
+    for (const { row, json } of answers) {
+      const now = seenPull(row);
       const before = known.get(now.number);
+      put(db, project, now, at, JSON.stringify(json));
+      if (before === undefined && (first || now.state !== "OPEN")) continue;
       const text = pullNews(before && before !== "unread" ? before.pull : undefined, now);
-      if (!text) continue;
-      put(db, project, now);
-      events.push({ project, kind: "pr-changed", text });
+      if (text) events.push({ project, kind: "pr-changed", text });
     }
-    return { ok: true, value: undefined, events };
+    db.run("INSERT INTO synced (project, prs_at) VALUES (?1, ?2) ON CONFLICT (project) DO UPDATE SET prs_at = max(coalesce(prs_at, 0), ?2)", [project, at]);
+    return { ok: true, value: undefined, events: events.length ? events : "bookkeeping" };
   });
 }
 
@@ -57,10 +72,9 @@ export function seenPull({ number, branch, headRefOid, state, draft, review, rev
   return { number, branch, ...(headRefOid && { headRefOid }), state, draft, ...(review && { review }), reviewIds, held: labels.includes(HOLD_LABEL) };
 }
 
-// `seen_at` moves once everything is stored (bookkeeping.markRead).
-function put(db: Database, project: string, { number, branch, headRefOid, state, draft, review, reviewIds, held }: SeenPull): void {
-  db.run(`INSERT INTO pulls (project, number, branch, head, state, draft, review, review_ids, held) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+function put(db: Database, project: string, { number, branch, headRefOid, state, draft, review, reviewIds, held }: SeenPull, at: number, answer: string): void {
+  db.run(`INSERT INTO pulls (project, number, branch, head, state, draft, review, review_ids, held, seen_at, answer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (project, number) DO UPDATE SET branch = excluded.branch, head = excluded.head, state = excluded.state, draft = excluded.draft,
-      review = excluded.review, review_ids = excluded.review_ids, held = excluded.held`,
-  [project, number, branch, headRefOid ?? null, state, draft ? 1 : 0, review ?? null, reviewIds.join("\n"), held ? 1 : 0]);
+      review = excluded.review, review_ids = excluded.review_ids, held = excluded.held, seen_at = excluded.seen_at, answer = excluded.answer`,
+  [project, number, branch, headRefOid ?? null, state, draft ? 1 : 0, review ?? null, reviewIds.join("\n"), held ? 1 : 0, at, answer]);
 }

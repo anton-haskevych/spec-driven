@@ -18,10 +18,11 @@ import { firstUnheld } from "./held-phases";
 import { workerReferences, locationOf, type PackReferences } from "./references";
 import { phaseBlock } from "./phase-block";
 import { inFlightBlock, workerNotes, wholeNotes } from "./in-flight";
+import type { SpecFolder } from "../core/spec-folders";
 
 export interface PackInput {
   unavailableClaims?: string;
-  state: SpecState;
+  state: SpecState<SpecFolder>;
   doctor: string;
   lessons: readonly Lesson[];
   relations: string;

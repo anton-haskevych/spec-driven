@@ -1,7 +1,7 @@
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
 import { parseRef, phasesInRef } from "../core/phase-ref";
-import type { SpecSource } from "../plan/state-source";
+import type { Spec } from "../core/spec-folders";
 
 const EDGE_FIELDS = [
   ["needs", "needs"],
@@ -12,7 +12,7 @@ const EDGE_FIELDS = [
 
 const PHASE_WORD = /^phase\s+/i;
 
-export function refsToPhase(state: SpecState, phaseId: string, nodes: ReadonlyMap<string, SpecNode>, states: SpecSource): string[] {
+export function refsToPhase<S extends Spec>(state: SpecState, phaseId: string, nodes: ReadonlyMap<string, SpecNode<S>>, states: (spec: S) => SpecState): string[] {
   const local = (ref: string) => !ref.includes("#") && covers(ref.replace(PHASE_WORD, ""), phaseId);
   const external = (ref: string) => {
     const { target, phases } = parseRef(ref);

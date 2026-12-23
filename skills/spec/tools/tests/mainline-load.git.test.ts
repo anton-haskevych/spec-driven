@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
-import { baseProject, loadMainline, type MainlineOptions } from "../mainline/load";
+import { loadMainline, type MainlineOptions } from "../mainline/load";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 
-const FETCHED: MainlineOptions = { timeoutMs: 10_000, local: false, now: new Date("2026-11-11T20:00:00Z") };
+const FETCHED: MainlineOptions = { timeoutMs: 10_000, from: "origin", now: new Date("2026-11-11T20:00:00Z") };
 
 describe("loadMainline (real git)", () => {
   let repo: TestRepo;
@@ -42,20 +42,12 @@ describe("loadMainline (real git)", () => {
     expect(replacement.code).toBe(0);
     repo.git("replace", sha, replacement.stdout.trim());
     try {
-      const result = await loadMainline(git(), "main", { ...FETCHED, local: true });
+      const result = await loadMainline(git(), "main", { ...FETCHED, from: "clone" });
       if (!result.ok) throw Error(result.reason);
       expect(result.value.base.date).toBe(date);
     } finally {
       repo.git("replace", "-d", sha);
     }
-  });
-
-  test("baseProject extracts the spec docs at a given sha, not the checkout's", async () => {
-    const sha = repo.git("rev-parse", "HEAD");
-    const project = await baseProject(git(), sha);
-    if (!project.ok) throw new Error(project.reason);
-    expect(project.value.dir).toBe(project.value.root);
-    expect(readFileSync(join(project.value.root, "docs/specs/a/progress.md"), "utf8")).toBe("- [ ] Phase 1 — One → `phases/phase-1-one.md`\n");
   });
 
   test("fetches origin and loads its spec docs, not the checkout's", async () => {
@@ -73,7 +65,7 @@ describe("loadMainline (real git)", () => {
   });
 
   test("--local skips the fetch and reads the local origin ref", async () => {
-    const result = await loadMainline(git(), "main", { ...FETCHED, local: true });
+    const result = await loadMainline(git(), "main", { ...FETCHED, from: "clone" });
     expect(result.ok && result.value.base.fetch).toBe("local");
   });
 
@@ -91,7 +83,7 @@ describe("loadMainline (real git)", () => {
     const lone = mkdtempSync(join(tmpdir(), "spec-mainline-lone-"));
     isolatedRunner.run(["git", "init", "-q", "-b", "main"], { cwd: lone });
 
-    const result = await loadMainline(gitAt(lone, isolatedRunner), "main", { ...FETCHED, local: true });
+    const result = await loadMainline(gitAt(lone, isolatedRunner), "main", { ...FETCHED, from: "clone" });
 
     expect(result).toEqual({ ok: false, reason: "no origin/main ref" });
     rmSync(lone, { recursive: true, force: true });

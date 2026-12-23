@@ -1,7 +1,8 @@
 import type { RemoteClaims } from "../claims/claim-store";
-import { claimMessages, type ClaimTip } from "../claims/origin-claims";
+import { claimBodies, claimMessages, type ClaimTip } from "../claims/origin-claims";
 import { remoteClaims } from "../claims/remote";
 import { CLAIM_REFS } from "../claims/remote-payload";
+import { FETCH_COMMITS } from "../core/bring-commit";
 import { fullCommit } from "../core/commit";
 import { gitFailureReason, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
@@ -17,7 +18,13 @@ export interface NewestCommit {
   subject: string;
 }
 
-// The remote at one moment.
+// What the hub has already: claims by commit, and tips by branch name.
+export interface Known {
+  claims: ReadonlySet<string>;
+  tips: ReadonlyMap<string, string>;
+}
+
+// The remote at one moment. Of main and the branches only those that moved.
 export interface RemoteState {
   record?: string;
   claims: Result<RemoteClaims>;
@@ -42,7 +49,7 @@ const HEADS = "refs/heads/";
 
 // Two calls at most: what the remote has, and the commits that are missing here. The refs that say what is on the
 // remote move for the board and main only. A person may compare a branch of theirs with its ref before they force a push.
-export async function readRemote(clone: FetchingClone, branches: readonly string[], known: ReadonlySet<string>): Promise<Result<RemoteState>> {
+export async function readRemote(clone: FetchingClone, branches: readonly string[], known: Known): Promise<Result<RemoteState>> {
   const { git } = clone;
   const recordBefore = directTip(git, RECORD_TRACKING_REF);
   const listed = await online(clone, ["ls-remote", "--symref", "origin", "HEAD", RECORD_REF, `${CLAIM_REFS}/*`, ...branches.map((name) => HEADS + name)]);
@@ -52,20 +59,20 @@ export async function readRemote(clone: FetchingClone, branches: readonly string
   const { record, main, claims } = seen.value;
   const mainRef = main && `refs/remotes/origin/${main.name}`;
   const mainBefore = mainRef && directTip(git, mainRef);
-  const unread = claims.filter(({ sha }) => !known.has(sha));
+  const unread = claims.filter(({ sha }) => !known.claims.has(sha));
   const missing = missingHere(git, [record, main?.tip, ...seen.value.branches.map(({ tip }) => tip), ...unread.map(({ sha }) => sha)].flatMap((sha) => sha ?? []));
   if (missing.length > 0) {
-    const fetched = await online(clone, ["fetch", "-q", "--stdin", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags",
-      "--no-recurse-submodules", "--no-auto-maintenance", "origin"], missing.map((sha) => sha + "\n").join(""));
+    const fetched = await online(clone, [...FETCH_COMMITS, "--stdin", "origin"], missing.map((sha) => sha + "\n").join(""));
     if (!fetched.ok) return fetched;
   }
   if (record && recordBefore) moveTracking(git, RECORD_TRACKING_REF, recordBefore, { kind: "at", sha: record });
   if (main && mainRef && mainBefore) moveTracking(git, mainRef, mainBefore, { kind: "at", sha: main.tip });
+  const moved = newestOf(git, [...(main ? [main] : []), ...seen.value.branches].filter(({ name, tip }) => known.tips.get(name) !== tip));
   return { ok: true, value: {
     ...(record && { record }),
     claims: readClaims(git, claims, unread),
-    ...(main && { main: newest(git, main) }),
-    branches: seen.value.branches.map((branch) => newest(git, branch)),
+    ...(main && moved.has(main.name) && { main: moved.get(main.name) }),
+    branches: seen.value.branches.flatMap(({ name }) => (name === main?.name ? [] : moved.get(name) ?? [])),
   } };
 }
 
@@ -103,10 +110,14 @@ function readClaims(git: Git, all: readonly ClaimTip[], unread: readonly ClaimTi
   const listing = claimMessages(git, unread);
   if (!listing.ok) return listing;
   const read = remoteClaims({ remote: "origin", listing: listing.value });
-  return read.ok ? { ok: true, value: { shas, read: read.value } } : read;
+  if (!read.ok) return read;
+  const bodies = claimBodies(listing.value);
+  return { ok: true, value: { shas, read: read.value.map((claim) => ({ ...claim, body: bodies.get(claim.sha) ?? "" })) } };
 }
 
-function newest(git: Git, { name, tip }: { name: string; tip: string }): NewestCommit {
-  const [person = "", subject = ""] = git.run(["log", "-1", "--format=%an%x1f%s", tip, "--"]).stdout.trim().split("\x1f");
-  return { name, tip, person, subject };
+function newestOf(git: Git, tips: readonly { name: string; tip: string }[]): Map<string, NewestCommit> {
+  if (tips.length === 0) return new Map();
+  const log = git.run(["log", "--no-walk=unsorted", "--format=%H%x1f%an%x1f%s", ...new Set(tips.map(({ tip }) => tip)), "--"]).stdout;
+  const said = new Map(log.split("\n").map((line) => line.split("\x1f")).map(([sha = "", person = "", subject = ""]) => [sha, { person, subject }]));
+  return new Map(tips.map(({ name, tip }) => [name, { name, tip, person: "", subject: "", ...said.get(tip) }]));
 }

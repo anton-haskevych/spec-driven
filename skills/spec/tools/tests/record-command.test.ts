@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { recordCommand } from "../commands/record";
 import { fakeCheckout, joinedCheckout, recordDeps } from "./command-deps";
+import { withCommits } from "./committed-tree";
 import { createTree, JOINED_STUB, type Tree } from "./tree";
 
 let tree: Tree;
@@ -22,12 +23,12 @@ test("export without unjoin updates local files while keeping the joined record"
 
 test("status reads the local state without fetching and sync distinguishes an empty origin from offline", async () => {
   const checkout = fakeCheckout({ commonDir: join(tree.root, ".git") });
-  const record = (action: string) => recordCommand(tree.root, [action], recordDeps(checkout));
-  expect(await record("status")).toBe("record: no record fetched yet · no local copy · nothing queued");
+  const record = (action: string) => recordCommand(tree.root, [action], recordDeps({ ...checkout, runner: withCommits(checkout.runner).runner }));
+  expect(await record("status")).toBe("record: no record fetched yet · not read by a session here yet · nothing queued");
   expect(checkout.record.fetches).toBe(0);
   expect(await record("sync")).toBe("record: no record on origin yet · nothing queued");
   checkout.record.offline = true;
-  expect(await record("sync")).toBe("record: origin unreachable; no local copy · nothing queued");
+  expect(await record("sync")).toBe("record: origin unreachable; not read by a session here yet · nothing queued");
 });
 
 test("record rejects bad arguments", async () => {

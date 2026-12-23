@@ -50,7 +50,7 @@ type Lane = LaneRef & { group: string };
 function laneHere(projectDir: string, runner: Runner, spec: string, now: Date): Lane | string {
   const main = defaultBranch(projectDir, runner);
   if (!main) return NO_DEFAULT_BRANCH;
-  const layout = loadSpecLayout(projectDir, runner, spec, { fetch: loadSettings(projectDir).board.record, now });
+  const layout = loadSpecLayout(projectDir, runner, spec, { from: loadSettings(projectDir).board.record ? "origin" : "clone", now });
   if (!layout || layout.mode !== "spec-branch") return noSpecBranch(readLocalPlans(projectDir, { runner }, now), spec);
   const head = gitAt(projectDir, runner).out(["symbolic-ref", "--short", "-q", "HEAD"]);
   const branch = head.ok ? head.value : "a detached HEAD";

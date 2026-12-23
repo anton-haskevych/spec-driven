@@ -1,5 +1,5 @@
 import { parseJson } from "../../core/json";
-import type { ReadSpecFile } from "../../core/spec-state";
+import type { ReadSpecFile } from "../../core/spec-docs";
 import { isPlainObject, serializeDoc } from "../../record/document";
 import { readPhaseDoc, type PhaseDoc } from "../docs/phase-doc";
 import type { JoinedPlan } from "../state-source";

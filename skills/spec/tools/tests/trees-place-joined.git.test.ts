@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { loadObservedBoardInputs } from "../board/load";
+import { loadBoardInputs } from "../board/load";
 import { loadClaimWorld } from "../claims/world";
 import { takeRefusal } from "../claims/rules";
 import { dropEntry, outboxDir, queueIntent } from "../record/outbox";
@@ -85,7 +85,7 @@ describe("trees place for a joined spec (real git)", () => {
     const now = new Date();
     const dir = outboxDir(join(repo.dir, ".git"));
     const compare = async (queued: boolean) => {
-      const board = unwrap(await loadObservedBoardInputs(repo.dir, { local: true }, deps(), now));
+      const board = unwrap(await loadBoardInputs(repo.dir, { local: true }, deps(), now));
       const scoped = unwrap(await loadClaimWorld(repo.dir, { ...deps(), now, host: "mac" }, { action: "take", spec: "alpha" }));
       expect(scoped.context.baseStates.get("alpha")).toEqual(board.states.get("alpha"));
       for (const phase of ["1", "2", "3", "4"]) {

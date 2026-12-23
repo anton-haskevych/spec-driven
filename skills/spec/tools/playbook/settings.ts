@@ -9,6 +9,7 @@ import { count, oneOf, stringArray } from "../core/read-fields";
 import { isRecord, parseFrontmatter, type FrontmatterData } from "../core/frontmatter";
 import { isGateKind, type GateKind } from "../core/gate";
 import { SHIP_MODES, type ShipMode } from "../core/spec-meta";
+import { docsOf, type AnySpec, type CommittedDocs } from "../core/spec-docs";
 
 export const SETTINGS_FILE = join("docs", "specs", "_playbook", "settings.md");
 
@@ -73,31 +74,41 @@ const SECTION_KEYS: Record<string, readonly string[]> = {
 };
 const TOP_KEYS = new Set(["docs", ...Object.keys(SECTION_KEYS)]);
 
-export function loadSettings(projectDir: string, source: Runner | "origin" = systemRunner): ProjectSettings {
-  return readProjectSettings(projectDir, source).settings;
+export function loadSettings(projectDir: string, runner: Runner = systemRunner): ProjectSettings {
+  return readProjectSettings(projectDir, runner).settings;
 }
 
-export function readProjectSettings(projectDir: string, source: Runner | "origin"): ParsedSettings {
+// What origin's default branch says.
+export function publishedSettings(docs: CommittedDocs): ParsedSettings {
+  const text = docs.read(SETTINGS_FILE);
+  return text === undefined ? { settings: hasFilePlans(docs.specs()) ? DEFAULT_SETTINGS : ON_THE_BOARD, problems: [] } : parseSettings(text);
+}
+
+function readProjectSettings(projectDir: string, runner: Runner): ParsedSettings {
   const file = join(projectDir, SETTINGS_FILE);
   const text = readTextIfExists(file);
-  if (text === undefined) return { settings: projectDefaults(projectDir, source), problems: [] };
+  if (text === undefined) return { settings: projectDefaults(projectDir, runner), problems: [] };
   const { settings, problems } = parseSettings(text);
   return { settings: { ...settings, file }, problems };
 }
 
-// An extracted origin snapshot has no .git of its own. Existing file plans
-// keep their policy even when a project adds a remote.
-function projectDefaults(projectDir: string, source: Runner | "origin"): ProjectSettings {
+const ON_THE_BOARD: ProjectSettings = { ...DEFAULT_SETTINGS, docs: "main", board: { record: true, people: [] } };
+
+// Existing file plans keep their policy even when a project adds a remote.
+function hasFilePlans(specs: readonly AnySpec[]): boolean {
+  return specs.some((spec) => {
+    const progress = docsOf(spec).read("progress.md");
+    return progress !== undefined && !hasBoardBanner(progress);
+  });
+}
+
+function projectDefaults(projectDir: string, runner: Runner): ProjectSettings {
   // A linked worktree uses a gitfile. A state directory alone is not a checkout.
   const metadata = join(projectDir, ".git");
-  if (source !== "origin" && !existsSync(join(metadata, "config")) && !statSync(metadata, { throwIfNoEntry: false })?.isFile())
+  if (!existsSync(join(metadata, "config")) && !statSync(metadata, { throwIfNoEntry: false })?.isFile())
     return DEFAULT_SETTINGS;
-  for (const spec of listSpecs(projectDir)) {
-    const progress = readTextIfExists(join(spec.dir, "progress.md"));
-    if (progress !== undefined && !hasBoardBanner(progress)) return DEFAULT_SETTINGS;
-  }
-  if (source !== "origin" && !gitAt(projectDir, source).out(["remote", "get-url", "origin"]).ok) return DEFAULT_SETTINGS;
-  return { ...DEFAULT_SETTINGS, docs: "main", board: { record: true, people: [] } };
+  if (hasFilePlans(listSpecs(projectDir)) || !gitAt(projectDir, runner).out(["remote", "get-url", "origin"]).ok) return DEFAULT_SETTINGS;
+  return ON_THE_BOARD;
 }
 
 export function parseSettings(text: string): ParsedSettings {

@@ -1,5 +1,5 @@
 import type { BoardInputs } from "../../board/inputs";
-import { boardMe, loadObservedBoardInputs } from "../../board/load";
+import { boardMe, loadBoardInputs } from "../../board/load";
 import { ownerOf } from "../../core/people";
 import type { Result } from "../../core/result";
 import { atWorkNow } from "../../crew/at-work";
@@ -46,7 +46,7 @@ export async function previewCrew(root: string, spec: string, crews: ProjectCrew
 async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: CrewDeps, { board, proposed }: Previewed): Promise<Result<string>> {
   if (crews.notMoved) return { ok: false, reason: crews.notMoved.why };
   const own = ownSessionId(deps.env);
-  const read = board ? { ok: true as const, value: board } : await loadObservedBoardInputs(root, { local: false, ownSessionId: own }, deps, deps.now());
+  const read = board ? { ok: true as const, value: board } : await loadBoardInputs(root, { local: false, ownSessionId: own }, deps, deps.now());
   if (!read.ok) return read;
   const inputs = read.value;
   const problem = unpublished(root, spec, inputs), node = inputs.nodes.get(spec);
@@ -67,7 +67,7 @@ async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: 
 
   const nodes = new Map(inputs.nodes);
   if (!open && !node.specBranch && state) {
-    const shipAlone = proposedShipAlone(state, inputs.nodes, proposed?.get(spec) ?? inputs.plans.joined(spec), neighborsOf(inputs.nodes, (folder) => inputs.states.get(folder.name) ?? inputs.plans.state(folder)));
+    const shipAlone = proposedShipAlone(state, inputs.nodes, proposed?.get(spec) ?? inputs.plans.joined(spec), neighborsOf(inputs.nodes, ({ name }) => inputs.states.get(name)));
     const issue = onTheBoardsCrew(rows, run) ?? await branchProblem(root, spec, inputs, deps, shipAlone);
     if (issue) return none(issue);
     nodes.set(spec, { ...node, specBranch: { cutFrom: inputs.base.sha, shipAlone } });

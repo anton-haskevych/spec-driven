@@ -6,8 +6,9 @@ import { workerNotes, wholeNotes } from "../context/in-flight";
 import { hostname } from "node:os";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { findSpecs, type SpecFolder } from "../core/spec-folders";
-import { diskReader, type PhaseState } from "../core/spec-state";
+import { findSpecs } from "../core/spec-folders";
+import { diskReader, docsOf, type AnySpec } from "../core/spec-docs";
+import type { PhaseState } from "../core/spec-state";
 import { planShapeOf } from "../plan/plan-diff";
 import { noticePlanChange, planMemoryFor, type PlanMemory } from "../plan/plan-version";
 import { readPlansAt, type PlanReadDeps, type PlanSource } from "../plan/read-plans";
@@ -165,14 +166,14 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
 
 type BoardLineDeps = Pick<ContextDeps, "env" | "memory" | "now" | "observer" | "worker"> & { readOnly?: boolean };
 
-export function withBoardLines(plans: PlanSource, spec: SpecFolder, body: string, deps: BoardLineDeps, history?: Pick<ContextDeps, "runner"> & { dir: string }): string {
+export function withBoardLines(plans: PlanSource, spec: AnySpec, body: string, deps: BoardLineDeps, history?: Pick<ContextDeps, "runner"> & { dir: string }): string {
   const { memory } = deps;
   const joined = plans.joined(spec.name);
   const lines = [
     boardLine(plans.record, joined, plans.pending),
     joined && memory ? noticePlanChange(memory, spec.name, planShapeOf(joined)) : undefined,
     joined && history ? planAuthorLine(history.dir, history.runner, plans, spec.name) : undefined,
-    joined ? treeAheadLine(joined, diskReader(spec.dir), !!deps.readOnly || !!deps.observer) : undefined,
+    joined ? treeAheadLine(joined, docsOf(spec).read, !!deps.readOnly || !!deps.observer) : undefined,
   ].filter((line) => line !== undefined);
   const details = [...cardLinesFor(plans, spec.name), ...sessionLinesFor(plans, spec.name, deps)];
   if (deps.worker) return [...lines, body, ...details].join("\n");

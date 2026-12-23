@@ -7,7 +7,7 @@ import { loadWorkspaces, type Workspace } from "../workspaces/list";
 import { hostname } from "node:os";
 import { legacyClaudeRef } from "../sessions/own";
 import { sameSession } from "../runtime/identity";
-import { fetchClaims, readHolder } from "./remote";
+import { fetchClaims, readHolder, type ClaimRead } from "./remote";
 import { claimStatus, type ClaimContext, type HeldClaim } from "./rules";
 import { claimsDir, loadClaims, type Claim } from "./store";
 
@@ -30,13 +30,14 @@ export function heldClaims(git: Git, sessions: Result<LiveSession[]>, baseStates
 export type RemoteHeld = Result<HeldClaim[]> & { unchecked?: string };
 
 // A mirrored claim must match the target and holder as well as the legacy Claude identity.
-export function remoteHeldClaims(git: Git, local: readonly Pick<HeldClaim, "claim">[], observed?: (rows: import("./remote").RemoteClaim[]) => void): RemoteHeld {
-  if (!git.out(["remote", "get-url", "origin"]).ok) return { ok: true, value: [] };
-  const fetched = fetchClaims(git);
+export function remoteHeldClaims(git: Git, local: readonly Pick<HeldClaim, "claim">[]): RemoteHeld {
+  return git.out(["remote", "get-url", "origin"]).ok ? heldElsewhere(git, local, fetchClaims(git)) : { ok: true, value: [] };
+}
+
+export function heldElsewhere(git: Git, local: readonly Pick<HeldClaim, "claim">[], fetched: ClaimRead): RemoteHeld {
   if (!fetched.ok) return fetched.invalid
     ? { ok: false, reason: `cannot verify origin claims: ${fetched.reason}` }
     : { ok: true, value: [], unchecked: fetched.reason };
-  observed?.(fetched.value);
   const here = readHolder(git, hostname());
   const value = fetched.value.flatMap<HeldClaim>(({ claim, holder }) => {
     const mirrored = here.host === holder.host && here.user === holder.user && local.some(({ claim: own }) =>

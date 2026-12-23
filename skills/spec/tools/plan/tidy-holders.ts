@@ -4,9 +4,8 @@ import { gitFailureReason, type Git } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
 import type { Result } from "../core/result";
 import { runAll, type AsyncRunner, type RunJob } from "../core/run";
-import { SCAN_CONCURRENCY } from "../workspaces/changes";
 import { loadWorkspaces } from "../workspaces/list";
-import { scanWorkspaces } from "../workspaces/scan";
+import { SCAN_CONCURRENCY, scanWorkspaces } from "../workspaces/scan";
 
 export type TidyHolders = ReadonlyMap<string, readonly string[]>;
 

@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { markdownFilesIn, readTextIfExists } from "../core/files";
 import { parseFrontmatter, stringField, stringList } from "../core/frontmatter";
 import { readSchedule, type Priority } from "../core/schedule";
+import type { CommittedDocs } from "../core/spec-docs";
 
 export const BACKLOG_DIR = join("docs", "specs", "_backlog");
 export const CLOSED_DIR = "_closed";
@@ -27,6 +28,10 @@ export function loadBacklog(projectDir: string): BacklogItem[] {
     const item = parseBacklogItem(file, name.replace(/\.md$/, ""), readTextIfExists(file) ?? "");
     return item ? [item] : [];
   });
+}
+
+export function committedBacklog(docs: CommittedDocs): BacklogItem[] {
+  return docs.filesIn(BACKLOG_DIR).flatMap((name) => parseBacklogItem(join(BACKLOG_DIR, name), name.replace(/\.md$/, ""), docs.read(join(BACKLOG_DIR, name)) ?? "") ?? []);
 }
 
 // A final CR in the author's words can sit immediately before the file's LF.

@@ -1,6 +1,4 @@
 ---
-needs: [5]
-pr: C
 ---
 
 # Phase 5b — The move is safe beside working and abandoned crews

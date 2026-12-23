@@ -14,9 +14,10 @@ import { renderPortfolio } from "../portfolio/render";
 import { specRow } from "../portfolio/rows";
 import { specMeta, specNode, specRowOf } from "./factories";
 import { notARepoRunner } from "./stub-runner";
+import type { SpecFolder } from "../core/spec-folders";
 
 const TODAY = "2026-10-16";
-const node = (name: string, overrides: Partial<SpecNode> = {}) => specNode({ spec: { name, dir: `/repo/docs/specs/${name}` }, ...overrides });
+const node = (name: string, overrides: Partial<SpecNode<SpecFolder>> = {}) => specNode({ spec: { name, dir: `/repo/docs/specs/${name}` }, ...overrides });
 const graph = (...nodes: SpecNode[]) => new Map(nodes.map((each) => [each.spec.name, each]));
 const problems = (nodes: ReadonlyMap<string, SpecNode>, name: string) => {
   const target = nodes.get(name);

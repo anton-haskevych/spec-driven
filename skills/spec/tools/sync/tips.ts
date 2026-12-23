@@ -12,7 +12,17 @@ export function storedMain(hub: Hub, project: string): Result<{ name: string; ti
   });
 }
 
-// Main and the branches people work on. Only rounds write these, one at a time, so a tip never goes back.
+// Every tip the hub has, by branch name.
+export function storedTips(hub: Hub, project: string): Result<Map<string, string>> {
+  const main = storedMain(hub, project);
+  if (!main.ok) return main;
+  return read(hub, (db) => new Map([
+    ...db.query<{ name: string; tip: string }, [string]>("SELECT name, tip FROM branches WHERE project = ?").all(project).map(({ name, tip }): [string, string] => [name, tip]),
+    ...(main.value ? [[main.value.name, main.value.tip] as const] : []),
+  ]));
+}
+
+// Main and the branches people work on, as far as they moved. Only rounds write these, one at a time, so a tip never goes back.
 export function storeTips(hub: Hub, project: string, main: NewestCommit | undefined, branches: readonly NewestCommit[], lease: Lease): Result<void> {
   return change(hub, (db) => {
     if (!isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };

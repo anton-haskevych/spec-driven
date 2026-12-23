@@ -1,3 +1,4 @@
+import { FETCH_COMMITS, hasCommit } from "../core/bring-commit";
 import { counted } from "../core/counted";
 import { distanceFrom } from "../core/fast-forward";
 import { gitAt, type Git } from "../core/git";
@@ -28,7 +29,7 @@ export async function followMain(hub: Hub, project: string, clone: Clone, main: 
     if (held) bookkeeping.forgetMainFolder(hub, clone.commonDir);
     return;
   }
-  if (held && stillHeld(gitAt(folder.path, clone.runner), held, judgedFor(folder, main.tip))) return;
+  if (held?.judged === judgedFor(folder, main.tip) && stillInTheWay(git, folder, held)) return;
   // Commands that change this clone hold a lease of their own, and some expect the folder where they left it. Then the
   // next round does it.
   const moved = await withWorkspaceLease(folder.path, clone.runner, async () => ({
@@ -37,40 +38,43 @@ export async function followMain(hub: Hub, project: string, clone: Clone, main: 
   if (moved.ok) remember(hub, project, clone.commonDir, moved.value, judgedFor(folder, main.tip), held);
 }
 
-interface Held {
+// Why the main folder of a clone stayed behind, and by how much, when somebody last tried to move it.
+export interface HeldBack {
+  // The folder's commit and main's.
   judged: string;
-  inTheWay: string;
+  inTheWay: InTheWay;
+  behind: number;
 }
 
 // `commits`, or one path per line.
 const written = (inTheWay: InTheWay) => (inTheWay.kind === "commits" ? "commits" : `edits\n${inTheWay.paths.join("\n")}`);
 const judgedFor = ({ head }: Workspace, tip: string) => `${head} ${tip}`;
 
-function heldBy(hub: Hub, commonDir: string): Held | undefined {
-  const row = read(hub, (db) => db.query<Held, [string]>("SELECT judged, in_the_way AS inTheWay FROM main_folders WHERE common_dir = ?").get(commonDir));
-  return row.ok ? row.value ?? undefined : undefined;
+export function heldBy(hub: Hub, commonDir: string): HeldBack | undefined {
+  const found = read(hub, (db) => db.query<{ judged: string; inTheWay: string; behind: number }, [string]>("SELECT judged, in_the_way AS inTheWay, behind FROM main_folders WHERE common_dir = ?").get(commonDir));
+  if (!found.ok || !found.value) return undefined;
+  const [kind, ...paths] = found.value.inTheWay.split("\n");
+  return { ...found.value, inTheWay: kind === "commits" ? { kind } : { kind: "edits", paths } };
 }
 
-// The same commits give the same answer. An edit can go away without one.
-function stillHeld(git: Git, { judged, inTheWay }: Held, now: string): boolean {
-  if (judged !== now) return false;
-  const [kind, ...paths] = inTheWay.split("\n");
-  if (kind === "commits") return true;
-  const status = git.run(["--literal-pathspecs", "status", "--porcelain", "-z", "--ignored", "--", ...paths]);
+// The same commits stay in the way. An edit can go away without one.
+export function stillInTheWay(git: Git, { path, head }: Workspace, { judged, inTheWay }: HeldBack): boolean {
+  if (!judged.startsWith(`${head} `)) return false;
+  if (inTheWay.kind === "commits") return true;
+  const status = git.run(["-C", path, "--literal-pathspecs", "status", "--porcelain", "-z", "--ignored", "--", ...inTheWay.paths]);
   return status.code === 0 && status.stdout !== "";
 }
 
 async function isBehind(git: Git, { cwd, network }: Clone, folder: Workspace, tip: string): Promise<boolean> {
-  if (git.run(["cat-file", "-e", `${tip}^{commit}`], { env: { GIT_NO_LAZY_FETCH: "1" } }).code !== 0) {
-    const fetched = await network.run(["git", "fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags",
-      "--no-recurse-submodules", "--no-auto-maintenance", "origin", tip], { ...NETWORK, cwd });
+  if (!hasCommit(git, tip)) {
+    const fetched = await network.run(["git", ...FETCH_COMMITS, "origin", tip], { ...NETWORK, cwd });
     if (fetched.code !== 0) return false;
   }
   const distance = distanceFrom(git, folder.head, tip);
   return distance.ok && distance.value.behind > 0;
 }
 
-function remember(hub: Hub, project: string, commonDir: string, sync: MainSync, judged: string, held: Held | undefined): Result<void> | undefined {
+function remember(hub: Hub, project: string, commonDir: string, sync: MainSync, judged: string, held: HeldBack | undefined): Result<void> | undefined {
   if (sync.kind === "updated") {
     return change(hub, (db) => {
       db.run("DELETE FROM main_folders WHERE common_dir = ?", [commonDir]);
@@ -81,7 +85,7 @@ function remember(hub: Hub, project: string, commonDir: string, sync: MainSync, 
   if (sync.kind !== "refused" || !sync.inTheWay) return undefined;
   const { behind } = sync;
   const inTheWay = written(sync.inTheWay);
-  if (held?.inTheWay === inTheWay) return bookkeeping.noteMainFolder(hub, commonDir, judged, behind);
+  if (held && written(held.inTheWay) === inTheWay) return bookkeeping.noteMainFolder(hub, commonDir, judged, behind);
   const text = mainFolderText(behind, sync.inTheWay);
   return change(hub, (db) => {
     db.run(`INSERT OR REPLACE INTO main_folders (common_dir, judged, in_the_way, behind) VALUES (?, ?, ?, ?)`, [commonDir, judged, inTheWay, behind]);

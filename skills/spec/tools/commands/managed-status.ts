@@ -12,12 +12,12 @@ import { gitAt, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import { systemRunner, type Runner } from "../core/run";
-import { resolveSpec } from "../core/spec-folders";
+import type { CommittedDocs, SpecDocs } from "../core/spec-docs";
 import type { SpecState } from "../core/spec-state";
 import { SPEC_NAME } from "../launch/title";
-import { baseProject } from "../mainline/load";
+import { documentsAt } from "../mainline/main-documents";
 import { planWriteProblem, type PlanSource } from "../plan/read-plans";
-import { readProjectSettings } from "../playbook/settings";
+import { publishedSettings } from "../playbook/settings";
 import { RECORD_REF } from "../record/layout";
 import { recordViewOf } from "../record/read";
 import { managedReaders, type ManagedReaderDeps } from "../runtime/codex/managed";
@@ -42,7 +42,7 @@ export interface ManagedStatusDeps {
 interface Published {
   branch: string;
   head: string;
-  dir: string;
+  docs: CommittedDocs;
 }
 
 const retry = { ok: false, reason: "status evidence changed or incomplete, refresh origin and native sessions before retrying" } as const;
@@ -63,31 +63,31 @@ function featureTip(git: Git, branch: string, checkout: string): Result<string> 
   return { ok: true, value: head };
 }
 
-async function published(git: Git, inputs: RuntimeBoardInputs): Promise<Result<Published>> {
+function published(git: Git, inputs: RuntimeBoardInputs): Result<Published> {
   const { base, plans, worktrees, currentPath } = inputs;
   const trees = worktrees.filter((tree) => tree.path === currentPath);
   const tree = trees[0];
   if (!tree || trees.length !== 1 || tree.prunable || tree.detached || !tree.branch || !validClaimSha(tree.head)
     || base.fetch === "local" || !base.fetch.ok || !validClaimSha(base.sha) || !inputs.remoteDocuments) return retry;
-  const main = await baseProject(git, base.sha);
+  const main = documentsAt(git, base.sha);
   if (!main.ok) return main;
-  const { settings, problems } = readProjectSettings(main.value.dir, "origin");
+  const { settings, problems } = publishedSettings(main.value);
   if (problems.length) return { ok: false, reason: "cannot verify published settings. " + problems.join(", ") };
   if (plans.record.kind === "read" && (!settings.board.record || !plans.record.live
     || plans.record.view.tip.kind !== "at" || !validClaimSha(plans.record.view.tip.sha))) return retry;
   if (settings.docs === "main" || tree.branch === base.branch)
-    return { ok: true, value: { branch: base.branch, head: base.sha, dir: main.value.dir } };
+    return { ok: true, value: { branch: base.branch, head: base.sha, docs: main.value } };
   const tip = featureTip(git, tree.branch, tree.head);
   if (!tip.ok) return tip;
-  const branch = await baseProject(git, tip.value);
-  return branch.ok ? { ok: true, value: { branch: tree.branch, head: tip.value, dir: branch.value.dir } } : branch;
+  const branch = documentsAt(git, tip.value);
+  return branch.ok ? { ok: true, value: { branch: tree.branch, head: tip.value, docs: branch.value } } : branch;
 }
 
-function publishedPlan(dir: string, plans: PlanSource, { spec, phase }: Request): Result<SpecState> {
-  const problem = planWriteProblem(dir, plans, spec);
+function publishedPlan(docs: CommittedDocs, plans: PlanSource, { spec, phase }: Request): Result<SpecState<SpecDocs>> {
+  const problem = planWriteProblem(docs, plans, spec);
   if (problem) return { ok: false, reason: problem };
-  const folder = resolveSpec(dir, spec);
-  if (typeof folder === "string") return { ok: false, reason: folder };
+  const [folder, ...others] = docs.named(spec);
+  if (!folder || others.length) return { ok: false, reason: folder ? `${others.length + 1} specs are named ${spec}` : `no spec named ${spec}` };
   const state = plans.state(folder);
   if (!state.hasProgress || (phase !== undefined && !exactPhase(state.phases, phase)))
     return { ok: false, reason: "published plan or requested phase missing or ambiguous" };
@@ -127,10 +127,10 @@ export async function managedStatus(cwd: string, request: Request, deps: Managed
     const { plans } = inputs;
     if (inputs.currentPath !== cwd || inputs.thisHost !== actor.holder.host || !observedHere(inputs.snapshot, actor.own, cwd)) return retry;
     if (plans.pending) return { ok: false, reason: "reconcile queued board changes before reading shared status" };
-    const source = await published(git, inputs);
+    const source = published(git, inputs);
     if (!source.ok) return source;
-    const { branch, head, dir } = source.value;
-    const plan = publishedPlan(dir, plans, { spec, phase });
+    const { branch, head, docs } = source.value;
+    const plan = publishedPlan(docs, plans, { spec, phase });
     const fresh = await deps.refreshSessions();
     if (!fresh.ok) return fresh;
     if (!observedHere(fresh.value, actor.own, cwd) || !current(git, inputs, source.value, origin.value)

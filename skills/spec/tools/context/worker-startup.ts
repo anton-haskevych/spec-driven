@@ -1,10 +1,7 @@
-import { join } from "node:path";
 import { heldClaims } from "../claims/held";
-import { readTextIfExists } from "../core/files";
 import { gitAt } from "../core/git";
 import { isOffered } from "../core/people";
 import { defaultBranch, type Runner } from "../core/run";
-import { findSpecs } from "../core/spec-folders";
 import type { SpecState, PhaseState } from "../core/spec-state";
 import { unsavedNotice } from "../crew/left-work";
 import type { Assignment } from "../crew/assignment";
@@ -58,11 +55,11 @@ async function verified(root: string, runner: Runner, worker: Assignment, plans:
   if (!group || group.branch !== worker.branch || !freeCheckout(root, runner, state, worker)) return false;
   const branch = defaultBranch(root, runner);
   if (!branch) return false;
-  const base = await boardBase(gitAt(root, runner), branch, "a join");
+  const base = boardBase(gitAt(root, runner), branch, "a join");
   if (!base.ok) return false;
-  const folders = findSpecs(base.value.projectDir, name);
+  const folders = base.value.docs.named(name);
   if (folders.length !== 1 || !folders[0]) return false;
-  const progress = readTextIfExists(join(folders[0].dir, "progress.md"));
+  const progress = folders[0].read("progress.md");
   return progress?.split(/\r?\n/).includes(bannerLine(spec.joinedAt.slice(0, 10))) === true;
 }
 

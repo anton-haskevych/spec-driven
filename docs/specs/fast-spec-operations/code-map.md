@@ -68,6 +68,12 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `sync/branches.ts`, `saved-edits.ts`, `sessions/saved-edits-rules.ts` | Work on the remote as it is made | 10 |
 | `commands/finish.ts`, `close/step-rules.ts` | Closing | 11 |
 | `record/visible-documents.ts` | What people see, from confirmed and unsent | 7 |
+| `sync/bring-up-to-date.ts` | The one place where a command asks the remote before it looks | 7 |
+| `sync/shared.ts`, `record/shared-record.ts` | What the hub says about a project, in one look, and whether it is live | 7 |
+| `sync/pulls.ts`, `pr/pull-answers.ts` | GitHub's half of a round, and its answers as they are kept | 7 |
+| `plan/seen-prs.ts`, `record-seen-prs.ts` | The board's PR documents beside GitHub's PRs, and writing the difference after a round | 7 |
+| `core/bring-commit.ts` | Brings one commit that another clone of this computer read | 7 |
+| `tests/after-round.ts` | The round a test needs before it calls a command | 7 |
 
 ## Existing files touched
 
@@ -86,11 +92,16 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/wait-loop.ts` | Every wait goes through it | |
 | `crew/coordinator.ts` | The process that keeps crews moving | |
 | `record/ref.ts` | The board record on the remote | |
-| `record/outbox.ts`, `overlay.ts` | Unsent board changes today, and how they show | |
+| `record/outbox.ts` | Unsent board changes today | |
 | `tests/runtime-boundaries.test.ts` | Enforces who may import whom | |
 | `scripts/phase-tests.ts` (repo root) | Chooses what `verify` runs | |
 | `claims/store.ts` | Local claims today | |
-| `board/load.ts` | The slow step many commands share | |
+| `board/load.ts` | The slow step many commands share | 7 |
+| `board/folder-look.ts`, `workspaces/scan.ts`, `folders.ts`, `folder-rules.ts`, `folder-store.ts` | What each folder holds beside main, and which ones are read again | 7 |
+| `board/main-behind.ts` | Why the main folder stays behind, for people | 7 |
+| `core/spec-docs.ts` | A spec's documents on disk or in a commit. One from a commit has no `dir` | 7 |
+| `mainline/main-documents.ts`, `committed-files.ts` | Main's spec documents in the hub, moved from tip to tip | 7 |
+| `tests/committed-tree.ts` | Commits with files for a stubbed Git | 7 |
 | `close/verdict.ts` | Decides whether it is safe to close | |
 
 ## External references

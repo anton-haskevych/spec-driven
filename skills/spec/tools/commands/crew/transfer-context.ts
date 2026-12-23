@@ -1,7 +1,7 @@
 import { gitAt, gitCommonDir } from "../../core/git";
 import { listOutbox, outboxDir } from "../../record/outbox";
 import type { BoardInputs } from "../../board/inputs";
-import { loadObservedBoardInputs } from "../../board/load";
+import { loadBoardInputs } from "../../board/load";
 import type { CrewDeps } from "../../crew/deps";
 import { callerContext } from "../../runtime/caller-context";
 import { claudeHistory } from "../../runtime/claude/controller-history";
@@ -46,7 +46,7 @@ export async function transferContext(root: string, deps: CrewDeps, saved: Saved
       if (spec && (!entry.args || typeof entry.args !== "object" || !("spec" in entry.args) || entry.args.spec !== spec)) continue;
       lines.push("Reconcile unsent #" + entry.n + " " + entry.command + " " + JSON.stringify(entry.args));
     }
-    const observed = await (deps.observeBoard?.() ?? loadObservedBoardInputs(root,
+    const observed = await (deps.observeBoard?.() ?? loadBoardInputs(root,
       { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()));
     lines.push(...(observed.ok ? savedWork(observed.value, saved) : ["Board unavailable · " + observed.reason]));
   } catch (error) { lines.push("Board unavailable · " + String(error)); }

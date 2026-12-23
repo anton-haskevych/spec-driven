@@ -25,7 +25,7 @@ export function readClosePlan(git: Git, request: PlanRequest): Result<ClosePlan>
   try {
     const port = request.read ?? gitRecordReadPort(git, CLOSE_FETCH_TIMEOUT_MS);
     if (!port && fetch) return { ok: false, reason: "can't locate the board on origin" };
-    const record = port ? readRecord(port, { fetch, now }) : { kind: "none" } as const;
+    const record = port ? readRecord(port, { from: fetch ? "origin" : "clone", now }) : { kind: "none" } as const;
     const plans = planSourceOf(record);
     if (record.kind === "read" && !record.live && (fetch || plans.isJoined(spec))) {
       return { ok: false, reason: `only a cached board plan is available for ${spec}` };

@@ -68,7 +68,7 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
     pass() {
       later();
       const { id, overseer = "" } = runs()[0]!;
-      return crewPass({ root, crews, deps, run: id, by: overseer, background: true, noLaunch: false, boards: { ...crewBoards(root, deps, true), ...boards } });
+      return crewPass({ root, crews, deps, run: id, by: overseer, background: true, noLaunch: false, boards: { ...crewBoards(root, deps), ...boards } });
     },
     // The coordinator with this crew's clock. The test makes its nth tick.
     coordinate(turn: Lease, tick: (n: number) => Promise<"looked" | "failed">) {

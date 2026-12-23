@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import { gitAt } from "../core/git";
 import { resolveSpec } from "../core/spec-folders";
-import { diskReader } from "../core/spec-state";
+import { diskReader } from "../core/spec-docs";
 import { fromTreePlan } from "../plan/join-from-tree";
 import { validateRecordDoc } from "../plan/kinds";
 import { recordPortsOf } from "../core/git-seams";

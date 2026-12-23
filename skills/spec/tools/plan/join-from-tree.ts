@@ -1,6 +1,6 @@
 import type { SessionActor } from "../sessions/session-doc";
 import { closeTask } from "./ops/tick";
-import type { ReadSpecFile } from "../core/spec-state";
+import type { ReadSpecFile } from "../core/spec-docs";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordPlan } from "../record/write";
 import type { PhaseDoc, Task } from "./docs/phase-doc";

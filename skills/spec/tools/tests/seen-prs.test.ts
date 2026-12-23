@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { boardPrDocs, rowForDoc } from "../board/pr-sync";
+import { seenPrDocs, rowForDoc } from "../plan/seen-prs";
 import type { PrRow } from "../pr/checks/rollup";
 import { prDoc } from "./record-factories";
 
@@ -21,13 +21,13 @@ describe("rowForDoc", () => {
   });
 });
 
-describe("boardPrDocs", () => {
+describe("seenPrDocs", () => {
   const docs = { checkout: [prDoc(), prDoc({ group: "B", number: 8, state: "green", headRefOid: "bbb222" })] };
   const prs = (spec: string) => docs[spec as keyof typeof docs];
 
   test("a document GitHub disagrees with is synced and shown synced; one that agrees is left alone", () => {
     const rows = [row({ state: "MERGED", mergedAt: "2026-11-12T08:00:00Z", mergeCommit: "fff999" }), row({ number: 8, branch: "feat/checkout-pr-b", headRefOid: "bbb222" })];
-    const { docs: shown, sightings } = boardPrDocs(["checkout", "billing"], prs, rows, () => false);
+    const { docs: shown, sightings } = seenPrDocs(["checkout", "billing"], prs, rows, () => false);
     expect(sightings).toEqual([{ spec: "checkout", seen: { number: 7, branch: "feat/checkout-pr-a", state: "merged", headRefOid: "aaa111", mergedSha: "fff999", mergedAt: "2026-11-12" } }]);
     expect(shown.get("checkout")?.map((doc) => doc.state)).toEqual(["merged", "green"]);
     expect(shown.has("billing")).toBe(false);
@@ -36,7 +36,7 @@ describe("boardPrDocs", () => {
   test("a PR the stale test rejects for a document is neither synced nor shown", () => {
     const final = [prDoc({ group: "default", branch: "feat/checkout" })];
     const rows = [row({ number: 1391, branch: "feat/checkout", state: "MERGED", mergeCommit: "a3ff7fb" })];
-    const { docs: shown, sightings } = boardPrDocs(["checkout"], () => final, rows, (spec, doc, seen) => spec === "checkout" && doc.group === "default" && seen.mergedSha === "a3ff7fb");
+    const { docs: shown, sightings } = seenPrDocs(["checkout"], () => final, rows, (spec, doc, seen) => spec === "checkout" && doc.group === "default" && seen.mergedSha === "a3ff7fb");
     expect(sightings).toEqual([]);
     expect(shown.get("checkout")).toEqual(final);
   });
@@ -44,6 +44,6 @@ describe("boardPrDocs", () => {
   test("a merged shared PR stays off the lanes that carry its number, and off an archive of the same branch", () => {
     const lanes = [prDoc({ number: 20, state: "merged", mergedSha: "fff" }), prDoc({ group: "pr19", branch: "feat/checkout", number: 19, state: "merged", headRefOid: "aaa111" })];
     const rows = [row({ number: 20, branch: "feat/renamed", state: "MERGED", mergeCommit: "fff" }), row({ number: 25, branch: "feat/checkout" }), row({ number: 26, fork: true })];
-    expect(boardPrDocs(["checkout"], () => lanes, rows, () => false).sightings).toEqual([]);
+    expect(seenPrDocs(["checkout"], () => lanes, rows, () => false).sightings).toEqual([]);
   });
 });

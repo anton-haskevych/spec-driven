@@ -66,7 +66,7 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   const git = gitAt(projectDir, deps.runner);
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return refused("This repo has no origin; the board's record lives there.");
-  const base = await boardBase(git, branch, "a new plan");
+  const base = boardBase(git, branch, "a new plan");
   if (!base.ok) return refused(base.reason);
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return refused(head.reason);

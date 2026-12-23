@@ -1,4 +1,4 @@
-import type { ReadSpecFile } from "../core/spec-state";
+import type { ReadSpecFile } from "../core/spec-docs";
 
 export interface Reference {
   name: string;

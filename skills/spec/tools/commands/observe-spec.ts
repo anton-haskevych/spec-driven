@@ -64,7 +64,7 @@ function claimLine(held: RuntimeBoardClaim): string {
   return `Claim: ${claim.spec}#${claim.phase} · ${held.status} · ${name} (${claim.ref.source.runtime})`;
 }
 
-function orientation(dir: string, state: SpecState, plans: PlanSource, phase?: PhaseState): string[] {
+function orientation(dir: string, state: SpecState<SpecFolder>, plans: PlanSource, phase?: PhaseState): string[] {
   const nodes = loadNodes(dir, plans);
   const notes = state.inFlight ?? [];
   const playbooks = playbooksForSpec(dir, state.spec, phase?.playbook);

@@ -11,7 +11,7 @@ import { planMemoryFor } from "../plan/plan-version";
 import { recordWorld, sendRecordIntent } from "../plan/record-send";
 import { readJoinedPlan } from "../plan/state-source";
 import { dropEntry, flushOutbox, listOutbox, queueIntent, type IntentRunners } from "../record/outbox";
-import { overlayIntents } from "../record/overlay";
+import { visibleDocuments } from "../record/visible-documents";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath } from "../sessions/session-doc";
 import { fakeCheckout, phaseDeps } from "./command-deps";
@@ -91,7 +91,7 @@ test("inconsistent session evidence blocks both the overlay and the push before 
   queueIntent(dir, { session: "other", command: "tick", args: { ...tick, unpushed: true } }, now);
   queueIntent(dir, { session: ref.id, actor, command: "tick", args: { ...tick, actor: { ...actor, host: "other" }, unpushed: true } }, now);
   queueIntent(dir, { session: ref.id, actor, command: "ask", args: { spec: "alpha", phase: "2", by: "other", question: "Ship?", at: tick.at } }, now);
-  const overlay = overlayIntents(viewOf(docs), listOutbox(dir), INTENT_PLANNERS, validateRecordDoc);
+  const overlay = visibleDocuments(viewOf(docs), listOutbox(dir), INTENT_PLANNERS, { validate: validateRecordDoc });
   expect(readJoinedPlan(overlay, "alpha")?.phases[0]?.tasks[0]?.done).toBe(false);
   const runners = intentRunners(gitAt(dir, strictRunner([])));
   expect(await flushOutbox(record, dir, runners, options)).toMatchObject({ pending: 3, sent: 0 });
