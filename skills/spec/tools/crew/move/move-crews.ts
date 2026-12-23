@@ -5,13 +5,12 @@ import { parseJson } from "../../core/json";
 import type { Result } from "../../core/result";
 import { bookkeeping } from "../../hub/change";
 import { read } from "../../hub/open";
+import type { CloneFolder } from "../project-crews";
 import { moveClone, type Moved, type MovePorts } from "./move-clone";
 import { keep, KEPT } from "./old-folder";
 
 // The move for the whole computer. The six slots are shared, so a start waits for every clone. Everything else only looks
 // at its own.
-
-export interface CloneFolder { commonDir: string; mainDir: string; origin?: string }
 
 export interface MachinePorts extends MovePorts {
   // Holds `crew/`, the folder all clones shared before the hub.

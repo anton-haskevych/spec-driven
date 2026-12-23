@@ -1,11 +1,10 @@
-import { dirname } from "node:path";
 import { gitAt } from "../../core/git";
 import type { Hub } from "../../hub/open";
 import { withWorkspaceLease } from "../../workspaces/coordination";
-import { loadWorkspaces } from "../../workspaces/list";
 import type { Worker } from "../rules/crews";
+import { cloneAt, mainFolder } from "../project-crews";
 import { workerPorts, type WorkerWorld } from "../worker-ports";
-import type { CloneFolder, MachinePorts } from "./move-crews";
+import type { MachinePorts } from "./move-crews";
 import type { Judged } from "./settle";
 
 // The move with the real hosts, folders and locks.
@@ -22,21 +21,10 @@ export function movePorts(hub: Hub, world: WorkerWorld, { machineFolder, self }:
     // others move.
     judge: async (workers) => new Map(await Promise.all(workers.map(async (worker) =>
       [worker.id, await judge(worker).catch((error: unknown): Judged => ({ liveness: { kind: "unknown", reason: String(error) } }))] as const))),
-    exclusively: ({ commonDir }, work) => withWorkspaceLease(mainFolder(commonDir, world), deps.runner, async (verify) => {
+    exclusively: ({ commonDir }, work) => withWorkspaceLease(mainFolder(commonDir, gitAt(commonDir, deps.runner)), deps.runner, async (verify) => {
       const held = verify();
       return held.ok ? work() : held;
     }),
-    cloneAt: (commonDir) => cloneAt(commonDir, world),
+    cloneAt: (commonDir) => cloneAt(commonDir, deps.runner),
   };
-}
-
-// Git answers in the common folder as well, also when every checkout of a bare clone lies elsewhere.
-function mainFolder(commonDir: string, { deps }: WorkerWorld): string {
-  const trees = loadWorkspaces(gitAt(commonDir, deps.runner));
-  return (trees.ok && trees.value.find(({ isMain }) => isMain)?.path) || dirname(commonDir);
-}
-
-function cloneAt(commonDir: string, world: WorkerWorld): CloneFolder {
-  const origin = gitAt(commonDir, world.deps.runner).out(["remote", "get-url", "origin"]);
-  return { commonDir, mainDir: mainFolder(commonDir, world), ...(origin.ok && { origin: origin.value }) };
 }
