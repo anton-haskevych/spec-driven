@@ -11,6 +11,8 @@ pr: U
 
 Exercise the same dispatcher, writers and host adapters used in 6a and 6b. Reuse working automation from 2.90.0. Retire superseded pilot assembly, fixtures, duplicated prompts and tests as the real paths cover their behavior. Preserve useful fault injection and compatibility regressions. Recheck only affected boundaries at each change, then verify the complete installed loop.
 
+**The unused private PR-hold code is gone.** Anton decided on December 22 to delete it instead of keeping it for this phase. Commit `5f803455` in PR A of `fast-spec-operations` holds the 55 files. Reuse `pr hold`, `pr merge` and babysit for held PRs.
+
 ## Start an existing spec from Desktop or CLI
 
 **Verified on the candidate.** [PR #89](https://github.com/anton-haskevych/spec-driven/pull/89) merged the fixes in 2.93.3. The [Codex run](../research/phase-6/2026-12-15-ordinary-start-results.md) joined a file plan, closed two workers with one refill and stopped at the PR decision. Task 6.1 still needs the installed Desktop and CLI paths. Compare each with the [earlier Desktop lookup](../research/phase-6/2026-12-14-release-2.92.0.md).
