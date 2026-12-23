@@ -1,9 +1,13 @@
 ---
 kind: gotcha
-applies-to: [phase 2a, 6]
+applies-to: [phase 6, 10]
 created: 2026-12-22T16:24:35-08:00
 ---
 
-# `catchUp` can't move a branch that is open in a folder
+# Move an open folder only through `core/fast-forward.ts`
 
-`trees/acquire.ts:69` runs `git branch -f` and ignores the result. Git refuses that for a branch checked out in any folder, and the function still says `current`. Move an open folder with `merge --ff-only --no-autostash` and check the result, as `publish/sync-main.ts:45` does.
+`git branch -f` refuses a branch that is open in any folder. `merge --ff-only` can exit 0 without moving (`mergeOptions=--squash`), leave conflict markers (autostash) and silently overwrite ignored files. `fastForward(git, target)` switches all of that off and compares HEAD afterwards. `syncMain`, `publish/save.ts`, `plan/revision/publication.ts` and `trees/freshness.ts` use it. Since phase 2a no other code runs `merge --ff-only`.
+
+Fetch with `pinBranch`/`pinDefault`: they say `absent` for a branch that is gone, and a plain `git fetch origin <branch>` leaves no tracking ref in a narrow clone.
+
+A fetch takes seconds. Read sessions, claims, reservations and edits again after it, right before the move (`trees/place.ts`).
