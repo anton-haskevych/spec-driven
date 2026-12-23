@@ -16,8 +16,8 @@
     "!skills/**/tests/**!",
     "!**/fixtures/**"
   ],
-  // Nothing opens the hub before the crew stores do. Phase 5 of fast-spec-operations removes this.
-  "ignore": ["skills/spec/tools/hub/**"],
+  // Waiting on events and reading them after a place in the list start with phases 5 and 9 of fast-spec-operations.
+  "ignore": ["skills/spec/tools/hub/{wait,events}.ts"],
   // A name its own file still uses is live. Tests may import it.
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": ["@types/bun"]

@@ -30,6 +30,5 @@ export function crewFilesStamp(repository: string, run: string, specs: ReadonlyS
     ...stampOf(join(state, "crew"), name => name === run || name === "reservations.json"),
     ...stampOf(join(state, "claims"), name => name.endsWith(".json") && specs.has(name.split("#")[0]!)),
     ...stampOf(join(state, "outbox"), () => true),
-    ...stampOf(join(repository, "refs/spec-board-remote"), () => true),
   ].join("\n");
 }

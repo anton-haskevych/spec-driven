@@ -42,7 +42,7 @@ export function storePulls(hub: Hub, project: string, readings: readonly PrReadi
     const known = new Map(rowsOf(db, project).map((row) => [row.number, readOf(row)]));
     const events: NewEvent[] = [];
     for (const reading of readings) {
-      const now = seenOf(reading);
+      const now = seenPull(reading);
       const before = known.get(now.number);
       const text = pullNews(before && before !== "unread" ? before.pull : undefined, now);
       if (!text) continue;
@@ -53,7 +53,7 @@ export function storePulls(hub: Hub, project: string, readings: readonly PrReadi
   });
 }
 
-function seenOf({ number, branch, headRefOid, state, draft, review, reviewIds = [], labels = [] }: PrReading): SeenPull {
+export function seenPull({ number, branch, headRefOid, state, draft, review, reviewIds = [], labels = [] }: Omit<PrRow, "checks">): SeenPull {
   return { number, branch, ...(headRefOid && { headRefOid }), state, draft, ...(review && { review }), reviewIds, held: labels.includes(HOLD_LABEL) };
 }
 

@@ -3,7 +3,6 @@ import { issueGrant, activeGrant, type Grant } from "../crew/run-authority";
 import { withControl } from "../crew/controller";
 import { OWN } from "./crew-tick-fast";
 import { HOLD_LABEL, toPrRows } from "../pr/checks/rollup";
-import { ghPrsAnswer } from "./pr-factories";
 import { controllerToken } from "../crew/run-state";
 import { specFixture, boardInputs, NOW } from "./board-factories";
 import { selectionWorld } from "../commands/crew/tick-ports";
@@ -16,15 +15,13 @@ import { crewWait } from "../commands/crew/wait";
 import { crewTree, agent, env, tickPorts } from "./crew-tick-fast";
 import { claudeHostOf, fastCrewDeps, noCodex } from "./crew-fake-deps";
 import { fakeClock } from "./fake-clock";
-import { waitDeps } from "./wait-deps";
+import { sharedOrigin, waitDeps } from "./wait-deps";
 import { sequencedRunner, stubRunner } from "./stub-runner";
 import { join } from "node:path";
 import { readClaudeWorkers } from "../runtime/claude/workers";
 import { changePoller, checkRun } from "../commands/crew/coordinator-signals";
 import { planSourceOf } from "../plan/read-plans";
 import { questionDocPath } from "../plan/kinds";
-import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
-import { blobVersion, serializeDoc } from "../record/document";
 import { viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
 
@@ -39,9 +36,6 @@ test("wait never acknowledges a hold, tick does, and a changed reason wakes on r
     const deps = fastCrewDeps(root, { env, agents });
     const runner = sequencedRunner([
       [["git", "rev-parse"], [{ stdout: root + "/.git" }]],
-      [["git", "symbolic-ref"], [{ code: 1 }]],
-      [["git", "for-each-ref"], [{}]],
-      [["git", "ls-remote"], [{}]],
     ]);
     const wait = () => crewWait(root, ["w", "--timeout", "1m"], waitDeps(root, { runner, jobs: [job] }));
     const original = readFileSync(path, "utf8");
@@ -63,19 +57,11 @@ test("wait never acknowledges a hold, tick does, and a changed reason wakes on r
 });
 
 
-function snapshot(docs: Record<string, unknown>) {
-  const blobs = Object.entries(docs).map(([path, doc]) => {
-    const text = serializeDoc(doc);
-    return { path, text, sha: blobVersion(text) };
-  });
-  return {
-    tree: { stdout: blobs.map(b => "100644 blob " + b.sha + "\t" + b.path + "\0").join("") },
-    batch: { stdout: blobs.map(b => b.sha + " blob " + Buffer.byteLength(b.text) + "\n" + b.text + "\n").join("") },
-  };
-}
+const LOCAL_GIT = (root: string) => stubRunner([[["git", "rev-parse"], { stdout: root + "/.git" }]]);
 
 test("partial task progress stays quiet, then a remote-only answer wakes once with the same plan version", async () => {
   const tree = crewTree();
+  using shared = sharedOrigin();
   try {
     const root = realpathSync(tree.root);
     const title = "alpha execute 1";
@@ -89,23 +75,15 @@ test("partial task progress stays quiet, then a remote-only answer wakes once wi
     const plans = planSourceOf({ kind: "read", live: true, view: viewOf(docs(false)) });
     await crewTick(root, ["--spec", "alpha"], fastCrewDeps(root, { env, agents: () => ({ ok: true, value: [job] }) }), tickPorts({ plans }, [job]).fake);
     const original = readFileSync(path, "utf8");
-    const a = "a".repeat(40), b = "b".repeat(40);
-    const progress = snapshot(docs(true)), answer = snapshot(docs(true, true));
-    const runner = sequencedRunner([
-      [["git", "rev-parse"], [{ stdout: root + "/.git" }]],
-      [["git", "symbolic-ref"], [{ code: 1 }]],
-      [["git", "for-each-ref"], [{ stdout: RECORD_TRACKING_REF + "\t" + a + "\t\n" }]],
-      [["git", "ls-remote"], [a, b].map(sha => ({ stdout: sha + "\t" + RECORD_REF + "\n" }))],
-      [["git", "fetch"], [{}]], [["git", "remote"], [{}]],
-      [["git", "ls-tree"], [progress.tree, answer.tree]],
-      [["git", "cat-file"], [progress.batch, answer.batch]],
-    ]);
+    shared.write(docs(false));
+    shared.after(20_000, () => shared.write(docs(true)));
+    shared.after(50_000, () => shared.write(docs(true, true)));
     const clock = fakeClock();
-    const result = await crewWait(root, ["w"], waitDeps(root, { runner, clock, jobs: [job] }));
-    expect(result).toContain("alpha q1");
-    expect(clock.now()).toBe(60_000);
-    const reads = (name: string) => runner.calls.filter(c => c[1] === name).length;
-    expect([reads("ls-remote"), reads("fetch"), reads("cat-file")]).toEqual([2, 1, 2]);
+    const wait = () => crewWait(root, ["w"], waitDeps(root, { runner: LOCAL_GIT(root), clock, jobs: [job], upkeep: shared.upkeep(clock) }));
+    expect(await wait()).toContain("alpha q1");
+    expect(clock.now()).toBeGreaterThanOrEqual(50_000);
+    expect(clock.now()).toBeLessThanOrEqual(70_000);
+    expect(shared.calls.remote).toBeLessThanOrEqual(5);
     expect(readFileSync(path, "utf8")).toBe(original);
   } finally { tree.cleanup(); }
 });
@@ -123,11 +101,8 @@ test("a handled hold stays quiet through restart and wakes on a local handoff", 
       [["git", "rev-parse", "HEAD"], [{ stdout: "commit" }]],
       [["git", "rev-parse"], [{ stdout: root + "/.git" }]],
       [["git", "--no-optional-locks"], [{}]],
-      [["git", "symbolic-ref"], [{ code: 1 }]],
-      [["git", "for-each-ref"], [{}]],
-      [["git", "ls-remote"], [{}]],
     ]);
-    const wait = () => crewWait(root, ["w", "--interval", "7s", "--remote-interval", "10s", "--timeout", "21s"],
+    const wait = () => crewWait(root, ["w", "--interval", "7s", "--timeout", "21s"],
       waitDeps(root, { runner, jobs: [job] }));
     const { fake } = tickPorts({}, [job]);
     const deps = fastCrewDeps(root, { env, agents: () => ({ ok: true, value: [job] }), gitAnswers: [[["git", "rev-parse", "HEAD"], { stdout: "commit" }]] });
@@ -136,7 +111,6 @@ test("a handled hold stays quiet through restart and wakes on a local handoff", 
     const active = wait();
     expect(await wait()).toContain("already waiting");
     expect(await active).toBe("heartbeat");
-    expect(runner.calls.filter(c => c[1] === "ls-remote")).toHaveLength(3);
     tree.write("docs/specs/alpha/in-flight/phase-1.md", "Ready for the next worker");
     expect(await wait()).toContain("phase-1.md");
   } finally { tree.cleanup(); }
@@ -144,6 +118,7 @@ test("a handled hold stays quiet through restart and wakes on a local handoff", 
 
 test.each([true, false])("a sleeping crew tracks only actual dependencies, named = %s", async named => {
   const tree = crewTree();
+  using shared = sharedOrigin();
   try {
     const root = realpathSync(tree.root);
     const path = tree.run(named ? { spec: "alpha" } : {});
@@ -153,24 +128,18 @@ test.each([true, false])("a sleeping crew tracks only actual dependencies, named
     const plans = planSourceOf({ kind: "read", live: true, view: viewOf(docs(false)) });
     const world = selectionWorld(boardInputs([consumer, producer], { plans, sessions: { ok: true, value: [] } }), NOW);
     await crewTick(root, named ? ["--spec", "alpha"] : [], fastCrewDeps(root, { env }), tickPorts(world, []).fake);
-    const a = "a".repeat(40), b = "b".repeat(40);
-    const quiet = snapshot({ ...docs(false), ...joinedDocs("outside", [phaseDoc()], named ? {} : { owner: "someone-else" }) });
-    const done = snapshot(docs(true));
-    const runner = sequencedRunner([
-      [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
-      [["git", "for-each-ref"], [{}]], [["git", "ls-remote"], [a, b].map(sha => ({ stdout: sha + "\t" + RECORD_REF }))],
-      [["git", "fetch"], [{}]], [["git", "remote"], [{}]],
-      [["git", "ls-tree"], [quiet.tree, done.tree]], [["git", "cat-file"], [quiet.batch, done.batch]],
-    ]);
+    shared.write({ ...docs(false), ...joinedDocs("outside", [phaseDoc()], named ? {} : { owner: "someone-else" }) });
+    shared.after(20_000, () => shared.write(docs(true)));
     const clock = fakeClock();
     const token = controllerToken(readFileSync(path, "utf8"));
-    expect(await crewWait(root, ["--controller", token], waitDeps(root, { runner, clock }))).toContain("beta 1 complete");
-    expect(clock.now()).toBe(60_000);
+    expect(await crewWait(root, ["--controller", token], waitDeps(root, { runner: LOCAL_GIT(root), clock, upkeep: shared.upkeep(clock) }))).toContain("beta 1 complete");
+    expect(clock.now()).toBeGreaterThanOrEqual(20_000);
   } finally { tree.cleanup(); }
 });
 
 test("a second review at the same held head wakes the idle owner without a board write", async () => {
   const tree = crewTree();
+  using shared = sharedOrigin();
   try {
     const root = realpathSync(tree.root);
     const path = tree.run({ spec: "alpha" });
@@ -189,24 +158,19 @@ test("a second review at the same held head wakes the idle owner without a board
     expect(await crewTick(root, ["--spec", "alpha"], fastCrewDeps(root, { env }), tickPorts(offline, []).fake))
       .toContain("review offline");
     expect(readFileSync(path, "utf8")).toBe(before);
-    const runner = sequencedRunner([
-      [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
-      [["git", "for-each-ref"], [{}]], [["git", "ls-remote"], [{}]],
-      [["gh", "api", "graphql"], ["first", "second"].map(id => ghPrsAnswer({ 41: row(id) }))],
-    ]);
+    const github = (id: string, state: "OPEN" | "MERGED" = "OPEN") => shared.origin.pulls.set(41, { ...toPrRows([], [{ ...row(id), state }], [])[0]!, repository: "o/r" });
+    github("first");
+    shared.after(20_000, () => github("second"));
     const clock = fakeClock();
-    const wait = () => crewWait(root, ["--controller", controllerToken(readFileSync(path, "utf8")), "--timeout", "70s"], waitDeps(root, { runner, clock }));
-    expect(await wait()).toContain("PR #41 review");
-    expect(clock.now()).toBe(60000);
+    const wait = () => crewWait(root, ["--controller", controllerToken(readFileSync(path, "utf8")), "--timeout", "70s"],
+      waitDeps(root, { runner: LOCAL_GIT(root), clock, upkeep: shared.upkeep(clock) }));
+    expect(await wait()).toBe("PR #41 review changed");
+    expect(clock.now()).toBeGreaterThanOrEqual(20_000);
+    expect(clock.now()).toBeLessThanOrEqual(65_000);
     await tick("second");
     expect(await wait()).toBe("heartbeat");
-    const merged = sequencedRunner([
-      [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
-      [["git", "for-each-ref"], [{}]], [["git", "ls-remote"], [{}]],
-      [["gh", "api", "graphql"], [ghPrsAnswer({ 41: { ...row("second"), state: "MERGED" } })]],
-    ]);
-    const token = controllerToken(readFileSync(path, "utf8"));
-    expect(await crewWait(root, ["--controller", token], waitDeps(root, { runner: merged, clock }))).toContain("PR #41 review");
+    github("second", "MERGED");
+    expect(await wait()).toBe("PR #41 review changed");
     const store = { path, read: () => readFileSync(path, "utf8"), write: (value: string) => writeFileSync(path, value) };
     const binding = { repository: root + "/.git", checkout: root, machine: "mac", runtime: "claude" as const,
       epoch: "epoch", revision: "sha256:" + "a".repeat(64), generation: "b".repeat(64) };
@@ -244,8 +208,7 @@ function busyWorker() {
   const crashed = () => clock.now() >= crashAt;
   const probe = (pid: number) => { if (pid === WORKER_PID && crashed()) throw Object.assign(Error("gone"), { code: "ESRCH" }); };
   const ps = { run: () => ({ code: 0, stderr: "", stdout: "1 " + STARTED + "\n" + (crashed() ? "" : WORKER_PID + " " + STARTED + "\n") }) };
-  const runner = stubRunner([[["git", "rev-parse"], { stdout: root + "/.git" }], [["git", "symbolic-ref"], { code: 1 }],
-    [["git", "for-each-ref"], {}], [["git", "ls-remote"], {}]]);
+  const runner = stubRunner([[["git", "rev-parse"], { stdout: root + "/.git" }]]);
   const deps = { ...waitDeps(root, { runner, clock }), now,
     hosts: { claude: claudeHostOf(() => readClaudeWorkers(join(root, "home"), ps, now(), probe)), codex: noCodex } };
   return { root, path, clock, deps, session, job, crash: (after: number) => { crashAt = after; }, [Symbol.dispose]: () => tree.cleanup() };

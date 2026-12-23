@@ -6,13 +6,14 @@ import type { Hub } from "../hub/open";
 import { confirmedRecord, storedTip } from "../record/confirmed";
 import { storeWrite } from "../record/confirm-write";
 import { beginRound, storeRound } from "../sync/round";
-import { fakeOrigin } from "./fake-origin";
+import { upkeepOn } from "../sync/keep-current";
+import { fakeOrigin, originPorts, pullReading } from "./fake-origin";
 import { hubFolder, valueOf } from "./hub-fixture";
 
 const PROJECT = "p";
 const LEASE = 45_000;
 
-const eventsOf = (hub: Hub, seq = 0) => valueOf(eventsAfter(hub, { hub: hub.id, seq })).events.map(({ kind, spec, phase, person, text }) => ({ kind, spec, phase, person, text }));
+const eventsOf = (hub: Hub, seq = 0) => valueOf(eventsAfter(hub, { hub: hub.id, seq })).events.map(({ seq: _seq, at: _at, project: _project, ...event }) => event);
 const holders = (hub: Hub) => valueOf(confirmedClaims(hub, PROJECT)).map(({ spec, phase, person }) => `${spec} ${phase} ${person}`);
 const readAt = (hub: Hub, part: "record" | "claims") =>
   hub.db.query<{ at: number }, []>(`SELECT ${part}_at AS at FROM synced`).get()?.at;
@@ -163,6 +164,18 @@ test("a command that slept after giving a claim back doesn't free the next holde
   expect(eventsOf(hub).at(-1)?.kind).toBe("claim-taken");
 });
 
+test("a command that slept after taking a phase doesn't take it from the next holder", () => {
+  const { home, hub, origin, whole } = board();
+  using _ = home;
+  const seq = valueOf(newestEvent(hub));
+  const slept = origin.take("anton", "tags", "4")!;
+  origin.free("tags", "4");
+  origin.take("taras", "tags", "4");
+  whole(20);
+  storeTaken(hub, PROJECT, slept, seq);
+  expect(holders(hub)).toEqual(["tags 4 taras"]);
+});
+
 test("a change of a phase and a claim on it arrive in the same round", () => {
   const { home, hub, origin, whole } = board();
   using _ = home;
@@ -170,4 +183,29 @@ test("a change of a phase and a claim on it arrive in the same round", () => {
   origin.take("taras", "tags", "4");
   whole(10);
   expect(holders(hub)).toEqual(["tags 4 taras"]);
+});
+
+test("a decision about an open PR on github.com is news once, and an unanswered question changes nothing", async () => {
+  using home = hubFolder();
+  const hub = home.open();
+  const origin = fakeOrigin();
+  origin.write("taras", "open PR #7", { "specs/tags/prs/B.json": JSON.stringify({ group: "B", branch: "feat/tags-pr-B", state: "open", number: 7 }) });
+  let now = 1_000;
+  const upkeep = upkeepOn(hub, PROJECT, originPorts(origin, () => now));
+  const later = async (change: Parameters<typeof pullReading>[1]) => {
+    origin.pulls.set(7, pullReading(7, change));
+    now += 31_000;
+    await upkeep.current({ every: 0 });
+  };
+  await later({ labels: ["hold-for-review"] });
+  await later({ labels: ["hold-for-review"], review: "approved", reviewIds: ["r1:APPROVED"] });
+  await later({ review: "approved", reviewIds: ["r1:APPROVED"] });
+  origin.offline = true;
+  await later({ state: "CLOSED" });
+  origin.offline = false;
+  await later({ state: "MERGED" });
+  await later({ state: "MERGED" });
+  expect(eventsOf(hub).filter(({ kind }) => kind === "pr-changed").map(({ text }) => text)).toEqual([
+    "PR #7 (feat/pr-7) is open.", "PR #7 (feat/pr-7) was approved.", "PR #7 (feat/pr-7) is no longer held.", "PR #7 (feat/pr-7) was merged.",
+  ]);
 });

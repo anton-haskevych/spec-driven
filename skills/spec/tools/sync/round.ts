@@ -54,7 +54,7 @@ export function storeRound(hub: Hub, begun: Begun, state: RemoteState, history: 
   const claims = state.claims.ok ? storeClaims(hub, project, state.claims.value, event, lease) : state.claims;
   const tips = storeTips(hub, project, state.main, state.branches, lease);
   // A part that was skipped keeps its old time, so nobody takes it for current.
-  const marked = bookkeeping.markRead(hub, project, { ...(record.ok && record.value && { record: at }), ...(claims.ok && { claims: at }) });
+  const marked = bookkeeping.markRead(hub, project, { ...(record.ok && record.value && { record: at }), ...(claims.ok && { claims: at }) }, { lease });
   return [record, claims, tips, marked].flatMap((part) => (part.ok ? [] : [part.reason]))[0];
 }
 
@@ -81,7 +81,7 @@ async function readPulls(hub: Hub, project: string, lease: Lease, { pulls, now }
   const readings = [...answers.values()].flatMap((answer) => (answer.kind === "read" ? [answer.pr] : []));
   const stored = storePulls(hub, project, readings, lease);
   if (!stored.ok) return stored.reason;
-  bookkeeping.markRead(hub, project, { prs: at }, readings.map(({ number }) => number));
+  bookkeeping.markRead(hub, project, { prs: at }, { lease, pulls: readings.map(({ number }) => number) });
   return [...answers].flatMap(([number, answer]) => (answer.kind === "unknown" ? [`GitHub didn't answer for PR #${number}: ${answer.reason}`] : []))[0];
 }
 

@@ -132,7 +132,7 @@ test.each(["paused", "transferred", "finished"])("one pending recheck survives a
   let notify = () => {};
   try {
     await coordinate(root, revision, () => !closed && performance.now() < until, async check => {
-      if (!passes) expect(check).toMatchObject({ local: true, remote: true, trigger: "worker" });
+      if (!passes) expect(check).toMatchObject({ timer: true, trigger: "worker" });
       overlapping ||= inFlight;
       passes++;
       if (passes === 1) {
@@ -163,7 +163,7 @@ test("the private socket accepts only scoped recheck requests after confirmation
   health.record({ sources: { worker: false, remote: true } }, 1000);
   health.record({ sources: { local: true } }, 2000);
   const serving = serveCoordinator(dir, pkg, crypto.randomUUID(), async (_, listen) => {
-    listen(hint => messages.push(hint), id => id === grant ? health.line(3000, 4000, 5000, false) : undefined);
+    listen(hint => messages.push(hint), id => id === grant ? health.line(3000, 4000, false) : undefined);
     listening.resolve();
     await done.promise;
   });
@@ -178,7 +178,7 @@ test("the private socket accepts only scoped recheck requests after confirmation
     const status = await liveMonitor(dir, pkg, grant);
     expect(status).toContain("unavailable worker");
     expect(status).toContain("remote 2s ago");
-    expect(status).toContain("next check in 1s local, 2s remote");
+    expect(status).toContain("next check in 1s");
     expect(await liveMonitor(dir, pkg, crypto.randomUUID())).toBeFalsy();
     const extra = { ...hint, command: "launch" };
     await sendRecheck(dir, extra);

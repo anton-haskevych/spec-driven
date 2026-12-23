@@ -15,7 +15,7 @@ export function monitorHealth() {
   function record(sample: Observation | undefined, now: number) {
     interrupted = !sample;
     if (!sample) return;
-    for (const name of ["worker", "local", "remote", "reviews"] as const) {
+    for (const name of ["worker", "local", "remote"] as const) {
       if (sample.sources[name] === true) {
         confirmed.set(name, now);
         failed.delete(name);
@@ -23,14 +23,14 @@ export function monitorHealth() {
     }
     if (sample.pass) outcome = sample.pass;
   }
-  function line(now: number, local: number, remote: number, busy: boolean) {
+  function line(now: number, next: number, busy: boolean) {
     const seconds = (ms: number) => Math.max(0, Math.ceil(ms / 1000)) + "s";
     const state = interrupted ? "check interrupted" : outcome === "uncertain" ? "start unconfirmed" :
       outcome && outcome !== "verified" ? "last scheduling pass " + outcome : undefined;
     const samples = [...confirmed].map(([name, at]) => name + " " + seconds(now - at) + " ago");
     return [state, failed.size ? "unavailable " + [...failed].join(", ") : undefined,
       samples.length ? "last verified " + samples.join(", ") : "no verified sample yet",
-      busy ? "checking now" : undefined, "next check in " + seconds(local - now) + " local, " + seconds(remote - now) + " remote"]
+      busy ? "checking now" : undefined, "next check in " + seconds(next - now)]
       .filter(Boolean).join(" · ");
   }
   return { record, line };

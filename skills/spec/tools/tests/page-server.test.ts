@@ -33,7 +33,7 @@ describe("the page server", () => {
     return startPageServer({
       port: 0,
       version: "9.9.9",
-      refresher: refresher({ readTip: () => tip, buildModel: async () => ({ ok: true, value: pageModel() }), now: () => clock }),
+      refresher: refresher({ news: async () => tip, buildModel: async () => ({ ok: true, value: pageModel() }), now: () => clock }),
       answer: async (body) => (answers.push(body), answer),
       tickMs: 60_000,
       onIdle: () => idle++,

@@ -9,6 +9,7 @@ import { readTextIfExists } from "../core/files";
 import { gitAt, stateDir } from "../core/git";
 import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
+import type { OpenUpkeep } from "../sync/keep-current";
 import type { PlaceFn } from "../launch/place-for-launch";
 import type { WorkerHosts } from "../runtime/worker-host";
 import { defaultClaudeHome, loadLiveSessions, type LiveSession } from "../sessions/live";
@@ -30,6 +31,8 @@ export interface CrewDeps {
   observeBoard?(): Promise<Result<BoardInputs>>;
   runner: Runner;
   asyncRunner: AsyncRunner;
+  // Keeps the project in step with the remote. Tests put a hub of their own here.
+  upkeep?: OpenUpkeep;
   claudeHome: string;
   env: Env;
   now: () => Date;

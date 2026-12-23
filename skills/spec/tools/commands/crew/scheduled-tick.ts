@@ -23,8 +23,7 @@ import { gitAt } from "../../core/git";
 import type { Observation } from "../../crew/monitor-status";
 
 interface Wake {
-  local: boolean;
-  remote: boolean;
+  timer: boolean;
   trigger: string | undefined;
 }
 
@@ -78,18 +77,17 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
   return sample;
 }
 
-async function needsPass(deps: CrewDeps, store: RunFileStore, text: string, grant: Grant, { local, remote, trigger }: Wake, sample: Observation) {
+async function needsPass(deps: CrewDeps, store: RunFileStore, text: string, grant: Grant, { timer, trigger }: Wake, sample: Observation) {
   const { binding } = grant;
   const { runtime } = binding;
   const { path } = store;
-  const timer = local || remote;
   const waiter = trigger === "capacity" && grant.version === 2 ? capacityTurns(machineDirectory()).get(grant.id) : undefined;
   const queued = waiter && waiter.generation === binding.generation && waiter.repository === binding.repository && waiter.run === basename(path);
   const pending = timer && runtime === "codex" && readReservations(binding.repository)?.some(row =>
     row.state === "owned" && row.handle.reservation.run === basename(path)
     && row.handle.reservation.generation === binding.generation && observedMessage(row.handle.reservation) === null);
   if (!pending && (grant.stage === "watch" || (grant.stage === "routine" && !queued && !(timer && retryDue(text))))) {
-    const reason = await checkRun(store, text, grant, remote, (kind, ok) => { sample.sources[kind] = ok; }, deps);
+    const reason = await checkRun(store, text, grant, timer, (kind, ok) => { sample.sources[kind] = ok; }, deps);
     if (!reason || (reason.kind === "unavailable" && (grant.version === 1 || !timer)) || store.read() !== text) return false;
   }
   return true;

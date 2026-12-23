@@ -64,14 +64,13 @@ interface Monitor {
   health: ReturnType<typeof monitorHealth>;
   dispose(): void;
   pending?: Recheck;
-  local: number;
-  remote: number;
+  next: number;
 }
 
 const identity = (t: Target) => JSON.stringify([t.membership, t.binding, t.path, t.ids, t.scope]);
 
 function monitor(target: Target, listeners?: Listeners): Monitor {
-  const row: Monitor = { identity: identity(target), health: monitorHealth(), local: 0, remote: 0, dispose() {} };
+  const row: Monitor = { identity: identity(target), health: monitorHealth(), next: 0, dispose() {} };
   if (listeners) {
     const source = listeners.subscribe(target, kind => {
       if (row.pending !== "capacity") row.pending = kind;
@@ -85,19 +84,20 @@ function monitor(target: Target, listeners?: Listeners): Monitor {
   return row;
 }
 
-export interface Check extends Target { local: boolean; remote: boolean; trigger: Recheck | "timer" }
+const CHECK_EVERY_MS = 20_000;
+
+// `timer`: a full look, the remote included. Otherwise only at what a hint said.
+export interface Check extends Target { timer: boolean; trigger: Recheck | "timer" }
 
 type Launch = (target: Check) => Promise<void | Observation>;
 
 async function dispatch(row: Monitor, target: Target, now: number, launch: Launch) {
-  const local = row.local <= now;
-  const remote = row.remote <= now;
+  const timer = row.next <= now;
   const trigger = row.pending ?? "timer";
   row.pending = undefined;
-  if (local) row.local = now + 20000;
-  if (remote) row.remote = now + 60000;
+  if (timer) row.next = now + CHECK_EVERY_MS;
   row.busy = true;
-  const result = await launch({ ...target, local, remote, trigger }).catch(() => undefined);
+  const result = await launch({ ...target, timer, trigger }).catch(() => undefined);
   row.health.record(result || undefined, performance.now());
   row.busy = false;
 }
@@ -111,7 +111,7 @@ export async function coordinate(directory: string, revision: string, current: (
     if (row && row.pending !== "capacity") row.pending = kind;
   }, grant => {
     const row = monitors.get(grant);
-    return row?.health.line(performance.now(), row.local, row.remote, !!row.busy);
+    return row?.health.line(performance.now(), row.next, !!row.busy);
   });
   let idle = performance.now();
   let capacity = 0;
@@ -140,9 +140,9 @@ export async function coordinate(directory: string, revision: string, current: (
         monitors.set(target.grant, row);
         const waiter = turns.get(target.grant);
         const offer = waiter?.offer?.id;
-        if (waiter && (row.local <= now || (offer && offer !== row.offer))) row.pending = "capacity";
+        if (waiter && (row.next <= now || (offer && offer !== row.offer))) row.pending = "capacity";
         row.offer = offer;
-        if (row.starting || running.has(target.path) || (!row.pending && row.local > now && row.remote > now)) continue;
+        if (row.starting || running.has(target.path) || (!row.pending && row.next > now)) continue;
         const pass = dispatch(row, target, now, launch).finally(() => running.delete(target.path));
         running.set(target.path, pass);
       }

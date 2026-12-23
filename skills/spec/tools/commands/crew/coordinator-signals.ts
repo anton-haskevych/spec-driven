@@ -1,6 +1,3 @@
-import { sharedRead } from "./monitor-batch";
-import { advertisement } from "../../crew/wait-board";
-import { digest } from "../../core/digest";
 import { handledChanges } from "../../crew/wait-state";
 import { restoredScope } from "../../crew/wait-scope";
 import { readIfPresent } from "../../claims/atomic-file";
@@ -13,14 +10,14 @@ import { runWatcher, watchedNow, workerFacts } from "../../crew/watched-workers"
 import { workerHosts } from "./worker-hosts";
 import type { Grant } from "../../crew/run-authority";
 import { parseRunFile } from "../../crew/run-state";
-import { observations } from "../../crew/wait-loop";
-import { watchProject } from "../../crew/wait-project";
+import { observations, type Watch } from "../../crew/wait-loop";
+import { upkeepFor, watchProject } from "../../crew/wait-project";
 
 const POLL_MS = 2000;
 
 // Compared here, in the one coordinator process, so a quiet crew starts no check.
 export function subscribe(target: Target, hint: (kind: Recheck) => void) {
-  const { binding: { repository, generation }, path, spec, ids } = target;
+  const { binding: { repository, checkout, generation }, path, spec, ids } = target;
   const text = readIfPresent(path) ?? "";
   const parsed = parseRunFile(text);
   const run = basename(path);
@@ -34,10 +31,13 @@ export function subscribe(target: Target, hint: (kind: Recheck) => void) {
     try { return JSON.stringify([...workerFacts(watchedNow(deps, { repository, run, entries: claude }))]); }
     catch { return "unread"; }
   };
-  const poll = changePoller([[files, () => hint("project")], [workers, () => hint("worker")]]);
+  // What another session or a check of ours stored about this project.
+  const hub = upkeepFor(deps, checkout);
+  const shared = () => (hub.ok ? String(hub.value.news()) : "");
+  const poll = changePoller([[files, () => hint("project")], [shared, () => hint("project")], [workers, () => hint("worker")]]);
   const timer = setInterval(poll, POLL_MS);
   const signals = codex.length ? deps.hosts.codex.hint?.(codex, () => hint("worker")) : undefined;
-  return { ready: signals?.ready, dispose() { clearInterval(timer); signals?.close(); } };
+  return { ready: signals?.ready, dispose() { clearInterval(timer); signals?.close(); if (hub.ok) hub.value.close(); } };
 }
 
 export function changePoller(sources: readonly (readonly [read: () => string, changed: () => void])[]) {
@@ -50,15 +50,13 @@ export function changePoller(sources: readonly (readonly [read: () => string, ch
   });
 }
 
-export function checkRun(store: RunFileStore, text: string, grant: Grant, remote: boolean, observed: import("../../crew/wait-loop").Watch["observed"], deps: CrewDeps) {
+export async function checkRun(store: RunFileStore, text: string, grant: Grant, remote: boolean, observed: Watch["observed"], deps: CrewDeps) {
   const run = basename(store.path);
   const ids = parseRunFile(text).launched.map(entry => entry.id);
-  const watch = watchProject(store, deps.runner, deps.asyncRunner, text, ids, { ...grant.binding, run }, git => {
-    if (!process.connected) return advertisement(git);
-    const config = git.out(["config", "--null", "--list", "--includes"]);
-    if (!config.ok) return advertisement(git);
-    return sharedRead("origin:" + digest(config.value), () => advertisement(git));
-  });
-  watch.observed = observed;
-  return observations(runWatcher(deps, watch.watched!), watch)({ worker: true, local: true, remote }, 0, true);
+  const upkeep = upkeepFor(deps, grant.binding.checkout);
+  try {
+    const watch = watchProject(store, deps.runner, text, ids, upkeep, { ...grant.binding, run });
+    watch.observed = observed;
+    return await observations(runWatcher(deps, watch.watched!), watch).check({ worker: true, local: true, remote }, 0, true);
+  } finally { if (upkeep.ok) upkeep.value.close(); }
 }

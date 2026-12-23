@@ -3,19 +3,19 @@ import { REBUILD_MS, refresher, shouldRebuild, type RefreshDeps } from "../page/
 import { pageModel } from "./page-fixture";
 
 describe("when the page rebuilds its model", () => {
-  test("on a moved tip, after a minute, right after an answer, and first of all", () => {
-    expect(shouldRebuild({ tipMoved: false, sinceBuildMs: undefined, answered: false })).toBe(true);
-    expect(shouldRebuild({ tipMoved: true, sinceBuildMs: 1000, answered: false })).toBe(true);
-    expect(shouldRebuild({ tipMoved: false, sinceBuildMs: REBUILD_MS, answered: false })).toBe(true);
-    expect(shouldRebuild({ tipMoved: false, sinceBuildMs: 1000, answered: true })).toBe(true);
-    expect(shouldRebuild({ tipMoved: false, sinceBuildMs: REBUILD_MS - 1, answered: false })).toBe(false);
+  test("on news, after a minute, right after an answer, and first of all", () => {
+    expect(shouldRebuild({ news: false, sinceBuildMs: undefined, answered: false })).toBe(true);
+    expect(shouldRebuild({ news: true, sinceBuildMs: 1000, answered: false })).toBe(true);
+    expect(shouldRebuild({ news: false, sinceBuildMs: REBUILD_MS, answered: false })).toBe(true);
+    expect(shouldRebuild({ news: false, sinceBuildMs: 1000, answered: true })).toBe(true);
+    expect(shouldRebuild({ news: false, sinceBuildMs: REBUILD_MS - 1, answered: false })).toBe(false);
   });
 
-  test("a tick reads the tip every time and loads the board only when it should", async () => {
+  test("a tick asks for news every time and loads the board only when it should", async () => {
     let clock = 0;
     let tip = "t1";
     let builds = 0;
-    const deps: RefreshDeps = { readTip: () => tip, buildModel: async () => (builds++, { ok: true, value: pageModel() }), now: () => clock };
+    const deps: RefreshDeps = { news: async () => tip, buildModel: async () => (builds++, { ok: true, value: pageModel() }), now: () => clock };
     const refresh = refresher(deps);
     expect((await refresh.tick()).kind).toBe("rebuilt");
     clock = 5_000;
@@ -34,7 +34,7 @@ describe("when the page rebuilds its model", () => {
     let fail = false;
     let release: () => void = () => {};
     const refresh = refresher({
-      readTip: () => "t1",
+      news: async () => "t1",
       buildModel: () => (fail ? Promise.resolve({ ok: false, reason: "gh down" }) : new Promise((done) => (release = () => done({ ok: true, value: pageModel() })))),
       now: () => 0,
     });

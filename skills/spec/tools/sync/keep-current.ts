@@ -20,6 +20,8 @@ import { storedMain } from "./tips";
 // finds another epoch and stores nothing.
 const LEASE_MS = 45_000;
 
+export const NO_ORIGIN = "this project has no origin";
+
 export interface Freshness {
   // When the last round began and what went wrong, since when.
   tried?: number;
@@ -42,7 +44,7 @@ export interface Upkeep {
 }
 
 export interface UpkeepPorts extends RoundPorts {
-  follow(hub: Hub, project: string): Promise<void>;
+  follow(hub: Hub, main: { name: string; tip: string }): Promise<void>;
 }
 
 export type OpenUpkeep = (projectDir: string, runner: Runner, network: AsyncRunner) => Result<Upkeep>;
@@ -52,7 +54,7 @@ export const openUpkeep: OpenUpkeep = (projectDir, runner, network) => {
   const common = gitCommonDir(git);
   if (!common.ok) return common;
   const origin = git.out(["remote", "get-url", "origin"]);
-  if (!origin.ok) return { ok: false, reason: "this project has no origin" };
+  if (!origin.ok) return { ok: false, reason: NO_ORIGIN };
   const trees = loadWorkspaces(git);
   const mainDir = (trees.ok && trees.value.find(({ isMain }) => isMain)?.path) || projectDir;
   const hub = openHub();
@@ -85,16 +87,15 @@ function gitPorts(project: string, clone: Clone): UpkeepPorts {
       if (state.ok) recordReadPortOn(git, port).markFetched(began);
       return state;
     },
-    async follow(hub) {
-      const main = storedMain(hub, project);
-      if (main.ok && main.value) await followMain(hub, project, clone, main.value);
-    },
+    follow: (hub, main) => followMain(hub, project, clone, main),
   };
 }
 
 export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep {
   const holder = crypto.randomUUID();
   const freshness = () => freshnessOf(hub, project);
+  // Main as this clone's folder last followed it. Another session's round moves main without telling this clone.
+  let followed: { tip: string | undefined; at: number } = { tip: undefined, at: 0 };
   return {
     hub, project, freshness,
     news() {
@@ -107,7 +108,11 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
       const { tried, problem, record, claims } = seen.value;
       if (roundDue({ now: ports.now(), every, tried, problem: !!problem, read: Math.min(record, claims), ...(after !== undefined && { after }) }))
         await oneRound(hub, project, holder, ports);
-      await ports.follow(hub, project);
+      const main = storedMain(hub, project);
+      const tip = main.ok ? main.value?.tip : undefined;
+      if (!main.ok || !main.value || (tip === followed.tip && ports.now() - followed.at < every)) return;
+      followed = { tip, at: ports.now() };
+      await ports.follow(hub, main.value);
     },
     close: () => hub.close(),
   };

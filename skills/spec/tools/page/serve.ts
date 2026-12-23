@@ -1,11 +1,10 @@
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import { systemAsyncRunner, systemRunner } from "../core/run";
-import { loadSettings } from "../playbook/settings";
 import { recordWorld, sendRecordIntent } from "../plan/record-send";
 import { answererOf } from "../questions/who";
-import { fetchRecordTip } from "../record/ref";
 import { legacyEffect } from "../runtime/legacy-writer";
 import { defaultClaudeHome } from "../sessions/live";
+import { openUpkeep } from "../sync/keep-current";
 import { answerFromPage, type AnswerDeps } from "./answer";
 import { loadPageModel } from "./load";
 import { admitPage, clearPageState, currentPage, type PageState } from "./process";
@@ -13,7 +12,8 @@ import { refresher, TICK_MS } from "./refresh";
 import { startPageServer, type PageServer } from "./server";
 
 const PORTS_TRIED = 10;
-const TIP_TIMEOUT_MS = 4_000;
+// Somebody looks at it, so more often than a waiting session. Less than a tick, so that every tick may ask.
+const ROUND_EVERY_MS = TICK_MS - 1_000;
 
 // The detached server process. Answers carry no session id: they are the person's, not the session's that
 // happened to start the server, so no session document is stamped.
@@ -54,13 +54,14 @@ export async function servePage(projectDir: string, port: number, version: strin
 }
 
 function pageRefresh(projectDir: string) {
-  const git = gitAt(projectDir, systemRunner);
-  const boardOn = loadSettings(projectDir).board.record;
   const runners = { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome() };
+  // Without a hub or an origin the page still loads the board once a minute.
+  const upkeep = openUpkeep(projectDir, systemRunner, systemAsyncRunner);
   return refresher({
-    readTip: () => {
-      const tip = boardOn ? fetchRecordTip(git, TIP_TIMEOUT_MS) : undefined;
-      return tip?.kind === "at" ? tip.sha : undefined;
+    async news() {
+      if (!upkeep.ok) return undefined;
+      await upkeep.value.current({ every: ROUND_EVERY_MS });
+      return String(upkeep.value.news());
     },
     buildModel: () => loadPageModel(projectDir, runners, new Date()),
     now: Date.now,
