@@ -3,7 +3,7 @@ const root = process.argv[2]!, out = process.argv[3]!;
 const T = "skills/spec/tools/";
 const ents = ["spec","codex","runtime/codex/record-status","commands/crew/coordinator-main",
  ...["spec-writes","unsaved-work","codex","lesson-recall","plan-changed","spec-file-check","context-budget"].map(h=>"hooks/"+h)].map(p=>T+p+".ts");
-const hold = ["launch/held-record","launch/held-pr-reader","launch/private-pr","launch/interactive-merge","launch/interactive-hold","launch/pr-policy","launch/pr-inspection","runtime/codex/held-status","runtime/codex/held-controller","runtime/claude/held-status","runtime/claude/held-status-entry"].map(p=>T+p+".ts");
+const hold: string[] = [];
 const all=[...new Bun.Glob(T+"**/*.{ts,tsx}").scanSync({cwd:root})].filter(f=>!f.includes("/tests/"));
 const b = await Bun.build({entrypoints: ents.map(f=>join(root,f)), target:"bun", metafile:true, packages:"external", throw:false});
 if(!b.success){console.error(b.logs.slice(0,5));}
