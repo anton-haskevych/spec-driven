@@ -27,6 +27,8 @@ Use the phase entries for full edit lists. These are the decision points shared 
 | `skills/spec/tools/tests/release-repo.ts` | Fixture: a spec with lanes on a real origin, driven through merge-back | 2, 3a, 4a |
 | `skills/spec/tools/plan/release-request.ts` | Reads the release request fresh, and writes it from 4a on | 4, 4a |
 | `skills/spec/tools/pr/observe.ts` | Reads several PRs from GitHub and writes nothing | 3 |
+| `skills/spec/tools/pr/actions/next-pr.ts` | When a branch whose PR merged may carry a second one | 3 |
+| `skills/spec/tools/tests/release-credit.test.ts` | Fixture and replay: lanes A, B, A, C, A over three squash-merged releases, no Git | 3, 3a |
 
 ## Existing files touched
 
@@ -38,7 +40,7 @@ Use the phase entries for full edit lists. These are the decision points shared 
 | `skills/spec/tools/commands/crew/tick.ts` | Close-out, delivery and refill can share a tick | [Release proof](ledger/decision-release-evidence.md) |
 | `skills/spec/tools/commands/merge-back.ts`, `skills/spec/tools/commands/push.ts` | Save whose work each push brought onto the integration branch | [Hub](ledger/decision-fit-the-hub.md) |
 | `skills/spec/tools/crew/read-landed-work.ts` | A shipped phase must still count as landed after a squash and a continuation | [Hold](ledger/decision-release-on-the-spec-document.md) |
-| `skills/spec/tools/crew/wait-pr.ts` | Today's reader of a held PR. Moves onto `pr/observe.ts` | [Hub](ledger/decision-fit-the-hub.md) |
+| `skills/spec/tools/crew/wait-pr.ts` | Wakes the overseer when a held PR changes. Reads through `pr/observe.ts` | [Hub](ledger/decision-fit-the-hub.md) |
 | `skills/spec/tools/plan/record-tick.ts` | A tick pushes the current branch too | [Publication](ledger/principle-protect-publication.md) |
 | `skills/spec/tools/plan/pr-sync.ts` | Handle sightings without crediting untouched lanes | [Release proof](ledger/decision-release-evidence.md) |
 | `skills/spec/tools/plan/ops/continue-branch.ts` | Archive membership and reset unfinished lanes | [Release proof](ledger/decision-release-evidence.md) |
