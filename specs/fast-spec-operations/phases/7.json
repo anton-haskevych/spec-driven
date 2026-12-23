@@ -143,20 +143,5 @@
       },
       "doneIn": "fast-spec-operations-pr-d"
     }
-  ],
-  "handoff": {
-    "at": "2026-12-23T07:53:57-08:00",
-    "by": "950c5ff9-a8ae-456a-baf4-48772e4105a2",
-    "note": "# In-flight state\n\n**Session ended:** 2026-12-23\n**Active phase:** 7 — The board reads from the hub\n\n## Where things stand\n\n- 7.4 is done and ran on real data, in a sandboxed copy of CRM. Only 7.6 is open.\n- **7.6 needs the overseer's decision.** Measured once, nothing changed, Mac busy: `board` 0.8 s, `ready` 0.3, `list` 1.2 to 1.5 (was 2.3), `crew tick` 1.8 (was 4.0), `plan show` 1.8 to 2.3 (was 4.5), `crew launch` 7.9 into an existing folder. A new folder took 31.9 s before the cuts, 16.4 of them Git writing it, and wasn't measured again. A round over the real network adds about 0.7 s when the last one is older than 15 s.\n- What the rest is spent on and what would remove it is in `research/phase-7/2026-12-23-second-measurement.md`. Cheapest first: `plan show` takes the other specs from the hub (about 1 s), a launch reads the record from the hub (about 0.8 s), one `ps` per command (0.2 s). None of these is a redesign. They were left because this session was at its context limit.\n- `bun run verify` passed on the final code. Real Git tests that ran green: `git`, `workspaces-scan`, `board-inputs`, `trees-place-owner`, `trees-place-joined`. Affected but not run: `join`, `board-command`, `plan-changed-writes`, `crew-tick`, `trees-command`.\n\n## Implicit context\n\n- Say if wrong: folders with a session at work are read in turns like the others, so a first uncommitted edit there can show some looks later. Commits and ended work show at once, and the board says how old the oldest look is · two folders per look, because one saved only about 0.15 s · `plan show` still asks origin for branches when a spec on the board has no crew yet, because tracking refs keep branches that were deleted.\n- The copy of CRM is deleted. Building one took 5.5 minutes. Always run it in the sandbox the note describes.\n- 5b is merged in, and `verify` passed on the merged code.\n\n## Pick up from here\n\n- When the overseer wants more speed: the three points above, then measure those commands again. Otherwise close 7.6 with the numbers as they are.\n",
-    "actor": {
-      "ref": {
-        "source": {
-          "runtime": "claude",
-          "key": "claude-code"
-        },
-        "id": "950c5ff9-a8ae-456a-baf4-48772e4105a2"
-      },
-      "host": "Antons-Laptop.local"
-    }
-  }
+  ]
 }
