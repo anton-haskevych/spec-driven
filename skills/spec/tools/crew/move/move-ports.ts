@@ -3,6 +3,7 @@ import type { Hub } from "../../hub/open";
 import { awaitAdmission } from "../../workspaces/admission";
 import { withWorkspaceLease } from "../../workspaces/coordination";
 import type { Worker } from "../rules/crews";
+import { needOf } from "../rules/worker-need";
 import { cloneAt, mainFolder } from "../project-crews";
 import { appOf } from "../../runtime/identity";
 import { workerPorts, type WorkerWorld } from "../worker-ports";
@@ -16,10 +17,11 @@ const directing = (session: string, home: string | undefined): Worker => ({ id: 
 // The move with the real hosts, folders and locks.
 export function movePorts(hub: Hub, world: WorkerWorld, { machineFolder, self }: { machineFolder: string; self?: string }): MachinePorts {
   const { deps } = world;
-  const { liveness, measure, now } = workerPorts(world);
+  const { liveness, measure, now, seen: answers } = workerPorts(world);
   async function judge(worker: Worker): Promise<Judged> {
     const seen = await liveness(worker);
-    return seen.kind === "ended" ? { liveness: seen, closing: await measure(worker) } : { liveness: seen };
+    if (seen.kind === "ended") return { liveness: seen, closing: await measure(worker) };
+    return { liveness: seen, need: needOf(answers.get(worker.id) ?? { liveness: seen }) };
   }
   return {
     hub, machineFolder, now, ...(self !== undefined && { self }),

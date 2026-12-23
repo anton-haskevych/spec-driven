@@ -11,6 +11,7 @@ import { isSession, nameOf, occupies, type Crews, type Worker } from "../rules/c
 import { importQuestions, importTold } from "../run-notes";
 import { crewsInFiles, type OldCrews } from "./old-crews";
 import { oldCrewFiles, putAway } from "./old-folder";
+import type { OlderWorker } from "./older-workers";
 import { settled, settledRuns, type Judged } from "./settle";
 
 // Moves the crews of one clone from their old files into the hub. What is on disk says how far it got: the floor file means
@@ -38,7 +39,7 @@ export type Moved =
   // `unseen` keep their places although nobody can tell whether they run.
   | { kind: "moved"; unread: readonly string[]; unseen: readonly Worker[] }
   // Workers of the older version still run here.
-  | { kind: "waits"; running: readonly string[] };
+  | { kind: "waits"; running: readonly OlderWorker[] };
 
 const FLOOR = "writer-floor.json";
 const FLOOR_TEXT = JSON.stringify({ why: "The crews of this repository moved to ~/.spec-driven/hub.sqlite. Sessions that run an older version of the spec-driven plugin stop here. Restart them." }, null, 2) + "\n";
@@ -51,7 +52,7 @@ interface Found {
   files: ReadonlyMap<string, string>;
   old: OldCrews;
   judged: ReadonlyMap<string, Judged>;
-  running: string[];
+  running: OlderWorker[];
 }
 
 // Changes nothing, so whoever only looks may ask it too.
@@ -59,8 +60,13 @@ export async function lookInFiles(clone: Clone, { claudeHome, self, judge, now }
   const files = oldCrewFiles(clone.commonDir);
   const old = crewsInFiles({ ...clone, files, claudeHome, at: now() });
   const judged = await judge(old.workers.flatMap(({ worker, from }) => from === "history" ? [] : [worker]));
-  const running = old.workers.filter(({ worker, from }) => from !== "history" && judged.get(worker.id)?.liveness.kind === "running" && !(self !== undefined && isSession(worker, self)));
-  return { files, old, judged, running: running.map(({ worker }) => nameOf(worker)) };
+  const running = old.workers.flatMap(({ worker, from }): OlderWorker[] => {
+    const seen = from === "history" || (self !== undefined && isSession(worker, self)) ? undefined : judged.get(worker.id);
+    if (seen?.liveness.kind !== "running") return [];
+    const { need } = seen;
+    return [{ worker, ...((need?.kind === "person" || need?.kind === "turn-ended") && { waitsFor: need }) }];
+  });
+  return { files, old, judged, running };
 }
 
 export async function moveClone(clone: Clone, ports: MovePorts): Promise<Result<Moved>> {

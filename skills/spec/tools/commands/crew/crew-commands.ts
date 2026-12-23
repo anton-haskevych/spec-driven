@@ -1,6 +1,7 @@
 import { isCoordinated } from "../../crew/coordinator-turn";
 import type { CrewDeps } from "../../crew/deps";
 import { crewOn, type NotMoved, type ProjectCrews } from "../../crew/project-crews";
+import { STILL_IN_FILES } from "../../crew/move/old-folder";
 import { CREW_TICK_USAGE } from "../../crew/short-command";
 import { pluginVersion } from "../../page/process";
 import { systemClock } from "../../pr/babysit/poll";
@@ -58,10 +59,11 @@ export async function crewsCommand(root: string, args: readonly string[], crews:
 }
 
 // The rows of this clone are empty until its old files are moved, so no command can answer from them.
-function nextStep(name: string, args: readonly string[], { waits }: NotMoved): string {
+function nextStep(name: string, args: readonly string[], { why, waits }: NotMoved): string {
   if (waits) return " Next: crew wait";
-  // A command that changes something has just tried to move them, and says why it couldn't.
-  if (!LOOKS.includes(name)) return "";
+  // A command that changes something has just tried to move them, and says why it couldn't. Files nobody can read are no
+  // better after a tick.
+  if (!LOOKS.includes(name) || why !== STILL_IN_FILES) return "";
   const at = args.indexOf("--spec");
   return ` Next: crew tick --no-launch${at < 0 ? "" : ` --spec ${args[at + 1]}`}. Then run this again, whatever the tick says`;
 }

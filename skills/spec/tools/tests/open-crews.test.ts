@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { launchWorker } from "../commands/crew/launch-worker";
 import { withCrews } from "../commands/crew/open-crews";
@@ -33,25 +33,57 @@ async function inOldFiles(overseer = OWN) {
   const old = f.session(OLD, cwd, "beta execute 3");
   return { ...f, told, type, old, files: () => readdirSync(join(f.common, "spec-board"), { recursive: true }).map(String).filter((name) => !name.startsWith("lock-owner")).sort() };
 }
+// The old worker as Claude shows it once it stopped to ask something and kept its phase.
+function stopsWithItsPhase(f: Awaited<ReturnType<typeof inOldFiles>>) {
+  const cwd = join(f.root, "elsewhere"), id = OLD.slice(0, 8), file = join(f.common, "spec-board/claims/beta#3.json");
+  f.old.close();
+  const process = { sessionId: OLD, jobId: id, state: "idle" as "idle" | "live", name: "beta execute 3", cwd };
+  const job = { sessionId: OLD, settled: false, asking: true, updatedAt: "2026-10-01T00:00:00Z", name: "beta execute 3", cwd };
+  f.processes.push(process);
+  f.jobs.set(id, job);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({ spec: "beta", phase: "3", sessionId: OLD, workspace: cwd, claimedAt: "2026-10-01T00:00:00.000Z" }));
+  f.later();
+  return { process, handsOff() { rmSync(file); job.settled = true; } };
+}
+// The overseer's wait, with something that happens at each of its looks.
+const waits = (f: Awaited<ReturnType<typeof inOldFiles>>, timeout: string, meanwhile: (look: number) => void = () => {}) => withCrews(f.root, f.deps, "nothing", (crews) => {
+  let looks = 0;
+  return waitForCrew(f.root, ["--spec", "beta", "--timeout", timeout], crews, { ...f.deps, clock: { now: f.clock.now, async sleep(ms) { meanwhile(++looks); await f.clock.sleep(ms); } } });
+});
 const ofBeta = (f: CrewInHub) => f.runs().filter(({ spec }) => spec === "beta");
 
 test("while an older worker runs every crew command names it, the wait waits for it, and then the crew goes on", async () => {
   const f = await inOldFiles();
-  const waits = "1 worker of the older version still runs here: phase 3 of beta. New workers start when it is finished. Next: crew wait";
+  const why = "1 worker of the older version still runs here: phase 3 of beta. New workers start when it is finished. Next: crew wait";
   for (const words of ["tick --spec beta", "start --spec beta", "resume --spec beta", "pause --spec beta", "overseer --spec beta", "check 0ldc0de1", "launch execute beta 4", "answer --spec beta 1 yes"])
-    expect(await f.type("crew " + words), words).toBe(`crew ${words.split(" ")[0]}: ${waits}`);
+    expect(await f.type("crew " + words), words).toBe(`crew ${words.split(" ")[0]}: ${why}`);
   expect([f.told, ofBeta(f)]).toEqual([[], []]);
 
-  let ended = false;
-  const wait = withCrews(f.root, f.deps, "nothing", (crews) => waitForCrew(f.root, ["--spec", "beta"], crews, { ...f.deps, clock: { now: f.clock.now, async sleep(ms) {
-    if (f.clock.now() > 60_000 && !ended) { ended = true; f.old.close(); f.later(); }
-    await f.clock.sleep(ms);
-  } } }));
-  expect(await wait).toBe("The older workers here have ended. Run crew tick");
-  expect([ended, ofBeta(f)]).toEqual([true, []]);
+  expect(await waits(f, "30m", (look) => { if (look === 4) { f.old.close(); f.later(); } })).toBe("No older worker is seen at work here any more. Run crew tick");
+  expect(ofBeta(f)).toEqual([]);
 
   expect(await f.type("crew start --spec beta")).toContain("Crew: already yours");
   expect(f.told).toEqual(["Moved to the hub. Restart the other open sessions."]);
+  expect(ofBeta(f)).toMatchObject([{ state: "running", overseer: OWN }]);
+});
+
+test("an older worker that stopped with its phase holds up the wait and the tick alike, and both say how to go on", async () => {
+  const f = await inOldFiles();
+  const old = stopsWithItsPhase(f);
+  const why = `1 worker of the older version still runs here: phase 3 of beta. New workers start when it is finished. The worker on phase 3 of beta stopped and still has its phase. SendMessage "beta execute 3" with an answer or "Hand off now", or ask the user to close it there: claude attach 0ldc0de1.`;
+  expect(await f.type("crew tick --spec beta")).toBe(`crew tick: ${why} Next: crew wait`);
+  expect(await f.type("crew message 0ldc0de1 yes --spec beta")).toBe(`crew message: ${why} Next: crew wait`);
+  // It is no news for somebody who waits because of it.
+  expect(await waits(f, "1m")).toEndWith(why);
+
+  // It goes on, and stops again. Only the second is news.
+  const looks: number[] = [];
+  expect(await waits(f, "30m", (look) => { looks.push(look); old.process.state = look === 2 || look === 3 ? "live" : "idle"; })).toBe(`${why} Then: crew wait`);
+  expect(looks).toHaveLength(4);
+
+  expect(await waits(f, "30m", (look) => { if (look === 2) old.handsOff(); })).toBe("No older worker is seen at work here any more. Run crew tick");
+  expect(await f.type("crew start --spec beta")).toContain("Crew: already yours");
   expect(ofBeta(f)).toMatchObject([{ state: "running", overseer: OWN }]);
 });
 

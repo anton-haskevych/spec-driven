@@ -1,5 +1,6 @@
 import { describeLiveness, type Liveness } from "../../runtime/liveness";
 import { clashWith, type Closing, type CrewRun, type Worker } from "../rules/crews";
+import type { Need } from "../rules/worker-need";
 import { freeSlots } from "../rules/slots";
 import { ended, withdrawn } from "../rules/worker-life";
 import type { OldWorker } from "./old-crews";
@@ -11,6 +12,8 @@ export interface Judged {
   liveness: Liveness;
   // What was found in its folder, when it ended.
   closing?: Closing;
+  // What it waits for, while it runs.
+  need?: Need;
 }
 
 export function settled(old: readonly OldWorker[], judged: ReadonlyMap<string, Judged>, others: readonly Worker[], now: number): Worker[] {

@@ -7,7 +7,8 @@ import { probeProcess } from "../../core/pid-file";
 import type { Result } from "../../core/result";
 import { isCoordinated } from "../../crew/coordinator-turn";
 import { factsOf } from "../../crew/crew-facts";
-import type { ProjectCrews } from "../../crew/project-crews";
+import { STILL_IN_FILES } from "../../crew/move/old-folder";
+import type { NotMoved, ProjectCrews } from "../../crew/project-crews";
 import type { CrewRun } from "../../crew/rules/crews";
 import { heardIn } from "../../crew/heard-note";
 import { strangerRefusal } from "../../crew/rules/takeover";
@@ -43,14 +44,20 @@ export async function waitForCrew(root: string, args: readonly string[], crews: 
   } finally { if (upkeep.ok) upkeep.value.close(); }
 }
 
-// Until they end, the crews of this clone stay in the files of the older version.
-async function waitForOldWorkers({ why, stillWaits }: NonNullable<ProjectCrews["notMoved"]>, { timeoutMs, intervalMs }: WaitRequest, clock: PollClock): Promise<string> {
+// Until they end, the crews of this clone stay in the files of the older version. Whoever waits knows who stands still
+// already, or it would be sent here and back again. One that stops from now on is news.
+async function waitForOldWorkers({ lookAgain, ...first }: NonNullable<ProjectCrews["notMoved"]>, { timeoutMs, intervalMs }: WaitRequest, clock: PollClock): Promise<string> {
   const deadline = clock.now() + timeoutMs;
-  while (await stillWaits()) {
-    if (clock.now() >= deadline) return `${HEARTBEAT} · ${why}`;
+  let before: NotMoved = first;
+  for (;;) {
+    const now = await lookAgain();
+    if (!now || now.why === STILL_IN_FILES) return "No older worker is seen at work here any more. Run crew tick";
+    if (!now.waits) return now.why;
+    if (now.standing?.some((id) => !before.standing?.includes(id))) return `${now.why} Then: crew wait`;
+    if (clock.now() >= deadline) return `${HEARTBEAT} · ${now.why}`;
+    before = now;
     await clock.sleep(intervalMs);
   }
-  return "The older workers here have ended. Run crew tick";
 }
 
 function crewOf({ store, commonDir }: ProjectCrews, by: string, spec: string | undefined): Result<CrewRun> {

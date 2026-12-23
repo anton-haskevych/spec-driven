@@ -39,9 +39,9 @@ export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, w
     const self = ownSessionId(deps.env);
     // New ports ask the hosts again.
     const ports = () => movePorts(hub.value, workerWorld(crews, deps), { machineFolder, ...(self !== undefined && { self }) });
-    const look = () => stillInFiles(ports(), crews.commonDir);
+    const look = () => stillInFiles(ports(), crews);
     const without = (notMoved: NotMoved | undefined): ProjectCrews =>
-      notMoved ? { ...crews, notMoved: { ...notMoved, stillWaits: async () => (await look())?.waits === true } } : crews;
+      notMoved ? { ...crews, notMoved: { ...notMoved, lookAgain: look } } : crews;
     if (reach === "nothing") return await work(without(await look()));
     const moved = await moveCrews(ports(), crews.commonDir, reach);
     if (!moved.ok) throw Error(moved.reason);

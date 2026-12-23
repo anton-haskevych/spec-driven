@@ -7,8 +7,9 @@ import { bookkeeping } from "../../hub/change";
 import { read } from "../../hub/open";
 import type { CloneFolder, NotMoved } from "../project-crews";
 import { nameOf, type Worker } from "../rules/crews";
-import { lookInFiles, moveClone, notUnderstood, wasMoved, type Moved, type MovePorts } from "./move-clone";
+import { lookInFiles, moveClone, notUnderstood, wasMoved, type Clone, type Moved, type MovePorts } from "./move-clone";
 import { isPutAway, keep, KEPT, oldCrewFiles, STILL_IN_FILES } from "./old-folder";
+import { waitingForOlder } from "./older-workers";
 
 // The move for the whole computer. The six slots are shared, so a start waits for every clone. Everything else only looks
 // at its own.
@@ -81,7 +82,7 @@ export async function moveCrews(ports: MachinePorts, own: string, which: "own cl
     // What is broken in one clone stops no other.
     const moved = await moveClone(clone, { ...ports, claudeHome }).catch((error: unknown) => ({ ok: false, reason: message(error) } as const));
     const report = !moved.ok ? { why: `The crews in ${clone.mainDir} can't be moved to the hub yet: ${moved.reason}.`, waits: false }
-      : moved.value.kind === "waits" ? { why: waiting(moved.value.running, isOwn ? "here" : "in " + clone.mainDir), waits: true } : told(moved.value, isOwn ? undefined : clone.mainDir);
+      : moved.value.kind === "waits" ? waitingForOlder(moved.value.running, isOwn ? "here" : "in " + clone.mainDir) : told(moved.value, isOwn ? undefined : clone.mainDir);
     if (Array.isArray(report)) {
       lines.push(...report);
       continue;
@@ -96,21 +97,17 @@ export async function moveCrews(ports: MachinePorts, own: string, which: "own cl
 }
 
 // For whoever only looks. Nothing is moved, put away or written.
-export async function stillInFiles(ports: MachinePorts, own: string): Promise<NotMoved | undefined> {
-  const moved = wasMoved(ports.hub, own);
+export async function stillInFiles(ports: MachinePorts, own: Clone): Promise<NotMoved | undefined> {
+  const moved = wasMoved(ports.hub, own.commonDir);
   if (moved.ok && moved.value) return undefined;
   try {
-    if (!oldCrewFiles(own).size) return undefined;
-    const { running } = await lookInFiles({ commonDir: own, project: "" }, { ...ports, claudeHome: homeOfOlderCrews(ports.machineFolder) });
-    return running.length ? { why: waiting(running, "here"), waits: true } : { why: STILL_IN_FILES, waits: false };
+    if (!oldCrewFiles(own.commonDir).size) return undefined;
+    const { running } = await lookInFiles(own, { ...ports, claudeHome: homeOfOlderCrews(ports.machineFolder) });
+    return running.length ? waitingForOlder(running, "here") : { why: STILL_IN_FILES, waits: false };
   } catch (error) {
     return { why: `The old files of the crews here can't be read: ${message(error)}.`, waits: false };
   }
 }
-
-const waiting = (running: readonly string[], where: string) => running.length === 1
-  ? `1 worker of the older version still runs ${where}: ${running[0]}. New workers start when it is finished.`
-  : `${running.length} workers of the older version still run ${where}: ${running.join(", ")}. New workers start when they are finished.`;
 
 function told(moved: Exclude<Moved, { kind: "waits" }>, elsewhere: string | undefined): string[] {
   if (moved.kind === "done") return [];

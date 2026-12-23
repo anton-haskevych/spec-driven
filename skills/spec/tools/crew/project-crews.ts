@@ -26,13 +26,15 @@ export interface ProjectCrews {
   // Why nobody new may start yet: workers of a version from before the hub still run on this computer.
   heldUp?: string;
   // Set when the crews of this clone are not in the rows, because they are still in the files of that version.
-  notMoved?: NotMoved & { stillWaits(): Promise<boolean> };
+  notMoved?: NotMoved & { lookAgain(): Promise<NotMoved | undefined> };
 }
 
 export interface NotMoved {
   why: string;
   // For workers that still run. If not, a command that changes something can move them.
   waits: boolean;
+  // Which of those stopped, and go on only when somebody does something.
+  standing?: readonly string[];
 }
 
 export function projectCrews(hub: Hub, root: string, runner: Runner, now: () => number): Result<ProjectCrews> {
