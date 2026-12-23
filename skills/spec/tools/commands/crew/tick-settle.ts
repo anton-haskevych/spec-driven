@@ -3,7 +3,7 @@ import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { currentReadings } from "../../crew/held-work";
 import { unlandedReason } from "../../crew/landed-work";
 import { closedWork } from "../../crew/closed-work";
-import { closedLaunches, readClosedLaunches } from "../../crew/gather-liveness";
+import { workersOf } from "../../crew/read-workers";
 import { rowLiveness } from "../../crew/holds";
 import { readReservations } from "../../crew/machine-participants";
 import { workerLiveness } from "../../crew/release-worker";
@@ -57,7 +57,7 @@ export interface SettledLaunches {
 // Each launch on its own. One that cannot be closed adds one line and the rest go on.
 export async function settleLaunches(pass: Pass, launches: readonly RunLaunch[], report: Report): Promise<SettledLaunches> {
   const { repository } = pass;
-  const ctx: SettleContext = { ...pass, released: closedLaunches(repository) };
+  const ctx: SettleContext = { ...pass, workers: () => workersOf(repository) };
   const result: SettledLaunches = { settled: [], releasedClaim: false, edits: new Map() };
   for (const launch of launches) {
     const { entry, liveness, reading } = launch;
@@ -99,7 +99,7 @@ async function stopJob(pass: Pass, launch: RunLaunch): Promise<string | undefine
 async function settledLine(pass: Pass, launch: RunLaunch, { landed, again, stoodDown }: Extract<Settled, { kind: "settled" }>, listed: string | undefined): Promise<string> {
   const { entry, worker, liveness } = launch;
   const title = parseLaunchTitle(entry.title)!;
-  const stopped = again && closedWork(readClosedLaunches(pass.repository), []).stopped({ spec: title.spec, phase: title.phase ?? "" });
+  const stopped = again && closedWork(workersOf(pass.repository), []).stopped({ spec: title.spec, phase: title.phase ?? "" });
   const state = landed.kind === "landed" ? "all work on origin"
     : again && landed.kind === "unfinished" && landed.missing === "merge-back" ? "its commits have not reached the shared branch. The next worker runs merge-back"
     : landed.kind === "unfinished" && landed.missing === "merge-back" || landed.kind === "unknown" ? unlandedReason(title.spec, landed)

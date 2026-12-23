@@ -5,7 +5,7 @@ import { unsavedEdits } from "../../trees/uncommitted";
 import { TRIES } from "../../crew/attempts";
 import type { ClosedWork } from "../../crew/closed-work";
 import { foreignEdits } from "../../crew/left-work";
-import type { LaunchReleased } from "../../crew/launch-released";
+import type { Worker } from "../../crew/rules/crews";
 import { EditInProgress } from "../../workspaces/edit-marker";
 import { sharedLaneProblem } from "../../crew/shared-lane";
 import { crewLeaseProblem } from "../../workspaces/coordination";
@@ -58,7 +58,7 @@ interface Selection {
   closed: ClosedWork;
   // A targeted launch that says what to change. It goes past two failed tries and past another phase's edits.
   noted?: boolean;
-  lastWords?(launch: LaunchReleased): string | undefined;
+  lastWords?(worker: Worker): string | undefined;
 }
 
 export function selectWork({ world, run, next, projectDir, deps, scope, paused, holds, awaited, slots, source, target, exceptional, placed, closed, noted, lastWords, edits = new Map<string, string>() }: Selection) {
@@ -98,7 +98,7 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
       return false;
     }
     const folder = placed ?? world.handoffs?.get(rowKey(work)) ?? (row?.target && "workspace" in row.target ? row.target.workspace : last?.cwd);
-    const own = (path: string, head?: string) => !!last && (closed.lastIn(path) === last || (!!head && last.endHead === head));
+    const own = (path: string, head?: string) => !!last && (closed.lastIn(path) === last || (!!head && last.closing?.endHead === head));
     const issue = closed.problem ?? handoffProblem(world, work, deps, own, placed)
       ?? (folder && !noted ? foreignEdits(work, folder, closed, unfinished, deps.runner) : undefined)
       ?? (deps.machine?.automatic ? workspaceProblem(projectDir, deps, work) : undefined)

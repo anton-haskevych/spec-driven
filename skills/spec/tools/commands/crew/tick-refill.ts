@@ -1,13 +1,11 @@
-import { crewId } from "../../runtime/identity";
 import { recheckOffers } from "../../crew/slot-recheck";
 import { realpathSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { closedWork, type ClosedWork } from "../../crew/closed-work";
-import { readClosedLaunches } from "../../crew/gather-liveness";
+import { workersOf } from "../../crew/read-workers";
 import { awaitedWork, heldWork } from "../../crew/held-work";
 import { participant } from "../../crew/machine-participants";
-import type { LaunchReleased } from "../../crew/launch-released";
-import { workerTitle } from "../../crew/reservations-document";
+import type { Worker } from "../../crew/rules/crews";
 import type { UnlandedPhase } from "../../crew/landed-work";
 import type { CodexReading } from "../../crew/worker-facts";
 import { activeGrant } from "../../crew/run-authority";
@@ -75,7 +73,7 @@ export async function refill({ token, inspected, store, edits, pending, codex, r
   const record = run.runner && current.state !== "finished" && deps.pass?.grant.version !== 1
     ? sampleDecision(store, deps, next, codex, world, scope, recovered) : undefined;
   const awaited = awaitedWork(work.holds, work.records, unlanded);
-  const history = closedWork(readClosedLaunches(work.repository), unlanded);
+  const history = closedWork(workersOf(work.repository), unlanded);
   const words = await wordsOfStopped(world.ready, history, ports);
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
     holds, awaited, slots, edits, closed: history, lastWords: launch => words.get(launch) });
@@ -191,10 +189,10 @@ function updateDemand(store: RunFileStore, deps: CrewDeps, next: string, paused:
 
 // What the last worker of each phase that is not started again said.
 async function wordsOfStopped(ready: TickWorld["ready"], closed: ClosedWork, ports: TickPorts) {
-  const words = new Map<LaunchReleased, string>();
+  const words = new Map<Worker, string>();
   for (const { spec, phase } of ready) {
     const last = phase !== undefined && closed.stopped({ spec, phase }) ? closed.last({ spec, phase }) : undefined;
-    const said = last && await ports.lastWords?.({ id: last.backgroundId ?? crewId({ source: last.source, id: last.session }), title: workerTitle(last.target) });
+    const said = last?.session && await ports.lastWords?.({ id: last.session, title: last.title });
     if (last && said) words.set(last, said);
   }
   return words;

@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { dirname } from "node:path";
 import { resolveSpec } from "../../core/spec-folders";
 import { listRunFiles, systemCrewDeps, type CrewDeps } from "../../crew/deps";
-import { closedLaunches } from "../../crew/gather-liveness";
+import { workersOf } from "../../crew/read-workers";
 import { askCodex, readRecords } from "../../crew/held-work";
 import type { LandedWork } from "../../crew/landed-work";
 import { pendingLaunches } from "../../crew/ordinary-picks";
@@ -53,7 +53,7 @@ export async function crewCheck(projectDir: string, args: readonly string[], dep
   const world = { plans, states: new Map(state && [[title.spec, state]]),
     layouts: new Map(state && [[title.spec, specLayout(state, plans.joined(title.spec)?.spec.specBranch)]]),
     phaseTasks: (spec: string, phase: string) => plans.joined(spec)?.phases.find(p => p.id === phase)?.tasks };
-  const judged = judgeLaunch({ deps, root: projectDir, released: closedLaunches(repository), world }, launch);
+  const judged = judgeLaunch({ deps, root: projectDir, workers: () => workersOf(repository), world }, launch);
   if (typeof judged === "string") return answer(", but it waits: " + judged);
   const next = judged.again ? " and offers the phase again"
     : judged.stoodDown ? ". It was told to stop before it claimed the phase, so only a targeted launch starts it again" : "";

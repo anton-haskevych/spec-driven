@@ -8,7 +8,7 @@ import { findSpecs } from "../core/spec-folders";
 import type { SpecState, PhaseState } from "../core/spec-state";
 import { endedWorkers } from "../crew/closed-work";
 import { tookClaim } from "../crew/claim-state";
-import { closedLaunches } from "../crew/gather-liveness";
+import { workersOf } from "../crew/read-workers";
 import { unsavedNotice } from "../crew/left-work";
 import { runFileName } from "../crew/deps";
 import type { WorkerReservation } from "../crew/worker-ownership";
@@ -60,7 +60,7 @@ async function verified(root: string, runner: Runner, worker: WorkerReservation,
   if (!spec?.specBranch || !isOffered(spec.owner, worker.user)) return false;
   const layout = specLayout(state, spec.specBranch);
   const group = layout.groups.get(phase.edges.pr ?? "default");
-  if (!group || group.branch !== saved.branch || !freeCheckout(root, runner, state, saved, endedWorkers(closedLaunches(worker.repository), { spec: name, phase: phase.id }, root))) return false;
+  if (!group || group.branch !== saved.branch || !freeCheckout(root, runner, state, saved, endedWorkers(workersOf(worker.repository), { spec: name, phase: phase.id }, root))) return false;
   const branch = defaultBranch(root, runner);
   if (!branch) return false;
   const base = await boardBase(gitAt(root, runner), branch, "a join");

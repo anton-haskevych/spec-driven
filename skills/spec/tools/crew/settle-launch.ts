@@ -11,12 +11,13 @@ import { workerHead, doneTaskIds } from "./build-launch-released";
 import { delivered } from "./completion";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { offerAgain, type LandedWork } from "./landed-work";
-import type { ReleasedLaunch } from "./launch-released";
 import { lastLaunch, phaseLanded, sharesLane, type LandedWorld } from "./read-landed-work";
 import { releaseWorker } from "./release-worker";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 import { beginRetirement, finishRetirement, type Retirement } from "./retirement";
 import type { LaunchedEntry } from "./run-state";
+import type { Result } from "../core/result";
+import type { Worker } from "./rules/crews";
 import type { CodexReading } from "./worker-facts";
 
 // One launch of a run. Without `worker` only its row is left.
@@ -39,7 +40,8 @@ export interface SettleContext {
   world: SettleWorld;
   root: string;
   codex: readonly CodexReading[];
-  released: readonly ReleasedLaunch[];
+  // The workers of this project as they are now.
+  workers(): Result<readonly Worker[]>;
   at: string;
   control(text: string): boolean;
 }
@@ -65,17 +67,18 @@ function sitterLanded(world: SettleWorld, { spec, group = "" }: LaunchTitle): La
   return delivered(pr, world.prs ?? [], plans?.joined(spec)?.spec.ship) ? { kind: "landed" } : { kind: "unfinished", missing: "tasks" };
 }
 
-function launchLanded(ctx: Pick<SettleContext, "deps" | "world" | "root" | "released">, title: LaunchTitle, { worker }: RunLaunch, endHead: string | undefined): LandedWork {
+function launchLanded(ctx: Pick<SettleContext, "deps" | "world" | "root" | "workers">, title: LaunchTitle, { worker }: RunLaunch, endHead: string | undefined): LandedWork {
   if (title.sub === "babysit") return sitterLanded(ctx.world, title);
   const work = { spec: title.spec, phase: title.phase ?? "" };
-  const closed = worker ? { ...(endHead && { endHead }) } : lastLaunch(ctx.world, work, { released: ctx.released, listed: [work] }, gitAt(ctx.root, ctx.deps.runner));
+  const known = worker ? undefined : ctx.workers();
+  const closed = worker ? { ...(endHead && { endHead }) } : lastLaunch(ctx.world, work, { workers: known?.ok ? known.value : [], listed: [work] }, gitAt(ctx.root, ctx.deps.runner));
   return phaseLanded(worldOf(ctx.world, title.spec, worker && reservationOf(worker).cwd), work, closed, ctx.root, ctx.deps.runner);
 }
 
 type Judged = { landed: LandedWork; again: boolean; stoodDown: boolean; title: LaunchTitle; endHead?: string };
 
 // What the next pass would do with this launch, or why it waits.
-export function judgeLaunch(ctx: Pick<SettleContext, "deps" | "world" | "root" | "released">, launch: RunLaunch): Judged | string {
+export function judgeLaunch(ctx: Pick<SettleContext, "deps" | "world" | "root" | "workers">, launch: RunLaunch): Judged | string {
   const { entry, worker, liveness } = launch;
   const title = parseLaunchTitle(entry.title);
   if (!title) return "its title names no phase or PR group";

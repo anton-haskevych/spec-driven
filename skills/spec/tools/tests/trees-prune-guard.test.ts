@@ -75,7 +75,7 @@ describe("prune checks the target again before each change", () => {
     } };
     const save = () => tree.write("spec-board/crew/reservations.json", JSON.stringify({ schemaVersion: 1, workers: [pending] }));
     save();
-    expect(apply()[0]?.kept).toContain("reserved");
+    expect(apply()[0]?.kept).toContain("phase 5 of late");
     expect(runner.calls.some(argv => argv.includes("remove"))).toBeFalse();
     pending.reservation.cwd = "/unrelated";
     pending.reservation.checkout = { branch: "feat/other", head, hold: false };

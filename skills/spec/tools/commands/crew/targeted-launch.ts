@@ -10,7 +10,7 @@ import type { CrewDeps } from "../../crew/deps";
 import { reservationOf } from "../../crew/reservations-document";
 import { askCodex, awaitedWork, heldWork, readRecords, readUnlanded } from "../../crew/held-work";
 import { awaitsMergeBack, closedWork } from "../../crew/closed-work";
-import { readClosedLaunches } from "../../crew/gather-liveness";
+import { workersOf } from "../../crew/read-workers";
 import { unlandedReason, type UnlandedPhase } from "../../crew/landed-work";
 import { claimHold, describeHold, type Hold } from "../../crew/holds";
 import type { CodexReading } from "../../crew/worker-facts";
@@ -149,7 +149,7 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
       const { picks, edits, reasons } = selectWork({ world: { ...world, ready }, run, next: text, projectDir: root, deps, scope, paused: false,
         holds: holds.filter(({ source }) => source !== "claim"), awaited,
         slots: 1, target: finished ? { ...work, mergeBack: true } : work, exceptional: exceptional && !request.picked, placed,
-        closed: closedWork(readClosedLaunches(repository), unlanded), noted: !request.picked && request.notes.some(note => note.trim()) });
+        closed: closedWork(workersOf(repository), unlanded), noted: !request.picked && request.notes.some(note => note.trim()) });
       for (const [name, fingerprint] of edits) return new EditInProgress(name, fingerprint);
       if (!picks.some(p => rowKey(p) === rowKey(work))) return reasons[0] ?? held("the board does not offer it");
       prior = structuredClone(checked);

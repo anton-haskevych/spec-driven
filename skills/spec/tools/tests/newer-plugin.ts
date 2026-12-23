@@ -12,7 +12,8 @@ export function newerPlugin() {
       process.env.SPEC_HUB = home.root;
     },
     [Symbol.dispose]() {
-      process.env.SPEC_HUB = before;
+      if (before === undefined) delete process.env.SPEC_HUB;
+      else process.env.SPEC_HUB = before;
       home[Symbol.dispose]();
     },
   };

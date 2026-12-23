@@ -12,8 +12,9 @@ import type { Unread } from "../runtime/liveness";
 import type { SpecLayout } from "../pr/groups";
 import { originTip, pinDefault } from "../publish/snapshot";
 import { hasLanded, unlandedPhases, type LandedWork, type OnBranch, type PhaseCommits, type ReachedCommits, type UnlandedPhase } from "./landed-work";
-import type { ReleasedLaunch } from "./launch-released";
+import { lastEnded } from "./closed-work";
 import type { Pick } from "./pick";
+import type { Worker } from "./rules/crews";
 
 export interface LandedWorld {
   states: ReadonlyMap<string, SpecState>;
@@ -23,7 +24,7 @@ export interface LandedWorld {
 }
 
 interface LaunchHistory {
-  released: readonly ReleasedLaunch[];
+  workers: readonly Worker[];
   // Launches still listed, though their worker and reservation are gone.
   listed?: readonly Pick[];
 }
@@ -84,11 +85,10 @@ function sharedBranch(git: Git, branch: string): { tip?: string; missing: false 
   return { ...(old.ok && { tip: old.value }), missing: { unread: "cannot read " + branch + " on origin (" + pinned.reason + ")" } };
 }
 
-// Where the last closed launch of a phase ended. For one that only has a row left, the published lane is all there is.
-export function lastLaunch(world: LandedWorld, work: Pick, { released, listed = [] }: LaunchHistory, git: Git): PhaseCommits["closed"] {
-  const facts = released.flatMap(({ fact }) => fact?.target.kind === "execute" && fact.target.spec === work.spec && fact.target.id === work.phase ? [fact] : []);
-  const newest = facts.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-  if (newest) return newest.endHead ? { endHead: newest.endHead } : {};
+// Where the last ended worker of a phase stopped. For one that only has a row left, the published lane is all there is.
+export function lastLaunch(world: LandedWorld, work: Pick, { workers, listed = [] }: LaunchHistory, git: Git): PhaseCommits["closed"] {
+  const closing = lastEnded(workers, work)?.closing;
+  if (closing) return closing.endHead ? { endHead: closing.endHead } : {};
   if (!listed.some(row => row.spec === work.spec && row.phase === work.phase)) return;
   const lane = groupOf(world, work.spec, work.phase)?.[1].branch;
   const tip = lane === undefined ? undefined : originTip(git, lane);

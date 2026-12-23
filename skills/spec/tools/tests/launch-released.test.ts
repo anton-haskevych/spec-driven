@@ -119,7 +119,7 @@ test("a refused close names its reason and keeps the run and the reservation", a
   const text = f.store.read()!;
   writeFileSync(join(f.root, ".git/spec-board/workspace.lock"), crypto.randomUUID());
   const worker = readReservations(join(f.root, ".git"))!.find(row => "backgroundId" in row && row.backgroundId)!;
-  const settled = await settleLaunch({ store: f.store, deps: f.deps, root: f.root, codex: [], released: [], at: "now", control: () => true,
+  const settled = await settleLaunch({ store: f.store, deps: f.deps, root: f.root, codex: [], workers: () => ({ ok: true, value: [] }), at: "now", control: () => true,
     world: { states: new Map(), layouts: new Map() } }, { entry: f.entry, worker, reading: readingOf(currentReadings(f.deps, join(f.root, ".git")), f.entry.id), liveness: { kind: "ended", proof: "job-settled" } });
   expect(settled).toMatchObject({ kind: "waiting", reason: expect.stringMatching(/workspace lease held · no record of who left it/) });
   expect(f.store.read()).toBe(text);

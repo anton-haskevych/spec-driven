@@ -1,6 +1,7 @@
 import type { HeldClaim } from "../claims/rules";
 import type { CrewDeps } from "./deps";
 import { closedLaunches, readCodex, readWorkers } from "./gather-liveness";
+import { workersOf } from "./read-workers";
 import { describeHold, executePicks, holdsOf, recordedWork, unaccountedRows, type Hold } from "./holds";
 import { machineIndex } from "./machine-index";
 import { participant, type participants, type RecordedLaunch } from "./machine-participants";
@@ -64,7 +65,8 @@ interface Unlanded {
 
 // Finished work of these specs that is not on their shared branch. Read it after close-out, which records where a worker ended.
 export function readUnlanded(deps: CrewDeps, { projectDir, repository, records, world, specs }: Unlanded): UnlandedPhase[] {
-  const history = { released: closedLaunches(repository), listed: unaccountedRows(records) };
+  const workers = workersOf(repository);
+  const history = { workers: workers.ok ? workers.value : [], listed: unaccountedRows(records) };
   return unlandedWork(world, specs, history, projectDir, deps.runner);
 }
 
