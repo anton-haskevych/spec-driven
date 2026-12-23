@@ -66,7 +66,7 @@ function writeProse(spec: SpecFolder, phase: PhaseDoc): boolean {
   const file = join(spec.dir, phase.file);
   if (existsSync(file)) return false;
   mkdirSync(dirname(file), { recursive: true });
-  const edges = { needs: phase.needs, needsDeployed: phase.needsDeployed, sameFilesAs: phase.sameFilesAs, pr: phase.pr, code: phase.code ? undefined : false };
+  const edges = { needs: phase.needs, needsMerged: phase.needsMerged, needsDeployed: phase.needsDeployed, sameFilesAs: phase.sameFilesAs, pr: phase.pr, code: phase.code ? undefined : false };
   writeFileSync(file, phaseFileText({ id: phase.id, title: phase.title, edges, onBoard: true }));
   return true;
 }

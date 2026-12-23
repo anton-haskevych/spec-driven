@@ -10,9 +10,9 @@ describe("resolvedPhaseKeys", () => {
     const { nodes } = boardInputs([alpha, beta]);
 
     expect(resolvedPhaseKeys(["1", "beta", "alpha#2", "nope#1"], alpha.state, nodes)).toEqual([
-      { key: "alpha#1", done: true, deployed: false },
-      { key: "beta", done: false, deployed: false },
-      { key: "alpha#2", done: false, deployed: false },
+      { key: "alpha#1", done: true, deployed: false, merged: false },
+      { key: "beta", done: false, deployed: false, merged: false },
+      { key: "alpha#2", done: false, deployed: false, merged: false },
     ]);
   });
 });

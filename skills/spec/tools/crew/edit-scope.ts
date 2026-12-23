@@ -9,6 +9,7 @@ import { loadNodes } from "../graph/nodes";
 import { parseRef } from "../graph/relations";
 import { findPhase } from "../phases/find-phase";
 import { readLocalPlans, sourceProblem, type PlanReadDeps } from "../plan/read-plans";
+import { prerequisiteRefs } from "../core/phase-edges";
 import { RECORD_LAYOUT } from "../record/layout";
 import { listOutbox, outboxDir } from "../record/outbox";
 import type { LeaseOverlap } from "../workspaces/coordination";
@@ -60,7 +61,7 @@ export function editScope(cwd: string, args: readonly string[], deps: PlanReadDe
     const phase = edit.phase && findPhase(state, edit.phase);
     if (typeof phase === "string") return;
     const edges = phase ? [phase.edges] : state.phases.map(p => p.edges);
-    const refs = [...edges, "fields" in edit ? edit.fields : {}].flatMap(e => [...e.needs ?? [], ...e.needsDeployed ?? [], ...e.sameFilesAs ?? []]);
+    const refs = [...edges, "fields" in edit ? edit.fields : {}].flatMap(e => [...prerequisiteRefs({ ...e, needs: e.needs ?? [] }), ...e.sameFilesAs ?? []]);
     const allowed = independentPhases(cwd, plans, folder.name, refs);
     const scope = "edit:" + JSON.stringify([repository, realpathSync.native(cwd), folder.name, phase?.id ?? "*", allowed]);
     return { scope, permits(other) {
@@ -87,7 +88,7 @@ function independentPhases(root: string, plans: ReturnType<typeof readLocalPlans
     const phases = plans.joined(name)?.phases ?? plans.state(node.spec).phases;
     for (const phase of phases) {
       const edges = "edges" in phase ? phase.edges : phase;
-      const needs = [...edges.needs, ...edges.needsDeployed ?? [], ...edges.sameFilesAs ?? []];
+      const needs = [...prerequisiteRefs(edges), ...edges.sameFilesAs ?? []];
       if (!needs.some(ref => parseRef(ref.replace(/^phase\s+/i, "")).target === spec)) allowed.push(name + "#" + phase.id);
     }
   }

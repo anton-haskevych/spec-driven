@@ -1,13 +1,9 @@
-import { deliveryDependencies } from "./delivery";
-import { specLayout } from "../pr/groups";
-import { specBranchStartProblems } from "../plan/ops/spec-branch";
-import type { JoinedPlan } from "../plan/state-source";
-import { needsCycle } from "../core/phase-edges";
+import { needsCycle, prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
 import { resolvedPhaseKeys } from "../board/phase-keys";
 import { isWip, needsOf, type Waiting } from "./ready-set";
-import { resolvePhaseRef } from "./refs";
+import { resolvePhaseRef, satisfies } from "./refs";
 
 // "Batch", never "wave": a wave is already a recon wave in this plugin.
 export interface BuildOrder {
@@ -36,10 +32,8 @@ export function buildOrder(state: SpecState, nodes: ReadonlyMap<string, SpecNode
 }
 
 function addOpenNeedsAndListWaits(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, phase: PhaseState, edges: Edges): string[] {
-  const needs = needsOf(state, phase).flatMap((ref) => resolveNeed(state, nodes, ref, "needs", (target) => target.done));
-  const deployed = phase.edges.needsDeployed.flatMap((ref) => resolveNeed(state, nodes, ref, "needs deployed", (target) => target.done && target.deployed));
   const reasons: string[] = [];
-  for (const need of [...needs, ...deployed]) {
+  for (const need of prerequisites(phase.edges, needsOf(state, phase)).flatMap(({ ref, until }) => resolveNeed(state, nodes, ref, until))) {
     if (need.kind === "edge") edges.get(phase.id)?.push(need.id);
     else if (need.kind === "wait") reasons.push(need.reason);
   }
@@ -48,22 +42,16 @@ function addOpenNeedsAndListWaits(state: SpecState, nodes: ReadonlyMap<string, S
 
 type Need = { kind: "edge"; id: string } | { kind: "met" } | { kind: "wait"; reason: string };
 
-function resolveNeed(
-  state: SpecState,
-  nodes: ReadonlyMap<string, SpecNode>,
-  ref: string,
-  verb: "needs" | "needs deployed",
-  met: (target: { done: boolean; deployed: boolean }) => boolean,
-): Need[] {
+function resolveNeed(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, ref: string, until: WaitsUntil): Need[] {
   const resolution = resolvePhaseRef(ref, state, nodes);
   if (resolution.kind === "unknown") return [{ kind: "wait", reason: `needs ${ref} (${resolution.reason})` }];
   const own = `${state.spec.name}#`;
   return resolvedPhaseKeys([ref], state, nodes).map((target): Need => {
     const local = target.key.startsWith(own) ? target.key.slice(own.length) : undefined;
     if (local !== undefined && !target.done) return { kind: "edge", id: local };
-    if (met(target)) return { kind: "met" };
+    if (satisfies(target, until)) return { kind: "met" };
     const shown = local ?? target.key;
-    return { kind: "wait", reason: verb === "needs" || !target.done ? `needs ${shown}` : `needs ${shown} deployed` };
+    return { kind: "wait", reason: until === "completed" || !target.done ? `needs ${shown}` : `needs ${shown} ${until}` };
   });
 }
 
@@ -120,33 +108,4 @@ function longestChain(open: readonly PhaseState[], edges: Edges, depth: Readonly
     current = open.find((phase) => preds.has(phase.id) && depth.get(phase.id) === below);
   }
   return chain;
-}
-
-export interface ShipAloneSuggestion {
-  group: string;
-  targets: string[];
-}
-
-// Only a suggestion for the overseer: a group another phase needs deployed may need to reach main first.
-export function shipAloneSuggestions(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, plan?: JoinedPlan): ShipAloneSuggestion[] {
-  if (nodes.get(state.spec.name)?.specBranch) return [];
-  const own = `${state.spec.name}#`;
-  const targetIds = new Set(
-    state.phases
-      .filter((phase) => !phase.done)
-      .flatMap((phase) => resolvedPhaseKeys(phase.edges.needsDeployed, state, nodes))
-      .filter((target) => !target.deployed && target.key.startsWith(own))
-      .map((target) => target.key.slice(own.length)),
-  );
-  const byGroup = new Map<string, string[]>();
-  for (const phase of state.phases) {
-    if (targetIds.has(phase.id) && phase.edges.pr !== undefined) byGroup.set(phase.edges.pr, [...(byGroup.get(phase.edges.pr) ?? []), phase.id]);
-  }
-  return [...byGroup.entries()].flatMap(([group, targets]) => {
-    const branch = { cutFrom: "", shipAlone: [group] };
-    if (plan && specBranchStartProblems(plan, branch).length) return [];
-    const { edges } = deliveryDependencies(state, nodes, specLayout(state, branch));
-    if (needsCycle(id => edges.get(id), "PR " + group)) return [];
-    return [{ group, targets }];
-  });
 }

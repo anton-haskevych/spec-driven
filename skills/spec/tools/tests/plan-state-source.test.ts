@@ -81,7 +81,7 @@ describe("joinedSpecState", () => {
     ]);
     const [, runner] = state.phases;
     expect(runner?.name).toBe("Runner");
-    expect(runner?.edges).toEqual({ declared: true, needs: ["1"], needsDeployed: [], sameFilesAs: [], pr: "B" });
+    expect(runner?.edges).toEqual({ declared: true, needs: ["1"], needsMerged: [], needsDeployed: [], sameFilesAs: [], pr: "B" });
     expect(runner?.gate).toBe("design");
     expect(runner?.schedule).toEqual({ due: "2026-12-01", problems: [] });
     expect(runner?.summary?.deliverables).toEqual({ checked: 1, unchecked: 2 });

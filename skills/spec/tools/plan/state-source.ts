@@ -64,7 +64,11 @@ export function joinedSpecState(spec: SpecFolder, read: ReadSpecFile, plan: Join
 
 export function joinedPhaseMarks(plan: JoinedPlan): PhaseMark[] {
   return plan.phases.map((doc) => ({ id: doc.id, done: !!doc.retired || phaseDocDone(doc), deployed: doc.deployed !== undefined,
-    ...(doc.retired && { retired: true as const }) }));
+    ...(openAfterDeploy(doc) && { openAfterDeploy: true }), ...(doc.retired && { retired: true as const }) }));
+}
+
+function openAfterDeploy(doc: PhaseDoc): boolean {
+  return doc.deployed !== undefined && doc.tasks.some(task => !task.done);
 }
 
 export function phaseDocDone(doc: PhaseDoc): boolean {
@@ -84,9 +88,10 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
     done: phaseDocDone(doc),
     ...(allTasksDone(count) && doc.tasks.some(t => t.unpushed) && { pendingPush: true }),
     deployed: doc.deployed !== undefined,
+    ...(openAfterDeploy(doc) && { openAfterDeploy: true }),
     ...(doc.deployed ? { deployedOn: doc.deployed } : {}),
     pointer: doc.file,
-    edges: { declared: true, needs: doc.needs, needsDeployed: doc.needsDeployed ?? [], sameFilesAs: doc.sameFilesAs ?? [], ...(doc.pr ? { pr: doc.pr } : {}) },
+    edges: { declared: true, needs: doc.needs, needsMerged: doc.needsMerged ?? [], needsDeployed: doc.needsDeployed ?? [], sameFilesAs: doc.sameFilesAs ?? [], ...(doc.pr ? { pr: doc.pr } : {}) },
     entry,
     liveTasks: { record: phaseDocPath(spec, doc.id), end: composed?.end, lines, prose: composed?.prose },
     summary: { ...fromProse, deliverables: count, nextRun: firstOpenRun(doc.tasks) },

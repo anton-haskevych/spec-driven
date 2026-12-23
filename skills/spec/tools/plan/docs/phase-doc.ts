@@ -33,6 +33,7 @@ export interface PhaseDoc {
   outcome: string;
   file: string;
   needs: string[];
+  needsMerged?: string[];
   needsDeployed?: string[];
   sameFilesAs?: string[];
   pr?: string;
@@ -69,6 +70,7 @@ function readPhaseFields(fields: FrontmatterData, problems: string[]): PhaseDoc 
     outcome: typeof fields.outcome === "string" ? fields.outcome : (problems.push("outcome must be a string"), ""),
     file: requiredText(fields.file, "file", problems) ?? "",
     needs: requiredList(fields.needs, "needs", problems),
+    needsMerged: optionalList(fields.needsMerged, "needsMerged", problems),
     needsDeployed: optionalList(fields.needsDeployed, "needsDeployed", problems),
     sameFilesAs: optionalList(fields.sameFilesAs, "sameFilesAs", problems),
     pr: optionalText(fields.pr, "pr", problems),

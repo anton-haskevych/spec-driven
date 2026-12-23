@@ -43,6 +43,7 @@ describe("parsePhaseEdges", () => {
     expect(edges({ needs: [2, "phase 3", "none"], pr: 1 })).toEqual({
       declared: true,
       needs: ["2", "3"],
+      needsMerged: [],
       needsDeployed: [],
       sameFilesAs: [],
       pr: "1",

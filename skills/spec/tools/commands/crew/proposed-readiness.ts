@@ -8,6 +8,8 @@ import { readPlansAt, type PlanSource } from "../../plan/read-plans";
 import { joinedPhaseMarks, joinedSpecState, type JoinedPlan } from "../../plan/state-source";
 import { specLayout } from "../../pr/groups";
 import { deliveryFinding } from "../../ready/delivery";
+import { proposedShipAlone } from "../../ready/independent-groups";
+import { neighborsOf } from "../../ready/neighbors";
 import { ownSessionId } from "../../sessions/own";
 import type { JoinDeps } from "../join";
 import { crewPreview } from "./readiness";
@@ -48,12 +50,15 @@ export async function planReadiness(root: string, spec: string, deps: JoinDeps, 
     const plans = source ?? readPlansAt(root, deps, deps.now());
     const nodes = loadNodes(root, plans);
     const states = projectedStates(nodes, after);
+    const stateOf = (folder: SpecNode["spec"]) => states.get(folder.name) ?? plans.state(folder);
+    const neighbors = neighborsOf(nodes, stateOf);
     for (const name of after.size ? after.keys() : [spec]) {
       const node = nodes.get(name);
       if (!node) continue;
-      const state = states.get(name) ?? plans.state(node.spec);
-      const layout = specLayout(state, node.specBranch ?? { cutFrom: "", shipAlone: [] });
-      const issue = deliveryFinding(state, nodes, layout, after.get(name) ?? plans.joined(name));
+      const state = stateOf(node.spec);
+      const plan = after.get(name) ?? plans.joined(name);
+      const layout = specLayout(state, node.specBranch ?? { cutFrom: "", shipAlone: proposedShipAlone(state, nodes, plan, neighbors) });
+      const issue = deliveryFinding(state, nodes, layout, plan, neighbors);
       if (issue) findings.push((after.size > 1 ? name + " · " : "") + issue);
     }
     const crew = { ...executionDeps(), runner: deps.runner, asyncRunner: deps.asyncRunner, now: deps.now, env: deps.env ?? {} };

@@ -14,6 +14,8 @@ export interface PhaseMark {
   id: string;
   done: boolean;
   deployed: boolean;
+  merged?: boolean;
+  openAfterDeploy?: boolean;
 }
 
 export interface SpecNode {

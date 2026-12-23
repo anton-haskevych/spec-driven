@@ -64,7 +64,7 @@ export function backlogItem(overrides: Partial<BacklogItem> = {}): BacklogItem {
 }
 
 export function phaseEdges(overrides: Partial<PhaseEdges> = {}): PhaseEdges {
-  return { declared: false, needs: [], needsDeployed: [], sameFilesAs: [], ...overrides };
+  return { declared: false, needs: [], needsMerged: [], needsDeployed: [], sameFilesAs: [], ...overrides };
 }
 
 export function liveSession(overrides: Partial<ProcessSession> = {}): ProcessSession {

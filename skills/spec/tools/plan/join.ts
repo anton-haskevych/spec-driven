@@ -123,6 +123,7 @@ function phaseDocOf(copies: PhaseCopies, needs: string[], tasks: PhaseDoc["tasks
     outcome: outcome ? `${outcome}.` : "",
     file: phase.pointer,
     needs,
+    needsMerged: edges.needsMerged.length > 0 ? edges.needsMerged : undefined,
     needsDeployed: edges.needsDeployed.length > 0 ? edges.needsDeployed : undefined,
     sameFilesAs: edges.sameFilesAs.length > 0 ? edges.sameFilesAs : undefined,
     pr: edges.pr,

@@ -37,6 +37,7 @@ export function newPhase(id: string, title: string, file: string, edges: PhaseFi
     outcome: "",
     file,
     needs: [...(edges.needs ?? [])],
+    needsMerged: edges.needsMerged?.length ? [...edges.needsMerged] : undefined,
     needsDeployed: edges.needsDeployed?.length ? [...edges.needsDeployed] : undefined,
     sameFilesAs: edges.sameFilesAs?.length ? [...edges.sameFilesAs] : undefined,
     pr: edges.pr,

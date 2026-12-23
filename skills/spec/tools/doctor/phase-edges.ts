@@ -14,6 +14,7 @@ function unresolved(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, phas
   const file = join(state.spec.dir, phase.pointer);
   const refs = [
     ...phase.edges.needs.map((ref) => ["needs", ref]),
+    ...phase.edges.needsMerged.map((ref) => ["needs-merged", ref]),
     ...phase.edges.needsDeployed.map((ref) => ["needs-deployed", ref]),
     ...phase.edges.sameFilesAs.map((ref) => ["same-files-as", ref]),
   ];

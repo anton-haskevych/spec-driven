@@ -1,3 +1,4 @@
+import { prerequisiteRefs } from "../../core/phase-edges";
 import { rowKey } from "../../board/phase-keys";
 import { approvalOf } from "../../questions/gate";
 import { unsavedEdits } from "../../trees/uncommitted";
@@ -143,7 +144,7 @@ function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: 
   return ({ spec, phase }: Pick) => {
     if (!plans) return true;
     const edges = world.states.get(spec)?.phases.find(p => p.id === phase)?.edges;
-    const dependencies = [...edges?.needs ?? [], ...edges?.needsDeployed ?? []]
+    const dependencies = (edges ? prerequisiteRefs(edges) : [])
       .map(ref => parseRef(ref).target).filter(name => world.states.has(name));
     const reason = problem(spec) ?? phasePublicationProblem(plans, spec, phase)
       ?? dependencies.map(problem).find(Boolean);

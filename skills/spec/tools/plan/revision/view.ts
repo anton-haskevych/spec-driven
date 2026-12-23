@@ -55,6 +55,7 @@ export function wholeSpecRefs(name: string, nodes: Map<string, SpecNode>, state:
     if (other === name) continue;
     for (const p of state(node.spec).phases) {
       if (p.edges.needs.includes(name)) refs.push(other + " Phase " + p.id + " needs " + name);
+      if (p.edges.needsMerged.includes(name)) refs.push(other + " Phase " + p.id + " needs-merged " + name);
       if (p.edges.needsDeployed.includes(name)) refs.push(other + " Phase " + p.id + " needs-deployed " + name);
     }
     if (node.relations.some(r => r.type === "needs" && r.target === name && !r.phases))
