@@ -1,6 +1,6 @@
 import { Lang, parse, type SgNode } from "@ast-grep/napi";
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { importScanner } from "./real-git/scan";
 
@@ -68,12 +68,72 @@ function impurities(source: string): string[] {
   return patterns.flatMap((pattern) => root.findAll(pattern).map((node) => node.text()));
 }
 
-test("a crew rule decides from its arguments: no package, Git, file, process, host, clock or random id, through any import", () => {
-  const rules = files("crew/rules/**/*." + extensions);
-  expect(rules).not.toBeEmpty();
-  const reached = rules.flatMap(loadedBy);
-  expect(reached.flatMap(({ file, imports }) => imports.filter((path) => !path.startsWith(".")).map((path) => relative(tools, file) + " imports " + path))).toEqual([]);
-  expect(reached.flatMap(({ file }) => impurities(readFileSync(file, "utf8")).map((use) => relative(tools, file) + " uses " + use))).toEqual([]);
+const shipped = files("**/*." + extensions).filter((file) => !/^(tests|.*\/fixtures)\//.test(relative(tools, file)));
+const shippedAt = (path: RegExp) => shipped.filter((file) => path.test(relative(tools, file)));
+
+// Who may import whom, from technical.md §1 of fast-spec-operations. A list of exceptions only gets shorter: take an entry
+// out when its import is gone.
+const IMPURE_RULES = ["claims/rules.ts", "plan/docs/spec-branch-rules.ts", "trees/prune-rules.ts"];
+
+test("a rule decides from its arguments: no package, Git, file, process, host, clock or random id, through any import", () => {
+  const rules = shippedAt(/(^|\/)(rules\/.+|rules|[^/]+-rules)\.\w+$/);
+  const leaks = (rule: string) => loadedBy(rule).flatMap(({ file, imports }) => [
+    ...imports.filter((path) => !path.startsWith(".")).map((path) => relative(tools, file) + " imports " + path),
+    ...impurities(readFileSync(file, "utf8")).map((use) => relative(tools, file) + " uses " + use),
+  ]);
+  expect(rules.some((file) => file.includes("/crew/rules/"))).toBeTrue();
+  expect(rules.filter((rule) => !IMPURE_RULES.includes(relative(tools, rule))).flatMap(leaks)).toEqual([]);
+  expect(rules.filter((rule) => leaks(rule).length).map((file) => relative(tools, file)).sort()).toEqual(IMPURE_RULES);
+});
+
+const HOST = /^runtime\/(claude|codex)\//;
+const ENTRY = /^(commands|hooks)\//;
+const GIT = /^core\/(git|run|local-git|remote-push|land-on|merge-tree)/;
+
+// Every import a file writes down, type imports too.
+function writtenImports(file: string): string[] {
+  const root = parse(file.endsWith("x") ? Lang.Tsx : Lang.TypeScript, readFileSync(file, "utf8")).root();
+  return root.findAll({ rule: { kind: "string" } }).filter(moduleSpecifier).map((node) => node.text().slice(1, -1))
+    .map((path) => path.startsWith(".") ? relative(tools, Bun.resolveSync(path, dirname(file))) : path);
+}
+
+const HOST_OR_ENTRY_IMPORTS = [
+  "context/managed-pack.ts → commands/context.ts",
+  "context/managed-pack.ts → commands/doctor.ts",
+  "context/managed-pack.ts → commands/graph.ts",
+  "context/managed-pack.ts → commands/managed-pickup.ts",
+  "launch/command-line.ts → runtime/claude/launch.ts",
+  "launch/interactive-request-approval.ts → runtime/codex/writer-selection.ts",
+  "publish/managed-sync.ts → commands/managed-pickup-plan.ts",
+  "runtime/managed-edit-checks.ts → commands/managed-pickup-plan.ts",
+];
+
+test("only entries and host adapters import commands, hooks or a host adapter, in every folder", () => {
+  // Files at the top (spec.ts, codex.ts, dispatch.ts) are entries. A host adapter runs commands for its host.
+  const shared = shipped.filter((file) => { const path = relative(tools, file); return path.includes("/") && !ENTRY.test(path) && !HOST.test(path); });
+  const crossings = shared.flatMap((file) => writtenImports(file).filter((path) => ENTRY.test(path) || HOST.test(path)).map((path) => relative(tools, file) + " → " + path));
+  expect([...new Set(crossings)].sort()).toEqual(HOST_OR_ENTRY_IMPORTS);
+});
+
+// Folders and files that later phases add are held to their row from their first line.
+const NEVER_REACHES: { who: RegExp; never: (path: string) => boolean }[] = [
+  { who: /^hub\//, never: (path) => !/^(hub|core)\//.test(path) || GIT.test(path) },
+  { who: /^(crew\/(worker|run)-store|claims\/claim-store)\./, never: (path) => HOST.test(path) || GIT.test(path) },
+  { who: /^runtime\/(claude|codex)\/worker-host\./, never: (path) => /^(hub|crew|claims)\//.test(path) },
+  { who: /^sync\//, never: (path) => HOST.test(path) || ENTRY.test(path) },
+];
+
+test("the hub, its stores, the worker adapters and the sync reach only what their row allows, through any import", () => {
+  const reached = NEVER_REACHES.flatMap(({ who, never }) => shippedAt(who).flatMap((file) =>
+    [...loadedBy(file).map((loaded) => relative(tools, loaded.file)), ...writtenImports(file).filter((path) => existsSync(join(tools, path)))]
+      .filter(never).slice(0, 3).map((path) => relative(tools, file) + " reaches " + path)));
+  expect(reached).toEqual([]);
+});
+
+test("one module opens SQLite", () => {
+  const opens = shipped.filter((file) => new Bun.Transpiler({ loader: file.endsWith("x") ? "tsx" : "ts" })
+    .scanImports(readFileSync(file, "utf8").replace(/^#!.*/, "")).some(({ path }) => path === "bun:sqlite"));
+  expect(opens.map((file) => relative(tools, file))).toEqual(["hub/open.ts"]);
 });
 
 test("the purity check sees each kind of leak, and lets a given time through", () => {

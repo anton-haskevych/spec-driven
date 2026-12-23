@@ -43,6 +43,15 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 
 **Two entries, shared rules.** Claude uses `tools/spec.ts`, whose command table is `COMMANDS` in `dispatch.ts`. Codex uses `tools/codex.ts`. Host-specific code stays in `runtime/claude/` and `runtime/codex/`. Put new rules in the shared folders. `runtime-boundaries.test.ts` fails when shared code reaches a host adapter.
 
+**Who may import whom.** `runtime-boundaries.test.ts` checks this for every folder, new ones too. What breaks it today is listed there by name, and that list only gets shorter.
+
+| Code | Never imports |
+| --- | --- |
+| `hub/` | Anything but `core/`, and there no Git. Only `hub/open.ts` opens SQLite |
+| Rules (`rules/`, `rules.ts`, `*-rules.ts`) | Files, Git, processes, a host. Time and random ids are passed in |
+| The hub's stores and `sync/` | A host adapter. Stores no Git, `sync/` no `commands/` |
+| Every other folder | `commands/`, `hooks/`, a host adapter |
+
 **Where state lives.** Git is the database, so the plugin works in any repository without a server.
 
 | State | Home |
