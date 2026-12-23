@@ -27,3 +27,5 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 - `--json` of `board` is a contract for agents. Keep its shape.
 - Name the tables for folder facts and for main's spec documents here. Both can be computed again, so losing them costs nothing.
 - `record/overlay.ts` becomes `visibleDocuments(confirmed, unsent, planners)`, and a change whose push got no answer still shows. In this phase the unsent part is still read from `outbox/`, in phase 8 from the hub. One queue at any time, and a queued tick never looks undone.
+- From phase 6: `main_folders` says what keeps a main folder behind. Nothing shows it to a person yet, so the board has to (text in `sync/rules.ts`). `branches` and `pulls` are filled too, `pulls` without merge data.
+- A command brings the hub up to date with `current()` of `sync/keep-current.ts`. When ticks read the hub, `sampled` in the run file and the check in `crew/wait-shared.ts` can go.

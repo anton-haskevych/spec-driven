@@ -149,24 +149,28 @@ type SendGate<About> = (about: About, issue: () => void) => Promise<string | und
 
 ## 3. The sync
 
-`sync/round.ts` does one round for one project. The caller must hold that project's lease (30 s, renewed while running). One holder serves every clone of the project on this machine: the record and claims are fetched once, branches, saved edits and the main folder are handled in each clone's own folder. `crew wait`, `pr wait`, the coordinator, the board page and any command that finds the last fetch older than 15 s try to take it. If someone else has it, they read the hub.
+`sync/round.ts` does one round for one project. The caller must hold that project's lease (45 s, not renewed, because the three calls to the remote have limits that end sooner). One holder serves every clone of the project on this machine. The main folder is the exception: each waiting session moves its own clone's. `crew wait`, `pr wait`, the coordinator and the board page call `current()` in `sync/keep-current.ts`, which runs a round when the last one is older than 15 s (5 s for an open page) and nobody else is at it. From phase 7 commands do it too. A failed round is tried again after 60 s.
 
 One round:
 
-1. **Fetch once:** record ref, claim refs, main, and the feature branches of open specs on this machine. Note the newest event number before it starts.
+1. **Fetch once:** one `ls-remote --symref` for the record ref, claim refs, main and the branches open in this clone's folders, then one fetch by commit id of what is missing. Note the newest event number and the stored record tip before it starts. Refs that say what is on the remote move for the record and main only.
 2. **Apply:** changed documents and claims replace the hub's confirmed rows, with their events in the same transaction. The record is already an ordered list with one commit per change. So the round walks the commits from the stored tip to the new one and writes one event for each, with its author and message. Comparing two tips can't say who did what. The documents are compared only for the wording (`plan/plan-diff.ts:34`).
    **Open PRs:** while the record has an open PR, the round also asks GitHub, at most every 30 s and with one time-limited call per project. It uses `observePrs(runner, cwd, numbers)` from `pr/observe.ts`, which `ship-completed-phases` ships. A PR it answers `unknown` for keeps its last state. A new state, head or review is written to `pulls` with its event in one transaction, so a crew waiting on a held PR wakes on an approval, merge or close made on github.com. A changed PR document goes to the record as today, and through `unsent` from phase 8. When GitHub doesn't answer, the last state stays with its age and the rest of the round goes on. Merging still checks GitHub itself.
 3. **Send** what is in `unsent`: branches first, then the board record with compare-and-swap (`core/land-on-ref.ts`), then saved edits. At most one push every 10 s per project. A claim doesn't wait for the round.
 4. **After a push without an answer,** read the remote before trying again (today's check in `record/replay.ts:77`, kept per change). A grouped send is several commits in one push, one per change, each with its own marker. So it is always known which ones landed.
-5. **Main folder:** `syncMain` with the tip already fetched (`publish/sync-main.ts:24`, its `pinned` argument). It also merges local commits that hold only spec documents, which are normal on main. Two cases are added: a local edit that equals main's version, and commits left by a squash merge. Otherwise it leaves the folder and writes one event that names what is in the way.
+5. **Main folder:** `syncMain` with the tip already fetched (`publish/sync-main.ts:24`, its `pinned` argument). It also merges local commits that hold only spec documents, which are normal on main. Two cases are added: a local edit that equals main's version (`core/fast-forward.ts`, for everyone), and commits left by a squash merge: a commit with main's files and both parents, a fast-forward to it, then only the branch moves on to main, so a commit made in between is kept. Otherwise it leaves the folder, writes one event per reason and keeps the reason in `main_folders`. It runs under the workspace lease of the other commands, because `publish/save.ts` expects the folder where it left it. A lease in use means next round.
 
 **After every unsent row, a round follows.** Whoever writes one looks whether someone holds the lease. If nobody does, it starts a detached process that waits out the 10 s, runs one round and exits. So the last tick of a session that works alone still leaves, also when the terminal closes.
 
 Three guards make a slow or sleeping round harmless. Each is checked inside the apply transaction, the first also before every push and every new plan.
 
 - The lease still has this round's `epoch`. A holder that lost it writes nothing.
-- The fetched record tip descends from the stored one. A confirmed version never goes backwards.
-- A claim with an event newer than the one noted in step 1 is skipped. Someone took or released it here meanwhile.
+- The stored record tip is still the one noted in step 1. Then the walk starts there, an older tip is left alone, and a record that was replaced on the remote is read again as a whole. A command that wrote only walks forward.
+- A claim with a claim event newer than the one noted in step 1 is skipped. Someone took or released it here meanwhile. The same rule holds for a command that slept between its push and the hub.
+
+**Freshness has one time per part** (`synced.record_at`, `claims_at`, each PR's `seen_at`), set after the part was stored. A crew's tick notes when it had read everything (`sampled` in the run file), and a wait compares only parts read after that. An older copy would look like news.
+
+**An outage wakes nobody.** The wait's heartbeat and the coordinator's status say since when the remote can't be read.
 
 **Order is kept per document, not per project.** A tick whose commit isn't on the remote yet holds only later changes that touch one of its documents. The tick stores its commit when it is made, because `HEAD` has moved by the time the round runs. When that commit is no longer part of the branch, or the push is rejected, the session is told to tick again on the new commit. It never waits forever.
 
