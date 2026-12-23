@@ -92,3 +92,8 @@ test("an empty crew wakes when the merge is proven or the check is recorded", ()
   const added = { ...build, merges, tasks: [...build.tasks, task({ id: "11.3" })] };
   expect(facts([added, check]).has("alpha 11 merge")).toBe(false);
 });
+
+test("a push onto the shared branch alone doesn't wake an empty crew", () => {
+  const facts = (...pushes: { from: string; to: string; by: "sitter" }[]) => boardFacts(planned([build, check], ["A"], [], pushes).plans, { specs: new Set([SPEC]), producers: new Map(), excluded: new Set() });
+  expect(facts({ from: "base", to: "next", by: "sitter" })).toEqual(facts());
+});

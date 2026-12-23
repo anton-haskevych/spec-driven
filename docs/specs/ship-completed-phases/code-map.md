@@ -20,7 +20,11 @@ Use the phase entries for full edit lists. These are the decision points shared 
 | `skills/spec/tools/ready/independent-groups.ts` | Which groups must ship alone, for the order display, previews and start | 1 |
 | `skills/spec/tools/crew/rules/release-contents.ts` | What a candidate contains and what blocks it, as a plain function | 2 |
 | `skills/spec/tools/crew/rules/release-hold.ts` | Who may start or push during a release, as plain functions | 4 |
-| `skills/spec/tools/crew/read-release-contents.ts` | Answers the Git questions for that rule | 2 |
+| `skills/spec/tools/crew/rules/branch-changes.ts` | Whose each change on the shared branch is, as a plain function | 2 |
+| `skills/spec/tools/crew/read-release-contents.ts` | `checkRelease`: board, claims, lanes and pinned tips for both rules | 2 |
+| `skills/spec/tools/crew/read-branch-changes.ts` | The candidate in Git: commits, differing paths, merge replay | 2 |
+| `skills/spec/tools/plan/record-push.ts`, `skills/spec/tools/plan/ops/branch-push.ts` | Queue and save who moved the branch | 2 |
+| `skills/spec/tools/tests/release-repo.ts` | Fixture: a spec with lanes on a real origin, driven through merge-back | 2, 3a, 4a |
 | `skills/spec/tools/plan/release-request.ts` | Reads the release request fresh, and writes it from 4a on | 4, 4a |
 | `skills/spec/tools/pr/observe.ts` | Reads several PRs from GitHub and writes nothing | 3 |
 

@@ -32,6 +32,12 @@ export function containsCommit(git: Git, tip: string, commit: string): boolean {
   return tip === commit || containment(git, tip, commit) === 0;
 }
 
+// "unknown": this clone lacks one of the two.
+export function contains(git: Git, tip: string, commit: string): boolean | "unknown" {
+  const code = containment(git, tip, commit);
+  return code === 0 || (code === 1 ? false : "unknown");
+}
+
 function containment(git: Git, tip: string, commit: string): number {
   return git.run(["--no-replace-objects", "merge-base", "--is-ancestor", commit, tip]).code;
 }

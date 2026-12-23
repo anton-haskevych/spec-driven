@@ -1,3 +1,4 @@
+import { isGateItem } from "../../core/gate";
 import type { RecordPlan } from "../../record/write";
 import type { BranchPush, LanePusher } from "../docs/branch-push";
 import { prGroupOf } from "../docs/pr-doc";
@@ -34,7 +35,7 @@ function asPushed(plan: JoinedPlan, by: { lane: string; phase?: string }): LaneP
   const beside = open.filter((phase) => phase.id !== by.phase && (phase.handoff || named.includes(phase.id) || phase.tasks.some((task) => task.done)));
   return {
     ...by,
-    ...(open.some((phase) => phase.id === by.phase) && { unfinished: true as const }),
+    ...(open.some((phase) => phase.id === by.phase && phase.tasks.some((task) => !task.done && !task.gate && !isGateItem(task.text))) && { unfinished: true as const }),
     ...(beside.length > 0 && { beside: beside.map((phase) => phase.id) }),
   };
 }

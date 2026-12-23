@@ -10,7 +10,7 @@ describe("mergeTreeOutcome", () => {
 
   test("exit 1 lists the conflicted files, unquoted", () => {
     const outcome = mergeTreeOutcome({ code: 1, stdout: "abc\0docs/specs/a/design.md\0docs/specs/café/b.md\0\0", stderr: "" });
-    expect(outcome).toEqual({ kind: "conflict", paths: ["docs/specs/a/design.md", "docs/specs/café/b.md"] });
+    expect(outcome).toEqual({ kind: "conflict", tree: "abc", paths: ["docs/specs/a/design.md", "docs/specs/café/b.md"] });
   });
 
   test("any other exit is a failure, not a conflict", () => {

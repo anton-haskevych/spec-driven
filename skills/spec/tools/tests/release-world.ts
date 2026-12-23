@@ -1,4 +1,5 @@
 import type { TickWorld } from "../commands/crew/tick";
+import type { BranchPush } from "../plan/docs/branch-push";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { prDocPath } from "../plan/kinds";
@@ -11,8 +12,8 @@ import { joinedDocs } from "./record-factories";
 export const SPEC = "alpha";
 
 // The world a tick reads for one spec on the board, in spec-branch mode.
-export function planned(phases: PhaseDoc[], shipAlone: string[] = [], prs: PrDoc[] = []) {
-  const docs = { ...joinedDocs(SPEC, phases, { layout: 5, specBranch: { cutFrom: "base", shipAlone } }), ...Object.fromEntries(prs.map((doc) => [prDocPath(SPEC, doc.group), doc])) };
+export function planned(phases: PhaseDoc[], shipAlone: string[] = [], prs: PrDoc[] = [], pushes?: BranchPush[]) {
+  const docs = { ...joinedDocs(SPEC, phases, { layout: 5, specBranch: { cutFrom: "base", shipAlone, ...(pushes && { pushes }) } }), ...Object.fromEntries(prs.map((doc) => [prDocPath(SPEC, doc.group), doc])) };
   const plans = planSourceOf({ kind: "read", live: true, view: viewOf(docs) });
   const folder = { name: SPEC, dir: `/specs/${SPEC}` };
   const state = plans.state(folder);

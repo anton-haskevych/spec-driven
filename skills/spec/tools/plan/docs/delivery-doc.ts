@@ -10,7 +10,7 @@ export interface Delivery {
   phases: DeliveredPhase[];
 }
 
-interface DeliveredPhase {
+export interface DeliveredPhase {
   id: string;
   tasks: string[];
   // Commits the tasks recorded. A later head must still contain them.

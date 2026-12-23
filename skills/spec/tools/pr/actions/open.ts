@@ -9,7 +9,7 @@ import { babysitLogger, type BabysitLogger } from "../babysit/log";
 import type { PollClock } from "../babysit/poll";
 import type { PrView } from "../checks/types";
 import { ghClient, prLookup } from "../gh";
-import { groupBranch, phasesOnBranch, pickGroup, specLayout, type PrGroup } from "../groups";
+import { groupBranch, isFinalPrGroup, phasesOnBranch, pickGroup, specLayout, type PrGroup } from "../groups";
 import { laneHeadRefusal } from "./lane-head";
 import { ghWrites } from "./gh-writes";
 import { prBody, prTitle } from "./pr-text";
@@ -33,6 +33,8 @@ export interface OpenDeps {
   clock: PollClock;
   now: () => Date;
   env?: Env;
+  // What keeps the final PR of a spec with open phases from being opened. Asked only for such a PR.
+  unfinished?: (spec: string) => string[] | undefined;
 }
 
 const SHORT_SHA = 7;
@@ -59,6 +61,9 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
   const prior = plans.prs(spec.name)?.find(p => p.branch === branch && p.number);
   if (prior && (existing.kind !== "found" || prior.number !== existing.view.number))
     return "pr open: reconcile recorded PR #" + prior.number + " before opening";
+  const opens = existing.kind !== "found" || (existing.view.isDraft && !request.draft);
+  const unfinished = opens && isFinalPrGroup(layout, group.value.name) && group.value.phases.some((phase) => !phase.done) ? deps.unfinished?.(spec.name) : undefined;
+  if (unfinished) return ["pr open: nothing pushed or opened.", ...unfinished].join("\n");
   const ships = new Set(phasesOnBranch(layout, branch).map((phase) => phase.id));
   // The phases finished when this PR was submitted, kept with it: work ticked later was not in it.
   const recorded = async (line: string, seen: PrObserved) => {

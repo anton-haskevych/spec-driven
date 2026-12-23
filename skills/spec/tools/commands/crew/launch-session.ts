@@ -37,6 +37,7 @@ import { loadSettings } from "../../playbook/settings";
 import { laneSpecBranch } from "../../pr/groups";
 import { loadSpecLayout } from "../../pr/load-layout";
 import { renderPlacement } from "../trees";
+import { unfinishedFinal } from "./unfinished-final";
 
 export interface CrewLaunchRequest {
   subCommand: "execute" | "babysit";
@@ -85,6 +86,8 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   const positionals = [request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])];
   const valid = crewRuntime(deps).prepare(".", positionals);
   if (!valid.ok) return { text: `crew launch: ${valid.reason}` };
+  const unfinished = unfinishedFinal(root, request, deps);
+  if (unfinished) return { text: unfinished };
   const check = request.subCommand === "execute" && deps.machine?.automatic && !deps.machine.observe
     ? launchCheck(root, deps, request, deps.observeBoard ?? (() => loadObservedBoardInputs(root,
       { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()))) : undefined;
@@ -181,7 +184,6 @@ async function prepareLaunch({ request, store, deps, place, overseer, runner, po
   const message = renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), ...(mergeBack && { mergeBack }),
     notes: [...request.notes, ...freshTreeNotes(placement), ...left] });
   writeFileSync(brief, message);
-
   return { ok: true as const, tree, branch: placed.value.branch, checkout, brief, message, placement, ...inTree.value };
 }
 

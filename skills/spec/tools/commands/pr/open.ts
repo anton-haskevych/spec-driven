@@ -1,6 +1,8 @@
 import { parseArgs } from "node:util";
 import { systemRunner } from "../../core/run";
 import { systemClock } from "../../pr/babysit/poll";
+import { checkRelease } from "../../crew/read-release-contents";
+import { unfinishedReleaseLines } from "../../crew/release-lines";
 import { openPr, type OpenDeps } from "../../pr/actions/open";
 
 export const PR_OPEN_USAGE = "pr open <spec-name> [<group>] [--draft]";
@@ -10,7 +12,10 @@ const systemDeps: OpenDeps = { runner: systemRunner, clock: systemClock, now: ()
 export async function prOpen(projectDir: string, args: readonly string[], deps: OpenDeps = systemDeps): Promise<string> {
   const parsed = parseOpenArgs(args);
   if (!parsed) return `usage: ${PR_OPEN_USAGE}`;
-  return openPr(projectDir, parsed, deps);
+  return openPr(projectDir, parsed, { ...deps, unfinished: (spec) => {
+    const check = checkRelease(projectDir, spec, deps, { sends: true });
+    return check && check.open.length > 0 ? unfinishedReleaseLines(check) : undefined;
+  } });
 }
 
 function parseOpenArgs(args: readonly string[]): { spec: string; group?: string; draft: boolean } | undefined {

@@ -6,7 +6,7 @@ export interface LanePusher {
   // The lane's PR group.
   lane: string;
   phase?: string;
-  // The phase still had open tasks.
+  // The phase still had tasks open that a commit closes.
   unfinished?: true;
   // Other phases of the lane somebody had started and not finished: their commits can be in this push too.
   beside?: string[];
