@@ -11,7 +11,7 @@ import type { ProjectCrews } from "../../crew/project-crews";
 import type { CrewRun } from "../../crew/rules/crews";
 import { heardIn } from "../../crew/heard-note";
 import { strangerRefusal } from "../../crew/rules/takeover";
-import { waitLoop, type WaitRequest } from "../../crew/wait-loop";
+import { HEARTBEAT, waitLoop, type WaitRequest } from "../../crew/wait-loop";
 import { watchCrew, type CrewWatch } from "../../crew/watch-crew";
 import type { CrewDeps } from "../../crew/deps";
 import { openUpkeep } from "../../sync/keep-current";
@@ -29,6 +29,7 @@ type CrewWaitDeps = CrewDeps & { clock: PollClock };
 export async function waitForCrew(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewWaitDeps): Promise<string> {
   const request = parseWait(args);
   if (!request.ok) return request.reason;
+  if (crews.notMoved) return waitForOldWorkers(crews.notMoved, request.value, deps.clock);
   const by = ownSessionId(deps.env);
   if (!by) return "crew wait: cannot identify the calling overseer";
   const run = crewOf(crews, by, request.value.spec ?? callerContext()?.waitScope?.spec);
@@ -40,6 +41,16 @@ export async function waitForCrew(root: string, args: readonly string[], crews: 
   } catch (error) {
     return "crew wait: " + (error instanceof Error ? error.message : String(error));
   } finally { if (upkeep.ok) upkeep.value.close(); }
+}
+
+// Until they end, the crews of this clone stay in the files of the older version.
+async function waitForOldWorkers({ why, stillWaits }: NonNullable<ProjectCrews["notMoved"]>, { timeoutMs, intervalMs }: WaitRequest, clock: PollClock): Promise<string> {
+  const deadline = clock.now() + timeoutMs;
+  while (await stillWaits()) {
+    if (clock.now() >= deadline) return `${HEARTBEAT} · ${why}`;
+    await clock.sleep(intervalMs);
+  }
+  return "The older workers here have ended. Run crew tick";
 }
 
 function crewOf({ store, commonDir }: ProjectCrews, by: string, spec: string | undefined): Result<CrewRun> {

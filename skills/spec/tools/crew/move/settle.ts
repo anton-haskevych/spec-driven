@@ -1,5 +1,5 @@
 import { describeLiveness, type Liveness } from "../../runtime/liveness";
-import { clashWith, type Closing, type Worker } from "../rules/crews";
+import { clashWith, type Closing, type CrewRun, type Worker } from "../rules/crews";
 import { freeSlots } from "../rules/slots";
 import { ended, withdrawn } from "../rules/worker-life";
 import type { OldWorker } from "./old-crews";
@@ -21,6 +21,16 @@ export function settled(old: readonly OldWorker[], judged: ReadonlyMap<string, J
   const placed = new Map<string, Worker>();
   for (const row of order) placed.set(row.id, inPlace(row, [...others, ...placed.values()], now));
   return rows.map(({ id }) => placed.get(id)!);
+}
+
+// A crew that was left behind would start workers again, so it waits until somebody resumes it.
+export function settledRuns(old: readonly CrewRun[], others: readonly CrewRun[], directed: ReadonlySet<string>, now: number): CrewRun[] {
+  return old.map((run) => {
+    if (run.state === "finished") return run;
+    const isFollowed = others.some(({ state, commonDir, spec }) => state !== "finished" && commonDir === run.commonDir && spec === run.spec);
+    if (isFollowed) return { ...run, state: "finished", finishedAt: now };
+    return directed.has(run.id) ? run : { ...run, state: "paused" };
+  });
 }
 
 const runs = (judged: Judged | undefined) => judged?.liveness.kind === "running";

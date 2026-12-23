@@ -69,7 +69,7 @@ test("the other app takes a paused crew with its running workers, and it stays p
   const codex = { own: { source: LOCAL_CODEX, id: THREAD }, sessions: [], revision: "r" };
   const asCodex = (args: string[]) => withCaller(codex, () => startOrTakeOver(root, args, crews, { ...depsOf("", [OWN]), env: { CODEX_THREAD_ID: THREAD } }, cut));
   expect(await asCodex(["--spec", "tags"])).toContain("It moves when the user asks for it");
-  expect(await asCodex(["--spec", "tags", "--replace", OWN])).toContain("paused. Next: crew resume");
+  expect(await asCodex(["--spec", "tags", "--replace", OWN])).toContain("paused. When the user wants it to go on: crew resume --spec tags");
   expect(runs()).toMatchObject([{ overseer: "codex-" + THREAD, state: "paused" }]);
   expect(crews.store.read().workers).toMatchObject([{ state: "started", run: runs()[0]!.id, slot: 1 }]);
   expect(change("resume")).toContain("another session took this crew over");

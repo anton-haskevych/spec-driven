@@ -5,7 +5,7 @@ import type { CrewDeps } from "../../crew/deps";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
 import type { CrewRun } from "../../crew/rules/crews";
 import { changeRun, onTheBoardsCrew, startCrew } from "../../crew/rules/starting";
-import { handOff, pause, resumeCrew, takeOver } from "../../crew/rules/takeover";
+import { handOff, pause, resumeCrew, resumeStep, takeOver } from "../../crew/rules/takeover";
 import { whoDirects } from "../../crew/who-directs";
 import { SPEC_NAME } from "../../launch/title";
 import type { Liveness } from "../../runtime/liveness";
@@ -76,8 +76,8 @@ function overseerLiveness(recorded: string, sessions: readonly LiveSession[], ow
   return verdict.kind === "other" && verdict.problem ? { kind: "unknown", reason: verdict.problem } : { kind: "running" };
 }
 
-const describe = (what: string, { runner, overseer, workers, babysitters, state }: CrewRun) =>
-  `Crew: ${what} for ${runner} · overseer ${overseer} · ${workers} workers, ${babysitters} babysitters${state === "paused" ? " · paused. Next: crew resume" : ""}`;
+const describe = (what: string, { runner, overseer, workers, babysitters, state, spec }: CrewRun) =>
+  `Crew: ${what} for ${runner} · overseer ${overseer} · ${workers} workers, ${babysitters} babysitters${state === "paused" ? ` · paused. ${resumeStep({ spec })}` : ""}`;
 
 const STEPS = {
   pause: { change: (run: CrewRun) => pause(run), said: "paused. Its workers finish, nothing new starts" },

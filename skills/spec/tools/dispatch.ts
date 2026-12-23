@@ -12,6 +12,7 @@ import { lessonsCommand } from "./commands/lessons";
 import { BOARD_USAGE, boardCommand, systemBoardDeps } from "./commands/board";
 import { CLAIM_USAGE, claimCommand, systemClaimDeps } from "./commands/claim";
 import { CREW_USAGE, crewCommand } from "./commands/crew";
+import { dispatchForSession } from "./commands/crew/arriving-worker";
 import type { CrewsAtHand } from "./commands/crew/open-crews";
 import { FOCUS_USAGE, focusCommand } from "./commands/focus";
 import { LIST_USAGE, listCommand } from "./commands/list";
@@ -93,5 +94,14 @@ export const USAGE = `usage: bun spec.ts ${Object.values(COMMANDS)
 export async function run(argv: readonly string[], projectDir: string, deps: CommandDeps = {}): Promise<string> {
   const [name, ...args] = argv;
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
-  return command ? command.run(projectDir, args, deps) : USAGE;
+  if (!command) return USAGE;
+  return asksHow(args) ? `usage: bun spec.ts ${command.usage}` : command.run(projectDir, args, deps);
+}
+
+const asksHow = (args: readonly string[]) => args.slice(0, 2).includes("--help");
+const printsUsage = ([name, ...args]: readonly string[]) => name === undefined || !Object.hasOwn(COMMANDS, name) || asksHow(args);
+
+// A command as a Claude session types it.
+export function runForSession(argv: readonly string[], projectDir: string, ...how: Parameters<typeof dispatchForSession> extends [unknown, unknown, unknown, ...infer Rest] ? Rest : never): Promise<string> {
+  return printsUsage(argv) ? run(argv, projectDir) : dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, given), ...how);
 }

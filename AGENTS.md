@@ -65,7 +65,7 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 
 A spec's plan is either in files or on the board (*joined*). Code that reads or writes plans must handle both. Reads go through `plan/`.
 
-**Writes are leased.** `runtime/legacy-writer.ts` puts a lease around every changing command and lets reads through. It also stops a command when a newer plugin has used the hub (`olderThanHub` in `hub/open.ts`). A new read-only command must be listed in its `observation` function.
+**Writes are leased.** `runtime/legacy-writer.ts` puts a lease around every changing command and lets reads through. It also stops a command when a newer plugin has used the hub (`olderThanHub` in `hub/open.ts`). A new read-only command must be listed in its `onlyLooks` function.
 
 **Git goes through a runner.** Code receives a `Runner` (`core/run.ts`) instead of starting processes, and tests pass a stub or a fake. The fakes for the record and claims are `tests/fake-record.ts`, `tests/fake-ref.ts` and `tests/fake-remote.ts`. Keep decisions in pure functions like `advanceQueue` in `crew/rules/slot-queue.ts`, so they can be tested without Git.
 

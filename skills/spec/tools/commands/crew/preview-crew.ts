@@ -44,6 +44,7 @@ export async function previewCrew(root: string, spec: string, crews: ProjectCrew
 }
 
 async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: CrewDeps, { board, proposed }: Previewed): Promise<Result<string>> {
+  if (crews.notMoved) return { ok: false, reason: crews.notMoved.why };
   const own = ownSessionId(deps.env);
   const read = board ? { ok: true as const, value: board } : await loadObservedBoardInputs(root, { local: false, ownSessionId: own }, deps, deps.now());
   if (!read.ok) return read;

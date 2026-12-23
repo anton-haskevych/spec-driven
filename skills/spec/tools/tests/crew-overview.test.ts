@@ -65,7 +65,7 @@ test("routine scheduling is told to the overseer of a running crew only, and the
   const crew = (name: string) => crewsCommand(f.root, [name, ...ALPHA], f.crews, async () => "", f.deps);
   busy(OWN);
   await crew("pause");
-  expect(await crew("start")).toEndWith("paused. Next: crew resume");
+  expect(await crew("start")).toEndWith("paused. When the user wants it to go on: crew resume --spec alpha");
   expect(await crew("start")).not.toContain("Routine scheduling");
   expect(await crew("resume")).toMatch(/^Routine scheduling is on.*\nCrew: alpha is running$/);
   busy(OTHER);

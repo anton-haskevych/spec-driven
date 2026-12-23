@@ -88,7 +88,7 @@ test("the run note brings the crew, its questions and what a person decided abou
     { number: 1, spec: "alpha", phase: "4", text: '"Ship it?" · recommend yes', answer: '(anton): "yes"' }, { number: 2, phase: "3", text: '"Which one?"', askedAt: Date.parse("2026-12-22T09:00:00Z") }]);
   expect(workers.map(({ worker }) => worker)).toMatchObject([
     { kind: "babysit", target: "A", state: "ended", launch: { review: "relaunched for review 7 · #12 · alpha A" } }, { target: "4", state: "ended" }, { target: "3", state: "ended", closing: { stoodDown: true } }]);
-  expect(unread).toEqual(["run-broken.md"]);
+  expect(unread).toEqual(["1 line under Questions in run-alpha.md", "run-broken.md"]);
 });
 
 test("a row nobody can read is named and stops no other", () => {

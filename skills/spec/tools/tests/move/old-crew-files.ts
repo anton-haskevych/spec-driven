@@ -43,11 +43,11 @@ export function pickupFile({ repository, run, generation, launchKey, source, tar
   return "briefs/pickup-" + digest([repository, run, generation, launchKey, source, target, cwd, checkout?.branch, checkout?.head, (checkout as { progress?: string } | undefined)?.progress]) + kind;
 }
 
-export interface Note { spec: string; overseer: string; state?: string; more?: string[]; launched?: string[]; questions?: string[]; stoodDown?: string[]; log?: string[]; rest?: string }
+export interface Note { spec: string; overseer: string; state?: string; more?: string[]; launched?: string[]; questions?: string[]; stoodDown?: string[]; log?: string[]; startsByItself?: boolean; rest?: string }
 
-export const runNote = ({ spec, overseer, state = "running", more = [], launched = [], questions = [], stoodDown = [], log = [], rest = "" }: Note) => [
+export const runNote = ({ spec, overseer, state = "running", more = [], launched = [], questions = [], stoodDown = [], log = [], startsByItself = true, rest = "" }: Note) => [
   "---", `spec: ${spec}`, `overseer: ${overseer}`, "runner: anton", "started: 2026-12-22T22:51:25-08:00", `state: ${state}`, "workers: 3", "babysitters: 2", "cli: 2.1.357", ...more, "---", "",
-  "## Launched", ...launched, "", "## Questions", ...questions, "", "## Stood down", ...stoodDown, "", "## Log", ...log, "", rest].join("\n");
+  "## Launched", ...launched, "", "## Questions", ...questions, "", "## Stood down", ...stoodDown, "", "## Log", ...log, "", ...startsByItself ? ["## Delegated successor", '{"version":2,"stage":"routine"}', ""] : [], rest].join("\n");
 
 export const oldFiles = (commonDir: string, workers: readonly unknown[], files: Record<string, string>, at: number): OldFiles => ({
   project: "crm", commonDir, at,

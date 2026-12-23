@@ -49,13 +49,13 @@ export function crewsInFiles({ files, project, commonDir, claudeHome, at }: OldF
   const reservations = uniqueById(reserved.rows.map(inItsCrew)).filter(({ id }) => !history.some((row) => row.id === id));
   const crews = notes.flatMap(({ note }) => note ? [note] : []);
   const launched = crews.flatMap(({ launched }) => launched).filter((row) => ![...reservations, ...history].some((other) => sameLaunch(row, other)));
-  const workers = [...history, ...reservations, ...launched].sort((a, b) => a.madeAt - b.madeAt);
+  const workers = [...history, ...reservations, ...uniqueById(launched)].sort((a, b) => a.madeAt - b.madeAt);
   const from = (worker: Worker): OldWorker["from"] => history.includes(worker) ? "history" : reservations.includes(worker) ? "reservation" : "run note";
   return {
     runs: crews.map(({ run }) => ({ ...run, ...(claudeHome !== undefined && { home: claudeHome }) })),
-    workers: [...workers.map((worker) => ({ worker: startedIn(claudeHome, worker), from: from(worker) })), ...crews.flatMap((crew) => decided(crew, workers, at)).map((worker) => ({ worker, from: "history" as const }))],
+    workers: [...workers.map((worker) => ({ worker: startedIn(claudeHome, worker), from: from(worker) })), ...uniqueById(crews.flatMap((crew) => decided(crew, workers, at))).map((worker) => ({ worker, from: "history" as const }))],
     questions: crews.flatMap(({ run, questions }) => questions.map((question) => ({ run: run.id, ...question }))),
-    unread: [...notes.flatMap(({ name, note }) => note ? [] : [name]), ...closed.flatMap(({ name, row }) => row ? [] : [name]), ...reserved.unread],
+    unread: [...notes.flatMap(({ name, note }) => note ? note.unread : [name]), ...closed.flatMap(({ name, row }) => row ? [] : [name]), ...reserved.unread],
   };
 }
 

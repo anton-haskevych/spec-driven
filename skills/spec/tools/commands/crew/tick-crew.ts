@@ -9,7 +9,7 @@ import { lookIn, lookOf, lookText, type LastLook } from "../../crew/last-look";
 import { heardIn } from "../../crew/heard-note";
 import { hear, leftMark, type Heard } from "../../crew/rules/heard";
 import { freeSlots } from "../../crew/rules/slots";
-import { strangerRefusal } from "../../crew/rules/takeover";
+import { resumeStep, strangerRefusal } from "../../crew/rules/takeover";
 import { needOf } from "../../crew/rules/worker-need";
 import { remember } from "../../crew/run-notes";
 import { releaseEndedClaims, removeEndedSessions } from "../../crew/settle-ended";
@@ -96,6 +96,7 @@ async function passOver(pass: CrewPass): Promise<SchedulingResult> {
   const starts = startReport(tried, own, decided.calledOff);
   report.done.push(...starts.done);
   report.forYou.push(...starts.forYou, ...decided.waits());
+  if (run.state === "paused") report.done.push(`This crew is paused, so nothing new starts. ${resumeStep(run)}`);
   if (noLaunch && run.state === "running") report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
   if (decided.edits.size) report.done.push("Waiting for a board edit · crew wait");
   const { capacity, uncertain, started } = starts;
@@ -128,7 +129,7 @@ function remembered({ crews, by, background, run }: CrewPass, { before, decided,
   const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, commonDir: crews.commonDir, workers: seen, world, scope, edits: new Map(edits), at, before: lookIn(facts.notes.seen) }),
     ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }) };
   const reviews = [...look.reviews].sort();
-  const retry = capacity || unanswered;
+  const retry = capacity || unanswered || crews.heldUp !== undefined;
   const { heard, fresh, reviewsChanged } = hear(before, { by, background, retry, left: left.map(leftMark), open: [...questions.map(questionKey), ...open.map(digest)], ...(reviews.length && { reviews: digest(reviews) }) });
   // A finished crew hears nothing more.
   const saved = finished ? undefined : remember(crews.hub, by, run, { told: JSON.stringify(heard), seen: lookText(look) });

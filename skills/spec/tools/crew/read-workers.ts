@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import type { Result } from "../core/result";
 import { openHub, read } from "../hub/open";
 import { readCrews } from "./crew-store";
-import { oldCrewFiles } from "./move/old-folder";
+import { oldCrewFiles, STILL_IN_FILES } from "./move/old-folder";
 import type { Crews, Worker } from "./rules/crews";
 
 // The crews and workers of one project with their history, in the order they were made. For whoever only looks, and has no
@@ -22,7 +22,7 @@ export function crewsOf(commonDir: string, folder?: string): Result<Pick<Crews, 
     const { isMoved, runs, workers } = found.value;
     // Reading moves nothing. The next command that changes something does.
     return isMoved || !oldCrewFiles(commonDir).size ? { ok: true, value: { runs, workers } }
-      : { ok: false, reason: "the crews of this repository are still in the files of an older version. The next command that changes something moves them" };
+      : { ok: false, reason: STILL_IN_FILES };
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.message : String(error) };
   } finally {
