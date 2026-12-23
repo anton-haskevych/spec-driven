@@ -10,6 +10,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-verify-tests-almost-nothing-for-a-deletion.md` — [general] — run affected unit tests by name, no real Git sweep
 - `gotcha-an-unused-export-can-carry-a-live-test.md` — [general] — read the dropped cases, re-point live rules
 - `gotcha-dead-parameters-hide-behind-live-functions.md` — [general] — Knip misses unused parameters and branches, read the callers
+- `docs/specs/_ledger/gotcha-changed-codex-hooks-stop-the-codex-install.md` — [general] — raise a Codex hook change with Anton before merging
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone

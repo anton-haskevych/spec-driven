@@ -2,7 +2,7 @@
 
 **Goal:** Production code that nothing runs is gone, and `verify` fails when some appears.
 
-**Outcome:** nothing you'd notice, but about a quarter of the plugin's code disappears and every later step gets smaller. Low risk: 45 days of sessions show nobody runs it.
+**Outcome:** nothing you'd notice, but nearly half of the plugin's production code is gone (97,600 to 54,700 lines) and every later step gets smaller. Low risk: 45 days of sessions show nobody runs it.
 
 **Files to touch** (under `skills/spec/tools/` unless noted):
 - `runtime/codex/`, `runtime/claude/`, `launch/`, `commands/managed-*`, `publish/managed-lane*`, `hooks/managed-feedback*`
