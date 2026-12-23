@@ -5,7 +5,7 @@
 **Outcome:** your main folder stays current by itself, and Taras's changes show up within seconds while anyone works. Low to medium risk: it never touches a branch someone works on.
 
 **Files to touch** (under `skills/spec/tools/` unless noted):
-- `sync/round.ts`, `sync/fetch.ts`, `sync/send.ts`, `sync/rules.ts` (new)
+- `sync/keep-current.ts`, `sync/round.ts`, `sync/fetch.ts`, `sync/tips.ts`, `sync/main-folder.ts`, `sync/rules.ts` (new, `send.ts` comes in phase 8)
 - `core/land-on-ref.ts`, `record/ref.ts`, `claims/origin-claims.ts`, `publish/sync-main.ts`
 - `page/refresh.ts`, `crew/wait-board.ts`, `commands/crew/monitor-batch.ts`
 
@@ -31,3 +31,4 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 - After a timed-out fetch, don't start a second network call in the same round.
 - `publish-docs` pushes have no time limit today. Give every network call one.
 - A person's changes carry their name into the event, so the text can say who.
+- As built: the page's 60 s board load is the shared board load and keeps its own reads until phase 7. `pr wait` keeps its CI read, because no round asks about CI.
