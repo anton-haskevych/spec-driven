@@ -8,8 +8,8 @@ import type { AsyncRunner, Runner } from "../core/run";
 import { bookkeeping, change } from "../hub/change";
 import { read, type Hub } from "../hub/open";
 import { syncMain, type InTheWay, type MainSync } from "../publish/sync-main";
-import { withWorkspaceLease } from "../workspaces/coordination";
 import { loadWorkspaces, type Workspace } from "../workspaces/list";
+import { takeMainFolder } from "../workspaces/main-folder-turn";
 import { mainFolderText } from "./rules";
 
 export interface Clone {
@@ -30,12 +30,15 @@ export async function followMain(hub: Hub, project: string, clone: Clone, main: 
     return;
   }
   if (held?.judged === judgedFor(folder, main.tip) && stillInTheWay(git, folder, held)) return;
-  // Commands that change this clone hold a lease of their own, and some expect the folder where they left it. Then the
-  // next round does it.
-  const moved = await withWorkspaceLease(folder.path, clone.runner, async () => ({
-    ok: true as const, value: syncMain(gitAt(folder.path, clone.runner), main.name, { tip: { ok: true, value: main.tip }, source: folder.head }),
-  }));
-  if (moved.ok) remember(hub, project, clone.commonDir, moved.value, judgedFor(folder, main.tip), held);
+  // Somebody publishes from it. Then the next round does it.
+  const turn = takeMainFolder(hub, clone.commonDir);
+  if (!turn) return;
+  try {
+    const moved = syncMain(gitAt(folder.path, clone.runner), main.name, { tip: { ok: true, value: main.tip }, source: folder.head });
+    remember(hub, project, clone.commonDir, moved, judgedFor(folder, main.tip), held);
+  } finally {
+    bookkeeping.giveBackLease(hub, turn);
+  }
 }
 
 // Why the main folder of a clone stayed behind, and by how much, when somebody last tried to move it.

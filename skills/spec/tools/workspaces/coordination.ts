@@ -1,23 +1,16 @@
 import { EXCLUSIVE, forgetOwner, leaseState, LEGACY, recordOwner } from "./abandoned-lock";
 import { acquire, admit, changed, held, ordinaryMarker, type LeaseMode as Mode, type LeaseOverlap } from "./lease-admission";
-import { publicationToken } from "./publication-token";
 import { EditInProgress } from "./edit-marker";
 import { awaitAdmission, contended, enclosingWriter, entered } from "./admission";
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
-import { fullCommit } from "../core/commit";
+import { createExclusive, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { gitAt, stateDir, stateDirIn } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 
 export type { LeaseOverlap };
 export type VerifyLease = () => Result<true>;
-
-export function activeLegacyFile() {
-  const owner = enclosingWriter.getStore();
-  return owner?.verify().ok && (!owner.overlap || owner.overlap.scope.startsWith("prepare:")) ? owner.file : undefined;
-}
 
 export function scopedLegacyWriter() {
   return enclosingWriter.getStore()?.overlap?.scope;
@@ -53,8 +46,6 @@ export function withWorkspaceLease<T>(
   return withLease(projectDir, runner, "exclusive", action);
 }
 
-export type SealPublication = (publish: string, evidence: string) => boolean;
-
 // Claude commands can overlap, including a nested write that outlives its dispatcher.
 export function withLegacyLease<T>(
   projectDir: string, runner: Runner, action: (dir: string) => Promise<Result<T>>, overlap?: LeaseOverlap, recheck?: () => void,
@@ -64,10 +55,10 @@ export function withLegacyLease<T>(
 
 async function withLease<T>(
   projectDir: string, runner: Runner, mode: Mode,
-  action: (verifyLease: VerifyLease, dir: string, seal: SealPublication) => Promise<Result<T>>, overlap?: LeaseOverlap, recheck?: () => void,
+  action: (verifyLease: VerifyLease, dir: string) => Promise<Result<T>>, overlap?: LeaseOverlap, recheck?: () => void,
 ): Promise<Result<T>> {
   const nonce = crypto.randomUUID();
-  let token: string = overlap ? nonce + "|" + overlap.scope : nonce;
+  const token = overlap ? nonce + "|" + overlap.scope : nonce;
   const dir = leaseDirectory(projectDir, runner, true);
   if (!dir.ok) return dir;
   const file = join(dir.value, mode !== "legacy" ? EXCLUSIVE : LEGACY + process.pid + "-" + nonce);
@@ -94,13 +85,6 @@ async function withLease<T>(
     return active ? { ok: true, value: true } : changed;
   };
 
-  const seal: SealPublication = (publish, evidence) => {
-    if (mode !== "exclusive" || !evidence || !fullCommit(publish) || token !== nonce || !verifyLease().ok) return false;
-    const next = publicationToken("publish-" + process.pid + "-" + nonce, publish, evidence);
-    if (!changeIfUnchanged(file, token, next)) return false;
-    token = next;
-    return verifyLease().ok;
-  };
   async function suspend<R>(observe: () => Promise<R>) {
     if (!verifyLease().ok || !removeIfUnchanged(file, token)) throw Error(changed.reason);
     active = false;
@@ -122,7 +106,7 @@ async function withLease<T>(
   let released: boolean;
   try {
     const admitted = verifyLease().ok ? admit(dir.value, mode, overlap) : changed;
-    const execute = async () => entered(await action(verifyLease, dir.value, seal));
+    const execute = async () => entered(await action(verifyLease, dir.value));
     result = !admitted.ok ? admitted : mode === "legacy"
       ? await enclosingWriter.run({ file, verify: verifyLease, overlap, suspend }, execute) : await execute();
   } finally {

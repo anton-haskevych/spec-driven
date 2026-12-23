@@ -14,9 +14,9 @@ See `SKILL.md` for layout rules and the extraction-step discipline.
 
 For ordinary plan review, include the readiness line from `plan show <name>` in the panel’s context. Check a reported overlap against the actual edits and a release wait against the group that must ship first. Use the revised prediction when applying a checked correction. Preserve ownership and approvals.
 
-**Sync first:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts sync-main` brings the default branch, when this checkout has it, up to origin's (a fast-forward, or a merge over spec-doc commits of its own), so you read today's spec, not one left behind on an old main; in a worktree it does nothing. Report its line. A `sync-main:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `sync-main:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. Without Bun, skip it.
+**Register the session** once you know which spec it is (§1), and before you read it, so the sessions executing it hear that a review is about to change its plan: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `main folder:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
 
-In ordinary Codex review, after sync use the bound `context review <spec>` command to refresh the review material and project overrides. Check `claim list` for competing ownership before proceeding. Use the resulting board tasks with their IDs and evidence in the council and specialist briefs. Refresh them after council corrections. If the current plan cannot be verified, preserve the work and report the gap before editing.
+In ordinary Codex review, after registering use the bound `context review <spec>` command to refresh the review material and project overrides. Check `claim list` for competing ownership before proceeding. Use the resulting board tasks with their IDs and evidence in the council and specialist briefs. Refresh them after council corrections. If the current plan cannot be verified, preserve the work and report the gap before editing.
 
 Then run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `legacy-layout.md` → `create`, `prep`, `review`, `handoff` (offer to create the ledger before writing entries).
 
@@ -24,7 +24,7 @@ Then run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `
 
 For several authorized corrections to the same plan, follow [the revision flow](SKILL.md#revise-existing-work-together) after synthesis. Preserve the exact original task wording in `ifText`. A new preview cannot authorize overwriting a concurrent correction. Leave cross-spec transfers to the explicitly scoped update.
 
-Determine which spec to review from conversation context. If ambiguous, ask the user to confirm. Then **register the session**, so the sessions executing the spec hear a review is about to change its plan (S192: "Did the phases 1 2 and others that already were doing the work knew that you had a review"): `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. Report its line; `The board is off here` or an unreachable origin means nothing to do. The other sessions' packs list this one as `Session: review by …`. Read in parallel:
+Determine which spec to review from conversation context. If ambiguous, ask the user to confirm. Register it (§0). The other sessions' packs list this one as `Session: review by …`. Read in parallel:
 
 - `design.md` — problem, decisions, UX flows
 - `technical.md` — API contracts, data models, architecture
@@ -368,7 +368,7 @@ Follow SKILL.md → *Send to origin*, including its retry for a refusal that nam
 
 ## 8. Report and stop
 
-A refusal from §7 or §0's sync comes first, alone on its line: `⚠ Not on origin: <the refusal line as printed>`; when there are two, the `sync-main:` line, which holds the cause. Then open with SKILL.md → *Reports* (Impact: what the applied findings change in the plan, in plain words), then print a compact summary — this replaces every interactive step:
+A refusal from §7 or §0's registration comes first, alone on its line: `⚠ Not on origin: <the refusal line as printed>`; when there are two, the `main folder:` line, which holds the cause. Then open with SKILL.md → *Reports* (Impact: what the applied findings change in the plan, in plain words), then print a compact summary — this replaces every interactive step:
 
 ```
 Review: reviews/YYYY-MM-DD-<slug>.md (immutable)

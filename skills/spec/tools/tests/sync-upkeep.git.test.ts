@@ -6,7 +6,8 @@ import { releaseClaim } from "../claims/release";
 import { takeOnRemote } from "../claims/take-claim";
 import { gitRemotePort } from "../claims/remote";
 import { pushClaim } from "./claims-in-hub";
-import { gitAt } from "../core/git";
+import { gitAt, gitCommonDir } from "../core/git";
+import { waitForMainFolder } from "../workspaces/main-folder-turn";
 import type { AsyncRunner } from "../core/run";
 import { eventsAfter } from "../hub/events";
 import { confirmedRecord } from "../record/confirmed";
@@ -133,20 +134,19 @@ test("an edit in the way is named once, and the folder follows when it is gone",
   expect(repo.git("show", "HEAD:src/app.ts")).toBe("four");
 });
 
-test("the folder waits while a command works in this clone, and a second clone moves only its own", async () => {
+test("the folder waits while somebody publishes from it, and a second clone moves only its own", async () => {
   await upkeep.current(NOW);
   const second = open(other);
   taras.write("src/new.ts", "new\n");
   taras.commitAll("new file");
   taras.git("push", "-q", "origin", "main");
-  const lease = `.git/spec-board/workspace.legacy-${process.pid}-${crypto.randomUUID()}`;
-  repo.write(lease, lease.slice(-36));
+  const giveBack = valueOf(waitForMainFolder(valueOf(gitCommonDir(gitAt(repo.dir, isolatedRunner)))));
   await upkeep.current(NOW);
   expect(existsSync(join(repo.dir, "src/new.ts"))).toBeFalse();
   await second.current({ every: 60_000 });
   second.close();
   expect(existsSync(join(shared.root, "other/src/new.ts"))).toBeTrue();
-  await Bun.file(join(repo.dir, lease)).delete();
+  giveBack();
   await upkeep.current(NOW);
   expect(existsSync(join(repo.dir, "src/new.ts"))).toBeTrue();
 });

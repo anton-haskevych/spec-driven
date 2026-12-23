@@ -1,7 +1,6 @@
 import { fastForward } from "../core/fast-forward";
 import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
-import type { Runner } from "../core/run";
 import { codeOnDefaultBranch, countCommits, type PushGate } from "./push";
 import { preparePublication } from "./publish";
 import type { PushWatch } from "./push-watch";
@@ -20,7 +19,7 @@ function initial(save: Save, lines: string[]) {
   if (branch === main) {
     const sync = syncMain(git, main, { tip, source: state.source });
     if (sync.kind === "updated" || sync.kind === "refused") lines.push(syncLine(sync)!);
-    if (sync.kind === "refused") throw Error("nothing pushed — sync-main refused (above)");
+    if (sync.kind === "refused") throw Error("nothing pushed, because main could not be brought up to date (above)");
     if (sync.kind === "not-default") throw Error("checkout changed");
     if (sync.kind === "updated" && sync.target) state.source = sync.target;
   }
@@ -40,11 +39,11 @@ function initial(save: Save, lines: string[]) {
   return base;
 }
 
-export function authorSave(git: Git, runner: Runner, main: string, command: string, gate: PushGate, spec?: string, watch?: PushWatch) {
+export function authorSave(git: Git, main: string, command: string, gate: PushGate, spec?: string, watch?: PushWatch) {
   let save: Save | undefined;
   const lines: string[] = [];
   try {
-    save = openSave(git, runner, main, command, gate, spec);
+    save = openSave(git, main, command, gate, spec);
     save.watch = watch;
     reconcile(save);
     const base = save.state.accepted ? undefined : initial(save, lines);
@@ -61,6 +60,8 @@ export function authorSave(git: Git, runner: Runner, main: string, command: stri
       try { save.finish(); } catch { lines.push("Publication evidence changed. Preserve the original save."); }
     }
     lines.push(command + ": " + (error instanceof Error ? error.message : "publication unavailable"));
+  } finally {
+    save?.close();
   }
   return [...lines, ...save?.state.warnings ?? []].join("\n");
 }

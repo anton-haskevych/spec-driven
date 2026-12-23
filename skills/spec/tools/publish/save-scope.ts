@@ -5,7 +5,6 @@ import type { Result } from "../core/result";
 import { isSpecDocPath } from "../core/spec-folders";
 import { callerContext } from "../runtime/caller-context";
 import { ownSessionId } from "../sessions/own";
-import { enclosingWriter } from "../workspaces/admission";
 
 export function requireValue<T>(result: Result<T>): T {
   if (!result.ok) throw Error(result.reason);
@@ -39,8 +38,6 @@ export function publicationScope(git: Git, main: string, command: string, spec?:
 export type SaveScope = ReturnType<typeof publicationScope>;
 
 export function checkScope(git: Git, scope: SaveScope, head?: string) {
-  const writer = enclosingWriter.getStore();
-  if (writer && !writer.verify().ok) throw Error("publication writer changed");
   const current = publicationScope(git, scope.main, scope.command, scope.spec);
   if (current.key !== scope.key || (head && commitAt(git) !== head))
     throw Error("publication owner, destination or checkout changed. Preserve the original save.");

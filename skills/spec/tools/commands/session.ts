@@ -3,6 +3,7 @@ import { recordPortsOf } from "../core/git-seams";
 import { NO_DEFAULT_BRANCH, defaultBranch } from "../core/run";
 import { boardBase } from "../plan/board-base";
 import { validateRecordDoc } from "../plan/kinds";
+import { bringMainFolder } from "../publish/bring-main-folder";
 import type { PhaseDeps } from "../plan/phase-writer";
 import { writeRecord, type RecordPlan } from "../record/write";
 import { sessionFactsOf, treeFolder } from "../sessions/facts";
@@ -28,7 +29,10 @@ export async function sessionCommand(projectDir: string, args: readonly string[]
   const [mode, spec] = parsed?.positionals ?? [];
   if (action !== "register" || !parsed || parsed.positionals.length !== 2 || !isMode(mode) || !spec || !SPEC_NAME.test(spec)) return `usage: ${SESSION_USAGE}`;
   const title = parsed.values.title?.trim();
-  return register(projectDir, deps, { mode, spec, ...(title ? { title } : {}) });
+  // First, because whoever registers reads the specs next.
+  const main = bringMainFolder(projectDir, deps.runner);
+  const registered = await register(projectDir, deps, { mode, spec, ...(title ? { title } : {}) });
+  return main === undefined ? registered : `${main}\n${registered}`;
 }
 
 function isMode(value: string | undefined): value is SessionMode {

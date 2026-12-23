@@ -122,7 +122,7 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
   const spec = base?.spec ?? checkout;
   if (!existsSync(join(root, "skills/spec", mode + ".md"))) throw Error("Missing " + mode + " instructions");
   const beforeSync = mode === "review" && !input.positionals.length;
-  const syncFirst = { ok: true as const, value: `Workflow: review · follow review.md\nRun sync-main, then context review ${request.name} before reviewing any files.` };
+  const syncFirst = { ok: true as const, value: `Workflow: review · follow review.md\nRun session register review ${request.name}, then context review ${request.name} before reviewing any files.` };
   if (!spec) {
     if (beforeSync) return syncFirst;
     throw Error("no spec named " + request.name);
@@ -152,7 +152,7 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
     "Workflow: " + mode + " · follow " + mode + ".md",
     base?.note, base && mode === "execute" ? "Orientation only. Load the requested execute context in the up-to-date worktree before claiming or editing." : "",
     ...(mode === "review" && beforeSync ? ["Authors: use the bound launch review " + spec.name +
-      " command in native-entry.md. Reviewers: sync-main, then context review " + spec.name + "."] : []),
+      " command in native-entry.md. Reviewers: session register review " + spec.name + ", then context review " + spec.name + "."] : []),
     mode === "review" && !beforeSync ? "Live caller verified. Check claim list separately. No work reserved."
       : "Local context. Live and remote ownership not checked. No work reserved.",
     ...(mode === "resume" || mode === "execute" ? pendingWork(cwd, spec.name, claims.ok ? claims.value : [], !!base, runner) : []),

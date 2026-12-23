@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
-import { acquireClaimLock, changeIfUnchanged } from "../claims/atomic-file";
+import { changeIfUnchanged } from "../claims/atomic-file";
+import { crewLock } from "../claims/crew-lock";
 import { createTree } from "./tree";
 
 test("a crashed crew writer releases only its own acquisition, never a replacement or a resume charge", () => {
@@ -10,13 +11,13 @@ test("a crashed crew writer releases only its own acquisition, never a replaceme
     const capacity = join(tree.root, "crew-capacity");
     const file = tree.write("crew/run-alpha.md", "before");
     const lock = capacity + ".lock";
-    const acquire = () => acquireClaimLock(capacity);
+    const acquire = () => crewLock(lock);
     const crash = () => {
-      const path = join(import.meta.dir, "../claims/atomic-file.ts");
+      const path = join(import.meta.dir, "../claims/crew-lock.ts");
       const child = Bun.spawnSync([process.execPath, "-e", `
-        import { acquireClaimLock } from ${JSON.stringify(path)};
-        if (!acquireClaimLock(${JSON.stringify(capacity)})) process.exit(1);
-        if (!acquireClaimLock(${JSON.stringify(file)})) process.exit(2);
+        import { crewLock } from ${JSON.stringify(path)};
+        if (!crewLock(${JSON.stringify(lock)})) process.exit(1);
+        if (!crewLock(${JSON.stringify(file + ".lock")})) process.exit(2);
         process.exit(42);
       `]);
       expect(child.exitCode).toBe(42);

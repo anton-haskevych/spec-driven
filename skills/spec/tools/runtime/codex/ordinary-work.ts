@@ -79,9 +79,9 @@ function scoped(input: OrdinaryRequest, spec: string) {
       && (mode === "execute" || mode === "handoff")) || action === "place" && mode === "execute" && name === spec && !!phase &&
       (!target || target === "next" || phase === target);
     case "session": return (action === "end" && args.length === 2) || (action === "register" && name === mode && phase === spec);
-    case "record": return action === "status" || action === "sync";
+    case "record": return action === "status";
     case "question": return action === "list" || name === spec;
-    case "sync-main": case "push": return args.length === 1;
+    case "push": return args.length === 1;
     case "publish-docs": case "resolve-docs": case "close-check": case "merge-back": return action === spec;
     case "join": return action === spec && (args.length === 2 || (name === "--tidy" && args.length === 3));
     case "spec-status": return action === spec;
@@ -121,7 +121,7 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   if (!main) throw Error("Cannot verify the original checkout");
   const observed = await commandSessions(args, cwd, own, deps, main.path);
   if (!observed.ok) {
-    if (mode === "review" && args[0] === "sync-main" && observed.reason === missingCaller) throw Error(observed.reason +
+    if (mode === "review" && args[0] === "session" && observed.reason === missingCaller) throw Error(observed.reason +
       ". Review blocked. Standalone codex exec cannot verify a live caller. Return to the author for the native launch review " + spec + " command.");
     return observed;
   }

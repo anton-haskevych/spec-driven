@@ -3,8 +3,8 @@ import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../
 import { pushBranch, pushResult } from "../publish/push";
 import { remoteLine } from "../publish/render";
 import { laneRefusal } from "../pr/load-layout";
+import { syncBeforePush } from "../publish/bring-main-folder";
 import { authorSave } from "../publish/save";
-import { syncBeforePush } from "./sync-main";
 import { sharedBranchSpec } from "../trees/naming";
 import { pushGate, sitsOn } from "../plan/push-gate";
 import type { PhaseDeps } from "../plan/phase-writer";
@@ -19,7 +19,7 @@ export const PUSH_USAGE = "push";
 export function pushReport(projectDir: string, _args: readonly string[], runner: Runner = systemRunner, watch?: PushWatch): string {
   const branch = defaultBranch(projectDir, runner);
   if (!branch) return "push: " + NO_DEFAULT_BRANCH;
-  return laneRefusal(projectDir, runner, "push") ?? authorSave(gitAt(projectDir, runner), runner, branch, "push", pushGate(projectDir, { runner }, { fix: true }), undefined, watch);
+  return laneRefusal(projectDir, runner, "push") ?? authorSave(gitAt(projectDir, runner), branch, "push", pushGate(projectDir, { runner }, { fix: true }), undefined, watch);
 }
 
 export async function pushCommand(projectDir: string, args: readonly string[], deps: PhaseDeps = systemPhaseDeps()): Promise<string> {
@@ -49,7 +49,7 @@ export function standardPush(projectDir: string, runner: Runner, beforePush?: ()
   const git = gitAt(projectDir, runner);
   const changed = beforePush?.();
   if (changed) return stopped("push: " + changed);
-  const synced = syncBeforePush(git, branch, "push");
+  const synced = syncBeforePush(git, branch);
   if (synced.stop) return stopped(synced.lines.join("\n"));
   const pushed = pushResult(pushBranch(git, { defaultBranch: branch }, { gate: pushGate(projectDir, { runner }), beforePush }));
   const report = [...synced.lines, pushed.ok ? remoteLine(pushed.value, branch) : `push: ${pushed.reason}`].join("\n");

@@ -45,7 +45,7 @@ export function stage(git: Git, base: Publication, files: FileChange[], key: str
   if (!paths.length || paths.some(path => !/^(?:[^/]+\/)?docs\/specs\/[\w.-]+\//.test(path))) throw Error("Unsafe revision scope");
   clean(git, paths);
   const ref = "refs/heads/" + branch;
-  if (remote && tipOf(git, ref) !== head) throw Error("Published branch changed, nothing written. Bring this checkout up to origin (sync-main on the default branch), then preview again");
+  if (remote && tipOf(git, ref) !== head) throw Error("Published branch changed, nothing written. Bring this checkout up to origin (session register does it on the default branch), then preview again");
   const commit = commitChanges(git, { kind: "at", sha: head }, files, "plan revision " + key);
   if (!commit.ok) throw Error(commit.reason);
   return { ref, commit: commit.value, paths, ...base };

@@ -26,8 +26,7 @@ import { personaBindings } from "./personas";
 function allows(mode: PlanningMode, spec: string | undefined, args: string[], words: string[]) {
   const [command, action, target, name] = args;
   switch (command) {
-    case "settings": case "graph": case "gates": case "doctor": case "playbooks": case "ready":
-    case "sync-main": return true;
+    case "settings": case "graph": case "gates": case "doctor": case "playbooks": case "ready": return true;
     case "push": return args.length === 1;
     case "list": return !!action && !action.startsWith("--");
     case "lessons": return ["candidates", "recall", "similar"].includes(action ?? "");

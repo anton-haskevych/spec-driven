@@ -169,7 +169,7 @@ function branchChecks(get: () => TestRepo, isolatedRunner: Runner) {
       }
       return isolatedRunner.run(argv, opts);
     } };
-    expect(pushReport(repo.dir, [], runner)).toContain("sync-main refused");
+    expect(pushReport(repo.dir, [], runner)).toContain("main could not be brought up to date");
     fail = false;
     expect(pushReport(repo.dir, [], runner)).toContain("checkout changed");
     expect(sends).toBe(0);

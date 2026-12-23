@@ -219,7 +219,7 @@ describe("syncMain (real git)", () => {
     const before = head();
 
     expect(pushReport(repo.dir, [], isolatedRunner)).toBe(
-      "sync-main: local edits are in the way (src/app.ts); commit or stash them, then run sync-main — main left as it was, 1 commit behind origin; spec files here may be stale\npush: nothing pushed — sync-main refused (above)",
+      "main folder: local edits are in the way (src/app.ts); commit them, then run this again — main left as it was, 1 commit behind origin; spec files here may be stale\npush: nothing pushed, because main could not be brought up to date (above)",
     );
     expect(head()).toBe(before);
     expect(repo.git("status", "--porcelain")).toBe("M src/app.ts");

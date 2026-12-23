@@ -1,7 +1,7 @@
 import { hostname } from "node:os";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
-import { openHub } from "../hub/open";
+import { inHub } from "../hub/open";
 import type { ClaudeSource } from "../runtime/sessions";
 import { sameHost } from "../sessions/session-doc";
 import { cloneHere } from "../workspaces/clone-hub";
@@ -15,14 +15,7 @@ import type { RemoteClaimDocument, RemoteLegacySource } from "./remote-documents
 
 export function knownClaims(git: Git): Result<ClaimRow[]> {
   const here = cloneHere(git);
-  if (!here.ok) return here;
-  const hub = openHub();
-  if (!hub.ok) return hub;
-  try {
-    return claimsOf(hub.value, here.value.project);
-  } finally {
-    hub.value.close();
-  }
+  return here.ok ? inHub((hub) => claimsOf(hub, here.value.project)) : here;
 }
 
 export const isHere = ({ machine }: Pick<ClaimRow, "machine">, host = hostname()): boolean => sameHost(machine, host);

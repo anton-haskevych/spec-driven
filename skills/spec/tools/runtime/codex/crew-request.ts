@@ -6,9 +6,8 @@ import { SPEC_NAME } from "../../launch/title";
 export const invalid = "Crew command does not match the selected skill and assignment";
 const common = new Set(["doctor", "lessons", "graph", "gates", "settings", "playbooks", "ready", "context",
   "board", "list", "claim", "phase", "question", "session", "record", "pr", "close-check", "spec-status"]);
-// The plan files an overseer corrects are committed on its own checkout, which crew start leaves behind origin.
-const overseer = new Set(["crew", "ship", "sync-main"]);
-const worker = new Set(["join", "trees", "push", "merge-back", "publish-docs", "sync-main", "resolve-docs"]);
+const overseer = new Set(["crew", "ship"]);
+const worker = new Set(["join", "trees", "push", "merge-back", "publish-docs", "resolve-docs"]);
 
 export function crewRequest({ alias, mode, words, revision, positionals }: OrdinaryRequest) {
   if (alias && alias !== "oversee-crew") throw Error(invalid);
@@ -42,7 +41,7 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
     if (action === "release" && args.length === 3) args.push(key);
     else if (phase !== key) throw Error(invalid);
   }
-  if (command === "record" && action !== "status" && action !== "sync" && !(controller && action === "drop")) throw Error(invalid);
+  if (command === "record" && action !== "status") throw Error(invalid);
   if (command === "question" && action !== "list" && (!controller || (spec && name !== spec))) throw Error(invalid);
   if (command === "phase" && !controller && !["tick", "note", "park", "unpark"].includes(action ?? "")) throw Error(invalid);
   if (command === "phase" && spec && (name !== spec || (!controller && phase !== target))) throw Error(invalid);

@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { pendingSave } from "../publish/save-attempt";
+import { isUnfinished } from "../publish/publications";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
@@ -43,7 +43,7 @@ export function closeCheckReport(projectDir: string, args: readonly string[], ru
   if ("code" in scope) return report(request, { kind: "blocked", blocker: scope });
   const common = gitCommonDir(git);
   try {
-    if (common.ok && pendingSave(common.value, scope.branch))
+    if (common.ok && isUnfinished({ commonDir: common.value, branch: scope.branch }))
       return report(request, { kind: "blocked", blocker: { code: "unpushed", thing: "publication incomplete",
         next: "reconcile the original save before closing" } });
   } catch {

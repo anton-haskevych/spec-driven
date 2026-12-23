@@ -1,5 +1,5 @@
 import { crewLock, crewLockPath } from "./crew-lock";
-import { linkSync, lstatSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { writeAtomically } from "../core/session-state";
 
@@ -50,29 +50,6 @@ function applyChange(file: string, judgedText?: string, replacement?: string): b
   if (replacement === undefined) rmSync(file);
   else writeAtomically(file, replacement);
   return true;
-}
-
-export interface ClaimLock {
-  current(): boolean;
-  change(replacement?: string): boolean;
-  release(): void;
-}
-
-export function acquireClaimLock(file: string, judgedText?: string): ClaimLock | undefined {
-  const lock = `${file}${LOCK_SUFFIX}`;
-  if (crewLockPath(file)) {
-    const held = crewLock(lock);
-    if (!held) return;
-    return { ...held, change: replacement => held.current() && applyChange(file, judgedText, replacement) };
-  }
-  const token = crypto.randomUUID();
-  if (!createExclusive(lock, token, token)) return;
-  const current = () => !!lstatSync(lock, { throwIfNoEntry: false })?.isFile() && readIfPresent(lock) === token;
-  return {
-    current,
-    change: (replacement) => current() && applyChange(file, judgedText, replacement),
-    release: () => { if (current()) rmSync(lock); },
-  };
 }
 
 export function tryLock(lock: string): boolean {

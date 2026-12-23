@@ -1,7 +1,7 @@
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import { bookkeeping } from "../hub/change";
-import { openHub, read, type Hub } from "../hub/open";
+import { inHub, read, type Hub } from "../hub/open";
 import { projectHere } from "../workspaces/clone-hub";
 import type { ChangePlanners } from "./next-group";
 import type { Validate } from "./plan-writes";
@@ -88,15 +88,7 @@ export function changesAt({ project, commonDir, on, start, pause }: ChangesPlace
 // Undefined: this clone has no origin, so it has no board.
 export function changesHere(git: Git, start: ChangesPlace["start"]): ChangesHere | undefined {
   const here = projectHere(git);
-  return here && changesAt({ ...here, start, pause: (ms) => Bun.sleep(ms), on(work) {
-    const hub = openHub();
-    if (!hub.ok) return hub;
-    try {
-      return work(hub.value);
-    } finally {
-      hub.value.close();
-    }
-  } });
+  return here && changesAt({ ...here, start, pause: (ms) => Bun.sleep(ms), on: inHub });
 }
 
 // Empty for a clone without an origin.

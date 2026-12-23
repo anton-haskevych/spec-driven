@@ -33,7 +33,7 @@ test.each([1, 128])("missing ancestry proof retains the original proposal, statu
     scope: { top: "/project", common: "/project/.git", main: "main", branch: "main", spec: "a",
       command: "publish-docs", origin: "origin", key: "owner" },
     state: { source: commit, pending, warnings: [] },
-    gate: () => undefined, check() {}, record() { throw Error("unexpected write"); }, finish() { throw Error("unexpected completion"); },
+    gate: () => undefined, check() {}, record() { throw Error("unexpected write"); }, finish() { throw Error("unexpected completion"); }, close() {},
   };
   expect(() => reconcile(save)).toThrow("unconfirmed");
   expect(save.state.pending).toEqual(pending);
