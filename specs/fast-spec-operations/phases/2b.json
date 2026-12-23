@@ -1,7 +1,7 @@
 {
   "id": "2b",
   "title": "Either app can take over a paused crew",
-  "outcome": "",
+  "outcome": "you can stop a crew in Codex and carry on with it in Claude, or the other way round, by saying so. Low risk: only paused crews without workers move for now.",
   "file": "phases/phase-2b-either-app-can-take-over-a-paused-crew.md",
   "needs": [
     "none"
