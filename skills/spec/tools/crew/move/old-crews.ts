@@ -53,11 +53,14 @@ export function crewsInFiles({ files, project, commonDir, claudeHome, at }: OldF
   const from = (worker: Worker): OldWorker["from"] => history.includes(worker) ? "history" : reservations.includes(worker) ? "reservation" : "run note";
   return {
     runs: crews.map(({ run }) => ({ ...run, ...(claudeHome !== undefined && { home: claudeHome }) })),
-    workers: [...workers.map((worker) => ({ worker: startedIn(claudeHome, worker), from: from(worker) })), ...uniqueById(crews.flatMap((crew) => decided(crew, workers, at))).map((worker) => ({ worker, from: "history" as const }))],
+    workers: [...workers.map((worker) => ({ worker: startedIn(claudeHome, begun(worker)), from: from(worker) })), ...uniqueById(crews.flatMap((crew) => decided(crew, workers, at))).map((worker) => ({ worker, from: "history" as const }))],
     questions: crews.flatMap(({ run, questions }) => questions.map((question) => ({ run: run.id, ...question }))),
     unread: [...notes.flatMap(({ name, note }) => note ? note.unread : [name]), ...closed.flatMap(({ name, row }) => row ? [] : [name]), ...reserved.unread],
   };
 }
+
+// The files mostly don't say whether it began. One that didn't would count as told to stop, and its phase as given up.
+const begun = (worker: Worker): Worker => worker.state === "started" ? { enteredAt: worker.madeAt, ...worker } : worker;
 
 const startedIn = (home: string | undefined, worker: Worker): Worker =>
   home !== undefined && worker.host === "claude" ? { ...worker, launch: { ...worker.launch, home } } : worker;
@@ -72,7 +75,7 @@ function sameLaunch(launched: Worker, other: Worker): boolean {
 
 // What a person decided about a phase, or which review was answered, was a line of its own. The hub reads it from the
 // last worker of the phase, so each line becomes one that ended.
-function decided({ run, stoodDown, again, reviews }: OldRun, workers: readonly Worker[], at: number): Worker[] {
+function decided({ run, again, reviews }: OldRun, workers: readonly Worker[], at: number): Worker[] {
   const { project } = run;
   const ended = (kind: Worker["kind"], spec: string, target: string, why: string, rest: Partial<Worker>): Worker => ({
     id: `${run.id} ${why} ${spec} ${target}`, project, run: run.id, host: "claude", kind, spec, target, title: launchTitle(spec, kind, target),
@@ -85,7 +88,7 @@ function decided({ run, stoodDown, again, reviews }: OldRun, workers: readonly W
   const answered = reviews.filter(({ text }, i) => reviews.findIndex((other) => other.text === text) === i && !workers.some(({ launch }) => launch?.review === text));
   return [
     ...answered.map(({ text, spec, target }) => ended(isPhaseId(target) ? "execute" : "babysit", spec, target, text, { launch: { review: text }, madeAt: run.startedAt, leftAt: run.startedAt })),
-    ...goesOn.map(({ spec, phase }) => ended("execute", spec, phase, "offered again", {})),
-    ...stoodDown.map(({ spec, phase, cwd }) => ended("execute", spec, phase, "told to stop before it claimed the phase", { cwd, closing: { stoodDown: true } })),
+    // What lies in its folder belongs to whoever goes on.
+    ...goesOn.map(({ spec, phase, cwd }) => ended("execute", spec, phase, "offered again", cwd === undefined ? {} : { cwd, closing: {} })),
   ];
 }

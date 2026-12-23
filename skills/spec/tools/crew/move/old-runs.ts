@@ -16,10 +16,9 @@ export interface OldRun {
   // Each is a worker by its session. Whether it still runs only its host can say.
   launched: Worker[];
   questions: CrewQuestion[];
-  // Phases a person stopped, with their folder.
-  stoodDown: { spec: string; phase: string; cwd: string }[];
-  // Phases to go on with first.
-  again: { spec: string; phase: string }[];
+  // Phases to go on with first, also those that were stood down, with their folder. An overseer started those again by hand,
+  // and nobody would remember them now.
+  again: { spec: string; phase: string; cwd?: string }[];
   // Reviews a worker was already sent for.
   reviews: { text: string; spec: string; target: string }[];
   // What couldn't be read.
@@ -46,11 +45,11 @@ export function oldRun(name: string, note: string, clone: Clone): OldRun | undef
   };
   const { questions, left } = questionsIn(note);
   return {
-    run, launched: sectionLines(note, "Launched").flatMap((line) => launchedWorker(line, run)), questions, unread: left ? [`${left} line${left === 1 ? "" : "s"} under Questions in ${name}`] : [], stoodDown: stoodDownIn(note),
-    again: sectionLines(note, "Continue phase").flatMap((line) => {
+    run, launched: sectionLines(note, "Launched").flatMap((line) => launchedWorker(line, run)), questions, unread: left ? [`${left} line${left === 1 ? "" : "s"} under Questions in ${name}`] : [],
+    again: [...sectionLines(note, "Continue phase").flatMap((line) => {
       const { sub, spec: on, phase } = parseLaunchTitle(line) ?? {};
       return sub === "execute" && on && phase ? [{ spec: on, phase }] : [];
-    }),
+    }), ...stoodDownIn(note)],
     reviews: ["Review launches", "Log"].flatMap((section) => sectionLines(note, section)).flatMap(reviewIn),
   };
 }
@@ -82,7 +81,7 @@ function questionsIn(note: string): { questions: CrewQuestion[]; left: number } 
   return { questions, left: lines.filter((line) => !/^\s/.test(line)).length - questions.length };
 }
 
-function stoodDownIn(note: string): OldRun["stoodDown"] {
+function stoodDownIn(note: string): OldRun["again"] {
   return sectionLines(note, "Stood down").flatMap((line) => {
     const [, spec, phase, cwd] = /^- (\S+) (\S+) · tree (\S+)/.exec(line) ?? [];
     return spec && phase && cwd ? [{ spec, phase, cwd }] : [];

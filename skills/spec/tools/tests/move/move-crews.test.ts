@@ -85,7 +85,7 @@ test("an import finds rows in the way and rows twice, and every other row comes 
   const { runs, workers } = store.read();
   expect(runs.map(({ id, state }) => [id === "new", state])).toEqual([[false, "finished"], [true, "running"]]);
   expect(workers.map(({ target, state, leftWhy }) => [target, state, leftWhy]).sort()).toEqual([["1", "started", undefined], ["2", "ended", "as the hub knows it"],
-    ["4", "ended", "told to stop before it claimed the phase"], ["5", "ended", "nobody saw it run when the crews moved to the hub"]]);
+    ["4", "ended", "offered again"], ["5", "ended", "nobody saw it run when the crews moved to the hub"]]);
 });
 
 test("a row the hub refuses is named and left out", async () => {

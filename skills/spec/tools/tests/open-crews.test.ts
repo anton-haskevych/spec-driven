@@ -7,6 +7,7 @@ import { placesInHub, tabsInHub } from "../commands/crew/phase-places";
 import { waitForCrew } from "../commands/crew/wait-crew";
 import { takeTurn } from "../crew/coordinator-turn";
 import { runForSession } from "../dispatch";
+import { claudeIn } from "./crew-fake-deps";
 import { OWN } from "./crew-tick-fast";
 import type { ProjectCrews } from "../crew/project-crews";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
@@ -129,6 +130,24 @@ test("a move that died while it put files away is finished by the next command t
   await f.type("crew pause --spec beta");
   expect(existsSync(left)).toBeFalse();
   expect(readFileSync(join(f.common, "spec-board/moved-to-hub/crew-machine.json"), "utf8")).toBe("{}");
+});
+
+test.each(["a person stood it down", "its worker was told to stop and closed for the update"])("a phase of an older crew is offered again when %s", async (how) => {
+  const f = crew = await crewInHub();
+  f.change({ state: "finished" });
+  const write = (name: string, text: string) => { mkdirSync(join(f.common, "spec-board/crew"), { recursive: true }); writeFileSync(join(f.common, "spec-board/crew", name), text); };
+  const stoodDown = how.startsWith("a person");
+  write("run-alpha.md", runNote({ spec: "alpha", overseer: OWN, stoodDown: stoodDown ? [`- alpha 1 · tree ${f.lane} · told to stop before it claimed the phase`] : [] }));
+  if (!stoodDown) {
+    // No old file says whether this one ever began.
+    write("reservations.json", JSON.stringify({ schemaVersion: 1, workers: [claudeRow(reservation(f.common, { launchKey: "old", run: "run-alpha.md", spec: "alpha", id: "1", cwd: f.lane, dispatchedAt: new Date(f.now()).toISOString() }), OLD)] }));
+    const { listNow } = f.deps.hosts.claude;
+    f.deps.hosts.claude = claudeIn(() => f.deps, () => { const list = listNow!(); return { ...list, of: (id) => ({ ...list.of(id), ...(OLD.startsWith(id) && { followedUp: true as const }) }) }; });
+    f.later();
+  }
+  await withCrews(f.root, f.deps, "every clone", () => {}, { folder: f.hub.root, tell() {} });
+  expect(await f.tick()).toContain("Launched: background dead0001 · alpha execute 1");
+  expect(f.workers().at(-1)).toMatchObject({ target: "1", state: "started" });
 });
 
 test("nobody new starts while a worker of the older version runs, and its end moves the crews for good", async () => {
