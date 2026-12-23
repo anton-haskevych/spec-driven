@@ -15,6 +15,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Domain
 
 ## Decisions
+- `decision-delete-the-pr-hold-code.md` — [phase 1] — PR-hold files go now, commit noted in codex-runtime-support
 - `decision-saved-edits-in-every-repository.md` — [phase 10] — public ones too, the secrets filter protects
 - `decision-continue-takes-over-a-phase.md` — [phase 10] — a person's word is enough
 - `decision-the-app-is-no-reason-to-refuse-a-takeover.md` — [phase 2b, 5] — Codex and Claude crews can swap

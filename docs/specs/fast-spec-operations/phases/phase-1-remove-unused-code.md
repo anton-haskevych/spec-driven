@@ -20,7 +20,7 @@ Work in two steps. First the 133 files `bunx knip --production --include files` 
 
 Go group by group from wave 2's table. For each group read the tests that import it. Delete a case when the code it runs is gone. Keep a case that protects live code. Never weaken an assertion to make a file compile. Then let Knip and `bun check` point at helpers and fixtures nothing uses.
 
-Keep the 11 PR-hold files in wave 2's group C until `codex-runtime-support` phase 6 decides. Name them and that reason where Knip ignores them. `runtime/codex/record-status.ts` is live: `native-entry.md` tells Codex to run it.
+Delete the 11 PR-hold files in wave 2's group C with the 61 files only they need, in one commit of their own (Anton, December 22). Name that commit in `codex-runtime-support` phase 6. `runtime/codex/record-status.ts` is live: `native-entry.md` tells Codex to run it.
 
 ## Deliverables
 
