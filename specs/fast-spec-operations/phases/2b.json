@@ -1,0 +1,38 @@
+{
+  "id": "2b",
+  "title": "Either app can take over a paused crew",
+  "outcome": "",
+  "file": "phases/phase-2b-either-app-can-take-over-a-paused-crew.md",
+  "needs": [
+    "none"
+  ],
+  "pr": "H",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2b.1",
+      "text": "On the person's word, a paused or handed-off crew without workers moves from Codex to Claude and back, with its history, limits, holds and questions",
+      "done": false
+    },
+    {
+      "id": "2b.2",
+      "text": "The old overseer's next tick, wait or scheduled start refuses, and its permission to schedule is gone",
+      "done": false
+    },
+    {
+      "id": "2b.3",
+      "text": "A crew that is running or still has workers refuses, says which app owns it and names what to finish first",
+      "done": false
+    },
+    {
+      "id": "2b.4",
+      "text": "`oversee-crew.md` says what works between Codex and Claude",
+      "done": false
+    },
+    {
+      "id": "2b.5",
+      "text": "One real crew started in Codex is taken over by Claude and starts a phase",
+      "done": false
+    }
+  ]
+}
