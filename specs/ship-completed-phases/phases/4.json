@@ -31,7 +31,7 @@
     },
     {
       "id": "4.4",
-      "text": "Keep observing the exact PR through CI, held review with no jobs, fixes, external merge and closure. Route review to the correct sitter, invalidate changed evidence and recover lost replies without duplicate effects.",
+      "text": "Observe the exact PR through one function that records what it saw on the board, through CI, held review with no jobs, fixes, external merge and closure. Route review to the correct sitter, invalidate changed evidence and recover lost replies without duplicate effects.",
       "done": false
     },
     {
