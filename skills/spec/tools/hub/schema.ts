@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 5;
+export const SCHEMA = 6;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 1;
 
@@ -97,8 +97,9 @@ const TABLES: Record<TableName, Table> = {
     columns: `run TEXT, number INTEGER, spec TEXT, phase TEXT, text TEXT NOT NULL, asked_at INTEGER NOT NULL, answer TEXT, answered_at INTEGER,
       PRIMARY KEY (run, number)`,
   },
-  // Which clone's old files are in the hub. Written together with their rows.
-  moves: { comesBackFrom: "the damaged file", columns: "common_dir TEXT, move TEXT, at INTEGER NOT NULL, PRIMARY KEY (common_dir, move)" },
+  // Which clone's old files are in the hub, and what nobody there has heard about that yet (crew/move/news.ts). Written
+  // together with their rows.
+  moves: { comesBackFrom: "the damaged file", columns: "common_dir TEXT, move TEXT, at INTEGER NOT NULL, news TEXT, PRIMARY KEY (common_dir, move)" },
 };
 
 export const copiedTables = Object.entries(TABLES).filter(([, table]) => table.comesBackFrom === "the damaged file").map(([name]) => name);

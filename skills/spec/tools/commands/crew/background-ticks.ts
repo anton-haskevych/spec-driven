@@ -97,7 +97,7 @@ export async function tickOnce(id: string, by: string): Promise<"looked" | "unre
     const thread = codexThread(by);
     const result = thread === undefined ? await tick() : await asCodex(thread, root, tick);
     return result?.kind === "scheduled" ? "looked" : "unread";
-  });
+  }, { unread: true });
 }
 
 function folderOf(id: string, by: string): string | undefined {

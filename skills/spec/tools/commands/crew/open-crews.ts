@@ -1,5 +1,6 @@
 import type { CrewDeps } from "../../crew/deps";
 import { isAllMoved, moveCrews, stillInFiles } from "../../crew/move/move-crews";
+import { hearNews } from "../../crew/move/news";
 import { movePorts } from "../../crew/move/move-ports";
 import { projectCrews, type NotMoved, type ProjectCrews } from "../../crew/project-crews";
 import { openHub } from "../../hub/open";
@@ -24,10 +25,17 @@ export function inCrews<T>(root: string, { crews, deps = executionDeps() }: Crew
   return crews ? work(crews, deps) : betweenWrites(() => withCrews(root, deps, "nothing", (found) => work(found, deps)));
 }
 
+interface Told {
+  tell?(line: string): void;
+  // Nobody reads what this process says.
+  unread?: true;
+  folder?: string;
+}
+
 // The crews for one command, moved out of their old files first when that is still to do. It must not hold the writer
 // lease yet, because the move keeps every other writer of the clone out. What the move did is told beside the command's own
 // output, which may be parsed.
-export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, work: (crews: ProjectCrews) => T | Promise<T>, { tell = console.error, folder }: { tell?(line: string): void; folder?: string } = {}): Promise<T> {
+export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, work: (crews: ProjectCrews) => T | Promise<T>, { tell = console.error, folder, unread }: Told = {}): Promise<T> {
   const hub = openHub(folder);
   if (!hub.ok) throw Error(hub.reason);
   try {
@@ -35,7 +43,15 @@ export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, w
     if (!found.ok) throw Error(found.reason);
     const crews = found.value;
     const machineFolder = hub.value.folder;
-    if (isAllMoved({ hub: hub.value, machineFolder }, crews.commonDir, reach === "every clone" ? reach : "own clone")) return await work(crews);
+    // What nobody can read is told to whoever comes next.
+    const told = () => {
+      const news = reach === "nothing" || unread ? undefined : hearNews(hub.value, crews.commonDir);
+      if (news?.ok) news.value.forEach((line) => tell(line));
+    };
+    if (isAllMoved({ hub: hub.value, machineFolder }, crews.commonDir, reach === "every clone" ? reach : "own clone")) {
+      told();
+      return await work(crews);
+    }
     const self = ownSessionId(deps.env);
     // New ports ask the hosts again.
     const ports = () => movePorts(hub.value, workerWorld(crews, deps), { machineFolder, ...(self !== undefined && { self }) });
@@ -46,7 +62,8 @@ export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, w
     const moved = await moveCrews(ports(), crews.commonDir, reach);
     if (!moved.ok) throw Error(moved.reason);
     const { lines, heldUp, notMoved } = moved.value;
-    for (const line of lines) tell(line);
+    told();
+    if (!unread) for (const line of lines) tell(line);
     return await work({ ...without(notMoved), ...(heldUp !== undefined && { heldUp }) });
   } finally {
     hub.value.close();

@@ -10,6 +10,7 @@ import { heardAbout } from "../heard-note";
 import { isSession, nameOf, occupies, type Crews, type Worker } from "../rules/crews";
 import { importQuestions, importTold } from "../run-notes";
 import { crewsInFiles, type OldCrews } from "./old-crews";
+import { crewName, newsOf, notUnderstood, type Brought } from "./news";
 import { oldCrewFiles, putAway } from "./old-folder";
 import type { OlderWorker } from "./older-workers";
 import { settled, settledRuns, type Judged } from "./settle";
@@ -36,8 +37,7 @@ export interface MovePorts {
 
 export type Moved =
   | { kind: "done" }
-  // `unseen` keep their places although nobody can tell whether they run.
-  | { kind: "moved"; unread: readonly string[]; unseen: readonly Worker[] }
+  | { kind: "moved" } & Brought
   // Workers of the older version still run here.
   | { kind: "waits"; running: readonly OlderWorker[] };
 
@@ -90,7 +90,6 @@ export async function moveClone(clone: Clone, ports: MovePorts): Promise<Result<
     const saved = save(ports.hub, clone, found, directed, ports.now());
     if (!saved.ok) return saved;
     putAway(clone.commonDir);
-    // Nobody has to hear about a clone that never had a crew.
     return { ok: true, value: files.size ? { kind: "moved", ...saved.value } : { kind: "done" } };
   });
 }
@@ -105,27 +104,28 @@ function sameFiles(before: ReadonlyMap<string, string>, now: ReadonlyMap<string,
   return before.size === now.size && [...before].every(([name, text]) => now.get(name) === text);
 }
 
-type Brought = Omit<Extract<Moved, { kind: "moved" }>, "kind">;
-
-function save(hub: Hub, { project, commonDir }: Clone, { old, judged }: Found, directed: ReadonlySet<string>, now: number): Result<Brought> {
+function save(hub: Hub, { project, commonDir }: Clone, { files, old, judged }: Found, directed: ReadonlySet<string>, now: number): Result<Brought> {
   return change<Brought>(hub, (db) => {
-    if (db.query("SELECT 1 FROM moves WHERE common_dir = ? AND move = 'crew'").get(commonDir)) return { ok: true, value: { unread: [], unseen: [] }, events: [] };
+    if (db.query("SELECT 1 FROM moves WHERE common_dir = ? AND move = 'crew'").get(commonDir)) return { ok: true, value: { unread: [], unseen: [], paused: [] }, events: [] };
     const before = readCrews(db, [], now);
     const isNew = isNotIn(before);
     const runs = settledRuns(old.runs.filter(isNew), before.runs, directed, now);
     const workers = settled(old.workers.filter(({ worker }) => isNew(worker)), judged, before.workers, now);
     const closed = new Set(old.workers.flatMap(({ worker, from }) => from === "history" ? [worker.id] : []));
     const refused = oneByOne(db, [
-      ...runs.map((run) => ({ name: run.spec ? `the crew on ${run.spec}` : "the crew of the whole board", rows: { runs: [run] }, more() {
+      ...runs.map((run) => ({ name: crewName(run), rows: { runs: [run] }, more() {
         importQuestions(db, old.questions.filter((question) => question.run === run.id));
         importTold(db, run.id, heardAbout(workers.filter((worker) => worker.run === run.id && closed.has(worker.id))));
       } })),
       ...workers.map((worker) => ({ name: nameOf(worker), rows: { workers: [worker] } })),
     ]);
-    db.run("INSERT INTO moves (common_dir, move, at) VALUES (?, 'crew', ?)", [commonDir, now]);
     const unread = [...old.unread, ...refused.map(({ name }) => name)];
     const unseen = workers.filter((worker) => occupies(worker) && judged.get(worker.id)?.liveness.kind !== "running" && !refused.some(({ rows }) => rows.workers?.includes(worker)));
-    return { ok: true, value: { unread, unseen }, events: [{ project, kind: "crew-changed", text: ["The crews of this repository are in the hub now.", ...notUnderstood(unread)].join(" ") }] };
+    const worked = new Set(old.runs.filter(({ state }) => state === "running").map(({ id }) => id));
+    const brought: Brought = { unread, unseen, paused: runs.filter(({ id, state }) => state === "paused" && worked.has(id)) };
+    // Nobody has to hear about a clone that never had a crew.
+    db.run("INSERT INTO moves (common_dir, move, at, news) VALUES (?, 'crew', ?, ?)", [commonDir, now, files.size ? newsOf(brought).join("\n") : null]);
+    return { ok: true, value: brought, events: [{ project, kind: "crew-changed", text: ["The crews of this repository are in the hub now.", ...notUnderstood(unread)].join(" ") }] };
   });
 }
 
@@ -155,5 +155,3 @@ function oneByOne(db: Database, imports: readonly Import[]): Import[] {
     }
   });
 }
-
-export const notUnderstood = (unread: readonly string[]): string[] => unread.length ? [`Not understood, and kept in spec-board/moved-to-hub: ${unread.join(", ")}.`] : [];

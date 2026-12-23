@@ -5,6 +5,7 @@ import { crewStore } from "../../crew/crew-store";
 import type { CrewRun, Worker } from "../../crew/rules/crews";
 import type { Judged } from "../../crew/move/settle";
 import { moveCrews, type MachinePorts } from "../../crew/move/move-crews";
+import { hearNews } from "../../crew/move/news";
 import { heardIn } from "../../crew/heard-note";
 import { notesOf, questionsOf } from "../../crew/run-notes";
 import type { Hub } from "../../hub/open";
@@ -54,7 +55,8 @@ test("the crews of every clone move once, with two workers on slot 1, and their 
   using at = world();
   const hub = at.home.open();
   const move = () => moveCrews(at.ports(hub), at.clone("app"), "every clone");
-  expect(valueOf(await move())).toEqual({ lines: ["Moved to the hub. Restart the other open sessions.", keeps("alpha"), `The crews in ${join(at.root, "site")} are in the hub now. Restart the sessions that are open there.`, keeps("beta")] });
+  expect(valueOf(await move())).toEqual({ lines: [`The crews in ${join(at.root, "site")} are in the hub now. Restart the sessions that are open there.`, keeps("beta")] });
+  expect(valueOf(hearNews(hub, at.clone("app")))).toEqual(["Moved to the hub. Restart the other open sessions.", keeps("alpha")]);
   const { runs, workers } = crews(hub);
   expect(runs.map(({ spec, commonDir, project }) => [spec, commonDir, project])).toEqual([["alpha", at.clone("app"), "github.com/org/app"], ["beta", at.clone("site"), "github.com/org/site"]]);
   expect(workers.map(({ id, state, slot }) => [id, state, slot]).sort()).toEqual([["k-alpha", "started", 1], ["k-beta", "started", 2], ["old-alpha", "ended", undefined], ["old-beta", "ended", undefined]]);
@@ -90,8 +92,8 @@ test("a row the hub refuses is named and left out", async () => {
   using at = world();
   const hub = at.home.open();
   at.home.raw((db) => db.run("CREATE TRIGGER odd BEFORE INSERT ON workers WHEN NEW.id = 'k-alpha' BEGIN SELECT RAISE(ABORT, 'nobody thought of this'); END"));
-  const { lines } = valueOf(await moveCrews(at.ports(hub), at.clone("app"), "own clone"));
-  expect(lines[1]).toBe("Not understood, and kept in spec-board/moved-to-hub: phase 1 of alpha.");
+  valueOf(await moveCrews(at.ports(hub), at.clone("app"), "own clone"));
+  expect(valueOf(hearNews(hub, at.clone("app")))[1]).toBe("Not understood, and kept in spec-board/moved-to-hub: phase 1 of alpha.");
   expect(crews(hub).workers.map(({ id }) => id)).toEqual(["old-alpha"]);
   expect(crews(hub).runs).toHaveLength(1);
 });
@@ -105,6 +107,22 @@ test("only a crew that started work by itself and whose overseer is still there 
   note("over", { state: "finished" });
   valueOf(await moveCrews(at.ports(hub), at.clone("app"), "own clone"));
   expect(Object.fromEntries(crews(hub).runs.map(({ spec, state }) => [spec, state]))).toEqual({ alpha: "running", "left-behind": "paused", "by-hand": "paused", over: "finished" });
+});
+
+test("a crew that worked before and comes in paused is named to whoever works there next, however the clone was moved", async () => {
+  using at = world();
+  const hub = at.home.open();
+  at.open.delete("o-alpha");
+  at.open.delete("o-beta");
+  at.write("app/.git/spec-board/crew/run-by-hand.md", runNote({ spec: "by-hand", overseer: "gone", startsByItself: false }));
+  const paused = (spec: string, there = "") => `Paused by the update, because its overseer wasn't open: the crew on ${spec}. ${there}crew overseer --spec ${spec} says how to take it over. When the user wants it to go on: crew resume --spec ${spec}.`;
+  // This command works in the other clone, and maybe nobody reads what it says.
+  const { lines } = valueOf(await moveCrews(at.ports(hub), at.clone("app"), "every clone"));
+  expect(lines).toContain(paused("beta", `In ${join(at.root, "site")}: `));
+  expect(lines.join()).not.toContain("alpha");
+  expect(valueOf(hearNews(hub, at.clone("app")))).toEqual(["Moved to the hub. Restart the other open sessions.", paused("alpha"), keeps("alpha")]);
+  expect(valueOf(hearNews(hub, at.clone("site")))).toContain(paused("beta"));
+  expect(valueOf(hearNews(hub, at.clone("site")))).toEqual([]);
 });
 
 test("a clone waits for its running workers, the other one moves, and nobody of an older version starts another one", async () => {
@@ -128,7 +146,7 @@ test("a clone that can't be moved is named and holds up nobody elsewhere", async
   const hub = at.home.open();
   at.write("site/.git/spec-board/crew/run-odd.md/is-a-folder", "");
   const report = valueOf(await moveCrews(at.ports(hub), at.clone("app"), "every clone"));
-  expect(report).toEqual({ lines: ["Moved to the hub. Restart the other open sessions.", keeps("alpha"), expect.stringContaining(`The crews in ${join(at.root, "site")} can't be moved to the hub yet: `)] });
+  expect(report).toEqual({ lines: [expect.stringContaining(`The crews in ${join(at.root, "site")} can't be moved to the hub yet: `)] });
   expect(valueOf(await moveCrews(at.ports(hub), at.clone("site"), "own clone")).notMoved).toMatchObject({ waits: false, why: expect.stringContaining("can't be moved") });
 });
 
@@ -149,7 +167,7 @@ test("a worker started while the hosts were asked is not lost", async () => {
   const ports = { ...at.ports(hub), judge: async () => { fs.appendFileSync(file, "\n"); return at.judged; } };
   expect(valueOf(await moveCrews(ports, at.clone("app"), "own clone")).heldUp).toContain("changed while they were moved. Run this again");
   expect(at.there("app/.git/spec-board/writer-floor.json")).toBeFalse();
-  expect(valueOf(await moveCrews(at.ports(hub), at.clone("app"), "own clone")).lines).not.toBeEmpty();
+  expect(valueOf(await moveCrews(at.ports(hub), at.clone("app"), "own clone")).notMoved).toBeUndefined();
 });
 
 test("a move that dies at any write goes on with the next command and ends the same", async () => {

@@ -87,6 +87,20 @@ test("an older worker that stopped with its phase holds up the wait and the tick
   expect(ofBeta(f)).toMatchObject([{ state: "running", overseer: OWN }]);
 });
 
+test("what a background tick moved is told by the next command that somebody reads, once", async () => {
+  const f = await inOldFiles("gone");
+  f.old.close();
+  f.later();
+  await withCrews(f.root, f.deps, "every clone", () => {}, { tell: (line) => f.told.push(line), unread: true });
+  await f.type("crew overseer --spec beta");
+  expect(f.told).toEqual([]);
+  await f.type("crew tick --spec beta");
+  expect(f.told).toEqual(["Moved to the hub. Restart the other open sessions.",
+    "Paused by the update, because its overseer wasn't open: the crew on beta. crew overseer --spec beta says how to take it over. When the user wants it to go on: crew resume --spec beta."]);
+  await f.type("crew tick --spec beta");
+  expect(f.told).toHaveLength(2);
+});
+
 test("whoever only looks leaves the old files alone and hears how the crew gets moved", async () => {
   const f = await inOldFiles("gone");
   f.old.close();

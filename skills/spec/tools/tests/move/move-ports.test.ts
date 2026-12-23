@@ -3,6 +3,7 @@ import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { crewStore } from "../../crew/crew-store";
 import { moveCrews } from "../../crew/move/move-crews";
+import { hearNews } from "../../crew/move/news";
 import { movePorts } from "../../crew/move/move-ports";
 import { fastCrewDeps, type Agent } from "../crew-fake-deps";
 import { hubFolder, valueOf } from "../hub-fixture";
@@ -36,9 +37,11 @@ test("a clone waits for the worker its host still shows, and moves with the lock
     expect(store.read().workers).toEqual([]);
 
     agents = agents.map((each) => each.id ? { ...each, state: "done" as const } : each);
-    expect(valueOf(await move())).toEqual({ lines: ["Moved to the hub. Restart the other open sessions.",
+    expect(valueOf(await move())).toEqual({ lines: [] });
+    expect(valueOf(hearNews(hub, common))).toEqual(["Moved to the hub. Restart the other open sessions.",
+      expect.stringMatching(/^Paused by the update, .* the crew on alone\. /),
       // Nobody can read this one here, so it doesn't make the clone wait.
-      "Nobody can tell whether the worker on phase 3 of tags still runs, so it keeps its place. Close session codex-t3 if it is finished."] });
+      "Nobody can tell whether the worker on phase 3 of tags still runs, so it keeps its place. Close session codex-t3 if it is finished."]);
     const { runs, workers } = store.read();
     expect(runs).toMatchObject([{ spec: "alone", state: "paused" }, { project: "github.com/org/crm", spec: "tags", state: "running" }]);
     expect(workers.at(-1)).toMatchObject({ target: "3", state: "started", slot: 1 });

@@ -6,8 +6,8 @@ import type { Result } from "../../core/result";
 import { bookkeeping } from "../../hub/change";
 import { read } from "../../hub/open";
 import type { CloneFolder, NotMoved } from "../project-crews";
-import { nameOf, type Worker } from "../rules/crews";
-import { lookInFiles, moveClone, notUnderstood, wasMoved, type Clone, type Moved, type MovePorts } from "./move-clone";
+import { lookInFiles, moveClone, wasMoved, type Clone, type MovePorts } from "./move-clone";
+import { newsFrom } from "./news";
 import { isPutAway, keep, KEPT, oldCrewFiles, STILL_IN_FILES } from "./old-folder";
 import { waitingForOlder } from "./older-workers";
 
@@ -56,7 +56,7 @@ export function isAllMoved({ hub, machineFolder }: Pick<MachinePorts, "hub" | "m
 }
 
 export interface MoveReport {
-  // What a person should read.
+  // What a person should read about the other clones. What there is to say about the own one is saved (`hearNews`).
   lines: string[];
   // Why no new worker can start yet.
   heldUp?: string;
@@ -82,7 +82,7 @@ export async function moveCrews(ports: MachinePorts, own: string, which: "own cl
     // What is broken in one clone stops no other.
     const moved = await moveClone(clone, { ...ports, claudeHome }).catch((error: unknown) => ({ ok: false, reason: message(error) } as const));
     const report = !moved.ok ? { why: `The crews in ${clone.mainDir} can't be moved to the hub yet: ${moved.reason}.`, waits: false }
-      : moved.value.kind === "waits" ? waitingForOlder(moved.value.running, isOwn ? "here" : "in " + clone.mainDir) : told(moved.value, isOwn ? undefined : clone.mainDir);
+      : moved.value.kind === "waits" ? waitingForOlder(moved.value.running, isOwn ? "here" : "in " + clone.mainDir) : moved.value.kind === "done" || isOwn ? [] : newsFrom(clone.mainDir, moved.value);
     if (Array.isArray(report)) {
       lines.push(...report);
       continue;
@@ -108,13 +108,3 @@ export async function stillInFiles(ports: MachinePorts, own: Clone): Promise<Not
     return { why: `The old files of the crews here can't be read: ${message(error)}.`, waits: false };
   }
 }
-
-function told(moved: Exclude<Moved, { kind: "waits" }>, elsewhere: string | undefined): string[] {
-  if (moved.kind === "done") return [];
-  const { unread, unseen } = moved;
-  return [elsewhere === undefined ? "Moved to the hub. Restart the other open sessions." : `The crews in ${elsewhere} are in the hub now. Restart the sessions that are open there.`,
-    ...unseen.map(keepsPlace), ...notUnderstood(unread)];
-}
-
-const keepsPlace = (worker: Worker) =>
-  `Nobody can tell whether the worker on ${nameOf(worker)} still runs, so it keeps its place. ${worker.session ? `Close session ${worker.session} if it is finished` : "The next tick asks again"}.`;
