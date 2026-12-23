@@ -14,7 +14,7 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "Retain the assignment and commit evidence needed to account for lane work after successful close-out, including zero-tick partial handoffs and the final documentation save. Keep normal handoffs recoverable.",
+      "text": "Save on the phase what each closed worker contributed, including zero-tick partial handoffs and the final documentation save, without ever holding the worker, its slot or its folder. Missing evidence blocks the release, not the crew. Keep normal handoffs recoverable.",
       "done": false
     },
     {
