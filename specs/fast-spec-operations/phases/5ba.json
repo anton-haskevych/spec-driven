@@ -31,7 +31,21 @@
     {
       "id": "5ba.2",
       "text": "The move names every crew that worked before and comes in paused, with the command that lets it go on",
-      "done": false
+      "done": true,
+      "evidence": "2be476f18d4f0d71c9d5096cd025720a830508b4 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T16:07:15.192Z",
+      "doneBy": "388c980e-f4a6-4fa9-ae0d-97091dcacd5f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "388c980e-f4a6-4fa9-ae0d-97091dcacd5f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "5ba.3",
