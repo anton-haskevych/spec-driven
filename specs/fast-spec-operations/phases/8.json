@@ -72,7 +72,21 @@
     {
       "id": "8.4",
       "text": "Taking and releasing a phase: remote first, then the spec's release is read and the claim withdrawn when its rule refuses it, clear refusal without an answer",
-      "done": false
+      "done": true,
+      "evidence": "055e0d1bff1853c52b776eea5fa0f85803975ceb on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-23T21:30:56.063Z",
+      "doneBy": "3f626f02-188d-476a-b214-439600882794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "3f626f02-188d-476a-b214-439600882794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "8.5",
