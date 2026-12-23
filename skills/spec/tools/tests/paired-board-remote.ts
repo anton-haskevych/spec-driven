@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { manageClaim } from "../claims/managed";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type RuntimeId, type SessionSnapshot } from "../runtime/sessions";
 import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { listOutbox, outboxDir } from "../record/outbox";
@@ -17,7 +17,6 @@ import { recoverPairedBoard, runPairedBoard, type BoardScope, type PairedBoardDe
 import type { RecoveryMode } from "../runtime/codex/paired-board-recovery";
 import { managedWriterPort } from "../runtime/codex/writer-project";
 import { sessionKey } from "../runtime/identity";
-import type { RuntimeId, SessionSnapshot } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE, sessionDocPath } from "../sessions/session-doc";
 import { claimDeps, preview, releaseOf, take, target } from "./claims-managed-fixture";
 import type { TestRepo } from "./git-repo";

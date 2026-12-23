@@ -5,7 +5,7 @@ import { claimOriginKey } from "../../claims/managed-store";
 import { isPhaseId, normalizePhaseHint } from "../../context/request";
 import { gitAt } from "../../core/git";
 import { defaultBranch, systemRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { delivered, executionApproval } from "../../launch/interactive-request-approval";
 import { launchTitle, SPEC_NAME } from "../../launch/title";
 import { loadSettings } from "../../playbook/settings";

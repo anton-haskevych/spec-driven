@@ -28,9 +28,6 @@ function load(hint?: string, deps = contextDeps()) {
   return contextPack(fixture.project, { mode: "execute", name, hint }, deps);
 }
 
-const resume = { kind: "local-pilot", spec: name, mode: "resume", phase: "2" } as const;
-const confirmed = () => contextDeps({ workflow: { ...resume, confirmed: true } });
-
 test("removing the suggested phase stops assent while an automatic pick can still run", async () => {
   const orientation = await contextPack(fixture.project, { mode: "resume", name }, contextDeps());
   expect(orientation).toContain("Next chunk: Phase 1");
@@ -48,17 +45,12 @@ test("an ambiguous phase cannot pick either spelling", async () => {
 });
 
 test("a new dependency blocks the bound phase without making it uninspectable", async () => {
-  const orientation = await contextPack(fixture.project, { mode: "resume", name, hint: "2" }, contextDeps({ workflow: resume }));
-  expect(orientation).toContain("Next chunk: Phase 2");
-  expect(orientation).not.toContain("gotcha-a.md");
   fixture.write("phases/phase-2.md", "---\nneeds: [1]\n---\n- [ ] chosen task\n");
-  for (const deps of [contextDeps(), confirmed()]) {
-    const pack = await load("2", deps);
-    expect(pack).toContain("Stop execution: Phase 2 is waiting");
-    expect(pack).toContain("needs 1");
-    expect(pack).toContain("chosen task");
-    expect(pack).not.toContain("neighbor task");
-  }
+  const pack = await load("2");
+  expect(pack).toContain("Stop execution: Phase 2 is waiting");
+  expect(pack).toContain("needs 1");
+  expect(pack).toContain("chosen task");
+  expect(pack).not.toContain("neighbor task");
 });
 
 test("completion leaves the chosen phase available for inspection only", async () => {
@@ -72,11 +64,10 @@ test("completion leaves the chosen phase available for inspection only", async (
 
 test.each(["paused", "abandoned", "good-enough", "done"])("open tasks grant no automatic start when status is %s", async (status) => {
   fixture.write("CLAUDE.md", `---\nstatus: ${status}\n---\n# Checkout\n`);
-  const orientation = await contextPack(fixture.project, { mode: "resume", name }, contextDeps({ workflow: resume }));
+  const orientation = await contextPack(fixture.project, { mode: "resume", name }, contextDeps());
   expect(orientation).toContain(`Stop execution: spec is ${status}`);
-  expect(orientation).toContain("Requested phase: Phase 2");
   expect(orientation).not.toContain("Next chunk:");
-  const pack = await load("2", confirmed());
+  const pack = await load("2");
   expect(pack).toContain(`Stop execution: spec is ${status}`);
   expect(pack).toContain("chosen task");
 });
@@ -98,10 +89,7 @@ test("a status-only record edit overrides the active guide even at the same plan
   expect(refreshed).toContain("Board: live · plan v1");
   expect(refreshed).toContain("status: active");
   expect(refreshed).toContain("Stop execution: spec is paused");
-  const local = await load("2", { ...deps, workflow: { ...resume, confirmed: true } });
-  expect(local).toContain("Stop execution: spec is paused");
-  expect(local).toContain("Joined plan is read-only");
-  expect(local).toContain("live task");
+  expect(refreshed).toContain("live task");
   const after = await contextPack(fixture.project, { mode: "resume", name }, deps);
   expect(after).not.toContain("Next chunk:");
   expect(after).toContain("Stop execution: spec is paused");

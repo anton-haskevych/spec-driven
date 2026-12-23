@@ -7,10 +7,9 @@ import { parseJson } from "../../core/json";
 import type { Result } from "../../core/result";
 import type { Runner } from "../../core/run";
 import { writeAtomically } from "../../core/session-state";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX, type SessionRef } from "../sessions";
 import { sessionKey } from "../identity";
-import type { SessionRef } from "../sessions";
-import { fullCommit } from "./invocation";
+import { fullCommit } from "../../core/commit";
 
 // One pending transition per exclusive clone. No board records, claims or lease expiry.
 export type Pickup = ({ schema: 1; mode?: never; phase: string } | { schema: 2; mode: "review"; phase?: never }) & {

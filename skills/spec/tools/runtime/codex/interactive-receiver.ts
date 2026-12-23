@@ -6,7 +6,7 @@ import { isRecord } from "../../core/frontmatter";
 import { gitAt, stateDir } from "../../core/git";
 import { parseJson } from "../../core/json";
 import { systemAsyncRunner, systemRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { verifyDeliveryWorkspace, type DeliveryWorkspace } from "../../launch/managed";
 import { inspectLaunchInstallation } from "../../launch/managed-terminal";
 import { pendingInteractiveLaunches, validRoot } from "../../launch/managed-terminal-state";

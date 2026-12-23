@@ -1,5 +1,5 @@
 import { sameSource } from "../identity";
-import type { RuntimeSession } from "../sessions";
+import { type RuntimeSession, LOCAL_CODEX } from "../sessions";
 import { launchTitle } from "../../launch/title";
 import { matchesMessage } from "./interactive-message";
 import { homedir } from "node:os";
@@ -8,7 +8,6 @@ import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../../core/frontmatter";
 import { stateDirIn } from "../../core/git";
 import type { Result } from "../../core/result";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
 import { writerFloorRefusal } from "../writer-protection";
 import { codexSession, nativeRoot } from "./decode";
 import { connectProbeRpc, type ProbeRpc } from "./probe-rpc";

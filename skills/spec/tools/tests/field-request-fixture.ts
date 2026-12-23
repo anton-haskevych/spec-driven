@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { claimOriginKey } from "../claims/managed-store";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { specDocPath, validateRecordDoc } from "../plan/kinds";
 import { fieldPlan } from "../plan/ops/field";
 import type { readPlans } from "../plan/read-plans";

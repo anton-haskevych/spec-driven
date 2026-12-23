@@ -21,7 +21,7 @@ When tick reports `Waiting for a board edit`, run the usual wait with every laun
 
 ## Independent review from the author chat
 
-When the user asks for review, use the ordinary review request and its returned revision in the original checkout. From the author chat, append `-- launch review <spec>` to that pinned invocation. The plugin starts an independent root on the configured local daemon. This needs no Desktop sidebar chat. Never substitute standalone `codex exec`, a fork, a child agent, a private pilot or the Claude launcher.
+When the user asks for review, use the ordinary review request and its returned revision in the original checkout. From the author chat, append `-- launch review <spec>` to that pinned invocation. The plugin starts an independent root on the configured local daemon. This needs no Desktop sidebar chat. Never substitute standalone `codex exec`, a fork, a child agent or the Claude launcher.
 
 Include the user's extra guidance verbatim with `--prompt`. Add useful facts, constraints and references separately with `--context`. Quote each as a single literal argument. Both options can repeat. Keep any audience the user specified. For example:
 
@@ -46,8 +46,6 @@ Use the [ordinary invocation](#ordinary-invocation) from the project root.
 - **Work.** Follow the corresponding shared mode file. Run placement in the original checkout, then commands in the selected tree. Take the phase claim before editing implementation files. Use the existing review, approval and publication rules. Run lesson recall and doctor explicitly where hooks are unavailable. A read never grants a write.
 - **Review.** Use [review.md](review.md) with native read-only delegates and the returned persona paths. If this conversation prepped or created the plan, [launch an independent reviewer](#independent-review-from-the-author-chat). Never substitute a self-review or invoke Claude. Run the council before the five specialists. Report any missing result.
 - **Finish.** Follow [handoff.md](handoff.md). Verify the note, commit, authorized publication and release separately. Do not use detached Claude launch or cleanup commands. Use native Codex for requested follow-up sessions. Preserve unresolved work and report any pending cleanup.
-
-The isolated workflow below exists for explicitly requested restricted work in a separate clone. Never require it to use these modes.
 
 ## Check the two installations
 
@@ -78,7 +76,7 @@ Recovery checks the active session, package pair, repository, pending jobs and p
 
 ## Project observation in a normal checkout
 
-Use this path for named status, read-only context, list or board requests in a normal checkout. For an explicitly assigned isolated pilot, keep using the pilot instructions below. A pilot refusal never changes the workflow.
+Use this path for named status, read-only context, list or board requests in a normal checkout.
 
 1. From the canonical Git checkout root, run `bun <plugin-root>/skills/spec/tools/codex.ts --assets`. Check the actual root, version and revision against the intended package.
 2. Run `bun <plugin-root>/skills/spec/tools/codex.ts --observe --revision <sha256:...> --skill <loaded-SKILL.md> -- <read arguments>` with structured arguments. For direct entry without a loaded skill, omit `--skill`. The main skill takes the following requests.
@@ -106,7 +104,7 @@ Use the current checkout and the loaded `spec`, `spec-idea`, `spec-prep` or `spe
 2. Resolve the timestamp script from this package. Use the project's settings and the shared **Send to origin** procedure. Stage and commit only this work. If a send is uncertain, preserve the original files, check the board and origin, and report what remains unresolved. Never switch to a file plan after a board write failed or use another dispatcher.
 3. Show the saved brief. Accept corrections and wait for approval of the revised brief before research. Honor research-only requests. When proceeding to creation, use the same thread, revision and spec. Repeat step 1 with the main skill and `create <spec>`. Get agreement on design and phases before writing the plan. Keep review, implementation and spin-off launches separate. At the end of planning, run `session end` for a registered session and report any pending review. Never invoke Claude.
 
-**Validate edited files.** In ordinary prep and create, use the pinned invocation once per edit set with `-- doctor <spec> --file <relative-path> [--file <relative-path> …]`. Follow the [shared doctor instructions](SKILL.md#tools) for corrections, moves and deletions. The isolated pilot keeps its single-file checks.
+**Validate edited files.** In ordinary prep and create, use the pinned invocation once per edit set with `-- doctor <spec> --file <relative-path> [--file <relative-path> …]`. Follow the [shared doctor instructions](SKILL.md#tools) for corrections, moves and deletions.
 
 ## Ordinary crew
 
@@ -164,55 +162,11 @@ The overseer still handles judgment and PRs. Only the authorized person can gran
 
 **Assigned member.** Follow the supplied brief and the corresponding shared mode. Execute workers read the actual project and applicable guidance, use native read-only delegates for reviews, run project gates, and perform ordinary Git commits in their lane. Use the bound commands for claims, progress, lane merge-back and release. Use the [saved assignment](resume.md#b1-verify-delivery-and-target-before-following-links) for any display gaps. Follow the verified setup result and pre-claim project checks in execute §1. Refresh affected context after each merge, and follow handoff through verified publication and claim release without changing the execute request. The native prune call waits for the shared cleanup in the verified worker so its session inventory stays available. Resume a yielded command until it finishes. A babysitter uses the assigned PR group and shipping mode. Never start a second crew or switch assignments. Wait for all helpers and terminals to finish. Keep warnings available even when work was delivered. Ordinary shutdown and delivery are verified separately from report wording. Run explicit lesson recall and doctor checks where automatic feedback is unavailable.
 
-## Isolated local pilot
+## Edits and checks
 
-For an explicitly isolated execute from macOS Desktop, run the entry at the exclusive clone root. The calling chat may be in that clone or in the exact original project supplied with `--legacy-project` when its current commit is an ancestor of the clone tip. The second case requires explicit edit checks in the clone. All isolation, occupancy and claim restrictions remain in effect.
+Codex gets no lesson recall or spec check from hooks. Before edits run `-- lessons recall <project-relative-file…>` through the pinned invocation, and after each spec edit set run `-- doctor <spec> --file <path-relative-to-that-spec>`. Correct errors and rerun. Check references after moves and deletions. Do not ask the user to run checks. Keep successful routine checks quiet and report a failed one that still needs attention.
 
-This pilot requires an explicit existing spec, exact phase and exclusive checkout root. Unsupported modes stop with the capability refusal.
-
-Use a file-backed spec for local changes. Existing context for a locally cached joined plan remains readable. Do not change that plan. An unreadable record or a newer layout stops entry. Pilot operations use local plan reads even when the project normally refreshes the board from origin. They cannot verify remote ownership.
-
-The checkout must already be an exclusive separate clone with a distinct Git common directory from the legacy managed checkout, with no linked worktrees. The user/launch brief must identify that original checkout. Do not create or install anything from this entry. A missing isolation path is required context; stop and report it. No automatic placement, claim or cleanup may establish isolation. Independently started work sessions may not share the pilot clone. The initiating session can use its native recon subagents: the entry recognizes source-qualified native parent chains reaching that session in the observed snapshot. Missing/unrelated ancestry or a copied-history fork grants no exemption. The native source checks loaded Codex sessions, not arbitrary external/manual processes.
-
-These are agent-operated bootstrap calls, not commands Anton must run:
-
-1. Run `bun <actual-plugin-root>/skills/spec/tools/codex.ts --assets`. Record the returned canonical root, version and content revision. The helper derives the root from its own location and checks the native assets and version declarations. Compare them with the intended candidate/boot evidence; a version string alone is insufficient. Stop on a mismatch. This reads only candidate bytes; it selects/updates/installs nothing.
-2. From the actual checkout root, run the same packaged entry with structured arguments: `--request "<actual mode> <spec> <phase>" --legacy-project "<original checkout>" --revision "<expected sha256:...>"`. Use the content revision recorded for that candidate. When invoked through a skill, add `--skill <absolute-loaded-SKILL.md>`. For the main skill or direct entry, `--request` takes the actual argument text including the mode, first or last. For an alias, keep the original alias path and pass only the text after the alias, e.g. `checkout phase 3a` for spec-execute. The entry supplies its mode once. Use structured argv, never shell evaluation, Claude placeholders or reconstructed arguments. Ask for missing or conflicting target information and stop. Never infer a target from a branch or claim. No fake runtime environment variables. Entry independently correlates the shell's native ID/cwd with one read-only native snapshot before context/command work.
-3. Read the output. Only a successful `Workflow: local-pilot` result declares the profile. Retain the actual request, candidate root/content revision, Discovery line, source-qualified ID and cwd as evidence. Check the selected phase against the request. Read each command result for refusals or validation errors. Taxonomy, playbooks/settings and scoped pack inputs come from existing shared composition. Handoff/update explicitly load the resume pack for orientation while retaining their actual requested mode; follow that mode, not a new execute request. Resume still halts at Stage A. After a separate confirmation turn only, keep the resume request and add `--confirmed -- context execute <spec> <phase>` for Stage B. Retain `--confirmed` for authorized follow-ups. This records the conversation decision and cannot prove permission. Use [the shared Stage B checklist](resume.md#stage-b--deep-context-load) for direct execute and confirmed resume. A changed phase requires a fresh verified binding before loading it. A reserved pickup is pinned to one phase and cannot be redirected. A confirmation for context alone authorizes no work.
-4. All subsequent spec-tool calls use this same entry/options, with command arguments after `--`, e.g. `-- doctor <spec>` or `-- phase tick <spec> <phase> "<item>"`. It guards before dispatch and rereads current identity/workspace/source evidence. Every call uses the existing stored-context read to refuse any stored claim; the pilot never takes over, releases or cleans that state. Never call raw `tools/spec.ts` as a fallback. Generated gate/follow-up advice remains subject to the shared capability limits.
-5. Read the canonical mode file and stable references as usual. Before edits, invoke `-- lessons recall <project-relative-file…>` through this entry. After each spec edit, invoke `-- doctor <spec> --file <path-relative-to-that-spec>`; it uses the existing per-file checker, refuses missing/outside files and reports actual issues. Correct errors and rerun it. Invoke `-- doctor <spec>` before committing. Use any native feedback to correct errors. Registration alone cannot establish hook trust. Follow shared local handoff reporting. A fresh session repeats bootstrap with the recorded candidate and explicit target.
-
-Discovery reads at most 20 pages of 100 IDs and at most 200 loaded threads within a 10-second scan budget. Each read has a 3-second timeout. Incomplete pagination, duplicate IDs, unfamiliar statuses or conflicting spawn evidence prevent dispatch. This observation covers only the configured source at scan time. It grants no ownership or worker control.
-
-The asset revision hashes actual shipped code, canonical Markdown/personas, the manifests and existing version helper; it does not require installed `.git` or node_modules. It is evidence of bytes executed, not authentication, a signature, loaded-model attestation, native installation acceptance or a freshness service. If native updates remove an old path, start a fresh session; do not build retention or retry through another release.
-
-The entry enforces separate-common-directory/exclusive-checkout constraints. Follow [installed-local-cycle.md](installed-local-cycle.md) for the two real model sessions and retained acceptance evidence. Copied-candidate/socket checks remain source fixtures; they do not pass installed execution, hooks or fresh native pickup. Full workflow parity remains required.
-
-## Local planning
-
-The isolated local pilot excludes planning. Start ordinary idea, prep and creation requests in the [project checkout](#ordinary-planning).
-
-## Local review
-
-Use [ordinary daily work](#ordinary-daily-work) for standalone review. The isolated workflow requires a reserved [independent reviewer](native-review.md).
-
-## Local pickup
-
-When the user requests a fresh session for the same phase, finish the restricted handoff first. Preserve the unfinished task, questions and evidence in the phase note. Finish all delegates, validate, commit and verify a clean checkout. Use this operation only for an existing file-backed spec. A normal handoff without a continuation request stops after the local report.
-
-1. In the outgoing root, repeat the verified `handoff <spec> <phase>` bootstrap with `--continue-at <full-HEAD-commit-id>` and no command tail. This reserves one attempt in the pilot's Git common directory. The writer ends here. Make no more changes. Report the local commit, the returned thread and turn IDs if acknowledged, and the pending confirmation. Acknowledgement alone proves neither pickup nor safe close.
-2. The entry starts a new root on the configured local daemon using native defaults. The root receives only a Stage A brief and the exact request, paths, revision and commit. Read the specified canonical skill from that package. Check `--assets`, clean HEAD and cwd. Bootstrap `resume <spec> <phase>` with the supplied revision, original checkout and canonical `--skill`. Retain the verified pickup result. Report Stage A, including any parked question, and stop.
-3. In that root only, after the user confirms in a separate turn, repeat the resume invocation with `--confirmed -- context execute <spec> <phase>`. This checks the completed orientation turn and the later active turn. Honor the user's actual decision and every remaining approval gate. Only a retired, idle predecessor and its verified idle delegates may remain loaded during execution. A busy predecessor blocks Stage B.
-
-After a lost reply, keep the clone intact. Repeating the identical outgoing request inspects the saved attempt. It cannot send another launch or turn. If the successor ID or first request cannot be verified, report the uncertainty and retain the reservation. Do not clear a receipt, infer success from an idle or missing thread, switch releases, or start a replacement in that checkout. A local transition never claims work, publishes, prunes, archives or interrupts a session.
-
-## Native edit feedback
-
-A verified root execute or separately confirmed resume scopes edit feedback to its thread, checkout and plugin revision. When trusted, the plugin recalls matching project lessons before an `apply_patch` edit and checks changed spec files afterwards. Fix reported errors and rerun the explicit checks. Check references after moves and deletions. A plan change or plugin change requires fresh context. A Stop warning reports unsaved work and gives no permission to commit or publish.
-
-Hook review is optional for the local workflow. If hooks are missing, untrusted, changed or silent, run the explicit checks above yourself and continue. Do not ask the user to review hooks or run checks. Keep successful routine checks quiet. Report a failed check that still needs attention. Never bypass hook trust or change permissions. Preserve all approval gates for the work itself.
-
-Ordinary chats and project observation do not start a spec workflow. An ordinary edit to a spec document can still produce an unsaved-work warning.
+When its hook is trusted, the plugin notes spec files changed with `apply_patch` and warns once at the end of a turn if they are unsaved. The warning gives no permission to commit or publish. Hook review is optional. Never bypass hook trust or change permissions. Ordinary chats and project observation do not start a spec workflow.
 
 ## Native tool binding
 
@@ -220,7 +174,7 @@ After successful bootstrap, dispatch the reported request to the matching mode f
 
 | Shared instruction | Codex action |
 |---|---|
-| Repeated context reads | For update and handoff, use the supplied orientation table and read the exact file-backed phase entry for its tasks. This covers update §2’s status and execute reads. Do not issue another mode’s command. For authorized mode transitions, repeat bootstrap with the new request and the same target and candidate. |
+| Repeated context reads | For update and handoff, use the supplied orientation table and phase tasks. This covers update §2’s status and execute reads. For authorized mode transitions, repeat the invocation with the new request and the same target and revision. |
 | Skill, relative references | Read the referenced SKILL.md or mode file from this candidate. Resolve project overrides in the project first. Keep packaged entry and capability checks in force. |
 | Bash, Read, Glob, Grep | Use the host shell and file tools in the verified cwd. Translate each spec tool example to the same verified invocation with arguments after `--`. Never translate a refusal into a shell workaround. |
 | Write, Edit | Recall lessons first, then use `apply_patch` or the native editor for authorized local edits. Keep plan and progress writes behind the entry. Validate each changed spec file explicitly. |

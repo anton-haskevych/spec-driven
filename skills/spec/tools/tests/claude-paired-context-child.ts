@@ -8,7 +8,7 @@ import { claimRef } from "../claims/remote-payload";
 import { gitAt } from "../core/git";
 import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner, type Runner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { routeClaudePickup, runClaudePairedContext } from "../runtime/claude/paired-context";
 import { routeClaudeObservation } from "../runtime/claude/paired-observation";
 import type { ClaudePairedDeps } from "../runtime/claude/paired-entry";

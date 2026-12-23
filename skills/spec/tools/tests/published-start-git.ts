@@ -5,7 +5,7 @@ import { consumePredecessor, publishedStart } from "../commands/published-start"
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { loadSpecStateFromFiles } from "../core/spec-state";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { prepareSync } from "../publish/managed-sync";
 import type { TestRepo } from "./git-repo";
 import { laterPhasePilot, publishPredecessor } from "./installed-later-phase";

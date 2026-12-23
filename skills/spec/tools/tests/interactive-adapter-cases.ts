@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { timedOutAfter } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { launchInteractive, type InteractiveHost } from "../launch/interactive-adapter";
 import { pendingInteractiveLaunches } from "../launch/managed-terminal-state";
 import { inspectCandidate } from "../runtime/codex/candidate";

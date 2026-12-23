@@ -2,7 +2,6 @@ import { buildRuntimeBoard } from "../board/runtime-board";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { run } from "../spec";
 import { contextPack } from "../commands/context";
 import { phaseCommand } from "../commands/phase";
 import { doctorReport } from "../commands/doctor";
@@ -122,30 +121,20 @@ describe("one-spec readers of a joined spec (real git)", () => {
   test("a tick and a move name tasks by id on a joined spec, and the files stay alone", async () => {
     const deps = { runner: isolatedRunner, env: {}, now: () => NOW };
     const before = readFileSync(spec("phases/phase-2.md"), "utf8");
-    expect(await phaseCommand(repo.dir, ["tick", "alpha", "2", "#1"], undefined, deps)).toBe('phase tick: no task "#1" in phase 2; alpha is on the board, where a task is named by its id. Open tasks:\n2.1 second');
-    expect(await phaseCommand(repo.dir, ["move", "alpha", "9.9", "--to", "2"], undefined, deps)).toBe("phase move: no task 9.9 in alpha");
+    expect(await phaseCommand(repo.dir, ["tick", "alpha", "2", "#1"], deps)).toBe('phase tick: no task "#1" in phase 2; alpha is on the board, where a task is named by its id. Open tasks:\n2.1 second');
+    expect(await phaseCommand(repo.dir, ["move", "alpha", "9.9", "--to", "2"], deps)).toBe("phase move: no task 9.9 in alpha");
     expect(readFileSync(spec("phases/phase-2.md"), "utf8")).toBe(before);
   });
 
-  test("local context and both doctor paths preserve joined warnings without managed repair advice", async () => {
+  test("a pack says how to repair files that disagree with the board", async () => {
     const path = spec("phases/phase-2.md");
     const before = readFileSync(path, "utf8");
-    const workflow = { kind: "local-pilot", mode: "execute", spec: "alpha", phase: "2" } as const;
-    const deps = { workflow, runner: isolatedRunner };
     try {
       writeFileSync(path, before.replace("- [ ] frozen two", "- [x] second"));
       const request = { mode: "execute", name: "alpha", hint: "2" };
       const managed = await contextPack(repo.dir, request, contextDeps({ runner: isolatedRunner }));
       expect(managed).toContain("Run join alpha --from-tree");
       expect(managed).toContain("run join alpha --tidy");
-      const local = await contextPack(repo.dir, request, contextDeps(deps));
-      expect(local).toContain("Tree is ahead");
-      expect(local).toContain("read-only");
-      const full = await run(["doctor", "alpha"], repo.dir, deps);
-      const file = await run(["doctor", "alpha", "--file", "phases/phase-2.md"], repo.dir, deps);
-      expect(full).toContain("still has checkboxes");
-      expect(file).toContain("1 errors");
-      for (const report of [local, full, file]) expect(report).not.toMatch(/join alpha|spec\.ts|merge the default branch/);
     } finally {
       writeFileSync(path, before);
     }

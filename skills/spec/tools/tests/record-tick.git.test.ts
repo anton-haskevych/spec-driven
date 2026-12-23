@@ -56,7 +56,7 @@ function session(copy: WorkingCopy, id: string) {
       copy.commitAll(file);
       return copy.git("rev-parse", "HEAD");
     },
-    tick: (phase: string, task: string, ...flags: string[]) => phaseCommand(copy.dir, ["tick", "alpha", phase, task, ...flags], undefined, deps),
+    tick: (phase: string, task: string, ...flags: string[]) => phaseCommand(copy.dir, ["tick", "alpha", phase, task, ...flags], deps),
   };
 }
 

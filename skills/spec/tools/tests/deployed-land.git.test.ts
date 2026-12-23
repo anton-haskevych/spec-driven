@@ -22,8 +22,7 @@ describe("phase deployed --land (real git)", () => {
   afterEach(() => repo.cleanup());
 
   const onOrigin = () => repo.git("--git-dir", repo.origin, "show", `main:${SPEC}/progress.md`);
-  const land = () => phaseCommand(repo.dir, ["deployed", "billing", "1", "--date", "2026-10-12", "--land"],
-    undefined, phaseDeps({ runner: isolatedRunner, env: {} }));
+  const land = () => phaseCommand(repo.dir, ["deployed", "billing", "1", "--date", "2026-10-12", "--land"], phaseDeps({ runner: isolatedRunner, env: {} }));
 
   test("writes the marker on origin's main in one commit and leaves the checkout alone", async () => {
     const head = repo.git("rev-parse", "HEAD");

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { connectInteractivePort } from "../runtime/codex/interactive-port";
 import { openCodexTerminal } from "../runtime/codex/interactive-terminal";
 import { interactivePortFixture } from "./interactive-port-fixture";

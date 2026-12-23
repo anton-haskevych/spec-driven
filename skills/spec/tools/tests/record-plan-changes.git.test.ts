@@ -24,7 +24,7 @@ const PHASES: PhaseDoc[] = [
 
 function session(copy: WorkingCopy, id: string) {
   const deps = { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => NOW };
-  return (...args: string[]) => Promise.resolve(phaseCommand(copy.dir, args, undefined, deps));
+  return (...args: string[]) => Promise.resolve(phaseCommand(copy.dir, args, deps));
 }
 
 function recordSpec(repo: TestRepo): SpecDoc {

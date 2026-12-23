@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import type { Result } from "../../core/result";
 import { systemRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX, type SessionSnapshot } from "../sessions";
 import { allocateFreshWorkspace, freshWorkspaceProof } from "../../sessions/fresh-workspace";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { managedPlace, managedPrune } from "../../trees/managed-effects";
@@ -9,7 +9,6 @@ import type { ManagedTarget, ManagedTreeDeps } from "../../trees/managed-state";
 import type { PruneOutcome } from "../../trees/prune";
 import type { PruneCandidate } from "../../trees/prune-rules";
 import { sameSource, sessionKey } from "../identity";
-import type { SessionSnapshot } from "../sessions";
 import { verifyWriter } from "../writer-contract";
 import { inspectCandidate } from "./candidate";
 import { managedReaders, type NativeWorkspace } from "./managed";

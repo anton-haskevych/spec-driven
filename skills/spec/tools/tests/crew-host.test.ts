@@ -13,7 +13,7 @@ import { attemptFile, requestContinuation } from "../crew/pickup-evidence";
 import { pickupFor } from "../crew/pickup";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { participant } from "../crew/machine-participants";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { startIndependent, releaseIndependent } from "../crew/independent";
 import { agent, env as claudeEnv, OWN } from "./crew-tick-fast";
 import { newRunFile } from "../crew/run-state";

@@ -5,7 +5,7 @@ import { readEntry } from "./managed-entry-intent";
 import { isDeepStrictEqual } from "node:util";
 import { fullCommit } from "../../core/commit";
 import type { Result } from "../../core/result";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { checkoutPath, terminalWord } from "../../launch/request";
 import { SPEC_NAME } from "../../launch/title";
 import { sameSource, sessionKey } from "../identity";

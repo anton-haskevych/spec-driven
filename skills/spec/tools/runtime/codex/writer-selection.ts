@@ -1,12 +1,11 @@
 import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX, type SessionRef, type SourceRef } from "../sessions";
 import { verifiedIdleLauncher } from "../../launch/interactive-request-approval";
 import { checkoutPath, terminalWord } from "../../launch/request";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { sameSession, sameSource } from "../identity";
-import type { SessionRef, SourceRef } from "../sessions";
 import type { CandidateAssets } from "./candidate";
 import { ALIASES } from "./invocation";
 import { verifiedClaudePeer } from "./peer-selection";

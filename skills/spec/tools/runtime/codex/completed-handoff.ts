@@ -11,7 +11,7 @@ import { gitAt, stateDirIn, type Git } from "../../core/git";
 import { parseJson } from "../../core/json";
 import { NETWORK } from "../../core/remote-push";
 import type { Runner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { SPEC_NAME } from "../../launch/title";
 import { specDocPath } from "../../plan/kinds";
 import { readWritablePlan } from "../../plan/state-source";

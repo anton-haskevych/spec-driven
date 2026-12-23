@@ -23,7 +23,6 @@ import { recordViewOf } from "../record/read";
 import type { RecordPort } from "../record/ref";
 import { openRecordView, type RecordView } from "../record/view";
 import { writeRecord } from "../record/write";
-import { pilotJoinedRefusal, type LocalPilot } from "../runtime/workflow-capabilities";
 import { boardWriter, type BoardBinding, type BoardSession } from "../sessions/board-writer";
 import { sessionFactsOf, treeFolder } from "../sessions/facts";
 import { readSessionDoc, sessionDocPath, SESSIONS_FOLDER } from "../sessions/session-doc";
@@ -72,13 +71,12 @@ export interface PhaseDeps extends Seamed, BoardBinding {
 }
 
 // Chosen once per command: a joined spec writes the record, every other spec its files.
-export function phaseWriterFor(projectDir: string, spec: SpecFolder, plans: PlanSource, deps: PhaseDeps, workflow?: LocalPilot): PhaseWriter {
+export function phaseWriterFor(projectDir: string, spec: SpecFolder, plans: PlanSource, deps: PhaseDeps): PhaseWriter {
   const problem = (deps.boardSession && boardWriter(deps).problem) ?? planWriteProblem(projectDir, plans, spec.name);
   if (problem) return refusingWriter(problem);
-  const files = fileWriter(projectDir, spec, deps, workflow);
+  const files = fileWriter(projectDir, spec, deps);
   const joined = plans.joined(spec.name);
   if (!joined) return files;
-  if (workflow) return refusingWriter(pilotJoinedRefusal(spec.name));
   return recordWriter(projectDir, spec, { joined, files, view: recordViewOf(plans.record) }, deps);
 }
 

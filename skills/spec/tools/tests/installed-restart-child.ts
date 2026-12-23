@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type RuntimeId } from "../runtime/sessions";
 import { runInstalledRestart, type InstalledRestart, type RestartApproval } from "../runtime/codex/installed-restart";
 import type { WriterSelectionSession } from "../runtime/codex/writer-selection";
-import type { RuntimeId } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 
 export interface RestartFixture extends Pick<RestartApproval, "cwd" | "runtime" | "claudeRoot" | "codexRoot" | "revision"> {

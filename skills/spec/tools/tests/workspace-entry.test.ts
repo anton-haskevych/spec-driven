@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type RuntimeSession, type SessionSnapshot } from "../runtime/sessions";
 import { pinThreadDirectories } from "../runtime/codex/workspace-entry";
 import { sessionKey } from "../runtime/identity";
-import type { RuntimeSession, SessionSnapshot } from "../runtime/sessions";
 import { legacyClaudeRef } from "../sessions/own";
 import { otherCodexSource, runtimeSession } from "./runtime-claim-factories";
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import type { ClaudeEntryReceipt } from "../runtime/claude/active-capture";
 import { handoffScope } from "../runtime/claude/active-handoff-readers";
 import type { NativeWorkspace } from "../runtime/codex/managed";

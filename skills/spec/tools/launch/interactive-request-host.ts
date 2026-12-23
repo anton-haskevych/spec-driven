@@ -6,7 +6,7 @@ import { buildRuntimeBoard } from "../board/runtime-board";
 import { gitAt, stateDirIn } from "../core/git";
 import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import type { HeldReconciliation, SelectedReconciliation } from "../runtime/codex/held-receiver";
 import { readRestartHost } from "../runtime/codex/host-restart";

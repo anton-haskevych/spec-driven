@@ -1,11 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type RuntimeId, type SessionSnapshot } from "../runtime/sessions";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { writerHostReader, type WriterHostDeps } from "../runtime/codex/writer-host";
 import type { discoverWriterPair, WriterPairPort, WriterSourceEvidence } from "../runtime/codex/writer-pair";
-import type { RuntimeId, SessionSnapshot } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { runtimeSession } from "./runtime-claim-factories";

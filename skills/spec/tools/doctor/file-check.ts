@@ -36,7 +36,7 @@ const SETTINGS = /\/docs\/specs\/_playbook\/settings\.md$/;
 const PLAYBOOK = /\/docs\/specs\/_playbook\/[^/]+\.md$/;
 const PROJECT_FILES = [PROJECT_LESSON, BACKLOG_ITEM, PLAYBOOK];
 
-function fileCheckInputs(projectDir: string, runner: Runner, readOnlyBoard: boolean) {
+function fileCheckInputs(projectDir: string, runner: Runner) {
   const now = new Date();
   let plans: PlanSource | undefined;
   let guides: ReturnType<typeof loadNodes> | undefined;
@@ -45,7 +45,7 @@ function fileCheckInputs(projectDir: string, runner: Runner, readOnlyBoard: bool
   const states = new Map<string, SpecState>();
   const localPlans = () => plans ??= readLocalPlans(projectDir, { runner }, now);
   return {
-    projectDir, runner, readOnlyBoard, today: isoDay(now),
+    projectDir, runner, today: isoDay(now),
     plans: localPlans,
     guideNodes: () => guides ??= loadNodes(projectDir),
     phaseNodes: () => phases ??= loadNodes(projectDir, localPlans()),
@@ -60,8 +60,8 @@ function fileCheckInputs(projectDir: string, runner: Runner, readOnlyBoard: bool
 
 type FileCheck = ReturnType<typeof fileCheckInputs>;
 
-export function createFileChecker(projectDir: string, runner: Runner, readOnlyBoard: boolean) {
-  const check = fileCheckInputs(projectDir, runner, readOnlyBoard);
+export function createFileChecker(projectDir: string, runner: Runner) {
+  const check = fileCheckInputs(projectDir, runner);
   return (file: string, suppliedText?: string): Issue[] => {
     const location = locateSpecFile(file);
     const projectFile = PROJECT_FILES.some(pattern => pattern.test(file));
@@ -103,20 +103,20 @@ function specFileIssues(location: SpecFileLocation, filePath: string, text: stri
 
 // A PostHook can't stop the edit; blocking feedback makes Claude undo it. Compared with the committed copy,
 // so the frozen file drifting behind the record is never flagged, only this edit.
-function frozenPlanIssues(location: SpecFileLocation, filePath: string, text: string, { runner, readOnlyBoard }: FileCheck): Issue[] {
+function frozenPlanIssues(location: SpecFileLocation, filePath: string, text: string, { runner }: FileCheck): Issue[] {
   const committed = runner.run(["git", "show", `HEAD:./${basename(filePath)}`], { cwd: dirname(filePath) });
   if (committed.code !== 0) return [];
   const parts = changedPlanParts(location.pathInSpec, committed.stdout, text);
-  return parts.length === 0 ? [] : [error(filePath, joinedEditProblem(location.spec.name, parts, readOnlyBoard))];
+  return parts.length === 0 ? [] : [error(filePath, joinedEditProblem(location.spec.name, parts))];
 }
 
-function movedFieldIssues(plan: SpecDoc, filePath: string, text: string, { runner, readOnlyBoard }: FileCheck): Issue[] {
+function movedFieldIssues(plan: SpecDoc, filePath: string, text: string, { runner }: FileCheck): Issue[] {
   const dir = dirname(filePath);
   const committed = runner.run(["git", "show", `HEAD:./${basename(filePath)}`], { cwd: dir });
   if (committed.code !== 0) return [];
   const fields = changedSpecFields(committed.stdout, text).filter(field =>
     field !== "status" || !initialGuideStatus(plan, dir, text, runner));
-  return fields.length === 0 ? [] : [error(filePath, movedFieldsProblem(basename(dir), fields, readOnlyBoard))];
+  return fields.length === 0 ? [] : [error(filePath, movedFieldsProblem(basename(dir), fields))];
 }
 
 function initialGuideStatus(plan: SpecDoc, dir: string, text: string, runner: Runner): boolean {

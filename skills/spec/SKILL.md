@@ -34,7 +34,7 @@ hooks:
 - [Planning](native-entry.md#ordinary-planning) for idea, prep or create in this conversation.
 - [Daily work](native-entry.md#ordinary-daily-work) for other modes and bare spec names.
 
-Follow the selected mode and pack. Skip Claude interpolation, manual routing and no-Bun fallbacks. Use isolation only when explicitly requested. All hosts follow [capabilities.md](capabilities.md) and stop on refusal.
+Follow the selected mode and pack. Skip Claude interpolation, manual routing and no-Bun fallbacks. All hosts follow [capabilities.md](capabilities.md) and stop on refusal.
 
 !`cat ${CLAUDE_SKILL_DIR}/taxonomy.md`
 
@@ -262,7 +262,7 @@ Deterministic. Used by `resume` (to suggest) and `execute` (to pick when no chun
 
 ## Next sessions
 
-Apply [workflow capabilities](capabilities.md) first. The public Codex and local pilot paths keep managed launches closed. In an authorized private interactive workflow, a direct execute launch or a reply to the latest Next sessions menu settles the launch choice. Preserve the exact reply, including a pasted row and any host override. Never ask the user to confirm it again or copy a check code. Report each start, refusal, deferred tree and uncertain delivery separately. Reconcile an uncertain row using its original reservation. Never repeat a send to find out whether it worked. A launch grants no publication or ship rights.
+Apply [workflow capabilities](capabilities.md) first. A direct execute launch or a reply to the latest Next sessions menu settles the launch choice. Preserve the exact reply, including a pasted row and any host override. Never ask the user to confirm it again or copy a check code. Report each start, refusal, deferred tree and uncertain delivery separately. Reconcile an uncertain row using its original reservation. Never repeat a send to find out whether it worked. A launch grants no publication or ship rights.
 
 Handoff, review and create end with this block, and so does any answer to "what's next". The user never types a `/spec` line. The PR question (execute.md §10) and these rows never share a message: when a handoff asks it, the rows wait until the answer is handled.
 

@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type SessionSnapshot } from "../runtime/sessions";
 import { discoverWriterPair, type WriterPairPort } from "../runtime/codex/writer-pair";
 import { writerSelectionReader, type WriterSelectionSession } from "../runtime/codex/writer-selection";
-import type { SessionSnapshot } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { runtimeSession } from "./runtime-claim-factories";
 

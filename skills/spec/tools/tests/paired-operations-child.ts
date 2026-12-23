@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { gitAt } from "../core/git";
 import type { Result } from "../core/result";
 import { systemRunner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import type { OwnershipEntryRequest } from "../runtime/codex/ownership-entry";
 import { runPairedOwnership, runPairedWorkspace, type PairedOperationsPort } from "../runtime/codex/paired-operations";
 import type { WorkspaceEntryRequest } from "../runtime/codex/workspace-entry";

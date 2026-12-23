@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, renameSync, unlinkSync, readFileSync, realpathSy
 import { join } from "node:path";
 import { machineIndex, registerMachine, retireMachineMember } from "../crew/machine-index";
 import { reserveOnMachine } from "../crew/managed-run-capacity";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { capacityRoster } from "../sessions/capacity-roster";
 import { offer } from "./crew-tick-fixture";
 import { commonRunner, enrolled } from "./machine-fixture";

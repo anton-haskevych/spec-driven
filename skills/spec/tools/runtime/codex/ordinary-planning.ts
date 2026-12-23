@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { cardFlags, isSupportCase } from "../../commands/card/flags";
 import { isCardId } from "../../cards/paths";
-import { planningBody } from "../../context/planning";
+import { planningBody, type PlanningMode } from "../../context/planning";
 import { loadSettings } from "../../playbook/settings";
 import { gitAt } from "../../core/git";
 import { isRecord } from "../../core/frontmatter";
@@ -14,7 +14,7 @@ import { withSessionHost } from "../crew-host";
 import { sameSession } from "../identity";
 import { ownershipCheck } from "../../crew/ownership-check";
 import { dispatchLegacy } from "../legacy-writer";
-import type { PlanningMode } from "../workflow-capabilities";
+
 import { codexIdentity, taxonomy, type CodexEntryDeps } from "./entry";
 import { inspectCandidate } from "./candidate";
 import { commandSessions } from "./verify-session";

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import type { InteractiveTarget } from "../launch/interactive";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { verifyTerminalDelivery } from "../runtime/codex/terminal-proof";

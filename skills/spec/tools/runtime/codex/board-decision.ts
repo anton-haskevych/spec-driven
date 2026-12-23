@@ -10,7 +10,7 @@ import type { FileChange, Tip } from "../../core/land-on-ref";
 import { UNKNOWN } from "../../core/people";
 import type { Result } from "../../core/result";
 import { allowedStatuses } from "../../core/taxonomy";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { checkoutPath, terminalWord } from "../../launch/request";
 import { SPEC_NAME } from "../../launch/title";
 import { readPhaseDoc } from "../../plan/docs/phase-doc";

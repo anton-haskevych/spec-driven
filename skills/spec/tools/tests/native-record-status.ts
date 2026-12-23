@@ -6,7 +6,7 @@ import { gitAt, stateDirIn } from "../core/git";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
 import type { Runner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { validateRecordDoc } from "../plan/kinds";
 import { fieldPlan } from "../plan/ops/field";
 import { RECORD_LAYOUT } from "../record/layout";

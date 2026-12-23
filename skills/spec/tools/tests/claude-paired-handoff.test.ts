@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { runActiveClaudeHandoff, runClaudePairedHandoff, validClaudeHandoff, type ClaudeHandoffAuthority } from "../runtime/claude/paired-handoff";
 import { legacyClaudeRef } from "../sessions/own";
 

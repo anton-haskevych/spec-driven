@@ -17,7 +17,7 @@ import { isRecord } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
 import { loadSettings } from "../../playbook/settings";
 import { pickupSource } from "./native-execute-entry";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { recordViewOf } from "../../record/read";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { sameSession } from "../identity";

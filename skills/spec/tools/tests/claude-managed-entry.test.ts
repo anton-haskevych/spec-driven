@@ -3,7 +3,7 @@ import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { PickupConfirmation } from "../commands/managed-pickup";
 import type { Env } from "../core/env";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { selectClaudeEntry, type ClaudeEntryDeps } from "../runtime/claude/managed-entry";
 import { installedPair } from "../runtime/codex/ownership-entry";
 import { CLAUDE_CODE_SOURCE, legacyClaudeRef } from "../sessions/own";

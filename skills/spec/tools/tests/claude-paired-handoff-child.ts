@@ -6,7 +6,7 @@ import { claimOriginKey } from "../claims/managed-store";
 import { gitAt } from "../core/git";
 import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner, type Runner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { runClaudePairedConfirm, type ClaudePickupAuthority } from "../runtime/claude/paired-confirm";
 import type { ClaudePairedDeps } from "../runtime/claude/paired-entry";
 import { inspectCandidate } from "../runtime/codex/candidate";

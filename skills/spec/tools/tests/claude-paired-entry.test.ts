@@ -1,11 +1,10 @@
 import { expect, test } from "bun:test";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type SessionRef } from "../runtime/sessions";
 import type { ClaudeEntryReceipt } from "../runtime/claude/active-capture";
 import { currentClaudeWriter, matchesClaudeClaim } from "../runtime/claude/paired-entry";
 import type { NativeWorkspace } from "../runtime/codex/managed";
 import type { WriterProjectEvidence } from "../runtime/codex/writer-pair";
 import { sessionKey } from "../runtime/identity";
-import type { SessionRef } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE, legacyClaudeRef } from "../sessions/own";
 import { claimDocument, runtimeSession } from "./runtime-claim-factories";
 

@@ -1,12 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type RuntimeId, type SessionSnapshot } from "../runtime/sessions";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import type { CodexInstallationReader } from "../runtime/codex/installation";
 import { writerHostReader, type WriterHostDeps } from "../runtime/codex/writer-host";
 import { discoverWriterPair, type WriterProjectEvidence, type WriterSourceEvidence } from "../runtime/codex/writer-pair";
-import type { RuntimeId, SessionSnapshot } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { runtimeSession } from "./runtime-claim-factories";

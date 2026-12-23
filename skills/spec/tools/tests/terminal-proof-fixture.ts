@@ -1,4 +1,4 @@
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import type { InteractiveTarget } from "../launch/interactive";
 import type { TerminalProofReads } from "../runtime/codex/terminal-proof";
 import type { WriterSelectionSession } from "../runtime/codex/writer-selection";

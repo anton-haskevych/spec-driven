@@ -2,7 +2,7 @@ import { expect } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Result } from "../core/result";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { GENERATION, type WriterInstallation } from "../runtime/writer-contract";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";

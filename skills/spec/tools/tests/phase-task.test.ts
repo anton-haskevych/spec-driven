@@ -27,7 +27,7 @@ function checkout() {
 }
 
 const read = (dir: string, path: string) => readFileSync(join(dir, path), "utf8");
-const phase = (args: string[]) => phaseCommand(tree.root, args, undefined, phaseDeps());
+const phase = (args: string[]) => phaseCommand(tree.root, args, phaseDeps());
 
 describe("phase task on a spec in files", () => {
   test("--add appends open items to Deliverables and reopens a done phase", () => {

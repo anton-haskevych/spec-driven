@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type SessionSnapshot } from "../runtime/sessions";
 import { cycleSessionChanges } from "../runtime/codex/cycle-readers";
 import type { NativeWorkspace } from "../runtime/codex/managed";
 import type { WriterProjectEvidence } from "../runtime/codex/writer-pair";
 import { sessionKey } from "../runtime/identity";
-import type { SessionSnapshot } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { claimDocument, runtimeSession } from "./runtime-claim-factories";
 import { createTree, type Tree } from "./tree";

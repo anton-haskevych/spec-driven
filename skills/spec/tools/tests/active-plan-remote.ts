@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { claimOriginKey } from "../claims/managed-store";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { RECORD_REF } from "../record/layout";
 import type { confirmActiveClaudePlan, prepareActiveClaudePlan } from "../runtime/claude/active-plan";

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { PickupConfirmation } from "../commands/managed-pickup";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { rememberEntry } from "../runtime/codex/managed-entry-intent";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";

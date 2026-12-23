@@ -18,7 +18,7 @@ test("repeating a tick by the same actor returns the original evidence without a
   const checkout = joinedCheckout(tree, [phaseDoc({ id: "2", tasks: [closed] })]);
   const deps = phaseDeps({ ...checkout, env: { CLAUDE_CODE_SESSION_ID: ref.id } });
   const before = checkout.record.tip;
-  expect(await phaseCommand(tree.root, ["tick", "alpha", "2", "2.3"], undefined, deps))
+  expect(await phaseCommand(tree.root, ["tick", "alpha", "2", "2.3"], deps))
     .toBe("tick: 2.3 is already done (aaaaaaa on origin/feat/alpha-pr-a)");
   expect(checkout.record.tip).toBe(before);
 });
@@ -27,7 +27,7 @@ test("a gate task accepts explicit evidence without pushing a branch", async () 
   const gate = task({ id: "2.4", text: "Gate: design agreed with Anton", gate: true });
   const checkout = joinedCheckout(tree, [phaseDoc({ id: "2", tasks: [task({ id: "2.3" }), gate] })]);
   const deps = phaseDeps({ ...checkout, env: { CLAUDE_CODE_SESSION_ID: "sg" } });
-  const tick = (...flags: string[]) => phaseCommand(tree.root, ["tick", "alpha", "2", "2.4", ...flags], undefined, deps);
+  const tick = (...flags: string[]) => phaseCommand(tree.root, ["tick", "alpha", "2", "2.4", ...flags], deps);
   const before = checkout.record.tip;
   expect(await tick()).toBe('phase tick: "Gate: design agreed with Anton" records an approval; answer its gate question (phase unpark) or tick it with --evidence "<who approved, when>"');
   expect(checkout.record.tip).toBe(before);

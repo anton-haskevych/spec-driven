@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { hostname } from "node:os";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import type { OutboxEntry } from "../record/outbox";
 import { describeQueued, runRecordStatus } from "../runtime/codex/record-status";
 import { legacyClaudeRef } from "../sessions/own";

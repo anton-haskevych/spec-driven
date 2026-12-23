@@ -14,7 +14,6 @@ import { readPlansAt } from "../plan/read-plans";
 import { blobVersion, serializeDoc } from "../record/document";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { flushOutbox, listOutbox, outboxDir } from "../record/outbox";
-import { ideaEdit } from "../runtime/codex/planning-entry-local";
 import type { BoardSession } from "../sessions/board-writer";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath } from "../sessions/session-doc";
@@ -184,10 +183,9 @@ test("missing, symlinked or changed files, unknown covers and unreadable records
 test.each(["managed", "command"])("%s import keeps the exact idea origin on readback and refuses duplicates", async route => {
   const { dir, deps, record, pending } = fixture();
   const words = "  Keep both  discounts.\r\n\tShow zero  \n";
-  const item = ideaEdit({ cwd: dir, spec: fromFile.slug }, words, "Events");
-  if (!item) throw Error("Expected a new backlog file");
-  tree.write(item.path, item.text);
-  const request = { ...fromFile, backlogVersion: blobVersion(item.text) };
+  const text = "---\ntitle: Events\n---\n" + words + "\n";
+  tree.write(file, text);
+  const request = { ...fromFile, backlogVersion: blobVersion(text) };
   if (route === "managed") {
     expect(await writeManagedCards(dir, request, deps)).toMatchObject({ ok: true, value: { kind: "landed" } });
   } else {

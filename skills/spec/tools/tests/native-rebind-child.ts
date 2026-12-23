@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import type { RestartCatalogs } from "../runtime/codex/installed-restart";
 import { nativeRebind } from "../runtime/codex/native-rebind";

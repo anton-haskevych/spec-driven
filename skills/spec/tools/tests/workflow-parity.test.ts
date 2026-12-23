@@ -175,8 +175,7 @@ test("hook assignments preserve the host, scope, event, matcher and packaged com
       Stop: [{ hooks: [plugin("unsaved-work")] }],
     },
     codex: {
-      PreToolUse: [{ matcher: "^apply_patch$", hooks: [native(10)] }],
-      PostToolUse: [{ hooks: [native(10)] }],
+      PostToolUse: [{ matcher: "^apply_patch$", hooks: [native(10)] }],
       Stop: [{ hooks: [native(5)] }],
       SessionEnd: [{ hooks: [native(3)] }],
     },

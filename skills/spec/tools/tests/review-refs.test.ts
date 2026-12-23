@@ -56,7 +56,7 @@ describe("refsToPhase", () => {
 
   test("split prints them for review after the summary", () => {
     project();
-    const output = phaseCommand(tree.root, ["split", "checkout", "7", "Extra"], undefined, phaseDeps());
+    const output = phaseCommand(tree.root, ["split", "checkout", "7", "Extra"], phaseDeps());
     expect(output).toContain(
       "\nThese still point at Phase 7; keep them, or retarget to a new part:\n- Phase 8 needs 7\n",
     );

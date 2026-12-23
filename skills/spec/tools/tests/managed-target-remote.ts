@@ -7,7 +7,7 @@ import { payloadCommit } from "../claims/remote";
 import { claimRef } from "../claims/remote-payload";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { nativeThread } from "./codex-fixture";
 import type { TestRepo } from "./git-repo";

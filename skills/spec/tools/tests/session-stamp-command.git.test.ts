@@ -28,7 +28,7 @@ describe("every phase write stamps its session (real git)", () => {
   let repo: TestRepo;
   let tree: WorkingCopy;
   const as = (id: string | undefined) => ({ runner: isolatedRunner, env: id ? { CLAUDE_CODE_SESSION_ID: id } : {}, now: () => NOW });
-  const phase = (id: string | undefined, ...args: string[]) => Promise.resolve(phaseCommand(tree.dir, args, undefined, as(id)));
+  const phase = (id: string | undefined, ...args: string[]) => Promise.resolve(phaseCommand(tree.dir, args, as(id)));
   const sessionPaths = () => {
     repo.git("fetch", "-q", "origin", `+refs/spec-board/record:${TRACKING}`);
     return repo.git("ls-tree", "-r", "--name-only", TRACKING).split("\n").filter((path) => path.startsWith("sessions/"));
@@ -102,17 +102,17 @@ describe("qualified sessions sharing one board (real git)", () => {
     const execute = sessionCommand(other.dir, ["register", "execute", "alpha"], writer(codex));
     expect(await review).toContain("review alpha registered");
     expect(await execute).toContain("execute alpha registered");
-    expect(await phaseCommand(other.dir, ["set", "alpha", "2", "--title", "Changed"], undefined, writer(codex))).toContain("plan v2");
+    expect(await phaseCommand(other.dir, ["set", "alpha", "2", "--title", "Changed"], writer(codex))).toContain("plan v2");
     const fromCodex = pickup(repo, claude, codex);
     expect(fromCodex.peer).toMatchObject({ ref: codex, tree: "second", mode: "execute", planVersion: 2 });
     expect(fromCodex.plan?.phases[0]?.title).toBe("Changed");
     expect(pickup(other, codex, claude).peer).toMatchObject({ ref: claude, mode: "review", planVersion: 1 });
-    const edit = await phaseCommand(repo.dir, ["set", "alpha", "3", "--title", "Reviewed"], undefined, writer(claude));
+    const edit = await phaseCommand(repo.dir, ["set", "alpha", "3", "--title", "Reviewed"], writer(claude));
     expect(edit).toStartWith("set: phase 3");
     const fromClaude = pickup(other, codex, claude);
     expect(fromClaude.peer).toMatchObject({ ref: claude, mode: "review", planVersion: 3 });
     expect(fromClaude.plan?.phases[1]?.title).toBe("Reviewed");
-    const park = await phaseCommand(other.dir, ["park", "alpha", "3", "Ship?"], undefined, writer(codex));
+    const park = await phaseCommand(other.dir, ["park", "alpha", "3", "Ship?"], writer(codex));
     expect(park).toStartWith("Plan changed since this session loaded it (v2 → v3)");
     expect(park).toContain("question: q1 open");
     expect(pickup(repo, claude, codex).plan?.questions?.[0]?.question).toBe("Ship?");
@@ -127,7 +127,7 @@ describe("qualified sessions sharing one board (real git)", () => {
     repo.commitAll("work");
     repo.git("remote", "set-url", "origin", join(repo.root, "offline.git"));
     const tick = ["tick", "alpha", "2", "2.3"];
-    expect(await phaseCommand(repo.dir, tick, undefined, writer(codex))).toContain("1 change not shared yet");
+    expect(await phaseCommand(repo.dir, tick, writer(codex))).toContain("1 change not shared yet");
     const actor = { ref: codex, host: hostname() };
     const pending = readLocalPlans(repo.dir, writer(claude), now());
     expect(pending.joined("alpha")?.phases[0]?.tasks[0]?.doneBySession).toEqual(actor);
@@ -137,8 +137,8 @@ describe("qualified sessions sharing one board (real git)", () => {
     expect(recordPhase(repo, "2").tasks[0]?.done).toBe(false);
     expect(await recordCommand(repo.dir, ["sync"], { ...legacy, ...writer(claude) })).toContain("sent 1");
     expect(recordPhase(repo, "2").tasks[0]?.doneBySession).toEqual(actor);
-    expect(await phaseCommand(repo.dir, tick, undefined, writer(claude))).toContain("refused");
-    expect(await phaseCommand(repo.dir, tick, undefined, writer(codex))).toContain("already done");
+    expect(await phaseCommand(repo.dir, tick, writer(claude))).toContain("refused");
+    expect(await phaseCommand(repo.dir, tick, writer(codex))).toContain("already done");
   }, REAL_GIT_MS);
 
   test("a new writer generation after preparing a registration stops its push", async () => {

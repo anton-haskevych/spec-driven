@@ -72,7 +72,7 @@ describe("session register (real git)", () => {
   test("a review session registers its mode, spec and title and a later write keeps them", async () => {
     expect(await run("s1", "register", "review", "alpha", "--title", "review alpha")).toBe("session: review alpha registered (s1 in pr-a)");
     expect(doc("s1")).toMatchObject({ mode: "review", spec: "alpha", title: "review alpha", tree: "pr-a", who: "spec-tests" });
-    const parked = await phaseCommand(tree.dir, ["park", "alpha", "3", "Ship?"], undefined, deps("s1"));
+    const parked = await phaseCommand(tree.dir, ["park", "alpha", "3", "Ship?"], deps("s1"));
     expect(parked).toContain('open on phase 3 — "Ship?"');
     expect(doc("s1")).toMatchObject({ mode: "review", spec: "alpha", title: "review alpha" });
   }, REAL_GIT_MS);
@@ -113,7 +113,7 @@ describe("the pack lists the other sessions on its spec (real git)", () => {
     repo = joinedRepo("spec-session-pack-");
     tree = repo.clone("pr-a");
     await sessionCommand(tree.dir, ["register", "review", "alpha"], as("rev"));
-    await phaseCommand(tree.dir, ["park", "alpha", "3", "Ship?"], undefined, as("exe"));
+    await phaseCommand(tree.dir, ["park", "alpha", "3", "Ship?"], as("exe"));
   }, REAL_GIT_MS);
   afterAll(() => repo.cleanup());
 

@@ -7,7 +7,7 @@ import { claimRef } from "../claims/remote-payload";
 import { gitAt } from "../core/git";
 import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner, type Runner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { runClaudePairedEntry, type ClaudePairedDeps, type ClaudePairedEntry } from "../runtime/claude/paired-entry";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { installedPair } from "../runtime/codex/ownership-entry";

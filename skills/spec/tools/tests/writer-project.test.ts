@@ -4,7 +4,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { CLAIM_REFS } from "../claims/remote-payload";
 import type { WorkerReservation } from "../crew/worker-ownership";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { interactiveFile, type PendingInteractiveLaunch } from "../launch/managed-terminal-state";
 import { prBranch } from "../plan/docs/pr-doc";
 import { blobVersion } from "../record/document";

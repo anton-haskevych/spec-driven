@@ -2,9 +2,8 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { PickupConfirmation } from "../commands/managed-pickup";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { inspectCandidate } from "../runtime/codex/candidate";
-import { parseInvocation } from "../runtime/codex/invocation";
 import type { EntryOperation } from "../runtime/codex/managed-entry-intent";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { selectCodexSharedRequest, type CodexSharedRequest } from "../runtime/codex/shared-request";
@@ -74,16 +73,6 @@ function fixture() {
   } };
   return { state, calls, runner, select: (request: CodexSharedRequest) => selectCodexSharedRequest(request, deps) };
 }
-
-test("shared selection binds the actual candidate and exact explicit request without entering the pilot", async () => {
-  const { select, calls } = fixture();
-  for (const argv of [args("alpha phase 2f execute"), args("alpha phase-2f", "spec-execute")]) {
-    const request = input(execute, argv);
-    expect(() => parseInvocation(argv, codexRoot, () => false)).toThrow("--legacy-project");
-    expect(await select(request)).toEqual({ ok: true, value: { cwd, runtime: "codex", ...request.managed } });
-  }
-  expect(calls).toEqual(["thread/read", "thread/turns/list", "close", "thread/read", "thread/turns/list", "close"]);
-});
 
 test("no inference, command tails, pilot options, alias confusion or duplicate selectors", async () => {
   const { select, runner } = fixture();

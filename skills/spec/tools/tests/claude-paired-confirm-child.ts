@@ -8,7 +8,7 @@ import { gitAt } from "../core/git";
 import { withPark } from "../core/park";
 import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner, type Runner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { RECORD_REF } from "../record/layout";
 import { runClaudePairedConfirm, type ClaudePickupAuthority } from "../runtime/claude/paired-confirm";
 import { runClaudePairedContext } from "../runtime/claude/paired-context";

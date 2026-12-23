@@ -1,12 +1,11 @@
 import { expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type SessionSnapshot, type SourceRef } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { discoverWriterPair, type WriterPairPort, type WriterSourceEvidence } from "../runtime/codex/writer-pair";
 import { writerSelectionReader, type WriterSelectionPort, type WriterSelectionSession } from "../runtime/codex/writer-selection";
-import type { SessionSnapshot, SourceRef } from "../runtime/sessions";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { runtimeSession } from "./runtime-claim-factories";
 import { createTree } from "./tree";

@@ -98,25 +98,12 @@ test("question-only overflow has no file fallback or unlimited park preview", ()
   }
 });
 
-test("a bounded dependent worker gets the whole effective predecessor note once or holds on overflow", () => {
-  for (const note of ["Start with the verified counter.", replacement.args.note]) {
-    const update = { ...replacement, args: { ...replacement.args, note } };
-    const { input, phase } = joined(frozen, [update, ask, answer], "stale tracking note");
-    const second = { ...phase, id: "2", name: "Total", edges: { ...phase.edges, needs: ["1"] } };
-    const render = (inlineReferences?: true) => executePack({ ...input, inlineReferences,
-      ready: { ...input.ready, ready: [second] } }, second, "chosen", references);
-    const pack = render(true);
-    expect(render()).toContain("Missing effective content for specs/checkout/phases/1.json");
-    expect(pack).not.toMatch(/stale (local|tracking) note/);
-    if (note === replacement.args.note) {
-      expect(pack).toContain("Stop until recovered.");
-      expect(pack).not.toContain("queued replacement");
-    } else {
-      expect(pack.split(note)).toHaveLength(2);
-      expect(pack).toContain("approved by team");
-      expect(pack).not.toContain("Missing effective content");
-    }
-  }
+test("an ordinary pack names a predecessor note it cannot show instead of a stale file", () => {
+  const { input, phase } = joined(frozen, [replacement, ask, answer], "stale tracking note");
+  const second = { ...phase, id: "2", name: "Total", edges: { ...phase.edges, needs: ["1"] } };
+  const pack = executePack({ ...input, ready: { ...input.ready, ready: [second] } }, second, "chosen", references);
+  expect(pack).toContain("Missing effective content for specs/checkout/phases/1.json");
+  expect(pack).not.toMatch(/stale (local|tracking) note/);
 });
 
 test("inventory gets the CI boundary, hosting and its consumer get the complete effective handoff", () => {

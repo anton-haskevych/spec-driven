@@ -5,7 +5,7 @@ import { claimOriginKey } from "../claims/managed-store";
 import type { Env } from "../core/env";
 import { gitAt } from "../core/git";
 import { systemAsyncRunner, systemRunner, type Runner } from "../core/run";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { checkoutPath } from "../launch/request";
 import { readClaudeInstallation } from "../runtime/claude/installation";
 import { inspectCandidate } from "../runtime/codex/candidate";

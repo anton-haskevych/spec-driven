@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { runClaudePairedConfirm, validClaudePickup, type ClaudePickupAuthority } from "../runtime/claude/paired-confirm";
 import { legacyClaudeRef } from "../sessions/own";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 
 type Scope = Parameters<ClaudePickupAuthority["read"]>[0];
 const cwd = "/work";

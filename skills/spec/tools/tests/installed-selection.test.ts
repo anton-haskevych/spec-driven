@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type RuntimeId } from "../runtime/sessions";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { installedSelection, installedWriterHost } from "../runtime/codex/installed-selection";
-import type { RuntimeId } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { claimDocument } from "./runtime-claim-factories";

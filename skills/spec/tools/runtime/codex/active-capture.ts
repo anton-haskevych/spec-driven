@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 import { systemAsyncRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import type { PendingInteractiveLaunch } from "../../launch/managed-terminal-state";
 import type { NumberedTurn } from "../../launch/numbered-choice";
 import { checkoutPath } from "../../launch/request";

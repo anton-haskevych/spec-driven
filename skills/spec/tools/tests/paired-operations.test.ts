@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { runPairedOwnership, runPairedWorkspace, type PairedOperationsPort } from "../runtime/codex/paired-operations";
 
 const pin = { cwd: "/fixture", runtime: "codex", revision: "sha256:" + "0".repeat(64), expectedOwn: { source: LOCAL_CODEX, id: "initiator" } } as const;

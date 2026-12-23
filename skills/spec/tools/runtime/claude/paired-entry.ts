@@ -6,7 +6,7 @@ import { sameHolder, type Holder } from "../../claims/remote-payload";
 import { gitAt } from "../../core/git";
 import type { Result } from "../../core/result";
 import { systemRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { readCodexInstallation, type CodexInstallationReader } from "../codex/installation";
 import { configuredCodexInstallation } from "../codex/installation-rpc";

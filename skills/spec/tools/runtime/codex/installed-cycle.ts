@@ -6,7 +6,7 @@ import { isRecord } from "../../core/frontmatter";
 import { gitAt } from "../../core/git";
 import type { Result } from "../../core/result";
 import { systemAsyncRunner, systemRunner, type Runner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { withWorkspaceLease, type VerifyLease } from "../../workspaces/coordination";
 import { sameSession } from "../identity";
 import { verifyWriter } from "../writer-contract";

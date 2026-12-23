@@ -35,7 +35,7 @@ export async function checkClaudePickup(root: string, cwd: string, deps: PlaceDe
   try {
     const args = ["context", "execute alpha 1"];
     const brief = await dispatchLegacy(cwd, args, runner, (assigned, worker) =>
-      dispatch(args, cwd, { assigned, worker, runner }), { refusal: "none", binding: pickupFor(cwd, args, worker) });
+      dispatch(args, cwd, { assigned, worker }), { refusal: "none", binding: pickupFor(cwd, args, worker) });
     expect(brief).toContain("1.1 item");
     expect(brief).toContain("Use normal placement and join");
     unlinkSync(brief.split("\n")[0]!.slice("Saved result: ".length));

@@ -8,7 +8,6 @@ import { planClaudeLaunch } from "../runtime/claude/interactive";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { planCodexLaunch } from "../runtime/codex/launch";
 import type { RuntimeSession, SourceRef } from "../runtime/sessions";
-import { pilotCommandRefusal } from "../runtime/workflow-capabilities";
 import type { Workspace } from "../workspaces/list";
 import { phaseEdges, phaseState } from "./factories";
 
@@ -132,15 +131,6 @@ test("unknown, stale or conflicting skill, release and execution source refuse p
     expect(interactiveTarget(request(), evidence({ installation: { ...installation, ...change } })).ok).toBeFalse();
   }
   expect(interactiveTarget(request({ revision: "bad" }), evidence({ installation: { ...installation, revision: "bad" } })).ok).toBeFalse();
-});
-
-test("a launch cannot choose a different mode, spec or phase through options or brief arguments", () => {
-  for (const words of [["execute", "checkout"], ["execute", "other", "2a"], ["execute", "../checkout", "2a"], ["review", "checkout", "2a"],
-    ["execute", "checkout", "2a\n"], ["execute", "checkout", "2A"], ["execute", "checkout", "next"], ["babysit", "checkout", "B"],
-    [...args, "--bg", "--brief", "/x"], [...args, "--model", "opus"], [...args, "hold"]]) {
-    expect(interactiveTarget(request({ args: words }), evidence()).ok).toBeFalse();
-  }
-  expect(pilotCommandRefusal(["launch", ...args], { kind: "local-pilot", mode: "execute", spec: "checkout", phase: "2a" })).toContain("disabled");
 });
 
 test("missing, closed, ambiguous, regrouped and moved phases never select another group", () => {

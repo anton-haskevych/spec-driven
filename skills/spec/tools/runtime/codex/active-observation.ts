@@ -6,7 +6,7 @@ import { stateDirIn } from "../../core/git";
 import { readEntry } from "./managed-entry-intent";
 import type { Env } from "../../core/env";
 import { type AsyncRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { checkoutPath } from "../../launch/request";
 import { sameSession } from "../identity";
 import { resolveIdentity } from "../resolve-identity";

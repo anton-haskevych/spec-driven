@@ -8,7 +8,7 @@ import { gitAt, stateDirIn } from "../../core/git";
 import { parseJson } from "../../core/json";
 import { NETWORK } from "../../core/remote-push";
 import type { Result } from "../../core/result";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { planInstruction, needsPlanDecision } from "../../plan/instruction";
 import { readWritablePlan } from "../../plan/state-source";
 import { gitRecordPort } from "../../record/ref";

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import type { EntryReceipt } from "../runtime/codex/entry-success";
 import { runInstalledCycle, type InstalledCyclePort, type InstalledCycleRequest } from "../runtime/codex/installed-cycle";
 import { entryFile, successFile } from "../runtime/codex/managed-entry-intent";

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { interactiveFile, pendingInteractiveLaunches } from "../launch/managed-terminal-state";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { deliverCodexTerminal } from "../runtime/codex/terminal-proof";

@@ -1,8 +1,7 @@
 import { realpathSync } from "node:fs";
 import type { Runner } from "../core/run";
 import { machineIndex, registerMachine } from "../crew/machine-index";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
-import type { SourceRef } from "../runtime/sessions";
+import { LOCAL_CODEX, type SourceRef } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { gitStub } from "./stub-runner";
 

@@ -12,12 +12,11 @@ import { refsToPhase } from "../phases/review-refs";
 import { planSplit, type Split } from "../phases/split";
 import { planTask } from "../phases/task";
 import { planTick } from "../phases/tick";
-import type { LocalPilot } from "../runtime/workflow-capabilities";
 import type { PhaseDeps, PhaseOutcome, PhaseWriter } from "./phase-writer";
 import { specStatesAt } from "./read-plans";
 
 // A spec on files: today's planners, each validated before applyEdits writes it.
-export function fileWriter(projectDir: string, spec: SpecFolder, deps: PhaseDeps, workflow?: LocalPilot): PhaseWriter {
+export function fileWriter(projectDir: string, spec: SpecFolder, deps: PhaseDeps): PhaseWriter {
   return {
     tick(request) {
       const result = planTick(spec, request);
@@ -31,7 +30,7 @@ export function fileWriter(projectDir: string, spec: SpecFolder, deps: PhaseDeps
       if (result.plan.kind !== "ok") return { kind: "invalid", reason: result.plan.reason };
       applyEdits(result.plan);
       const advice = request.recommend?.trim() ? ` · recommend: ${request.recommend.trim()}` : "";
-      const followup = workflow ? "Commit the note locally, then hand off." : "Commit and push the note, then hand off.";
+      const followup = "Commit and push the note, then hand off.";
       return landed(`parked Phase ${result.phaseId} in ${result.file}: "${request.question.trim()}"${advice}\n${followup}`);
     },
     unpark(request) {

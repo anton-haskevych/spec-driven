@@ -11,7 +11,7 @@ import { gitAt } from "../../core/git";
 import { parseJson } from "../../core/json";
 import type { Result } from "../../core/result";
 import { defaultBranch, systemRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { terminalWord } from "../../launch/request";
 import { loadSettings } from "../../playbook/settings";
 import { openQuestionOn } from "../../questions/on-phase";

@@ -8,7 +8,7 @@ import { gitAt, stateDir } from "../../core/git";
 import { parseJson } from "../../core/json";
 import type { Result } from "../../core/result";
 import { systemAsyncRunner, systemRunner, type AsyncRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import type { InteractiveTarget } from "../../launch/interactive";
 import { pendingInteractiveLaunches } from "../../launch/managed-terminal-state";
 import { launchTitle } from "../../launch/title";

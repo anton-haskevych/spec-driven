@@ -76,10 +76,6 @@ Closed items stay for the record; the list view ignores them.
 
 Keep the original words in the archive and the brief. Continue in the same author session and stop for separate approval of the brief before research.
 
-In an authorized isolated planning trial, use the original request once. Keep files local. If the acknowledgement is lost, reconcile that request with the exact saved commit. Preserve staged or uncertain work. Explicit prep of an identified open idea reads it again and reaches the brief in that turn. Stop if the source changed.
-
-The separate private managed path requires an authorized, registered writer. Save one idea card with its original quote and actor. Check the original attempt before any retry. A conflicting source or unconfirmed send stays unresolved. Never queue a new card or fall back to a local file.
-
 ## What this mode does not do
 
 - No spec folder, no research, no phases. That is `prep`.

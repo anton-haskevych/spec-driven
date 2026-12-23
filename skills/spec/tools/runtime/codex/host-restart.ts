@@ -4,7 +4,7 @@ import { claimOriginKey } from "../../claims/managed-store";
 import { gitAt } from "../../core/git";
 import type { Result } from "../../core/result";
 import { systemRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import type { NumberedTurn } from "../../launch/numbered-choice";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { sameSource } from "../identity";

@@ -167,7 +167,7 @@ export async function progressHandoffChecks(repo: TestRepo, isolated: Runner) {
   const text = "Offline edit";
   repo.write(".git/note.md", text);
   repo.git("remote", "set-url", "origin", join(repo.root, "offline.git"));
-  const offline = await phaseCommand(dir, ["note", target.spec, target.phase, "--file", join(dir, ".git/note.md")], undefined, {
+  const offline = await phaseCommand(dir, ["note", target.spec, target.phase, "--file", join(dir, ".git/note.md")], {
     runner, env: { CLAUDE_CODE_SESSION_ID: author.id }, now: () => new Date("2026-12-11T12:00:01Z"),
   });
   repo.git("remote", "set-url", "origin", repo.origin);

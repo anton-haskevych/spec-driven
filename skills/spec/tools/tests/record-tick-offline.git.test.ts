@@ -67,7 +67,7 @@ describe("ticks made while origin is unreachable (real git)", () => {
     tree.commitAll(file);
     return tree.git("rev-parse", "HEAD");
   };
-  const tick = (task: string) => phaseCommand(tree.dir, ["tick", "alpha", task.split(".")[0] ?? "", task], undefined, { runner: isolatedRunner, env: ENV, now: () => NOW });
+  const tick = (task: string) => phaseCommand(tree.dir, ["tick", "alpha", task.split(".")[0] ?? "", task], { runner: isolatedRunner, env: ENV, now: () => NOW });
   const sync = () => recordCommand(tree.dir, ["sync"], { ...systemRecordDeps(), runner: isolatedRunner, env: ENV, now: () => NOW });
   const offline = () => tree.git("remote", "set-url", "origin", join(repo.root, "nowhere.git"));
   const online = () => tree.git("remote", "set-url", "origin", repo.origin);
@@ -221,7 +221,7 @@ describe("handoff reads the published plan (real git)", () => {
     const file = join(repo.root, "handoff.md");
     const note = (text: string) => {
       writeFileSync(file, text);
-      return phaseCommand(reader.dir, ["note", "alpha", "1", "--file", file], undefined, { runner: isolatedRunner, env: ENV, now: () => NOW });
+      return phaseCommand(reader.dir, ["note", "alpha", "1", "--file", file], { runner: isolatedRunner, env: ENV, now: () => NOW });
     };
     expect(await note("Earlier note")).toContain("hand-off note on the board");
     const before = remoteTip();

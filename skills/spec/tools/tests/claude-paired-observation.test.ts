@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { planProblem } from "../commands/observe";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { planSourceOf } from "../plan/read-plans";
 import { RECORD_LAYOUT } from "../record/layout";
 import type { ClaudePairedDeps } from "../runtime/claude/paired-entry";

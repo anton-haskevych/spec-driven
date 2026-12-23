@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { hostname } from "node:os";
 import { managedSourcePlan, pinnedCardProblem, readManagedSource } from "../cards/intents";
 import { cardDocPath, sourceDocPath } from "../cards/paths";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { blobVersion, serializeDoc } from "../record/document";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { viewOf } from "./fake-record";

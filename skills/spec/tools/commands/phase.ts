@@ -1,5 +1,4 @@
 import type { PhaseDeps } from "../plan/phase-writer";
-import type { LocalPilot } from "../runtime/workflow-capabilities";
 import { ADD_USAGE, phaseAdd } from "./phase/add";
 import { phaseContext, systemPhaseDeps, type PhaseContext } from "./phase/context";
 import { DEPLOYED_USAGE, phaseDeployed } from "./phase/deployed";
@@ -35,8 +34,8 @@ export const PHASE_USAGE = Object.values(ACTIONS)
   .map((action) => action.usage)
   .join(" | ");
 
-export function phaseCommand(projectDir: string, args: readonly string[], workflow?: LocalPilot, deps: PhaseDeps = systemPhaseDeps()): string | Promise<string> {
+export function phaseCommand(projectDir: string, args: readonly string[], deps: PhaseDeps = systemPhaseDeps()): string | Promise<string> {
   const [name = "", ...rest] = args;
   const action = Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : undefined;
-  return action ? action.run(phaseContext(projectDir, deps, workflow), rest) : `usage: ${PHASE_USAGE}`;
+  return action ? action.run(phaseContext(projectDir, deps), rest) : `usage: ${PHASE_USAGE}`;
 }

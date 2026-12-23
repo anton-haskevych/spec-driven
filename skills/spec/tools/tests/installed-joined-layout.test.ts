@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { runJoinedCycle } from "../runtime/codex/joined-cycle";
 import { handoffFixture } from "./claude-handoff-authority-fixture";
 import { claimDocument } from "./runtime-claim-factories";

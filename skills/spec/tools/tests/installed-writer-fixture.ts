@@ -1,9 +1,8 @@
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type RuntimeId, type SessionSnapshot } from "../runtime/sessions";
 import type { installedSelection, InstalledSelection, InstalledSelectionDeps } from "../runtime/codex/installed-selection";
 import type { WriterProjectEvidence } from "../runtime/codex/writer-pair";
 import type { WriterSelectionSession } from "../runtime/codex/writer-selection";
-import type { RuntimeId, SessionSnapshot } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { runtimeSession } from "./runtime-claim-factories";
 import { asyncStubRunner } from "./stub-runner";

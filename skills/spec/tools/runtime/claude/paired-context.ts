@@ -5,11 +5,10 @@ import { isPhaseId, normalizePhaseHint, parseContextRequest } from "../../contex
 import { gitAt, stateDir } from "../../core/git";
 import type { Result } from "../../core/result";
 import { defaultBranch, systemRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX, type SessionSnapshot } from "../sessions";
 import { SPEC_NAME } from "../../launch/title";
 import { loadSettings } from "../../playbook/settings";
 import type { VerifyLease } from "../../workspaces/coordination";
-import type { SessionSnapshot } from "../sessions";
 import { inspectCandidate } from "../codex/candidate";
 import { readCodexInstallation } from "../codex/installation";
 import { configuredCodexInstallation } from "../codex/installation-rpc";

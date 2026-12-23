@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../../core/frontmatter";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import type { NumberedTurn } from "../../launch/numbered-choice";
 import { terminalWord } from "../../launch/request";
 import { nativeRoot, codexSession } from "./decode";

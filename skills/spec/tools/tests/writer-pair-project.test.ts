@@ -2,13 +2,12 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX, type SessionSnapshot } from "../runtime/sessions";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { preparedReader } from "../runtime/codex/writer-host";
 import { discoverProjectWriterPair, discoverWriterPair, type ProjectWriterPort, type WriterPairPort,
   type WriterProjectEvidence, type WriterSourceEvidence } from "../runtime/codex/writer-pair";
 import { sessionKey } from "../runtime/identity";
-import type { SessionSnapshot } from "../runtime/sessions";
 import { writerSessionRefusal } from "../runtime/writer-state";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { copyCandidateFiles } from "./packaged-entry-fixture";

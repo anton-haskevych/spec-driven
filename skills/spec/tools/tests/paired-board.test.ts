@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import type { InstalledSelection } from "../runtime/codex/installed-selection";
 import { runPairedBoard, type PairedProgress } from "../runtime/codex/paired-board";
 import { claimDocument } from "./runtime-claim-factories";

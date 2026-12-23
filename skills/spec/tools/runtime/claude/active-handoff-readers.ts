@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { RuntimeBoardInputs } from "../../board/load";
 import { claimFile } from "../../claims/store";
 import { stateDirIn } from "../../core/git";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { readCodexInstallation } from "../codex/installation";
 import { configuredCodexInstallation } from "../codex/installation-rpc";
 import type { managedReaders, NativeWorkspace } from "../codex/managed";

@@ -11,7 +11,7 @@ test("a plan change by a peer appears once, even when the next command refuses",
     const session = (id: string) => {
       const deps = phaseDeps({ ...checkout, env: { CLAUDE_CODE_SESSION_ID: id },
         memory: sessionPlanMemory(id, tree.root), now: () => new Date("2026-11-12T10:00:00Z") });
-      return (...args: string[]) => phaseCommand(tree.root, args, undefined, deps);
+      return (...args: string[]) => phaseCommand(tree.root, args, deps);
     };
     const a = session("sa");
     const b = session("sb");

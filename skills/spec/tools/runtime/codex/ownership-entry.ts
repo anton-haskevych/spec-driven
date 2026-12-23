@@ -4,10 +4,9 @@ import type { ClaimPreview, ClaimRequest, Reservation } from "../../claims/manag
 import { managedOwnership, previewOwnership, type OwnershipDeps } from "../../commands/managed-ownership";
 import type { Result } from "../../core/result";
 import { systemRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX, type RuntimeId } from "../sessions";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { withWorkspaceLease } from "../../workspaces/coordination";
-import type { RuntimeId } from "../sessions";
 import { activateWriter, rollbackWriter, verifyWriter, type WriterInstallation } from "../writer-contract";
 import { inspectCandidate } from "./candidate";
 import { managedReaders } from "./managed";
