@@ -70,7 +70,7 @@ function sameFiles(before: ReadonlyMap<string, string>, now: ReadonlyMap<string,
 function save(hub: Hub, { project, commonDir }: Clone, old: OldCrews, judged: ReadonlyMap<string, Judged>, now: number): Result<void> {
   return change(hub, (db) => {
     if (db.query("SELECT 1 FROM moves WHERE common_dir = ? AND move = 'crew'").get(commonDir)) return { ok: true, value: undefined, events: [] };
-    const before = readCrews(db, []);
+    const before = readCrews(db, [], now);
     const workers = settled(old.workers, judged, before.workers, now);
     saveCrews(db, before, { ...before, runs: [...before.runs, ...old.runs], workers: [...before.workers, ...workers] });
     importQuestions(db, old.questions);

@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
-import { crewStore } from "../crew/crew-store";
+import type { ClaimRow } from "../claims/claim-row";
+import { workerRow } from "../crew/actions/worker-row";
+import { crewStore, holdForRelease } from "../crew/crew-store";
 import type { Crews, CrewRun, Worker } from "../crew/rules/crews";
 import { ask, answer, notesOf, questionsOf, remember } from "../crew/run-notes";
+import { bookkeeping } from "../hub/change";
 import { eventsAfter } from "../hub/events";
 import { hubFolder, valueOf } from "./hub-fixture";
 
@@ -76,4 +79,24 @@ test("an overseer that was replaced saves no note and no question", () => {
   valueOf(answer(hub, "o2", "r1", 1, "Yes", 12));
   expect(answer(hub, "o2", "r1", 1, "No", 13)).toEqual({ ok: false, reason: "question 1 is not open" });
   expect(valueOf(questionsOf(hub, "r1"))).toEqual([{ number: 1, spec: "tags", phase: "2", text: "Merge it?", askedAt: 10, answer: "Yes", answeredAt: 12 }]);
+});
+
+test("a claim is given back or its worker comes back, never both, and a release that died holds nothing for good", () => {
+  using home = hubFolder();
+  const hub = home.open();
+  const claim: ClaimRow = { project: "crm", spec: "tags", phase: "2", session: "codex-t1", person: "anton", machine: "mac", cwd: "/trees/tags", takenAt: "" };
+  let now = 1000;
+  const store = crewStore(hub, () => [claim], () => now);
+  const { astray: _, ...left } = worker;
+  valueOf(store.change(added({ runs: [run], workers: [left] })));
+  const { leftAt: __, leftWhy: ___, closing: ____, ...place } = left;
+  const wakes = () => workerRow(store, "o1", "w1").save(left, { ...place, state: "uncertain", slot: 1 });
+  const lease = valueOf(holdForRelease(hub, claim, "me", now));
+  expect(holdForRelease(hub, claim, "you", now)).toEqual({ ok: false, reason: "somebody releases it already" });
+  expect(wakes()).toContain("is being released");
+  valueOf(bookkeeping.giveBackLease(hub, lease));
+  valueOf(holdForRelease(hub, claim, "one that dies", now));
+  now += 46_000;
+  expect(wakes()).toBeUndefined();
+  expect(holdForRelease(hub, claim, "me", now)).toEqual({ ok: false, reason: "its worker has its place again" });
 });

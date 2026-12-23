@@ -1,11 +1,13 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import type { ClaimRow } from "../claims/claim-row";
+import type { Result } from "../core/result";
 import { change } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
+import { take, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import type { CrewStore } from "./actions/worker-row";
-import { nameOf, type Crews, type CrewRun, type Waiting, type Worker } from "./rules/crews";
+import { isSession, nameOf, occupies, type Crews, type CrewRun, type Waiting, type Worker } from "./rules/crews";
 import type { SlotQueue } from "./rules/slot-queue";
 
 // The crews of this computer in the hub. It reads, lets a rule decide and saves the difference. It decides nothing itself.
@@ -25,18 +27,18 @@ const WORKER: Record<keyof Worker, string> = {
 const KEPT_AS_TEXT = new Set(["launch", "message", "closing"]);
 
 // The claim files decide who holds a phase until phase 8, so the caller brings them.
-export function crewStore(hub: Hub, claims: () => readonly ClaimRow[]): CrewStore {
+export function crewStore(hub: Hub, claims: () => readonly ClaimRow[], now: () => number = Date.now): CrewStore {
   return {
     read() {
       const held = claims();
-      const seen = read(hub, (db) => readCrews(db, held));
+      const seen = read(hub, (db) => readCrews(db, held, now()));
       if (!seen.ok) throw Error(seen.reason);
       return seen.value;
     },
     change(edit) {
       const held = claims();
       return change(hub, (db) => {
-        const before = readCrews(db, held);
+        const before = readCrews(db, held, now());
         const after = edit(before);
         return after.ok ? { ok: true, value: after.value, events: saveCrews(db, before, after.value) } : after;
       });
@@ -44,11 +46,29 @@ export function crewStore(hub: Hub, claims: () => readonly ClaimRow[]): CrewStor
   };
 }
 
-export function readCrews(db: Database, claims: readonly ClaimRow[]): Crews {
+const releaseOf = ({ project, spec, phase }: ClaimRow) => `release ${project} ${spec} ${phase}`;
+
+// Longer than origin takes to answer, or to fail.
+const RELEASE_MS = 45_000;
+
+// Says that the claim of an ended session is about to go. Its worker can't come back meanwhile, and nothing is said when
+// it has already: both are decided in the same change, whoever is first. Nobody can hold this for good.
+export function holdForRelease(hub: Hub, claim: ClaimRow, by: string, now: number): Result<Lease> {
+  return change(hub, (db) => {
+    const { workers } = readCrews(db, [], now);
+    if (workers.some((worker) => occupies(worker) && isSession(worker, claim.session))) return { ok: false, reason: "its worker has its place again" };
+    const lease = take(db, releaseOf(claim), by, now, RELEASE_MS);
+    return lease ? { ok: true, value: lease, events: "bookkeeping" } : { ok: false, reason: "somebody releases it already" };
+  });
+}
+
+export function readCrews(db: Database, claims: readonly ClaimRow[], now: number): Crews {
   // The order says who was on a phase last.
   const workers = db.query<Worker, []>(`SELECT ${columns(WORKER)} FROM workers ORDER BY made_at, rowid`).all().map(asRow);
   const runs = db.query<CrewRun, []>(`SELECT ${columns(RUN)} FROM runs ORDER BY started_at, rowid`).all().map(asRow);
-  return { runs, workers, claims, queue: readQueue(db) };
+  const leases = new Set(db.query<{ name: string }, [number]>("SELECT name FROM leases WHERE until > ? AND name LIKE 'release %'").all(now).map(({ name }) => name));
+  const held = claims.map((claim) => leases.has(releaseOf(claim)) ? { ...claim, releasing: true as const } : claim);
+  return { runs, workers, claims: held, queue: readQueue(db) };
 }
 
 const columns = (names: Record<string, string>) => Object.entries(names).map(([field, column]) => `${column} AS ${field}`).join(", ");
