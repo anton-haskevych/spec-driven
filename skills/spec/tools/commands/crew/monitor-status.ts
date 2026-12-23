@@ -18,7 +18,7 @@ import { readCodex } from "../../crew/gather-liveness";
 import { heldWork, projectRecords } from "../../crew/held-work";
 import { capacityFrom } from "../../crew/ordinary-capacity";
 import { executionRoom } from "../../crew/reservations";
-import { sessionHost } from "../../runtime/crew-host";
+import { callerContext } from "../../runtime/caller-context";
 
 export async function observeRoom(root: string, spec: string | undefined, run: RunFile, deps: CrewDeps, store: RunFileStore, text?: string) {
   const common = gitCommonDir(gitAt(root, deps.runner));
@@ -28,7 +28,7 @@ export async function observeRoom(root: string, spec: string | undefined, run: R
   if (!deps.machine?.automatic || !own) throw Error("worker inventory unavailable");
   const machine = deps.machine.host;
   const directory = deps.machine.directory(repository);
-  const session = sessionHost()?.own ?? legacyClaudeRef(own);
+  const session = callerContext()?.own ?? legacyClaudeRef(own);
   const { previous, scope } = enrollmentScope(directory, repository, { machine, session }, deps);
   if ((!previous && (existsSync(join(directory, "crew-members.json")) || existsSync(stateDirIn(repository, "crew-machine.json"))))
     || (previous && (previous.machine !== machine || previous.claudeHome && previous.claudeHome !== scope.claudeHome)))

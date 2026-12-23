@@ -17,7 +17,7 @@ import { LOCAL_CODEX } from "../runtime/sessions";
 import { startIndependent, releaseIndependent } from "../crew/independent";
 import { agent, env as claudeEnv, OWN } from "./crew-tick-fast";
 import { newRunFile } from "../crew/run-state";
-import { withSessionHost, type CrewHost } from "../runtime/crew-host";
+import { withCaller, type CallerContext } from "../runtime/caller-context";
 import { boardWriter } from "../sessions/board-writer";
 import { ownSessionId } from "../sessions/own";
 import type { HostReading } from "../runtime/worker-host";
@@ -42,7 +42,7 @@ test("the same start and launch use the bound native identity, branch starter, p
   ], { sessions: { ok: true, value: [] } }) });
   const calls: string[] = [];
   let seen: HostReading = { id: "codex-" + id, lastTurn: "one:completed", facts: { runtime: "codex", turn: { unread: "silent" } } };
-  const host: CrewHost = {
+  const host: CallerContext = {
     own: ref, revision: "sha256:" + "a".repeat(64), sessions: [], crew: true, async refresh() {},
   };
   const directory = join(repo.dir, ".metadata");
@@ -59,7 +59,7 @@ test("the same start and launch use the bound native identity, branch starter, p
     return { kind: "started", worker: { id: "codex-" + id, sessionId: id, firstTurn: "one" } };
   } };
   try {
-    await withSessionHost(host, async () => {
+    await withCaller(host, async () => {
       expect(boardWriter({ env }).ref).toEqual(ref);
       expect(ownSessionId(env)).toBe("codex-" + ref.id);
       expect(await crewStart(repo.dir, ["--spec", "alpha"], deps, async (_, spec) => {
@@ -85,7 +85,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       const args = ["context", "execute", "alpha", "1"];
       const r = worker.handle.reservation;
       const head = deps.runner.run(["git", "rev-parse", "HEAD"], { cwd: lane }).stdout.trim();
-      await withSessionHost({ ...host, own: worker.handle.session }, async () => {
+      await withCaller({ ...host, own: worker.handle.session }, async () => {
         const caller = { ...deps, env: { CODEX_THREAD_ID: id } };
         expect(requestContinuation(lane, "alpha", "2", caller)).toBeFalse();
         expect(requestContinuation(lane, "alpha", "1", caller)).toBeTrue();
@@ -93,7 +93,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       });
       const resume = Promise.withResolvers<string>();
       const picking = Promise.withResolvers<void>();
-      const pending = withSessionHost({ ...host, own: worker.handle.session }, () => {
+      const pending = withCaller({ ...host, own: worker.handle.session }, () => {
         const pickup = pickupFor(lane, args, { ...deps, env: { CODEX_THREAD_ID: id } }, worker.handle);
         return dispatchLegacy(lane, args, deps.runner, () => { picking.resolve(); return resume.promise; }, { refusal: "none", binding: pickup });
       });
@@ -146,7 +146,7 @@ test.each(["codex", "claude"])("the sixth slot admits only one competing ordinar
     const run = newRunFile({ runner: "anton", started: "then", overseer: OWN, caps: { workers: 3, babysitters: 1 } });
     file.value.write(run);
     const host = { own, sessions: [], revision: "sha256:" + "c".repeat(64) };
-    const direct = () => withSessionHost(host, () => startIndependent(cwd, native, "direct", "1", true));
+    const direct = () => withCaller(host, () => startIndependent(cwd, native, "direct", "1", true));
     const crew = () => admitBackground(file.value, claude, run, { kind: "execute", spec: "team", id: "1" });
     const [winner, loser] = await Promise.all(first === "codex" ? [direct(), crew()] : [crew(), direct()]);
     if (!winner.ok) throw Error(winner.reason);
@@ -154,7 +154,7 @@ test.each(["codex", "claude"])("the sixth slot admits only one competing ordinar
     const retry = first === "codex" ? crew : direct;
     expect(await retry()).toMatchObject({ ok: false, reason: expect.stringContaining("machine capacity reached") });
     if (first === "codex") {
-      expect(await withSessionHost(host, () => releaseIndependent(cwd, native, "direct", ["1"]))).toBeTrue();
+      expect(await withCaller(host, () => releaseIndependent(cwd, native, "direct", ["1"]))).toBeTrue();
     } else expect(await winner.value?.cancel()).toMatchObject({ ok: true });
     expect((await retry()).ok).toBeTrue();
     expect(participant(common)?.workers).toHaveLength(1);

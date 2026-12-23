@@ -9,7 +9,7 @@ import { setPaused } from "./crew/pause";
 import { directCrew } from "./crew/direct";
 import { systemCrewDeps } from "../crew/deps";
 import { ownSessionId } from "../sessions/own";
-import { crewHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { CREW_TICK_USAGE, crewTick } from "./crew/tick";
 import { CREW_LAUNCH_USAGE, crewLaunch } from "./crew/launch";
 import { CREW_MESSAGE_USAGE, messageFromClaude } from "./crew/message";
@@ -40,7 +40,7 @@ export const CREW_USAGE = Object.values(ACTIONS)
 
 export function crewCommand(projectDir: string, args: readonly string[], execute?: (command: string[]) => Promise<string>): string | Promise<string> {
   const [name, ...rest] = args;
-  if (name && ["start", "continue", "release", "tick", "launch", "message", "direct", "pause", "resume", "handoff"].includes(name) && !crewHost()) {
+  if (name && ["start", "continue", "release", "tick", "launch", "message", "direct", "pause", "resume", "handoff"].includes(name) && !callerContext()) {
     const deps = systemCrewDeps(workerHosts);
     const sessions = deps.liveSessions();
     const actor = sessions.ok && sessions.value.find(s => s.sessionId === ownSessionId(deps.env));

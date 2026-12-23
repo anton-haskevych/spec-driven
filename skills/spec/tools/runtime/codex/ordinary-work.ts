@@ -16,12 +16,12 @@ import { ghClient } from "../../pr/gh";
 import { parsePrNumber } from "../../pr/resolve";
 import { revisionScope } from "../../plan/revision/scope";
 import { loadWorkspaces } from "../../workspaces/list";
-import { withSessionHost } from "../crew-host";
+import { withCaller } from "../caller-context";
 import { sameSession } from "../identity";
 import { dispatchLegacy } from "../legacy-writer";
 import { codexIdentity, type CodexEntryDeps } from "./entry";
 import type { OrdinaryRequest } from "./invocation";
-import { liveSession } from "./native-crew";
+import { liveSession } from "./caller-sessions";
 import { ordinaryContext, ordinarySelection } from "./ordinary-context";
 import { ordinaryCrew } from "./ordinary-crew";
 import { launchReview } from "./ordinary-review";
@@ -122,12 +122,12 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   const actor = sessions.find(s => sameSession(s.ref, own));
   if (!actor || actor.parent || actor.status !== "busy" || actor.attention) throw Error("An active Codex root session is required");
   const checkPhase = phaseGuard(repository, cwd, own, spec, words.slice(1));
-  const host = { own, revision: input.revision, sessions: sessions.map(liveSession), sessionScope, checkPhase,
+  const caller = { own, revision: input.revision, sessions: sessions.map(liveSession), sessionScope, checkPhase,
     ...(mode === "review" && { reviewSpec: spec }) };
   if (mode === "review" && args[0] === "context" && args[1] === "review")
-    return withSessionHost(host, () => ordinaryContext(input, cwd, deps.assets.root, deps.runner, own));
+    return withCaller(caller, () => ordinaryContext(input, cwd, deps.assets.root, deps.runner, own));
   const closed = ownershipCheck(cwd, args, own, { runner: deps.runner });
-  const value = await withSessionHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => {
+  const value = await withCaller(caller, () => dispatchLegacy(cwd, args, deps.runner, () => {
     if (args[0] === "launch") {
       if (actor.nonRoot || actor.cwd !== cwd) throw Error("Launch review from the original project session");
       return launchReview(cwd, repository, own.id, spec, args.slice(3), observed.value.endpoint, deps);

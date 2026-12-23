@@ -1,6 +1,6 @@
 import { workerHosts } from "./worker-hosts";
 import { join } from "node:path";
-import { crewHost } from "../../runtime/crew-host";
+import { callerContext } from "../../runtime/caller-context";
 import { inspectCandidate } from "../../runtime/codex/candidate";
 import { runFileStore, systemCrewDeps } from "../../crew/deps";
 import { localEnrollment } from "../../crew/background-enrollment";
@@ -29,9 +29,9 @@ export async function prepareCoordinator(root: string, spec: string | undefined,
   const store = selected.value;
   const text = store.read();
   const assets = inspectCandidate(join(import.meta.dir, "../../../../.."));
-  const host = crewHost();
+  const caller = callerContext();
   if (!text || controllerProblem(text, deps, token) || controllerToken(text) !== token
-    || parseRunFile(text).state !== "running" || !assets.ok || (host && host.revision !== assets.value.revision)) return;
+    || parseRunFile(text).state !== "running" || !assets.ok || (caller && caller.revision !== assets.value.revision)) return;
   const run = runIdentity(store, text, deps.machine.host);
   if (!run || run.spec !== (spec ?? null)) return;
   const dir = deps.machine.directory(run.repository);

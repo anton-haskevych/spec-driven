@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { normalizePhaseHint, parseContextRequest } from "../context/request";
 import { gitAt, gitCommonDir } from "../core/git";
-import { crewHost, sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { sameSession, sameSource } from "../runtime/identity";
 import { claudeSessionRef } from "../sessions/session-doc";
 import { livenessOf } from "../runtime/liveness";
@@ -27,7 +27,7 @@ function request(args: readonly string[]) {
 }
 
 function currentJob(row: ReservedWorker, deps: CrewDeps, id: string) {
-  if (sessionHost() || row.state !== "outcome-unknown" || !row.backgroundId || !id.startsWith(row.backgroundId + "-")) return false;
+  if (callerContext() || row.state !== "outcome-unknown" || !row.backgroundId || !id.startsWith(row.backgroundId + "-")) return false;
   const { sessionId, cwd, title, facts } = currentReadings(deps, row.reservation.repository).claude.of(row.backgroundId);
   return sessionId === id && livenessOf(facts).kind !== "ended" && cwd === row.reservation.cwd && title === workerTitle(row.reservation.target);
 }
@@ -35,7 +35,7 @@ function currentJob(row: ReservedWorker, deps: CrewDeps, id: string) {
 export function pickupFor(cwd: string, args: readonly string[], deps: CrewDeps, native?: WorkerHandle) {
   const command = request(args);
   if (!command) return native?.reservation.target.kind === "execute" ? { effect: native.reservation } : undefined;
-  if (sessionHost() && !native) return;
+  if (callerContext() && !native) return;
   const own = claudeSessionRef(deps.env);
   if (!own) return;
   const common = gitCommonDir(gitAt(cwd, deps.runner));
@@ -55,7 +55,7 @@ export function pickupFor(cwd: string, args: readonly string[], deps: CrewDeps, 
     if (!run || r.user !== run.runner || r.machine !== deps.machine?.host || !sameSource(r.source, own.source)
       || run.repository !== r.repository || run.run !== r.run || run.generation !== r.generation
       || runFileName(run.spec ?? undefined) !== r.run || realpathSync.native(cwd) !== cwd) return false;
-    if (native) return row.state === "owned" && sameSession(own, native.session) && crewHost()?.revision === r.revision
+    if (native) return row.state === "owned" && sameSession(own, native.session) && callerContext()?.revision === r.revision
       && isDeepStrictEqual(row.handle, native);
     return !r.endedLaunchKey && r.source.runtime === "claude" && "reservation" in row && (!row.session || sameSession(own, row.session))
       && currentJob(row, deps, own.id);

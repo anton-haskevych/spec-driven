@@ -3,7 +3,7 @@ import { stateDirIn } from "../core/git";
 import { prClaimId } from "../claims/pr-claim";
 import type { Result } from "../core/result";
 import { parseLaunchTitle } from "../launch/title";
-import { sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { sameSession } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
 import type { HostReading } from "../runtime/worker-host";
@@ -57,7 +57,7 @@ export function capacityFrom(scope: CapacityScope, current: Assignment, deps: Cr
   const readings = readWorkers(deps, repository, scope.epoch ? scope.claudeHome : undefined, codex);
   const { listed, incomplete } = readings.claude;
   if (incomplete) return { ok: false, reason: "Cannot read every Claude session on this computer: " + incomplete + ". Preserve reservations." };
-  if (!target && sessionHost() && !scope.epoch && !corroborated(launches, rows, listed))
+  if (!target && callerContext() && !scope.epoch && !corroborated(launches, rows, listed))
     return { ok: false, reason: "Earlier Claude launches cannot be matched to the participating home. Preserve reservations. Next: run any crew command from a Claude session in this project, which confirms its home." };
   const holding = rowHolds(history, local, readings, closedLaunches(repository));
   if (target) {

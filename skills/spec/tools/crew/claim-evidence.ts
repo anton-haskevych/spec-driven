@@ -1,7 +1,7 @@
 import { codexThread } from "../runtime/identity";
 import { realpathSync } from "node:fs";
 import type { Claim as StoredClaim } from "../claims/store";
-import { sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { livenessOf, type Liveness } from "../runtime/liveness";
 import type { CrewDeps } from "./deps";
 import { askCodex, currentReadings, readRecords } from "./held-work";
@@ -10,7 +10,7 @@ import { claimFacts, type CodexReading } from "./worker-facts";
 type Claim = Pick<StoredClaim, "sessionId">;
 
 // The session list of a Claude command already answers for Claude sessions. Only the rest needs evidence.
-const needsEvidence = ({ sessionId }: Claim) => !!sessionHost() || codexThread(sessionId) !== undefined;
+const needsEvidence = ({ sessionId }: Claim) => !!callerContext() || codexThread(sessionId) !== undefined;
 
 // What is known about the sessions behind these claims, by session id. Without crew records nobody can be judged.
 export async function claimEvidence(deps: CrewDeps, commonDir: string, claims: readonly Claim[]): Promise<ReadonlyMap<string, Liveness>> {

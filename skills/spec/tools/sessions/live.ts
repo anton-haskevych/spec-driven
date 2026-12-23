@@ -1,4 +1,4 @@
-import { sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -77,10 +77,10 @@ export function parseSessionFile(text: string): ProcessSession | undefined {
 
 export function loadLiveSessions(claudeHome: string, procStarts: ProcStarts, startDirs: StartDirs = () => new Map(),
   needed: "all" | "checkout" | "claude" = "all"): Result<LiveSession[]> {
-  const host = sessionHost();
-  if (host?.sessionScope && needed !== "claude" && needed !== host.sessionScope)
+  const caller = callerContext();
+  if (caller?.sessionScope && needed !== "claude" && needed !== caller.sessionScope)
     return { ok: false, reason: "Full Codex session inventory required" };
-  if (host && !existsSync(join(claudeHome, "sessions"))) return { ok: true, value: [...host.sessions] };
+  if (caller && !existsSync(join(claudeHome, "sessions"))) return { ok: true, value: [...caller.sessions] };
   const observed = loadSessionProcesses(claudeHome, (sessions) => {
     if (procStarts.verify) {
       const verified = procStarts.verify(sessions);
@@ -90,7 +90,7 @@ export function loadLiveSessions(claudeHome: string, procStarts: ProcStarts, sta
     const live = sessions.filter((session) => sameStart(starts.get(session.pid), session.procStart));
     return { ok: true, value: newestPerSession(live) };
   }, startDirs);
-  return host && observed.ok ? { ok: true, value: [...observed.value, ...host.sessions] } : observed;
+  return caller && observed.ok ? { ok: true, value: [...observed.value, ...caller.sessions] } : observed;
 }
 
 export function loadSessionProcesses(claudeHome: string, check: ProcessCheck, startDirs: StartDirs): Result<ProcessSession[]> {

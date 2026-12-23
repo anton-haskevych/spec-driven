@@ -8,9 +8,9 @@ import { crewLaunch } from "../commands/crew/launch";
 import { crewTick } from "../commands/crew/tick";
 import { readReservations } from "../crew/machine-participants";
 import { parseRunFile, transferOwner } from "../crew/run-state";
-import { nativeCrew } from "../runtime/codex/native-crew";
+import { crewCaller } from "../runtime/codex/caller-sessions";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
-import { withSessionHost } from "../runtime/crew-host";
+import { withCaller } from "../runtime/caller-context";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { boardInputs, specFixture } from "./board-factories";
 import { nativeThread } from "./codex-fixture";
@@ -50,7 +50,7 @@ function lostTurn(cwd: string, lane: string) {
       default: throw Error(method);
     }
   }};
-  const host = () => nativeCrew({ own, cwd, revision: "sha256:" + "a".repeat(64), rpc });
+  const host = () => crewCaller({ own, cwd, revision: "sha256:" + "a".repeat(64), rpc });
   return { state, calls, host, codex: codexOn(rpc) };
 }
 
@@ -76,8 +76,8 @@ test.each([true, false])("native dispatch retains the original root through lost
     deps.hosts.codex = f.codex;
     const rows = () => readReservations(common);
     const launches = () => parseRunFile(readFileSync(path, "utf8")).launched;
-    const launch = () => withSessionHost(f.host(), () => crewLaunch(cwd, ["execute", "alpha", "1"], deps));
-    const tick = () => withSessionHost(f.host(), () => crewTick(cwd, [], deps, tickPorts({}, []).fake));
+    const launch = () => withCaller(f.host(), () => crewLaunch(cwd, ["execute", "alpha", "1"], deps));
+    const tick = () => withCaller(f.host(), () => crewTick(cwd, [], deps, tickPorts({}, []).fake));
     if (transfer) f.state.afterName = () => {
       const moved = transferOwner(readFileSync(path, "utf8"), "codex-new", "mac")!;
       writeFileSync(path, transferOwner(moved, "codex-controller", "mac")!);
@@ -132,9 +132,9 @@ test.each(["PR merged", ""])("a babysitter whose launch reply was lost is found 
     const tick = async () => {
       const host = f.host();
       await host.refresh("caller");
-      return withSessionHost(host, () => crewTick(cwd, ["--spec", "alpha"], deps, tickPorts({}, []).fake));
+      return withCaller(host, () => crewTick(cwd, ["--spec", "alpha"], deps, tickPorts({}, []).fake));
     };
-    expect(await withSessionHost(f.host(), () => crewLaunch(cwd, ["babysit", "alpha", "A"], deps))).toContain("unconfirmed");
+    expect(await withCaller(f.host(), () => crewLaunch(cwd, ["babysit", "alpha", "A"], deps))).toContain("unconfirmed");
     // It worked anyway: it claimed its PR, committed, reported and was unloaded.
     const claim = tree.write(".git/spec-board/claims/alpha#pr-A.json", JSON.stringify({ spec: "alpha", phase: "pr-A",
       sessionId: "codex-worker", workspace: lane, branch: "feat/alpha", claimedAt: "2026-10-12T22:00:00-07:00" }));
@@ -177,7 +177,7 @@ test("a sibling cannot spend a pending allowance", async () => {
         { sessions: { ok: true, value: [] } }) }),
     });
     deps.hosts.codex = f.codex;
-    const launch = (target: string) => withSessionHost(host, () => launchCrewSession({
+    const launch = (target: string) => withCaller(host, () => launchCrewSession({
       subCommand: "execute", spec: "alpha", target, hold: false, notes: [], picked: { edges: phaseState().edges },
     }, store, deps, async () => ({ ok: true, value: { kind: "found", branch: "feat/alpha", path: lane } })));
     await launch("1");

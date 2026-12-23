@@ -3,7 +3,7 @@ import { digest } from "../core/digest";
 import { capacityLock } from "../crew/capacity-lock";
 import { agent } from "./crew-tick-fast";
 import { admitBackground } from "../crew/background-admission";
-import { withSessionHost } from "../runtime/crew-host";
+import { withCaller } from "../runtime/caller-context";
 import { acquireClaimLock } from "../claims/atomic-file";
 import { controllerToken } from "../crew/run-state";
 import { writeReleased } from "../crew/launch-released";
@@ -148,7 +148,7 @@ test.each(["current", "legacy held", "legacy removed"])("resume charges once thr
   expect(existsSync(messageFile(handle.reservation))).toBeFalse();
   jobs.splice(4);
   await expect(send()).rejects.toThrow("unconfirmed");
-  const start = (id: string) => withSessionHost(f.host, () => admitBackground(f.store, f.deps, f.store.read()!,
+  const start = (id: string) => withCaller(f.host, () => admitBackground(f.store, f.deps, f.store.read()!,
     { kind: "execute", spec: "beta", id }));
   expect((await start("1")).ok).toBeTrue();
   expect((await start("2")).ok).toBeFalse();
@@ -214,7 +214,7 @@ test.each(["prepared", "dispatch", "ack"])("process loss at resume %s preserves 
   // Only the session that controls the run settles it.
   f.deps.hosts.codex = codexOn(worker.rpc);
   const receipt = readFileSync(messageFile(handle.reservation), "utf8");
-  const tick = (text: string) => withSessionHost(f.host, () => settleMessages(f.deps, f.store, text));
+  const tick = (text: string) => withCaller(f.host, () => settleMessages(f.deps, f.store, text));
   await tick(transfer(f.store.read()!));
   expect(readFileSync(messageFile(handle.reservation), "utf8")).toBe(receipt);
   await tick(f.store.read()!);

@@ -1,6 +1,6 @@
 import { workerRpc } from "./worker-rpc";
 import type { LiveSession } from "../../sessions/live";
-import { type CrewHost } from "../crew-host";
+import { type CallerContext } from "../caller-context";
 import { crewId, sameSession } from "../identity";
 import { LOCAL_CODEX, type RuntimeSession, type SessionRef } from "../sessions";
 import { loadedSession, PAGE_SIZE } from "./decode";
@@ -81,9 +81,9 @@ async function liveInventory(context: Context, scope: Scope) {
   return { me, sessions, all, peers };
 }
 
-type NativeCrew = CrewHost & { refresh(scope?: Scope): Promise<void> };
+type CrewCaller = CallerContext & { refresh(scope?: Scope): Promise<void> };
 
-export function nativeCrew(context: Context): NativeCrew {
+export function crewCaller(context: Context): CrewCaller {
   const { own, cwd } = context;
   const rpc = workerRpc(context.rpc);
   const sessions: LiveSession[] = [];

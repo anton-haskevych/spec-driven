@@ -19,7 +19,7 @@ import { controllerToken, newRunFile } from "../crew/run-state";
 import { prDocPath, specDocPath } from "../plan/kinds";
 import { pushGate } from "../plan/push-gate";
 import { openPr } from "../pr/actions/open";
-import { withSessionHost } from "../runtime/crew-host";
+import { withCaller } from "../runtime/caller-context";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { NOW } from "./board-factories";
 import { crewDepsOn } from "./crew-fake-deps";
@@ -99,7 +99,7 @@ describe("a release holds its spec (real git)", () => {
     const racing = aroundClaim(work.spec, { before: () => request(work, asked) });
     const cwd = realpathSync(lane.dir);
     const claim = () => claimCommand(cwd, ["take", work.spec, "1"], deps(lane.dir, codex ? own.id : SESSION, racing, codex));
-    const reply = await (codex ? withSessionHost({ own, sessions: [], revision: "sha256:" + "c".repeat(64) }, claim) : claim());
+    const reply = await (codex ? withCaller({ own, sessions: [], revision: "sha256:" + "c".repeat(64) }, claim) : claim());
     expect(reply).toStartWith(`claim refused: ${work.spec} phase 1`);
     expect(originClaim(work.spec, "1")).toBe("");
     expect(localClaim(lane, work.spec, "1")).toBeFalse();

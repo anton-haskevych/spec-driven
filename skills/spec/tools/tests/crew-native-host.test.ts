@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { nativeCrew } from "../runtime/codex/native-crew";
+import { crewCaller } from "../runtime/codex/caller-sessions";
 import { captureShutdown } from "../runtime/codex/worker-shutdown";
 import { assignmentTurns } from "../runtime/codex/ordinary-history";
 import { handoffCaller, handoffOperation } from "../runtime/codex/worker-handoff";
@@ -97,7 +97,7 @@ test("a Desktop handoff requires the retained assignment and active caller in th
       if (open) return caller;
     });
   expect(await verify(true)).toEqual(caller);
-  const host = nativeCrew({ own: f.original.session, cwd: f.lane, revision: f.original.reservation.revision,
+  const host = crewCaller({ own: f.original.session, cwd: f.lane, revision: f.original.reservation.revision,
     desktopWorker: caller, rpc: f.rpc });
   await host.refresh("sessions");
   expect(host.sessions.find(s => s.sessionId === "codex-worker")?.status).toBe("busy");

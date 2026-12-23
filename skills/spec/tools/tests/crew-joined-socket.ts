@@ -3,8 +3,8 @@ import { gitAt, gitCommonDir } from "../core/git";
 import type { Runner } from "../core/run";
 import { readReservations } from "../crew/machine-participants";
 import { pickupFor } from "../crew/pickup";
-import { nativeCrew } from "../runtime/codex/native-crew";
-import { withSessionHost } from "../runtime/crew-host";
+import { crewCaller } from "../runtime/codex/caller-sessions";
+import { withCaller } from "../runtime/caller-context";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { withWorkspaceLease } from "../workspaces/coordination";
 import { crewDepsOn } from "./crew-fake-deps";
@@ -170,12 +170,12 @@ export async function refusedContext(state: State, runner: Runner) {
   const { revision, machine } = handle.reservation;
   const deps = crewDepsOn(runner, { env: { CODEX_THREAD_ID: state.workerId },
     machine: { automatic: true, host: machine, directory: () => { throw Error("unexpected capacity read"); } } });
-  const host = nativeCrew({ own: handle.session, cwd, revision,
+  const host = crewCaller({ own: handle.session, cwd, revision,
     rpc: { close() {}, async request() { throw Error("unexpected RPC"); } } });
   const args = ["context", "execute", "alpha", "1"];
   const held = await withWorkspaceLease(cwd, runner, async () => {
     const run = () => dispatchLegacy(cwd, args, runner, async () => { throw Error("dispatched"); }, { refusal: "none", binding: pickupFor(cwd, args, deps, handle) });
-    await expect(withSessionHost(host, run)).rejects.toThrow("worker pickup refused before dispatch");
+    await expect(withCaller(host, run)).rejects.toThrow("worker pickup refused before dispatch");
     return { ok: true, value: true };
   });
   expect(held.ok).toBeTrue();

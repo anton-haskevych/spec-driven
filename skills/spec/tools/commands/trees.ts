@@ -6,7 +6,7 @@ import { closedLaunches } from "../crew/gather-liveness";
 import { systemCrewDeps } from "../crew/deps";
 import { workerHosts } from "./crew/worker-hosts";
 import { autoPruneSpec } from "../crew/spec-scope";
-import { crewHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { homedir } from "node:os";
 import { gitAt, stateDir } from "../core/git";
 import type { Result } from "../core/result";
@@ -61,7 +61,7 @@ async function pruneCommand(projectDir: string, args: readonly string[], deps: T
   if (!found.ok) return finish(`trees: ${found.reason}`);
   const report = found.value;
   if (!auto && !args.includes(APPLY_FLAG)) return renderPruneList(report);
-  try { await crewHost()?.refresh(); }
+  try { await callerContext()?.refresh?.(); }
   catch { return finish("trees: active session refresh failed, no trees removed"); }
   const guard = pruneGuard(projectDir, deps);
   const outcomes = applyPrune(gitAt(projectDir, deps.runner), report.candidates, (candidate, action) =>

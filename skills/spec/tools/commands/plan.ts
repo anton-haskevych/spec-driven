@@ -15,7 +15,7 @@ import { specCardSeed } from "../cards/spec-card";
 import { boardStamp } from "../sessions/facts";
 import { recordPortsOf } from "../core/git-seams";
 import type { RecordPort } from "../record/ref";
-import { sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { writeRecord, type StoreWrite } from "../record/write";
 import { newSpecPlan, systemJoinDeps, type JoinDeps } from "./join";
 import { planReadiness } from "./crew/proposed-readiness";
@@ -82,7 +82,7 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   if (missing.length > 0) return refused(`Write the phase files first: ${missing.join(", ")}.`);
   const claudeMd = readTextIfExists(join(folder.dir, "CLAUDE.md")) ?? "";
   const spec = { ...planned.spec, ...specFieldsFromFiles(claudeMd) };
-  const destination = sessionHost()?.planningSpec === folder.name ? verifyPlanPush(port) : port;
+  const destination = callerContext()?.planningSpec === folder.name ? verifyPlanPush(port) : port;
   const written = await writeRecord(destination, stamp(newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", () => {})), { validate: validateRecordDoc, boardSession: deps.boardSession });
   if (written.kind !== "landed") return writtenRefusal(folder.name, written);
   try {

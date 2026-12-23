@@ -5,7 +5,7 @@ import { markUnsent } from "./launch-withdrawal";
 import { reserveOrdinary } from "./ordinary-recovery";
 import { canDispatch } from "./ordinary-capacity";
 import { localEnrollment } from "./background-enrollment";
-import { sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -67,7 +67,7 @@ export async function admitBackground(store: RunFileStore, deps: CrewDeps, text:
   const ctx = reservationContext(store, deps, current, text);
   const request: ReservationRequest = {
     target, ...(deps.machine?.automatic && { dispatchedAt: isoTimestamp(deps.now()) }), machine: owner.machine, user: owner.user, source: owner.session.source, cwd: repository,
-    revision: sessionHost()?.revision ?? "sha256:" + hash([current.generation, target, text]),
+    revision: callerContext()?.revision ?? "sha256:" + hash([current.generation, target, text]),
   };
   const refresh = workerAuthority(current, async (sample, verify) => {
     const live = machineIndex(directory);

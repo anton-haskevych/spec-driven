@@ -10,8 +10,8 @@ import { runFileStore } from "../crew/deps";
 import { newRunFile, withLaunched } from "../crew/run-state";
 import { bootstrapPin } from "../crew/worker-ownership";
 import { dispatchLegacy } from "../runtime/legacy-writer";
-import { withSessionHost } from "../runtime/crew-host";
-import { nativeCrew } from "../runtime/codex/native-crew";
+import { withCaller } from "../runtime/caller-context";
+import { crewCaller } from "../runtime/codex/caller-sessions";
 import { crewMessage } from "../commands/crew/message";
 import { settleMessages } from "../crew/settle-messages";
 import { workerDetails } from "./crew-worker-details";
@@ -71,9 +71,9 @@ export function messageFixture(root: string) {
     return state.send();
   } };
   const saved = join(dir, "reservations.json");
-  const host = nativeCrew({ own, cwd, revision: "sha256:" + "b".repeat(64), rpc });
+  const host = crewCaller({ own, cwd, revision: "sha256:" + "b".repeat(64), rpc });
   deps.hosts.codex = codexOn(rpc);
-  Object.assign(r, { repository: common, run: "run.md", generation: withSessionHost(host, () => runIdentity(store.value, text, "mac")!.generation) });
+  Object.assign(r, { repository: common, run: "run.md", generation: withCaller(host, () => runIdentity(store.value, text, "mac")!.generation) });
   r.checkout = { head: "c".repeat(40), branch: "feat/alpha", hold: false };
   r.checkout.bootstrap = bootstrapPin(r, handle.session, assignmentDigest(input));
   if (!store.value.read()) {
@@ -84,11 +84,11 @@ export function messageFixture(root: string) {
   const send = async (body = "Keep this correction private", resume = false) => {
     await host.refresh("caller");
     const args = [job, body, ...(resume ? ["--resume"] : [])];
-    return withSessionHost(host, () => dispatchLegacy(cwd, ["crew", "message", ...args], deps.runner,
+    return withCaller(host, () => dispatchLegacy(cwd, ["crew", "message", ...args], deps.runner,
       () => crewMessage(runFileStore(cwd, deps.runner), args, deps, { root: "/plugin", revision: host.revision }), { refusal: "none" }));
   };
   // What a tick knows about the worker after it looked for the message.
-  const observe = async () => withSessionHost(host, async () => {
+  const observe = async () => withCaller(host, async () => {
     await settleMessages(deps, store.value, store.value.read()!);
     return workerDetails(deps, common);
   });
@@ -111,7 +111,7 @@ export async function verifyInterruptedMessage(root: string) {
   f.items.push({ type: "userMessage", id: "after-exit", content: f.messages()[0] });
   expect(await f.observe()).toBe("running");
   const reserve = () => admitBackground(f.store, f.deps, f.store.read()!, { kind: "execute", spec: "beta", id: "1" });
-  const result = await withSessionHost(f.host, () => dispatchLegacy(f.cwd, ["crew", "tick"], f.deps.runner,
+  const result = await withCaller(f.host, () => dispatchLegacy(f.cwd, ["crew", "tick"], f.deps.runner,
     async () => JSON.stringify(await reserve()), { refusal: "none" }));
   expect(JSON.parse(result)).toMatchObject({ ok: true });
   expect(f.messages()).toHaveLength(1);

@@ -1,4 +1,4 @@
-import { sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import type { SpecState } from "../core/spec-state";
@@ -14,7 +14,7 @@ import { claimsDir, loadClaims, type Claim } from "./store";
 // An unreadable worktree list counts every claimed worktree as present: no claim reads gone by accident.
 function claimContext(worktrees: Result<Workspace[]>, sessions: Result<LiveSession[]>, baseStates: ReadonlyMap<string, SpecState>, claims: readonly Claim[]): ClaimContext {
   const paths = worktrees.ok ? worktrees.value.map((worktree) => worktree.path) : claims.map((claim) => claim.workspace);
-  return { sessions, unlistedMayRun: !!sessionHost(), worktrees: new Set(paths), baseStates };
+  return { sessions, unlistedMayRun: !!callerContext(), worktrees: new Set(paths), baseStates };
 }
 
 export function heldClaims(git: Git, sessions: Result<LiveSession[]>, baseStates: ReadonlyMap<string, SpecState>, worktrees?: Result<Workspace[]>, evidence?: ClaimContext["evidence"]): HeldClaim[] {

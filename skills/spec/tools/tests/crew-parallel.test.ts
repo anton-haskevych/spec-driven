@@ -6,7 +6,7 @@ import { crewLaunch } from "../commands/crew/launch";
 import { recordShutdown,  } from "../crew/background-admission";
 import { releaseWorker } from "../crew/release-worker";
 import { runFileStore } from "../crew/deps";
-import { withSessionHost, type CrewHost } from "../runtime/crew-host";
+import { withCaller, type CallerContext } from "../runtime/caller-context";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { boardInputs, specFixture } from "./board-factories";
 import { phaseState } from "./factories";
@@ -105,7 +105,7 @@ test("a stopped native assignment saves shutdown and retires while a sibling rep
   const resume = Promise.withResolvers<void>();
   const calls: string[] = [];
   const own = { id: "owner", source: LOCAL_CODEX };
-  const host: CrewHost = {
+  const host: CallerContext = {
     own, sessions: [], revision: "sha256:" + "a".repeat(64),
     crew: true, refresh: async () => {},
   };
@@ -127,7 +127,7 @@ test("a stopped native assignment saves shutdown and retires while a sibling rep
   const store = unwrap(runFileStore(root, deps.runner));
   const launch = (spec: string) => crewLaunch(root, ["execute", spec, "1"], deps);
   try {
-    await withSessionHost(host, async () => {
+    await withCaller(host, async () => {
       expect(await launch("first")).toContain("Launched:");
       const pending = launch("second");
       try {

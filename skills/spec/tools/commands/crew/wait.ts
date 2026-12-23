@@ -6,7 +6,7 @@ import { confirmedCoordinator, sendRecheck } from "../../crew/coordinator-proces
 import { machineDirectory } from "../../crew/machine-index";
 import { ownSessionId } from "../../sessions/own";
 import { withProjectWait } from "../../crew/wait-project";
-import { crewHost } from "../../runtime/crew-host";
+import { callerContext } from "../../runtime/caller-context";
 import { parseArgs } from "node:util";
 import { durationMs } from "../../core/duration";
 import type { Result } from "../../core/result";
@@ -24,7 +24,7 @@ export async function crewWait(projectDir: string, args: readonly string[], deps
   const request = parseWaitArgs(args);
   if (!request.ok) return request.reason;
   const { ids, controller } = request.value;
-  const host = crewHost();
+  const caller = callerContext();
   const real = deps.clock === systemClock;
   try {
     return await withProjectWait(projectDir, deps, ownSessionId(deps.env), ids,
@@ -46,7 +46,7 @@ export async function crewWait(projectDir: string, args: readonly string[], deps
         if (watch.grant && real && reason.kind !== "heartbeat" && reason.kind !== "unavailable")
           await sendRecheck(machineDirectory(), { grant: watch.grant, kind: reason.kind === "worker" ? "worker" : "project" });
         return reason.message;
-      }, controller, host?.waitScope);
+      }, controller, caller?.waitScope);
   } catch (error) {
     return "Observation unavailable · " + (error instanceof Error ? error.message : "crew state");
   }

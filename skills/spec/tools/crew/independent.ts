@@ -7,7 +7,7 @@ import { workerLiveness } from "./release-worker";
 import { realpathSync } from "node:fs";
 import { gitAt, gitCommonDir, runnerName } from "../core/git";
 import type { Result } from "../core/result";
-import { crewHost, sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { sameSession, sameSource } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
 import { claudeSessionRef } from "../sessions/session-doc";
@@ -116,7 +116,7 @@ export async function startIndependent(projectDir: string, deps: CrewDeps, spec:
     rows = rows.filter(row => row !== match);
     match = undefined;
   }
-  if (match && !taking && !crewHost() && unplacedTab(match)) {
+  if (match && !taking && !callerContext()?.crew && unplacedTab(match)) {
     const runner = runnerName(git);
     const r = match.reservation;
     if (!runner.ok || r.user !== runner.value || r.machine !== deps.machine.host || !sameSource(own.source, r.source)) return held;
@@ -125,7 +125,7 @@ export async function startIndependent(projectDir: string, deps: CrewDeps, spec:
   } else if (match) {
     const held = { ok: false, reason: describeHold(reservationHold(match, [], currentReadings(deps, repository))) } as const;
     if (!taking || reservationOf(match).endedLaunchKey || reservationOf(match).cwd !== projectDir) return held;
-    if ("handle" in match) return crewHost() && sameSession(match.handle.session, own) ? { ok: true, value: undefined } : held;
+    if ("handle" in match) return callerContext()?.crew && sameSession(match.handle.session, own) ? { ok: true, value: undefined } : held;
     if (match.session) return sameSession(match.session, own) ? { ok: true, value: undefined } : held;
     if (!match.backgroundId || own.source.runtime !== "claude" || !own.id.startsWith(match.backgroundId)) return held;
     const job = currentReadings(deps, repository).claude.of(match.backgroundId);
@@ -134,7 +134,7 @@ export async function startIndependent(projectDir: string, deps: CrewDeps, spec:
     const bound = await attempt(ctx, match, deps).bind(projectDir, own, match.backgroundId);
     return bound.ok ? { ok: true, value: undefined } : bound;
   }
-  if (crewHost() || (taking && rows.some(row => reservationOf(row).cwd === projectDir))) return held;
+  if (callerContext()?.crew || (taking && rows.some(row => reservationOf(row).cwd === projectDir))) return held;
   return reserveIndependent(projectDir, repository, deps, own, target, taking);
 }
 
@@ -151,7 +151,7 @@ async function reserveIndependent(projectDir: string, repository: string, deps: 
   if (!index)
     return { ok: false, reason: enrollment.problem ?? unavailable.reason };
   const ctx = context(projectDir, deps, identity);
-  const revision = sessionHost()?.revision ?? "sha256:" + Bun.CryptoHasher.hash("sha256", generation, "hex");
+  const revision = callerContext()?.revision ?? "sha256:" + Bun.CryptoHasher.hash("sha256", generation, "hex");
   const row = await reserveOrdinary(index, ctx, { target, machine, user: runner.value, source: session.source,
     revision, cwd: taking ? projectDir : repository }, deps, caps, taking ? session : undefined);
   if (!row.ok) return row;

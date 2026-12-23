@@ -1,7 +1,7 @@
 import { codexThread } from "../runtime/identity";
 import type { Result } from "../core/result";
 import type { HostReading, HostSnapshot } from "../runtime/worker-host";
-import { sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { ownSessionId } from "../sessions/own";
 import { claimStateOf, sessionHoldsClaim } from "./claim-state";
 import type { CrewDeps } from "./deps";
@@ -19,7 +19,7 @@ type Records = Pick<NonNullable<ReturnType<typeof participants>>, "workers" | "l
 // Another Claude home would list its own sessions and none of these workers, so everyone would look dead.
 function homeProblem(claude: HostSnapshot, deps: CrewDeps, confirmed: string | undefined): string | undefined {
   if (confirmed && confirmed !== deps.claudeHome) return "this session uses another Claude home than the crews on this computer";
-  const own = sessionHost() ? undefined : ownSessionId(deps.env);
+  const own = callerContext() ? undefined : ownSessionId(deps.env);
   if (!own) return confirmed ? undefined : "no Claude session has confirmed this Claude home yet";
   const { sessionId, facts } = claude.of(own);
   return sessionId === own && facts.runtime === "claude" && (facts.process === "live" || facts.process === "idle") ? undefined

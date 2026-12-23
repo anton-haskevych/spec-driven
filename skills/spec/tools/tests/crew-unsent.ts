@@ -12,9 +12,9 @@ import { codexOn } from "./crew-native-fixture";
 import { unwrap } from "./crew-tick-fixture";
 import { controllerToken, newRunFile } from "../crew/run-state";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
-import { nativeCrew } from "../runtime/codex/native-crew";
+import { crewCaller } from "../runtime/codex/caller-sessions";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
-import { withSessionHost } from "../runtime/crew-host";
+import { withCaller } from "../runtime/caller-context";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { boardInputs, readyRow, specFixture } from "./board-factories";
@@ -83,9 +83,9 @@ function unsentCrew(path: string, stoppedAt: StoppedAt, revision: string) {
     if (method === "turn/start") state.inputs++;
     return ok({ data: [], nextCursor: null });
   } };
-  const host = () => nativeCrew({ own: { source: LOCAL_CODEX, id: "controller" }, cwd: root, revision, rpc });
+  const host = () => crewCaller({ own: { source: LOCAL_CODEX, id: "controller" }, cwd: root, revision, rpc });
   deps.hosts.codex = codexOn(rpc);
-  const command = (words: string[], act: () => Promise<string>) => withSessionHost(host(), () => dispatchLegacy(root, words, deps.runner, act, { refusal: "none" }));
+  const command = (words: string[], act: () => Promise<string>) => withCaller(host(), () => dispatchLegacy(root, words, deps.runner, act, { refusal: "none" }));
   const ports = tickPorts({ ready: [readyRow()] }, []);
   return { file, common, lane, state, launched: ports.calls.launched, rows: () => readReservations(common),
     launch: () => command(["crew", "launch"], () => stoppedAt === "named" ? stopAfterSaving(root, deps, lane) : crewLaunch(root, ["execute", "alpha", "1"], deps,

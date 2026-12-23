@@ -21,13 +21,13 @@ import { fullCommit } from "../../core/commit";
 import { run } from "../../dispatch";
 import { loadWorkspaces, type Workspace } from "../../workspaces/list";
 import { ownerOf } from "../../workspaces/owner";
-import { withSessionHost } from "../crew-host";
+import { withCaller } from "../caller-context";
 import { crewId, sameSession } from "../identity";
 import { dispatchLegacy } from "../legacy-writer";
 import { codexIdentity, type CodexEntryDeps } from "./entry";
 import { captureShutdown } from "./worker-shutdown";
 import { recordShutdown } from "../../crew/background-admission";
-import { nativeCrew } from "./native-crew";
+import { crewCaller } from "./caller-sessions";
 import { localDaemon } from "./probe";
 import type { ProbeRpc } from "./probe-rpc";
 import { connectPickup } from "./pickup-native";
@@ -136,20 +136,20 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     }
     const desktopWorker = known && turns && handoff ? await handoffCaller(rpc, known, turns) : undefined;
     const revision = worker?.reservation.revision ?? request.revision;
-    const host = nativeCrew({ own, cwd, rpc, revision, controller: request.controller, desktopWorker });
+    const caller = crewCaller({ own, cwd, rpc, revision, controller: request.controller, desktopWorker });
     if (worker && !desktopWorker && currentTurn?.status !== "inProgress") throw Error(invalid);
     const preview = args[0] === "ready" && args.includes("--order");
-    if (worker && args[0] === "context" && args[1] === "execute" && !handoff) await host.refresh("checkout");
-    else if (callerOnly(args)) await host.refresh("caller");
-    else if (worker && !preview) await host.refresh("sessions");
+    if (worker && args[0] === "context" && args[1] === "execute" && !handoff) await caller.refresh("checkout");
+    else if (callerOnly(args)) await caller.refresh("caller");
+    else if (worker && !preview) await caller.refresh("sessions");
     else if (args[0] === "crew" && (args[1] === "wait" || (args[1] === "message" && !args.includes("--resume")))) {
-      host.waitScope = { spec };
-      await host.refresh("caller");
+      caller.waitScope = { spec };
+      await caller.refresh("caller");
     }
-    else await host.refresh();
+    else await caller.refresh();
     if (worker && mode === "execute" && args[0] === "claim" && args[1] === "take") {
       const paths = trees.value.map(t => t.path);
-      if (host.sessions.some(s => s.status === "busy" && s.sessionId !== crewId(own) && ownerOf(s.cwd, paths) === cwd))
+      if (caller.sessions.some(s => s.status === "busy" && s.sessionId !== crewId(own) && ownerOf(s.cwd, paths) === cwd))
         throw Error("Another active Codex session is using the assigned checkout. Preserve the assignment.");
     }
     if (!request.controller && args[0] === "pr" && args[2]) {
@@ -193,7 +193,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       }
       const refused = changed();
       if (refused) throw Error(refused);
-      if (told) return crewMessage(told, args.slice(2), systemCrewDeps(workerHosts), { root, revision: host.revision }, initial ? pauseIdentity(initial) : undefined);
+      if (told) return crewMessage(told, args.slice(2), systemCrewDeps(workerHosts), { root, revision: caller.revision }, initial ? pauseIdentity(initial) : undefined);
       const result = await run(args, cwd, { assigned, worker: reservation });
       if (worker && currentTurn && args[0] === "session" && args[1] === "end") {
         const store = runFileStore(cwd, deps.runner, worker.reservation.run === "run.md" ? undefined : spec);
@@ -205,7 +205,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       }
       return result;
     }, { binding: pickup(), refusal: dir => closed(dir) ?? changed() });
-    const value = await withSessionHost(host, dispatch);
+    const value = await withCaller(caller, dispatch);
     return { ok: true as const, value };
   } finally { rpc.close(); }
 }

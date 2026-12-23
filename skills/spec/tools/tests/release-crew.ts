@@ -16,7 +16,7 @@ import type { AsyncRunner, Runner } from "../core/run";
 import { controllerToken, newRunFile } from "../crew/run-state";
 import { crewRequest } from "../runtime/codex/crew-request";
 import { ordinaryRequest } from "../runtime/codex/invocation";
-import { withSessionHost, type CrewHost } from "../runtime/crew-host";
+import { withCaller, type CallerContext } from "../runtime/caller-context";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { directCrew } from "../commands/crew/direct";
 import { phaseCommand } from "../commands/phase";
@@ -44,7 +44,7 @@ export function codexRoute(request: string, ...command: string[]): string[] {
 }
 
 export const CODEX = { env: { CODEX_THREAD_ID: SESSION }, sessions: [liveSession({ sessionId: `codex-${SESSION}`, status: "busy" })] };
-const codexHost: CrewHost = {
+const codexHost: CallerContext = {
   own: { source: LOCAL_CODEX, id: SESSION }, sessions: CODEX.sessions, revision: PACKAGE,
   crew: true, refresh: async () => {},
 };
@@ -92,7 +92,7 @@ async function crewOn({ repo, git, claudeHome }: Origin, spec: string, lanes: La
     const control = () => ["--spec", spec, ...controller()];
     // As the overseer types it. In Codex the shared entry lets it through, and it runs inside that session.
     const crew = (args: string[], run: (args: string[]) => Promise<string>) =>
-      codex ? withSessionHost(codexHost, () => run(codexRoute(`oversee ${spec}`, "crew", ...args).slice(2))) : run(args.slice(1));
+      codex ? withCaller(codexHost, () => run(codexRoute(`oversee ${spec}`, "crew", ...args).slice(2))) : run(args.slice(1));
     const tick = (...args: string[]) => crew(["tick", ...control(), ...args], (routed) => crewTick(root, routed, deps, { launch: async ({ target }) => {
       launched.push(target);
       return { text: `Launched: ${spec} execute ${target}`, launched: { id: `n${launched.length}`, title: `${spec} execute ${target}`, at: "t" } };

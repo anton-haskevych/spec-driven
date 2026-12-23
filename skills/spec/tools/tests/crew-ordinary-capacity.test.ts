@@ -1,7 +1,7 @@
 import * as records from "../crew/machine-participants";
 import { expect, spyOn, test } from "bun:test";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import { withSessionHost } from "../runtime/crew-host";
+import { withCaller } from "../runtime/caller-context";
 import { machineIndex } from "../crew/machine-index";
 import { mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -265,7 +265,7 @@ test("cold Codex cannot adopt a readable empty home as proof that earlier Claude
     const deps = fastCrewDeps(root, { env: { CODEX_THREAD_ID: own.id }, claudeHome: home,
       machine: { host: "mac", automatic: true, directory: () => directory } });
     const start = () => startIndependent(root, deps, "new", "1", true);
-    const result = await withSessionHost({ own, sessions: [], revision: "sha256:" + "a".repeat(64) }, start);
+    const result = await withCaller({ own, sessions: [], revision: "sha256:" + "a".repeat(64) }, start);
     expect(result.ok).toBeFalse();
     expect(machineIndex(directory)).toBeUndefined();
     expect(readReservations(join(root, ".git"))).toEqual([]);

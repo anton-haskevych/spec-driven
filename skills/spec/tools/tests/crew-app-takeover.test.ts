@@ -10,7 +10,7 @@ import { runFileStore } from "../crew/deps";
 import { readReservations } from "../crew/machine-participants";
 import { activeGrant, issueGrant } from "../crew/run-authority";
 import { controllerToken, newRunFile, parseRunFile, withOverseer, withState } from "../crew/run-state";
-import { withSessionHost, type CrewHost } from "../runtime/crew-host";
+import { withCaller, type CallerContext } from "../runtime/caller-context";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { fastCrewDeps, noCodex, stoppedCodex } from "./crew-fake-deps";
 import { agent, crewTree, tickPorts, type RunSetup } from "./crew-tick-fast";
@@ -28,7 +28,7 @@ type App = "Claude" | "Codex";
 const idIn = { Claude: CLAUDE, Codex: CODEX };
 const other = { Claude: "Codex", Codex: "Claude" } as const;
 
-const codexHost: CrewHost = {
+const codexHost: CallerContext = {
   own: { source: LOCAL_CODEX, id: THREAD }, sessions: [], revision: "sha256:" + "a".repeat(64),
   crew: true, refresh: async () => {},
 };
@@ -48,7 +48,7 @@ function pausedCrew(owner: App, setup: RunSetup = {}) {
     observeBoard: async () => ({ ok: false, reason: "offline" }),
     sessions: [liveSession({ sessionId: idIn[app], cwd: root, status: "busy" })] });
   const as = <T>(app: App, act: (deps: ReturnType<typeof depsIn>) => Promise<T>) =>
-    app === "Codex" ? withSessionHost(codexHost, () => act(depsIn(app))) : act(depsIn(app));
+    app === "Codex" ? withCaller(codexHost, () => act(depsIn(app))) : act(depsIn(app));
   const take = (app: App, flag: "--replace" | "--from" = "--replace") => as(app, async deps => {
     const token = /^Observed controller: (\S+)$/m.exec(await crewOverseer(root, ["--spec", "alpha"], deps))![1]!;
     return crewStart(root, ["--spec", "alpha", flag, token], deps);

@@ -4,8 +4,8 @@ import { stubRunner } from "./stub-runner";
 import { expect, test } from "bun:test";
 import { knownWorker } from "../crew/known-worker";
 import { livenessOf } from "../runtime/liveness";
-import { nativeCrew } from "../runtime/codex/native-crew";
-import { withSessionHost } from "../runtime/crew-host";
+import { crewCaller } from "../runtime/codex/caller-sessions";
+import { withCaller } from "../runtime/caller-context";
 import { crewTree } from "./crew-tick-fast";
 import { assignedWorker, codexOn } from "./crew-native-fixture";
 
@@ -50,11 +50,11 @@ test("a held worker cannot prevent a verified peer and independent PR status fro
   } };
   const readings = codexOn(rpc).list([knownWorker(slow), knownWorker(f.original)]);
   try {
-    const caller = nativeCrew({ own: f.host.own, cwd: "/work/repo", revision: f.host.revision, rpc });
+    const caller = crewCaller({ own: f.host.own, cwd: "/work/repo", revision: f.host.revision, rpc });
     await caller.refresh("caller");
     const runner = stubRunner([[["gh", "pr", "view", "871"], { stdout: JSON.stringify(prView({ number: 871, state: "MERGED" })) }],
       [["git", "symbolic-ref"], { stdout: "origin/main\n" }]]);
-    const result = await withSessionHost(caller, () => prStatus(tree.root, ["871"], runner));
+    const result = await withCaller(caller, () => prStatus(tree.root, ["871"], runner));
     expect(result).toContain("verdict: merged");
     expect(new Set(seen)).toEqual(new Set(["blocked", "peer"]));
   } finally { pending.resolve(); await readings; tree.cleanup(); }

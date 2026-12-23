@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import { nativeCrew } from "../runtime/codex/native-crew";
+import { crewCaller } from "../runtime/codex/caller-sessions";
 import { bootstrapPin, type WorkerHandle } from "../crew/worker-ownership";
 import { assignmentDigest } from "../runtime/codex/worker-start-native";
 import { livenessOf } from "../runtime/liveness";
@@ -114,7 +114,7 @@ export function nativeFixture() {
       default: throw Error(method);
     }
   }};
-  const host = nativeCrew({ own, cwd, revision: "sha256:" + "a".repeat(64), rpc });
+  const host = crewCaller({ own, cwd, revision: "sha256:" + "a".repeat(64), rpc });
   const codex = codexOn(rpc);
   const closes = async (handle: WorkerHandle) => await codexAnswer(rpc, handle) === "turn-finished";
   const start = (subCommand: string, spec: string, target: string, brief: string, hold = false) => codex.start(workerStart({ runtime: "codex", cwd: lane, title: [spec, subCommand, target].join(" "),

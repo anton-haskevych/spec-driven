@@ -1,4 +1,4 @@
-import { sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { codexThread, crewId } from "../runtime/identity";
 import type { Env } from "../core/env";
 import { LOCAL_CODEX, type ClaudeSource, type SessionRef } from "../runtime/sessions";
@@ -17,7 +17,7 @@ export function sessionRefOf(id: string): SessionRef {
 }
 
 export function ownSessionId(env: Env): string | undefined {
-  const host = sessionHost();
-  if (host) return env.CODEX_THREAD_ID === host.own.id && !env.CLAUDE_CODE_SESSION_ID ? crewId(host.own) : undefined;
+  const caller = callerContext();
+  if (caller) return env.CODEX_THREAD_ID === caller.own.id && !env.CLAUDE_CODE_SESSION_ID ? crewId(caller.own) : undefined;
   return env.CLAUDE_CODE_SESSION_ID || undefined;
 }
