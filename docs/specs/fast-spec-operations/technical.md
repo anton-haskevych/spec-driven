@@ -42,8 +42,8 @@ meta      (key TEXT PRIMARY KEY, value TEXT)            -- hub_id, min_writer. T
 projects  (id TEXT PRIMARY KEY, remote TEXT, main_tip TEXT, record_tip TEXT, fetched_at INTEGER)
 clones    (common_dir TEXT PRIMARY KEY, project TEXT, main_dir TEXT)
 moves     (common_dir TEXT, move TEXT, at INTEGER, news TEXT, PRIMARY KEY (common_dir, move))     -- section 8, written with the imported rows
-sessions  (id TEXT PRIMARY KEY, host TEXT, project TEXT, cwd TEXT, spec TEXT, mode TEXT,
-           person TEXT, machine TEXT, seen_at INTEGER, told_seq INTEGER)
+listeners (id TEXT PRIMARY KEY, project TEXT, spec TEXT, phase TEXT, heard TEXT, stamp TEXT, told_hub TEXT, told_seq INTEGER,
+           seen_at INTEGER)                                       -- who follows a spec, and what it last heard (section 4)
 runs      (id TEXT PRIMARY KEY, project TEXT, common_dir TEXT, spec TEXT, overseer TEXT, runner TEXT, state TEXT,
            workers INTEGER, babysitters INTEGER, started_at INTEGER, finished_at INTEGER)   -- the clone it works in, and whose work it takes
 workers   (id TEXT PRIMARY KEY, project TEXT, run TEXT, host TEXT, kind TEXT, spec TEXT, target TEXT, title TEXT, made_at INTEGER,
@@ -83,14 +83,14 @@ The final columns are settled in the phase that first uses each table. These rul
 1. **There are two ways to write, both in `hub/change.ts`.** `change` is for facts that people or sessions care about: state, event and unsent row in one transaction, refused when it changed something without an event. An edit nobody has to hear about says `events: "bookkeeping"`. The function it is given is synchronous. `bookkeeping` is a typed list of named operations without one (`renewLease`, `markFetched`, `recordAttempt`, `setMoveStage`, `advanceTold`, `pruneEvents`). Each phase adds its own names. Both check `min_writer` inside the transaction, so a process that was already running when it rose stops too.
 2. **`documents` holds only what the remote confirmed.** A local change is an operation in `unsent` (command, arguments, actor, as `record/outbox.ts` stores today). What people see is one function, `withUnsent(confirmed, unsent, planners, validate)` in `record/with-unsent.ts`. A row leaves `unsent` in the transaction that stores the version containing it, found by its marker (section 3).
 3. **The database enforces what must never happen:** two workers on one target, in one folder or on one slot. Babysitters have no slot. A start also counts live execute workers, so a seventh is refused even if one has no slot (section 8).
-4. **A claim owns "who works on this phase".** `workers.target` says what was launched, `sessions.spec` what a session wants news about. Neither is read to answer who holds a phase.
+4. **A claim owns "who works on this phase".** `workers.target` says what was launched, `listeners.spec` what a session wants news about. Neither is read to answer who holds a phase.
 5. **`workers.state` is the launch lifecycle, not liveness.** Three states occupy: `starting`, `uncertain`, `started`. Three have left: `ended`, only from a proof `livenessOf` returned. `released`, when an open session gives its phase back. `withdrawn`, when nothing was sent or the start was refused. Ordinary sessions that take a phase have a row as well, as today (`crew/independent.ts`), with no run. A session that gave its phase back stays open, so nothing gives it its place back by itself.
 6. **A worker that left can come back.** Before it is messaged or resumed it takes slot, target and folder again in one transaction, together with the save that says a message is on its way (`wokenUp`). It is refused when one is taken, or while its claim is being released. A worker resumed by hand is noticed by the 2 s check, which also covers workers that left in the last hour, and starts that arrived after they were given up. It gets its row back when everything is free. Otherwise its row is marked `astray`: the overseer is told, and nothing new starts in that folder.
    **One message at a time.** `message` holds what finds it again, for a worker that ended and for one that runs, and nothing closes a worker before it is settled. A message that may wake a worker (`resume`) needs a running crew. One that only a running turn takes needs its overseer. That a worker runs proves the arrival only when the message woke it.
    **An end is saved with what was found** (`closing`: end commit, own commits, done tasks). Otherwise another tick starts the phase again before its tries are counted.
    **`crew-store.ts` saves only the fields that changed** and never claims. It reads them with the rows, for every project on the computer: a worker whose claim nobody read would look finished. A release of an ended session's claim takes a lease in the change that sees nobody in the place (`holdForRelease`), and every change reads those leases with the rows. The rules and the store read rows in the order they were made.
 7. **Event kinds are typed** in `hub/event-kinds.ts`, and each consumer handles every kind, checked by the compiler. `text` is for people and never parsed. `unsent` stores its kind and arguments untyped, because their types and readers already live in `plan/plan-intents.ts` and `cards/intents.ts`.
-8. **Events are kept for 14 days.** A cursor is a pair of `hub_id` and number. One from another hub, or older than the oldest event, gets a full reload. The newest event always stays, so a quiet month doesn't void every cursor.
+8. **Events are kept for 14 days** and only say who did something and when. A place in them is a pair of `hub_id` and number. From another hub, or older than the oldest event, it names nobody any more, and nothing else is lost.
 9. **Every table names in `schema.ts` where it comes back from** after damage: the remote, the sessions, or the damaged file. The compiler refuses a table without it. Tables marked with the damaged file are copied by `hub/replace.ts`.
 
 **Project identity:** the normalized `origin` address. Two clones of one project share its rows. A repository without an origin uses its common directory. `hub/project-id.ts` decides this from the address and the folder.
@@ -103,11 +103,11 @@ The final columns are settled in the phase that first uses each table. These rul
 - The damaged file is not renamed, because another process may have it open. A new `hub-<n+1>.sqlite` with a new `hub_id` is created beside it, and every open takes the highest number. There is no lock file: the new file is created first, then the damaged one's write lock is taken where that still works, then the rows are copied, all in the new file's first transaction. Whoever opens an unfinished one completes it. A file written by a newer plugin is never replaced. A process that has the older one open stops with `The hub was replaced. Run this again.` after its next write or poll, and a write that landed in the old file in that moment is reported as not saved.
 - `workers`, `runs`, `slot_queue`, `run_notes`, `crew_questions`, `moves` and `unsent` are copied from the damaged file as far as it can be read. Documents and claims come from the remote. Hosts only check the workers: they don't know a worker's run, slot or target. A running worker without a row is named, and nothing starts in its folder.
 - Phase 3 delivers the replacement, the copying and the message. Each later phase marks its own tables.
-- `sessions` is gone too. The hook the skill registered adds its session again and gives it a full reload.
+- `listeners` is copied too, with the id of the old hub in `told_hub`. News waits until the board and the claims were read again, and then can't name who made a change.
 
 ### Waiting
 
-`hub/wait.ts` keeps one connection and reads `max(seq)` every 200 ms. It returns the events after a given number that a given function wants. Reading costs about 14 µs. All waits use it: `crew wait`, `pr wait`, the coordinator and the board page.
+Waits compare what they know with what is true now (`crew/wait-loop.ts`, `pr wait`, the board page). A cheap stamp of the hub says whether looking again is worth it. Nobody waits for single events.
 
 The hub only knows what someone wrote. A crash writes nothing. So `crew wait` and the coordinator wait at most 2 s at a time and check in between: that lists the watched workers through the adapter, judges them with `livenessOf` and writes what changed as events.
 
@@ -153,7 +153,7 @@ type SendGate<About> = (about: About, issue: () => void) => Promise<string | und
 - **Closing reads the worker once more through its own host** and needs the same `lastTurn` that was judged (`crew/release-worker.ts`).
 - **`listNow` returns a `HostSnapshot`** (done for Claude, `runtime/claude/snapshot.ts`): `of(id)` answers for any id, listed or not, `listed` holds every session the host has, and `incomplete` says that the list hides somebody. Capacity counts sessions no record names, so it needs the whole list. A damaged job takes one slot and stops nothing else.
 - **The adapter returns `HostReading`:** a session id and what the host knows. Crew code adds the claim and builds the `WorkerFacts` that `livenessOf` takes. A host can't know a claim.
-- **Telling a worker is not an adapter action.** `crew/tell-worker.ts` decides, behind `crew message` in both apps. An ended worker gets `send`, after the same claim, folder and slot checks on both hosts. A Claude worker that still has its session is told by the `SendMessage` line the command prints, because `send` can't reach it. From phase 9 a working one gets an addressed event.
+- **Telling a worker is not an adapter action.** `commands/crew/message-worker.ts` decides, behind `crew message` in both apps. An ended worker gets `send`, after the same claim, folder and slot checks on both hosts. A Claude worker that still has its session is told by the `SendMessage` line the command prints, because `send` can't reach it. An event addressed to a working one was rejected: its turn can end before the next hook, and the overseer would believe that it arrived.
 - **A delivered send without a turn is proof**, so its receipt is settled at once. One that Codex only took is looked up by the next tick. A send that provably failed takes its receipt back, so the worker can be told again or closed.
 - **An uncertain start or send is never repeated.** It is looked up first. An uncertain message keeps its worker from being closed.
 - **`CallerContext` (`runtime/caller-context.ts`) says who is calling** and what a Codex planning session may publish. It knows nothing about workers. `crew` marks an overseer or an assigned worker, who never takes a phase on their own. Phase 12 passes it openly.
@@ -202,7 +202,7 @@ A document changed on both sides: the operation is planned again on the newer ve
 
 **Publishing documents keeps its progress in `publications`,** not in `unsent`, because the sender can't go on with it. `publish/publications.ts` keeps it since phase 8. Its `reconcile` stays as the rule. A process that died, or wrote nothing for 30 minutes, gives its place up. The key no longer contains the folder's claims.
 
-Heartbeats leave the shared record. `sessions` in the hub holds them, and the record gets a session document only when work starts, stops or its unsaved counts change.
+Heartbeats are to leave the shared record. Then the record gets a session document only when work starts, stops or its unsaved counts change.
 
 **Release holds.** `ship-completed-phases` keeps the request, hold, contents and merge proof of a release on the board (its `ledger/decision-fit-the-hub.md`). These rules follow.
 
@@ -227,11 +227,16 @@ The attempt is in `claim_attempts` before the push, by the commit it pushes, so 
 | Reopened | `SessionStart` with `resume` | `SessionStart` |
 | Waiting | the wait ends | the wait ends |
 
-- One process per step. `hooks/after-step.ts` runs today's context budget (`hooks/context-budget.ts`, which already skips helper agents) and the news together.
-- `hooks/hub-news.ts` reads events after the session's `told_seq` that concern its spec, the specs it needs, its claims, or have its id in `to_session`. `sessions/news-rules.ts` decides that. It is taken out of `decisionScope` (`crew/wait-scope.ts:33`), which already works out the exact phases of other specs a spec waits for, and `crew wait` uses it too. It prints at most five lines of plain facts, then moves `told_seq`.
-- It does nothing inside a helper agent (`agent_id` set).
-- A session that never used `/spec` has no row in `sessions`. On Claude the hook is registered by the skill, so such a session pays nothing. `SessionStart` and `UserPromptSubmit` are registered by the plugin, because skill hooks are lost when a session is reopened. They end at once when the session has no row. A reopened session hears news at each prompt, and between steps again once `/spec` has run in it. On Codex the existing `PostToolUse` process is reused.
-- It replaces `hooks/plan-changed.ts`, the Codex plan notice and the temp-folder memory.
+- **A session's row in `listeners` keeps what it last heard:** the phases of its spec (needs, PR, a digest of each task's words and of each answer, how far it is), the phases it waits for, and who holds its phase. The hook compares that with the board as the remote confirmed it (`sessions/board-now.ts`), `sessions/news-rules.ts` words the differences, and the row is saved after they were printed. So a change that was planned again or dropped is never told, a long absence gives today's state, and a pruned list or a rebuilt hub loses nothing.
+- **Events give the names.** Every version the hub confirms is stored with one `board-changed` for each phase its commit touched. What this computer only saved is `change-saved`, and no news. A change the session made alone is not told.
+- **A stamp decides whether there is anything to compare:** the board's tip, the documents of main, who holds the phase. Most steps end there, after about 25 ms.
+- **What a spec waits for** is one function, `graph/needed-work.ts`, for `crew wait` and for the news: the `needs` in its `CLAUDE.md` on main and the edges of its open phases.
+- **A session with a phase** hears in detail about that phase, what it waits for, and a pause of the spec. Of other phases it hears which ones changed. Without a phase it hears everything about the spec.
+- **It starts to listen before the plan is read** that it is shown (`context`, `claim take`, `session register`, `crew start --spec`). Listening again keeps what it heard. Giving a phase back ends its interest in who holds it.
+- **One process per step.** `hooks/after-step.ts` runs the context budget and the news. `hooks/hub-news.ts` runs with each prompt and on reopening. Both do nothing inside a helper agent (`agent_id`) and make no hub. On Codex `hooks/codex.ts` does all of it, after every tool.
+- **A look at the remote starts in the background** when the last one is over two minutes old or main's documents are behind (`sync/look-soon.ts`), because a session that only edits asks nobody. On reopening the hook waits up to 3 s for it.
+- **Its own change that was not kept** is told by the hook, by `told_at`. A command shows it and marks it only for a session without a listener, because a helper can be the one that reads it.
+- **Limits.** A reopened session hears at each prompt, and between steps again once `/spec` ran in it. A fork starts without a listener. A spec whose plan is in files hears only about what its `CLAUDE.md` needs. The overseer of the whole board hears through `crew wait`. Edited guidance in a phase file is not told.
 
 ## 5. Handing over and saved edits
 
@@ -359,7 +364,7 @@ The release note says the same. Taras restarts his sessions after updating.
 | 5 | `reservations.json`, `crew-rows-*`, `slot-queue.json`, capacity locks, `crew-members.json`, `crew-machine.json`, launch and pickup receipts, `launch-released`, run witnesses, every reader of `writer-floor.json`, the tables inside run files, and the recovery code for each |
 | 7 | The code for `spec-board/base` and `record` (the overlay stays as `visibleDocuments`), `crew-wait`'s own remote reads, the board page's own sync. The folders themselves stay for sessions of older versions. The release that deletes `crew/move/` removes them |
 | 8 | `claims/*.json` with their takeover and release receipts, `outbox/`, `flush.lock`, `handoff-intents/`, the writer lease with its board-edit scopes, `publication-*.json`, offline claims, the commands `record sync` and `sync-main` (the function stays, the sync calls it) |
-| 9 | `plan-changed.ts`, `plan-version.ts` memory, "tell the overseer" texts |
+| 9 | `plan-changed.ts`, `plan-version.ts` with its memory, `overseer-notice.ts`, `hub/wait.ts` |
 | 11 | `session end`, claim release and the prune call as separate steps |
 | 12 | Codex copies of shared features |
 

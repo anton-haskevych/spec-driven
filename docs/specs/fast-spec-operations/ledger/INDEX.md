@@ -61,6 +61,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Domain
 
 ## Decisions
+- `decision-news-compares-state.md` — [phase 9, 10, 11, load-bearing] — add facts to what is compared, not event kinds
 - `decision-one-sender-and-rounds-that-only-read.md` — [phase 8+, load-bearing] — markers, the sender's turn, what a round never does
 - `decision-a-merge-base-is-kept.md` — [phase 7+] — stored with head and main tip, up to 0.36 s each in CRM
 - `decision-a-read-names-its-source.md` — [phase 7+] — hub for showing, origin for releasing, clone for hooks
