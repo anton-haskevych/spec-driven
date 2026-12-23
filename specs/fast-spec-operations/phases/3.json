@@ -126,7 +126,21 @@
     {
       "id": "3.7",
       "text": "The boundary test enforces the import table of `technical.md` §1 for every folder, new ones included",
-      "done": false
+      "done": true,
+      "evidence": "33d838414a1b4bc90dde3803389aa76d5b81c26f on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T07:05:23.089Z",
+      "doneBy": "e16869e9-00ad-42f3-9724-3100c9e968ac",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e16869e9-00ad-42f3-9724-3100c9e968ac"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     }
   ]
 }
