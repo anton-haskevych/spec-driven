@@ -98,6 +98,17 @@
           "phase": "2",
           "unfinished": true
         }
+      },
+      {
+        "from": "9b5ab1eace0991093b7c85d689d69b24dac6b7e7",
+        "to": "22b5c1de41c02985cfa726da6656a514a887ffa1",
+        "by": {
+          "lane": "B",
+          "phase": "2a",
+          "beside": [
+            "2"
+          ]
+        }
       }
     ]
   }
