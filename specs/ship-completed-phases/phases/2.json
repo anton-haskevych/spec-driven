@@ -53,7 +53,21 @@
     {
       "id": "2.3",
       "text": "Compare the pinned base and head with publication evidence and actual changed content, including merge resolutions. Reconstruct earlier runs conservatively and preserve earlier independent releases.",
-      "done": false
+      "done": true,
+      "evidence": "6ca336d0380b73656801197ca47e80fbe0b82560 on origin/feat/ship-completed-phases-pr-b",
+      "doneAt": "2026-12-23T03:48:35.976Z",
+      "doneBy": "86a72fdd-2e87-4d70-b3d3-dcae2ee49f2f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "86a72fdd-2e87-4d70-b3d3-dcae2ee49f2f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-b"
     },
     {
       "id": "2.4",
