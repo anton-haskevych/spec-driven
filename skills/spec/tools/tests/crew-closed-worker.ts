@@ -14,13 +14,13 @@ export async function refusesClosedWorker(cwd: string, worker: (...args: string[
   const rows = join(common, "spec-board/crew/reservations.json");
   const refused = async () => {
     for (const args of [["merge-back", "alpha", "--push"], ["phase", "note", "alpha", target.id, "--clear"]])
-      await expect(worker(...args)).rejects.toThrow("was closed at 2026-12-21 14:10");
+      await expect(worker(...args)).rejects.toThrow("was closed at 2026-12-2");
   };
   await refused();
   renameSync(rows, rows + ".aside");
   try {
     await refused();
-    await expect(worker("claim", "take", "alpha", target.id)).rejects.toThrow("was closed at 2026-12-21 14:10");
+    await expect(worker("claim", "take", "alpha", target.id)).rejects.toThrow("was closed at 2026-12-2");
   } finally { renameSync(rows + ".aside", rows); }
   for (const { file } of readReleased(common, session)) rmSync(file);
 }

@@ -4,40 +4,37 @@ import { readClaimDocuments } from "../claims/read-documents";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import { readLocalPlans, type PlanReadDeps, type PlanSource } from "../plan/read-plans";
 import { ghClient } from "../pr/gh";
-import { sameSession } from "../runtime/identity";
+import { crewId, sameSession } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
-import { readReleased, type ReleasedLaunch } from "./launch-released";
-import { readReservations } from "./machine-participants";
+import { workersOf } from "./read-workers";
 import { claimIdOf, refusalFor, type CurrentWork } from "./released-refusal";
-import { reservationOf, type ReservedWorker } from "./reservations-document";
+import { isSession, occupies, type Worker } from "./rules/crews";
 import { writeCommand, writeTarget, type SavedPlans, type Target } from "./write-command";
 
-function heldBy(own: SessionRef, row: ReservedWorker): boolean {
-  if ("handle" in row) return sameSession(row.handle.session, own);
-  if (row.session) return sameSession(row.session, own);
-  return own.source.runtime === "claude" && !!row.backgroundId && own.id.startsWith(row.backgroundId);
+// Its rows as a crew worker. Empty for every other session.
+function workersBy(repository: string, own: SessionRef): Worker[] {
+  const workers = workersOf(repository);
+  return workers.ok ? workers.value.filter((worker) => isSession(worker, crewId(own))) : [];
 }
 
-// Between the fact and the removal of its row, a closed launch still looks like work the caller holds.
-function currentWork(repository: string, own: SessionRef, released: readonly ReleasedLaunch[]): CurrentWork[] {
-  const closed = released.flatMap(({ fact }) => fact ? [fact] : []);
+const hasEnded = ({ state }: Worker) => state === "ended";
+
+// A claim can outlive its worker for a moment. It is no work the caller holds then.
+function currentWork(repository: string, own: SessionRef, workers: readonly Worker[]): CurrentWork[] {
   const claims = readClaimDocuments(stateDirIn(repository, "claims"), CLAUDE_CODE_SOURCE);
   const claimed = (claims.ok ? claims.value : []).filter(({ claim }) => sameSession(claim.ref, own))
     .map(({ claim }) => ({ spec: claim.spec, id: claim.phase, cwd: claim.workspace }));
-  const reserved = (readReservations(repository) ?? []).filter(row => heldBy(own, row)).map(row => {
-    const { target, cwd } = reservationOf(row);
-    return { spec: target.spec, id: claimIdOf(target), cwd };
-  });
-  return [...claimed, ...reserved].filter(work =>
-    !closed.some(({ target }) => target.spec === work.spec && claimIdOf(target) === work.id.toLowerCase()));
+  const placed = workers.filter(occupies).map((worker) => ({ spec: worker.spec, id: claimIdOf(worker), cwd: worker.cwd ?? "" }));
+  return [...claimed, ...placed].filter((work) =>
+    !workers.some((worker) => hasEnded(worker) && worker.spec === work.spec && claimIdOf(worker) === work.id.toLowerCase()));
 }
 
-// Looked up before the lease, because GitHub may be slow. Only a caller with a closed launch pays for it.
+// Looked up before the lease, because GitHub may be slow. Only a worker that ended pays for it.
 function prBranch(cwd: string, target: Target | undefined, own: SessionRef, { runner }: PlanReadDeps): string | undefined {
   if (target?.kind !== "pr") return;
   const common = gitCommonDir(gitAt(cwd, runner));
-  if (!common.ok || !readReleased(realpathSync.native(common.value), own).length) return;
+  if (!common.ok || !workersBy(realpathSync.native(common.value), own).some(hasEnded)) return;
   const pr = ghClient(cwd, runner).prView(target.number);
   return pr.ok ? pr.value.headRefName : undefined;
 }
@@ -56,9 +53,10 @@ export function ownershipCheck(cwd: string, args: readonly string[], own: Sessio
   const branch = prBranch(cwd, target, own, deps);
   return (stateDir: string): string | undefined => {
     const repository = realpathSync.native(dirname(stateDir));
-    const released = readReleased(repository, own);
-    if (!released.length) return;
+    const workers = workersBy(repository, own);
+    const ended = workers.filter(hasEnded);
+    if (!ended.length) return;
     const command = writeCommand(target, savedPlans(cwd, deps), cwd, branch);
-    return refusalFor(released, command, currentWork(repository, own, released), cwd);
+    return refusalFor(ended, command, currentWork(repository, own, workers), cwd);
   };
 }

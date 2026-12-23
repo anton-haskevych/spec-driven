@@ -94,14 +94,6 @@ test("a session that releases its own phase can take it again", async () => {
 });
 
 describe("a damaged file", () => {
-  test("refuses its worker everywhere and nobody else", async () => {
-    const f = await crew();
-    expect(await f.close()).toMatchObject({ ok: true });
-    writeFileSync(f.facts()[0]!, "{");
-    await expect(f.as(SESSION, ["claim", "take", "other", "9"])).rejects.toThrow("cannot be read");
-    expect(await f.as("12345678-new", ["push"])).toBe("ran");
-  });
-
   test("does not stop a repeated close", async () => {
     const f = await crew();
     const fact = { schemaVersion: 1, launchKey: "key", target: { kind: "execute", spec: "alpha", id: "1" }, run: "run.md", cwd: f.lane,

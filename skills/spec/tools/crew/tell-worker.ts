@@ -13,12 +13,13 @@ import { claimedBy } from "./claim-state";
 import { withControl } from "./controller";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { knownWorker } from "./known-worker";
-import { readReleased } from "./launch-released";
+import { workersOf } from "./read-workers";
+import { isSession } from "./rules/crews";
 import { readReservations } from "./machine-participants";
 import { reserveMessage } from "./message-receipt";
 import { startupReceipt } from "./pickup-evidence";
 import { workerLiveness } from "./release-worker";
-import { closedLaunch } from "./released-refusal";
+import { describeClosed } from "./released-refusal";
 import { handleOf, receiptId, reservationOf, workerTitle, type ReservedWorker } from "./reservations-document";
 import { prepareResume } from "./resume-admission";
 import { pauseIdentity, pendingPause } from "./run-authority";
@@ -61,10 +62,9 @@ const STARTUP = "Continue startup in your assigned checkout using the original s
 
 // By id, because the row that names the worker is gone once its launch is closed.
 function refuseClosedWorker(repository: string, id: string) {
-  const released = readReleased(realpathSync.native(repository), sessionRefOf(id));
-  if (!released.length) return;
-  const fact = released.find(launch => launch.fact)?.fact;
-  throw Error("Refused: " + (fact ? closedLaunch(fact) : "this worker's launch was closed.") + " Start a new worker instead.");
+  const workers = workersOf(realpathSync.native(repository));
+  const closed = workers.ok ? workers.value.findLast((worker) => worker.state === "ended" && isSession(worker, id)) : undefined;
+  if (closed) throw Error("Refused: " + describeClosed(closed) + " Start a new worker instead.");
 }
 
 interface Told {
