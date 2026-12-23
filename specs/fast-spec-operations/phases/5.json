@@ -275,20 +275,5 @@
       },
       "doneIn": "fast-spec-operations-pr-c"
     }
-  ],
-  "handoff": {
-    "at": "2026-12-23T05:37:07-08:00",
-    "by": "62823b01-117f-40cf-b0f8-05bb4263a153",
-    "note": "# In-flight state\n\n**Session ended:** 2026-12-23\n**Active phase:** 5 — Workers and slots move into the hub\n\n## Where things stand\n\n- 5.5 and 5.6 are done. About 70 production files and their tests are gone, `bun run verify` is green with `unused` on, and all 3049 unit tests passed on the deletion commit, after its one failure (a list that named a deleted test) was fixed.\n- Real Git, each run after its helper moved to the rows: `release-codex`, `release-contents`, `release-requested`, `release-reviewed`, `trees-place-joined`, all green. In `release-resumed` three of four passed in the file run; the fourth got a second tick and passed alone. `release-codex` had failed since before the switch.\n- Only 5.7 is open: the Markdown still describes run files, controllers and reservations. Then the last check with a fake Claude.\n\n## Implicit context\n\n- Two behaviors were wrong and are fixed: a launch for requested changes was always called off (its own row counted), and releases still read who is at work from `reservations.json`.\n- `crew overseer` now asks the hosts, so it shows who ended while nobody ticked.\n- A tick that itself writes down a merged PR says \"published board or ownership changed\" and finishes the crew on the next tick. The old one did the same. Left as it is.\n- No recon, preflight or council of its own for the deletion: it is the last step of the plan the 5.2 council approved. Nobody else has read the test diff yet.\n- Never run this branch's tools against the real `~/.spec-driven` or a project's `spec-board`. Set `SPEC_HUB` and work on copies.\n\n## Pick up from here\n\n- Start with `skills/spec/oversee-crew.md` (473 lines, about 40 of them about controllers, run files, reservations). Compare each command with its usage line in `commands/crew/`. `crew-one-spec-wiring`, `crew-brief`, `skill-wiring` and `native-guidance` tests pin some wording.\n",
-    "actor": {
-      "ref": {
-        "source": {
-          "runtime": "claude",
-          "key": "claude-code"
-        },
-        "id": "62823b01-117f-40cf-b0f8-05bb4263a153"
-      },
-      "host": "Antons-Laptop.local"
-    }
-  }
+  ]
 }
