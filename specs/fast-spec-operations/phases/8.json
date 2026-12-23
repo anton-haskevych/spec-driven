@@ -130,7 +130,21 @@
     {
       "id": "8.10",
       "text": "A claim whose push got no answer is looked up, finished or undone, never reported as not taken by guess",
-      "done": false
+      "done": true,
+      "evidence": "055e0d1bff1853c52b776eea5fa0f85803975ceb on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-23T21:31:02.464Z",
+      "doneBy": "3f626f02-188d-476a-b214-439600882794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "3f626f02-188d-476a-b214-439600882794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "8.11",
