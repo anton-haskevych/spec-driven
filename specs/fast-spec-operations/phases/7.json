@@ -32,7 +32,21 @@
     {
       "id": "7.2",
       "text": "Folder facts are kept and refreshed one folder at a time",
-      "done": false
+      "done": true,
+      "evidence": "97eb5b3006ccc9c67f4db2c6bca9afce164a174a on origin/feat/fast-spec-operations-pr-d",
+      "doneAt": "2026-12-23T14:53:57.518Z",
+      "doneBy": "2a9ea18d-6fae-4872-b704-1e5fff0b6b68",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "2a9ea18d-6fae-4872-b704-1e5fff0b6b68"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-d"
     },
     {
       "id": "7.3",
