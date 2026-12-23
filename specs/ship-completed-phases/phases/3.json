@@ -15,7 +15,21 @@
     {
       "id": "3.1",
       "text": "Preserve exact phase and task membership through PR observation, merge and archival. Save merge proof on every phase a release carried, also after a merge on github.com and when no other phase waits for it. Keep earlier releases immutable, distinguish repeated work in one lane and read existing records safely.",
-      "done": false
+      "done": true,
+      "evidence": "28c11d71fb610b1ce2be7cfc8255df52c9b4d115 on origin/feat/ship-completed-phases-pr-b",
+      "doneAt": "2026-12-23T04:09:41.763Z",
+      "doneBy": "3ebfb200-88e0-41ec-90fb-b147d21b63e2",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "3ebfb200-88e0-41ec-90fb-b147d21b63e2"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-b"
     },
     {
       "id": "3.2",
