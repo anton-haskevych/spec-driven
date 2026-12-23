@@ -22,11 +22,12 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/rules/crews.ts` | The rows of crews, workers and the queue, and what two workers may never share | 4 |
 | `crew/rules/slots.ts`, `slot-queue.ts`, `worker-life.ts`, `takeover.ts`, `held-by-questions.ts`, `worker-need.ts` | Crew decisions as plain functions | 4 |
 | `core/run-action.ts` | Carries out decisions, continues after a crash | 4 |
-| `crew/actions/launch.ts`, `wake.ts`, `close.ts`, `claims/release.ts` | What each action does | 4 |
+| `crew/actions/launch.ts`, `message.ts`, `close.ts`, `claims/release.ts` | What each action does | 4 |
 | `crew/actions/look-after.ts`, `worker-row.ts` | What anybody may do about a worker they find, and `CrewStore`, which phase 5 puts in the hub | 4 |
 | `tests/simulator/` | Random orders against rules, actions and tables | 4 |
-| `crew/worker-store.ts`, `run-store.ts` | Workers and runs in the hub | 5 |
-| `crew/import-old-state.ts` | Moves the old crew files in | 5 |
+| `crew/crew-store.ts` | Runs, workers and the queue in the hub. Saves only what changed | 5 |
+| `crew/run-notes.ts` | What a crew remembers from tick to tick, and its questions | 5 |
+| `crew/move/` | Moves the old crew files in. A later release deletes it | 5 |
 | `sync/keep-current.ts` | What every waiting session calls. Decides whether a round is due, holds the lease | 6 |
 | `sync/round.ts`, `fetch.ts`, `tips.ts`, `rules.ts` | One round with the remote. `send.ts` joins in phase 8 | 6, 8 |
 | `sync/main-folder.ts` | The folder that has main open | 6 |

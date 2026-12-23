@@ -27,7 +27,7 @@ No Git, host or network call happens inside a transaction. Queries name their co
 |---|---|---|
 | `hub/` | `core/` types and small helpers. The origin address and folder are passed in | Any domain folder, Git, a host |
 | Rules: `rules/`, `rules.ts`, `*-rules.ts` | Types, other rules, helpers without effects | Files, Git, processes, the bound host. Clock and random ids are passed in |
-| Stores (`crew/worker-store.ts`, `crew/run-store.ts`, `claims/claim-store.ts`) | `hub/`, rules | A host, the remote |
+| Stores (`crew/crew-store.ts`, `crew/run-notes.ts`, `claims/claim-store.ts`) | `hub/`, rules | A host, the remote |
 | `runtime/{claude,codex}/worker-host.ts` | Host transport | `hub/`, `crew/`, `claims/` |
 | `sync/` | `hub/`, stores, rules, the Git ports. Plan and card planners and the PR observer are passed in | A host adapter, `commands/` |
 | Work that combines them: the rest of `crew/`, `claims/`, `close/`, `trees/`, `sessions/`, `plan/`, `board/` | All of the above, hosts only through `WorkerHost` | `commands/`, `hooks/` |
@@ -41,18 +41,20 @@ No Git, host or network call happens inside a transaction. Queries name their co
 meta      (key TEXT PRIMARY KEY, value TEXT)            -- hub_id, min_writer. The schema number is PRAGMA user_version
 projects  (id TEXT PRIMARY KEY, remote TEXT, main_tip TEXT, record_tip TEXT, fetched_at INTEGER)
 clones    (common_dir TEXT PRIMARY KEY, project TEXT, main_dir TEXT)
-moves     (common_dir TEXT, move TEXT, stage TEXT, PRIMARY KEY (common_dir, move))   -- section 8
+moves     (common_dir TEXT, move TEXT, at INTEGER, PRIMARY KEY (common_dir, move))     -- section 8, written with the imported rows
 sessions  (id TEXT PRIMARY KEY, host TEXT, project TEXT, cwd TEXT, spec TEXT, mode TEXT,
            person TEXT, machine TEXT, seen_at INTEGER, told_seq INTEGER)
-runs      (id TEXT PRIMARY KEY, project TEXT, spec TEXT, overseer TEXT, state TEXT,
-           workers INTEGER, babysitters INTEGER, started_at INTEGER, finished_at INTEGER)
-workers   (id TEXT PRIMARY KEY, project TEXT, run TEXT, host TEXT, session TEXT, kind TEXT, spec TEXT,
-           target TEXT, cwd TEXT, branch TEXT, slot INTEGER CHECK (slot BETWEEN 1 AND 6),
+runs      (id TEXT PRIMARY KEY, project TEXT, common_dir TEXT, spec TEXT, overseer TEXT, runner TEXT, state TEXT,
+           workers INTEGER, babysitters INTEGER, started_at INTEGER, finished_at INTEGER)   -- the clone it works in, and whose work it takes
+workers   (id TEXT PRIMARY KEY, project TEXT, run TEXT, host TEXT, kind TEXT, spec TEXT, target TEXT, title TEXT, made_at INTEGER,
            state TEXT NOT NULL CHECK (state IN ('starting','uncertain','started','ended','released','withdrawn')),
-           title TEXT, sender TEXT, sent_at INTEGER, thread TEXT, digest TEXT, wake TEXT, astray INTEGER,
-           left_at INTEGER, left_why TEXT)                -- one column per field of `Worker` (crew/rules/crews.ts)
-messages  (id TEXT PRIMARY KEY, worker TEXT, digest TEXT, text TEXT, state TEXT, made_at INTEGER)
-slot_queue (position INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, run TEXT, spec TEXT, target TEXT, offered_until INTEGER)
+           slot INTEGER CHECK (slot BETWEEN 1 AND 6), cwd TEXT, branch TEXT, launch TEXT, sender TEXT, sent_at INTEGER, thread TEXT,
+           digest TEXT, session TEXT, turn TEXT, entered_at INTEGER, claimed_at INTEGER, message TEXT, shutdown TEXT,
+           left_at INTEGER, left_why TEXT, closing TEXT, astray INTEGER)   -- one column per field of `Worker` (crew/rules/crews.ts)
+slot_queue (position INTEGER PRIMARY KEY, run TEXT UNIQUE, target TEXT, offered_until INTEGER)
+run_notes (run TEXT PRIMARY KEY, seen TEXT, told TEXT, plan TEXT)          -- what a tick saw, what the overseer heard, which plan was read
+crew_questions (run TEXT, number INTEGER, spec TEXT, phase TEXT, text TEXT, asked_at INTEGER, answer TEXT, answered_at INTEGER,
+           PRIMARY KEY (run, number))                                    -- only questions that are on no board
 claims    (project TEXT, spec TEXT, phase TEXT, session TEXT, person TEXT, machine TEXT,
            cwd TEXT, branch TEXT, taken_at INTEGER, remote_sha TEXT, PRIMARY KEY (project, spec, phase))
 documents (project TEXT, path TEXT, version TEXT, body TEXT, PRIMARY KEY (project, path))
@@ -67,16 +69,20 @@ pulls     (project TEXT, number INTEGER, head TEXT, state TEXT, review TEXT, see
 CREATE UNIQUE INDEX one_worker_per_target ON workers (project, spec, kind, target) WHERE state IN ('starting','uncertain','started');
 CREATE UNIQUE INDEX one_worker_per_folder ON workers (cwd) WHERE state IN ('starting','uncertain','started') AND cwd IS NOT NULL;
 CREATE UNIQUE INDEX one_worker_per_slot   ON workers (slot) WHERE state IN ('starting','uncertain','started') AND slot IS NOT NULL;
+CREATE UNIQUE INDEX one_open_run ON runs (common_dir, coalesce(spec, '')) WHERE state <> 'finished';
 ```
 
 The final columns are settled in the phase that first uses each table. These rules hold throughout.
 
-1. **There are two ways to write, both in `hub/change.ts`.** `change` is for facts that people or sessions care about: state, event and unsent row in one transaction, refused when it changed something without an event. The function it is given is synchronous. `bookkeeping` is a typed list of named operations without one (`renewLease`, `markFetched`, `recordAttempt`, `setMoveStage`, `advanceTold`, `pruneEvents`). Each phase adds its own names. Both check `min_writer` inside the transaction, so a process that was already running when it rose stops too.
+1. **There are two ways to write, both in `hub/change.ts`.** `change` is for facts that people or sessions care about: state, event and unsent row in one transaction, refused when it changed something without an event. An edit nobody has to hear about says `events: "bookkeeping"`. The function it is given is synchronous. `bookkeeping` is a typed list of named operations without one (`renewLease`, `markFetched`, `recordAttempt`, `setMoveStage`, `advanceTold`, `pruneEvents`). Each phase adds its own names. Both check `min_writer` inside the transaction, so a process that was already running when it rose stops too.
 2. **`documents` holds only what the remote confirmed.** A local change is an operation in `unsent` (command, arguments, actor, as `record/outbox.ts` stores today). What people see is one function, `visibleDocuments(confirmed, unsent, planners)` in `record/visible-documents.ts`. It grows out of `overlayIntents` (`record/overlay.ts:12`) with one difference: that one leaves out a change whose push got no answer, so a tick would look undone. Here such a change is planned again over the confirmed version, and does nothing when it is already in it. A row leaves `unsent` in the transaction that stores the version containing it.
 3. **The database enforces what must never happen:** two workers on one target, in one folder or on one slot. Babysitters have no slot. A start also counts live execute workers, so a seventh is refused even if one has no slot (section 8).
 4. **A claim owns "who works on this phase".** `workers.target` says what was launched, `sessions.spec` what a session wants news about. Neither is read to answer who holds a phase.
-5. **`workers.state` is the launch lifecycle, not liveness.** Three states occupy: `starting`, `uncertain`, `started`. Three have left: `ended`, only from a proof `livenessOf` returned. `released`, when an open session gives its phase back. `withdrawn`, when nothing was sent or the start was refused. Ordinary sessions that take a phase have a row as well, as today (`crew/independent.ts`), with no run.
+5. **`workers.state` is the launch lifecycle, not liveness.** Three states occupy: `starting`, `uncertain`, `started`. Three have left: `ended`, only from a proof `livenessOf` returned. `released`, when an open session gives its phase back. `withdrawn`, when nothing was sent or the start was refused. Ordinary sessions that take a phase have a row as well, as today (`crew/independent.ts`), with no run. A session that gave its phase back stays open, so nothing gives it its place back by itself.
 6. **A worker that left can come back.** Before it is messaged or resumed it takes slot, target and folder again in one transaction, together with the save that says a message is on its way (`wokenUp`). It is refused when one is taken, or while its claim is being released. A worker resumed by hand is noticed by the 2 s check, which also covers workers that left in the last hour, and starts that arrived after they were given up. It gets its row back when everything is free. Otherwise its row is marked `astray`: the overseer is told, and nothing new starts in that folder.
+   **One message at a time.** `message` holds what finds it again, for a worker that ended and for one that runs, and nothing closes a worker before it is settled. A message that may wake a worker (`resume`) needs a running crew. One that only a running turn takes needs its overseer. That a worker runs proves the arrival only when the message woke it.
+   **An end is saved with what was found** (`closing`: end commit, own commits, done tasks). Otherwise another tick starts the phase again before its tries are counted.
+   **`crew-store.ts` saves only the fields that changed** and never claims. The claim files decide until phase 8, so its caller passes a function that reads them. The rules and the store read rows in the order they were made.
 7. **Event kinds are typed** in `hub/event-kinds.ts`, and each consumer handles every kind, checked by the compiler. `text` is for people and never parsed. `unsent` stores its kind and arguments untyped, because their types and readers already live in `plan/plan-intents.ts` and `cards/intents.ts`.
 8. **Events are kept for 14 days.** A cursor is a pair of `hub_id` and number. One from another hub, or older than the oldest event, gets a full reload. The newest event always stays, so a quiet month doesn't void every cursor.
 9. **Every table names in `schema.ts` where it comes back from** after damage: the remote, the sessions, or the damaged file. The compiler refuses a table without it. Tables marked with the damaged file are copied by `hub/replace.ts`.
@@ -89,7 +95,7 @@ The final columns are settled in the phase that first uses each table. These rul
 
 - Only on proven damage: `SQLITE_CORRUPT`, `SQLITE_NOTADB` or a failed `quick_check`. A full disk, a refused permission or a sandbox is an error to show, never a reason to rebuild.
 - The damaged file is not renamed, because another process may have it open. A new `hub-<n+1>.sqlite` with a new `hub_id` is created beside it, and every open takes the highest number. There is no lock file: the new file is created first, then the damaged one's write lock is taken where that still works, then the rows are copied, all in the new file's first transaction. Whoever opens an unfinished one completes it. A file written by a newer plugin is never replaced. A process that has the older one open stops with `The hub was replaced. Run this again.` after its next write or poll, and a write that landed in the old file in that moment is reported as not saved.
-- `workers`, `runs`, `slot_queue`, a run's questions and log, `messages` and `unsent` are copied from the damaged file as far as it can be read. Documents and claims come from the remote. Hosts only check the workers: they don't know a worker's run, slot or target. A running worker without a row is named, and nothing starts in its folder.
+- `workers`, `runs`, `slot_queue`, `run_notes`, `crew_questions`, `moves` and `unsent` are copied from the damaged file as far as it can be read. Documents and claims come from the remote. Hosts only check the workers: they don't know a worker's run, slot or target. A running worker without a row is named, and nothing starts in its folder.
 - Phase 3 delivers the replacement, the copying and the message. Each later phase marks its own tables.
 - `sessions` is gone too. The hook the skill registered adds its session again and gives it a full reload.
 
@@ -252,9 +258,9 @@ It prints every open point at once, then the one sentence. The sentence states o
 
 **Every tick looks after every worker of the computer,** also those of other crews and of people's own sessions. A crew without an overseer would keep its slots otherwise.
 
-**Actions** are carried out by one small runner, `core/run-action.ts`: save what is about to happen, do it, save the outcome. It works from any row it finds, so a process that died in the middle is continued by the next one. It gets its store passed in. What each action does stays with its domain: `crew/actions/launch.ts`, `wake.ts`, `close.ts`, `claims/release.ts`. `crew/actions/look-after.ts` finds out what became of any worker and never sends work. A start whose process died before the send is withdrawn, not continued, because what the worker is told isn't stored. A start or message that was sent keeps its place for 2 minutes after the send, because a host may still act on it. After that `absent` counts.
+**Actions** are carried out by one small runner, `core/run-action.ts`: save what is about to happen, do it, save the outcome. It works from any row it finds, so a process that died in the middle is continued by the next one. It gets its store passed in. What each action does stays with its domain: `crew/actions/launch.ts`, `message.ts`, `close.ts`, `claims/release.ts`. `crew/actions/look-after.ts` finds out what became of any worker and never sends work. A start whose process died before the send is withdrawn, not continued, because what the worker is told isn't stored. A start or message that was sent keeps its place for 2 minutes after the send, because a host may still act on it. After that `absent` counts.
 
-`tests/simulator/` runs both with `fast-check` and a fake host and remote: random orders of launch, lost reply, crash, finish, message after the end, resume by hand, question, claim, takeover between apps, two clones, two machines, late sync, restart, and a rising `min_writer` while a wait runs. A crash or an expired lease can fall between any two of fetch, apply, push, answer and save. After every step it checks these. Phase 4 checks slots, targets, folders, questions, claims, releases and overseers. Phase 6 added the confirmed version and the lost lease. The others come with the phase that builds them: `min_writer` in 5, unsent changes and waiting commits in 8, news in 9.
+`tests/simulator/` runs both with `fast-check` and a fake host and remote: random orders of launch, lost reply, crash, finish, message after the end, resume by hand, question, claim, takeover between apps, two clones, two machines, late sync, restart, and a rising `min_writer` while a wait runs. A crash or an expired lease can fall between any two of fetch, apply, push, answer and save. After every step it checks these. Phase 4 checks slots, targets, folders, questions, claims, releases and overseers. Phase 6 added the confirmed version and the lost lease. Phase 5 added the message to a running worker, the session that gave its phase back and what is found at an end. `min_writer` is covered by the hub's own tests. The others come with the phase that builds them: unsent changes and waiting commits in 8, news in 9.
 
 - never two live workers on one target, in one folder or on one slot
 - a worker that ended gives its slot back, and a start that was refused does too
@@ -270,25 +276,33 @@ It prints every open point at once, then the one sentence. The sentence states o
 
 After a tick that nobody disturbed it checks that no crew with ready work and a free slot stays idle. Every run ends calm: everything answers, both crews tick, and then no start is open, no slot is held without a running worker, no claim is kept for no reason, a pause still holds, and every phase gets done.
 
-The same steps also run against the real hub in a temporary file, so rules and tables can't drift apart. `verify` always runs the simulator, whatever changed. Today `scripts/phase-tests.ts` runs only edited tests or direct importers, so it would skip it. Its limit is 3 s, because `verify` aims for ten. `verify` uses fixed seeds, so an unrelated change never fails by luck and a rerun can't hide a real bug. CI adds random ones through `SIM_SEED`. A failure prints its seed and shortest steps, and becomes a named case.
+The same steps also run against the real hub in a temporary file (`tests/simulator/crews-in-hub.ts`), fewer of them because every save waits for the disk, so rules and tables can't drift apart. `verify` always runs the simulator, whatever changed. Today `scripts/phase-tests.ts` runs only edited tests or direct importers, so it would skip it. Its limit is 3 s, because `verify` aims for ten. `verify` uses fixed seeds, so an unrelated change never fails by luck and a rerun can't hide a real bug. CI adds random ones through `SIM_SEED`. A failure prints its seed and shortest steps, and becomes a named case.
 
 ## 8. Moving to a new version
 
-**One gate.** `min_writer` is checked inside every hub write and lease (section 1), and by every changing command that still writes files. PR E raises it. `writer-floor.json` can't do that job twice: it stops versions from 2.74.0 up to PR C, and new code doesn't read it. Phase 5 removes every reader of it, `runtime/codex/record-status.ts:73` included, which would otherwise call each unsent change unverifiable. Versions before 2.74.0 don't know the floor. The raised record layout stops their board writes, and the `fifo-v1` marker and `crew-members.json.current` stay where they are so they can't start crews.
+**One gate.** `min_writer` is checked inside every hub write and lease (section 1), and by every changing command that still writes files (`olderThanHub` in `hub/open.ts`, asked by `runtime/legacy-writer.ts` before, under and after each pause of its lease). It reads a hub that is there and never makes one. One that can't be read stops nobody. PR E raises it. `writer-floor.json` can't do that job twice: it stops versions from 2.74.0 up to PR C, and since phase 5 no code reads it. Versions before 2.74.0 don't know the floor. The raised record layout stops their board writes, and the `fifo-v1` marker and `crew-members.json.current` stay where they are so they can't start crews.
 
-**Two moves:** `crew` in PR C, `claims-and-unsent` in PR E. `moves` records the stage of each one per clone:
+**Two moves:** `crew` in PR C, `claims-and-unsent` in PR E. What is on disk says how far a clone is, so there is no stage to save: the floor file means older versions are stopped, a row in `moves` means its rows are in the hub (written in the same transaction), and missing old files mean they were put away. Each step can run again, and the next command goes on where one died. There is no going back.
 
-1. `fenced`: take today's exclusive writer lock, stop an old coordinator, then write `writer-floor.json` or raise `min_writer`. Older versions stop here, before anything moves. When the board changes, raise the record `layout` too, above every number in use by then, per-spec ones included (`record/layout.ts`).
-2. `imported`: read the old files into the hub in one transaction. A row that can't be read is reported and left out. A row that can be read is never dropped.
-3. `retired`: move the old files to `spec-board/moved-to-hub/` (machine files to `~/.spec-driven/moved-to-hub/`), so no old reader takes them for current data. A later release deletes that folder.
+**The crew's move, in this order.**
 
-Each stage can run again. A process that dies between two leaves older versions stopped, and the next command continues from the recorded stage. There is no going back to the old files.
+1. **No old version starts anything any more, on the whole computer.** Remember every clone of `crew-members.json` in `clones`, then move that file and `slot-queue.json` to `~/.spec-driven/moved-to-hub/`. An old overseer or coordinator can't start or refill a crew without them, and its running workers can still tick, write their note and release their claim. So the wait in step 2 always ends.
+2. **Each clone waits for its old workers.** Only one its host shows running counts. Starts say `3 workers of the older version still run here: … New workers start when they are finished.` Closing those sessions is enough.
+3. **Fence:** under today's exclusive writer lock write `writer-floor.json`, with words for whoever opens it.
+4. **Import** in one transaction, together with the row in `moves`, and only when that row is missing.
+5. **Put away:** the old files go to `spec-board/moved-to-hub/`, `crew-machine.json` last. `crew-rows-*` are deleted.
 
-**Which clones.** Every command looks at its own clone and moves it on first use. The first start of a worker also moves the clones enrolled for crews (`crew-members.json` in PR C, the `clones` table in PR E), because the six slots are shared. A clone that can't be moved (folder gone, lock held, old workers running) is named and holds up only new workers. Ticks, notes and closing elsewhere go on.
+**Which clones.** Every command looks at its own clone. The first start of a worker also moves the others in `clones`, because the six slots are shared. One that can't be moved is named and holds up only new workers. One whose folder is gone holds up nothing: nobody can work there. Commands that only read say that a clone was not moved yet, never that it has no workers.
 
-**Old workers finish first.** A clone is not fenced while a worker of an older version runs in it, because the floor would keep that worker from ticking, writing its note or releasing its claim. Until then crew starts there answer `3 workers of the older version still run here: … Let them finish, or say "move now".`
+**What the import does with a row.**
 
-**What the import changes.** Slots are numbered per run today (`crew/reservations.ts:52`), so two crews both have a slot 1. They get new numbers. Babysitters lose theirs. A start without a folder yet has the project's folder as `cwd` (`:107`) and gets none. More than six live workers are all kept, the extra ones without a slot.
+- It has its own lenient reader. A row that can't be read is named and left out. A row that can be read is never dropped, and no row can make the import fail.
+- `launch-released-*` come in as ended workers with their closing facts, or retry limits start from zero. Two rows with one launch key are one worker, and the closed one counts.
+- A reservation takes a place unless its host shows that it ended. A row that stands only in a run file takes one only when its host shows it running. Otherwise it comes in as ended a moment ago, so it is looked at for one more hour.
+- Every row is checked with `clashWith` first. One that clashes comes in as ended, and as `astray` when it has a session. Slots get new numbers, babysitters none, and workers beyond six have none.
+- Every start gets a time it was sent. A Codex start without a thread was never sent.
+- The launch key stays the worker's id, because a Codex worker's saved shutdown contains it. An owned Codex row has lost the digest of its first message, so it comes in without one.
+- *Stood down*, *Continue phase* and the markers of a review come along. The queue doesn't: crews ask again.
 
 After a move it prints `Moved to the hub. Restart the other open sessions.` A session from before PR C shows its own words, `repository requires a verified managed writer`. The release note explains that this means "restart".
 

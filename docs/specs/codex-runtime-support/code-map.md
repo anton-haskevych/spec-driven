@@ -245,7 +245,7 @@ Phase 2d uses `T/sessions/{live,proc-starts}.ts` and `T/trees/{prune,prune-guard
 
 ## Installed coordination and recovery
 
-- 2d uses `T/runtime/codex/{native-rebind,completed-handoff,completed-files}.ts` and `T/runtime/{writer-drained,handoff-history}.ts` for the writer transition and receipt archive.
+- 2d uses `T/runtime/codex/{native-rebind,completed-handoff,completed-files}.ts` and `T/runtime/{writer-drained,handoff-history}.ts` for the writer transition and receipt archive. Deleted in `fast-spec-operations` phase 5.
 - 2e uses `T/runtime/codex/{board-invocation,paired-plan,paired-session}.ts` for board previews, changes and session state.
 - 2f uses `T/runtime/codex/{managed-request,managed-invocation,native-pickup,native-update}.ts` and `T/runtime/claude/{paired-confirm,paired-handoff,active-handoff-joined}.ts`. See [the installed trials](research/phase-2f/2026-12-12-joined-pickup.md) for the tested boundaries.
 
