@@ -103,6 +103,11 @@
       "id": "8.10",
       "text": "A claim whose push got no answer is looked up, finished or undone, never reported as not taken by guess",
       "done": false
+    },
+    {
+      "id": "8.11",
+      "text": "The real Git tests that still expect the old queue's wording or an immediate send are corrected, or deleted when they only described the old queue",
+      "done": false
     }
   ],
   "handoff": {
