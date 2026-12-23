@@ -111,20 +111,5 @@
       },
       "doneIn": "ship-completed-phases-pr-b"
     }
-  ],
-  "handoff": {
-    "at": "2026-12-22T21:20:43-08:00",
-    "by": "537a1da0-1c49-4df9-976a-f59ff65d5e37",
-    "note": "**4.3 is done and pushed. 4.4, 4.5, 4.6 and 4a.1 are mostly built. What is left is below. Handed off for context size, at a clean boundary.**\n\n**How it works now.** `crew release --spec <spec> --controller <c>` writes the request. Every tick then calls `advanceRelease` (`commands/crew/advance-release.ts`). `releaseStep` (`crew/rules/release-step.ts`) decides each step from `readReleaseSituation`. Council and decisions: `research/phase-4a/*-council-plan.md`. Two things differ from the first contract, and technical.md says so: the seal never moves, and the command is its own action.\n\n**Proven on real Git** (`tests/release-requested.git.test.ts`, two cases, about 45 s, with `tests/fake-github.ts`)\n- Asked while a worker runs, partial phase finished first, seal, layout 6, a sitter fix, one PR, merged at a later head, takeover in a second clone without the run file, the next phase starts, second release, nothing left.\n- Branch moved between seal and create, lost create reply, GitHub silent, closed PR given up, next PR #43.\n- `release-hold.git.test.ts`: a stale sitter folder moves nothing by claim, docs, tick or open.\n\n**Left**\n- **4.4:** no caller test for a review: `reviewDecision`, a held PR, `--review <id>` once, the marker in the run file, an approval. The rule cases exist. `crew wait` on the release's PR without a label (`crew/wait-pr.ts`) and the release fact in `crew/wait-board.ts` have no test. The sitter's `pr merge` doesn't compare with the seal yet. `reviewFor` still looks on the lane's branch, which is right only for ship-alone groups.\n- **4.5:** no test for a paused run, for a request with a gated or deployment follow-up, or for a background pass (`releaseTurn` with `deps.pass`). Merged without the sealed head is a rule case only. `crew continue` by hand also ends the request when nothing is left: untested.\n- **4.6:** Codex isn't exercised: `crew release` is allowed in `runtime/codex/crew-request.ts`, never run. The anonymized plan from wave 4 isn't replayed. README, SKILL.md (Tools → Crew), execute.md, handoff.md and native-entry.md don't mention the release. `oversee-crew.md` §7 and `babysit.md` do.\n- **4a.1:** go through the design's table and test each row's outcome and words (`crew/release-step-lines.ts`). Missing: nothing new, repeated request, checks failed, green and held, \"someone starts phase 4\". Work the release needs that can't start (`stuck`) is a rule case only.\n- `--attribute` has a rule test and no caller test. `record export --unjoin` refuses a spec with a release: untested.\n- `commands/crew/launch-session.ts` is at 253 lines, over the 250 cap.\n- Then the B checks in `pr-opening.md`. None is ticked. Bump the version in the PR that ships.\n\n**Traps**\n- `finalPrWorker` counts a babysitter's reservation until a tick closes it, so `--stop` right after a dead sitter needs one tick first.\n- `board/render.ts` now says \"carry on without it\" for a closed final PR, also without a release.\n",
-    "actor": {
-      "ref": {
-        "source": {
-          "runtime": "claude",
-          "key": "claude-code"
-        },
-        "id": "537a1da0-1c49-4df9-976a-f59ff65d5e37"
-      },
-      "host": "Antons-Laptop.local"
-    }
-  }
+  ]
 }
