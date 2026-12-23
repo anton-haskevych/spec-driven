@@ -37,5 +37,20 @@
       "text": "Check for the whole crew/rules folder, through every import, that a rule reaches no Git, files, processes or bound host, and scan it for the clock, random ids and node: imports.",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-22T19:28:03-08:00",
+    "by": "dab2bb39-6790-4420-a573-3f4f385cc785",
+    "note": "**From the previous overseer, 2026-12-22. No phase 2 code exists yet.**\n\nFor the next overseer:\n- PR A (#140, 2.98.0) is merged and verified on main as 92541c74. q1 is answered.\n- The crew is paused because Anton stopped phase 2 for the review, which is done. His words for you: \"I want to spawn a new overseer to pcikup it all and do the work to lead this spec to completion\". That is the go to resume, starting with phase 2.\n- No ship mode is set, so PR B holds for Anton's review. His \"merge it\" covered PR #140 only.\n- On 2.97.33 `crew tick` didn't pick these phases by itself: it reported an overlap with live-board and pr-babysit. All their phases are done, only old unmerged ticks in the main checkout cause it. Use `crew launch execute ship-completed-phases <phase>` with a note.\n- A targeted launch can answer \"run or receipt changed\" although the worker started (3 of 3 relaunches). Check the roster and tick before trying again. Never launch twice.\n- The main checkout can't update: unrelated local edits are in the way. Read this spec from origin/main.\n- Message the session \"Fast-spec-operations spec\" with the version once PR B is merged and released, or earlier if this stalls. Its spec waits for ours. Leave its phases 2, 2a and 3 alone.\n- The folder `review-ship-completed-phases` was made for the review. It is clean and can go once that session is closed.\n\nFor the phase 2 worker:\n- Run `merge-back ship-completed-phases` first. The lane is behind main and lacks the reviewed plan (v35).\n- Then read `reviews/2026-12-22-release-hold-and-hub-fit.md`, `ledger/decision-fit-the-hub.md` and `technical.md` sections 2 to 4.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "dab2bb39-6790-4420-a573-3f4f385cc785"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
