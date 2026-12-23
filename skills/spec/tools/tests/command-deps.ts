@@ -33,10 +33,10 @@ export function joinedCheckout(tree: Tree, phases: readonly PhaseDoc[] = ALPHA_P
   return checkout;
 }
 
-// Each builder starts outside any repo (git answers "not a repository") with no session in the env; pass a
-// FakeCheckout's runner and seams to run a command against the fakes.
+// Each builder starts outside any repo (git answers "not a repository") with no session in the env and no memory of
+// the plans the real session saw; pass a FakeCheckout's runner and seams to run a command against the fakes.
 export function phaseDeps(overrides: Partial<PhaseDeps> = {}): PhaseDeps {
-  return { ...systemPhaseDeps(), runner: notARepoRunner, ...overrides };
+  return { ...systemPhaseDeps(), runner: notARepoRunner, memory: undefined, ...overrides };
 }
 
 export function joinDeps(overrides: Partial<JoinDeps> = {}): JoinDeps {
