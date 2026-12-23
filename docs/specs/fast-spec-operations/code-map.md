@@ -11,6 +11,10 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `runtime/gated-send.ts` | Runs the caller's last check and the send in one step, for starts and messages | 2 |
 | `crew/start-request.ts`, `known-worker.ts` | What a worker gets, and what its host needs to recognize it | 2 |
 | `crew/tell-worker.ts`, `message-receipt.ts`, `settle-messages.ts` | How a message reaches a worker, and finding one whose reply got lost | 2 |
+| `core/fast-forward.ts` | The one way to move the branch that is open in a folder | 2a |
+| `trees/freshness.ts` | How a folder stands against its published branch, and the words for it | 2a |
+| `context/pick-up.ts`, `last-work.ts`, `branch-documents.ts` | Who worked on a phase last, and the newest documents. Phase 7 changes where the facts come from | 2a |
+| `crew/sent-worker.ts` | Whether a crew worker still needs a folder as it was at launch | 2a |
 | `hub/open.ts`, `schema.ts`, `change.ts`, `events.ts`, `wait.ts`, `project-id.ts` | The SQLite file and the only ways to read and write it | 3 |
 | `hub/files.ts`, `problems.ts` | Which file is the hub, and what each SQLite error means for a person | 3 |
 | `hub/event-kinds.ts` | Every kind of event, typed | 3 |
