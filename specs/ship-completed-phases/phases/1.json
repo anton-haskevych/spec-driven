@@ -57,5 +57,20 @@
       "text": "Exercise the real overseer flow with a clean small plan and a stuck existing plan, including the optional independent inspection and a new blocker mid-run. Update both hosts and the operator guidance.",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-22T18:03:49-08:00",
+    "by": "26896bb9-cfa3-4473-90ed-c6e8dc88599d",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-22\n**Active phase:** 1 — Catch release loops before assigning work\n\n## Where things stand\n\n- Done: 1.3. `ready/release-graph.ts` traces completion, merge, deployment and shared files, across specs. `ready/independent-groups.ts` proposes the ship-alone groups. `ready --order`, `plan show|revise` and the crew preview use both.\n- Partly done: 1.2. The `needs-merged` edge round-trips everywhere. Nothing sets `merged` on a phase, so the edge always waits. No layout guard yet, so an older installed version would ignore the edge. Do not put `needs-merged` on a real board plan before the guard exists.\n- Partly done: 1.6. `phase add` takes `--needs-merged` and `--needs-deployed`. A deployed phase with an open task no longer gives credit to dependents (`ready/refs.ts`). Doctor does not name it yet.\n- Not started: 1.1, 1.4, 1.5, 1.7.\n- `bun run verify` passed on 6de915f, plus 151 direct caller tests.\n\n## Implicit context\n\n- Recon, preflight and council are complete for the whole phase, in `research/phase-1/`. The council note's *Adopted* table is the plan. Do not repeat them.\n- Decided there: no hold on the producer of a loop. Inspection is acknowledged with `crew tick --inspected <code>`, never by the next tick alone. Start refuses only a loop that another ship-alone set removes.\n- `crossGroupNeeds` in `plan/docs/spec-branch-rules.ts` still refuses a ship-alone group that waits for another ship-alone group's release. It must allow that for merged and deployed waits, and it does not check `needsMerged` yet.\n- Phase 2 stays parked on q1 until the overseer verifies A's merge.\n- The version is not bumped. The PR that ships A needs it (`bun scripts/version.ts --set <version>`).\n\n## Pick up from here\n\n1. Finish 1.2. Add `MERGE_WAIT_LAYOUT` and `supportsSpecLayout()` in `record/layout.ts` (ledger: gotcha-spec-layout-is-not-the-board-layout), raised in `plan/ops/change.ts`, `plan/revision/save.ts`, `plan/join.ts` and `plan/apply.ts`. Then add `plan/delivery-history.ts`: membership at `pr/actions/open.ts`, proof in `prSyncPlan`, retry from `board/load.ts` (ledger: decision-merge-proof-on-the-phase). Set `merged` in `joinedPhaseMarks` and `joinedPhase` in `plan/state-source.ts`.\n2. Tick rule in `plan/ops/tick.ts` and `plan/intents.ts`. Check before the push.\n3. Start check beside `specBranchRefusal`, loop lines in `selectWork` before the pause check (1.4).\n4. `plan show|revise` in `directCrew`, `--before-start`, and the last-gate move in `plan/revision/preview.ts` (1.5, 1.6).\n5. Release follow-up line with its owner, merge proof in `crew/wait-board.ts`, inspection last (1.4, 1.7).\n6. Prose for both hosts (1.1, 1.7). `SKILL.md`, `create.md`, `review.md`, `update.md`, `execute.md`, `oversee-crew.md`, `native-entry.md`, README and `doctor/task-phases.ts`.\n7. Check an older clone with the installed 2.97.33 package against a disposable origin.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "26896bb9-cfa3-4473-90ed-c6e8dc88599d"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
