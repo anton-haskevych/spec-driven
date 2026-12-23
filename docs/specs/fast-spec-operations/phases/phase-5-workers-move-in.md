@@ -29,6 +29,11 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
+- **From phase 4.** `CrewStore` (`crew/actions/worker-row.ts`) is the store to build: `read` and one synchronous `change`. Give the simulator's `computer()` that store on a temporary file and run the same events. `tests/simulator/crews-in-memory.ts` shows the limits the tables have to enforce.
+- `changeWorker` returns no event. The state before and after says which one it is, and `starting` to `uncertain` is bookkeeping without one.
+- Not decided yet, because only the callers know: what the wait last reported about a worker, the facts closing keeps for retry limits (`endHead`, own commits, done tasks), and a message to a worker that still runs whose arrival nobody can confirm. Today that one blocks closing.
+- `Worker.sender` is the launching process. `isGone` has to be true only when that process and everything it started are gone, as `exitedPreparation` does today.
+- Take the files of phase 4 out of `ignore` in `knip.jsonc`.
 - Six slots are shared by all projects. Move every enrolled clone before counting them in the hub, or an old worker elsewhere is missed.
 - `crew/` has 84 files. Before switching, write down which stay and where, so the new stores don't become the 85th to 90th.
 - `crew-members.json` goes here, so record every known clone in `clones` first. Phase 8 needs that list.
