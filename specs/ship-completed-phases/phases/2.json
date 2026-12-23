@@ -109,16 +109,16 @@
     }
   ],
   "handoff": {
-    "at": "2026-12-22T19:28:03-08:00",
-    "by": "dab2bb39-6790-4420-a573-3f4f385cc785",
-    "note": "**From the previous overseer, 2026-12-22. No phase 2 code exists yet.**\n\nFor the next overseer:\n- PR A (#140, 2.98.0) is merged and verified on main as 92541c74. q1 is answered.\n- The crew is paused because Anton stopped phase 2 for the review, which is done. His words for you: \"I want to spawn a new overseer to pcikup it all and do the work to lead this spec to completion\". That is the go to resume, starting with phase 2.\n- No ship mode is set, so PR B holds for Anton's review. His \"merge it\" covered PR #140 only.\n- On 2.97.33 `crew tick` didn't pick these phases by itself: it reported an overlap with live-board and pr-babysit. All their phases are done, only old unmerged ticks in the main checkout cause it. Use `crew launch execute ship-completed-phases <phase>` with a note.\n- A targeted launch can answer \"run or receipt changed\" although the worker started (3 of 3 relaunches). Check the roster and tick before trying again. Never launch twice.\n- The main checkout can't update: unrelated local edits are in the way. Read this spec from origin/main.\n- Message the session \"Fast-spec-operations spec\" with the version once PR B is merged and released, or earlier if this stalls. Its spec waits for ours. Leave its phases 2, 2a and 3 alone.\n- The folder `review-ship-completed-phases` was made for the review. It is clean and can go once that session is closed.\n\nFor the phase 2 worker:\n- Run `merge-back ship-completed-phases` first. The lane is behind main and lacks the reviewed plan (v35).\n- Then read `reviews/2026-12-22-release-hold-and-hub-fit.md`, `ledger/decision-fit-the-hub.md` and `technical.md` sections 2 to 4.\n",
+    "at": "2026-12-22T19:48:54-08:00",
+    "by": "86a72fdd-2e87-4d70-b3d3-dcae2ee49f2f",
+    "note": "**Phase 2 is done. For the phase 3 worker.**\n\n**The typed result:** `checkRelease(projectDir, spec, deps, { sends? })` in `crew/read-release-contents.ts` returns `ReleaseCheck`: `branch`, `open`, `number`, `pinned { base, head, planVersion }` and `contents: ReleaseContents`. The rules are `crew/rules/release-contents.ts` (the four answers) and `crew/rules/branch-changes.ts` (whose a change is). `unfinishedReleaseLines` in `crew/release-lines.ts` words it.\n\n**The fixture:** `tests/release-repo.ts`, `releaseSpec(repo, runner, spec, { A: { 1: 1 }, B: { 3: 2 } }, cut?)`. A spec with lanes on a real origin, driven through the actual merge-back. `cut: { isolated: true }` gives `crew/<spec>-<sha>`. Ten uses in `tests/release-contents.git.test.ts` (about 50 s), the squash with a reused lane included.\n\n**For phase 3**\n- `shipped` comes from `phaseMerged` or a deployed day. An old merge without saved proof reads as not shipped, so save proof for every carried phase.\n- Heads in `phase.merges` are left out of the history, but only when their merge commit is on main.\n\n**For phase 4a**\n- `pr open` and `crew launch babysit <spec> default` now start nothing while a lane phase is open and no PR exists, eligible or not. 4a has to lift that for eligible contents. `crew continue` needs such a PR, so release B ships whole.\n- Nothing closes a gap in the saved pushes by hand yet. Before a gap can stop a requested release, give the overseer a way to say whose the commits are.\n- This spec's own branch has gaps: the installed 2.98.0 doesn't save pushes. Its final PR never asks.\n- `known` has no uncertain attempt yet. 4a is the first that can produce one.\n",
     "actor": {
       "ref": {
         "source": {
           "runtime": "claude",
           "key": "claude-code"
         },
-        "id": "dab2bb39-6790-4420-a573-3f4f385cc785"
+        "id": "86a72fdd-2e87-4d70-b3d3-dcae2ee49f2f"
       },
       "host": "Antons-Laptop.local"
     }
