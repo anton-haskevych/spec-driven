@@ -268,7 +268,7 @@ The release note says the same. Taras restarts his sessions after updating.
 
 ## 10. Between the releases
 
-- **The startup list.** `runtime/codex/candidate.ts` names over 100 files as text and refuses to start when one is missing. That stops changing Codex commands and automatic crew starts on Claude. Knip can't see it, and `verify` may skip its tests. Phase 1 cuts it to what is live and derives it from the imports. Every phase that deletes files runs `codex-candidate.test.ts` and `codex-recovery-assets.test.ts`.
+- **The startup check.** `runtime/codex/candidate.ts` refuses to start Codex commands and automatic crew starts when a packaged file is missing. Modules are found from their importers. Only entries, hooks, instructions and manifests are listed by name.
 - **PR D, claims.** The files stay the authority until phase 8. `claim take`, release and settling also write the confirmed result and its event into the hub in the same command, so the board and `ready` see it at once. Nothing decides from the hub's claims yet.
 - **PR D, unsent changes.** Still in `outbox/`, read by `visibleDocuments`. In the hub from phase 8.
 

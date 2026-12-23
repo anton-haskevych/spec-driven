@@ -15,9 +15,10 @@ Use Bun 1.5.0. Run `bun install` once in each new worktree. There is no build st
 ```bash
 bun test ./skills/spec/tools/tests/ready.test.ts            # one test file
 bun test ./skills/spec/tools/tests/ready.test.ts -t "name"  # one test
-bun run verify                                              # the gate: types, lint, tests tied to your changes
+bun run verify                                              # the gate: types, lint, unused code, startup, tests tied to your changes
 bun check --incremental                                     # types only
 bun lint                                                    # lint only
+bun run unused                                              # production files, exports and types nothing uses
 bun skills/spec/tools/spec.ts <command>                     # run a tool from this branch
 bun scripts/version.ts --set <version>                      # set all three version declarations
 ```
@@ -30,6 +31,7 @@ bun scripts/version.ts --set <version>                      # set all three vers
 - **Before handoff or a PR:** run `bun run verify` once. It aims for under ten seconds.
 - **When it passes, you are done.** Commit, push and move on. Rerun it only if the code changed.
 - **Skip everything else** unless Anton or the phase asks for it by name: the full suite, `test:fast`, real Git sweeps, repeated runs to look for flakes, timings, benchmarks and comparisons with `main`.
+- **It names unused code:** delete it. A new entry file or hook goes in `knip.jsonc` and in `REQUIRED` in `runtime/codex/candidate.ts`.
 - **A test fails that you didn't cause:** rerun that one test alone, once. If it still fails, check that one test on `main`. If it fails there too, say so and move on.
 - **A real Git test is named by the phase:** run that file, three files at most. `bun test` refuses more.
 

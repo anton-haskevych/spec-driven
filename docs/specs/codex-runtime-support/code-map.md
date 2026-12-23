@@ -1,5 +1,17 @@
 # Code map
 
+> **Partly retired, December 22, 2026.** Phase 1 of [fast-spec-operations](../fast-spec-operations/phases/phase-1-remove-unused-code.md) deleted code that nothing ran. A row below that names a missing file is history. `git log --diff-filter=D -- <path>` finds the commit that removed it.
+>
+> | Retired | Where it was | Used instead |
+> |---|---|---|
+> | The `--legacy-project` pilot | `runtime/pilot-workspace.ts`, `installed-local-cycle.md` | [Ordinary invocation](../../../skills/spec/native-entry.md#ordinary-invocation) |
+> | Private request flows for planning, review, publication, release, questions, cards and fields | most of `runtime/codex/*-request.ts` and `commands/managed-*.ts`, `native-review.md` | The ordinary `spec.ts` commands through `codex.ts` |
+> | The joined crew scheduler and its controllers | `runtime/codex/joined-*`, most of `crew/managed-*` | `crew tick` |
+> | PR-hold code | `launch/interactive-hold.ts`, `launch/held-*.ts`, `runtime/codex/held-status.ts` | `pr hold`, `pr merge` and babysit |
+> | Interactive receivers and numbered menus | `runtime/codex/{held-receiver,interactive-receiver,launch-witness}.ts`, `launch/numbered-choice.ts` | `launch` |
+>
+> Still live: writer recovery (`codex.ts --recover-writers`), `--observe`, `record-status.ts`, and the readers of receipts that older sessions saved.
+
 Use 2.90.0 at `b92f5c1f` as the refactor baseline. `T/` means `skills/spec/tools/`. Earlier rows describe implementation history beginning at 2.70.4.
 
 ## Phase starting points
