@@ -27,13 +27,11 @@ import { fakeRecordReadPort, historyOf, viewOf } from "../fake-record";
 import { valueOf } from "../hub-fixture";
 import { gitStub } from "../stub-runner";
 import type { Process, Processes } from "./processes";
-import { Died, FIRST_BOARD, SPECS, type Phase, type SharedOrigin } from "./shared-origin";
+import { Died, SPECS, type Phase, type SharedOrigin } from "./shared-origin";
 
 // No computer has a process with this number.
 const GONE = "process 4194305";
 const OFFLINE = "origin unreachable";
-const firstPlans = planSourceOf({ kind: "read", live: true, view: viewOf(FIRST_BOARD) });
-const baseStates = new Map(SPECS.map((spec) => [spec as string, firstPlans.state({ name: spec, dir: `/specs/${spec}` })]));
 
 export interface Around {
   origin: SharedOrigin;
@@ -51,6 +49,8 @@ export interface Around {
 export function personsComputer({ origin, jobs, project, folder, now, wait }: Around, person: string, hub: Hub, sessions: readonly string[]) {
   const commonDir = `/${person}/.git`, host = `${person}-mac`, runner = gitStub({ commonDir, branch: "main" });
   const line = { offline: false, needsLook: false }, board = origin.boardFor(line), remote = origin.claimsFor(line), history = historyOf(origin.record);
+  const firstPlans = planSourceOf({ kind: "read", live: true, view: viewOf(origin.first) });
+  const baseStates = new Map(SPECS.map((spec) => [spec as string, firstPlans.state({ name: spec, dir: `/specs/${spec}` })]));
 
   // `onEnd` signs what the process leaves behind with a number that nobody has any more.
   const run = (name: string, work: (self: Process) => Promise<unknown>, onEnd: (died: boolean) => void = () => {}) => jobs.start(name, async (self) => {

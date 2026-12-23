@@ -29,26 +29,31 @@ export function listenerIn(db: Database, id: string): ListenerRow | undefined {
 export interface Seen {
   // Moves when anything did that a listener can hear about.
   stamp: string;
-  // After a rebuild the board and the claims are empty until a round read both.
+  // After a rebuild the board and the claims are empty until each was read again, and nobody knows the project until a
+  // command runs in it.
   isRead: boolean;
+  // What a whole spec needs is in main's documents, and those are read last.
+  knowsNeeds: boolean;
 }
 
-export function seenBy(db: Database, hub: string, { project, spec, phase }: Pick<ListenerRow, "project" | "spec" | "phase">): Seen {
-  const row = db.query<{ remote: string | null; record: number | null; claims: number | null; tip: string | null; docs: string | null; holder: string | null }, [string, string, string | null]>(`SELECT
-      (SELECT remote FROM projects WHERE id = ?1) AS remote, record_at AS record, claims_at AS claims, record_tip AS tip, docs_tip AS docs,
+export function seenBy(db: Database, hub: string, { project, spec, phase, told }: Omit<ListenerRow, "id">): Seen {
+  const row = db.query<{ isKnown: number; remote: string | null; record: number | null; claims: number | null; tip: string | null; main: string | null; docs: string | null; holder: string | null }, [string, string, string | null]>(`SELECT
+      EXISTS (SELECT 1 FROM projects WHERE id = ?1) AS isKnown, (SELECT remote FROM projects WHERE id = ?1) AS remote, record_at AS record, claims_at AS claims, record_tip AS tip, main_tip AS main, docs_tip AS docs,
       (SELECT session || remote_sha FROM claims WHERE project = ?1 AND spec = ?2 AND phase = ?3) AS holder
     FROM (SELECT 1) LEFT JOIN synced ON project = ?1`).get(project, spec, phase ?? null);
-  return { stamp: JSON.stringify([hub, row?.tip, row?.docs, row?.holder]), isRead: !row?.remote || (!!row.record && !!row.claims) };
+  return { stamp: JSON.stringify([hub, row?.tip, row?.docs, row?.holder]), knowsNeeds: !row?.main || !!row.docs,
+    isRead: row?.isKnown ? !row.remote || (!!row.record && !!row.claims) : !told || told.hub === hub };
 }
 
 // From now on it hears about this spec. `place`: how things stood before it was shown anything. A session that listens to
-// the spec already keeps its own, so nothing in between is lost.
+// the spec already keeps its own, so nothing in between is lost. Only that a phase is its own it knows from here on.
 export function saveListener(hub: Hub, row: Omit<ListenerRow, "told">, place: Place | undefined, now: number): Result<void> {
   return change(hub, (db) => {
     const { id, project, spec, phase } = row, known = listenerIn(db, id);
     if (known?.project === project && known.spec === spec && known.told) {
-      const { heard } = known.told, moved = phase !== undefined && phase !== known.phase;
-      if (moved) db.run("UPDATE listeners SET phase = ?, heard = ? WHERE id = ?", [phase, JSON.stringify({ ...heard, holder: place?.heard.holder }), id]);
+      const { heard } = known.told, hasPhase = phase !== undefined && (phase !== known.phase || place?.heard.holder === id);
+      // Without its stamp the next hook compares everything, also when who had the phase before has it again.
+      if (hasPhase) db.run("UPDATE listeners SET phase = ?, heard = ?, stamp = '' WHERE id = ?", [phase, JSON.stringify({ ...heard, holder: place?.heard.holder }), id]);
       db.run("UPDATE listeners SET seen_at = ? WHERE id = ?", [now, id]);
     } else db.run("INSERT OR REPLACE INTO listeners (id, project, spec, phase, heard, stamp, told_hub, told_seq, seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [id, project, spec, phase ?? null, place ? JSON.stringify(place.heard) : null, place?.stamp ?? null, place ? hub.id : null, place?.seq ?? null, now]);

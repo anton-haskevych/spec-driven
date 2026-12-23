@@ -8,7 +8,7 @@ import { gitRemotePort } from "../claims/remote";
 import { pushClaim } from "./claims-in-hub";
 import { gitAt, gitCommonDir } from "../core/git";
 import { waitForMainFolder } from "../workspaces/main-folder-turn";
-import type { AsyncRunner } from "../core/run";
+import type { AsyncRunner, Runner } from "../core/run";
 import { eventsAfter } from "../hub/events";
 import { confirmedRecord } from "../record/confirmed";
 import { gitRecordPort } from "../record/ref";
@@ -99,6 +99,21 @@ test("one round brings the board, claims, main and branches of another machine, 
   expect(repo.git("rev-parse", "HEAD")).toBe(taras.git("rev-parse", "HEAD"));
   // A person may compare their branch with this ref before they force a push.
   expect(repo.git("rev-parse", "refs/remotes/origin/feat/tags")).not.toBe(taras.git("rev-parse", "HEAD"));
+});
+
+test("commits of two people that arrive together give each phase who changed it", async () => {
+  await boardWrite(repo, "start", "record: join start");
+  await upkeep.current(NOW);
+  const changes = (clone: WorkingCopy, person: string, phase: string) => {
+    const by: Runner = { run: (argv, options) => isolatedRunner.run(argv, { ...options, env: { GIT_AUTHOR_NAME: person, ...options?.env } }) };
+    return writeRecord(gitRecordPort(gitAt(clone.dir, by))!, () => ({ ops: [{ op: "create", path: `specs/tags/phases/${phase}.json`, doc: { id: phase } }], message: `record: phase ${phase}` }), { validate: () => [] });
+  };
+  await elsewhere(async () => {
+    await changes(taras, "Taras", "7");
+    await changes(other, "Vera", "8");
+  });
+  await upkeep.current(NOW);
+  expect(events().filter(({ kind, phase }) => kind === "board-changed" && phase).map(({ phase, person }) => [phase, person])).toEqual([["7", "Taras"], ["8", "Vera"]]);
 });
 
 test("what a command of this machine pushed is in the hub before the next round, once", async () => {

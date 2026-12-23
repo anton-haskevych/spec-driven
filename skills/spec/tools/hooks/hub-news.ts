@@ -43,8 +43,10 @@ export async function newsAtHook(session: string, { isReopened = false } = {}): 
   return { ...(text !== undefined && { text }), told() { heard(); hub.close(); } };
 }
 
-export async function printAndMark(output: string | undefined, telling: Telling | undefined): Promise<void> {
-  if (output !== undefined) await Bun.write(Bun.stdout, `${output}\n`);
+const toHost = (output: string): Promise<unknown> => Bun.write(Bun.stdout, `${output}\n`);
+
+export async function printAndMark(output: string | undefined, telling: Pick<Telling, "told"> | undefined, print = toHost): Promise<void> {
+  if (output !== undefined) await print(output);
   telling?.told();
 }
 

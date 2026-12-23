@@ -31,15 +31,15 @@ export const FIRST_BOARD: Record<string, unknown> = Object.assign({}, ...SPECS.m
 // No push of ours is under way for longer.
 const LONGEST_PUSH_MS = 60_000;
 
-export function sharedOrigin(now: () => number) {
+export function sharedOrigin(now: () => number, first = FIRST_BOARD) {
   const record = fakeRecord(), claims = fakeRemote();
-  seedRecord(record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...FIRST_BOARD });
+  seedRecord(record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...first });
   const alpha = () => docOf(record, specDocPath("alpha")) as { release?: unknown };
   let landed = new Set<string>(), landedAt: string | undefined;
   const onItsWay: { since: number; arrives(): void }[] = [];
 
   const origin = {
-    record, claims,
+    first, record, claims,
     // Of the ticks: those it has, and those whose branch was rewritten before they could go.
     commits: new Set<string>(), rewritten: new Set<string>(),
     // How often a release was asked for, sealed or ended.

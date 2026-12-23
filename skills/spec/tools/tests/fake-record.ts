@@ -64,7 +64,7 @@ export function historyOf(record: FakeRecord): RecordHistory {
     const paths = [...new Set([...before.keys(), ...files.keys()])].filter((path) => before.get(path) !== files.get(path));
     const marker = /^Spec-Change: (\S+)$/m.exec(message)?.[1];
     const bySession = paths.flatMap(sessionOfPath)[0];
-    return { person: "anton", subject: message.split("\n")[0] ?? "", paths, ...(bySession && { bySession }), ...(marker && { marker }) };
+    return { person: /^Person: (.+)$/m.exec(message)?.[1] ?? "anton", subject: message.split("\n")[0] ?? "", paths, ...(bySession && { bySession }), ...(marker && { marker }) };
   };
   return {
     contains: (tip, commit) => chain(tip).includes(commit),

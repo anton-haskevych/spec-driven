@@ -22,7 +22,7 @@ export async function newsOf(hub: Hub, session: string, now = Date.now()): Promi
   });
   if (!quick.ok || !quick.value) return quick as Result<undefined>;
   const { listener, seen, dropped } = quick.value;
-  const moved = seen.isRead && seen.stamp !== listener.told?.stamp;
+  const moved = seen.isRead && seen.knowsNeeds && seen.stamp !== listener.told?.stamp;
   if (!moved) return { ok: true, value: newsWith(hub, listener, [], undefined, dropped, now) };
   // Most steps end above, so only the others load what reads plans.
   const [{ newsFor }, { placeOf }] = await Promise.all([import("./news-rules"), import("./listen")]);
