@@ -8,11 +8,14 @@ One row per lesson that applies to later work. Use the scope tags defined in the
 - `gotcha-overseer-checkout-falls-behind.md` — [phase 1, 4] — Sync main before a plan revision
 
 ## Principles
+- `principle-every-hold-has-a-way-out.md` — [phase 3+, load-bearing] — A refusal during a release needs a way out
 - `principle-protect-publication.md` — [phase 2+] — Check each writer
 
 ## Domain
 
 ## Decisions
+- `decision-fit-the-hub.md` — [phase 2+, load-bearing] — Facts on the board, plain rules, no new local state
+- `decision-release-on-the-spec-document.md` — [phase 2+, load-bearing] — The request is the hold and outlives the merge
 - `decision-release-evidence.md` — [phase 1+] — Credit exact merged work
 - `decision-merge-proof-on-the-phase.md` — [phase 1, 2, 3] — Proof outlives the PR document
 - `decision-reading-the-plan.md` — [phase 1, 4] — Changed phases wait for a printed code
