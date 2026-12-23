@@ -1,0 +1,38 @@
+{
+  "id": "3",
+  "title": "Preserve stops and recover interrupted switches",
+  "outcome": "A pause survives a change of overseer, and a failed switch can recover without repeating work. A missing acknowledgment may leave a specific action waiting for evidence.",
+  "file": "phases/phase-3-safe-takeover.md",
+  "needs": [
+    "2"
+  ],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Reproduce the pending stop during transfer and fix it through ordinary acceptance, queued admission and final send checks. Preserve explicit resume and manual replacement.",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Bind a pending switch to a verified run, destination and latest steering. Reject stale owners, duplicate acceptances, early starts and late unauthorized effects.",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Reconcile an interrupted attempt before and after ownership replacement independently of the old scheduling grant. Exercise restart, deliberate holds and completed-run drain.",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Implement the common 650,000-input decision, smaller-window reserve, missing-sample behavior and protection against empty restart loops without changing worker warnings.",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "Drive two transfers through named and board crew fixtures. Verify late corrections, an ongoing worker, a spent approval, lost acknowledgments and first permitted outcomes. Expose the shared host interface and lifecycle instructions.",
+      "done": false
+    }
+  ]
+}

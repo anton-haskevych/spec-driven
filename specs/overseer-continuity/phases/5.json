@@ -1,0 +1,34 @@
+{
+  "id": "5",
+  "title": "Rotate Claude Code overseers automatically",
+  "outcome": "Claude Code opens the next overseer in a named session while workers continue. If a terminal cannot confirm the new session, the crew keeps its work and explains the obstacle.",
+  "file": "phases/phase-5-claude-rotation.md",
+  "needs": [],
+  "needsDeployed": [
+    "3"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Recognize the current Claude overseer and measure input once per usable sample. Exercise 650K, constrained windows and a resumed session without disturbing other roles.",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "Open one named Claude session through a targeted terminal plan. Preserve the invitation and verify the actual receiving root without using the frontmost tab.",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Complete takeover and report title, ID and first outcome through the ordinary skill. Cover two rotations, a parked owner, a late pause and a worker finishing during pickup.",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "Exercise terminal failure and ambiguous submission with the real command builder and controlled terminal fixture. Confirm no duplicate launch, shell prompt leakage or unrequested resume. Update Claude guidance.",
+      "done": false
+    }
+  ]
+}

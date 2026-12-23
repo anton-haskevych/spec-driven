@@ -1,0 +1,31 @@
+{
+  "id": "1",
+  "title": "Preserve instructions across handoffs",
+  "outcome": "A successor can recover the current mission and an early correction even when the old chat is unavailable. Private notes use local disk space, and missing context is flagged.",
+  "file": "phases/phase-1-crew-memory.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Drive a real manual takeover with a correction outside the last 30 excerpts. Preserve it in private state bound to this run and prove same-name restarts cannot inherit it.",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Capture initiating and later input on both ordinary hosts with stable source IDs. Distinguish human corrections, delegated prompts, peer requests and notifications, including missing history.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Record decision reasons, scope, open promises and supersession. Reconcile late input and interrupted writes without duplicating or discarding unresolved instructions.",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Render current guidance and live facts separately on pickup. Exercise two successive transfers and private retirement after confirmed completion for both crew scopes.",
+      "done": false
+    }
+  ]
+}
