@@ -53,7 +53,7 @@ export function restartCrew({ spec, needs = [] }: { spec?: string; needs?: strin
   const deps = fastCrewDeps(root, { env, now: () => new Date(clock), observeBoard: async () => ({ ok: true, value: board() }),
     machine: { automatic: true, host: "mac", directory: () => join(root, "machine") },
     hosts: { claude: claudeIn(() => deps, () => snapshotOf({ jobs, processes }, new Date(clock))), codex: noCodex },
-    place: async () => state.remade ? { ok: true, value: { kind: "added", how: "reused-branch", diverged: true, branch: BRANCH, path: lane, setup: { copied: [] } } }
+    place: async () => state.remade ? { ok: true, value: { kind: "added", how: "reused-branch", freshness: { kind: "behind", commits: 2, why: "it also has 1 commit of its own", merge: true }, branch: BRANCH, path: lane, setup: { copied: [] } } }
       : { ok: true, value: { kind: "found", branch: BRANCH, path: lane } } });
   const ok = (stdout = "") => ({ stdout, stderr: "", code: 0 });
   const pinned = strictRunner(publishedBranch("feat/alpha", SHARED));
@@ -88,12 +88,13 @@ export function restartCrew({ spec, needs = [] }: { spec?: string; needs?: strin
     return crewTick(root, [...spec ? ["--spec", spec] : [], ...flags], deps, { ...ports, lastWords: async ({ id }) => words[id] });
   };
   return {
-    lane, git, state, words, tick, deps,
+    lane, common: join(root, ".git"), git, state, words, tick, deps,
     sent: () => sent,
     brief: (phase = "1") => readFileSync(join(root, ".git/spec-board/crew/briefs/alpha#" + phase + ".md"), "utf8"),
     facts: () => readReleased(join(root, ".git")).flatMap(({ fact }) => fact ?? []),
     // Its process is gone and its job file still says working.
     die: () => { processes.length = 1; },
+    later: () => { clock += 10 * 60_000; },
     launch: (phase: string, ...notes: string[]) => crewLaunch(root, ["execute", "alpha", phase, ...notes.flatMap(note => ["--note", note])], deps),
     cleanup: () => tree.cleanup(),
   };

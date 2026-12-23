@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { workerSentTo } from "../crew/sent-worker";
 import { FIX, restartCrew } from "./restart-fixture";
 
 let crew: ReturnType<typeof restartCrew> | undefined;
@@ -95,6 +96,15 @@ test("a stray untracked file of landed work does not keep the next phase out, an
   expect(f.brief("2")).toContain("notes.txt");
 });
 
+test("a crew worker keeps its folder from the launch until its end is proven, claim or not", async () => {
+  const f = await started();
+  expect(workerSentTo(f.deps, f.common, f.lane)).toBe("a crew worker was sent here");
+  expect(workerSentTo(f.deps, f.common, f.lane + "-other")).toBeUndefined();
+  f.die();
+  f.later();
+  expect(workerSentTo(f.deps, f.common, f.lane)).toBeUndefined();
+});
+
 test("a worker in a folder that was made again knows that uncommitted edits are gone", async () => {
   const f = await started();
   expect(f.brief()).not.toContain("made again");
@@ -102,5 +112,5 @@ test("a worker in a folder that was made again knows that uncommitted edits are 
   f.die();
   await f.tick();
   expect(f.brief()).toContain("This folder was made again from the branch feat/alpha-pr-a. Its commits are here.");
-  expect(f.brief()).toContain("Merge origin/feat/alpha-pr-a before you change anything.");
+  expect(f.brief()).toContain("Merge origin/feat/alpha-pr-a here before you change anything.");
 });

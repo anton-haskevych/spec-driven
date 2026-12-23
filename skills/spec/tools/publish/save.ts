@@ -1,3 +1,4 @@
+import { fastForward } from "../core/fast-forward";
 import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Runner } from "../core/run";
@@ -89,7 +90,7 @@ export function mergeIntoCheckout(save: Save, target: string) {
   const head = commitAt(git);
   if (head !== target) {
     save.check(state.source);
-    const result = git.out(["merge", "-q", "--ff-only", "--no-autostash", target]);
+    const result = fastForward(git, target);
     if (!result.ok) throw Error("snapshot merge failed: " + result.reason);
   }
   save.check(target);

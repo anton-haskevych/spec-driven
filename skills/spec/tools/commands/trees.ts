@@ -1,5 +1,6 @@
 import { claimEvidence } from "../crew/claim-evidence";
 import { endedWorkers } from "../crew/closed-work";
+import { workerSentTo } from "../crew/sent-worker";
 import { closedLaunches } from "../crew/gather-liveness";
 import { systemCrewDeps } from "../crew/deps";
 import { workerHosts } from "./crew/worker-hosts";
@@ -8,6 +9,7 @@ import { crewHost } from "../runtime/crew-host";
 import { homedir } from "node:os";
 import { gitAt, stateDir } from "../core/git";
 import type { Result } from "../core/result";
+import { commitCount, freshnessLine } from "../trees/freshness";
 import { placeTree, type PlaceDeps, type Placement } from "../trees/place";
 import { pruneGuard } from "../trees/prune-guard";
 import { placeDepsFor } from "../trees/place-system";
@@ -30,7 +32,8 @@ export type TreesDeps = PlaceDeps & { spawner?: Spawner; assigned?: string };
 export function systemPlaceDeps(): PlaceDeps {
   return { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), env: process.env, home: homedir(),
     evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts), commonDir, claims),
-    endedWorkers: (commonDir, work, tree) => endedWorkers(closedLaunches(commonDir), work, tree) };
+    endedWorkers: (commonDir, work, tree) => endedWorkers(closedLaunches(commonDir), work, tree),
+    startingWorker: (commonDir, tree) => workerSentTo(systemCrewDeps(workerHosts), commonDir, tree) };
 }
 
 export async function treesCommand(projectDir: string, args: readonly string[], deps: TreesDeps = systemPlaceDeps()): Promise<string> {
@@ -70,8 +73,13 @@ export function renderPlacement(placed: Result<Placement>): string {
   const placement = placed.value;
   if (placement.kind === "busy") return `trees: ${placement.path} is busy, ${placement.holder}; not placed`;
   const lines = placement.rootNotice ? [placement.rootNotice] : [];
-  if (placement.kind === "found") return [...lines, `Tree: ${placement.path} · ${placement.branch} · existing`].join("\n");
+  const stale = freshnessLine(placement.freshness, placement.branch);
+  if (placement.kind === "found") {
+    const moved = placement.freshness?.kind === "moved" ? ` · brought up to date (+${commitCount(placement.freshness.commits)})` : "";
+    return [...lines, `Tree: ${placement.path} · ${placement.branch} · existing${moved}`, ...(stale ? [stale] : [])].join("\n");
+  }
   lines.push(`Tree: ${placement.path} · ${placement.branch} · ${HOW[placement.how]}${placement.offline ? ` (offline: ${placement.offline})` : ""}`);
+  if (stale) lines.push(stale);
   if (placement.setup.copied.length > 0) lines.push(`Copied: ${placement.setup.copied.join(", ")}`);
   if (placement.setup.failed) lines.push(`Setup failed: ${placement.setup.failed}. The tree is kept; fix it there.`);
   if (placement.bootstrap) lines.push(`Fresh tree: work through gate ${placement.bootstrap} (spec.ts gates --name ${placement.bootstrap}) before coding.`);

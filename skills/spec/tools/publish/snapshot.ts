@@ -22,7 +22,10 @@ export interface SnapshotRequest {
   spec?: string;
 }
 
-export function pinDefault(git: Git, branch: string, options: Omit<RunOptions, "cwd"> = {}): Result<string> {
+// `absent`: origin answered, and it has no such branch.
+export type Pin = Result<string> & { absent?: true };
+
+export function pinDefault(git: Git, branch: string, options: Omit<RunOptions, "cwd"> = {}): Pin {
   const steps = pinSteps(git, branch);
   let step = steps.next();
   while (!step.done) step = steps.next(git.out(step.value, options));
@@ -37,7 +40,7 @@ export async function pinBranch(git: Git, branch: string, fetch: (args: string[]
 }
 
 // Share the exact advertised-commit and direct-ref checks across both runners.
-function* pinSteps(git: Git, branch: string): Generator<string[], Result<string>, Result<string>> {
+function* pinSteps(git: Git, branch: string): Generator<string[], Pin, Result<string>> {
   const source = "refs/heads/" + branch;
   const tracking = "refs/remotes/origin/" + branch;
   if (!git.out(["check-ref-format", source]).ok) return { ok: false, reason: "invalid branch to fetch" };
@@ -50,14 +53,16 @@ function* pinSteps(git: Git, branch: string): Generator<string[], Result<string>
   if (!isDirect()) return unsafe;
   // A fetch destination could become symbolic during the network call and redirect the write into a local branch.
   const updated = git.out(["update-ref", "--no-deref", tracking, fetched.value, previous.ok ? previous.value : ""]);
-  if (!updated.ok) return updated;
   const pinned = originTip(git, branch);
+  // Another command can pin the same commit first. Git refuses the second one, and the ref is right.
+  if (!updated.ok && !(isDirect() && pinned.ok && pinned.value === fetched.value)) return updated;
   return pinned.ok && pinned.value === fetched.value ? pinned : unsafe;
 }
 
-function* fetchAdvertisedCommit(source: string): Generator<string[], Result<string>, Result<string>> {
+function* fetchAdvertisedCommit(source: string): Generator<string[], Pin, Result<string>> {
   const listed = yield ["ls-remote", "--refs", "origin", source];
   if (!listed.ok) return { ok: false, reason: "git fetch failed: " + listed.reason };
+  if (!listed.value) return { ok: false, reason: "origin has no branch " + source.slice("refs/heads/".length), absent: true };
   const [tip] = listed.value.split("\t");
   if (!tip || !validClaimSha(tip) || listed.value !== tip + "\t" + source)
     return { ok: false, reason: "cannot verify " + source + " on origin" };
