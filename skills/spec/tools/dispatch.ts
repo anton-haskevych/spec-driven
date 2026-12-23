@@ -1,6 +1,7 @@
 import { questionCommand, QUESTION_USAGE } from "./commands/question";
 import { CARD_USAGE, cardCommand } from "./commands/card";
 import type { Assignment } from "./crew/assignment";
+import type { CrewDeps } from "./crew/deps";
 import { contextPack, systemContextDeps } from "./commands/context";
 import { parseContextRequest } from "./context/request";
 import { doctorCommand, DOCTOR_USAGE } from "./commands/doctor";
@@ -12,6 +13,7 @@ import { lessonsCommand } from "./commands/lessons";
 import { BOARD_USAGE, boardCommand, systemBoardDeps } from "./commands/board";
 import { CLAIM_USAGE, claimCommand, systemClaimDeps } from "./commands/claim";
 import { CREW_USAGE, crewCommand } from "./commands/crew";
+import { dispatchForSession } from "./commands/crew/arriving-worker";
 import type { CrewsAtHand } from "./commands/crew/open-crews";
 import { FOCUS_USAGE, focusCommand } from "./commands/focus";
 import { LIST_USAGE, listCommand } from "./commands/list";
@@ -101,6 +103,15 @@ export async function run(argv: readonly string[], projectDir: string, deps: Com
   const [name, ...args] = argv;
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (!command) return USAGE;
+  if (asksHow(args)) return `usage: bun spec.ts ${command.usage}`;
   if (command.board?.(args) && !args.includes("--local")) await bringUpToDate(projectDir);
   return command.run(projectDir, args, deps);
+}
+
+const asksHow = (args: readonly string[]) => args.slice(0, 2).includes("--help");
+const printsUsage = ([name, ...args]: readonly string[]) => name === undefined || !Object.hasOwn(COMMANDS, name) || asksHow(args);
+
+// A command as a Claude session types it.
+export function runForSession(argv: readonly string[], projectDir: string, deps?: CrewDeps, options?: Parameters<typeof dispatchForSession>[4]): Promise<string> {
+  return printsUsage(argv) ? run(argv, projectDir) : dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, given), deps, options);
 }

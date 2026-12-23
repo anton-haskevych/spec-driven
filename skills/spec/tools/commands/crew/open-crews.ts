@@ -1,15 +1,16 @@
 import type { CrewDeps } from "../../crew/deps";
-import { isAllMoved, moveCrews } from "../../crew/move/move-crews";
+import { isAllMoved, moveCrews, stillInFiles } from "../../crew/move/move-crews";
 import { movePorts } from "../../crew/move/move-ports";
-import { projectCrews, type ProjectCrews } from "../../crew/project-crews";
+import { projectCrews, type NotMoved, type ProjectCrews } from "../../crew/project-crews";
 import { openHub } from "../../hub/open";
 import { ownSessionId } from "../../sessions/own";
 import { betweenWrites } from "../../workspaces/admission";
 import { workerWorld } from "./crew-workers";
 import { executionDeps } from "./runtime";
 
-// The six slots belong to the whole computer, so whoever starts somebody waits for every clone.
-export type Reach = Parameters<typeof moveCrews>[2];
+// Which old crew files are moved into the hub before a command runs. The six slots belong to the whole computer, so whoever
+// starts somebody waits for every clone. Whoever only looks moves nothing.
+export type Reach = "nothing" | Parameters<typeof moveCrews>[2];
 
 // What an entry already opened, for the commands it dispatches.
 export interface CrewsAtHand {
@@ -17,10 +18,10 @@ export interface CrewsAtHand {
   deps?: CrewDeps;
 }
 
-// A command that only looks is dispatched without crews and opens them itself. It may still be the first one that finds the
-// old files, and moving them waits for every writer, also for the one around it.
+// A command that only looks is dispatched without crews and opens them itself. Asking hosts takes a while, and others may
+// write meanwhile.
 export function inCrews<T>(root: string, { crews, deps = executionDeps() }: CrewsAtHand, work: (crews: ProjectCrews, deps: CrewDeps) => Promise<T>): Promise<T> {
-  return crews ? work(crews, deps) : betweenWrites(() => withCrews(root, deps, "own clone", (found) => work(found, deps)));
+  return crews ? work(crews, deps) : betweenWrites(() => withCrews(root, deps, "nothing", (found) => work(found, deps)));
 }
 
 // The crews for one command, moved out of their old files first when that is still to do. It must not hold the writer
@@ -34,13 +35,19 @@ export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, w
     if (!found.ok) throw Error(found.reason);
     const crews = found.value;
     const machineFolder = hub.value.folder;
-    if (isAllMoved({ hub: hub.value, machineFolder }, crews.commonDir, reach)) return await work(crews);
+    if (isAllMoved({ hub: hub.value, machineFolder }, crews.commonDir, reach === "every clone" ? reach : "own clone")) return await work(crews);
     const self = ownSessionId(deps.env);
-    const moved = await moveCrews(movePorts(hub.value, workerWorld(crews, deps), { machineFolder, ...(self !== undefined && { self }) }), crews.commonDir, reach);
+    // New ports ask the hosts again.
+    const ports = () => movePorts(hub.value, workerWorld(crews, deps), { machineFolder, ...(self !== undefined && { self }) });
+    const look = () => stillInFiles(ports(), crews.commonDir);
+    const without = (notMoved: NotMoved | undefined): ProjectCrews =>
+      notMoved ? { ...crews, notMoved: { ...notMoved, stillWaits: async () => (await look())?.waits === true } } : crews;
+    if (reach === "nothing") return await work(without(await look()));
+    const moved = await moveCrews(ports(), crews.commonDir, reach);
     if (!moved.ok) throw Error(moved.reason);
-    const { lines, heldUp } = moved.value;
+    const { lines, heldUp, notMoved } = moved.value;
     for (const line of lines) tell(line);
-    return await work(heldUp === undefined ? crews : { ...crews, heldUp });
+    return await work({ ...without(notMoved), ...(heldUp !== undefined && { heldUp }) });
   } finally {
     hub.value.close();
   }

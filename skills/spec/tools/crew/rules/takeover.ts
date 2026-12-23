@@ -48,6 +48,9 @@ export function resumeCrew(run: CrewRun, by: string): Result<CrewRun> {
   return refused ? refuse(refused) : { ok: true, value: running };
 }
 
+// A pause ends only when the user says so, also after a takeover.
+export const resumeStep = ({ spec }: Pick<CrewRun, "spec">): string => `When the user wants it to go on: crew resume${spec === undefined ? "" : ` --spec ${spec}`}`;
+
 // Pauses, and leaves the crew to whoever takes it next.
 export function handOff(run: CrewRun, by: string): Result<CrewRun> {
   if (run.overseer !== by) return refuse("another session directs this crew");

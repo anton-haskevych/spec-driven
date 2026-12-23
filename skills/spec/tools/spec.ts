@@ -1,10 +1,9 @@
 #!/usr/bin/env bun
-import { dispatchForSession } from "./commands/crew/arriving-worker";
 import { expandNamedTick } from "./crew/short-command";
 import { localProgressOr } from "./runtime/claude/local-progress";
 import { dispatchClaude } from "./runtime/claude/published-status";
 import { findProjectDir } from "./core/spec-folders";
-import { run } from "./dispatch";
+import { runForSession } from "./dispatch";
 
 export * from "./dispatch";
 
@@ -21,7 +20,7 @@ if (import.meta.main) {
     } else {
       const project = findProjectDir(process.cwd());
       const args = await withStdinArgs(Bun.argv.slice(2));
-      const ordinary = () => dispatchForSession(project, args, (given) => run(args, project, given));
+      const ordinary = () => runForSession(args, project);
       console.log(await dispatchClaude(project, args, () => localProgressOr(project, args, ordinary)));
     }
   } catch (cause) {

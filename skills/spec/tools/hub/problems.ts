@@ -16,6 +16,8 @@ const NO_SPACE = /^(SQLITE_FULL|ENOSPC|EDQUOT)/;
 const BUSY = /^SQLITE_(BUSY|LOCKED)/;
 
 export const isDamage = (error: unknown) => DAMAGE.test(codeOf(error));
+// One row broke a limit of its table. The rest of the change is still good.
+export const isRowRefused = (error: unknown) => codeOf(error).startsWith("SQLITE_CONSTRAINT");
 export const isBusy = (error: unknown) => BUSY.test(codeOf(error));
 
 // What a person can act on. Anything else is a bug and is thrown on.

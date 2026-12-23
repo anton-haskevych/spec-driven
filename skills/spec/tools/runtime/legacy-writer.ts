@@ -81,16 +81,17 @@ export async function legacyEffect<T>(cwd: string, runner: Runner, action: () =>
 }
 
 // Whether a command only looks. Whoever runs one needs no lease and no crews.
-export const changesNothing = (cwd: string, args: readonly string[], runner: Runner) => observation(args) || standalone(cwd, runner);
+export const changesNothing = (cwd: string, args: readonly string[], runner: Runner) => onlyLooks(args) || standalone(cwd, runner);
 
-function observation(args: readonly string[]): boolean {
+export function onlyLooks(args: readonly string[]): boolean {
   const [name, action] = args;
   if (!name || ["doctor", "graph", "ready", "gates", "settings", "playbooks", "board", "list", "close-check"].includes(name)) return true;
   if (name === "plan" && (action === "show" || (action === "revise" && !args.includes("--apply")))) return true;
   if (name === "page") return args.includes("--json") && !args.includes("--serve");
   if (name === "card" && (action === "list" || action === "check")) return true;
   if (name === "question" && action === "list") return true;
-  if (name === "crew" && action === "direct") return args[2] === "--spec" && args[5] === "plan" && observation(args.slice(5));
+  if (name === "claim" && action === "list") return true;
+  if (name === "crew" && action === "direct") return args[2] === "--spec" && args[5] === "plan" && onlyLooks(args.slice(5));
   if (name === "crew" && ["wait", "board", "check", "overseer"].includes(action ?? "")) return true;
   return name === "record" && action === "status";
 }

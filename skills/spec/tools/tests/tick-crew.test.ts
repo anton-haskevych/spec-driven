@@ -309,6 +309,20 @@ test("a tick starts nobody while workers of the older version still run", async 
   f.crews.heldUp = "1 worker of the older version still runs here";
   expect(await f.tick()).toContain("1 worker of the older version still runs here\nTick: 0 closed out · 0 launched");
   expect(f.sent()).toBe(0);
+  // Nothing in this clone changes when they end, so the coordinator has to look again by itself.
+  expect(f.heard()?.retry).toBeTrue();
   delete f.crews.heldUp;
   expect(await f.tick()).toContain("1 launched");
+});
+
+test("the tick of a paused crew says so and names a worker nobody can read", async () => {
+  const f = crew = await crewInHub();
+  const { id, project } = f.runs()[0]!;
+  f.change({ state: "paused" });
+  f.add({ workers: [{ id: "c", project, run: id, host: "codex", kind: "execute", spec: "alpha", target: "9", title: "alpha execute 9", madeAt: 1, state: "started", slot: 1, session: "codex-t9", thread: "t9", turn: "t" }] });
+  const report = await f.tick();
+  expect(report).toContain("This crew is paused, so nothing new starts. When the user wants it to go on: crew resume --spec alpha");
+  expect(report).toContain("Waiting: alpha execute 9 · ");
+  expect(f.sent()).toBe(0);
+  expect(f.workers()).toMatchObject([{ state: "started", slot: 1 }]);
 });

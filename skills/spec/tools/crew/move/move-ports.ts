@@ -4,9 +4,14 @@ import { awaitAdmission } from "../../workspaces/admission";
 import { withWorkspaceLease } from "../../workspaces/coordination";
 import type { Worker } from "../rules/crews";
 import { cloneAt, mainFolder } from "../project-crews";
+import { appOf } from "../../runtime/identity";
 import { workerPorts, type WorkerWorld } from "../worker-ports";
 import type { MachinePorts } from "./move-crews";
 import type { Judged } from "./settle";
+
+// A session that directs a crew, as its host is asked about a worker.
+const directing = (session: string, home: string | undefined): Worker => ({ id: "overseer " + session, project: "", host: appOf(session), kind: "execute", spec: "", target: "", title: "",
+  madeAt: 0, state: "ended", session, launch: { ...(home !== undefined && { home }) } });
 
 // The move with the real hosts, folders and locks.
 export function movePorts(hub: Hub, world: WorkerWorld, { machineFolder, self }: { machineFolder: string; self?: string }): MachinePorts {
@@ -22,6 +27,7 @@ export function movePorts(hub: Hub, world: WorkerWorld, { machineFolder, self }:
     // others move.
     judge: async (workers) => new Map(await Promise.all(workers.map(async (worker) =>
       [worker.id, await judge(worker).catch((error: unknown): Judged => ({ liveness: { kind: "unknown", reason: String(error) } }))] as const))),
+    isOpen: async (session, home) => (await liveness(directing(session, home))).kind === "running",
     exclusively: ({ commonDir }, work) => awaitAdmission("move", () => withWorkspaceLease(mainFolder(commonDir, gitAt(commonDir, deps.runner)), deps.runner, async (verify) => {
       const held = verify();
       return held.ok ? work() : held;

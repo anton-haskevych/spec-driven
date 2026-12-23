@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { errorCode } from "../../claims/atomic-file";
 import { stateDirIn } from "../../core/git";
@@ -9,6 +9,8 @@ import { RUN_FILE } from "./old-runs";
 const CREW = "crew", MACHINE = "crew-machine.json";
 export const KEPT = "moved-to-hub";
 const RECEIPT = /^(pickup|launch-released)-/;
+
+export const STILL_IN_FILES = "The crews of this repository are still in the files of an older version. The next command that changes something moves them.";
 
 const namesIn = (dir: string): string[] => {
   try { return readdirSync(dir); }
@@ -36,9 +38,14 @@ export function putAway(commonDir: string): void {
   for (const path of [...oldPaths(commonDir), MACHINE]) keep(stateDirIn(commonDir), path);
 }
 
-// Two processes may do this at once, so a file that is gone was moved by the other one.
+// The move may have died before it was done with this.
+export const isPutAway = (commonDir: string): boolean => !oldPaths(commonDir).length && !existsSync(stateDirIn(commonDir, MACHINE));
+
+// Two processes may do this at once, so a file that is gone was moved by the other one. One that somebody wrote again never
+// replaces what was kept.
 export function keep(folder: string, path: string, to = path): void {
-  const kept = join(folder, KEPT, to);
+  const first = join(folder, KEPT, to);
+  const kept = existsSync(first) && existsSync(join(folder, path)) ? `${first}.${crypto.randomUUID()}` : first;
   mkdirSync(dirname(kept), { recursive: true });
   try { renameSync(join(folder, path), kept); }
   catch (error) { if (errorCode(error) !== "ENOENT") throw error; }

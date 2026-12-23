@@ -22,6 +22,8 @@ export interface OldRun {
   again: { spec: string; phase: string }[];
   // Reviews a worker was already sent for.
   reviews: { text: string; spec: string; target: string }[];
+  // What couldn't be read.
+  unread: string[];
 }
 
 interface Clone { project: string; commonDir: string }
@@ -33,15 +35,18 @@ export function oldRun(name: string, note: string, clone: Clone): OldRun | undef
   const startedAt = Date.parse(stringField(data, "started") ?? "");
   if (!Number.isFinite(startedAt)) return undefined;
   const state = stringField(data, "state");
+  // Its overseer's own tick wrote this section, and without it nothing started in the background.
+  const startsByItself = state === "running" && sectionLines(note, "Delegated successor").length > 0;
   const overseer = stringField(data, "controller-revision")?.startsWith("handoff-") ? undefined : stringField(data, "overseer");
   const run: CrewRun = {
     id: digest([clone.commonDir, name, startedAt]), ...clone, ...(spec && { spec }), ...(overseer && { overseer }),
-    runner: stringField(data, "runner") ?? "", state: state === "running" || state === "finished" ? state : "paused",
+    runner: stringField(data, "runner") ?? "", state: startsByItself ? "running" : state === "finished" ? state : "paused",
     workers: numberField(data, "workers") ?? DEFAULT_SETTINGS.crew.workers, babysitters: numberField(data, "babysitters") ?? DEFAULT_SETTINGS.crew.babysitters,
     startedAt, ...(state === "finished" && { finishedAt: lastLogged(note) ?? startedAt }),
   };
+  const { questions, left } = questionsIn(note);
   return {
-    run, launched: sectionLines(note, "Launched").flatMap((line) => launchedWorker(line, run)), questions: questionsIn(note), stoodDown: stoodDownIn(note),
+    run, launched: sectionLines(note, "Launched").flatMap((line) => launchedWorker(line, run)), questions, unread: left ? [`${left} line${left === 1 ? "" : "s"} under Questions in ${name}`] : [], stoodDown: stoodDownIn(note),
     again: sectionLines(note, "Continue phase").flatMap((line) => {
       const { sub, spec: on, phase } = parseLaunchTitle(line) ?? {};
       return sub === "execute" && on && phase ? [{ spec: on, phase }] : [];
@@ -64,16 +69,17 @@ function launchedWorker(line: string, { id: run, project }: CrewRun): Worker[] {
 
 const QUESTION = /^- \[(\w+)\] (\S+) (\S+) · (.+)$/;
 
-function questionsIn(note: string): CrewQuestion[] {
+function questionsIn(note: string): { questions: CrewQuestion[]; left: number } {
   const lines = sectionLines(note, "Questions");
-  return lines.flatMap((line, at) => {
+  const questions = lines.flatMap((line, at) => {
     const [, , spec, phase, rest] = QUESTION.exec(line) ?? [];
     if (!spec || !phase || !rest) return [];
     const asked = Date.parse(/(?:^| · )asked (\S+)/.exec(rest)?.[1] ?? "");
     const [, answered, answer] = childLines(lines, at).map((child) => /^\s+- answer (\S+)(.*)$/.exec(child)).find((match) => match) ?? [];
     const answeredAt = Date.parse(answered ?? "");
-    return [{ spec, phase, text: rest.replace(/^asked \S+ · /, ""), askedAt: Number.isFinite(asked) ? asked : 0, ...(answer && { answer: answer.trim(), answeredAt: Number.isFinite(answeredAt) ? answeredAt : 0 }) }];
+    return [{ spec, phase, text: rest.replace(/^asked \S+ · /, ""), askedAt: Number.isFinite(asked) ? asked : 0, ...(answer !== undefined && { answer: answer.trim() || "answered", answeredAt: Number.isFinite(answeredAt) ? answeredAt : 0 }) }];
   }).map((question, at) => ({ number: at + 1, ...question }));
+  return { questions, left: lines.filter((line) => !/^\s/.test(line)).length - questions.length };
 }
 
 function stoodDownIn(note: string): OldRun["stoodDown"] {

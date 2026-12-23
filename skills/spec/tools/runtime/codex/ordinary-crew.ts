@@ -112,7 +112,7 @@ async function inCrew({ request, handoff, here, crews, crewDeps, root }: InCrew)
   const me = crewId(own);
   const workersHere = () => store.read().workers.filter((worker) => worker.project === project);
   const row = controller ? undefined : rowFor(request, workersHere(), here, handoff);
-  if (!controller && !row) throw Error(invalid);
+  if (!controller && !row) throw Error(crews.notMoved?.why ?? invalid);
   if (row && mode === "execute" && ["gates", "settings", "playbooks"].includes(args[0] ?? ""))
     return { ok: true as const, value: await run(args, cwd) };
   const connected = await connectCrew();

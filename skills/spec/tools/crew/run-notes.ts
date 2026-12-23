@@ -45,11 +45,16 @@ export function ask(hub: Hub, by: string, run: string, { spec, phase, text }: Pi
   }));
 }
 
-// As they stood in the old run notes.
+// As they stood in the old run notes. What the hub has already stays.
 export function importQuestions(db: Database, questions: readonly ({ run: string } & CrewQuestion)[]): void {
   for (const { run, number, spec, phase, text, askedAt, answer, answeredAt } of questions)
-    db.run("INSERT INTO crew_questions (run, number, spec, phase, text, asked_at, answer, answered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    db.run("INSERT INTO crew_questions (run, number, spec, phase, text, asked_at, answer, answered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (run, number) DO NOTHING",
       [run, number, spec ?? null, phase ?? null, text, askedAt, answer ?? null, answeredAt ?? null]);
+}
+
+// What its overseer heard before this crew was in the hub.
+export function importTold(db: Database, run: string, told: string): void {
+  db.run("INSERT INTO run_notes (run, told) VALUES (?, ?) ON CONFLICT (run) DO NOTHING", [run, told]);
 }
 
 export function answer(hub: Hub, by: string, run: string, number: number, words: string, now: number): Result<void> {

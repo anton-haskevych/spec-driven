@@ -1,6 +1,6 @@
 import { isCoordinated } from "../../crew/coordinator-turn";
 import type { CrewDeps } from "../../crew/deps";
-import { crewOn, type ProjectCrews } from "../../crew/project-crews";
+import { crewOn, type NotMoved, type ProjectCrews } from "../../crew/project-crews";
 import { CREW_TICK_USAGE } from "../../crew/short-command";
 import { pluginVersion } from "../../page/process";
 import { systemClock } from "../../pr/babysit/poll";
@@ -27,6 +27,7 @@ import { WAIT_USAGE, waitForCrew } from "./wait-crew";
 export const CREW_USAGE = [OVERSEER_USAGE, CONTINUE_USAGE, RELEASE_USAGE, START_CREW_USAGE, "crew pause | resume | handoff [--spec <spec>]", WAIT_USAGE, CHECK_USAGE,
   CREW_LAUNCH_USAGE, MESSAGE_USAGE, CREW_TICK_USAGE, DIRECT_USAGE, ASK_USAGE, ANSWER_USAGE].join(" | ");
 
+const LOOKS = ["overseer", "check"];
 const CHANGES = ["start", "continue", "release", "tick", "launch", "message", "direct", "pause", "resume", "handoff", "ask", "answer"];
 
 export async function crewsCommand(root: string, args: readonly string[], crews: ProjectCrews, execute: (command: string[]) => Promise<string>, deps: CrewDeps = executionDeps()): Promise<string> {
@@ -36,6 +37,7 @@ export async function crewsCommand(root: string, args: readonly string[], crews:
     const actor = sessions.ok && sessions.value.find(({ sessionId }) => sessionId === ownSessionId(deps.env));
     if (!actor || actor.status !== "busy" || actor.parkedJobId || actor.cwd !== root) return "crew: active root in the selected checkout required";
   }
+  if (crews.notMoved && [...LOOKS, ...CHANGES].includes(name)) return `crew ${name}: ${crews.notMoved.why}${nextStep(name, rest, crews.notMoved)}`;
   switch (name) {
     case "overseer": return showCrew(root, rest, crews, deps);
     case "check": return checkWorker(root, rest, crews, deps);
@@ -53,6 +55,15 @@ export async function crewsCommand(root: string, args: readonly string[], crews:
     case "answer": return answerForCrew(rest, crews, deps);
     default: return `usage: ${CREW_USAGE}`;
   }
+}
+
+// The rows of this clone are empty until its old files are moved, so no command can answer from them.
+function nextStep(name: string, args: readonly string[], { waits }: NotMoved): string {
+  if (waits) return " Next: crew wait";
+  // A command that changes something has just tried to move them, and says why it couldn't.
+  if (!LOOKS.includes(name)) return "";
+  const at = args.indexOf("--spec");
+  return ` Next: crew tick --no-launch${at < 0 ? "" : ` --spec ${args[at + 1]}`}. Then run this again, whatever the tick says`;
 }
 
 // Whoever brings a crew to work makes sure that somebody keeps ticking for it. The command's own answer stays the last line,

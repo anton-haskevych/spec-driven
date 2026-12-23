@@ -128,8 +128,9 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, board 
 | `Question: <q-id> · … (approval) …` | A `Gate:` approval: *Needs you*, once |
 | `Overseen: <spec> (no live overseer, N workers)` | *Needs you* once: `<spec>'s overseer is gone; type /spec oversee-crew <spec> in a fresh session`. This crew leaves that spec alone |
 | `Lock cleared: …` | Nothing. A stopped command had left it |
-| `Moved to the hub. Restart the other open sessions.` | Printed once, above the result. Tell the user |
-| `N workers of the older version still run …`, `… can't be moved to the hub yet: <reason>` | Nobody new starts until that is settled. Ask the user to close those sessions if they are idle |
+| `Moved to the hub. Restart the other open sessions.` | Printed once, above the result. Tell the user, also what the lines below it name |
+| `N workers of the older version still run …`, `… can't be moved to the hub yet: <reason>` | Nobody new starts until those workers end. Ask the user to close them if they are idle. After `Next: crew wait`, wait and then tick |
+| `This crew is paused …` | §6. Also a crew that worked before the update can come in paused |
 
 A refusal that names a lock says who holds it. `process <pid> is still running`: try again. A process it started still runs: look at that one when it stays. `no record of who left it` or `nothing recorded what it started`: report it with the file name. `a publication is running or was stopped`: repeat that publication command in its own session. Never delete a file in `spec-board/`, and never stop a process only to free a lock.
 

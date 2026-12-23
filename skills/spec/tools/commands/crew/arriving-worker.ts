@@ -10,7 +10,7 @@ import type { ProjectCrews } from "../../crew/project-crews";
 import { isSession, occupies, type Worker } from "../../crew/rules/crews";
 import { isTheirs } from "../../crew/rules/entering";
 import { appOf } from "../../runtime/identity";
-import { changesNothing, dispatchLegacy } from "../../runtime/legacy-writer";
+import { changesNothing, dispatchLegacy, onlyLooks } from "../../runtime/legacy-writer";
 import { ownSessionId, sessionRefOf } from "../../sessions/own";
 import { crewWorkers } from "./crew-workers";
 import { withCrews, type CrewsAtHand, type Reach } from "./open-crews";
@@ -58,8 +58,15 @@ function nameOf(session: string, { liveSessions }: CrewDeps): string | undefined
 // Whoever starts somebody shares the six slots with every clone.
 const STARTS = [["crew", "start"], ["crew", "resume"], ["crew", "tick"], ["crew", "launch"], ["launch", "execute"], ["claim", "take"]];
 
-export const reachOf = ([command, action]: readonly string[]): Reach =>
-  STARTS.some(([starts, by]) => command === starts && action === by) ? "every clone" : "own clone";
+// They write to the clone, but what they need from its crews they can do without.
+const READS = ["context", "lessons"];
+
+export function reachOf(args: readonly string[]): Reach {
+  const [command = "", action] = args;
+  if (STARTS.some(([starts, by]) => command === starts && action === by)) return "every clone";
+  const looks = onlyLooks(args) || (READS.includes(command) && !startsOn(args)) || (command === "crew" && action === undefined);
+  return looks ? "nothing" : "own clone";
+}
 
 // Every command of a Claude session. One that only looks opens the crews itself when it needs them.
 export function dispatchForSession(root: string, args: readonly string[], act: (given: CrewsAtHand & { assignment?: Assignment }) => Promise<string>, deps: CrewDeps = executionDeps(), options?: Parameters<typeof withCrews>[4]): Promise<string> {
