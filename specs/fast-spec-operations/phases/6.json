@@ -4,7 +4,8 @@
   "outcome": "your main folder stays current by itself, and Taras's changes show up within seconds while anyone works. Low to medium risk: it never touches a branch someone works on.",
   "file": "phases/phase-6-one-sync-per-project.md",
   "needs": [
-    "3"
+    "3",
+    "2"
   ],
   "pr": "D",
   "code": true,
