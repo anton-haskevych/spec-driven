@@ -18,7 +18,21 @@
     {
       "id": "4.1",
       "text": "Read an explicit release request from the spec document, where its presence is the hold, fresh from the remote. It outlives the recorded merge, and the write that publishes the next branch removes it. Tests put it on the record in this phase. The commands that write it come with 4a.",
-      "done": false
+      "done": true,
+      "evidence": "828f11adc5575b7fb07829d6a86fab3477c38a21 on origin/feat/ship-completed-phases-pr-b",
+      "doneAt": "2026-12-23T04:59:37.500Z",
+      "doneBy": "f64a5c1a-e339-43f5-9519-effac4424352",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "f64a5c1a-e339-43f5-9519-effac4424352"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-b"
     },
     {
       "id": "4.2",
