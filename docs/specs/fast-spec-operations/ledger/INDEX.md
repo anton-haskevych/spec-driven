@@ -23,6 +23,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-an-older-copy-looks-like-news.md` — [phase 6+, load-bearing] — compare only what was read after the tick
 - `gotcha-commands-can-be-late-too.md` — [phase 5+, load-bearing] — note the newest event before a push
 - `gotcha-a-trial-run-moves-the-crew-files.md` — [general, load-bearing] — never run the branch in a real clone, `ready` moves files
+- `gotcha-tests-of-a-command-need-a-round-first.md` — [phase 7+] — the dispatcher asks the remote, use roundFor in tests
 - `gotcha-tests-reach-the-hub.md` — [general] — SPEC_HUB in every process a test starts
 - `gotcha-a-running-row-can-be-a-session-that-just-ended.md` — [phase 5, 8, 9] — a message with resume can wake a paused crew's worker
 - `docs/specs/_ledger/gotcha-bun-spawn-ignores-later-env-changes.md` — [general] — a child without env misses what the preload set
@@ -47,6 +48,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Domain
 
 ## Decisions
+- `decision-a-read-names-its-source.md` — [phase 7+] — hub for showing, origin for releasing, clone for hooks
 - `decision-delete-the-pr-hold-code.md` — [phase 1] — PR-hold files go now, commit noted in codex-runtime-support
 - `decision-saved-edits-in-every-repository.md` — [phase 10] — public ones too, the secrets filter protects
 - `decision-continue-takes-over-a-phase.md` — [phase 10] — a person's word is enough
