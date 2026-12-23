@@ -111,5 +111,19 @@
       },
       "doneIn": "ship-completed-phases-pr-b"
     }
+  ],
+  "merges": [
+    {
+      "number": 141,
+      "head": "19c586584da0f1bcf81e5746e5f2fab33ac51991",
+      "mergedSha": "ebe5881d6aa55af8030c6a03a1fa29cdc367396f",
+      "tasks": [
+        "4.3",
+        "4.4",
+        "4.5",
+        "4.6",
+        "4a.1"
+      ]
+    }
   ]
 }
