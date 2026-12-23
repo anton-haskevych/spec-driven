@@ -50,7 +50,21 @@
     {
       "id": "5.3",
       "text": "Every enrolled clone moves in repeatable stages once its old workers finished, tested with two crews on slot 1 and a kill after each stage",
-      "done": false
+      "done": true,
+      "evidence": "bf9d3f0638da7627a45a6eac442e7e47b239bae5 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T13:14:01.785Z",
+      "doneBy": "4940ec72-7f66-4089-84f5-564f2a2328c5",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "4940ec72-7f66-4089-84f5-564f2a2328c5"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "5.4",
