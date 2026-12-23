@@ -64,8 +64,13 @@ describe("matchPrDoc", () => {
     expect(matchPrDoc(docs, seen())?.group).toBe("A");
   });
 
-  test("by head when the branch differs", () => {
-    expect(matchPrDoc(docs, seen({ branch: "feat/renamed", headRefOid: "ccc333" }))?.group).toBe("B");
+  test("by number when the branch was renamed", () => {
+    expect(matchPrDoc(docs, seen({ number: 4, branch: "feat/renamed" }))?.group).toBe("B");
+  });
+
+  test("another PR at the same commit, and one from a fork with the same branch name, are not the group's", () => {
+    expect(matchPrDoc(docs, seen({ branch: "feat/copy", headRefOid: "ccc333" }))).toBeUndefined();
+    expect(matchPrDoc(docs, seen({ fork: true }))).toBeUndefined();
   });
 
   test("neither → undefined", () => {
@@ -132,6 +137,11 @@ describe("prSyncPlan ends spec-branch mode when the final PR merges", () => {
   test("a closed final PR keeps the mode", () => {
     const planned = prSyncPlan([{ spec: "checkout", seen: { ...merged, state: "closed" } }])(inMode());
     expect("ops" in planned && planned.ops.map((op) => op.path)).toEqual([prDocPath("checkout", "default")]);
+  });
+
+  test("a merge into another branch ships nothing: the mode and every lane stay", () => {
+    expect(syncPlan([{ spec: "checkout", seen: { ...merged, base: "staging" } }], noAncestry, undefined, "main")(inMode())).toEqual({ unchanged: true });
+    expect(syncPlan([{ spec: "checkout", seen: { ...merged, base: "main" } }], noAncestry, undefined, "main")(inMode())).toHaveProperty("ops");
   });
 
   test("outside the mode a merged default group changes only its own document", () => {

@@ -2,17 +2,20 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { prClaimId } from "../claims/pr-claim";
+import { continueCrew } from "../commands/crew/continue";
 import { crewLaunch } from "../commands/crew/launch";
+import { prMerge } from "../commands/pr/merge";
 import { prOpen } from "../commands/pr/open";
 import { pushCommand } from "../commands/push";
-import { newRunFile } from "../crew/run-state";
-import { phaseDocPath, questionDocPath } from "../plan/kinds";
+import { controllerToken, newRunFile } from "../crew/run-state";
+import { phaseDocPath, prDocPath, questionDocPath } from "../plan/kinds";
 import { crewDepsOn } from "./crew-fake-deps";
 import { fakeClock } from "./fake-clock";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { ghPrViewJson } from "./pr-factories";
 import { questionDoc } from "./record-factories";
 import { releaseSpec, SESSION, type Lanes } from "./release-repo";
-import { routeGh, sequencedRunner } from "./stub-runner";
+import { asyncStubRunner, routeGh, sequencedRunner } from "./stub-runner";
 import { withSettings } from "./tree";
 
 // One origin for the file; each case has its own spec, so its branches, lanes and board documents are its own.
@@ -214,4 +217,44 @@ describe("what the shared branch would ship (real git)", () => {
     ]);
     expect(ids(iota.check())).toEqual({ ships: ["1", "3"], leftOut: ["2", "4", "5"] });
   }, 60_000);
+
+  test("two releases merged on github.com and read by number are each on their own phase, across a continued branch", async () => {
+    const eta = await start("repeat", { A: { 1: 1, 2: 1 }, B: { 3: 1 } });
+    await eta.write([["default", eta.branch], ["A", "feat/repeat-pr-a"], ["B", "feat/repeat-pr-b"]].map(([group = "", branch = ""]) => ({ op: "create", path: prDocPath("repeat", group), doc: { group, branch, state: "not-opened" } })));
+    const merged = (number: number, headRefName: string, headRefOid: string, mergeCommit: string) => routeGh(sequencedRunner([
+      [["gh", "repo", "view"], [{ stdout: "main\n" }]],
+      [["gh", "pr", "view"], [{ stdout: ghPrViewJson({ number, state: "MERGED", headRefName, headRefOid, mergeCommit, closedAt: "2026-12-30T10:00:00Z" }) }]],
+    ]), isolatedRunner);
+    const release = async (number: number, branch: string, how: string[]) => {
+      repo.git("fetch", "-q", "origin");
+      const head = repo.git("rev-parse", `origin/${branch}`);
+      repo.git("merge", "-q", ...how, `origin/${branch}`);
+      if (how.includes("--squash")) repo.commitAll(`release ${number}`);
+      repo.git("push", "-q", "origin", "main");
+      const runner = merged(number, branch, head, repo.git("rev-parse", "HEAD"));
+      return { runner, line: await prMerge(repo.dir, [String(number)], { runner, now: eta.deps.now, env: {} }) };
+    };
+    const closed = async (group: string, id: string) => {
+      await eta.build(group, `${id}.1`);
+      await eta.write([{ op: "update", path: phaseDocPath("repeat", id), patch: { tasks: eta.phase(id).tasks.map((each) => ({ ...each, doneAt: "2026-12-30T09:00:00Z" })) } }]);
+      await eta.mergeBack(group, id);
+    };
+
+    await closed("A", "1");
+    const { runner } = await release(20, eta.branch, ["--no-ff", "--no-edit"]);
+    expect(eta.phase("1").merges).toMatchObject([{ number: 20, tasks: ["1.1"] }]);
+
+    const file = join(repo.dir, ".git/spec-board/crew/run-repeat.md");
+    repo.write(".git/spec-board/crew/run-repeat.md", newRunFile({ spec: "repeat", overseer: SESSION, runner: "spec-tests", started: "then", caps: { workers: 1, babysitters: 1 } }));
+    const deps = crewDepsOn(runner, { env: { CLAUDE_CODE_SESSION_ID: SESSION }, now: eta.deps.now, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }]]) });
+    const continued = await continueCrew(repo.dir, ["--spec", "repeat", "--controller", controllerToken(readFileSync(file, "utf8"))], deps);
+    const next = /Spec branch: (\S+)/.exec(continued)?.[1] ?? continued;
+    expect(next).toStartWith("crew/repeat-");
+
+    eta.lane("A").git("fetch", "-q", "origin");
+    await closed("A", "2");
+    const { line } = await release(21, next, ["--squash"]);
+    expect(line).toBe(`Merged: #21 · ${repo.git("rev-parse", "--short=7", "HEAD")}`);
+    expect(["1", "2", "3"].map((id) => eta.phase(id).merges?.map(({ number }) => number))).toEqual([[20], [21], undefined]);
+  }, 90_000);
 });

@@ -19,6 +19,11 @@ describe("specOfBranch", () => {
     expect(specOfBranch(treeName("spec-board").branch)).toBe("spec-board");
   });
 
+  test("reads it from a shared branch cut again after a release", () => {
+    expect(specOfBranch("crew/spec-board-0123456789ab")).toBe("spec-board");
+    expect(specOfBranch("crew/spec-board")).toBeUndefined();
+  });
+
   test("a branch outside feat/ names no spec", () => {
     expect(specOfBranch("main")).toBeUndefined();
     expect(specOfBranch("fix/typo")).toBeUndefined();

@@ -12,14 +12,16 @@ import { ghClient, prLookup } from "../gh";
 import { groupBranch, isFinalPrGroup, phasesOnBranch, pickGroup, specLayout, type PrGroup } from "../groups";
 import { laneHeadRefusal } from "./lane-head";
 import { ghWrites } from "./gh-writes";
+import { nextPrProblem } from "./next-pr";
 import { prBody, prTitle } from "./pr-text";
 import { markReadySafely, type ReadyOutcome } from "./ready-race";
 import { readPlansAt } from "../../plan/read-plans";
 import type { Env } from "../../core/env";
 import { prObservedOf } from "../../plan/pr-observed";
 import type { PrObserved } from "../../plan/pr-sync";
-import { deliveryOf } from "../../plan/delivery-history";
+import { deliveryOf, phasesToShip, uncoveredTasks } from "../../plan/delivery-history";
 import { gitMergeEvidence } from "../../plan/merge-proof";
+import type { JoinedPlan } from "../../plan/state-source";
 import { recordPr, type PrSyncDeps } from "../../plan/pr-sync-send";
 
 export interface OpenRequest {
@@ -43,7 +45,8 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
   const spec = resolveSpec(projectDir, request.spec);
   if (typeof spec === "string") return `pr open: ${spec}`;
   const plans = readPlansAt(projectDir, deps, deps.now());
-  const joined = plans.joined(spec.name);
+  let joined = plans.joined(spec.name);
+  let docs = plans.prs(spec.name);
   const state = plans.state(spec);
   const layout = specLayout(state, joined?.spec.specBranch);
   const group = pickGroup(state, request.group, layout);
@@ -56,25 +59,36 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
   const log = babysitLogger(git, deps.now);
   const existing = prLookup(ghClient(projectDir, deps.runner), branch);
   if (existing.kind === "failed") return "pr open: " + existing.reason;
-  if (existing.kind === "found" && existing.view.state !== "OPEN")
-    return "pr open: reconcile " + existing.view.state + " PR #" + existing.view.number + " before opening";
-  const prior = plans.prs(spec.name)?.find(p => p.branch === branch && p.number);
+  const shipping = phasesOnBranch(layout, branch);
+  const ended = existing.kind === "found" && existing.view.state !== "OPEN" ? existing.view : undefined;
+  if (ended) {
+    const notes: string[] = [];
+    if (joined && ended.state === "MERGED") {
+      notes.push(...await recordPr(projectDir, joined, prObservedOf(ended), "pr open", recordDeps(deps)));
+      const now = readPlansAt(projectDir, deps, deps.now());
+      [joined, docs] = [now.joined(spec.name), now.prs(spec.name)];
+    }
+    const problem = nextPrProblem(git, ended, { spec: spec.name, branch, base: ended.baseRefName, phases: shipping, plan: joined, docs });
+    if (problem) return [...notes, `pr open: ${problem}`].join("\n");
+  }
+  const prior = docs?.find(p => p.branch === branch && p.number);
   if (prior && (existing.kind !== "found" || prior.number !== existing.view.number))
     return "pr open: reconcile recorded PR #" + prior.number + " before opening";
-  const opens = existing.kind !== "found" || (existing.view.isDraft && !request.draft);
+  const opens = existing.kind !== "found" || !!ended || (existing.view.isDraft && !request.draft);
   const unfinished = opens && isFinalPrGroup(layout, group.value.name) && group.value.phases.some((phase) => !phase.done) ? deps.unfinished?.(spec.name) : undefined;
   if (unfinished) return ["pr open: nothing pushed or opened.", ...unfinished].join("\n");
-  const ships = new Set(phasesOnBranch(layout, branch).map((phase) => phase.id));
+  const ships = new Set(shipping.map((phase) => phase.id));
+  const plan = joined;
   // The phases finished when this PR was submitted, kept with it: work ticked later was not in it.
   const recorded = async (line: string, seen: PrObserved) => {
-    if (!joined) return line;
+    if (!plan) return line;
     const base = defaultBranch(projectDir, deps.runner);
-    const delivery = base && seen.headRefOid ? deliveryOf(joined.phases.filter((phase) => ships.has(phase.id)), { number: seen.number, base, head: seen.headRefOid }, gitMergeEvidence(git, base)) : undefined;
-    return [...(await recordPr(projectDir, joined, seen, "pr open", recordDeps(deps), delivery)), line].join("\n");
+    const delivery = base && seen.headRefOid ? deliveryOf(plan.phases.filter((phase) => ships.has(phase.id)), { number: seen.number, base, head: seen.headRefOid }, gitMergeEvidence(git, base)) : undefined;
+    return [...(await recordPr(projectDir, plan, seen, "pr open", recordDeps(deps), delivery)), line].join("\n");
   };
   if (existing.kind === "found" && existing.view.state === "OPEN") return reportOrMarkReady(existing.view, request.draft, projectDir, deps, log, recorded);
 
-  const opened = createPr(projectDir, git, branch, { path: relative(projectDir, spec.dir), name: spec.name, group: group.value }, request.draft, deps.runner);
+  const opened = createPr(projectDir, git, branch, { path: relative(projectDir, spec.dir), name: spec.name, group: { ...group.value, phases: phasesToShip(group.value.phases, plan, docs) }, newTasks: newTasks(plan) }, request.draft, deps.runner);
   if (!opened.ok) return `pr open: ${opened.reason}`;
   const { number, url, head } = opened.value;
   const sha = head.slice(0, SHORT_SHA);
@@ -127,6 +141,12 @@ interface SpecForPr {
   path: string;
   name: string;
   group: PrGroup;
+  newTasks: ReadonlyMap<string, string[]>;
+}
+
+// Of a phase an earlier PR carried, only what came later is news.
+function newTasks(plan: JoinedPlan | undefined): Map<string, string[]> {
+  return new Map(plan?.phases.flatMap((phase) => (phase.merges?.length ? [[phase.id, uncoveredTasks(phase).map(({ text }) => text)] as const] : [])));
 }
 
 function createPr(projectDir: string, git: Git, branch: string, spec: SpecForPr, draft: boolean, runner: Runner): Result<{ number: number; url: string; head: string }> {
@@ -140,6 +160,6 @@ function createPr(projectDir: string, git: Git, branch: string, spec: SpecForPr,
   const head = git.out(["rev-parse", "HEAD"]);
   const refusal = publicationRefusal(projectDir, runner);
   if (refusal) return { ok: false, reason: `branch pushed, PR creation stopped — ${refusal}` };
-  const created = ghWrites(projectDir, runner).create({ base, head: branch, title: prTitle(spec.name, spec.group), body: prBody(spec.path, spec.group), draft });
+  const created = ghWrites(projectDir, runner).create({ base, head: branch, title: prTitle(spec.name, spec.group), body: prBody(spec.path, spec.group, spec.newTasks), draft });
   return created.ok ? { ok: true, value: { ...created.value, head: head.ok ? head.value : "" } } : created;
 }

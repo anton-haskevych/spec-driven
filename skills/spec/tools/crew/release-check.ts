@@ -1,8 +1,9 @@
 import { ownerOf } from "../core/people";
 import type { PhaseState, SpecState } from "../core/spec-state";
+import { uncoveredTasks } from "../plan/delivery-history";
 import { waitsForRelease } from "../plan/docs/release-checks";
 import { prGroupOf } from "../plan/docs/pr-doc";
-import { mergeWaits, type MergedPr } from "../plan/merge-proof";
+import { mergeWaits, type OwedMerge } from "../plan/merge-proof";
 import type { PlanSource } from "../plan/read-plans";
 import type { SpecNode } from "../graph/nodes";
 import type { SpecLayout } from "../pr/groups";
@@ -15,7 +16,7 @@ export interface ReleaseWorld {
   layouts: ReadonlyMap<string, SpecLayout>;
   nodes?: ReadonlyMap<string, SpecNode>;
   plans?: Pick<PlanSource, "joined" | "prs">;
-  owedMerges?: readonly MergedPr[];
+  owedMerges?: readonly OwedMerge[];
 }
 
 export interface ReleaseLoopLine {
@@ -60,10 +61,10 @@ function readyLine(spec: string, phase: PhaseState, owner: string, { plans }: Re
 function mergeWaitLine(spec: string, wait: ReturnType<typeof mergeWaits>[number], { plans, owedMerges }: ReleaseWorld): string[] {
   const producer = plans?.joined(wait.spec)?.phases.find(({ id }) => id === wait.id);
   const pr = producer?.code ? plans?.prs(wait.spec)?.find((doc) => doc.group === prGroupOf(producer) && doc.state === "merged") : undefined;
-  const owed = owedMerges?.find((merged) => merged.spec === wait.spec);
+  const owed = owedMerges?.find((merged) => merged.spec === wait.spec && merged.phases.includes(wait.id));
   if (owed) return [`${spec} · PR #${owed.number} of ${wait.spec} merged and a phase waits for it. A normal crew tick records it`];
   if (!producer || !pr) return [];
-  const covered = new Set(producer.merges?.flatMap((merge) => merge.tasks));
-  const missing = producer.tasks.filter((task) => !task.done || !covered.has(task.id)).map((task) => task.id);
+  const uncovered = uncoveredTasks(producer);
+  const missing = producer.tasks.filter((task) => !task.done || uncovered.includes(task)).map((task) => task.id);
   return [`${spec} ${wait.phase} waits for the merge of ${wait.spec}#${wait.id} · PR #${pr.number} merged, but it is not proven to hold ${missing.join(", ")}. Check that work on the default branch. If it is there, clear the wait: phase set ${spec} ${wait.phase} --needs-merged none`];
 }

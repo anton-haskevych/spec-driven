@@ -4,6 +4,7 @@ import { ghClient } from "../gh";
 import { HOLD_LABEL } from "../checks/rollup";
 import { resolvePr } from "../resolve";
 import { ghWrites } from "./gh-writes";
+import { phasesToShip, uncoveredTasks } from "../../plan/delivery-history";
 import { plansOnDemandAt, type SpecPlans } from "../../plan/read-plans";
 import { resolveSpec } from "../../core/spec-folders";
 import { specOfBranch } from "../../trees/naming";
@@ -40,14 +41,17 @@ export function holdPr(projectDir: string, request: HoldRequest, deps: HoldDeps)
   return `Held: #${number} · label ${HOLD_LABEL} · How to review in the PR`;
 }
 
-// One section per phase the PR ships: its Outcome, files to touch and, on the record, its commits.
+// One section per phase the PR ships, without what an earlier one carried: its Outcome, files to touch and, on the record, its commits.
 function branchPhases(projectDir: string, plans: SpecPlans, branch: string): ReviewPhase[] {
   const name = specOfBranch(branch);
   const spec = name === undefined ? undefined : resolveSpec(projectDir, name);
   if (spec === undefined || typeof spec === "string") return [];
   const joined = plans.joined(spec.name);
   const state = plans.state(spec);
-  return phasesOnBranch(specLayout(state, joined?.spec.specBranch), branch).map((phase) => reviewPhase(phase, joined?.phases.find((doc) => doc.id === phase.id)?.tasks ?? []));
+  return phasesToShip(phasesOnBranch(specLayout(state, joined?.spec.specBranch), branch), joined, plans.prs(spec.name)).map((phase) => {
+    const doc = joined?.phases.find((each) => each.id === phase.id);
+    return reviewPhase(phase, doc?.merges?.length ? uncoveredTasks(doc) : (doc?.tasks ?? []));
+  });
 }
 
 // A rerun replaces the section instead of adding a second one.

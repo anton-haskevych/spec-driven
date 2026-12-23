@@ -20,10 +20,10 @@ export async function withProvenMerges<T>(read: (sync?: SyncPrs) => Promise<T>):
   return proven ? read() : first;
 }
 
-export function observedPrDocs(specs: readonly string[], plans: PlanSource, prs: "local" | Result<PrRow[]>, isAncestor: IsAncestor): BoardPrDocs {
+export function observedPrDocs(specs: readonly string[], plans: PlanSource, prs: "local" | Result<PrRow[]>, isAncestor: IsAncestor, defaultBranch?: string): BoardPrDocs {
   const stale = (spec: string, doc: PrDoc, seen: PrObserved) => {
     const joined = plans.joined(spec);
-    return joined !== undefined && staleForDoc(joined.spec, doc, seen, isAncestor);
+    return joined !== undefined && staleForDoc(joined.spec, doc, seen, isAncestor, defaultBranch);
   };
   return boardPrDocs(specs, plans.prs, prs !== "local" && prs.ok ? prs.value : [], stale);
 }
@@ -42,6 +42,8 @@ export async function syncPrDocs(git: Git, { sightings, merged, isAncestor, evid
   const port = gitRecordPort(git);
   if (!port) return false;
   const options = { validate: validateRecordDoc, maxOps: PLAN_OPS };
+  // A sighting can put a newer PR's number on a merged document, and its merge couldn't be proven afterwards.
+  const kept = sightings.length > 0 && merged.length > 0 && (await writeRecord(port, mergeProofPlan(merged, evidence), options)).kind === "landed";
   if (sightings.length > 0) await writeRecord(port, prSyncPlan(sightings, isAncestor, recordViewOf(plans.record)), options);
-  return merged.length > 0 && (await writeRecord(port, mergeProofPlan(merged, evidence), options)).kind === "landed";
+  return (merged.length > 0 && (await writeRecord(port, mergeProofPlan(merged, evidence), options)).kind === "landed") || kept;
 }

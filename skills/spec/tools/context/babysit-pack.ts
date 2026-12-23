@@ -1,5 +1,7 @@
 import type { PhaseState, SpecState } from "../core/spec-state";
-import { DEFAULT_PR_GROUP, prBranch } from "../plan/docs/pr-doc";
+import { phasesToShip } from "../plan/delivery-history";
+import { DEFAULT_PR_GROUP, prBranch, type PrDoc } from "../plan/docs/pr-doc";
+import type { JoinedPlan } from "../plan/state-source";
 import { branchOf, type SpecLayout } from "../pr/groups";
 
 export interface BabysitPackInput {
@@ -7,6 +9,9 @@ export interface BabysitPackInput {
   doctor: string;
   settings?: string;
   layout?: SpecLayout;
+  // What earlier PRs of this spec carried.
+  plan?: JoinedPlan;
+  prs?: readonly PrDoc[];
 }
 
 interface PackGroup {
@@ -19,13 +24,15 @@ interface PackGroup {
 const FINAL_PR_LINE = "The final PR: every phase outside the ship-alone groups ships here, from feat/<spec>. Follow babysit.md → *The final PR*.";
 
 // `rest` after the spec is `<group> [hold]`; `hold` is a flag, never part of the group.
-export function babysitPack({ state, doctor, settings, layout }: BabysitPackInput, hint: string | undefined): string {
+export function babysitPack({ state, doctor, settings, layout, plan, prs }: BabysitPackInput, hint: string | undefined): string {
   const words = hint?.split(/\s+/).filter(Boolean) ?? [];
   const hold = words.some((word) => word.toLowerCase() === "hold");
   const requested = words.filter((word) => word.toLowerCase() !== "hold").join(" ") || undefined;
   const spec = state.spec.name;
   const groups = [...new Set(state.phases.flatMap((phase) => (phase.edges.pr === undefined ? [] : [phase.edges.pr])))];
-  const group = packGroup(state, groups, requested, layout);
+  const whole = packGroup(state, groups, requested, layout);
+  const left = whole && phasesToShip(whole.phases, plan, prs);
+  const group = whole && left?.length ? { ...whole, phases: left } : whole;
   const list = groups.length > 0 ? groups.join(", ") : "none";
   if (group === undefined) return requested === undefined ? `No PR group named; its groups: ${list}. Ask which PR to babysit.` : `No PR group ${requested} in ${spec}; its groups: ${list}. Tell the user and stop.`;
 

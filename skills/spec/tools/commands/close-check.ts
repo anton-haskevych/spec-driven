@@ -10,6 +10,7 @@ import { readClosePlan } from "../close/plan";
 import { docOwner, splitUncommitted } from "../close/paths";
 import { closeLine, closeSentence } from "../close/sentence";
 import { closeVerdict, type CloseBlocker, type CloseFacts, type CloseVerdict } from "../close/verdict";
+import { phasesToShip } from "../plan/delivery-history";
 import { loadSettings } from "../playbook/settings";
 import { ghClient } from "../pr/gh";
 import { specLayout } from "../pr/groups";
@@ -66,7 +67,11 @@ export function closeScope(projectDir: string, request: CloseRequest, { git, run
   const plan = readClosePlan(git, { projectDir, spec: folder.name, fetch: settings.board.record, now });
   if (!plan.ok) return { code: "unreadable", thing: plan.reason, next: "verify the current plan on origin before closing" };
   const { plans, readBoard } = plan.value;
-  const layout = specLayout(plans.state(folder), plans.joined(folder.name)?.spec.specBranch);
+  const joined = plans.joined(folder.name);
+  const state = plans.state(folder);
+  const { phases } = state;
+  const layout = specLayout(state, joined?.spec.specBranch);
+  const waiting = new Set(phasesToShip(phases, joined, plans.prs(folder.name)));
   const lane = laneBranches(new Map([[folder.name, layout]]), plans.prs).get(branch);
   const root = realpathSync(top.value);
   return {
@@ -79,6 +84,7 @@ export function closeScope(projectDir: string, request: CloseRequest, { git, run
     docs: settings.docs,
     readBoard,
     layout,
+    shipped: new Set(phases.filter((phase) => !waiting.has(phase)).map(({ id }) => id)),
     ...(lane ? { lane } : {}),
   };
 }

@@ -17,7 +17,7 @@ describe("phaseStage", () => {
     ["every task done, no PR document", [pushed("1.1")], undefined, false, "built"],
     ["its PR merged", [pushed("1.1")], prDoc({ number: 3, state: "merged" }), false, "merged"],
   ] as const)("%s → %s", (_name, tasks, pr, held, expected) => {
-    expect(phaseStage(phaseDoc({ tasks: [...tasks] }), pr, held)).toBe(expected);
+    expect(phaseStage(phaseDoc({ pr: "A", tasks: [...tasks] }), pr && [pr], held)).toBe(expected);
   });
 
   test("deployed beats everything", () => {
@@ -25,7 +25,7 @@ describe("phaseStage", () => {
   });
 
   test("merged comes from the PR's own state, never from its tasks alone", () => {
-    expect(phaseStage(phaseDoc({ tasks: [pushed("1.1"), open("1.2")] }), prDoc({ number: 3, state: "merged" }), false)).toBe("doing");
+    expect(phaseStage(phaseDoc({ tasks: [pushed("1.1"), open("1.2")] }), [prDoc({ number: 3, state: "merged" })], false)).toBe("doing");
   });
 
   test("a task phase is done once every task has its evidence, with no PR", () => {

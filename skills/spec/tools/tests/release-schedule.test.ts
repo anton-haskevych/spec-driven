@@ -80,7 +80,7 @@ describe("what a tick says about releases", () => {
     const merged = [prDoc({ group: "A", number: 7, state: "merged", mergedSha: "c" })];
     expect((await tick(planned([build, check], ["A"], merged).world)).text).toContain("not proven to hold 11.1");
     // A background pass sees the proof but writes nothing: it asks for the tick that does.
-    const owed = await tick({ ...planned([build, check], ["A"], merged).world, owedMerges: [{ spec: SPEC, number: 7 }] });
+    const owed = await tick({ ...planned([build, check], ["A"], merged).world, owedMerges: [{ spec: SPEC, number: 7, phases: ["11"] }] });
     expect(owed.text).toContain("A normal crew tick records it");
   });
 });

@@ -6,10 +6,11 @@ import { sectionLines } from "../core/markdown-sections";
 import { openPark } from "../core/park";
 import { NETWORK } from "../core/remote-push";
 import type { SpecState } from "../core/spec-state";
+import { phasesToShip } from "../plan/delivery-history";
 import { DEFAULT_PR_GROUP, type PrDoc } from "../plan/docs/pr-doc";
 import { specPlanProblems } from "../plan/docs/spec-plan";
 import type { PlanSource } from "../plan/read-plans";
-import { phaseDocDone } from "../plan/state-source";
+import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
 import { HOLD_LABEL, type PrRow } from "../pr/checks/rollup";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { RECORD_REF } from "../record/layout";
@@ -43,13 +44,23 @@ export function delivered(doc: PrDoc | undefined, rows: readonly PrRow[], ship?:
     && !!row.headRefOid && !!row.labels?.includes(HOLD_LABEL) && row.checks?.verdict.kind === "green";
 }
 
+const UNDER_WAY: ReadonlySet<string> = new Set(["draft", "open", "green"]);
+
+// Nothing finished in this group is left for another PR. A merged PR delivers what was in it, not what came later.
+export function groupDelivered(doc: PrDoc | undefined, phases: readonly { id: string }[], source: { plan?: JoinedPlan; docs?: readonly PrDoc[]; rows: readonly PrRow[] }) {
+  const { plan, docs, rows } = source;
+  if (!plan || (doc && UNDER_WAY.has(doc.state))) return delivered(doc, rows, plan?.spec.ship);
+  return phasesToShip(phases, plan, docs).length === 0;
+}
+
 function deliveryProblem(state: SpecState, plans: PlanSource, rows: readonly PrRow[]) {
   const spec = state.spec.name;
   const plan = plans.joined(spec);
   const layout = specLayout(state, plan?.spec.specBranch);
-  for (const { group, branch } of deliveryGroups(layout)) {
-    const doc = plans.prs(spec)?.find(p => p.group === group && p.branch === branch);
-    if (!delivered(doc, rows, plan?.spec.ship)) return "PR delivery unverified for " + branch;
+  const docs = plans.prs(spec);
+  for (const { group, branch, phases } of deliveryGroups(layout)) {
+    const doc = docs?.find(p => p.group === group && p.branch === branch);
+    if (!groupDelivered(doc, phases, { plan, docs, rows })) return "PR delivery unverified for " + branch;
   }
 }
 

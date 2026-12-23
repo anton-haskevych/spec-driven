@@ -205,4 +205,47 @@ describe("pr merge on a joined spec (real git)", () => {
     expect(onRecord(phaseDocPath("alpha", "2")).merges).toEqual([{ number: 33, head, mergedSha: merged, tasks: ["2.3", "2.4", "2.5"] }]);
     for (const { id } of rest) expect(onRecord(phaseDocPath("alpha", id)).merges).toBeUndefined();
   }, 30_000);
+
+  test("work finished after the merge goes out in a second PR of the same branch, once the branch holds the merge", async () => {
+    repo = joinedRepo("spec-pr-again-");
+    const tree = repo.addWorktree("tree", "feat/alpha");
+    const port = gitRecordPort(gitAt(repo.dir, isolatedRunner));
+    if (!port) throw Error("no origin");
+    const finish = async (at: number, commit: string, doneAt: string) => {
+      const phase = ALPHA_PHASES[at]!;
+      await writeRecord(port, () => ({ ops: [{ op: "update", path: phaseDocPath("alpha", phase.id), patch: { tasks: phase.tasks.map((task) => ({ ...task, done: true, doneAt, evidence: `${commit} on origin/feat/alpha` })) } }] }), { validate: validateRecordDoc });
+    };
+    const work = (file: string) => {
+      tree.write(file, "export {};\n");
+      tree.commitAll(file);
+      return tree.git("rev-parse", "HEAD");
+    };
+    const env = { now: () => new Date("2026-11-13T00:01:00"), env: {} };
+    const head = work("src/one.ts");
+    await finish(0, head, "2026-11-12T08:00:00Z");
+    const none = sequencedRunner([[["gh", "repo", "view"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ code: 1, stderr: 'no pull requests found for branch "feat/alpha"' }]], [["gh", "pr", "create"], [{ stdout: "https://github.com/acme/app/pull/33\n" }]]]);
+    await prOpen(tree.dir, ["alpha"], { runner: routeGh(none, isolatedRunner), clock: fakeClock(), ...env });
+    repo.git("merge", "-q", "--squash", "feat/alpha");
+    repo.commitAll("alpha (#33)");
+    repo.git("push", "-q", "origin", "main", `${head}:refs/pull/33/head`);
+    const view = ghPrViewJson({ number: 33, state: "MERGED", headRefOid: head, headRefName: "feat/alpha", mergeCommit: repo.git("rev-parse", "HEAD"), closedAt: "2026-11-12T10:00:00Z" });
+    const open = async () => {
+      const stub = sequencedRunner([[["gh", "repo", "view"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ stdout: view }]], [["gh", "pr", "create"], [{ stdout: "https://github.com/acme/app/pull/34\n" }]]]);
+      const line = await prOpen(tree.dir, ["alpha"], { runner: routeGh(stub, isolatedRunner), clock: fakeClock(), ...env });
+      return { line, body: stub.calls.find((call) => call[2] === "create")?.at(-1) };
+    };
+
+    const later = work("src/two.ts");
+    await finish(1, later, "2026-11-12T12:00:00Z");
+    expect(await open()).toEqual({ line: "pr open: feat/alpha lacks the merge of PR #33. Merge origin/main into it, then run pr open again", body: undefined });
+    expect(onRecord(phaseDocPath("alpha", "2")).merges).toMatchObject([{ number: 33, tasks: ["2.3", "2.4", "2.5"] }]);
+
+    tree.git("fetch", "-q", "origin");
+    tree.git("merge", "-q", "--no-edit", "origin/main");
+    const second = await open();
+    expect(second.line).toContain("PR: #34 opened ready");
+    expect(second.body?.split("\n").filter((line) => line.startsWith("- "))).toHaveLength(1);
+    expect(onRecord(prDocPath("alpha", "default"))).toMatchObject({ number: 34, state: "open", delivery: { phases: [{ id: "3" }] } });
+    expect(onRecord(phaseDocPath("alpha", "2")).merges).toHaveLength(1);
+  }, 60_000);
 });

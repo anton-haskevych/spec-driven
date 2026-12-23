@@ -13,7 +13,7 @@ export function deployWaits(states: readonly SpecState[], nodes: ReadonlyMap<str
       .filter((phase) => !phase.done)
       .flatMap((phase) =>
         resolvedPhaseKeys(phase.edges.needsDeployed, state, nodes)
-          .filter((target) => target.done && !target.deployed)
+          .filter((target) => target.done && !target.deployed && !target.unshipped)
           .map(({ key }) => ({ waiter: rowKey({ spec: state.spec.name, phase: phase.id }), target: key })),
       ),
   );

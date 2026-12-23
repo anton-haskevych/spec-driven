@@ -1,7 +1,7 @@
 import type { PrRow } from "../pr/checks/rollup";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { prObservedOfRow } from "../plan/pr-observed";
-import { prDocAfter, type PrObserved, type PrSighting } from "../plan/pr-sync";
+import { ownsPr, prDocAfter, type PrObserved, type PrSighting } from "../plan/pr-sync";
 
 export interface BoardPrDocs {
   // Spec → its PR documents as GitHub now has them; only specs on layout 2.
@@ -34,7 +34,7 @@ export function boardPrDocs(specs: readonly string[], prs: (spec: string) => rea
 
 // A branch can carry a closed PR and a newer one: the open one is the group's, else the newest.
 export function rowForDoc(doc: PrDoc, rows: readonly PrRow[], keep: (row: PrRow) => boolean = () => true): PrRow | undefined {
-  const candidates = rows.filter((row) => row.branch === doc.branch || (doc.headRefOid !== undefined && row.headRefOid === doc.headRefOid)).filter(keep);
+  const candidates = rows.filter((row) => ownsPr(doc, row) && keep(row));
   const open = candidates.find((row) => row.state === "OPEN");
   return open ?? candidates.toSorted((a, b) => b.number - a.number)[0];
 }

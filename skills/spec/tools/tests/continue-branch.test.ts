@@ -54,6 +54,9 @@ test("a new delivery keeps prior merges, phase progress, holds and the answered 
   const branch = "crew/checkout-" + cutFrom.slice(0, 12);
   expect(next.doc(path("default"))).toEqual(prDoc({ group: "default", branch }));
   expect(prSyncPlan([{ spec, seen: { ...merged, branch: prior.branch } }], () => true)(next)).toEqual({ unchanged: true });
+  // History stays: the filed PR seen again as reopened, and a new PR somebody opens from its old branch.
+  expect(prSyncPlan([{ spec, seen: { number: 23, branch: prior.branch, state: "open" } }], () => false)(next)).toEqual({ unchanged: true });
+  expect(prSyncPlan([{ spec, seen: { number: 25, branch: prior.branch, state: "open", headRefOid: prior.headRefOid } }], () => false)(next)).toHaveProperty("refused");
   const shipped = apply(next, prSyncPlan([{ spec, seen: { ...merged, branch, number: 24, mergedSha: "d".repeat(40) } }], () => false));
   expect(shipped.doc(path("O"))).toMatchObject({ state: "merged", number: 24 });
   for (const group of ["pr23", "F", "H"]) expect(shipped.doc(path(group))).toEqual(next.doc(path(group)));

@@ -1,8 +1,15 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, renameSync } from "node:fs";
 import { gitAt } from "../core/git";
-import { reachedOn } from "../crew/read-landed-work";
+import { phaseLanded, reachedOn } from "../crew/read-landed-work";
+import type { PhaseDoc } from "../plan/docs/phase-doc";
+import type { PrDoc } from "../plan/docs/pr-doc";
+import { prDocPath } from "../plan/kinds";
+import { planSourceOf } from "../plan/read-plans";
+import { specLayout } from "../pr/groups";
+import { viewOf } from "./fake-record";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
+import { joinedDocs, phaseDoc, prDoc, task } from "./record-factories";
 
 const SHARED = "feat/alpha";
 let repo: TestRepo, lane: WorkingCopy;
@@ -59,3 +66,45 @@ test("without origin what the last copy holds still counts, and the rest is unre
     expect(launch(heads.fix)).toEqual({ unread: expect.stringContaining("cannot read " + SHARED) });
   } finally { renameSync(repo.origin + ".away", repo.origin); }
 });
+
+test("a lane that went on after a squash merge owes only what came later", () => {
+  const spec = "beta", shared = "crew/beta-0123456789ab";
+  const tree = repo.addWorktree("beta", "feat/beta-pr-a");
+  const shipped = commitOn(tree, "beta one");
+  const main = repo.clone("beta-main");
+  main.git("fetch", "-q", tree.dir, "HEAD");
+  main.git("merge", "-q", "--squash", "FETCH_HEAD");
+  main.git("commit", "-qm", "beta (#7)");
+  main.git("push", "-q", "origin", "HEAD:main", "HEAD:refs/heads/" + shared);
+  const later = commitOn(tree, "beta two");
+
+  const merges = [{ number: 7, head: shipped, mergedSha: main.git("rev-parse", "HEAD"), tasks: ["1.1"] }];
+  const done = (id: string, commit: string) => task({ id, done: true, evidence: commit + " on origin/feat/beta-pr-a" });
+  const world = (phases: PhaseDoc[], docs: PrDoc[] = [prDoc({ group: "A" })]) => {
+    const plans = planSourceOf({ kind: "read", live: true, view: viewOf({
+      ...joinedDocs(spec, phases, { layout: 5, specBranch: { cutFrom: "0123456789ab".padEnd(40, "0"), isolated: true, shipAlone: ["S"] } }),
+      ...Object.fromEntries(docs.map(doc => [prDocPath(spec, doc.group), doc])) }) });
+    const state = plans.state({ name: spec, dir: "/nowhere/" + spec });
+    return { plans, states: new Map([[spec, state]]), layouts: new Map([[spec, specLayout(state, plans.joined(spec)?.spec.specBranch)]]),
+      phaseTasks: (_: string, id: string) => plans.joined(spec)?.phases.find(phase => phase.id === id)?.tasks };
+  };
+  const landed = (phases: PhaseDoc[], endHead: string, docs?: PrDoc[]) => phaseLanded(world(phases, docs), { spec, phase: "1" }, { endHead }, repo.dir, isolatedRunner);
+  const unproven = phaseDoc({ id: "1", pr: "A", tasks: [done("1.1", shipped)] });
+  const phase = { ...unproven, merges };
+  const grown = { ...phase, tasks: [...phase.tasks, done("1.2", later)] };
+
+  expect(landed([unproven], shipped)).toMatchObject({ kind: "unfinished", missing: "merge-back" });
+  expect(landed([phase], shipped)).toEqual({ kind: "landed" });
+  expect(landed([grown], later)).toMatchObject({ kind: "unfinished", missing: "merge-back" });
+  // A worker who only found its new work already there leaves a folder that still ends in the squashed history.
+  const elsewhere = { ...phase, tasks: [...phase.tasks, done("1.2", main.git("rev-parse", "HEAD"))] };
+  expect(landed([elsewhere], shipped)).toEqual({ kind: "landed" });
+  tree.git("fetch", "-q", "origin");
+  tree.git("merge", "-q", "--no-edit", "-X", "ours", "origin/" + shared);
+  tree.git("push", "-q", "origin", "HEAD:refs/heads/" + shared);
+  expect(landed([grown], later)).toEqual({ kind: "landed" });
+
+  // Shipped alone and merged before merges were proven, with a task that has no commit.
+  const alone = phaseDoc({ id: "1", pr: "S", tasks: [done("1.1", later), task({ id: "1.2", done: true, evidence: "seen by Anton" })] });
+  expect(landed([alone], "e".repeat(40), [prDoc({ group: "S", number: 5, state: "merged", mergedSha: "f".repeat(40) })])).toEqual({ kind: "landed" });
+}, 30_000);

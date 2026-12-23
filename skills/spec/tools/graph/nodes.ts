@@ -15,6 +15,7 @@ export interface PhaseMark {
   done: boolean;
   deployed: boolean;
   merged?: boolean;
+  unshipped?: boolean;
   openAfterDeploy?: boolean;
 }
 

@@ -1,5 +1,5 @@
 import { isGateItem } from "../core/gate";
-import type { Delivery, PhaseMerge } from "./docs/delivery-doc";
+import type { Delivery, DeliveredPhase, PhaseMerge } from "./docs/delivery-doc";
 import type { PhaseDoc, Task } from "./docs/phase-doc";
 import { prGroupOf, type PrDoc } from "./docs/pr-doc";
 import { taskCommit } from "./docs/task-evidence";
@@ -17,18 +17,41 @@ interface PhaseProof {
   merge: PhaseMerge;
 }
 
-// Merged for a dependent: every task the phase has now was in a verified delivery. A task added later has no credit.
-export function phaseMerged(phase: PhaseDoc): boolean {
-  if (!phase.code) return !phase.retired && phase.tasks.length > 0 && phase.tasks.every((task) => task.done);
-  const covered = new Set(phase.merges?.flatMap((merge) => merge.tasks));
-  return phase.tasks.length > 0 && phase.tasks.every((task) => task.done && covered.has(task.id));
+// The work no verified merge has carried yet. A check or an approval has nothing to merge.
+export function uncoveredTasks(phase: PhaseDoc): Task[] {
+  const covered = coveredIds(phase);
+  return phase.tasks.filter((task) => !covered.has(task.id) && !task.gate && !isGateItem(task.text));
 }
 
-// What a PR at this head carries: the finished phases whose recorded commits it contains.
-export function deliveryOf(phases: readonly PhaseDoc[], pr: { number: number; head: string; base: string }, evidence: MergeEvidence): Delivery {
+// Merged for a dependent: the phase is finished and verified merges carried all its work. A task added later has no credit.
+export function phaseMerged(phase: PhaseDoc): boolean {
+  if (!phase.tasks.every((task) => task.done)) return false;
+  if (!phase.code) return !phase.retired && phase.tasks.length > 0;
+  return !!phase.merges?.length && uncoveredTasks(phase).length === 0;
+}
+
+// Whether what is finished in this phase has shipped. Its own proof decides. Where that says nothing, for older merges
+// and for a task without a commit, its group's PR document does, unless the PR's saved membership leaves commits out.
+export function phaseShipped(phase: PhaseDoc, docs: readonly PrDoc[] = []): boolean {
+  const waiting = uncoveredTasks(phase).filter((task) => task.done);
+  if (phase.deployed !== undefined) return true;
+  const bare = (task: Task) => taskCommit(task) === undefined;
+  if (phase.merges?.length && waiting.length === 0) return true;
+  const doc = docs.find((each) => each.group === prGroupOf(phase));
+  if (doc?.state !== "merged") return false;
+  if (phase.merges?.length) return waiting.every(bare);
+  const membership = docs.map(ownDelivery).find((delivery) => delivery !== undefined && delivery.number === doc.number);
+  if (!membership) return true;
+  const named = membership.phases.find(({ id }) => id === phase.id)?.tasks ?? [];
+  const missing = waiting.filter((task) => !named.includes(task.id));
+  return missing.length === 0 || missing.some(bare);
+}
+
+// What a PR at this head carries: the finished phases, with the work no earlier release carried.
+export function deliveryOf(phases: readonly PhaseDoc[], pr: { number: number; head: string; base: string }, evidence: Pick<MergeEvidence, "inHead">): Delivery {
   const delivered = phases.flatMap((phase) => {
-    const work = finishedWork(phase, () => true);
-    return work && work.commits.every((commit) => evidence.inHead(commit, pr) === "yes") ? [{ id: phase.id, ...work }] : [];
+    const work = finishedWork(phase);
+    return work && work.commits.every((commit) => evidence.inHead(commit, pr) === "yes") ? [work] : [];
   });
   return { ...pr, phases: delivered };
 }
@@ -40,45 +63,69 @@ export function withDelivery(doc: PrDoc, delivery: Delivery | undefined): PrDoc 
   return { ...doc, delivery: { ...delivery, phases: [...kept, ...delivery.phases] } };
 }
 
-// Phases this merged PR is proven to have put on the default branch, without the ones that already say so.
+// What this merged PR is proven to have put on the default branch, without what a proof already says.
 export function mergeProofs(phases: readonly PhaseDoc[], docs: readonly PrDoc[], doc: PrDoc, evidence: MergeEvidence, endedAt?: string): PhaseProof[] {
   const { number, headRefOid: head, mergedSha } = doc;
   if (doc.state !== "merged" || number === undefined || !head || !mergedSha) return [];
-  const owed = phases.filter((phase) => phase.code && !phase.retired && !phase.merges?.some((merge) => merge.number === number));
-  if (owed.length === 0 || evidence.onDefault(mergedSha) !== "yes") return [];
+  const owed = phases.filter((phase) => phase.code && !phase.retired && phase.tasks.some((task) => task.done && !coveredIds(phase).has(task.id)));
+  if (owed.length === 0) return [];
   const contained = (sha: string) => evidence.inHead(sha, { number, head }) === "yes";
-  const proof = (phase: PhaseDoc, tasks: string[]) => ({ phase: phase.id, merge: { number, head, mergedSha, tasks } });
   const delivery = ownDelivery(doc);
-  if (!delivery) {
-    // Merged before PRs kept their membership. Only work closed before the merge, and in its head, was in it.
-    // Lanes a final PR shipped carry its number.
-    const groups = new Set(docs.filter((each) => each.number === number).map((each) => each.group));
-    return owed.filter((phase) => groups.has(prGroupOf(phase))).flatMap((phase) => {
-      const work = finishedWork(phase, (task) => closedBefore(task, endedAt));
-      return work?.commits.length && work.commits.every(contained) ? [proof(phase, work.tasks)] : [];
-    });
-  }
-  const sameHead = delivery.head === head || contained(delivery.head);
-  return owed.flatMap((phase) => {
-    const carried = delivery.phases.find(({ id }) => id === phase.id);
-    if (!carried || !(sameHead || (carried.commits.length > 0 && carried.commits.every(contained)))) return [];
-    return [proof(phase, carried.tasks)];
+  // Lanes a final PR shipped carry its number.
+  const groups = new Set(docs.filter((each) => each.number === number).map((each) => each.group));
+  const proofs = owed.flatMap((phase) => {
+    const covered = coveredIds(phase);
+    const carried = delivery?.phases.find(({ id }) => id === phase.id);
+    const submitted = carried && delivery && stillHolds(carried, delivery, head, contained) ? carried.tasks : [];
+    const own = groups.has(prGroupOf(phase)) ? uncoveredTasks(phase).filter((task) => closedBefore(task, endedAt) && holdsTask(task, contained)).map(({ id }) => id) : [];
+    const tasks = [...new Set([...submitted, ...own])].filter((id) => !covered.has(id));
+    return tasks.length ? [{ phase: phase.id, merge: { number, head, mergedSha, tasks } }] : [];
   });
+  return proofs.length && evidence.onDefault(mergedSha) === "yes" ? proofs : [];
+}
+
+// What the next PR is about: these phases without the finished ones that shipped before.
+export function phasesToShip<T extends { id: string }>(phases: readonly T[], plan: { phases: readonly PhaseDoc[] } | undefined, docs: readonly PrDoc[] = []): T[] {
+  return phases.filter(({ id }) => {
+    const phase = plan?.phases.find((each) => each.id === id);
+    return !phase || !phase.tasks.every((task) => task.done) || !phaseShipped(phase, docs);
+  });
+}
+
+// Finished phases only the group's PR document calls shipped: nothing on the phase would say so once that is replaced.
+export function unprovenShipped(phase: PhaseDoc, docs: readonly PrDoc[], endedAt: string | undefined): boolean {
+  if (!phase.code || phase.retired || phase.deployed !== undefined || !phase.tasks.every((task) => task.done) || uncoveredTasks(phase).length === 0) return false;
+  const later = phase.tasks.some((task) => endedAt !== undefined && task.doneAt !== undefined && Date.parse(task.doneAt) >= Date.parse(endedAt));
+  return !later && phaseShipped(phase, docs);
+}
+
+function stillHolds(carried: DeliveredPhase, delivery: Delivery, head: string, contained: (sha: string) => boolean): boolean {
+  return delivery.head === head || contained(delivery.head) || (carried.commits.length > 0 && carried.commits.every(contained));
+}
+
+function holdsTask(task: Task, contained: (sha: string) => boolean): boolean {
+  const commit = taskCommit(task);
+  return commit !== undefined && contained(commit);
+}
+
+function coveredIds(phase: PhaseDoc): Set<string> {
+  return new Set(phase.merges?.flatMap((merge) => merge.tasks));
 }
 
 function ownDelivery(doc: PrDoc): Delivery | undefined {
   return doc.delivery?.number === doc.number ? doc.delivery : undefined;
 }
 
-function finishedWork(phase: PhaseDoc, counts: (task: Task) => boolean): { tasks: string[]; commits: string[] } | undefined {
-  if (!phase.code || phase.retired || phase.tasks.length === 0) return undefined;
-  if (phase.tasks.some((task) => !task.done || task.unpushed || !counts(task))) return undefined;
-  const code = phase.tasks.filter((task) => !task.gate && !isGateItem(task.text));
-  const commits = code.map(taskCommit);
-  if (commits.some((commit) => commit === undefined)) return undefined;
-  return { tasks: phase.tasks.map((task) => task.id), commits: [...new Set(commits.filter((commit) => commit !== undefined))] };
+function finishedWork(phase: PhaseDoc): DeliveredPhase | undefined {
+  if (!phase.code || phase.retired || phase.tasks.length === 0 || phase.tasks.some((task) => !task.done || task.unpushed)) return undefined;
+  const waiting = uncoveredTasks(phase);
+  if (phase.merges?.length && waiting.length === 0) return undefined;
+  const commits = waiting.flatMap((task) => taskCommit(task) ?? []);
+  if (commits.length < waiting.length) return undefined;
+  const covered = coveredIds(phase);
+  return { id: phase.id, tasks: phase.tasks.map((task) => task.id).filter((id) => !covered.has(id)), commits: [...new Set(commits)] };
 }
 
-function closedBefore(task: Task, endedAt: string | undefined): boolean {
-  return endedAt !== undefined && task.doneAt !== undefined && Date.parse(task.doneAt) < Date.parse(endedAt);
+function closedBefore(task: Task, moment: string | undefined): boolean {
+  return task.done && !task.unpushed && moment !== undefined && task.doneAt !== undefined && Date.parse(task.doneAt) < Date.parse(moment);
 }

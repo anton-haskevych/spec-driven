@@ -22,6 +22,8 @@ import { shipsAloneIn } from "../../plan/docs/spec-branch-rules";
 import { readSpecDoc } from "../../plan/docs/spec-doc";
 import { prDocPath, specDocPath, validateRecordDoc } from "../../plan/kinds";
 import { continuePlan, unfinishedGroups } from "../../plan/ops/continue-branch";
+import { gitMergeEvidence, mergeProofPlan } from "../../plan/merge-proof";
+import { failureOf, PLAN_OPS } from "../../plan/pr-sync-send";
 import { readPlansAt } from "../../plan/read-plans";
 import type { JoinedPlan } from "../../plan/state-source";
 import { ghClient } from "../../pr/gh";
@@ -116,11 +118,10 @@ async function continueOwned(root: string, spec: string, store: RunFileStore, te
   if (!branch || !port) return "crew continue: cannot verify origin and the default branch";
   const read = () => readPlansAt(root, deps, deps.now());
   const plans = read();
-  const previous = plans.joined(spec);
-  const docs = plans.prs(spec);
-  const last = docs?.find(d => d.group === DEFAULT_PR_GROUP);
-  if (!previous || !docs || !last || unpublishedPlan(plans, git, root, spec) || plans.record.kind !== "read"
-    || plans.record.view.tip.kind !== "at" || previous.spec.status === "paused" || hasFinishedStatus(previous.spec) || previous.spec.stale)
+  const recorded = plans.joined(spec);
+  const last = plans.prs(spec)?.find(d => d.group === DEFAULT_PR_GROUP);
+  if (!recorded || !last || unpublishedPlan(plans, git, root, spec) || plans.record.kind !== "read"
+    || plans.record.view.tip.kind !== "at" || recorded.spec.status === "paused" || hasFinishedStatus(recorded.spec) || recorded.spec.stale)
     return "crew continue: verify the current published plan and run";
   const verify = () => {
     const fresh = read();
@@ -132,7 +133,7 @@ async function continueOwned(root: string, spec: string, store: RunFileStore, te
       || !git.out(["--no-replace-objects", "merge-base", "--is-ancestor", cut.cutFrom, tip.value]).ok) return uncertain;
     return "Spec branch: " + head + " verified from " + cut.cutFrom + ". Keep the same controller and active assignments. Use merge-back for the lanes.";
   };
-  if (previous.spec.specBranch) return verify();
+  if (recorded.spec.specBranch) return verify();
   if (last.state !== "merged" || !last.number || !last.mergedSha || !fullCommit(last.mergedSha))
     return "crew continue: no merged integration PR";
   const cut = priorCut(git, spec, plans.record.view.tip.sha, last);
@@ -145,11 +146,18 @@ async function continueOwned(root: string, spec: string, store: RunFileStore, te
   if (!pr.ok || pr.value.state !== "MERGED" || pr.value.number !== last.number || pr.value.mergeCommit !== last.mergedSha
     || pr.value.headRefName !== last.branch || pr.value.baseRefName !== branch || !contained(last.mergedSha)
     || (last.headRefOid && last.headRefOid !== pr.value.headRefOid)) return "crew continue: verify the previous PR on " + branch;
+  // The lanes start over below. What this merge shipped has to be on its phases before that.
+  const proof = failureOf(await writeRecord(port, mergeProofPlan([{ spec, number: last.number, ...(pr.value.closedAt && { endedAt: pr.value.closedAt }) }], gitMergeEvidence(git, branch, true)), { validate: validateRecordDoc, maxOps: PLAN_OPS }));
+  if (proof) return `crew continue: the merge of #${last.number} is not on its phases yet: ${proof}. Run it again`;
+  const proven = read();
+  const previous = proven.joined(spec);
+  const docs = proven.prs(spec);
+  if (!previous || !docs || unpublishedPlan(proven, git, root, spec)) return "crew continue: verify the current published plan and run";
   const intent = { spec, shipAlone: cut.shipAlone, isolated: true as const, cutFrom: sha, cutAt: deps.now().toISOString() };
   const head = deliveryBranch(spec, intent);
   const active = retainedLanes(store, text, deps, previous, git);
   if (!active) return "crew continue: reconcile outstanding assignments or claims";
-  const lanes = [...unfinishedGroups(previous)].filter(group => !shipsAloneIn(cut, group)).map(group => prBranch(spec, group));
+  const lanes = [...unfinishedGroups(previous, docs)].filter(group => !shipsAloneIn(cut, group)).map(group => prBranch(spec, group));
   if (!lanes.length) return "crew continue: no unfinished integration lanes";
   const existing = loadWorkspaces(git);
   const remote = git.out(["ls-remote", "--heads", "origin", head, ...lanes], NETWORK);
@@ -177,7 +185,7 @@ async function continueOwned(root: string, spec: string, store: RunFileStore, te
     return latest.ok && latest.value === sha + "\trefs/heads/" + branch;
   };
   const atomic = continuationPort(port, git, head, sha, current);
-  const save = stampedBy(git, deps.env, root, deps.now())(continuePlan(intent, previous, docs));
+  const save = stampedBy(git, deps.env, root, deps.now())(continuePlan(intent, previous, docs, pr.value.closedAt));
   const written = await writeRecord(atomic, save, { validate: validateRecordDoc, snapshot: true });
   if (written.kind === "refused" || written.kind === "failed") return "crew continue: " + written.reason;
   if (written.kind === "invalid") return "crew continue: " + written.problems.join(", ");

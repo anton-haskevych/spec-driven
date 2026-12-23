@@ -3,10 +3,12 @@ import { aboutOf } from "../../questions/question-doc";
 import { prClaimId } from "../../claims/pr-claim";
 import { parseLaunchTitle } from "../../launch/title";
 import { phaseInFlightFile } from "../../core/in-flight";
+import { phasesToShip } from "../../plan/delivery-history";
+import { DEFAULT_PR_GROUP } from "../../plan/docs/pr-doc";
 import { phaseDocDone } from "../../plan/state-source";
 import type { RunFile } from "../../crew/run-state";
 import { boardSpecOffered, inScope, type CrewScope } from "../../crew/scope";
-import { delivered, deliveryGroups } from "../../crew/completion";
+import { deliveryGroups, groupDelivered } from "../../crew/completion";
 import { unlandedReason, type UnlandedPhase } from "../../crew/landed-work";
 import type { TickWorld } from "./tick";
 import type { PrLookup } from "../../pr/gh";
@@ -53,8 +55,16 @@ export function deliveryNotices({ world, run, scope, remaining, pending, unlande
         notices.push(...waiting.map(work => "Waiting for merge-back: " + spec + " " + work.phase + " · " + unlandedReason(spec, work.landed)));
         continue;
       }
-      const doc = plans?.prs(spec)?.find(p => p.group === group && p.branch === branch);
-      if (delivered(doc, world.prs ?? [], plan?.spec.ship)) continue;
+      const docs = plans?.prs(spec);
+      const doc = docs?.find(p => p.group === group && p.branch === branch);
+      if (groupDelivered(doc, phases, { plan, docs, rows: world.prs ?? [] })) continue;
+      if (doc?.state === "merged") {
+        const shared = group !== DEFAULT_PR_GROUP && docs?.some(p => p.group === DEFAULT_PR_GROUP && p.number === doc.number);
+        const left = phasesToShip(phases, plan, docs).map(p => p.id).join(", ");
+        notices.push(shared ? spec + " " + group + " · PR #" + doc.number + " did not carry all of phase " + left + ". Next: crew continue --spec " + spec
+          : "PR group ready: " + spec + " " + group + " → the PR moment, for what PR #" + doc.number + " did not carry of phase " + left);
+        continue;
+      }
       const existing = world.prs?.find(p => p.branch === branch && p.state === "OPEN");
       const seen = existing ? undefined : lookup?.(branch);
       if (seen?.kind === "failed") notices.push(spec + " " + group + " held · " + seen.reason);

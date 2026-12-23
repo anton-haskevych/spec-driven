@@ -12,7 +12,7 @@ export type PrState = (typeof PR_STATES)[number];
 // The group of a spec whose code phases declare no `pr:`; its branch is feat/<spec>.
 export const DEFAULT_PR_GROUP = "default";
 
-// One PR group of a joined spec. `headRefOid` is what an outside open or merge is matched by.
+// One PR group of a joined spec. An outside open or merge is matched by its branch, then its number.
 export interface PrDoc {
   group: string;
   branch: string;

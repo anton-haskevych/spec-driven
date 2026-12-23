@@ -125,7 +125,10 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const mode = request.mode === "route" ? "resume" : request.mode;
   const history = request.name ? { dir: projectDir, runner: deps.runner } : undefined;
   const block = (body: string) => packBlock(state.spec.name, mode, inferredFrom, withBoardLines(plans, state.spec, body, deps, history));
-  if (mode === "babysit") return block(babysitPack({ state, doctor, settings: settingsLine(projectDir), layout: specLayout(state, plans.joined(state.spec.name)?.spec.specBranch) }, request.hint));
+  if (mode === "babysit") {
+    const plan = plans.joined(state.spec.name);
+    return block(babysitPack({ state, doctor, settings: settingsLine(projectDir), layout: specLayout(state, plan?.spec.specBranch), plan, prs: plans.prs(state.spec.name) }, request.hint));
+  }
   const held = await deps.readHeld(projectDir);
   if ("ok" in held) return `context: ${held.reason}`;
   const relations = neighborhoodReport(nodes, state.spec.name, projectDir, specsInFlight(held, state.spec.name));

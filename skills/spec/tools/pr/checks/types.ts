@@ -21,6 +21,7 @@ export interface PrView {
   headRefOid: string;
   headRefName: string;
   baseRefName: string;
+  fork?: true;
   url: string;
   mergeCommit?: string;
   closedAt?: string;
