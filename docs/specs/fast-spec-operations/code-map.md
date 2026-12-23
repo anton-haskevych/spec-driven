@@ -43,6 +43,9 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `commands/crew/wait-crew.ts`, `crew/coordinator-turn.ts` | The overseer's wait on rows, and whether a coordinator has its turn | 5 |
 | `crew/coordinate-crews.ts`, `commands/crew/background-ticks.ts` | The coordinator's loop, and its process: who starts it, its ports and one tick of a crew | 5 |
 | `commands/crew/show-crew.ts`, `check-worker.ts`, `direct-crew.ts`, `ship-crew.ts`, `preview-crew.ts`, `crew-questions.ts` | What an overseer calls beside tick, launch, message and wait, on rows | 5 |
+| `commands/crew/arriving-worker.ts` | A changing command of a session with crews in the hub: place given back, row entered, assignment handed on | 5 |
+| `commands/crew/open-crews.ts` | Opens the crews for one command and moves the old files first | 5 |
+| `commands/crew/crew-commands.ts`, `launch-request.ts` | The new `crew` command, and which worker an overseer asks for | 5 |
 | `crew/assignment.ts`, `context/worker-startup.ts` | What a crew's worker was sent to do, as its first commands need it | 5 |
 | `crew/run-notes.ts` | What a crew remembers from tick to tick, and its questions | 5 |
 | `crew/move/` | `old-*` read the old files, `settle.ts` decides who keeps a place, `move-*` are the steps. A later release deletes it | 5 |
