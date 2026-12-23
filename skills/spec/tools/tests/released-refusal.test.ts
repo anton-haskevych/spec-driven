@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { refusalFor, type CurrentWork, type WriteCommand } from "../crew/released-refusal";
+import { endInTheWay, type CurrentWork, type WriteCommand } from "../crew/released-refusal";
 import { writeCommand, writeTarget, type SavedPlans } from "../crew/write-command";
 import { readJoinedPlan } from "../plan/state-source";
 import type { Worker } from "../crew/rules/crews";
@@ -42,11 +42,11 @@ const cases: [string, Worker, WriteCommand, CurrentWork[], boolean][] = [
 ];
 
 test.each(cases)("a worker that ended and %s", (_, closed, command, current, refused) => {
-  expect(!!refusalFor([closed], command, current, LANE)).toBe(refused);
+  expect(!!endInTheWay([closed], command, current, LANE)).toBe(refused);
 });
 
 test("another folder is not its folder", () => {
-  expect(refusalFor([fact("execute", "4")], folder, [], "/trees/other")).toBeUndefined();
+  expect(endInTheWay([fact("execute", "4")], folder, [], "/trees/other")).toBeUndefined();
 });
 
 const none: SavedPlans = { state: () => { throw Error("no files"); }, joined: () => undefined };

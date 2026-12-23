@@ -9,6 +9,9 @@ import { fakeClock } from "./fake-clock";
 import { launchWorker } from "../commands/crew/launch-worker";
 import { messageWorker } from "../commands/crew/message-worker";
 import { placesInHub } from "../commands/crew/phase-places";
+import { dispatchWithCrews } from "../commands/crew/arriving-worker";
+import type { Assignment } from "../crew/assignment";
+import type { CrewDeps } from "../crew/deps";
 import { startOrTakeOver } from "../commands/crew/start-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
 import type { TickPorts, TickWorld } from "../commands/crew/tick";
@@ -17,6 +20,7 @@ import { crewBoards, crewPass, tickCrew } from "../commands/crew/tick-crew";
 import { projectCrews } from "../crew/project-crews";
 import { heardIn } from "../crew/heard-note";
 import type { CrewRun, Worker } from "../crew/rules/crews";
+import { ended } from "../crew/rules/worker-life";
 import { NOW } from "./board-factories";
 import { OWN } from "./crew-tick-fast";
 import { claim, liveSession } from "./factories";
@@ -29,7 +33,7 @@ const PS_SELF = `${process.pid} ${process.pid} 1 Mon Oct 12 21:00:00 2026 bun\n`
 export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { workers?: number } = { spec: "alpha" }) {
   const { spec, workers = 1 } = options;
   const world = laneWorld(options);
-  const { root, lane, processes, deps, board, later, tree } = world;
+  const { root, lane, processes, jobs, deps, board, later, tree } = world;
   const { run } = deps.runner;
   mkdirSync(join(root, ".git"), { recursive: true });
   const answers: Record<string, string> = { "git config user.name": "anton", "git --no-optional-locks worktree list --porcelain": `worktree ${root}\nHEAD ${"a".repeat(40)}\nbranch refs/heads/main\n` };
@@ -84,12 +88,14 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
     },
     clock, waiting,
     // Another session of this computer, as its own commands act.
-    session(session: string, cwd = lane) {
-      processes.push({ sessionId: session, state: "live", name: "a talk", cwd });
-      const places = placesInHub(crews, root, { ...deps, env: { CLAUDE_CODE_SESSION_ID: session } });
+    session(session: string, cwd = lane, name = "a talk") {
+      if (!processes.some((each) => each.sessionId === session)) processes.push({ sessionId: session, state: "live", name, cwd });
+      const own: CrewDeps = { ...deps, env: { CLAUDE_CODE_SESSION_ID: session }, liveSessions: () => ({ ok: true, value: [liveSession({ sessionId: session, name, cwd })] }) };
+      const places = placesInHub(crews, root, own);
       const who = (phase: string) => ({ spec: "alpha", phase, session, cwd });
       return {
         judge: places.judge,
+        run: (args: string, act: (assignment?: Assignment) => Promise<string> = async () => "ran") => dispatchWithCrews(crews, cwd, args.split(" "), own, act),
         enter: async (phase: string) => { const entered = await places.enter(who(phase)); return entered.ok ? "in" : entered.reason; },
         claimed: (phase: string) => valueOf(places.claimed(who(phase), { record: claim({ spec: "alpha", phase, sessionId: session, workspace: cwd }) })),
         leave: (...phases: string[]) => places.leave(session, "alpha", phases),
@@ -97,6 +103,13 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
       };
     },
     message: (id: string, ...flags: string[]) => messageWorker(root, [id, "Fix the type error too", ...flags, ...spec ? ["--spec", spec] : []], crews, deps, { root: "/plugin", revision: "r" }),
+    // As its crew does when its host says that it ended.
+    close(session: string) {
+      processes.splice(0, processes.length, ...processes.filter((each) => each.sessionId !== session));
+      for (const job of jobs.values()) if (job.sessionId === session) job.settled = true;
+      const end = (worker: Worker): Worker => worker.session !== undefined && session.startsWith(worker.session) ? ended(worker, "job-settled", {}, world.now()) : worker;
+      valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, workers: all.workers.map(end) } })));
+    },
     change: (run: Partial<CrewRun>) => valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: all.runs.map((each) => ({ ...each, ...run })) } }))),
     add: (given: { runs?: CrewRun[]; workers?: Worker[] }) => valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: [...all.runs, ...given.runs ?? []], workers: [...all.workers, ...given.workers ?? []] } }))),
     cleanup() { hub[Symbol.dispose](); tree.cleanup(); },

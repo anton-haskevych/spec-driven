@@ -41,12 +41,13 @@ function holdsThere(command: WriteCommand, current: readonly CurrentWork[], cwd:
   return command.kind === "pr" && there.some(work => among(ids, work.id));
 }
 
-export function refusalFor(ended: readonly Worker[], command: WriteCommand, current: readonly CurrentWork[], cwd: string): string | undefined {
+// The worker it was, whose end stands in the way of this command.
+export function endInTheWay(ended: readonly Worker[], command: WriteCommand, current: readonly CurrentWork[], cwd: string): Worker | undefined {
   const last = ended.findLast((worker) => wasOn(worker, command, cwd));
-  return last && !holdsThere(command, current, cwd) ? `Refused: ${describeClosed(last)} ${STOP}` : undefined;
+  return last && !holdsThere(command, current, cwd) ? last : undefined;
 }
 
-const STOP = "Stop now and leave your files where they are.";
+export const refusedFor = (worker: Worker) => `Refused: ${describeClosed(worker)} Stop now and leave your files where they are.`;
 
 export function describeClosed({ kind, title, leftAt }: Worker): string {
   const at = leftAt === undefined ? "" : " at " + isoTimestamp(new Date(leftAt)).slice(0, 16).replace("T", " ");

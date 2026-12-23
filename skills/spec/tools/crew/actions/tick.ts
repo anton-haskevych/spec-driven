@@ -41,15 +41,17 @@ const LEFT_LATELY_MS = 60 * 60_000;
 
 // Every worker of this computer, also those of other crews and of nobody. A crew without an overseer would keep its slots
 // otherwise. One that can't be looked at stops none of the others.
-export async function lookAfterAll({ store, by, workers }: Pick<TickPorts, "store" | "by" | "workers">): Promise<Looked[]> {
+export async function lookAfterAll(ports: Pick<TickPorts, "store" | "by" | "workers">): Promise<Looked[]> {
+  const now = ports.workers.now();
   const looked: Looked[] = [];
-  const now = workers.now();
-  for (const worker of store.read().workers) {
-    if (!occupies(worker) && !worker.astray && now - (worker.leftAt ?? 0) >= LEFT_LATELY_MS) continue;
-    const ran = await runAction(workerRow(store, by, worker.id), lookAfter(workers)).catch((error: unknown) => ({ kind: "failed", reason: String(error) } as const));
-    looked.push({ worker, ran });
-  }
+  for (const worker of ports.store.read().workers)
+    if (occupies(worker) || worker.astray || now - (worker.leftAt ?? 0) < LEFT_LATELY_MS) looked.push(await lookAfterOne(ports, worker));
   return looked;
+}
+
+export async function lookAfterOne({ store, by, workers }: Pick<TickPorts, "store" | "by" | "workers">, worker: Worker): Promise<Looked> {
+  const ran = await runAction(workerRow(store, by, worker.id), lookAfter(workers)).catch((error: unknown) => ({ kind: "failed", reason: String(error) } as const));
+  return { worker, ran };
 }
 
 async function startChoices(ports: TickPorts, id: string, seen: Crews, choices: Iterable<Choice>): Promise<Tried[]> {

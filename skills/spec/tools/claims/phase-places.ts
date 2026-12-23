@@ -6,6 +6,8 @@ export interface Entering extends Pick<Claim, "spec" | "phase"> {
   session: string;
   // How its host lists it.
   name?: string;
+  // The turn its first message started. Only an assigned Codex worker knows it.
+  turn?: string;
   cwd: string;
   branch?: string;
 }

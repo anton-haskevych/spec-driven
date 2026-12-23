@@ -1,5 +1,6 @@
 import type { Result } from "../../core/result";
 import { clashWith, isSession, nameOf, occupies, sameWork, withWorker, type Crews, type Worker } from "./crews";
+import { codexThread } from "../../runtime/identity";
 import { cameBack, enroll, withoutClaim, type Admission } from "./slots";
 
 // A session starts on its phase. Mostly a row waits for it already: a crew sent it there, or a person opened a tab for it.
@@ -9,6 +10,8 @@ export interface Entrant extends Required<Pick<Worker, "project" | "host" | "kin
   id: string;
   // How its host lists it. A crew's worker is named after its work.
   listedAs?: string;
+  // The turn its first message started, for a Codex worker whose row doesn't know it yet.
+  turn?: string;
   // Somebody made sure that the claim on this phase may be taken: its session ended, or a person said so.
   claimIsFree?: true;
   // An overseer or a crew's worker in Codex. It does what it was sent for and takes nothing by itself.
@@ -21,23 +24,24 @@ export function enter(crews: Crews, by: Entrant, now: number): Admission {
   const before = crews.workers.findLast((worker) => worker.state === "ended" && sameWork(worker, by) && isSession(worker, by.session));
   if (before) return comesBack(crews, before, by, now);
   if (by.ofCrew) return { kind: "refused", reason: `this session works for a crew, and ${nameOf(by)} is not what it was sent for` };
-  const { listedAs: _, claimIsFree, ...session } = by;
+  const { listedAs: _, turn: __, claimIsFree, ...session } = by;
   const ask = (known: Crews) => enroll(known, { ...session, enteredAt: now }, now);
   return claimIsFree ? withoutClaim(crews, by, ask) : ask(crews);
 }
 
 // A tab is only a promise, so any session on this computer may keep it. A start whose answer got lost doesn't know its
-// session yet, and then the name and the folder have to match.
-function isTheirs(worker: Worker, { session, host, cwd, listedAs, ofCrew }: Entrant): boolean {
+// session yet, and then the folder has to match, and the thread it was sent to or the name it was given.
+export function isTheirs(worker: Worker, { session, host, cwd, listedAs, ofCrew }: Pick<Entrant, "session" | "host" | "cwd" | "listedAs" | "ofCrew">): boolean {
   if (worker.session !== undefined) return isSession(worker, session);
   if (worker.run === undefined) return worker.state === "starting" && !ofCrew;
-  return worker.state === "uncertain" && worker.host === host && worker.cwd === cwd && worker.title === listedAs;
+  if (worker.state !== "uncertain" || worker.host !== host || worker.cwd !== cwd) return false;
+  return worker.thread === undefined ? worker.title === listedAs : worker.thread === codexThread(session);
 }
 
-function takesPlace(crews: Crews, worker: Worker, { session, cwd, branch, launch, host }: Entrant, now: number): Admission {
+function takesPlace(crews: Crews, worker: Worker, { session, cwd, branch, launch, host, turn = worker.turn }: Entrant, now: number): Admission {
   const tab = worker.run === undefined && worker.session === undefined;
   if (!tab && worker.cwd !== cwd) return { kind: "refused", reason: `${nameOf(worker)} belongs in ${worker.cwd ?? "another folder"}` };
-  const entered: Worker = { ...worker, state: "started", session, enteredAt: worker.enteredAt ?? now, ...(tab && { cwd, host, ...(branch && { branch }), ...(launch && { launch }) }) };
+  const entered: Worker = { ...worker, state: "started", session, ...(turn !== undefined && { turn }), enteredAt: worker.enteredAt ?? now, ...(tab && { cwd, host, ...(branch && { branch }), ...(launch && { launch }) }) };
   const clash = tab ? clashWith(crews, entered) : undefined;
   return clash ? { kind: "refused", reason: clash } : { kind: "admitted", crews: withWorker(crews, entered), worker: entered };
 }

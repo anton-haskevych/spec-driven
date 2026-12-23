@@ -87,8 +87,7 @@ export function tabsInHub(crews: ProjectCrews, root: string, deps: CrewDeps): Ta
 
 function asking(crews: ProjectCrews, root: string, deps: CrewDeps) {
   const { store, project } = crews;
-  const unused = () => { throw Error("a person's session is told nothing"); };
-  const workers = crewWorkers(crews, root, deps, { toldTo: unused, objection: unused });
+  const workers = crewWorkers(crews, root, deps);
   return {
     workers,
     async judge(claims: readonly Pick<Claim, "spec" | "phase" | "sessionId" | "workspace">[]) {
@@ -115,9 +114,9 @@ function asking(crews: ProjectCrews, root: string, deps: CrewDeps) {
   }
 }
 
-function entrantOf({ spec, phase, session, name, cwd, branch }: Entering, project: string, { claudeHome }: CrewDeps): Entrant {
+function entrantOf({ spec, phase, session, name, turn, cwd, branch }: Entering, project: string, { claudeHome }: CrewDeps): Entrant {
   const work = claimedWork(project, { spec, phase });
   const host = appOf(session);
   return { id: crypto.randomUUID(), ...work, host, title: launchTitle(spec, work.kind, work.target), session, cwd, claimIsFree: true,
-    ...(branch && { branch }), ...(name && { listedAs: name }), ...(host === "claude" && { launch: { home: claudeHome } }), ...(callerContext()?.crew && { ofCrew: true }) };
+    ...(branch && { branch }), ...(name && { listedAs: name }), ...(turn && { turn }), ...(host === "claude" && { launch: { home: claudeHome } }), ...(callerContext()?.crew && { ofCrew: true }) };
 }

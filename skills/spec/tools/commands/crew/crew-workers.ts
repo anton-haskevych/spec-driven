@@ -23,7 +23,9 @@ import { systemPlaceDeps } from "../trees";
 
 export type CrewWorkers = Omit<LookAfterPorts, "hostOf"> & WorkerPorts & Pick<PlacementsOf, "placementOf">;
 
-export function crewWorkers(crews: ProjectCrews, root: string, deps: CrewDeps, launches: Pick<LaunchWorld, "toldTo" | "objection">): CrewWorkers {
+const never = () => { throw Error("this command starts nobody"); };
+
+export function crewWorkers(crews: ProjectCrews, root: string, deps: CrewDeps, launches: Pick<LaunchWorld, "toldTo" | "objection"> = { toldTo: never, objection: never }): CrewWorkers {
   const { store, commonDir } = crews;
   const asked = workerPorts({ deps, store, folderOf: folderFinder(crews),
     doneTasks: ({ kind, spec, target }, folder) => doneTaskIds(readLocalPlans(folder, deps, deps.now()), folder, { kind, spec, id: target }) });

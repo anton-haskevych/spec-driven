@@ -1,4 +1,6 @@
 import { normalizePhaseHint, parseContextRequest } from "../context/request";
+import { endedWorkers } from "./closed-work";
+import type { Crews, Worker } from "./rules/crews";
 
 // What a crew's worker was sent to do, as the first commands of its session need it.
 export interface Assignment {
@@ -17,6 +19,16 @@ export interface Assignment {
   hasClaimed: boolean;
   // Whether a session is an ended worker of the same phase in the same folder.
   ended(session: string): boolean;
+}
+
+export function assignmentOf({ runs, workers }: Pick<Crews, "runs" | "workers">, worker: Worker & { cwd: string }): Assignment | undefined {
+  const { spec, target, cwd, branch, launch = {}, claimedAt, project } = worker;
+  const run = runs.find(({ id }) => id === worker.run);
+  if (!run) return undefined;
+  const { head, progress } = launch;
+  return { spec, phase: target, cwd, person: run.runner, ofSpecCrew: run.spec === spec, hasClaimed: claimedAt !== undefined,
+    ...(branch && { branch }), ...(head && { head }), ...(progress && { progress }),
+    ended: endedWorkers({ ok: true, value: workers.filter((each) => each.project === project) }, { spec, phase: target }, cwd) };
 }
 
 // The phase a session's first commands are about. They run before it has a claim.
