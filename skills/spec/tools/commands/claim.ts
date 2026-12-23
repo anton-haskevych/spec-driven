@@ -4,13 +4,14 @@ import type { Entering, PhasePlaces } from "../claims/phase-places";
 import { prClaimGroup } from "../claims/pr-claim";
 import { hostname } from "node:os";
 import { ago } from "../board/cells";
-import { claimStatus, holderName, isStale, takeRefusal, unknownReason, type ClaimContext } from "../claims/rules";
-import { attemptClaim, loadClaims, releaseClaims, type Claim, type TakeOutcome } from "../claims/store";
+import { claimStatus, holderName, isStale, takeRefusal } from "../claims/rules";
+import { attemptClaim, loadClaims, releaseClaims, type Claim } from "../claims/store";
 import { remoteClaimOf, type RemoteClaim } from "../claims/remote";
 import { remoteHolderName } from "../claims/holder";
 import { mirrorRelease, mirrorTake, sameHolder } from "../claims/remote-take";
 import { ownSessionId } from "../sessions/own";
 import type { BoardDeps } from "./board";
+import { describeTake, refusedBy, TAKE_OVER_HINT } from "./claim-answers";
 import { startHold, takeBack } from "./claim-hold";
 import { pushAfterTake } from "./claim-push";
 import type { CrewsAtHand } from "./crew/open-crews";
@@ -21,7 +22,6 @@ import type { Held, Start } from "../crew/rules/release-hold";
 const TAKE_OVER_FLAG = "--take-over";
 // A crew goes on with an unfinished phase anyway. An older hand-off still asks for it.
 const CONTINUE_FLAG = "--continue";
-const TAKE_OVER_HINT = 'say "take it over" to take it anyway';
 const OFFLINE_TAKE = "claim: origin unreachable; claimed locally only";
 
 export const CLAIM_USAGE = "claim take <spec> <phase> [--take-over] | claim release <spec> [<phase>] | claim list";
@@ -192,28 +192,6 @@ function newClaim(world: ClaimWorld, spec: string, phase: string, sessionId: str
 function nameIn({ context: { sessions } }: ClaimWorld, id: string): { name?: string } {
   const name = sessions.ok ? sessions.value.find(({ sessionId }) => sessionId === id)?.name : undefined;
   return name ? { name } : {};
-}
-
-function describeTake(outcome: TakeOutcome, spec: string, phase: string, context: ClaimContext): string {
-  switch (outcome.kind) {
-    case "taken":
-      return `claim: took ${spec} phase ${phase}`;
-    case "already-yours":
-      return `claim: ${spec} phase ${phase} is already yours`;
-    case "took-over":
-      return `claim: took over ${spec} phase ${phase} from ${holderName(outcome.from)} (${claimStatus(outcome.from, context)})`;
-    case "held":
-      return refusedBy(outcome.by, spec, phase, context);
-  }
-}
-
-function refusedBy(holder: Claim | "unreadable", spec: string, phase: string, context: ClaimContext): string {
-  if (holder === "unreadable") return `claim refused: ${spec} phase ${phase} has an unreadable claim file; remove it if no session holds it`;
-  const held = `claim refused: ${spec} phase ${phase} is claimed by ${holderName(holder)} in ${holder.workspace}`;
-  // A take-over is refused as well while nobody can say whether that session works.
-  return claimStatus(holder, context) === "unknown"
-    ? held + ". Cannot tell whether it still works: " + unknownReason(holder, context) + ". Next: release it from that session, or try again."
-    : held + "; " + TAKE_OVER_HINT;
 }
 
 function release(world: ClaimWorld, spec: string, phase: string | undefined, sessionId: string | undefined): string {

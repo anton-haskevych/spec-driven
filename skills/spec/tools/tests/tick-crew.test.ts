@@ -146,7 +146,10 @@ test("a crew waits for a slot while six workers are at work, and starts as soon 
   const f = crew = await crewInHub();
   const busy = (slot: number): Worker => ({ id: "x" + slot, project: "elsewhere", host: "codex", kind: "execute", spec: "other", target: String(slot), title: "other execute " + slot, madeAt: 0, state: "started", slot, session: "codex-t" + slot });
   f.add({ workers: [1, 2, 3, 4, 5, 6].map(busy) });
-  expect(await f.tick()).toContain("alpha 1 waits for a slot: every slot is taken or promised to a crew that asked first");
+  const full = await f.tick();
+  expect(full).toContain("alpha 1 waits for a slot: every slot is taken or promised to a crew that asked first");
+  // They belong to no crew, so nobody else would name them.
+  expect(full).toMatch(/Nobody can tell whether the worker on phase 6 of other still runs, and it keeps a slot\. .* crew give-up execute other 6\./);
   expect([f.sent(), f.heard()?.retry]).toEqual([0, true]);
   f.crews.store.change((all) => ({ ok: true, value: { ...all, workers: all.workers.map((worker) => worker.slot === 3 ? { ...worker, state: "released", slot: undefined } : worker) } }));
   expect(await f.tick()).toContain("1 launched");
@@ -322,7 +325,7 @@ test("the tick of a paused crew says so and names a worker nobody can read", asy
   f.add({ workers: [{ id: "c", project, run: id, host: "codex", kind: "execute", spec: "alpha", target: "9", title: "alpha execute 9", madeAt: 1, state: "started", slot: 1, session: "codex-t9", thread: "t9", turn: "t" }] });
   const report = await f.tick();
   expect(report).toContain("This crew is paused, so nothing new starts. When the user wants it to go on: crew resume --spec alpha");
-  expect(report).toContain("Waiting: alpha execute 9 · ");
+  expect(report).toMatch(/Waiting: alpha execute 9 · .* crew give-up execute alpha 9\./);
   expect(f.sent()).toBe(0);
   expect(f.workers()).toMatchObject([{ state: "started", slot: 1 }]);
 });

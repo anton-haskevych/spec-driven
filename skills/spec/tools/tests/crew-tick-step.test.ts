@@ -8,25 +8,23 @@ import type { SpecState } from "../core/spec-state";
 import { readyRow } from "./board-factories";
 import { phaseState } from "./factories";
 
-const worker = { spec: "checkout", sub: "execute", phase: "3" };
-const babysitter = { spec: "checkout", sub: "babysit", group: "B" };
 const running = { liveness: { kind: "running" } } as const;
 const entry = { id: "a1", title: "checkout execute 3", at: "2026-10-12T21:00:00-07:00" };
 
 const pickRows = (input: PickInputs) => firstPicks(eligiblePicks(input), input.slots);
 
 describe("what the overseer does about a worker that has not ended", () => {
-  const lines = (title: Parameters<typeof needLines>[1], ...needs: Parameters<typeof needOf>) => needLines(entry, title, needOf(...needs));
+  const lines = (kind: "execute" | "babysit", ...needs: Parameters<typeof needOf>) => needLines(entry, { kind, spec: "alpha", target: "1" }, needOf(...needs));
 
   test("a dialog → attach; its turn ended → hand off; cannot be judged → wait; anything else → nothing", () => {
-    expect(lines(worker, { ...running, waitingFor: "permission prompt" })).toEqual(["Needs you: checkout execute 3 · a1 waits on permission prompt → claude attach a1"]);
-    expect(lines(worker, { ...running, turnEnded: true })).toEqual(['Hand off now → SendMessage "checkout execute 3" (a1 ended its turn on text)']);
-    expect(lines(worker, { liveness: { kind: "unknown", reason: "no list" } })).toEqual([expect.stringMatching(/^Waiting: checkout execute 3 · cannot be judged: no list/)]);
-    for (const quiet of [running, { liveness: { kind: "unknown", reason: "just started", starting: true } } as const]) expect(lines(worker, quiet)).toEqual([]);
+    expect(lines("execute", { ...running, waitingFor: "permission prompt" })).toEqual(["Needs you: checkout execute 3 · a1 waits on permission prompt → claude attach a1"]);
+    expect(lines("execute", { ...running, turnEnded: true })).toEqual(['Hand off now → SendMessage "checkout execute 3" (a1 ended its turn on text)']);
+    expect(lines("execute", { liveness: { kind: "unknown", reason: "no list" } })).toEqual([expect.stringMatching(/^Waiting: checkout execute 3 · cannot be judged: no list/)]);
+    for (const quiet of [running, { liveness: { kind: "unknown", reason: "just started", starting: true } } as const]) expect(lines("execute", quiet)).toEqual([]);
   });
 
   test("a babysitter that ended its turn waits for CI", () => {
-    expect(lines(babysitter, { ...running, turnEnded: true })).toEqual([]);
+    expect(lines("babysit", { ...running, turnEnded: true })).toEqual([]);
   });
 });
 

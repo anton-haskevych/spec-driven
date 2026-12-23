@@ -1,6 +1,7 @@
 import type { Result } from "../../core/result";
 import { change } from "../../hub/change";
 import { read, type Hub } from "../../hub/open";
+import { giveUpStep } from "../rules/worker-life";
 import { resumeStep } from "../rules/takeover";
 import { nameOf, type CrewRun, type Worker } from "../rules/crews";
 
@@ -20,7 +21,7 @@ export const newsOf = (brought: Brought): string[] => ["Moved to the hub. Restar
 // For somebody who works in another clone.
 export const newsFrom = (folder: string, brought: Brought): string[] => [`The crews in ${folder} are in the hub now. Restart the sessions that are open there.`, ...linesOf(brought, folder)];
 
-const linesOf = ({ unread, unseen, paused }: Brought, folder?: string) => [...paused.map((run) => goesOn(run, folder)), ...unseen.map(keepsPlace), ...notUnderstood(unread)];
+const linesOf = ({ unread, unseen, paused }: Brought, folder?: string) => [...paused.map((run) => goesOn(run, folder)), ...unseen.map((worker) => keepsPlace(worker, folder)), ...notUnderstood(unread)];
 
 export const notUnderstood = (unread: readonly string[]): string[] => unread.length ? [`Not understood, and kept in spec-board/moved-to-hub: ${unread.join(", ")}.`] : [];
 
@@ -31,8 +32,8 @@ function goesOn(run: CrewRun, folder: string | undefined): string {
 
 export const crewName = ({ spec }: Pick<CrewRun, "spec">): string => spec ? `the crew on ${spec}` : "the crew of the whole board";
 
-const keepsPlace = (worker: Worker) =>
-  `Nobody can tell whether the worker on ${nameOf(worker)} still runs, so it keeps its place. ${worker.session ? `Close session ${worker.session} if it is finished` : "The next tick asks again"}.`;
+const keepsPlace = (worker: Worker, folder: string | undefined) =>
+  `Nobody can tell whether the worker on ${nameOf(worker)} still runs${worker.session ? ` (session ${worker.session})` : ""}, so it keeps its place. ${giveUpStep(worker, folder)}.`;
 
 const HERE = "common_dir = ? AND move = 'crew'";
 

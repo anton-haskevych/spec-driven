@@ -13,6 +13,7 @@ import { startCoordinator } from "./background-ticks";
 import { CHECK_USAGE, checkWorker } from "./check-worker";
 import { ANSWER_USAGE, answerForCrew, ASK_USAGE, askForCrew } from "./crew-questions";
 import { DIRECT_USAGE, directWork } from "./direct-crew";
+import { GIVE_UP_USAGE, giveUpWorker } from "./give-up-worker";
 import { CREW_LAUNCH_USAGE } from "./launch-request";
 import { launchWorker } from "./launch-worker";
 import { MESSAGE_USAGE, messageWorker } from "./message-worker";
@@ -26,10 +27,10 @@ import { WAIT_USAGE, waitForCrew } from "./wait-crew";
 // Every `crew` command but `crew board`, which looks at no crew.
 
 export const CREW_USAGE = [OVERSEER_USAGE, CONTINUE_USAGE, RELEASE_USAGE, START_CREW_USAGE, "crew pause | resume | handoff [--spec <spec>]", WAIT_USAGE, CHECK_USAGE,
-  CREW_LAUNCH_USAGE, MESSAGE_USAGE, CREW_TICK_USAGE, DIRECT_USAGE, ASK_USAGE, ANSWER_USAGE].join(" | ");
+  CREW_LAUNCH_USAGE, MESSAGE_USAGE, GIVE_UP_USAGE, CREW_TICK_USAGE, DIRECT_USAGE, ASK_USAGE, ANSWER_USAGE].join(" | ");
 
 const LOOKS = ["overseer", "check"];
-const CHANGES = ["start", "continue", "release", "tick", "launch", "message", "direct", "pause", "resume", "handoff", "ask", "answer"];
+const CHANGES = ["start", "continue", "release", "tick", "launch", "message", "direct", "pause", "resume", "handoff", "ask", "answer", "give-up"];
 
 export async function crewsCommand(root: string, args: readonly string[], crews: ProjectCrews, execute: (command: string[]) => Promise<string>, deps: CrewDeps = executionDeps()): Promise<string> {
   const [name = "", ...rest] = args;
@@ -49,6 +50,7 @@ export async function crewsCommand(root: string, args: readonly string[], crews:
     case "pause": case "handoff": return changeCrew(name, rest, crews, deps);
     case "launch": return launchWorker(root, rest, crews, deps);
     case "message": return messageWorker(root, rest, crews, deps, messagePlugin());
+    case "give-up": return giveUpWorker(root, rest, crews, deps);
     case "release": return releaseFinished(root, rest, crews, deps);
     case "continue": return continueShipping(root, rest, crews, deps);
     case "direct": return directWork(root, rest, crews, deps, execute);

@@ -63,6 +63,8 @@ export interface Closing {
   doneTasks?: readonly string[];
   // Somebody told it to stop before it claimed its phase. That was a person's choice, so nothing starts it again by itself.
   stoodDown?: true;
+  // Nobody could tell whether it still ran, and a person said that it is over. Counts like a proven end.
+  givenUp?: true;
 }
 
 // One launch, or an ordinary session that took a phase. One field per column.

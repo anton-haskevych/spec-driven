@@ -1,7 +1,7 @@
 import type { Result } from "../../core/result";
 import type { Liveness } from "../../runtime/liveness";
 import type { FoundStart, SendLookup, StartLookup } from "../../runtime/worker-host";
-import { clashWith, fullCrew, occupies, releasing, withWorker, type Closing, type Crews, type Worker, type WorkerState } from "./crews";
+import { clashWith, fullCrew, nameOf, occupies, releasing, withWorker, type Closing, type Crews, type Worker, type WorkerState } from "./crews";
 import { startRefusal, strangerRefusal } from "./takeover";
 
 // A worker's row from its slot to its end, and what may be concluded from what was seen.
@@ -44,6 +44,16 @@ export function withdrawn(worker: Worker, why: string, now: number): Worker {
 export function ended(worker: Worker, why: string, closing: Closing, now: number): Worker {
   return { ...told(worker), state: "ended", leftAt: now, leftWhy: why, closing };
 }
+
+// Only on the word of a person. A start on its way may still arrive.
+export function givenUp(worker: Worker, closing: Closing, now: number): Result<Worker> {
+  if (worker.state === "starting" || (worker.sentAt !== undefined && canStillArrive(worker, now))) return refuse(`the worker on ${nameOf(worker)} is just starting. Look again in a few minutes`);
+  return { ok: true, value: ended(worker, "given up, because the user said that it is over", { ...closing, givenUp: true }, now) };
+}
+
+// For everybody who names a worker that nobody can read. The folder is that of its project, for somebody in another one.
+export const giveUpStep = ({ kind, spec, target }: Pick<Worker, "kind" | "spec" | "target">, folder?: string): string =>
+  `Ask the user whether it is over. If it still runs, two sessions may write in one folder. Only on their yes: ${folder === undefined ? "" : `in ${folder}, `}crew give-up ${kind} ${spec} ${target}`;
 
 function told({ message: _, ...rest }: Worker): Worker {
   return rest;

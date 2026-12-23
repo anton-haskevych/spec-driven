@@ -9,7 +9,7 @@ import type { ProjectCrews } from "../../crew/project-crews";
 import { isSession, occupies, sameWork, type Crews, type Work, type Worker } from "../../crew/rules/crews";
 import { claimed, enter, givesBack, isTheirs, type Entrant } from "../../crew/rules/entering";
 import { openTab, withoutClaim, type Admission } from "../../crew/rules/slots";
-import { withdrawn } from "../../crew/rules/worker-life";
+import { giveUpStep, withdrawn } from "../../crew/rules/worker-life";
 import { launchTitle } from "../../launch/title";
 import { callerContext } from "../../runtime/caller-context";
 import { appOf } from "../../runtime/identity";
@@ -108,7 +108,9 @@ function asking(crews: ProjectCrews, root: string, deps: CrewDeps) {
   function whoIsThere(work: Work & Pick<Worker, "session">): string {
     const there = store.read().workers.find((worker) => occupies(worker) && sameWork(worker, work) && (work.session === undefined || !isSession(worker, work.session)));
     const seen = there && workers.seen.get(there.id);
-    return there?.session ? `: session ${there.session}${there.cwd ? ` in ${there.cwd}` : ""}${seen ? ` ${describeLiveness(seen.liveness)}` : ""}` : "";
+    if (!there?.session) return "";
+    const says = seen && ` ${describeLiveness(seen.liveness)}${seen.liveness.kind === "unknown" && !seen.liveness.starting ? `. ${giveUpStep(there)}` : ""}`;
+    return `: session ${there.session}${there.cwd ? ` in ${there.cwd}` : ""}${says ?? ""}`;
   }
 }
 

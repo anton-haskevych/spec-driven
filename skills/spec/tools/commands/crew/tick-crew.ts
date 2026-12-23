@@ -4,12 +4,13 @@ import { tick, type Looked, type Tried } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
 import { endLine } from "../../crew/ended-work";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
-import { occupies, type Worker } from "../../crew/rules/crews";
+import { nameOf, occupies, type Worker } from "../../crew/rules/crews";
 import { lookIn, lookOf, lookText, type LastLook } from "../../crew/last-look";
 import { heardIn } from "../../crew/heard-note";
 import { hear, leftMark, type Heard } from "../../crew/rules/heard";
 import { freeSlots } from "../../crew/rules/slots";
 import { resumeStep, strangerRefusal } from "../../crew/rules/takeover";
+import { giveUpStep } from "../../crew/rules/worker-life";
 import { needOf } from "../../crew/rules/worker-need";
 import { remember } from "../../crew/run-notes";
 import { releaseEndedClaims, removeEndedSessions } from "../../crew/settle-ended";
@@ -25,7 +26,7 @@ import { ownSessionId } from "../../sessions/own";
 import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { betweenWrites } from "../../workspaces/admission";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
-import { crewWorkers, type CrewWorkers } from "./crew-workers";
+import { crewWorkers, workerWorld, type CrewWorkers } from "./crew-workers";
 import { leaderlessLines } from "./leaderless-crews";
 import type { Report } from "./tick-world";
 import { systemBoards } from "./tick-ports";
@@ -106,6 +107,7 @@ async function passOver(pass: CrewPass): Promise<SchedulingResult> {
   const starts = startReport(tried, own, decided.calledOff);
   report.done.push(...starts.done);
   report.forYou.push(...starts.forYou, ...decided.waits());
+  if (starts.capacity) report.forYou.push(...silentElsewhere(looked, run.id, workers.seen, workerWorld(crews, deps).folderOf));
   if (run.state === "paused") report.done.push(`This crew is paused, so nothing new starts. ${resumeStep(run)}`);
   if (noLaunch && run.state === "running") report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
   if (decided.edits.size) report.done.push("Waiting for a board edit · crew wait");
@@ -147,7 +149,7 @@ function remembered({ crews, by, background, run }: CrewPass, { before, decided,
 }
 
 function needsOf(worker: Worker, looked: readonly Looked[], { seen }: Pick<CrewWorkers, "seen">): string[] {
-  const { id, title, kind, state, message, astray } = worker;
+  const { id, title, state, message, astray } = worker;
   const named = { id: knownWorker(worker).id, title };
   if (astray) return [`Needs you: ${title} · ${named.id} was resumed after it ended, and its place was taken. Close that session`];
   if (!occupies(worker) || state === "starting") return [];
@@ -156,7 +158,13 @@ function needsOf(worker: Worker, looked: readonly Looked[], { seen }: Pick<CrewW
   const settling = state === "uncertain" || message;
   if (settling) return ran?.kind === "waiting" ? [waitingLine(named, ran.reason)] : [];
   const now = seen.get(id);
-  return now ? needLines(named, { sub: kind }, needOf(now)) : [];
+  return now ? needLines(named, worker, needOf(now)) : [];
+}
+
+// They keep slots that this crew waits for, and maybe no crew looks after them.
+function silentElsewhere(looked: readonly Looked[], own: string, seen: CrewWorkers["seen"], folderOf: (worker: Worker) => string | undefined): string[] {
+  return looked.map(({ worker }) => worker).filter((worker) => occupies(worker) && worker.kind === "execute" && worker.run !== own && needOf(seen.get(worker.id) ?? { liveness: { kind: "running" } }).kind === "unknown")
+    .map((worker) => `Nobody can tell whether the worker on ${nameOf(worker)} still runs, and it keeps a slot. ${giveUpStep(worker, folderOf(worker))}.`);
 }
 
 function startReport(tried: readonly Tried[], own: readonly Worker[], calledOff: ReadonlySet<string>) {

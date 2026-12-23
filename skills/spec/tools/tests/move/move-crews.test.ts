@@ -48,14 +48,14 @@ function world() {
   return { home, judged, open, clone, there, ports, root, write: tree.write, [Symbol.dispose]() { home[Symbol.dispose](); tree.cleanup(); } };
 }
 
-const keeps = (spec: string) => `Nobody can tell whether the worker on phase 1 of ${spec} still runs, so it keeps its place. Close session ${spec === "alpha" ? "aaaaaaaa" : "ssssssss"}-1 if it is finished.`;
+const keeps = (spec: string, there = "") => `Nobody can tell whether the worker on phase 1 of ${spec} still runs (session ${spec === "alpha" ? "aaaaaaaa" : "ssssssss"}-1), so it keeps its place. Ask the user whether it is over. If it still runs, two sessions may write in one folder. Only on their yes: ${there}crew give-up execute ${spec} 1.`;
 const crews = (hub: Hub) => crewStore(hub, () => []).read();
 
 test("the crews of every clone move once, with two workers on slot 1, and their old files are kept", async () => {
   using at = world();
   const hub = at.home.open();
   const move = () => moveCrews(at.ports(hub), at.clone("app"), "every clone");
-  expect(valueOf(await move())).toEqual({ lines: [`The crews in ${join(at.root, "site")} are in the hub now. Restart the sessions that are open there.`, keeps("beta")] });
+  expect(valueOf(await move())).toEqual({ lines: [`The crews in ${join(at.root, "site")} are in the hub now. Restart the sessions that are open there.`, keeps("beta", `in ${join(at.root, "site")}, `)] });
   expect(valueOf(hearNews(hub, at.clone("app")))).toEqual(["Moved to the hub. Restart the other open sessions.", keeps("alpha")]);
   const { runs, workers } = crews(hub);
   expect(runs.map(({ spec, commonDir, project }) => [spec, commonDir, project])).toEqual([["alpha", at.clone("app"), "github.com/org/app"], ["beta", at.clone("site"), "github.com/org/site"]]);

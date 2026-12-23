@@ -5,11 +5,11 @@ import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { bookkeeping } from "../hub/change";
 import type { Looked } from "./actions/tick";
-import { claimantOf } from "./claimant";
+import { claimantOf, claimedWork } from "./claimant";
 import { releaseExactClaim } from "./claim-recovery";
 import { holdForRelease } from "./crew-store";
 import type { ProjectCrews } from "./project-crews";
-import { isSession, occupies, type Worker } from "./rules/crews";
+import { isSession, occupies, sameWork, type Worker } from "./rules/crews";
 import { waitingLine } from "./tick-step";
 import { knownWorker, type WorkerPorts } from "./worker-ports";
 
@@ -42,7 +42,10 @@ export async function releaseEndedClaims({ crews, root, runner, by, workers, lea
     const rows = store.read().workers.filter(isTheirs);
     if (rows.some(occupies)) continue;
     const worker = claimantOf(rows, project, claim);
-    if ((await workers.liveness(worker)).kind !== "ended") continue;
+    const { kind } = await workers.liveness(worker);
+    // One that was given up and runs all the same keeps its claim.
+    const isGivenUp = kind === "unknown" && rows.some((row) => row.closing?.givenUp && sameWork(row, claimedWork(project, claim)));
+    if (kind !== "ended" && !isGivenUp) continue;
     const lease = holdForRelease(hub, { project, spec, phase, session: sessionId, person: name.ok ? name.value : "", machine: hostname(), cwd: workspace, takenAt: claimedAt }, by, workers.now());
     // It has its place again, or somebody else releases it at this moment.
     if (!lease.ok) continue;

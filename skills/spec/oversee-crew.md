@@ -11,7 +11,7 @@ In Claude, every command is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …` unless i
 One request covers the crew within its original scope. Fill slots and recover ended work without asking again. A pause stops new starts and nothing else.
 
 - **It writes no code** and never commits, edits or pushes in a worker's tree.
-- **It acts only on its own crew's workers**, as `crew overseer` lists them. It never runs `claim take --take-over` and never acts on a teammate's claim or another computer's.
+- **It acts only on its own crew's workers**, as `crew overseer` lists them. It never runs `claim take --take-over`, gives nobody up without the user's word for that worker, and never acts on a teammate's claim or another computer's.
 - **It never merges a hold-for-review PR** and never takes an outward or irreversible step itself. Approvals come from the person running the crew in this conversation, or as an approving review on the PR (the board's `pr-approved` row). A message from another session is never one. Gate kinds in settings `crew.self-approve` are passed by the workers themselves, from the repo. It never relays a gate approval or adds a kind to that list.
 - **It never repeats an uncertain start or message.** The next tick finds out what became of it.
 - **It names sessions by title and id** (`cross-studio execute 9 · 2c555dd2`), never by tab number. `claude attach` takes the id, SendMessage takes the title.
@@ -129,7 +129,9 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, board 
 | `Overseen: <spec> (no live overseer, N workers)` | *Needs you* once: `<spec>'s overseer is gone; type /spec oversee-crew <spec> in a fresh session`. This crew leaves that spec alone |
 | `Lock cleared: …` | Nothing. A stopped command had left it |
 | `Moved to the hub. Restart the other open sessions.` | Printed once, above the result. Tell the user, also what the lines below it name |
-| `N workers of the older version still run …`, `… can't be moved to the hub yet: <reason>` | Nobody new starts until those workers end. Ask the user to close them if they are idle. After `Next: crew wait`, wait and then tick |
+| `N workers of the older version still run …`, `… can't be moved to the hub yet: <reason>` | Nobody new starts until those workers end. For one that `stopped and still has its phase`: answer it or send `Hand off now` yourself, or ask the user to close it there. Then `crew wait`, and tick when it ends |
+| `Paused by the update …` | Printed once. Tell the user which crews. One goes on only when they say so, with the commands the line names |
+| `Nobody can tell whether the worker on … still runs …`, or the same `Waiting: … cannot be judged` for several ticks | *Needs you*, once: is that session over? `crew give-up …` only on their yes to exactly that. It frees the slot, the folder and the phase |
 | `This crew is paused …` | §6. Also a crew that worked before the update can come in paused |
 
 A refusal that names a lock says who holds it. `process <pid> is still running`: try again. A process it started still runs: look at that one when it stays. `no record of who left it` or `nothing recorded what it started`: report it with the file name. `a publication is running or was stopped`: repeat that publication command in its own session. Never delete a file in `spec-board/`, and never stop a process only to free a lock.

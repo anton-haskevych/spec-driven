@@ -41,7 +41,7 @@ test("a clone waits for the worker its host still shows, and moves with the lock
     expect(valueOf(hearNews(hub, common))).toEqual(["Moved to the hub. Restart the other open sessions.",
       expect.stringMatching(/^Paused by the update, .* the crew on alone\. /),
       // Nobody can read this one here, so it doesn't make the clone wait.
-      "Nobody can tell whether the worker on phase 3 of tags still runs, so it keeps its place. Close session codex-t3 if it is finished."]);
+      expect.stringMatching(/^Nobody can tell whether the worker on phase 3 of tags still runs \(session codex-t3\), so it keeps its place\. .* crew give-up execute tags 3\.$/)]);
     const { runs, workers } = store.read();
     expect(runs).toMatchObject([{ spec: "alone", state: "paused" }, { project: "github.com/org/crm", spec: "tags", state: "running" }]);
     expect(workers.at(-1)).toMatchObject({ target: "3", state: "started", slot: 1 });

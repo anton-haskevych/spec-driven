@@ -52,7 +52,9 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `commands/crew/crew-commands.ts`, `launch-request.ts` | The new `crew` command, and which worker an overseer asks for | 5 |
 | `crew/assignment.ts`, `context/worker-startup.ts` | What a crew's worker was sent to do, as its first commands need it | 5 |
 | `crew/run-notes.ts` | What a crew remembers from tick to tick, and its questions | 5 |
-| `crew/move/` | `old-*` read the old files, `settle.ts` decides who keeps a place and which crew goes on, `move-*` are the steps. A later release deletes it | 5 |
+| `crew/move/` | `old-*` read the old files, `settle.ts` decides who keeps a place and which crew goes on, `move-*` are the steps, `older-workers.ts` and `news.ts` are its words. A later release deletes it, together with `spec-board/base` and `record` | 5, 5ba |
+| `commands/crew/give-up-worker.ts` | Ends a worker nobody can read, on a person's word. `closing.givenUp` lets every tick finish it | 5ba |
+| `commands/claim-answers.ts` | What `claim take` says about whoever has a phase | 5ba |
 | `crew/read-workers.ts` | The workers of a project as rows, for whoever only looks | 5 |
 | `crew/rules/entering.ts` | What `claim take` does with the row it finds, and tabs | 5 |
 | `sync/keep-current.ts` | What every waiting session calls. Decides whether a round is due, holds the lease | 6 |
