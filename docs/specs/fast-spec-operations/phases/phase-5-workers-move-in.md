@@ -15,10 +15,7 @@ Done: every command works on the rows, on both hosts, and the first one that cha
 
 Deleted: the run files, reservations, receipts, grants and locks with their tests, and `knip` is green again. Tests of rules that still run call the rule (`tests/crew-choices.ts`) or a crew on rows (`tests/crew-in-hub.ts`, `tests/release-crew.ts` on real Git).
 
-**Left, in this order.** Nothing is released before the last step.
-
-1. **5.7** `oversee-crew.md`, `crew-brief.md`, and the `crew` part of `SKILL.md`, `native-entry.md` and `capabilities.md`: no `Controller:` line, no `--controller`, no `--from`, no run file, reservation or receipt. `handoff.md` can drop `--continue`, which `claim release` accepts and ignores. `crew overseer` names workers that ended while nobody looked. Then "Where state lives" in `AGENTS.md`, which still names crew runs and worker reservations in `spec-board/`.
-2. `verify`, and the real commands once with a fake Claude (`ledger/gotcha-run-the-real-commands-once-with-a-fake-claude.md`).
+The guides describe the rows, and the real commands ran once with a fake Claude (`research/phase-5/fake-claude/setup.sh`). What is left belongs to the PR: the checks in `pr-opening.md`, above all the move on copies of both real state folders.
 
 **Rules the commands follow.**
 
@@ -29,6 +26,8 @@ Deleted: the run files, reservations, receipts, grants and locks with their test
 - An overseer is known by its session. `--controller` is accepted and ignored, because a resumed overseer may have the old text in its conversation.
 - A tick has no lock. "Has a worker already" is quiet.
 - A crew's own tick reports what became of its workers, also when another crew's tick closed them: the rows that left since its overseer last looked (`run_notes.told`).
+- A command's own answer is its last line. `Routine scheduling is on` comes before it, and only for a running crew the caller directs.
+- A held PR counts as delivered until its reviewer approved or asked for changes. Then the crew stays, or a new one can start for it.
 - `crew start` needs no observation first. `--replace <overseer>` is the user's word, an overseer that ended is replaced without it, an idle one is not. `--from` is ignored and no `Controller:` line is printed.
 
 The coordinator keeps its job but holds its turn in the hub. Any version may take over, and every command works without it. A running crew with an overseer has automatic starts, there is no flag for it.
@@ -42,6 +41,5 @@ The coordinator keeps its job but holds its turn in the hub. Any version may tak
 - Commands that only read skip the gate (`observation` in `legacy-writer.ts`). In a clone that wasn't moved they have to say so.
 - `crew-members.json` goes here, so `clones` holds every known clone first. Phase 8 needs that list.
 - Claims, the queue of unsent changes and the writer lease still live in files until phase 8. Commands that write them pass the version gate already.
-- Update "Where state lives" in `AGENTS.md`.
 - `hub/schema.ts` is at 3. No release has it yet, so its tables can still change without a migration.
 - PR C's release note: running crews finish first, then all sessions restart.

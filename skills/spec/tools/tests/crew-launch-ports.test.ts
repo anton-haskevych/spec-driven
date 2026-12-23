@@ -55,6 +55,24 @@ test("a worker for a held PR keeps the hold and the review it is sent for", asyn
   expect(saved().launch).toMatchObject({ hold: true, review: "7 of #12" });
   expect(sent()).toContain("/spec-driven:spec babysit tags B hold");
   expect(readdirSync(briefs)).toEqual(["tags#pr-B.md"]);
+  expect(readFileSync(join(briefs, "tags#pr-B.md"), "utf8")).toContain("Ship mode for this spec: hold-for-review. ");
+});
+
+test("the brief has the spec's ship mode, else the project's, and the folder is asked for in the name of the crew's person", async () => {
+  const asked: unknown[] = [];
+  for (const [ship, said] of [["", "hold-for-review (settings pr.ship)"], ["ship: auto\n", "auto"]] as const) {
+    const at = starting({ placeTree: async (...given) => {
+      asked.push(given.at(-1));
+      return { ok: true, value: { kind: "found", path: at.tree, branch: "feat/tags" } };
+    } });
+    folder!.write("tree/docs/specs/_playbook/settings.md", "---\npr:\n  ship: hold-for-review\n---\n");
+    folder!.write("tree/docs/specs/tags/CLAUDE.md", `---\nstatus: active\n${ship}---\n# Tags\n`);
+    folder!.write("tree/docs/specs/tags/progress.md", "# Progress\n");
+    await at.start();
+    expect(readFileSync(join(at.briefs, "tags#1.md"), "utf8")).toContain(`Ship mode for this spec: ${said}. `);
+    folder!.cleanup();
+  }
+  expect(asked).toEqual([expect.objectContaining({ onlyFor: "anton" }), expect.objectContaining({ onlyFor: "anton" })]);
 });
 
 test("a start that can't be prepared gives its place back", async () => {

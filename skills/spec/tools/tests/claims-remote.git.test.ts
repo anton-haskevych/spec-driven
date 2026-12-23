@@ -1,13 +1,17 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync, symlinkSync } from "node:fs";
+import { existsSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { readHolder } from "../claims/remote";
+import { pushClaim, readHolder } from "../claims/remote";
 import { claimOriginKey } from "../claims/managed-store";
 import { readOriginClaims, readRemoteClaimDocuments } from "../claims/remote-read";
 import { claimDocument } from "./runtime-claim-factories";
 import { claimRef, CLAIM_REFS } from "../claims/remote-payload";
 import { gitRemotePort, type RemotePort } from "../claims/remote-take";
+import { attemptClaim, claimFile } from "../claims/store";
 import { gitAt } from "../core/git";
+import type { Runner } from "../core/run";
+import { releaseExactClaim } from "../crew/claim-recovery";
+import { claim } from "./factories";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { remotePortContract } from "./remote-port-contract";
 
@@ -97,6 +101,47 @@ describe("remote claims on a bare origin", () => {
 
   test("the holder is git's author name plus the given host", () => {
     expect(readHolder(gitAt(repo.dir, isolatedRunner), "laptop")).toEqual({ user: "spec-tests", host: "laptop" });
+  });
+});
+
+describe("giving back the claim of a session that ended", () => {
+  let repo: TestRepo;
+  beforeAll(() => { repo = repoWithOrigin("spec-claims-given-back-"); });
+  afterAll(() => repo.cleanup());
+
+  // Its claim on this computer and on origin, and what is left of both.
+  function held(phase: string, host = "laptop") {
+    const git = gitAt(repo.dir, isolatedRunner), common = join(repo.dir, ".git"), dir = join(common, "spec-board/claims");
+    const own = claim({ phase, workspace: repo.dir }), later = { ...own, claimedAt: "2026-12-01T10:00:00.000Z" };
+    attemptClaim(dir, own, () => false);
+    const pushed = pushClaim(git, { claim: own, holder: { user: "spec-tests", host } }, { kind: "absent" });
+    if (pushed.kind !== "pushed") throw Error("no claim on origin");
+    return {
+      release: (runner: Runner = isolatedRunner, current = () => true) => releaseExactClaim(gitAt(repo.dir, runner), common, own, "laptop", current).kind,
+      replace: () => pushClaim(git, { claim: later, holder: { user: "spec-tests", host } }, { kind: "at", sha: pushed.sha }),
+      left: () => [existsSync(claimFile(dir, own.spec, phase)), repo.git("ls-remote", "origin", claimRef(own.spec, phase)) !== ""],
+    };
+  }
+  const aroundPush = (push: (send: () => ReturnType<Runner["run"]>) => ReturnType<Runner["run"]>): Runner => ({
+    run: (argv, options) => argv.includes("push") ? push(() => isolatedRunner.run(argv, options)) : isolatedRunner.run(argv, options) });
+
+  test("both copies go, and one another computer holds on origin stays", () => {
+    const mine = held("1"), theirs = held("2", "desktop");
+    expect([mine.release(), mine.left()]).toEqual(["released", [false, false]]);
+    expect([theirs.release(), theirs.left()]).toEqual(["released", [false, true]]);
+  });
+
+  test("it stays here while origin has not confirmed, or when somebody has it since", () => {
+    const unheard = held("3"), replaced = held("4"), back = held("5"), offline = held("6");
+    expect(unheard.release(aroundPush((send) => { send(); return { code: 1, stdout: "", stderr: "lost response" }; }))).toBe("refused");
+    expect(unheard.left()[0]).toBeTrue();
+    expect(replaced.release(aroundPush((send) => { replaced.replace(); return send(); }))).toBe("refused");
+    expect(replaced.left()).toEqual([true, true]);
+    expect([back.release(isolatedRunner, () => false), back.left()]).toEqual(["refused", [true, true]]);
+    repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
+    const refused = offline.release();
+    repo.git("remote", "set-url", "origin", repo.origin);
+    expect([refused, offline.left()]).toEqual(["refused", [true, true]]);
   });
 });
 

@@ -164,3 +164,14 @@ test.each([
   expect(recordPruneRun(begun.value, "finished")).toBe("finished");
   expect(readdirSync(dir)).toEqual(["last.txt"]);
 });
+
+test("a start goes past writers that don't touch its phase, and past no edit of what it needs", () => {
+  const repository = realpathSync(tree.root);
+  const starts = (spec: string, phase: string) => launchScope(repository, { spec, phase });
+  const edit = "edit:" + JSON.stringify([repository, repository, "alpha", "2", ["leads#14"]]);
+  expect(starts("leads", "14").permits(edit)).toBeTrue();
+  expect(starts("leads", "15").permits(edit)).toBeFalse();
+  const tick = "spec:" + JSON.stringify([repository, "alpha", repository]);
+  expect(starts("leads", "14").permits(tick)).toBeTrue();
+  expect(starts("alpha", "2").permits(tick)).toBeFalse();
+});

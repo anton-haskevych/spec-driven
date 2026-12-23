@@ -3,6 +3,7 @@ import { existsSync, rmSync } from "node:fs";
 import type { Worker } from "../crew/rules/crews";
 import { readyRow } from "./board-factories";
 import { editMarker } from "./edit-markers";
+import { claudeIn } from "./crew-fake-deps";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import { OWN } from "./crew-tick-fast";
 import { FIX } from "./lane-world";
@@ -277,5 +278,37 @@ test("a board edit is waited for before and while a folder is made, and an unkno
   expect(await f.tick()).toContain("workspace.legacy-transfer");
   expect([f.sent(), existsSync(unknown)]).toEqual([0, true]);
   rmSync(unknown);
+  expect(await f.tick()).toContain("1 launched");
+});
+
+test("a job that got another name is no longer our worker, and nobody stops it", async () => {
+  const f = await started();
+  const name = "a talk about something else";
+  Object.assign(f.jobs.get("dead0001")!, { settled: true, name });
+  Object.assign(f.processes[1]!, { state: "idle", name });
+  await f.tick("--no-launch");
+  expect(f.workers()).toMatchObject([{ state: "ended" }]);
+  expect(f.removed).toEqual([]);
+});
+
+test("a worker that somebody told to stop before it claimed its phase is not started again", async () => {
+  const f = await started();
+  const { listNow } = f.deps.hosts.claude;
+  f.deps.hosts.claude = claudeIn(() => f.deps, () => {
+    const list = listNow!();
+    return { ...list, of: (id) => ({ ...list.of(id), followedUp: true as const }) };
+  });
+  f.die();
+  expect(await f.tick()).toContain("told to stop before it claimed the phase");
+  await f.tick();
+  expect(f.workers().filter(({ target }) => target === "1")).toHaveLength(1);
+});
+
+test("a tick starts nobody while workers of the older version still run", async () => {
+  const f = crew = await crewInHub();
+  f.crews.heldUp = "1 worker of the older version still runs here";
+  expect(await f.tick()).toContain("1 worker of the older version still runs here\nTick: 0 closed out · 0 launched");
+  expect(f.sent()).toBe(0);
+  delete f.crews.heldUp;
   expect(await f.tick()).toContain("1 launched");
 });

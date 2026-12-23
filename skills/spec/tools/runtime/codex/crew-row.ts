@@ -48,7 +48,7 @@ export function rowFor({ mode, spec, target, hold, revision }: ReturnType<typeof
 }
 
 // Whether its session has the claim on its work, and whether nobody has one there any more.
-export function claimsOn({ store, project }: ProjectCrews, { spec, kind, target, cwd, session }: Placed) {
+export function claimsOn({ store, project }: Pick<ProjectCrews, "store" | "project">, { spec, kind, target, cwd, session }: Placed) {
   const id = (kind === "execute" ? target : prClaimId(target)).toLowerCase();
   const claims = store.read().claims.filter((claim) => claim.project === project);
   const isOnIt = (claim: (typeof claims)[number]) => claim.spec === spec && claim.phase.toLowerCase() === id;

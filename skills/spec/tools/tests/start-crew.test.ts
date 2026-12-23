@@ -114,3 +114,16 @@ test("two clones of one project have a crew each, and a damaged claim in one giv
   expect(first.crews.store.read().claims).toMatchObject([{ spec: "tags", phase: "1", session: "c0ffee12" }]);
   expect(() => second.crews.store.read()).toThrow("tags#1.json");
 });
+
+test("nobody takes a crew over without a list of sessions, or after somebody faster", async () => {
+  const { root, crews, start, runs, depsOf } = clone();
+  await start(["--spec", "tags"], OTHER);
+  const next = (liveSessions: ReturnType<typeof depsOf>["liveSessions"]) => startOrTakeOver(root, ["--spec", "tags"], crews, { ...depsOf(OWN, []), liveSessions }, cut);
+  expect(await next(() => ({ ok: false, reason: "no list" }))).toContain("not taking over");
+  expect(runs()[0]?.overseer).toBe(OTHER);
+  expect(await next(() => {
+    valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: all.runs.map((run) => ({ ...run, overseer: "faster" })) } })));
+    return { ok: true, value: [liveSession({ sessionId: OWN })] };
+  })).toContain("somebody else took this crew over meanwhile");
+  expect(runs()[0]?.overseer).toBe("faster");
+});

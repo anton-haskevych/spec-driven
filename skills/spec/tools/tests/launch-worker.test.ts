@@ -103,7 +103,7 @@ test("a worker that still has its session is told by hand, one that ended is wok
   expect(await f.message("dead0009")).toBe("crew message: dead0009 is no worker of this crew");
 });
 
-test("nobody is woken without a free slot, its folder or a running crew, and a lost message is not sent twice", async () => {
+test("nobody is woken without a free slot, its folder and branch or a running crew, and a lost message is not sent twice", async () => {
   const f = await launched();
   f.later();
   f.jobs.get("dead0001")!.settled = true;
@@ -111,6 +111,10 @@ test("nobody is woken without a free slot, its folder or a running crew, and a l
   f.change({ state: "paused" });
   expect(await f.message("dead0001", "--resume")).toBe("crew message: this crew is paused");
   f.change({ state: "running" });
+  const { run } = f.deps.runner;
+  f.deps.runner.run = (argv, options) => argv.includes("--show-current") ? { code: 0, stdout: "feat/other\n", stderr: "" } : run(argv, options);
+  expect(await f.message("dead0001", "--resume")).toContain("its folder is gone or on another branch");
+  f.deps.runner.run = run;
   // It ended, and others took every slot.
   expect(await f.message("dead0001")).toContain("has ended");
   const other = (slot: number): Worker => ({ id: "x" + slot, project: "elsewhere", host: "codex", kind: "execute", spec: "other", target: String(slot), title: "other execute " + slot, madeAt: 0, state: "started", slot, session: "codex-t" + slot });
@@ -190,14 +194,16 @@ test("a half-done phase that was handed off goes on in its folder once the hand-
   const f = await onePhase({ spec: "alpha" });
   f.board.joinedActivity = new Map([["alpha#1", { wipIn: [f.lane], tickedIn: [] }]]);
   const handoff = { by: "previous", at: "2026-12-17T20:00:00Z", note: "Continue at 1.2" };
-  const publish = (live: boolean, saved: boolean) => {
-    const docs = joinedDocs("alpha", [phaseDoc({ pr: "A", tasks: [task({ done: true }), task({ id: "1.2" })], ...(saved && { handoff }) })], { specBranch: f.spec.node.specBranch });
+  const publish = (live: boolean, saved: boolean, gate = false) => {
+    const docs = joinedDocs("alpha", [phaseDoc({ pr: "A", tasks: [task({ done: true }), task({ id: "1.2", ...(gate && { gate }) })], ...(saved && { handoff }) })], { specBranch: f.spec.node.specBranch });
     f.board.plans = planSourceOf({ kind: "read", live, view: viewOf(docs) });
   };
   for (const [live, saved] of [[true, false], [false, true]] as const) {
     publish(live, saved);
     expect(await f.launch("execute", "alpha", "1")).not.toContain("Launched:");
   }
+  publish(true, true, true);
+  expect(await f.launch("execute", "alpha", "1")).toContain("approval required for 1.2");
   publish(true, true);
   expect(await f.launch("execute", "alpha", "1")).toContain("Launched:");
 });
@@ -224,4 +230,19 @@ test("a worker on another spec keeps shared files to itself only while it is the
   expect(await f.launch("execute", "alpha", "1")).toContain("alpha 1 held · shares 1 file (src/shared.ts) with directory execute 1");
   f.crews.store.change((all) => ({ ok: true, value: { ...all, workers: all.workers.map((worker) => worker.id === "x" ? { ...worker, state: "ended" } : worker) } }));
   expect(await f.launch("execute", "alpha", "1")).toContain("Launched:");
+});
+
+test("a note gets no phase past a plan the overseer has not read, or past files another lane still changes", async () => {
+  const f = await onePhase({ spec: "alpha" });
+  const before = f.board.plans;
+  f.board.plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs("alpha", [phaseDoc({ pr: "A", tasks: [task({ text: "Check the reader on production" })] })], { specBranch: f.spec.node.specBranch })) });
+  expect(await f.launch("execute", "alpha", "1", "--note", "go")).toContain("its plan was not read since it changed");
+  f.board.plans = before;
+  const earlier = phaseState({ id: "0", done: true, edges: phaseEdges({ declared: true, pr: "C" }) });
+  f.phase.edges.sameFilesAs = ["0"];
+  const spec = specFixture("alpha", { phases: [earlier, f.phase] });
+  spec.node.specBranch = f.spec.node.specBranch;
+  Object.assign(f.board, boardInputs([spec], { sessions: { ok: true, value: [] }, joinedActivity: new Map([["alpha#0", { wipIn: ["/earlier"], tickedIn: [], built: { prGroup: "C", prNotOpened: false } }]]) }));
+  expect(await f.launch("execute", "alpha", "1", "--note", "go")).toContain("unsettled shared work from phase 0");
+  expect(f.sent()).toBe(0);
 });
