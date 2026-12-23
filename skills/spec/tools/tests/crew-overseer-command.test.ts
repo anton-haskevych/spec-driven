@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, join } from "node:path";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { crewOverseer, crewStart } from "../commands/crew/overseer";
-import { controllerToken, parseRunFile, withState, withRunner } from "../crew/run-state";
+import { controllerToken, parseRunFile, withState } from "../crew/run-state";
 import { boardInputs, specFixture } from "./board-factories";
 import { phaseState, heldClaim, liveSession } from "./factories";
 import { fastCrewDeps } from "./crew-fake-deps";
@@ -68,7 +68,7 @@ describe("crew overseer / crew start", () => {
 
   test("a parked takeover preserves the original runner", async () => {
     await crewStart(tree.root, [], crewDeps({ env: { CLAUDE_CODE_SESSION_ID: TAB } }));
-    writeFileSync(runPath(), withRunner(readFileSync(runPath(), "utf8"), "taras-korpach"));
+    writeFileSync(runPath(), readFileSync(runPath(), "utf8").replace(/^runner: .*$/m, "runner: taras-korpach"));
     const sessions = [liveSession({ sessionId: TAB, parkedJobId: "48777164" }), liveSession({ sessionId: OWN, cwd: tree.root, status: "busy" })];
     expect(await crewStart(tree.root, ["--from", controllerToken(readFileSync(runPath(), "utf8"))], crewDeps({ sessions }))).toEndWith(`Crew: taken over from ${TAB} for taras-korpach · overseer ${OWN} · 3 workers, 2 babysitters`);
     expect(parseRunFile(readFileSync(runPath(), "utf8")).runner).toBe("taras-korpach");

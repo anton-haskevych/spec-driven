@@ -204,17 +204,6 @@ function inspect(context: Context, request: PickupRequest, inputs: RuntimeBoardI
   return fresh.ok ? { ok: true, value: pickup } : fresh;
 }
 
-// A preview cannot issue a ready entry. The leased path checks the pin again before execution.
-export function previewPickup(context: Context, target: PickupTarget, inputs: RuntimeBoardInputs) {
-  const request = { ...target, mode: "resume", confirmation: undefined } as const;
-  const { git, cwd, holder } = context;
-  if (!validRequest(request, git) || !validHolder(holder) || !cleanCheckout(git, cwd, target)) return;
-  let state: SpecState | undefined;
-  const result = inspect(context, request, inputs, (_, selected) => { state = selected.state; });
-  if (state && result.ok && result.value.kind === "orientation" && result.value.confirmation)
-    return { preview: result.value, state };
-}
-
 export async function managedPickup(
   cwd: string, input: PickupRequest, deps: OwnershipDeps, prepare?: PreparePickup,
 ): Promise<Result<Pickup>> {

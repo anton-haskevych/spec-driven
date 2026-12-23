@@ -1,14 +1,9 @@
 import { expect, test } from "bun:test";
-import { realpathSync } from "node:fs";
 import { join } from "node:path";
-import { LOCAL_CODEX, type SessionSnapshot, type SourceRef } from "../runtime/sessions";
+import { LOCAL_CODEX, type SourceRef } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
-import { inspectCandidate } from "../runtime/codex/candidate";
-import { discoverWriterPair, type WriterPairPort, type WriterSourceEvidence } from "../runtime/codex/writer-pair";
+import { type WriterSourceEvidence } from "../runtime/codex/writer-pair";
 import { writerSelectionReader, type WriterSelectionPort, type WriterSelectionSession } from "../runtime/codex/writer-selection";
-import { copyCandidateFiles } from "./packaged-entry-fixture";
-import { runtimeSession } from "./runtime-claim-factories";
-import { createTree } from "./tree";
 
 const cwd = "/project";
 const revision = "sha256:" + "a".repeat(64);
@@ -136,46 +131,3 @@ test("cancellation, unavailable host and unresponsive port refuse once with no p
   expect((await read(AbortSignal.timeout(20))).ok).toBeFalse();
 });
 
-test("pair discovery refuses a changed active turn despite the same session, installation and bytes", async () => {
-  const tree = createTree("writer-selection-");
-  try {
-    const dir = realpathSync(tree.root);
-    const roots = { codex: realpathSync(join(import.meta.dir, "../../../..")), claude: join(dir, "plugin") };
-    copyCandidateFiles(roots.claude);
-    const assets = inspectCandidate(roots.codex);
-    if (!assets.ok) throw Error(assets.reason);
-    const { revision, version } = assets.value;
-    const own = codex().ref;
-    const initial: SessionSnapshot = {
-      sessions: [runtimeSession(own, { cwd: dir, status: "busy" })],
-      coverage: [LOCAL_CODEX, CLAUDE_CODE_SOURCE].map(source => ({ source, state: "complete" })),
-    };
-    let current = turn;
-    let replacement = turn;
-    const readSelections = writerSelectionReader({ revision, async read(cwd, source) {
-      const selected = { ...skill, path: join(roots.codex, "skills/spec-execute/SKILL.md") };
-      const receipt = { ...codex().receipts[0]!, cwd, assetsAtLoad: assets.value,
-        params: { threadId: id, input: [selected] }, result: { turn: current } };
-      const active = { kind: receipt.kind, turn: current };
-      const sessions = source.runtime === "codex" ? [{ ref: own, cwd, active, receipts: [receipt] }] : [];
-      return { ok: true, value: { cwd, source, state: "complete", sessions } };
-    } });
-    const port: WriterPairPort = {
-      async sessions() {
-        return { ok: true, value: { own, initial, async refreshSessions() {
-          current = replacement;
-          return { ok: true, value: initial };
-        } } };
-      },
-      async readHost(cwd, source, signal) {
-        const result = await readSelections(cwd, source, signal);
-        if (!result.ok) return result;
-        const installations = [{ id: plugin.source, root: roots[source.runtime], version, enabled: true }];
-        return { ok: true, value: { ...result.value, installations } };
-      },
-    };
-    expect((await discoverWriterPair(dir, "codex", port)).ok).toBeTrue();
-    replacement = { ...turn, id: "another-turn" };
-    expect((await discoverWriterPair(dir, "codex", port)).ok).toBeFalse();
-  } finally { tree.cleanup(); }
-});

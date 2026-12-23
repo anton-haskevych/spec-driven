@@ -46,14 +46,6 @@ function queueAt(common: string) {
   if (entries.length === files.length) return entries;
 }
 
-export function pendingRecordCount(common: string): number | null {
-  try {
-    const state = lstatSync(stateDirIn(common), { throwIfNoEntry: false });
-    if (state && !state.isDirectory()) return null;
-    return queueAt(common)?.length ?? null;
-  } catch { return null; }
-}
-
 function copyAt(common: string, now: Date) {
   const dir = recordCopyRoot(common);
   const stat = lstatSync(dir, { throwIfNoEntry: false });

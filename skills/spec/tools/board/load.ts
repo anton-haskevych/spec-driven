@@ -36,8 +36,6 @@ import { prSyncPlan, staleForDoc, type IsAncestor, type PrObserved, type PrSight
 import { gitAncestry } from "../plan/pr-sync-send";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
-import { buildBoard } from "./lanes";
-import type { Board } from "./model";
 
 export const FETCH_TIMEOUT_MS = 10_000;
 
@@ -62,12 +60,6 @@ interface BoardBase {
 
 const LOCAL_LIVENESS: Result<LiveSession[]> = { ok: false, reason: "--local skips sessions" };
 const NO_SCAN: WorkspaceScanResult = { scans: [], counts: { merged: 0, unknownBase: 0, unreadable: 0 } };
-
-export async function loadBoard(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date): Promise<Result<Board>> {
-  const inputs = await loadBoardInputs(projectDir, request, runners, now);
-  if (!inputs.ok) return inputs;
-  return { ok: true, value: buildBoard(inputs.value, now, boardMe(projectDir, runners.runner)) };
-}
 
 // Board.me: the configured git name, absent when git has none.
 export function boardMe(projectDir: string, runner: Runner): string | undefined {

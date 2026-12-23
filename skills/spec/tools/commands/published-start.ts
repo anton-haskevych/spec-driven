@@ -10,7 +10,6 @@ import { isSpecDocPath } from "../core/spec-folders";
 import type { SpecState } from "../core/spec-state";
 import { tickPhaseLine } from "../phases/progress-lines";
 import { SETTINGS_FILE } from "../playbook/settings";
-import type { SyncRequest } from "../publish/managed-sync";
 import type { SessionRef } from "../runtime/sessions";
 import { sameSource } from "../runtime/identity";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
@@ -24,16 +23,6 @@ export interface Predecessor {
 
 type Scope = { cwd: string; own: SessionRef; target: PickupTarget; main: string };
 const proofs = new WeakMap<Predecessor, Scope>();
-
-export function consumePredecessor(proof: Predecessor, cwd: string, own: SessionRef, request: SyncRequest) {
-  const saved = proofs.get(proof);
-  proofs.delete(proof);
-  const { main, head, docs, phase, spec, defaultBranch, expected } = request;
-  const branch = expected.local?.claim.branch;
-  return !!saved && request.plan.kind === "files" && request.note === null && isDeepStrictEqual(saved, {
-    cwd, own, main, target: { head, docs, phase, spec, defaultBranch, branch, fresh: true },
-  });
-}
 
 function finalTick(before: string, after: string) {
   if (entryTaskCount(before).unchecked !== 1 || !allTasksDone(entryTaskCount(after))) return false;

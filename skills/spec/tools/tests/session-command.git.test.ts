@@ -22,8 +22,6 @@ import { claudeSessionRef, sessionDocPath, type SessionDoc } from "../sessions/s
 import { contextDeps } from "./context-fixture";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
-import { pairedSessionChecks } from "./paired-session-remote";
-import { phaseDoc } from "./record-factories";
 import { prepareRoundTrip } from "./session-handoff";
 
 const NOW = new Date("2026-11-13T10:00:00+00:00");
@@ -44,14 +42,6 @@ describe("fresh joined handoffs in both directions", () => {
     const results = await Promise.allSettled(trips.map(run => run()));
     for (const result of results) if (result.status === "rejected") throw result.reason;
   }, 550_000);
-});
-
-describe("paired session attribution and current plan receipts", () => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("spec-paired-session-", [phaseDoc()]); });
-  afterAll(() => repo.cleanup());
-  test("same-ID callers see each plan edit once and only update or end their own current session",
-    () => pairedSessionChecks(repo, isolatedRunner), 150_000);
 });
 
 describe("session register (real git)", () => {

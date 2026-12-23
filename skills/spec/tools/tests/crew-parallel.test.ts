@@ -6,7 +6,7 @@ import { crewLaunch } from "../commands/crew/launch";
 import { recordShutdown,  } from "../crew/background-admission";
 import { releaseWorker } from "../crew/release-worker";
 import { runFileStore } from "../crew/deps";
-import { withCrewHost, type CrewHost } from "../runtime/crew-host";
+import { withSessionHost, type CrewHost } from "../runtime/crew-host";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { boardInputs, specFixture } from "./board-factories";
 import { phaseState } from "./factories";
@@ -126,7 +126,7 @@ test("a stopped native assignment saves shutdown and retires while a sibling rep
   const store = unwrap(runFileStore(root, deps.runner));
   const launch = (spec: string) => crewLaunch(root, ["execute", spec, "1"], deps);
   try {
-    await withCrewHost(host, async () => {
+    await withSessionHost(host, async () => {
       expect(await launch("first")).toContain("Launched:");
       const pending = launch("second");
       try {

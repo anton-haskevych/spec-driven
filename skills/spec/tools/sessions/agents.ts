@@ -2,7 +2,6 @@ import { isRecord, numberField, stringField, type FrontmatterData } from "../cor
 import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
-import { ownerOf } from "../workspaces/owner";
 
 const KNOWN_STATES = ["working", "done", "blocked", "stopped", "failed"] as const;
 export type AgentState = (typeof KNOWN_STATES)[number] | "unknown";
@@ -43,11 +42,6 @@ export function parseAgents(text: string): Result<Agent[]> {
   const data = parseJson(text);
   if (!Array.isArray(data)) return { ok: false, reason: "claude agents --json printed no session list" };
   return { ok: true, value: data.filter(isRecord).flatMap((row) => toAgent(row) ?? []) };
-}
-
-// The list spans every repo on the machine (gotcha-session-files-span-every-repo).
-export function ownedAgents(agents: readonly Agent[], worktrees: readonly string[]): Agent[] {
-  return agents.filter((agent) => ownerOf(agent.cwd, worktrees) !== undefined);
 }
 
 function toAgent(row: FrontmatterData): Agent | undefined {

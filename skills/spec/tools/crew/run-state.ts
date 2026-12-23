@@ -84,10 +84,6 @@ export function newRunFile(run: NewRun): string {
   return renderRun(run);
 }
 
-export function managedRunFile(run: Omit<NewRun, "overseer">): string {
-  return renderRun({ ...run, overseer: undefined });
-}
-
 function renderRun({ spec, overseer, runner, started, caps, cli }: Omit<NewRun, "overseer"> & { overseer?: string }): string {
   const frontmatter = [
     ...(spec ? [`spec: ${spec}`] : []),
@@ -129,11 +125,6 @@ export function withOverseer(text: string, overseer: string): string {
     if (pinned.kind === "ok") text = pinned.text;
   }
   const patched = setFrontmatterLine(text, "overseer", overseer);
-  return patched.kind === "ok" ? patched.text : text;
-}
-
-export function withRunner(text: string, runner: string): string {
-  const patched = setFrontmatterLine(text, "runner", runner);
   return patched.kind === "ok" ? patched.text : text;
 }
 

@@ -14,27 +14,18 @@ export interface CandidateAssets {
 // Keep startup independent of command execution. The package test cuts each lazy import
 // derived from Bun's graph so a new dependency cannot silently escape this inventory.
 const RECOVERY = [
-  "backlog/idea-intent", "cards/idea", "context/managed-pack",
-  "claims/release-recovery", "plan/export-source", "publish/managed-handoff", "publish/managed-sync", "runtime/claude/managed-entry",
-  "runtime/claude/active-capture", "runtime/claude/file-bindings", "runtime/claude/interactive", "runtime/claude/interactive-witness",
+  "context/managed-pack",
+  "launch/interactive", "runtime/exclusive-writer", "runtime/codex/writer-project-local", "launch/managed-terminal-state", "runtime/writer-state", "runtime/writer-contract", "runtime/codex/writer-project", "runtime/codex/ownership-entry",
+  "claims/release-recovery", "publish/managed-sync",
+  "runtime/claude/active-capture", "runtime/claude/file-bindings", "runtime/claude/interactive-witness",
   "runtime/claude/pickup-authority-transcript",
-  "runtime/resume-choice",
-  ...["interactive-request-approval", "managed-terminal", "terminal-reconcile", "managed", "interactive-adapter",
-    "interactive-pr", "selected-attempt", "selected-choice", "numbered-choice", "routing"].map(name => `launch/${name}`),
-  "sessions/fresh-workspace", "trees/managed-branch", "trees/managed-effects", "trees/managed-state",
-  ...["handoff-intent", "handoff-recovery", "managed-board", "managed-cards", "managed-completion", "managed-export",
-    "managed-handoff", "managed-plan-edit", "managed-plan", "managed-pr-sync", "managed-progress", "managed-questions",
-    "managed-sync"].map(name => `commands/${name}`),
-  ...["handoff-history", "managed-edit-checks", "managed-edit", "native-claim-archive", "writer-drained",
+  "launch/interactive-request-approval", "trees/managed-effects", "commands/handoff-intent",
+  ...["handoff-history", "managed-edit-checks", "native-claim-archive", "writer-drained",
     "writer-participation"].map(name => `runtime/${name}`),
-  ...["active-capture", "active-turn", "active-observation", "completed-claude-file", "completed-files", "completed-handoff", "cycle-entry", "cycle-readers", "drained-transition",
-    "entry-recovery", "entry-success", "file-progress", "host-restart", "installed-cycle", "installed-restart",
-    "installed-selection", "managed-edit", "managed-end", "managed-entry-claim", "managed-entry-intent", "managed-entry",
-    "managed-target-native", "managed-target",
-    "held-receiver", "interactive-receiver", "interactive-receiver-history", "launch-witness", "launch", "terminal-proof", "interactive-port", "interactive-terminal",
-    "native-execute-entry", "native-rebind", "paired-operations-scope", "paired-operations", "peer-selection-proof",
-    "peer-selection", "pre-send-recovery", "shared-cycle", "shared-handoff-scope", "shared-handoff", "shared-request", "sync-entry-intent",
-    "sync-entry", "workspace-entry", "writer-host", "writer-instance", "writer-pair", "writer-selection"]
+  ...["active-capture", "active-turn", "active-observation", "completed-claude-file", "completed-files", "completed-handoff", "drained-transition",
+    "entry-recovery", "entry-success", "file-progress", "host-restart", "installed-cycle",
+    "installed-selection", "managed-entry-intent",
+    "held-receiver", "interactive-receiver", "launch-witness", "launch", "terminal-proof", "native-rebind", "peer-selection", "shared-handoff-scope", "shared-handoff", "writer-host", "writer-instance", "writer-pair", "writer-selection"]
     .map(name => `runtime/codex/${name}`),
 ].map(name => `skills/spec/tools/${name}.ts`);
 
@@ -58,7 +49,7 @@ const REQUIRED = new Set([
   "skills/spec/tools/runtime/legacy-writer.ts", "skills/spec/tools/runtime/codex/record-status.ts",
   "skills/spec/tools/runtime/codex/page-summary.ts",
   ...["invocation", "entry", "ordinary-planning", "ordinary-crew", "ordinary-context", "ordinary-work", "ordinary-review",
-    "native-crew", "worker-start-native", "candidate", "probe", "probe-rpc", "transport", "scan", "decode", "pickup-native", "pickup-state"].map((name) => `skills/spec/tools/runtime/codex/${name}.ts`),
+    "native-crew", "worker-start-native", "candidate", "probe", "probe-rpc", "transport", "scan", "decode", "pickup-native"].map((name) => `skills/spec/tools/runtime/codex/${name}.ts`),
 ]);
 
 export function requiredCandidateFiles() {

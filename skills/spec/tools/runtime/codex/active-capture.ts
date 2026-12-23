@@ -1,21 +1,14 @@
-import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 import { systemAsyncRunner } from "../../core/run";
 import { LOCAL_CODEX } from "../sessions";
-import type { PendingInteractiveLaunch } from "../../launch/managed-terminal-state";
 import type { NumberedTurn } from "../../launch/numbered-choice";
-import { checkoutPath } from "../../launch/request";
-import { launchTitle } from "../../launch/title";
-import { sameSource } from "../identity";
 import { type CodexInstallationReader } from "./installation";
-import { launchPrompt } from "./launch";
 import { connectPickup } from "./pickup-native";
-import { matchesMessage } from "./terminal-proof";
 import { type WriterSelectionSession } from "./writer-selection";
-import { digest, token, plainReply, replyTo, requestOf, selectedMessage, type Bootstrap, type CaptureRequest, type CompletedLauncher, type History } from "./active-turn";
+import { digest, plainReply, replyTo, requestOf, selectedMessage, type Bootstrap, type CaptureRequest, type History } from "./active-turn";
 import { read, inspectTurn, type Deps } from "./active-observation";
 
 interface ActiveCapture {
@@ -56,49 +49,6 @@ interface PriorApproval {
 const unavailable = { ok: false, reason: "cannot verify the active Codex skill and package for this turn" } as const;
 
 const native: Deps = { env: process.env, runner: systemAsyncRunner, connect: connectPickup };
-
-export async function observeLaunchedPeer(attempt: PendingInteractiveLaunch, endpoint: string, signal: AbortSignal,
-  catalog?: CodexInstallationReader) {
-  const { observed, target } = attempt;
-  if (!observed || target.mode !== "execute" || !sameSource(observed.ref.source, LOCAL_CODEX)) return;
-  const { cwd, spec, phase, installation: { root, revision, skill } } = target;
-  const valid = () => !signal.aborted && !process.env.CODEX_HOME;
-  if (!valid() || !token(observed.ref.id) || !checkoutPath(cwd) || root !== realpathSync(join(import.meta.dir, "../../../../.."))) return;
-  const pin = await inspectTurn({ cwd, expectedOwn: observed.ref, revision, restart: "question",
-    firstLaunch: launchTitle(spec, target.mode, phase),
-    history(thread) {
-      const turn = Array.isArray(thread.turns) && thread.turns[0];
-      const item = isRecord(turn) && Array.isArray(turn.items) && turn.items[0];
-      return isRecord(item) && matchesMessage(item.content, [
-        { type: "text", text: launchPrompt(target) }, { type: "skill", name: "spec", path: skill },
-      ]);
-    },
-  }, { ...native, catalog }, signal, { root, own: valid, endpoint });
-  if (valid() && pin?.socket && pin.observed.turnId === observed.firstTurn) return selection(pin);
-}
-
-export async function observePeerTurn(request: Omit<Bootstrap, "executionPath">, root: string, reply: boolean,
-  catalog?: CodexInstallationReader, approved?: { request: string; question?: string; answer?: string; completedLauncher?: CompletedLauncher; numbered?: NumberedTurn }) {
-  const signal = AbortSignal.timeout(5000);
-  const valid = () => !signal.aborted && !process.env.CODEX_HOME && sameSource(request.expectedOwn.source, LOCAL_CODEX);
-  if (!valid() || !token(request.expectedOwn.id) || !checkoutPath(request.cwd)) return;
-  const observed = await inspectTurn({ ...request, restart: reply ? "reply" : "question",
-    completedLauncher: approved?.completedLauncher, numbered: approved?.numbered }, { ...native, catalog }, signal, { root, own: valid });
-  if (approved && (observed?.requestHash !== digest(approved.request) || (observed.reply
-    ? !approved.question || !approved.answer || observed.reply.questionHash !== digest(approved.question)
-      || observed.reply.answerHash !== digest(approved.answer)
-    : approved.question !== undefined || approved.answer !== undefined))) return;
-  if (!observed?.socket || !valid()) return;
-  const { idle, unloaded, ...pin } = observed;
-  return { selectionId: pin.reply?.turnId ?? pin.observed.turnId, binding: digest(pin),
-    ...(unloaded ? { unloaded: true } : approved && { session: selection(observed), idle: !!idle }) };
-}
-
-export function captureActiveCodex(request: Bootstrap, signal?: AbortSignal, deps: Deps = native): Promise<Result<ActiveCapture>> {
-  const { cwd, executionPath, revision: expected, expectedOwn } = request;
-  const input = { cwd, executionPath, revision: expected, expectedOwn: structuredClone(expectedOwn) };
-  return capture(input, signal, deps);
-}
 
 export function captureRestartCodex(request: Omit<Bootstrap, "executionPath">, restart: "question" | "reply",
   catalog?: CodexInstallationReader, firstLaunch?: string, history?: History, numbered?: NumberedTurn) {

@@ -12,15 +12,8 @@ import { cannedGh } from "./stub-runner";
 import { gitAt } from "../core/git";
 import { pushClaim } from "../claims/remote";
 import { managedPickupChecks } from "./managed-pickup";
-import { managedTargetChecks } from "./managed-target-remote";
 import { managedPackChecks } from "./managed-pack";
-import { checkClaudePairedContext } from "./claude-paired-context-fixture";
-import { checkClaudePairedConfirm } from "./claude-paired-confirm-fixture";
-import { interruptedRace } from "./interrupted-pickup-race";
-import { acceptedJoinedFeature } from "./accepted-joined-feature";
 import { parallelSeedChecks } from "./parallel-proof-cases";
-import { checkPublishedStart } from "./published-start-git";
-import { mixedJoinedHistory, verifyPublishedFeature } from "./joined-published-progress";
 const codex = { runtime: "codex", key: "fixture-daemon" } as const;
 let repo: TestRepo;
 let claimsDir: string;
@@ -36,32 +29,12 @@ beforeEach(() => {
   mkdirSync(claimsDir, { recursive: true });
 });
 afterEach(() => repo?.cleanup());
-test.each(["normal", "added", "deleted", "reverted", "ambiguous", "progress", "group"] as const)("published predecessor history (%s)",
-  change => checkPublishedStart(repo, isolatedRunner, change), 45_000);
-test("already published joined work is verified without any feature send",
-  () => verifyPublishedFeature(repo, isolatedRunner), 30_000);
-test("joined handoff selects the last evidenced published commit and rejects unverified ranges",
-  () => mixedJoinedHistory(repo, isolatedRunner), 30_000);
 test("parallel seed checks independent physical clones and permits one fixture title change before pickup",
   () => parallelSeedChecks(repo, isolatedRunner), 90_000);
 
-test("private managed target reads the exact active skill and qualified mirrored claim without writing",
-  () => managedTargetChecks(repo, isolatedRunner), 160_000);
-
-test.each(["none", "feature", "main", "claim", "late-holder", "record", "lease", "refusal", "not-sent"] as const)(
-  "joined feature acknowledgement under interruption: %s",
-  race => acceptedJoinedFeature(repo, isolatedRunner, isolatedAsyncRunner, race), 100_000,
-);
-test.each(["feature", "main", "claim", "record", "refusal"] as const)(
-  "uncertain handoff preserves ownership after %s evidence changes",
-  race => interruptedRace(repo, isolatedRunner, isolatedAsyncRunner, race), 90_000,
-);
 
 managedPickupChecks(() => repo, isolatedRunner, cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]));
 managedPackChecks(() => repo, isolatedRunner, cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]));
-test("Claude context before and after mixed activation in a copied pair", () => checkClaudePairedContext(repo), 60_000);
-test("protected Claude status and list stay read-only in a copied pair", () => checkClaudePairedContext(repo, true), 60_000);
-test("Claude confirmed pickup binds separate turns to the exact paired context and registration", () => checkClaudePairedConfirm(repo), 185_000);
 
 function writeClaim(phase: string, source: CodexSource = codex, id = "other", workspace = "/other-tree") {
   const text = JSON.stringify({ schemaVersion: 1, spec: "checkout", phase,
@@ -157,11 +130,6 @@ test("board requests pass one qualified snapshot to the shared renderer and retu
   expect(builds).toBe(1);
   expect(methods.filter((m) => m === "thread/loaded/list")).toHaveLength(1);
 });
-
-test.each(["main", "branch", "interrupt"] as const)("Claude paired handoff after work (%s)", async scenario => {
-  const { checkClaudePairedHandoff } = await import("./claude-paired-handoff-fixture");
-  await checkClaudePairedHandoff(repo, scenario);
-}, 430_000);
 
 test("the Claude CLI never falls back to an ordinary board read when the paired caller is unavailable", () => {
   const home = realpathSync(repo.root);

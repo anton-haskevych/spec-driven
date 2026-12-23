@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { focusCommand } from "../commands/focus";
@@ -8,44 +8,12 @@ import { shipCommand } from "../commands/ship";
 import { specStatusCommand } from "../commands/spec-status";
 import { specDocPath } from "../plan/kinds";
 import { RECORD_REF } from "../record/layout";
-import { activeFieldChecks } from "./active-field-remote";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
-import { pairedFields } from "./paired-fields-remote";
-import { pairedOffline } from "./paired-offline";
-import { phaseDoc } from "./record-factories";
 
 const NOW = new Date("2026-11-12T10:00:00Z");
 const REAL_GIT_MS = 30_000;
 const deps = { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW };
-
-describe.each(["standalone", "registered", "offline", "lost"] as const)("active Claude field %s", mode => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("active-field-", [phaseDoc()]); });
-  afterAll(() => repo?.cleanup());
-  test("requires independent approval for the exact field and any pending replay",
-    () => activeFieldChecks(repo, isolatedRunner, mode), 180_000);
-});
-
-describe("private paired fields", () => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("spec-paired-fields-", [phaseDoc()]); });
-  afterAll(() => repo.cleanup());
-  test("both installed writers require the current generation, actor and exact previous value",
-    () => pairedFields(repo, isolatedRunner), 90_000);
-});
-
-describe("paired offline fields", () => {
-  let repo: TestRepo;
-  let peer: ReturnType<TestRepo["clone"]>;
-  beforeAll(() => {
-    repo = joinedRepo("paired-offline-", [phaseDoc()]);
-    peer = repo.clone("independent");
-  });
-  afterAll(() => repo?.cleanup());
-  test("registered writers replay the other host’s approved field once on the new tip and preserve conflicts",
-    () => pairedOffline(repo, peer, isolatedRunner), 180_000);
-});
 
 describe("spec fields of a joined spec (real git)", () => {
   let repo: TestRepo;

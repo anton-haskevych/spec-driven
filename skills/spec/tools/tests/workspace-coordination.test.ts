@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { withWorkspaceLease, withWorkspaceReadLease, type VerifyLease } from "../workspaces/coordination";
+import { withWorkspaceLease, type VerifyLease } from "../workspaces/coordination";
 import { gitStub } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
@@ -84,22 +84,3 @@ test("throwing actions unwind safely and symlinked state is refused", async () =
   expect((await withWorkspaceLease("/other", other, async () => { throw Error("unsafe"); })).ok).toBeFalse();
 });
 
-test("a crew reader waits only for acquisition and never repeats an entered callback", async () => {
-  const { runner } = fixture();
-  let calls = 0;
-  const release = Promise.withResolvers<void>();
-  const owner = withWorkspaceLease("/owner", runner, async verify => {
-    await release.promise;
-    return verify();
-  });
-  const reader = withWorkspaceReadLease("/reader", runner, async verify => {
-    calls++;
-    expect(verify().ok).toBeTrue();
-    return withWorkspaceLease("/nested", runner, async () => { throw Error("reentered"); });
-  });
-  expect(calls).toBe(0);
-  release.resolve();
-  expect((await owner).ok).toBeTrue();
-  expect((await reader).ok).toBeFalse();
-  expect(calls).toBe(1);
-});

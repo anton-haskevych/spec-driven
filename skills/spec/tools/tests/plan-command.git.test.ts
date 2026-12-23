@@ -8,7 +8,6 @@ import { planJoin } from "../plan/join";
 import { manualReadLine } from "../plan/banner";
 import { RECORD_REF } from "../record/layout";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
-import { managedPlanChecks } from "./managed-plan-remote";
 
 const SETTINGS = "docs/specs/_playbook/settings.md";
 const BOARD_ON = "---\ndocs: main\nboard:\n  record: on\n---\n";
@@ -134,11 +133,6 @@ describe("spec.ts plan apply (real git)", () => {
     expect(await apply()).toBe(`plan: refused, nothing written. The board is off here: ${SETTINGS} on main doesn't say board.record: on.`);
     expect(repo.git("--git-dir", repo.origin, "for-each-ref", "refs/spec-board")).toBe("");
   });
-
-  test("managed edits pin the joined plan, actor and writer generation", async () => {
-    expect(await apply()).toContain("is on the board");
-    await managedPlanChecks(repo, isolatedRunner);
-  }, 30_000);
 
   test("usage", async () => {
     expect(await planCommand(repo.dir, ["apply", "beta"], deps)).toBe("usage: plan apply <spec> --file <draft.json>");

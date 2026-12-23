@@ -5,7 +5,7 @@ import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { contextPack } from "../commands/context";
 import { phaseCommand } from "../commands/phase";
 import { doctorReport } from "../commands/doctor";
-import { readyReport } from "../commands/ready";
+import { readyCommand } from "../commands/ready";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
@@ -84,8 +84,8 @@ describe("one-spec readers of a joined spec (real git)", () => {
     expect(runner.recordFetches).toBe(1);
   });
 
-  test("ready reads the joined spec's phases from the record", () => {
-    expect(readyReport(repo.dir, "alpha", isolatedRunner, NOW)).toBe("Ready now: 2 Phase 2\n\nPR (no pr field): phases 1 ✓, 2");
+  test("ready reads the joined spec's phases from the record", async () => {
+    expect(await readyCommand(repo.dir, ["alpha"], isolatedRunner)).toBe("Ready now: 2 Phase 2\n\nPR (no pr field): phases 1 ✓, 2");
   });
 
   test("the doctor and the spec-file hook never fetch, and skip the frozen progress.md", () => {
@@ -107,8 +107,8 @@ describe("one-spec readers of a joined spec (real git)", () => {
     expect(runner.recordFetches).toBe(1);
   });
 
-  test("a spec that needs a joined spec's finished phase is unblocked by the record's marks", () => {
-    expect(readyReport(repo.dir, "beta", isolatedRunner, NOW)).toStartWith("Ready now: 1 Use");
+  test("a spec that needs a joined spec's finished phase is unblocked by the record's marks", async () => {
+    expect(await readyCommand(repo.dir, ["beta"], isolatedRunner)).toStartWith("Ready now: 1 Use");
   });
 
   test("a joined spec whose record tasks are all done is finished, though its progress.md is a stub", () => {

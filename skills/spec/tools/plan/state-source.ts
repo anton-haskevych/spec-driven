@@ -97,11 +97,7 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
   };
 }
 
-export function withLiveTasks(body: string, tasks: readonly Task[]): string {
-  return composePhase(body, tasks.map(taskLine)).entry;
-}
-
-function composePhase(body: string, tasks: readonly string[]) {
+export function composePhase(body: string, tasks: readonly string[]) {
   const lines = body.split("\n");
   const section = deliverablesSection(lines);
   const live = ["## Deliverables", "", ...tasks];

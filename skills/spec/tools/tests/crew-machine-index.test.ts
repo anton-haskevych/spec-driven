@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, renameSync, unlinkSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { machineIndex, registerMachine, retireMachineMember } from "../crew/machine-index";
+import { machineIndex, registerMachine } from "../crew/machine-index";
 import { reserveOnMachine } from "../crew/managed-run-capacity";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import { capacityRoster } from "../sessions/capacity-roster";
+import { ordinaryRoster } from "../sessions/capacity-roster";
 import { offer } from "./crew-tick-fixture";
 import { commonRunner, enrolled } from "./machine-fixture";
 import { gitStub } from "./stub-runner";
@@ -69,8 +69,8 @@ test("a replacement participant, truncated manifest and removal of undrained mem
 });
 
 test("a partial agent list cannot make the machine appear idle", () => {
-  expect(capacityRoster("[{}]").ok).toBeFalse();
-  expect(capacityRoster("[]")).toEqual({ ok: true, value: [] });
+  expect(ordinaryRoster("[{}]").ok).toBeFalse();
+  expect(ordinaryRoster("[]")).toEqual({ ok: true, value: [] });
 });
 
 test("restoring a valid older index cannot hide members added under the same lease", () => {
@@ -83,31 +83,6 @@ test("restoring a valid older index cannot hide members added under the same lea
   expect(enrolled(root, [foreign]).repositories).toHaveLength(2);
   writeFileSync(file, before);
   expect(machineIndex(root)).toBeUndefined();
-});
-
-test("retirement restores the exact predecessor and leaves every other binding intact", async () => {
-  const directory = realpathSync(tree.root);
-  const other = join(directory, "other");
-  const local = join(directory, "local");
-  mkdirSync(other);
-  mkdirSync(local);
-  const baseline = enrolled(directory, [other], [LOCAL_CODEX]);
-  const bytes = () => ["crew-members.json", "crew-members.json.current", "other/spec-board/crew-machine.json"]
-    .map(path => readFileSync(join(directory, path), "utf8"));
-  const before = bytes();
-  const installed = enrolled(directory, [local], [LOCAL_CODEX]);
-  const retire = (drain: boolean) => retireMachineMember(installed, baseline, local, async commit => drain && commit());
-  expect(await retire(false)).toBeFalse();
-  expect(machineIndex(directory)).toEqual(installed);
-  expect(await retire(true)).toBeTrue();
-  expect(bytes()).toEqual(before);
-  expect(existsSync(join(local, "spec-board/crew-machine.json"))).toBeFalse();
-  expect(await retire(true)).toBeFalse();
-  const third = join(directory, "third");
-  mkdirSync(third);
-  const changed = enrolled(directory, [local, third], [LOCAL_CODEX]);
-  expect(await retire(true)).toBeFalse();
-  expect(machineIndex(directory)).toEqual(changed);
 });
 
 test.each(["binding", "manifest"])("resume the exact machine enrollment interrupted after %s", step => {

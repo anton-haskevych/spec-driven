@@ -16,10 +16,6 @@ export function allowedFieldValues(projectDir: string, field: string): string[] 
   return fieldValues(readTextIfExists(PLUGIN_TAXONOMY) ?? "", field);
 }
 
-export function statusValues(markdown: string): string[] {
-  return fieldValues(markdown, "status");
-}
-
 export function fieldValues(markdown: string, field: string): string[] {
   const section = new RegExp(`^${field}\\b`, "i");
   const values = outlineMarkdown(markdown)

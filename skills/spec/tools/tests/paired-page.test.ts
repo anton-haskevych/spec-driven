@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { cardDocPath } from "../cards/paths";
 import { observationRequest } from "../commands/observe";
-import { pageJson, snapshotArgs } from "../commands/page";
+import { pageJson } from "../commands/page";
 import { renderPage } from "../page/render";
 import { phaseDocPath } from "../plan/kinds";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
@@ -43,10 +43,5 @@ test("the private page leaves project dispatch closed and Claude's JSON shape un
   expect(pageJson(model, "c90")).toBe(JSON.stringify({ card: model.cards.find(row => row.id === "c90") }, null, 2));
   expect(JSON.parse(pageJson(model, "c89"))).toEqual({ card: null, error: "no card c89 on the board" });
   expect(renderPage(model)).toContain('<form class="acts answer"');
-});
-
-test.each([["--serve"], ["--port", "8080"], ["--launch", "token"], ["--json", "--json"],
-  ["--local", "--local"], ["c0"], ["c2", "c3"], ["answer"]].map(args => ({ args })))("snapshot arguments reject %j", ({ args }) => {
-  expect(snapshotArgs(args)).toBeUndefined();
 });
 

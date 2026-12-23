@@ -13,7 +13,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "codex-packaged-entry.git.test.ts": "the copied Codex CLI reaches stored context in a real workspace",
   "commit-onto.git.test.ts": "commitOnto: builds a commit on another branch's tip with plumbing, leaving the checkout alone",
   "context-stored-runtime.git.test.ts": "persisted handoff, publication and recovery across separate host processes",
-  "crew-launch.git.test.ts": "independent receiver starts, lease checks and lost-response recovery",
   "crew-overseer-command.git.test.ts": "ordinary serial and parallel lane creation and claim publication on a file origin",
   "crew-tick.git.test.ts": "remote claims, independent lane histories and process restart receipts",
   "deployed-land.git.test.ts": "deployed phase publication on main, idempotence and unchanged checkout",
@@ -42,7 +41,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "publish-commands.git.test.ts": "remote pushes, merge-back, safe closure and recovery from partial publication",
   "publish.git.test.ts": "publish-docs: git merge-tree lands spec docs on main or names the conflict",
   "push.git.test.ts": "pushBranch: push flags (no hooks, no prompt, timeout) against a real origin",
-  "question-command.git.test.ts": "installed actor attribution and reply loss across independent clones",
   "record-command.git.test.ts": "native queue isolation and actual mirror refresh",
   "record-export.git.test.ts": "published history, unjoin recovery and rejoining",
   "record-mirror.git.test.ts": "the record's local copy: git archive of each tip into the common dir",
@@ -72,7 +70,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 70;
+export const REAL_GIT_CAP = 68;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {

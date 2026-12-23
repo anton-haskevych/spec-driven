@@ -2,7 +2,6 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import type { captureActiveCodex } from "../runtime/codex/active-capture";
 import { inspectCandidate, type CandidateAssets } from "../runtime/codex/candidate";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { writerSelectionReader, type WriterSelectionSession } from "../runtime/codex/writer-selection";
@@ -13,7 +12,7 @@ import { createTree, type Tree } from "./tree";
 let tree: Tree;
 let cwd: string;
 let assets: CandidateAssets;
-let capture: typeof captureActiveCodex;
+let capture: typeof import("../runtime/codex/active-capture").capture;
 const ref = { id: "initiator", source: LOCAL_CODEX };
 
 beforeAll(async () => {
@@ -24,7 +23,7 @@ beforeAll(async () => {
   const found = inspectCandidate(root);
   if (!found.ok) throw Error(found.reason);
   assets = found.value;
-  capture = (await import(join(root, "skills/spec/tools/runtime/codex/active-capture.ts"))).captureActiveCodex;
+  capture = (await import(join(root, "skills/spec/tools/runtime/codex/active-capture.ts"))).capture;
 });
 afterAll(() => tree?.cleanup());
 

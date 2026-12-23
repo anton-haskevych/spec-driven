@@ -1,9 +1,10 @@
+import { readWorkerReservations } from "./worker-reservations";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Result } from "../core/result";
 import { MACHINE_WORKERS } from "../crew/machine";
-import { readWorkerReservations, removeWorker, reserveWorker, updateBackground, type ReservationContext, type ReservationRequest } from "../crew/reservations";
+import { removeWorker, reserveWorker, updateBackground, type ReservationContext, type ReservationRequest } from "../crew/reservations";
 import { workerAuthority, type WorkerAuthorityEvidence, type WorkerRun } from "../crew/worker-authority";
 import type { WorkerReservation } from "../crew/worker-ownership";
 import { gitStub } from "./stub-runner";

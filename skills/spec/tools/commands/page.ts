@@ -78,15 +78,6 @@ export function pageJson(page: PageModel, card?: string, snapshot?: object): str
   return JSON.stringify(found ? { card: found, snapshot } : { card: null, error: `no card ${card} on the board`, snapshot }, null, 2);
 }
 
-export function snapshotArgs(args: readonly string[]) {
-  const local = args.includes("--local");
-  const remaining = args.filter(arg => arg !== "--local");
-  if (remaining.length + Number(local) !== args.length || remaining.some(arg => !CARD.test(arg) && arg !== "--json")
-    || remaining.indexOf("--json") !== remaining.lastIndexOf("--json")) return;
-  const parsed = parsePageArgs(remaining);
-  if (typeof parsed !== "string") return { card: parsed.card, json: parsed.json, local };
-}
-
 interface PageArgs {
   card?: string;
   json: boolean;

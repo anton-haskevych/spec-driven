@@ -1,11 +1,9 @@
 import { crewLock, crewLockPath } from "./crew-lock";
-import { existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { linkSync, lstatSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { writeAtomically } from "../core/session-state";
 
 const LOCK_SUFFIX = ".lock";
-const LEFTOVER = /\.json\.(tmp-|lock$)/;
-const LEFTOVER_AGE_MS = 60_000;
 
 // link, not open(wx): readers never see a half-written claim.
 export function createExclusive(file: string, text: string, sessionId: string): boolean {
@@ -94,24 +92,6 @@ export function readIfPresent(file: string): string | undefined {
   } catch (error) {
     if (errorCode(error) === "ENOENT") return undefined;
     throw error;
-  }
-}
-
-// Managed locks are token files. Only legacy empty lock directories are eligible for age-based cleanup.
-export function sweepLeftovers(dir: string, now: Date): void {
-  if (!existsSync(dir)) return;
-  for (const name of readdirSync(dir)) {
-    if (!LEFTOVER.test(name)) continue;
-    const path = join(dir, name);
-    const entry = lstatSync(path, { throwIfNoEntry: false });
-    if (!entry || now.getTime() - entry.mtimeMs <= LEFTOVER_AGE_MS) continue;
-    if (!name.endsWith(LOCK_SUFFIX)) rmSync(path, { recursive: true, force: true });
-    else if (entry.isDirectory()) {
-      try { rmdirSync(path); }
-      catch (error) {
-        if (!["ENOENT", "ENOTEMPTY", "ENOTDIR"].includes(errorCode(error) ?? "")) throw error;
-      }
-    }
   }
 }
 

@@ -107,7 +107,7 @@ test("the installed workflow requires its instructions, agents, handlers and pla
 test("a native module cannot disappear, redirect or change at the same catalog version", () => {
   const before = inspectCandidate(tree.root);
   if (!before.ok) throw Error(before.reason);
-  for (const name of ["probe", "pickup-native", "pickup-state", "record-status", "page-summary", "ordinary-planning", "ordinary-crew"]) {
+  for (const name of ["probe", "pickup-native", "record-status", "page-summary", "ordinary-planning", "ordinary-crew"]) {
     const path = `skills/spec/tools/runtime/codex/${name}.ts`;
     const file = join(tree.root, path);
     const original = readFileSync(file);

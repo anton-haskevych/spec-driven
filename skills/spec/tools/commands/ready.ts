@@ -37,10 +37,6 @@ export async function readyCommand(projectDir: string, args: readonly string[], 
   return order + "\n" + await crewPreview(projectDir, request.spec, { ...executionDeps(), runner });
 }
 
-export function readyReport(projectDir: string, specName: string | undefined, runner: Runner = systemRunner, now: Date = new Date()): string {
-  return readyFor(projectDir, specName, { runner }, now);
-}
-
 function readyFor(projectDir: string, specName: string | undefined, deps: PlanReadDeps, now: Date): string {
   if (!specName) return `usage: ${READY_USAGE}`;
   const specs = listSpecs(projectDir);

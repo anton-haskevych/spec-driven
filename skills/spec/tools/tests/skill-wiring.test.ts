@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PHASE_ACTIONS } from "../commands/phase";
+import { PHASE_USAGE } from "../commands/phase";
 import { hasEvidence } from "../core/checkbox";
 import { SHIP_MODES } from "../core/spec-meta";
 import { ON_BOARD, phaseFileText } from "../phases/template";
@@ -104,7 +104,7 @@ describe("reports wiring", () => {
 describe("plan changes wiring", () => {
   test("the plan instructions list every phase action", () => {
     const planChanges = section("Plan changes");
-    for (const action of PHASE_ACTIONS) expect(planChanges).toContain(`\`phase ${action}`);
+    for (const [, action] of PHASE_USAGE.matchAll(/(?:^|\| )phase ([a-z]+) /g)) expect(planChanges).toContain(`\`phase ${action}`);
   });
 
   test("plan edits join, handoff tidies and create applies the plan on the board", () => {

@@ -7,8 +7,6 @@ import { publishDocsReport } from "../commands/publish-docs";
 import { pushReport } from "../commands/push";
 import { saveRecovery } from "./save-recovery";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
-import { managedHandoffChecks } from "./managed-handoff";
-import { managedSyncChecks } from "./managed-sync";
 import { ghPrViewJson } from "./pr-factories";
 import { routeGh, stubRunner } from "./stub-runner";
 
@@ -29,8 +27,6 @@ describe("push and publish-docs commands (real git)", () => {
   afterEach(() => repo.cleanup());
 
   saveRecovery(() => repo, isolatedRunner);
-  managedHandoffChecks(() => repo, isolatedRunner);
-  managedSyncChecks(() => repo, isolatedRunner);
 
   const sha = () => repo.git("--git-dir", repo.origin, "rev-parse", "--short=7", "main");
 

@@ -2,49 +2,51 @@ import { describe, expect, test } from "bun:test";
 import { sessionLaunch, type SessionLaunch } from "../launch/command-line";
 import { launchArgv, pickTerminal } from "../launch/terminal";
 import { launchInBackground } from "../launch/background";
-import { launchReport } from "../commands/launch";
+import { launchCommand } from "../commands/launch";
 import { stubRunner } from "./stub-runner";
 
-describe("launchReport", () => {
+const place = () => { throw Error("unexpected placement"); };
+
+describe("launchCommand without a phase", () => {
   const iTerm = { TERM_PROGRAM: "iTerm.app" };
 
-  test("opens the session and says which tab, with its ⌘ shortcut", () => {
+  test("opens the session and says which tab, with its ⌘ shortcut", async () => {
     const runner = stubRunner([[["osascript"], { stdout: "6\n" }]]);
-    expect(launchReport("/work/crm", ["prep", "gift-cards"], iTerm, runner)).toBe("Launched: iTerm tab 6 (⌘6) — gift-cards prep");
+    expect(await launchCommand("/work/crm", ["prep", "gift-cards"], { place, env: iTerm, runner: runner })).toBe("Launched: iTerm tab 6 (⌘6) — gift-cards prep");
     expect(runner.calls).toHaveLength(1);
   });
 
-  test("a tab past 9 has no shortcut, and output that isn't a tab number names the terminal only", () => {
-    expect(launchReport("/work/crm", ["prep", "gift-cards"], iTerm, stubRunner([[["osascript"], { stdout: "12\n" }]]))).toBe("Launched: iTerm tab 12 — gift-cards prep");
-    expect(launchReport("/work/crm", ["prep", "gift-cards"], iTerm, stubRunner([[["osascript"], {}]]))).toBe("Launched: iTerm — gift-cards prep");
+  test("a tab past 9 has no shortcut, and output that isn't a tab number names the terminal only", async () => {
+    expect(await launchCommand("/work/crm", ["prep", "gift-cards"], { place, env: iTerm, runner: stubRunner([[["osascript"], { stdout: "12\n" }]]) })).toBe("Launched: iTerm tab 12 — gift-cards prep");
+    expect(await launchCommand("/work/crm", ["prep", "gift-cards"], { place, env: iTerm, runner: stubRunner([[["osascript"], {}]]) })).toBe("Launched: iTerm — gift-cards prep");
   });
 
-  test("without a terminal it can drive, it prints the line to run", () => {
+  test("without a terminal it can drive, it prints the line to run", async () => {
     const runner = stubRunner([]);
-    expect(launchReport("/work/crm", ["prep", "gift-cards"], {}, runner)).toBe(`launch: run this in a new terminal: ${giftCards.shellLine}`);
+    expect(await launchCommand("/work/crm", ["prep", "gift-cards"], { place, env: {}, runner: runner })).toBe(`launch: run this in a new terminal: ${giftCards.shellLine}`);
     expect(runner.calls).toEqual([]);
   });
 
-  test("a refused launch still hands over the line, with the reason", () => {
+  test("a refused launch still hands over the line, with the reason", async () => {
     const runner = stubRunner([[["osascript"], { code: 1, stderr: "execution error: Not authorized to send Apple events to iTerm. (-1743)\n" }]]);
-    expect(launchReport("/work/crm", ["prep", "gift-cards"], iTerm, runner)).toBe(
+    expect(await launchCommand("/work/crm", ["prep", "gift-cards"], { place, env: iTerm, runner: runner })).toBe(
       `launch: run this in a new terminal: ${giftCards.shellLine} (iTerm: execution error: Not authorized to send Apple events to iTerm. (-1743))`,
     );
   });
 
-  test("in Orca it names Orca, never the JSON the CLI prints", () => {
+  test("in Orca it names Orca, never the JSON the CLI prints", async () => {
     const cli = "/home/u/.config/orca/linux-orca-cli-shim/orca";
     const runner = stubRunner([[[cli, "agent", "launch"], { stdout: '{"ok":true}\n' }]]);
-    expect(launchReport("/work/crm", ["prep", "gift-cards"], { ORCA_CLI_COMMAND: cli }, runner)).toBe("Launched: orca — gift-cards prep");
+    expect(await launchCommand("/work/crm", ["prep", "gift-cards"], { place, env: { ORCA_CLI_COMMAND: cli }, runner: runner })).toBe("Launched: orca — gift-cards prep");
   });
 
-  test("in kitty it names the terminal only, never the window id kitten prints as a tab", () => {
+  test("in kitty it names the terminal only, never the window id kitten prints as a tab", async () => {
     const runner = stubRunner([[["kitten"], { stdout: "12\n" }]]);
-    expect(launchReport("/work/crm", ["prep", "gift-cards"], { KITTY_WINDOW_ID: "3", KITTY_LISTEN_ON: "unix:@kitty-9" }, runner)).toBe("Launched: kitty — gift-cards prep");
+    expect(await launchCommand("/work/crm", ["prep", "gift-cards"], { place, env: { KITTY_WINDOW_ID: "3", KITTY_LISTEN_ON: "unix:@kitty-9" }, runner: runner })).toBe("Launched: kitty — gift-cards prep");
   });
 
-  test("bad arguments come back as one launch line", () => {
-    expect(launchReport("/w", ["prep"], iTerm, stubRunner([]))).toBe("launch: usage: launch <sub-command> <spec-name> [<phase> | <group> [hold]] [--bg --brief <file>]");
+  test("bad arguments come back as one launch line", async () => {
+    expect(await launchCommand("/w", ["prep"], { place, env: iTerm, runner: stubRunner([]) })).toBe("launch: usage: launch <sub-command> <spec-name> [<phase> | <group> [hold]] [--bg --brief <file>]");
   });
 });
 
@@ -223,9 +225,9 @@ describe("launch model and effort", () => {
     expect(runner.calls[0]?.slice(0, 8)).toEqual(["claude", "--bg", "-n", "gift-cards prep", "--model", "opus", "--effort", "max"]);
   });
 
-  test("in Orca an effort without a model hands over the line before anything runs: orca takes --effort only with --model", () => {
+  test("in Orca an effort without a model hands over the line before anything runs: orca takes --effort only with --model", async () => {
     const runner = stubRunner([]);
-    expect(launchReport("/work/crm", ["prep", "gift-cards"], { ORCA_CLI_COMMAND: cli, SPEC_LAUNCH_EFFORT: "max" }, runner)).toBe(
+    expect(await launchCommand("/work/crm", ["prep", "gift-cards"], { place, env: { ORCA_CLI_COMMAND: cli, SPEC_LAUNCH_EFFORT: "max" }, runner: runner })).toBe(
       "launch: run this in a new terminal: cd '/work/crm' && claude -n 'gift-cards prep' --effort 'max' '/spec-driven:spec prep gift-cards' (orca: --effort needs --model: set SPEC_LAUNCH_MODEL too)",
     );
     expect(runner.calls).toEqual([]);

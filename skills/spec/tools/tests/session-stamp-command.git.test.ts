@@ -1,24 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { cardCommand } from "../commands/card";
 import { phaseCommand } from "../commands/phase";
 import { recordCommand, systemRecordDeps } from "../commands/record";
 import { sessionCommand } from "../commands/session";
-import { gitAt } from "../core/git";
-import { systemGitSeams } from "../core/git-seams";
 import { readLocalPlans, readPlansAt } from "../plan/read-plans";
-import { RECORD_REF } from "../record/layout";
-import { inspectCandidate } from "../runtime/codex/candidate";
-import type { SessionRef, SessionSnapshot } from "../runtime/sessions";
-import { activateWriter, rollbackWriter, verifyWriter, type WriterTransitionContext } from "../runtime/writer-contract";
+import type { SessionRef } from "../runtime/sessions";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath, claudeSessionRef, type SessionDoc } from "../sessions/session-doc";
-import { withWorkspaceLease } from "../workspaces/coordination";
 import { isolatedRunner, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo, recordPhase } from "./joined-repo";
-import { runtimeSession } from "./runtime-claim-factories";
 
 const NOW = new Date("2026-11-13T10:00:00+00:00");
 const REAL_GIT_MS = 30_000;
@@ -141,46 +133,4 @@ describe("qualified sessions sharing one board (real git)", () => {
     expect(await phaseCommand(repo.dir, tick, writer(codex))).toContain("already done");
   }, REAL_GIT_MS);
 
-  test("a new writer generation after preparing a registration stops its push", async () => {
-    const projectDir = realpathSync(other.dir);
-    const candidate = inspectCandidate(join(import.meta.dir, "../../../.."));
-    if (!candidate.ok) throw Error(candidate.reason);
-    const installations = sources.map((source) => ({ source, candidate: candidate.value }));
-    const snapshot: SessionSnapshot = {
-      sessions: [runtimeSession(codex, { cwd: projectDir })],
-      coverage: sources.map((source) => ({ source, state: "complete" })),
-    };
-    const tip = () => other.git("ls-remote", "--refs", "origin", RECORD_REF);
-    const before = tip();
-    const result = await withWorkspaceLease(projectDir, isolatedRunner, async (verifyLease) => {
-      const ctx: WriterTransitionContext = {
-        projectDir, runner: isolatedRunner, own: codex, verifyLease, installations, inspectCandidate,
-        refreshSessions: async () => ({ ok: true, value: snapshot }),
-      };
-      const first = await activateWriter(ctx, snapshot, true);
-      if (!first.ok) throw Error(first.reason);
-      const ports = systemGitSeams.recordPorts(gitAt(projectDir, isolatedRunner));
-      if (!ports) throw Error("missing record port");
-      const commit = ports.port.commit;
-      let replacement: string | undefined;
-      ports.port.commit = (...args) => {
-        const prepared = commit(...args);
-        expect(prepared.ok).toBeTrue();
-        const floor = join(projectDir, ".git/spec-board/writer-floor.json");
-        replacement = crypto.randomUUID();
-        writeFileSync(floor, readFileSync(floor, "utf8").replace(first.value, replacement));
-        expect(verifyWriter(ctx, replacement).ok).toBeTrue();
-        return prepared;
-      };
-      const seams = { recordPorts: () => ports };
-      const boardSession = { own: codex, sources, verifyLease: () => verifyWriter(ctx, first.value) };
-      const late = await sessionCommand(projectDir, ["register", "execute", "alpha"], { ...writer(codex), boardSession, seams });
-      expect(late).toContain("writer contract missing or changed");
-      if (!replacement) throw Error("registration never reached commit");
-      expect(replacement).not.toBe(first.value);
-      return rollbackWriter(ctx, snapshot, replacement);
-    });
-    expect(result.ok).toBeTrue();
-    expect(tip()).toBe(before);
-  }, REAL_GIT_MS);
 });

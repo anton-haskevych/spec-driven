@@ -26,14 +26,6 @@ export async function commandSessions(args: readonly string[], cwd: string, own:
   } };
 }
 
-export async function verifyCodexCaller(cwd: string, own: SessionRef, deps: CodexEntryDeps, project?: string) {
-  const observed = await verifyCodexSession(cwd, own, deps, project, "caller");
-  if (!observed.ok) return observed;
-  const { snapshot, endpoint } = observed.value;
-  const caller = snapshot.sessions.find(s => sameSession(s.ref, own))!;
-  return { ok: true as const, value: { caller, endpoint } };
-}
-
 export async function verifyCodexSession(cwd: string, own: SessionRef, deps: CodexEntryDeps, project?: string, scope: "caller" | "all" = "all"): Promise<Result<ProbeReport>> {
   const single = scope === "caller";
   const native = await deps.observe({ source: SOURCE, mode: "local-daemon", threadId: own.id, cwd, ...(project && { desktopProject: project }),

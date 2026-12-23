@@ -89,8 +89,3 @@ export function localWriters(common: string, holder: Holder, origin: string, rec
   return read;
 }
 
-export function unchangedLocalWriters(common: string, project: WriterProjectEvidence, locked?: ClaimRequest) {
-  const { documents, localJobs, holder } = project;
-  const read = readLocalWriters(common, holder, locked);
-  return read.ok && isDeepStrictEqual(read.value, { documents, localJobs });
-}

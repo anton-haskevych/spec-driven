@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { loadBoard, loadBoardInputs, loadObservedBoardInputs, loadRuntimeBoardInputs, repoName, type BoardRunners } from "../board/load";
+import { buildBoard } from "../board/lanes";
+import { boardMe, loadBoardInputs, loadObservedBoardInputs, loadRuntimeBoardInputs, repoName, type BoardRunners } from "../board/load";
 import { pushClaim } from "../claims/remote";
 import { gitAt } from "../core/git";
 import { renderBoard } from "../board/render";
@@ -22,6 +23,11 @@ import { FIELD_COMMAND, type FieldIntent } from "../plan/ops/field";
 import { prDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 
 const runners: BoardRunners = { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, claudeHome: "/no/claude/home" };
+
+async function loadBoard(...[dir, request, readers, now = new Date()]: Parameters<typeof loadBoardInputs>) {
+  const inputs = await loadBoardInputs(dir, request, readers, now);
+  return inputs.ok ? { ok: true as const, value: buildBoard(inputs.value, now, boardMe(dir, readers.runner)) } : inputs;
+}
 
 describe("loadBoardInputs (real git)", () => {
   let repo: TestRepo;

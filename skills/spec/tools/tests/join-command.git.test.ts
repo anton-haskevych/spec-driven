@@ -6,8 +6,6 @@ import { RECORD_REF } from "../record/layout";
 import { bannerLine } from "../plan/banner";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { specFiles, SPEC, type PhaseSpec } from "./join-fixtures";
-import { pairedPlanChecks } from "./paired-plan-remote";
-import { activePlanChecks } from "./active-plan-remote";
 
 const SETTINGS = "docs/specs/_playbook/settings.md";
 const BOARD_ON = "---\ndocs: main\nboard:\n  record: on\n---\n";
@@ -41,24 +39,6 @@ describe("spec.ts join (real git)", () => {
   });
 
   afterEach(() => repo.cleanup());
-
-  test("active Claude edits the joined plan without pulling the banner or changing local work",
-    () => activePlanChecks(repo, isolatedRunner, "refresh"), 180_000);
-
-  test("Claude joins and changes a field, Codex reads it, and a later plan edit invalidates the old field proposal",
-    () => activePlanChecks(repo, isolatedRunner, "drift"), 180_000);
-
-  test.each(["join", "lost"] as const)("active Claude join binds exact board and banner publication (%s)",
-    mode => activePlanChecks(repo, isolatedRunner, mode), 180_000);
-
-  test("active Claude plan edits need an exact native preview and independent approval", async () => {
-    expect(await joinIn(repo)).toContain("is on the board");
-    repo.git("merge", "-q", "--ff-only", repo.git("--git-dir", repo.origin, "rev-parse", "main"));
-    await activePlanChecks(repo, isolatedRunner);
-  }, 180_000);
-
-  test.each(["claude", "codex"] as const)("%s joins from the approved revision and the other writer updates the plan",
-    runtime => pairedPlanChecks(repo, isolatedRunner, isolatedAsyncRunner, runtime), 120_000);
 
   test("writes the spec and its phases in one record commit, then lands the banner on main", async () => {
     const head = repo.git("rev-parse", "HEAD");

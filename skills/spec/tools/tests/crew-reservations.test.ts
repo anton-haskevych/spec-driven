@@ -1,9 +1,10 @@
+import { readWorkerReservations } from "./worker-reservations";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Result } from "../core/result";
 import {
-  readWorkerReservations, recordNativeJob, removeWorker, reserveWorker, updateBackground,
+  recordNativeJob, removeWorker, reserveWorker, updateBackground,
   type ReservationContext, type ReservationRequest, type RunCapacity,
 } from "../crew/reservations";
 import { transaction } from "../crew/reservation-transaction";

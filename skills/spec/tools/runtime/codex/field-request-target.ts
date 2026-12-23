@@ -26,17 +26,6 @@ export function validFieldRequest(input: unknown, mode?: "preview"): input is Fi
   return !!value;
 }
 
-export function fieldText(request: FieldRequest) {
-  if (request.action === "sync") return "record sync";
-  const { spec, key, value, focus } = request.intent;
-  if (key === "focus") return "focus " + focus + " " + spec + (value ? " " + value : "");
-  return (key === "status" ? "spec-status" : key) + " " + spec + " " + (value ?? "none");
-}
-
-export function fieldAnswer(command: string) {
-  return command === "record sync" ? "Yes, sync this field" : "Yes, change this field";
-}
-
 export function keepPublishedCommand(spec: string, key: string) {
   return "record keep-published " + spec + (key === "owner" ? " owner" : "");
 }

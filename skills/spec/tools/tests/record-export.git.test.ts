@@ -2,15 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { joinCommand, type JoinDeps } from "../commands/join";
-import { writeManagedExport, type ExportRequest } from "../commands/managed-export";
 import { recordCommand, systemRecordDeps, type RecordDeps } from "../commands/record";
 import { RECORD_REF } from "../record/layout";
-import { sessionDocPath } from "../sessions/session-doc";
-import { withWorkspaceLease } from "../workspaces/coordination";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { specFiles, SPEC, type PhaseSpec } from "./join-fixtures";
-import { claimant } from "./runtime-claim-factories";
-import { pairedInterrupted, pairedMaintenance, pairedUnjoin } from "./paired-export-remote";
 
 const SPEC_DIR = `docs/specs/${SPEC}`;
 const PHASES: PhaseSpec[] = [
@@ -41,37 +36,6 @@ describe("spec.ts record export (real git)", () => {
 
   afterEach(() => repo.cleanup());
 
-  test("paired export and unjoin bind the approved files and preserve changes in flight",
-    () => pairedUnjoin(repo, isolatedRunner), 120_000);
-  test("paired unjoin holds unknown fields and preserves a banner after a lost reply",
-    () => pairedInterrupted(repo, isolatedRunner), 90_000);
-  test("paired maintenance replays approved work and drops only an unchanged refusal owned by the caller",
-    () => pairedMaintenance(repo, isolatedRunner), 120_000);
-
-  test("managed unjoin checks the live record, stamps its writer and leaves the branch unpublished", async () => {
-    const head = repo.git("rev-parse", "HEAD");
-    const tip = repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
-    const generation = crypto.randomUUID();
-    const request: ExportRequest = { action: "unjoin", spec: SPEC, generation, head, tip, branch: "main" };
-    const result = await withWorkspaceLease(repo.dir, isolatedRunner, (verifyLease) =>
-      writeManagedExport(repo.dir, request, {
-        ...deps, env: { CODEX_THREAD_ID: claimant.id },
-        boardSession: { own: claimant, sources: [claimant.source], verifyLease },
-        authorizeExport: (scope) => scope.action === "unjoin" && scope.spec === SPEC && scope.generation === generation &&
-          scope.head === head && scope.tip === tip && scope.files.length === 3 && scope.remove.length >= 3
-          ? { ok: true, value: true } : { ok: false, reason: "unapproved" },
-      }));
-    const landed = repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
-    expect(result).toMatchObject({ ok: true, value: { kind: "unjoined", sha: landed } });
-    expect(landed).not.toBe(tip);
-    expect(recordPaths()).not.toContain(`specs/${SPEC}/`);
-    expect(recordPaths()).toContain(sessionDocPath(claimant));
-    expect(inTree("progress.md")).toContain("- [x] Phase 1");
-    expect(inTree("progress.md")).not.toContain("On the board");
-    expect(inTree("phases/phase-2.md")).toContain("- [ ] Alpha\n- [ ] Beta");
-    expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/heads/main")).toBe(head);
-    expect(repo.git("rev-parse", "HEAD")).toBe(head);
-  });
 
   test("--unjoin writes the lists back into this tree and takes the spec off the record", async () => {
     expect(inTree("progress.md")).not.toContain("Phase 1");

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { isAlive, livePid, probeProcess, readText } from "../core/pid-file";
+import { isAlive, probeProcess, readText } from "../core/pid-file";
 import { createTree } from "./tree";
 
 describe("pid files", () => {
@@ -25,10 +25,4 @@ describe("pid files", () => {
     expect(readText(`${tree.root}/missing.txt`)).toBeUndefined();
   });
 
-  test("livePid names the pid only while that process runs", () => {
-    expect(livePid(tree.write("me.pid", `${process.pid}\n`))).toBe(process.pid);
-    expect(livePid(tree.write("gone.pid", "99999999"))).toBeUndefined();
-    expect(livePid(tree.write("junk.pid", "not a pid"))).toBeUndefined();
-    expect(livePid(`${tree.root}/none.pid`)).toBeUndefined();
-  });
 });

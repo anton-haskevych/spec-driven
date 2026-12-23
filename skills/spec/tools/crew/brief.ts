@@ -13,8 +13,6 @@ export interface BriefRequest {
   notes: readonly string[];
 }
 
-type PhaseBrief = BriefRequest & { target: { phase: string } };
-
 export function renderBrief({ overseer, spec, target, tree, ship, specBranch, mergeBack, notes }: BriefRequest): string {
   const what = "phase" in target ? `phase ${target.phase}` : `PR group ${target.group}`;
   return [
@@ -29,22 +27,6 @@ export function renderBrief({ overseer, spec, target, tree, ship, specBranch, me
     ...(notes.length > 0 ? ["", "Notes from the overseer:", ...notes.map((note) => `- ${note}`)] : []),
     "",
   ].join("\n");
-}
-
-export function phaseBrief(brief: PhaseBrief): string {
-  return [
-    "Execute only this phase in this fresh root. Use real reviews, never probe spare seats or start dummy agents.",
-    "Follow execute.md §§2–3 for independent read-only recon, personal preflight and a code council of 3–5 independent reviewers.",
-    "Keep the configured model and permissions. Record the verdicts before coding and implement the phase yourself.",
-    "If temporarily busy, wait or retry the affected review in this same owned session. Never substitute self-review or reduce the panel.",
-    "If a required review cannot run, keep ownership and report a delegation hold before coding. Distinguish temporary shortage from unsupported tools. Never launch another crew.",
-    renderBrief(brief),
-  ].join("\n");
-}
-
-export function heldPhaseData({ spec, target, tree, ship, specBranch, notes }: PhaseBrief): string {
-  return JSON.stringify({ assignment: `Spec ${spec} · phase ${target.phase} · tree ${tree}`,
-    ship: shipText(ship, specBranch !== undefined), specBranch, notes });
 }
 
 function mergeBackLine(spec: string, what: string, branch = "the spec branch"): string {

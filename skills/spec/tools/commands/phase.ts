@@ -28,8 +28,6 @@ const ACTIONS: Record<string, PhaseAction> = {
   note: { usage: NOTE_USAGE, run: phaseNote },
 };
 
-export const PHASE_ACTIONS = Object.keys(ACTIONS);
-
 export const PHASE_USAGE = Object.values(ACTIONS)
   .map((action) => action.usage)
   .join(" | ");

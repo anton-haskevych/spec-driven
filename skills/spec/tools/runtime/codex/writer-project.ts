@@ -113,10 +113,6 @@ async function project(git: Git, cwd: string, readers: Readers,
 
 // Session paths and participation must be verified separately for each observation.
 export type WriterInventory = Omit<WriterProjectEvidence, "physicalDirectories" | "startDirs">;
-export function readWriterInventory(git: Git, cwd: string, readers: Pick<Readers, "common" | "holder">,
-  sessions: SessionSnapshot["sessions"], signal: AbortSignal): Result<WriterInventory> {
-  return writerInventory(git, cwd, { common: readers.common, holder: readers.holder, sessions }, signal);
-}
 
 type InventoryScope = Pick<Readers, "common" | "holder"> & Pick<SessionSnapshot, "sessions"> & { receiver?: PendingReceiver };
 

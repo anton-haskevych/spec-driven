@@ -3,49 +3,11 @@ import { phaseCommand } from "../commands/phase";
 import type { WorkingCopy } from "./git-repo";
 import { isolatedRunner, type TestRepo } from "./git-repo";
 import { joinedRepo, recordPhase } from "./joined-repo";
-import { progressChecks, progressHandoffChecks } from "./managed-progress-remote";
-import { pairedBoardChecks } from "./paired-board-remote";
-import { pairedRecoveryChecks } from "./paired-board-recovery-remote";
 import { phaseDoc, task } from "./record-factories";
 
 const NOW = new Date("2026-11-12T10:00:00Z");
 // Each tick is a push and a record write against a local origin: about a second apiece on a loaded Mac.
 const REAL_GIT_MS = 30_000;
-
-describe("paired progress after an offline push", () => {
-  let repo: TestRepo;
-  let peer: WorkingCopy;
-  beforeAll(() => {
-    repo = joinedRepo("spec-paired-progress-retry-", [phaseDoc()]);
-    peer = repo.clone("peer");
-  });
-  afterAll(() => repo.cleanup());
-  test("only a newly authorized retry can deliver the pending note once", () => pairedRecoveryChecks(repo, peer, isolatedRunner), 90_000);
-});
-
-describe("paired progress under the active installed selection", () => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("spec-paired-board-", [phaseDoc({ tasks: [task(), task({ id: "1.2" })] })]); });
-  afterAll(() => repo.cleanup());
-  test("Claude hands off to Codex and a lost push response keeps the task actor", () => pairedBoardChecks(repo, isolatedRunner), 90_000);
-});
-
-describe("managed progress on a joined spec", () => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("spec-managed-progress-", [phaseDoc()]); });
-  afterAll(() => repo.cleanup());
-  test("Claude writes only under the exact mirrored claim and published code tip", () => progressChecks(repo, isolatedRunner), REAL_GIT_MS);
-});
-
-describe("joined progress and handoff after offline replay", () => {
-  let repo: TestRepo;
-  beforeAll(() => {
-    const tasks = [task(), task({ id: "1.2" })];
-    repo = joinedRepo("spec-progress-handoff-", [phaseDoc({ tasks })]);
-  });
-  afterAll(() => repo.cleanup());
-  test("Codex drains a Claude note and rejects mismatched attribution before release", () => progressHandoffChecks(repo, isolatedRunner), 90_000);
-});
 
 function session(copy: WorkingCopy, id: string) {
   const deps = { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => NOW };

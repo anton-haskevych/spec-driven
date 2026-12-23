@@ -24,10 +24,6 @@ export function installedPath(bin: string, git = selectedAppleGit()) {
   return pathWithGit(bin, git);
 }
 
-export function cachedInstalledPath(bin: string) {
-  return pathWithGit(bin, usesAppleLauncher() ? appleGit : null);
-}
-
 function pathWithGit(bin: string, git: string | null | undefined) {
   if (!git) return bin + ":" + process.env.PATH;
   // Fault injection writes bin/git mid-test. Keep the real executable in

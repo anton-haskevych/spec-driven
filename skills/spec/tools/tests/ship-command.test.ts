@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { parseShipArgs, planShip } from "../commands/ship";
+import { parseShipArgs, shipEdit, type ShipRequest } from "../commands/ship";
+import { planSpecField } from "../core/land-spec-field";
 
 const claudeMd = (ship?: string) => `---\nstatus: active\n${ship === undefined ? "" : `ship: ${ship}\n`}---\n# Spec\n`;
 
@@ -14,7 +15,9 @@ describe("parseShipArgs", () => {
   });
 });
 
-describe("planShip", () => {
+const planShip = (request: ShipRequest, text: string) => planSpecField(shipEdit(request), text);
+
+describe("the ship field", () => {
   test("adds the line, rewrites another mode and says when it is already set", () => {
     expect(planShip({ spec: "a", mode: "auto" }, claudeMd())).toMatchObject({ kind: "write", text: claudeMd("auto"), message: "[ship] a auto" });
     expect(planShip({ spec: "a", mode: "auto" }, claudeMd("hold-for-review"))).toMatchObject({ kind: "write", text: claudeMd("auto") });

@@ -16,5 +16,7 @@
     "!skills/**/tests/**!",
     "!**/fixtures/**"
   ],
+  // A name its own file still uses is live. Tests may import it.
+  "ignoreExportsUsedInFile": true,
   "ignoreDependencies": ["@types/bun"]
 }

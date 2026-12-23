@@ -5,7 +5,7 @@ import { digest } from "../crew/wait-state";
 import { capacityLock } from "../crew/capacity-lock";
 import { agent } from "./crew-tick-fast";
 import { admitBackground } from "../crew/background-admission";
-import { withCrewHost } from "../runtime/crew-host";
+import { withSessionHost } from "../runtime/crew-host";
 import { acquireClaimLock } from "../claims/atomic-file";
 import { controllerToken } from "../crew/run-state";
 import { writeReleased } from "../crew/launch-released";
@@ -150,7 +150,7 @@ test.each(["current", "legacy held", "legacy removed"])("resume charges once thr
   expect(existsSync(messageFile(handle))).toBeFalse();
   jobs.splice(4);
   await expect(send()).rejects.toThrow("unconfirmed");
-  const start = (id: string) => withCrewHost(f.host, () => admitBackground(f.store, f.deps, f.store.read()!,
+  const start = (id: string) => withSessionHost(f.host, () => admitBackground(f.store, f.deps, f.store.read()!,
     { kind: "execute", spec: "beta", id }));
   expect((await start("1")).ok).toBeTrue();
   expect((await start("2")).ok).toBeFalse();

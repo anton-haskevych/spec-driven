@@ -47,15 +47,6 @@ function proof(file: string, receipt: EntryReceipt): Intent {
   return { file: successFile(file), text: JSON.stringify({ schema: 2, digest: digest(receipt), nonce, claim, pickup, board }) };
 }
 
-export function successEvidence(cwd: string, op: EntryOperation, execution: Execution, deps: Actor) {
-  const { intent, expected, registration, pointer, entry, note } = execution;
-  const receipt: EntryReceipt = {
-    schema: 1, nonce: crypto.randomUUID(), binding: entryBinding(cwd, op, deps, intent.text),
-    claim: digest(expected), pickup: digest({ pointer, entry, note }), registration,
-  };
-  return { receipt, local: proof(intent.file, receipt) };
-}
-
 export function editProof(
   cwd: string, op: EntryOperation, receipt: EntryReceipt, deps: Actor, direct?: Execution,
 ) {

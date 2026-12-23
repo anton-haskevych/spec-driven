@@ -47,10 +47,6 @@ export function workKey(work: Pick, states: ReadonlyMap<string, SpecState>, layo
   return groupKey(work.spec, phaseOf(states, work)?.edges.pr, layouts.get(work.spec));
 }
 
-export function pickRows(input: PickInputs): Pick[] {
-  return firstPicks(eligiblePicks(input), input.slots);
-}
-
 export function firstPicks(queue: Iterator<Pick, void>, slots: number): Pick[] {
   const picks: Pick[] = [];
   while (picks.length < slots) {

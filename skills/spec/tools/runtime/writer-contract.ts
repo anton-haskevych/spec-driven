@@ -2,7 +2,6 @@ import { ExclusiveWriter } from "./exclusive-writer";
 import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { createExclusive, removeIfUnchanged } from "../claims/atomic-file";
 import { claimOriginKey } from "../claims/managed-store";
 import { isRecord } from "../core/frontmatter";
 import { gitAt, stateDir } from "../core/git";
@@ -11,8 +10,8 @@ import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import type { VerifyLease } from "../workspaces/coordination";
 import { sameSource } from "./identity";
-import type { SessionRef, SessionSnapshot, SourceRef } from "./sessions";
-import { type CrewWriter, unchangedWriterOrigin, writerClaimRefusal, writerJobRefusal, writerOriginEvidence, writerSessionRefusal } from "./writer-state";
+import type { SessionRef, SourceRef } from "./sessions";
+import { type CrewWriter, writerJobRefusal } from "./writer-state";
 
 interface Candidate {
   root: string;
@@ -58,10 +57,6 @@ export function participants(ctx: WriterContext): Result<WriterInstallation[]> {
     result.push({ source: { runtime, key }, candidate: { root, version, revision } });
   }
   return { ok: true, value: result };
-}
-
-export interface WriterTransitionContext extends WriterContext {
-  refreshSessions(): Promise<Result<SessionSnapshot>>;
 }
 
 interface Floor {
@@ -116,59 +111,6 @@ function inspectFloor(ctx: WriterContext, mode: "activate" | "rollback" | "verif
   return { ok: true, value: { dir: state.value, file, expected, generation, sources, originKey: origin.value } };
 }
 
-async function transition(ctx: WriterTransitionContext, snapshot: SessionSnapshot, mode: "activate" | "rollback", generation: string): Promise<Result<string>> {
-  try {
-    const initial = inspectFloor(ctx, mode, generation);
-    if (!initial.ok) return initial;
-    const { file, dir, expected, sources, originKey } = initial.value;
-    const git = gitAt(ctx.projectDir, ctx.runner);
-    const evidence = { projectDir: ctx.projectDir, own: ctx.own, sources, snapshot, rollback: mode === "rollback" };
-    const reason = writerSessionRefusal(git, evidence);
-    if (reason) return { ok: false, reason };
-    const remote = originKey ? writerOriginEvidence(git, evidence) : undefined;
-    if (remote && !remote.ok) return remote;
-
-    const held = ctx.verifyLease();
-    if (!held.ok) return held;
-    let fresh = await ctx.refreshSessions();
-    if (!fresh.ok) return fresh;
-    if (remote && evidence.rollback) {
-      const busy = writerSessionRefusal(git, { ...evidence, snapshot: fresh.value });
-      if (busy) return { ok: false, reason: busy };
-      const checkRollbackOrigin = (): Result<true> => {
-        const origin = claimOriginKey(git);
-        if (!origin.ok || origin.value !== originKey || !ctx.verifyLease().ok) return CHANGED;
-        return unchangedWriterOrigin(git, remote.value)
-          ? { ok: true, value: true }
-          : { ok: false, reason: "origin claims or board changed or unavailable" };
-      };
-      const beforeRefresh = checkRollbackOrigin();
-      if (!beforeRefresh.ok) return beforeRefresh;
-      fresh = await ctx.refreshSessions();
-      if (!fresh.ok) return fresh;
-      // A local lease cannot prevent another clone pushing between the last advertisement and floor removal.
-      const afterRefresh = checkRollbackOrigin();
-      if (!afterRefresh.ok) return afterRefresh;
-    }
-    const current = inspectFloor(ctx, mode, generation);
-    if (!current.ok) return current;
-    if (!isDeepStrictEqual(current.value, initial.value)) return CHANGED;
-    const latest = { ...evidence, snapshot: fresh.value };
-    const refusal = writerSessionRefusal(git, latest) ?? writerClaimRefusal(dir, latest, originKey);
-    if (refusal) return { ok: false, reason: refusal };
-    const lease = ctx.verifyLease();
-    if (!lease.ok) return lease;
-    if (mode === "activate") {
-      if (!createExclusive(file, expected, generation)) return CHANGED;
-    } else if (!lstatSync(file).isFile() || !removeIfUnchanged(file, expected)) return CHANGED;
-    return { ok: true, value: generation };
-  } catch { return UNVERIFIED; }
-}
-
-export async function activateWriter(ctx: WriterTransitionContext, snapshot: SessionSnapshot, restarted: boolean): Promise<Result<string>> {
-  return restarted === true ? transition(ctx, snapshot, "activate", crypto.randomUUID()) : RESTART;
-}
-
 export function readWriterGeneration(ctx: WriterContext): Result<string> {
   try {
     const result = inspectFloor(ctx, "verify");
@@ -183,8 +125,3 @@ export function verifyWriter(ctx: WriterContext, generation: string): Result<tru
   return result.value === generation ? { ok: true, value: true } : CHANGED;
 }
 
-export async function rollbackWriter(ctx: WriterTransitionContext, snapshot: SessionSnapshot, generation: string): Promise<Result<true>> {
-  if (!generation) return CHANGED;
-  const result = await transition(ctx, snapshot, "rollback", generation);
-  return result.ok ? { ok: true, value: true } : result;
-}

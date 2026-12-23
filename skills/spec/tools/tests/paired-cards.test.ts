@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { hostname } from "node:os";
-import { managedSourcePlan, pinnedCardProblem, readManagedSource } from "../cards/intents";
+import { managedSourcePlan, readManagedSource } from "../cards/intents";
 import { cardDocPath, sourceDocPath } from "../cards/paths";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { blobVersion, serializeDoc } from "../record/document";
@@ -31,22 +31,5 @@ test("an original managed quote can follow a different source, but paired replay
   ] });
   expect(managedSourcePlan({ ...intent, expectedTip })(moved)).toMatchObject({ refused: expect.stringContaining("changed") });
   expect(readManagedSource({ ...intent, expectedTip: "HEAD" })).toBeUndefined();
-});
-
-test("an ambiguous card, quote, origin, or actor blocks both edits and source replay", () => {
-  const mention = sourceDoc({ role: "mention" });
-  const b = sourceDocPath(card.id, "b");
-  for (const extra of [
-    { ["cards/00/" + card.id + ".json"]: card },
-    { [b]: sourceDoc({ quote: "Another origin." }) },
-    { [b]: mention, [sourceDocPath(card.id, "c")]: { ...mention, ref: "another" } },
-    { [b]: mention, [sourceDocPath(card.id, "c")]: { ...mention, quote: " " + mention.quote } },
-    { [b]: { ...mention, actor: { ...actor, host: "" } } },
-    { [b]: { ...mention, card: "c2" } },
-  ]) {
-    const view = viewOf({ ...data, ...extra }, { kind: "at", sha: expectedTip });
-    expect(pinnedCardProblem(view, card.id, cardVersion, expectedTip)).toBeDefined();
-    expect(managedSourcePlan({ ...intent, expectedTip })(view)).toHaveProperty("refused");
-  }
 });
 

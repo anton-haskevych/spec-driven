@@ -222,19 +222,6 @@ export function discoverProjectWriterPair(cwd: string, runtime: RuntimeId, port:
   }, cancel);
 }
 
-export function discoverWriterPair(cwd: string, runtime: RuntimeId, port: WriterPairPort & Checks, cancel?: AbortSignal) {
-  const host: WriterPairPort["readHost"] & Partial<Pick<ProjectWriterPort, "prepareHost">> = port.readHost;
-  if (typeof host !== "function") return Promise.resolve(UNKNOWN);
-  if ("prepareHost" in host) {
-    if (!port.sessions || !port.readProject || !host.prepareHost) return Promise.resolve(UNKNOWN);
-    return discoverProjectWriterPair(cwd, runtime, {
-      completed: port.completed, inspectCandidate: port.inspectCandidate,
-      sessions: port.sessions.bind(port), readProject: port.readProject.bind(port), prepareHost: host.prepareHost.bind(host),
-    }, cancel);
-  }
-  return boundedDiscovery(cwd, runtime, port, cancel);
-}
-
 async function boundedDiscovery(cwd: string, runtime: RuntimeId, port: Discovery,
   cancel?: AbortSignal): Promise<Result<WriterPair>> {
   const deadline = AbortSignal.timeout(15_000);

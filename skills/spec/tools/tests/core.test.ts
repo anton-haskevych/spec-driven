@@ -3,7 +3,7 @@ import { parseFrontmatter, stringList } from "../core/frontmatter";
 import { parsePhaseLines } from "../core/progress";
 import { entryTaskCount } from "../core/phase-entry";
 import { locateSpecFile } from "../core/spec-folders";
-import { fieldValues, statusValues } from "../core/taxonomy";
+import { fieldValues } from "../core/taxonomy";
 import { phaseLine } from "./factories";
 
 describe("parseFrontmatter", () => {
@@ -54,17 +54,17 @@ describe("entryTaskCount", () => {
   });
 });
 
-describe("statusValues", () => {
+describe("status values", () => {
   test("reads a table-style project taxonomy", () => {
     const md = "## status (enum)\n\n| Value | Meaning |\n|---|---|\n| `active` | WIP |\n| `done` | Done |\n\n## area\n| `backend` | x |";
-    expect(statusValues(md)).toEqual(["active", "done"]);
+    expect(fieldValues(md, "status")).toEqual(["active", "done"]);
     expect(fieldValues(md, "area")).toEqual(["backend"]);
     expect(fieldValues(md, "domain")).toEqual([]);
   });
 
   test("reads a bullet-style taxonomy and skips file names in descriptions", () => {
     const md = "## status (single value)\n\n- `prep` — folder + `product-brief.md` + `research/`\n- `draft` — written\n";
-    expect(statusValues(md)).toEqual(["prep", "draft"]);
+    expect(fieldValues(md, "status")).toEqual(["prep", "draft"]);
   });
 });
 

@@ -11,7 +11,7 @@ import { readReservations } from "../crew/machine-participants";
 import { parseRunFile, transferOwner } from "../crew/run-state";
 import { nativeCrew } from "../runtime/codex/native-crew";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
-import { withCrewHost } from "../runtime/crew-host";
+import { withSessionHost } from "../runtime/crew-host";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { boardInputs, specFixture } from "./board-factories";
 import { nativeThread } from "./codex-fixture";
@@ -76,8 +76,8 @@ test.each([true, false])("native dispatch retains the original root through lost
       place: async () => ({ ok: true, value: { kind: "found", branch: "feat/alpha", path: lane } }) });
     const rows = () => readReservations(common);
     const launches = () => parseRunFile(readFileSync(path, "utf8")).launched;
-    const launch = () => withCrewHost(f.host(), () => crewLaunch(cwd, ["execute", "alpha", "1"], deps));
-    const tick = () => withCrewHost(f.host(), () => crewTick(cwd, [], deps, tickPorts({}, []).fake));
+    const launch = () => withSessionHost(f.host(), () => crewLaunch(cwd, ["execute", "alpha", "1"], deps));
+    const tick = () => withSessionHost(f.host(), () => crewTick(cwd, [], deps, tickPorts({}, []).fake));
     if (transfer) f.state.afterName = () => {
       const moved = transferOwner(readFileSync(path, "utf8"), "codex-new", "mac")!;
       writeFileSync(path, transferOwner(moved, "codex-controller", "mac")!);
@@ -132,9 +132,9 @@ test.each(["PR merged", ""])("a babysitter whose launch reply was lost is found 
     const tick = async () => {
       const host = f.host();
       await host.refresh("roster");
-      return withCrewHost(host, () => crewTick(cwd, ["--spec", "alpha"], deps, tickPorts({}, []).fake));
+      return withSessionHost(host, () => crewTick(cwd, ["--spec", "alpha"], deps, tickPorts({}, []).fake));
     };
-    expect(await withCrewHost(f.host(), () => crewLaunch(cwd, ["babysit", "alpha", "A"], deps))).toContain("unconfirmed");
+    expect(await withSessionHost(f.host(), () => crewLaunch(cwd, ["babysit", "alpha", "A"], deps))).toContain("unconfirmed");
     // It worked anyway: it claimed its PR, committed, reported and was unloaded.
     const claim = tree.write(".git/spec-board/claims/alpha#pr-A.json", JSON.stringify({ spec: "alpha", phase: "pr-A",
       sessionId: "codex-worker", workspace: lane, branch: "feat/alpha", claimedAt: "2026-10-12T22:00:00-07:00" }));
@@ -178,7 +178,7 @@ test.each([true, false])("a sibling cannot spend a pending allowance (held after
       observeBoard: async () => ({ ok: true, value: boardInputs([specFixture("alpha", { phases: [phaseState({ deployed: held })] })],
         { sessions: { ok: true, value: [] } }) }),
     });
-    const launch = (target: string) => withCrewHost(host, () => launchCrewSession({
+    const launch = (target: string) => withSessionHost(host, () => launchCrewSession({
       subCommand: "execute", spec: "alpha", target, hold: false, notes: [], picked: { edges: phaseState().edges },
     }, store, deps, async () => ({ ok: true, value: { kind: "found", branch: "feat/alpha", path: lane } })));
     await launch("1");

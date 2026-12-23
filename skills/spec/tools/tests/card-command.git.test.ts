@@ -7,8 +7,6 @@ import { INTENT_PLANNERS } from "../plan/intents";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { viewOf } from "./fake-record";
 import { cardDoc } from "./record-factories";
-import { managedCardsRemote } from "./managed-cards-remote";
-import { withSettings } from "./tree";
 
 const NOW = new Date("2026-11-13T10:00:00+00:00");
 const REAL_GIT_MS = 60_000;
@@ -96,18 +94,6 @@ describe("card add, source, update, list and check (real git)", () => {
       "c4 · p2 · idea · open — Organizer accounts · directory · covered by directory\n  “Organizers manage their own listing.” — backlog, 2026-09-23\ncard: 1 open card",
     );
   }, REAL_GIT_MS);
-});
-
-describe("private card import and source replay (real git)", () => {
-  let repo: TestRepo;
-  beforeAll(() => {
-    repo = repoWithOrigin("spec-managed-card-");
-    withSettings(repo);
-    repo.commitAll("board settings");
-    repo.git("push", "-q", "origin", "main");
-  });
-  afterAll(() => repo.cleanup());
-  test("same native IDs keep their own quotes across replay and lost responses", () => managedCardsRemote(repo, isolatedRunner), REAL_GIT_MS);
 });
 
 describe("the card intent", () => {

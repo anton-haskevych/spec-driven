@@ -1,11 +1,11 @@
 import { EXCLUSIVE, forgetOwner, leaseState, LEGACY, recordOwner } from "./abandoned-lock";
 import { acquire, admit, changed, held, ordinaryMarker, type LeaseMode as Mode, type LeaseOverlap } from "./lease-admission";
-import { deadPublisher, publicationToken } from "./publication-token";
+import { publicationToken } from "./publication-token";
 import { EditInProgress } from "./edit-marker";
 import { awaitAdmission, contended, enclosingWriter, entered } from "./admission";
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { acquireClaimLock, changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
+import { changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { fullCommit } from "../core/commit";
 import { gitAt, stateDir, stateDirIn } from "../core/git";
 import type { Result } from "../core/result";
@@ -53,48 +53,7 @@ export function withWorkspaceLease<T>(
   return withLease(projectDir, runner, "exclusive", action);
 }
 
-// A controller and its worker can request a read at the same time. Wait only
-// for admission. Once the callback starts, never replay it or its result.
-export async function withWorkspaceReadLease<T>(
-  projectDir: string, runner: Runner, action: (verify: VerifyLease) => Promise<Result<T>>,
-): Promise<Result<T>> {
-  return awaitAdmission("read workspace", () => withWorkspaceLease(projectDir, runner, action), undefined, 10000);
-}
-
 export type SealPublication = (publish: string, evidence: string) => boolean;
-
-export function withPublicationLease<T>(projectDir: string, runner: Runner,
-  action: (verify: VerifyLease, seal: SealPublication) => Promise<Result<T>>) {
-  return withLease(projectDir, runner, "exclusive", (verify, _, seal) => action(verify, seal));
-}
-
-export async function withInterruptedPublication<T>(projectDir: string, runner: Runner, evidence: string,
-  action: (verify: VerifyLease, publish: string) => Promise<Result<T>>): Promise<Result<T>> {
-  const dir = leaseDirectory(projectDir, runner, false);
-  if (!dir.ok) return dir;
-  const file = join(dir.value, EXCLUSIVE);
-  try {
-    if (!lstatSync(file).isFile()) return changed;
-    const token = readIfPresent(file);
-    const [owner, publish] = token?.split(":") ?? [];
-    if (!evidence || !owner || !publish || !fullCommit(publish) || token !== publicationToken(owner, publish, evidence)) return changed;
-    const matches = () => {
-      const current = leaseDirectory(projectDir, runner, false);
-      const stat = lstatSync(file);
-      return current.ok && current.value === dir.value && stat.isFile() && stat.nlink === 1 && readIfPresent(file) === token;
-    };
-    if (!matches() || !deadPublisher(owner, runner)) return held;
-    const lock = acquireClaimLock(file, token);
-    if (!lock) return held;
-    try {
-      const verify = () => lock.current() && matches() ? admit(dir.value, "exclusive") : changed;
-      if (!verify().ok || !deadPublisher(owner, runner)) return held;
-      const result = await action(verify, publish);
-      if (!result.ok) return result;
-      return verify().ok && lock.change() ? result : changed;
-    } finally { lock.release(); }
-  } catch { return changed; }
-}
 
 // Claude commands can overlap, including a nested write that outlives its dispatcher.
 export function withLegacyLease<T>(
