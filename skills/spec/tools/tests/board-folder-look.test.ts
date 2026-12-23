@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { lookAtFolders, type SeenSession } from "../board/folder-look";
+import { lookAtFolders, startReads, type SeenSession } from "../board/folder-look";
 import { gitAt } from "../core/git";
 import type { AsyncRunner } from "../core/run";
 import type { SessionDoc } from "../sessions/session-doc";
@@ -37,8 +37,9 @@ function clone(names: readonly string[]) {
     async look(rest: { sessions?: SeenSession[]; docs?: SessionDoc[]; tips?: string[]; remembers?: boolean; main?: string; own?: string } = {}) {
       asked.length = 0;
       const trees = [...folders].map(([path, { head }]): Workspace => ({ path, head, branch: path, detached: false, locked: false, prunable: false, isMain: path === "/w/main" }));
-      const { main = "main-1", ...request } = rest;
-      const found = valueOf(await lookAtFolders({ git, asyncRunner, baseSha: main, now: new Date(now), trees, forceLive: new Set(), own: "/elsewhere", thisHost: "laptop", sessions: [], docs: [], tips: [], remembers: true, ...request }));
+      const { main = "main-1", own = "/elsewhere", remembers = true, ...request } = rest;
+      const about = { git, asyncRunner, now: new Date(now), trees };
+      const found = valueOf(await lookAtFolders({ ...about, baseSha: main, forceLive: new Set(), thisHost: "laptop", sessions: [], docs: [], tips: [], ...(remembers && { started: startReads({ ...about, own }) }), ...request }));
       return { ...found, specs: Object.fromEntries(found.scans.map(({ workspace, specs }) => [workspace.path.slice(3), specs])), asked: [...asked].sort() };
     },
   };

@@ -4,9 +4,9 @@ import type { Result } from "../core/result";
 import type { AsyncRunner } from "../core/run";
 import { sameHost, type SessionDoc } from "../sessions/session-doc";
 import { commitsNowhereElse, hasRemote } from "../workspaces/changes";
-import type { Activity } from "../workspaces/folder-rules";
+import { maybeAtWork, turnsNow, type Activities, type Activity } from "../workspaces/folder-rules";
 import { knownFolders, rememberFolders } from "../workspaces/folder-store";
-import type { FolderFacts } from "../workspaces/folders";
+import { editedFiles, type FilesRead, type FolderFacts } from "../workspaces/folders";
 import type { Workspace } from "../workspaces/list";
 import { ownerOf } from "../workspaces/owner";
 import { scanListedWorkspaces, type WorkspaceScanResult } from "../workspaces/scan";
@@ -25,16 +25,31 @@ interface LookRequest {
   now: Date;
   trees: readonly Workspace[];
   forceLive: ReadonlySet<string>;
-  // The folder the command runs in.
-  own: string;
   thisHost: string;
   // Undefined: nobody could tell who is at work.
   sessions: readonly SeenSession[] | undefined;
   docs: readonly SessionDoc[];
   // Commits a round saw on the remote, whichever clone pushed them.
   tips: readonly string[];
-  // Start from what earlier looks found, and keep what this one finds.
-  remembers: boolean;
+  // Absent: nothing is remembered, and every folder is read.
+  started?: StartedReads;
+}
+
+// What earlier looks found, and the folders whose turn it is in this one.
+export interface StartedReads {
+  known: ReadonlyMap<string, FolderFacts>;
+  finished: Promise<ReadonlyMap<string, Result<FilesRead>>>;
+}
+
+// Whose turn it is depends on nothing else a board needs, so Git can read those folders while the board is put together.
+export function startReads({ git, asyncRunner, trees, own, now }: Pick<LookRequest, "git" | "asyncRunner" | "trees" | "now"> & { own: string }): StartedReads {
+  const known = knownFolders(git);
+  const atTheirCommit = trees.map(({ path, head }) => ({ path, ...(known.get(path)?.head === head && { files: known.get(path)?.files }) }));
+  const reads = [...turnsNow(atTheirCommit, now.getTime(), own)].map(async (path) => [path, await editedFiles(asyncRunner, { path })] as const);
+  const finished = Promise.all(reads).then((read) => new Map(read));
+  // A board that can't be put together never asks for them.
+  finished.catch(() => undefined);
+  return { known, finished };
 }
 
 export interface FolderLook extends Pick<WorkspaceScanResult, "scans" | "counts"> {
@@ -44,15 +59,16 @@ export interface FolderLook extends Pick<WorkspaceScanResult, "scans" | "counts"
 }
 
 // The folders of this clone as they are now. Only those where something can have changed are read again.
-export async function lookAtFolders({ git, asyncRunner, baseSha, now, trees, forceLive, own, thisHost, sessions, docs, tips, remembers }: LookRequest): Promise<Result<FolderLook>> {
+export async function lookAtFolders({ git, asyncRunner, baseSha, now, trees, forceLive, thisHost, sessions, docs, tips, started }: LookRequest): Promise<Result<FolderLook>> {
   const paths = trees.map(({ path }) => path);
   const reported = withReportedWork(docs, thisHost, paths);
   // A session writes its document when it writes to the board. Of an app that can't be asked nothing else is known.
   const seen = sessions && [...sessions, ...reported.map(({ path, doc }) => ({ cwd: path, busy: false, at: Date.parse(doc.lastWriteAt) }))];
-  const [scan, ahead] = await Promise.all([scanListedWorkspaces(asyncRunner, baseSha, forceLive, trees, {
-    known: remembers ? knownFolders(git) : new Map(), now: now.getTime(), activity: seen && activityIn(seen, paths), own, evenWhenMerged: new Set(reported.map(({ path }) => path)),
-    keep(folders) { if (remembers) rememberFolders(git, folders); },
-  }), commitsAhead(git, asyncRunner, reported.map(({ path }) => path), tips)]);
+  const activity = seen && activityIn(seen, paths);
+  const [scan, ahead] = await Promise.all([knownNow(started, now.getTime(), activity).then((known) => scanListedWorkspaces(asyncRunner, baseSha, forceLive, trees, {
+    known, now: now.getTime(), activity, evenWhenMerged: new Set(reported.map(({ path }) => path)),
+    keep(folders) { if (started) rememberFolders(git, folders); },
+  })), commitsAhead(git, asyncRunner, reported.map(({ path }) => path), tips)]);
   if (!scan.ok) return scan;
   const { scans, counts, folders } = scan.value;
   const checks = scans.flatMap(({ workspace }) => folders.get(workspace.path)?.files?.at ?? []);
@@ -60,6 +76,16 @@ export async function lookAtFolders({ git, asyncRunner, baseSha, now, trees, for
     scans, counts, ...(checks.length && { oldestCheck: Math.min(...checks) }),
     sessionDocs: withLocalWork(docs, reported, folders, ahead),
   } };
+}
+
+// One that couldn't be read counts as unread, so it is tried again and the failure is told.
+async function knownNow(started: StartedReads | undefined, now: number, activity: Activities): Promise<ReadonlyMap<string, FolderFacts>> {
+  const known = new Map(started?.known);
+  for (const [path, read] of await started?.finished ?? []) {
+    const { files: _before, ...facts } = known.get(path)!;
+    known.set(path, { ...facts, ...(read.ok && { files: { ...read.value, at: now, busy: maybeAtWork(activity, path) } }) });
+  }
+  return known;
 }
 
 function activityIn(sessions: readonly SeenSession[], paths: readonly string[]): Map<string, Activity> {

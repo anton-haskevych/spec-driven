@@ -49,7 +49,7 @@ describe("scanWorkspaces (real git)", () => {
   // One status answers for spec documents and for everything else.
   test("reads new folders above and below a spec root, and both ends of a move", async () => {
     const read = async () => {
-      const files = await editedFiles(isolatedAsyncRunner, { path: editing, head: "", detached: false, locked: false, prunable: false, isMain: false });
+      const files = await editedFiles(isolatedAsyncRunner, { path: editing });
       return files.ok ? files.value : files;
     };
     work.write("web/docs/specs/gamma/CLAUDE.md", "# Gamma\n");
