@@ -147,7 +147,21 @@
     {
       "id": "4.8",
       "text": "`verify` always runs the simulator, within 3 seconds",
-      "done": false
+      "done": true,
+      "evidence": "4002efbf7e6bef003e2872ea423e1eb321559087 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T10:01:37.817Z",
+      "doneBy": "b35c4dab-9c4f-498d-b108-e09d52c4e56b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "b35c4dab-9c4f-498d-b108-e09d52c4e56b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "4.9",
