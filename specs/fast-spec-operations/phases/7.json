@@ -43,7 +43,21 @@
     {
       "id": "7.7",
       "text": "What people see is `visibleDocuments(confirmed, unsent)`, and a tick shows at once while the queue still lives in files",
-      "done": false
+      "done": true,
+      "evidence": "521610ddf462439aca96c071bef9edc704fae609 on origin/feat/fast-spec-operations-pr-d",
+      "doneAt": "2026-12-23T14:32:27.621Z",
+      "doneBy": "d9ddc0e3-b7b1-48f5-8243-4b911a98c355",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d9ddc0e3-b7b1-48f5-8243-4b911a98c355"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-d"
     }
   ],
   "handoff": {
