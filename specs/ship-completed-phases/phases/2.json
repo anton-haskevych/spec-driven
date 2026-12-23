@@ -31,6 +31,11 @@
       "id": "2.4",
       "text": "Use the same read-only decision in overseer preparation and the opener's preflight. Exercise the two-of-five case and mixed publication holds in disposable Git without enabling early opening.",
       "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "Check for the whole crew/rules folder, through every import, that a rule reaches no Git, files, processes, clock, random ids or bound host.",
+      "done": false
     }
   ]
 }
