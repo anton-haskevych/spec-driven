@@ -30,7 +30,7 @@ export async function joinTidy(projectDir: string, spec: string, deps: JoinDeps)
   const branch = defaultBranch(projectDir, deps.runner);
   if (!branch) return `join: ${NO_DEFAULT_BRANCH.replace("nothing pushed", "nothing written")}`;
   const git = gitAt(projectDir, deps.runner);
-  const plans = readPlansWith(git, deps, { fetch: true, now: deps.now() });
+  const plans = readPlansWith(git, deps, { from: "origin", now: deps.now() });
   const problem = planWriteProblem(projectDir, plans, spec);
   if (problem) return `join: refused, nothing written. ${problem}`;
   const plan = plans.joined(spec);

@@ -31,7 +31,7 @@ import { finalPrReview, unfinishedFinal } from "./unfinished-final";
 
 // `crew launch`: one worker the overseer names.
 
-export async function launchWorker(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, observe: ObserveBoard = crewBoards(root, deps, false).observe): Promise<string> {
+export async function launchWorker(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, observe: ObserveBoard = crewBoards(root, deps).observe): Promise<string> {
   const parsed = parseLaunch(args);
   if (!parsed.ok) return parsed.reason;
   const request = { ...parsed.value, ...(parsed.value.subCommand === "execute" && { target: normalizePhaseHint(parsed.value.target) }) };
@@ -64,10 +64,11 @@ async function launchNamed(named: Named): Promise<string> {
   const { subCommand: kind, spec, target, hold, notes } = request;
   const check = startCheck({ root, deps, request });
   let told: Told = { hold, notes };
+  const since = deps.now().getTime();
   const launches: Pick<LaunchWorld, "toldTo" | "objection"> = {
     toldTo: () => told,
     async objection(worker) {
-      const against = kind === "execute" ? await secondLook({ root, crews, deps, observe, check }, worker) : undefined;
+      const against = kind === "execute" ? await secondLook({ root, crews, deps, observe, check, since }, worker) : undefined;
       return against instanceof EditInProgress ? editLine(against) : against;
     },
   };

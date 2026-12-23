@@ -24,8 +24,9 @@ test("local table refuses frozen progress without fetching even with an origin",
     const result = await listCommand(tree.root, ["table", "--json", "--local"], deps);
     expect(runner.calls.filter(call => call.includes("fetch") || call.includes("ls-remote"))).toEqual([]);
     expect(JSON.parse(result)).toMatchObject({ error: expect.stringContaining("snapshot unavailable for alpha") });
+    // Without --local the dispatcher asks the remote first. The table itself never does.
     await listCommand(tree.root, ["table"], deps);
-    expect(runner.calls.some(call => call.includes("fetch"))).toBeTrue();
+    expect(runner.calls.filter(call => call.includes("fetch") || call.includes("ls-remote"))).toEqual([]);
   } finally { tree.cleanup(); }
 });
 

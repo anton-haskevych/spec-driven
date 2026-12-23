@@ -92,7 +92,7 @@ async function claimInputs(checkout: Checkout, deps: Readers, { action, spec }: 
   if (!tip.ok || !tip.value) return { ok: false, reason: `no origin/${branch} ref` };
   const base = await baseProject(git, tip.value);
   if (!base.ok) return base;
-  const plans = readPlans(git, { fetch: false, now: deps.now });
+  const plans = readPlans(git, { from: "clone", now: deps.now });
   if (spec) {
     const problem = sourceProblem(base.value.dir, plans, spec)
       ?? (!plans.isJoined(spec) && planWriteProblem(projectDir, plans, spec));

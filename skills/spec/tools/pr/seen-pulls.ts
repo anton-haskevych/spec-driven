@@ -1,10 +1,13 @@
 import type { Database } from "bun:sqlite";
+import { isRecord } from "../core/frontmatter";
+import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 import { change } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import { isHeld, LEASE_LOST, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import { HOLD_LABEL, type PrReview, type PrRow } from "./checks/rollup";
+import type { PrLists } from "./gh-lists";
 import type { PullAnswer } from "./pull-answers";
 import { pullNews, type SeenPull } from "./pull-event-rules";
 
@@ -24,6 +27,14 @@ export type PullRead = { seenAt: number; pull: SeenPull } | "unread";
 
 export function seenPulls(hub: Hub, project: string): Result<Map<number, PullRead>> {
   return read(hub, (db) => new Map(rowsOf(db, project).map((row) => [row.number, readOf(row)])));
+}
+
+// The two lists as GitHub gave them. Only the first says anything about CI.
+export function storedLists(hub: Hub, project: string): Result<PrLists> {
+  const answers = read(hub, (db) => db.query<{ answer: string }, [string]>("SELECT answer FROM pulls WHERE project = ? AND answer IS NOT NULL ORDER BY number DESC").all(project).map(({ answer }) => parseJson(answer)));
+  if (!answers.ok) return answers;
+  const isOpen = (answer: unknown) => isRecord(answer) && "statusCheckRollup" in answer;
+  return { ok: true, value: { open: answers.value.filter(isOpen), recent: answers.value.filter((answer) => !isOpen(answer)) } };
 }
 
 function rowsOf(db: Database, project: string): Row[] {

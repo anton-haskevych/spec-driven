@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { validClaimSha } from "../claims/remote-documents";
+import { bringCommit } from "../core/bring-commit";
 import type { Git } from "../core/git";
 import type { FileChange, RefPort, Tip, TipRead } from "../core/land-on-ref";
 import { leasePushRun, NETWORK, pushOutcome, REMOTE_TIMEOUT_MS } from "../core/remote-push";
@@ -53,6 +54,8 @@ export function gitRecordPort(raw: Git): RecordPort | undefined {
 }
 
 function includesAttempt(git: Git, tip: string, commit: string, trailer: string): Result<boolean> {
+  // Another clone of this computer can have read a newer tip than this one ever fetched.
+  bringCommit(git, tip);
   const message = git.out(["--no-replace-objects", "show", "-s", "--format=%B", commit, "--"]);
   const unknown = { ok: false, reason: "cannot verify previous record push" } as const;
   if (!message.ok || !message.value.endsWith("\n\n" + trailer)) return unknown;

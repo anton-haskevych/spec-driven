@@ -1,5 +1,5 @@
 import { hostname } from "node:os";
-import { boardMe, loadClaudeDisplayInputs } from "../board/load";
+import { boardMe, loadRuntimeBoardInputs } from "../board/load";
 import type { Board } from "../board/model";
 import { buildRuntimeBoard } from "../board/runtime-board";
 import { readHolder } from "../claims/remote";
@@ -20,7 +20,7 @@ export async function displayBoard(projectDir: string, request: Pick<BoardArgs, 
   const remote = !request.local && git.out(["remote", "get-url", "origin"]).ok ? {
     holder: readHolder(git, hostname()), legacySource: () => CLAUDE_CODE_SOURCE, read: readOriginClaims(runner),
   } : undefined;
-  const inputs = await loadClaudeDisplayInputs(projectDir, request, {
+  const inputs = await loadRuntimeBoardInputs(projectDir, { local: request.local }, {
     runner, asyncRunner, legacySource: CLAUDE_CODE_SOURCE, remote,
     readers: [claudeSessionReader(CLAUDE_CODE_SOURCE, () => loadLiveSessions(claudeHome, psProcStarts(runner)))],
   }, now);

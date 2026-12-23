@@ -182,8 +182,8 @@ export function crewBoard(pass: CrewPass, report: Report) {
     async objection(worker) {
       const pick = pickOf(worker);
       if (!pick || !decided) return "nobody chose it";
-      const { world } = decided;
-      const checked = await secondLook({ root, crews, deps, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
+      const { world, at } = decided;
+      const checked = await secondLook({ root, crews, deps, since: at, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
         picked: { edges: world.states.get(pick.spec)?.phases.find(({ id }) => id === pick.phase)?.edges, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }) } } }) }, worker);
       if (!(checked instanceof EditInProgress)) return checked;
       edits.set(checked.name, checked.fingerprint);

@@ -122,7 +122,7 @@ async function readBoard(project: Project, own: SessionRef, daemon: SessionReade
     const current = projectAt(cwd, deps);
     if (!current.ok || !isDeepStrictEqual(current.value, project)) return changedProject();
     const { reader, startDirs, claudeProcesses } = claudeReader(deps, own);
-    const board = await loadRuntimeBoardInputs(cwd, { local: false, purpose }, {
+    const board = await loadRuntimeBoardInputs(cwd, { local: false, from: "origin", purpose }, {
       runner, asyncRunner, legacySource: CLAUDE_CODE_SOURCE, readers: [daemon, reader],
       remote: { holder, legacySource: () => CLAUDE_CODE_SOURCE, read: readOriginClaims(runner) },
     });

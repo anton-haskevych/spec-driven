@@ -1,5 +1,5 @@
 import type { BoardInputs } from "../../board/inputs";
-import { boardMe, loadObservedBoardInputs } from "../../board/load";
+import { boardMe, loadBoardInputs } from "../../board/load";
 import { ownerOf } from "../../core/people";
 import type { Result } from "../../core/result";
 import { atWorkNow } from "../../crew/at-work";
@@ -45,7 +45,7 @@ export async function previewCrew(root: string, spec: string, crews: ProjectCrew
 
 async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: CrewDeps, { board, proposed }: Previewed): Promise<Result<string>> {
   const own = ownSessionId(deps.env);
-  const read = board ? { ok: true as const, value: board } : await loadObservedBoardInputs(root, { local: false, ownSessionId: own }, deps, deps.now());
+  const read = board ? { ok: true as const, value: board } : await loadBoardInputs(root, { local: false, ownSessionId: own }, deps, deps.now());
   if (!read.ok) return read;
   const inputs = read.value;
   const problem = unpublished(root, spec, inputs), node = inputs.nodes.get(spec);

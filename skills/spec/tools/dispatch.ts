@@ -35,9 +35,12 @@ import { SHIP_USAGE, shipCommand } from "./commands/ship";
 import { SPEC_STATUS_USAGE, specStatusCommand } from "./commands/spec-status";
 import { TREES_USAGE, treesCommand, systemPlaceDeps } from "./commands/trees";
 import { findSpecs } from "./core/spec-folders";
+import { bringUpToDate } from "./sync/bring-up-to-date";
 
 export interface Command {
   usage: string;
+  // It shows the board or decides by it. Then the hub is brought up to date first, once.
+  board?: (args: readonly string[]) => boolean;
   run(projectDir: string, args: readonly string[], given: CommandDeps): string | Promise<string>;
 }
 
@@ -46,44 +49,48 @@ export interface CommandDeps extends CrewsAtHand {
   assignment?: Assignment;
 }
 
+const always = () => true;
+
 export const COMMANDS: Record<string, Command> = {
   doctor: { usage: DOCTOR_USAGE, run: (dir, args) => doctorCommand(dir, args) },
   context: {
+    board: always,
     usage: "context <sub-command> <spec-name> [hint]",
     run: (dir, args, { assignment }) => contextPack(dir, parseContextRequest(args, (name) => name === assignment?.spec || findSpecs(dir, name).length > 0),
       { ...systemContextDeps(), ...(assignment && { worker: assignment }) }),
   },
   lessons: { usage: "lessons …", run: lessonsCommand },
   graph: { usage: "graph …", run: graphCommand },
-  ready: { usage: READY_USAGE, run: (dir, args) => readyCommand(dir, args) },
+  ready: { board: always, usage: READY_USAGE, run: (dir, args) => readyCommand(dir, args) },
   gates: { usage: GATES_USAGE, run: gatesReport },
-  list: { usage: LIST_USAGE, run: (dir, args) => listCommand(dir, args, systemBoardDeps()) },
-  board: { usage: BOARD_USAGE, run: (dir, args) => boardCommand(dir, args) },
+  list: { board: always, usage: LIST_USAGE, run: (dir, args) => listCommand(dir, args, systemBoardDeps()) },
+  board: { board: always, usage: BOARD_USAGE, run: (dir, args) => boardCommand(dir, args) },
   playbooks: { usage: "playbooks <spec-name>", run: (dir, args) => playbooksReport(dir, args[0]) },
-  phase: { usage: PHASE_USAGE, run: (dir, args) => phaseCommand(dir, args) },
+  phase: { board: always, usage: PHASE_USAGE, run: (dir, args) => phaseCommand(dir, args) },
   settings: { usage: "settings", run: (dir) => settingsReport(dir) },
-  pr: { usage: PR_USAGE, run: (dir, args) => prCommand(dir, args) },
+  pr: { board: always, usage: PR_USAGE, run: (dir, args) => prCommand(dir, args) },
   push: { usage: PUSH_USAGE, run: (dir, args) => pushCommand(dir, args) },
   "publish-docs": { usage: PUBLISH_DOCS_USAGE, run: (dir, args) => publishDocsReport(dir, args) },
   "sync-main": { usage: SYNC_MAIN_USAGE, run: (dir, args) => syncMainReport(dir, args) },
   "resolve-docs": { usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
   "merge-back": { usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
   "close-check": { usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckReport(dir, args) },
-  claim: { usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment !== undefined }) },
-  crew: { usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
-  focus: { usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },
-  ship: { usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
+  claim: { board: always, usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment !== undefined }) },
+  // A wait reads the remote by itself.
+  crew: { board: ([action]) => action !== "wait", usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
+  focus: { board: always, usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },
+  ship: { board: always, usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
   session: { usage: SESSION_USAGE, run: (dir, args) => sessionCommand(dir, args) },
-  owner: { usage: OWNER_USAGE, run: (dir, args) => ownerCommand(dir, args) },
-  "spec-status": { usage: SPEC_STATUS_USAGE, run: (dir, args) => specStatusCommand(dir, args) },
-  launch: { usage: LAUNCH_USAGE, run: (dir, args, given) => launchCommand(dir, args, systemLaunchDeps(dir, given)) },
+  owner: { board: always, usage: OWNER_USAGE, run: (dir, args) => ownerCommand(dir, args) },
+  "spec-status": { board: always, usage: SPEC_STATUS_USAGE, run: (dir, args) => specStatusCommand(dir, args) },
+  launch: { board: always, usage: LAUNCH_USAGE, run: (dir, args, given) => launchCommand(dir, args, systemLaunchDeps(dir, given)) },
   trees: { usage: TREES_USAGE, run: (dir, args, { assignment }) => treesCommand(dir, args, { ...systemPlaceDeps(), ...(assignment && { assigned: assignment.cwd }) }) },
   record: { usage: RECORD_USAGE, run: (dir, args) => recordCommand(dir, args) },
   join: { usage: JOIN_USAGE, run: (dir, args) => joinCommand(dir, args) },
-  plan: { usage: PLAN_USAGE, run: (dir, args) => planCommand(dir, args) },
-  question: { usage: QUESTION_USAGE, run: (dir, args) => questionCommand(dir, args) },
-  card: { usage: CARD_USAGE, run: (dir, args) => cardCommand(dir, args) },
-  page: { usage: PAGE_USAGE, run: (dir, args) => pageCommand(dir, args) },
+  plan: { board: always, usage: PLAN_USAGE, run: (dir, args) => planCommand(dir, args) },
+  question: { board: always, usage: QUESTION_USAGE, run: (dir, args) => questionCommand(dir, args) },
+  card: { board: always, usage: CARD_USAGE, run: (dir, args) => cardCommand(dir, args) },
+  page: { board: (args) => args.includes("--json"), usage: PAGE_USAGE, run: (dir, args) => pageCommand(dir, args) },
 };
 
 export const USAGE = `usage: bun spec.ts ${Object.values(COMMANDS)
@@ -93,5 +100,7 @@ export const USAGE = `usage: bun spec.ts ${Object.values(COMMANDS)
 export async function run(argv: readonly string[], projectDir: string, deps: CommandDeps = {}): Promise<string> {
   const [name, ...args] = argv;
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
-  return command ? command.run(projectDir, args, deps) : USAGE;
+  if (!command) return USAGE;
+  if (command.board?.(args) && !args.includes("--local")) await bringUpToDate(projectDir);
+  return command.run(projectDir, args, deps);
 }

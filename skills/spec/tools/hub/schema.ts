@@ -39,15 +39,16 @@ const TABLES: Record<TableName, Table> = {
   // last answer, `prs_tried_at` the last question, and `prs_problem` why there was none.
   synced: {
     comesBackFrom: "the remote",
-    columns: `project TEXT PRIMARY KEY, record_tip TEXT, record_at INTEGER, claims_at INTEGER, prs_at INTEGER, main_name TEXT, main_tip TEXT,
+    columns: `project TEXT PRIMARY KEY, record_tip TEXT, record_at INTEGER, claims_at INTEGER, prs_at INTEGER, main_name TEXT, main_tip TEXT, main_at INTEGER,
       tried_at INTEGER, problem TEXT, problem_since INTEGER, prs_tried_at INTEGER, prs_problem TEXT`,
   },
   // Only what the remote confirmed.
   documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, version TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (project, path)" },
+  // `body` is the text of the claim's commit. A row from before it was kept has none, and the next round reads it again.
   claims: {
     comesBackFrom: "the remote",
     columns: `project TEXT, spec TEXT, phase TEXT, session TEXT NOT NULL, person TEXT NOT NULL, machine TEXT NOT NULL, cwd TEXT NOT NULL,
-      branch TEXT, taken_at TEXT NOT NULL, remote_sha TEXT NOT NULL, PRIMARY KEY (project, spec, phase)`,
+      branch TEXT, taken_at TEXT NOT NULL, remote_sha TEXT NOT NULL, body TEXT, PRIMARY KEY (project, spec, phase)`,
   },
   // A row without a state is a PR somebody waits for and nobody has read yet. `answer` is what GitHub said, CI included.
   pulls: {

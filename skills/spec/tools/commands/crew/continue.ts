@@ -23,7 +23,7 @@ import { prObservedOf } from "../../plan/pr-observed";
 import { isArchivedPr } from "../../plan/pr-sync";
 import { endRelease } from "../../plan/ops/release";
 import { failureOf, PLAN_OPS, recordPr } from "../../plan/pr-sync-send";
-import { readPlansAt, type PlanSource } from "../../plan/read-plans";
+import { readPlansNow, type PlanSource } from "../../plan/read-plans";
 import { writeRelease } from "../../plan/write-release";
 import { ghClient, prLookup } from "../../pr/gh";
 import { fetchPrLists } from "../../pr/gh-lists";
@@ -84,7 +84,7 @@ const mainPr = (plans: PlanSource, spec: string) => plans.prs(spec)?.find(d => d
 
 // Undefined: the published board can't be trusted for a change right now.
 function currentPlan({ root, spec, deps, git }: Run) {
-  const plans = readPlansAt(root, deps, deps.now());
+  const plans = readPlansNow(root, deps, deps.now());
   const plan = plans.joined(spec);
   const last = mainPr(plans, spec);
   const docs = plans.prs(spec);

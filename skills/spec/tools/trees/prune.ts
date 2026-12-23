@@ -50,7 +50,7 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: s
   if (!branch) return { ok: false, reason: "no default branch (origin/HEAD is unset and gh did not answer)" };
   const worktrees = loadWorkspaces(git);
   if (!worktrees.ok) return worktrees;
-  const main = await loadMainline(git, branch, { local: false, timeoutMs: PLACE_FETCH_TIMEOUT_MS, now: new Date() });
+  const main = await loadMainline(git, branch, { from: "origin", timeoutMs: PLACE_FETCH_TIMEOUT_MS, now: new Date() });
   if (!main.ok) return main;
   const { states, nodes, plans, base, duplicates, settings } = main.value;
   const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));

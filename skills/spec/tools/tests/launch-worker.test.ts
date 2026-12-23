@@ -154,6 +154,20 @@ test("a dependency that appears before the start, or while the folder is made, s
   expect(f.sent()).toBe(0);
 });
 
+test("the look before a start asks for a board read after the first look, and nothing starts without one", async () => {
+  const f = await onePhase();
+  const asked: (number | undefined)[] = [];
+  const first = f.deps.now().getTime();
+  f.deps.observeBoard = async (after) => {
+    asked.push(after);
+    return after === undefined ? { ok: true, value: f.board } : { ok: false, reason: "nobody could read the remote" };
+  };
+  expect(await f.launch("execute", "alpha", "1")).toContain("nobody could read the remote");
+  expect(asked).toEqual([undefined, first]);
+  expect(f.workers()).toMatchObject([{ state: "withdrawn" }]);
+  expect(f.sent()).toBe(0);
+});
+
 test("a parked phase starts with the answer its overseer saved, and with nothing else", async () => {
   const f = await onePhase();
   f.spec.state.inFlight = [{ file: phaseInFlightFile("1"), text: "## Needs you\n- Parked then: Which?\n" }];

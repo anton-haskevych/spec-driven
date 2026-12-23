@@ -61,12 +61,12 @@ export const bookkeeping = {
     return write(hub, (db) => ({ ok: true, value: giveBack(db, lease) }));
   },
   // The parts of a project that were read and stored, and when those reads began. A time never goes back.
-  markRead(hub: Hub, project: string, at: Partial<Record<"record" | "claims", number>>, lease?: Lease): Result<void> {
+  markRead(hub: Hub, project: string, at: Partial<Record<"record" | "claims" | "main", number>>, lease?: Lease): Result<void> {
     return write(hub, (db) => {
       if (lease && !isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };
       db.run("INSERT INTO synced (project) VALUES (?) ON CONFLICT (project) DO NOTHING", [project]);
-      db.run(`UPDATE synced SET record_at = max(coalesce(record_at, 0), ?), claims_at = max(coalesce(claims_at, 0), ?)
-        WHERE project = ?`, [at.record ?? 0, at.claims ?? 0, project]);
+      db.run(`UPDATE synced SET record_at = max(coalesce(record_at, 0), ?), claims_at = max(coalesce(claims_at, 0), ?),
+        main_at = max(coalesce(main_at, 0), ?) WHERE project = ?`, [at.record ?? 0, at.claims ?? 0, at.main ?? 0, project]);
       return { ok: true, value: undefined };
     });
   },

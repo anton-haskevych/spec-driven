@@ -1,5 +1,5 @@
 import type { BoardInputs } from "../../board/inputs";
-import { loadObservedBoardInputs } from "../../board/load";
+import { loadBoardInputs } from "../../board/load";
 import { joinedActivity } from "../../board/joined-activity";
 import { diskReader } from "../../core/spec-state";
 import { executionDeps } from "./runtime";
@@ -65,7 +65,7 @@ export async function planReadiness(root: string, spec: string, deps: JoinDeps, 
     const crew = { ...executionDeps(), runner: deps.runner, asyncRunner: deps.asyncRunner, now: deps.now, env: deps.env ?? {} };
     const own = ownSessionId(crew.env);
     if (!own) return ["Crew conditional · session unavailable", ...findings].join(" · ");
-    const read = await loadObservedBoardInputs(root, { local: false, ownSessionId: own }, crew, deps.now());
+    const read = await loadBoardInputs(root, { local: false, ownSessionId: own }, crew, deps.now());
     if (!read.ok) return ["Crew conditional · " + read.reason, ...findings].join(" · ");
     const board = after.size ? proposedBoard(read.value, nodes, states, after) : read.value;
     const picks = await inCrews(root, { deps: crew }, async (crews) => {

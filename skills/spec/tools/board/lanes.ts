@@ -88,11 +88,11 @@ export function buildBoard(inputs: BoardView, now: Date, me?: string): Board {
   };
 }
 
-function unavailable(inputs: BoardView): Pick<Board["footer"], "prs" | "sessions" | "observation"> {
-  const { prs } = inputs;
+function unavailable(inputs: BoardView): Pick<Board["footer"], "prs" | "prsNote" | "sessions" | "observation"> {
+  const { prs, prsNote } = inputs;
   const health = "snapshot" in inputs ? inputs.health :
     inputs.sessions !== "local" && !inputs.sessions.ok ? { sessions: inputs.sessions.reason } : {};
-  return { ...(prs !== "local" && !prs.ok ? { prs: prs.reason } : {}), ...health };
+  return { ...(prs !== "local" && !prs.ok ? { prs: prs.reason } : {}), ...(prsNote !== undefined && { prsNote }), ...health };
 }
 
 function complete(inputs: BoardView): boolean {
@@ -219,8 +219,8 @@ function mainCheckout(workspaces: readonly WorkspaceView[]): Pick<Board, "mainCh
 }
 
 function baseHeader(base: BaseRef): Board["base"] {
-  const { branch, sha, date, fetch } = base;
-  if (fetch === "local") return { branch, sha, date, mode: "local" };
-  if (fetch.ok) return { branch, sha, date, mode: "fetched" };
-  return { branch, sha, date, mode: FETCH_LOCK_FAILURE.test(fetch.reason) ? "busy" : "offline", reason: fetch.reason };
+  const { fetch, ...read } = base;
+  if (fetch === "local") return { ...read, mode: "local" };
+  if (fetch.ok) return { ...read, mode: "fetched" };
+  return { ...read, mode: FETCH_LOCK_FAILURE.test(fetch.reason) ? "busy" : "offline", reason: fetch.reason };
 }

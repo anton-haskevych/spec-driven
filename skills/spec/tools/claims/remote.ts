@@ -25,13 +25,14 @@ export function readHolder(git: Git, host: string): Holder {
 }
 
 export function pushClaim(git: Git, payload: RemotePayload, lease: Lease): PushedClaim {
-  const commit = payloadCommit(git, encodeRemotePayload(payload.claim, payload.holder));
+  const body = encodeRemotePayload(payload.claim, payload.holder);
+  const commit = payloadCommit(git, body);
   if (!commit.ok) return { kind: "offline", reason: commit.reason };
   const ref = claimRef(payload.claim.spec, payload.claim.phase);
   const hub = beforeClaimPush(git);
   const outcome = leasePush(git, ref, lease.kind === "absent" ? "" : lease.sha, `${commit.value}:${ref}`);
   if (outcome.kind !== "pushed") return outcome;
-  hub.taken({ ...payload, sha: commit.value });
+  hub.taken({ ...payload, sha: commit.value, body });
   return { kind: "pushed", sha: commit.value };
 }
 

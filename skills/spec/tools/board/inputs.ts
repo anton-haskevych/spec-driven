@@ -18,6 +18,8 @@ export interface BaseRef {
   sha: string;
   date: string;
   fetch: Result<void> | "local";
+  // When what the remote said was read. Absent: just now, or never (`fetch`).
+  readAt?: string;
 }
 
 export type SpecStage = "prep" | "create";
@@ -57,6 +59,8 @@ export interface BoardInputs {
   sessions: Result<LiveSession[]> | "local";
   claims: readonly HeldClaim[];
   prs: Result<PrRow[]> | "local";
+  // From when the PRs are, once GitHub stopped answering.
+  prsNote?: string;
   // Spec → its PR documents as GitHub has them now; only specs on layout 2.
   prDocs: ReadonlyMap<string, readonly PrDoc[]>;
   // Merged PRs that are proven but not written on their phases yet.

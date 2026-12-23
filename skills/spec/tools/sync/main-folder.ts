@@ -1,3 +1,4 @@
+import { FETCH_COMMITS, hasCommit } from "../core/bring-commit";
 import { counted } from "../core/counted";
 import { distanceFrom } from "../core/fast-forward";
 import { gitAt, type Git } from "../core/git";
@@ -61,9 +62,8 @@ function stillHeld(git: Git, { judged, inTheWay }: Held, now: string): boolean {
 }
 
 async function isBehind(git: Git, { cwd, network }: Clone, folder: Workspace, tip: string): Promise<boolean> {
-  if (git.run(["cat-file", "-e", `${tip}^{commit}`], { env: { GIT_NO_LAZY_FETCH: "1" } }).code !== 0) {
-    const fetched = await network.run(["git", "fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags",
-      "--no-recurse-submodules", "--no-auto-maintenance", "origin", tip], { ...NETWORK, cwd });
+  if (!hasCommit(git, tip)) {
+    const fetched = await network.run(["git", ...FETCH_COMMITS, "origin", tip], { ...NETWORK, cwd });
     if (fetched.code !== 0) return false;
   }
   const distance = distanceFrom(git, folder.head, tip);

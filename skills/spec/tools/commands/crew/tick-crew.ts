@@ -17,11 +17,12 @@ import { CREW_TICK_USAGE, parseTickArgs } from "../../crew/short-command";
 import { needLines, waitingLine } from "../../crew/tick-step";
 import { watchedWorker } from "../../crew/watch-crew";
 import { knownWorker } from "../../crew/worker-ports";
-import { loadObservedBoardInputs } from "../../board/load";
+import { loadBoardInputs } from "../../board/load";
 import { launchedLine } from "../../launch/title";
 import type { QuestionRow } from "../../questions/list";
 import { legacyEffect } from "../../runtime/legacy-writer";
 import { ownSessionId } from "../../sessions/own";
+import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { betweenWrites } from "../../workspaces/admission";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
 import { crewWorkers, type CrewWorkers } from "./crew-workers";
@@ -34,9 +35,18 @@ import { renderTick, unavailable, type SchedulingResult } from "./tick-result";
 
 type Boards = CrewPass["boards"];
 
-export const crewBoards = (root: string, deps: CrewDeps, background: boolean): Boards => ({
-  ...systemBoards(root, deps, background),
-  observe: deps.observeBoard ?? (() => loadObservedBoardInputs(root, { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now())),
+// The folder of a new worker takes a while, and the remote is asked again after it. A session that is asking already can take
+// as long as its lease.
+const PATIENCE_MS = 45_000;
+
+export const crewBoards = (root: string, deps: CrewDeps): Boards => ({
+  ...systemBoards(root, deps),
+  observe: deps.observeBoard ?? (async (after) => {
+    const now = () => deps.now().getTime();
+    const current = await bringUpToDate(root, deps, { now, ...(after !== undefined && { after, patience: PATIENCE_MS }) });
+    if (after !== undefined && !current) return { ok: false, reason: "nobody could read the remote since it was picked" };
+    return loadBoardInputs(root, { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now());
+  }),
 });
 
 export async function tickCrew(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, boards: Partial<Boards> = {}): Promise<string> {
@@ -49,7 +59,7 @@ export async function tickCrew(root: string, args: readonly string[], crews: Pro
   if (!run) return `crew tick: ${spec ? `${spec} has no crew` : "there is no crew for the whole board"}. Next: crew start${spec ? ` --spec ${spec}` : ""}`;
   const refused = strangerRefusal(run, by);
   if (refused) return `crew tick: ${refused}`;
-  const pass: CrewPass = { root, crews, deps, run: run.id, by, background: false, noLaunch, boards: { ...crewBoards(root, deps, false), ...boards }, ...(inspected !== undefined && { inspected }) };
+  const pass: CrewPass = { root, crews, deps, run: run.id, by, background: false, noLaunch, boards: { ...crewBoards(root, deps), ...boards }, ...(inspected !== undefined && { inspected }) };
   return renderTick(await crewPass(pass));
 }
 

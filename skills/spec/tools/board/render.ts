@@ -1,7 +1,7 @@
 import { counted } from "../core/counted";
 import { alignColumns } from "../core/columns";
 import { INVALID_OWNER } from "../core/people";
-import { ago, clock, lane, monthDay, prCell, rowName, sessionCell, stamp, workspaceCell, workspaceName } from "./cells";
+import { ago, agoInSeconds, clock, lane, monthDay, prCell, rowName, sessionCell, stamp, workspaceCell, workspaceName } from "./cells";
 import type { AttentionRow, Board, FlightRow, ReadyRow } from "./model";
 import { focusSection } from "./render-focus";
 import { personSection } from "./render-person";
@@ -39,10 +39,11 @@ export function renderBoard(board: Board, options: { lane?: Lane; who?: string; 
 }
 
 function header(board: Board, now: Date): string {
-  const { branch, date, mode } = board.base;
+  const { branch, date, mode, readAt } = board.base;
   const sha = board.base.sha.slice(0, SHORT_SHA);
+  const read = readAt && `read ${agoInSeconds(new Date(readAt), now)} ago`;
   const freshness =
-    mode === "fetched" ? `origin/${branch} ${sha} · fetched ${clock(now)}` : `${STALE_BASE[mode]}, origin/${branch} as of ${sha} ${stamp(new Date(date))}`;
+    mode === "fetched" ? `origin/${branch} ${sha} · ${read ?? `fetched ${clock(now)}`}` : `${STALE_BASE[mode]}, origin/${branch} as of ${sha} ${stamp(new Date(date))}${read ? ` · ${read}` : ""}`;
   const { focus, inFlight, ready, blocked, needsYou } = board.lanes;
   const counts = `${focus.length > 0 ? `${focus.length} focus · ` : ""}${inFlight.length} in flight · ${ready.length} ready · ${blocked.length} blocked · ${needsYou.length} ${needsYou.length === 1 ? "needs" : "need"} you`;
   return `spec board · ${board.repo} · ${freshness}\n${counts}`;
@@ -161,9 +162,10 @@ function footer(board: Board): string {
   ].join("\n");
 }
 
-function sourceWarnings({ footer: { prs, sessions } }: Board): string[] {
+function sourceWarnings({ footer: { prs, prsNote, sessions } }: Board): string[] {
   return [
     ...(prs ? [`PRs unavailable: ${prs}`] : []),
+    ...(prsNote ? [`PRs ${prsNote}`] : []),
     ...(sessions ? [`sessions unavailable: ${sessions}`] : []),
   ];
 }

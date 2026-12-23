@@ -139,9 +139,14 @@ export function readPlansWith(git: Git, deps: Seamed & BoardBinding, options: Re
   return ports ? readPlans(git, { ...options, read: ports.read, sources: deps.boardSession?.sources }) : FILES_ONLY;
 }
 
-// A one-spec command in a checkout: it fetches when this checkout's settings turn the board on.
+// A command in a checkout whose settings turn the board on reads what every session here shares.
 export function readPlansAt(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
-  return readPlansWith(gitAt(projectDir, deps.runner), deps, { fetch: loadSettings(projectDir).board.record, now });
+  return readPlansWith(gitAt(projectDir, deps.runner), deps, { from: loadSettings(projectDir).board.record ? "hub" : "clone", now });
+}
+
+// As origin has them right now, for what a release or a pull request is decided by.
+export function readPlansNow(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
+  return readPlansWith(gitAt(projectDir, deps.runner), deps, { from: loadSettings(projectDir).board.record ? "origin" : "clone", now });
 }
 
 export type SpecPlans = Pick<PlanSource, "state" | "prs" | "joined">;
@@ -159,7 +164,7 @@ export function specStatesAt(projectDir: string, deps: PlanReadDeps, now: Date):
 
 // Hooks and the doctor never fetch: they read what the last fetch left.
 export function readLocalPlans(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
-  return readPlansWith(gitAt(projectDir, deps.runner), deps, { fetch: false, now });
+  return readPlansWith(gitAt(projectDir, deps.runner), deps, { from: "clone", now });
 }
 
 function recordFieldsOf({ status, owner, focus, ship, specBranch }: SpecDoc): RecordFields {

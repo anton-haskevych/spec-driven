@@ -14,12 +14,14 @@ interface Look {
   deps: CrewDeps;
   observe: ObserveBoard;
   check: ReturnType<typeof startCheck>;
+  // When the first look read the board.
+  since: number;
 }
 
 // Another session may have changed the board while the worker's folder was made. Undefined: it may start.
-export async function secondLook({ root, crews, deps, observe, check }: Look, worker: Worker): Promise<string | EditInProgress | undefined> {
+export async function secondLook({ root, crews, deps, observe, check, since }: Look, worker: Worker): Promise<string | EditInProgress | undefined> {
   const { run = "", cwd } = worker;
-  const board = await observe(), now = crews.store.read();
+  const board = await observe(since), now = crews.store.read();
   // Its own row says already what it is sent for.
   const others = now.workers.filter(({ id, project }) => id !== worker.id && project === worker.project);
   const answer = check(board, askingCrew(factsOf(crews, run, { ...now, workers: others })), cwd);

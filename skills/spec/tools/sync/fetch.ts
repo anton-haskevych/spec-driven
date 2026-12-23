@@ -1,7 +1,8 @@
 import type { RemoteClaims } from "../claims/claim-store";
-import { claimMessages, type ClaimTip } from "../claims/origin-claims";
+import { claimBodies, claimMessages, type ClaimTip } from "../claims/origin-claims";
 import { remoteClaims } from "../claims/remote";
 import { CLAIM_REFS } from "../claims/remote-payload";
+import { FETCH_COMMITS } from "../core/bring-commit";
 import { fullCommit } from "../core/commit";
 import { gitFailureReason, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
@@ -61,8 +62,7 @@ export async function readRemote(clone: FetchingClone, branches: readonly string
   const unread = claims.filter(({ sha }) => !known.claims.has(sha));
   const missing = missingHere(git, [record, main?.tip, ...seen.value.branches.map(({ tip }) => tip), ...unread.map(({ sha }) => sha)].flatMap((sha) => sha ?? []));
   if (missing.length > 0) {
-    const fetched = await online(clone, ["fetch", "-q", "--stdin", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags",
-      "--no-recurse-submodules", "--no-auto-maintenance", "origin"], missing.map((sha) => sha + "\n").join(""));
+    const fetched = await online(clone, [...FETCH_COMMITS, "--stdin", "origin"], missing.map((sha) => sha + "\n").join(""));
     if (!fetched.ok) return fetched;
   }
   if (record && recordBefore) moveTracking(git, RECORD_TRACKING_REF, recordBefore, { kind: "at", sha: record });
@@ -110,7 +110,9 @@ function readClaims(git: Git, all: readonly ClaimTip[], unread: readonly ClaimTi
   const listing = claimMessages(git, unread);
   if (!listing.ok) return listing;
   const read = remoteClaims({ remote: "origin", listing: listing.value });
-  return read.ok ? { ok: true, value: { shas, read: read.value } } : read;
+  if (!read.ok) return read;
+  const bodies = claimBodies(listing.value);
+  return { ok: true, value: { shas, read: read.value.map((claim) => ({ ...claim, body: bodies.get(claim.sha) ?? "" })) } };
 }
 
 function newestOf(git: Git, tips: readonly { name: string; tip: string }[]): Map<string, NewestCommit> {

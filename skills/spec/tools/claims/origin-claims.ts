@@ -35,6 +35,12 @@ function readMessages(git: Git, tips: ClaimTip[]): Result<string> {
   return fetched.ok ? claimMessages(git, tips) : fetched;
 }
 
+// The text of each commit in such a listing.
+export function claimBodies(listing: string): Map<string, string> {
+  const fields = listing.split("\0");
+  return new Map(fields.flatMap((sha, index): [string, string][] => (index % 3 === 1 ? [[sha, fields[index + 1] ?? ""]] : [])));
+}
+
 // Of commits that are already here.
 export function claimMessages(git: Git, tips: readonly ClaimTip[]): Result<string> {
   const stdin = tips.map(({ sha }) => sha + "\n").join("");

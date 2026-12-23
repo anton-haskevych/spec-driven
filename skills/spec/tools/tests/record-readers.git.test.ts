@@ -21,6 +21,7 @@ import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { serializeDoc } from "../record/document";
 import { RECORD_REF } from "../record/layout";
 import { gitRecordPort } from "../record/ref";
+import { roundFor } from "./after-round";
 import { contextDeps } from "./context-fixture";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { fixtureObserver, nativeThread } from "./codex-fixture";
@@ -169,14 +170,15 @@ describe("one-spec readers of a joined spec (real git)", () => {
     const deleteClaims = () => { repo.git("push", "-q", "origin", "--delete", "refs/spec-claims/alpha/2"); };
   });
 
-  test("the pack of a joined spec with a stub progress.md reads the record, fetching once", async () => {
+  test("the pack of a joined spec with a stub progress.md reads the last round and asks for nothing", async () => {
+    await roundFor(repo.dir, NOW);
     const runner = counting();
     const pack = await contextPack(repo.dir, { mode: "execute", name: "alpha" }, contextDeps({ runner, now: () => NOW }));
     expect(pack).toContain("Phase 2");
     expect(pack).toContain("- [ ] 2.1 second");
     expect(pack).not.toContain("frozen two");
     expect(pack.split("\n")[1]).toBe("Board: live · plan v1");
-    expect(runner.recordFetches).toBe(1);
+    expect(runner.recordFetches).toBe(0);
   });
 
   test("ready reads the joined spec's phases from the record", async () => {
@@ -191,15 +193,17 @@ describe("one-spec readers of a joined spec (real git)", () => {
     expect(report).not.toContain("progress.md");
   });
 
-  test("a lazy spec source reads the record on the first spec asked for, never before", () => {
-    const runner = counting();
+  test("a lazy spec source opens the board on the first spec asked for, once and never before", () => {
+    let calls = 0;
+    const runner: Runner = { run: (argv, options) => { calls++; return isolatedRunner.run(argv, options); } };
     const states = specStatesAt(repo.dir, { runner }, NOW);
-    expect(runner.recordFetches).toBe(0);
+    expect(calls).toBe(0);
     const alpha = resolveSpec(repo.dir, "alpha");
     if (typeof alpha === "string") throw new Error(alpha);
     expect(states(alpha).phases[1]?.entry).toContain("- [ ] 2.1 second");
+    const opened = calls;
     states(alpha);
-    expect(runner.recordFetches).toBe(1);
+    expect(calls).toBe(opened);
   });
 
   test("a spec that needs a joined spec's finished phase is unblocked by the record's marks", async () => {
@@ -289,9 +293,9 @@ describe("one-spec readers of a joined spec (real git)", () => {
       const table = JSON.parse(await observe("list", "table", "all", "alpha", "--json"));
       expect(table.specs[0]).toMatchObject({ name: "alpha", progress: { done: 2, total: 2 } });
       expect(table.warnings).toEqual([expect.stringContaining("cached"), expect.stringContaining("pending")]);
-      expect(runner.recordFetches).toBe(3);
+      expect(runner.recordFetches).toBe(0);
       expect(await observe("status", "alpha", "--local")).toContain("Board: local copy");
-      expect(runner.recordFetches).toBe(3);
+      expect(runner.recordFetches).toBe(0);
       expect(calls).toEqual([]);
       expect(listOutbox(dir)).toEqual(queued);
       expect(tip()).toBe(baseline);

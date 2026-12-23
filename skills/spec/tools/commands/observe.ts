@@ -11,6 +11,7 @@ import { SPEC_NAME } from "../launch/title";
 import type { Result } from "../core/result";
 import { readLocalPlans, readPlansAt } from "../plan/read-plans";
 import type { SessionRef } from "../runtime/sessions";
+import { bringUpToDate } from "../sync/bring-up-to-date";
 import { boardOutput, parseBoardArgs, type BoardArgs } from "./board";
 import { checkedTable, listRoute } from "./list";
 import { observeSpec, type NamedObservation } from "./observe-spec";
@@ -52,6 +53,8 @@ export function observationRequest(command: readonly string[]): Result<ProjectOb
 }
 
 export async function observeProject(projectDir: string, request: ProjectObservation, deps: ObservationDeps): Promise<Result<string>> {
+  const local = request.kind === "board" ? request.args.local : request.local;
+  if (!local) await bringUpToDate(projectDir, deps, { writes: false, now: () => deps.now.getTime() });
   if (request.kind === "board") return observeBoard(projectDir, request.args, deps);
   if (request.local && request.kind === "status")
     return localStatus(projectDir, resolveSpec(projectDir, request.name), request.phase, deps);

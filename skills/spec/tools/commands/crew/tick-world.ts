@@ -39,7 +39,8 @@ export interface TickBoards {
   lookup?(branch: string): import("../../pr/gh").PrLookup;
 }
 
-export type ObserveBoard = () => Promise<Result<BoardInputs>>;
+// `after`: it confirms a look from then, so it is refused when nobody could read the remote since.
+export type ObserveBoard = (after?: number) => Promise<Result<BoardInputs>>;
 
 export interface Report {
   done: string[];

@@ -233,7 +233,7 @@ export interface Board {
   who?: { unknown: true };
   people?: PersonWork[];
   mainCheckout?: string;
-  base: { branch: string; sha: string; date: string; mode: BaseMode; reason?: string };
+  base: { branch: string; sha: string; date: string; mode: BaseMode; reason?: string; readAt?: string };
   lanes: { focus: FocusRow[]; inFlight: FlightRow[]; ready: ReadyRow[]; blocked: BlockedRow[]; needsYou: AttentionRow[] };
   footer: {
     merged: number;
@@ -243,6 +243,8 @@ export interface Board {
     backlog: number;
     duplicates: string[];
     prs?: string;
+    // From when the PRs are, once GitHub stopped answering.
+    prsNote?: string;
     sessions?: string;
     observation?: string[];
     // This repo's sessions on no focus row; only when the FOCUS lane has rows.

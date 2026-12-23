@@ -88,6 +88,6 @@ function shipOf(tree: string, spec: string, deps: Deps): BriefRequest["ship"] {
 
 // The record as last fetched names the spec branch of a lane.
 function laneIn(tree: string, spec: string, branch: string, deps: Deps): string | undefined {
-  const layout = existsSync(tree) ? loadSpecLayout(tree, deps.runner, spec, { fetch: false, now: deps.now() }) : undefined;
+  const layout = existsSync(tree) ? loadSpecLayout(tree, deps.runner, spec, { from: "clone", now: deps.now() }) : undefined;
   return layout && laneSpecBranch(layout, branch);
 }

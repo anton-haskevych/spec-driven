@@ -1,5 +1,5 @@
-import type { RemoteClaim } from "../claims/remote";
-import { claimKey } from "../claims/claim-store";
+import { claimKey, type ReadClaim } from "../claims/claim-store";
+import { encodeRemotePayload } from "../claims/remote-payload";
 import type { Result } from "../core/result";
 import type { PrObservation, PrReading } from "../pr/observe";
 import type { DocumentChange, RecordHistory } from "../record/confirmed";
@@ -22,7 +22,7 @@ const UNREACHABLE = "origin unreachable";
 // and a clone knows nothing it didn't fetch or push.
 export function fakeOrigin() {
   const commits = new Map<string, Commit>();
-  const claims = new Map<string, RemoteClaim>();
+  const claims = new Map<string, ReadClaim>();
   const pulls = new Map<number, PrReading>();
   let made = 0;
   let tip: string | undefined;
@@ -57,10 +57,11 @@ export function fakeOrigin() {
       return origin.write("someone", "new board", docs);
     },
     // Undefined when somebody has it.
-    take(person: string, spec: string, phase: string, sessionId = person): RemoteClaim | undefined {
+    take(person: string, spec: string, phase: string, sessionId = person): ReadClaim | undefined {
       const key = claimKey({ spec, phase });
       if (claims.has(key)) return undefined;
-      const claim: RemoteClaim = { claim: { spec, phase, sessionId, workspace: `/${person}`, claimedAt: "2026-12-23T10:00:00Z" }, holder: { user: person, host: `${person}-mac` }, sha: id("claim") };
+      const payload = { claim: { spec, phase, sessionId, workspace: `/${person}`, claimedAt: "2026-12-23T10:00:00Z" }, holder: { user: person, host: `${person}-mac` } };
+      const claim: ReadClaim = { ...payload, sha: id("claim"), body: encodeRemotePayload(payload.claim, payload.holder) };
       claims.set(key, claim);
       return claim;
     },
@@ -109,7 +110,7 @@ export function originPorts(origin: FakeOrigin, now: () => number): UpkeepPorts 
   const clone = origin.clone();
   const calls = { remote: 0, lists: 0, pulls: 0 };
   return {
-    calls, now, history: clone.history, follow: async () => {}, pause: async () => {},
+    calls, now, history: clone.history, follow: async () => {}, pause: async () => {}, settle: async () => {},
     async remote(known) {
       calls.remote++;
       return clone.state(known);
