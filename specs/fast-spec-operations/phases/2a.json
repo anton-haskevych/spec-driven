@@ -1,7 +1,7 @@
 {
   "id": "2a",
   "title": "Picking up starts from the latest work",
-  "outcome": "",
+  "outcome": "when you continue Taras's spec, your folder is brought up to date and you see who stopped, when and what is next, without asking for a briefing. Low risk.",
   "file": "phases/phase-2a-picking-up-starts-from-the-latest-work.md",
   "needs": [
     "1"
