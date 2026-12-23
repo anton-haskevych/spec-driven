@@ -67,7 +67,7 @@ async function endIt({ crews, deps, work, by }: GivingUp, workers: CrewWorkers):
   const liveness = await workers.liveness(worker);
   if (liveness.kind === "ended" || worker.closing?.givenUp) return done;
   if (liveness.kind === "running") return refuse(`the worker on ${nameOf(work)} is still running. Close session ${worker.session} first`);
-  const given = givenUp(worker, await workers.measure(worker), workers.now());
+  const given = givenUp(worker, liveness, await workers.measure(worker), workers.now());
   if (!given.ok) return given;
   const refused = row.read() ? row.save(worker, given.value) : whyNot(store.change((all) => ({ ok: true, value: withWorker(all, given.value) })));
   return refused === undefined ? done : refuse(refused);

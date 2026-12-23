@@ -10,11 +10,11 @@ import { claim } from "./factories";
 let crew: CrewInHub | undefined;
 afterEach(() => { crew?.cleanup(); crew = undefined; });
 
-// A Codex session that took phase 1 by itself and that nobody can read any more.
+// A Codex session that took phase 1 by itself and that nobody can read any more. Its old file had no time, so it is from now.
 async function unreadable(row: Partial<Worker> | "no row" = {}) {
   const f = crew = await crewInHub();
   const { project } = f.runs()[0]!;
-  if (row !== "no row") f.add({ workers: [{ id: "lost", project, host: "codex", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", madeAt: 1, sentAt: 1, state: "started", slot: 1, cwd: f.lane, session: "codex-t1", thread: "t1", ...row }] });
+  if (row !== "no row") f.add({ workers: [{ id: "lost", project, host: "codex", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", madeAt: 1, sentAt: NOW.getTime(), state: "started", slot: 1, cwd: f.lane, session: "codex-t1", thread: "t1", ...row }] });
   const file = join(f.common, "spec-board/claims/alpha#1.json");
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(claim({ spec: "alpha", phase: "1", sessionId: row === "no row" ? "codex-t1" : row.session ?? "codex-t1", workspace: f.lane })));

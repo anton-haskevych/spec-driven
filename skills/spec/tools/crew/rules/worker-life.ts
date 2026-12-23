@@ -46,8 +46,9 @@ export function ended(worker: Worker, why: string, closing: Closing, now: number
 }
 
 // Only on the word of a person. A start on its way may still arrive.
-export function givenUp(worker: Worker, closing: Closing, now: number): Result<Worker> {
-  if (worker.state === "starting" || (worker.sentAt !== undefined && canStillArrive(worker, now))) return refuse(`the worker on ${nameOf(worker)} is just starting. Look again in a few minutes`);
+export function givenUp(worker: Worker, seen: Liveness, closing: Closing, now: number): Result<Worker> {
+  const isOnItsWay = worker.state === "starting" || (worker.state === "uncertain" && canStillArrive(worker, now)) || (seen.kind === "unknown" && seen.starting);
+  if (isOnItsWay) return refuse(`the worker on ${nameOf(worker)} is just starting. Look again in a few minutes`);
   return { ok: true, value: ended(worker, "given up, because the user said that it is over", { ...closing, givenUp: true }, now) };
 }
 
