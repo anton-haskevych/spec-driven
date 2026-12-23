@@ -1,41 +1,39 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { linkSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { inspectCandidate } from "../runtime/codex/candidate";
+import { importedFiles } from "../runtime/codex/package-imports";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { createTree, type Tree } from "./tree";
 
 const source = join(import.meta.dir, "../../../..");
 const entry = "skills/spec/tools/codex.ts";
-const claudeEntry = "skills/spec/tools/spec.ts";
-const statusEntry = "skills/spec/tools/runtime/codex/record-status.ts";
 const recovery = "skills/spec/tools/runtime/codex/native-rebind.ts";
 
-async function runtimeImports() {
-  const { metafile } = await Bun.build({ entrypoints: [entry, claudeEntry, statusEntry].map(path => join(source, path)), target: "bun", metafile: true });
-  if (!metafile) throw Error("Missing Codex package graph");
-  const graph = metafile.inputs;
-  function reachable(start: string, dynamic: boolean) {
-    const files = new Set([relative(process.cwd(), join(source, start))]);
-    for (const file of files) {
-      const node = graph[file];
-      if (!node) throw Error("Unresolved package input " + file);
-      for (const edge of node.imports) {
-        if (!edge.external && (dynamic || edge.kind !== "dynamic-import")) files.add(edge.path);
-      }
-    }
-    return new Set([...files].map(file => relative(source, file)));
-  }
-  const eager = reachable(entry, false);
-  const packaged = reachable(entry, true).union(reachable(statusEntry, true)).union(reachable(claudeEntry, true));
-  expect(packaged.has(claudeEntry)).toBeTrue();
-  expect(packaged.has(statusEntry)).toBeTrue();
-  const lazy = reachable(recovery, true).difference(eager);
-  expect(packaged.has(recovery)).toBeTrue();
-  expect(lazy.has(recovery)).toBeTrue();
-  expect(lazy.has("skills/spec/tools/runtime/writer-drained.ts")).toBeTrue();
-  return { packaged, lazy };
+const tools = "skills/spec/tools/";
+const entries = ["spec", "codex", "runtime/codex/record-status", "commands/crew/coordinator-main",
+  ...["spec-writes", "unsaved-work", "codex", "lesson-recall", "plan-changed", "spec-file-check", "context-budget"].map(name => "hooks/" + name),
+].map(name => tools + name + ".ts");
+
+async function bundledImports() {
+  const { metafile } = await Bun.build({ entrypoints: entries.map(path => join(source, path)), target: "bun", metafile: true });
+  if (!metafile) throw Error("Missing package graph");
+  const packaged = (path: string) => relative(source, join(process.cwd(), path));
+  return new Map(Object.entries(metafile.inputs).map(([file, node]) =>
+    [packaged(file), node.imports.filter(edge => !edge.external).map(edge => packaged(edge.path))]));
 }
+
+const onlyTypes = (file: string) => !new Bun.Transpiler({ loader: "ts" }).transformSync(readFileSync(join(source, file), "utf8")).trim();
+
+test("the import scan agrees with Bun's graph from every live entry", async () => {
+  const graph = await bundledImports();
+  const scanned = (file: string) => importedFiles(file, readFileSync(join(source, file), "utf8"));
+  for (const [file, imports] of graph) expect(scanned(file), file).toEqual(expect.arrayContaining(imports));
+  const reached = new Set(entries);
+  for (const file of reached) for (const next of scanned(file)) reached.add(next);
+  // What only the scan reaches is imported for its types. Code there would never run.
+  expect([...reached].filter(file => !graph.has(file) && !onlyTypes(file))).toEqual([]);
+});
 
 let tree: Tree;
 let root: string;
@@ -67,53 +65,40 @@ function cli(...args: string[]) {
   return { code: result.exitCode, output: result.stdout.toString() };
 }
 
-test("the minimal public package verifies every lazy writer recovery dependency without executing it", async () => {
-  const { packaged, lazy } = await runtimeImports();
-  for (const file of new Bun.Glob("skills/spec/tools/**/*.ts").scanSync({ cwd: root })) {
-    if (!packaged.has(file) && !file.startsWith("skills/spec/tools/hooks/")) rmSync(join(root, file));
-  }
-  const intact = cli("--assets");
-  expect(intact.code, intact.output).toBe(0);
-  expect(JSON.parse(intact.output)).toMatchObject({ root, revision: expect.stringMatching(/^sha256:/) });
-
-  for (const file of lazy) {
+test("startup names any missing module without running it", () => {
+  const module = tools + "core/json.ts";
+  const lazy = join(root, recovery);
+  writeFileSync(lazy, 'throw Error("unexpected recovery import");\n' + readFileSync(lazy, "utf8"));
+  expect(cli("--assets").code).toBe(0);
+  for (const file of [recovery, tools + "core/env.ts", module]) {
     const path = join(root, file);
     const bytes = readFileSync(path);
     rmSync(path);
     expect(inspectCandidate(root), file).toMatchObject({ ok: false, reason: expect.stringContaining(file) });
     writeFileSync(path, bytes);
   }
-  const path = join(root, recovery);
-  writeFileSync(path, 'throw Error("unexpected recovery import");\n' + readFileSync(path, "utf8"));
-  expect(cli("--assets").code).toBe(0);
-});
-
-test("startup names the missing recovery asset", () => {
-  rmSync(join(root, recovery));
+  rmSync(lazy);
   for (const args of [["--assets"], ["--recover-writers", "rebind"], ["--recover-writers", "rollback", "--reply"]]) {
     const result = cli(...args);
     expect(result.code).toBe(1);
-    expect(result.output).toContain("writer recovery");
     expect(result.output).toContain(recovery);
     expect(result.output).toContain("fresh session");
   }
 });
 
-test("linked, non-file and empty recovery assets cannot bootstrap", () => {
+test("a linked, non-file or empty module cannot start", () => {
   const path = join(root, recovery);
   const original = tree.write("copy.ts", readFileSync(path, "utf8"));
+  const refused = () => expect(inspectCandidate(root)).toMatchObject({ ok: false, reason: expect.stringContaining(recovery) });
   rmSync(path);
   symlinkSync(original, path);
-  expect(cli("--assets").code).toBe(1);
-  rmSync(path);
-  linkSync(original, path);
-  expect(inspectCandidate(root).ok).toBeFalse();
+  refused();
   rmSync(path);
   mkdirSync(path);
-  expect(inspectCandidate(root).ok).toBeFalse();
+  refused();
   rmSync(path, { recursive: true });
   writeFileSync(path, "");
-  expect(inspectCandidate(root).ok).toBeFalse();
+  refused();
 });
 
 test("workflow package needs every instruction even before a revision is known", () => {

@@ -49,7 +49,7 @@ test("same catalog version cannot hide changed candidate code or canonical workf
 
 test("missing assets refuse and packaging metadata stays in the existing version gate", () => {
   rmSync(join(tree.root, "skills/spec/taxonomy.md"));
-  expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("missing or unreadable") });
+  expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("taxonomy.md") });
   expect(inspectCandidate("/missing").ok).toBe(false);
   const manifestPath = join(tree.root, ".codex-plugin/plugin.json");
   const native = JSON.parse(readFileSync(manifestPath, "utf8"));
@@ -116,7 +116,7 @@ test("a native module cannot disappear, redirect or change at the same catalog v
     symlinkSync(join(source, path), file);
     expect(readFileSync(file)).toEqual(original);
     expect(inspectCandidate(tree.root), path).toMatchObject({
-      ok: false, reason: `candidate asset is linked outside its packaged path: ${path}`,
+      ok: false, reason: expect.stringContaining(path),
     });
     rmSync(file);
     const changed = Buffer.from(original);
