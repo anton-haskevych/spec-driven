@@ -1,6 +1,6 @@
 {
   "id": "5",
-  "title": "Workers and places move into the hub",
+  "title": "Workers and slots move into the hub",
   "outcome": "crews stop getting stuck on old notes, locks and half-finished launches, and specs no longer block each other's launches. Highest risk of the spec: restart all sessions after this release.",
   "file": "phases/phase-5-workers-move-in.md",
   "needs": [
@@ -11,7 +11,7 @@
   "tasks": [
     {
       "id": "5.1",
-      "text": "Stores for runs, workers, places and the queue, checked by the simulator's steps",
+      "text": "Stores for runs, workers, slots and the queue, checked by the simulator's steps",
       "done": false
     },
     {
@@ -21,7 +21,7 @@
     },
     {
       "id": "5.3",
-      "text": "Import from the old files, old versions stopped, old files moved away, restart message",
+      "text": "Every enrolled clone moves in repeatable stages, old versions stopped first, tested with a kill after each stage",
       "done": false
     },
     {
@@ -47,6 +47,11 @@
     {
       "id": "5.8",
       "text": "One real crew on CRM and one here run a phase from launch to close after the release",
+      "done": false
+    },
+    {
+      "id": "5.9",
+      "text": "Every changing command checks `min_writer` first",
       "done": false
     }
   ]

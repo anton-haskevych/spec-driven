@@ -11,12 +11,12 @@
   "tasks": [
     {
       "id": "3.1",
-      "text": "Open, version check, settings and close, with a clear refusal for an old SQLite, an old plugin and a Codex sandbox",
+      "text": "Open, version check, settings and close, with a clear refusal for an old SQLite, an old plugin, a full disk and a Codex sandbox",
       "done": false
     },
     {
       "id": "3.2",
-      "text": "The change function: state, event and unsent row in one transaction",
+      "text": "The two ways to write: a change with its event and unsent row in one transaction, and bookkeeping that can't touch anything else",
       "done": false
     },
     {
@@ -31,7 +31,7 @@
     },
     {
       "id": "3.5",
-      "text": "A damaged file is set aside and rebuilt without anyone acting",
+      "text": "A proven damaged file is replaced while other processes have it open, and what exists nowhere else is copied out of it",
       "done": false
     },
     {
@@ -41,7 +41,7 @@
     },
     {
       "id": "3.7",
-      "text": "A boundary test: only `hub/` imports `bun:sqlite`",
+      "text": "The boundary test enforces the import table of `technical.md` §1 for every folder, new ones included",
       "done": false
     }
   ]

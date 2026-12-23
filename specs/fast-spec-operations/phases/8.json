@@ -22,7 +22,7 @@
     },
     {
       "id": "8.3",
-      "text": "A change that no longer fits is planned again, or dropped with a message to its session",
+      "text": "A change that no longer fits is planned again, or dropped with a message to its person and session",
       "done": false
     },
     {
@@ -32,7 +32,7 @@
     },
     {
       "id": "8.5",
-      "text": "Claims whose worker or session ended are released, on the remote too",
+      "text": "Claims of this machine whose session provably ended are released, on the remote too. Another machine's claims never are",
       "done": false
     },
     {

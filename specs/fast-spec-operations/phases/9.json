@@ -43,6 +43,11 @@
       "id": "9.7",
       "text": "The old plan notices, their temp memory and the 'tell the overseer' texts are deleted",
       "done": false
+    },
+    {
+      "id": "9.8",
+      "text": "The simulator checks that every session is told, also after a rebuild and a pruned event list",
+      "done": false
     }
   ]
 }

@@ -12,7 +12,7 @@
   "tasks": [
     {
       "id": "4.1",
-      "text": "Places: who may start, who waits, who is next, as plain functions",
+      "text": "Slots: who may start, who waits, who is next, as plain functions",
       "done": false
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "id": "4.4",
-      "text": "The simulator with random events and the rules that must always hold",
+      "text": "The simulator with random events, a fake host and remote, a crash possible between any two steps, and the rules that must always hold",
       "done": false
     },
     {
@@ -38,6 +38,16 @@
     {
       "id": "4.6",
       "text": "Scripted tests that the simulator now covers are deleted",
+      "done": false
+    },
+    {
+      "id": "4.7",
+      "text": "`crew/run-actions.ts` carries out actions and continues from any row a crash left behind",
+      "done": false
+    },
+    {
+      "id": "4.8",
+      "text": "`verify` always runs the simulator, within 3 seconds",
       "done": false
     }
   ]

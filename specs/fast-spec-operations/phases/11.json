@@ -43,6 +43,11 @@
       "id": "11.7",
       "text": "`handoff.md`, `update.md` and `babysit.md` are shorter and call it",
       "done": false
+    },
+    {
+      "id": "11.8",
+      "text": "`finish` stopped after each step and run again ends the same",
+      "done": false
     }
   ]
 }

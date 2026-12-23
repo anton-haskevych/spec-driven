@@ -11,12 +11,12 @@
   "tasks": [
     {
       "id": "6.1",
-      "text": "One round fetches the record, claims, main and active branches once, and writes changes with their events",
+      "text": "One round fetches the record, claims, main and active branches once, writes changes with their events, and changes nothing when it lost its lease or its data is older",
       "done": false
     },
     {
       "id": "6.2",
-      "text": "One turn per project, taken over when its holder stops",
+      "text": "One lease per project, taken over when its holder stops",
       "done": false
     },
     {

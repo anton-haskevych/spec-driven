@@ -39,6 +39,11 @@
       "id": "7.6",
       "text": "In CRM each of those commands answers in about a second when nothing changed, measured once",
       "done": false
+    },
+    {
+      "id": "7.7",
+      "text": "What people see is `visibleDocuments(confirmed, unsent)`, and a tick shows at once while the queue still lives in files",
+      "done": false
     }
   ]
 }
