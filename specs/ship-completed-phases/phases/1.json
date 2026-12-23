@@ -59,7 +59,21 @@
     {
       "id": "1.5",
       "text": "Allow the current named overseer to preview and apply only scoped scheduling repairs through protected revision. Verify controller, assignments and plan again, preserve user pauses, and reconcile lost replies.",
-      "done": false
+      "done": true,
+      "evidence": "423c6219581d80d5ac96a589f14ffe76925b4d86 on origin/feat/ship-completed-phases-pr-a",
+      "doneAt": "2026-12-23T02:23:10.368Z",
+      "doneBy": "86820e54-2b41-4ed2-aa1b-d8232da45c7c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "86820e54-2b41-4ed2-aa1b-d8232da45c7c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-a"
     },
     {
       "id": "1.6",
