@@ -1,5 +1,73 @@
 {
   "group": "default",
   "branch": "feat/ship-completed-phases",
-  "state": "not-opened"
+  "state": "open",
+  "number": 141,
+  "headRefOid": "d35451871d91b175ca694226ac708b9c4b021164",
+  "delivery": {
+    "number": 141,
+    "base": "main",
+    "head": "d35451871d91b175ca694226ac708b9c4b021164",
+    "phases": [
+      {
+        "id": "2",
+        "tasks": [
+          "2.1",
+          "2.2",
+          "2.3",
+          "2.4",
+          "2.5"
+        ],
+        "commits": [
+          "89da91f21020788905b07d8b27445e66e697756e",
+          "6ca336d0380b73656801197ca47e80fbe0b82560"
+        ]
+      },
+      {
+        "id": "3",
+        "tasks": [
+          "3.1",
+          "3.2",
+          "3.3"
+        ],
+        "commits": [
+          "28c11d71fb610b1ce2be7cfc8255df52c9b4d115"
+        ]
+      },
+      {
+        "id": "3a",
+        "tasks": [
+          "3.4",
+          "3.5"
+        ],
+        "commits": [
+          "df530088da057e21bd7cc4a91aac3d89eb7e8464"
+        ]
+      },
+      {
+        "id": "4",
+        "tasks": [
+          "4.1",
+          "4.2"
+        ],
+        "commits": [
+          "828f11adc5575b7fb07829d6a86fab3477c38a21"
+        ]
+      },
+      {
+        "id": "4a",
+        "tasks": [
+          "4.3",
+          "4.4",
+          "4.5",
+          "4.6",
+          "4a.1"
+        ],
+        "commits": [
+          "ba1a100889808c15e7a24f8e69e945ab2716afcd",
+          "8e651ef8bd2f540c41cd1b08cac0f2edf6e79536"
+        ]
+      }
+    ]
+  }
 }
