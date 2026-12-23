@@ -67,7 +67,7 @@ test("two saved changes leave in one push as two commits", async () => {
   expect(linesOf(record)).toEqual(["one", "two"]);
   expect(commitLog(record).slice(0, 2).map((message) => message.split("\n")[0])).toEqual(["record: line two", "record: line one"]);
   expect(mac.waiting()).toEqual([]);
-  expect(mac.told().filter((line) => line.startsWith("board-changed")), "told once, when it was saved").toEqual(["board-changed: line one", "board-changed: line two"]);
+  expect(mac.told().filter((line) => line.startsWith("board-changed")), "told once, when it landed").toEqual(["board-changed: line one", "board-changed: line two"]);
 });
 
 for (const reload of [false, true]) test(`a push whose answer was lost is found and not repeated${reload ? ", also when the hub reads everything again" : ""}`, async () => {

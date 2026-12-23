@@ -101,7 +101,6 @@ export function crewBoard(pass: CrewPass, report: Report) {
     if (!fresh) return [];
     const scope = scopeOf(facts, fresh.layouts);
     const world = scopeWorld(fresh, scope);
-    if (world.planChange) report.done.push(world.planChange);
     const workers = rows.workers.filter(({ project }) => project === run.project);
     const inPlay = [...world.ready, ...closedWork({ ok: true, value: workers }, []).again, ...run.spec === undefined ? [] : [{ spec: run.spec }]].map(({ spec }) => spec).filter((spec) => inScope(spec, scope));
     const others = atWorkNow({ workers, seen, world, specs: inPlay, root, runner });

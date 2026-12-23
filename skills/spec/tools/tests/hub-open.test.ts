@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { chmodSync, readdirSync } from "node:fs";
 import { openHub, read } from "../hub/open";
 import { sqliteProblem } from "../hub/problems";
-import { waitForEvents } from "../hub/wait";
 import { change } from "../hub/change";
 import { event, hubFolder, say, valueOf } from "./hub-fixture";
 
@@ -24,13 +23,11 @@ test("an SQLite that can damage the file is refused with what to update", () => 
   expect(sqliteProblem("3.51.0", "darwin")).toContain("Update macOS");
 });
 
-test("an older plugin can't open the hub, and one that was waiting when the limit rose can't write", async () => {
+test("an older plugin can't open the hub, and one that has it open when the limit rises can't write", () => {
   using home = hubFolder();
   const [old, other] = [home.open(), home.open()];
-  const waiting = waitForEvents(old, { hub: old.id, seq: 0 }, { everyMs: 1 });
   valueOf(say(other, "news"));
   home.raw((db) => db.run("UPDATE meta SET value = '99' WHERE key = 'min_writer'"));
-  expect(valueOf(await waiting).events).toHaveLength(1);
   expect(say(old, "wrong")).toEqual(OLD_PLUGIN);
   expect(openHub(home.root)).toEqual(OLD_PLUGIN);
   expect(home.raw((db) => db.query("SELECT text FROM events").all())).toEqual([{ text: "news" }]);

@@ -16,7 +16,9 @@ describe("hooks/hooks.json", () => {
       type: "command",
       command: expect.stringContaining('"${CLAUDE_PLUGIN_ROOT}/skills/spec/tools/hooks/' + name + '.ts"'),
     });
-    expect(plugin.hooks).toEqual({
+    expect(plugin.hooks).toMatchObject({
+      SessionStart: [{ matcher: "resume", hooks: [script("hub-news")] }],
+      UserPromptSubmit: [{ hooks: [script("hub-news")] }],
       PostToolUse: [{ matcher: RECORDED_TOOLS.join("|"), hooks: [script("spec-writes")] }],
       Stop: [{ hooks: [script("unsaved-work")] }],
     });

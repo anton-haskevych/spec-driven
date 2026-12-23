@@ -8,7 +8,8 @@ import type { PhaseDeps } from "../plan/phase-writer";
 import { writeRecord, type RecordPlan } from "../record/write";
 import { sessionFactsOf, treeFolder } from "../sessions/facts";
 import { sendFirst } from "../plan/send-first";
-import { sameSession } from "../runtime/identity";
+import { crewId, sameSession } from "../runtime/identity";
+import { listenHere } from "../sessions/listen";
 import { boardWriter } from "../sessions/facts";
 import { sessionDocPath, SESSION_MODES, type SessionMode } from "../sessions/session-doc";
 import { canStamp, STAMP_CONFLICT, stampSession, type SessionChange } from "../sessions/stamp";
@@ -46,6 +47,7 @@ async function register(projectDir: string, deps: PhaseDeps, change: Required<Pi
   if (problem) return `session: nothing registered. ${problem}`;
   const facts = sessionFactsOf(git, ref, tree, hostname());
   if (!facts) return "session: nothing registered; this session has no id";
+  listenHere(git, crewId(facts.ref), { spec: change.spec });
   const branch = defaultBranch(projectDir, deps.runner);
   if (!branch) return `session: nothing registered. ${NO_DEFAULT_BRANCH.replace("nothing pushed", "nothing written")}`;
   const port = recordPortsOf(git, deps)?.port;

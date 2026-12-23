@@ -53,7 +53,7 @@ function documentsAt(blobs: Blobs, tip: string, only?: readonly string[]): Resul
 const SESSION = /^sessions\/(.+)\.json$/;
 
 // A session's document is named by its key: runtime, installation and id.
-function sessionOfPath(path: string): string[] {
+export function sessionOfPath(path: string): string[] {
   const slug = SESSION.exec(path)?.[1];
   const key = slug === undefined ? undefined : parseJson(Buffer.from(slug, "base64url").toString("utf8"));
   if (!Array.isArray(key)) return [];

@@ -14,6 +14,7 @@ import { confirmedRecord } from "../record/confirmed";
 import { gitHistory } from "../record/git-history";
 import { gitRecordPort } from "../record/ref";
 import { recordReadPortOn } from "../record/read";
+import { forgetOldListeners } from "../sessions/listeners";
 import { loadWorkspaces } from "../workspaces/list";
 import { readRemote } from "./fetch";
 import { followMain, type Clone } from "./main-folder";
@@ -97,6 +98,7 @@ export const openUpkeep: OpenUpkeep = (projectDir, runner, network, now = Date.n
     return project;
   }
   bookkeeping.pruneEvents(hub.value, now());
+  forgetOldListeners(hub.value, now());
   return { ok: true, value: upkeepOn(hub.value, project.value, gitPorts(project.value, { commonDir: common.value, cwd: mainDir, runner, network }, now)) };
 };
 

@@ -30,8 +30,6 @@ export interface TickWorld {
   phaseTasks?: (spec: string, phase: string) => readonly Task[] | undefined;
   // Open questions of joined specs, from the record; parks of specs in files show as their phases leave ready.
   questions?: readonly QuestionRow[];
-  // A spec crew's plan moved since its last tick (joined specs only).
-  planChange?: string;
 }
 
 export interface TickBoards {

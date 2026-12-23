@@ -13,14 +13,13 @@ import type { TaskRequest } from "../phases/task";
 import type { TickRequest } from "../phases/tick";
 import { recordViewOf } from "../record/read";
 import { fileWriter } from "./file-writer";
-import type { PlanMemory } from "./plan-version";
 import { planWriteProblem, type PlanSource } from "./read-plans";
 import { asSaved } from "./record-send";
 import { recordWriter } from "./record-writer";
 
 // `invalid`: the request can't be written anywhere (bad phase, missing evidence); `refused`: the record said
 // no, or the save before it failed. Neither wrote anything.
-// `notice`: the plan changed under this session since it last saw it; printed before the result.
+// `notice`: an upgrade of the spec, or an earlier change that was not kept. Printed before the result.
 export type PhaseOutcome = (
   | { kind: "landed"; line: string }
   | { kind: "unchanged"; line: string }
@@ -50,7 +49,6 @@ export interface PhaseDeps extends Seamed {
   runner: Runner;
   env: Env;
   now: () => Date;
-  memory?: PlanMemory;
 }
 
 // Chosen once per command: a joined spec writes the record, every other spec its files.
@@ -66,11 +64,6 @@ export function phaseWriterFor(projectDir: string, spec: SpecFolder, plans: Plan
 export function refusingWriter(reason: string): PhaseWriter {
   const refuse = (): PhaseOutcome => ({ kind: "invalid", reason });
   return { tick: refuse, park: refuse, unpark: refuse, deployed: refuse, add: refuse, split: refuse, move: refuse, set: refuse, task: refuse, note: refuse };
-}
-
-// Notices stack: an upgrade line, the plan-changed line and the overseer's all reach the session.
-export function appendNotice(outcome: PhaseOutcome, line: string): PhaseOutcome {
-  return { ...outcome, notice: outcome.notice ? `${outcome.notice}\n${line}` : line };
 }
 
 // Keeps a file spec's answer synchronous; only a record write is awaited.

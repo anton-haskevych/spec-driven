@@ -4,7 +4,6 @@ import { recordPortsOf } from "../core/git-seams";
 import { defaultBranch } from "../core/run";
 import type { ChangesHere, SavedHere } from "../record/changes-here";
 import type { RecordPort } from "../record/ref";
-import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
 import { once, sessionFactsOf, treeFolder } from "../sessions/facts";
 import { boardWriter } from "../sessions/facts";
@@ -27,9 +26,6 @@ export interface RecordWorld {
   now: Date;
   // What this session stamps on its document, read from the checkout once, on the first write.
   sessionFacts: () => SessionFacts | undefined;
-  // What people saw before the change, and what they see with it.
-  watch?: (view: RecordView) => void;
-  onSaved?: (view: RecordView) => void;
 }
 
 export const NO_ORIGIN: PhaseOutcome = { kind: "refused", reason: "This repo has no origin; the board's record lives there." };
@@ -63,11 +59,8 @@ export async function saveRecordChange(world: RecordWorld, command: string, args
 // Undefined: this repository has no origin.
 export function saveChangeOf(world: RecordWorld, command: string, args: unknown, plan: RecordPlan): RecordWrite | undefined {
   if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
-  const { watch, actor } = world, facts = world.changes && world.sessionFacts();
-  const watched: RecordPlan = watch ? (view) => (watch(view), plan(view)) : plan;
-  const written = world.changes?.save({ command, args, ...(actor && { actor }), ...(facts && { facts }) }, watched, planning);
-  if (written?.kind === "saved") world.onSaved?.(written.view);
-  return written;
+  const { actor } = world, facts = world.changes && world.sessionFacts();
+  return world.changes?.save({ command, args, ...(actor && { actor }), ...(facts && { facts }) }, plan, planning);
 }
 
 export const NOT_SENT = "saved here, not sent yet";

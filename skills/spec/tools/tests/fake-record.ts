@@ -2,6 +2,7 @@ import type { Tip } from "../core/land-on-ref";
 import type { Result } from "../core/result";
 import { phaseDocPath } from "../plan/kinds";
 import { blobVersion, parseDoc, serializeDoc } from "../record/document";
+import { sessionOfPath } from "../record/git-history";
 import { stepTo, storedTip, storeStep, type RecordHistory } from "../record/confirmed";
 import { changesAt, type ChangesHere, type ChangesPlace } from "../record/changes-here";
 import { unsentChanges } from "../record/unsent";
@@ -62,7 +63,8 @@ export function historyOf(record: FakeRecord): RecordHistory {
     const { parent, files, message } = record.commits.get(sha)!, before = record.filesAt(parent);
     const paths = [...new Set([...before.keys(), ...files.keys()])].filter((path) => before.get(path) !== files.get(path));
     const marker = /^Spec-Change: (\S+)$/m.exec(message)?.[1];
-    return { person: "anton", subject: message.split("\n")[0] ?? "", paths, ...(marker && { marker }) };
+    const bySession = paths.flatMap(sessionOfPath)[0];
+    return { person: "anton", subject: message.split("\n")[0] ?? "", paths, ...(bySession && { bySession }), ...(marker && { marker }) };
   };
   return {
     contains: (tip, commit) => chain(tip).includes(commit),

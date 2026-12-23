@@ -9,7 +9,6 @@ import { phaseCommand } from "../commands/phase";
 import { writeJoinedField } from "../commands/spec-field-write";
 import { gitAt } from "../core/git";
 import { phaseDocPath, prDocPath, questionDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
-import { planMemoryFor } from "../plan/plan-version";
 import { prSyncPlan } from "../plan/pr-sync";
 import { writeRecord } from "../record/write";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
@@ -79,15 +78,6 @@ test("a future session schema cannot be ended as a known session", async () => {
   const deps = fixture({ [sessionDocPath(ref)]: { ...sessionDoc({ ref, host: hostname(), who: "spec-tests" }), schemaVersion: 99 } });
   expect(await sessionCommand(tree.root, ["end"], phaseDeps(deps))).toContain("not ended");
   expect(deps.record.tip).toBe(deps.tip);
-});
-
-test("IDs which differ only in punctuation have separate notices and hook throttling", () => {
-  const own = planMemoryFor(env, tree.root);
-  own?.show(spec, { version: 2, phases: [] });
-  own?.triedFetch(now, true);
-  const other = planMemoryFor({ CLAUDE_CODE_SESSION_ID: "s.1" }, tree.root);
-  expect(other?.specs()).toEqual([]);
-  expect(other?.lastFetch()).toBeUndefined();
 });
 
 test("a joined phase edit stamps the version it lands and keeps raw extensions", async () => {

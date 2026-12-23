@@ -17,7 +17,7 @@ import { recordPlanCommand, type PlannedIntent } from "./record-plan";
 import type { RecordWorld } from "./record-send";
 import { recordTick } from "./record-tick";
 import type { JoinedPlan } from "./state-source";
-import { withPlanNotice } from "./write-notice";
+import { withWriteNotice } from "./write-notice";
 
 interface RecordInputs {
   joined: JoinedPlan;
@@ -29,7 +29,7 @@ interface RecordInputs {
 // left in an in-flight file before parks moved onto the record is answered in that file.
 export function recordWriter(projectDir: string, spec: SpecFolder, { joined, files, view }: RecordInputs, deps: PhaseDeps): PhaseWriter {
   const name = spec.name;
-  const noticed = (write: (world: RecordWorld) => PhaseOutcome | Promise<PhaseOutcome>) => withPlanNotice(projectDir, name, joined, deps, write);
+  const noticed = (write: (world: RecordWorld) => PhaseOutcome | Promise<PhaseOutcome>) => withWriteNotice(projectDir, joined, deps, write);
   const send = (command: PlannedIntent["command"], args: object, plan: PlannedIntent["plan"]) =>
     noticed((world) => recordPlanCommand(world, spec, joined, { command, args, plan }));
   // A park left on the phase document before questions moved to their own documents.

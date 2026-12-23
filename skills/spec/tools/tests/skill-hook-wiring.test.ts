@@ -9,7 +9,7 @@ const SKILL_DIR = join(import.meta.dir, "..", "..");
 const PLUGIN_ROOT = join(SKILL_DIR, "..", "..");
 const skill = readFileSync(join(SKILL_DIR, "SKILL.md"), "utf8");
 
-test("SKILL.md runs edit hooks around writes and the context budget after every tool", () => {
+test("SKILL.md runs edit hooks around writes and one process after each step", () => {
   const parsed = parseFrontmatter(skill);
   if (parsed.kind !== "ok") throw new Error("SKILL.md frontmatter does not parse");
   const matcher = "Write|Edit|MultiEdit";
@@ -20,8 +20,9 @@ test("SKILL.md runs edit hooks around writes and the context budget after every 
   }
 
   expect(parsed.data.hooks).toEqual({
-    PreToolUse: [{ matcher, hooks: [script("lesson-recall"), script("plan-changed")] }],
-    PostToolUse: [{ matcher, hooks: [script("spec-file-check")] }, { matcher: "*", hooks: [script("context-budget")] }],
+    PreToolUse: [{ matcher, hooks: [script("lesson-recall")] }],
+    PostToolUse: [{ matcher, hooks: [script("spec-file-check")] }],
+    PostToolBatch: [{ hooks: [script("after-step")] }],
   });
 });
 

@@ -20,7 +20,8 @@ import { publishedSettings } from "../../playbook/settings";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { sessionLabel } from "../../sessions/label";
 import type { SessionRef } from "../sessions";
-import { sameSession } from "../identity";
+import { crewId, sameSession } from "../identity";
+import { listenHere } from "../../sessions/listen";
 import type { parseOrdinary } from "./invocation";
 import { personaBindings } from "./personas";
 import type { CommittedDocs } from "../../core/spec-docs";
@@ -127,6 +128,7 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
     if (beforeSync) return syncFirst;
     throw Error("no spec named " + request.name);
   }
+  listenHere(gitAt(cwd, runner), crewId(own), { spec: spec.name });
   const readPlans = mode === "review" && !beforeSync ? readPlansAt : readLocalPlans;
   const plans = readPlans(cwd, { runner }, new Date());
   const problem = planProblem(plans, [spec]);

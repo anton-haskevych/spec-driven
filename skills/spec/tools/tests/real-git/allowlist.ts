@@ -27,7 +27,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "mainline-record.git.test.ts": "the board's base reads joined specs from the record ref in one fetch",
   "owner-command.git.test.ts": "published owner changes from a named person or configured Git identity",
   "page-process.git.test.ts": "one page server per clone, keyed by git's common dir",
-  "plan-changed-hook.git.test.ts": "planChangedResponse reads a joined spec's record version from origin",
   "plan-changed-writes.git.test.ts": "plan version attribution across a published checkout and another actor",
   "plan-command.git.test.ts": "creation on the published base and a competing progress file during send",
   "plan-frozen-progress.git.test.ts": "frozenProgress: the newest progress.md in git history that still lists its phases",
@@ -73,7 +72,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 71;
+export const REAL_GIT_CAP = 70;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
@@ -93,7 +92,6 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "land-on-main.git.test.ts": "one repo per file in phase 9",
   "owner-command.git.test.ts": "published owner changes from a named person or configured Git identity",
   "page-process.git.test.ts": "one repo per file in phase 9",
-  "plan-changed-hook.git.test.ts": "one repo per file in phase 9",
   "plan-changed-writes.git.test.ts": "plan version attribution across a published checkout and another actor",
   "plan-command.git.test.ts": "creation on the published base and a competing progress file during send",
   "pr-log.git.test.ts": "shared logs across linked worktrees and the pushed HEAD subject",

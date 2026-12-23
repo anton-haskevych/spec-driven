@@ -11,6 +11,7 @@ import { SPEC_NAME } from "../../launch/title";
 import type { Liveness } from "../../runtime/liveness";
 import type { LiveSession } from "../../sessions/live";
 import { loadSettings } from "../../playbook/settings";
+import { listenHere } from "../../sessions/listen";
 import { ownSessionId } from "../../sessions/own";
 import { systemSpecBranchStarter, type SpecBranchStarter } from "./spec-branch";
 
@@ -33,6 +34,7 @@ export async function startOrTakeOver(root: string, args: readonly string[], cre
   if (!own) return "crew start: cannot identify the calling overseer";
   const open = crewOn(crews.store.read(), crews, wanted.spec);
   const started = open && open.state !== "finished" ? lead(crews, open, own, wanted, deps) : await startNew(root, crews, own, wanted, deps, cutBranch);
+  if (started.ok && wanted.spec !== undefined) listenHere(gitAt(root, deps.runner), own, { spec: wanted.spec });
   return started.ok ? started.value : "crew start: " + started.reason;
 }
 

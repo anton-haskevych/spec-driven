@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 10;
+export const SCHEMA = 11;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 2;
 
@@ -15,7 +15,7 @@ interface Table {
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "claim_attempts"
   | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "main_documents"
-  | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
+  | "listeners" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
 
@@ -27,6 +27,7 @@ const TABLES: Record<TableName, Table> = {
     comesBackFrom: "a new hub",
     columns: `seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, project TEXT NOT NULL, spec TEXT, phase TEXT,
       kind TEXT NOT NULL, person TEXT, by_session TEXT, to_session TEXT, text TEXT NOT NULL, told_at INTEGER`,
+    indexes: { untold: "INDEX untold ON events (to_session) WHERE to_session IS NOT NULL AND told_at IS NULL" },
   },
   // Changes of the board that aren't on the remote yet, saved by record/unsent.ts. `marker` finds the change in the record's
   // history. `judged_tip` is the board for which it had to wait, and `last_error` says why.
@@ -82,6 +83,13 @@ const TABLES: Record<TableName, Table> = {
     comesBackFrom: "the folders",
     columns: `path TEXT PRIMARY KEY, common_dir TEXT NOT NULL, head TEXT NOT NULL, main TEXT NOT NULL, merge_base TEXT NOT NULL, committed TEXT NOT NULL,
       edited TEXT, edited_specs TEXT, checked_at INTEGER, busy INTEGER NOT NULL`,
+  },
+  // Sessions that want news about a spec, saved by sessions/listeners.ts. `heard` is what each was last told. It was true at
+  // `stamp`, and `told_seq` was the newest event of the hub `told_hub` then.
+  listeners: {
+    comesBackFrom: "the damaged file",
+    columns: `id TEXT PRIMARY KEY, project TEXT NOT NULL, spec TEXT NOT NULL, phase TEXT, heard TEXT, stamp TEXT, told_hub TEXT, told_seq INTEGER,
+      seen_at INTEGER NOT NULL`,
   },
   // One column per field of CrewRun and Worker (crew/rules/crews.ts), saved by crew/crew-store.ts.
   runs: {

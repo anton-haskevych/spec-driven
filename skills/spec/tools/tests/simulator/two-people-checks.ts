@@ -57,8 +57,8 @@ function differentOn(world: TwoPeople, computer: PersonsComputer): string[] {
   const rows = valueOf(claimsOf(hub, project)).map(({ spec, phase, session, sha }) => [spec, phase, session, sha].join(" ")).sort();
   const there = [...origin.claims.refs.values()].map(({ claim, sha }) => [claim.spec, claim.phase, claim.sessionId, sha].join(" ")).sort();
   const paths = [...new Set([...confirmed.paths(), ...origin.record.filesAt(origin.record.tip).keys()])];
-  // One of this computer is news when it is saved, and another one when it is read. Who reads everything again hears of none.
-  const news = newsOf(world, computer).filter(({ kind }) => kind === "board-changed").length, most = saved.filter(({ by, marker }) => by === computer || origin.has(marker)).length + origin.releases;
+  // Each is news when it is read, whoever made it. Who reads everything again hears of none.
+  const news = newsOf(world, computer).filter(({ kind }) => kind === "board-changed").length, most = saved.filter(({ marker }) => origin.has(marker)).length + origin.releases;
   return [
     ...(isDeepStrictEqual(rows, there) ? [] : [`${person} sees the claims [${rows}], and origin has [${there}]`]),
     ...paths.filter((path) => !isDeepStrictEqual(confirmed.doc(path), docOf(origin.record, path))).map((path) => `${person} doesn't see ${path} as it is`),

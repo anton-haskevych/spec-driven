@@ -22,11 +22,9 @@ export interface RecordStep {
   // `all`: these are all documents, and what the hub has is replaced.
   documents: { all: boolean; changes: readonly DocumentChange[] };
   events: readonly NewEvent[];
-  // Changes that were saved first on some computer, with what their commits say.
-  landed: readonly Landed[];
+  // The markers of changes that were saved first on some computer.
+  landed: readonly string[];
 }
-
-export interface Landed { marker: string; events: readonly NewEvent[] }
 
 // A clone that has the commits. The hub itself knows no Git.
 export interface RecordHistory {
@@ -47,9 +45,8 @@ export function stepTo(history: RecordHistory, project: string, from: string | u
     if (!commits.ok) return commits;
     const changes = history.documents(from, tip);
     if (!changes.ok) return changes;
-    const news = commits.value.map((commit) => ({ marker: commit.marker, events: recordEvents(project, commit) }));
-    return { ok: true, value: { from, tip, documents: { all: false, changes: changes.value }, landed: news.flatMap(({ marker, events }) => marker ? [{ marker, events }] : []),
-      events: news.flatMap(({ marker, events }) => marker ? [] : events) } };
+    return { ok: true, value: { from, tip, documents: { all: false, changes: changes.value }, landed: commits.value.flatMap(({ marker }) => marker ?? []),
+      events: commits.value.flatMap((commit) => recordEvents(project, commit)) } };
   }
   // A read that began earlier, or a server that is behind.
   if (!reload || (from !== undefined && history.contains(from, tip))) return { ok: true, value: "older" };
@@ -57,7 +54,7 @@ export function stepTo(history: RecordHistory, project: string, from: string | u
   if (!all.ok) return all;
   const commits = waiting.size ? history.commits(undefined, tip) : { ok: true as const, value: [] };
   if (!commits.ok) return commits;
-  const landed = commits.value.flatMap(({ marker }) => marker && waiting.has(marker) ? [{ marker, events: [] }] : []);
+  const landed = commits.value.flatMap(({ marker }) => marker && waiting.has(marker) ? [marker] : []);
   const text = from === undefined ? "The board was read for the first time." : "The board was replaced on the remote and read again.";
   return { ok: true, value: { from, tip, documents: { all: true, changes: all.value }, landed, events: [{ project, kind: "board-loaded", text }] } };
 }
@@ -69,7 +66,8 @@ export function storedTip(hub: Hub, project: string): Result<string | undefined>
 export const TIP_MOVED = "the hub's copy of the board moved meanwhile";
 
 // Refused when the hub's tip is no longer the one the step starts from: whoever moved it stored those events. A change of
-// this computer that landed stops waiting with the version that has it. It was told when it was saved.
+// this computer that landed stops waiting with the version that has it. Every version is stored with who made it, so news
+// about it can name them.
 export function storeStep(hub: Hub, project: string, { from, tip, documents, events, landed }: RecordStep, lease?: Lease): Result<void> {
   return change(hub, (db): Edit<void> => {
     if (lease && !isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };
@@ -82,9 +80,8 @@ export function storeStep(hub: Hub, project: string, { from, tip, documents, eve
       if (text === undefined || version === undefined) db.run("DELETE FROM documents WHERE project = ? AND path = ?", [project, path]);
       else put.run(project, path, version, text);
     }
-    const news = landed.flatMap((change) => stopWaiting(db, project, change.marker) ? [] : change.events);
-    const all = [...events, ...news];
-    return { ok: true, value: undefined, events: all.length ? all : "bookkeeping" };
+    for (const marker of landed) stopWaiting(db, project, marker);
+    return { ok: true, value: undefined, events: events.length ? events : "bookkeeping" };
   });
 }
 

@@ -2,13 +2,12 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { hostname } from "node:os";
 import { phaseCommand } from "../commands/phase";
 import { phaseDocPath } from "../plan/kinds";
-import { planMemoryFor, planMemoryForSession } from "../plan/plan-version";
 import { RECORD_LAYOUT } from "../record/layout";
 import type { SessionRef } from "../runtime/sessions";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath } from "../sessions/session-doc";
 import { fakeCheckout, type FakeCheckout } from "./command-deps";
-import { docOf, seedRecord } from "./fake-record";
+import { seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, sessionDoc } from "./record-factories";
 import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
 
@@ -35,25 +34,14 @@ beforeEach(() => {
 });
 afterEach(() => tree.cleanup());
 
-const memoryOf = (ref: SessionRef) => planMemoryFor(envOf(ref), tree.root);
 const envOf = (ref: SessionRef) => ref.source.runtime === "codex" ? { CODEX_THREAD_ID: ref.id } : { CLAUDE_CODE_SESSION_ID: ref.id };
 
 function rename(ref: SessionRef, title: string) {
   return phaseCommand(tree.root, ["set", "alpha", "1", "--title", title], {
-    ...checkout, now, memory: memoryOf(ref),
+    ...checkout, now,
     env: envOf(ref),
   });
 }
-
-test("a session hears of other people's changes before its own, never of its own", async () => {
-  expect(await rename(claude, "Mine")).toContain("plan v2");
-  expect(memoryOf(claude)?.shown("alpha")?.version).toBe(2);
-  expect(docOf(checkout.record, sessionDocPath(claude))).toMatchObject({ ref: claude, planVersion: 2 });
-  for (const ref of [own, peer]) expect(planMemoryForSession(ref, tree.root).specs()).toEqual([]);
-  seedRecord(checkout.record, joinedDocs("alpha", [phaseDoc({ title: "Mine" }), phaseDoc({ id: "2" })], { layout: RECORD_LAYOUT, planVersion: 3 }));
-  expect(await rename(claude, "Mine")).toStartWith("Plan changed since this session loaded it (v2 → v3): phase 2 added");
-  expect(await rename(claude, "Mine")).toStartWith("set: phase 1 already");
-});
 
 test("a change that no longer fits is told to its session with its next one, once", async () => {
   await rename(claude, "Before");

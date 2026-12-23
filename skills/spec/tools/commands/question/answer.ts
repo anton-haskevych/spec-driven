@@ -6,7 +6,7 @@ import { renderPhaseOutcome, type PhaseDeps } from "../../plan/phase-writer";
 import { PLAN_INTENTS } from "../../plan/plan-intents";
 import { readPlansAt } from "../../plan/read-plans";
 import { recordPlanCommand } from "../../plan/record-plan";
-import { withPlanNotice } from "../../plan/write-notice";
+import { withWriteNotice } from "../../plan/write-notice";
 import { recordViewOf } from "../../record/read";
 import { OLDER_PLUGIN } from "../../record/write";
 import { answererOf } from "../../questions/who";
@@ -26,7 +26,7 @@ export async function answerById(projectDir: string, specName: string, id: strin
   callerContext()?.checkPhase?.(spec.name, aboutOf(question.about)?.phase);
   const version = ifVersion ?? recordViewOf(plans.record)?.version(questionDocPath(spec.name, id));
   const intent = { spec: spec.name, id, text, by: answererOf(gitAt(projectDir, deps.runner)), at: isoTimestamp(deps.now()), ...(version ? { ifVersion: version } : {}) };
-  const outcome = await withPlanNotice(projectDir, spec.name, joined, deps, (world) =>
+  const outcome = await withWriteNotice(projectDir, joined, deps, (world) =>
     recordPlanCommand(world, spec, joined, { command: "answer", args: intent, plan: (see) => PLAN_INTENTS.answer.plan(intent, see) }),
   );
   return outcome.kind === "invalid" ? [outcome.notice, `question answer: ${outcome.reason}`].filter(Boolean).join("\n") : renderPhaseOutcome("answer", outcome);

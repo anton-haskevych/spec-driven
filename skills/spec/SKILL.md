@@ -10,20 +10,17 @@ hooks:
         - type: command
           command: 'command -v bun >/dev/null 2>&1 && [ -n "$CLAUDE_PLUGIN_ROOT" ] && bun "$CLAUDE_PLUGIN_ROOT/skills/spec/tools/hooks/lesson-recall.ts" || true'
           timeout: 10
-        - type: command
-          command: 'command -v bun >/dev/null 2>&1 && [ -n "$CLAUDE_PLUGIN_ROOT" ] && bun "$CLAUDE_PLUGIN_ROOT/skills/spec/tools/hooks/plan-changed.ts" || true'
-          timeout: 10
   PostToolUse:
     - matcher: "Write|Edit|MultiEdit"
       hooks:
         - type: command
           command: 'command -v bun >/dev/null 2>&1 && [ -n "$CLAUDE_PLUGIN_ROOT" ] && bun "$CLAUDE_PLUGIN_ROOT/skills/spec/tools/hooks/spec-file-check.ts" || true'
           timeout: 10
-    - matcher: "*"
-      hooks:
+  PostToolBatch:
+    - hooks:
         - type: command
-          command: 'command -v bun >/dev/null 2>&1 && [ -n "$CLAUDE_PLUGIN_ROOT" ] && bun "$CLAUDE_PLUGIN_ROOT/skills/spec/tools/hooks/context-budget.ts" || true'
-          timeout: 5
+          command: 'command -v bun >/dev/null 2>&1 && [ -n "$CLAUDE_PLUGIN_ROOT" ] && bun "$CLAUDE_PLUGIN_ROOT/skills/spec/tools/hooks/after-step.ts" || true'
+          timeout: 10
 ---
 
 # /spec — Feature Spec (Resume, Update, Review, Handoff, or Create)

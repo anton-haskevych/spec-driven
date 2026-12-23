@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { change } from "../hub/change";
 import { eventsAfter } from "../hub/events";
 import { openHub, read, type Hub } from "../hub/open";
-import { waitForEvents } from "../hub/wait";
 import { event, hubFolder, say, valueOf } from "./hub-fixture";
 
 const REPLACED = { ok: false as const, reason: "The hub was replaced. Run this again." };
@@ -56,12 +55,10 @@ test("damage found while working starts a new hub with the rows that can still b
   expect(valueOf(eventsAfter(fresh, { hub: damaged.id, seq: 1 })).reload).toBeTrue();
 });
 
-test("a session that has the old file open stops at its next write, read or poll", async () => {
+test("a session that has the old file open stops at its next write or read", () => {
   using home = hubFolder();
   const old = home.open();
-  const waiting = waitForEvents(old, { hub: old.id, seq: 0 }, { everyMs: 1 });
   writeFileSync(home.file("hub-2.sqlite"), "");
-  expect(await waiting).toEqual(REPLACED);
   expect(say(old, "lost")).toEqual(REPLACED);
   expect(read(old, () => 0)).toEqual(REPLACED);
 });

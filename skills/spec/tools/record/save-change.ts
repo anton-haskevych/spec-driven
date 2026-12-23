@@ -3,7 +3,7 @@ import type { Lease } from "../hub/lease";
 import type { Hub } from "../hub/open";
 import { crewId } from "../runtime/identity";
 import { confirmedIn } from "./confirmed";
-import { recordEvents } from "./event-rules";
+import { savedEvents } from "./event-rules";
 import { planWrites, type Conflict, type Validate } from "./plan-writes";
 import { takeSending } from "./sending-turn";
 import { unsentIn, type SavedChange } from "./unsent";
@@ -47,7 +47,7 @@ export function saveChange({ hub, project, commonDir, planners, validate }: Plac
     if (written.kind !== "planned") return not(written);
     if (!written.changes.length) return not({ kind: "unchanged" });
     const { actor, facts } = saved;
-    const events = recordEvents(project, { person: facts?.who ?? "", subject: planned.message ?? saved.command, paths: written.changes.map(({ path }) => path), ...(actor && { bySession: crewId(actor.ref) }) });
+    const events = savedEvents(project, { person: facts?.who ?? "", subject: planned.message ?? saved.command, paths: written.changes.map(({ path }) => path), ...(actor && { bySession: crewId(actor.ref) }) });
     const send = takeSending(db, project, now);
     const id = (db.query<{ seq: number }, []>("SELECT seq FROM sqlite_sequence WHERE name = 'unsent'").get()?.seq ?? 0) + 1;
     return { ok: true, value: { kind: "saved", id, view: viewWith(visible, written.changes), ...(send && { send }) }, events,

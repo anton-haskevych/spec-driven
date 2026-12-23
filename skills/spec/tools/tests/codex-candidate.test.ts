@@ -82,7 +82,7 @@ test("a root alias reports the actual package and cannot conceal version disagre
 });
 
 test("the installed workflow requires its instructions, agents, handlers and planning helpers", () => {
-  const handlers = ["spec-writes", "unsaved-work", "lesson-recall", "plan-changed", "spec-file-check", "context-budget", "codex"];
+  const handlers = ["spec-writes", "unsaved-work", "lesson-recall", "spec-file-check", "after-step", "hub-news", "codex"];
   const files = [
     ...new Bun.Glob("skills/*/SKILL.md").scanSync({ cwd: source }),
     ...[...SUB_COMMANDS].map(mode => `skills/spec/${mode}.md`),

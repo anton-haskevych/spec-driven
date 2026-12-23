@@ -15,6 +15,7 @@ import type { Result } from "../core/result";
 import type { Held, Start } from "../crew/rules/release-hold";
 import { startHold } from "../plan/release-request";
 import { takeSendingWhenLeft } from "../record/sending-turn";
+import { listen } from "../sessions/listen";
 import { cloneHere } from "../workspaces/clone-hub";
 import type { ClaimDeps } from "./claim";
 import { describeTake, elsewhereRefusal, refusedBy, TAKE_OVER_HINT } from "./claim-answers";
@@ -64,6 +65,7 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
   // Nobody could tell, and the work may already be under way.
   if (held) return `claim refused: ${spec} phase ${phase}: ${held.reason}. Your claim stays. Don't start or go on until it answers.`;
   // Only an admitted claim is noted.
+  listen(world.hub, world.project, session, { spec, phase });
   const noted = places?.claimed(who);
   const notes = noted && !noted.ok ? [`claim: this computer could not note that you have it (${noted.reason}). Run claim take again`] : [];
   const isFresh = kind === "new" && !takeOver && world.remote !== undefined;

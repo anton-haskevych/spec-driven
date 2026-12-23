@@ -8,6 +8,7 @@ import { releaseClaim } from "../claims/release";
 import type { ClaimWorld } from "../claims/world";
 import { recordPortsOf } from "../core/git-seams";
 import { madeBy } from "../plan/send-first";
+import { leavePhase } from "../sessions/listeners";
 import type { ClaimDeps } from "./claim";
 import { settleLater, STILL_IN_PLACE } from "./take-claim";
 
@@ -25,8 +26,10 @@ export async function releaseCommand(world: ClaimWorld, { spec, phase, session }
   const released: string[] = [], refused: string[] = [];
   for (const claim of own) {
     const outcome = releaseClaim(world.hub, world.remote, claim);
-    if (outcome.kind === "gone") released.push(claim.phase);
-    else refused.push(`claim refused: phase ${claim.phase} stays yours, because ${outcome.reason}. Run claim release again once origin answers.`);
+    if (outcome.kind === "gone") {
+      released.push(claim.phase);
+      leavePhase(world.hub, session, spec, claim.phase);
+    } else refused.push(`claim refused: phase ${claim.phase} stays yours, because ${outcome.reason}. Run claim release again once origin answers.`);
   }
   await giveUpAttempts(world, about, session, deps);
   const line = [

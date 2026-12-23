@@ -4,7 +4,6 @@ import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { sessionCommand } from "../commands/session";
 import { tickPlan } from "../plan/ops/tick";
-import { planMemoryFor } from "../plan/plan-version";
 import { recordWorld, saveChangeOf, saveRecordChange } from "../plan/record-send";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath } from "../sessions/session-doc";
@@ -47,7 +46,6 @@ test("a session that can't be verified changes nothing", async () => {
   const tip = seedRecord(checkout.record, docs);
   const env = { CLAUDE_CODE_SESSION_ID: ref.id, CODEX_THREAD_ID: ref.id };
   const world = recordWorld(dir, phaseDeps({ ...checkout, now: () => now, env }));
-  expect(planMemoryFor(env, dir)).toBeUndefined();
   expect(await saveRecordChange(world, "tick", tick, tickPlan(tick))).toMatchObject({ kind: "refused" });
   expect(checkout.record.tip).toBe(tip);
   expect(world.changes?.waiting()).toEqual({ ok: true, value: [] });

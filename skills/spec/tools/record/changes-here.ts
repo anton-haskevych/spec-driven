@@ -2,6 +2,7 @@ import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import { bookkeeping } from "../hub/change";
 import { inHub, read, type Hub } from "../hub/open";
+import { droppedIn, listenerIn } from "../sessions/listeners";
 import { projectHere } from "../workspaces/clone-hub";
 import type { ChangePlanners } from "./next-group";
 import type { Validate } from "./plan-writes";
@@ -27,7 +28,8 @@ export interface ChangesHere {
   giveUp(id: number): void;
   // For whoever must not overtake these: waits until they left. Answers with those that stay.
   letLeave(these: (change: UnsentChange) => boolean): Promise<readonly UnsentChange[]>;
-  // What was not kept of a session's changes. `tell`: the session reads it now, so nobody says it again.
+  // What was not kept of a session's changes. `tell`: the session reads it now, so nobody says it again. One that follows a
+  // spec hears it from its hook as well, because a helper of it can be the one that reads this.
   notKept(session: string | undefined, tell: boolean): string[];
 }
 
@@ -75,10 +77,11 @@ export function changesAt({ project, commonDir, on, start, pause }: ChangesPlace
     },
     notKept(session, tell) {
       const found = on((hub) => {
-        const news = read(hub, (db) => db.query<{ seq: number; text: string }, [string, string | null]>(`SELECT seq, text FROM events
-          WHERE project = ? AND kind = 'change-dropped' AND to_session IS ? AND told_at IS NULL ORDER BY seq`).all(project, session ?? null));
-        if (tell && news.ok && news.value.length) bookkeeping.markTold(hub, news.value.map(({ seq }) => seq), Date.now());
-        return news;
+        const dropped = read(hub, (db) => ({ all: droppedIn(db, project, session), hasHook: session !== undefined && listenerIn(db, session) !== undefined }));
+        if (!dropped.ok) return dropped;
+        const { all, hasHook } = dropped.value;
+        if (tell && !hasHook && all.length) bookkeeping.markTold(hub, all.map(({ seq }) => seq), Date.now());
+        return { ok: true, value: all };
       });
       return found.ok ? found.value.map(({ text }) => text) : [];
     },
