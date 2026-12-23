@@ -17,7 +17,7 @@
     },
     {
       "id": "8.2",
-      "text": "A tick is sent only after its commit is on the remote, and is handed back when that commit left the branch",
+      "text": "A tick is sent only after its commit is on the remote, waits while a release holds that branch, and is handed back when that commit left the branch",
       "done": false
     },
     {
