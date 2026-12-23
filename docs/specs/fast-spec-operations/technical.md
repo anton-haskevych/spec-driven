@@ -300,18 +300,25 @@ The same steps also run against the real hub in a temporary file (`tests/simulat
 **The crew's move, in this order.**
 
 1. **No old version starts anything any more, on the whole computer.** Remember every clone of `crew-members.json` in `clones`, then move that file and `slot-queue.json` to `~/.spec-driven/moved-to-hub/`. It also names the Claude folder of all older workers, which goes into their rows. An old overseer or coordinator can't start or refill a crew without them, and its running workers can still tick, write their note and release their claim. So the wait in step 2 always ends.
-2. **Each clone waits for its old workers.** Only one its host shows running counts. Starts say `3 workers of the older version still run here: … New workers start when they are finished.` Closing those sessions is enough.
+2. **Each clone waits for its old workers.** Only one its host shows running counts. Every `crew` command there says `3 workers of the older version still run here: … New workers start when they are finished. Next: crew wait` and does nothing else, because the clone's rows are still missing. `crew wait` ends when they do. Closing those sessions is enough.
 3. **Fence:** under today's exclusive writer lock write `writer-floor.json`, with words for whoever opens it.
 4. **Import** in one transaction, together with the row in `moves`, and only when that row is missing.
-5. **Put away:** the old files go to `spec-board/moved-to-hub/`, `crew-machine.json` last. `crew-rows-*` are deleted.
+5. **Put away:** the old files go to `spec-board/moved-to-hub/`, `crew-machine.json` last. `crew-rows-*` are deleted. While one of them is there, the next command that changes something finishes this. A file that was kept is never replaced.
 
-**Which clones.** Every command looks at its own clone. The first start of a worker also moves the others in `clones`, because the six slots are shared. One that can't be moved is named and holds up only new workers. One whose folder is gone holds up nothing: nobody can work there. Commands that only read say that a clone was not moved yet, never that it has no workers.
+**Which clones.** Every command looks at its own clone. The first start of a worker also moves the others in `clones`, because the six slots are shared. Another one whose workers still run holds up only new workers. One that can't be moved is named and holds up nothing, or a broken clone nobody uses would stop every start. One whose folder is gone holds up nothing either: nobody can work there.
+
+**Looking moves nothing.** `reachOf` says what is moved before a command, for both hosts. Commands on the `onlyLooks` list, `context` and `lessons` leave the old files as they are, because people and agents try new code in real projects. They say that a clone was not moved yet and which command moves it, never that it has no workers. `--help` and unknown commands open nothing.
+
+**Which crews go on by themselves.** In the old files `state: running` only meant that nobody had paused the crew. It started work in the background only with the section `## Delegated successor`, which its overseer's own tick wrote. A crew comes in running when it has that section and the session of its overseer is open. Every other open one comes in paused, and its overseer or whoever takes it over resumes it. An old grant after a takeover counts too, because the overseer has to be there either way.
 
 **What the import does with a row.**
 
-- It has its own lenient reader. A row that can't be read is named and left out. A row that can be read is never dropped, and no row can make the import fail.
+- It has its own lenient reader. A row that can't be read is named and left out. A row that can be read is never dropped. A row the hub refuses all the same is named and left out, so no row can make the import fail. Lines under `Questions` that nobody can read are counted. The event of the move names all of these too.
+- An old run beside an open one for the same spec comes in finished. What the hub has already, under the same id, stays.
+- Workers that were closed before count as told. An end that the move finds is told by the next tick.
 - `launch-released-*` come in as ended workers with their closing facts, or retry limits start from zero. Two rows with one launch key are one worker, and the closed one counts.
 - A reservation takes a place unless its host shows that it ended. A row that stands only in a run file takes one only when its host shows it running. Otherwise it comes in as ended a moment ago, so it is looked at for one more hour.
+- **A Codex worker nobody can read** counts as not running, or the wait might never end. It keeps its place all the same, because it may still work. The move names it and its session, and so does every tick of its crew. If it does run, its next write is refused by the floor. It gives its place back once Codex says that it ended.
 - Every row is checked with `clashWith` first. One that clashes comes in as ended, and as `astray` when it has a session. Slots get new numbers, babysitters none, and workers beyond six have none.
 - Every start gets a time it was sent. A Codex start without a thread was never sent.
 - The launch key stays the worker's id, because a Codex worker's saved shutdown contains it. An owned Codex row has lost the digest of its first message, so it comes in without one.
