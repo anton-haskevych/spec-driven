@@ -3,15 +3,16 @@ import { join } from "node:path";
 import { participant } from "../crew/machine-participants";
 import { createTree } from "./tree";
 import { describe, expect, test } from "bun:test";
-import { overseerLine, whoseRun } from "../crew/overseer";
+import { appMoveRefusal, overseerLine, whoseRun } from "../crew/overseer";
 import { liveSession } from "./factories";
+import { parseRunFile } from "../crew/run-state";
 
 const OWN = "48777164-0d07-4950-a27e-f5187ba29739";
 const TAB = "4efef1e3-0f75-4623-beeb-95b1e6509824";
 
 describe("whoseRun", () => {
   test("a native controller cannot displace an unseen Claude owner", () => {
-    expect(whoseRun(TAB, [], "codex-" + OWN)).toMatchObject({ kind: "other", id: TAB });
+    expect(whoseRun(TAB, [], "codex-" + OWN)).toEqual({ kind: "other", id: TAB, otherApp: "Claude" });
   });
   test("a missing Codex controller may still be active in Desktop", () => {
     expect(whoseRun("codex-" + TAB, [], "codex-" + OWN)).toMatchObject({ kind: "other", id: "codex-" + TAB, problem: expect.stringContaining("Desktop") });
@@ -42,6 +43,23 @@ describe("whoseRun", () => {
 
   test("an unobserved parked successor remains unknown", () => {
     expect(whoseRun(TAB, [liveSession({ sessionId: TAB, parkedJobId: "9a8b7c6d" })], OWN)).toMatchObject({ kind: "other", problem: expect.stringContaining("parked") });
+  });
+});
+
+describe("appMoveRefusal", () => {
+  const run = (state: string, handedOff?: true) => ({ ...parseRunFile("---\nstate: " + state + "\n---\n"), ...(handedOff && { handedOff }) });
+  const ended = { target: { kind: "execute", spec: "alpha", id: "4" }, liveness: { kind: "ended", proof: "job-settled" } } as const;
+
+  // The session that handed off can't tick any more, so sending the person back to it would strand the crew.
+  test("leftover work is closed out in the old session, or in a new one after a handoff", () => {
+    expect(appMoveRefusal({ from: "Codex", run: run("stood-down"), open: [ended], asked: true })).toContain("--no-launch there");
+    const refusal = appMoveRefusal({ from: "Codex", run: run("stood-down", true), open: [ended], asked: true });
+    expect(refusal).toContain("new Codex session");
+    expect(refusal).not.toContain("there");
+  });
+
+  test("a finished crew is not sent back to be paused", () => {
+    expect(appMoveRefusal({ from: "Claude", run: run("finished"), open: [], asked: true })).not.toContain("pause");
   });
 });
 

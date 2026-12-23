@@ -1,7 +1,7 @@
 import type { HeldClaim } from "../claims/rules";
 import type { CrewDeps } from "./deps";
 import { closedLaunches, readCodex, readWorkers } from "./gather-liveness";
-import { describeHold, executePicks, holdsOf, unaccountedRows, type Hold } from "./holds";
+import { describeHold, executePicks, holdsOf, recordedWork, unaccountedRows, type Hold } from "./holds";
 import { machineIndex } from "./machine-index";
 import { participant, type participants, type RecordedLaunch } from "./machine-participants";
 import { rowKey } from "../board/phase-keys";
@@ -44,6 +44,14 @@ export function heldWork(deps: CrewDeps, repository: string, records: ProjectRec
   codex: readonly CodexReading[] = [], claims: readonly HeldClaim[] = []): HeldWork {
   const readings = currentReadings(deps, repository, codex);
   return { readings, holds: holdsOf({ ...records, claims }, readings, closedLaunches(repository)) };
+}
+
+// What one run still records, ended work included. Codex is asked only when there is something to judge.
+export async function readRecordedWork(deps: CrewDeps, repository: string, run: string, records: ProjectRecords): Promise<Hold[]> {
+  const judge = (codex: readonly CodexReading[] = []) =>
+    recordedWork(run, records, currentReadings(deps, repository, codex), closedLaunches(repository));
+  const work = judge();
+  return work.length ? judge(await askCodex(deps, repository, records)) : work;
 }
 
 interface Unlanded {
