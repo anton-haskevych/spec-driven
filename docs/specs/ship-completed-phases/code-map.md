@@ -6,7 +6,15 @@ Use the phase entries for full edit lists. These are the decision points shared 
 
 | File | Role | Phase |
 |------|------|-------|
-| `skills/spec/tools/plan/delivery-history.ts` | Proposed single-release proof, extended for repeated releases | 1, 3 |
+| `skills/spec/tools/plan/delivery-history.ts` | Decides what a PR carried and which phases a merge proves. Extended for repeated releases | 1, 3 |
+| `skills/spec/tools/plan/merge-proof.ts` | Git evidence, the write onto the phases, and which merges a waiting phase still owes | 1, 3 |
+| `skills/spec/tools/plan/docs/delivery-doc.ts` | `delivery` on a PR document and `merges` on a phase | 1, 3 |
+| `skills/spec/tools/plan/docs/release-checks.ts` | When a spec moves to the merge-wait layout | 1 |
+| `skills/spec/tools/ready/board-graph.ts` | The start check: refuses only a loop another ship-alone choice avoids | 1 |
+| `skills/spec/tools/crew/release-check.ts` | Loop and release follow-up lines a tick prints | 1, 4 |
+| `skills/spec/tools/commands/crew/direct.ts` | The overseer's own writes, including plan corrections before the start | 1, 4 |
+| `skills/spec/tools/plan/revision/approvals.ts` | When a pending approval may follow its check | 1 |
+| `skills/spec/tools/plan/ops/edit-guards.ts` | What a single phase command refuses | 1 |
 | `skills/spec/tools/ready/release-graph.ts` | The one graph over completion, merge, deployment and shared files, across readable specs | 1 |
 | `skills/spec/tools/ready/independent-groups.ts` | Which groups must ship alone, for the order display, previews and start | 1 |
 | `skills/spec/tools/crew/phase-evidence.ts` | Proposed candidate decision over verified handoffs and Git facts | 2 |
