@@ -16,7 +16,7 @@
   "tasks": [
     {
       "id": "4.1",
-      "text": "Keep an explicit interim release request and its hold on the board, bound to the named run before refill. Settle hold against claim by writing first and then reading the other side, and refuse older versions by the spec's layout. Preserve completed work when a request is blocked or cancelled.",
+      "text": "Keep an explicit release request on the spec document, where its presence is the hold. Write it straight to the remote with the raised layout in the same write. It outlives the recorded merge and ends only with the next branch, with nothing left to continue, or with a cancellation. Nothing outside tests can set it in this phase.",
       "done": false
     },
     {
