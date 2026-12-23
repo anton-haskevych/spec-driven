@@ -5,7 +5,8 @@
   "file": "phases/phase-4-crew-rules-and-simulator.md",
   "needs": [
     "2",
-    "3"
+    "3",
+    "2a"
   ],
   "pr": "C",
   "code": true,
