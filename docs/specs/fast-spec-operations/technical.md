@@ -158,7 +158,7 @@ type SendGate<About> = (about: About, issue: () => void) => Promise<string | und
 
 ## 3. The sync
 
-`sync/round.ts` does one round for one project. The caller must hold that project's lease (45 s, not renewed, because the three calls to the remote have limits that end sooner). One holder serves every clone of the project on this machine. The main folder is the exception: each waiting session moves its own clone's. `crew wait`, `pr wait`, the coordinator and the board page call `current()` in `sync/keep-current.ts`, which runs a round when the last one is older than 15 s (5 s for an open page) and nobody else is at it. From phase 7 commands do it too. A failed round is tried again after 60 s.
+`sync/round.ts` does one round for one project. The caller must hold that project's lease (45 s, not renewed, because the three calls to the remote have limits that end sooner). One holder serves every clone of the project on this machine. The main folder is the exception: each waiting session moves its own clone's. `crew wait`, `pr wait`, the coordinator and the board page call `current()` in `sync/keep-current.ts`, which runs a round when the last one is older than 15 s (5 s for an open page) and nobody else is at it. From phase 7 commands do it too, without moving the main folder. A look that confirms an earlier one asks for a round that began after it, and nothing starts when there was none. A failed round is tried again after 60 s.
 
 One round:
 
