@@ -166,5 +166,20 @@
       },
       "doneIn": "fast-spec-operations-pr-e"
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-23T15:30:49-08:00",
+    "by": "c7afea54-eb30-4238-9614-245f3f31163f",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-23\n**Active phase:** 9 — Sessions hear what concerns them\n\n## Where things stand\n\n- 9.1 to 9.7 and 9.9 are done, committed and green in `bun run verify` (736 tests, 12 s, a little over its ten). Only **9.8, the simulator**, is open.\n- How it works is in `technical.md` §4 and `ledger/decision-news-compares-state.md`. Why, in `research/phase-9/`. The council note replaces the plan in the recon note.\n- Tried for real with Claude 2.1.357 in a throwaway repository with its own `SPEC_HUB`: `claude --resume` tells the news once and not again, and after `/spec` ran the `PostToolBatch` hook tells it at the next step. On Codex only the script was run with its payloads (`tests/news-hooks.test.ts`), no real thread.\n- `sync/look-main.ts`, the look at the remote in the background, was never run for real. Nothing tests it beyond types.\n\n## Pick up from here\n\n9.8: \"The simulator checks that every session is told, also after a rebuild and a pruned event list\". What the council asked of it:\n\n- **The expectation comes from origin's documents**, before and after, and a table of needs written by hand. Never from `news-rules.ts`, or it only repeats the rule. Once a session is quiet, what it heard must match the board, and every line it was told must have been true.\n- **Separate steps**, so a crash or another session can fall between them: listen and read the plan, store the board and store the claims, print and `heard()`.\n- **A rebuild and a pruned list need a hub of their own.** `two-people.test.ts` shares two hub files over all runs. `tests/news.test.ts` has the small world (`team`), with a rebuild that copies the row by hand. `hub-replace.test.ts` damages a real file.\n- Then break each rule on purpose and see it fail: save before printing, listen after reading, skip `isRead`, drop `isOwn`, tell from `change-saved`.\n- One case with real Git: two commits of different people in one fetch give each phase its author. Extend `sync-upkeep.git.test.ts`, add no file.\n\nAfter it, run `look-main.ts` once in a throwaway clone with a local bare origin (`HOME` and `SPEC_HUB` in throwaway folders).\n\n## For whoever carries release 4\n\n- **Codex hooks changed.** `codex-hooks/hooks.json` has five events now: `SessionStart` (matcher `resume`, 10 s), `UserPromptSubmit` (10 s), `PostToolUse` (no matcher, 10 s), `Stop` (5 s), `SessionEnd` (3 s), all with the same command. `policy.ts` of the trust helper on Anton's Mac still lists `PreToolUse` and four hooks. It needs Anton's word before the merge, or Codex stays on the old version.\n- Rule until release 4 is installed: never run this branch's tools in a real project. Set `SPEC_HUB` and `HOME` to a sandbox.\n- Pre-PR checks are not run. They belong to the overseer.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "c7afea54-eb30-4238-9614-245f3f31163f"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
