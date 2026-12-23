@@ -4,10 +4,11 @@
   "outcome": "",
   "file": "phases/phase-3a-continue-on-the-next-branch-after-a-merge.md",
   "needs": [
-    "2"
+    "3"
   ],
   "sameFilesAs": [
-    "2"
+    "2",
+    "3"
   ],
   "pr": "B",
   "code": true,
