@@ -67,7 +67,21 @@
     {
       "id": "2b.4",
       "text": "`oversee-crew.md` says what works between Codex and Claude",
-      "done": false
+      "done": true,
+      "evidence": "b0e3972b24a0fc1779f4375a2b1682e713323ea3 on origin/feat/fast-spec-operations-pr-h",
+      "doneAt": "2026-12-23T00:37:38.765Z",
+      "doneBy": "e9e829fe-27ba-4aff-88ae-106d7c161fdf",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e9e829fe-27ba-4aff-88ae-106d7c161fdf"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-h"
     },
     {
       "id": "2b.5",
