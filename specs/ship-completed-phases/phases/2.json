@@ -15,7 +15,21 @@
     {
       "id": "2.1",
       "text": "Save who brought which range onto the integration branch, as one chain that lives with the branch: from merge-back for a lane's work, handoffs before the first tick and the second push after the docs included, and from push for the PR sitter's fixes. Send it through the existing queue, so a lost reply repairs itself. Closing a worker stays unchanged. A gap blocks the release, never the crew.",
-      "done": false
+      "done": true,
+      "evidence": "89da91f21020788905b07d8b27445e66e697756e on origin/feat/ship-completed-phases-pr-b",
+      "doneAt": "2026-12-23T03:40:49.864Z",
+      "doneBy": "86a72fdd-2e87-4d70-b3d3-dcae2ee49f2f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "86a72fdd-2e87-4d70-b3d3-dcae2ee49f2f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-b"
     },
     {
       "id": "2.2",
