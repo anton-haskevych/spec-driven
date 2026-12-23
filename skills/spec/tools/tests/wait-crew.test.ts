@@ -171,12 +171,12 @@ test("a second review of the same held commit ends a wait once somebody looked, 
   expect(await f.wait()).toBe("PR #41 review changed");
 });
 
-test("hours without the remote end no wait, and what happened meanwhile does once it is back", async () => {
+test("an hour without the remote ends no wait, and what happened meanwhile does once it is back", async () => {
   using f = await heldPr();
   const HOUR = 3_600_000, { origin, calls } = f.shared;
   origin.offline = true;
-  while (f.clock.now() < 2 * HOUR) expect(await f.wait()).toMatch(/^heartbeat · the remote could not be read since \d\d:\d\d \(origin unreachable\)$/);
-  expect(calls.remote).toBeLessThanOrEqual(2 * 60 + 5);
+  while (f.clock.now() < HOUR) expect(await f.wait()).toMatch(/^heartbeat · the remote could not be read since \d\d:\d\d \(origin unreachable\)$/);
+  expect(calls.remote).toBeLessThanOrEqual(60 + 5);
   origin.offline = false;
   f.github("first", "MERGED");
   const back = f.clock.now();

@@ -9,7 +9,7 @@ import { event, hubFolder, say, valueOf } from "./hub-fixture";
 const OLD_PLUGIN = { ok: false as const, reason: "This session runs an older plugin. Restart it to continue." };
 
 test("a hub is durable, shared by every opener, and writable only through its two ways", () => {
-  using home = hubFolder();
+  using home = hubFolder({ asReleased: true });
   const [first, second] = [home.open(), home.open()];
   expect(second.id).toBe(first.id);
   expect(second.db.query("PRAGMA journal_mode").get()).toEqual({ journal_mode: "wal" });

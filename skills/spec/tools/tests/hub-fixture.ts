@@ -19,8 +19,9 @@ export function crewsAt(hub: Hub, commonDir: string): ProjectCrews {
   return valueOf(projectCrews(hub, commonDir, runner, () => 1));
 }
 
-// Hubs in a folder of their own, all closed at the end.
-export function hubFolder() {
+// Hubs in a folder of their own, all closed at the end. A save doesn't wait for the disk here: that only helps when the
+// power fails, no test can show it, and on a slow disk the tests with many saves take many seconds. `asReleased` keeps it.
+export function hubFolder({ asReleased = false } = {}) {
   const tree = createTree("hub-");
   const opened: Hub[] = [];
   return {
@@ -28,6 +29,7 @@ export function hubFolder() {
     file: (name = "hub.sqlite") => join(tree.root, name),
     open(): Hub {
       const hub = valueOf(openHub(tree.root));
+      if (!asReleased) hub.db.run("PRAGMA synchronous = OFF");
       opened.push(hub);
       return hub;
     },
