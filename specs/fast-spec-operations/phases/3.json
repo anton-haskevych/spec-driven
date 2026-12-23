@@ -50,7 +50,21 @@
     {
       "id": "3.3",
       "text": "Reading events after a number, and waiting for the next one, checked every 200 ms",
-      "done": false
+      "done": true,
+      "evidence": "9fbbf2cbecd03b806d6e5b4238a21cf353c83859 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T07:03:31.651Z",
+      "doneBy": "e16869e9-00ad-42f3-9724-3100c9e968ac",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e16869e9-00ad-42f3-9724-3100c9e968ac"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "3.4",
