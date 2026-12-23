@@ -12,7 +12,21 @@
     {
       "id": "2a.1",
       "text": "The pack reads the spec documents of the branch being continued, and shows the other person's claim",
-      "done": false
+      "done": true,
+      "evidence": "189f4c71a7cbba5aaff0e08c4671bbaa67df8d65 on origin/feat/fast-spec-operations-pr-b",
+      "doneAt": "2026-12-23T08:23:56.478Z",
+      "doneBy": "e8e8fda8-c1e4-4374-a31e-fcd1c34b347f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e8e8fda8-c1e4-4374-a31e-fcd1c34b347f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-b"
     },
     {
       "id": "2a.2",
