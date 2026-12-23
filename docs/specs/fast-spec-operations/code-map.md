@@ -10,7 +10,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `runtime/claude/snapshot.ts` | Which process belongs to which Claude job, as a pure function over the files | 2 |
 | `runtime/gated-send.ts` | Runs the caller's last check and the send in one step, for starts and messages | 2 |
 | `crew/start-request.ts`, `known-worker.ts` | What a worker gets, and what its host needs to recognize it | 2 |
-| `crew/tell-worker.ts`, `message-receipt.ts`, `settle-messages.ts` | How a message reaches a worker, and finding one whose reply got lost | 2 |
+| `commands/crew/message-worker.ts`, `crew/actions/message.ts` | How a message reaches a worker, and finding one whose reply got lost | 2 |
 | `core/fast-forward.ts` | The one way to move the branch that is open in a folder | 2a |
 | `trees/freshness.ts` | How a folder stands against its published branch, and the words for it | 2a |
 | `context/pick-up.ts`, `last-work.ts`, `branch-documents.ts` | Who worked on a phase last, and the newest documents. Phase 7 changes where the facts come from | 2a |
@@ -87,7 +87,10 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `record/next-group.ts` | Which changes can go now, and what a waiting one holds | 8 |
 | `record/sending-turn.ts` | Who sends, decided with the save | 8 |
 | `sync/send.ts`, `sender.ts`, `sender-ports.ts`, `start-sender.ts`, `sender-main.ts` | One push, the loop around it, its Git and plans, who starts it, and the process | 8 |
-| `hooks/hub-news.ts`, `after-step.ts`, `sessions/news-rules.ts` | Telling a session, and what concerns it | 9 |
+| `sessions/news-rules.ts`, `news.ts`, `board-now.ts`, `listeners.ts`, `listen.ts` | What concerns a session: comparing, reading, how things stand, the rows, starting to listen | 9 |
+| `hooks/after-step.ts`, `hub-news.ts` | Telling it. Codex: `hooks/codex.ts` | 9 |
+| `sync/look-soon.ts`, `look-main.ts` | A look at the remote for sessions that only edit | 9 |
+| `graph/needed-work.ts` | What a spec waits for, for the news and for `crew wait` | 9 |
 | `sync/branches.ts`, `saved-edits.ts`, `sessions/saved-edits-rules.ts` | Work on the remote as it is made | 10 |
 | `commands/finish.ts`, `close/step-rules.ts` | Closing | 11 |
 | `record/visible-documents.ts` | What people see, from confirmed and unsent | 7 |

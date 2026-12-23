@@ -296,4 +296,4 @@ The spec's `ship:`, else settings `pr.ship`, else `hold-for-review`: babysit the
 | `Finished: <spec> has no open phase and no session out; run ended` | Report one line (`Finished <spec>: #<n> merged` or `held for your review`) and stop: this overseer is done. For a review after that, `/spec oversee-crew <spec>` starts a crew again, and §4 *After review* applies |
 
 - **A release check blocks nothing it shouldn't.** The board records a merge, `phase deployed` a deployment on the release owner's word. Both end a wait, and the next tick starts what waited.
-- **A plan change by another session** prints a `Notice:` there, and that session messages you. Read `ready <spec> --order` again before the next launch.
+- **A plan change by another session** ends your wait, and a `spec-driven news:` line says who changed what. Read `ready <spec> --order` again before the next launch.

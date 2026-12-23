@@ -24,7 +24,7 @@ The facts about who works on what live in many files, and the copies disagree. W
                         the other person's hub
 ```
 
-- **State** says what is true now. **Events** say what changed, in order. Each session remembers the last event it was told, so it catches up after being busy or closed.
+- **State** says what is true now. **Events** say what changed, in order. Each session remembers what it last heard about its spec and compares that with the state, so it catches up after being busy or closed. The events give the names.
 - **The adapter** is the only code that talks to Claude or Codex about workers.
 - **The sync** is the only code that talks to the remote about live work.
 
@@ -74,14 +74,14 @@ The facts about who works on what live in many files, and the copies disagree. W
 | Where the hub lives | One file per machine in `~/.spec-driven/`, each project's rows apart | One file per clone in the Git folder | Slots are shared by all projects, and Anton asked for one central unit. The folder already exists |
 | Store | SQLite through `bun:sqlite` | Keep JSON files with our own locks | Tested: 18 processes, no lost change. It replaces most of our lock and recovery code |
 | State or events as the truth | State in tables, events only say what changed. Remote state and unsent changes are kept apart, and what people see is computed from both | Rebuild state from events | Simpler, and a new event kind can't break old readers |
-| Waking a waiting process | Read the newest event number every 200 ms | File watches, a socket | Watches arrived seconds late or never. A socket needs a process to be running |
+| Waking a waiting process | Read a stamp of the hub again and again, and compare what it stands for | File watches, a socket | Watches arrived seconds late or never. A socket needs a process to be running |
 | Keeping it running | No permanent process is required. A waiting command or the existing coordinator does the sync, one at a time | A service per machine | Correct without it. A service means setup and version trouble. Beads removed theirs |
 | Between machines | The board record and claim refs that exist today | A server, or a ref per machine | Works in any repository. One winner per claim is needed |
 | How often to send | Claims at once. The rest grouped, at most every 10 seconds | After every change | GitHub recommends at most 6 pushes a minute |
 | Old versions | Stop them with a clear message, move the data once, restart sessions | Run both side by side | Anton restarts everything anyway. Writing two places brings back the disagreement |
 | Working offline | Not supported. Unsent changes wait and go out by themselves | Offline claims and queue | Claude and Codex don't work offline |
 | Two people on one phase | One check on the remote when taking it | Conflict handling | It has not happened |
-| Telling a working session | A hook at its next step, from its own place in the event list | A message into the chat | Messages between permission modes are held for approval |
+| Telling a working session | A hook at its next step, which compares what the session last heard with the board | A message into the chat | Messages between permission modes are held for approval |
 | Telling an idle session | At its next prompt or when reopened. Only sessions that wait are woken | Wake every idle session | Waking costs tokens, and Codex hooks can't do it |
 | Unsaved edits | Copy them to a ref of their own on the remote, one per machine, in every repository. Leave branch and folder alone | Commit them to the branch. Or only in private repositories | No half-done commits in the history, and no CI run. Anton wants handover to work the same everywhere |
 | Taking over someone's phase | A person saying "continue" is enough, unless the other side showed life in the last hour | Always ask | Anton, December 22. A sleeping laptop can't be told from a busy one, so nothing takes it over by itself |
@@ -102,4 +102,4 @@ The facts about who works on what live in many files, and the copies disagree. W
 - **A worker is messaged after it ended:** it takes its slot and folder again first. If they are taken, the message is refused.
 - **A terminal is closed with work in it:** the phase stays taken and shows as stopped. No crew starts on it.
 - **A laptop was closed:** its sessions look neither ended nor alive from here. Their claims move only when a person continues the work.
-- **A helper agent sees the news first:** each session has its own place in the event list, and it moves only after the main session was told.
+- **A helper agent sees the news first:** what a session last heard is saved only after the main session was told.
