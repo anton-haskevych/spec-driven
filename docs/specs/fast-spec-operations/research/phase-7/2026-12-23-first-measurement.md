@@ -33,6 +33,9 @@ git -C $X/crm push -q $X/origin.git '+refs/remotes/origin/*:refs/heads/*' '+refs
 git -C $X/origin.git symbolic-ref HEAD refs/heads/main
 git -C $X/crm remote set-url origin $X/origin.git
 git -C $X/crm config --unset-all core.hooksPath || true
+# Without these two lines the copy starts real crews' work and puts its folders beside the real ones.
+rm -rf $X/crm/.git/spec-board/crew $X/crm/.git/spec-board/crew-*
+printf -- '---\nworktrees:\n  root: "%s"\n---\n' $X/trees > $X/crm/.git/spec-driven/local.md
 git -C $X/crm reset -q --hard main
 git -C $C worktree list --porcelain | awk '/^worktree /{p=$2} /^HEAD /{h=$2} /^branch /{sub("refs/heads/","",$2); print p, h, $2} /^detached/{print p, h, "-"}' | tail -n +2 > $X/list
 while read -r p h b; do
@@ -41,6 +44,10 @@ while read -r p h b; do
 done < $X/list
 echo done
 ```
+
+**What went wrong.** The first copy kept CRM's crews and its `spec-driven/local.md`. The first `crew` command moved those crews into the copy's hub and started a coordinator, which kept running and tried to start their work. It cut six folders in the real `~/claude-worktrees/crm`. `claude` was a stub, so no session started, and `origin` was local, so nothing was pushed. The folders and the copy were removed. The script above has the two lines that prevent it, but they were not tried yet. That coordinator also ran during the later timings here.
+
+After measuring, stop what still runs (`pgrep -f <copy>` and the coordinator with the copy's `SPEC_HUB`) and look at `git worktree list` in the copy before deleting it.
 
 Then, or the numbers mean nothing:
 
