@@ -49,6 +49,11 @@
       "id": "4.8",
       "text": "`verify` always runs the simulator, within 3 seconds",
       "done": false
+    },
+    {
+      "id": "4.9",
+      "text": "The simulator covers a takeover between apps: never two overseers acting on one crew",
+      "done": false
     }
   ]
 }
