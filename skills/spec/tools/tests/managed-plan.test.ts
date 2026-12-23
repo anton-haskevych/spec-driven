@@ -78,6 +78,18 @@ test("field, edge and PR changes share the plan policy and no-op without another
   expect(record.tip).toBe(expectedTip);
 });
 
+test("the last open task cannot leave a phase whose question is unanswered", async () => {
+  const { record } = checkout;
+  const move = (expectedTip: string): ManagedPlanRequest =>
+    ({ action: "plan", command: "move", expectedTip, intent: { spec, tasks: ["1.1"], to: "2" } });
+  const asked = seedRecord(record, { [questionDocPath(spec, "q1")]: questionDoc({ about: "alpha#1" }) });
+  expect(await run(move(asked))).toMatchObject({ ok: false });
+  expect(record.tip).toBe(asked);
+  const answered = seedRecord(record, { [questionDocPath(spec, "q1")]: questionDoc({ about: "alpha#1",
+    answer: { text: "yes", by: "anton", at: "2026-11-13T10:00:00-08:00" } }) });
+  expect(await run(move(answered))).toMatchObject({ ok: true });
+});
+
 test("add and split require prewritten prose and move keeps the task ID", async () => {
   const { record } = checkout;
   const base = { action: "plan", expectedTip: tip } as const;

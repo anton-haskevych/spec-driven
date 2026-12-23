@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Result } from "../core/result";
 import {
@@ -58,6 +58,19 @@ test("simultaneous ticks and linked checkouts cannot reserve a target twice or t
   expect(both.filter(r => r.ok)).toHaveLength(1);
   expect((await reserveWorker(other, request("6"))).ok).toBeFalse();
   expect(unwrap(await readWorkerReservations(ctx))).toHaveLength(2);
+});
+
+test("a reservations file swapped for an identical copy during admission refuses the next worker", async () => {
+  unwrap(await reserveWorker(fixture(), request()));
+  const before = readFileSync(file, "utf8");
+  const refresh = async () => {
+    writeFileSync(file + ".new", before);
+    renameSync(file + ".new", file);
+    return { ok: true as const, value: capacity() };
+  };
+  expect((await reserveWorker(fixture({ refresh }), request("4"))).ok).toBeFalse();
+  expect(readFileSync(file, "utf8")).toBe(before);
+  unwrap(await reserveWorker(fixture(), request("4")));
 });
 
 test("PR groups have their own cap and preserve legacy and unfamiliar run sections byte for byte", async () => {

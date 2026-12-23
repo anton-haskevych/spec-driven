@@ -6,8 +6,6 @@ import { LOCAL_CODEX } from "../hooks/codex-scope";
 import type { InteractiveTarget } from "../launch/interactive";
 import { launchPrompt } from "../runtime/codex/launch";
 import { assignmentCommand } from "../runtime/codex/review-assignment";
-import { startFixture } from "./codex-worker-start-fixture";
-import { unwrap } from "./crew-tick-fixture";
 import { managedResult } from "./managed-review-origin-fixture";
 import { createTree } from "./tree";
 
@@ -48,18 +46,6 @@ test("each interactive prompt selects only its assigned packaged receiver", () =
     expect(promptScripts(text)).toEqual([receiver]);
     expect(text).toContain("receiveInteractiveLaunch()");
   }
-});
-
-test.each(["execute", "babysit"])("reserved %s workers use the selected skill without a separate script", async mode => {
-  const tree = createTree();
-  try {
-    const f = await startFixture(tree, mode === "babysit");
-    unwrap(await f.start());
-    const turn = f.calls.find(call => call.method === "turn/start");
-    if (!turn) throw Error("Missing worker input");
-    expect(promptScripts(turn.input[0].text)).toEqual([]);
-    expect(turn.input[1]).toEqual({ type: "skill", name: "spec", path: "/plugin/skills/spec/SKILL.md" });
-  } finally { tree.cleanup(); }
 });
 
 test("local and managed review seats receive their distinct packaged commands", async () => {

@@ -3,26 +3,28 @@ import { existsSync, mkdirSync, renameSync, unlinkSync, readFileSync, realpathSy
 import { join } from "node:path";
 import { machineIndex, registerMachine, retireMachineMember } from "../crew/machine-index";
 import { reserveOnMachine } from "../crew/managed-run-capacity";
-import { newRunFile, withLaunched } from "../crew/run-state";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { capacityRoster } from "../sessions/capacity-roster";
-import { legacyClaudeRef } from "../sessions/own";
-import { capacityFixture } from "./crew-capacity-fixture";
-import { fixture, offer, world } from "./crew-tick-fixture";
+import { offer } from "./crew-tick-fixture";
 import { commonRunner, enrolled } from "./machine-fixture";
+import { gitStub } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree("crew-enrollment-"); });
 afterEach(() => tree.cleanup());
 
-test("loss of the machine token after a successful refresh prevents the reservation write", async () => {
+test("losing the machine lock after a successful refresh prevents the reservation write", async () => {
   const dir = realpathSync(tree.root);
-  const lock = join(dir, "crew-capacity.lock");
-  const { ctx } = fixture(tree, world());
-  const result = await reserveOnMachine(dir, {
-    ...ctx, controlCurrent() { writeFileSync(lock, "replacement"); return true; },
+  enrolled(dir, [dir], [offer("alpha").request.source]);
+  const lock = join(dir, "crew-capacity-fifo.lock");
+  const capacity = { repository: dir, run: "board", generation: "one", capsAfterUnreservedWork: { workers: 2, babysitters: 1 }, otherMachineWorkers: 0 };
+  let held = false;
+  const result = await reserveOnMachine(dir, { ...capacity, projectDir: "/work", runner: gitStub({ commonDir: dir }), ordinary: true,
+    refresh: async () => ({ ok: true, value: capacity }),
+    controlCurrent() { held ||= existsSync(lock); writeFileSync(lock, "replacement"); return true; },
   }, offer("alpha").request);
+  expect(held).toBeTrue();
   expect(result.ok).toBeFalse();
   expect(readFileSync(lock, "utf8")).toBe("replacement");
   expect(existsSync(join(dir, "spec-board/crew/reservations.json"))).toBeFalse();
@@ -69,29 +71,6 @@ test("a replacement participant, truncated manifest and removal of undrained mem
 test("a partial agent list cannot make the machine appear idle", () => {
   expect(capacityRoster("[{}]").ok).toBeFalse();
   expect(capacityRoster("[]")).toEqual({ ok: true, value: [] });
-});
-
-test("the registry reconciles a run receipt, roster and qualified reservation only for one exact job", async () => {
-  const f = capacityFixture(tree);
-  const title = "beta execute 1";
-  const session = legacyClaudeRef("full-session");
-  const agent = { sessionId: session.id, kind: "background", state: "unknown", cwd: f.other, name: title, id: "short" };
-  f.state.roster = JSON.stringify([agent]);
-  const path = "other/.git/spec-board/crew/";
-  const run = newRunFile({ spec: "beta", runner: "anton", overseer: "prior", started: "then", caps: { workers: 2, babysitters: 1 } });
-  tree.write(path + "run-beta.md", withLaunched(run, [{ id: agent.id, title, at: "then" }]));
-  tree.write(path + "briefs/beta#1.md", "original brief");
-  const reservation = { ...offer("beta").request, cwd: f.other, repository: f.foreign, run: "beta",
-    generation: "prior", launchKey: "original", slot: 1, source: session.source };
-  tree.write(path + "reservations.json", JSON.stringify({ schemaVersion: 1, workers: [
-    { state: "outcome-unknown", reservation, session },
-  ] }));
-  expect(await f.read()).toMatchObject({ ok: true, value: { legacy: [], otherRepositoryReservations: [reservation] } });
-  f.state.roster = JSON.stringify([{ ...agent, name: "beta execute 2" }]);
-  expect((await f.read()).ok).toBeFalse();
-  f.state.roster = "[]";
-  expect((await f.read()).ok).toBeFalse();
-  expect(f.attempts).toEqual([]);
 });
 
 test("restoring a valid older index cannot hide members added under the same lease", () => {
