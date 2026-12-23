@@ -37,4 +37,3 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 - CRM had 5 local claims and 78 on the remote on December 22. Only claims of this machine whose session provably ended and left nothing behind are released by themselves. The rest are listed once for a person to decide.
 - A server rule that rejects a push must not be retried as if the record had moved (`record/ref.ts:43`).
 - Older versions stop reading as well when the layout goes up. That is intended.
-- Nothing outside tests sets `boardSession`, so today an ordinary command that got no answer to its push is queued without an attempt, and the next flush can do it twice (`task add`, `card source`). Every unsent row needs its attempt before the first push (phase 7 council, December 23).
