@@ -25,6 +25,8 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/actions/launch.ts`, `message.ts`, `close.ts`, `claims/release.ts` | What each action does | 4 |
 | `crew/actions/look-after.ts`, `worker-row.ts` | What anybody may do about a worker they find, and `CrewStore`, which phase 5 puts in the hub | 4 |
 | `tests/simulator/` | Random orders against rules, actions and tables | 4 |
+| `tests/simulator/two-people.ts`, `persons-computer.ts`, `shared-origin.ts` | Two people with the real sender and claims. `told-about-claims.ts` keeps what each one heard, `two-people-checks.ts` what must hold | 8 |
+| `tests/send-here.ts`, `after-round.ts` | A look before a command and the send after it, for tests that call commands themselves | 7, 8 |
 | `crew/actions/tick.ts` | What a crew does each time it looks. The simulator plays it too | 5 |
 | `crew/worker-ports.ts`, `worker-liveness.ts` | What hosts, folders and the board say about a worker, and whether it runs | 5 |
 | `crew/launch-ports.ts`, `prepare-worker.ts` | A new worker's folder and first message | 5 |

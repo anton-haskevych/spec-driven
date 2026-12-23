@@ -17,3 +17,5 @@ tick starts one for real.
 `research/phase-5/fake-claude/setup.sh` builds that computer with a small spec of three phases, and says how to use it. On
 December 23 it showed what no test had: `Routine scheduling is on` was printed after a refusal, and the last line is the one
 an overseer goes by.
+
+For a single session the file needs `startedAt`, `updatedAt` and `procStart` as `TZ=UTC LC_ALL=C ps -o lstart= -p <pid> | xargs`. When a session can't find itself in the list it concludes nothing about others, so nothing is ever released. A session also counts as just started for two minutes.
