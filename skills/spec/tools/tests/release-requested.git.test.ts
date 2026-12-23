@@ -73,6 +73,13 @@ describe("one request ships what is finished (real git)", () => {
       release: () => doc<SpecDoc>(specDocPath(spec)).release,
       spec: () => doc<SpecDoc>(specDocPath(spec)),
       pr: (group = "default") => doc<PrDoc>(prDocPath(spec, group)),
+      // As an older plugin acts, which doesn't know the request.
+      withoutHold: async (act: () => Promise<unknown>) => {
+        const { release } = doc<SpecDoc>(specDocPath(spec));
+        await work.write([{ op: "update", path: specDocPath(spec), patch: { release: null } }]);
+        await act();
+        await work.write([{ op: "update", path: specDocPath(spec), patch: { release } }]);
+      },
       finish: async (group: string, task: string) => { await work.build(group, task); await work.mergeBack(group, task.split(".")[0] ?? ""); },
       open: (tree: WorkingCopy) => work.holding(tree, SITTER, () => prOpen(tree.dir, [spec, "default"], { ...work.deps, runner: github.runner, clock: fakeClock() })),
       fix: (tree: WorkingCopy, path: string) => work.holding(tree, SITTER, () => { work.commit(tree, path); return pushCommand(tree.dir, [], { ...work.deps, runner: github.runner }); }),
@@ -143,5 +150,52 @@ describe("one request ships what is finished (real git)", () => {
     expect(await there.tick()).toContain("Nothing is left to continue");
     expect(crew.release()).toBeUndefined();
     expect(work.phase("2").merges).toMatchObject([{ number: 43 }]);
+  }, LONG);
+
+  test("a branch that moved before the create opens nothing, a lost reply opens no second PR, and a closed PR makes room for the next", async () => {
+    const crew = await crewOn("moved", { A: { 1: 1 }, B: { 2: 1 }, C: { 3: 1 } });
+    const { work, github, launched } = crew;
+    const here = crew.at(repo);
+    here.run();
+    await crew.finish("A", "1.1");
+    expect(await here.release()).toContain("crew launch babysit moved default");
+    // Someone gets past the hold after the seal: phase 2 is finished and merged back by an older plugin.
+    const sealed = crew.release()?.sealed;
+    await crew.withoutHold(() => crew.finish("B", "2.1"));
+    const tree = crew.sitterTree();
+    expect(await crew.open(tree)).toContain("nothing opened");
+    expect(github.pulls).toEqual([]);
+    expect(crew.release()).toMatchObject({ askedBy: "spec-tests" });
+    expect(crew.release()?.sealed).toBeUndefined();
+
+    expect(await here.tick()).toContain("crew launch babysit moved default");
+    expect(sealedPhases(crew)).toEqual(["1", "2"]);
+    expect(crew.release()?.sealed?.head).not.toBe(sealed?.head);
+    github.control.loseCreate = true;
+    expect(await crew.open(tree)).toContain("unexpected EOF");
+    delete github.control.loseCreate;
+    // GitHub is silent, so nothing is decided. Then the PR is found by its branch.
+    github.control.down = true;
+    expect(await here.tick()).toContain("Waiting for GitHub");
+    expect(await here.release("--stop")).toContain("The request stays");
+    delete github.control.down;
+    expect(await here.tick()).toContain("PR #42 carries phases 1, 2");
+    expect(crew.pr()).toMatchObject({ number: 42, delivery: { phases: [{ id: "1" }, { id: "2" }] } });
+    expect(await here.release("--stop")).toContain("PR #42 is open");
+
+    github.close(42);
+    expect(await here.tick()).toContain("was closed without merging");
+    expect(launched).toEqual([]);
+    expect(await here.release("--stop")).toContain("goes on without PR #42");
+    expect(crew.release()).toBeUndefined();
+    expect(crew.pr("pr42")).toMatchObject({ number: 42, state: "closed", branch: work.branch });
+    await here.tick();
+    expect(launched).toEqual(["3"]);
+
+    here.run();
+    expect(await here.release()).toContain("crew launch babysit moved default");
+    expect(await crew.open(crew.sitterTree())).toContain("PR: #43 opened ready");
+    expect(crew.pr()).toMatchObject({ number: 43, state: "open" });
+    expect(github.pulls).toHaveLength(2);
   }, LONG);
 });
