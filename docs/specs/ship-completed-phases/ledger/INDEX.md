@@ -6,9 +6,11 @@ One row per lesson that applies to later work. Use the scope tags defined in the
 - `gotcha-delayed-completions.md` — [phase 1, 3, 4] — Recheck moved tasks
 - `gotcha-spec-layout-is-not-the-board-layout.md` — [phase 1, 3, 4] — Gate one spec, never the board
 - `gotcha-overseer-checkout-falls-behind.md` — [phase 1, 4] — Sync main before a plan revision
+- `gotcha-an-equal-head-is-another-pr.md` — [phase 3+] — Match a PR by branch or number, never by commit
 - `gotcha-whose-commit-is-it.md` — [phase 3+] — Closed task, saved push, finished lane, else ask
 
 ## Principles
+- `principle-ask-the-phase-not-the-group.md` — [phase 3+, load-bearing] — Proof on the phase says what shipped
 - `principle-every-hold-has-a-way-out.md` — [phase 3+, load-bearing] — A refusal during a release needs a way out
 - `principle-protect-publication.md` — [phase 2+] — Check each writer
 
