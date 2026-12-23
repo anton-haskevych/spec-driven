@@ -19,7 +19,21 @@
     {
       "id": "4.3",
       "text": "Seal the candidate, launch the sitter, and open or recover exactly one integration PR from it. A seal that turns invalid before a PR exists goes back to waiting and still ends in an open PR. Store the contents check's own result as what the PR carries. Use the included phases for the pack, PR text and review, and preserve normal final and separate PRs.",
-      "done": false
+      "done": true,
+      "evidence": "ba1a100889808c15e7a24f8e69e945ab2716afcd on origin/feat/ship-completed-phases-pr-b",
+      "doneAt": "2026-12-23T05:20:37.005Z",
+      "doneBy": "537a1da0-1c49-4df9-976a-f59ff65d5e37",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "537a1da0-1c49-4df9-976a-f59ff65d5e37"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-b"
     },
     {
       "id": "4.4",

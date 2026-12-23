@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "537a1da0-1c49-4df9-976a-f59ff65d5e37"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "ship-completed-phases-pr-b",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-22T21:20:37-08:00",
+  "spec": "ship-completed-phases",
+  "branch": "feat/ship-completed-phases-pr-b",
+  "planVersion": 35,
+  "ahead": 0,
+  "edited": 0
+}
