@@ -34,6 +34,12 @@ Use the phase entries for full edit lists. These are the decision points shared 
 | `skills/spec/tools/tests/release-credit.test.ts` | Fixture and replay: lanes A, B, A, C, A over three squash-merged releases, no Git | 3, 3a |
 | `skills/spec/tools/crew/join-release.ts` | Where the next branch starts, so old lanes merge cleanly after a squash | 3a |
 | `skills/spec/tools/crew/kept-work.ts` | Names lanes with their own work and late pushes to the old branch | 3a |
+| `skills/spec/tools/crew/rules/release-step.ts` | What has to happen next for a request. A PR decides first | 4a |
+| `skills/spec/tools/crew/read-release-situation.ts` | Gathers what that rule needs: request, PR, contents, the PR's worker | 4a |
+| `skills/spec/tools/commands/crew/advance-release.ts`, `skills/spec/tools/commands/crew/release.ts` | Takes the steps, for every tick and for `crew release` | 4a |
+| `skills/spec/tools/plan/ops/release.ts`, `skills/spec/tools/plan/write-release.ts` | Every write to the request, straight to origin | 4a |
+| `skills/spec/tools/crew/open-sealed-release.ts` | What `pr open` may create: exactly the seal | 4a |
+| `skills/spec/tools/tests/release-requested.git.test.ts`, `skills/spec/tools/tests/fake-github.ts` | Fixture and replay: a crew on a real origin with a GitHub that remembers its PRs | 4a |
 
 ## Existing files touched
 
