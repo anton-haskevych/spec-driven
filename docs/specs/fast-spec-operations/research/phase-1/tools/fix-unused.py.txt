@@ -1,0 +1,16 @@
+import re,subprocess
+for _ in range(4):
+    out=subprocess.run(["bun","lint"],capture_output=True,text=True); out=out.stdout+out.stderr
+    hits=re.findall(r'<warning file="([^"]+)" line="\d+" column="\d+" rule="@typescript-eslint/no-unused-vars">\n\'(\w+)\' is defined',out)
+    n=0
+    for f,name in hits:
+        s=open(f).read(); o=s
+        def fix(m):
+            names=[x.strip() for x in m.group(2).split(",") if x.strip()]
+            keep=[x for x in names if re.split(r"\s+as\s+",x.removeprefix("type "))[-1]!=name]
+            if len(keep)==len(names): return m.group(0)
+            return f"import {m.group(1) or ''}{{ {', '.join(keep)} }} from {m.group(3)};\n" if keep else ""
+        s=re.sub(r'^import (type )?\{([^}]*)\} from ("[^"]+");\n',fix,s,flags=re.M)
+        if s!=o: open(f,"w").write(s); n+=1
+        else: print("manual",f,name)
+    if not n: break

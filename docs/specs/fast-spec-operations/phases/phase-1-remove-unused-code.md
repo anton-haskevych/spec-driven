@@ -8,22 +8,20 @@
 - `runtime/codex/`, `runtime/claude/`, `launch/`, `commands/managed-*`, `publish/managed-lane*`, `hooks/managed-feedback*`
 - `runtime/codex/candidate.ts`, `tests/codex-candidate.test.ts`, `tests/codex-recovery-assets.test.ts`
 - `knip.jsonc`, `package.json`, `.github/workflows/plugin-metadata.yml` (repo root)
-- `skills/spec/native-review.md`, `create.md`, `SKILL.md`, `native-entry.md`
+- `docs/specs/codex-runtime-support/` (marks only)
 
 ## Implementation guidance
 
 The recon, preflight and council notes in `research/phase-1/` hold the plan and its reasons. The council's *Adopted* table is binding, except its row about running every edited real Git file: that is a sweep, which `AGENTS.md` forbids. Run unit tests only.
 
-**Done:** the retired crew scheduler under `tests/support`, the private request flows, and the unused PR-hold code (Anton, December 22). About 100 files stay only because live code borrows types from them.
+**Done:** the retired crew scheduler under `tests/support`, the private request flows, the PR-hold code, the `--legacy-project` pilot with the Codex hook's edit checks, and every export production never uses. Production went from 97,600 to 55,600 lines. The guidance in `skills/` describes only what runs. `native-review.md` and `installed-local-cycle.md` are deleted.
 
-**Next, in this order.** Moving the borrowed types first would be wasted work, because most borrowers go too.
+**Next, in this order.**
 
-1. **The pilot.** Remove `runCodexEntry`, `parseInvocation`, `parseIdeaInvocation` and the `--legacy-project` branch. Delete `LocalPilot` first and let `bun check` list the rest: the `workflow`, `context` and `runner` options of `dispatch.ts`, the branches in `commands/` and `context/`, `runtime/workflow-capabilities.ts`, `runtime/planning.ts` (keep `isPlanningMode`, `PlanningMode` and `prepLenses` in `context/planning.ts`). `codexIdentity`, `taxonomy`, a smaller `CodexEntryDeps` and `--observe` stay. One test keeps `--legacy-project` refused.
-2. **The Codex hook.** The pilot was the only writer of its scope. Keep `recordEdits`, the Stop notice and `endScope`, drop everything behind `readScope`. `codex-hooks/hooks.json` loses `PreToolUse`, and `PostToolUse` matches `^apply_patch$`.
-3. **Unused exports**, then the types that are still borrowed (homes are in the recon note), then the files that frees.
-4. **The startup check.** A text scan of every packaged file's relative imports takes 14 ms. Each target must be in the package. A short list names only what nothing imports: entries, `coordinator-main.ts`, `record-status.ts`, hooks, instructions, manifests. One rule for all: a regular file, not empty, inside the package. A test compares the scan with Bun's build graph from every live entry, both ways.
-5. **The gate.** `verify` runs Knip for files, exports and types (`ignoreExportsUsedInFile`, entry exports, stale config as errors) and `codex.ts --assets`. The manual CI audit runs Knip too. A test compares Knip's hook entries with the manifests and `SKILL.md`.
-6. **Guidance and lock.** Remove the pilot from `native-entry`, `native-review`, `installed-local-cycle`, `capabilities`, `execute`, `handoff`, `update`, `resume`, `review`, `prep` and `SKILL.md`. Prune `test-debt.lock.json` with `pruneLock`, set `REAL_GIT_CAP` to the real count, and mark the retired parts in `codex-runtime-support`.
+1. **Borrowed types.** 41 files (about 540 lines) hold only types that live code imports. Move each type to the live file that owns it and delete the rest. `core/result`, `core/env`, `board/inputs`, `runtime/worker-readings` and `crew/worker-observation` are type modules on purpose and stay. `runtime-reach.ts` lists them, with their borrowers.
+2. **The startup check.** A text scan of every packaged file's relative imports takes 14 ms. Each target must be in the package. A short list names only what nothing imports: entries, `coordinator-main.ts`, `record-status.ts`, hooks, instructions, manifests. One rule for all: a regular file, not empty, inside the package. A test compares the scan with Bun's build graph from every live entry, both ways.
+3. **The gate.** `verify` runs Knip for files, exports, types and duplicates (`--production --include-entry-exports --treat-config-hints-as-errors`, about one second, clean today) and `codex.ts --assets`. The manual CI audit runs Knip too. A test compares Knip's hook entries with the manifests and `SKILL.md`.
+4. **Lock and marks.** Prune `test-debt.lock.json` with `pruneLock`. `REAL_GIT_CAP` already matches. Mark the retired parts in `codex-runtime-support`, whose code map and technical notes still name the pilot.
 
 `runtime/codex/record-status.ts` is live: `native-entry.md` tells Codex to run it. Readers of receipt files that an older session may still write stay.
 
