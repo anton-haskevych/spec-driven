@@ -1,9 +1,9 @@
 {
   "group": "default",
   "branch": "crew/fast-spec-operations-e75d19eeb8c5",
-  "state": "open",
   "number": 144,
-  "headRefOid": "69d84d08497d5c3e8f1e165162d45e83cb085371",
+  "state": "open",
+  "headRefOid": "a1d74cae5953592c82849ffb51627590a3027b86",
   "delivery": {
     "number": 144,
     "base": "main",
