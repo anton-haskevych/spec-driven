@@ -27,7 +27,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-commands-can-be-late-too.md` — [phase 5+, load-bearing] — note the newest event before a push
 - `gotcha-a-trial-run-moves-the-crew-files.md` — [general, load-bearing] — never run the branch in a real clone, `ready` moves files
 - `gotcha-one-status-uses-every-core.md` — [phase 7+] — folders take turns, act only on what was read now
-- `gotcha-tests-of-a-command-need-a-round-first.md` — [phase 7+] — the dispatcher asks the remote, use roundFor in tests
+- `gotcha-tests-of-a-command-need-a-round-first.md` — [phase 7+] — use roundFor before and sendHere after a command in tests
 - `gotcha-tests-reach-the-hub.md` — [general] — SPEC_HUB in every process a test starts
 - `gotcha-a-running-row-can-be-a-session-that-just-ended.md` — [phase 5, 8, 9] — a message with resume can wake a paused crew's worker
 - `docs/specs/_ledger/gotcha-bun-spawn-ignores-later-env-changes.md` — [general] — a child without env misses what the preload set
