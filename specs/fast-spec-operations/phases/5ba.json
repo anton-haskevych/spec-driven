@@ -12,7 +12,21 @@
     {
       "id": "5ba.1",
       "text": "An older worker that is idle and still has its phase counts the same for `crew wait`, `crew tick` and the move, and the line names its session and what to do there: answer it or close it",
-      "done": false
+      "done": true,
+      "evidence": "f8f5a9d28a5615615de51f52869d6cfe8248acfb on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T16:06:15.691Z",
+      "doneBy": "388c980e-f4a6-4fa9-ae0d-97091dcacd5f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "388c980e-f4a6-4fa9-ae0d-97091dcacd5f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "5ba.2",
