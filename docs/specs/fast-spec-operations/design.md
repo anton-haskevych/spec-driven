@@ -95,7 +95,7 @@ The facts about who works on what live in many files, and the copies disagree. W
 - **Hub missing or damaged:** a new hub is filled from the remote record, the claim refs and the hosts' worker lists. Crew runs, their questions and unsent changes exist nowhere else, so they are copied from the damaged file as far as it can be read. What is lost is named. A full disk or a refused permission never starts this.
 - **A process dies in the middle of a change:** SQLite undoes it.
 - **A process dies while syncing:** its turn expires and the next one continues. A push without an answer is checked on the remote before it is sent again.
-- **A worker can't be reached:** its state is unknown and its slot stays taken. Only proof of an end frees it, and people are told that it is held.
+- **A worker can't be reached:** its state is unknown and its slot stays taken. Only proof of an end frees it, or a person who says that it is over. People are told that it is held.
 - **A host gives no list:** nothing is judged dead from a failed read.
 - **Someone's edits conflict with the saved copy when restoring:** the copy is put in a separate folder, never over their files.
 - **The feature branch moved on both machines:** nothing is overwritten. The session says so and asks for a merge.
