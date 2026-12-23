@@ -4,12 +4,13 @@
   "outcome": "",
   "file": "phases/phase-4a-open-one-reviewed-pr-and-resume-after-merge.md",
   "needs": [
-    "3"
+    "4"
   ],
   "sameFilesAs": [
     "1",
     "2",
-    "3"
+    "3",
+    "4"
   ],
   "pr": "B",
   "code": true,
