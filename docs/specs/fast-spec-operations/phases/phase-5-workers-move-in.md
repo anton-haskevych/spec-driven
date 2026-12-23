@@ -5,29 +5,32 @@
 **Outcome:** crews stop getting stuck on old notes, locks and half-finished launches, and specs no longer block each other's launches. Highest risk of the spec: restart all sessions after this release.
 
 **Files to touch** (under `skills/spec/tools/` unless noted):
-- `crew/crew-store.ts`, `crew/run-notes.ts`, `crew/move/`, `crew/rules/entering.ts` (built, no caller yet), `crew/read-workers.ts`
+- `crew/crew-store.ts`, `crew/run-notes.ts`, `crew/move/`, `crew/rules/entering.ts`, `crew/actions/tick.ts`, `crew/worker-ports.ts` (built, no caller yet), `crew/read-workers.ts`
 - `crew/*`, `commands/crew/*`, `commands/{claim,launch,trees,context}.ts`, `context/worker-startup.ts`, `trees/prune-guard.ts`, `plan/revision/assignments.ts`, `runtime/codex/{ordinary-crew,ordinary-work}.ts`
 - `skills/spec/oversee-crew.md`, `crew-brief.md`
 
 ## Implementation guidance
 
-Done: the stores with the simulator's steps on them (5.1), the version gate (5.9), and without a caller yet the move and the rule for entering a phase. `research/phase-5/` has the map of every reader and writer, which of crew's 84 files go or stay, and what the council decided.
+Done: the stores with the simulator's steps on them (5.1), the version gate (5.9), and without a caller yet the move, the rule for entering a phase, the tick and the answers of the real hosts. `research/phase-5/` has the map of every reader and writer, which of crew's 84 files go or stay, and what the council decided.
 
-**Order from here.** Nothing is released before the last step, so the branch may hold both for a while.
+**Order from here** (council of December 23, `research/phase-5/2026-12-23-5.2-council-plan.md`). The new commands are built beside the old ones, on rows only, and one small commit switches all entrances. The branch works after every commit, and nothing is released before the last step.
 
-1. **The move** is built and tested in `crew/move/`, a folder a later release deletes. `moveCrews` takes ports. Step 4 gives it the real ones: `judge` asks the hosts and measures the folder of an ended worker, `exclusively` is `withWorkspaceLease`. The command that moves can't hold its own writer lease, so the move runs before `dispatchLegacy`.
-2. **Readers.** `workersOf` (`crew/read-workers.ts`) returns the hub's rows, read from the old files until step 4. Plan revision, `trees`, closed work and the check for ended workers use it. Left: wait, coordinator, Codex entry and the judging in the tick (`worker-facts`, `holds`, `held-work`, `gather-liveness`, `watched-workers`, `ordinary-picks`, `settle-launch`). Those feed the writers, so convert them together with step 4 where a half step costs more than it helps.
-3. **Runs:** start, continue, pause, takeover, finish, then questions and notes.
-4. **Workers and the queue in one commit:** launch, tab, `claim take` and release, message, close, Codex shutdown. The move is switched on in it. A tab in files and a launch in the hub would share a slot.
-5. **Delete** what `technical.md` §9 lists with its tests, the `knip.jsonc` entries of phase 4 and 5, and `SlotQueue.tail`.
+1. **Shared tick and ports: done, without a caller.** `crew/actions/tick.ts` is the tick, and the simulator plays that one. `crew/worker-ports.ts` asks hosts, folders and the board about a worker, `crew/move/move-ports.ts` does it for the move. Still missing: `crew/launch-ports.ts` with `place` and `request`. Take `prepareLaunch` out of `commands/crew/launch-session.ts` for it, so both launches place and brief the same way. `place` also returns `launch.home` (`deps.claudeHome`) for a Claude worker. `request` holds the second look at the board and may refuse. An edit in progress stays with the caller, not in the row.
+2. **Values first.** `selectWork`, `launchCheck`, `completionProblem`, `decisionScope`, `boardScope`, `plan-inspection` and `delivery` take values instead of a run file's text. They need `spec`, `runner`, `state`, the caps, the open questions, and what an ended worker says: offered again, stood down, told which review.
+3. **New entrances,** each with the tests of the command it replaces moved over in the same commit: start, takeover, pause, resume, hand off, finish · tick · launch and message · `claim take`, release and tabs · wait and coordinator · check and overseer · the Codex entry. A question of a crew needs a command that agents call, because the overseer edits the run file today (`oversee-crew.md` §5).
+4. **The switch** points `commands/crew.ts`, `claim`, `launch`, the coordinator and `codex.ts` at them and turns the move on. The command that moves can't hold its own writer lease, so the move runs before `dispatchLegacy`. One test goes through the real entrances with a hub, a fake host and no Git: old files, move, tick, `claim take`, end, next phase starts. A second one lets the launcher die after sending.
+5. **Delete** in green commits what `technical.md` §9 lists, the `knip.jsonc` entries of phase 4 and 5, and `SlotQueue.tail`. What is left of the old tests then protects file formats only.
 
 **Rules for the switch.**
 
-- `claim take` calls `enter` (`crew/rules/entering.ts`), then `claimed` once it has the claim, and `givesBack` when the claim is refused or released. `listedAs` is the name its host gives this session, `claimIsFree` is set after `phaseRefusal` passed. `launch` calls `openTab` before it opens a terminal and withdraws the row when that fails.
+- `claim take` calls `enter` (`crew/rules/entering.ts`), then `claimed` once it has the claim. `givesBack` is only for a person's session: when the claim is refused, or when it releases it. A crew's worker keeps its row when it releases its claim, and `close` ends it. `listedAs` is the name its host gives this session, `claimIsFree` is set after `phaseRefusal` passed. `launch` calls `openTab` before it opens a terminal and withdraws the row when that fails.
 - `ownershipCheck` refuses every write of a session whose row ended. A worker resumed by hand hears that before `enter` can give it its place back (5.11), so the check has to look at the host first.
 - `workersOf` returns the workers of one project. After the switch it filters by project, because the hub holds the whole computer.
-- Until phase 8 a claim is released under a hub lease named after it, taken only when no row occupies. The claims function of `crewStore` reports it as `releasing` meanwhile. Today the reservation's transaction covers that race.
-- A question of a crew needs a command that agents call. Today the overseer edits the run file (`oversee-crew.md` §5).
+- Whoever releases the claim of an ended session takes `holdForRelease` (`crew/crew-store.ts`) first and gives it back after. A session that releases its own claim needs none.
+- An overseer is known by its session. `--controller` is accepted and ignored, because a resumed overseer may have the old text in its conversation.
+- A tick has no lock. "Has a worker already" is quiet.
+- A crew's own tick reports what became of its workers, also when another crew's tick closed them: the rows that left since its overseer last looked (`run_notes.told`).
+- `deps.claudeAt` is optional and nobody sets it yet. `commands/crew/worker-hosts.ts` has to, with `CLAUDE_CONFIG_DIR` for the commands and the folder for the lists.
 
 The coordinator keeps its job but holds its turn in the hub. Any version may take over, and every command works without it. A running crew with an overseer has automatic starts, there is no flag for it.
 
@@ -35,9 +38,8 @@ The coordinator keeps its job but holds its turn in the hub. Any version may tak
 
 ## Phase-local notes
 
-- **What the callers get from the ports:** `place` returns the branch and the launch facts too, `measure` what `build-launch-released.ts` measures today, `known` the short id of a Claude worker. The Codex entry finds its row by `thread` while it is `uncertain`, which replaces its wait for a receipt.
+- The Codex entry finds its row by `thread` while it is `uncertain`, which replaces its wait for a receipt.
 - *Continue phase* and *Stood down* follow from the last worker of a phase. *Handled changes*, *Scheduling decisions* and *Inspected plan* are `run_notes.seen`, `told` and `plan`.
-- `sender` names the process that sends, as text. `isGone` has to be true only when that process and everything it started are gone, as `exitedPreparation` does today.
 - Commands that only read skip the gate (`observation` in `legacy-writer.ts`). In a clone that wasn't moved they have to say so.
 - **Dead today, delete without a replacement:** the non-automatic branch (`worker-authority`, `background-capacity`, `machine-accounting`), version-1 grants, *Pending final PR*, the reservation states `superseded`, `stopping`, `archive-pending`, `control-outcome-unknown`, and `heldPr`.
 - `crew-members.json` goes here, so `clones` holds every known clone first. Phase 8 needs that list.

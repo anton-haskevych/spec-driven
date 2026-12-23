@@ -32,7 +32,7 @@ describe("a worker that left and runs again", () => {
     const launching = await it.until(/^place alpha execute 1/);
     await it.happens({ what: "by hand", which: 0 });
     await it.tick(BETA);
-    expect(it.store.read().workers.find(({ session }) => session === "c0000001")).toMatchObject({ state: "ended", astray: true });
+    expect(it.store.read().workers.find(({ session }) => session?.startsWith("c0000001"))).toMatchObject({ state: "ended", astray: true });
     await launching.finish();
     expect(it.rows("1")).toEqual(["ended", "withdrawn"]);
     // Nobody has its place any more, so it gets that back.

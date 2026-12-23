@@ -25,6 +25,8 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/actions/launch.ts`, `message.ts`, `close.ts`, `claims/release.ts` | What each action does | 4 |
 | `crew/actions/look-after.ts`, `worker-row.ts` | What anybody may do about a worker they find, and `CrewStore`, which phase 5 puts in the hub | 4 |
 | `tests/simulator/` | Random orders against rules, actions and tables | 4 |
+| `crew/actions/tick.ts` | What a crew does each time it looks. The simulator plays it too | 5 |
+| `crew/worker-ports.ts`, `worker-liveness.ts` | What hosts, folders and the board say about a worker, and whether it runs | 5 |
 | `crew/crew-store.ts` | Runs, workers and the queue in the hub. Saves only what changed | 5 |
 | `crew/run-notes.ts` | What a crew remembers from tick to tick, and its questions | 5 |
 | `crew/move/` | `old-*` read the old files, `settle.ts` decides who keeps a place, `move-*` are the steps. A later release deletes it | 5 |
