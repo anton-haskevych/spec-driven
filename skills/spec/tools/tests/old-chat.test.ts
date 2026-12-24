@@ -42,9 +42,9 @@ async function moveTo(session: string) {
 const open = (status: LiveSession["status"] = "busy") => [liveSession({ sessionId: NEXT, name: TITLE, status })];
 
 // What the first chat of the crew is told when a person typed there.
-const typedInFirst = (sessions: LiveSession[] | undefined, more: { cantWrite?: true; canMessage?: false } = {}) =>
+const typedInFirst = (sessions: LiveSession[] | undefined, more: { cantWrite?: true; tool?: "send_message_to_thread" } = {}) =>
   answerInOldChat(crew.crews.hub, valueOf(crewsOfChat(crew.crews.hub, OWN)).left, {
-    sessions: async () => sessions ? { ok: true, value: sessions } : { ok: false, reason: "no list" }, chatOf: crew.deps.chatOf, canMessage: true, ...(more.canMessage === false && { canMessage: false }), ...(more.cantWrite && { keep: () => ({ ok: false as const, reason: "the hub is busy" }) }) });
+    sessions: async () => sessions ? { ok: true, value: sessions } : { ok: false, reason: "no list" }, chatOf: crew.deps.chatOf, tool: "SendMessage", ...(more.tool && { tool: more.tool }), ...(more.cantWrite && { keep: () => ({ ok: false as const, reason: "the hub is busy" }) }) });
 
 const waitsFor = (between: (() => unknown)[] = [], ...flags: string[]) => {
   const { clock } = crew;
@@ -68,13 +68,22 @@ test.each(["busy", "idle"] as const)("the overseer is %s without a wait: the old
   expect(said).toContain(LATER);
 });
 
-test("a chat without a way to write to others promises only what a running wait does", async () => {
+test("an old Codex chat of a crew that Claude runs now can't write to it, so it promises only what a running wait does", async () => {
   let said = "";
-  await waitsFor([() => {}, async () => { said = await typedInFirst(open(), { canMessage: false }); }]);
+  await waitsFor([() => {}, async () => { said = await typedInFirst(open(), { tool: "send_message_to_thread" }); }]);
   expect(said).toContain(PASSED);
-  said = await typedInFirst(open(), { canMessage: false });
+  said = await typedInFirst(open(), { tool: "send_message_to_thread" });
   expect(said).toContain(LATER);
   expect(said).not.toContain("SendMessage");
+});
+
+test("an old Codex chat writes to an overseer in Codex by its thread, and says that it passed the message on only when that worked", async () => {
+  crew.change({ overseer: "codex-t2" });
+  const said = await typedInFirst([], { tool: "send_message_to_thread" });
+  expect(said).toContain(`first send_message_to_thread to "t2"`);
+  expect(said.indexOf("When it was sent")).toBeLessThan(said.indexOf("When it could not be sent"));
+  // Claude's chats have no way into Codex.
+  expect(await typedInFirst([])).not.toContain("send");
 });
 
 test("nobody can reach the overseer: the old chat promises nothing, also when a wait of a dead one is left", async () => {

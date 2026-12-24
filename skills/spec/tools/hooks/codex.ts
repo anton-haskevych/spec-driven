@@ -87,7 +87,7 @@ async function crewLine({ session_id: id, hook_event_name: event, prompt, ...pay
   if (typeof id !== "string" || (event !== "PostToolUse" && event !== "UserPromptSubmit")) return undefined;
   const session = crewId({ source: LOCAL_CODEX, id }), crews = crewsHere(session);
   if (crews?.directs.length) return moveLine({ ...payload, session_id: session }, crews.directs, (each) => sessionBudgetMemory(each), (transcript) => chatSize(fileTail(transcript)), CODEX_WORDS);
-  return event === "UserPromptSubmit" && crews?.left.length && isPersonsPrompt(prompt) ? (await import("./old-chat")).personTyped(crews.left, { canMessage: false }) : undefined;
+  return event === "UserPromptSubmit" && crews?.left.length && isPersonsPrompt(prompt) ? (await import("./old-chat")).personTyped(crews.left, { tool: "send_message_to_thread" }) : undefined;
 }
 
 // Before anything can end the hook. A turn can last for hours, so its steps count as well.

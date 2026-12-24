@@ -31,7 +31,7 @@ Every message and chat title names the crew. Titles count up: `reports oversee-c
 | Finish and pause | `Phase 7 is done. The reports crew is paused.` |
 | Take over and explain first | `I have the reports crew. It is paused. Done: … Left: … I suggest: …` |
 | The new chat did not start | `The new chat didn't start: <reason>. I'm still running the reports crew.` |
-| It started but did not take over within 10 minutes | `The new chat didn't take over, so I stopped it. I'm still running the reports crew.` |
+| It started but did not take over within 10 minutes | `The new chat can't take the crew over any more: … I'm still running the reports crew.` |
 | A worker's end is unclear | `I can't tell yet whether the weekly report worker finished. I'm checking before I redo anything.` |
 | A message was not noted before the move | The new chat reads it in Anton's own words. It asks only when it can't tell what was meant. |
 | He writes in the old chat | `This crew runs in "reports oversee-crew 3" now. I passed your message on.` It counts as if he had written it there |
@@ -56,6 +56,7 @@ Every message and chat title names the crew. Titles count up: `reports oversee-c
 | Where it is kept | In the hub on this machine | The shared board, or a private folder of its own | Private words stay off GitHub, and the hub already has the safe writes, the owner and the recovery |
 | Who takes over | The new chat itself, through the ordinary takeover | The old chat hands it over | One path changes the owner. The old one stays in charge until that moment |
 | How the new Claude chat starts | In the background, then a tab opens that shows it | In a new terminal tab | A missing terminal then can't stop the crew |
+| How the new Codex chat starts | Where the old one lives. Desktop opens it and shows it | On Codex's shared server, without touching Desktop's window | Then he could read his overseer in Desktop and not answer it. ChatGPT's window jumps to the new chat for that, and the focus goes back at once |
 | Permissions of the new chat | The same as the old chat's. If they can't be read, no move | The workers' | A move grants nothing new |
 | If the move breaks halfway | Running the same command again finishes it, or cancels it after 10 minutes | A second background process that watches moves | The old overseer is still there to run it |
 | What he types in an old chat | It counts, approvals too | He has to repeat it in the new chat | The chat's history proves that he typed it |

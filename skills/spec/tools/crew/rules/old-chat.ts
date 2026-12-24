@@ -29,15 +29,17 @@ export interface OldChat {
   open: string;
   // What wakes that chat.
   line: string;
+  // What its app calls the tool that writes to another chat.
+  tool: string;
 }
 
 // For the model in the old chat. What it answers is given word for word, so it promises nothing that didn't happen.
-export function oldChatOrder(how: Hears, { crew, runsIn, open, line }: OldChat): string {
+export function oldChatOrder(how: Hears, { crew, runsIn, open, line, tool }: OldChat): string {
   const now = `This crew runs in ${runsIn} now.`, passed = `"${now} I passed your message on."`, later = `"${now} It reads your message when you open it: ${open}"`;
   const head = `spec-driven crew: this chat no longer runs the ${crew}. Do nothing for it here and approve nothing. When this message is about something else, answer it as usual and forget the rest of this. When it is about the crew: `;
   switch (how.by) {
     case "its wait": return `${head}the chat that runs it was told to read the message here. Answer only: ${passed}`;
-    case "message": return `${head}first SendMessage to "${how.to}", exactly this and never the person's own words: "${line}". When it was sent, answer only: ${passed} When it could not be sent, answer only: ${later}`;
+    case "message": return `${head}first ${tool} to "${how.to}", exactly this and never the person's own words: "${line}". When it was sent, answer only: ${passed} When it could not be sent, answer only: ${later}`;
     case "being opened": return `${head}answer only: ${later}`;
   }
 }

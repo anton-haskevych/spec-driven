@@ -58,7 +58,7 @@ async function crewLine(payload: HookPayload): Promise<string | undefined> {
   if (event !== "UserPromptSubmit" && !isCompact(payload)) return undefined;
   const crews = crewsHere(session);
   if (isCompact(payload)) return crews?.directs.length ? afterSummary(crews.directs, sessionBudgetMemory(session)) : crews?.left.length ? `${CONTEXT_TAG} ${leftOrder(crews.left)}` : undefined;
-  if (!crews?.directs.length) return crews?.left.length && isPersonsMessage(payload.prompt) ? (await import("./old-chat")).personTyped(crews.left, { canMessage: true }) : undefined;
+  if (!crews?.directs.length) return crews?.left.length && isPersonsMessage(payload.prompt) ? (await import("./old-chat")).personTyped(crews.left, { tool: "SendMessage" }) : undefined;
   return moveLine(payload, crews.directs, (id) => sessionBudgetMemory(id), (transcript) => ({ tokens: lastContextTokens(fileTail(transcript)) }), CLAUDE_WORDS);
 }
 

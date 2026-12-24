@@ -73,7 +73,7 @@ Which commands change something, may start somebody, work before the move out of
 **Messages nobody noted.** A chat's history is on disk and survives a crash, so messages are not copied. `messages(session)` returns what a person typed in one chat, with ids, and `crew/rules/noting.ts` says what comes after the mark. Each message carries the end of the answer before it, because "yes, 2" means nothing alone.
 
 - **Claude, checked on 2.1.357.** A person's message has `origin.kind` `human` and a `promptSource` (`typed`, `queued`, `suggestion_accepted`). Typed while the overseer works, it is an `attachment` row of type `queued_command` with origin `human`. Our own `claude --bg` prompt is `human` too. A slash command has no `promptSource`, a plain text has `typed` (2.1.358), so our tools start chats with a command and nothing in front of it. In a chat whose rows have `sessionKind` `bg` the first message is unclear in any case. Other agents are `peer`, notifications `task-notification`. Rows count wherever the session's folder was at that moment. A `human` row with another source is unclear (2.1.358 writes `sdk` in a cloud session). One without a source is left out only as the first of its chat, where our launch prompt stands. A message that still waited in the queue when the session ended is a `queue-operation` row without a sender, so it is unclear too.
-- **Codex.** `desktopDelivery` (`runtime/codex/worker-observe.ts:55`) already recognises a message another thread sent. A thread's first message may be our own launch, so it is unclear. **Not tried with a real thread yet:** whether `thread/read` shows the message of the turn that is running. A message whose sender is unclear is shown as such and approves nothing.
+- **Codex.** `desktopDelivery` (`runtime/codex/worker-observe.ts:55`) already recognises a message another thread sent. A thread's first message may be our own launch, so it is unclear. Its chats are read with `thread/items/list` in small pages, because one answer may hold 2 MB and an overseer's chat has far more. The message of a running turn is in there, also from another server. A message whose sender is unclear is shown as such and approves nothing.
 - **A note names every message it deals with,** as the source of an instruction or as nothing to keep. If it skips one that came before, or a new one arrived meanwhile, it is refused and prints that message. Running the same note twice changes nothing. The words are checked against the message, so nobody writes them from memory.
 - **Long chats.** The apps cut long output, so messages are shown in parts of 16,000 characters, each message whole. A note has to name the part it was shown.
 - `crew tick` says how many there are. A background tick doesn't ask.
@@ -142,9 +142,9 @@ CREATE UNIQUE INDEX one_open_rotation ON rotations (run) WHERE stage IN ('starti
 - **Who is asked:** `crewsOfChat` (`crew/overseer/crews-of-chat.ts`) is one look in the hub. A session `directs` crews that aren't finished or handed off, paused ones included, and it `left` those that somebody else directs now. One that holds a phase meanwhile is about that phase and left none.
 - **After a step** (`hooks/after-step.ts`) an overseer gets its own line instead of the 500K and 700K ones, at the first step and every 8th. For an hour after it began a move it gets none, so nobody is told again while the move is under way or right after it failed. A chat that left its crew gets no line at all: it has nothing to hand off.
 - **With a prompt** (`hooks/hub-news.ts`) it gets the same line. Claude drops the hooks of a skill when it reopens a chat (tried on 2.1.358), and the prompt hook belongs to the plugin. It also comes when a `crew wait` ends. Both share one counter.
-- **Tokens:** the growing tail reader in `sessions/usage.ts` takes the row parser as an argument, once phase 4 brings the second parser. Codex writes `token_count` with `last_token_usage.input_tokens` and `model_context_window` in its thread log. Cached tokens are already in that number.
+- **Tokens:** the growing tail reader in `sessions/usage.ts` takes the row parser as an argument. Codex writes `token_count` with `last_token_usage.input_tokens` and `model_context_window` in its thread log. Cached tokens are already in that number.
 - **Claude reports its window** in the payload of `PostToolBatch` (`context_window.context_window_size`, 2.1.358), but not with a prompt, where it counts as unknown.
-- **The app may summarize first,** and then the count is low again. `SessionStart` with source `compact` tells an overseer to read `crew overseer` and run `crew rotate`. That it was summarized is kept with the counter, so it is reminded until the crew has moved.
+- **The app may summarize first,** and then the count is low again. `SessionStart` with source `compact` tells an overseer to read `crew overseer` and run `crew rotate`. That it was summarized is kept with the counter, so it is reminded until the crew has moved. Codex has no such hook in our manifest. There a count of 0 says it, which stands in the log only right after a summary.
 
 ## 7. The two apps
 
@@ -154,16 +154,17 @@ What differs is one small interface, `runtime/overseer-chat.ts`, with one implem
 export interface OverseerChat {
   messages(session: string): Promise<Result<PersonMessage[]>>;                   // each with id, text and sender: person or unclear
   permissions(session: string): Promise<Result<string>>;                         // in the app's own words, for StartRequest.permissions
-  show(session: string): { command: string } | { link: string };                  // how the person opens it. A command gets a tab
+  show(session: string): Promise<{ command: string } | { link: string }>;         // how the person opens it. A command gets a tab
+  next?(session: string): Pick<WorkerHost, "start" | "find">;                     // starts the chat after this one, where a worker's start would leave it out of reach
 }
 ```
 
 | | Claude | Codex |
 | --- | --- | --- |
-| Start | `claude --bg` in the main checkout | An independent thread in the same project |
-| Permissions, as the old chat had them | `permissionMode` on its latest message | `approval_policy` and `sandbox_policy` of its latest turn |
-| Show it | A tab with `claude attach <id>`, without taking the focus, once the new chat has the crew. The line to type is always printed too, and it is all there is in Orca, which only starts new chats | A link to the thread |
-| Must be tried for real | Tried, see below. Only a whole rotation with the released command is left for phase 5a | Desktop shows the thread, and it may run a crew |
+| Start | `claude --bg` in the main checkout | A thread in the main checkout, where the old chat lives: in Desktop, or on the shared server for a terminal |
+| Permissions, as the old chat had them | `permissionMode` on its latest message | Full access with `never` or `on-request` and its reviewer, from the latest `turn_context` or `thread_settings_applied` in its log. Any sandbox is refused |
+| Show it | A tab with `claude attach <id>`, without taking the focus, once the new chat has the crew. The line to type is always printed too, and it is all there is in Orca, which only starts new chats | A link to the thread. On the shared server `codex resume --remote unix:// <id>` |
+| Must be tried for real | Tried, see below. Only a whole rotation with the released command is left for phase 5a | Tried, see [the trial](research/phase-4/2026-12-24-trial.md) |
 
 **Tried on a Mac on December 24 with Claude Code 2.1.358.**
 
@@ -173,7 +174,9 @@ export interface OverseerChat {
 - **A new chat can stop before its first step.** With `--permission-mode` `default` and `auto` it halted at `New MCP server found in this project`, before it read its prompt. Its row is then `blocked`, without pid, status or `waitingFor`. Such a chat is not taken for ended (`asksBeforeItsFirstStep` in `crew/worker-liveness.ts`). When its ten minutes are over it is cancelled like any other, but not stopped, and the old chat names the `claude attach` line, so that the person can answer. Without that question both modes ran `crew overseer` without asking. With `bypassPermissions` no chat asked.
 - **Not tried:** the whole `crew rotate`, because it isn't released.
 
-Permissions that can't be read refuse the rotation with the reason. There is no `size` in this interface: the hook that needs it has the transcript's path and the window in its payload.
+**Codex, tried on December 24.** Only the server that has a thread loaded may write to it, and Desktop has a server of its own. So a next chat on the shared server could be read in Desktop and not answered, for as long as its `crew wait` runs. `runtime/codex/next-chat.ts` starts it for Desktop in four steps: a short-lived server of our own makes the thread, names it and stores the rights; `thread/queue/add` leaves the first message there; `open codex://threads/<id>` lets Desktop load it, and Desktop starts the message by itself; the focus goes back to whoever had it. When Desktop doesn't open it within 20 seconds, the message is taken out of the queue again, and only then the chat counts as not started. After a crash `find` does the same. Neither Desktop nor the shared server found: refused, never a fallback to the other place.
+
+Permissions that can't be passed on cancel the rotation with the reason. That counts as a try, so the line to move comes back an hour later at the earliest. There is no `size` in this interface: the hook that needs it has the transcript's path and the window in its payload.
 
 **The tab.** `openTab` in `launch/open-terminal.ts` opens one, for launches too. Only the process that started the new chat does it, so a second `crew rotate` opens no second one. A background chat has no `TERM_PROGRAM`, only `ITERM_PROFILE` (2.1.358), so that counts as iTerm when nothing else is known. The script stops when iTerm doesn't run.
 
@@ -182,7 +185,7 @@ Permissions that can't be read refuse the rotation with the reason. There is no 
 | Current overseer | What wakes it | The old chat says |
 | --- | --- | --- |
 | Its session is there and its `crew wait` runs | That wait ends for the line | I passed your message on |
-| Its session is there, working or idle | The old chat sends it the line with SendMessage first | I passed your message on, once that was sent |
+| Its session is there, working or idle | The old chat sends it the line with SendMessage first, in Codex with `send_message_to_thread` | I passed your message on, once that was sent |
 | Can't be reached, or sending failed | Nothing | It reads your message when you open it, and how |
 
 The pid of a wait alone proves nothing, because it can outlive its session. An event with `to_session` was the first idea: it is lost when the crew moves on, and whoever prints it uses it up.
@@ -217,3 +220,5 @@ That after a note every affected worker was told, or is listed as not told, is h
 | A message in an old chat: waiting, working, idle, gone, a dead wait, a late row, another move, a notification | `tests/old-chat.test.ts` |
 | One tab, and only the line where none can open | `tests/crew-rotate.test.ts` |
 | Two moves in a row with a window of 200K | `tests/two-rotations.test.ts` |
+| Codex: where the next chat starts, rights that don't hold, a message taken back, a lost answer, a process that died | `tests/codex-next-chat.test.ts`, the focus in `tests/codex-desktop.test.ts` |
+| Codex: size, summary, rights and a running turn in a log | `tests/codex-chat-log.test.ts` |
