@@ -31,7 +31,21 @@
     {
       "id": "8a.2",
       "text": "A claim in a clone the hub never read is brought in or named, and one that is on origin is not called local only",
-      "done": false
+      "done": true,
+      "evidence": "fb4528a3e649b73426e2f66302689b82672ef995 on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-24T00:27:12.377Z",
+      "doneBy": "77060caa-0dbb-4e7b-a43c-224d3796c239",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "77060caa-0dbb-4e7b-a43c-224d3796c239"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "8a.3",
