@@ -1,3 +1,4 @@
+import { phaseFinished } from "../core/spec-state";
 import { compareSchedule } from "../core/schedule";
 import { prerequisiteRefs } from "../core/phase-edges";
 import type { SpecState } from "../core/spec-state";
@@ -65,7 +66,7 @@ function hasSameFilesSiblingInFlight(row: ReadyRow, state: SpecState | undefined
     const settled = !flight.session || flight.session.status === "idle" || flight.session.status === "closed";
     const group = other.edges.pr;
     if (!row.prGroup || !isLaneGroup(node?.specBranch, row.prGroup) || !group || group !== flight.prGroup ||
-      !other.done || other.pendingPush || flight.alsoIn?.length || flight.next !== "ticked on branch, not merged" ||
+      !phaseFinished(other) || flight.alsoIn?.length || flight.next !== "ticked on branch, not merged" ||
       flight.holder !== undefined || !settled) return true;
     if (group === row.prGroup) return !row.target || !("workspace" in row.target) || row.target.workspace !== flight.workspace;
     // Only crew selection can prove remote integration before dispatch.

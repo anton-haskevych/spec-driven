@@ -16,7 +16,8 @@ import { defaultClaudeHome, loadLiveSessions } from "../sessions/live";
 import { ownSessionId } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";
 import { treeHolder } from "../trees/find";
-import { hasUncommittedChanges, unsavedEdits } from "../trees/uncommitted";
+import { hasUncommittedChanges } from "../trees/uncommitted";
+import { uncommitted } from "../workspaces/changes";
 import { loadWorkspaces } from "../workspaces/list";
 
 function startupChecks(root: string) {
@@ -67,7 +68,7 @@ async function verified(root: string, runner: Runner, worker: Assignment, plans:
 // After the claim the edits in this folder are the worker's own.
 function leftEdits(root: string, runner: Runner, { hasClaimed }: Assignment): string | undefined {
   if (hasClaimed) return;
-  const edits = unsavedEdits(root, runner);
+  const edits = uncommitted(gitAt(root, runner));
   return edits.ok ? unsavedNotice(edits.value.paths) : "Stop: " + edits.reason;
 }
 

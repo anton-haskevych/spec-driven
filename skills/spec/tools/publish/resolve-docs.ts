@@ -1,3 +1,4 @@
+import { uncommitted } from "../workspaces/changes";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Git } from "../core/git";
@@ -181,9 +182,9 @@ function whereItStands(tree: Tree, round: Round): Resolution {
 function notCommitted(tree: Tree, tip: string): string | undefined {
   const commit = `git -C ${tree.dir} commit -a --no-edit`;
   if (tree.git.run(["rev-parse", "-q", "--verify", "MERGE_HEAD"]).code === 0) return `the merge in ${tree.dir} isn't committed — resolve, then ${commit}, then spec.ts resolve-docs --push`;
-  const status = tree.git.out(["status", "--porcelain", "-z", "--untracked-files=normal"]);
-  if (!status.ok) return status.reason;
-  if (status.value !== "") return `uncommitted edits in ${tree.dir} — ${commit}, then spec.ts resolve-docs --push`;
+  const edits = uncommitted(tree.git);
+  if (!edits.ok) return edits.reason;
+  if (edits.value.paths.length) return `uncommitted edits in ${tree.dir} — ${commit}, then spec.ts resolve-docs --push`;
   const markers = markerFiles(tree.git, tip);
   if (markers.length > 0) return `conflict markers left in ${markers.map((path) => join(tree.dir, path)).join(", ")} — fix them, commit, then spec.ts resolve-docs --push`;
   return undefined;

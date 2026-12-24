@@ -4,7 +4,7 @@ import type { HeldClaim } from "../claims/rules";
 import { gitAt } from "../core/git";
 import { openPark } from "../core/park";
 import { NETWORK } from "../core/remote-push";
-import type { SpecState } from "../core/spec-state";
+import { phaseFinished, type SpecState } from "../core/spec-state";
 import { phasesToShip } from "../plan/delivery-history";
 import { type PrDoc } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
@@ -70,7 +70,7 @@ export function completionProblem(spec: string, world: Evidence, root: string, d
   const { states, claims } = world;
   const plans = world.plans?.published ?? world.plans;
   const state = states.get(spec);
-  if (!state?.phases.length || state.phases.some(p => !p.done || p.pendingPush)) return "unfinished phase";
+  if (!state?.phases.length || !state.phases.every(phaseFinished)) return "unfinished phase";
   if (claims.some(h => h.claim.spec === spec)) return "outstanding assignment";
   if (world.questions?.some(q => q.spec === spec && !q.answer) || state.inFlight?.some(n => openPark(n.text)))
     return "unanswered question";

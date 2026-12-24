@@ -1,6 +1,5 @@
 import type { Git } from "../core/git";
 import { gitFailureReason } from "../core/git";
-import { parsePorcelainZ } from "../core/git-status";
 import { previewPaths } from "../core/preview-paths";
 import { NETWORK, PUSH_WITH_HOOKS, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -45,12 +44,6 @@ const FATAL = /^fatal:/m;
 
 export function pathsOutsideSpecDocs(paths: readonly string[]): string[] {
   return [...new Set(paths.filter((path) => path && !isSpecDocPath(path)))];
-}
-
-// Code edits a commit doesn't hold yet, tracked or not; spec docs don't count.
-export function unsavedCodePaths(git: Git): string[] {
-  const status = git.run(["status", "--porcelain", "-z"]);
-  return status.code === 0 ? pathsOutsideSpecDocs(parsePorcelainZ(status.stdout)) : [];
 }
 
 // `base` is the branch this one was cut from (a lane's is feat/<spec>): new commits and "behind" count against it.

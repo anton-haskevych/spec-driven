@@ -1,3 +1,4 @@
+import { phaseFinished } from "../../core/spec-state";
 import { openPark } from "../../core/park";
 import { aboutOf } from "../../questions/question-doc";
 import { prClaimId } from "../../claims/pr-claim";
@@ -37,7 +38,7 @@ export function deliveryNotices({ world, run, scope, assigned, unlanded, lookup 
     for (const { group, branch, phases, final } of deliveryGroups(layout)) {
       // A requested release speaks for the shared branch and its lanes, also while the merge has taken the branch away.
       if (release && !shipsAloneIn(plan.spec.specBranch ?? release.sealed, group)) continue;
-      if (!phases.length || phases.some(p => !p.done || p.pendingPush)) continue;
+      if (!phases.length || !phases.every(phaseFinished)) continue;
       const phase = (id?: string) => phases.some(p => p.id === id);
       const matches = (id?: string) => group.toLowerCase() === id?.toLowerCase();
       if (plan && phases.some(p => !plan.phases.some(d => d.id === p.id && phaseDocDone(d)))) continue;

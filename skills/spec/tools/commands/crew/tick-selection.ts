@@ -1,7 +1,7 @@
 import { prerequisiteRefs } from "../../core/phase-edges";
 import { rowKey } from "../../core/row-key";
 import { approvalOf } from "../../questions/gate";
-import { unsavedEdits } from "../../trees/uncommitted";
+import { uncommitted } from "../../workspaces/changes";
 import { TRIES } from "../../crew/attempts";
 import type { ClosedWork } from "../../crew/closed-work";
 import { foreignEdits } from "../../crew/left-work";
@@ -139,7 +139,7 @@ function handoffProblem(world: TickWorld, work: Pick, deps: CrewDeps, own: (path
   if (!plan || !next) return "published handoff changed";
   if (next.gate && !approvalOf(plan, work.phase, next.id)) return "approval required for " + next.id;
   if (placed && path !== placed) return "handoff checkout changed";
-  const edits = unsavedEdits(path, deps.runner);
+  const edits = uncommitted(gitAt(path, deps.runner));
   if (!edits.ok) return "handoff checkout is unreadable: " + edits.reason;
   if (edits.value.paths.length && !own(path)) return "handoff checkout has edits";
 }

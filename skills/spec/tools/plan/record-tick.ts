@@ -1,6 +1,7 @@
+import { uncommitted } from "../workspaces/changes";
 import { isGateItem } from "../core/gate";
 import { checkEvidence, type TickRequest } from "../phases/tick";
-import { branchToPush, unsavedCodePaths } from "../publish/push";
+import { branchToPush, pathsOutsideSpecDocs } from "../publish/push";
 import type { PhaseDoc, Task } from "./docs/phase-doc";
 import { waitsForRelease } from "./docs/release-checks";
 import { closedBySameSession, closedLine, findTask, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
@@ -60,8 +61,14 @@ async function tickCommit(world: RecordWorld, base: TickBase, note: string | und
   if (!branch.ok) return { kind: "refused", reason: `This commit can't be pushed: ${branch.reason}.` };
   if (!head.ok) return { kind: "refused", reason: head.reason };
   const intent = { ...base, evidence: `${head.value} on origin/${branch.value}${note ? ` · ${note}` : ""}`, unpushed: true };
-  const unsaved = unsavedCodePaths(world.git).length;
-  return send(world, intent, unsaved === 0 ? "" : ` · ${unsaved} edited ${unsaved === 1 ? "file is" : "files are"} not in this commit`, branch.value);
+  return send(world, intent, unsavedCode(world.git), branch.value);
+}
+
+function unsavedCode(git: RecordWorld["git"]): string {
+  const edits = uncommitted(git);
+  if (!edits.ok) return ` · whether this folder has more edits can't be read (${edits.reason})`;
+  const count = pathsOutsideSpecDocs(edits.value.paths).length;
+  return count ? ` · ${count} edited ${count === 1 ? "file is" : "files are"} not in this commit` : "";
 }
 
 // `branch`: where the commit goes. When that one ended with a release, the session hears it now. A closed one only waits.

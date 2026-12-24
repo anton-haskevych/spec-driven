@@ -1,3 +1,4 @@
+import { phaseFinished } from "../core/spec-state";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import { NETWORK } from "../core/remote-push";
@@ -9,7 +10,7 @@ import { HELD_COMMITS } from "../publish/held-commits";
 import { originTip, pendingSpecDocs } from "../publish/snapshot";
 import { laneTreeFacts } from "../trees/lane-facts";
 import type { LaneInfo } from "../trees/prune-rules";
-import { commitsNotOn, ownCommitPaths, uncommittedPaths } from "../workspaces/changes";
+import { commitsNotOn, ownCommitPaths, uncommitted } from "../workspaces/changes";
 import type { CloseFacts, Origin, PrFact } from "./verdict";
 
 export const CLOSE_FETCH_TIMEOUT_MS = 5_000;
@@ -52,12 +53,17 @@ export function gatherCloseFacts({ git, gh }: CloseDeps, scope: CloseScope): Clo
     docs: scope.docs,
     origin,
     board: scope.readBoard(),
-    uncommitted: uncommittedPaths(git),
+    uncommitted: uncommittedHere(git),
     unpushed: unpushed(git, place, excludedRefs(scope, { onOrigin, specBranch: fetchedSpec, pr })),
     ...(pr ? { pr: pr.fact } : {}),
     ...(place !== "main" && scope.docs === "main" ? { pendingDocs: pendingDocs(git, defaultBranch) } : {}),
     ...(place === "lane" ? { lane: laneFact(git, scope, onOrigin, fetchedSpec) } : {}),
   };
+}
+
+function uncommittedHere(git: Git): CloseFacts["uncommitted"] {
+  const edits = uncommitted(git);
+  return edits.ok ? { ok: true, value: edits.value.paths } : edits;
 }
 
 // A deleted branch leaves its tracking ref behind. Even a successful fetch by short name can
@@ -80,7 +86,7 @@ function prFact(git: Git, gh: GhClient, branch: string, scope: CloseScope): Read
   if (lookup.kind === "failed") return { fact: { kind: "failed", reason: lookup.reason } };
   if (lookup.kind === "none") {
     const phases = phasesOnBranch(scope.layout, branch);
-    return { fact: { kind: "none", branch, ...(phases.length > 0 ? { group: { openPhases: phases.filter((p) => !p.done).map((p) => p.id), ...(phases.every((p) => scope.shipped?.has(p.id)) ? { shipped: true } : {}) } } : {}) } };
+    return { fact: { kind: "none", branch, ...(phases.length > 0 ? { group: { openPhases: phases.filter((p) => !phaseFinished(p)).map((p) => p.id), ...(phases.every((p) => scope.shipped?.has(p.id)) ? { shipped: true } : {}) } } : {}) } };
   }
   const { view } = lookup;
   const state = view.state === "MERGED" ? "merged" : view.state === "CLOSED" ? "closed" : "open";
