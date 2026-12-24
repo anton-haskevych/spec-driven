@@ -29,6 +29,13 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 - **Format:** one `%(trailers:key=…,key=…,unfold,separator=%x1f)` for all four, with their names, which Git reads in any case. Records begin
   with `%x1e`, as in `record/git-history.ts:21`.
 
+**Tried with a real cloud worker** on December 23, in this repo (`research/phase-3/2026-12-23-cloud-trial-in-this-repo.md`): it pushed to the
+`cloud/…` branch we named, wrote every note right, parked, got its answer and finished. Three things to build for:
+
+- Its own id reads `cse_<x>`, while the start prints `session_<x>` and messages go to that form. Compare and send by `<x>`.
+- The plugin's skills are not on the machine, so the brief carries the rules or names the file in the checkout.
+- A refused push can end with `Everything up-to-date`. Only its exit code counts.
+
 ## `crew/rules/cloud-report.ts` (pure)
 
 ```ts
