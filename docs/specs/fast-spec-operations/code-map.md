@@ -41,7 +41,9 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/settle-ended.ts`, `ended-work.ts`, `rules/heard.ts` | Claims and sessions of who ended, the line about it, and what the overseer heard | 5 |
 | `commands/crew/start-crew.ts` | Start, takeover, pause, resume and hand-off on rows | 5 |
 | `crew/crew-store.ts` | Runs, workers and the queue in the hub. Saves only what changed | 5 |
-| `claims/phase-places.ts`, `commands/crew/phase-places.ts` | The place a session or a tab has beside its claim: the port and the hub's answer | 5 |
+| `claims/phase-places.ts`, `commands/crew/phase-places.ts` | The place a session or a tab has beside its claim: the port and the hub's answer. Also moves it on a person's word | 5, 12a |
+| `plan/push-gate.ts` | Asked before every push: whether the session still has its phase, and whether the branch is closed | 12a |
+| `crew/wait-pr.ts` | Which PRs a crew waits for, for its last look and its wait | 12a |
 | `tests/crew-choices.ts`, `crew-in-hub.ts`, `release-crew.ts` | What a crew would start, a crew on rows, and one that ships on real Git | 5 |
 | `crew/claimant.ts` | The session behind a claim as a worker | 5 |
 | `crew/crew-facts.ts`, `last-look.ts`, `watch-crew.ts` | One crew as its rows describe it, what its last look saw, and the comparison with now | 5 |

@@ -49,7 +49,13 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
   if (refusal) return refusal;
   if (!session) return "claim: no session id; not claimed";
 
-  const who: Entering = { spec, phase, session, cwd: world.currentPath, ...(world.branch && { branch: world.branch }), ...nameIn(world, session) };
+  const replaces = had !== undefined && !isOwn;
+  // Asked before anything moves, or a refused take-over would cost the other session its claim.
+  const closed = replaces ? startHold(projectDir, deps, { spec, phase, claim: "take-over" }) : undefined;
+  if (closed) return `claim refused: ${spec} phase ${phase}: ${closed.reason}. Nothing was taken.`;
+
+  const takesOver = word === "take it over" || isOwn || (replaces && word !== undefined);
+  const who: Entering = { spec, phase, session, cwd: world.currentPath, ...(world.branch && { branch: world.branch }), ...nameIn(world, session), takesOver };
   const entered = await places?.enter(who);
   if (entered && !entered.ok) return "claim refused: " + entered.reason;
   const refuse = async (line: string) => !places || await places.leave(session, spec, [phase]) ? line : `${line}\n${STILL_IN_PLACE}`;

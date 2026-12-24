@@ -24,6 +24,8 @@ export interface PushHold {
   reason: string;
   unread?: true;
   movedTo?: string;
+  // The session has its phase no more, so nothing of it leaves, documents included.
+  lost?: true;
 }
 
 export type PushGate = (branch: string) => PushHold | undefined;

@@ -93,10 +93,11 @@ const TABLES: Record<TableName, Table> = {
   },
   // Where each phase was worked on here, saved by sessions/phase-folders.ts. What is only in that folder leaves when somebody
   // asked for it after `done_at`, and `late_since` says since when. `copy` is the newest copy of its edits on the remote.
+  // `lost` are the sessions that had the phase there before and lost it.
   phase_folders: {
     comesBackFrom: "the damaged file",
     columns: `project TEXT, spec TEXT, phase TEXT, folder TEXT, session TEXT NOT NULL, person TEXT NOT NULL, host TEXT NOT NULL, released INTEGER NOT NULL,
-      asked_at INTEGER, late_since INTEGER, done_at INTEGER, copy TEXT, told TEXT, restored TEXT, PRIMARY KEY (project, spec, phase, folder)`,
+      asked_at INTEGER, late_since INTEGER, done_at INTEGER, copy TEXT, told TEXT, restored TEXT, lost TEXT, PRIMARY KEY (project, spec, phase, folder)`,
     indexes: { folders_of_session: "INDEX folders_of_session ON phase_folders (session)" },
   },
   // One column per field of CrewRun and Worker (crew/rules/crews.ts), saved by crew/crew-store.ts.

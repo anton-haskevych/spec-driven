@@ -46,7 +46,7 @@ export function endLine(worker: Worker, { world, root, runner, closed, words, li
   const { kind, spec, target, title, cwd, leftWhy = "ended", closing = {} } = worker;
   if (worker.state !== "ended") return `${title} came to nothing: ${leftWhy}.`;
   const landed = kind === "babysit" ? sitterLanded(world, spec, target) : phaseLanded(worldOf(world, spec, cwd), { spec, phase: target }, closing, root, runner);
-  const again = kind === "execute" && offerAgain(landed, closing.stoodDown) && !closed.stopped({ spec, phase: target });
+  const again = kind === "execute" && !closing.takenOver && offerAgain(landed, closing.stoodDown) && !closed.stopped({ spec, phase: target });
   const told = closing.stoodDown && `told to stop before it claimed the phase, so it is not offered again. To start it: crew launch execute ${spec} ${target}`;
   const edits = cwd === undefined || !existsSync(cwd) ? undefined : uncommitted(gitAt(cwd, runner));
   const said = words?.trim().replace(/\s+/g, " ");

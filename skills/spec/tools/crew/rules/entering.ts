@@ -1,7 +1,8 @@
 import type { Result } from "../../core/result";
-import { clashWith, isSession, nameOf, occupies, sameWork, withWorker, type Crews, type Worker } from "./crews";
+import { clashWith, isSession, nameOf, occupies, sameWork, withWorker, type Closing, type Crews, type Worker } from "./crews";
 import { codexThread } from "../../runtime/identity";
 import { cameBack, enroll, withoutClaim, type Admission } from "./slots";
+import { ended } from "./worker-life";
 
 // A session starts on its phase. Mostly a row waits for it already: a crew sent it there, or a person opened a tab for it.
 
@@ -34,6 +35,19 @@ export function enter(crews: Crews, by: Entrant, now: number): Admission {
   const { listedAs: _, turn: __, claimIsFree, ...session } = by;
   const ask = (known: Crews) => enroll(known, { ...session, enteredAt: now }, now);
   return claimIsFree ? withoutClaim(crews, by, ask) : ask(crews);
+}
+
+// Somebody else has its phase now, and it still runs. A person's session goes on with something else. A crew's worker is
+// over: its next write is refused, and it keeps others out of its folder until it stops.
+export function takenOver(worker: Worker, closing: Closing, now: number): Worker {
+  const why = "lost its phase, because the user gave it to another session";
+  return worker.run === undefined ? { ...worker, state: "released", leftAt: now, leftWhy: why } : { ...ended(worker, why, { ...closing, takenOver: true }, now), astray: true };
+}
+
+// `left` goes and `by` enters in one change. That slot was never free, so nobody who stands in line gets it.
+export function enterInstead(crews: Crews, left: Worker, by: Entrant, now: number): Admission {
+  const { queue } = crews, admission = enter({ ...withWorker(crews, left), queue: { ...queue, places: [] } }, by, now);
+  return admission.kind === "admitted" ? { ...admission, crews: { ...admission.crews, queue } } : admission;
 }
 
 // A tab is only a promise, so any session on this computer may keep it. A start whose answer got lost doesn't know its
