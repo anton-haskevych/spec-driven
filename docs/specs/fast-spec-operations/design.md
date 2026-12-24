@@ -47,13 +47,13 @@ The facts about who works on what live in many files, and the copies disagree. W
 
 | Situation | Text |
 |---|---|
-| Picking up someone's work | `Taras stopped here 6 h ago: phase 4, 5 of 8 tasks. Next: 4.6, the import test. Unsaved edits in 3 files were copied at 18:40, say "restore them" to use them. Left out: .env.local.` |
-| Someone left the phase over an hour ago | `Taras still holds phase 4 on tmac, last sign 6h ago: 5 of 8 tasks. Next: 4.6 the import test. Say "continue" to go on from there.` |
+| Picking up someone's work | `Taras stopped here 6h ago: phase 4, 5 of 8 tasks. Next: 4.6 the import test.` and `Taras's unsaved work on phase 4 from <folder> on tmac, as of 12-16 18:40 (6h ago): 3 edited files. Not in it: .env.local (looks like a secret by its name). Ask once whether to restore it, before the first edit: edits restore tags 4.` |
+| Someone left the phase over an hour ago | `Taras still holds phase 4 on tmac, last sign 6h ago: 5 of 8 tasks. Next: 4.6 the import test. Say "continue" to go on where it stopped.` |
 | Someone was there in the last hour | `Taras holds phase 4 on tmac and may still be working, last sign 12m ago: 5 of 8 tasks. Say "take it over" to take it anyway.` |
 | A folder that stays behind | `Not up to date: 3 commits on origin/feat/tags are missing here, because it has unsaved edits. The folder was left alone.` |
-| First copy of someone's edits | `Your unsaved edits are copied to origin so the other person can continue. Left out: .env.local.` |
-| Your phase was continued | `Anton continued tags phase 4 at 09:10. The phase is theirs now. What you changed here stays in this folder.` |
-| It was continued and given back while you were away | `Anton continued phase 4 of tags while you were away: 7 of 8 tasks done. Nobody holds it now. What you changed here stays in this folder. Bring it up to date and claim the phase before you go on.` |
+| First copy of someone's edits | `Edits you didn't commit are copied to origin when a turn ends, so another person or computer can go on with them. Your folder and your branch stay as they are.` and `Not in the copy of your edits, and so only on this computer: .env.local (looks like a secret by its name).` |
+| Your phase was continued | `Anton took phase 4 of tags at 09:10. The phase is theirs now. What is in your folder stays there.` |
+| It was continued and given back while you were away | `Nobody holds phase 4 of tags any more. Anton worked on it meanwhile, and it is not finished. What is in your folder stays there. Take it again before you go on with it.` |
 | A worker can't be reached | `Can't reach the worker on phase 4 since 14:10. Its slot stays taken until it answers or its end is proven.` |
 | Saved, not sent | `Phase 4, task 4.6 is done. Saved here, not sent yet.` |
 | A change was dropped | `Your rewording of task 5.3 was not kept: Taras closed that task at 10:20.` |

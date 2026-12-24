@@ -42,6 +42,8 @@ meta      (key TEXT PRIMARY KEY, value TEXT)            -- hub_id, min_writer. T
 projects  (id TEXT PRIMARY KEY, remote TEXT, main_tip TEXT, record_tip TEXT, fetched_at INTEGER)
 clones    (common_dir TEXT PRIMARY KEY, project TEXT, main_dir TEXT)
 moves     (common_dir TEXT, move TEXT, at INTEGER, news TEXT, PRIMARY KEY (common_dir, move))     -- section 8, written with the imported rows
+phase_folders (project TEXT, spec TEXT, phase TEXT, folder TEXT, session TEXT, person TEXT, host TEXT, released INTEGER, asked_at INTEGER,
+           late_since INTEGER, done_at INTEGER, copy TEXT, told TEXT, restored TEXT, PRIMARY KEY (project, spec, phase, folder))   -- section 5
 listeners (id TEXT PRIMARY KEY, project TEXT, spec TEXT, phase TEXT, heard TEXT, stamp TEXT, told_hub TEXT, told_seq INTEGER,
            seen_at INTEGER)                                       -- who follows a spec, and what it last heard (section 4)
 runs      (id TEXT PRIMARY KEY, project TEXT, common_dir TEXT, spec TEXT, overseer TEXT, runner TEXT, state TEXT,
@@ -250,10 +252,10 @@ Decided in full on December 23 (`research/phase-10/2026-12-23-10.1-council-plan.
 
 - **One row per phase and folder** (`phase_folders`), written when the phase is taken: project, spec, phase, folder, session, when it was asked for and done, what was sent last, what was told, which copies were restored here. It is state, not a queue. Nothing of this goes into `unsent`: a row of a kind it doesn't know makes an older version hold all changes of that spec.
 - **The hook only says that a turn ended here** and starts the sender when nobody sends. It sits before every early return of `hooks/unsaved-work.ts` and `hooks/codex.ts`, so neither `hooks.json` changes. `hooks/after-step.ts` says it too when the last time is over 5 minutes ago, because a turn can last hours.
-- **The sender compares the folder with the remote** (`sync/send-work.ts`), after board changes and at its own pace of 10 s. No answer from the remote counts for its pause and limit. A refusal settles the row until the next turn.
-- **Commits** go to the branch by `publish/push-commit.ts` with its gate. They wait while the PR is ready for review or merged, a release holds the branch, the session lost its phase, both sides moved, or a commit holds a key. They are safe meanwhile, because the copy's parent is the folder's `HEAD`.
+- **The sender compares the folder with the remote** (`sync/send-work.ts`), after board changes and at its own pace of 10 s. An open claim attempt counts as a failed try as well, or it would never end while the remote is away. No answer from the remote counts for its pause and limit. A refusal settles the row until the next turn.
+- **Commits** go to the branch by `publish/push-commit.ts` with its gate. `publish/branch-rules.ts` decides. They wait while the PR is ready for review or merged, a release holds the branch, the session lost its phase, both sides moved, or a commit holds a key. They are safe meanwhile, because the copy's parent is the folder's `HEAD`.
 - **Saved edits** (`sync/saved-edits.ts`): a commit of the folder's state on `refs/spec-saved/<spec>/<phase>/<person, host and a digest with the folder>`.
-  - **Each folder has its own ref,** and only the computer that wrote it replaces or deletes it. It goes when the folder is clean and everything is on the branch, or the phase is done.
+  - **Each folder has its own ref,** and only the computer that wrote it replaces or deletes it. It goes when the folder is clean and everything is on the branch. For a phase that is done and that nobody holds it goes once its session gave the phase back or was quiet for a day.
   - The folder's real index is copied to a private one, `git add -A` runs there, then `write-tree` and `commit-tree`. Branch, index and files stay untouched.
   - **Everything is compared with what the remote has, not with `HEAD`.** Left out and named: names and formats of keys (`sessions/secret-rules.ts`), files over 20 MB, ignored files that somebody staged, nested repositories, submodules, files of Git LFS, unreadable ones. When an outgoing commit holds a key, also one a later commit takes out, the copy starts from the newest commit the remote has.
   - In the middle of a merge or rebase the copy says so and keeps the other side as a second parent.
@@ -264,7 +266,7 @@ Decided in full on December 23 (`research/phase-10/2026-12-23-10.1-council-plan.
 - **Picking up:** `trees place` fetches the branch also for a folder that exists, and fast-forwards it when it is clean, behind, and no session, claim or crew worker needs it as it is (phase 2a). The pack shows the last person, time, tasks, note, questions and saved edits. It asks origin for the copies of the phases it shows, beside its other questions. Rounds don't read them.
 - **Restoring** (`sync/restore-edits.ts`) moves the clean folder to the copy's parent, then puts its tree there uncommitted, merged when the folder has commits of its own. It uses a separate folder when that conflicts, when anything is in the way (ignored files too, Git overwrites them silently), or when the copy was made during a merge or rebase. The restored commit is noted in the folder's row, and packs here don't offer it again.
 - **Continuing someone's phase takes their claim.** A person saying "continue the tags spec" is enough (Anton, December 22): `claim take --continue`. It asks first only when the other side showed life in the last hour: the newest of the claim, a commit, a tick, a note or the end of the turn a copy was made at. `--take-over` stays for a person who insists. The claim is swapped by its exact `remote_sha`, and the other person is told. A crew never does either.
-- **A session that lost its phase** can't tick it or push its branch, and a tick that still waits is handed back. Its own hub knows: the row is there, and the claim is somebody else's or gone. Releasing here removes the row. The new claim names only its last predecessor, so it proves nothing.
+- **A session that lost its phase** (`lostPhaseOf`) can't tick it or push its branch, and a tick that still waits is handed back. Its own hub knows: the row is there, and the claim is somebody else's or gone. Releasing here removes the row. The new claim names only its last predecessor, so it proves nothing.
 
 ## 6. Closing
 
@@ -395,6 +397,11 @@ The release note says the same. Taras restarts his sessions after updating.
 
 ## 11. Known limits
 
+- **PR sitters have no copies.** Their claims name a PR, and they push on purpose.
+- **A tick pushes its commit also to a branch in review.** It is one push per task, asked for by name.
+- **Where GitHub never answered,** or the remote is none of GitHub's, nobody can tell a PR in review, so commits go to their branch.
+- **A turn that somebody interrupts** has no end for a hook. Its edits leave with the next one, or after 5 minutes of steps.
+- **`merge-back --push` doesn't ask** whether its session still has the phase.
 - **Codex sandbox:** a default sandbox can't write `~/.spec-driven`, `.git` or reach the network. The hub refuses with the text in `design.md`. Never widen permissions ourselves.
 - **Linux:** Taras works there. SQLite is Bun's own copy. Locks, the process table and file rights are checked by the hub's tests in CI, which runs on Linux.
 - **Clocks differ between machines.** Order across machines comes from the remote's history, never from times.
