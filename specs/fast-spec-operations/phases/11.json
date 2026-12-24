@@ -32,7 +32,21 @@
     {
       "id": "11.5",
       "text": "One definition each for uncommitted work, commits on the remote and finished phases",
-      "done": false
+      "done": true,
+      "evidence": "809f56c1ad2cba11f4f20ee5ee9ac95424d3cbf9 on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T03:03:53.387Z",
+      "doneBy": "bd6cd9bb-c923-43fb-b010-bd61208aac4e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "bd6cd9bb-c923-43fb-b010-bd61208aac4e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     },
     {
       "id": "11.6",
