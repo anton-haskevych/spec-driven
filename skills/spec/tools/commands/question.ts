@@ -7,7 +7,7 @@ import { parseFlags } from "../phases/args";
 import { systemPhaseDeps } from "./phase/context";
 import { answerById } from "./question/answer";
 
-export const QUESTION_USAGE = 'question ask <spec> <phase> "<question>" [--recommend "<answer>"] | answer <spec> <q-id|phase> "<answer>" [--if-version <v>] | list [--all] [--json]';
+export const QUESTION_USAGE = 'question ask <spec> <phase> "<question>" [--recommend "<answer>"] | answer <spec> <q-id|phase> "<answer>" [--if-version <v>] [--as-overseer] | list [--all] [--json]';
 
 const QUESTION_ID = /^q[1-9]\d*$/;
 
@@ -21,11 +21,12 @@ export function questionCommand(projectDir: string, args: readonly string[], dep
 }
 
 function answer(projectDir: string, args: readonly string[], deps: PhaseDeps): string | Promise<string> {
-  const parsed = parseFlags(args, { "if-version": { type: "string" } });
+  const parsed = parseFlags(args, { "if-version": { type: "string" }, "as-overseer": { type: "boolean" } });
   const [spec, target, text] = parsed?.positionals ?? [];
   if (!parsed || !spec || !target || !text?.trim()) return `usage: ${QUESTION_USAGE}`;
-  if (!QUESTION_ID.test(target)) return phaseCommand(projectDir, ["unpark", spec, target, text], deps);
-  return answerById(projectDir, spec, target, text, deps, parsed.values["if-version"]);
+  const asOverseer = parsed.values["as-overseer"] === true;
+  if (!QUESTION_ID.test(target)) return phaseCommand(projectDir, ["unpark", spec, target, text, ...asOverseer ? ["--as-overseer"] : []], deps);
+  return answerById(projectDir, { spec, id: target, text, asOverseer, ifVersion: parsed.values["if-version"] }, deps);
 }
 
 function list(projectDir: string, args: readonly string[], deps: PhaseDeps): string {

@@ -8,6 +8,7 @@ import { readWritablePlan, type JoinedPlan } from "../plan/state-source";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordPlan } from "../record/write";
 import { aboutPhase, nextQuestionId, type QuestionDoc } from "./question-doc";
+import { isOverseers } from "./who";
 import { openQuestionOn, questionsOn } from "./on-phase";
 
 export interface AskIntent {
@@ -90,6 +91,7 @@ function answerEdit(plan: JoinedPlan, intent: AnswerIntent): Planned {
   const text = oneLine(intent.text);
   if (question.answer?.text === text) return { unchanged: `question: ${question.id} is already answered: "${text}"` };
   if (question.answer) return { refused: `${question.id} was answered ${question.answer.at} by ${question.answer.by}: "${question.answer.text}"` };
+  if (question.kind === "gate" && isOverseers(intent.by)) return { refused: `${question.id} is an approval, and only the person can give it. Once they did: crew direct question answer ${plan.spec.name} ${question.id} "<their words>" --their-words` };
   const patch = { answer: { text, by: intent.by, at: intent.at } };
   const op: RecordOp = { op: "update", path: questionDocPath(plan.spec.name, question.id), patch, ...(intent.ifVersion ? { ifVersion: intent.ifVersion } : {}) };
   const where = phase ? ` on phase ${phase}` : "";

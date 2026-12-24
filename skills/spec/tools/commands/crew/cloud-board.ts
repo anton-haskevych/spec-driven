@@ -8,6 +8,7 @@ import type { QuestionNow } from "../../crew/actions/talk-to-cloud";
 import type { JoinedPlan } from "../../plan/state-source";
 import type { PhaseOutcome, PhaseWriter } from "../../plan/phase-writer";
 import { approvalOf } from "../../questions/gate";
+import { isOverseers } from "../../questions/who";
 import { openQuestionOn, questionsOn } from "../../questions/on-phase";
 import type { QuestionDoc } from "../../questions/question-doc";
 import type { CrewDeps } from "../../crew/deps";
@@ -66,7 +67,7 @@ export function cloudBoard({ deps, planOf, writerFor, mainFolder, report }: Boar
 export function questionOnBoard(plan: JoinedPlan | undefined, { target, session }: Pick<Worker, "target" | "session">, askedAt: string): QuestionNow {
   const asked = plan && questionsOn(plan, target).findLast((doc: QuestionDoc) => doc.askedBy === session && doc.askedAt === askedAt);
   if (!asked) return { kind: "gone" };
-  return asked.answer ? { kind: "answered", question: asked.question, words: asked.answer.text, by: asked.answer.by } : { kind: "open" };
+  return asked.answer ? { kind: "answered", question: asked.question, words: asked.answer.text, ...(!isOverseers(asked.answer.by) && { by: asked.answer.by }) } : { kind: "open" };
 }
 
 function refusalOf(outcome: PhaseOutcome): string | undefined {

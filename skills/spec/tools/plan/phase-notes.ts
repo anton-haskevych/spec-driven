@@ -4,6 +4,7 @@ import { NOTES_LAYOUT } from "../record/layout";
 import { withAnswer, withPark, type ParkEntry } from "../core/park";
 import { questionsOn } from "../questions/on-phase";
 import type { QuestionDoc } from "../questions/question-doc";
+import { isOverseers, overseersWords } from "../questions/who";
 import type { JoinedPlan } from "./state-source";
 import { phaseDocPath } from "./kinds";
 
@@ -55,7 +56,7 @@ function parkOfQuestion(doc: QuestionDoc): ParkEntry {
     parkedAt: doc.askedAt,
     question: doc.question,
     ...(doc.recommend ? { recommend: doc.recommend } : {}),
-    ...(doc.answer ? { answer: { at: doc.answer.at, text: doc.answer.text } } : {}),
+    ...(doc.answer ? { answer: { at: doc.answer.at, text: isOverseers(doc.answer.by) ? overseersWords(doc.answer.text) : doc.answer.text } } : {}),
   };
 }
 

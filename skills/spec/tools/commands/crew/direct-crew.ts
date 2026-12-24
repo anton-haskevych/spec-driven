@@ -10,7 +10,7 @@ import { ownSessionId } from "../../sessions/own";
 // `crew direct`: what an overseer may change about a phase that is not its own. Before a crew starts it may correct the
 // plan the same way.
 
-export const DIRECT_USAGE = "crew direct [--spec <spec>] <plan | ship | spec-status | question answer | phase …>";
+export const DIRECT_USAGE = "crew direct [--spec <spec>] <plan | ship | spec-status | question answer … [--their-words] | phase …>";
 
 type Execute = (command: string[]) => Promise<string>;
 
@@ -35,6 +35,16 @@ export async function directWork(root: string, args: readonly string[], crews: P
   return execute(command);
 }
 
+const THEIR_WORDS = "--their-words";
+
+// An answer is the overseer's own unless it says otherwise. Forgotten the other way round, its decision would read like the
+// person's approval.
+function withAnswerer(command: readonly string[]): string[] {
+  const isAnswer = (command[0] === "question" && command[1] === "answer") || (command[0] === "phase" && command[1] === "unpark");
+  if (!isAnswer) return [...command];
+  return command.includes(THEIR_WORDS) ? command.filter((word) => word !== THEIR_WORDS) : [...command, "--as-overseer"];
+}
+
 const VERBS = ["plan", "ship", "spec-status", "question", "phase"];
 const PHASE_CHANGES = ["set", "add", "split", "move", "task", "park", "unpark", "note"];
 
@@ -50,5 +60,5 @@ function parse(args: readonly string[]): Direction | undefined {
   const isPlan = spec !== undefined && revisionScope("update", [spec], command);
   const isAllowed = isPlan || verb === "ship" || verb === "spec-status" || (verb === "question" && action === "answer") || (verb === "phase" && PHASE_CHANGES.includes(action));
   if (!isAllowed || !target || !SPEC_NAME.test(target) || (spec !== undefined && spec !== target)) return undefined;
-  return { ...(spec !== undefined && { spec }), command, target, isPlan };
+  return { ...(spec !== undefined && { spec }), command: withAnswerer(command), target, isPlan };
 }
