@@ -127,7 +127,7 @@ function pendingDocs(git: Git, defaultBranch: string): Result<string[]> {
   const main = originTip(git, defaultBranch);
   if (!main.ok) return main;
   const pending = pendingSpecDocs(git, main.value);
-  return pending.ok ? { ok: true, value: pending.value.publish } : pending;
+  return pending.ok ? { ok: true, value: [...pending.value.publish, ...pending.value.deleted] } : pending;
 }
 
 function laneFact(git: Git, { lane, branch }: CloseScope, onOrigin: boolean, fetchedSpec?: string): NonNullable<CloseFacts["lane"]> {

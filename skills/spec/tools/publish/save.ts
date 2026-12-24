@@ -75,7 +75,7 @@ function snapshot(save: Save, base?: string) {
     }
     const value = prepared.value;
     if (value.kind === "nothing") return value;
-    checkOnlyDocs(value.files);
+    checkOnlyDocs([...value.files, ...value.deleted]);
     const paths = changedPaths(git, tip, value.sha);
     state.snapshot = value;
     const outcome = send(save, { step: "snapshot", branch: main, expected: tip, commit: value.sha, paths }, state.source);
@@ -115,7 +115,7 @@ function finishFeature(save: Save, lines: string[], base?: string) {
     }
     mergeIntoCheckout(save, state.merge);
     if (!containsCommit(git, state.merge, value.snapshot)) throw Error("snapshot absent from branch");
-    const proposal = { step: "final" as const, branch, expected: state.source, commit: state.merge, paths: value.files };
+    const proposal = { step: "final" as const, branch, expected: state.source, commit: state.merge, paths: [...value.files, ...value.deleted] };
     if (send(save, proposal, state.merge) === "race") throw Error("feature branch changed after snapshot");
   }
   lines[0] = remoteLine({ ...first, commits: first.commits + 1 }, main, value.sha);
