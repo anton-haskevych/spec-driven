@@ -1,5 +1,6 @@
 import { ago } from "../board/cells";
 import { attemptsOf, leaveAttempt } from "../claims/claim-attempts";
+import { releasedBy } from "../claims/claim-store";
 import { claimOfRow, holderOfRow, type ClaimRow } from "../claims/claim-row";
 import { remoteHolderName } from "../claims/holder";
 import { prClaimGroup } from "../claims/pr-claim";
@@ -9,7 +10,7 @@ import type { ClaimWorld } from "../claims/world";
 import { recordPortsOf } from "../core/git-seams";
 import { madeBy } from "../plan/send-first";
 import { leavePhase } from "../sessions/listeners";
-import { leaveFolder } from "../sessions/phase-folders";
+import { leaveFolder, workHere } from "../sessions/phase-folders";
 import type { ClaimDeps } from "./claim";
 import { settleLater, STILL_IN_PLACE } from "./take-claim";
 
@@ -26,13 +27,20 @@ export async function releaseCommand(world: ClaimWorld, { spec, phase, session }
 
   const released: string[] = [], refused: string[] = [];
   for (const claim of own) {
+    // Noted first. A process that dies once the claim is gone would leave a session that seems to have lost its phase.
+    leaveFolder(world.hub, claim, deps.now.getTime());
     const outcome = releaseClaim(world.hub, world.remote, claim);
     if (outcome.kind === "gone") {
       released.push(claim.phase);
-      leavePhase(world.hub, session, spec, claim.phase);
-      leaveFolder(world.hub, claim, deps.now.getTime());
-    } else refused.push(`claim refused: phase ${claim.phase} stays yours, because ${outcome.reason}. Run claim release again once origin answers.`);
+      continue;
+    }
+    workHere(world.hub, { ...claim, host: claim.machine, folder: claim.cwd });
+    refused.push(`claim refused: phase ${claim.phase} stays yours, because ${outcome.reason}. Run claim release again once origin answers.`);
   }
+  const held = new Set(own.map((claim) => claim.phase)), before = releasedBy(world.hub, world.project, session);
+  // Also what a release that died in the middle gave back.
+  const gone = [...released, ...before.ok ? before.value.filter((claim) => about(claim) && !held.has(claim.phase)).map((claim) => claim.phase) : []];
+  for (const each of gone) leavePhase(world.hub, session, spec, each);
   await giveUpAttempts(world, about, session, deps);
   if (released.length) await settleLater(world, deps);
   const line = [
@@ -40,7 +48,7 @@ export async function releaseCommand(world: ClaimWorld, { spec, phase, session }
     ...refused,
     ...world.claims.filter((claim) => about(claim) && claim.takenFrom === session).map((claim) => takenOverLine(world, claim)),
   ].join("\n") || `claim: nothing to release for ${spec}`;
-  const free = refused.length > 0 && !released.length || !places || await places.leave(session, spec, phase && !refused.length ? [phase] : released);
+  const free = refused.length > 0 && !released.length || !places || await places.leave(session, spec, phase && !refused.length ? [phase] : gone);
   return free ? line : `${line}\n${STILL_IN_PLACE}`;
 }
 

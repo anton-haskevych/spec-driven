@@ -1,0 +1,62 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { RECORD_LAYOUT } from "../record/layout";
+import type { SpecDoc } from "../plan/docs/spec-doc";
+import { selectedAppleGit } from "./installed-commands";
+import type { TestRepo, WorkingCopy } from "./git-repo";
+import { joinedRepo } from "./joined-repo";
+import { phaseDoc, task } from "./record-factories";
+
+// The installed `finish`, whose process is killed with every push it makes, before the push or after it.
+
+const SESSION = "ab12cd34-0000-4000-8000-000000000000";
+const NOTE = { by: SESSION, at: "2026-12-23T10:00:00Z", note: "Go on with four" };
+const git = selectedAppleGit() ?? Bun.which("git")!;
+let repo: TestRepo, tree: WorkingCopy, bin: string;
+
+beforeAll(() => {
+  repo = joinedRepo("spec-finish-", [phaseDoc({ id: "2", file: "phases/phase-2.md", handoff: NOTE, tasks: [task({ id: "2.3", text: "three", done: true, evidence: "x" }), task({ id: "2.4", text: "four" })] })], { status: "draft", layout: RECORD_LAYOUT });
+  tree = repo.addWorktree("alpha", "feat/alpha");
+  bin = join(repo.root, "bin");
+  mkdirSync(join(repo.root, "home"), { recursive: true });
+  mkdirSync(bin);
+  const shim = (name: string, script: string) => writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  // Only pushes of the command itself. What it saves on the board is sent by a process of its own.
+  shim("git", `for word; do [ "$word" = push ] && ps -o command= -p $PPID | grep -q "spec.ts finish" && mv "${repo.root}/kill" "${repo.root}/kill.$$" 2>/dev/null && how=$(cat "${repo.root}/kill.$$"); done
+[ "$how" = before ] && kill -9 $PPID && exit 1
+[ -z "$how" ] && exec ${git} "$@"
+${git} "$@"; kill -9 $PPID`);
+  shim("gh", `[ "$2" = list ] && echo "[]" && exit 0; echo 'no pull requests found for branch "feat/alpha"' >&2; exit 1`);
+});
+// The cleanup it starts in the background may still write.
+afterAll(() => rmSync(repo.root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+
+const type = (...command: string[]) => {
+  const { stdout, stderr, signalCode } = Bun.spawnSync([process.execPath, join(import.meta.dir, "../spec.ts"), ...command], { cwd: tree.dir, env: {
+    PATH: `${bin}:${process.env.PATH}`, HOME: join(repo.root, "home"), SPEC_HUB: join(repo.root, "hub"), CLAUDE_CODE_SESSION_ID: SESSION, TMPDIR: process.env.TMPDIR,
+    GIT_AUTHOR_NAME: "spec-tests", GIT_AUTHOR_EMAIL: "spec-tests@example.com", GIT_COMMITTER_NAME: "spec-tests", GIT_COMMITTER_EMAIL: "spec-tests@example.com", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
+  return { said: stdout.toString() + stderr.toString(), isKilled: signalCode !== undefined };
+};
+const onOrigin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
+
+test("a finish that is killed with each of its pushes ends with everything sent and the phase free", () => {
+  expect(type("claim", "take", "alpha", "2").said).toContain("claim: took alpha phase 2");
+  tree.write("src/a.ts", "export {};\n");
+  tree.write("docs/specs/alpha/design.md", "# Design\n");
+  tree.commitAll("work");
+  let last = { said: "", isKilled: true }, deaths = 0;
+  while (last.isKilled && deaths < 20) {
+    writeFileSync(join(repo.root, "kill"), deaths === 0 ? "before" : "after");
+    last = type("finish", "alpha");
+    if (last.isKilled) deaths++;
+  }
+  expect(deaths).toBeGreaterThan(3);
+  expect(last.said).toContain("Yes, you can close. Phase 2 is handed off with 1 of 2 tasks done, and this session's work is on the remote on feat/alpha, whose PR opens when phase 2 is done.");
+  expect(onOrigin("for-each-ref", "refs/spec-claims")).toBe("");
+  expect(onOrigin("show", "main:docs/specs/alpha/design.md")).toBe("# Design");
+  expect(onOrigin("show", "feat/alpha:src/a.ts")).toBe("export {};");
+  expect((JSON.parse(onOrigin("show", "refs/spec-board/record:specs/alpha/spec.json")) as SpecDoc).status).toBe("active");
+  expect(onOrigin("ls-tree", "-r", "--name-only", "refs/spec-board/record")).not.toContain("sessions/");
+  expect(existsSync(tree.dir)).toBe(true);
+}, 120_000);
