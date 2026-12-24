@@ -70,7 +70,21 @@
     {
       "id": "4.5",
       "text": "The board and crew overseer show cloud workers with a mark, their step and their last push, and count them apart: 4 of 6 slots busy · 9 in the cloud. No count of sessions on this computer includes them, and a phase is never in both",
-      "done": false
+      "done": true,
+      "evidence": "1d3b3ce646a30a579cf1a1a843429b6c54eddaa6 on origin/feat/cloud-workers-pr-b",
+      "doneAt": "2026-12-24T08:19:01.893Z",
+      "doneBy": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-b"
     },
     {
       "id": "4.6",
