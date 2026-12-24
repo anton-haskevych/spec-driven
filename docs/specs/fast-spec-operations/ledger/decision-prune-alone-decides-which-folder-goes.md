@@ -11,3 +11,5 @@ The first plan had a table: `finish` notes its own folder, and somebody removes 
 What prune looks at already proves it: the group is finished, its work is on main or in the shared branch, and nobody is there. Two things kept the last folder of a spec: prune skips the folder it runs from, so another process has to run it, and `trees/prune.ts` never gives the final PR's branch an owner.
 
 So `trees prune --auto` without `--spec` takes the finished groups of every spec. A crew's tick and opening a spec start it in the background, at most once an hour per clone. A removal takes minutes in CRM, so it holds a hub lease on the path that placing a session respects.
+
+Built as `trees/sweep.ts` (the hour is a hub lease that nobody gives back) and `trees/folder-turn.ts`. A folder that was just placed can't be removed for ten minutes, because its new session has no claim yet. A shared branch that a later one replaced is found by its name (`continuedSpec`). A Codex session starts no sweep, because that process couldn't tell a Codex session it doesn't see.

@@ -106,8 +106,9 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `sync/read-copies.ts`, `restore-edits.ts`, `context/saved-edits.ts`, `last-sign.ts` | Reading, showing and restoring somebody's copy, and when they last showed life | 10 |
 | `workspaces/changes.ts` | The one reader of what is uncommitted and of commits no remote has | 11 |
 | `close/facts.ts`, `gather.ts`, `scope.ts`, `plan.ts`, `plan-facts.ts`, `session-claims.ts` | What closing depends on, and who reads it. A failed read is said, never "nothing" | 11 |
-| `close/points.ts`, `verdict.ts`, `sentence.ts`, `also-here.ts` | Every open point with who settles it, and the one sentence. `ABOUT` is the table | 11 |
-| `commands/finish.ts`, `close/step-rules.ts` | Closing | 11 |
+| `close/open-point.ts`, `points.ts`, `verdict.ts`, `sentence.ts`, `also-here.ts` | Every open point with who settles it, and the one sentence. `ABOUT` in `open-point.ts` is the table | 11 |
+| `commands/finish.ts`, `close/finish.ts`, `close/step-rules.ts` | Closing: the command and its ports, the order with its second look, and which steps are needed | 11 |
+| `trees/sweep.ts`, `trees/folder-turn.ts` | Finished folders of every spec go by themselves, and never one that was just given away | 11 |
 | `record/visible-documents.ts` | What people see, from confirmed and unsent | 7 |
 | `sync/bring-up-to-date.ts` | The one place where a command asks the remote before it looks | 7 |
 | `sync/shared.ts`, `record/shared-record.ts` | What the hub says about a project, in one look, and whether it is live | 7 |
