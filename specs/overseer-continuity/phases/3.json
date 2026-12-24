@@ -12,7 +12,21 @@
     {
       "id": "3.1",
       "text": "The Claude row *Must be tried for real* in `technical.md` §7 is tried and written down. If something fails, stop and say so",
-      "done": false
+      "done": true,
+      "evidence": "8de58a87b726fe22dc1b54847cec119cddaaf576 on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T13:03:50.204Z",
+      "doneBy": "cloud-1a47046b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-1a47046b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     },
     {
       "id": "3.2",
