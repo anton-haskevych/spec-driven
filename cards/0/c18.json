@@ -1,7 +1,7 @@
 {
   "id": "c18",
   "title": "Recognize resumed Codex chats with split transcripts",
-  "status": "doing",
+  "status": "done",
   "commitment": "asked",
   "priority": "p0",
   "tags": [
@@ -9,5 +9,10 @@
   ],
   "coveredBy": [],
   "note": "Defect. A CRM planning agent expected spec-create to recognize its active Desktop chat. Version 2.102.0 rejected the second transcript filename despite matching thread, project and open file. A verified local handoff preserves the plan. Recovery means the original caller can proceed once without weakening ownership checks. Local case support:juniper-20261223.",
-  "createdAt": "2026-12-23T19:29:49-08:00"
+  "createdAt": "2026-12-23T19:29:49-08:00",
+  "closed": {
+    "at": "2026-12-23T19:43:46-08:00",
+    "by": "anton-haskevych",
+    "why": "Released 2.102.1 in PR 146. The original Desktop caller registered and published a single plan with ten phases and 53 tasks. Readback verified the shared board, default branch and installed resume entry. Case support:juniper-20261223."
+  }
 }
