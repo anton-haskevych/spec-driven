@@ -162,20 +162,5 @@
       },
       "doneIn": "fast-spec-operations-pr-g"
     }
-  ],
-  "handoff": {
-    "at": "2026-12-23T20:41:16-08:00",
-    "by": "b24019f0-14a1-4e7b-b944-c632bf150716",
-    "note": "# In-flight state\n\n**Session ended:** 2026-12-23\n**Active phase:** 10a — Saved edits are never lost and never carry a key\n\n## Where things stand\n\n- 10a.1 to 10a.4 are built, tested and merged back. The rehearsal's scripts a1 to a4 and b1 were replayed on the new code and show none of the faults.\n- 10a.5 (journals are never published by themselves) is not begun. The session was at its context limit.\n- `bun run verify` passed in full before phase 11 was merged in. After the merge 621 of 624 pass. The other three (`runtime-boundaries`, `codex-recovery-assets`) only hit their 5 s limit at a load of 140 and pass with `--timeout 60000`. Run the gate once more when the machine is quiet.\n\n## Implicit context, for 10a.5\n\n- `SPEC_DOC_PATH` in `core/spec-folders.ts` matches `docs/journals` since commit 9eec345e. On main it doesn't. So `pendingSpecDocs` (`publish/snapshot.ts`) publishes a committed journal with every `publish-docs`, `finish` and hand-off.\n- Taking `journals` out of it is not enough. A journal then counts as code: `finish` calls an uncommitted one \"uncommitted code\" (`close/paths.ts`, `splitUncommitted`), a journal that is committed on main is \"code on main\" and is not pushed (`publish/push.ts`, `publish/save-scope.ts`, `close/gather.ts`), and `code-after-merge` asks for a PR. Each user of `isSpecDocPath` needs a look: is a journal a document here, code, or neither?\n- `journalsAbout` (`close/paths.ts`, used in `close/scope.ts`) makes the journals about a spec the session's own, so an uncommitted one holds up closing today. `close-verdict.test.ts:61` expects that and has to change.\n- `alsoHere` (`close/also-here.ts`) already names things that keep nobody from closing. A journal that isn't on main fits there.\n- A person who asks for one: `--also <path>` names a document for `finish` and `close-check`. Check whether `publish-docs` can take one.\n- Unsaved journals still leave with the copy of unsaved edits (`refs/spec-saved`), as Anton decided for every repository on December 22. That is no part of 10a.5. Tell the overseer if it should be.\n\n## Pick up from here\n\n- Read `close/paths.ts`, `close/also-here.ts` and every user of `isSpecDocPath`, then decide per user what a journal is.\n",
-    "actor": {
-      "ref": {
-        "source": {
-          "runtime": "claude",
-          "key": "claude-code"
-        },
-        "id": "b24019f0-14a1-4e7b-b944-c632bf150716"
-      },
-      "host": "Antons-Laptop.local"
-    }
-  }
+  ]
 }
