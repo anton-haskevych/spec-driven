@@ -37,7 +37,21 @@
     {
       "id": "12a.3",
       "text": "claim take --take-over does what its text offers, also against a live session on the same computer, on the user's word only. Reproduce it first, it was only read in the code",
-      "done": false
+      "done": true,
+      "evidence": "3f3735c6f39e33b61f17522834e80c45bfce4837 on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T03:18:27.884Z",
+      "doneBy": "639045a0-f2f6-4bbe-b5f3-e73f29b6978c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "639045a0-f2f6-4bbe-b5f3-e73f29b6978c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     },
     {
       "id": "12a.4",
