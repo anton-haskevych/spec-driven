@@ -7,6 +7,7 @@ import type { CrewDeps } from "../../crew/deps";
 import { messageLines } from "../../crew/overseer/briefing";
 import { saveNote, type NewInstruction } from "../../crew/overseer/instruction-store";
 import { readNote, type KeptNote, type Note } from "../../crew/overseer/note-file";
+import { dropWrote } from "../../crew/overseer/wrote-elsewhere";
 import { readChats, type CrewChats } from "../../crew/overseer/read-chats";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
 import type { CrewRun } from "../../crew/rules/crews";
@@ -31,6 +32,8 @@ export async function noteForCrew(root: string, args: readonly string[], crews: 
   if (refused || !run) return `crew note: ${refused}`;
   const note = noteIn(resolve(root, given.file));
   if (!note.ok) return `crew note: ${note.reason}. Nothing was saved`;
+  // Before the chats are read, so what a person writes from now on wakes the overseer again.
+  dropWrote(crews.hub, { run: run.id, ...(run.spec !== undefined && { spec: run.spec }) });
   const chats = await readChats(crews.hub, run.id, deps.chatOf);
   const dealtWith = new Set([...note.value.nothingToKeep, ...note.value.keep.flatMap(({ saidIn }) => saidIn)]);
   const keep = kept(note.value, run, chats, dealtWith);

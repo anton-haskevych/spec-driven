@@ -1,5 +1,6 @@
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
+import { isPersonsMessage } from "../runtime/claude/prompt-sender";
 import { newsOf } from "../sessions/news";
 import { fileTail, lastContextTokens } from "../sessions/usage";
 import { lookSoon, wasAway } from "../sync/look-soon";
@@ -52,17 +53,13 @@ interface HookPayload extends Record<string, unknown> { session_id: string; hook
 const isCompact = ({ hook_event_name: event, source }: HookPayload) => event === "SessionStart" && source === "compact";
 
 // Claude drops the hooks of a skill when it reopens a chat, so an overseer hears here as well that it is time to move.
-function crewLine(payload: HookPayload): string | undefined {
+async function crewLine(payload: HookPayload): Promise<string | undefined> {
   const { session_id: session, hook_event_name: event } = payload;
   if (event !== "UserPromptSubmit" && !isCompact(payload)) return undefined;
   const crews = crewsHere(session);
   if (isCompact(payload)) return crews?.directs.length ? afterSummary(crews.directs, sessionBudgetMemory(session)) : crews?.left.length ? `${CONTEXT_TAG} ${leftOrder(crews.left)}` : undefined;
-  return crews?.directs.length ? budgetLine(payload, (id) => sessionBudgetMemory(id), (transcript) => lastContextTokens(fileTail(transcript)), () => crews) : undefined;
-}
-
-// Neither may keep the other one back.
-function crewLineOrNone(payload: HookPayload): string | undefined {
-  try { return crewLine(payload); } catch { return undefined; }
+  if (!crews?.directs.length) return crews?.left.length && isPersonsMessage(payload.prompt) ? (await import("./old-chat")).personTyped(crews.left) : undefined;
+  return budgetLine(payload, (id) => sessionBudgetMemory(id), (transcript) => lastContextTokens(fileTail(transcript)), () => crews);
 }
 
 if (import.meta.main) {
@@ -71,7 +68,8 @@ if (import.meta.main) {
     // A helper agent runs the same hooks under its session's id. The news is for the session itself.
     if (isRecord(payload) && payload.agent_id === undefined && typeof payload.session_id === "string" && typeof payload.hook_event_name === "string") {
       const { session_id: session, hook_event_name: event } = payload, given = { ...payload, session_id: session, hook_event_name: event };
-      const crew = crewLineOrNone(given);
+      // Neither may keep the other one back.
+      const crew = await crewLine(given).catch(() => undefined);
       const telling = isCompact(given) ? undefined : await newsAtHook(session, { isReopened: event === "SessionStart", isPrompt: event === "UserPromptSubmit" }).catch(() => undefined);
       await printAndMark(contextOutput(event, [crew, telling?.text]), telling);
     }
