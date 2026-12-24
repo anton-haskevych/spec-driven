@@ -1,7 +1,7 @@
 {
   "id": "6",
-  "title": "The plugin builds its own next phase in the cloud",
-  "outcome": "the released plugin sent one of its own phases to the cloud and brought it home by itself, from your word to a finished phase.",
+  "title": "This repo can send its own phases to the cloud",
+  "outcome": "with the release installed, one word from you sends a phase of the plugin itself to the cloud.",
   "file": "phases/phase-6-three-real-phases.md",
   "needs": [],
   "needsMerged": [
