@@ -89,7 +89,21 @@
     {
       "id": "5.5",
       "text": "After sleep the overseer gives one summary",
-      "done": false
+      "done": true,
+      "evidence": "076853e781e50721a5290838c258797aa684c8dd on origin/feat/cloud-workers-pr-b",
+      "doneAt": "2026-12-24T09:11:07.487Z",
+      "doneBy": "ed814321-f3d7-4d34-a09b-2353d65bcd83",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "ed814321-f3d7-4d34-a09b-2353d65bcd83"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-b"
     },
     {
       "id": "5.6",
