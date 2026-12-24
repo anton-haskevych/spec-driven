@@ -13,6 +13,9 @@ import { eventsAfter } from "../hub/events";
 import { confirmedRecord } from "../record/confirmed";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
+import { crewStore } from "../crew/crew-store";
+import type { Worker } from "../crew/rules/crews";
+import { pushedBranch } from "../sync/cloud-tips";
 import { openUpkeep, type Upkeep } from "../sync/keep-current";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { hubFolder, valueOf } from "./hub-fixture";
@@ -99,6 +102,26 @@ test("one round brings the board, claims, main and branches of another machine, 
   expect(repo.git("rev-parse", "HEAD")).toBe(taras.git("rev-parse", "HEAD"));
   // A person may compare their branch with this ref before they force a push.
   expect(repo.git("rev-parse", "refs/remotes/origin/feat/tags")).not.toBe(taras.git("rev-parse", "HEAD"));
+});
+
+test("a round sees the push of a cloud worker without fetching it, and nobody asks for its branch once it left", async () => {
+  const branch = "cloud/tags-1-1a2b3c4d", store = crewStore(upkeep.hub);
+  const worker: Worker = { id: "1a2b3c4d-0", project: upkeep.project, host: "claude", kind: "execute", spec: "tags", target: "1", title: "tags execute 1", madeAt: 1, state: "started", session: "cloud-1a2b3c4d", cloud: { branch } };
+  valueOf(store.change((crews) => ({ ok: true, value: { ...crews, workers: [worker] } })));
+  const pushes = (text: string) => {
+    taras.write("src/cloud.ts", text);
+    taras.commitAll(text);
+    taras.git("push", "-q", "origin", `HEAD:refs/heads/${branch}`);
+    return taras.git("rev-parse", "HEAD");
+  };
+  const first = pushes("one\n");
+  await upkeep.current(NOW);
+  expect(valueOf(pushedBranch(upkeep.hub, upkeep.project, branch)).tip).toBe(first);
+  expect(isolatedRunner.run(["git", "cat-file", "-e", first], { cwd: repo.dir }).code).not.toBe(0);
+  valueOf(store.change((crews) => ({ ok: true, value: { ...crews, workers: [{ ...worker, state: "withdrawn" }] } })));
+  pushes("two\n");
+  await upkeep.current(NOW);
+  expect(valueOf(pushedBranch(upkeep.hub, upkeep.project, branch)).tip).toBe(first);
 });
 
 test("commits of two people that arrive together give each phase who changed it", async () => {

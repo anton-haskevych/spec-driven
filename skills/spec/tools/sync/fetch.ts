@@ -9,6 +9,7 @@ import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { AsyncRunner } from "../core/run";
 import { directTip, moveTracking } from "../core/tracking-ref";
+import type { CloudTip } from "./cloud-tips";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
 
 export interface NewestCommit {
@@ -30,6 +31,8 @@ export interface RemoteState {
   claims: Result<RemoteClaims>;
   main?: NewestCommit;
   branches: readonly NewestCommit[];
+  // Of the workers in Claude's cloud, moved or not.
+  cloud?: readonly CloudTip[];
 }
 
 export interface FetchingClone {
@@ -37,6 +40,9 @@ export interface FetchingClone {
   git: Git;
   network: AsyncRunner;
 }
+
+// Branches by name: those open in a folder, and those of cloud workers.
+export interface Watched { folders: readonly string[]; cloud: readonly string[] }
 
 interface Advertised {
   record?: string;
@@ -49,30 +55,34 @@ const HEADS = "refs/heads/";
 
 // Two calls at most: what the remote has, and the commits that are missing here. The refs that say what is on the
 // remote move for the board and main only. A person may compare a branch of theirs with its ref before they force a push.
-export async function readRemote(clone: FetchingClone, branches: readonly string[], known: Known): Promise<Result<RemoteState>> {
+// The commits of cloud workers are not fetched: they are never here yet, and one that can't be had would keep everybody's
+// board old.
+export async function readRemote(clone: FetchingClone, { folders, cloud }: Watched, known: Known): Promise<Result<RemoteState>> {
   const { git } = clone;
   const recordBefore = directTip(git, RECORD_TRACKING_REF);
-  const listed = await online(clone, ["ls-remote", "--symref", "origin", "HEAD", RECORD_REF, `${CLAIM_REFS}/*`, ...branches.map((name) => HEADS + name)]);
+  const listed = await online(clone, ["ls-remote", "--symref", "origin", "HEAD", RECORD_REF, `${CLAIM_REFS}/*`, ...[...folders, ...cloud].map((name) => HEADS + name)]);
   if (!listed.ok) return listed;
-  const seen = parseAdvertised(listed.value, new Set(branches));
+  const seen = parseAdvertised(listed.value, new Set([...folders, ...cloud]));
   if (!seen.ok) return seen;
+  const inCloud = new Set(cloud), branches = seen.value.branches.filter(({ name }) => !inCloud.has(name));
   const { record, main, claims } = seen.value;
   const mainRef = main && `refs/remotes/origin/${main.name}`;
   const mainBefore = mainRef && directTip(git, mainRef);
   const unread = claims.filter(({ sha }) => !known.claims.has(sha));
-  const missing = missingHere(git, [record, main?.tip, ...seen.value.branches.map(({ tip }) => tip), ...unread.map(({ sha }) => sha)].flatMap((sha) => sha ?? []));
+  const missing = missingHere(git, [record, main?.tip, ...branches.map(({ tip }) => tip), ...unread.map(({ sha }) => sha)].flatMap((sha) => sha ?? []));
   if (missing.length > 0) {
     const fetched = await online(clone, [...FETCH_COMMITS, "--stdin", "origin"], missing.map((sha) => sha + "\n").join(""));
     if (!fetched.ok) return fetched;
   }
   if (record && recordBefore) moveTracking(git, RECORD_TRACKING_REF, recordBefore, { kind: "at", sha: record });
   if (main && mainRef && mainBefore) moveTracking(git, mainRef, mainBefore, { kind: "at", sha: main.tip });
-  const moved = newestOf(git, [...(main ? [main] : []), ...seen.value.branches].filter(({ name, tip }) => known.tips.get(name) !== tip));
+  const moved = newestOf(git, [...(main ? [main] : []), ...branches].filter(({ name, tip }) => known.tips.get(name) !== tip));
   return { ok: true, value: {
     ...(record && { record }),
     claims: readClaims(git, claims, unread),
     ...(main && moved.has(main.name) && { main: moved.get(main.name) }),
-    branches: seen.value.branches.flatMap(({ name }) => (name === main?.name ? [] : moved.get(name) ?? [])),
+    branches: branches.flatMap(({ name }) => (name === main?.name ? [] : moved.get(name) ?? [])),
+    cloud: seen.value.branches.flatMap(({ name, tip }) => (inCloud.has(name) ? [{ branch: name, tip }] : [])),
   } };
 }
 

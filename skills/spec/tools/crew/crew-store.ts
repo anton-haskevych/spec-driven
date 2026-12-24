@@ -70,6 +70,10 @@ export function readCrews(db: Database, now: number): Crews {
   return { runs, workers, claims: held, queue: readQueue(db) };
 }
 
+// The branches of the workers that have their place in Claude's cloud, for whoever reads the remote.
+export const cloudBranches = (hub: Hub, project: string): Result<string[]> => read(hub, (db) => readCrews(db, 0).workers
+  .flatMap((worker) => worker.project === project && worker.cloud && occupies(worker) ? [worker.cloud.branch] : []));
+
 export interface CrewAtWork extends CrewRun { overseer: string; mainDir: string }
 
 // Every crew that starts work by itself, with the main folder of its clone. In one that is gone nobody can work.

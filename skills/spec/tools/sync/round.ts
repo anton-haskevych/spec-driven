@@ -6,6 +6,7 @@ import type { Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import { stepTo, storedTip, storeStep, TIP_MOVED, type RecordHistory } from "../record/confirmed";
 import { unsentChanges } from "../record/unsent";
+import { storeCloudTips } from "./cloud-tips";
 import type { Known, RemoteState } from "./fetch";
 import { readPulls, storePullsRead, type PullPorts } from "./pulls";
 import { storedTips, storeTips } from "./tips";
@@ -54,9 +55,10 @@ export function storeRound(hub: Hub, begun: Begun, state: RemoteState, history: 
   const record = storeRecord(hub, begun, state.record, history);
   const claims = state.claims.ok ? storeClaims(hub, project, state.claims.value, event, lease) : state.claims;
   const tips = storeTips(hub, project, state.main, state.branches, lease);
+  const cloud = storeCloudTips(hub, project, state.cloud ?? [], at, lease);
   // A part that was skipped keeps its old time, so nobody takes it for current.
-  const marked = bookkeeping.markRead(hub, project, { ...(record.ok && record.value && { record: at }), ...(claims.ok && { claims: at }), ...(tips.ok && { main: at }) }, lease);
-  return [record, claims, tips, marked].flatMap((part) => (part.ok ? [] : [part.reason]))[0];
+  const marked = bookkeeping.markRead(hub, project, { ...(record.ok && record.value && { record: at }), ...(claims.ok && { claims: at }), ...(tips.ok && cloud.ok && { main: at }) }, lease);
+  return [record, claims, tips, cloud, marked].flatMap((part) => (part.ok ? [] : [part.reason]))[0];
 }
 
 // True when the hub now has at least what was read.

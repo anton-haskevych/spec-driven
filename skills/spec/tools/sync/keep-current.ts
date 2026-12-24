@@ -1,3 +1,4 @@
+import { cloudBranches } from "../crew/crew-store";
 import { gitAt, gitCommonDir } from "../core/git";
 import { processGone, processHolder } from "../core/pid-file";
 import type { Result } from "../core/result";
@@ -100,10 +101,10 @@ export const openUpkeep: OpenUpkeep = (projectDir, runner, network, now = Date.n
   }
   bookkeeping.pruneEvents(hub.value, now());
   forgetOldListeners(hub.value, now());
-  return { ok: true, value: upkeepOn(hub.value, project.value, gitPorts(project.value, { commonDir: common.value, cwd: mainDir, runner, network }, now)) };
+  return { ok: true, value: upkeepOn(hub.value, project.value, gitPorts(hub.value, project.value, { commonDir: common.value, cwd: mainDir, runner, network }, now)) };
 };
 
-function gitPorts(project: string, clone: Clone, now: () => number): UpkeepPorts {
+function gitPorts(hub: Hub, project: string, clone: Clone, now: () => number): UpkeepPorts {
   const { cwd, runner, network } = clone;
   const git = gitAt(cwd, runner);
   const port = gitRecordPort(git);
@@ -124,7 +125,10 @@ function gitPorts(project: string, clone: Clone, now: () => number): UpkeepPorts
     pulls: { lists: () => fetchPrLists(cwd, network, undefined, true), observe: (numbers) => observePrs(network, cwd, numbers) },
     async remote(known) {
       const began = new Date(now());
-      const state = await readRemote({ cwd, git, network }, branches(), known);
+      const cloud = cloudBranches(hub, project);
+      // Without them a worker that pushed would look as if it never came.
+      if (!cloud.ok) return cloud;
+      const state = await readRemote({ cwd, git, network }, { folders: branches(), cloud: cloud.value }, known);
       if (state.ok) recordReadPortOn(git, port).markFetched(began);
       return state;
     },

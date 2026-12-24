@@ -1,0 +1,32 @@
+import type { Result } from "../core/result";
+import type { PushedBranch } from "../crew/rules/cloud-times";
+import { change } from "../hub/change";
+import type { NewEvent } from "../hub/event-kinds";
+import { isHeld, LEASE_LOST, type Lease } from "../hub/lease";
+import { read, type Hub } from "../hub/open";
+
+// The newest commit of each cloud worker's branch, and when it was first seen. Only its id: the commit itself is not in this
+// clone, so nobody may hand it to Git before it was fetched (core/bring-commit.ts).
+
+export interface CloudTip { branch: string; tip: string }
+
+// `at`: when the round began that read them.
+export function storeCloudTips(hub: Hub, project: string, tips: readonly CloudTip[], at: number, lease: Lease): Result<void> {
+  return change(hub, (db) => {
+    if (!isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };
+    const events = tips.flatMap(({ branch, tip }): NewEvent[] => {
+      const { changes } = db.run(`INSERT INTO cloud_tips (project, branch, tip, seen_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT (project, branch) DO UPDATE SET tip = excluded.tip, seen_at = excluded.seen_at WHERE tip <> excluded.tip`, [project, branch, tip, at]);
+      return changes ? [{ project, kind: "branch-moved", text: `New commits on ${branch}` }] : [];
+    });
+    return { ok: true, value: undefined, events: events.length ? events : "bookkeeping" };
+  });
+}
+
+export function pushedBranch(hub: Hub, project: string, branch: string): Result<PushedBranch> {
+  return read(hub, (db) => {
+    const seen = db.query<{ tip: string; since: number }, [string, string]>("SELECT tip, seen_at AS since FROM cloud_tips WHERE project = ? AND branch = ?").get(project, branch);
+    const round = db.query<{ at: number | null }, [string]>("SELECT main_at AS at FROM synced WHERE project = ?").get(project);
+    return { ...seen, readAt: round?.at ?? 0 };
+  });
+}

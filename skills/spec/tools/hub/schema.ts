@@ -1,9 +1,13 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 14;
+export const SCHEMA = 15;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
-export const WRITER = 2;
+export const WRITER = 3;
+// What a hub asks for from its start. Version 3 only adds that a worker in Claude's cloud is one, and versions before it take
+// such a worker for one that is gone. So they are stopped by the first cloud launch on a computer, not by the release.
+export const FIRST_WRITER = 2;
+export const CLOUD_WRITER = 3;
 
 interface Table {
   columns: string;
@@ -14,7 +18,7 @@ interface Table {
 }
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "claim_attempts"
-  | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "kept_folders" | "main_documents"
+  | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "main_folders" | "folders" | "kept_folders" | "main_documents"
   | "listeners" | "phase_folders" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
@@ -73,6 +77,8 @@ const TABLES: Record<TableName, Table> = {
       seen_at INTEGER, answer TEXT, PRIMARY KEY (project, number)`,
   },
   branches: { comesBackFrom: "the remote", columns: "project TEXT, name TEXT, tip TEXT NOT NULL, PRIMARY KEY (project, name)" },
+  // The branches of workers in Claude's cloud, saved by sync/cloud-tips.ts. `seen_at` is when that tip was first seen.
+  cloud_tips: { comesBackFrom: "the remote", columns: "project TEXT, branch TEXT, tip TEXT NOT NULL, seen_at INTEGER NOT NULL, PRIMARY KEY (project, branch)" },
   // What keeps a clone's main folder behind, and for which commits that was worked out.
   main_folders: { comesBackFrom: "the remote", columns: "common_dir TEXT PRIMARY KEY, judged TEXT NOT NULL, in_the_way TEXT NOT NULL, behind INTEGER NOT NULL" },
   // The spec documents of main at `synced.docs_tip`, saved by mainline/main-documents.ts. One without a body is only known to be there.
