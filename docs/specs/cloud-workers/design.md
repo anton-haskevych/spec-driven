@@ -25,7 +25,7 @@ done", and start the same phase again.
 | States | `parked` and `done` | question, blocked, done | "Park" is the plugin's word already, and a question and a block need the same thing |
 | Slots | None of the computer's six. A limit of its own, three per computer | Sharing the six | Its machine is elsewhere |
 | Names | `Spec-Task`, `Spec-State`, `Spec-Ack`, `Spec-Session`; `--cloud`; `--cloud-workers <n>` | `Worker-Status`; `--cloud <n>` | One prefix to search for. A number beside `--cloud` reads like an id |
-| Order | The crew's own rules ship first and alone, a phase by hand, then `--cloud`, then filling by itself | All at once | If the everyday crew breaks, it has one possible cause |
+| Order | The crew's own rules ship first and alone, a phase by hand, then `--cloud`, then filling by itself. Built side by side where only the release has to wait | All at once; one chain of seven | If the everyday crew breaks, it has one possible cause |
 | Ready or not | A file the project names in `cloud.ready` | A CRM path as the default | The plugin knows no project's paths |
 
 ## The flow

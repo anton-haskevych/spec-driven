@@ -21,6 +21,9 @@ before the host: lost starts, silence, late commits, a closed overseer.
 The claim is taken for the worker by the launch, and every step of it has its own way back. The host only starts and writes: what
 became of the worker is read from the tips that the sync saved. Take the files of phases 2 and 3 out of `knip.jsonc`.
 
+Phase 4a is built at the same time in another folder. This phase owns starting and hearing: `launch-cloud.ts`, `cloud-observer.ts`,
+`sync/`. In the simulator it adds starts, pushes and silence. Phase 4a owns `actions/tick.ts` and everything after a push was read.
+
 ## Deliverables
 
 The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
