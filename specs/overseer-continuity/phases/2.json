@@ -17,7 +17,21 @@
     {
       "id": "2.2",
       "text": "`instructionChanges` says which running workers have to be told what, with a table test for narrower, ended and overseer-only ones",
-      "done": false
+      "done": true,
+      "evidence": "32bc3f4c176b25ecae661d19f0e7809e0b858c7f on origin/feat/overseer-continuity-pr-a",
+      "doneAt": "2026-12-24T12:49:35.076Z",
+      "doneBy": "cloud-f289def3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-f289def3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-a"
     },
     {
       "id": "2.3",
