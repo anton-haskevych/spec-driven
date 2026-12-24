@@ -29,7 +29,21 @@
     {
       "id": "1.2",
       "text": "Every decision by host in the crew is a record, a host method or a checked switch, and a test refuses two-way comparisons, so a new host fails to compile instead of becoming Codex",
-      "done": false
+      "done": true,
+      "evidence": "6cf90d74c9947235e48f130fff88152481883ee3 on origin/feat/cloud-workers-pr-a",
+      "doneAt": "2026-12-24T06:21:15.193Z",
+      "doneBy": "d3ba979f-a1a4-4861-9981-deb508db0341",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d3ba979f-a1a4-4861-9981-deb508db0341"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-a"
     },
     {
       "id": "1.3",
