@@ -54,6 +54,8 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-one-silent-app-is-not-everybody.md` — [phase 7+] — one unavailable source must not void the others
 - `docs/specs/_ledger/gotcha-apple-git-wrapper-doubles-every-call.md` — [general] — On a Mac /usr/bin/git is a wrapper that doubles every call
 - `gotcha-codex-identity-can-fail-open.md` — [phase 12, load-bearing] — no known session means no ownership check
+- `gotcha-head-is-not-the-remote.md` — [phase 10, 11, load-bearing] — compare with the remote before anything leaves by itself
+- `gotcha-what-git-does-to-a-copied-folder.md` — [phase 10] — staged secrets, silent overwrites, unfinished merges, tags
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
@@ -79,5 +81,6 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-old-crews-stop-starting-before-they-move.md` — [phase 5, 8] — the manifest moves first, so waiting ends
 - `decision-the-coordinator-needs-only-a-lease.md` — [phase 5, 8, 9] — no socket, supervisor or grant any more
 - `decision-codex-has-no-permission-lists.md` — [phase 11, 12, load-bearing] — a rule sits beside its action, for both apps
+- `decision-the-loser-knows-that-a-phase-is-lost.md` — [phase 10, 11, load-bearing] — a row here, never the winner's claim
 
 ## Workarounds

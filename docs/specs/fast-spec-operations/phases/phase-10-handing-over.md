@@ -5,13 +5,15 @@
 **Outcome:** when Taras goes to sleep you continue where he stopped, unsaved edits included, without asking for a briefing. Low to medium risk.
 
 **Files to touch** (under `skills/spec/tools/` unless noted):
-- `sync/branches.ts`, `sync/saved-edits.ts`, `sessions/saved-edits-rules.ts` (new)
-- `hooks/hooks.json`, `codex-hooks/hooks.json`, `context/packs.ts`, `skills/spec/resume.md`, `execute.md`
-- `commands/context.ts`, `sessions/*`
+- New: `sync/saved-edits.ts`, `added-lines.ts`, `send-work.ts`, `restore-edits.ts`, `sessions/saved-copy.ts`, `secret-rules.ts`, `saved-edits-rules.ts`, `phase-folders.ts`, `commands/edits.ts`
+- `sync/sender.ts`, `sender-ports.ts`, `send.ts`, `record/sending-turn.ts`, `hub/schema.ts`
+- `hooks/unsaved-work.ts`, `codex.ts`, `after-step.ts`, `hub-news.ts`. Neither `hooks.json` changes, because that would keep Codex on the old release
+- `commands/take-claim.ts`, `claim-push.ts`, `context/pick-up.ts`, `last-work.ts`, `select-phase.ts`, `sessions/news-rules.ts`, `plan/record-tick.ts`
+- `skills/spec/resume.md`, `execute.md`, `SKILL.md`
 
 ## Implementation guidance
 
-Follow `technical.md` §5. Every machine writes only its own saved copy. With one shared place, the first turn of the person who continues would overwrite the edits of the one who stopped.
+**Read first:** `research/phase-10/2026-12-23-10.1-council-plan.md`, its *Adopted* table is the plan. Then `technical.md` §5. Every folder has its own saved copy. With one shared place, the first turn of the person who continues would overwrite the edits of the one who stopped.
 
 Build saved edits with a private index, copied from the folder's real one, so the person's folder, index and branch stay untouched. Prove that with a real Git test, including an untracked file, a deleted file, an ignored one, a secret and one over 20 MB.
 
