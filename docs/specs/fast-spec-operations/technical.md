@@ -129,6 +129,7 @@ export interface WorkerHost {
   findSend(worker: KnownWorker, attempt: SendAttempt): Promise<SendLookup>;
   stop(worker: KnownWorker): Promise<Result<true>>;
   lastWords(worker: KnownWorker): Promise<string | undefined>;
+  endProof?(worker: KnownWorker): Promise<string | undefined>;     // taken after `session end`, given back as `assignment.shutdown`
   hint?(ids: readonly string[], wake: () => void): { ready: Promise<void>; close(): void };  // may shorten a wait, never needed
 }
 type SendGate<About> = (about: About, issue: () => void) => Promise<string | undefined>;
@@ -146,6 +147,8 @@ type SendGate<About> = (about: About, issue: () => void) => Promise<string | und
 - **What `claude --bg --resume` does** (tried for real on December 22 with 2.1.357). A stopped session that is still listed wakes under its own id with its saved name, model and permissions. An idle one gets a **copy** under a new id and never sees the text. A short id or any flag makes a copy too. A removed session comes back without its name and permissions. So only an ended, listed worker is sent to this way. An id in the output that isn't the worker's own means a copy: it is stopped and removed, and the send counts as `NotDelivered` only when that is confirmed.
 - **A question in Claude's own dialog** leaves the job file at `working`. Only the session file says `waitingFor`.
 - **One answer to "what does this worker need?"** `needOf` (`crew/watched-workers.ts`) says nothing, a person, turn ended, ended or unknown. The wait, the coordinator and the tick use it. A live process that hangs counts as running.
+- **A worker whose own start is uncertain is looked up before its first command writes** (`commands/crew/arriving-worker.ts`), and refused when that doesn't confirm it. Entered without its first turn it could never be proven to have ended.
+- **A merge has one rule** (`crew/rules/merging.ts`), asked by `pr merge` in both apps: a crew's worker merges only as a babysitter, only the PR of its own branch, never on hold and never with `--now`. A person's request that said hold counts as well.
 - **`not-started` gives the slot back at once.** Only `uncertain` keeps it until `find` answers.
 - **`find` never says absent while the launcher may still run.** The crew says whether it has exited (`isGone` in `crew/actions/launch.ts`, asked about the row's `sender`). Until then a start that is not listed yet is unknown, so nobody starts it twice.
 - **`StartRequest` holds plain values:** title, folder, prompt, optional skill file, permissions and brief file. The crew decides them in `crew/start-request.ts`. A host adds nothing of its own except the model and effort the person set for launches.
