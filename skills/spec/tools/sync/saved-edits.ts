@@ -1,15 +1,16 @@
-import { ON_A_REMOTE } from "../workspaces/changes";
 import { copyFileSync, existsSync, lstatSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { gitFailureReason, type Git } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
-import { pushDeclined, pushOutcome } from "../core/remote-push";
+import { NOTHING_ELSE, pushDeclined, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RunOptions } from "../core/run";
-import { savedMessage, savedRef, type Copy, type During, type LeftOut, type Place, type SavedCopy } from "../sessions/saved-copy";
-import { ADDED_LINES, secretsAdded, type Secret } from "./added-lines";
+import { savedMessage, savedRef, type Copy, type During, type LeftOut, type OwnCopy, type Place, type SavedCopy } from "../sessions/saved-copy";
+import { ADDED_LINES, secretsAdded } from "./added-lines";
+import { changedBetween } from "./left-copies";
+import { blobReader, commitsToSend, emptyTree, heldWords, newestOnOrigin, secretCommit } from "./outgoing-commits";
 
 // Copies the unsaved work of a folder to a ref of its own. The folder, its index and its branch are only read.
 
@@ -17,17 +18,16 @@ import { ADDED_LINES, secretsAdded, type Secret } from "./added-lines";
 const LARGEST_FILE = 20 * 1024 * 1024;
 const MOST_BYTES = 100 * 1024 * 1024;
 const PUSH: Omit<RunOptions, "cwd"> = { timeoutMs: 60_000, env: { GIT_TERMINAL_PROMPT: "0" } };
-// What some branch of the remote has, as far as this clone knows.
-const NOT_ON_REMOTE = ["--not", ...ON_A_REMOTE] as const;
 
 export interface FolderLook {
   head: string;
   branch?: string;
   edited: string[];
+  // Commits that origin doesn't have.
   ahead: number;
   during?: During;
-  // In a commit that the remote doesn't have. Nothing pushes such a commit by itself.
-  secret?: Secret & { commit: string };
+  // The commit among them that holds a key, in words. Nothing pushes it by itself.
+  secret?: string;
 }
 
 export function lookAtFolder(git: Git): Result<FolderLook> {
@@ -35,23 +35,12 @@ export function lookAtFolder(git: Git): Result<FolderLook> {
   if (!head.ok) return head;
   const status = git.run(["--no-optional-locks", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"]);
   if (status.code !== 0) return { ok: false, reason: `git status failed: ${gitFailureReason(status.stderr) || `exit ${status.code}`}` };
-  const branch = git.out(["symbolic-ref", "--short", "-q", "HEAD"]), ahead = git.out(["rev-list", "--count", "HEAD", ...NOT_ON_REMOTE]);
+  const branch = git.out(["symbolic-ref", "--short", "-q", "HEAD"]), ahead = commitsToSend(git, head.value);
   if (!ahead.ok) return ahead;
-  const secret = ahead.value === "0" ? { ok: true as const, value: undefined } : secretCommit(git, ["HEAD"]), during = underWay(git);
+  const secret = ahead.value === 0 ? { ok: true as const, value: undefined } : secretCommit(git, [head.value]), during = underWay(git);
   if (!secret.ok) return secret;
-  return { ok: true, value: { head: head.value, edited: parsePorcelainZ(status.stdout), ahead: Number(ahead.value), ...(branch.ok && branch.value && { branch: branch.value }),
-    ...(during && { during: during.what }), ...(secret.value && { secret: secret.value }) } };
-}
-
-// The first key in commits that the remote doesn't have, also one that a later commit takes out again.
-export function secretCommit(git: Git, tips: readonly string[]): Result<FolderLook["secret"]> {
-  const log = git.run(["-c", "core.quotePath=false", "log", "--format=%x00%H", "--diff-merges=remerge", ...ADDED_LINES, ...tips, ...NOT_ON_REMOTE, "--"]);
-  if (log.code !== 0) return { ok: false, reason: `git log failed: ${gitFailureReason(log.stderr) || `exit ${log.code}`}` };
-  for (const each of log.stdout.split(/^\0/m)) {
-    const [secret] = secretsAdded(each);
-    if (secret) return { ok: true, value: { ...secret, commit: each.slice(0, 40) } };
-  }
-  return { ok: true, value: undefined };
+  return { ok: true, value: { head: head.value, edited: parsePorcelainZ(status.stdout), ahead: ahead.value, ...(branch.ok && branch.value && { branch: branch.value }),
+    ...(during && { during: during.what }), ...(secret.value && { secret: heldWords(secret.value) }) } };
 }
 
 const UNFINISHED: readonly [During, marker: string, other?: string][] = [
@@ -69,18 +58,21 @@ function underWay(git: Git): { what: During; other?: string } | undefined {
 }
 
 export type CopyOutcome =
-  | { kind: "saved" | "same"; copy: Copy }
+  | { kind: "saved"; copy: Copy }
+  | { kind: "same"; copy: Copy }
   | { kind: "nothing" }
+  | Elsewhere
   // `declined`: the remote answered no, and would again. `failed`: it never got that far.
   | { kind: "offline" | "declined" | "failed"; reason: string };
 
 export interface Copying extends Place {
   by: Omit<SavedCopy, "files" | "commits" | "leftOut" | "during">;
-  // What this folder sent last.
+  // What this folder sent last, and the one that was set aside before it.
   last?: Copy;
+  after?: string;
 }
 
-export function saveCopy(git: Git, { spec, phase, by, last }: Copying): CopyOutcome {
+export function saveCopy(git: Git, { spec, phase, by, last, after }: Copying): CopyOutcome {
   const scratch = mkdtempSync(join(tmpdir(), "spec-saved-"));
   try {
     const built = build(git, by.cwd, join(scratch, "index"));
@@ -91,8 +83,8 @@ export function saveCopy(git: Git, { spec, phase, by, last }: Copying): CopyOutc
     const message = savedMessage({ spec, phase }, { ...by, files, commits, leftOut, ...(during && { during }) });
     const commit = git.out(["commit-tree", tree, ...parents.flatMap((parent) => ["-p", parent]), "-F", "-"], { stdin: message });
     if (!commit.ok) return { kind: "failed", reason: commit.reason };
-    const pushed = pushOver(git, savedRef({ spec, phase }, by), last?.sha, commit.value);
-    return pushed.kind === "pushed" ? { kind: "saved", copy: { ...shape, sha: commit.value } } : pushed;
+    const ref = last?.ref ?? savedRef({ spec, phase }, by, after), pushed = pushOver(git, ref, last?.sha, commit.value);
+    return pushed.kind === "pushed" ? { kind: "saved", copy: { ...shape, ref, sha: commit.value, ...(by.made && { made: by.made }) } } : pushed;
   } catch (cause) {
     return { kind: "failed", reason: cause instanceof Error ? cause.message : String(cause) };
   } finally {
@@ -100,26 +92,25 @@ export function saveCopy(git: Git, { spec, phase, by, last }: Copying): CopyOutc
   }
 }
 
-export const forgetCopy = (git: Git, ref: string, sha: string) => pushOver(git, ref, sha, "");
+export const forgetCopy = (git: Git, { ref, sha }: OwnCopy) => pushOver(git, ref, sha, "");
 
-export type Pushed = { kind: "pushed" } | { kind: "offline" | "declined"; reason: string };
+// The ref has something else than was sent last: an answer got lost, or the hub. Absent: it is gone.
+interface Elsewhere { kind: "elsewhere"; ref: string; sha?: string }
 
-// The ref belongs to this folder alone. So when it isn't where it was left, this computer has forgotten what it sent.
-function pushOver(git: Git, ref: string, last: string | undefined, sha: string): Pushed {
-  let there = last ?? "";
-  for (let attempt = 0; ; attempt++) {
-    const result = git.run(["push", "--porcelain", "--no-verify", "--no-follow-tags", "--recurse-submodules=no", `--force-with-lease=${ref}:${there}`, "origin", `${sha}:${ref}`], PUSH);
-    const declined = pushDeclined(result, ref), outcome = pushOutcome(result, ref);
-    if (outcome.kind === "pushed") return { kind: "pushed" };
-    if (declined !== undefined) return { kind: "declined", reason: declined };
-    if (outcome.kind === "offline") return outcome;
-    const listed = git.out(["ls-remote", "origin", ref], PUSH);
-    if (!listed.ok) return { kind: "offline", reason: listed.reason };
-    const found = listed.value.split("\t")[0] ?? "";
-    if (found === sha) return { kind: "pushed" };
-    if (attempt || found === there) return { kind: "declined", reason: "the remote doesn't accept it" };
-    there = found;
-  }
+export type Pushed = { kind: "pushed" } | { kind: "offline" | "declined"; reason: string } | Elsewhere;
+
+// Replaces or deletes exactly the copy that was sent last. Another one can be the only one that has somebody's edits.
+function pushOver(git: Git, ref: string, last = "", sha: string): Pushed {
+  const result = git.run(["push", "--porcelain", "--no-verify", ...NOTHING_ELSE, `--force-with-lease=${ref}:${last}`, "origin", `${sha}:${ref}`], PUSH);
+  const declined = pushDeclined(result, ref), outcome = pushOutcome(result, ref);
+  if (outcome.kind === "pushed") return { kind: "pushed" };
+  if (declined !== undefined) return { kind: "declined", reason: declined };
+  if (outcome.kind === "offline") return outcome;
+  const listed = git.out(["ls-remote", "origin", ref], PUSH);
+  if (!listed.ok) return { kind: "offline", reason: listed.reason };
+  const found = listed.value.split("\t")[0] ?? "";
+  if (found === sha) return { kind: "pushed" };
+  return found === last ? { kind: "declined", reason: "the remote doesn't accept it" } : { kind: "elsewhere", ref, ...(found && { sha: found }) };
 }
 
 interface Built { tree: string; parents: string[]; files: number; commits: number; leftOut: LeftOut[]; during?: During }
@@ -127,11 +118,12 @@ interface Built { tree: string; parents: string[]; files: number; commits: numbe
 function build(git: Git, cwd: string, index: string): Result<Built> {
   const look = lookAtFolder(git);
   if (!look.ok) return look;
-  const { head, edited, ahead } = look.value, during = underWay(git), other = during?.other && during.other !== head ? [during.other] : [];
+  const { head, edited, ahead, secret } = look.value, during = underWay(git), other = during?.other && during.other !== head ? [during.other] : [];
   // An unfinished merge or rebase leads to commits that were not looked at yet.
-  const hidden = other.length && !look.value.secret ? secretCommit(git, other) : { ok: true as const, value: look.value.secret };
+  const hidden = other.length && !secret ? secretCommit(git, other) : { ok: true as const, value: secret };
   if (!hidden.ok) return hidden;
-  const base = ahead ? remoteAncestor(git) : { ok: true as const, value: head };
+  // Commits without a key travel along. Next to one with a key, everything is compared with what origin has.
+  const base = hidden.value ? newestOnOrigin(git, head) : { ok: true as const, value: head };
   if (!base.ok) return base;
   const parents = hidden.value ? [base.value].filter(Boolean) : [head, ...other];
   const added = addAll(git, cwd, index, edited);
@@ -139,22 +131,9 @@ function build(git: Git, cwd: string, index: string): Result<Built> {
   const filtered = withoutSecrets(git, index, base.value);
   if (!filtered.ok) return filtered;
   const { tree } = filtered.value, leftOut = [...added.value, ...filtered.value.leftOut.filter(({ path }) => !added.value.some((each) => each.path === path))];
-  const changed = git.out(["diff-tree", "-r", "--name-only", "--no-renames", "-z", parents[0] ?? emptyTree(git), tree]);
+  const changed = changedBetween(git, parents[0] ?? emptyTree(git), tree);
   if (!changed.ok) return changed;
-  return { ok: true, value: { tree, parents, files: changed.value.split("\0").filter(Boolean).length, commits: hidden.value ? 0 : ahead, leftOut, ...(during && { during: during.what }) } };
-}
-
-const emptyTree = (git: Git): string => {
-  const made = git.out(["mktree"], { stdin: "" });
-  return made.ok ? made.value : "";
-};
-
-// The newest commit of this branch that the remote has. Empty: it has none of them.
-function remoteAncestor(git: Git): Result<string> {
-  const oldest = git.out(["rev-list", "--first-parent", "HEAD", ...NOT_ON_REMOTE]);
-  if (!oldest.ok || !oldest.value) return oldest.ok ? git.out(["rev-parse", "HEAD"]) : oldest;
-  const parent = git.run(["rev-parse", "--verify", "-q", `${oldest.value.split("\n").at(-1)}^`]);
-  return { ok: true, value: parent.code === 0 ? parent.stdout.trim() : "" };
+  return { ok: true, value: { tree, parents, files: changed.value.length, commits: hidden.value ? 0 : ahead, leftOut, ...(during && { during: during.what }) } };
 }
 
 // Puts the folder into an index of its own. Answers with what isn't in it.
@@ -162,8 +141,12 @@ function addAll(git: Git, cwd: string, index: string, edited: readonly string[])
   const real = git.out(["rev-parse", "--path-format=absolute", "--git-path", "index"]);
   if (!real.ok) return real;
   if (existsSync(real.value)) copyFileSync(real.value, index);
-  const sizes = edited.map((path) => ({ path, size: lstatSync(join(cwd, path), { throwIfNoEntry: false })?.size ?? 0 }));
-  const leftOut = sizes.flatMap(({ path, size }) => path.endsWith("/") ? [{ path, why: "is a repository of its own" }] : size > LARGEST_FILE ? [{ path, why: TOO_LARGE }] : []);
+  const sizes = edited.map((path) => {
+    const entry = lstatSync(join(cwd, path), { throwIfNoEntry: false });
+    // Git names a folder only when it is a repository, new or a submodule.
+    return { path, size: entry?.size ?? 0, isRepository: !!entry?.isDirectory() };
+  });
+  const leftOut = sizes.flatMap(({ path, size, isRepository }) => isRepository ? [{ path, why: "is a repository of its own" }] : size > LARGEST_FILE ? [{ path, why: TOO_LARGE }] : []);
   const total = sizes.reduce((sum, { path, size }) => leftOut.some((each) => each.path === path) ? sum : sum + size, 0);
   if (total > MOST_BYTES) return { ok: false, reason: `the edits are ${Math.round(total / 1024 / 1024)} MB together, and at most ${MOST_BYTES / 1024 / 1024} are copied` };
   const env = { GIT_INDEX_FILE: index };
@@ -177,7 +160,7 @@ function addAll(git: Git, cwd: string, index: string, edited: readonly string[])
 
 const TOO_LARGE = "is over 20 MB";
 
-// Compared with what the remote has. Whatever may not go gets that version back, or none.
+// Whatever may not go gets the version of `base` back, or none.
 function withoutSecrets(git: Git, index: string, base: string): Result<{ tree: string; leftOut: LeftOut[] }> {
   const env = { GIT_INDEX_FILE: index }, whole = git.out(["write-tree"], { env });
   if (!whole.ok) return whole;
@@ -189,11 +172,13 @@ function withoutSecrets(git: Git, index: string, base: string): Result<{ tree: s
     const [was = "", now = "", old = "", sha = "", status = ""] = fields[at]!.slice(1).split(" ");
     entries.push({ path: fields[at + 1]!, was: `${was} ${old}`, now, sha, isNew: status === "A" });
   }
-  const paths = entries.map(({ path }) => path).join("\0"), why = new Map(secretsAdded(patch.stdout).map((secret) => [secret.path, secret.why]));
-  const note = (path: string, reason: string) => { if (!why.has(path)) why.set(path, reason); };
-  const ignored = git.run(["ls-files", "-z", "--cached", "--ignored", "--exclude-standard"], { env }).stdout.split("\0");
-  const filters = git.run(["check-attr", "-z", "--stdin", "filter"], { stdin: paths }).stdout.split("\0");
-  const sizes = git.run(["cat-file", "--batch-check=%(objectsize)"], { stdin: entries.map(({ sha }) => `${sha}\n`).join("") }).stdout.split("\n");
+  const paths = entries.map(({ path }) => path).join("\0"), why = new Map<string, LeftOut>(secretsAdded(patch.stdout, { blob: blobReader(git), picturesPass: false }).map((each) => [each.path, each]));
+  const note = (path: string, reason: string) => { if (!why.has(path)) why.set(path, { path, why: reason }); };
+  const asked = [git.run(["ls-files", "-z", "--cached", "--ignored", "--exclude-standard"], { env }), git.run(["check-attr", "-z", "--stdin", "filter"], { stdin: paths }),
+    git.run(["cat-file", "--batch-check=%(objectsize)"], { stdin: entries.map(({ sha }) => `${sha}\n`).join("") })] as const;
+  const failed = asked.find(({ code }) => code !== 0);
+  if (failed) return { ok: false, reason: `the edits could not be checked: ${gitFailureReason(failed.stderr) || `exit ${failed.code}`}` };
+  const [ignored, filters, sizes] = [asked[0].stdout.split("\0"), asked[1].stdout.split("\0"), asked[2].stdout.split("\n")];
   for (const [at, { path, now, isNew }] of entries.entries()) {
     if (isNew && ignored.includes(path)) note(path, "is ignored");
     if (now === "160000") note(path, "is a repository of its own");
@@ -207,5 +192,5 @@ function withoutSecrets(git: Git, index: string, base: string): Result<{ tree: s
   if (!back.length) return { ok: true, value: { tree: whole.value, leftOut: [] } };
   const reset = git.out(["update-index", "-z", "--index-info"], { env, stdin: back.map(({ path, was }) => `${was}\t${path}\0`).join("") });
   const tree = reset.ok ? git.out(["write-tree"], { env }) : reset;
-  return tree.ok ? { ok: true, value: { tree: tree.value, leftOut: back.map(({ path }) => ({ path, why: why.get(path)! })) } } : tree;
+  return tree.ok ? { ok: true, value: { tree: tree.value, leftOut: back.map(({ path }) => why.get(path)!) } } : tree;
 }

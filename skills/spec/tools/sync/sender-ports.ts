@@ -19,7 +19,10 @@ import { crewId } from "../runtime/identity";
 import { lostPhaseOf } from "../sessions/phase-folders";
 import { stampOps } from "../sessions/stamp";
 import type { Upkeep } from "./keep-current";
-import { forgetCopy, lookAtFolder, saveCopy, secretCommit } from "./saved-edits";
+import { folderId } from "../workspaces/folder-id";
+import { whereaboutsOf } from "./left-copies";
+import { whyItStays } from "./outgoing-commits";
+import { forgetCopy, lookAtFolder, saveCopy } from "./saved-edits";
 import type { SendPorts } from "./send";
 import type { WorkPorts } from "./send-work";
 import type { SettlePorts } from "./settle-attempts";
@@ -64,11 +67,11 @@ async function refreshNow(upkeep: Upkeep, now: () => number): Promise<string | u
 export function workPorts(upkeep: Upkeep, commonDir: string, runner: Runner, now: () => number): WorkPorts {
   return {
     hub: upkeep.hub, project: upkeep.project, now, refresh: () => refreshNow(upkeep, now),
-    forget: (ref, sha) => forgetCopy(gitAt(commonDir, runner), ref, sha),
+    forget: (copy) => forgetCopy(gitAt(commonDir, runner), copy),
     folder(path) {
       if (!existsSync(path)) return undefined;
       const git = gitAt(path, runner);
-      return { look: () => lookAtFolder(git), save: (copying) => saveCopy(git, copying), push: (sha, branch, board) => pushCommit(git, sha, branch, pushGateOn(board)) };
+      return { made: folderId(path), look: () => lookAtFolder(git), whereabouts: (sha, edited) => whereaboutsOf(git, sha, edited), save: (copying) => saveCopy(git, copying), push: (sha, branch, board) => pushCommit(git, sha, branch, pushGateOn(board)) };
     },
   };
 }
@@ -94,8 +97,8 @@ function bringTicked({ command, args, commonDir, actor }: UnsentChange, view: Re
   if (!existsSync(commonDir)) return { kind: "gone", reason: `the clone with ${commit.sha.slice(0, 7)} is gone` };
   const lost = actor && lostPhaseOf(hub, project, crewId(actor.ref), tick);
   if (lost) return { kind: "gone", reason: lost };
-  const git = gitAt(commonDir, runner), secret = secretCommit(git, [commit.sha]);
-  if (secret.ok && secret.value) return { kind: "gone", reason: `${secret.value.commit.slice(0, 7)} has ${secret.value.path}, which ${secret.value.why}, and did not leave this computer. Take it out of the commit, or run spec.ts push when it is none. Then tick it again` };
+  const git = gitAt(commonDir, runner), stays = whyItStays(git, commit.sha);
+  if (stays) return { kind: "gone", reason: `${stays}, and it did not leave this computer. Take it out of the commit, or run spec.ts push when it is none. Then tick it again` };
   const pushed = pushCommit(git, commit.sha, commit.branch, pushGateOn(view));
   if (pushed.kind === "gone") return { kind: "gone", reason: `${pushed.reason}. Tick it again on the new commit` };
   if (pushed.kind === "pushed") letGoOfHeldCommits(git, tick.spec, commit.sha);

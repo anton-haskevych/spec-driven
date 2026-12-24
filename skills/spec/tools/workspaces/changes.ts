@@ -41,6 +41,9 @@ export function uncommitted(git: Git, folder?: string): Result<Uncommitted> {
 // For `git rev-list --not`: everything some remote is known to have.
 export const ON_A_REMOTE = ["--remotes", HELD_COMMITS] as const;
 
+// What may be sent to origin, or was, is another question than what is safe somewhere. Another remote can be a private one.
+export const ON_ORIGIN = ["--remotes=origin", HELD_COMMITS] as const;
+
 export type RemoteCount = { kind: "no-remote" } | { kind: "count"; commits: number };
 
 export function commitsOnNoRemote(git: Git): Result<RemoteCount> {

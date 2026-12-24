@@ -1,14 +1,17 @@
-import { uncommitted } from "../workspaces/changes";
-import { existsSync, lstatSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fastForward } from "../core/fast-forward";
 import { gitFailureReason, type Git } from "../core/git";
 import { mergeTree } from "../core/merge-tree";
 import type { Result } from "../core/result";
+import { canonicalPath } from "../workspaces/list";
+import { changedBetween } from "./left-copies";
 import type { FoundCopy } from "./read-copies";
 
 // Puts somebody's unsaved work into a folder as edits nobody committed yet. Nothing that is in the folder is overwritten:
-// when anything is in the way, the work goes into a folder of its own.
+// when anything is in the way, the work goes into a folder of its own. One that was stopped half way is gone on with by the
+// next one, so nothing but the files says how far it got.
 
 export type Restored = { folder: string; files: number; why?: string };
 
@@ -17,39 +20,93 @@ interface Restoring { git: Git; folder: string; gitAt(folder: string): Git; copy
 export function restoreCopy({ git, folder, gitAt, copy }: Restoring): Result<Restored> {
   const parent = git.out(["rev-parse", "--verify", "-q", `${copy.sha}^1`]);
   if (!parent.ok) return { ok: false, reason: "the copy has no commit to start from" };
-  const planned = copy.during ? { why: `it was made in the middle of a ${copy.during}` } : planHere(git, folder, parent.value, copy.sha);
-  if ("tree" in planned) {
-    const here = putHere(git, planned);
-    // A failed step leaves the folder clean, at its own commit or at the copy's.
-    return here.ok ? { ok: true, value: { folder, files: here.value } } : here;
+  const here: Put = copy.during ? { kind: "in the way", why: `it was made in the middle of a ${copy.during}` } : restoreHere(git, folder, parent.value, copy.sha);
+  switch (here.kind) {
+    case "put": return { ok: true, value: { folder, files: here.files } };
+    case "failed": return { ok: false, reason: here.reason };
+    case "in the way": return restoreBeside({ git, folder, gitAt, copy }, parent.value, here.why);
   }
-  const own = join(dirname(folder), `${basename(folder)}-edits-${copy.sha.slice(0, 7)}`);
-  if (existsSync(own)) return { ok: true, value: { folder: own, files: copy.files, why: "it was put there before" } };
-  const added = git.run(["worktree", "add", "-q", "--detach", own, parent.value], { timeoutMs: 120_000 });
-  if (added.code !== 0) return { ok: false, reason: `git worktree add failed: ${gitFailureReason(added.stderr) || `exit ${added.code}`}` };
-  const put = putTree(gitAt(own), copy.sha);
-  return put.ok ? { ok: true, value: { folder: own, files: put.value, why: planned.why } } : put;
 }
 
-interface Plan { tree: string; forward?: string }
+// `in the way`: nothing was changed.
+type Put = { kind: "put"; files: number } | { kind: "in the way"; why: string } | { kind: "failed"; reason: string };
 
-function planHere(git: Git, folder: string, parent: string, sha: string): Plan | { why: string } {
-  const edits = uncommitted(git);
-  if (!edits.ok) return { why: "this folder can't be read" };
-  if (edits.value.paths.length) return { why: "this folder has edits of its own" };
+function restoreHere(git: Git, folder: string, parent: string, sha: string): Put {
   const isAhead = git.run(["merge-base", "--is-ancestor", "HEAD", parent]).code === 0;
-  const merged = isAhead ? { kind: "clean" as const, tree: `${sha}^{tree}` } : mergeTree(git, "HEAD", sha);
-  if (merged.kind === "conflict") return { why: `it conflicts with this folder in ${merged.paths.slice(0, 5).join(", ")}` };
-  if (merged.kind === "failed") return { why: merged.reason };
-  const inTheWay = blockers(git, folder, merged.tree);
-  if (!inTheWay.ok) return { why: inTheWay.reason };
-  if (inTheWay.value.length) return { why: `${inTheWay.value.slice(0, 5).join(", ")} ${inTheWay.value.length === 1 ? "is" : "are"} here already and not in Git` };
-  return { tree: merged.tree, ...(isAhead && { forward: parent }) };
+  if (!isAhead) {
+    const merged = mergeTree(git, "HEAD", sha);
+    if (merged.kind === "conflict") return { kind: "in the way", why: `it conflicts with this folder in ${merged.paths.slice(0, 5).join(", ")}` };
+    if (merged.kind === "failed") return { kind: "in the way", why: merged.reason };
+    return putTree(git, folder, merged.tree);
+  }
+  // The work of the copy stays edits. Only the commits before it move the branch.
+  return putTree(git, folder, `${sha}^{tree}`, parent);
 }
 
-// Git overwrites an ignored file without a word. In a clean folder whatever is at the place of a new file is one.
-function blockers(git: Git, folder: string, tree: string): Result<string[]> {
-  const added = git.out(["diff-tree", "-r", "--name-only", "--no-renames", "--diff-filter=A", "-z", "HEAD", tree]), known = git.out(["ls-files", "-z"]);
+const MOST_FOLDERS = 9;
+
+function restoreBeside({ git, folder, gitAt, copy }: Restoring, parent: string, why: string): Result<Restored> {
+  const name = join(dirname(folder), `${basename(folder)}-edits-${copy.sha.slice(0, 7)}`);
+  for (let nth = 1; nth <= MOST_FOLDERS; nth++) {
+    const own = nth === 1 ? name : `${name}-${nth}`, isThere = existsSync(own), there = gitAt(own);
+    // Twice, because Git still knows a folder that somebody deleted, and locks one that it didn't finish.
+    const added = isThere ? undefined : git.run(["worktree", "add", "-q", "--force", "--force", "--detach", own, parent], { timeoutMs: 120_000 });
+    if (added && added.code !== 0) return { ok: false, reason: `git worktree add failed: ${gitFailureReason(added.stderr) || `exit ${added.code}`}` };
+    if (isThere && !isFolderAt(there, own, parent)) continue;
+    const put = putTree(there, own, `${copy.sha}^{tree}`);
+    if (put.kind === "put") return { ok: true, value: { folder: own, files: put.files, why } };
+    if (put.kind === "failed") return { ok: false, reason: put.reason };
+    // Somebody worked there, or it was stopped in the middle of a file. Nobody can tell, so it stays as it is.
+    if (!isThere) return { ok: false, reason: put.why };
+  }
+  return { ok: false, reason: `${name} and ${MOST_FOLDERS - 1} more like it are in use` };
+}
+
+function isFolderAt(git: Git, folder: string, commit: string): boolean {
+  const said = git.out(["rev-parse", "--show-toplevel", "HEAD"]), [top = "", head] = said.ok ? said.value.split("\n") : [];
+  return head === commit && canonicalPath(top) === canonicalPath(folder);
+}
+
+// `forward`: where the branch goes first. Works on an index of its own, so a stop leaves no lock behind and the folder's own
+// index stays at its commit: what was put there are edits.
+function putTree(git: Git, folder: string, tree: string, forward?: string): Put {
+  const scratch = mkdtempSync(join(tmpdir(), "spec-restore-")), env = { GIT_INDEX_FILE: join(scratch, "index") };
+  try {
+    const was = folderTree(git, env), head = git.out(["rev-parse", "HEAD"]);
+    if (!was.ok || !head.ok) return { kind: "in the way", why: "this folder can't be read" };
+    const own = changedBetween(git, "HEAD", was.value), open = changedBetween(git, was.value, tree), all = changedBetween(git, forward ?? "HEAD", tree);
+    if (!own.ok || !open.ok || !all.ok) return { kind: "in the way", why: "this folder can't be compared with the copy" };
+    const isMoving = forward !== undefined && head.value !== forward;
+    // Files that are as in the copy already are those of a restore that was stopped.
+    if (own.value.length && (isMoving || own.value.some((path) => open.value.includes(path)))) return { kind: "in the way", why: "this folder has edits of its own" };
+    const inTheWay = blockers(git, folder, was.value, tree, env);
+    if (!inTheWay.ok) return { kind: "in the way", why: inTheWay.reason };
+    if (inTheWay.value.length) return { kind: "in the way", why: `${inTheWay.value.slice(0, 5).join(", ")} ${inTheWay.value.length === 1 ? "is" : "are"} here already and not in Git` };
+    const moved = isMoving ? fastForward(git, forward) : undefined;
+    if (moved && !moved.ok) return { kind: "in the way", why: moved.reason };
+    const from = moved ? folderTree(git, env) : was;
+    if (!from.ok) return { kind: "failed", reason: from.reason };
+    const put = git.run(["read-tree", "-m", "-u", from.value, tree], { env });
+    return put.code === 0 ? { kind: "put", files: all.value.length } : { kind: "failed", reason: `git read-tree failed: ${gitFailureReason(put.stderr) || `exit ${put.code}`}` };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+type OwnIndex = { GIT_INDEX_FILE: string };
+
+// Everything that is in the folder, as a tree. Starts from the real index, or Git would read every file again.
+function folderTree(git: Git, env: OwnIndex): Result<string> {
+  const real = git.out(["rev-parse", "--path-format=absolute", "--git-path", "index"]);
+  if (!real.ok) return real;
+  if (existsSync(real.value)) copyFileSync(real.value, env.GIT_INDEX_FILE);
+  const added = git.out(["add", "-A", "."], { env });
+  return added.ok ? git.out(["write-tree"], { env }) : added;
+}
+
+// Git overwrites an ignored file without a word. Whatever is at the place of a new file and not in `here` is one.
+function blockers(git: Git, folder: string, here: string, tree: string, env: OwnIndex): Result<string[]> {
+  const added = git.out(["diff-tree", "-r", "--name-only", "--no-renames", "--diff-filter=A", "-z", here, tree]), known = git.out(["ls-files", "-z"], { env });
   if (!added.ok) return added;
   if (!known.ok) return known;
   const tracked = new Set(known.value.split("\0")), at = (path: string) => lstatSync(join(folder, path), { throwIfNoEntry: false });
@@ -60,19 +117,4 @@ function blockers(git: Git, folder: string, tree: string): Result<string[]> {
     const there = at(path);
     return there && !(there.isDirectory() && [...tracked].some((each) => each.startsWith(`${path}/`))) ? [path] : [];
   }))] };
-}
-
-function putHere(git: Git, { tree, forward }: Plan): Result<number> {
-  // The work of the copy stays edits. Only the commits before it move the branch.
-  const moved = forward === undefined ? { ok: true as const } : fastForward(git, forward);
-  return moved.ok ? putTree(git, tree) : moved;
-}
-
-function putTree(git: Git, tree: string): Result<number> {
-  const changed = git.out(["diff-tree", "-r", "--name-only", "--no-renames", "-z", "HEAD", tree]);
-  if (!changed.ok) return changed;
-  const put = git.run(["read-tree", "-m", "-u", "HEAD", tree]);
-  if (put.code !== 0) return { ok: false, reason: `git read-tree failed: ${gitFailureReason(put.stderr) || `exit ${put.code}`}` };
-  const unstaged = git.out(["reset", "-q", "--mixed", "HEAD"]);
-  return unstaged.ok ? { ok: true, value: changed.value.split("\0").filter(Boolean).length } : unstaged;
 }

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { rmSync } from "node:fs";
 import { contextPack, systemContextDeps } from "../commands/context";
 import { claimCommand } from "../commands/claim";
 import { editsCommand } from "../commands/edits";
@@ -60,7 +61,7 @@ function person(name: string, host: string) {
     tick: here((task: string) => phaseCommand(copy.dir, ["tick", "alpha", "2", task], deps)),
     push: here(() => pushCommand(copy.dir, [], deps)),
     pack: here((now: number, hint: string) => contextPack(copy.dir, { mode: "execute", name: "alpha", hint }, { ...systemContextDeps(), runner, env, origin: systemOriginReads(runner, asyncRunner), now: () => new Date(now), readHeld: () => new Map() })),
-    restore: here(() => editsCommand(copy.dir, ["restore", "alpha", "2"], { runner, asyncRunner, env, host })),
+    edits: here((action: "restore" | "discard", phase: string = "2") => editsCommand(copy.dir, [action, "alpha", phase], { runner, asyncRunner, env, host })),
     endTurn: here((now: number) => noteTurnEnd(session, { now, host, start: () => {} })),
     look: here(() => lookHere(copy.dir, runner)),
     send: here(() => sendHere({ commonDir: valueOf(gitCommonDir(gitAt(copy.dir, runner))) }, runner)),
@@ -82,6 +83,7 @@ test("Anton goes on where Taras stopped, and nothing that Taras did is lost or l
 
   taras.git("checkout", "-q", "-b", BRANCH);
   expect(await taras.claim(start, "take", "alpha", "2")).toContain("claim: took alpha phase 2");
+  expect(taras.git("rev-parse", "--abbrev-ref", "@{u}"), "a bare git push goes there, not to main").toBe(`origin/${BRANCH}`);
   const first = taras.commit("src/one.ts", "one\n");
   taras.write("src/two.ts", "half of two\n");
   taras.write(".env", "TOKEN=1\n");
@@ -128,9 +130,44 @@ test("Anton goes on where Taras stopped, and nothing that Taras did is lost or l
   // Whoever takes it next can have all of it.
   await anton.look();
   expect(await anton.claim(later, "take", "alpha", "2")).toContain("claim: took");
-  expect(await anton.restore()).toContain("edits: restored 2 files of Taras");
+  expect(await anton.edits("restore")).toContain("edits: restored 2 files of Taras");
   expect([anton.git("show", "HEAD:src/anton.ts"), anton.git("status", "--porcelain")]).toEqual(["went on", "?? src/three.ts\n?? src/two.ts"]);
   expect(await Bun.file(`${anton.dir}/src/two.ts`).text()).toBe("all of two\n");
   expect(await anton.pack(later, "2"), "it is not offered again").not.toContain("unsaved work");
   expect(onOrigin("refs/spec-saved/*"), "only Taras's computer deletes it").toEqual([copy]);
+}, LONG);
+
+test("a folder that was deleted and made again gets its edits back, and a commit with a key doesn't leave when its phase is taken", async () => {
+  const vera = person("Vera", "vmac"), now = Date.now(), copies = () => onOrigin("refs/spec-saved/alpha/3/*");
+  using _ = vera.home;
+  vera.git("checkout", "-q", "-b", "feat/solo");
+  vera.commit("src/deploy.ts", `const key = "${["AK", "IA", "Q3EGRZ7LMNOPWXYZ"].join("")}";\n`);
+  expect(await vera.claim(now, "take", "alpha", "3")).toMatch(/took alpha phase 3\nclaim: feat\/solo was not pushed: \w{7} has src\/deploy\.ts, which holds what looks like an AWS key\./);
+  expect(onOrigin("refs/heads/feat/solo")).toEqual([]);
+  vera.git("reset", "-q", "--hard", "HEAD^");
+
+  const turn = async (after: number) => {
+    vera.endTurn(now + after);
+    await vera.send();
+  };
+  vera.write("src/hours.ts", "three hours of work\n");
+  await turn(1_000);
+  const [copy] = copies();
+  rmSync(vera.dir, { recursive: true });
+  repo.git("clone", "-q", repo.origin, vera.dir);
+  await vera.claim(now, "take", "alpha", "3");
+  expect(await vera.pack(now, "3")).toContain("Your unsaved work on phase 3");
+  expect(await vera.edits("restore", "3")).toContain("edits: restored 1 file of Vera into");
+  expect(await Bun.file(`${vera.dir}/src/hours.ts`).text()).toBe("three hours of work\n");
+  expect(await vera.pack(now, "3")).not.toContain("unsaved work on phase 3");
+
+  // Thrown away here, on purpose this time.
+  await turn(3_000);
+  expect(copies()).toHaveLength(2);
+  expect(await vera.hears(), "it was brought back").not.toContain("neither in this folder");
+  rmSync(`${vera.dir}/src/hours.ts`);
+  await turn(4_000);
+  expect(await vera.hears()).toContain("neither in this folder nor in a commit of it: src/hours.ts. Their copy stays on origin.");
+  expect(await vera.edits("discard", "3")).toContain("edits: discarded Vera's copy from vmac");
+  expect(copies()).toEqual([copy!]);
 }, LONG);

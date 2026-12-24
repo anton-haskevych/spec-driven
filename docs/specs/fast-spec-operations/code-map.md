@@ -103,6 +103,8 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `sync/send-work.ts`, `sessions/phase-folders.ts`, `saved-edits-rules.ts` | When commits and copies leave, the row of each folder and whether its phase was lost, what is told | 10 |
 | `publish/branch-rules.ts` | When a branch may move without anybody asking | 10 |
 | `sync/turn-ended.ts` | What every end-of-turn hook calls | 10 |
+| `sync/left-copies.ts`, `workspaces/folder-id.ts` | Where the files of an earlier copy are now, and which folder this is | 10a |
+| `sync/outgoing-commits.ts` | What origin lacks, and whether a commit may leave without anybody asking | 10a |
 | `sync/read-copies.ts`, `restore-edits.ts`, `context/saved-edits.ts`, `last-sign.ts` | Reading, showing and restoring somebody's copy, and when they last showed life | 10 |
 | `workspaces/changes.ts` | The one reader of what is uncommitted and of commits no remote has | 11 |
 | `close/facts.ts`, `gather.ts`, `scope.ts`, `plan.ts`, `plan-facts.ts`, `session-claims.ts` | What closing depends on, and who reads it. A failed read is said, never "nothing" | 11 |

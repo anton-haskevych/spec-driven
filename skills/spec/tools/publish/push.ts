@@ -1,7 +1,7 @@
 import type { Git } from "../core/git";
 import { gitFailureReason } from "../core/git";
 import { previewPaths } from "../core/preview-paths";
-import { NETWORK, PUSH_WITH_HOOKS, pushOutcome } from "../core/remote-push";
+import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RunOptions, RunResult } from "../core/run";
 import { isSpecDocPath } from "../core/spec-folders";
@@ -36,6 +36,8 @@ export interface PushOptions {
   network?: Omit<RunOptions, "cwd">;
   verify?: boolean;
   beforePush?: () => string | undefined;
+  // Exactly this one, however far the session is by then, and nothing beside it. Absent: what is checked out.
+  commit?: string;
 }
 
 // A save while working: never waits on a credential prompt or a slow origin, never runs pre-push hooks.
@@ -69,13 +71,15 @@ export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: Pu
   const commits = countCommits(git, ["--first-parent", unpushed]);
   const upstream = git.out(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
   const setUpstream = !upstream.ok || upstream.value !== `origin/${branch.value}`;
-  const flags = [...(setUpstream ? ["-u"] : []), ...(options.verify === false ? ["--no-verify"] : [])];
+  const flags = [...(setUpstream ? ["-u"] : []), ...(options.verify === false ? ["--no-verify"] : []), ...(options.commit ? NOTHING_ELSE : [])];
   const ref = `refs/heads/${branch.value}`;
   const refusal = options.beforePush?.();
   if (refusal) return { kind: "refused", reason: refusal };
   const hold = options.gate(branch.value);
   if (hold) return hold.unread ? { kind: "offline", branch: branch.value, reason: hold.reason } : { kind: "refused", reason: hold.reason };
-  const result = git.run(["push", "--porcelain", ...flags, "origin", `HEAD:${ref}`], options.network ?? PUSH_WITH_HOOKS);
+  const result = git.run(["push", "--porcelain", ...flags, "origin", `${options.commit ?? "HEAD"}:${ref}`], options.network ?? PUSH_WITH_HOOKS);
+  // Git only sets it for a branch that is pushed by its name.
+  if (result.code === 0 && setUpstream && options.commit) git.run(["branch", "-q", `--set-upstream-to=origin/${branch.value}`]);
   if (result.code === 0) return { kind: "pushed", branch: branch.value, commits, behind: countCommits(git, [`HEAD..${remoteBase}`]) };
   const reason = `git push failed: ${gitFailureReason(result.stderr) || `exit ${result.code}`}`;
   return { kind: answeredNo(result, ref) ? "rejected" : "offline", branch: branch.value, reason };

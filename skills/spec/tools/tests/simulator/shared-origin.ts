@@ -19,7 +19,8 @@ export interface Phase { spec: (typeof SPECS)[number]; phase: (typeof PHASES)[nu
 export type Trouble = "lost" | "late" | "dies";
 export class Died extends Error {}
 
-export interface FolderCopy { sha: string; edits: number; commits: readonly string[] }
+// `edits`: a version of each file. `path` and `made`: the folder it is from.
+export interface FolderCopy { sha: string; path: string; made: number; edits: Readonly<Record<string, number>>; commits: readonly string[] }
 
 // Whether this computer reaches origin.
 interface Line { offline: boolean }

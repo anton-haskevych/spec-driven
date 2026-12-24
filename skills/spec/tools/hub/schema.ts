@@ -97,7 +97,7 @@ const TABLES: Record<TableName, Table> = {
   phase_folders: {
     comesBackFrom: "the damaged file",
     columns: `project TEXT, spec TEXT, phase TEXT, folder TEXT, session TEXT NOT NULL, person TEXT NOT NULL, host TEXT NOT NULL, released INTEGER NOT NULL,
-      asked_at INTEGER, late_since INTEGER, done_at INTEGER, copy TEXT, told TEXT, restored TEXT, lost TEXT, PRIMARY KEY (project, spec, phase, folder)`,
+      asked_at INTEGER, late_since INTEGER, done_at INTEGER, copy TEXT, told TEXT, aside TEXT, restored TEXT, lost TEXT, PRIMARY KEY (project, spec, phase, folder)`,
     indexes: { folders_of_session: "INDEX folders_of_session ON phase_folders (session)" },
   },
   // One column per field of CrewRun and Worker (crew/rules/crews.ts), saved by crew/crew-store.ts.
