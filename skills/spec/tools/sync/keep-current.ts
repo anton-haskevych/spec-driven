@@ -100,6 +100,7 @@ export const openUpkeep: OpenUpkeep = (projectDir, runner, network, now = Date.n
     return project;
   }
   bookkeeping.pruneEvents(hub.value, now());
+  bookkeeping.pruneInstructions(hub.value, now());
   forgetOldListeners(hub.value, now());
   return { ok: true, value: upkeepOn(hub.value, project.value, gitPorts(hub.value, project.value, { commonDir: common.value, cwd: mainDir, runner, network }, now)) };
 };

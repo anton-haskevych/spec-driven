@@ -57,7 +57,7 @@ export function change<T>(hub: Hub, edit: (db: Database) => Edit<T>): Result<T> 
   });
 }
 
-const KEEP_EVENTS_MS = 14 * 24 * 60 * 60 * 1000;
+const KEEP_MS = 14 * 24 * 60 * 60 * 1000;
 
 // Writes that nobody needs to hear about. Each has a name and does one thing.
 export const bookkeeping = {
@@ -184,11 +184,19 @@ export const bookkeeping = {
       return { ok: true, value: undefined };
     });
   },
+  // What a person told a crew leaves some time after the crew finished.
+  pruneInstructions(hub: Hub, now: number): Result<void> {
+    return write(hub, (db) => {
+      for (const table of ["run_instructions", "run_overseers"])
+        db.run(`DELETE FROM ${table} WHERE run IN (SELECT id FROM runs WHERE state = 'finished' AND finished_at < ?)`, [now - KEEP_MS]);
+      return { ok: true, value: undefined };
+    });
+  },
   // The newest event stays, so the numbers a session remembers keep their meaning.
   pruneEvents(hub: Hub, now: number): Result<void> {
     return write(hub, (db) => {
       db.run(`DELETE FROM events WHERE seq < (SELECT max(seq) FROM events)
-        AND seq < coalesce((SELECT min(seq) FROM events WHERE at >= ?), (SELECT max(seq) FROM events))`, [now - KEEP_EVENTS_MS]);
+        AND seq < coalesce((SELECT min(seq) FROM events WHERE at >= ?), (SELECT max(seq) FROM events))`, [now - KEEP_MS]);
       return { ok: true, value: undefined };
     });
   },

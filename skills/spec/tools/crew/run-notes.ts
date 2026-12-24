@@ -104,7 +104,8 @@ export function answer(hub: Hub, by: string, run: string, number: number, words:
 const about = (project: string, spec?: string | null, phase?: string | null): Pick<NewEvent, "project" | "spec" | "phase"> =>
   ({ project, ...(spec && { spec }), ...(phase && { phase }) });
 
-function asOverseer<T>(db: Database, by: string, id: string, edit: (run: Pick<CrewRun, "project">) => Edit<T>): Edit<T> {
+// For whatever only the overseer of a crew may save.
+export function asOverseer<T>(db: Database, by: string, id: string, edit: (run: Pick<CrewRun, "project">) => Edit<T>): Edit<T> {
   const run = db.query<Pick<CrewRun, "project" | "state"> & { overseer: string | null }, [string]>("SELECT project, state, overseer FROM runs WHERE id = ?").get(id);
   const refused = strangerRefusal(run ? { state: run.state, ...(run.overseer !== null && { overseer: run.overseer }) } : undefined, by);
   return refused || !run ? { ok: false, reason: refused ?? "" } : edit(run);
