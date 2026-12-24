@@ -70,7 +70,21 @@
     {
       "id": "5.4",
       "text": "Stop leaves five minutes for a last push, then closes the launch for good, and nothing starts the phase again by itself. Bring it back goes on here from everything that was pushed",
-      "done": false
+      "done": true,
+      "evidence": "076853e781e50721a5290838c258797aa684c8dd on origin/feat/cloud-workers-pr-b",
+      "doneAt": "2026-12-24T09:11:06.807Z",
+      "doneBy": "ed814321-f3d7-4d34-a09b-2353d65bcd83",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "ed814321-f3d7-4d34-a09b-2353d65bcd83"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-b"
     },
     {
       "id": "5.5",
