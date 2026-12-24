@@ -288,7 +288,7 @@ The order and what each step needs is a plain function, `close/step-rules.ts`. `
 - **A push that never arrived is sent again** when origin still has the commit from before, with the same lease. Another session may go on with a save whose process is gone.
 - **Folders:** prune alone decides (`ledger/decision-prune-alone-decides-which-folder-goes.md`). The session's own folder goes after it is gone, by the next sweep.
 
-It prints every open point at once, or the one sentence. The sentence states only what was checked. The session's own folder still exists at that moment, so the sentence says it will be removed, not that it is gone. A crew worker gets no sentence. Decided in full on December 23 (`research/phase-11/2026-12-23-11.1-council-plan.md`).
+It prints every open point at once, or the one sentence. The points and their table are `close/points.ts`, the facts `close/facts.ts`. `close-check` uses them already. The sentence states only what was checked. The session's own folder still exists at that moment, so the sentence says it will be removed, not that it is gone. A crew worker gets no sentence. Decided in full on December 23 (`research/phase-11/2026-12-23-11.1-council-plan.md`).
 
 ## 7. Rules, actions and the simulator
 

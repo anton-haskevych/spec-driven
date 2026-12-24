@@ -4,6 +4,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-close-reads-this-folder-last.md` — [phase 11, load-bearing] — edits are read after the remote was asked
 - `gotcha-a-finished-spec-stops-its-crew.md` — [phase 11] — set `done` only when nothing waits for a PR
 - `gotcha-what-landed-shows-only-in-the-history.md` — [phase 10, 11] — plan the change on a commit's parent and compare
 - `gotcha-a-held-tick-changes-what-people-see.md` — [phase 8, 9, 10, 11, load-bearing] — direct writes compare with plans.published
