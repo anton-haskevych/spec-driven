@@ -1,0 +1,29 @@
+{
+  "id": "12aa",
+  "title": "Unreleased code can't touch real work",
+  "outcome": "",
+  "file": "phases/phase-12aa-unreleased-code-can-t-touch-real-work.md",
+  "needs": [
+    "10a",
+    "11a"
+  ],
+  "pr": "G",
+  "code": true,
+  "tasks": [
+    {
+      "id": "12aa.1",
+      "text": "The tools run from a source checkout instead of an installed plugin never open the real hub, push, or remove a folder of a real project. They use a hub of their own and say so in one line. A person can still point them at one with SPEC_HUB. Hooks and background processes they start inherit that",
+      "done": false
+    },
+    {
+      "id": "12aa.2",
+      "text": "It holds for helper agents and for commands that only look: on 2026-12-23 at 20:44 'bun spec.ts context ...' from a worktree raised the real hub's schema and started the cleanup, which removed three folders",
+      "done": false
+    },
+    {
+      "id": "12aa.3",
+      "text": "AGENTS.md says it in one sentence, and the line about running a tool from this branch fits it",
+      "done": false
+    }
+  ]
+}
