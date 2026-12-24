@@ -99,7 +99,21 @@
     {
       "id": "10a.7",
       "text": "finish, handoff and every other push of a branch hold a commit with a key back too, name it, and don't say that closing is fine. Only a person's own word sends it. Reproduce with n2-finish-and-back.zsh in .git/evidence/fast-spec-operations/move-rehearsal/release-5 of the main checkout",
-      "done": false
+      "done": true,
+      "evidence": "0426af06ec606de2f0a1bba088415e5ac09b5c45 on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T05:00:38.521Z",
+      "doneBy": "78742e69-d498-436b-8435-6c26dba816ee",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "78742e69-d498-436b-8435-6c26dba816ee"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     },
     {
       "id": "10a.8",
