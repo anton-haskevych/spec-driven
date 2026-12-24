@@ -80,7 +80,10 @@ const withoutComment = (rest: string): string => rest.replace(/(?:^|[ \t]+)(?:#|
 
 const REFERENCE = /^(?:[$%@<!*&{[(]|#\{|ENC[[(]|(?:vault|op|arn|env|ssm|file|https?|secretsmanager):|(?:~|\.{1,2})?\/[\w.-]+\/|(?:process\.env|secrets|var|env)\.)/i;
 const DEFAULT = /^\$\{\w[\w.-]*:[-=]?(?<value>[^{}]*)\}$/;
-const NOTHING = /^(?:|null|nil|none|undefined|true|false|yes|no|on|off|read|write|required|optional|string|str|text|hidden|redacted|removed|empty|todo|tbd|test|example|sample|dummy|fake|mock|unused|inherit|change[-_ ]?(?:me|it|this)|replace[-_ ]?(?:me|this)|your[-_ ].*|my[-_](?:password|secret|token|key)|x+|\*+|\.+|…|-+)$/i;
+const NOTHING = /^(?:|pass|null|nil|none|undefined|true|false|yes|no|on|off|read|write|required|optional|string|str|text|hidden|redacted|removed|empty|todo|tbd|test|example|sample|dummy|fake|mock|unused|inherit|change[-_ ]?(?:me|it|this)|replace[-_ ]?(?:me|this)|your[-_ ].*|.*[-_ ]here|my[-_](?:password|secret|token|key)|x+|\*+|\.+|…|-+)$/i;
+
+export const isRealPassword = (value: string, name: string): boolean => isReal(value, name, "a password");
+
 const plain = (text: string) => text.toLowerCase().replace(/[^a-z]/g, "");
 
 function isReal(value: string, name: string, kind: Kind): boolean {

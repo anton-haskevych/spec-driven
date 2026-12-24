@@ -1,7 +1,7 @@
 import { parseJson } from "../core/json";
 import type { LeftOut } from "../sessions/saved-copy";
 import { isPictureOrFont, isPlainText, isPrivateKey, secretIn, secretName } from "../sessions/secret-rules";
-import { setsPassword } from "../sessions/set-passwords";
+import { guessedIn } from "../sessions/unsaved-secrets";
 
 // Reads what `git diff` and `git log` print with these, whatever the person's own settings are.
 export const ADDED_LINES = ["--raw", "-p", "-U0", "--text", "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "--submodule=short"] as const;
@@ -33,7 +33,7 @@ function secretOf({ path, blob, isNew, added }: Changed, reading: Reading): Omit
   if (secretName(path, reading.isCommitted)) return { why: "looks like a secret by its name" };
   const text = added.join("\n"), whole = () => reading.blob(blob), kind = secretIn(text) ?? (!isNew && isPrivateKey(text, whole) ? "a private key" : undefined);
   if (kind) return keyOf(kind);
-  const guessed = reading.isCommitted ? undefined : setsPassword(path, text, () => whole() ?? text);
+  const guessed = reading.isCommitted ? undefined : guessedIn(path, text, () => whole() ?? text);
   if (guessed) return keyOf(guessed);
   return isPlainText(text) || (reading.isCommitted && isPictureOrFont(whole() ?? "")) ? undefined : { why: "isn't plain text, so nobody can tell whether it holds a key" };
 }
