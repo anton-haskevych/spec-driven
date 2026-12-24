@@ -15,7 +15,8 @@ code: false
 ## Implementation guidance
 
 Right after the release. This repo needs only Bun 1.5.0 and `bun install`, about two seconds (`research/phase-3/`). Install the release,
-restart the overseer on it, name the setup file in `cloud.ready`, then send phase 7: that start is the proof, and the run belongs to 6a.
+name the setup file in `cloud.ready`, and start an overseer on the release. The proof is its first start with the command. That start stops
+every open session with an older plugin on the computer, so it waits until none of those is at work, or until Anton says go.
 
 CRM's environment, tools and first cloud runs belong to the spec `team-cloud-setup` in the CRM repo.
 
