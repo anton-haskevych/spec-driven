@@ -189,5 +189,11 @@
         }
       }
     ]
+  },
+  "release": {
+    "id": "035bbf37-f6ed-4182-b576-07b80ed9e01b",
+    "askedBy": "anton-haskevych",
+    "askedAt": "2026-12-23T16:56:32-08:00",
+    "finish": []
   }
 }
