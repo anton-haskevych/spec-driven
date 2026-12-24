@@ -3,6 +3,7 @@ kind: gotcha
 paths: [skills/spec/tools/tests/codex-packaged-entry.git.test.ts]
 created: 2026-11-11T20:10:11-08:00
 seen-in: [live-board]
+enforced-by: skills/spec/tools/tests/codex-packaged-entry.git.test.ts
 ---
 
 # The Codex packaged-entry fixture test runs at its 5 s limit on a loaded machine

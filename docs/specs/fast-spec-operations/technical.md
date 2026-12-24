@@ -159,7 +159,7 @@ type SendGate<About> = (about: About, issue: () => void) => Promise<string | und
 - **Telling a worker is not an adapter action.** `commands/crew/message-worker.ts` decides, behind `crew message` in both apps. An ended worker gets `send`, after the same claim, folder and slot checks on both hosts. A Claude worker that still has its session is told by the `SendMessage` line the command prints, because `send` can't reach it. An event addressed to a working one was rejected: its turn can end before the next hook, and the overseer would believe that it arrived.
 - **A delivered send without a turn is proof**, so its receipt is settled at once. One that Codex only took is looked up by the next tick. A send that provably failed takes its receipt back, so the worker can be told again or closed.
 - **An uncertain start or send is never repeated.** It is looked up first. An uncertain message keeps its worker from being closed.
-- **The environment says who is calling** (`ownSession` in `sessions/own.ts`), for both apps, and nobody when it names both. `CallerContext` (`runtime/caller-context.ts`) only holds what the old Codex commands may still do. It goes with them in phase 12.
+- **The environment says who is calling** (`ownSession` in `sessions/own.ts`), for both apps, and nobody when it names both. `codex.ts` refuses everything without a known thread, asks the adapter whether that thread is a helper (`isHelper`) before a command that changes something, and hands the command to `runForSession`. Only `codex.ts`, `commands/crew/worker-hosts.ts` and `commands/writer-readiness.ts` import `runtime/codex/`, which a test checks by name.
 - **A Codex session may miss Claude sessions**, because its commands run in a sandbox. So a claim whose Claude session isn't listed is unknown to it, never closed (`mayMissSessions`).
 - **Codex's open threads are asked for only where a folder is given away or removed** (`openSessions` of its adapter, `trees/open-sessions.ts`), by both apps. Without an answer a Codex session removes nothing, and a Claude session goes by Claude's own list.
 - **A run keeps its identity when it changes apps.** Its id is its row's, and a takeover changes only who directs it. Workers may run meanwhile.
@@ -387,7 +387,7 @@ The release note says the same. Taras restarts his sessions after updating.
 | 8 | `claims/*.json` with their takeover and release receipts, `outbox/`, `flush.lock`, `handoff-intents/`, the writer lease with its board-edit scopes, `publication-*.json`, offline claims, the commands `record sync` and `sync-main` (the function stays, the sync calls it) |
 | 9 | `plan-changed.ts`, `plan-version.ts` with its memory, `overseer-notice.ts`, `hub/wait.ts` |
 | 11 | `session end`, claim release and the prune call as separate steps |
-| 12 | Codex copies of shared features |
+| 12 | The second dispatcher of Codex with its permission lists, `CallerContext`, `--observe`, `page summary`, the proof of the calling app server, `managedReaders` |
 
 ## 10. Between the releases
 
