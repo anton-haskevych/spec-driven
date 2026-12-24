@@ -29,6 +29,13 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 - **Format:** one `%(trailers:key=…,key=…,unfold,separator=%x1f)` for all four, with their names, which Git reads in any case. Records begin
   with `%x1e`, as in `record/git-history.ts:21`.
 
+**Tried with a real cloud worker** on December 23, in this repo (`research/phase-3/2026-12-23-cloud-trial-in-this-repo.md`): it pushed to the
+`cloud/…` branch we named, wrote every note right, parked, got its answer and finished. Three things to build for:
+
+- Its own id reads `cse_<x>`, while the start prints `session_<x>` and messages go to that form. Compare and send by `<x>`.
+- The plugin's skills are not on the machine, so the brief carries the rules or names the file in the checkout.
+- A refused push can end with `Everything up-to-date`. Only its exit code counts.
+
 ## `crew/rules/cloud-report.ts` (pure)
 
 ```ts
@@ -98,7 +105,9 @@ The first line does three things: a launch that stops after its claim gives the 
 (`crew/actions/close.ts:41`), and nothing writes to a session that is finished. `wokenUp` refuses a cloud worker that left.
 
 **Counting.** The machine's slots (`freeSlots`, `slots.ts:98`) and a crew's worker limit (`fullCrew`, `crews.ts:171`) leave cloud
-workers out; babysitters count as before. All ask `takesSlot` (`crews.ts`), also the crew board and the preview. `fullCloud` allows three per computer (`MACHINE_CLOUD_WORKERS`), and its refusal names the crews that hold them.
+workers out; babysitters count as before. All ask `takesSlot` (`crews.ts`), also the crew board and the preview.
+There is no limit on cloud workers. Every count that is shown or decides something says which one it is: slots on this computer, or workers in
+the cloud. A phase that comes back from the cloud waits for one of the six slots like any other.
 
 ## Hosts
 
@@ -128,8 +137,7 @@ first seen.
 
 ## Launch
 
-`crew launch execute <spec> <phase> --cloud`. Refused before anything is taken: a babysitter, a phase with `code: false`, three cloud
-workers already, no `cloud.ready` in settings (a file the project names; `playbook/settings.ts` knows the key), unsaved edits in the
+`crew launch execute <spec> <phase> --cloud`. Refused before anything is taken: a babysitter, a phase with `code: false`, no `cloud.ready` in settings (a file the project names; `playbook/settings.ts` knows the key), unsaved edits in the
 phase's folder.
 
 `crew/actions/launch-cloud.ts` is an action of its own that shares its steps with `launch.ts`. `lookAfter` picks one by place, and the
@@ -219,7 +227,7 @@ today. Closing doesn't wait for an open message.
 | **Move to the cloud** | `crew launch … --cloud` on a phase with a worker here saves `goesOn` on its row and says to have it save, push and hand off | the tick that sees it end, in the cloud |
 
 Without `goesOn` and `stoodDown` the crew would start each of these on this computer by itself, first in line (`crew/closed-work.ts:56`).
-A move that the limit refuses starts nothing and is told. While the weekly limit is known to be used up, nobody is nudged or closed.
+While the weekly limit is known to be used up, nobody is nudged or closed.
 
 ## Brief
 
