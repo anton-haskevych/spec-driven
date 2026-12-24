@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { currentInstructions, type Instruction, type Reader } from "../crew/rules/instructions";
+import { currentInstructions, instructionChanges, type Instruction, type Reader } from "../crew/rules/instructions";
 
 const said = (id: string, more: Partial<Instruction> = {}): Instruction => ({ id, kind: "instruction", forWorkers: true, words: id, meaning: id, replaces: [], saidIn: ["m"], bySession: "s", madeAt: 1, ...more });
 const phase = (spec: string, ...phases: string[]): Reader => ({ spec, phases });
@@ -36,4 +36,26 @@ const cases: [what: string, rows: Instruction[], reader: Reader, expected: strin
 
 test.each(cases)("%s", (_, rows, reader, expected) => {
   expect(currentInstructions(rows, reader).map(({ row, except }) => [row.id, ...except.length ? ["except", ...except.map(({ id }) => id)] : []].join(" "))).toEqual(expected);
+});
+
+const ended = (row: Instruction): Instruction => ({ ...row, endedAt: 2 });
+
+// Who knows what, and what each has to be told after the change.
+const changes: [what: string, rows: Instruction[], reader: Reader, known: string[] | undefined, expected: string][] = [
+  ["a new one", [FORMAT], DAILY, [], "+format"],
+  ["nothing, when it knows it", [FORMAT], DAILY, ["format"], ""],
+  ["a narrower one, in its place", [FORMAT, WEEKLY], WEEKLY_WORKER, ["format"], "+weekly -format"],
+  ["nothing about it anywhere else", [FORMAT, WEEKLY], DAILY, ["format"], ""],
+  ["a group keeps the wide one beside it", [FORMAT, WEEKLY], GROUP, ["format"], "+weekly"],
+  ["one that ended", [ended(FORMAT)], DAILY, ["format"], "-format"],
+  ["the wide one again, when the exception ends", [FORMAT, ended(WEEKLY)], WEEKLY_WORKER, ["weekly"], "+format -weekly"],
+  ["nothing about one that came and ended before it heard", [ended(FORMAT)], DAILY, [], ""],
+  ["nothing that only the overseer has to do", [said("a", { forWorkers: undefined }), said("p", { kind: "promise" })], DAILY, [], ""],
+  ["that the overseer took one over", [FORMAT, said("a", { replaces: ["format"], forWorkers: undefined })], DAILY, ["format"], "-format"],
+  ["everything, when an older version started it", [FORMAT, WEEKLY], WEEKLY_WORKER, undefined, "+weekly"],
+];
+
+test.each(changes)("a worker is told %s", (_, rows, reader, known, expected) => {
+  const { added = [], ended: gone = [] } = instructionChanges(rows, reader, known) ?? {};
+  expect([...added.map((id) => `+${id}`), ...gone.map((id) => `-${id}`)].join(" ")).toBe(expected);
 });
