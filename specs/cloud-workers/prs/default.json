@@ -2,7 +2,7 @@
   "group": "default",
   "branch": "feat/cloud-workers",
   "number": 150,
-  "state": "green",
+  "state": "merged",
   "headRefOid": "a5f9533e30340a1d22a86b707ca3edc24e74f54c",
   "delivery": {
     "number": 150,
@@ -81,5 +81,7 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-24",
+  "mergedSha": "df5fc643bcf0743f6c121393f54f99bf3e28222a"
 }

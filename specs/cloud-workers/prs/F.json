@@ -1,5 +1,8 @@
 {
   "group": "F",
   "branch": "feat/cloud-workers-pr-f",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 150,
+  "mergedAt": "2026-12-24",
+  "mergedSha": "df5fc643bcf0743f6c121393f54f99bf3e28222a"
 }
