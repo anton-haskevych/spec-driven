@@ -72,7 +72,7 @@ Which commands change something, may start somebody, work before the move out of
 
 **Messages nobody noted.** A chat's history is on disk and survives a crash, so messages are not copied. `messages(session)` returns what a person typed in one chat, with ids, and `crew/rules/noting.ts` says what comes after the mark. Each message carries the end of the answer before it, because "yes, 2" means nothing alone.
 
-- **Claude, checked on 2.1.357.** A person's message has `origin.kind` `human` and a `promptSource` (`typed`, `queued`, `suggestion_accepted`). Typed while the overseer works, it is an `attachment` row of type `queued_command` with origin `human`. Our own `claude --bg` prompt is `human` too, but has no `promptSource`. Other agents are `peer`, notifications `task-notification`. Rows count wherever the session's folder was at that moment. A `human` row with another source is unclear (2.1.358 writes `sdk` in a cloud session). One without a source is left out only as the first of its chat, where our launch prompt stands. A message that still waited in the queue when the session ended is a `queue-operation` row without a sender, so it is unclear too.
+- **Claude, checked on 2.1.357.** A person's message has `origin.kind` `human` and a `promptSource` (`typed`, `queued`, `suggestion_accepted`). Typed while the overseer works, it is an `attachment` row of type `queued_command` with origin `human`. Our own `claude --bg` prompt is `human` too. A slash command has no `promptSource`, a plain text has `typed` (2.1.358), so our tools start chats with a command and nothing in front of it. Other agents are `peer`, notifications `task-notification`. Rows count wherever the session's folder was at that moment. A `human` row with another source is unclear (2.1.358 writes `sdk` in a cloud session). One without a source is left out only as the first of its chat, where our launch prompt stands. A message that still waited in the queue when the session ended is a `queue-operation` row without a sender, so it is unclear too.
 - **Codex.** `desktopDelivery` (`runtime/codex/worker-observe.ts:55`) already recognises a message another thread sent. A thread's first message may be our own launch, so it is unclear. **Not tried with a real thread yet:** whether `thread/read` shows the message of the turn that is running. A message whose sender is unclear is shown as such and approves nothing.
 - **A note names every message it deals with,** as the source of an instruction or as nothing to keep. If it skips one that came before, or a new one arrived meanwhile, it is refused and prints that message. Running the same note twice changes nothing. The words are checked against the message, so nobody writes them from memory.
 - **Long chats.** The apps cut long output, so messages are shown in parts of 16,000 characters, each message whole. A note has to name the part it was shown.
@@ -93,14 +93,15 @@ Which commands change something, may start somebody, work before the move out of
 ## 5. The rotation
 
 ```sql
-rotations (id TEXT PRIMARY KEY, run TEXT, n INTEGER, by_overseer TEXT, title TEXT, start TEXT, session TEXT,
-           stage TEXT CHECK (stage IN ('starting','started','cancelled','done')), made_at INTEGER)
+rotations (id TEXT PRIMARY KEY, run TEXT, n INTEGER, by_overseer TEXT, title TEXT,
+           stage TEXT CHECK (stage IN ('starting','started','cancelled','done')),
+           sender TEXT, start TEXT, session TEXT, why TEXT, made_at INTEGER)
 CREATE UNIQUE INDEX one_open_rotation ON rotations (run) WHERE stage IN ('starting','started');
 ```
 
-`start` is the identity the adapter's gate saved. The rule is `crew/rules/rotation.ts`: row, crew and event in, next stage and action out. The effects are `crew/actions/rotate.ts`. Starting a session and settling a lost answer is one function that a worker's launch uses too. The table comes back from the damaged hub.
+`sender` is the process that starts it, `start` the identity the adapter's gate saved, `why` the reason of a cancelled one. The rule is `crew/rules/rotation.ts`: row, crew and what was seen in, next row out. The effects are `crew/actions/rotate.ts`. Starting a session and settling a lost answer is `crew/actions/start-session.ts`, which a worker's launch uses too. It answers with a plain fate, and each caller makes its own row of it. The table comes back from the damaged hub. The rows are part of `Crews`, so a takeover and the end of its rotation are one change.
 
-**A row counts only while `runs.overseer` is still its `by_overseer`.** So any takeover ends it, also one by an older version that doesn't know the table.
+**A row counts only while `runs.overseer` is still its `by_overseer`.** So any takeover ends it, also one by an older version that doesn't know the table. A takeover by this version also closes the open row, so it can't count again when the first overseer comes back. A `done` row makes nobody special: that chat is an ordinary one.
 
 | Stage | What happens | Next |
 | --- | --- | --- |
@@ -112,12 +113,12 @@ CREATE UNIQUE INDEX one_open_rotation ON rotations (run) WHERE stage IN ('starti
 | `starting`, `started` | 10 minutes are over, or the started session is proven ended | `cancelled`, then the session is stopped if there is one |
 | `started` | That session runs `crew start` | `done`, and it is the overseer, in one change |
 | `starting`, `started` | Someone else takes over, or the crew finishes | no longer counts |
-| `cancelled`, or no longer counts | That session runs `crew start`, or its start answers late | refused. It says so and stops |
+| `cancelled`, or no longer counts | That session runs `crew start` or `crew overseer`, or its start answers late | refused, also with `--replace` and when the crew is finished. It says so and stops. Any other chat can take over |
 | any | Pause or resume | unchanged |
 
-- **One path changes the overseer.** The takeover rule, `crew/rules/takeover.ts`, gets one more reason to allow it: the caller is the session of a row that counts. Only session ids are compared. A row without one is settled through `find` first, and unknown means "try again in a moment". No token travels in the prompt.
-- **Cancelling comes before stopping.** From then on that chat is refused, so a new start is safe even when the stop can't be confirmed. If its id never came back, it is recognised by its title, and `n` never repeats within a run.
-- **The prompt** is the ordinary `/spec oversee-crew [<spec>]`. The title follows the house format, `reports oversee-crew 3`, or `oversee-crew 3` for the whole board. `launch/request.ts:39` and `launch/title.ts` refuse both today.
+- **One path changes the overseer.** The takeover rule, `crew/rules/takeover.ts`, gets one more reason to allow it: the caller is the session of a row that counts. Only session ids are compared. A row without one is settled through `find` first, when the caller has its title, and unknown means "try again in a minute". No token travels in the prompt.
+- **Cancelling comes before stopping.** From then on that chat is refused, so a new start is safe even when the stop can't be confirmed. If its id never came back, `find` recognises it by title, folder and time. `n` never repeats on a spec in one clone.
+- **The prompt** is the ordinary `/spec oversee-crew [<spec>]`. The title follows the house format, `reports oversee-crew 3`, or `oversee-crew 3` for the whole board. Its number counts chats. `launch/title.ts` once read it as a phase. `launch oversee-crew` stays refused: only `crew rotate` starts an overseer. Nothing stands in front of the command, or Claude keeps the prompt as typed by a person.
 - **It uses no worker slot** and has no `workers` row, because every reader of workers would have to skip it.
 - **Until the takeover the old overseer works on.** `crew rotate` runs in the background like `crew wait` and ends with where the crew is, or that the old chat is still in charge.
 - **Pausing is `runs.state`.** No takeover writes that column. "Finish this and pause" is `crew pause` at once, because running workers finish during a pause. "Explain first" is a pause and a takeover.
@@ -147,8 +148,8 @@ What differs is one small interface, `runtime/overseer-chat.ts`, with one implem
 export interface OverseerChat {
   messages(session: string): Promise<Result<PersonMessage[]>>;                   // each with id, text and sender: person or unclear
   size(session: string): Promise<{ tokens?: number; window?: number }>;
-  permissions(session: string): Promise<Result<Permissions>>;
-  show(session: string, title: string): Promise<string>;                         // what the person reads
+  permissions(session: string): Promise<Result<string>>;                         // in the app's own words, for StartRequest.permissions
+  show(session: string): string;                                                  // how the person opens it. Phase 5 makes a tab of it
 }
 ```
 
@@ -186,11 +187,12 @@ The simulator gets four steps (note, rotate, take over, a person types in any ch
 | What applies to whom: narrower, wider, ended, overseer only, PR group, split phase | `tests/crew-instructions.test.ts`, table |
 | Who has to be told what | the same file, table |
 | A note that skips a message, a message that arrives meanwhile, the same note twice | `tests/crew-note.test.ts` |
-| Every row of the table in section 5, refusals change nothing | `tests/crew-rotation.test.ts`, table |
-| Every reason to allow or refuse a takeover | `tests/crew-takeover.test.ts`, table |
+| Every row of the table in section 5 and every reason to allow or refuse a takeover. Refusals change nothing | `tests/crew-rotation.test.ts`, table, and `tests/start-crew.test.ts` |
+| The command and the new chat, which does what it is told: lost answer, late chat, a process that died | `tests/crew-rotate.test.ts` |
+| Crews that move in random orders, the lost pause | `tests/simulator/moving-crews.test.ts` |
 | The table in section 6, paused and handed-off crews | `tests/crew-rotation-due.test.ts` |
 | Typed, queued mid-turn, accepted suggestion, our own launch prompt, other agent, notification, after a `cd`, unreadable | `tests/overseer-chat.test.ts`, fixtures per app |
 | Rows of every start and takeover, one mark per chat, two weeks, damage | `tests/instruction-store.test.ts` |
-| Permissions carry over, unreadable ones refuse | the same file |
+| Permissions carry over, unreadable ones refuse | `tests/overseer-chat.test.ts`, `tests/crew-rotate.test.ts` |
 | A refill and a chosen launch carry the same instructions | the launch test that exists then |
 | Overseer, paused overseer, former overseer and worker get different lines | the after-step and prompt hook tests |

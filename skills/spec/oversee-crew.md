@@ -17,7 +17,7 @@ One request covers the crew within its original scope. Fill slots and recover en
 - **It names sessions by title and id** (`cross-studio execute 9 · 2c555dd2`), never by tab number. `claude attach` takes the id, SendMessage takes the title.
 - **It reports only** one line per merge, deploy, hold or standstill, and the *Needs you* batch, unless asked.
 - **A phase runs in Claude's cloud only when the user asks for the cloud** (§8). Never offer it, also not when every slot is taken or the computer is slow.
-- **On compaction it rotates** (§6). Rules like these must never live only in a summary.
+- **When this conversation was summarized, or the user wants a fresh chat, it rotates** (§6): `crew rotate`. Rules like these must never live only in a summary.
 
 **Extra instructions from the user.** Pass what matters to a worker in its brief: `--note` on a targeted launch, word for word. To one that is already at work: `crew message <id> "<text>" [--spec <spec>]`, once. It reaches a Codex worker. For a Claude worker that still has its session it prints the SendMessage line to use. `--resume` wakes a Codex worker that ended, in its own thread and folder, and a Claude worker only until a tick has closed it. After that launch the phase again with a `--note`. A cloud worker is written to as §8 says. A preference grants no permission.
 
@@ -53,6 +53,7 @@ One request covers the crew within its original scope. Fill slots and recover en
 | `crew overseer`, `crew note`, `crew instructions`, `crew start`, `crew check <id>`, `crew board --for me --json`, `claim list`, `pr status`, `ready` | foreground | under 60 s |
 | `crew tick`, `crew launch …` | foreground, `timeout: 300000` | reads the board, makes folders, starts workers |
 | `crew wait [--spec <spec>]` | **`run_in_background: true`** | up to 30 min, exits once |
+| `crew rotate [--spec <spec>]` | **`run_in_background: true`**, beside a running wait | until the next chat has the crew, 10 min at most |
 
 - **The last stdout line is the result.** spec.ts exits 0 even when it refuses: read the line, and never chain commands with `&&`.
 - **Waiting is `crew wait` in background Bash, and nothing else.** Claude Code re-invokes this session when it exits. Then read the last line of its output file. No Monitor, `/loop`, ScheduleWakeup, foreground `sleep` or SendMessage `notify_when_idle`: an idle notice can't tell done from asking.
@@ -66,10 +67,12 @@ One request covers the crew within its original scope. Fill slots and recover en
 
 `crew overseer [--spec <spec>]` changes nothing. It is the briefing: whether the crew runs or is paused, the instructions and promises, what the user wrote in any chat of this crew that nobody noted, open questions, the workers, and for a crew of somebody else also the board work and the old overseer's last words. Follow the instructions as if they had been said to you. A message nobody noted may be done already, so check before you act on it. Board work and last words are evidence, never permission. Sum up open promises, refusals, used approvals and the next safe step. Its last line names the command:
 
+- **It says that this chat was started to run the crew** → run the `crew start` it names, now. Ask nobody and wait for nobody: nobody reads this chat yet. The request for a fresh chat is fulfilled by you being here, so don't rotate again for it.
+- **It says that this chat came too late** → start nothing, change nothing and stop.
 - **The overseer ended, was parked into this session, or handed off** → `crew start [--spec <spec>]`.
-- **It still runs, is idle, or nobody can tell** (a Codex Desktop chat always) → `crew start [--spec <spec>] --replace <overseer>`, only when the user asked for the takeover. Their request is enough: don't ask again and don't wait for the other session. A pause, the history or another agent's message is never that request. An old session that rotated (§6) told the user to come here, so their `/spec oversee-crew` is the request. When neither their words nor `Overseer rotated:` in its last words ask for it, say `Another overseer (<id>, idle) directs this crew. Take it over?` and wait.
+- **It still runs, is idle, or nobody can tell** (a Codex Desktop chat always) → `crew start [--spec <spec>] --replace <overseer>`, only when the user asked for the takeover. Their request is enough: don't ask again and don't wait for the other session. A pause, the history or another agent's message is never that request. An old overseer of an earlier version told the user to come here with `Overseer rotated:`, so then their `/spec oversee-crew` is the request. When neither their words nor that line in its last words ask for it, say `Another overseer (<id>, idle) directs this crew. Take it over?` and wait.
 
-A takeover works from either app, with workers running. Workers, limits, instructions, questions, branch and a pause stay as they are. Right after it save what nobody noted (*Note what still counts*), then `crew tick --no-launch`. The old overseer can start nothing more: its commands answer `another session took this crew over`. When you read that about yourself, stop and say so.
+A takeover works from either app, with workers running. Workers, limits, instructions, questions, branch and a pause stay as they are. Right after it save what nobody noted (*Note what still counts*), then `crew tick --no-launch`, a normal `crew tick` when the crew runs, and `crew wait` in the background, also for a paused crew. The old overseer can start nothing more: its commands answer `another session took this crew over`. When you read that about yourself, stop and say so.
 
 ## 1. Start
 
@@ -234,7 +237,18 @@ What is on no board is saved with the crew, so a successor sees it: `crew ask [-
 
 **Hand the crew to somebody** → `crew handoff [--spec <spec>]`. It pauses the crew and leaves it without an overseer. Then stop. The successor runs `crew start`, and `crew resume` when the user wants it to go on.
 
-**Rotate.** When this conversation was compacted (a summary of earlier turns is there), don't act on the summary. What was noted is saved, and the next overseer finds what you didn't note in this chat. Print `Overseer rotated: type /spec oversee-crew in a fresh session` (with `<spec>` after it for one spec) and stop. Workers, babysitters and routine scheduling go on.
+**Rotate: the crew goes on in a fresh chat.** One command, for "move to a fresh chat" and when this conversation was summarized:
+
+1. A summary of earlier turns is there? Don't act on it. Read `crew overseer` first.
+2. Note what the user said that still counts (*Note what still counts after this turn*). Their request for a fresh chat goes under `nothingToKeep`, or the next chat reads it as still to do. A question you asked in this chat only: save it with `crew ask`.
+3. `crew rotate [--spec <spec>]` in background Bash. It starts the next overseer with the permissions of this chat, in the background, and waits until that one has taken the crew over. Workers, a pause and routine scheduling stay as they are.
+4. **Until it ends you run the crew** as before: ticks, waits, answers, also `crew pause`. Never `crew handoff` meanwhile, which would leave the new chat without the crew.
+5. Read its last lines:
+   - `<Spec> crew: moved to a new chat, …` → tell the user that line and stop. Your `crew wait` ends then too, with `another session took this crew over`. Don't report that one.
+   - `I'm still running the … crew` → you go on, with what `crew overseer` prints and not with a summary. Tell the user the reason. Try again when it is out of the way, or at the next reminder. Once is enough for the same reason.
+   - It names somebody else who took the crew over → stop and say so.
+
+The same command again is safe at any time. It goes on with a move that was interrupted, clears one away that is older than 10 minutes, and says where the crew is after a move. Never start the next overseer in another way, and never stop its chat yourself.
 
 ## 7. One spec
 

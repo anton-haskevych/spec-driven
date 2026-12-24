@@ -18,7 +18,7 @@ Follow [technical.md §5](../technical.md#5-the-rotation). Write the rule and it
 
 Try the Claude row *Must be tried for real* in [§7](../technical.md#7-the-two-apps) first. Overseers already run in the background today, when a tab was sent there, so taking over and waiting should work. The long idle time is the open part. If something fails, stop and say so.
 
-The takeover is a rule of its own already, in `crew/rules/takeover.ts`. `commands/crew/start-crew.ts` calls it.
+The takeover is a rule of its own already, in `crew/rules/takeover.ts`. Since this phase `takeOverCrew` in `crew/rules/rotation.ts` wraps it, and that is what `commands/crew/start-crew.ts` calls. Nothing else may change `runs.overseer` to somebody.
 
 ## Deliverables
 
