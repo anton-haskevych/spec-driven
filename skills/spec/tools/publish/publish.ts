@@ -15,17 +15,17 @@ export type Published =
   | { kind: "published"; sha: string; main: string; snapshot: string; files: string[]; deleted: string[]; snapshotMerged: Result<void> }
   | { kind: "nothing"; main: string };
 
-type Attempt = Result<Published> | { retry: true };
+// `diverged`: main changed the same lines, in these files. Whoever wrote them has to merge main.
+export type NotPublished = { ok: false; reason: string; diverged?: string[] };
+export type Publication = { ok: true; value: Published } | NotPublished;
+
+type Attempt = Publication | { retry: true };
 
 export const NON_FAST_FORWARD = /\[rejected\].*\((non-fast-forward|fetch first)\)/;
 
-export const DIVERGED_TAIL = `; docs not on main — ${RESOLVE_DOCS_STEP}`;
+export const divergedIn = (paths: readonly string[]): string => `diverged on main in ${paths.join(", ")}`;
 
-export function divergedOnMain(paths: readonly string[]): string {
-  return `diverged on main in ${paths.join(", ")}${DIVERGED_TAIL}`;
-}
-
-export function publishDocs(git: Git, request: PublishRequest): Result<Published> {
+export function publishDocs(git: Git, request: PublishRequest): Publication {
   const first = publishAttempt(git, request);
   if (!("retry" in first)) return first;
   const second = publishAttempt(git, request);
@@ -55,14 +55,14 @@ export function mergeSnapshotBack(git: Git, snapshot: string): Result<void> {
 
 type Prepared = Exclude<Published, { kind: "published" }> | Omit<Extract<Published, { kind: "published" }>, "snapshotMerged">;
 
-export function preparePublication(git: Git, request: PublishRequest, main: string): Result<Prepared> {
+export function preparePublication(git: Git, request: PublishRequest, main: string): { ok: true; value: Prepared } | NotPublished {
   const snapshot = buildSnapshot(git, { main, source: request.source, ...(request.spec ? { spec: request.spec } : {}) });
   if (!snapshot.ok) return snapshot;
   if (snapshot.value.kind === "nothing") return { ok: true, value: { kind: "nothing", main } };
 
   const { commit, files, deleted } = snapshot.value;
   const tree = mergeTree(git, main, commit);
-  if (tree.kind === "conflict") return { ok: false, reason: divergedOnMain(tree.paths) };
+  if (tree.kind === "conflict") return { ok: false, reason: `${divergedIn(tree.paths)}; docs not on main — ${RESOLVE_DOCS_STEP}`, diverged: tree.paths };
   if (tree.kind === "failed") return { ok: false, reason: tree.reason };
   const label = request.spec ? ` ${request.spec}` : "";
   const merged = git.out(["commit-tree", tree.tree, "-p", main, "-p", commit, "-m", `docs(spec): publish${label}`]);
