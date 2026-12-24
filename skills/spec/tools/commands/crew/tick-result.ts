@@ -14,7 +14,6 @@ export type SchedulingResult = {
   questions: QuestionRow[];
   pending: QuestionRow[];
   complete: boolean;
-  prerequisite: boolean;
 };
 
 export const unavailable = (message: string) => ({ kind: "unavailable", message } as const);

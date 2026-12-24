@@ -80,7 +80,9 @@ function forOverseer(watch: CrewWatch, { crews, run, by, deps }: { crews: Projec
       const facts = factsOf(crews, run);
       const refused = strangerRefusal(facts.run, by);
       if (refused) return `Crew changed: ${refused}`;
-      if (heardIn(facts.notes.told)?.news) return "Something waits for you. Run crew tick";
+      const heard = heardIn(facts.notes.told);
+      // Only a tick notes that the overseer heard it.
+      if (heard?.news) return `${heard.standstill ?? "Something waits for you."} Run crew tick`;
       return isLookedAfter() ? undefined : watch.local(workers);
     },
     remote: () => isLookedAfter() ? undefined : watch.remote(),

@@ -7,8 +7,9 @@ import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crew
 import { nameOf, occupies, type Worker } from "../../crew/rules/crews";
 import { lookIn, lookOf, lookText, type LastLook } from "../../crew/last-look";
 import { heardIn } from "../../crew/heard-note";
-import { hear, leftMark, type Heard } from "../../crew/rules/heard";
+import { hear, leftMark, type Findings, type Heard } from "../../crew/rules/heard";
 import { freeSlots } from "../../crew/rules/slots";
+import { standstillMark } from "../../crew/rules/standstill";
 import { resumeStep, strangerRefusal } from "../../crew/rules/takeover";
 import { giveUpStep } from "../../crew/rules/worker-life";
 import { needOf } from "../../crew/rules/worker-need";
@@ -26,6 +27,7 @@ import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
 import { crewWorkers, workerWorld, type CrewWorkers } from "./crew-workers";
 import { leaderlessLines } from "./leaderless-crews";
+import { standstillLine } from "./standstill-line";
 import type { Report } from "./tick-world";
 import { systemBoards } from "./tick-ports";
 import { renderTick, unavailable, type SchedulingResult } from "./tick-result";
@@ -107,12 +109,15 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   if (run.state === "paused") report.done.push(`This crew is paused, so nothing new starts. ${resumeStep(run)}`);
   if (noLaunch && run.state === "running") report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
   const { capacity, uncertain, started } = starts;
-  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: report.forYou, capacity, unanswered: own.some((worker) => occupies(worker) && (worker.state === "uncertain" || worker.message !== undefined)), tried, workers });
+  const mark = standstillMark({ state: run.state, before: workersOfRun(decided.facts.crews, run), now: own, waits: capacity || noLaunch || crews.heldUp !== undefined });
+  const standstill = mark === undefined ? undefined : { mark, line: standstillLine(decided, report.forYou.length > 0) };
+  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: report.forYou, standstill, capacity, unanswered: own.some((worker) => occupies(worker) && (worker.state === "uncertain" || worker.message !== undefined)), tried, workers });
   if (reviewsChanged && !background) report.forYou.push("Held PR review changed. Check the current head and review before acting.");
+  if (standstill) report.forYou.push(standstill.line);
   if (saved) report.forYou.push(`What was told could not be saved: ${saved}`);
   const pending = [...decided.questions];
   return { kind: "scheduled", report, started, reconciled: ends.length, capacity, uncertain, pending, complete: decided.finished,
-    questions: background ? [] : pending.filter((row) => fresh.has(questionKey(row))), prerequisite: !decided.finished && !started.length && !capacity };
+    questions: background ? [] : pending.filter((row) => fresh.has(questionKey(row))) };
 }
 
 // A crew names those it would work on otherwise.
@@ -128,13 +133,14 @@ interface Telling {
   decided: Decided;
   left: readonly Worker[];
   open: readonly string[];
+  standstill: Findings["standstill"];
   capacity: boolean;
   unanswered: boolean;
   tried: readonly Tried[];
   workers: Pick<CrewWorkers, "seen">;
 }
 
-function remembered({ crews, by, background, run }: CrewPass, { before, decided, left, open, capacity, unanswered, tried, workers }: Telling) {
+function remembered({ crews, by, background, run }: CrewPass, { before, decided, left, open, standstill, capacity, unanswered, tried, workers }: Telling) {
   const { world, scope, questions, finished, facts, at } = decided;
   const known = new Set(facts.crews.workers.map(({ id }) => id));
   const started = tried.flatMap(({ ran }) => "row" in ran && ran.row && !known.has(ran.row.id) ? [ran.row] : []);
@@ -143,7 +149,7 @@ function remembered({ crews, by, background, run }: CrewPass, { before, decided,
     ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }) };
   const reviews = [...look.reviews].sort();
   const retry = capacity || unanswered || crews.heldUp !== undefined;
-  const { heard, fresh, reviewsChanged } = hear(before, { by, background, retry, left: left.map(leftMark), open: [...questions.map(questionKey), ...open.map(digest)], ...(reviews.length && { reviews: digest(reviews) }) });
+  const { heard, fresh, reviewsChanged } = hear(before, { by, background, retry, left: left.map(leftMark), open: [...questions.map(questionKey), ...open.map(digest)], standstill, ...(reviews.length && { reviews: digest(reviews) }) });
   // A finished crew hears nothing more.
   const saved = finished ? undefined : remember(crews.hub, by, run, { told: JSON.stringify(heard), seen: lookText(look) });
   return { fresh, reviewsChanged, saved: saved && !saved.ok ? saved.reason : undefined };

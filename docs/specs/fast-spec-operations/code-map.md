@@ -44,6 +44,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `tests/crew-choices.ts`, `crew-in-hub.ts`, `release-crew.ts` | What a crew would start, a crew on rows, and one that ships on real Git | 5 |
 | `crew/claimant.ts` | The session behind a claim as a worker | 5 |
 | `crew/crew-facts.ts`, `last-look.ts`, `watch-crew.ts` | One crew as its rows describe it, what its last look saw, and the comparison with now | 5 |
+| `crew/rules/standstill.ts`, `commands/crew/standstill-line.ts` | Whether a crew stands still, and what its overseer reads then | 9a |
 | `commands/crew/wait-crew.ts`, `crew/coordinator-turn.ts` | The overseer's wait on rows, and whether a coordinator has its turn | 5 |
 | `crew/coordinate-crews.ts`, `commands/crew/background-ticks.ts` | The coordinator's loop, and its process: who starts it, its ports and one tick of a crew | 5 |
 | `commands/crew/show-crew.ts`, `check-worker.ts`, `direct-crew.ts`, `ship-crew.ts`, `preview-crew.ts`, `crew-questions.ts` | What an overseer calls beside tick, launch, message and wait, on rows | 5 |
