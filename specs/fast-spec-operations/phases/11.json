@@ -131,7 +131,21 @@
     {
       "id": "11.8",
       "text": "`finish` stopped after each step and run again ends the same",
-      "done": false
+      "done": true,
+      "evidence": "64b2023c40bf4a20245b61d36915d74ba2bb1a98 on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T03:42:22.350Z",
+      "doneBy": "a890a1b1-05cc-4937-b2b2-188647468d9d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "a890a1b1-05cc-4937-b2b2-188647468d9d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     },
     {
       "id": "11.9",
