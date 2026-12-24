@@ -100,6 +100,11 @@
       "id": "10a.7",
       "text": "finish, handoff and every other push of a branch hold a commit with a key back too, name it, and don't say that closing is fine. Only a person's own word sends it. Reproduce with n2-finish-and-back.zsh in .git/evidence/fast-spec-operations/move-rehearsal/release-5 of the main checkout",
       "done": false
+    },
+    {
+      "id": "10a.8",
+      "text": "Unsaved .env.development, .env.test and server.key.test stay here again, a key in a file or folder name leaves neither in the copy nor in its message, and edits discard says that a key that left has to be replaced, because the remote may still give the commit out by its number",
+      "done": false
     }
   ],
   "handoff": {
