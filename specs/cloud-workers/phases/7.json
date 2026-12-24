@@ -69,7 +69,21 @@
     {
       "id": "7.4",
       "text": "A crew started without the number behaves as before in the simulator, step by step",
-      "done": false
+      "done": true,
+      "evidence": "a5d159430fc1f73e9d21f39c8da3238eb105f860 on origin/feat/cloud-workers-pr-c",
+      "doneAt": "2026-12-24T09:55:54.355Z",
+      "doneBy": "ed814321-f3d7-4d34-a09b-2353d65bcd83",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "ed814321-f3d7-4d34-a09b-2353d65bcd83"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-c"
     }
   ]
 }
