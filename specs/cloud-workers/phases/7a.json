@@ -12,7 +12,21 @@
     {
       "id": "7a.1",
       "text": "Every surprise of the first three phases is fixed or ruled out for a crew that fills the cloud by itself",
-      "done": false
+      "done": true,
+      "evidence": "5474ba9c118ab8d851de80bd8d9c0f22a9dd3143 on origin/feat/cloud-workers-pr-c",
+      "doneAt": "2026-12-24T13:23:42.996Z",
+      "doneBy": "b100b6d5-a443-42ec-9fb7-aa70e688a9c7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "b100b6d5-a443-42ec-9fb7-aa70e688a9c7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-c"
     }
   ],
   "pr": "C",
