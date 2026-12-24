@@ -14,10 +14,12 @@ created: 2026-12-24T08:57:14+00:00
 - **`isResting`** (`cloud-ports.ts`) reads the weekly limit at 100%. Phase 7 needs the same reader at 90%.
 - Silence closes a worker and the phase goes on *here*. With a number for the cloud, decide whether it may go there again.
 
-**Missing:**
+**Built in phase 7:** `cloud: false`, the picks, the 90%. Older plugins are stopped right before a claim, not when the number is saved (Anton, 2026-12-24): saving a number may disturb nobody.
+See `technical.md` → *A crew fills the cloud by itself*.
 
-- `cloud: false` in a phase file is read by nobody.
-- `stopPluginsWithoutCloud` runs in `crew launch --cloud` and in a move. A crew with a number has to call it when the number is saved.
+**Was missing, or still is:**
+
+- `stopPluginsWithoutCloud` runs in `crew launch --cloud` and in a move. The claim step of every cloud launch calls it too.
 - One delivery per tick. Ten workers that finish together take ten ticks. They follow each other quickly, because what waits asks for another look.
 - A launch that is refused before its start is tried again by every tick of the overseer and every five minutes in the background. With many phases that is one line each.
 

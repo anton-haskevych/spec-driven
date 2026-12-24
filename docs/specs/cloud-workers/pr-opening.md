@@ -12,4 +12,6 @@ trial. Without it the crew stops at a dead end (checked with the start rules of 
 ## Pre-PR checks
 
 - [ ] gate: pre-pr
+- [ ] PR C: the hub schema is higher than on `main`. This branch has 17 for `runs.cloud_workers`, `overseer-continuity` has 18 to 20. When that one is on `main` first, take 21 (`hub/schema.ts`), or a hub at 20 never gets the column and every
+  crew command fails.
 - [ ] PR A and the final PR: the existing launch, start, tick and brief tests pass without an edit

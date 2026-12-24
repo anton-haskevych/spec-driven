@@ -39,6 +39,9 @@
 | `skills/spec/tools/tests/cloud-carry.ts` | a crew with cloud workers in a real repository | 4a |
 | `skills/spec/tools/plan/lane-delivery.ts` | how a lane gets to the shared branch, typed, for the command and the crew | 4a |
 | `skills/spec/tools/doctor/check.ts` | what the doctor found, typed | 4a |
+| `skills/spec/tools/crew/rules/cloud-places.ts` | cloud, here or nowhere yet, and why a phase stays here, pure | 7 |
+| `skills/spec/tools/commands/crew/cloud-filling.ts` | the room there, the 90%, and the lines about them | 7 |
+| `skills/spec/tools/tests/simulator/filling.ts`, `filling-choices.ts` | crews that fill the cloud, in random orders | 7 |
 
 ## Existing files touched
 
@@ -63,6 +66,7 @@
 | `skills/spec/tools/runtime/liveness.ts` | silence must be unknown, never ended | |
 | `skills/spec/tools/context/phase-block.ts`, `skills/spec/tools/context/ledger-block.ts` | the parts of the cloud brief | |
 | `skills/spec/tools/publish/push.ts` | asks before it moves a branch in review | |
+| `skills/spec/tools/crew/rules/cloud-arrivals.ts`, `skills/spec/tools/commands/crew/known-limit.ts` | whether machines there come up, and asking for the weekly limit | |
 | `skills/spec/tools/crew/run-notes.ts` | the crew's own questions: the board takes none about a finished phase | |
 | `skills/spec/tools/publish/branch-rules.ts` | a PR in review or merged keeps commits back | |
 | `skills/spec/tools/plan/record-tick.ts` | ticks HEAD of a folder today | |
