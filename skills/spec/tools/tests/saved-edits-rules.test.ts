@@ -33,15 +33,16 @@ test("a remote that doesn't answer is mentioned only when it takes long", () => 
 });
 
 test("why commits don't leave is told once for each reason", () => {
-  expect(told([{ stays: "PR #7 is in review." }], [{ stays: "PR #7 is in review." }], [{ stays: "PR #7 is merged." }], [{}], [{ stays: "PR #7 is merged." }]).map((lines) => lines.length)).toEqual([1, 0, 1, 0, 1]);
+  const because = (reason: string): [Looked] => [{ stays: { reason, ifCopied: "They are safe." } }];
+  expect(told(because("in review"), because("in review"), because("merged"), [{}], because("merged")).map((lines) => lines.length)).toEqual([1, 0, 1, 0, 1]);
 });
 
 test("a branch moves by itself unless it is main, somebody else's, in review, merged, or has a key in it", () => {
   const seen = (rest: Partial<BranchSeen> = {}) => whyCommitsStay({ branch: "feat/tags", main: "main", isYours: true, ...rest });
   const pull = (state: string, draft = false) => ({ pull: { number: 7, state, draft } });
   expect([seen(), seen(pull("OPEN", true)), seen(pull("CLOSED"))]).toEqual([undefined, undefined, undefined]);
-  expect([seen({ branch: undefined }), seen({ branch: "main" }), seen({ isYours: false, ...pull("OPEN") })], "nobody has to hear this").toEqual([{}, {}, {}]);
-  expect([seen(pull("OPEN")), seen(pull("MERGED")), seen({ secret: "abcdef0 has .env, which looks like a secret by its name" })].map((stays) => stays?.reason)).toEqual([says("in review"), says("is merged"), says("abcdef0 has .env, which looks like a secret")]);
+  expect([seen({ branch: undefined }), seen({ branch: "main" }), seen({ isYours: false, ...pull("OPEN") })], "nobody has to hear this").toEqual(["quiet", "quiet", "quiet"]);
+  expect([seen(pull("OPEN")), seen(pull("MERGED")), seen({ secret: "abcdef0 has .env, which looks like a secret by its name" })]).toMatchObject([{ reason: says("in review") }, { reason: says("is merged") }, { reason: says("abcdef0 has .env, which looks like a secret") }]);
 });
 
 test("the open PR of a branch counts, else its newest one, and none that nobody read", () => {

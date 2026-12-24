@@ -1,5 +1,5 @@
 import type { PullRead } from "../pr/seen-pulls";
-import { WAY_OUT } from "../sessions/saved-edits-rules";
+import { SAFE, WAY_OUT, type InTheWay } from "../sessions/saved-edits-rules";
 
 // When commits may go to their branch without anybody asking for it.
 
@@ -14,16 +14,12 @@ export interface BranchSeen {
   secret?: string;
 }
 
-// `reason`: what the session should hear about it.
-export type Stays = { reason?: string };
-
-export const SAFE = "Until then they are safe on origin, in the copy of your unsaved work.";
-
-export function whyCommitsStay({ branch, main, isYours, pull, secret }: BranchSeen): Stays | undefined {
-  if (!branch || branch === main || !isYours) return {};
-  if (pull?.state === "MERGED") return { reason: `PR #${pull.number} of ${branch} is merged, so new commits don't go there. Bring them to the branch the work goes on at. ${SAFE}` };
-  if (secret) return { reason: `${secret}. So ${branch} isn't pushed by itself. ${WAY_OUT}. The copy of your unsaved work has everything else.` };
-  if (pull?.state === "OPEN" && !pull.draft) return { reason: `PR #${pull.number} is in review, and each push would start its checks again. So your commits don't go there by themselves. Run spec.ts push once when the work is finished. ${SAFE}` };
+// "quiet": they stay, and the session doesn't have to hear it.
+export function whyCommitsStay({ branch, main, isYours, pull, secret }: BranchSeen): InTheWay | "quiet" | undefined {
+  if (!branch || branch === main || !isYours) return "quiet";
+  if (pull?.state === "MERGED") return { reason: `PR #${pull.number} of ${branch} is merged, so new commits don't go there. Bring them to the branch the work goes on at.`, ifCopied: SAFE };
+  if (secret) return { reason: `${secret}. So ${branch} isn't pushed by itself. ${WAY_OUT}.`, ifCopied: "The copy of your unsaved work has everything else." };
+  if (pull?.state === "OPEN" && !pull.draft) return { reason: `PR #${pull.number} is in review, and each push would start its checks again. So your commits don't go there by themselves. Run spec.ts push once when the work is finished.`, ifCopied: SAFE };
   return undefined;
 }
 

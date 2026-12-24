@@ -4,13 +4,13 @@ import type { NewEvent } from "../hub/event-kinds";
 import { read, type Hub } from "../hub/open";
 import { phaseDocDone, readJoinedPlan } from "../plan/state-source";
 import { seenPulls } from "../pr/seen-pulls";
-import { pullOf, SAFE, whyCommitsStay } from "../publish/branch-rules";
+import { pullOf, whyCommitsStay } from "../publish/branch-rules";
 import type { CommitPush } from "../publish/push-commit";
 import { confirmedIn } from "../record/confirmed";
 import type { RecordView } from "../record/view";
 import { forgetAside, forgetFolder, noteTold, phaseFolders, phaseFoldersIn, setAside, settleFolder, type PhaseFolder } from "../sessions/phase-folders";
 import type { Copy, OwnCopy } from "../sessions/saved-copy";
-import { lostWords, mustStay, whatToTell, type Looked } from "../sessions/saved-edits-rules";
+import { lostWords, mustStay, SAFE, whatToTell, type InTheWay, type Looked } from "../sessions/saved-edits-rules";
 import type { Whereabouts } from "./left-copies";
 import type { CopyOutcome, Copying, FolderLook, Pushed } from "./saved-edits";
 import type { Sent } from "./send";
@@ -69,8 +69,10 @@ async function sendFolder(ports: WorkPorts, row: PhaseFolder): Promise<Sent> {
   return seen.ok ? copyFolder(ports, row, now, seen.value, moved) : settled(ports, row, { problem: { reason: seen.reason } }, row.copy, moved.count);
 }
 
+interface Moved { count: number; stays?: InTheWay }
+
 // `isAgain`: something else was at the ref, and that is what `row.copy` says now.
-function copyFolder(ports: WorkPorts, row: PhaseFolder, folder: FolderPorts, look: FolderLook, moved: { count: number; stays?: string }, isAgain = false): Sent {
+function copyFolder(ports: WorkPorts, row: PhaseFolder, folder: FolderPorts, look: FolderLook, moved: Moved, isAgain = false): Sent {
   const lost = row.copy && lostOf(folder, row.copy, look);
   if (row.copy && lost) {
     // Whoever restored it here already knows.
@@ -113,7 +115,7 @@ function lostOf(folder: FolderPorts, copy: Copy, { edited, during }: FolderLook)
   return mustStay(found.value, { isSameFolder, isClean: !edited.length }) ? found.value.lost : undefined;
 }
 
-async function moveBranch(ports: WorkPorts, row: PhaseFolder, folder: FolderPorts, { head, branch, secret }: FolderLook): Promise<{ count: number; stays?: string } | { offline: string }> {
+async function moveBranch(ports: WorkPorts, row: PhaseFolder, folder: FolderPorts, { head, branch, secret }: FolderLook): Promise<Moved | { offline: string }> {
   const { hub, project } = ports, problem = await ports.refresh();
   if (problem !== undefined) return { offline: problem };
   const pulls = seenPulls(hub, project), main = storedMain(hub, project);
@@ -121,12 +123,12 @@ async function moveBranch(ports: WorkPorts, row: PhaseFolder, folder: FolderPort
   if (!pulls.ok || !main.ok || !now.ok) return { count: 0 };
   const { board, holder } = now.value, pull = pullOf(pulls.value, branch);
   const why = whyCommitsStay({ isYours: holder === row.session || (row.isReleased && holder === undefined), ...(branch && { branch }), ...(main.value && { main: main.value.name }), ...(pull && { pull }), ...(secret && { secret }) });
-  if (why || !branch) return { count: 0, ...(why?.reason !== undefined && { stays: why.reason }) };
+  if (why || !branch) return { count: 0, ...(why && why !== "quiet" && { stays: why }) };
   const pushed = folder.push(head, branch, board);
   if (pushed.kind === "pushed") return { count: 1 };
   if (pushed.kind === "offline") return { offline: pushed.reason };
-  if (pushed.kind === "gone" && pushed.isBehind) return { count: 0, stays: `${branch} has commits on origin that this folder lacks, so yours can't go there. Merge origin/${branch} here. ${SAFE}` };
-  return { count: 0, stays: `Your commits don't go to ${branch} now: ${pushed.reason.replace(/^\w{7}: /, "")}. ${SAFE}` };
+  if (pushed.kind === "gone" && pushed.isBehind) return { count: 0, stays: { reason: `${branch} has commits on origin that this folder lacks, so yours can't go there. Merge origin/${branch} here.`, ifCopied: SAFE } };
+  return { count: 0, stays: { reason: `Your commits don't go to ${branch} now: ${pushed.reason.replace(/^\w{7}: /, "")}.`, ifCopied: SAFE } };
 }
 
 function settled(ports: WorkPorts, row: PhaseFolder, looked: Looked, copy: Copy | undefined, count: number): Sent {

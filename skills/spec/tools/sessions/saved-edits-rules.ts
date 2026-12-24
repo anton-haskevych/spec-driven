@@ -15,9 +15,14 @@ export interface Looked {
   copy?: { edited: boolean; leftOut: readonly LeftOut[] };
   // Why nothing could be copied now. `since`: the remote doesn't answer, and this is the first turn it lacks.
   problem?: { reason: string; since?: number };
-  // Why its commits don't go to their branch by themselves.
-  stays?: string;
+  stays?: InTheWay;
 }
+
+// Why commits don't go to their branch by themselves. `ifCopied`: what is true of them only once the copy arrived.
+export interface InTheWay { reason: string; ifCopied: string }
+
+export const SAFE = "Until then they are safe on origin, in the copy of your unsaved work.";
+const ONLY_HERE = "Until then they are only on this computer.";
 
 export const LATE_MS = 5 * 60_000;
 const NO_ANSWER = "no answer";
@@ -33,14 +38,14 @@ export function whatToTell(told: Told, { copy, problem, stays }: Looked, now: nu
       ...((told.isCopied || isFirst) && { isCopied: true as const }),
       ...(problem ? told.leftOut && { leftOut: told.leftOut } : names.length > 0 && { leftOut: names }),
       ...(problem && (said ?? told.problem) !== undefined && { problem: said ?? told.problem }),
-      ...((stays ?? (problem && told.stays)) !== undefined && { stays: stays ?? told.stays }),
+      ...((stays ?? (problem && told.stays)) !== undefined && { stays: stays?.reason ?? told.stays }),
     },
     lines: [
       ...(isFirst ? ["Edits you didn't commit are copied to origin when a turn ends, so another person or computer can go on with them. Your folder and your branch stay as they are."] : []),
       ...(fresh.length ? [`Not in the copy of your edits, and so only on this computer: ${leftOutNames(fresh)}.`] : []),
       ...(said !== undefined && said !== told.problem ? [problem?.since === undefined ? `Your unsaved work could not be copied to origin and is only on this computer: ${said}.`
         : `Origin doesn't answer. What you did since ${new Date(problem.since).toTimeString().slice(0, 5)} is only on this computer and leaves by itself later.`] : []),
-      ...(stays !== undefined && stays !== told.stays ? [stays] : []),
+      ...(stays && stays.reason !== told.stays ? [[stays.reason, ...(copy ? [stays.ifCopied] : problem ? [ONLY_HERE] : [])].join(" ")] : []),
     ],
   };
 }
