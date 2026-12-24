@@ -12,7 +12,21 @@
     {
       "id": "1.1",
       "text": "The table in `technical.md` §1 is checked against the code `fast-spec-operations` left, and corrected",
-      "done": false
+      "done": true,
+      "evidence": "afbe001e6a82067e7e74bdeed01872b515e6fa2f on origin/feat/overseer-continuity-pr-a",
+      "doneAt": "2026-12-24T12:31:23.688Z",
+      "doneBy": "cloud-387f03b7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-387f03b7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-a"
     },
     {
       "id": "1.2",
