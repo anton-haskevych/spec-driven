@@ -10,7 +10,7 @@ import { findThread, startThread } from "./worker-start";
 import { workerRpc } from "./worker-rpc";
 import { findInThread, sendToThread } from "./worker-send";
 import { workerSignals } from "./worker-signals";
-import { codexReadings, threadWords, unreadWorker } from "./worker-status";
+import { codexReadings, endProofOf, threadWords, unreadWorker } from "./worker-status";
 
 // One stream for the whole process, however many crews listen.
 let stream: ReturnType<typeof workerSignals> | undefined;
@@ -69,6 +69,7 @@ export function codexHost(connect: Connect = connectDaemon): WorkerHost {
     findSend: (worker, attempt) => connected<SendLookup>(rpc => findInThread(rpc, worker, attempt), reason => ({ kind: "unknown", reason }), READ_MS),
     stop: ({ id }) => connected<Result<true>>(rpc => stopThread(rpc, threadOf(id)), reason => ({ ok: false, reason })),
     hint: watchThreads,
+    endProof: (worker) => connected<string | undefined>(rpc => endProofOf(rpc, worker), () => undefined),
     lastWords: ({ id }) => connected<string | undefined>(rpc => threadWords(rpc, threadOf(id)), () => undefined),
   };
 }

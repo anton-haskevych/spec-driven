@@ -89,7 +89,7 @@ export function crewCaller(context: Context): CrewCaller {
   const rpc = workerRpc(context.rpc);
   const sessions: LiveSession[] = [];
   return {
-    crew: true, own, sessions, revision: context.revision,
+    own, sessions, revision: context.revision,
     history: (owner, root) => codexHistory(rpc, owner, root),
     async refresh(scope: Scope = "sessions") {
       if (context.scheduled) {

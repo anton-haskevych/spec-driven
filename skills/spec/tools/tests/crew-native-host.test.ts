@@ -8,7 +8,7 @@ import { ordinaryRequest } from "../runtime/codex/invocation";
 import { knownWorker } from "../crew/worker-ports";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { nativeThread } from "./codex-fixture";
-import { codexAnswer, assignedWorker, completedWorker, helperFixture } from "./crew-native-fixture";
+import { codexAnswer, codexOn, assignedWorker, completedWorker, helperFixture, worker as workerRow } from "./crew-native-fixture";
 
 test("workers are read by their own threads, without scanning unrelated loaded ones", async () => {
   const f = await completedWorker();
@@ -232,4 +232,16 @@ test.each(["completed", "failed", "interrupted"])("%s execute shutdown is indepe
     f.history.unloaded = false;
     expect(await f.closes(f.original)).toBeFalse();
   }
+});
+
+test("a worker's end proof needs every helper to be seen idle, and the turn it was sent with", async () => {
+  const f = helperFixture("/lane");
+  const turns = { data: [{ id: "original", status: "inProgress" }], nextCursor: null };
+  const host = codexOn({ close() {}, request: async (method, params) => method === "thread/turns/list" && params.threadId === "worker"
+    ? { ok: true, value: turns } : f.read(method, params) ?? { ok: false, reason: "unexpected request" } });
+  const known = knownWorker(workerRow("/lane"));
+  expect(await host.endProof?.(known)).toBeUndefined();
+  f.unloaded.status.type = "idle";
+  expect(await host.endProof?.(known)).toBeString();
+  expect(await host.endProof?.({ id: known.id, title: known.title })).toBeUndefined();
 });

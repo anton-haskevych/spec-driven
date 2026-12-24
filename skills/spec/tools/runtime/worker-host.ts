@@ -141,6 +141,9 @@ export interface WorkerHost {
   findSend(worker: KnownWorker, attempt: SendAttempt): Promise<SendLookup>;
   stop(worker: KnownWorker): Promise<Result<true>>;
   lastWords(worker: KnownWorker): Promise<string | undefined>;
+  // Taken while the worker ends its own session, for a host that can't show later that nothing of it still runs. The
+  // assignment brings it back as `shutdown`.
+  endProof?(worker: KnownWorker): Promise<string | undefined>;
   // Calls back when one of these workers may have changed. It only shortens a wait, nothing depends on it.
   hint?(ids: readonly string[], wake: () => void): { ready: Promise<void>; close(): void };
 }

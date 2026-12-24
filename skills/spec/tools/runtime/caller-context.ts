@@ -13,8 +13,6 @@ export interface CallerContext {
   planPaths?: string[];
   reviewSpec?: string;
   checkPhase?: (spec: string, phase: string | undefined) => void;
-  // An overseer or an assigned worker. It never takes a phase on its own.
-  crew?: true;
   waitScope?: { spec?: string };
   // Reads the sessions again.
   refresh?(): Promise<void>;

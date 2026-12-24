@@ -6,9 +6,11 @@
 
 **Files to touch** (under `skills/spec/tools/` unless noted):
 - `codex.ts`, `runtime/codex/*`
-- `skills/spec/native-entry.md`, `capabilities.md`, `installed-local-cycle.md`
+- `skills/spec/native-entry.md`, `capabilities.md`
 
 ## Implementation guidance
+
+**Read first:** `research/phase-12/2026-12-23-12.1-recon.md` (the list) and `2026-12-23-12.1-council-plan.md` (what goes, stays and in which order). The features are not separate copies. They are one second dispatcher, so tasks 12.2 to 12.4 are one switch of `codex.ts` to `runForSession` with the deletions after it.
 
 After phases 1, 2, 8 and 9 look at what is left in `runtime/codex/`. Sort it into adapter (transport, decoding, start, steer, proof of stopping), entry (identity, scope) and copies of shared features. Only copies are this phase's work.
 

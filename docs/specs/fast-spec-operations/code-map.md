@@ -48,7 +48,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `commands/crew/wait-crew.ts`, `crew/coordinator-turn.ts` | The overseer's wait on rows, and whether a coordinator has its turn | 5 |
 | `crew/coordinate-crews.ts`, `commands/crew/background-ticks.ts` | The coordinator's loop, and its process: who starts it, its ports and one tick of a crew | 5 |
 | `commands/crew/show-crew.ts`, `check-worker.ts`, `direct-crew.ts`, `ship-crew.ts`, `preview-crew.ts`, `crew-questions.ts` | What an overseer calls beside tick, launch, message and wait, on rows | 5 |
-| `commands/crew/arriving-worker.ts` | How every command of a Claude session gets the crews (`dispatchForSession`): place given back, row entered, assignment handed on | 5 |
+| `commands/crew/arriving-worker.ts` | How every command of a Claude session gets the crews (`dispatchForSession`): place given back, lost start looked up, row entered, assignment handed on, end proof saved | 5, 12 |
 | `runtime/codex/crew-row.ts` | The row a crew sent a Codex worker with, and what its session may do by it | 5 |
 | `commands/crew/tick-world.ts` | The board and GitHub as one tick reads them | 5 |
 | `crew/claim-evidence.ts` | Whether the sessions behind claims still run, for whoever only looks | 5 |
@@ -66,6 +66,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `commands/claim-answers.ts` | What `claim take` says about whoever has a phase | 5ba |
 | `crew/read-workers.ts` | The workers of a project as rows, for whoever only looks | 5 |
 | `crew/rules/entering.ts` | What `claim take` does with the row it finds, and tabs | 5 |
+| `crew/rules/merging.ts` | Whether the session that asks may merge a PR. Asked by `commands/pr/merge.ts` | 12 |
 | `sync/keep-current.ts` | What every waiting session calls. Decides whether a round is due, holds the lease | 6 |
 | `sync/round.ts`, `fetch.ts`, `tips.ts`, `rules.ts` | One round with the remote. It only reads | 6 |
 | `sync/main-folder.ts` | The folder that has main open | 6 |

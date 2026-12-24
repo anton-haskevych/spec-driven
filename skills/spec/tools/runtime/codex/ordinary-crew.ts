@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import { prClaimId } from "../../claims/pr-claim";
-import { reachOf } from "../../commands/crew/arriving-worker";
+import { reachOf, saveEndProof } from "../../commands/crew/arriving-worker";
 import { withCrews } from "../../commands/crew/open-crews";
 import { placesInHub } from "../../commands/crew/phase-places";
 import { executionDeps } from "../../commands/crew/runtime";
@@ -29,7 +29,7 @@ import { crewId } from "../identity";
 import { dispatchGuarded } from "../write-guard";
 import { crewCaller } from "./caller-sessions";
 import { crewRequest, invalid } from "./crew-request";
-import { claimsOn, rowFor, saveShutdown, type Here, type Placed } from "./crew-row";
+import { claimsOn, rowFor, type Here, type Placed } from "./crew-row";
 import { codexIdentity, type CodexEntryDeps } from "./entry";
 import { matchesMessage } from "./interactive-message";
 import type { OrdinaryRequest } from "./invocation";
@@ -91,7 +91,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
   const crewDeps: CrewDeps = { ...executionDeps(), runner: deps.runner, env: deps.env };
   const here = { own, cwd, git, tree, paths: trees.value.map(({ path }) => path) };
   // The move has to know who asks.
-  return withCaller({ own, revision: request.revision, sessions: [], crew: true }, () =>
+  return withCaller({ own, revision: request.revision, sessions: [] }, () =>
     withCrews(cwd, crewDeps, reachOf(args), (crews) => inCrew({ request, handoff, here, crews, crewDeps, root: deps.assets.root })));
 }
 
@@ -185,7 +185,7 @@ async function inCrew({ request, handoff, here, crews, crewDeps, root }: InCrew)
       await enter();
       const assignment = worker && mode === "execute" && isStart ? assignmentOf(store.read(), worker) : undefined;
       const result = await run(args, cwd, { crews, deps: crewDeps, ...(assignment && { assignment }) });
-      if (worker && currentTurn && args[0] === "session" && args[1] === "end") await saveShutdown(crews, own, worker, currentTurn, rpc);
+      if (worker && currentTurn && args[0] === "session" && args[1] === "end") await saveEndProof(crews, me, crewDeps);
       return result;
     }, { refusal: dir => closed(dir) ?? changed() });
     return { ok: true as const, value: await withCaller(caller, dispatch) };

@@ -14,18 +14,23 @@ export interface Entrant extends Required<Pick<Worker, "project" | "host" | "kin
   turn?: string;
   // Somebody made sure that the claim on this phase may be taken: its session ended, or a person said so.
   claimIsFree?: true;
-  // An overseer or a crew's worker in Codex. It does what it was sent for and takes nothing by itself.
-  ofCrew?: true;
+}
+
+// An overseer or a crew's worker. It does what it was sent for and takes nothing by itself.
+function worksForCrew({ runs, workers }: Crews, session: string): boolean {
+  return runs.some(({ state, overseer }) => state !== "finished" && overseer === session)
+    || workers.some((worker) => occupies(worker) && worker.run !== undefined && isSession(worker, session));
 }
 
 export function enter(crews: Crews, by: Entrant, now: number): Admission {
+  const ofCrew = worksForCrew(crews, by.session);
   const there = crews.workers.find((worker) => occupies(worker) && sameWork(worker, by));
   // Somebody resumed its last worker while the new one was being started. That start is not the old session's.
   const isOldWorker = there?.run !== undefined && there.session === undefined && crews.workers.some((worker) => isSession(worker, by.session));
-  if (there) return isTheirs(there, by) && !isOldWorker ? takesPlace(crews, there, by, now) : { kind: "refused", reason: `${nameOf(by)} has a worker already` };
+  if (there) return isTheirs(there, by, ofCrew) && !isOldWorker ? takesPlace(crews, there, by, now) : { kind: "refused", reason: `${nameOf(by)} has a worker already` };
   const before = crews.workers.findLast((worker) => worker.state === "ended" && sameWork(worker, by) && isSession(worker, by.session));
   if (before) return comesBack(crews, before, by, now);
-  if (by.ofCrew) return { kind: "refused", reason: `this session works for a crew, and ${nameOf(by)} is not what it was sent for` };
+  if (ofCrew) return { kind: "refused", reason: `this session works for a crew, and ${nameOf(by)} is not what it was sent for` };
   const { listedAs: _, turn: __, claimIsFree, ...session } = by;
   const ask = (known: Crews) => enroll(known, { ...session, enteredAt: now }, now);
   return claimIsFree ? withoutClaim(crews, by, ask) : ask(crews);
@@ -33,7 +38,7 @@ export function enter(crews: Crews, by: Entrant, now: number): Admission {
 
 // A tab is only a promise, so any session on this computer may keep it. A start whose answer got lost doesn't know its
 // session yet, and then the folder has to match, and the thread it was sent to or the name it was given.
-export function isTheirs(worker: Worker, { session, host, cwd, listedAs, ofCrew }: Pick<Entrant, "session" | "host" | "cwd" | "listedAs" | "ofCrew">): boolean {
+export function isTheirs(worker: Worker, { session, host, cwd, listedAs }: Pick<Entrant, "session" | "host" | "cwd" | "listedAs">, ofCrew = false): boolean {
   if (worker.session !== undefined) return isSession(worker, session);
   if (worker.run === undefined) return worker.state === "starting" && !ofCrew;
   if (worker.state !== "uncertain" || worker.host !== host || worker.cwd !== cwd) return false;
