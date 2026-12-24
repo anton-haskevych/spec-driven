@@ -42,7 +42,7 @@ meta      (key TEXT PRIMARY KEY, value TEXT)            -- hub_id, min_writer. T
 projects  (id TEXT PRIMARY KEY, remote TEXT, main_tip TEXT, record_tip TEXT, fetched_at INTEGER)
 clones    (common_dir TEXT PRIMARY KEY, project TEXT, main_dir TEXT)
 moves     (common_dir TEXT, move TEXT, at INTEGER, news TEXT, PRIMARY KEY (common_dir, move))     -- section 8, written with the imported rows
-phase_folders (project TEXT, spec TEXT, phase TEXT, folder TEXT, session TEXT, person TEXT, host TEXT, released INTEGER, asked_at INTEGER,
+phase_folders (project TEXT, spec TEXT, phase TEXT, folder TEXT, session TEXT, person TEXT, host TEXT, released INTEGER, lost TEXT, asked_at INTEGER,
            late_since INTEGER, done_at INTEGER, copy TEXT, told TEXT, restored TEXT, PRIMARY KEY (project, spec, phase, folder))   -- section 5
 listeners (id TEXT PRIMARY KEY, project TEXT, spec TEXT, phase TEXT, heard TEXT, stamp TEXT, told_hub TEXT, told_seq INTEGER,
            seen_at INTEGER)                                       -- who follows a spec, and what it last heard (section 4)
@@ -266,7 +266,8 @@ Decided in full on December 23 (`research/phase-10/2026-12-23-10.1-council-plan.
 - **Picking up:** `trees place` fetches the branch also for a folder that exists, and fast-forwards it when it is clean, behind, and no session, claim or crew worker needs it as it is (phase 2a). The pack shows the last person, time, tasks, note, questions and saved edits. It asks origin for the copies of the phases it shows, beside its other questions. Rounds don't read them.
 - **Restoring** (`sync/restore-edits.ts`) moves the clean folder to the copy's parent, then puts its tree there uncommitted, merged when the folder has commits of its own. It uses a separate folder when that conflicts, when anything is in the way (ignored files too, Git overwrites them silently), or when the copy was made during a merge or rebase. The restored commit is noted in the folder's row, and packs here don't offer it again.
 - **Continuing someone's phase takes their claim.** A person saying "continue the tags spec" is enough (Anton, December 22): `claim take --continue`. It asks first only when the other side showed life in the last hour: the newest of the claim, a commit, a tick, a note or the end of the turn a copy was made at. `--take-over` stays for a person who insists. The claim is swapped by its exact `remote_sha`, and the other person is told. A crew never does either.
-- **A session that lost its phase** (`lostPhaseOf`) can't tick it or push its branch, and a tick that still waits is handed back. Its own hub knows: the row is there, and the claim is somebody else's or gone. Releasing here removes the row. The new claim names only its last predecessor, so it proves nothing.
+- **A session that lost its phase** (`lostPhaseOf`) can't tick it or push from that folder, and a tick that still waits is handed back. Its own hub knows: the row is there, and the claim is somebody else's or gone. Releasing here removes the row. The new claim names only its last predecessor, so it proves nothing. The row also keeps every session that lost the phase in that folder (`lost`), because the next one there takes the row over. The question sits in `plan/push-gate.ts`, which every push asks: `push`, `merge-back --push`, `publish-docs`, `pr open`, `resolve-docs`. In the main folder documents still go.
+- **"Take it over" on the same computer** moves the claim first and then both rows in one step (`enterInstead` in `crew/rules/entering.ts`), so an origin that refuses changes nothing, and a take that died half way is repaired by the next one. It asks for a closed release before it moves anything. The other session keeps running. A person's session is `released` and goes on with something else. A crew's worker is `ended` with `closing.takenOver`: its writes are refused, it keeps others out of its folder until it stops, and it never gets its place back by itself. One that is just starting, or that nobody can judge, is not taken over.
 
 ## 6. Closing
 
@@ -408,7 +409,8 @@ The release note says the same. Taras restarts his sessions after updating.
 - **A tick pushes its commit also to a branch in review.** It is one push per task, asked for by name.
 - **Where GitHub never answered,** or the remote is none of GitHub's, nobody can tell a PR in review, so commits go to their branch.
 - **A turn that somebody interrupts** has no end for a hook. Its edits leave with the next one, or after 5 minutes of steps.
-- **`merge-back --push` doesn't ask** whether its session still has the phase.
+- **A session that lost its phase can still write its note** (`phase note`, `phase park`). It pushes nothing.
+- **A take-over on another computer** is known here after the next look at the remote, up to 15 s later.
 - **Codex sandbox:** a default sandbox can't write `~/.spec-driven`, `.git` or reach the network. The hub refuses with the text in `design.md`. Never widen permissions ourselves.
 - **Linux:** Taras works there. SQLite is Bun's own copy. Locks, the process table and file rights are checked by the hub's tests in CI, which runs on Linux.
 - **Clocks differ between machines.** Order across machines comes from the remote's history, never from times.
