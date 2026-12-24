@@ -1,9 +1,9 @@
 {
   "group": "default",
   "branch": "feat/overseer-continuity",
-  "state": "open",
   "number": 152,
-  "headRefOid": "ffad78f953f55b5b7f8d5c3a0e49dd62319d5cf4",
+  "state": "open",
+  "headRefOid": "6214ddb6ee06ac7784d2dbe80a38d918fab7e10a",
   "delivery": {
     "number": 152,
     "base": "main",
