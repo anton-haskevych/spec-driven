@@ -203,6 +203,17 @@ test("a second review of the same held commit ends a wait once somebody looked, 
   expect(await f.wait()).toBe("PR #41 review changed");
 });
 
+test("a held PR that the last tick didn't know yet ends the wait once, and then its review does", async () => {
+  using f = await heldPr();
+  f.extra.prs = [];
+  await f.tick();
+  expect(await f.wait()).toBe("PR #41 waits for a review");
+  await f.see("first");
+  expect(await f.wait("--timeout", "70s")).toBe("heartbeat");
+  f.github("second");
+  expect(await f.wait()).toBe("PR #41 review changed");
+});
+
 test("an hour without the remote ends no wait, and what happened meanwhile does once it is back", async () => {
   using f = await heldPr();
   const HOUR = 3_600_000, { origin, calls } = f.shared;

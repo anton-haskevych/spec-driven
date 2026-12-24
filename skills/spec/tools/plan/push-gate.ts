@@ -23,7 +23,7 @@ import { readRelease } from "./release-request";
 export function pushGate(projectDir: string, deps: PlanReadDeps & { env?: Env }, { fix = false } = {}): PushGate {
   return (branch) => {
     const lost = lostWorkHere(gitAt(projectDir, deps.runner), deps.env ?? process.env);
-    if (lost && branch !== defaultBranch(projectDir, deps.runner)) return { reason: lost };
+    if (lost && branch !== defaultBranch(projectDir, deps.runner)) return { reason: lost, lost: true };
     const spec = sharedBranchSpec(branch);
     if (spec === undefined) return undefined;
     const read = readRelease(projectDir, gitAt(projectDir, deps.runner), deps, spec);

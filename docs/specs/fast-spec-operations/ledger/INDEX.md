@@ -4,6 +4,8 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-a-tick-can-know-github-from-two-minutes-ago.md` — [general] — look for what the last look never knew
+- `gotcha-places-and-claims-change-hands-apart.md` — [general] — pass places in tests of claim take
 - `gotcha-what-landed-shows-only-in-the-history.md` — [phase 10, 11] — plan the change on a commit's parent and compare
 - `gotcha-a-held-tick-changes-what-people-see.md` — [phase 8, 9, 10, 11, load-bearing] — direct writes compare with plans.published
 - `gotcha-a-release-can-overtake-its-own-changes.md` — [phase 8, 10, 11, load-bearing] — a claim goes only after its session's changes left
@@ -83,6 +85,6 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-old-crews-stop-starting-before-they-move.md` — [phase 5, 8] — the manifest moves first, so waiting ends
 - `decision-the-coordinator-needs-only-a-lease.md` — [phase 5, 8, 9] — no socket, supervisor or grant any more
 - `decision-codex-has-no-permission-lists.md` — [phase 11, 12, load-bearing] — a rule sits beside its action, for both apps
-- `decision-the-loser-knows-that-a-phase-is-lost.md` — [phase 10, 11, load-bearing] — a row here, never the winner's claim
+- `decision-the-loser-knows-that-a-phase-is-lost.md` — [phase 10, 11, 12a, load-bearing] — a row here, never the winner's claim
 
 ## Workarounds

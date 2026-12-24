@@ -69,7 +69,7 @@ describe("an existing mixed plan ships on request from Codex (real git)", () => 
     github.label(42, HOLD_LABEL);
     const held = await here.tick();
     expect(held).toContain("PR #42 covers phases 1, 2, 5. Waiting for the review");
-    expect(await here.wait()).toBe("heartbeat");
+    expect(await here.quiet()).toBe("heartbeat");
     expect(launched).toEqual([]);
     github.review(42, "APPROVED");
     expect(await here.wait()).toBe("PR #42 review changed");

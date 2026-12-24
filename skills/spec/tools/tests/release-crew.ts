@@ -128,6 +128,13 @@ async function crewOn({ repo, git, claudeHome, clock }: Origin, spec: string, la
       paused: (action: "pause" | "resume") => crew([action, ...own], async (args) => changeCrew(action, args, crews, deps)),
       continue: () => crew(["continue", ...own], (args) => continueShipping(root, args, crews, deps)),
       wait: () => crew(["wait", ...own, "--timeout", "2m"], (args) => waitForCrew(root, args, crews, { ...deps, clock })),
+      // The tick before can have GitHub's answer from before the PR was there. Then a wait says so once, and the next tick knows it.
+      async quiet() {
+        const first = await this.wait();
+        if (first !== "PR #42 waits for a review") return first;
+        await this.tick();
+        return this.wait();
+      },
       // A plan correction by the overseer.
       direct: (...command: string[]) => crew(["direct", ...own, ...command], (args) => directWork(root, args, crews, deps, async (each) => phaseCommand(root, each.slice(1), deps))),
     };

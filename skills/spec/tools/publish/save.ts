@@ -43,6 +43,8 @@ export function authorSave(git: Git, main: string, command: string, gate: PushGa
   try {
     save = openSave(git, main, command, gate, spec);
     save.watch = watch;
+    const hold = gate(save.scope.branch);
+    if (hold?.lost) throw Error(hold.reason);
     reconcile(save);
     const base = save.state.accepted ? undefined : initial(save, lines);
     const { scope: { branch }, state } = save;
