@@ -1,4 +1,4 @@
-import type { ClaimRow } from "../../claims/claim-row";
+import { claimOfRow, type ClaimRow } from "../../claims/claim-row";
 import { releaseOfEnded } from "../../claims/release-rules";
 import { releaseOnRemote } from "../../claims/release";
 import type { RemotePort } from "../../claims/remote";
@@ -8,6 +8,8 @@ import type { LookAfterPorts } from "../../crew/actions/look-after";
 import { tell } from "../../crew/actions/message";
 import { take as takePlace, tick as tickOf, type Choice } from "../../crew/actions/tick";
 import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
+import { claimantOf } from "../../crew/claimant";
+import { holderOf } from "../../crew/rules/claim-holder";
 import { isSession, nameOf, occupies, sameWork, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { claimed, enter, enterInstead, takenOver, type Entrant } from "../../crew/rules/entering";
 import type { Admission } from "../../crew/rules/slots";
@@ -16,7 +18,7 @@ import type { Liveness } from "../../runtime/liveness";
 import { fakeRemote, pushTo } from "../fake-remote";
 import { crewsInMemory } from "./crews-in-memory";
 import { fakeHosts, names, type Sent, type Session } from "./fake-hosts";
-import { folderOf, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
+import { editsIn, folderOf, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
 import { processes, type Luck, type Process } from "./processes";
 
 const HERE = "mac", PERSON = "anton";
@@ -120,12 +122,10 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
 
   async function settleClaims(self: Process) {
     for (const claim of claims) {
-      const session = hosts.sessions.find(({ id }) => id === claim.session);
-      if (!session) continue;
-      const seen = claim.releasing ? undefined : await liveness(self, { session: session.id, host: session.host, title: session.title } as Worker);
-      const luck = await self.outside(`release ${session.title}`);
-      const returning = store.read().workers.some((worker) => occupies(worker) && isSession(worker, session.id));
-      const release = releaseOfEnded(claim, { machine: HERE, liveness: seen ?? { kind: "unknown", reason: "" }, left: { files: phaseOf(session.title)?.edits ?? 0, commits: 0 }, returning, crewGoesOn: false });
+      const holder = claimantOf(store.read().workers, PROJECT, claimOfRow(claim));
+      const seen: Liveness = claim.releasing ? { kind: "unknown", reason: "" } : await liveness(self, holder);
+      const luck = await self.outside(`release ${holder.title}`);
+      const release = releaseOfEnded(claim, { machine: HERE, left: { files: editsIn(plan, claim.cwd), commits: 0 }, ...holderOf(store.read(), claim, holder, seen) });
       const row = claimRow(claim);
       if (!release.ok || (!claim.releasing && row.save(claim, release.value) !== undefined)) continue;
       const now = row.read();
@@ -181,8 +181,11 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     if (pushed.kind !== "pushed") return;
     claims = [...claims.filter((claim) => claim !== had), { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: "", sha: pushed.sha }];
     // Whoever lost it hears that and works on nothing of it any more.
-    for (const other of hosts.sessions) if (other.title === titleOf(phase)) other.title = "a talk about what it lost";
-    Object.assign(session, { title: titleOf(phase), halfWay: true });
+    for (const other of hosts.sessions) if (other.title === titleOf(phase)) {
+      other.title = "a talk about what it lost";
+      delete other.claimedIn;
+    }
+    Object.assign(session, { title: titleOf(phase), halfWay: true, claimedIn: session.turns });
     await self.outside("change the rows");
     changeRows(session, phase, from);
   });
@@ -206,10 +209,12 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     if (pushed.kind !== "pushed") return false;
     claims = [...claims.filter((claim) => claim.spec !== phase.spec || claim.phase !== phase.id),
       { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: "", sha: pushed.sha }];
+    session.claimedIn = session.turns;
     return true;
   }
 
   function giveClaimBack(session: Session) {
+    delete session.claimedIn;
     const claim = claims.find((each) => each.session === session.id);
     if (!claim) return;
     if (claim.sha) origin.remove(claim.spec, claim.phase, claim.sha);

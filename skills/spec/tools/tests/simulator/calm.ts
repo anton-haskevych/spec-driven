@@ -3,6 +3,7 @@ import type { Computer } from "./computer";
 import { act, apply } from "./events";
 import { wrongNow } from "./checks";
 import { names } from "./fake-hosts";
+import { editsIn, isPersons } from "./plan";
 
 // The trouble is over: everything answers, and both crews have an overseer who ticks. Now everything that got stuck has to
 // come loose without anybody's help.
@@ -29,7 +30,7 @@ export async function calmDown(computer: Computer): Promise<string[]> {
     ...wrongNow(computer),
     ...workers.filter(({ state }) => state === "starting" || state === "uncertain").map(({ id }) => `nobody ever finds out what became of ${id}`),
     ...workers.filter((worker) => worker.state === "started" && !hosts.sessions.some((session) => names(worker.session, session.id) && hosts.alive(session))).map(({ id }) => `${id} keeps its place although its session ended`),
-    ...claims.filter((claim) => !hosts.sessions.some((session) => session.id === claim.session && hosts.alive(session)) && !plan.some(({ spec, id, edits }) => spec === claim.spec && id === claim.phase && edits > 0)).map(({ spec, phase }) => `the claim on ${spec} ${phase} is kept for no reason`),
+    ...claims.filter((claim) => !hosts.sessions.some((session) => session.id === claim.session && hosts.alive(session)) && !(isPersons(claim.session) && editsIn(plan, claim.cwd) > 0)).map(({ spec, phase }) => `the claim on ${spec} ${phase} is kept for no reason`),
     ...[...origin.refs.values()].filter(({ claim: { sessionId } }) => !claims.some(({ session }) => session === sessionId)).map(({ claim: { spec, phase } }) => `origin keeps the claim on ${spec} ${phase} for nobody`),
     ...runs.filter(({ id, state }) => paused.includes(id) && state !== "paused").map(({ id }) => `the pause of ${id} got lost`),
     ...(before !== undefined && started() > before ? ["a paused crew started something"] : []),

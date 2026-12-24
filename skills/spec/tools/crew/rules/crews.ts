@@ -176,8 +176,10 @@ export function fullCrew({ workers }: Crews, run: CrewRun, kind: Worker["kind"])
   return busy < cap ? undefined : `this crew has its ${cap} ${kind === "execute" ? "workers" : "babysitters"} already`;
 }
 
-const claimOf = ({ claims }: Crews, { project, spec, kind, target }: Work) =>
-  claims.find((claim) => claim.project === project && claim.spec === spec && claim.phase === (kind === "execute" ? target : prClaimId(target)));
+export const isClaimOn = (claim: ClaimRow, { project, spec, kind, target }: Work): boolean =>
+  claim.project === project && claim.spec === spec && claim.phase === (kind === "execute" ? target : prClaimId(target));
+
+const claimOf = ({ claims }: Crews, work: Work) => claims.find((claim) => isClaimOn(claim, work));
 
 export function claimedBy(crews: Crews, work: Work & Pick<Worker, "session">): string | undefined {
   const claim = claimOf(crews, work);

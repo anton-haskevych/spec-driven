@@ -1,7 +1,7 @@
 import type { Crews } from "../../crew/rules/crews";
 import type { Computer } from "./computer";
 import { names, type Session } from "./fake-hosts";
-import { titleOf } from "./plan";
+import { hasPersonsEdits, titleOf } from "./plan";
 
 // What must hold after every event. Judged from the sessions that really run and written apart from the rules, so a rule
 // can't vouch for itself.
@@ -23,7 +23,8 @@ export function wrongNow({ store, plan, hosts, jobs, violations }: Computer): st
   const twice = (keys: string[]) => keys.filter((key, at) => keys.indexOf(key) !== at);
   return [
     ...violations,
-    ...plan.filter(({ spec, id, edits }) => edits > 0 && !crews.claims.some((claim) => claim.spec === spec && claim.phase === id)).map((phase) => `${titleOf(phase)} was given away with edits in its folder`),
+    ...plan.filter((phase) => hasPersonsEdits(phase) && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)).map((phase) => `${titleOf(phase)} was given away with a person's edits in its folder`),
+    ...hosts.sessions.filter((session) => hosts.alive(session) && session.claimedIn === session.turns && !crews.claims.some((claim) => claim.session === session.id)).map(({ title }) => `${title} runs and its claim was given away`),
     ...twice(ours.map(({ title }) => title)).map((title) => `two sessions work on ${title}`),
     ...twice(ours.map(({ cwd }) => cwd)).map((cwd) => `two sessions work in ${cwd}`),
     ...(ours.filter(({ title, halfWay }) => !halfWay && title.includes(" execute ")).length > SLOTS ? ["more sessions than slots"] : []),

@@ -121,6 +121,18 @@ describe("a phase that a person took over", () => {
     expect(running("beta").filter((title) => title === "beta execute 1")).toHaveLength(1);
   });
 
+  test("nobody can read their session while the rows don't know it yet: it keeps the claim", async () => {
+    const { tick, happens, until, store } = story();
+    await tick(BETA);
+    await happens({ what: "take away", crew: BETA });
+    (await until(/^change the rows/)).dies();
+    await happens({ what: "tick", crew: ALPHA });
+    const looking = await until(/^list own/);
+    await looking.goesOn("refused");
+    await looking.finish();
+    expect(store.read().claims).toMatchObject([{ phase: "1", session: expect.stringContaining("own") }]);
+  });
+
   // The same seed, once the order above was right.
   test("the person is done with it: the worker that lost it has no way back", async () => {
     const { tick, happens, rows, hosts, jobs, store, message } = story();

@@ -16,8 +16,10 @@ export interface Phase {
   needs: string[];
   done: boolean;
   asked: boolean;
-  // Edits a dead worker left in its folder.
+  // Edits a dead session left, whose they are and in which folder. A crew goes on with those of its worker, and a person's
+  // wait for a person.
   edits: number;
+  editedBy?: { session: string; cwd: string };
 }
 
 const phase = (spec: string, id: string, group: string, ...needs: string[]): Phase => ({ spec, id, group, needs, done: false, asked: false, edits: 0 });
@@ -25,6 +27,10 @@ const phase = (spec: string, id: string, group: string, ...needs: string[]): Pha
 // Two specs that together want more than the six slots.
 export const newPlan = (): Phase[] => ["alpha", "beta"].flatMap((spec) =>
   [phase(spec, "1", "A"), phase(spec, "2", "B"), phase(spec, "3", "C"), phase(spec, "4", "D"), phase(spec, "5", "E", "1"), phase(spec, "6", "A", "1", "2")]);
+
+export const isPersons = (session = "") => /^(tab|own)\d/.test(session);
+export const hasPersonsEdits = ({ edits, editedBy }: Phase) => edits > 0 && isPersons(editedBy?.session);
+export const editsIn = (plan: readonly Phase[], cwd: string) => plan.filter(({ editedBy }) => editedBy?.cwd === cwd).reduce((sum, { edits }) => sum + edits, 0);
 
 export const titleOf = ({ spec, id }: Pick<Phase, "spec" | "id">) => `${spec} execute ${id}`;
 export const sitterTitle = (spec: string) => `${spec} babysit default`;

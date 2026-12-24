@@ -27,6 +27,8 @@ export interface Session {
   gaveBack?: true;
   // It took the claim of somebody who runs, and the rows don't know yet.
   halfWay?: true;
+  // The turn in which it took the claim that it still has. Whoever wakes later has to look for it again.
+  claimedIn?: number;
   thread?: string;
   // When a message last woke it, and when it had ended before that.
   woken?: { at: number; endedAt: number };
