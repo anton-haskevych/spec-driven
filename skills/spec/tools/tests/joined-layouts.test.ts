@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { planProblem } from "../commands/observe";
+import { planProblem } from "../plan/progress";
 import { planSourceOf } from "../plan/read-plans";
 import { RECORD_LAYOUT, RELEASE_LAYOUT } from "../record/layout";
 import { viewOf } from "./fake-record";

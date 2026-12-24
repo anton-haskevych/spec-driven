@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { checkEmptyRoot, createWorkerRoot, nameWorker, sendWorkerTask, type NativeStart, type WorkerInput } from "../runtime/codex/worker-start-native";
+import { checkEmptyRoot, createWorkerRoot, nameWorker, issueTask, acknowledgeTask, assignmentDigest, type NativeStart, type WorkerInput } from "../runtime/codex/worker-start-native";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { nativeThread } from "./codex-fixture";
 
@@ -26,11 +26,11 @@ function native() {
       }
     } } };
   const launch = async () => {
-    await createWorkerRoot(ctx, []);
+    await createWorkerRoot(ctx);
     await checkEmptyRoot(ctx, "fresh");
     await nameWorker(ctx, "fresh", title);
     await checkEmptyRoot(ctx, "fresh", title);
-    return sendWorkerTask(ctx, "fresh", title, input);
+    return acknowledgeTask(ctx, "fresh", title, assignmentDigest(input), issueTask(ctx, "fresh", input));
   };
   return { ctx, thread, state, started, launch };
 }
@@ -41,13 +41,7 @@ test.each<Fields>([
 ])("a new thread that is not a fresh root of this folder is never adopted: %j", async change => {
   const f = native();
   Object.assign(f.thread, change);
-  await expect(createWorkerRoot(f.ctx, [])).rejects.toThrow("unverified");
-});
-
-test("a session that already runs cannot become the new worker", async () => {
-  const f = native();
-  await expect(createWorkerRoot(f.ctx, ["fresh"])).rejects.toThrow("unverified");
-  expect(await createWorkerRoot(f.ctx, ["another"])).toEqual({ source: LOCAL_CODEX, id: "fresh" });
+  await expect(createWorkerRoot(f.ctx)).rejects.toThrow("unverified");
 });
 
 test.each<[string, "legacy" | "paginated", Fields]>([
@@ -58,7 +52,7 @@ test.each<[string, "legacy" | "paginated", Fields]>([
 ])("a thread that shows %s after it was created gets no task (%s)", async (_, historyMode, change) => {
   const f = native();
   f.thread.historyMode = historyMode;
-  await createWorkerRoot(f.ctx, []);
+  await createWorkerRoot(f.ctx);
   await checkEmptyRoot(f.ctx, "fresh");
   Object.assign(f.thread, change);
   if (historyMode === "legacy") f.state.turns = [{ id: "earlier" }];

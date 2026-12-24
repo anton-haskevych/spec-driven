@@ -3,7 +3,7 @@ import { gitFailureReason, type Git } from "../core/git";
 import { NETWORK, PUSH_WITH_HOOKS, refLine } from "../core/remote-push";
 import type { RunResult } from "../core/run";
 import type { Proposal, Save } from "./save-attempt";
-import { checkPaths, requireValue } from "./save-scope";
+import { checkOnlyDocs, requireValue } from "./save-scope";
 import { pinDefault } from "./snapshot";
 
 export function advertised(git: Git, branch: string) {
@@ -59,7 +59,7 @@ export function send(save: Save, proposal: Proposal, head: string) {
   const ref = "refs/heads/" + branch;
   if (save.state.pending || !fullCommit(commit) || (expected && !containsCommit(save.git, commit, expected)))
     throw Error("cannot verify fast-forward to " + branch);
-  if (step === "snapshot" || step === "resolution" || branch === save.scope.main) checkPaths(paths, true);
+  if (step === "snapshot" || step === "resolution" || branch === save.scope.main) checkOnlyDocs(paths);
   save.check(head);
   if (expected === commit) {
     credit(save, step);

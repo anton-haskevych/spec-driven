@@ -1,42 +1,44 @@
 import { isDeepStrictEqual } from "node:util";
-import type { RuntimeBoardInputs } from "../board/load";
+import { hostname } from "node:os";
+import { loadRuntimeBoardInputs, type RuntimeBoardInputs } from "../board/load";
 import { validHolder } from "../claims/managed-owner";
 import { claimOriginKey } from "../claims/managed-store";
 import { validClaimSha } from "../claims/remote-documents";
 import { CLAIM_REFS, claimRef } from "../claims/remote-payload";
 import type { Holder } from "../claims/holder";
+import { readHolder } from "../claims/remote";
+import { readOriginClaims } from "../claims/remote-read";
 import { pendingBoardChange } from "../close/board";
 import { exactPhase } from "../context/select-phase";
 import { renderStatusTable } from "../context/status-table";
-import { gitAt, type Git } from "../core/git";
+import type { Env } from "../core/env";
+import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
-import { systemRunner, type Runner } from "../core/run";
+import type { Runner } from "../core/run";
 import type { CommittedDocs, SpecDocs } from "../core/spec-docs";
 import type { SpecState } from "../core/spec-state";
-import { SPEC_NAME } from "../launch/title";
+import { claimEvidence } from "../crew/claim-evidence";
+import type { CrewDeps } from "../crew/deps";
 import { documentsAt } from "../mainline/main-documents";
 import { planWriteProblem, type PlanSource } from "../plan/read-plans";
 import { publishedSettings } from "../playbook/settings";
 import { RECORD_REF } from "../record/layout";
 import { recordViewOf } from "../record/read";
-import { managedReaders, type ManagedReaderDeps } from "../runtime/codex/managed";
-import { sameSession } from "../runtime/identity";
-import type { RuntimeId, SessionRef, SessionSnapshot } from "../runtime/sessions";
+import { claudeSessionReader } from "../runtime/claude/sessions";
+import { loadLiveSessions } from "../sessions/live";
+import { CLAUDE_CODE_SOURCE, ownSession, ownSessionId } from "../sessions/own";
+import { psProcStarts } from "../sessions/proc-starts";
 import { withBoardLines } from "./context";
-import { observedHere, statusClaims } from "./managed-status-claims";
+import type { NamedStatus } from "./named-status";
+import { statusClaims, type JudgeClaims } from "./origin-status-claims";
 
-interface Request {
-  spec: string;
-  phase?: string;
-}
-
-export interface ManagedStatusDeps {
+export interface OriginStatusDeps {
   runner: Runner;
-  own: SessionRef;
+  env: Env;
   holder: Holder;
   read(): Promise<Result<RuntimeBoardInputs>>;
-  refreshSessions(): Promise<Result<SessionSnapshot>>;
+  judge: JudgeClaims;
 }
 
 interface Published {
@@ -45,7 +47,7 @@ interface Published {
   docs: CommittedDocs;
 }
 
-const retry = { ok: false, reason: "status evidence changed or incomplete, refresh origin and native sessions before retrying" } as const;
+const retry = { ok: false, reason: "status evidence changed or incomplete, refresh origin before retrying" } as const;
 
 function featureTip(git: Git, branch: string, checkout: string): Result<string> {
   const ref = "refs/heads/" + branch;
@@ -83,7 +85,7 @@ function published(git: Git, inputs: RuntimeBoardInputs): Result<Published> {
   return branch.ok ? { ok: true, value: { branch: tree.branch, head: tip.value, docs: branch.value } } : branch;
 }
 
-function publishedPlan(docs: CommittedDocs, plans: PlanSource, { spec, phase }: Request): Result<SpecState<SpecDocs>> {
+function publishedPlan(docs: CommittedDocs, plans: PlanSource, { spec, phase }: NamedStatus): Result<SpecState<SpecDocs>> {
   const problem = planWriteProblem(docs, plans, spec);
   if (problem) return { ok: false, reason: problem };
   const [folder, ...others] = docs.named(spec);
@@ -113,49 +115,48 @@ function current(git: Git, inputs: RuntimeBoardInputs, source: Published, origin
     && branch.ok && branch.value === "refs/heads/" + tree.branch;
 }
 
-export async function managedStatus(cwd: string, request: Request, deps: ManagedStatusDeps): Promise<Result<string>> {
+// What origin has of a spec's plan, and who claims its phases. Nothing here stands in for an answer origin didn't give.
+export async function originStatus(cwd: string, { spec, phase }: NamedStatus, { runner, env, holder, read, judge }: OriginStatusDeps): Promise<Result<string>> {
   try {
-    const { spec, phase } = request;
-    const actor = structuredClone({ own: deps.own, holder: deps.holder });
-    if (typeof spec !== "string" || !SPEC_NAME.test(spec) || !validHolder(actor.holder)) return retry;
-    const git = gitAt(cwd, deps.runner);
+    if (!validHolder(holder)) return retry;
+    const git = gitAt(cwd, runner);
     const origin = claimOriginKey(git);
     if (!origin.ok || !origin.value) return retry;
-    const observed = await deps.read();
+    const observed = await read();
     if (!observed.ok) return observed;
     const inputs = observed.value;
     const { plans } = inputs;
-    if (inputs.currentPath !== cwd || inputs.thisHost !== actor.holder.host || !observedHere(inputs.snapshot, actor.own, cwd)) return retry;
+    if (inputs.currentPath !== cwd) return { ok: false, reason: "published status runs in the root of a checkout" };
     if (plans.pending) return { ok: false, reason: "reconcile queued board changes before reading shared status" };
     const source = published(git, inputs);
     if (!source.ok) return source;
     const { branch, head, docs } = source.value;
     const plan = publishedPlan(docs, plans, { spec, phase });
-    const fresh = await deps.refreshSessions();
-    if (!fresh.ok) return fresh;
-    if (!observedHere(fresh.value, actor.own, cwd) || !current(git, inputs, source.value, origin.value)
-      || !isDeepStrictEqual(actor, { own: deps.own, holder: deps.holder })) return retry;
+    const claims = await statusClaims(git, spec, inputs, { own: ownSession(env), holder }, origin.value, judge);
+    if (!current(git, inputs, source.value, origin.value)) return retry;
     if (!plan.ok) return plan;
-    const state = plan.value;
-    const claims = statusClaims(git, spec, inputs, fresh.value, actor, origin.value);
     if (!claims.ok) return claims;
+    const state = plan.value;
     const pending = pendingBoardChange(git, spec, recordViewOf(plans.record));
     if (!pending.ok) return pending;
     if (pending.value) return { ok: false, reason: "reconcile board change #" + pending.value.n + " (" + pending.value.state + ")" };
     const lines = ["Read only · origin/" + branch + " at " + head.slice(0, 12) + " · local edits excluded.",
       ...claims.value, "", renderStatusTable(state)];
-    const body = withBoardLines(plans, state.spec, lines.join("\n"), { observer: actor.own });
+    const body = withBoardLines(plans, state.spec, lines.join("\n"), { env, readOnly: true });
     return { ok: true, value: '<spec-pack spec="' + spec + '" mode="status">\n' + body + "\n</spec-pack>" };
   } catch { return retry; }
 }
 
-export async function runManagedStatus(cwd: string, runtime: RuntimeId, request: Request,
-  binding?: { own: SessionRef; common: string; deps: ManagedReaderDeps }): Promise<Result<string>> {
-  const target = { ...request };
-  const native = await managedReaders(cwd, runtime, binding?.deps);
-  if (!native.ok) return native;
-  if (binding && (!sameSession(binding.own, native.value.own) || binding.common !== native.value.common)) return retry;
-  return managedStatus(cwd, target, {
-    ...native.value, runner: binding?.deps.runner ?? systemRunner, read: () => native.value.read("published-status"),
-  });
+export async function readOriginStatus(cwd: string, request: NamedStatus, deps: CrewDeps): Promise<Result<string>> {
+  const { runner, asyncRunner, env, claudeHome } = deps;
+  const git = gitAt(cwd, runner), common = gitCommonDir(git);
+  if (!common.ok) return common;
+  const holder = readHolder(git, hostname());
+  return originStatus(cwd, request, { runner, env, holder,
+    read: () => loadRuntimeBoardInputs(cwd, { local: false, from: "origin", purpose: "published-status" }, {
+      runner, asyncRunner, legacySource: CLAUDE_CODE_SOURCE,
+      readers: [claudeSessionReader(CLAUDE_CODE_SOURCE, () => loadLiveSessions(claudeHome, psProcStarts(runner), ownSessionId(env)))],
+      remote: { holder, legacySource: () => CLAUDE_CODE_SOURCE, read: readOriginClaims(runner) },
+    }),
+    judge: (claims) => claimEvidence(deps, common.value, claims) });
 }

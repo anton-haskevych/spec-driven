@@ -1,36 +1,30 @@
 import { isDeepStrictEqual } from "node:util";
 import type { RuntimeBoardInputs } from "../board/load";
+import type { Claim } from "../claims/claim";
 import { claimDocumentsHere } from "../claims/on-this-computer";
 import { joinRemoteClaims } from "../claims/remote-joins";
 import { remoteHolderName, sameHolder, type Holder } from "../claims/holder";
 import { heldClaimsFromSnapshot } from "../claims/snapshot-status";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
-import { sameSession, sameSource } from "../runtime/identity";
-import type { SessionRef, SessionSnapshot } from "../runtime/sessions";
+import { crewId, sameSession } from "../runtime/identity";
+import type { Liveness } from "../runtime/liveness";
+import type { SessionRef } from "../runtime/sessions";
 import { sessionLabel } from "../sessions/label";
+import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 
-export function observedHere({ sessions, coverage }: SessionSnapshot, own: SessionRef, cwd: string): boolean {
-  const matching = sessions.filter((session) => sameSession(session.ref, own));
-  const source = coverage.filter((row) => sameSource(row.source, own.source));
-  return matching.length === 1 && matching[0]?.cwd === cwd && source.length === 1 && source[0]?.state === "complete"
-    && coverage.every((row) => row.state !== "unavailable")
-    && ["claude", "codex"].every((runtime) => coverage.some((row) => row.source.runtime === runtime));
-}
+// Asks the apps about the sessions behind these claims. Whoever it leaves out is judged by Claude's own list.
+export type JudgeClaims = (claims: readonly Pick<Claim, "spec" | "phase" | "sessionId" | "workspace">[]) => Promise<ReadonlyMap<string, Liveness>>;
 
-export function statusClaims(
-  git: Git, spec: string, inputs: RuntimeBoardInputs, snapshot: SessionSnapshot,
-  actor: { own: SessionRef; holder: Holder }, origin: string,
-): Result<string[]> {
-  const { documents, remoteDocuments, baseStates, worktrees } = inputs;
-  const claude = snapshot.coverage.filter(({ source }) => source.runtime === "claude");
-  const key = claude.length === 1 && claude[0]?.source.key;
-  const current = claimDocumentsHere(git, key ? { runtime: "claude", key } : undefined);
-  if (!current.ok || !remoteDocuments || !isDeepStrictEqual(current.value, documents))
+export async function statusClaims(
+  git: Git, spec: string, inputs: RuntimeBoardInputs, actor: { own?: SessionRef; holder: Holder }, origin: string, judge: JudgeClaims,
+): Promise<Result<string[]>> {
+  const { documents, remoteDocuments, baseStates, worktrees, snapshot } = inputs;
+  const judged = await judge(documents.flatMap(({ claim }) => claim.spec === spec ? [{ spec, phase: claim.phase, sessionId: crewId(claim.ref), workspace: claim.workspace }] : []));
+  const now = claimDocumentsHere(git, CLAUDE_CODE_SOURCE);
+  if (!now.ok || !remoteDocuments || !isDeepStrictEqual(now.value, documents))
     return { ok: false, reason: "claim evidence changed or unavailable, refresh status" };
-  const local = heldClaimsFromSnapshot(documents, {
-    snapshot, baseStates, worktrees: new Set(worktrees.map((tree) => tree.path)),
-  });
+  const local = heldClaimsFromSnapshot(documents, { snapshot, judged, baseStates, worktrees: new Set(worktrees.map((tree) => tree.path)) });
   const held = joinRemoteClaims(local, { ok: true, value: remoteDocuments }, actor.holder);
   if (!held.ok) return held;
 
@@ -39,7 +33,7 @@ export function statusClaims(
   for (const row of [...held.value.remote, ...held.value.local]) {
     const { claim } = row.document;
     if (claim.spec !== spec) continue;
-    if (row.status === "remote" && sameHolder(row.holder, actor.holder) && sameSession(claim.ref, actor.own))
+    if (row.status === "remote" && sameHolder(row.holder, actor.holder) && actor.own && sameSession(claim.ref, actor.own))
       recovery.add(claim.phase);
     const name = row.status === "remote" ? remoteHolderName({ holder: row.holder, claim })
       : sessionLabel(claim.sessionName, claim.ref.id);

@@ -1,7 +1,7 @@
+import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../../core/frontmatter";
 import type { Assignment, KnownWorker } from "../worker-host";
 import { nativeRoot, PAGE_SIZE } from "./decode";
-import { matchesMessage } from "./interactive-message";
 import type { ProbeRpc } from "./probe-rpc";
 import { scanWorkerPages, workerToken } from "./worker-pages";
 import { assignmentDigest } from "./worker-start-native";
@@ -49,6 +49,13 @@ export async function workerThread(rpc: ProbeRpc, { id, title, assignment }: Kno
   return { id: threadId, cwd: thread.cwd, status: String(type), flags: Array.isArray(activeFlags) ? activeFlags.map(String) : [] };
 }
 
+function matchesMessage(content: unknown, input: unknown) {
+  if (!Array.isArray(content) || content.length !== 2 || !isRecord(content[0])) return false;
+  const { textElements, text_elements, ...text } = content[0];
+  return [textElements, text_elements].every(v => v === undefined || isDeepStrictEqual(v, []))
+    && isDeepStrictEqual([text, content[1]], input);
+}
+
 export function checkAssignment(content: unknown, { words, revision, headline, accepts }: Assignment) {
   const [message, skill] = Array.isArray(content) ? content : [];
   const text = isRecord(message) && message.text;
@@ -61,4 +68,24 @@ export function checkAssignment(content: unknown, { words, revision, headline, a
     throw Error("original worker assignment changed");
   if (!accepts(assignmentDigest([{ type: "text", text }, { type: "skill", name: "spec", path: skill.path }])))
     throw Error("original worker input changed");
+}
+
+async function firstInput(rpc: ProbeRpc, threadId: string, turnId: string) {
+  const page = await rpc.request("thread/items/list", { threadId, turnId, limit: 1, sortDirection: "asc" });
+  if (!page.ok) throw Error(page.reason);
+  const data = isRecord(page.value) && page.value.data;
+  const row = Array.isArray(data) && data.length === 1 && data[0];
+  if (!isRecord(row) || row.turnId !== turnId || !isRecord(row.item)) throw Error("Missing worker turn input");
+  return row.item;
+}
+
+// The thread, once its first message proves that it is this assignment.
+export async function assignedThread(rpc: ProbeRpc, worker: KnownWorker) {
+  const { assignment } = worker;
+  if (!assignment) throw Error("Missing original worker assignment");
+  const thread = await workerThread(rpc, worker);
+  const original = await firstInput(rpc, thread.id, assignment.firstTurn);
+  if (original.type !== "userMessage") throw Error("Missing original worker assignment");
+  checkAssignment(original.content, assignment);
+  return thread;
 }

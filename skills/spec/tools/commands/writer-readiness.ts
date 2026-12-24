@@ -1,13 +1,13 @@
 import { realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { Env } from "../../core/env";
-import type { Result } from "../../core/result";
-import { systemAsyncRunner, type AsyncRunner } from "../../core/run";
-import { LOCAL_CODEX, type RuntimeId } from "../sessions";
-import { readClaudeInstallation } from "../claude/installation";
-import { inspectCandidate, type CandidateAssets } from "../package/candidate";
-import { inspectCodexCatalog } from "./installation";
-import { configuredCodexCatalog } from "./installation-rpc";
+import type { Env } from "../core/env";
+import type { Result } from "../core/result";
+import { systemAsyncRunner, type AsyncRunner } from "../core/run";
+import { LOCAL_CODEX, type RuntimeId } from "../runtime/sessions";
+import { readClaudeInstallation } from "../runtime/claude/installation";
+import { inspectCandidate, type CandidateAssets } from "../runtime/package/candidate";
+import { inspectCodexCatalog } from "../runtime/codex/installation";
+import { configuredCodexCatalog } from "../runtime/codex/installation-rpc";
 
 const unknown = { ok: false, reason: "Installation check unavailable. Shared Codex edits remain disabled." } as const;
 const labels = { codex: "Codex", claude: "Claude Code" };
@@ -49,7 +49,7 @@ export async function writerReadiness(cwd: string, runtime: RuntimeId, cancel?: 
   try {
     if (signal.aborted || (runtime !== "codex" && runtime !== "claude")
       || realpathSync(cwd) !== cwd || !statSync(cwd).isDirectory()) return unknown;
-    const root = realpathSync(join(import.meta.dir, "../../../../.."));
+    const root = realpathSync(join(import.meta.dir, "../../../.."));
     const executing = inspectCandidate(root);
     if (!executing.ok) return unknown;
     const input = { cwd, source: LOCAL_CODEX, revision: executing.value.revision };

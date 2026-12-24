@@ -6,14 +6,13 @@ import { preparePublication } from "./publish";
 import type { PushWatch } from "./push-watch";
 import { publishLines, RESOLVE_DOCS_STEP, remoteLine } from "./render";
 import { openSave, type Save } from "./save-attempt";
-import { changedPaths, checkAuthorHistory, checkPaths, commitAt, requireValue } from "./save-scope";
+import { changedPaths, checkOnlyDocs, commitAt, requireValue } from "./save-scope";
 import { advertised, containsCommit, reconcile, send, trackBranch } from "./save-send";
 import { pinDefault } from "./snapshot";
 import { syncLine, syncMain } from "./sync-main";
 
 function initial(save: Save, lines: string[]) {
   const { scope: { main, branch, command }, git, state } = save;
-  checkAuthorHistory(git, state.source);
   const tip = pinDefault(git, main, NETWORK);
   save.check(state.source);
   if (branch === main) {
@@ -31,7 +30,6 @@ function initial(save: Save, lines: string[]) {
     if (refusal) throw Error(refusal);
   }
   const paths = changedPaths(git, expected || base, state.source);
-  if (branch !== main && expected) checkPaths(paths, false);
   state.first = { branch, commits: countCommits(git, ["--first-parent", range]),
     behind: branch === main ? 0 : countCommits(git, [state.source + ".." + base]) };
   if (send(save, { step: "branch", branch, expected, commit: state.source, paths }, state.source) === "race")
@@ -77,7 +75,7 @@ function snapshot(save: Save, base?: string) {
     }
     const value = prepared.value;
     if (value.kind === "nothing") return value;
-    checkPaths(value.files, true);
+    checkOnlyDocs(value.files);
     const paths = changedPaths(git, tip, value.sha);
     state.snapshot = value;
     const outcome = send(save, { step: "snapshot", branch: main, expected: tip, commit: value.sha, paths }, state.source);

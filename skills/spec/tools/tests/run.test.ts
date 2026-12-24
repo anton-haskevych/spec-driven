@@ -1,6 +1,6 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { probeCodex } from "../runtime/codex/probe";
+import { localDaemon } from "../runtime/codex/daemon";
 import { createTree } from "./tree";
 import { describe, expect, test } from "bun:test";
 import { defaultBranch, runAll, systemAsyncRunner, systemRunner, type AsyncRunner, type RunResult } from "../core/run";
@@ -166,11 +166,8 @@ ${end}`;
     run: (_, options) => systemAsyncRunner.run(["sh", "-c", script, "sh", release, done], { ...options, timeoutMs: 200 }),
   };
   try {
-    const report = await probeCodex({
-      source: { runtime: "codex", key: "test" }, mode: "local-daemon", threadId: "own", cwd: "/work",
-    }, { runner, observedAt: "now", connect() { throw Error("partial evidence reached connection"); } });
-    expect(report.discovery.state).toBe("unavailable");
-    expect(report.discovery.reason).toMatch(end === "exit 0" ? /output drain.*\d+ ms/ : /process exit.*\d+ ms/);
+    const daemon = await localDaemon(runner);
+    expect(daemon.ok ? "" : daemon.reason).toMatch(end === "exit 0" ? /output drain.*\d+ ms/ : /process exit.*\d+ ms/);
     expect(existsSync(done)).toBeFalse();
   } finally {
     writeFileSync(release, "");

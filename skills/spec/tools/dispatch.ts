@@ -15,15 +15,18 @@ import { CLAIM_USAGE, claimCommand, systemClaimDeps } from "./commands/claim";
 import { CREW_USAGE, crewCommand } from "./commands/crew";
 import { dispatchForSession } from "./commands/crew/arriving-worker";
 import type { CrewsAtHand } from "./commands/crew/open-crews";
+import { executionDeps } from "./commands/crew/runtime";
 import { releaseLeftClaims } from "./commands/crew/release-left";
 import { FOCUS_USAGE, focusCommand } from "./commands/focus";
 import { LIST_USAGE, listCommand } from "./commands/list";
+import { localProgressOr } from "./commands/local-progress";
 import { OWNER_USAGE, ownerCommand } from "./commands/owner";
 import { PAGE_USAGE, pageCommand } from "./commands/page";
 import { PHASE_USAGE, phaseCommand } from "./commands/phase";
 import { playbooksReport } from "./commands/playbooks";
 import { PR_USAGE, prCommand } from "./commands/pr";
 import { PUBLISH_DOCS_USAGE, publishDocsReport } from "./commands/publish-docs";
+import { publishedOr } from "./commands/published-status";
 import { PUSH_USAGE, pushCommand } from "./commands/push";
 import { MERGE_BACK_USAGE, mergeBackReport } from "./commands/merge-back";
 import { RESOLVE_DOCS_USAGE, resolveDocsReport } from "./commands/resolve-docs";
@@ -115,7 +118,11 @@ export async function run(argv: readonly string[], projectDir: string, deps: Com
 const asksHow = (args: readonly string[]) => args.slice(0, 2).includes("--help");
 const printsUsage = ([name, ...args]: readonly string[]) => name === undefined || !Object.hasOwn(COMMANDS, name) || asksHow(args);
 
-// A command as a Claude session types it.
-export function runForSession(argv: readonly string[], projectDir: string, deps?: CrewDeps, options?: Parameters<typeof dispatchForSession>[4]): Promise<string> {
-  return printsUsage(argv) ? run(argv, projectDir) : dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, given), deps, options);
+type Options = Pick<CommandDeps, "hold"> & Parameters<typeof dispatchForSession>[4];
+
+// A command as a session types it, in either app.
+export async function runForSession(argv: readonly string[], projectDir: string, deps: CrewDeps = executionDeps(), { hold = false, ...options }: Options = {}): Promise<string> {
+  if (printsUsage(argv)) return run(argv, projectDir);
+  const ordinary = () => dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, { ...given, hold }), deps, options);
+  return publishedOr(projectDir, argv, () => localProgressOr(projectDir, argv, ordinary, deps), deps);
 }

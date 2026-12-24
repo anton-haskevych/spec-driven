@@ -5,14 +5,18 @@ import { publishDocsReport } from "../commands/publish-docs";
 import { resolveDocsReport } from "../commands/resolve-docs";
 import { pushReport } from "../commands/push";
 import type { Runner } from "../core/run";
-import { withCaller } from "../runtime/caller-context";
-import { LOCAL_CODEX } from "../runtime/sessions";
 import type { TestRepo } from "./git-repo";
 
 const path = "docs/specs/a/progress.md";
 const timeout = { code: 124, stdout: "", stderr: "timed out after 10000 ms" };
-const author = (id: string, save: () => string) => withCaller({ own: { source: LOCAL_CODEX, id },
-  revision: "test", sessions: [], planPaths: ["docs/specs/a/"] }, save);
+// `publish-docs` as this session types it.
+function author(id: string, save: () => string): string {
+  const { CLAUDE_CODE_SESSION_ID: before, CODEX_THREAD_ID: thread } = process.env;
+  Object.assign(process.env, { CODEX_THREAD_ID: id, CLAUDE_CODE_SESSION_ID: "" });
+  try { return save(); } finally {
+    Object.assign(process.env, { CLAUDE_CODE_SESSION_ID: before ?? "", CODEX_THREAD_ID: thread ?? "" });
+  }
+}
 
 function hook(repo: TestRepo) {
   const file = join(repo.root, "hooks.log");
@@ -55,12 +59,8 @@ function featureChecks(get: () => TestRepo, isolatedRunner: Runner) {
     expect(repo.git("--git-dir", repo.origin, "rev-parse", "feat^2")).toBe(repo.git("rev-parse", main + "^2"));
   });
 
-  test("a prior sibling and a newer local commit cannot ride an author's snapshot", () => {
+  test("another session can't finish an author's save, and a newer commit doesn't ride along", () => {
     const repo = get();
-    const sibling = "docs/specs/b/design.md";
-    repo.write(sibling, "private");
-    repo.commitAll("sibling");
-    repo.git("push", "origin", "feat");
     repo.write(path, "mine");
     repo.commitAll("mine");
     const source = repo.git("rev-parse", "HEAD");
@@ -79,10 +79,8 @@ function featureChecks(get: () => TestRepo, isolatedRunner: Runner) {
     repo.commitAll("later");
     offline = false;
     expect(author("peer", save)).toContain("ownership changed");
-    expect(author("owner", save)).toContain("unrelated work");
     expect(sends).toBe(1);
     expect(repo.git("--git-dir", repo.origin, "rev-parse", "feat")).toBe(source);
-    expect(repo.git("--git-dir", repo.origin, "ls-tree", "main", sibling)).toBe("");
     expect(repo.git("show", "HEAD:" + path)).toBe("later");
   });
 }

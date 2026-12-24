@@ -21,7 +21,6 @@ import { inFlightBlock, workerNotes, wholeNotes } from "./in-flight";
 import type { SpecFolder } from "../core/spec-folders";
 
 export interface PackInput {
-  unavailableClaims?: string;
   state: SpecState<SpecFolder>;
   doctor: string;
   lessons: readonly Lesson[];
@@ -55,8 +54,7 @@ function lifecycleLine({ lifecycle }: PackInput): string[] {
   return [lifecycle.stopped ? `Stop execution: spec is ${lifecycle.status}. Inspection only.` : `Effective spec status: ${lifecycle.status}`];
 }
 
-function nextChunk({ state, ready, held, lifecycle, managedPhase, unavailableClaims }: PackInput): string {
-  if (unavailableClaims) return "Ownership unavailable. Check before selecting work. " + unavailableClaims;
+function nextChunk({ state, ready, held, lifecycle, managedPhase }: PackInput): string {
   if (managedPhase !== undefined) {
     const phase = managedPhase && exactPhase(state.phases, managedPhase);
     if (!phase) return "Requested phase unavailable. Stop and check the target.";

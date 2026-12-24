@@ -7,18 +7,21 @@ import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { RuntimeBoardInputs } from "../board/load";
 import { CLAIM_REFS, claimRef } from "../claims/remote-payload";
-import { managedStatus, type ManagedStatusDeps } from "../commands/managed-status";
+import { originStatus, type OriginStatusDeps } from "../commands/origin-status";
 import { planSourceOf } from "../plan/read-plans";
 import { RECORD_REF } from "../record/layout";
 import { holder, observations, target } from "./claims-managed-fixture";
 import { viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
-import { claimant, claimDocument, claudeSource, runtimeSession } from "./runtime-claim-factories";
+import { claimant, claimDocument } from "./runtime-claim-factories";
 import { gitStub } from "./stub-runner";
 import { createTree, JOINED_STUB, type Tree } from "./tree";
 import { clearUnsent, saveUnsent } from "./unsent-fixture";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
+import { LOCAL_CODEX } from "../runtime/sessions";
+import { CLAUDE_CODE_SOURCE } from "../sessions/own";
+import type { Liveness } from "../runtime/liveness";
 import { withCommits } from "./committed-tree";
 
 const main = "a".repeat(40);
@@ -30,9 +33,9 @@ let git: ReturnType<typeof withCommits>;
 let tree: Tree;
 let cwd: string;
 let inputs: RuntimeBoardInputs;
-let deps: ManagedStatusDeps;
+let deps: OriginStatusDeps;
 let listed: string;
-const status = () => managedStatus(cwd, target, deps);
+const status = () => originStatus(cwd, target, deps);
 
 function runner(branch = "main", head = main, advertised = head + "\trefs/heads/" + branch) {
   const args = branch === "main" ? [] : ["refs/heads/" + branch];
@@ -67,8 +70,7 @@ beforeEach(() => {
   listed = refs;
   published(main, "- [ ] Phase 1 — Published → phases/phase-1.md\n");
   tree.spec("alpha", { "progress.md": "- [x] Phase 1 — Unsent → phases/phase-1.md\n" });
-  deps = { runner: runner(), own: claimant, holder, read: async () => ({ ok: true, value: inputs }),
-    refreshSessions: async () => ({ ok: true, value: inputs.snapshot }) };
+  deps = { runner: runner(), env: { CODEX_THREAD_ID: claimant.id }, holder, read: async () => ({ ok: true, value: inputs }), judge: async () => new Map() };
 });
 afterEach(() => tree.cleanup());
 
@@ -81,7 +83,7 @@ test("status uses published files, reports the exact phase and preserves the can
   expect(result.value).toContain("origin/main");
   expect(result.value).not.toContain("Unsent");
   expect(result.value).not.toContain("Suggested next chunk");
-  expect((await managedStatus(cwd, { ...target, phase: "2" }, deps)).ok).toBeFalse();
+  expect((await originStatus(cwd, { ...target, phase: "2" }, deps)).ok).toBeFalse();
 });
 
 test("docs on a branch use its published tip and refuse an unconfirmed tip", async () => {
@@ -102,8 +104,8 @@ test("a missing published target is conclusive only while the exact feature tip 
   published(main, "- [ ] Phase 1 — Main → phases/phase-1.md\n", "branch");
   published(feature, "- [x] Phase 1 — Branch → phases/phase-1.md\n", "branch");
   inputs.worktrees = inputs.worktrees.map((tree) => ({ ...tree, head: feature, branch }));
-  const absent = () => managedStatus(cwd, { spec: "absent" }, deps);
-  const missingPhase = () => managedStatus(cwd, { ...target, phase: "2" }, deps);
+  const absent = () => originStatus(cwd, { spec: "absent" }, deps);
+  const missingPhase = () => originStatus(cwd, { ...target, phase: "2" }, deps);
   listed = refs + "\n" + feature + "\t" + ref;
   deps.runner = runner(branch, feature);
   expect(await absent()).toMatchObject({ ok: false, reason: "no spec named absent" });
@@ -122,8 +124,7 @@ test("a missing published target is conclusive only while the exact feature tip 
 });
 
 test("Claude sees live joined tasks even if the files still have older ticks", async () => {
-  deps.own = { ...claimant, source: claudeSource };
-  inputs.snapshot.sessions = [runtimeSession(deps.own, { cwd })];
+  deps.env = { CLAUDE_CODE_SESSION_ID: claimant.id };
   published(main, JOINED_STUB);
   const docs = joinedDocs("alpha", [phaseDoc({ title: "Live", tasks: [task({ done: true })] })]);
   const view = viewOf(docs, { kind: "at", sha: record });
@@ -154,7 +155,7 @@ test("a frozen file or incomplete record cannot stand in for the shared plan", a
 // This session's claim, as the hub has it and as the board read it.
 function ownClaim() {
   holdInHub(gitAt(cwd, deps.runner), claim({ phase: "1", sessionId: claimant.id, workspace: cwd }));
-  return valueOf(claimDocumentsHere(gitAt(cwd, deps.runner), claudeSource));
+  return valueOf(claimDocumentsHere(gitAt(cwd, deps.runner), CLAUDE_CODE_SOURCE));
 }
 
 test("a remote takeover with the same native id stays visible, including local recovery", async () => {
@@ -169,30 +170,30 @@ test("a remote takeover with the same native id stays visible, including local r
   expect(result.value).toContain("reconcile");
 });
 
-test("stale base, partial coverage, changed initiator or unchecked origin fail closed", async () => {
+test("a stale base or unchecked origin claims fail closed", async () => {
   expect((await status()).ok).toBeTrue();
   const good = inputs;
   inputs = { ...good, base: { ...good.base, fetch: "local" } };
   expect((await status()).ok).toBeFalse();
   inputs = { ...good, remoteDocuments: undefined };
   expect((await status()).ok).toBeFalse();
-  inputs = { ...good, snapshot: { ...good.snapshot, coverage: [] } };
-  expect((await status()).ok).toBeFalse();
-  inputs = good;
-  deps.refreshSessions = async () => ({ ok: true, value: { ...inputs.snapshot, sessions: [runtimeSession(claimant)] } });
-  expect((await status()).ok).toBeFalse();
 });
 
-test("claim owner liveness uses the last native read and leaves the closed claim intact", async () => {
-  const ref = { source: claudeSource, id: claimant.id };
+test("the apps say whether the owner of a claim still runs, and where nobody can say it stays unknown", async () => {
   inputs.documents = ownClaim();
-  inputs.snapshot.sessions = [...inputs.snapshot.sessions, runtimeSession(ref, { cwd })];
-  deps.refreshSessions = async () => ({ ok: true, value: { ...inputs.snapshot, sessions: [runtimeSession(claimant, { cwd })] } });
-  const result = await status();
-  if (!result.ok) throw Error(result.reason);
-  expect(result.value).toContain("alpha#1 · closed");
-  expect(result.value).toContain("reconcile ownership");
-  expect((await status()).ok).toBeTrue();
+  inputs.snapshot = { sessions: [], coverage: [{ source: CLAUDE_CODE_SOURCE, state: "complete" }] };
+  const [document] = inputs.documents;
+  const claimLine = async (liveness?: Liveness) => {
+    deps.judge = async (claims) => new Map(liveness ? claims.map(({ sessionId }) => [sessionId, liveness]) : []);
+    const result = await status();
+    if (!result.ok) throw Error(result.reason);
+    return result.value.split("\n").find((line) => line.startsWith("Claim:"));
+  };
+  expect(document?.claim.ref.source).toEqual(CLAUDE_CODE_SOURCE);
+  // Claude's own list is complete, so a session it doesn't have is closed. A Codex session may just not see it.
+  expect(await claimLine()).toContain("alpha#1 · closed");
+  expect(await claimLine({ kind: "unknown", reason: "hidden" })).toContain("alpha#1 · unknown");
+  expect(await claimLine({ kind: "running" })).toContain("alpha#1 · live");
 });
 
 test("invalid published docs policy cannot silently choose a branch", async () => {
@@ -201,7 +202,7 @@ test("invalid published docs policy cannot silently choose a branch", async () =
 });
 
 test("origin-only claims belonging to this session flag recovery without taking them", async () => {
-  inputs.remoteDocuments = [{ document: claimDocument({ workspace: cwd }), holder, sha: feature }];
+  inputs.remoteDocuments = [{ document: claimDocument({ workspace: cwd, ref: { source: LOCAL_CODEX, id: claimant.id } }), holder, sha: feature }];
   listed += "\n" + feature + "\t" + claimRef("alpha", "1");
   deps.runner = runner();
   expect(await status()).toMatchObject({ ok: true, value: expect.stringContaining("reconcile ownership") });

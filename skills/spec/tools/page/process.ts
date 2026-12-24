@@ -129,12 +129,15 @@ export async function ensurePageServer(request: StartRequest, deps: ProcessDeps)
   } catch { return { kind: "failed", reason: CHANGED }; }
 }
 
+// It outlives the session that opened it and works for none, so it carries no session's id.
+const NOBODY = { CLAUDE_CODE_SESSION_ID: undefined, CODEX_THREAD_ID: undefined };
+
 async function launchPage(request: StartRequest, deps: ProcessDeps, kind: "started" | "replaced"): Promise<Started> {
   const { stateDir, cwd, version } = request;
   mkdirSync(stateDir, { recursive: true });
   const token = crypto.randomUUID();
   const log = join(stateDir, "server.log");
-  const pid = deps.spawner([...request.argv, "--launch", token], { cwd, logFile: log });
+  const pid = deps.spawner([...request.argv, "--launch", token], { cwd, logFile: log, env: NOBODY });
   if (pid === undefined) return { kind: "failed", reason: "could not start the page server" };
   const ready = readyFile(stateDir, token);
   const state = await waitFor(async () => {

@@ -1,6 +1,4 @@
 import { expect } from "bun:test";
-import { LOCAL_CODEX } from "../runtime/sessions";
-import { crewCaller } from "../runtime/codex/caller-sessions";
 import type { Worker } from "../crew/rules/crews";
 import { assignmentDigest } from "../runtime/codex/worker-start-native";
 import { livenessOf } from "../runtime/liveness";
@@ -65,7 +63,6 @@ export function helperFixture(lane: string) {
 export function nativeFixture() {
   const cwd = "/work/repo";
   const lane = "/work/trees/alpha-pr-a";
-  const own = { source: LOCAL_CODEX, id: "controller" };
   const { history, change, helpers, read, actions } = helperFixture(lane);
   const rootActions: Record<string, unknown>[] = [];
   const followups: { id: string; status: string; actions?: object[]; input?: object; completedAt?: number | null }[] = [];
@@ -110,12 +107,11 @@ export function nativeFixture() {
       default: throw Error(method);
     }
   }};
-  const host = crewCaller({ own, cwd, revision: "sha256:" + "a".repeat(64), rpc });
   const codex = codexOn(rpc);
   const closes = async (row: Worker) => await codexAnswer(rpc, row) === "turn-finished";
   const start = (subCommand: string, spec: string, target: string, brief: string, hold = false) => codex.start(workerStart({ runtime: "codex", cwd: lane, title: [spec, subCommand, target].join(" "),
     request: { subCommand, spec, target, hold }, brief: { text: brief, file: "" }, revision: "sha256:" + "a".repeat(64) }), async (_, issue) => void issue());
-  return { history, change, host, codex, closes, start, lane, calls, actions, rootActions, followups, rpc, complete(next = "completed") { status = next; },
+  return { history, change, codex, closes, start, lane, calls, actions, rootActions, followups, rpc, complete(next = "completed") { status = next; },
     replace() { turn = "new-turn"; }, input: () => JSON.stringify(input) };
 }
 

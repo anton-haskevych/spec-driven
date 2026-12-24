@@ -1,3 +1,4 @@
+import type { Env } from "../core/env";
 import { spawn } from "node:child_process";
 import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -9,15 +10,15 @@ import type { Result } from "../core/result";
 import { writeAtomically } from "../core/session-state";
 import { forgetOwner, recordedState, recordOwner } from "../workspaces/owner-record";
 
-export type Spawner = (argv: readonly string[], options: { cwd: string; logFile: string; pruneToken?: string }) => number | undefined;
+export type Spawner = (argv: readonly string[], options: { cwd: string; logFile: string; pruneToken?: string; env?: Env }) => number | undefined;
 
 // detached = setsid: closing the session's tab must not kill a removal halfway; no pipe back, so the caller returns at once.
-export const detachedSpawner: Spawner = (argv, { cwd, logFile, pruneToken }) => {
+export const detachedSpawner: Spawner = (argv, { cwd, logFile, pruneToken, env: changes }) => {
   const [command, ...rest] = argv;
   if (!command) return undefined;
   const log = openSync(logFile, "w");
   try {
-    const env = pruneToken ? { ...process.env, SPEC_PRUNE_TOKEN: pruneToken } : process.env;
+    const env = { ...process.env, ...changes, ...(pruneToken && { SPEC_PRUNE_TOKEN: pruneToken }) };
     const child = spawn(command, rest, { cwd, env, detached: true, stdio: ["ignore", log, log] });
     // A failed spawn can emit error asynchronously after returning no PID.
     if (child.pid === undefined) child.once("error", () => {});

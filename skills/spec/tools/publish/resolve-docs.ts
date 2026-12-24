@@ -9,7 +9,7 @@ import { pathsOutsideSpecDocs, type PushGate } from "./push";
 import { readRound, reapStaleTrees, removeTree, writeRound, type Round } from "./resolve-docs-tree";
 import { isUnfinished } from "./publications";
 import { openSave, type Save } from "./save-attempt";
-import { changedPaths, checkAuthorHistory, checkScope, commitAt, publicationScope } from "./save-scope";
+import { changedPaths, checkScope, commitAt, publicationScope } from "./save-scope";
 import { containsCommit, reconcile, send } from "./save-send";
 import { pinDefault } from "./snapshot";
 
@@ -73,7 +73,6 @@ function startResolution(setup: ResolveSetup): Resolution {
   if (!tip.ok) return { kind: "refused", reason: `can't reach origin (${tip.reason})` };
   if (existsSync(tree.dir)) throw Error("cannot verify existing resolution tree");
   const source = commitAt(setup.git);
-  checkAuthorHistory(setup.git, source);
   const docs = setup.side.pick(tip.value, source);
   checkScope(setup.git, scope, source);
   if (!docs.ok) return { kind: "refused", reason: docs.reason };
@@ -125,7 +124,6 @@ export function pushResolution(setup: ResolveSetup): Resolution {
 }
 
 function landResolution(setup: ResolveSetup, save: Save, tree: Tree, round: Round, head: string) {
-  checkAuthorHistory(setup.git, round.source);
   const paths = changedPaths(tree.git, round.tip, head);
   const outside = pathsOutsideSpecDocs(paths);
   if (outside.length > 0) {

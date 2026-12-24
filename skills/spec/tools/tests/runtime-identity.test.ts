@@ -32,31 +32,19 @@ describe("initiating runtime resolution", () => {
     expect(resolveIdentity({ sources, env: { CLAUDE_CODE_SESSION_ID: "legacy" } })).toEqual({ ok: true, value: ref(claude, "legacy") });
   });
 
-  test("explicit host binding disambiguates source keys and works without shell evidence", () => {
-    const binding = ref(otherCodex, "native");
-    expect(resolveIdentity({ sources: [...sources, otherCodex], env: { CODEX_THREAD_ID: "native" }, binding })).toEqual({ ok: true, value: binding });
-    expect(resolveIdentity({ sources, env: {}, binding: ref(codex) })).toEqual({ ok: true, value: ref(codex) });
-  });
-
   test("missing, ambiguous and unconfigured evidence never fabricates an identity", () => {
     for (const request of [
       { sources, env: {} },
       { sources, env: { CODEX_SESSION_ID: "not-a-thread", CODEX_THREAD_ID: "" } },
       { sources: [claude], env: { CODEX_THREAD_ID: "native" } },
       { sources: [...sources, otherCodex], env: { CODEX_THREAD_ID: "native" } },
-      { sources, env: {}, binding: ref(otherCodex) },
-      { sources, env: {}, binding: ref(codex, "") },
       { sources, env: { CODEX_THREAD_ID: "   " } },
       { sources: [codex, { ...codex }], env: { CODEX_THREAD_ID: "native" } },
       { sources: [{ ...codex, key: "" }], env: { CODEX_THREAD_ID: "native" } },
     ]) expect(resolveIdentity(request)).toMatchObject({ ok: false, reason: expect.any(String) });
   });
 
-  test("conflicting runtime or ID evidence refuses even with an explicit binding", () => {
-    for (const env of [
-      { CODEX_THREAD_ID: "native", CLAUDE_CODE_SESSION_ID: "legacy" },
-      { CODEX_THREAD_ID: "different" },
-      { CLAUDE_CODE_SESSION_ID: "same" },
-    ]) expect(resolveIdentity({ sources, env, binding: ref(codex) })).toMatchObject({ ok: false });
+  test("an environment that names both apps names nobody", () => {
+    expect(resolveIdentity({ sources, env: { CODEX_THREAD_ID: "native", CLAUDE_CODE_SESSION_ID: "legacy" } })).toMatchObject({ ok: false });
   });
 });

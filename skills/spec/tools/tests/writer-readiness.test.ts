@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AsyncRunner } from "../core/run";
 import { inspectCandidate, type CandidateAssets } from "../runtime/package/candidate";
-import { writerReadiness } from "../runtime/codex/writer-readiness";
+import { writerReadiness } from "../commands/writer-readiness";
 import type { RuntimeId } from "../runtime/sessions";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { createTree, type Tree } from "./tree";
@@ -28,7 +28,7 @@ beforeAll(async () => {
   if (!installed.ok || !executing.ok) throw Error("fixture package unavailable");
   claude = installed.value;
   codex = executing.value;
-  fromClaude = (await import(join(root, "skills/spec/tools/runtime/codex/writer-readiness.ts"))).writerReadiness;
+  fromClaude = (await import(join(root, "skills/spec/tools/commands/writer-readiness.ts"))).writerReadiness;
 });
 afterEach(() => cleanup.splice(0).forEach(stop => stop()));
 afterAll(() => tree?.cleanup());
@@ -157,15 +157,13 @@ test("rejects noncanonical paths and aborts a silent read without returning clie
   expect((await writerReadiness(cwd, "codex", AbortSignal.timeout(20), deps)).ok).toBeFalse();
 });
 
-test("both explicit host checks report unavailable clients without entering an ordinary workflow", () => {
+test("the explicit host check reports unavailable clients without entering an ordinary workflow", () => {
   const env = { HOME: tree.root, PATH: process.env.PATH, CODEX_THREAD_ID: "", CODEX_HOME: tree.root };
   const tools = join(codex.root, "skills/spec/tools");
   const preload = join(tools, "tests/writer-readiness-preload.ts");
   const catalog = { argv: ["claude", "plugin", "list", "--json"], cwd };
   for (const [program, args, stdin, refusal] of [
-    ["codex.ts", ["--check-hosts"], ""],
     ["spec.ts", ["context", "-"], "--check-hosts\n"],
-    ["codex.ts", ["--check-hosts", "--confirmed"], "", "native entry: use --check-hosts alone"],
     ["spec.ts", ["context", "-"], "execute checkout --check-hosts\n", "spec tools failed: use --check-hosts alone"],
   ] as const) {
     const result = Bun.spawnSync([process.execPath, "--preload", preload, join(tools, program), ...args], {
