@@ -4,6 +4,7 @@ import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../
 import { laneRefusal } from "../pr/load-layout";
 import { authorSave } from "../publish/save";
 import { sharedBranchSpec } from "../trees/naming";
+import { needsHooks } from "../sync/outgoing-commits";
 import { pushGate, sitsOn } from "../plan/push-gate";
 import type { PhaseDeps } from "../plan/phase-writer";
 import { readLocalPlans } from "../plan/read-plans";
@@ -18,8 +19,10 @@ export function pushReport(projectDir: string, args: readonly string[], runner: 
   const branch = defaultBranch(projectDir, runner), git = gitAt(projectDir, runner), cleared = clearedCommits(git, args);
   if (typeof cleared === "string") return cleared;
   if (!branch) return "push: " + NO_DEFAULT_BRANCH;
-  // A lane has no other way for one, and its own branch takes it.
-  return (cleared.length ? undefined : laneRefusal(projectDir, runner, "push")) ?? authorSave(git, branch, "push", pushGate(projectDir, { runner, env }, { fix: true, cleared }), undefined, watch);
+  const refusal = cleared.length ? undefined : laneRefusal(projectDir, runner, "push");
+  // A lane has no other way for these, and its own branch takes them.
+  if (refusal && !needsHooks(git, "HEAD")) return refusal;
+  return authorSave(git, branch, "push", pushGate(projectDir, { runner, env }, { fix: true, cleared }), undefined, watch);
 }
 
 function clearedCommits(git: Git, args: readonly string[]): string[] | string {

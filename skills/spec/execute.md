@@ -61,12 +61,12 @@ At every change of checkout or plan (including placement, joining, takeover and 
 - Run `claim take <spec> <phase> --take-over` only when the user says to take it over in this conversation. It takes any claim, including a live one or one from another machine, so it is never an automatic fix for a refusal.
 - Without Bun, skip this step.
 
-**A lane of a spec branch** (spec-branch mode: a crew brief's `Spec branch: feat/<spec>` line, or `spec.ts push` refusing with `<branch> is a lane of <spec>; use merge-back <spec> --push`) never runs `spec.ts push`. Its work reaches origin by itself, under the lane's own name, and leaves only through merge-back:
+**A lane of a spec branch** (spec-branch mode: a crew brief's `Spec branch: feat/<spec>` line, or `spec.ts push` refusing with `<branch> is a lane of <spec>; use merge-back <spec> --push`) runs `spec.ts push` only for a commit with a Git LFS file. Its work reaches origin by itself, under the lane's own name, and leaves only through merge-back:
 - Before coding, bring the spec branch and main in with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts merge-back <spec>`. For `already holds`, go on. After `Merged …`, refresh Stage B for the current phase, run each permitted `Gate:` it prints and commit any fixes. Resolve conflicts here, commit and run it again.
 - Never create or push another branch, and never `pr open`: the final PR carries the lane. handoff.md §3 takes the others' work in at the end, and `finish` pushes with `merge-back <spec> --push`.
 
 **Your work reaches origin by itself.** Commit after every unit (§6 step 5) and push nothing. When a turn ends, or a long one goes on for 5 minutes, commits go to the remote branch, and edits you didn't commit are copied to a ref of their own. Your folder and branch stay as they are.
-- What can't go is told once, in a line that starts with `spec-driven news:`. A PR in review waits for you: run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push` once, when the chunk is finished. Another commit on the remote branch: merge it here. A key in a commit: take it out of the commit, and never push past that line without the user's word.
+- What can't go is told once, in a line that starts with `spec-driven news:`. A PR in review waits for you: run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push` once, when the chunk is finished. Another commit on the remote branch: merge it here. A key in a commit: take it out of the commit, and never push past that line without the user's word. A Git LFS file in a commit: run `spec.ts push`, on a lane too, because only a push with hooks brings the file.
 - A file that is `Not in the copy` exists only on this computer. Pass that line on to the user.
 - `Edits that were copied before are now neither in this folder nor in a commit of it`: you know whether that was on purpose. Then `edits discard`, else `edits restore`.
 - `claim: PR #<n> … is merged` at claim → stop: that PR group is finished. Tell the user and don't commit here.

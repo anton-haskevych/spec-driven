@@ -8,10 +8,11 @@ import { NOTHING_ELSE, pushDeclined, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RunOptions } from "../core/run";
 import { isJournalPath } from "../core/spec-folders";
+import type { Held } from "../sessions/saved-edits-rules";
 import { savedMessage, savedRef, type Copy, type During, type LeftOut, type OwnCopy, type Place, type SavedCopy } from "../sessions/saved-copy";
-import { ADDED_LINES, secretsAdded } from "./added-lines";
+import { ADDED_LINES, KEPT_BY_LFS, secretsAdded } from "./added-lines";
 import { changedBetween } from "./left-copies";
-import { blobReader, commitsToSend, emptyTree, heldWords, newestOnOrigin, secretCommit } from "./outgoing-commits";
+import { blobReader, commitsToSend, emptyTree, heldCommit, newestOnOrigin, whyHeld } from "./outgoing-commits";
 
 // Copies the unsaved work of a folder to a ref of its own. The folder, its index and its branch are only read.
 
@@ -29,8 +30,8 @@ export interface FolderLook {
   // Commits that origin doesn't have.
   ahead: number;
   during?: During;
-  // The commit among them that holds a key, in words. Nothing pushes it by itself.
-  secret?: string;
+  // The commit among them that nothing pushes by itself.
+  held?: Held;
 }
 
 export function lookAtFolder(git: Git): Result<FolderLook> {
@@ -41,10 +42,10 @@ export function lookAtFolder(git: Git): Result<FolderLook> {
   const branch = git.out(["symbolic-ref", "--short", "-q", "HEAD"]), ahead = commitsToSend(git, head.value);
   if (!ahead.ok) return ahead;
   const paths = parsePorcelainZ(status.stdout), journals = paths.filter(isJournalPath);
-  const secret = ahead.value === 0 ? { ok: true as const, value: undefined } : secretCommit(git, [head.value]), during = underWay(git);
-  if (!secret.ok) return secret;
+  const held = ahead.value === 0 ? { ok: true as const, value: undefined } : heldCommit(git, [head.value]), during = underWay(git);
+  if (!held.ok) return held;
   return { ok: true, value: { head: head.value, edited: paths.filter((path) => !isJournalPath(path)), ahead: ahead.value, ...(journals.length && { journals }), ...(branch.ok && branch.value && { branch: branch.value }),
-    ...(during && { during: during.what }), ...(secret.value && { secret: heldWords(secret.value) }) } };
+    ...(during && { during: during.what }), ...(held.value && { held: whyHeld(held.value) }) } };
 }
 
 const UNFINISHED: readonly [During, marker: string, other?: string][] = [
@@ -122,11 +123,11 @@ interface Built { tree: string; parents: string[]; files: number; commits: numbe
 function build(git: Git, cwd: string, index: string): Result<Built> {
   const look = lookAtFolder(git);
   if (!look.ok) return look;
-  const { head, edited, ahead, secret } = look.value, during = underWay(git), other = during?.other && during.other !== head ? [during.other] : [];
+  const { head, edited, ahead, held } = look.value, during = underWay(git), other = during?.other && during.other !== head ? [during.other] : [];
   // An unfinished merge or rebase leads to commits that were not looked at yet.
-  const hidden = other.length && !secret ? secretCommit(git, other) : { ok: true as const, value: secret };
+  const hidden = other.length && !held ? heldCommit(git, other) : { ok: true as const, value: held };
   if (!hidden.ok) return hidden;
-  // Commits without a key travel along. Next to one with a key, everything is compared with what origin has.
+  // Commits travel along. Next to one that is held, everything is compared with what origin has.
   const base = hidden.value ? newestOnOrigin(git, head) : { ok: true as const, value: head };
   if (!base.ok) return base;
   const parents = hidden.value ? [base.value].filter(Boolean) : [head, ...other];
@@ -186,7 +187,7 @@ function withoutSecrets(git: Git, index: string, base: string): Result<{ tree: s
   for (const [at, { path, now, isNew }] of entries.entries()) {
     if (isNew && ignored.includes(path)) note(path, "is ignored");
     if (now === "160000") note(path, "is a repository of its own");
-    if (filters[at * 3 + 2] === "lfs") note(path, "is kept by Git LFS");
+    if (filters[at * 3 + 2] === "lfs") note(path, KEPT_BY_LFS);
     if (Number(sizes[at]) > LARGEST_FILE) note(path, TOO_LARGE);
   }
   // A journal goes without a word, because everybody can read the message.

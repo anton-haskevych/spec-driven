@@ -120,7 +120,7 @@ function unpushed(git: Git, place: CloseFacts["place"], excluded: string[]): Rem
   const commits = commitsNotOn(git, excluded);
   if (!commits.ok) return commits;
   if (commits.value === 0) return { ok: true, value: { commits: 0, code: [] } };
-  const head = git.out(["rev-parse", "HEAD"]), held = head.ok ? whyItStays(git, head.value) : head.reason;
+  const head = git.out(["rev-parse", "HEAD"]), held = head.ok ? whyItStays(git, head.value, { runsHooks: true })?.what : head.reason;
   if (held !== undefined || place !== "main") return { ok: true, value: { commits: commits.value, code: [], ...(held !== undefined && { held }) } };
   const paths = ownCommitPaths(git, "HEAD", excluded);
   if (!paths.ok) return paths;

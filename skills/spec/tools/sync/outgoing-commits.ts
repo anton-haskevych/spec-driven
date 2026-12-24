@@ -1,10 +1,10 @@
 import { gitFailureReason, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import type { LeftOut } from "../sessions/saved-copy";
-import { keyWords } from "../sessions/saved-edits-rules";
+import { keyWords, LFS_WAY_OUT, WAY_OUT, type Held } from "../sessions/saved-edits-rules";
 import { secretIn } from "../sessions/secret-rules";
 import { ON_ORIGIN } from "../workspaces/changes";
-import { ADDED_LINES, keyOf, secretsAdded } from "./added-lines";
+import { ADDED_LINES, KEPT_BY_LFS, keyOf, secretsAdded, type Reading } from "./added-lines";
 
 // Commits that origin doesn't have yet, and whether one of them may leave without anybody asking for it.
 
@@ -36,13 +36,16 @@ export const blobReader = (git: Git) => (id: string): string | undefined => {
 
 export type HeldCommit = LeftOut & { commit: string };
 
-// The first commit with a key, also one that a later commit takes out again. `tips` are ids, so that what was checked is
-// what is pushed, whatever the session commits meanwhile.
-export function secretCommit(git: Git, tips: readonly string[], cleared: readonly string[] = []): Result<HeldCommit | undefined> {
+// `cleared`: a person said that what looks like a key in these may go.
+export type Sending = Pick<Reading, "runsHooks"> & { cleared?: readonly string[] };
+
+// The first commit with a key or a Git LFS file, also one that a later commit takes out again. `tips` are ids, so that what
+// was checked is what is pushed, whatever the session commits meanwhile.
+export function heldCommit(git: Git, tips: readonly string[], { cleared = [], runsHooks = false }: Sending = {}): Result<HeldCommit | undefined> {
   // Git shows nothing of a merge of more than two branches this way, and a setting can hide the first commit.
   const log = git.run(["-c", "core.quotePath=false", "-c", "log.showRoot=true", "log", "--format=%x00%H%x00%P%x00%B%x00", "--diff-merges=remerge", ...ADDED_LINES, ...tips, ...NOT_ON_ORIGIN, "--"]);
   if (log.code !== 0) return { ok: false, reason: `git log failed: ${gitFailureReason(log.stderr) || `exit ${log.code}`}` };
-  const reading = { blob: blobReader(git), isCommitted: true };
+  const reading = { blob: blobReader(git), isCommitted: true, runsHooks };
   // Each starts on a line of its own. In a patch no line starts with a NUL, but one can follow a carriage return.
   for (const each of log.stdout.split(/(?:^|\n)\0(?=[0-9a-f]{40})/)) {
     const [commit = "", parents = "", message = "", ...patch] = each.split("\0"), kind = secretIn(message);
@@ -53,11 +56,17 @@ export function secretCommit(git: Git, tips: readonly string[], cleared: readonl
   return { ok: true, value: undefined };
 }
 
-export const heldWords = (held: HeldCommit): string => `${held.commit.slice(0, 7)} has ${held.path}, which ${keyWords(held)}`;
+export const whyHeld = (held: HeldCommit): Held => ({ what: `${held.commit.slice(0, 7)} has ${held.path}, which ${keyWords(held)}`, wayOut: held.why === KEPT_BY_LFS ? LFS_WAY_OUT : WAY_OUT });
 
 // Asked before every push of a branch. When nobody can tell, the commit stays as well.
-export function whyItStays(git: Git, sha: string, cleared: readonly string[] = []): string | undefined {
-  const held = secretCommit(git, [sha], cleared);
-  if (!held.ok) return `${sha.slice(0, 7)} could not be checked for keys (${held.reason})`;
-  return held.value && heldWords(held.value);
+export function whyItStays(git: Git, sha: string, sending?: Sending): Held | undefined {
+  const held = heldCommit(git, [sha], sending);
+  if (!held.ok) return { what: `${sha.slice(0, 7)} could not be checked for keys (${held.reason})`, wayOut: WAY_OUT };
+  return held.value && whyHeld(held.value);
+}
+
+// Only a push that runs hooks can take it.
+export function needsHooks(git: Git, sha: string): boolean {
+  const held = heldCommit(git, [sha]);
+  return held.ok && held.value?.why === KEPT_BY_LFS;
 }

@@ -3,6 +3,7 @@ import { read, type Hub } from "../../hub/open";
 import { pushGateOn } from "../../plan/push-hold";
 import { phaseFolders } from "../../sessions/phase-folders";
 import { savedRef, type OwnCopy } from "../../sessions/saved-copy";
+import type { Held } from "../../sessions/saved-edits-rules";
 import type { Pushed } from "../../sync/saved-edits";
 import type { FolderPorts, WorkPorts } from "../../sync/send-work";
 import { valueOf } from "../hub-fixture";
@@ -73,7 +74,7 @@ export function foldersOf(origin: SharedOrigin, line: { offline: boolean }, { hu
     },
     look() {
       const ahead = aheadOf(folder), key = ahead.find((sha) => sha.includes("key"));
-      return { ok: true, value: { head: folder.commits.at(-1) ?? "base", branch: folder.branch, edited: Object.keys(folder.edits), ahead: ahead.length, ...(key && { secret: `${key} has src/key.ts, which holds what looks like a key` }) } };
+      return { ok: true, value: { head: folder.commits.at(-1) ?? "base", branch: folder.branch, edited: Object.keys(folder.edits), ahead: ahead.length, ...(key && { held: { what: `${key} has src/key.ts, which holds what looks like a key`, wayOut: "Take it out" } satisfies Held }) } };
     },
     push(sha, branch, board) {
       const hold = pushGateOn(board)(branch), mine = folder.commits.slice(0, folder.commits.indexOf(sha) + 1), there = origin.branches.get(branch) ?? [];

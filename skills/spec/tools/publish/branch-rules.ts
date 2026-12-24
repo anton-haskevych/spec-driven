@@ -1,5 +1,5 @@
 import type { PullRead } from "../pr/seen-pulls";
-import { SAFE, WAY_OUT, type InTheWay } from "../sessions/saved-edits-rules";
+import { SAFE, type Held, type InTheWay } from "../sessions/saved-edits-rules";
 
 // When commits may go to their branch without anybody asking for it.
 
@@ -10,15 +10,15 @@ export interface BranchSeen {
   // The session has the phase, or it gave it back and nobody has it since.
   isYours: boolean;
   pull?: { number: number; state: string; draft: boolean };
-  // The commit that holds a key, in words.
-  secret?: string;
+  // The commit that nothing sends by itself.
+  held?: Held;
 }
 
 // "quiet": they stay, and the session doesn't have to hear it.
-export function whyCommitsStay({ branch, main, isYours, pull, secret }: BranchSeen): InTheWay | "quiet" | undefined {
+export function whyCommitsStay({ branch, main, isYours, pull, held }: BranchSeen): InTheWay | "quiet" | undefined {
   if (!branch || branch === main || !isYours) return "quiet";
   if (pull?.state === "MERGED") return { reason: `PR #${pull.number} of ${branch} is merged, so new commits don't go there. Bring them to the branch the work goes on at.`, ifCopied: SAFE };
-  if (secret) return { reason: `${secret}. So ${branch} isn't pushed by itself. ${WAY_OUT}.`, ifCopied: "The copy of your unsaved work has everything else." };
+  if (held) return { reason: `${held.what}. So ${branch} isn't pushed by itself. ${held.wayOut}.`, ifCopied: "The copy of your unsaved work has everything else." };
   if (pull?.state === "OPEN" && !pull.draft) return { reason: `PR #${pull.number} is in review, and each push would start its checks again. So your commits don't go there by themselves. Run spec.ts push once when the work is finished.`, ifCopied: SAFE };
   return undefined;
 }

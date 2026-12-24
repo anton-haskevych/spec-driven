@@ -12,6 +12,8 @@ export interface Reading {
   // Then somebody decided about what is in it, so pictures pass and nothing is guessed. Whoever makes a screenshot of a key
   // and doesn't commit it, didn't.
   isCommitted: boolean;
+  // Then the project's hooks run with the push, and they bring what Git LFS keeps.
+  runsHooks?: boolean;
 }
 
 interface Changed { path: string; blob: string; isNew: boolean; added: string[] }
@@ -33,10 +35,15 @@ function secretOf({ path, blob, isNew, added }: Changed, reading: Reading): Omit
   if (secretName(path, reading.isCommitted)) return { why: "looks like a secret by its name" };
   const text = added.join("\n"), whole = () => reading.blob(blob), kind = secretIn(text) ?? (!isNew && isPrivateKey(text, whole) ? "a private key" : undefined);
   if (kind) return keyOf(kind);
+  if (!reading.runsHooks && LFS_CHANGED.test(text) && whole()?.startsWith(LFS_FILE)) return { why: KEPT_BY_LFS };
   const guessed = reading.isCommitted ? undefined : guessedIn(path, text, () => whole() ?? text);
   if (guessed) return keyOf(guessed);
   return isPlainText(text) || (reading.isCommitted && isPictureOrFont(whole() ?? "")) ? undefined : { why: "isn't plain text, so nobody can tell whether it holds a key" };
 }
+
+// Git has only a note about such a file, and the file goes to another server.
+export const KEPT_BY_LFS = "is kept by Git LFS";
+const LFS_FILE = "version https://git-lfs.github.com/spec/", LFS_CHANGED = /^oid sha256:[0-9a-f]{64}$/m;
 
 export const keyOf = (kind: string): Omit<LeftOut, "path"> => ({ why: "may hold a key", kind });
 

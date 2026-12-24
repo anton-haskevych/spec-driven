@@ -137,6 +137,7 @@ It prints what it did, an `Open:` line for each thing that is still open, and th
 
 - **An `Open:` line that is yours** (a commit, the note, a doctor error, `merge-back` and its gates) → do all of them, then run `finish` again. It can run any number of times.
 - **A commit holds what looks like a key** → take it out of the commit, and tell the person when it was a real one. Only on their own word that it may leave: `spec.ts push --cleared <commit>`. A crew worker parks the phase instead.
+- **A commit has a file `which is kept by Git LFS`** → run `spec.ts push`, on a lane too. It runs the project's hooks, and they bring the file.
 - **The send was refused** → its line says why. Go on as SKILL.md → *Send to origin* says, `resolve-docs` included, then run `finish` again.
 - **Origin or the board didn't answer** → run it again in a moment. If that doesn't help, stop there: the phase stays yours, and the sentence says so.
 - **`One thing for you: …`** is a decision for the person. The work is safe and the phase is free.

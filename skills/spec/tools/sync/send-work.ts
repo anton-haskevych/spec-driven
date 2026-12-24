@@ -115,14 +115,14 @@ function lostOf(folder: FolderPorts, copy: Copy, { edited, during }: FolderLook)
   return mustStay(found.value, { isSameFolder, isClean: !edited.length }) ? found.value.lost : undefined;
 }
 
-async function moveBranch(ports: WorkPorts, row: PhaseFolder, folder: FolderPorts, { head, branch, secret }: FolderLook): Promise<Moved | { offline: string }> {
+async function moveBranch(ports: WorkPorts, row: PhaseFolder, folder: FolderPorts, { head, branch, held }: FolderLook): Promise<Moved | { offline: string }> {
   const { hub, project } = ports, problem = await ports.refresh();
   if (problem !== undefined) return { offline: problem };
   const pulls = seenPulls(hub, project), main = storedMain(hub, project);
   const now = read(hub, (db) => ({ board: confirmedIn(db, project), holder: claimsIn(db, project).find(({ spec, phase }) => spec === row.spec && phase === row.phase)?.session }));
   if (!pulls.ok || !main.ok || !now.ok) return { count: 0 };
   const { board, holder } = now.value, pull = pullOf(pulls.value, branch);
-  const why = whyCommitsStay({ isYours: holder === row.session || (row.isReleased && holder === undefined), ...(branch && { branch }), ...(main.value && { main: main.value.name }), ...(pull && { pull }), ...(secret && { secret }) });
+  const why = whyCommitsStay({ isYours: holder === row.session || (row.isReleased && holder === undefined), ...(branch && { branch }), ...(main.value && { main: main.value.name }), ...(pull && { pull }), ...(held && { held }) });
   if (why || !branch) return { count: 0, ...(why && why !== "quiet" && { stays: why }) };
   const pushed = folder.push(head, branch, board);
   if (pushed.kind === "pushed") return { count: 1 };

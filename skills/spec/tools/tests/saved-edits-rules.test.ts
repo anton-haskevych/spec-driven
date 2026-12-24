@@ -42,7 +42,7 @@ test("a branch moves by itself unless it is main, somebody else's, in review, me
   const pull = (state: string, draft = false) => ({ pull: { number: 7, state, draft } });
   expect([seen(), seen(pull("OPEN", true)), seen(pull("CLOSED"))]).toEqual([undefined, undefined, undefined]);
   expect([seen({ branch: undefined }), seen({ branch: "main" }), seen({ isYours: false, ...pull("OPEN") })], "nobody has to hear this").toEqual(["quiet", "quiet", "quiet"]);
-  expect([seen(pull("OPEN")), seen(pull("MERGED")), seen({ secret: "abcdef0 has .env, which looks like a secret by its name" })]).toMatchObject([{ reason: says("in review") }, { reason: says("is merged") }, { reason: says("abcdef0 has .env, which looks like a secret") }]);
+  expect([seen(pull("OPEN")), seen(pull("MERGED")), seen({ held: { what: "abcdef0 has .env, which looks like a secret by its name", wayOut: "Take it out" } })]).toMatchObject([{ reason: says("in review") }, { reason: says("is merged") }, { reason: says("abcdef0 has .env, which looks like a secret by its name. So feat/tags isn't pushed by itself. Take it out.") }]);
 });
 
 test("the open PR of a branch counts, else its newest one, and none that nobody read", () => {

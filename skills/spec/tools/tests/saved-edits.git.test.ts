@@ -98,7 +98,7 @@ test("commits that wait travel with the copy, unless one of them holds a key: th
   repo.commitAll("oops");
   repo.write("src/config.ts", "const key = env.KEY;\n");
   repo.commitAll("taken out again");
-  expect(lookAtFolder(git())).toMatchObject({ ok: true, value: { ahead: 3, secret: expect.stringContaining("has") } });
+  expect(lookAtFolder(git())).toMatchObject({ ok: true, value: { ahead: 3, held: { what: expect.stringContaining("has") } } });
   const other = saved(save(one));
   expect(reachable(other.sha)).not.toContain(KEY);
   expect(repo.git("rev-parse", `${other.sha}^`)).toBe(repo.git("rev-parse", "origin/main"));
@@ -149,7 +149,7 @@ test("a key is found in whatever Git takes for binary, and what nobody can read 
 });
 
 test("a commit stays when any part of it may hold a key, by what origin has and not by what another remote has", () => {
-  const stays = () => whyItStays(git(), repo.git("rev-parse", "HEAD")), again = () => repo.git("reset", "-q", "--hard", base);
+  const stays = () => whyItStays(git(), repo.git("rev-parse", "HEAD"))?.what, again = () => repo.git("reset", "-q", "--hard", base);
   const elsewhere = join(repo.root, "private.git");
   repo.git("init", "-q", "--bare", elsewhere);
   repo.git("remote", "add", "private", elsewhere);
@@ -157,7 +157,7 @@ test("a commit stays when any part of it may hold a key, by what origin has and 
   repo.commitAll("for us only");
   repo.git("push", "-q", "private", BRANCH);
   repo.write("src/new.ts", "new\n");
-  expect(lookAtFolder(git())).toMatchObject({ ok: true, value: { ahead: 1, secret: expect.stringContaining("src/config.ts") } });
+  expect(lookAtFolder(git())).toMatchObject({ ok: true, value: { ahead: 1, held: { what: expect.stringContaining("src/config.ts") } } });
   expect(reachable(saved().sha)).not.toContain(KEY);
   repo.git("remote", "remove", "private");
   again();
@@ -176,7 +176,23 @@ test("a commit stays when any part of it may hold a key, by what origin has and 
   repo.commitAll("first");
   expect(stays()).toContain("src/config.ts");
   repo.git("config", "--unset", "log.showRoot");
-  expect(whyItStays(git(), "f".repeat(40)), "nobody can tell").toContain("could not be checked for keys");
+  expect(whyItStays(git(), "f".repeat(40))?.what, "nobody can tell").toContain("could not be checked for keys");
+});
+
+test("a commit with a Git LFS file waits for a push with hooks, and the copy has the rest", () => {
+  const pointer = (digit: string) => `version https://git-lfs.github.com/spec/v1\noid sha256:${digit.repeat(64)}\nsize 9\n`;
+  repo.write("a.psd", pointer("1"));
+  repo.write("docs/lfs.md", `It writes\n\n${pointer("2")}`);
+  repo.commitAll("a design");
+  repo.git("push", "-q", "origin", BRANCH);
+  repo.write("a.psd", pointer("3"));
+  repo.write("src/new.ts", "new\n");
+  repo.commitAll("a better one");
+  const head = repo.git("rev-parse", "HEAD"), copy = saved();
+  expect([whyItStays(git(), head), whyItStays(git(), head, { runsHooks: true })]).toEqual([{ what: `${head.slice(0, 7)} has a.psd, which is kept by Git LFS`, wayOut: expect.stringContaining("spec.ts push") }, undefined]);
+  expect(reachable(copy.sha)).not.toContain("3".repeat(64));
+  expect([copy.at("src/new.ts").stdout, copy.said.leftOut]).toEqual(["new\n", [{ path: "a.psd", why: "is kept by Git LFS" }]]);
+  repo.git("push", "-qf", "origin", `${base}:refs/heads/${BRANCH}`);
 });
 
 test("a copy is accounted for only by a version that was committed here, or by one that is still being edited", () => {

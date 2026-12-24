@@ -5,9 +5,8 @@ import { gitAt, type Git } from "../core/git";
 import { defaultBranch } from "../core/run";
 import type { PushGate } from "../publish/push";
 import { ownSessionId } from "../sessions/own";
-import { WAY_OUT } from "../sessions/saved-edits-rules";
 import { lostWorkIn } from "../sessions/phase-folders";
-import { whyItStays } from "../sync/outgoing-commits";
+import { whyItStays, type Sending } from "../sync/outgoing-commits";
 import { sharedBranchSpec } from "../trees/naming";
 import { fromHub } from "../workspaces/clone-hub";
 import { canonicalPath } from "../workspaces/list";
@@ -22,13 +21,13 @@ import { readRelease } from "./release-request";
 // Only a spec's shared branch can be closed, and only its name costs a look at origin.
 // `fix`: the PR's worker sends a fix on purpose. A claim, a save or a tick from the same folder moves a sealed branch
 // no more than anybody else's.
-// `cleared`: commits of which a person said that what looks like a key in them may go.
-export function pushGate(projectDir: string, deps: PlanReadDeps & { env?: Env }, { fix = false, cleared = [] as readonly string[] } = {}): PushGate {
+// `runsHooks`: the push it is asked for runs the project's own hooks.
+export function pushGate(projectDir: string, deps: PlanReadDeps & { env?: Env }, { fix = false, cleared = [], runsHooks = true }: Sending & { fix?: boolean } = {}): PushGate {
   return (branch, leaving) => {
     const lost = lostWorkHere(gitAt(projectDir, deps.runner), deps.env ?? process.env);
     if (lost && branch !== defaultBranch(projectDir, deps.runner)) return { reason: lost, lost: true };
-    const key = leaving === undefined ? undefined : whyItStays(gitAt(projectDir, deps.runner), leaving, cleared);
-    if (key) return { reason: `${key}. ${WAY_OUT}` };
+    const key = leaving === undefined ? undefined : whyItStays(gitAt(projectDir, deps.runner), leaving, { cleared, runsHooks });
+    if (key) return { reason: `${key.what}. ${key.wayOut}` };
     const spec = sharedBranchSpec(branch);
     if (spec === undefined) return undefined;
     const read = readRelease(projectDir, gitAt(projectDir, deps.runner), deps, spec);
