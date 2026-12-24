@@ -57,7 +57,7 @@ run_instructions (id TEXT PRIMARY KEY, run TEXT, kind TEXT CHECK (kind IN ('inst
 - A reader is a spec with a set of phases. A worker has one phase, a babysitter all phases of its PR group, the overseer everything. An instruction about phase 3 also counts for 3a.
 - `currentInstructions(rows, reader)`: the rows about this reader, without the ended ones and without those that were replaced for this reader. So "for the weekly report only" replaces the format there and nowhere else. The overseer and a babysitter with more phases keep the wide row, and get the narrower ones that count instead of it (`except`).
 - A replacement at least as wide as the old row replaces it for good. A narrower one is an exception: when it ends, the wide row counts there again.
-- `instructionChanges(before, after, workers)`: per running worker, what is new and what no longer counts. It compares two answers of the function above.
+- `instructionChanges(rows, reader, known)`: what is new to one worker and what no longer counts for it. It compares the answer of the function above with the ids that worker knows.
 
 **Commands.** Agents run them.
 
@@ -65,7 +65,7 @@ run_instructions (id TEXT PRIMARY KEY, run TEXT, kind TEXT CHECK (kind IN ('inst
 | --- | --- | --- |
 | `crew note --file <note.json>` | Saves instructions and promises, ends earlier ones, marks messages as dealt with | Hub, current overseer only |
 | `crew overseer [--spec <spec>]` | Prints the briefing, for the current overseer too | Nothing, as today |
-| `crew instructions [<spec> [<phase or group>]]` | Prints what applies there now. For workers, and for "what are you holding me to?" | Nothing |
+| `crew instructions [<spec> [<phase or group>]]` | Prints what applies there now. For workers, and for "what are you holding me to?" | Only that a worker which asks about its own work has heard it |
 | `crew rotate [--spec <spec>]` | Starts the next overseer, or finishes or cancels a rotation that was interrupted | Hub, current overseer only |
 
 Which commands change something, may start somebody, work before the move out of old files or need no board is one data-only table, `crew/crew-actions.ts`. `runtime/write-guard.ts`, `commands/crew/arriving-worker.ts` and `dispatch.ts` read it. `commands/crew/crew-commands.ts` maps the names to functions, and the compiler refuses a missing one.
@@ -84,10 +84,13 @@ Which commands change something, may start somebody, work before the move out of
 
 ## 4. Workers
 
-- `crew/actions/launch.ts` adds the current instructions to every brief: chosen launch, refill, babysitter, merge-back only. Today a refill passes none.
-- `crew note` saves the instruction and who still has to be told in one change. Sending comes after, by `tell` in `crew/actions/message.ts`, and the next tick sends what a crash left. A worker has one message on its way at a time (`workers.message`), so what waits needs a place of its own.
-- What a working worker gets is one plain fact: `Anton changed an instruction for phase 4 (i12). "crew instructions reports 4" prints what counts now.` The news prints five lines at most, and an order in there can be ignored.
-- `crew note` prints who was told, who the overseer has to message itself, who reads it at the start, and who still follows an older one.
+- `crew/actions/launch.ts` adds the current instructions to every brief: chosen launch, refill, babysitter, merge-back only. A babysitter whose group can't be read isn't started while the crew has instructions for workers.
+- **A worker's row says which instructions it knows** (`workers.known_instructions`, ids). They are saved with its start, and with a message once that arrived. Who still has to be told what is worked out from that, so nothing else is stored. `crew note` tells them after it saved, and every tick tells who is left. The instructions are among the facts a wait compares, so a note that died wakes the next tick.
+- Codex and cloud workers are told by `tell` in `crew/actions/message.ts`, through `crew/actions/tell-instructions.ts`. One message is on its way at a time. An answer that a cloud worker never confirmed goes first.
+- **A Claude worker here** is reached by the overseer's SendMessage only, and nothing proves that it was sent. The worker counts as told once it ran `crew instructions` for its own work. From five minutes after the change on, ticks name the ones that didn't.
+- What a worker here gets: ``Anton changed what counts for phase 4 of reports (i12 is new, i4 no longer counts). Run `crew instructions reports 4` …``. The name is the git name of whoever runs the crew.
+- **A cloud worker** gets the words themselves, in its first message and with every change, because it has neither the plugin nor the hub. `claude --cloud` takes them on a command line, the one exception to §3. A worker that an older version started gets the words too.
+- `crew note` prints who was told, who the overseer has to message itself, who reads it at the start, and who still follows an older one and why.
 - Whether the work follows an instruction is the overseer's check before it accepts the work. `oversee-crew.md` says so. Anything Anton said goes through `crew note`. `--note` on a launch is for facts about that one launch.
 
 ## 5. The rotation
@@ -185,6 +188,7 @@ The simulator gets four steps (note, rotate, take over, a person types in any ch
 | --- | --- |
 | What applies to whom: narrower, wider, ended, overseer only, PR group, split phase | `tests/crew-instructions.test.ts`, table |
 | Who has to be told what | the same file, table |
+| Who was told, a note that died, a lost message, a Claude worker that didn't read it | `tests/crew-note.test.ts`, for the cloud `tests/cloud-commands.test.ts` |
 | A note that skips a message, a message that arrives meanwhile, the same note twice | `tests/crew-note.test.ts` |
 | Every row of the table in section 5, refusals change nothing | `tests/crew-rotation.test.ts`, table |
 | Every reason to allow or refuse a takeover | `tests/crew-takeover.test.ts`, table |
@@ -192,5 +196,5 @@ The simulator gets four steps (note, rotate, take over, a person types in any ch
 | Typed, queued mid-turn, accepted suggestion, our own launch prompt, other agent, notification, after a `cd`, unreadable | `tests/overseer-chat.test.ts`, fixtures per app |
 | Rows of every start and takeover, one mark per chat, two weeks, damage | `tests/instruction-store.test.ts` |
 | Permissions carry over, unreadable ones refuse | the same file |
-| A refill and a chosen launch carry the same instructions | the launch test that exists then |
+| A refill, a chosen launch, a merge-back and a babysitter carry the instructions | `tests/crew-note.test.ts` |
 | Overseer, paused overseer, former overseer and worker get different lines | the after-step and prompt hook tests |
