@@ -5,6 +5,7 @@ import type { CrewDeps } from "./crew/deps";
 import { CONTINUING_MODES, contextPack, systemContextDeps } from "./commands/context";
 import { parseContextRequest } from "./context/request";
 import { doctorCommand, DOCTOR_USAGE } from "./commands/doctor";
+import { editsCommand, EDITS_USAGE } from "./commands/edits";
 import { GATES_USAGE, gatesReport } from "./commands/gates";
 import { JOIN_USAGE, joinCommand } from "./commands/join";
 import { graphCommand } from "./commands/graph";
@@ -79,12 +80,13 @@ export const COMMANDS: Record<string, Command> = {
   phase: { board: always, usage: PHASE_USAGE, run: (dir, args) => phaseCommand(dir, args) },
   settings: { usage: "settings", run: (dir) => settingsReport(dir) },
   pr: { board: always, usage: PR_USAGE, run: (dir, args, given) => prCommand(dir, args, given) },
-  push: { usage: PUSH_USAGE, run: (dir, args) => pushCommand(dir, args) },
+  push: { board: always, usage: PUSH_USAGE, run: (dir, args) => pushCommand(dir, args) },
   "publish-docs": { usage: PUBLISH_DOCS_USAGE, run: (dir, args) => publishDocsReport(dir, args) },
   "resolve-docs": { usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
   "merge-back": { usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
   "close-check": { usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckCommand(dir, args) },
   claim: { board: always, usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment !== undefined }) },
+  edits: { usage: EDITS_USAGE, run: (dir, args) => editsCommand(dir, args) },
   // A wait reads the remote by itself.
   crew: { board: ([action]) => action !== "wait", usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
   focus: { board: always, usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },

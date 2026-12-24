@@ -24,6 +24,9 @@ export interface SavedCopy extends Folder {
   during?: During;
 }
 
+// The one that a folder sent last.
+export interface Copy { sha: string; tree: string; parents: string; leftOut: readonly LeftOut[] }
+
 export const SAVED_REFS = "refs/spec-saved";
 export const savedRefsOf = (spec: string, phase: string): string => `${SAVED_REFS}/${spec}/${phase}/`;
 

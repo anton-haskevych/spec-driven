@@ -8,6 +8,7 @@ import { withSettings } from "../tree";
 import { holdsInEveryOrder, LONG_SEARCH_MS, sameOrdersEveryTime } from "./random-orders";
 import { PHASES, SPECS, TASKS, type Trouble } from "./shared-origin";
 import { SESSIONS, twoPeople, type TwoPeople } from "./two-people";
+import { notSent, workLeft } from "./folders";
 import { notKept, wrongAtTheEnd, wrongNow } from "./two-people-checks";
 
 const who = fc.constantFrom(...SESSIONS), at = fc.record({ spec: fc.constantFrom(...SPECS), phase: fc.constantFrom(...PHASES) });
@@ -26,6 +27,9 @@ const step = fc.oneof(
   { weight: 2, arbitrary: fc.record({ does: fc.constant("late pushes arrive" as const) }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constant("line" as const), who }) },
   { weight: 1, arbitrary: fc.record({ does: fc.constantFrom("forgets the board" as const, "rewrites the branch" as const), who }) },
+  { weight: 6, arbitrary: fc.record({ does: fc.constantFrom("edits" as const, "commits" as const, "commits" as const, "ends a turn" as const, "ends a turn" as const, "ends a turn" as const, "merges" as const, "commits a key" as const), who }) },
+  { weight: 2, arbitrary: fc.record({ does: fc.constant("work trouble" as const), lost: fc.boolean() }) },
+  { weight: 1, arbitrary: fc.record({ does: fc.constant("PR" as const), state: fc.constantFrom("draft" as const, "in review" as const, "merged" as const, undefined) }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constant("release" as const), state: fc.constantFrom("asked" as const, "sealed" as const, "sealed" as const, undefined) }) },
 );
 type Step = typeof step extends fc.Arbitrary<infer T> ? T : never;
@@ -46,6 +50,12 @@ async function play(world: TwoPeople, step: Step) {
     case "line": { const { line } = world.computers[step.who.on]; return void (line.offline = !line.offline); }
     case "forgets the board": return world.computers[step.who.on].forgetBoard();
     case "rewrites the branch": return world.rewriteBranch(step.who);
+    case "edits": return world.computers[step.who.on].folders.edit(step.who.id);
+    case "commits": case "commits a key": return world.computers[step.who.on].folders.commit(step.who.id, step.does === "commits a key");
+    case "merges": return world.computers[step.who.on].folders.merge(step.who.id);
+    case "ends a turn": return world.computers[step.who.on].endTurn(step.who.id);
+    case "work trouble": return void (world.origin.trouble.work = step.lost ? "lost" : "dies");
+    case "PR": return world.openPr(step.state);
     case "release": return world.origin.release(step.state);
   }
 }
@@ -135,13 +145,59 @@ test("two people tick the same task: the first one on the board has it, and the 
   expect(await calmDown(world)).toEqual([]);
 });
 
+test("commits go to their branch and edits to a copy, a PR in review gets neither, and a finished phase keeps no copy", async () => {
+  const world = await started(), { origin, computers: [mac] } = world, there = () => [origin.branches.get("feat/alpha")?.length ?? 0, [...origin.copies.values()].map(({ edits, commits }) => [edits > 0, commits.length])];
+  const turn = async (...does: ("edit" | "commit")[]) => {
+    for (const each of does) mac.folders[each](ANTON.id, false);
+    mac.endTurn(ANTON.id);
+    await world.letRun();
+    return there();
+  };
+  await world.take(ANTON, ALPHA, false);
+  expect(await turn("commit", "edit")).toEqual([1, [[true, 0]]]);
+  world.openPr("in review");
+  world.pass(200_000);
+  expect(await turn("commit", "commit"), "they wait in the copy").toEqual([1, [[false, 2]]]);
+  world.openPr("draft");
+  world.pass(200_000);
+  expect(await turn(), "nothing is left to copy").toEqual([3, []]);
+  expect(await turn("edit")).toEqual([3, [[true, 0]]]);
+  for (const task of TASKS) world.save(ANTON, ALPHA, { task, branch: "feat/alpha" });
+  await world.letRun();
+  await world.release(ANTON, ALPHA);
+  await world.letRun();
+  expect([there(), wrongNow(world)]).toEqual([[3, []], []]);
+});
+
+test("somebody continues a phase: what the other one does from then on stays off their branch and their board, and is copied", async () => {
+  const world = await started(), { origin, computers: [mac, tmac] } = world;
+  await world.take(TARAS, ALPHA, false);
+  tmac.folders.edit(TARAS.id);
+  tmac.endTurn(TARAS.id);
+  await look(world);
+  await world.take(ANTON, ALPHA, true);
+  mac.folders.commit(ANTON.id, false);
+  mac.endTurn(ANTON.id);
+  await look(world);
+  const [branch] = [[...origin.branches.get("feat/alpha")!]];
+  expect(branch).toHaveLength(1);
+  tmac.folders.merge(TARAS.id);
+  tmac.folders.commit(TARAS.id, false);
+  tmac.endTurn(TARAS.id);
+  world.save(TARAS, ALPHA, { task: "1", branch: "feat/alpha" });
+  await look(world);
+  expect([origin.branches.get("feat/alpha"), [...origin.copies.values()].map(({ commits }) => commits.length), origin.markers()]).toEqual([branch, [1], []]);
+  expect(notKept(world, tmac).map(({ text }) => text)).toEqual([expect.stringContaining("no longer has phase 1 of alpha, anton does")]);
+  expect(wrongNow(world)).toEqual([]);
+});
+
 const leftOn = (world: TwoPeople) => world.computers.map((computer) => ({ ...world.hereOf(computer), ...computer.line, person: computer.person }));
 
 // The trouble is over. What was saved leaves without another command, unless the process that sends was lost: then the next
 // look starts one. Only what the release holds stays, and after it nothing does.
 async function calmDown(world: TwoPeople): Promise<string[]> {
   const { origin, computers } = world;
-  origin.trouble.board = origin.trouble.claims = undefined;
+  origin.trouble.board = origin.trouble.claims = origin.trouble.work = undefined;
   origin.arrive();
   for (const { line } of computers) line.offline = false;
   await world.letRun();
@@ -150,7 +206,13 @@ async function calmDown(world: TwoPeople): Promise<string[]> {
   await look(world);
   problems.push(...leftOn(world).flatMap(({ unsent }) => unsent).filter(({ args }) => !origin.isHeld() || (args as { spec: string }).spec !== "alpha").map(({ command, problem }) => `a ${command} waits for nothing: ${problem}`));
   if (origin.isHeld()) origin.release(undefined);
+  // GitHub is asked again after two minutes.
+  world.pass(200_000);
   await look(world);
+  problems.push(...computers.flatMap(({ folders, hub }) => notSent(origin, folders, hub, world.project)));
+  for (const { id, on } of SESSIONS) computers[on].endTurn(id);
+  await world.letRun();
   await look(world);
-  return [...problems, ...leftOn(world).flatMap(({ unsent }) => unsent.map(({ command, problem }) => `a ${command} never leaves: ${problem}`)), ...wrongAtTheEnd(world)];
+  return [...problems, ...leftOn(world).flatMap(({ unsent }) => unsent.map(({ command, problem }) => `a ${command} never leaves: ${problem}`)), ...wrongAtTheEnd(world),
+    ...computers.flatMap(({ folders, hub }) => workLeft(origin, folders, hub, world.project))];
 }

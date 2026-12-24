@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 11;
+export const SCHEMA = 12;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 2;
 
@@ -15,7 +15,7 @@ interface Table {
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "claim_attempts"
   | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "main_documents"
-  | "listeners" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
+  | "listeners" | "phase_folders" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
 
@@ -90,6 +90,14 @@ const TABLES: Record<TableName, Table> = {
     comesBackFrom: "the damaged file",
     columns: `id TEXT PRIMARY KEY, project TEXT NOT NULL, spec TEXT NOT NULL, phase TEXT, heard TEXT, stamp TEXT, told_hub TEXT, told_seq INTEGER,
       seen_at INTEGER NOT NULL`,
+  },
+  // Where each phase was worked on here, saved by sessions/phase-folders.ts. What is only in that folder leaves when somebody
+  // asked for it after `done_at`, and `late_since` says since when. `copy` is the newest copy of its edits on the remote.
+  phase_folders: {
+    comesBackFrom: "the damaged file",
+    columns: `project TEXT, spec TEXT, phase TEXT, folder TEXT, session TEXT NOT NULL, person TEXT NOT NULL, host TEXT NOT NULL, released INTEGER NOT NULL,
+      asked_at INTEGER, late_since INTEGER, done_at INTEGER, copy TEXT, told TEXT, restored TEXT, PRIMARY KEY (project, spec, phase, folder)`,
+    indexes: { folders_of_session: "INDEX folders_of_session ON phase_folders (session)" },
   },
   // One column per field of CrewRun and Worker (crew/rules/crews.ts), saved by crew/crew-store.ts.
   runs: {

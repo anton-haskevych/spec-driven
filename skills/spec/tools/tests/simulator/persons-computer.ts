@@ -17,15 +17,19 @@ import type { Brought } from "../../record/next-group";
 import type { SenderStart } from "../../record/sending-turn";
 import type { SavedChange, UnsentChange } from "../../record/unsent";
 import type { RecordView } from "../../record/view";
+import { lostPhaseOf } from "../../sessions/phase-folders";
 import { upkeepOn, type UpkeepPorts } from "../../sync/keep-current";
 import { sendGroup } from "../../sync/send";
+import { sendWork } from "../../sync/send-work";
 import { sendUntilNothingIsLeft } from "../../sync/sender";
 import { sendPlanning } from "../../sync/sender-ports";
 import { settleAttempts, type SettlePorts } from "../../sync/settle-attempts";
 import { sendWhatIsLeft } from "../../sync/start-sender";
+import { askToSend } from "../../sync/turn-ended";
 import { fakeRecordReadPort, historyOf, viewOf } from "../fake-record";
 import { valueOf } from "../hub-fixture";
 import { gitStub } from "../stub-runner";
+import { foldersOf } from "./folders";
 import type { Process, Processes } from "./processes";
 import { Died, SPECS, type Phase, type SharedOrigin } from "./shared-origin";
 
@@ -49,6 +53,7 @@ export interface Around {
 export function personsComputer({ origin, jobs, project, folder, now, wait }: Around, person: string, hub: Hub, sessions: readonly string[]) {
   const commonDir = `/${person}/.git`, host = `${person}-mac`, runner = gitStub({ commonDir, branch: "main" });
   const line = { offline: false, needsLook: false }, board = origin.boardFor(line), remote = origin.claimsFor(line), history = historyOf(origin.record);
+  const folders = foldersOf(origin, line, { hub, project, person, sessions });
   const firstPlans = planSourceOf({ kind: "read", live: true, view: viewOf(origin.first) });
   const baseStates = new Map(SPECS.map((spec) => [spec as string, firstPlans.state({ name: spec, dir: `/specs/${spec}` })]));
 
@@ -63,10 +68,13 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
   });
   const write = (query: string, ...values: (string | number)[]) => void valueOf(change(hub, (db) => (db.run(query, values), { ok: true, value: undefined, events: "bookkeeping" })));
 
+  write("INSERT INTO projects (id, remote) VALUES (?, 'origin') ON CONFLICT DO NOTHING", project);
+  write("INSERT INTO clones (common_dir, project, main_dir) VALUES (?1, ?2, ?1) ON CONFLICT DO UPDATE SET project = ?2", commonDir, project);
+
   const upkeepOf = (self: Process) => upkeepOn(hub, project, {
     now, history, follow: async () => {}, settle: async () => {}, pause: (ms) => wait(self, ms),
     sendWhatIsLeft: (on) => sendWhatIsLeft(on, project, commonDir, now(), startSender),
-    pulls: { lists: async () => ({ ok: true, value: { open: [], recent: [] } }), observe: async () => new Map() },
+    pulls: { lists: async () => line.offline ? { ok: false, reason: OFFLINE } : { ok: true, value: { open: origin.pulls.filter(({ state }) => state === "OPEN"), recent: [...origin.pulls] } }, observe: async () => new Map() },
     async remote({ claims }) {
       const seen = line.offline ? undefined : origin.read(claims);
       await wait(self, 100);
@@ -74,7 +82,7 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
     },
   } satisfies UpkeepPorts);
 
-  const mayKeep: SettlePorts["mayKeep"] = ({ claim: { claim } }) => startHold(claim.workspace, deps(), { spec: claim.spec, phase: claim.phase, claim: claim.takenFrom ? "take-over" : "new" }) ?? "yes";
+  const mayKeep: SettlePorts["mayKeep"] = ({ claim: { claim } }) => startHold(folder, deps(), { spec: claim.spec, phase: claim.phase, claim: claim.takenFrom ? "take-over" : "new" }) ?? "yes";
 
   // As sync/sender-main.ts does it.
   function startSender({ turn }: SenderStart) {
@@ -85,6 +93,7 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
       const refresh = async () => await upkeep.refresh({ every: 0, after: now() - 1, patience: 30_000 }) ? undefined : OFFLINE;
       await sendUntilNothingIsLeft({ hub, project, pid: process.pid, now, pause: (ms) => wait(self, ms),
         send: () => sendGroup({ ...sendPlanning, hub, project, record: board, now, history: () => history, bring, bringOlder: async (clones) => clones, refresh }),
+        sendWork: (goesOn) => sendWork({ hub, project, now, refresh, ...folders.ports }, goesOn),
         settleClaims: () => settleAttempts({ hub, project, remote, now, mayKeep }) }, turn);
     }, (died) => {
       // It also gives up after half an hour without origin.
@@ -94,8 +103,10 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
   }
 
   // As sync/sender-ports.ts does it with Git.
-  function bring({ command, args }: UnsentChange, view: RecordView): Brought {
-    const commit = command === "tick" ? pushedCommit(readTickIntent(args)?.evidence ?? "") : undefined;
+  function bring({ command, args, actor }: UnsentChange, view: RecordView): Brought {
+    const tick = command === "tick" ? readTickIntent(args) : undefined, commit = tick && pushedCommit(tick.evidence);
+    const lost = tick && actor && lostPhaseOf(hub, project, actor.ref.id, tick);
+    if (lost) return { kind: "gone", reason: lost };
     const hold = commit && pushGateOn(view)(commit.branch);
     if (hold) return { kind: "waits", reason: hold.reason };
     if (line.offline) return { kind: "offline", reason: OFFLINE };
@@ -111,11 +122,11 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
       seams: { startSender, recordPorts: () => ({ port: board, read, changes: changes(self && ((ms) => wait(self, ms))) }) } };
   }
 
-  function claimWorld(): ClaimWorld {
+  function claimWorld(session: string): ClaimWorld {
     const claims = valueOf(claimsOf(hub, project)), at = new Date(now());
-    const live = sessions.map((sessionId) => ({ sessionId, cwd: folder, status: "busy" as const, updatedAt: at, updatedFrom: "updatedAt" as const }));
-    return { git: gitAt(folder, runner), hub, project, claims, previous: claims.filter(({ machine }) => machine === host).map(claimOfRow), activity: new Map(), currentPath: folder, remote,
-      holder: { user: person, host }, now: at, context: { sessions: { ok: true, value: live }, unlistedMayRun: false, worktrees: new Set([folder]), baseStates } };
+    const live = sessions.map((sessionId) => ({ sessionId, cwd: folders.of(sessionId).path, status: "busy" as const, updatedAt: at, updatedFrom: "updatedAt" as const }));
+    return { git: gitAt(folder, runner), hub, project, claims, previous: claims.filter(({ machine }) => machine === host).map(claimOfRow), activity: new Map(), currentPath: folders.of(session).path, remote,
+      holder: { user: person, host }, now: at, context: { sessions: { ok: true, value: live }, unlistedMayRun: false, worktrees: new Set(folders.all.map(({ path }) => path)), baseStates } };
   }
 
   const claimCommand = (session: string, work: (self: Process) => Promise<string>, told: (line: string) => void) => run(session, async (self) => told(await work(self)),
@@ -125,12 +136,17 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
     });
 
   return {
-    person, host, hub, line,
+    person, host, hub, line, folders,
+    // As hooks/unsaved-work.ts does it.
+    endTurn(session: string) {
+      folders.of(session).turnAt = now();
+      for (const each of askToSend(hub, { session, host, now: now(), every: 0, isThere: () => true })) startSender(each);
+    },
     look: () => run("look", (self) => upkeepOf(self).refresh({ every: 15_000, patience: 5_000 })),
     take: (session: string, phase: Phase, takeOver: boolean, told: (line: string) => void) =>
-      claimCommand(session, (self) => takeCommand(folder, claimWorld(), { ...phase, session, takeOver }, deps(self)), told),
+      claimCommand(session, (self) => takeCommand(folder, claimWorld(session), { ...phase, session, ...(takeOver && { word: "take it over" as const }) }, deps(self)), told),
     release: (session: string, phase: Phase, told: (line: string) => void) =>
-      claimCommand(session, (self) => releaseCommand(claimWorld(), { ...phase, session }, deps(self)), told),
+      claimCommand(session, (self) => releaseCommand(claimWorld(session), { ...phase, session }, deps(self)), told),
     // As after a damaged file: what waited is still there, and the board has to be read again.
     forgetBoard() {
       line.needsLook = true;

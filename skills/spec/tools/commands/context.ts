@@ -15,7 +15,7 @@ import { planAuthorLine } from "../context/plan-author";
 import { babysitPack } from "../context/babysit-pack";
 import { specLayout } from "../pr/groups";
 import { executePack, resumePack, unpickedPack, type PackInput } from "../context/packs";
-import { pickUp, systemOriginReads, type OriginReads, type PickedUp } from "../context/pick-up";
+import { pickUp, savedWork, systemOriginReads, type OriginReads, type PickedUp } from "../context/pick-up";
 import { neighborhoodReport } from "./graph";
 import { hasFinishedStatus, loadNodes } from "../graph/nodes";
 import { readySet } from "../ready/ready-set";
@@ -25,7 +25,7 @@ import { playbooksForGuide, playbooksForSpec } from "../playbook/playbooks";
 import { describeSettings, loadSettings } from "../playbook/settings";
 import type { ContextRequest } from "../context/request";
 import { specsInPlay } from "../context/infer-spec";
-import { systemRunner } from "../core/run";
+import { systemAsyncRunner, systemRunner } from "../core/run";
 import { heldByOthers, type HeldRead } from "../claims/live";
 import { claimEvidence } from "../crew/claim-evidence";
 import { systemCrewDeps } from "../crew/deps";
@@ -78,7 +78,7 @@ export function systemContextDeps(): ContextDeps {
     readHeld: (projectDir) => heldByOthers(projectDir, { runner: systemRunner, claudeHome: defaultClaudeHome(), env: process.env,
       evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts), commonDir, claims) }),
     readClaimsHere: systemClaimsHere,
-    origin: systemOriginReads(systemRunner),
+    origin: systemOriginReads(systemRunner, systemAsyncRunner),
     env: process.env,
   };
 }
@@ -159,6 +159,8 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
       const { phase } = selected.value;
       listen({ spec: state.spec.name, phase: phase.id });
       const startup = deps.worker && await workerStartup(projectDir, deps.runner, deps.worker, plans, state, phase);
+      // Its folder and its phase are its own, and somebody can have left edits all the same.
+      if (deps.worker && deps.origin) common.pickedUp.push(...savedWork(before, [phase], await deps.origin.copies(projectDir, state.spec.name)).lines);
       const input = { ...common, startup, lessons: loadProjectLessons(projectDir) };
       body = executeBody(projectDir, input, selected.value, picked.read);
       if (deps.worker) return retainResult(block(body), wholeNotes(workerNotes(state, phase).other));

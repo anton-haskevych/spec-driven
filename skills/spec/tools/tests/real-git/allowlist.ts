@@ -16,6 +16,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "focus-land.git.test.ts": "competing updates, stale tip, hook refusals and published focus",
   "git.git.test.ts": "gitAt: runs real git, trims its output and names the failing sub-command",
   "gitattributes.git.test.ts": "doctor's union-merge check reads git check-attr",
+  "handover.git.test.ts": "two clones and hubs with one origin: a phase that changes hands with edits, commits and a tick still in a folder",
   "infer-spec.git.test.ts": "specsInPlay: which spec a branch's own commits touched, from git",
   "join-command.git.test.ts": "joined banner, linked HEAD, concurrent joins and approved cross-host publication",
   "join-tidy.git.test.ts": "held files in linked and remote branches and recovery from a lost tidy publication",
@@ -53,7 +54,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "release-resumed.git.test.ts": "what starts after a requested PR merged: a pause, waits, a replaced head and a manual continuation, on real branches",
   "release-hold.git.test.ts": "a claim racing a release request between two clones, lost replies, and every push at a closed branch",
   "runtime-legacy-readers.git.test.ts": "frozen 2.51.0 readers against a real workspace (no seams to fake)",
-  "saved-edits.git.test.ts": "a private index beside the real one, what a pushed copy leads to, and an unfinished merge",
+  "saved-edits.git.test.ts": "a private index beside the real one, what a pushed copy leads to, an unfinished merge, and what Git overwrites when it is restored",
   "session-command.git.test.ts": "registration against main, host identity and publication replay",
   "session-facts.git.test.ts": "sessionFactsOf: the tree, its branch and what no remote holds, from git",
   "session-stamp-command.git.test.ts": "late writer replacement, branch activity and independent host receipts",
@@ -72,7 +73,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 71;
+export const REAL_GIT_CAP = 72;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {

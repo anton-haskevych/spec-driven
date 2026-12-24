@@ -78,7 +78,7 @@ describe("one-spec readers of a joined spec (real git)", () => {
 
   describe("continuing a phase that Taras worked on from another machine", () => {
     const branch = "feat/alpha";
-    const origin = systemOriginReads(isolatedRunner);
+    const origin = systemOriginReads(isolatedRunner, { run: async (argv, options) => isolatedRunner.run(argv, options) });
     const pack = (request: Partial<ContextRequest> = {}) => contextPack(repo.dir, { mode: "execute", name: "alpha", ...request }, contextDeps({ runner: isolatedRunner, now: () => NOW, origin }));
     const newer = "# Phase 2\n\n**Goal:** two, as Taras left it.\n\n## Deliverables\n";
     let taras: ReturnType<TestRepo["clone"]>;
@@ -118,7 +118,7 @@ describe("one-spec readers of a joined spec (real git)", () => {
       const claim = claimOf({ spec: "alpha", phase: "2", sessionId: "s-taras", claimedAt: "2026-11-11T14:00:00Z", branch });
       expect(pushClaim(gitAt(taras.dir, isolatedRunner), { claim, holder }, { kind: "absent" })).toMatchObject({ kind: "pushed" });
       try {
-        const line = 'Taras still holds phase 2 on tmac, last sign 6h ago: 0 of 1 tasks. Next: 2.1 second. Say "take it over" to take it anyway.';
+        const line = 'Taras still holds phase 2 on tmac, last sign 6h ago: 0 of 1 tasks. Next: 2.1 second. Say "continue" to go on where it stopped.';
         const unpicked = await pack();
         expect(unpicked).toContain("Every ready phase is in flight in another session: 2 (in flight: Taras@tmac)");
         expect(unpicked).toContain(line);

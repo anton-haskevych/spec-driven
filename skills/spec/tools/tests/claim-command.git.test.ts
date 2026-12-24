@@ -1,5 +1,4 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { checkInitialPublication } from "./claim-startup";
 import { realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { forgetClaims, heldInHub, holdInHub, pushClaim, putClaim } from "./claims-in-hub";
@@ -11,6 +10,7 @@ import { change } from "../hub/change";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { noCodex, crewDepsOn } from "./crew-fake-deps";
 import { gitAt } from "../core/git";
+import { tellHub } from "../workspaces/clone-hub";
 import type { RunOptions } from "../core/run";
 import { NOW } from "./board-factories";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
@@ -85,7 +85,14 @@ describe("claim command (real git)", () => {
     expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/heads/feat/fresh")).toBe(tree.git("rev-parse", "HEAD"));
     expect(await claimCommand(tree.dir, ["release", "a"], actor)).toContain("released");
     expect(workers()).toMatchObject([{ state: "released" }]);
-    await checkInitialPublication(repo, tree, deps("s9"));
+    // A PR that is in review isn't started again, and nobody goes on at a merged one.
+    tree.commitAll("next");
+    for (const [state, says] of [["OPEN", "is in review"], ["MERGED", "is merged. Don't commit here"]] as const) {
+      tellHub(gitAt(repo.dir, isolatedRunner), (hub, project) => change(hub, (db) => (db.run("INSERT OR REPLACE INTO pulls (project, number, branch, state, draft) VALUES (?, 7, 'feat/fresh', ?, 0)", [project, state]), { ok: true, value: undefined, events: "bookkeeping" })));
+      expect(await claimCommand(tree.dir, ["take", "a", "1"], actor)).toContain(says);
+      expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/heads/feat/fresh")).toBe(tree.git("rev-parse", "HEAD~"));
+      expect(await claimCommand(tree.dir, ["release", "a"], actor)).toContain("released");
+    }
     repo.git("worktree", "remove", "--force", tree.dir);
   }, 15_000);
 

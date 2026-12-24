@@ -9,6 +9,7 @@ import type { ClaimWorld } from "../claims/world";
 import { recordPortsOf } from "../core/git-seams";
 import { madeBy } from "../plan/send-first";
 import { leavePhase } from "../sessions/listeners";
+import { leaveFolder } from "../sessions/phase-folders";
 import type { ClaimDeps } from "./claim";
 import { settleLater, STILL_IN_PLACE } from "./take-claim";
 
@@ -29,9 +30,11 @@ export async function releaseCommand(world: ClaimWorld, { spec, phase, session }
     if (outcome.kind === "gone") {
       released.push(claim.phase);
       leavePhase(world.hub, session, spec, claim.phase);
+      leaveFolder(world.hub, claim, deps.now.getTime());
     } else refused.push(`claim refused: phase ${claim.phase} stays yours, because ${outcome.reason}. Run claim release again once origin answers.`);
   }
   await giveUpAttempts(world, about, session, deps);
+  if (released.length) await settleLater(world, deps);
   const line = [
     ...(released.length > 0 ? [`claim: released ${spec} phase ${released.join(", ")}`] : []),
     ...refused,

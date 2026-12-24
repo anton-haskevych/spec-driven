@@ -19,11 +19,8 @@
     "!**/fixtures/**"
   ],
   // Giving a claim back as an action was to start with phase 8 of fast-spec-operations.
-  // The copy of unsaved edits waits for its caller, sync/send-work.ts of phase 10.
   "ignore": [
-    "skills/spec/tools/claims/{release,release-rules}.ts",
-    "skills/spec/tools/sessions/{saved-copy,secret-rules}.ts",
-    "skills/spec/tools/sync/{saved-edits,added-lines}.ts"
+    "skills/spec/tools/claims/{release,release-rules}.ts"
   ],
   // A name its own file still uses is live. Tests may import it.
   "ignoreExportsUsedInFile": true,

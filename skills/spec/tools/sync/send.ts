@@ -34,6 +34,7 @@ export async function sendGroup(ports: SendPorts): Promise<Sent> {
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const waiting = unsentChanges(ports.hub, ports.project);
     if (!waiting.ok) return { kind: "problem", reason: waiting.reason };
+    if (!waiting.value.length) return { kind: "nothing" };
     // Before the hub is read for sending, so what came in is part of that read.
     const ready = await ports.bringOlder(new Set(waiting.value.map(({ commonDir }) => commonDir)));
     const problem = await ports.refresh();

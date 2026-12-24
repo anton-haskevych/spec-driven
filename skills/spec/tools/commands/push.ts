@@ -1,9 +1,6 @@
 import { gitAt } from "../core/git";
 import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
-import { pushBranch, pushResult } from "../publish/push";
-import { remoteLine } from "../publish/render";
 import { laneRefusal } from "../pr/load-layout";
-import { syncBeforePush } from "../publish/bring-main-folder";
 import { authorSave } from "../publish/save";
 import { sharedBranchSpec } from "../trees/naming";
 import { pushGate, sitsOn } from "../plan/push-gate";
@@ -12,6 +9,11 @@ import { readLocalPlans } from "../plan/read-plans";
 import { pushRecorder, type PushRecorder } from "../plan/record-push";
 import { recordWorld } from "../plan/record-send";
 import type { PushWatch } from "../publish/push-watch";
+import { crewId } from "../runtime/identity";
+import { boardWriter } from "../sessions/facts";
+import { lostWorkIn } from "../sessions/phase-folders";
+import { fromHub } from "../workspaces/clone-hub";
+import { canonicalPath } from "../workspaces/list";
 import { systemPhaseDeps } from "./phase/context";
 
 export const PUSH_USAGE = "push";
@@ -23,6 +25,9 @@ export function pushReport(projectDir: string, _args: readonly string[], runner:
 }
 
 export async function pushCommand(projectDir: string, args: readonly string[], deps: PhaseDeps = systemPhaseDeps()): Promise<string> {
+  const git = gitAt(projectDir, deps.runner), top = git.out(["rev-parse", "--show-toplevel"]), { ref } = boardWriter(deps);
+  const lost = ref && top.ok ? fromHub(git, (hub, project) => lostWorkIn(hub, project, crewId(ref), canonicalPath(top.value))) : undefined;
+  if (lost) return `push: refused, ${lost}. To push here all the same, take the phase again first`;
   const recorder = sitterRecorder(projectDir, deps);
   const report = pushReport(projectDir, args, deps.runner, recorder?.watch);
   await recorder?.send();
@@ -38,20 +43,4 @@ function sitterRecorder(projectDir: string, deps: PhaseDeps): PushRecorder | und
   const doc = readLocalPlans(projectDir, deps, deps.now()).joined(spec)?.spec;
   if (doc?.specBranch && sitsOn(projectDir, doc, head.value)) return pushRecorder(recordWorld(projectDir, deps), { spec, cutFrom: doc.specBranch.cutFrom, by: "sitter" });
   return undefined;
-}
-
-export function standardPush(projectDir: string, runner: Runner, beforePush?: () => string | undefined) {
-  const stopped = (report: string) => ({ report, pushed: false });
-  const branch = defaultBranch(projectDir, runner);
-  if (!branch) return stopped("push: " + NO_DEFAULT_BRANCH);
-  const lane = laneRefusal(projectDir, runner, "push");
-  if (lane) return stopped(lane);
-  const git = gitAt(projectDir, runner);
-  const changed = beforePush?.();
-  if (changed) return stopped("push: " + changed);
-  const synced = syncBeforePush(git, branch);
-  if (synced.stop) return stopped(synced.lines.join("\n"));
-  const pushed = pushResult(pushBranch(git, { defaultBranch: branch }, { gate: pushGate(projectDir, { runner }), beforePush }));
-  const report = [...synced.lines, pushed.ok ? remoteLine(pushed.value, branch) : `push: ${pushed.reason}`].join("\n");
-  return { report, pushed: pushed.ok };
 }

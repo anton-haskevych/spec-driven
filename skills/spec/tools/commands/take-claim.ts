@@ -14,16 +14,20 @@ import { seamsOf } from "../core/git-seams";
 import type { Result } from "../core/result";
 import type { Held, Start } from "../crew/rules/release-hold";
 import { startHold } from "../plan/release-request";
+import { isRecent, lastSignOf } from "../context/last-sign";
+import { readPlansAt } from "../plan/read-plans";
 import { takeSendingWhenLeft } from "../record/sending-turn";
 import { listen } from "../sessions/listen";
+import { workHere } from "../sessions/phase-folders";
 import { cloneHere } from "../workspaces/clone-hub";
 import type { ClaimDeps } from "./claim";
-import { describeTake, elsewhereRefusal, refusedBy, TAKE_OVER_HINT } from "./claim-answers";
+import { askFirst, describeTake, elsewhereRefusal, refusedBy, TAKE_OVER_HINT } from "./claim-answers";
 import { pushAfterTake } from "./claim-push";
 
 export const STILL_IN_PLACE = "Its place on this computer is still held. Check the original checkout before you go on.";
 
-interface Taking { spec: string; phase: string; session: string | undefined; takeOver: boolean }
+// `word`: what a person said about somebody else's phase.
+export interface Taking { spec: string; phase: string; session: string | undefined; word?: "continue" | "take it over" }
 
 // What `take` got, before anybody asked whether it may stay.
 interface Taken {
@@ -36,11 +40,12 @@ interface Taken {
 }
 
 export async function takeCommand(projectDir: string, world: ClaimWorld, taking: Taking, deps: ClaimDeps): Promise<string> {
-  const { spec, phase, session, takeOver } = taking, { places } = deps;
+  const { spec, phase, session, word } = taking, { places } = deps;
+  if (word && deps.assigned) return "claim refused: only a person gives a phase to somebody else. A crew's worker parks its phase and asks.";
   const isIt = (claim: { spec: string; phase: string }) => claim.spec === spec && claim.phase === phase;
   if (places) world.context.evidence = await places.judge(world.previous.filter((claim) => isIt(claim) && claim.sessionId !== session));
   const had = world.claims.find(isIt), isOwn = had !== undefined && had.session === session && isHere(had, deps.host);
-  const refusal = phaseRefusal(world, spec, phase, takeOver) ?? (had && !isOwn ? holderRefusal(world, had, takeOver) : undefined);
+  const refusal = phaseRefusal(world, spec, phase, word !== undefined) ?? (had && !isOwn ? await holderRefusal(projectDir, world, had, word, deps) : undefined);
   if (refusal) return refusal;
   if (!session) return "claim: no session id; not claimed";
 
@@ -66,10 +71,10 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
   if (held) return `claim refused: ${spec} phase ${phase}: ${held.reason}. Your claim stays. Don't start or go on until it answers.`;
   // Only an admitted claim is noted.
   listen(world.hub, world.project, session, { spec, phase });
+  workHere(world.hub, { project: world.project, spec, phase, session, folder: world.currentPath, person: world.holder.user, host: world.holder.host });
   const noted = places?.claimed(who);
   const notes = noted && !noted.ok ? [`claim: this computer could not note that you have it (${noted.reason}). Run claim take again`] : [];
-  const isFresh = kind === "new" && !takeOver && world.remote !== undefined;
-  return pushAfterTake(projectDir, deps.runner, [line, ...notes].join("\n"), deps.assigned && isFresh ? world.layout : undefined);
+  return pushAfterTake(projectDir, deps.runner, [line, ...notes].join("\n"), world);
 }
 
 function take(world: ClaimWorld, claim: Claim, { had, isOwn: isAlready }: { had: ClaimRow | undefined; isOwn: boolean }, deps: ClaimDeps): Result<Taken> {
@@ -134,12 +139,18 @@ function phaseRefusal(world: ClaimWorld, spec: string, phase: string, takeOver: 
   return busy ? `claim refused: ${busy}; ${TAKE_OVER_HINT}` : undefined;
 }
 
-// A session on this computer can be judged. One elsewhere keeps its claim until a person says otherwise.
-function holderRefusal({ previous, context, now }: ClaimWorld, had: ClaimRow, takeOver: boolean): string | undefined {
+// A session on this computer can be judged. One elsewhere keeps its claim until a person says otherwise, and "continue" is
+// enough when nobody showed life there for an hour.
+async function holderRefusal(projectDir: string, { git, previous, context, now }: ClaimWorld, had: ClaimRow, word: Taking["word"], deps: ClaimDeps): Promise<string | undefined> {
   const local = previous.find(({ spec, phase }) => spec === had.spec && phase === had.phase);
-  if (!local) return takeOver ? undefined : elsewhereRefusal({ claim: claimOfRow(had), holder: holderOfRow(had) }, now);
+  const held = { claim: claimOfRow(had), holder: holderOfRow(had) };
+  if (!local && word === "continue") {
+    const sign = await lastSignOf({ git, cwd: projectDir, plans: readPlansAt(projectDir, deps, now), asyncRunner: deps.asyncRunner }, held);
+    return isRecent(sign, now) ? askFirst(held, sign, now) : undefined;
+  }
+  if (!local) return word ? undefined : elsewhereRefusal(held, now);
   const status = claimStatus(local, context);
-  return status !== "unknown" && (takeOver || isStale(status)) ? undefined : refusedBy(local, context);
+  return status !== "unknown" && (word === "take it over" || isStale(status)) ? undefined : refusedBy(local, context);
 }
 
 function withTheirBranch(taken: string, branch: string | undefined, remote?: ClaimWorld["remote"]): string {
