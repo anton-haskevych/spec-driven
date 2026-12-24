@@ -1,17 +1,16 @@
-import { existsSync } from "node:fs";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
-import { hubFile, hubFolder } from "../hub/files";
-import { openHub } from "../hub/open";
 import { newsOf } from "../sessions/news";
+import { fileTail, lastContextTokens } from "../sessions/usage";
 import { lookSoon, wasAway } from "../sync/look-soon";
+import { afterSummary, budgetLine, CONTEXT_TAG, sessionBudgetMemory } from "./context-budget";
 import { contextOutput } from "./context-output";
+import { hubForHook } from "./hook-hub";
+import { crewsHere, leftOrder } from "./overseer-lines";
 
-// Tells a session what happened to its spec, with its next prompt and when it is reopened. Between its steps after-step.ts
-// does the same.
+// Tells a session what happened to its spec, with its next prompt and when it is reopened, and a chat that runs or ran a crew
+// what that means for it. Between its steps after-step.ts does the same.
 
-// A host throws away what a hook printed when it ran out of time.
-const BUSY_MS = 500;
 const REOPENED_WAITS_MS = 3_000;
 
 export interface Telling {
@@ -22,12 +21,8 @@ export interface Telling {
 
 // Undefined: this session follows no spec, or nobody here ever used one. Then nothing is created either.
 export async function newsAtHook(session: string, { isReopened = false, isPrompt = false } = {}): Promise<Telling | undefined> {
-  const folder = hubFolder();
-  if (!existsSync(hubFile(folder, 1))) return undefined;
-  const opened = openHub(folder);
-  if (!opened.ok) return undefined;
-  const hub = opened.value;
-  hub.db.run(`PRAGMA busy_timeout = ${BUSY_MS}`);
+  const hub = hubForHook();
+  if (!hub) return undefined;
   let news = await newsOf(hub, session);
   if (!news.ok || !news.value) {
     hub.close();
@@ -52,13 +47,33 @@ export async function printAndMark(output: string | undefined, telling: Pick<Tel
   telling?.told();
 }
 
+interface HookPayload extends Record<string, unknown> { session_id: string; hook_event_name: string }
+
+const isCompact = ({ hook_event_name: event, source }: HookPayload) => event === "SessionStart" && source === "compact";
+
+// Claude drops the hooks of a skill when it reopens a chat, so an overseer hears here as well that it is time to move.
+function crewLine(payload: HookPayload): string | undefined {
+  const { session_id: session, hook_event_name: event } = payload;
+  if (event !== "UserPromptSubmit" && !isCompact(payload)) return undefined;
+  const crews = crewsHere(session);
+  if (isCompact(payload)) return crews?.directs.length ? afterSummary(crews.directs, sessionBudgetMemory(session)) : crews?.left.length ? `${CONTEXT_TAG} ${leftOrder(crews.left)}` : undefined;
+  return crews?.directs.length ? budgetLine(payload, (id) => sessionBudgetMemory(id), (transcript) => lastContextTokens(fileTail(transcript)), () => crews) : undefined;
+}
+
+// Neither may keep the other one back.
+function crewLineOrNone(payload: HookPayload): string | undefined {
+  try { return crewLine(payload); } catch { return undefined; }
+}
+
 if (import.meta.main) {
   try {
     const payload = parseJson(await Bun.stdin.text());
     // A helper agent runs the same hooks under its session's id. The news is for the session itself.
     if (isRecord(payload) && payload.agent_id === undefined && typeof payload.session_id === "string" && typeof payload.hook_event_name === "string") {
-      const telling = await newsAtHook(payload.session_id, { isReopened: payload.hook_event_name === "SessionStart", isPrompt: payload.hook_event_name === "UserPromptSubmit" });
-      await printAndMark(contextOutput(payload.hook_event_name, [telling?.text]), telling);
+      const { session_id: session, hook_event_name: event } = payload, given = { ...payload, session_id: session, hook_event_name: event };
+      const crew = crewLineOrNone(given);
+      const telling = isCompact(given) ? undefined : await newsAtHook(session, { isReopened: event === "SessionStart", isPrompt: event === "UserPromptSubmit" }).catch(() => undefined);
+      await printAndMark(contextOutput(event, [crew, telling?.text]), telling);
     }
   } catch {
     // Fail open: news comes again at the next prompt.
