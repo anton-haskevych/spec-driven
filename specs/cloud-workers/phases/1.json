@@ -67,7 +67,21 @@
     {
       "id": "1.4",
       "text": "With a cloud host that throws on every call, launch, tick, wait, retry and takeover pass",
-      "done": false
+      "done": true,
+      "evidence": "6cf90d74c9947235e48f130fff88152481883ee3 on origin/feat/cloud-workers-pr-a",
+      "doneAt": "2026-12-24T06:21:15.777Z",
+      "doneBy": "d3ba979f-a1a4-4861-9981-deb508db0341",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d3ba979f-a1a4-4861-9981-deb508db0341"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-a"
     },
     {
       "id": "1.5",
