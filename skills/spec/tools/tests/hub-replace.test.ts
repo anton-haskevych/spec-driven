@@ -97,8 +97,9 @@ test("a file a newer plugin wrote is never replaced", () => {
   using home = hubFolder();
   filledFile(home);
   home.raw((db) => { db.run("PRAGMA user_version = 99"); db.run("PRAGMA wal_checkpoint(TRUNCATE)"); });
-  const bytes = readFileSync(home.file());
-  overwrite(home.file(), bytes.indexOf("CREATE TABLE unsent") + "CREATE ".length, "TABLE".length);
+  // SQLite leaves old copies of a text in the free space of its pages.
+  const bytes = readFileSync(home.file()), words = "CREATE TABLE unsent";
+  for (let at = bytes.indexOf(words); at >= 0; at = bytes.indexOf(words, at + 1)) overwrite(home.file(), at + "CREATE ".length, "TABLE".length);
   expect(() => home.raw((db) => db.query("SELECT 1 FROM unsent").all())).toThrow("malformed");
   expect(openHub(home.root)).toEqual({ ok: false, reason: expect.stringContaining("older plugin") });
   expect(readdirSync(home.root)).not.toContain("hub-2.sqlite");
