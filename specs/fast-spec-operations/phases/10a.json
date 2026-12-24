@@ -89,7 +89,21 @@
     {
       "id": "10a.5",
       "text": "Journals in docs/journals never leave the computer on their own: not by finish, publish-docs or a handoff, and not in the copy of unsaved edits either. One that isn't on main is named as staying on this computer and doesn't hold up closing. A person can still ask to publish one. The repository can be public, and phase 11 began to count them as documents",
-      "done": false
+      "done": true,
+      "evidence": "626a47b1a8100247acbb59de24b631bdd39d9ba3 on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T05:03:02.155Z",
+      "doneBy": "78742e69-d498-436b-8435-6c26dba816ee",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "78742e69-d498-436b-8435-6c26dba816ee"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     },
     {
       "id": "10a.6",
