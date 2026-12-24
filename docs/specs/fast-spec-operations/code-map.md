@@ -98,7 +98,10 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `graph/needed-work.ts` | What a spec waits for, for the news and for `crew wait` | 9 |
 | `sync/saved-edits.ts`, `added-lines.ts` | The copy of a folder's unsaved work: private index, what is left out, its ref | 10 |
 | `sessions/saved-copy.ts`, `secret-rules.ts` | What a copy says about itself and its ref's name, and how a key looks | 10 |
-| `sync/send-work.ts`, `sessions/phase-folders.ts`, `saved-edits-rules.ts` | When commits and copies leave, the row of each folder, what is told. Not built yet | 10 |
+| `sync/send-work.ts`, `sessions/phase-folders.ts`, `saved-edits-rules.ts` | When commits and copies leave, the row of each folder and whether its phase was lost, what is told | 10 |
+| `publish/branch-rules.ts` | When a branch may move without anybody asking | 10 |
+| `sync/turn-ended.ts` | What every end-of-turn hook calls | 10 |
+| `sync/read-copies.ts`, `restore-edits.ts`, `context/saved-edits.ts`, `last-sign.ts` | Reading, showing and restoring somebody's copy, and when they last showed life | 10 |
 | `commands/finish.ts`, `close/step-rules.ts` | Closing | 11 |
 | `record/visible-documents.ts` | What people see, from confirmed and unsent | 7 |
 | `sync/bring-up-to-date.ts` | The one place where a command asks the remote before it looks | 7 |
