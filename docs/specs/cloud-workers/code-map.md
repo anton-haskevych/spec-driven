@@ -17,6 +17,11 @@
 | `skills/spec/tools/crew/rules/cloud-step.ts` | the next step for a cloud worker, pure | 4a |
 | `skills/spec/tools/crew/actions/carry-cloud.ts` | ticks, questions and the phase branch | 4a |
 | `skills/spec/tools/crew/actions/deliver-cloud.ts` | doctor, publish or merge back, after a checked "done" | 4a |
+| `skills/spec/tools/crew/land-cloud.ts` | puts a cloud commit on the phase branch and in its folder, by ancestry | 4a |
+| `skills/spec/tools/crew/deliver-lane.ts` | doctor, merge back or publish for a phase, with typed answers | 4a |
+| `skills/spec/tools/commands/crew/cloud-ports.ts` | the crew's real ports; writes in the worker's name | 4a |
+| `skills/spec/tools/tests/simulator/cloud-world.ts`, `cloud-ports.ts`, `cloud-events.ts` | what a cloud worker pushed and what can go wrong with it, in random orders | 4a |
+| `skills/spec/tools/tests/cloud-carry.ts` | a crew with cloud workers in a real repository | 4a |
 | `skills/spec/tools/plan/lane-delivery.ts` | how a lane gets to the shared branch, typed, for the command and the crew | 4a |
 | `skills/spec/tools/doctor/check.ts` | what the doctor found, typed | 4a |
 
@@ -51,6 +56,7 @@
 | `skills/spec/tools/hub/schema.ts`, `skills/spec/tools/hub/change.ts` | the column, and stopping older plugins | |
 | `skills/spec/tools/tests/simulator/computer.ts` | releases claims through `claim-holder.ts` since phase 1 | |
 | `skills/spec/tools/tests/host-decisions.test.ts` | refuses decisions that guess where a worker runs | |
+| `skills/spec/tools/crew/cloud-brief.ts`, `skills/spec/cloud-worker.md` | the one text a cloud worker gets, and the rules in it | |
 | `skills/spec/oversee-crew.md`, `skills/spec/execute.md` | instructions for both sides | |
 
 ## External references
