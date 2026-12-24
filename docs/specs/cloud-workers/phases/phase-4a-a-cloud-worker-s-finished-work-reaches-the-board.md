@@ -1,6 +1,4 @@
 ---
-needs: [4]
-pr: B
 ---
 
 # Phase 4a — A cloud worker's finished work reaches the board

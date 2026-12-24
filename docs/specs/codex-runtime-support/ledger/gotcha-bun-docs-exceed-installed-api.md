@@ -10,4 +10,4 @@ Anton explicitly required Bun 1.4.4 research before further Phase 1 code. Curren
 
 Bun 1.4.4 close() waits for the closing handshake (up to 30s); terminate bounds scratch-client cleanup. A direct child timeout does not prove native remote descendant cleanup. Do not turn either observation into a crew guarantee.
 
-The repo's implicit DOM library shadowed Bun's global WebSocket extensions even though the pinned Bun types declared them. Explicit ESNext library scope suits this Bun-only tools repo and removes the need for casts/global augmentation. Canonical tsc and local bun check both pass. CI is aligned to 1.4.4; no older-runtime parity is assumed.
+The repo's implicit DOM library shadowed Bun's global WebSocket extensions even though the pinned Bun types declared them. Explicit ESNext library scope suits this Bun-only tools repo and removes the need for casts/global augmentation. Use `bun check` locally and in CI with Bun 1.4.4. Older versions are unverified.

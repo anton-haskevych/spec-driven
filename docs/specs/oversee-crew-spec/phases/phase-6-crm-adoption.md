@@ -40,10 +40,15 @@ Gate markers need phase 3's release installed. Item 6.3 waits for it.
 
 ## Deliverables
 
-- [ ] 6.1 CRM `deploy: { paths, gate }` (infra paths) and `gates.md` `## deploy` ending in a checkable deployed line, confirmed by Anton
-- [ ] 6.2 `ship:` on CRM's active specs, confirmed by Anton per spec
-- [ ] 6.3 `gate:` markers on the Academy phases that need Anton (after phase 3 is installed)
-- [ ] 6.4 First full crew run on CRM lanes; lessons recorded in the ledger
+- [x] 6.2 Use spec-level `ship:` choices where approved — 2026-12-11, CRM 93b37910e3 uses `auto` for academy-ballroom-migration and `hold-for-review` for explicit-charge-handling.
+- [x] 6.3 `gate:` markers on the Academy phases that need Anton (after phase 3 is installed) — 2026-12-11, CRM board 643eaee91e has outward gates on Academy migration phases 17acabc, 17ad, 21a and 29.
+- [x] 6.4 Run the crew on CRM lanes — CRM `.git/spec-board/crew/run.md` started 2026-10-13 with three workers and one babysitter. It records successful Academy phase close-outs on 2026-11-23.
+
+## Closure on 2026-12-11
+
+Anton closed the spec with the existing CRM setup. Item 6.1 is waived. CRM has no automatic
+infra deploy gate. Specs without a ship mode still ask at PR time. No blanket approvals were given.
+The run log documents adoption. A separate first-run ledger entry is waived.
 
 ## Phase-local notes
 

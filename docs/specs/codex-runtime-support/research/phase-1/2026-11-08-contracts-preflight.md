@@ -62,7 +62,7 @@ Inputs: phase-1-runtime-contracts.md, contracts-recon.md, principles.md; source 
 
 ## Guard blindness and testability delta
 
-CI runs `bun test` and `bun run typecheck` (`.github/workflows/plugin-metadata.yml:20–26`); neither proves live endpoint coverage, native trust or cutover. No structural size guard exists, so inspect new file/function sizes directly. No additional extract-first work beyond the minimal shared type boundary is justified by the recon.
+CI runs `bun test` and `bun check` (`.github/workflows/plugin-metadata.yml`). Neither proves live endpoint coverage, native trust or cutover. No structural size guard exists, so inspect new file/function sizes directly. No additional extract-first work beyond the minimal shared type boundary is justified by the recon.
 
 ## Amendments
 

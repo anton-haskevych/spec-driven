@@ -14,7 +14,7 @@ Agent-invoked from this assigned worktree: `bun skills/spec/tools/runtime/codex/
 
 ## Preflight amendments applied before commit
 
-1. Bun research showed global WebSocket extensions existed but the root tsconfig's implicit DOM library hid their types. This repository contains Bun tools only (`include: skills/**/tools/**/*.ts`). Explicit `lib: [ESNext]` lets the installed Bun types supply the actual constructor and terminate method, avoiding casts or global augmentation. Both `bun check` and canonical `tsc --noEmit` pass across the repository.
+1. Bun research showed global WebSocket extensions existed but the root tsconfig's implicit DOM library hid their types. This repository contains Bun tools only (`include: skills/**/tools/**/*.ts`). Explicit `lib: [ESNext]` lets the installed Bun types supply the actual constructor and terminate method, avoiding casts or global augmentation. At the time of this probe, both `bun check` and the previous TypeScript compiler check passed across the repository.
 2. CI Bun is aligned to the locally verified 1.4.4; no live runtime/install/settings changed. Existing @types/bun 1.4.2 declares every API used once DOM shadowing is removed. Do not infer 1.4.2 runtime compatibility from that fact.
 3. Transport client version `1` names the probe protocol implementation, not a claimed loaded plugin release. Loaded plugin identity remains unproved.
 

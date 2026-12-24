@@ -14,7 +14,7 @@ straight to `main`.
 
 - [x] `bun test` passes (incl. `skill-wiring.test.ts`, `commands-table.test.ts`, `board-no-focus-golden.test.ts`)
   1366 pass, 0 fail across 174 files at 557f8a7; typecheck clean; frozen install: no changes; doctor: clean
-- [x] `bun run typecheck` clean
+- [x] Type checking passed
 - [x] `bun install --frozen-lockfile` clean (no new runtime deps)
 - [x] `python3 scripts/version.py --set <main's minor + 1>` at merge; all declarations match; ROADMAP row added
   2.50.0 (main at 2.49.0); `version.py`: all declarations match; ROADMAP row under *Owner split (2.50)*
