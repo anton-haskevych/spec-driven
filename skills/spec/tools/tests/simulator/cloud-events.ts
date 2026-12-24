@@ -25,7 +25,7 @@ export type CloudEvent = Event
 const which = fc.nat(3), crew = fc.constantFrom("crew-alpha", "crew-beta");
 const of = <const What extends string>(...what: What[]) => fc.constantFrom(...what);
 
-export const cloudEvents: fc.Arbitrary<CloudEvent[]> = fc.array(fc.oneof(
+export const cloudKinds = [
   ...kinds,
   { weight: 25, arbitrary: fc.record({ what: of("cloud"), which, does: of("claims", "one task", "one task", "finishes", "finishes", "finishes", "all but done", "done too early", "asks", "asks", "dies") }) },
   { weight: 5, arbitrary: fc.record({ what: of("goes wrong"), which, wrong: of("conflict", "doctor", "key") }) },
@@ -37,7 +37,9 @@ export const cloudEvents: fc.Arbitrary<CloudEvent[]> = fc.array(fc.oneof(
   { weight: 15, arbitrary: fc.record({ what: of("bad tick"), crew, nth: fc.nat(6), luck: fc.constantFrom<Luck>("dies", "answer lost", "refused") }) },
   // The calls of a launch come last: folder, board, claim, branch, its own branch, start.
   { weight: 12, arbitrary: fc.record({ what: of("launch in the cloud"), crew, which, nth: fc.nat(8), luck: fc.constantFrom<Luck>("good", "good", "dies", "answer lost", "answer lost", "refused"), arrives: fc.boolean() }) },
-), { minLength: 1, maxLength: 70, size: "max" });
+] satisfies fc.WeightedArbitrary<CloudEvent>[];
+
+export const cloudEvents: fc.Arbitrary<CloudEvent[]> = fc.array(fc.oneof(...cloudKinds), { minLength: 1, maxLength: 70, size: "max" });
 
 const cloudRows = ({ store }: Computer) => store.read().workers.filter(({ cloud }) => cloud);
 

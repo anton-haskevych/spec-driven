@@ -11,7 +11,7 @@ import type { LaunchWorld } from "../../crew/launch-ports";
 import type { Pick as Work } from "../../crew/pick";
 import { inspectionLine, recordInspection, uninspected } from "../../crew/plan-inspection";
 import { workersOfRun, type ProjectCrews } from "../../crew/project-crews";
-import { placing, type Placing } from "../../crew/rules/cloud-places";
+import { placing, startOrder, type Placing, type Room } from "../../crew/rules/cloud-places";
 import { fullCloud, fullCrew, occupies, phasesOnSlots, type Crews, type Worker } from "../../crew/rules/crews";
 import { changeRun } from "../../crew/rules/starting";
 import { finish } from "../../crew/rules/takeover";
@@ -122,25 +122,26 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const asked = { world, run: terms, unread, projectDir: root, deps, scope, paused, holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, closed: others.closed, lastWords: (worker: Worker) => words.get(worker) };
     const moves = paused ? { picks: [], waits: [] } : movesNow(others.closed, ({ spec }) => inScope(spec, scope), (target) => selectWork({ ...asked, target, exceptional: true, slots: 1 }));
     const here = Math.max(0, run.workers - phasesOnSlots(rows, run));
-    const places = run.cloudWorkers ? placing({ here, cloud: roomInCloud(rows.workers, run, deps) }, whyHere(world, others.closed, workers)) : undefined;
+    // Those a person moved start before, and count.
+    const places = run.cloudWorkers ? placing({ here, cloud: Math.max(0, roomInCloud(rows.workers, run, deps) - moves.picks.length) }, whyHere(world, others.closed, workers)) : undefined;
     const result = selectWork({ ...asked, slots: here, ...(places && { places }) });
     decided = { facts, at, world, scope, others, finished, questions: result.questions, waits: () => [...moves.waits, ...result.notices, ...toRead ? [toRead] : [], ...result.reasons, ...!paused && run.cloudWorkers && isLimitNear(deps) ? [LIMIT_LINE] : []],
       stays: () => places && stayLine(places.waiting(), run) };
     return choicesOf(result, places, moves.picks, background ? failedLately(workers) : () => false);
   }
 
-  // Those for the cloud first: they wait for no slot, and whoever waits ends the starts after it.
-  function* choicesOf({ picks: first, fallback }: ReturnType<typeof selectWork>, places: Placing | undefined, moves: readonly Work[], isSkipped: (pick: Picked) => boolean): Generator<Choice> {
-    const placed = (pick: Work): Picked => places?.placeOf(pick) === "cloud" ? { ...pick, filled: true } : pick;
-    const chosen = first.map(placed);
+  function* choicesOf(result: ReturnType<typeof selectWork>, places: Placing | undefined, moves: readonly Work[], isSkipped: (pick: Picked) => boolean): Generator<Choice> {
     for (const pick of moves) if (!isSkipped({ ...pick, toCloud: true })) yield choiceOf({ ...pick, toCloud: true });
-    for (const pick of [...chosen.filter(({ filled }) => filled), ...chosen.filter(({ filled }) => !filled)]) if (!isSkipped(pick)) yield choiceOf(pick);
-    while (fallback && hasRoom(places)) {
-      const next = fallback.next();
+    for (const pick of places ? filling(result, places) : result.picks) if (!isSkipped(pick)) yield choiceOf(pick);
+    while (!places && result.fallback && !isFull()) {
+      const next = result.fallback.next();
       if (next.done) return;
-      const pick = placed(next.value);
-      if (!isSkipped(pick)) yield choiceOf(pick);
+      if (!isSkipped(next.value)) yield choiceOf(next.value);
     }
+  }
+
+  function* filling({ picks: first, fallback }: ReturnType<typeof selectWork>, places: Placing): Generator<Picked> {
+    if (fallback) for (const { work, place } of startOrder<Work>(first, fallback, places, roomNow)) yield { ...work, filled: place === "cloud" };
   }
 
   // A start that came to nothing is tried again at once by the overseer, and only after a while by itself.
@@ -152,12 +153,15 @@ export function crewBoard(pass: CrewPass, report: Report) {
     return (pick) => { const worker = failed.get(rowKey(pick)); return worker !== undefined && (!worker.cloud?.filled || pick.filled === true); };
   }
 
-  function hasRoom(places: Placing | undefined): boolean {
-    const now = crews.store.read(), run = now.runs.find(({ id }) => id === pass.run);
-    if (!run) return false;
-    const isFull = fullCrew(now, run, { kind: "execute" }) !== undefined;
-    places?.open({ here: isFull ? 0 : 1, cloud: roomInCloud(now.workers, run, deps) });
-    return places ? places.hasRoom() : !isFull;
+  function isFull(): boolean {
+    const now = crews.store.read();
+    const run = now.runs.find(({ id }) => id === pass.run);
+    return !run || fullCrew(now, run, { kind: "execute" }) !== undefined;
+  }
+
+  function roomNow(): Room {
+    const { runs, workers } = crews.store.read(), run = runs.find(({ id }) => id === pass.run);
+    return { here: isFull() ? 0 : 1, cloud: run ? roomInCloud(workers, run, deps) : 0 };
   }
 
   function choiceOf(pick: Picked): Choice {

@@ -16,7 +16,7 @@ import { gitAt } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
 import type { Uninspected } from "../../crew/plan-inspection";
 import { releaseFollowUps, releaseLoopLines } from "../../crew/release-check";
-import { eligiblePicks, firstPicks, workKey, type AwaitedWork, type PassedOver, type Pick } from "../../crew/pick";
+import { eligiblePicks, firstPicks, placedPicks, workKey, type AwaitedWork, type PassedOver, type Pick } from "../../crew/pick";
 import { executePicks, type Hold } from "../../crew/holds";
 import { describePassedOver, whyNotOffered } from "./not-offered";
 import { mayStart } from "../../crew/rules/release-hold";
@@ -111,8 +111,9 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
   if (held === "no runner") reasons.push(NO_RUNNER);
   if (held && !(paused && run.state === "running")) reasons.push(...relaunches.map(r => `Relaunch held (${held}): ${r.spec} ${r.phase}`));
   const busy = new Set(executePicks(holds).map(work => workKey(work, world.states, world.layouts)));
-  const queue = held || runner === undefined ? undefined : eligiblePicks({ ...eligible, busy, awaited,
-    continuations: relaunches, accept: places ? (work) => places.fits(work) && available(work) && (places.take(work), true) : available, ...(target && { passedOver }), unanswered: run.unanswered, slots, me: runner });
+  const offers = held || runner === undefined ? undefined : { ...eligible, busy, awaited,
+    continuations: relaunches, accept: available, ...(target && { passedOver }), unanswered: run.unanswered, slots, me: runner };
+  const queue = offers && (places ? placedPicks(offers, places) : eligiblePicks(offers));
   const selection = queue ? firstPicks(queue, places ? places.hasRoom : slots) : [];
   if (target && !selection.length && !reasons.length) why(target, loops.find(({ phases }) => phases.has(target.phase))?.line ?? whyNotOffered(world, run, target));
   if (!held && !target && (places ? places.hasRoom() : slots > selection.length)) {

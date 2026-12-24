@@ -1,7 +1,7 @@
 import { cloudLaunch } from "../../crew/actions/launch-cloud";
 import type { LaunchPorts } from "../../crew/actions/launch";
 import type { CrewStore } from "../../crew/actions/worker-row";
-import { clashWith, nameOf, type Worker } from "../../crew/rules/crews";
+import { clashWith, fullCloud, nameOf, type Worker } from "../../crew/rules/crews";
 import { laneOf, type CloudWorld } from "./cloud-world";
 import { editsIn, folderOf, wanted, type Phase } from "./plan";
 import type { Process } from "./processes";
@@ -37,6 +37,8 @@ export function cloudPlaces(self: Process, { cloud, plan, store, now, isOffline,
       const crews = store.read(), run = crews.runs.find(({ id }) => id === worker.run)!;
       const others = { ...crews, workers: crews.workers.filter(({ id }) => id !== worker.id) };
       const isClaimed = crews.claims.some(({ spec, phase }) => spec === worker.spec && phase === worker.target);
+      const lower = worker.cloud?.filled ? cloud.isLimitNear ? "the limit is near" : fullCloud(crews, run, 0) : undefined;
+      if (lower) return lower;
       return !isClaimed && wanted(plan, others, run).includes(worker.target) ? undefined : `${nameOf(worker)} is not free any more`;
     },
     claim: async (worker) => await atOrigin(`claim ${worker.title}`, () => claimFor(worker, cloud.phaseOf(worker))) ? { ok: true, value: undefined } : NO_ANSWER,

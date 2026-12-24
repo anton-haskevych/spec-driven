@@ -7,6 +7,7 @@ import type { SpecNode } from "../graph/nodes";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
 import { phaseNeeds, shareFiles } from "../ready/ready-set";
+import type { Placing } from "./rules/cloud-places";
 import type { CrewTerms } from "./scope";
 
 export interface Pick {
@@ -68,16 +69,39 @@ function* candidates({ continuations, ready, me }: PickInputs) {
 }
 
 export function* eligiblePicks(input: PickInputs) {
+  const { mayStart } = startJudge(input);
+  for (const work of candidates(input)) if (mayStart(work)) yield work;
+}
+
+// For a crew that also builds in the cloud. Whoever finds no place now stays in the queue, and goes before the others when
+// one is free. So this can say that nobody is next, and name somebody later.
+export function placedPicks({ accept = () => true, ...input }: PickInputs, places: Placing): Iterator<Pick, void> {
+  const judge = startJudge({ ...input, accept: (work) => accept(work) && (places.take(work), true) });
+  const left = new Set(candidates(input));
+  return {
+    next() {
+      for (const work of left) {
+        if (!judge.isLaneFree(work) || !places.fits(work)) continue;
+        left.delete(work);
+        if (judge.mayStart(work)) return { done: false, value: work };
+      }
+      return { done: true, value: undefined };
+    },
+  };
+}
+
+function startJudge(input: PickInputs) {
   const { states, layouts, busy, unanswered, accept } = input;
   const pass = (work: Pick, why: PassedOver) => input.passedOver?.(work, why);
   const taken = new Set(busy);
   const considered = new Set<string>();
-  for (const work of candidates(input)) {
-    const key = workKey(work, states, layouts);
-    if (considered.has(rowKey(work))) continue;
+  const laneOf = (work: Pick) => workKey(work, states, layouts);
+  function mayStart(work: Pick): boolean {
+    const key = laneOf(work);
+    if (considered.has(rowKey(work))) return false;
     if (taken.has(key)) {
       pass(work, { kind: "lane", key });
-      continue;
+      return false;
     }
     considered.add(rowKey(work));
     // Two finished phases that share files would otherwise wait for each other.
@@ -87,12 +111,13 @@ export function* eligiblePicks(input: PickInputs) {
         : waitsFor && { kind: "merge-back", of: waitsFor };
     if (why) {
       pass(work, why);
-      continue;
+      return false;
     }
-    if (accept && !accept(work)) continue;
+    if (accept && !accept(work)) return false;
     taken.add(key);
-    yield work;
+    return true;
   }
+  return { mayStart, isLaneFree: (work: Pick) => !taken.has(laneOf(work)) };
 }
 
 // A phase reads done at its last tick, before its handoff's merge-back --push.

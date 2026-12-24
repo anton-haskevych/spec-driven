@@ -1,6 +1,6 @@
 import type { CloudCommit } from "../../crew/rules/cloud-report";
 import type { CloudSight } from "../../crew/cloud-observer";
-import { occupies, type Worker } from "../../crew/rules/crews";
+import { occupies, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { askedQuestions, hears, type Mind } from "./cloud-talk";
 import type { Session } from "./fake-hosts";
 import type { Phase } from "./plan";
@@ -8,6 +8,7 @@ import type { Phase } from "./plan";
 // What cloud workers pushed, the phases' branches on origin and what the board says of their tasks, as it really is.
 
 export const BASE = "c0ffee";
+const LIVE = ["starting", "uncertain", "started"];
 
 export interface Tick { spec: string; phase: string; task: string; sha: string; by: string; at: "here" | "origin" }
 
@@ -101,6 +102,10 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     // The next message never arrives, whatever Claude says.
     losesNext: false,
     limitIsUsedUp: false,
+    // From 90% on.
+    isLimitNear: false,
+    // It answers every start with a refusal.
+    refusesStarts: false,
     // Its pull request is in review, so the phase's branch takes no commits.
     isInReview: false,
     // Every message that was about to be sent, without its number.
@@ -111,6 +116,17 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     wrongToStart: ({ id, title, cloud }: Worker) => [
       ...cloud?.base !== undefined && branches.get(cloud.branch) === cloud.base ? [] : [`${title} (${id}) was started without a branch of its own`],
     ],
+    // One that a crew chose by itself.
+    wrongToFill(row: Worker, runs: readonly CrewRun[]): string[] {
+      if (!row.cloud?.filled) return [];
+      const own = workers().filter(({ cloud, run, state }) => cloud && run === row.run && LIVE.includes(state)).length, most = runs.find(({ id }) => id === row.run)?.cloudWorkers ?? 0;
+      const before = workers().filter(({ id, spec, target, kind }) => id !== row.id && kind === "execute" && spec === row.spec && target === row.target);
+      return [
+        ...own > most ? [`${row.title} is number ${own} in the cloud, and a person said ${most}`] : [],
+        ...phaseOf(row).offCloud ? [`${row.title} went to the cloud, and its file says cloud: false`] : [],
+        ...before.some(({ cloud, leftWhy, sentAt, state }) => cloud && ((state === "withdrawn" && sentAt !== undefined) || leftWhy === "went quiet in the cloud" || leftWhy === "was brought back to this computer")) ? [`${row.title} was sent to the cloud again by itself`] : [],
+      ];
+    },
     // A round of this computer. It keeps the tip of a branch that is gone.
     round() {
       readAt = now();

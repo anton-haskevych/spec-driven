@@ -1,0 +1,74 @@
+import * as fc from "fast-check";
+import { stayAfter } from "../../crew/rules/cloud-places";
+import { sameWork, type Crews } from "../../crew/rules/crews";
+import { cloudKinds, withCloud, type CloudEvent } from "./cloud-events";
+import { computer, type Computer } from "./computer";
+import { PROJECT, type Phase } from "./plan";
+import type { Playing } from "./play";
+
+// A crew that keeps a number of workers in the cloud by itself, and what a person changes about that.
+
+export type FillingEvent = CloudEvent
+  | { what: "number"; crew: string; most: number }
+  | { what: "limit is near" | "cloud refuses" };
+
+const crew = fc.constantFrom("crew-alpha", "crew-beta");
+export const fillingEvents: fc.Arbitrary<FillingEvent[]> = fc.array(fc.oneof(
+  ...cloudKinds,
+  { weight: 10, arbitrary: fc.record({ what: fc.constant("number" as const), crew, most: fc.nat(3) }) },
+  { weight: 3, arbitrary: fc.record({ what: fc.constantFrom("limit is near" as const, "cloud refuses" as const) }) },
+), { minLength: 1, maxLength: 70, size: "max" });
+
+export function crewsThatFill(numbers: { alpha?: number; beta?: number } = { alpha: 2, beta: 1 }): Computer {
+  const world = computer();
+  for (const phase of world.plan) if (phase.id === "3") phase.offCloud = true;
+  for (const [spec, cloudWorkers] of Object.entries(numbers)) world.editRun(`crew-${spec}`, (run) => ({ ok: true, value: { ...run, cloudWorkers } }));
+  return world;
+}
+
+async function apply(world: Computer, event: FillingEvent): Promise<void> {
+  const { cloud } = world;
+  switch (event.what) {
+    case "number": return void world.editRun(event.crew, (run) => ({ ok: true, value: { ...run, cloudWorkers: event.most } }));
+    case "limit is near": cloud.isLimitNear = !cloud.isLimitNear; return;
+    case "cloud refuses": cloud.refusesStarts = !cloud.refusesStarts; return;
+    case "whole tick": await withCloud.apply(world, event); return void world.violations.push(...unfilled(world, event.crew));
+    default: return withCloud.apply(world, event);
+  }
+}
+
+// After a tick that nobody disturbed: with room in the cloud, a phase nobody was on yet doesn't wait.
+export function unfilled({ store, plan, cloud, origin, jobs, now }: Computer, crew: string): string[] {
+  const crews = store.read(), run = crews.runs.find(({ id }) => id === crew)!, live = crews.workers.filter(({ state }) => ["starting", "uncertain", "started"].includes(state));
+  const own = live.filter((worker) => worker.cloud && worker.run === crew).length;
+  if (run.state !== "running" || cloud.isLimitNear || origin.offline || jobs.waiting().length || own >= (run.cloudWorkers ?? 0)) return [];
+  // One was refused in this very tick. The next one fills its place.
+  if (crews.workers.some((worker) => worker.run === crew && worker.cloud?.filled && worker.leftAt === now())) return [];
+  const isFresh = (phase: Phase) => !crews.workers.some((worker) => sameWork(worker, { project: PROJECT, kind: "execute", spec: phase.spec, target: phase.id }))
+    && !live.some(({ spec, target }) => spec === phase.spec && plan.find((each) => each.spec === spec && each.id === target)?.group === phase.group);
+  const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked && !phase.offCloud && !phase.edits && isFresh(phase) && !isClaimed(crews, phase)
+    && phase.needs.every((need) => plan.some(({ spec, id, done }) => spec === phase.spec && id === need && done)));
+  return lost.length ? [`${crew} has ${own} of ${run.cloudWorkers} in the cloud and leaves ${lost.map(({ id }) => id).join(", ")} waiting`] : [];
+}
+
+const isClaimed = ({ claims }: Crews, phase: Phase) => claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id);
+
+// What a rule said about each phase that came back is what became of it.
+function wrong(world: Computer): string[] {
+  const { workers } = world.store.read(), { reached } = world;
+  for (const row of workers.filter(({ cloud }) => cloud?.filled)) {
+    if (row.state === "withdrawn" && row.sentAt === undefined) reached.add("a start by itself was refused before it was sent");
+    if (workers.some((later) => later !== row && sameWork(later, row) && later.madeAt >= row.madeAt && !later.cloud && stayAfter([row]))) reached.add("what the cloud didn't build goes on here");
+  }
+  return withCloud.wrong!(world);
+}
+
+export const withFilling: Playing<FillingEvent> = { ...withCloud, apply, wrong,
+  calm(world) {
+    const calm = withCloud.calm!(world);
+    Object.assign(world.cloud, { isLimitNear: false, refusesStarts: false });
+    return calm;
+  } };
+
+export const FILLING_MOMENTS = ["a crew sent a phase to the cloud by itself", "a start by itself was refused before it was sent",
+  "what the cloud didn't build goes on here"] as const;

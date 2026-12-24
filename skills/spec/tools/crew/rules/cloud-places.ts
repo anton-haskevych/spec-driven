@@ -63,3 +63,15 @@ export function placing(first: Room, stayOf: (work: Key) => Stay | undefined): P
     waiting: () => [...stays.values()],
   };
 }
+
+// Those for the cloud first: they wait for no slot, and whoever waits ends the starts after it. What could not start leaves
+// its place to the next in the queue.
+export function* startOrder<Work extends Key>(first: readonly Work[], queue: Iterator<Work, void>, places: Placing, roomNow: () => Room): Generator<{ work: Work; place: Place }> {
+  for (const place of ["cloud", "here"] as const) for (const work of first) if (places.placeOf(work) === place) yield { work, place };
+  for (places.open(roomNow()); places.hasRoom(); places.open(roomNow())) {
+    const next = queue.next();
+    if (next.done) return;
+    const place = places.placeOf(next.value);
+    if (place) yield { work: next.value, place };
+  }
+}
