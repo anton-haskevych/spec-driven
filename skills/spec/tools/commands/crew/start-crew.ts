@@ -14,7 +14,7 @@ import type { LiveSession } from "../../sessions/live";
 import { loadSettings } from "../../playbook/settings";
 import { listenHere } from "../../sessions/listen";
 import { ownSessionId } from "../../sessions/own";
-import { notForThisChat, startedChat } from "./started-chat";
+import { chatStartedFor, notForThisChat } from "./started-chat";
 import { systemSpecBranchStarter, type SpecBranchStarter } from "./spec-branch";
 
 // Who directs a crew, and whether it starts new work: start, take over, pause, resume and hand off.
@@ -37,7 +37,7 @@ export async function startOrTakeOver(root: string, args: readonly string[], cre
   const own = ownSessionId(deps.env);
   if (!own) return "crew start: cannot identify the calling overseer";
   const open = crewOn(crews.store.read(), crews, wanted.spec);
-  const chat = await startedChat(crews, own, deps);
+  const chat = await chatStartedFor(crews, own, deps);
   const refused = notForThisChat(chat, open);
   if (refused) return "crew start: " + refused;
   const started = open && open.state !== "finished" ? lead(crews, open, own, { ...wanted, ...(chat?.kind === "next" && { rotation: chat.rotation.id }) }, deps) : await startNew(root, crews, own, wanted, deps, cutBranch);

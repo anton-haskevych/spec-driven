@@ -19,7 +19,7 @@ import { readLocalPlans } from "../../plan/read-plans";
 import { cloudLink } from "../../runtime/claude/cloud-host";
 import { appOf } from "../../runtime/identity";
 import { describeLiveness } from "../../runtime/liveness";
-import { notForThisChat, startedChat } from "./started-chat";
+import { chatStartedFor, notForThisChat } from "./started-chat";
 import { seenNow, type CrewWorkers } from "./crew-workers";
 import { SPEC_NAME } from "../../launch/title";
 import { ownSessionId } from "../../sessions/own";
@@ -37,7 +37,7 @@ export async function showCrew(root: string, args: readonly string[], crews: Pro
   const rows = crews.store.read();
   const run = crewOn(rows, crews, spec);
   const start = `crew start${spec ? ` --spec ${spec}` : ""}`;
-  const own = ownSessionId(deps.env), chat = own === undefined ? undefined : await startedChat(crews, own, deps);
+  const own = ownSessionId(deps.env), chat = own === undefined ? undefined : await chatStartedFor(crews, own, deps);
   const stop = notForThisChat(chat, run);
   if (stop) return `Overseer: ${stop}`;
   if (!run || run.state === "finished") return `Overseer: none. ${spec ? `The crew on ${spec}` : "The crew of the whole board"} ${run ? "is finished" : "was never started"}. Next: ${start}`;

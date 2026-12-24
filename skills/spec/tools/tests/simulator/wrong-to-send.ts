@@ -4,12 +4,17 @@ import { isClosed } from "./checks";
 import type { FakeHosts, Sent } from "./fake-hosts";
 import { titleOf, type Phase } from "./plan";
 
+export const isOverseers = (title: string) => title.includes(" oversee-crew ");
+
 interface World { store: CrewStore; hosts: FakeHosts; plan: readonly Phase[]; now: number }
 
 // Judged from the sessions that really exist, not from our rows.
 export function wrongToSend({ store, hosts, plan, now }: World, by: string, { title, cwd, wakes, tells }: Sent): string[] {
   const run = store.read().runs.find(({ spec }) => spec === title.split(" ")[0])!;
   if (tells) return run.overseer === by ? [] : [`${by} told ${title} something, and ${run.overseer ?? "nobody"} directs that crew`];
+  // The next overseer takes no slot, and a paused crew moves too.
+  if (isOverseers(title)) return [...(run.overseer !== by ? [`${by} started ${title}, and ${run.overseer ?? "nobody"} directs that crew`] : []),
+    ...([...hosts.sessions, ...hosts.onItsWay()].some((other) => other.title === title) ? [`${title} was started twice`] : [])];
   const { workers, queue, runs } = store.read();
   const placed = workers.filter((worker) => worker.kind === "execute" && !worker.cloud && ["starting", "uncertain", "started"].includes(worker.state));
   const canTake = ({ id, state, overseer, workers: most }: CrewRun) => state === "running" && overseer !== undefined && placed.filter((worker) => worker.run === id).length < most;
