@@ -1,7 +1,7 @@
 import { fileHistory } from "../plan/revision/history";
 import { isGateKind, type GateKind } from "./gate";
 import { readInFlight, type InFlightNote } from "./in-flight";
-import { parseFrontmatter, stringField } from "./frontmatter";
+import { parseFrontmatter, stringField, type FrontmatterData } from "./frontmatter";
 import { parsePhaseEdges, type PhaseEdges } from "./phase-edges";
 import { onDemand } from "./on-demand";
 import { summarizePhaseEntry, type PhaseEntrySummary } from "./phase-entry";
@@ -34,6 +34,8 @@ export interface PhaseState {
   playbook?: string;
   // Metadata like code and playbook, never an edge: it doesn't decide whether a spec uses declared edges.
   gate?: GateKind;
+  // It needs something that a machine in Claude's cloud doesn't have, so it is built on a person's computer.
+  cloud?: false;
 }
 
 // Whether nothing of a phase is left to do or to send. Merged, shipped and landed are other questions (plan/delivery-history.ts,
@@ -83,6 +85,10 @@ function loadPhase(read: ReadSpecFile, line: PhaseLine, index: number): PhaseSta
     code: data?.code !== false,
     playbook: data ? stringField(data, "playbook") : undefined,
     ...(isGateKind(data?.gate) ? { gate: data.gate } : {}),
+    ...staysOffCloud(data),
   };
 }
 
+
+// Its file says so, also when the rest of the plan is on the board.
+export const staysOffCloud = (data: FrontmatterData | undefined): Pick<PhaseState, "cloud"> => data?.cloud === false ? { cloud: false } : {};

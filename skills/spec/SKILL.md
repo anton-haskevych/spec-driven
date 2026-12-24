@@ -424,6 +424,7 @@ pr: B                       # PR group; pr-opening.md's split comes from these (
 due: 2026-10-15             # optional; only for a real date
 code: false                 # optional; marks a task phase (default: code)
 playbook: growth            # optional; adds a project playbook to this phase's execute pack
+cloud: false                # optional; needs a deploy, a tunnel or a person's computer, so no cloud worker gets it
 gate: design                # optional; a person approves before it goes on: design | outward
 ---
 ```
@@ -434,7 +435,7 @@ gate: design                # optional; a person approves before it goes on: des
 - **Parallelism is computed.** `spec.ts ready <name>` prints the ready set, the waiting phases with reasons, and the PR groups. `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts ready <name> --order` prints the build order instead, read-only: batches that run side by side, the longest chain, the lanes (PR groups, ship-alone ones marked), `Ships alone?` suggestions, phases with no lane, same-files pairs and what waits on other specs.
 - **A whole spec** (`needs: [gift-cards]`) works even before that spec has phases, e.g. a spec still in prep: the phase waits until the spec is finished (status `done`, `good-enough` or `abandoned`, or every phase ticked). Once its phases exist, narrow the ref to `<spec>#<phase>` when only part of it is needed.
 - **Gates.** `gate: design` (the design is agreed before building) or `gate: outward` (it publishes, sends or deploys on a person's word) marks a phase that needs a person's approval. It is metadata like `code`, not an edge. Record the approval as a deliverable starting `Gate:`, e.g. `- [ ] Gate: design agreed with Anton`; `phase tick` refuses a `Gate:` item without `--evidence "<who approved, when>"`, except on the board when its gate question holds the answer. A crew worker that reaches an open `Gate:` item parks the phase (execute.md → *Crew worker*); an interactive session asks.
-- **On the board** the edges are fields of the phase's record document (`needs` always written out, even when empty), set with `phase set`; the deployed marker is its `deployed` day, set with `phase deployed`. The frontmatter keeps `gate`, `code`, `due`, `playbook` and `shape`.
+- **On the board** the edges are fields of the phase's record document (`needs` always written out, even when empty), set with `phase set`; the deployed marker is its `deployed` day, set with `phase deployed`. The frontmatter keeps `gate`, `code`, `cloud`, `due`, `playbook` and `shape`. `cloud: false` is only read there, from the default branch for a crew.
 - **Checks.** The doctor and the spec-file check flag references that don't resolve, `needs` cycles, an unknown `gate:` kind (error) and a gated phase with no `Gate:` item (warning).
 
 ## Ledger entry format

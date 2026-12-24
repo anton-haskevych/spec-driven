@@ -58,8 +58,11 @@ export function cloudBrief(tree: string, { state, phase, assignment }: CloudWork
 
 const isOpenGate = (line: string) => line.startsWith("- [ ]") && gateItemText(line) !== undefined;
 
+export const OFF_CLOUD = "its file says cloud: false";
+
 // Its commits name tasks by their ids on the board, and it can't go and get what is missing here.
-function cannotTell(spec: string, { id, done, liveTasks }: PhaseState): string | undefined {
+function cannotTell(spec: string, { id, done, liveTasks, cloud }: PhaseState): string | undefined {
+  if (cloud === false) return OFF_CLOUD;
   if (!liveTasks) return `${spec} is not on the board, so its tasks have no ids a cloud worker could name`;
   if (!liveTasks.lines?.length || liveTasks.prose === undefined) return `the text or the tasks of phase ${id} can't be read here`;
   return done ? `phase ${id} has nothing left to build` : undefined;

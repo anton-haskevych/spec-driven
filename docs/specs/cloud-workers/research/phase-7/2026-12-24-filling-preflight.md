@@ -34,3 +34,27 @@ Paths under `skills/spec/tools/`. Written before any code, from `actions/tick.ts
 - **From 90%** there is no room in the cloud. Moves and named launches go on.
 - **`cloud: false`:** `PhaseState.cloud?: false`, from the file, in both kinds of plans. `briefFor` refuses it, so a named launch and a move hear the reason before anything is taken.
 - **Proof of 7.4:** the crews of the random orders without the number, against a digest of the same orders on `main` (once, by hand), and a lasting test that plays them side by side with the number at zero.
+
+## The council
+
+Three readers: the whole design and its layers (Linus Torvalds), failures and two ticks at once (a flight-software engineer), the person and the overseer who read the lines (a developer-experience expert).
+All three found the design right and changed how a place is chosen.
+
+**Adopted**
+
+- **The place is chosen while drawing from the queue** (`crew/rules/cloud-places.ts`, pure). Counting first and dividing later lets phases that must stay use up the draw. Work without a place doesn't take its lane.
+  Those for the cloud are tried first, so a loop that ends at a full computer ends nothing for them.
+- **A start that was refused before it was sent goes here next**, and to the cloud again only while there is no place here. Barring it for good would pin every phase here after one minute without origin.
+- **The number and the limit are read again right before the claim, and the number once more in the transaction of the send** (`filled` on the row's `cloud`). Making a folder takes a minute, and "no more cloud today" can come in it.
+- **All rows of the phase decide** whether it went quiet or never came there, also those of an earlier crew.
+- **When the limit leaves room again**, that ends the wait. Nothing else would.
+- **What stays here is one line among what was done.** Only a crew with no workers here needs the person for it. The limit is one fixed sentence.
+- **Never as many starts at once as the number says.** Each makes a folder on this computer: as many as the crew has workers here, and up to three.
+- A closed branch and a brief that refuses are asked before the claim, so nobody is stopped for them. Without a cloud setup only a number above zero is refused, before the spec's branch is cut.
+- The simulator asks the same rule, with more than one start at a time once there is a number.
+
+**Not adopted**
+
+- *Stopping older plugins only in the claim step, also for a named launch.* Its answer says so in its first line, and a launch by hand asks everything else before.
+- *Stopping and keeping its line in one transaction.* A session that is stopped says itself that it has to restart, so a line lost in a crash costs nothing.
+- *The digest of `main` as a lasting test.* Every wanted change of a rule would break it. It was compared once (see the hand-off), and the side by side run stays.
