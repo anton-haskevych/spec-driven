@@ -19,6 +19,9 @@ export interface Phase { spec: (typeof SPECS)[number]; phase: (typeof PHASES)[nu
 export type Trouble = "lost" | "late" | "dies";
 export class Died extends Error {}
 
+// `edits`: a version of each file. `path` and `made`: the folder it is from.
+export interface FolderCopy { sha: string; path: string; made: number; edits: Readonly<Record<string, number>>; commits: readonly string[] }
+
 // Whether this computer reaches origin.
 interface Line { offline: boolean }
 
@@ -45,7 +48,9 @@ export function sharedOrigin(now: () => number, first = FIRST_BOARD) {
     // How often a release was asked for, sealed or ended.
     releases: 0,
     // What happens to the next push of each kind.
-    trouble: { board: undefined as Trouble | undefined, claims: undefined as Trouble | undefined },
+    trouble: { board: undefined as Trouble | undefined, claims: undefined as Trouble | undefined, work: undefined as "lost" | "dies" | undefined },
+    // Of the work in folders: the commits of each branch, the copies of what nobody committed, and the PRs.
+    branches: new Map<string, string[]>(), copies: new Map<string, FolderCopy>(), pulls: [] as { number: number; headRefName: string; state: "OPEN" | "MERGED"; isDraft: boolean }[],
     // Called when a claim's ref goes, with the claim.
     freed: (_: RemoteClaim) => {},
     // Called when somebody else's claim takes its place.

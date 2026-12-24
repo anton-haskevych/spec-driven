@@ -8,7 +8,7 @@ import { hubFolder, valueOf } from "./hub-fixture";
 
 // The real scripts, as a host starts them.
 const PROJECT = "github.com/team/shop";
-const LINE = "spec-driven news: Nobody holds phase 7 of tags any more.";
+const LINE = "spec-driven news: Nobody holds phase 7 of tags any more. What is in your folder stays there. Take it again before you go on with it.";
 let home: ReturnType<typeof hubFolder>;
 
 beforeEach(() => (home = hubFolder()));

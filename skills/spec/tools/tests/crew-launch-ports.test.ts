@@ -31,7 +31,7 @@ function starting({ kind = "execute", target = "1", told = {}, ...world }: Parti
   const store = crewsInMemory({ runs: [run], workers: [row] }, () => []);
   const asked = workerPorts({ deps, store, folderOf: () => "/crm", doneTasks: () => undefined });
   store.change((crews) => ({ ok: true, value: { ...crews, workers: [{ ...row, sender: asked.me }] } }));
-  const ports = launchPorts({ deps, store, briefs, revision: "2.101.0", placeTree: async () => ({ ok: true, value: added }),
+  const ports = launchPorts({ deps, store, briefs, placeTree: async () => ({ ok: true, value: added }),
     toldTo: () => ({ hold: false, notes: ["Merge main first"], ...told }), objection: async () => undefined, ...world });
   const start = () => runAction(workerRow(store, "o1", "w1"), launch(Object.assign(asked, ports)));
   const sent = () => deps.runner.calls.find(([command, flag]) => command === "claude" && flag === "--bg");
@@ -41,7 +41,7 @@ function starting({ kind = "execute", target = "1", told = {}, ...world }: Parti
 test("a worker starts in its folder and is told its work, its notes and what is new there", async () => {
   const { start, sent, saved, ports, tree, briefs } = starting();
   await start();
-  expect(saved()).toMatchObject({ state: "started", session: "c0ffee12", cwd: tree, branch: "feat/tags", launch: { head: "abc123", revision: "2.101.0", home: "/nonexistent-claude-home" } });
+  expect(saved()).toMatchObject({ state: "started", session: "c0ffee12", cwd: tree, branch: "feat/tags", launch: { head: "abc123", revision: "r", home: "/nonexistent-claude-home" } });
   expect(ports.placementOf({ id: "w1" })).toContain(`Tree: ${tree} · feat/tags`);
   expect(sent()).toContain("/spec-driven:spec execute tags 1");
   const brief = readFileSync(join(briefs, "tags#1.md"), "utf8");

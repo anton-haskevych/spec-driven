@@ -8,14 +8,14 @@ import type { LookAfterPorts } from "../../crew/actions/look-after";
 import { tell } from "../../crew/actions/message";
 import { take as takePlace, tick as tickOf, type Choice } from "../../crew/actions/tick";
 import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
-import { isSession, nameOf, occupies, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
-import { claimed, enter } from "../../crew/rules/entering";
+import { isSession, nameOf, occupies, sameWork, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { claimed, enter, enterInstead, takenOver, type Entrant } from "../../crew/rules/entering";
 import type { Admission } from "../../crew/rules/slots";
 import { livenessOfWorker } from "../../crew/worker-liveness";
 import type { Liveness } from "../../runtime/liveness";
 import { fakeRemote, pushTo } from "../fake-remote";
 import { crewsInMemory } from "./crews-in-memory";
-import { fakeHosts, type Sent, type Session } from "./fake-hosts";
+import { fakeHosts, names, type Sent, type Session } from "./fake-hosts";
 import { folderOf, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
 import { processes, type Luck, type Process } from "./processes";
 
@@ -157,12 +157,42 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     return jobs.start(by, async (self) => { await runAction(workerRow(store, by, workerId), tell(ports(self), { text: "go on", resume })); });
   };
 
+  const entrantOf = (session: Session, { spec, id }: Phase): Entrant =>
+    ({ project: PROJECT, kind: "execute", spec, target: id, id: `w${++made}`, host: session.host, title: titleOf({ spec, id }), listedAs: session.title, session: session.id, cwd: session.cwd });
+
+  const othersRow = (by: Entrant) => store.read().workers.find((worker) => occupies(worker) && sameWork(worker, by) && !isSession(worker, by.session));
+
+  // It has the claim, so whoever is on the phase leaves.
+  function changeRows(session: Session, phase: Phase) {
+    const by = entrantOf(session, phase), from = othersRow(by);
+    if (from && from.state !== "started") return;
+    if (take((crews) => from ? enterInstead(crews, takenOver(from, {}, now), by, now) : enter(crews, by, now)).kind !== "admitted") return;
+    delete session.halfWay;
+    for (const other of hosts.sessions) if (from?.session !== undefined && names(from.session, other.id)) other.gaveBack = true;
+  }
+
+  // A person tells a session to take a phase over from one that runs. Its process can die at every step.
+  const takeAway = (session: Session, phase: Phase) => jobs.start(session.id, async (self) => {
+    const by = entrantOf(session, phase), from = othersRow(by);
+    if (from?.state !== "started" || (await liveness(self, from)).kind !== "running" || enterInstead(store.read(), takenOver(from, {}, now), by, now).kind !== "admitted") return;
+    if (await self.outside(`take ${titleOf(phase)} away`) !== "good" || origin.offline) return;
+    const had = claims.find((claim) => claim.spec === phase.spec && claim.phase === phase.id);
+    const pushed = pushTo(origin, { claim: { spec: phase.spec, phase: phase.id, sessionId: session.id, workspace: session.cwd, claimedAt: "" }, holder: { user: PERSON, host: HERE } }, had?.sha ? { kind: "at", sha: had.sha } : { kind: "absent" });
+    if (pushed.kind !== "pushed") return;
+    claims = [...claims.filter((claim) => claim !== had), { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: "", sha: pushed.sha }];
+    // Whoever lost it hears that and works on nothing of it any more.
+    for (const other of hosts.sessions) if (other.title === titleOf(phase)) other.title = "a talk about what it lost";
+    Object.assign(session, { title: titleOf(phase), halfWay: true });
+    await self.outside("change the rows");
+    changeRows(session, phase);
+  });
+
   // What a session does with the claim on its phase, on origin and here.
   function takeClaim(session: Session): boolean {
     const phase = phaseOf(session.title);
     if (!phase || origin.offline) return false;
-    const work = { project: PROJECT, kind: "execute", spec: phase.spec, target: phase.id } as const;
-    const entered = take((crews) => enter(crews, { ...work, id: `w${++made}`, host: session.host, title: session.title, listedAs: session.title, session: session.id, cwd: session.cwd }, now));
+    if (session.halfWay) changeRows(session, phase);
+    const entered = take((crews) => enter(crews, entrantOf(session, phase), now));
     if (entered.kind !== "admitted") return false;
     const worker = entered.worker.id;
     const holds = pushClaim(session, phase);
@@ -187,7 +217,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   }
 
   return {
-    plan, store, origin, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, message, takeClaim, giveClaimBack,
+    plan, store, origin, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, message, takeClaim, takeAway, giveClaimBack,
     now: () => now,
     pass(ms: number) {
       now += ms;

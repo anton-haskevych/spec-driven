@@ -13,7 +13,7 @@ export interface PublishRequest {
 
 export type Published =
   | { kind: "published"; sha: string; main: string; snapshot: string; files: string[]; deleted: string[]; snapshotMerged: Result<void> }
-  | { kind: "nothing"; main: string; deleted: string[] };
+  | { kind: "nothing"; main: string };
 
 type Attempt = Result<Published> | { retry: true };
 
@@ -58,7 +58,7 @@ type Prepared = Exclude<Published, { kind: "published" }> | Omit<Extract<Publish
 export function preparePublication(git: Git, request: PublishRequest, main: string): Result<Prepared> {
   const snapshot = buildSnapshot(git, { main, source: request.source, ...(request.spec ? { spec: request.spec } : {}) });
   if (!snapshot.ok) return snapshot;
-  if (snapshot.value.kind === "nothing") return { ok: true, value: { kind: "nothing", main, deleted: snapshot.value.deleted } };
+  if (snapshot.value.kind === "nothing") return { ok: true, value: { kind: "nothing", main } };
 
   const { commit, files, deleted } = snapshot.value;
   const tree = mergeTree(git, main, commit);

@@ -15,7 +15,7 @@ import { planAuthorLine } from "../context/plan-author";
 import { babysitPack } from "../context/babysit-pack";
 import { specLayout } from "../pr/groups";
 import { executePack, resumePack, unpickedPack, type PackInput } from "../context/packs";
-import { pickUp, systemOriginReads, type OriginReads, type PickedUp } from "../context/pick-up";
+import { pickUp, savedWork, systemOriginReads, type OriginReads, type PickedUp } from "../context/pick-up";
 import { neighborhoodReport } from "./graph";
 import { hasFinishedStatus, loadNodes } from "../graph/nodes";
 import { readySet } from "../ready/ready-set";
@@ -25,7 +25,7 @@ import { playbooksForGuide, playbooksForSpec } from "../playbook/playbooks";
 import { describeSettings, loadSettings } from "../playbook/settings";
 import type { ContextRequest } from "../context/request";
 import { specsInPlay } from "../context/infer-spec";
-import { systemRunner } from "../core/run";
+import { systemAsyncRunner, systemRunner } from "../core/run";
 import { heldByOthers, type HeldRead } from "../claims/live";
 import { claimEvidence } from "../crew/claim-evidence";
 import { systemCrewDeps } from "../crew/deps";
@@ -41,8 +41,7 @@ import { sessionLine, sessionsOnSpec } from "../sessions/list";
 import { listenHere } from "../sessions/listen";
 import type { Listener } from "../sessions/news-rules";
 import { openSessions } from "../sessions/open-sessions";
-import { ownSessionId } from "../sessions/own";
-import { claudeSessionRef } from "../sessions/session-doc";
+import { ownSession, ownSessionId } from "../sessions/own";
 import { boardWriter } from "../sessions/facts";
 import { crewId } from "../runtime/identity";
 import { gitAt } from "../core/git";
@@ -65,12 +64,9 @@ const APPLY_TOP_READY =
 export type HeldReader = (projectDir: string) => HeldRead | Promise<HeldRead>;
 
 export interface ContextDeps extends PlanReadDeps {
-  localPlans?: PlanSource;
-  unavailableClaims?: string;
   readHeld: HeldReader;
   readClaimsHere: ClaimsHereReader;
   origin?: OriginReads;
-  observer?: SessionRef;
   env?: Env;
   now?: () => Date;
   worker?: Assignment;
@@ -82,7 +78,7 @@ export function systemContextDeps(): ContextDeps {
     readHeld: (projectDir) => heldByOthers(projectDir, { runner: systemRunner, claudeHome: defaultClaudeHome(), env: process.env,
       evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts), commonDir, claims) }),
     readClaimsHere: systemClaimsHere,
-    origin: systemOriginReads(systemRunner),
+    origin: systemOriginReads(systemRunner, systemAsyncRunner),
     env: process.env,
   };
 }
@@ -92,7 +88,7 @@ export async function contextPack(
   request: ContextRequest & { inferredFrom?: string },
   deps: ContextDeps = systemContextDeps(),
 ): Promise<string> {
-  if (!PACK_MODES.has(request.mode) && !(deps.localPlans && ["review", "update", "handoff"].includes(request.mode))) return "";
+  if (!PACK_MODES.has(request.mode)) return "";
   const target = request.name ? { name: request.name, hint: request.hint, inferredFrom: request.inferredFrom } : inferContextTarget(projectDir, request, deps);
   if (typeof target === "string") return target;
   return specPack(projectDir, { ...request, hint: target.hint }, target, deps);
@@ -122,7 +118,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const listen = (listener: Listener) => deps.env && LISTENING_MODES.has(request.mode) && listenHere(gitAt(projectDir, deps.runner), ownSessionId(deps.env), listener);
   // Before the plan is read, so a change in between is told.
   listen({ spec: specs[0].name });
-  const plans = deps.localPlans ?? readPlansAt(projectDir, deps, deps.now?.() ?? new Date());
+  const plans = readPlansAt(projectDir, deps, deps.now?.() ?? new Date());
   if (request.mode === "status") {
     const problem = planProblem(plans, specs);
     if (problem) return "Status unavailable: " + problem;
@@ -130,12 +126,10 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const found = plans.state(specs[0]);
   const hasLedger = existsSync(join(found.spec.dir, "ledger", "INDEX.md"));
   if (deps.worker && !hasLedger) return "Stop: missing ledger/INDEX.md. Check the spec layout before proceeding.";
-  if (!found.hasProgress || (!hasLedger && (!deps.localPlans || request.mode === "execute"))) return "";
+  if (!found.hasProgress || !hasLedger) return "";
 
   const nodes = loadNodes(projectDir, plans);
-  const doctor = hasLedger
-    ? doctorReport(projectDir, name, deps.runner, { nodes, plans, readOnlyBoard: !!deps.localPlans }).split("\n").slice(0, DOCTOR_LINES).join("\n")
-    : "Ledger unavailable in this view. Validate in the working checkout.";
+  const doctor = doctorReport(projectDir, name, deps.runner, { nodes, plans }).split("\n").slice(0, DOCTOR_LINES).join("\n");
   const mode = request.mode === "route" ? "resume" : request.mode;
   const history = request.name ? { dir: projectDir, runner: deps.runner } : undefined;
   const block = (body: string) => packBlock(found.spec.name, mode, inferredFrom, withBoardLines(plans, found.spec, body, deps, history));
@@ -156,7 +150,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const settings = settingsLine(projectDir);
   const node = nodes.get(state.spec.name);
   const lifecycle = node?.status ? { status: node.status, stopped: node.status === "paused" || hasFinishedStatus(node) } : undefined;
-  const common = { state, doctor, relations, ready, held, settings, lifecycle, stale: node?.meta.stale, unavailableClaims: deps.unavailableClaims, pickedUp: picked.lines };
+  const common = { state, doctor, relations, ready, held, settings, lifecycle, stale: node?.meta.stale, pickedUp: picked.lines };
   let body: string;
   if (mode === "execute") {
     const selected = selectExecutePhase(common, request.hint);
@@ -165,6 +159,8 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
       const { phase } = selected.value;
       listen({ spec: state.spec.name, phase: phase.id });
       const startup = deps.worker && await workerStartup(projectDir, deps.runner, deps.worker, plans, state, phase);
+      // Its folder and its phase are its own, and somebody can have left edits all the same.
+      if (deps.worker && deps.origin) common.pickedUp.push(...savedWork(before, [phase], await deps.origin.copies(projectDir, state.spec.name)).lines);
       const input = { ...common, startup, lessons: loadProjectLessons(projectDir) };
       body = executeBody(projectDir, input, selected.value, picked.read);
       if (deps.worker) return retainResult(block(body), wholeNotes(workerNotes(state, phase).other));
@@ -173,7 +169,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   return block(body);
 }
 
-type BoardLineDeps = Pick<ContextDeps, "env" | "now" | "observer" | "worker"> & { readOnly?: boolean };
+type BoardLineDeps = Pick<ContextDeps, "env" | "now" | "worker"> & { readOnly?: boolean };
 
 export function withBoardLines(plans: PlanSource, spec: AnySpec, body: string, deps: BoardLineDeps, history?: Pick<ContextDeps, "runner"> & { dir: string }): string {
   const joined = plans.joined(spec.name);
@@ -181,7 +177,7 @@ export function withBoardLines(plans: PlanSource, spec: AnySpec, body: string, d
     boardLine(plans.record, joined, plans.pending),
     joined && history ? planAuthorLine(history.dir, history.runner, plans, spec.name) : undefined,
     ...(history && !deps.readOnly ? notKept(history, deps.env) : []),
-    joined ? treeAheadLine(joined, docsOf(spec).read, !!deps.readOnly || !!deps.observer) : undefined,
+    joined ? treeAheadLine(joined, docsOf(spec).read, !!deps.readOnly) : undefined,
   ].filter((line) => line !== undefined);
   const details = [...cardLinesFor(plans, spec.name), ...sessionLinesFor(plans, spec.name, deps)];
   if (deps.worker) return [...lines, body, ...details].join("\n");
@@ -211,8 +207,8 @@ function sessionLinesFor(plans: PlanSource, spec: string, deps: BoardLineDeps): 
   return sessionsOnSpec(view, spec, own && { ref: own, host: hostname() }, now).map((doc) => sessionLine(doc, now, planVersion));
 }
 
-function ownRef({ observer, env }: Pick<ContextDeps, "observer" | "env">): SessionRef | undefined {
-  return observer ?? (env ? claudeSessionRef(env) : undefined);
+function ownRef({ env }: Pick<ContextDeps, "env">): SessionRef | undefined {
+  return env && ownSession(env);
 }
 
 function packBlock(spec: string, mode: string, inferredFrom: string | undefined, body: string): string {

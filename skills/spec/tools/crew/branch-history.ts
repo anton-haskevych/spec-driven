@@ -1,3 +1,4 @@
+import { uncommitted } from "../workspaces/changes";
 import { validClaimSha } from "../claims/remote-documents";
 import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
@@ -41,8 +42,8 @@ export async function branchHistory(git: Git, cwd: string, runner: AsyncRunner, 
   const trees = loadWorkspaces(git);
   if (!trees.ok) return { reason: trees.reason };
   for (const tree of trees.value.filter(t => t.branch === branch)) {
-    const changes = git.out(["-C", tree.path, "status", "--porcelain"]);
-    if (!changes.ok || changes.value || !landed(tree.head)) return { reason: "Preserve pending work in " + tree.path };
+    const edits = uncommitted(git, tree.path);
+    if (!edits.ok || edits.value.paths.length || !landed(tree.head)) return { reason: "Preserve pending work in " + tree.path };
   }
   return { isolated: true, landed };
 }

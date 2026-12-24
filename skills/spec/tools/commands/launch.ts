@@ -1,19 +1,25 @@
 import { parseArgs } from "node:util";
 import type { OpeningTab, TabPlaces } from "../claims/phase-places";
-import { ranOutOfTime, type Runner } from "../core/run";
-import { type SessionLaunch } from "../launch/command-line";
-import { checkoutPath, launchRequest, LAUNCH_USAGE } from "../launch/request";
-import { inCheckout, prepareClaude } from "../runtime/claude/launch";
-import { placeForLaunch, type PlaceFn } from "../launch/place-for-launch";
 import type { Env } from "../core/env";
-import { pickTerminal, terminalPlan } from "../launch/terminal";
+import type { Result } from "../core/result";
+import type { Runner } from "../core/run";
+import { openChat, type AuthorWords } from "../launch/open-chat";
+import { openTerminal } from "../launch/open-terminal";
+import type { Opened } from "../launch/opened";
+import { placeForLaunch, type PlaceFn } from "../launch/place-for-launch";
+import { checkoutPath, launchRequest, LAUNCH_USAGE, type LaunchRequest } from "../launch/request";
+import { startHold } from "../plan/release-request";
+import { inCheckout, prepareClaude } from "../runtime/claude/launch";
+import { appOf } from "../runtime/identity";
+import type { WorkerHost } from "../runtime/worker-host";
+import { ownSessionId } from "../sessions/own";
 import { placeTree } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
 import { renderPlacement } from "../trees/render-placement";
-import { startHold } from "../plan/release-request";
 import type { CrewsAtHand } from "./crew/open-crews";
 import { tabsInHub } from "./crew/phase-places";
 import { executionDeps } from "./crew/runtime";
+import { workerHosts } from "./crew/worker-hosts";
 import { systemPlaceDeps } from "./trees";
 
 export { LAUNCH_USAGE } from "../launch/request";
@@ -23,25 +29,26 @@ interface LaunchDeps {
   tabs?: TabPlaces;
   env: Env;
   runner: Runner;
+  codex?: Pick<WorkerHost, "start" | "find">;
 }
 
 export function systemLaunchDeps(projectDir: string, { crews, deps = executionDeps() }: CrewsAtHand = {}): LaunchDeps {
   const place: PlaceFn = (spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps()));
-  const { env, runner } = deps;
-  return { place: deps.place ?? place, env, runner, ...(crews && { tabs: tabsInHub(crews, projectDir, deps) }) };
+  const { env, runner, hosts } = deps;
+  return { place: deps.place ?? place, env, runner, codex: hosts.codex, ...(crews && { tabs: tabsInHub(crews, projectDir, deps) }) };
 }
 
 export async function launchCommand(projectDir: string, args: readonly string[], deps: LaunchDeps = systemLaunchDeps(projectDir)): Promise<string> {
   if (!checkoutPath(projectDir)) return "launch: invalid checkout path";
-  const positionals = wordsOf(args);
-  if (!positionals) return `launch: usage: ${LAUNCH_USAGE}`;
-  const request = launchRequest(positionals);
+  const words = wordsOf(args);
+  if (!words) return `launch: usage: ${LAUNCH_USAGE}`;
+  const request = launchRequest(words.positionals);
   if (!request.ok) return `launch: ${request.reason}`;
-  const { place, env, runner } = deps;
-  const launch = prepareClaude(request.value, env);
-  if (!launch.ok) return `launch: ${launch.reason}`;
+  const opener = openerFor(request.value, words, deps);
+  if (!opener.ok) return `launch: ${opener.reason}`;
+  const open = opener.value, { place, runner } = deps;
   const { subCommand, spec, target } = request.value;
-  if (target === undefined) return openTerminal(inCheckout(projectDir, launch.value), env, runner);
+  if (target === undefined) return (await open(projectDir)).line;
 
   const held = subCommand === "execute" ? startHold(projectDir, { runner }, { spec, phase: target, claim: "new" }) : undefined;
   if (held) return `launch: ${spec} phase ${target}: ${held.reason}`;
@@ -53,8 +60,17 @@ export async function launchCommand(projectDir: string, args: readonly string[],
   const { path, branch } = placed.value;
   const tab = await opening?.value.placedIn(path, branch);
   if (tab && !tab.ok) return givenUp(opening?.value, tab.reason);
-  // Without a terminal the user opens the tab by hand, so its place stays as well.
-  return [renderPlacement(placed), openTerminal(inCheckout(path, launch.value), env, runner)].join("\n");
+  const { line, notStarted } = await open(path);
+  return notStarted === undefined ? [renderPlacement(placed), line].join("\n") : givenUp(opening?.value, notStarted);
+}
+
+// A new session opens in the app of whoever asks.
+function openerFor(request: LaunchRequest, words: AuthorWords, { env, runner, codex = workerHosts.codex }: LaunchDeps): Result<(cwd: string) => Promise<Opened>> {
+  const asks = ownSessionId(env);
+  if (asks !== undefined && appOf(asks) === "codex") return { ok: true, value: (cwd) => openChat(codex, cwd, request, words) };
+  if (words.prompt || words.context) return { ok: false, reason: "--prompt and --context only reach a reviewer that a Codex session launches" };
+  const launch = prepareClaude(request, env);
+  return launch.ok ? { ok: true, value: async (cwd) => openTerminal(inCheckout(cwd, launch.value), env, runner) } : launch;
 }
 
 async function givenUp(tab: OpeningTab | undefined, reason: string): Promise<string> {
@@ -62,30 +78,13 @@ async function givenUp(tab: OpeningTab | undefined, reason: string): Promise<str
   return `launch: ${reason}${stuck ?? ""}`;
 }
 
-function wordsOf(args: readonly string[]): string[] | undefined {
+function wordsOf(args: readonly string[]): AuthorWords & { positionals: string[] } | undefined {
+  const isReview = args[0] === "review";
   try {
-    return parseArgs({ args: [...args], allowPositionals: true, strict: true }).positionals;
+    const { positionals, values } = parseArgs({ args: [...args], allowPositionals: true, strict: true,
+      options: isReview ? { prompt: { type: "string", multiple: true }, context: { type: "string", multiple: true } } : {} });
+    return { positionals, ...values };
   } catch {
     return undefined;
   }
-}
-
-function openTerminal(launch: SessionLaunch, env: Env, runner: Runner): string {
-  const runYourself = `launch: run this in a new terminal: ${launch.shellLine}`;
-
-  const plan = terminalPlan(launch, env);
-  if (!plan.ok) return pickTerminal(env) ? `${runYourself} (${plan.reason})` : runYourself;
-  const { terminal, argv } = plan.value;
-  const result = runner.run(argv, { timeoutMs: 15_000 });
-  if (ranOutOfTime(result)) return `launch: ${terminal} outcome unknown. Check for ${launch.title} before retrying.`;
-  if (result.code === 0) return `Launched: ${terminal}${terminal === "iTerm" ? tabNote(result.stdout) : ""} — ${launch.title}`;
-  return `${runYourself} (${terminal}: ${result.stderr.trim().split("\n")[0] ?? `exit ${result.code}`})`;
-}
-
-const LAST_SHORTCUT_TAB = 9;
-
-function tabNote(stdout: string): string {
-  const tab = stdout.trim();
-  if (!/^[1-9]\d*$/.test(tab)) return "";
-  return Number(tab) <= LAST_SHORTCUT_TAB ? ` tab ${tab} (⌘${tab})` : ` tab ${tab}`;
 }

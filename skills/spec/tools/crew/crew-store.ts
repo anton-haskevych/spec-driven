@@ -153,14 +153,14 @@ function runEvent(was: CrewRun | undefined, run: CrewRun): NewEvent[] {
 function workerEvent(was: Worker | undefined, worker: Worker): NewEvent[] {
   const { project, spec, target, kind, leftWhy } = worker;
   const about = { project, spec, ...(kind === "execute" && { phase: target }) };
-  if (worker.astray && !was?.astray) return [{ ...about, kind: "crew-changed", text: `The worker on ${nameOf(worker)} runs again, and its place was taken.` }];
+  if (worker.astray && !was?.astray && !worker.closing?.takenOver) return [{ ...about, kind: "crew-changed", text: `The worker on ${nameOf(worker)} runs again, and its place was taken.` }];
   if (was?.state === worker.state) return [];
   const why = leftWhy ? `: ${leftWhy}` : "";
   switch (worker.state) {
     case "starting": case "uncertain": return [];
     case "started": return [{ ...about, kind: "worker-started", text: `A worker is on ${nameOf(worker)}.` }];
     case "ended": return [{ ...about, kind: "worker-ended", text: `The worker on ${nameOf(worker)} ended${why}.` }];
-    case "released": return [{ ...about, kind: "worker-ended", text: `The session on ${nameOf(worker)} gave it back.` }];
+    case "released": return [{ ...about, kind: "worker-ended", text: `The session on ${nameOf(worker)} ${leftWhy ?? "gave it back"}.` }];
     case "withdrawn": return [{ ...about, kind: "worker-ended", text: `The start on ${nameOf(worker)} came to nothing${why}.` }];
   }
 }

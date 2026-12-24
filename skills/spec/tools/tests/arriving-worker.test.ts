@@ -1,8 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
 import { crewWorkers } from "../commands/crew/crew-workers";
+import { prCommand } from "../commands/pr";
 import { lookAfterAll } from "../crew/actions/tick";
+import type { StartLookup, WorkerHost } from "../runtime/worker-host";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import { OWN } from "./crew-tick-fast";
+import { ghPrViewJson } from "./pr-factories";
+import { routeGh, sequencedRunner } from "./stub-runner";
 
 // The commands of a session whose crew is in the hub, from its first one on.
 
@@ -19,15 +23,15 @@ test("a worker whose start was never confirmed enters with its first command", a
   await f.tick();
   expect(f.workers()).toMatchObject([{ state: "uncertain" }]);
   expect(f.workers()[0]).not.toHaveProperty("session");
-  expect(await f.session("stranger").run(FIRST[0]!, async (assignment) => String(assignment))).toBe("undefined");
+  expect(await f.session("stranger").run(FIRST[0]!, async ({ assignment }) => String(assignment))).toBe("undefined");
   expect(f.workers()).toMatchObject([{ state: "uncertain" }]);
   const worker = f.session(FULL, f.lane, TITLE);
-  for (const first of FIRST) await worker.run(first, async (assignment) => {
+  for (const first of FIRST) await worker.run(first, async ({ assignment }) => {
     expect(f.workers()).toMatchObject([{ state: "started", session: FULL, slot: 1 }]);
     expect(assignment).toMatchObject({ spec: "alpha", phase: "1", cwd: f.lane, person: f.runs()[0]!.runner, ofSpecCrew: true, branch: "feat/alpha-pr-a", head: "a".repeat(40), hasClaimed: false });
     return "";
   });
-  expect(await worker.run("claim take alpha 2", async (assignment) => String(assignment))).toBe("undefined");
+  expect(await worker.run("claim take alpha 2", async ({ assignment }) => String(assignment))).toBe("undefined");
 });
 
 const WRITES = ["claim take alpha 1", "claim take alpha 1 --take-over", "push", "merge-back alpha --push"];
@@ -69,4 +73,53 @@ test("a start that was given up and arrives after all gets its place back", asyn
   f.jobs.set("dead0001", { sessionId: FULL, settled: false, updatedAt: new Date(f.now()).toISOString(), createdAt: new Date(f.now()).toISOString(), name: TITLE, cwd: f.lane });
   expect(await worker.run(FIRST[0]!)).toBe("ran");
   expect(f.workers()).toMatchObject([{ state: "started" }]);
+});
+
+const THREAD = "c0ffee12-0f75-4623-beeb-95b1e6509824", ME = "codex-" + THREAD;
+
+// A Codex worker whose start was sent, and nobody heard what came of it.
+async function lostCodexStart(host: Partial<WorkerHost>) {
+  const f = await newCrew();
+  Object.assign(f.deps.hosts.codex, host);
+  f.add({ workers: [{ id: "w1", project: f.crews.project, run: f.runs()[0]!.id, host: "codex", kind: "execute", spec: "alpha", target: "1", title: TITLE, madeAt: f.now(), state: "uncertain",
+    slot: 1, cwd: f.lane, branch: "feat/alpha-pr-a", launch: { revision: "r" }, sentAt: f.now(), thread: THREAD, digest: "d" }] });
+  return f;
+}
+
+test("a Codex worker whose start was lost enters only with its first turn, and its end leaves a proof", async () => {
+  let found: StartLookup = { kind: "unknown", reason: "Codex doesn't answer" };
+  const f = await lostCodexStart({ find: async () => found, endProof: async ({ assignment }) => "proof of " + assignment?.firstTurn });
+  const worker = f.session(ME);
+  const before = f.workers();
+  await expect(worker.run("claim take alpha 1", async () => { throw Error("dispatched"); })).rejects.toThrow("Codex doesn't answer");
+  expect(f.workers()).toEqual(before);
+
+  found = { kind: "found", worker: { id: ME, sessionId: ME, firstTurn: "turn-1" } };
+  expect(await worker.run("claim take alpha 1", async ({ assignment }) => String(assignment?.phase))).toBe("1");
+  expect(f.workers()).toMatchObject([{ state: "started", session: ME, turn: "turn-1" }]);
+  await worker.run("push");
+  expect(f.workers()[0]).not.toHaveProperty("shutdown");
+  await worker.run("session end", async ({ ended }) => { await ended?.(); return "ended"; });
+  expect(f.workers()).toMatchObject([{ state: "started", shutdown: "proof of turn-1" }]);
+});
+
+test("whoever works for a crew takes no other phase, and an overseer takes none", async () => {
+  const f = await newCrew({ spec: undefined });
+  await f.tick();
+  const worker = f.session(FULL, f.lane, TITLE);
+  await worker.run("claim take alpha 1");
+  expect(await worker.enter("3")).toContain("not what it was sent for");
+  expect(await f.session(OWN, f.root).enter("3")).toContain("not what it was sent for");
+  expect(await f.session("somebody", "/elsewhere").enter("3")).toBe("in");
+});
+
+test("a babysitter that was sent to hold a PR can't merge it, and GitHub is asked for nothing but the PR", async () => {
+  const f = await newCrew();
+  f.add({ workers: [{ id: "w1", project: f.crews.project, run: f.runs()[0]!.id, host: "claude", kind: "babysit", spec: "alpha", target: "A", title: "alpha babysit A", madeAt: f.now(), state: "started",
+    cwd: f.lane, branch: "feat/alpha-pr-a", launch: { hold: true }, session: FULL }] });
+  const gh = sequencedRunner([[["gh", "pr", "view"], [{ stdout: ghPrViewJson({ number: 7, headRefName: "feat/alpha-pr-a" }) }]]]);
+  const as = (session: string) => ({ crews: f.crews, deps: { ...f.deps, env: { CLAUDE_CODE_SESSION_ID: session }, runner: routeGh(gh, f.deps.runner) } });
+  for (const how of [[], ["--now"]]) expect(await prCommand(f.lane, ["merge", "7", ...how], as(FULL))).toContain("started with hold");
+  expect(await prCommand(f.lane, ["merge", "7"], { ...as("somebody"), hold: true })).toContain("started with hold");
+  expect(gh.calls.every((call) => call[1] === "pr" && call[2] === "view")).toBeTrue();
 });

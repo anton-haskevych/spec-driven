@@ -3,7 +3,7 @@ import { isAbsolute, resolve } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 import type { AsyncRunner } from "../../core/run";
-import { inspectCandidate, type CandidateAssets } from "../codex/candidate";
+import { inspectCandidate, type CandidateAssets } from "../package/candidate";
 
 const MARKETPLACE = "spec-driven@spec-driven-marketplace";
 const UNVERIFIED = { ok: false, reason: "cannot verify one enabled Claude installation for this workspace" } as const;

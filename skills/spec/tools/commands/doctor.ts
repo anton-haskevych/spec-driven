@@ -1,19 +1,15 @@
 import { findSpecs, listSpecs } from "../core/spec-folders";
-import { isoDay } from "../core/schedule";
-import { allowedStatuses } from "../core/taxonomy";
 import { backlogIssues } from "../doctor/backlog";
 import { cardIssues } from "../doctor/cards";
 import { playbookIssues } from "../doctor/playbooks";
-import { loadPlaybooks } from "../playbook/playbooks";
 import { formatIssues, type Issue } from "../doctor/issue";
 import { projectLedgerIssues } from "../doctor/project-ledger";
-import { runDoctor } from "../doctor/run";
+import { doctorContext, runDoctor } from "../doctor/run";
 import { gitattributesIssues } from "../doctor/gitattributes";
 import { settingsFileIssues } from "../doctor/settings";
 import { systemRunner, type Runner } from "../core/run";
 import { loadSettings } from "../playbook/settings";
-import { loadNodes } from "../graph/nodes";
-import { loadGates } from "../playbook/gates";
+import type { loadNodes } from "../graph/nodes";
 import { parseDoctorFiles } from "../doctor/file-selectors";
 import { doctorFileReport } from "./doctor-file";
 import { readLocalPlans, type PlanSource } from "../plan/read-plans";
@@ -35,11 +31,7 @@ export function doctorReport(projectDir: string, specName?: string, runner: Runn
     return `doctor: no spec named ${specName} under docs/specs/ or */docs/specs/`;
   }
 
-  const statuses = allowedStatuses(projectDir);
-  const nodes = options.nodes ?? loadNodes(projectDir, plans);
-  const gates = loadGates(projectDir);
-  const playbooks = new Set(loadPlaybooks(projectDir).map((playbook) => playbook.name));
-  const context = { projectDir, statuses, nodes, gates, today: isoDay(new Date()), playbooks, plans, readOnlyBoard: options.readOnlyBoard };
+  const context = doctorContext(projectDir, plans, options), { nodes, gates } = context;
   const specIssues = specs.flatMap((spec) => runDoctor(spec, context));
   const repo = repoIssues(projectDir, gates, runner);
   const projectIssues = specName ? [] : [...projectLedgerIssues(projectDir), ...backlogIssues(projectDir), ...playbookIssues(projectDir), ...cardIssues(projectDir, recordViewOf(plans.record), nodes)];

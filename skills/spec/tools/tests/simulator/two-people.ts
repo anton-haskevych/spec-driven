@@ -40,6 +40,10 @@ export function twoPeople(hubs: readonly [Hub, Hub], folder: string, project: st
     origin, jobs, computers, project, saved, wrong, told, pass, now, letRun, hereOf,
     // Every run has the same two files.
     newsBefore: new Map(hubs.map((hub) => [hub, valueOf(newestEvent(hub))])),
+    // The one of the branch that two people share.
+    openPr(state: "draft" | "in review" | "merged" | undefined) {
+      origin.pulls = state ? [{ number: 7, headRefName: "feat/alpha", state: state === "merged" ? "MERGED" : "OPEN", isDraft: state === "draft" }] : [];
+    },
     async take(who: Session, phase: Phase, takeOver: boolean) {
       if (!isBusy(who)) await computers[who.on].take(who.id, phase, takeOver, told.takes(who.id, phase));
     },

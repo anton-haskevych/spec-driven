@@ -1,5 +1,6 @@
 import { ago } from "../board/cells";
 import { counted } from "../core/counted";
+import { isRecent } from "./last-sign";
 
 export interface LastWork {
   phase: string;
@@ -17,8 +18,6 @@ export interface LastWork {
   now: Date;
 }
 
-const RECENT_MS = 60 * 60_000;
-
 // Who worked on a phase last, and how far. The claim decides whether it stopped, never the time alone: a long quiet
 // turn looks the same as an empty chair.
 export function lastWorkLine(work: LastWork): string | undefined {
@@ -28,10 +27,10 @@ export function lastWorkLine(work: LastWork): string | undefined {
   const rest = [next && `Next: ${next}.`, unpushed(work.left)];
   const isMe = (who: string) => who === me;
   if (holder) {
-    const recent = sign !== undefined && now.getTime() - Date.parse(sign.at) < RECENT_MS;
+    const recent = sign !== undefined && isRecent(sign, now);
     const holds = isMe(holder.who) ? "You hold" : `${holder.who} ${recent ? "holds" : "still holds"}`;
     const state = [`${holds} phase ${phase}${holder.host ? ` on ${holder.host}` : ""}${recent ? " and may still be working" : ""}`, age && `last sign ${age}`];
-    return sentence(state.filter(Boolean).join(", "), progress, [...rest, 'Say "take it over" to take it anyway.']);
+    return sentence(state.filter(Boolean).join(", "), progress, [...rest, recent ? 'Ask first, or say "take it over" to take it anyway.' : 'Say "continue" to go on where it stopped.']);
   }
   if (!sign) return undefined;
   const verb = claimsRead ? "stopped" : "last worked";

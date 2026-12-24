@@ -7,6 +7,7 @@ import { gitAt, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { systemRunner, type Runner } from "../core/run";
 import { sessionStateFile, writeAtomically } from "../core/session-state";
+import { noteTurnEnd } from "../sync/turn-ended";
 import { unsavedPaths } from "../workspaces/changes";
 import { readSpecWrites, type SpecWrite } from "./spec-writes";
 
@@ -128,9 +129,20 @@ export function stopRunner(runner: Runner): Runner {
   } };
 }
 
+// Before anything can end the hook: what is only in this folder leaves now, whether or not there is something to say.
+function noteTurn(raw: string): void {
+  try {
+    const payload = parseJson(raw);
+    if (isRecord(payload) && typeof payload.session_id === "string") noteTurnEnd(payload.session_id);
+  } catch {
+    // The next turn asks again.
+  }
+}
+
 if (import.meta.main) {
   try {
     const raw = await Bun.stdin.text();
+    noteTurn(raw);
     const timedRunner = stopRunner(systemRunner);
     const response = unsavedWorkResponse(raw.trim() ? JSON.parse(raw) : undefined, {
       written: (sessionId) => readSpecWrites(sessionId),

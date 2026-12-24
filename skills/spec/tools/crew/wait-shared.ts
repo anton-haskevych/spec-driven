@@ -9,7 +9,7 @@ import { BOARD_LAYOUT, META_PATH } from "../record/layout";
 import { recordLayout } from "../record/view";
 import { NO_ORIGIN, type Upkeep } from "../sync/keep-current";
 import { boardFacts } from "./wait-board";
-import { reviewOf } from "./wait-pr";
+import { isAwaited, reviewOf, type AwaitedPulls } from "./wait-pr";
 import type { WatchScope } from "./wait-scope";
 import { changeReason, type Facts } from "./wait-state";
 
@@ -20,6 +20,7 @@ export interface Sampled {
   board: Facts;
   claims: Facts;
   reviews: Facts;
+  awaited: AwaitedPulls;
 }
 
 export interface SharedWatch {
@@ -64,7 +65,10 @@ export function sharedWatch(opened: Result<Upkeep>, scope: WatchScope, sampled: 
       const seen = pulls.value.get(Number(number));
       return seen && seen !== "unread" && reviewOf(seen.pull) !== version;
     });
-    return changed && `PR #${changed[0]} review changed`;
+    if (changed) return `PR #${changed[0]} review changed`;
+    // The tick can have GitHub's answer from before it was opened or held. Then nobody compares it from here on.
+    const missed = [...pulls.value.values()].find((seen) => seen !== "unread" && !sampled.reviews.has(String(seen.pull.number)) && isAwaited(sampled.awaited, seen.pull));
+    return missed && missed !== "unread" ? `PR #${missed.pull.number} waits for a review` : undefined;
   }
 
   function compare(): string | undefined {

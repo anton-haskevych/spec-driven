@@ -3,12 +3,9 @@ import type { CrewDeps } from "../../crew/deps";
 import { crewOn, type NotMoved, type ProjectCrews } from "../../crew/project-crews";
 import { STILL_IN_FILES } from "../../crew/move/old-folder";
 import { CREW_TICK_USAGE } from "../../crew/short-command";
-import { pluginVersion } from "../../page/process";
 import { systemClock } from "../../pr/babysit/poll";
-import { callerContext } from "../../runtime/caller-context";
-import { inspectCandidate } from "../../runtime/codex/candidate";
+import { appOf } from "../../runtime/identity";
 import { ownSessionId } from "../../sessions/own";
-import { join } from "node:path";
 import { startCoordinator } from "./background-ticks";
 import { CHECK_USAGE, checkWorker } from "./check-worker";
 import { ANSWER_USAGE, answerForCrew, ASK_USAGE, askForCrew } from "./crew-questions";
@@ -34,9 +31,11 @@ const CHANGES = ["start", "continue", "release", "tick", "launch", "message", "d
 
 export async function crewsCommand(root: string, args: readonly string[], crews: ProjectCrews, execute: (command: string[]) => Promise<string>, deps: CrewDeps = executionDeps()): Promise<string> {
   const [name = "", ...rest] = args;
-  if (CHANGES.includes(name) && !callerContext()) {
+  const own = ownSessionId(deps.env);
+  // Codex's own entry has seen that its thread is no helper. Claude is asked here.
+  if (CHANGES.includes(name) && (own === undefined || appOf(own) === "claude")) {
     const sessions = deps.liveSessions();
-    const actor = sessions.ok && sessions.value.find(({ sessionId }) => sessionId === ownSessionId(deps.env));
+    const actor = sessions.ok && sessions.value.find(({ sessionId }) => sessionId === own);
     if (!actor || actor.status !== "busy" || actor.parkedJobId || actor.cwd !== root) return "crew: active root in the selected checkout required";
   }
   if (crews.notMoved && [...LOOKS, ...CHANGES].includes(name)) return `crew ${name}: ${crews.notMoved.why}${nextStep(name, rest, crews.notMoved)}`;
@@ -49,7 +48,7 @@ export async function crewsCommand(root: string, args: readonly string[], crews:
     case "tick": return withScheduling(crews, rest, deps, await tickCrew(root, rest, crews, deps));
     case "pause": case "handoff": return changeCrew(name, rest, crews, deps);
     case "launch": return launchWorker(root, rest, crews, deps);
-    case "message": return messageWorker(root, rest, crews, deps, messagePlugin());
+    case "message": return messageWorker(root, rest, crews, deps);
     case "give-up": return giveUpWorker(root, rest, crews, deps);
     case "release": return releaseFinished(root, rest, crews, deps);
     case "continue": return continueShipping(root, rest, crews, deps);
@@ -80,11 +79,4 @@ function withScheduling(crews: ProjectCrews, args: readonly string[], deps: Crew
   const run = crewOn(store.read(), crews, at < 0 ? undefined : args[at + 1]);
   const isScheduled = run?.state === "running" && run.overseer === ownSessionId(deps.env) && isCoordinated(hub, now);
   return isScheduled ? `Routine scheduling is on. New workers start by themselves, also after this reply. PRs and approvals stay with the overseer.\n${said}` : said;
-}
-
-// What a woken babysitter is told to load.
-function messagePlugin(): Parameters<typeof messageWorker>[4] {
-  const root = join(import.meta.dir, "../../../../..");
-  const plugin = inspectCandidate(root);
-  return plugin.ok ? plugin.value : { root, revision: callerContext()?.revision ?? pluginVersion(join(import.meta.dir, "../..")) };
 }

@@ -25,7 +25,7 @@ const SPEC_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 // Never queued: a registration is only worth showing while it is true.
 export async function sessionCommand(projectDir: string, args: readonly string[], deps: PhaseDeps = systemPhaseDeps()): Promise<string> {
   const [action, ...rest] = args;
-  if (action === "end" && rest.length === 0) return end(projectDir, deps);
+  if (action === "end" && rest.length === 0) return endSession(projectDir, deps);
   const parsed = parseFlags(rest, { title: { type: "string" } });
   const [mode, spec] = parsed?.positionals ?? [];
   if (action !== "register" || !parsed || parsed.positionals.length !== 2 || !isMode(mode) || !spec || !SPEC_NAME.test(spec)) return `usage: ${SESSION_USAGE}`;
@@ -66,7 +66,7 @@ async function register(projectDir: string, deps: PhaseDeps, change: Required<Pi
 }
 
 // A finished session leaves nothing behind: its last stamp would keep claiming work the hand-off has saved.
-async function end(projectDir: string, deps: PhaseDeps): Promise<string> {
+export async function endSession(projectDir: string, deps: PhaseDeps): Promise<string> {
   const { ref, problem } = boardWriter(deps);
   if (problem) return `session: not ended. ${problem}`;
   if (!ref) return "session: nothing to end; this session has no id";

@@ -6,14 +6,13 @@ import { preparePublication } from "./publish";
 import type { PushWatch } from "./push-watch";
 import { publishLines, RESOLVE_DOCS_STEP, remoteLine } from "./render";
 import { openSave, type Save } from "./save-attempt";
-import { changedPaths, checkAuthorHistory, checkPaths, commitAt, requireValue } from "./save-scope";
+import { changedPaths, checkOnlyDocs, commitAt, requireValue } from "./save-scope";
 import { advertised, containsCommit, reconcile, send, trackBranch } from "./save-send";
 import { pinDefault } from "./snapshot";
 import { syncLine, syncMain } from "./sync-main";
 
 function initial(save: Save, lines: string[]) {
   const { scope: { main, branch, command }, git, state } = save;
-  checkAuthorHistory(git, state.source);
   const tip = pinDefault(git, main, NETWORK);
   save.check(state.source);
   if (branch === main) {
@@ -31,7 +30,6 @@ function initial(save: Save, lines: string[]) {
     if (refusal) throw Error(refusal);
   }
   const paths = changedPaths(git, expected || base, state.source);
-  if (branch !== main && expected) checkPaths(paths, false);
   state.first = { branch, commits: countCommits(git, ["--first-parent", range]),
     behind: branch === main ? 0 : countCommits(git, [state.source + ".." + base]) };
   if (send(save, { step: "branch", branch, expected, commit: state.source, paths }, state.source) === "race")
@@ -43,9 +41,11 @@ export function authorSave(git: Git, main: string, command: string, gate: PushGa
   let save: Save | undefined;
   const lines: string[] = [];
   try {
-    save = openSave(git, main, command, gate, spec);
+    save = openSave(git, main, command, gate, spec, { adopts: true });
     save.watch = watch;
-    reconcile(save);
+    const hold = gate(save.scope.branch, undefined);
+    if (hold?.lost) throw Error(hold.reason);
+    if (reconcile(save) === "never arrived" || save.isForeign) save.restart();
     const base = save.state.accepted ? undefined : initial(save, lines);
     const { scope: { branch }, state } = save;
     const first = state.first!;
@@ -77,7 +77,7 @@ function snapshot(save: Save, base?: string) {
     }
     const value = prepared.value;
     if (value.kind === "nothing") return value;
-    checkPaths(value.files, true);
+    checkOnlyDocs([...value.files, ...value.deleted]);
     const paths = changedPaths(git, tip, value.sha);
     state.snapshot = value;
     const outcome = send(save, { step: "snapshot", branch: main, expected: tip, commit: value.sha, paths }, state.source);
@@ -117,7 +117,7 @@ function finishFeature(save: Save, lines: string[], base?: string) {
     }
     mergeIntoCheckout(save, state.merge);
     if (!containsCommit(git, state.merge, value.snapshot)) throw Error("snapshot absent from branch");
-    const proposal = { step: "final" as const, branch, expected: state.source, commit: state.merge, paths: value.files };
+    const proposal = { step: "final" as const, branch, expected: state.source, commit: state.merge, paths: [...value.files, ...value.deleted] };
     if (send(save, proposal, state.merge) === "race") throw Error("feature branch changed after snapshot");
   }
   lines[0] = remoteLine({ ...first, commits: first.commits + 1 }, main, value.sha);

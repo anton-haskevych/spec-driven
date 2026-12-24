@@ -128,7 +128,7 @@ export function attentionCells(row: AttentionRow, now: Date, readOnly = false): 
       return [mainBehindText(row)];
     case "prune":
       if (readOnly) return [`${row.trees} merged ${row.trees === 1 ? "tree" : "trees"}`];
-      return [`prune ${row.trees} merged ${row.trees === 1 ? "tree" : "trees"}`, "handoffs clean up completed groups within their own spec"];
+      return [`prune ${row.trees} merged ${row.trees === 1 ? "tree" : "trees"}`, "finished ones go by themselves, trees prune says why one stays"];
     case "unsaved-work":
       return [`${counted(row.ahead, "commit")} and ${counted(row.edited, "edited file")} not on origin`, `${row.tree} · ${row.who} on ${row.host}, last wrote ${ago(new Date(row.since), now)} ago${advice(row.here ? "push it" : "ask them to push it")}`];
     case "idle-claim":

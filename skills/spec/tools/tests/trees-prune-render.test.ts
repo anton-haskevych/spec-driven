@@ -1,18 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { gitAt } from "../core/git";
-import { applyPrune } from "../trees/prune";
+import { applyPrune } from "../trees/remove-trees";
 import { renderPruneSummaryLine } from "../trees/prune-render";
-import { strictRunner } from "./stub-runner";
+import { emptyFolder, strictRunner } from "./stub-runner";
 
 describe("prune summary line", () => {
   test("a late refusal keeps the removed tree's branch and stops the rest of the batch", () => {
     const runner = strictRunner([
-      [["git", "-C", "/trees/a", "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], { stdout: "H tracked\0" }],
-      [["git", "worktree", "remove", "/trees/a"], {}],
+      ...emptyFolder("/trees/a", "/repo"),
+      [["git", "-c", "status.showUntrackedFiles=normal", "worktree", "remove", "/trees/a"], {}],
     ]);
     const candidates = ["a", "b"].map((name) => ({ head: "a1", path: "/trees/" + name, branch: "feat/" + name, evidence: "in origin/main" }));
-    const outcomes = applyPrune(gitAt("/repo", runner), candidates, (_, action) => action === "delete-branch" ? "writer protection: unavailable" : undefined);
-    expect(runner.calls).toHaveLength(2);
+    const outcomes = applyPrune("/repo", runner, candidates, {
+      beforeChange: (_, action) => action === "delete-branch" ? "writer protection: unavailable" : undefined, turnOn: () => ({ ok: true, value: () => {} }) });
+    expect(runner.calls.filter((argv) => argv.includes("remove"))).toHaveLength(1);
+    expect(runner.calls.some((argv) => argv.includes("/trees/b"))).toBeFalse();
     expect(renderPruneSummaryLine(outcomes, { candidates, strays: [] })).toBe(
       "Pruned 1 merged tree (a) · writer protection: unavailable · 1 branch kept (feat/a)",
     );

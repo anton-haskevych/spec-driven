@@ -219,12 +219,29 @@ test("the sender lets nothing go before what an older version left in files, so 
   await at.move();
   at.save("set", retitle("Newer title"));
   // A failed read is not repeated for a minute. Meanwhile the board itself can be reached again.
-  expect(await at.send()).toEqual({ kind: "problem", reason: expect.stringContaining("go first") });
+  expect(await at.send()).toEqual({ kind: "blocked", reason: expect.stringContaining("the remote didn't answer (could not resolve host)") });
   expect(at.phase()).toMatchObject({ title: "Colors" });
   at.setAway();
   expect(await at.send()).toEqual({ kind: "sent", count: 2 });
   expect(at.phase()).toMatchObject({ title: "Newer title" });
   expect([at.waiting(), at.news()]).toEqual([[], [MOVED, "1 board change of the older version is sent now."]]);
+});
+
+test("a file that can't be read is named with what to do, to whoever asks, and once it can be read everything goes in order", async () => {
+  using at = world();
+  at.queue(1, "set", retitle("Older title"));
+  const locked = join(at.clone("app"), "spec-board/outbox/2.json");
+  at.queue(2, "task", addTask("Old"));
+  fs.chmodSync(locked, 0o000);
+  const named = `${locked} can't be read (EACCES). Make it readable, or move it to another folder when nothing in it matters`;
+  expect(await at.move()).toEqual([expect.stringContaining(named)]);
+  expect(leftInFiles(() => ({ ok: true, value: { ...at.home.open(), close() {} } }), at.clone("app"))).toContain(named);
+  at.save("set", retitle("Newer title"));
+  expect(await at.send()).toEqual({ kind: "blocked", reason: expect.stringContaining(named) });
+  expect([at.waiting().map(({ problem }) => problem), at.asked]).toEqual([[expect.stringContaining(named)], []]);
+  fs.chmodSync(locked, 0o644);
+  expect(await at.send()).toEqual({ kind: "sent", count: 3 });
+  expect(at.phase()).toMatchObject({ title: "Newer title" });
 });
 
 test("an old change costs as little on a board that moved on a lot as on a quiet one", async () => {

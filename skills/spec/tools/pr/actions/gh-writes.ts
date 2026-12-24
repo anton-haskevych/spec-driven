@@ -1,4 +1,5 @@
 import { firstLine } from "../../core/git";
+import { HANDS_OFF, isOffLimits } from "../../core/off-limits";
 import { isRecord, stringField } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 import type { RunResult, Runner } from "../../core/run";
@@ -43,6 +44,7 @@ export function ghWrites(cwd: string, runner: Runner, budget = GH_WRITE_BUDGET):
 
   function run(argv: string[], stdin?: string): RunResult | string {
     if (callsLeft <= 0) return `gh write budget (${budget}) spent`;
+    if (isOffLimits(cwd, runner)) return HANDS_OFF;
     callsLeft -= 1;
     return runner.run(["gh", ...argv], { cwd, timeoutMs: GH_TIMEOUT_MS, ...(stdin === undefined ? {} : { stdin }) });
   }

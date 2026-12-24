@@ -7,8 +7,6 @@ import { projectCrews } from "../crew/project-crews";
 import type { CrewRun, Worker } from "../crew/rules/crews";
 import { finish } from "../crew/rules/takeover";
 import { SETTINGS_FILE } from "../playbook/settings";
-import { withCaller } from "../runtime/caller-context";
-import { LOCAL_CODEX } from "../runtime/sessions";
 import { CREW_NOW, fastCrewDeps } from "./crew-fake-deps";
 import { liveSession } from "./factories";
 import { hubFolder, valueOf } from "./hub-fixture";
@@ -66,14 +64,13 @@ test("the other app takes a paused crew with its running workers, and it stays p
   await start(["--spec", "tags"]);
   add({ workers: [worker(runs()[0]!.id)] });
   expect(change("pause", OTHER)).toContain("paused");
-  const codex = { own: { source: LOCAL_CODEX, id: THREAD }, sessions: [], revision: "r" };
-  const asCodex = (args: string[]) => withCaller(codex, () => startOrTakeOver(root, args, crews, { ...depsOf("", [OWN]), env: { CODEX_THREAD_ID: THREAD } }, cut));
+  const asCodex = (args: string[]) => startOrTakeOver(root, args, crews, { ...depsOf("", [OWN]), env: { CODEX_THREAD_ID: THREAD } }, cut);
   expect(await asCodex(["--spec", "tags"])).toContain("It moves when the user asks for it");
   expect(await asCodex(["--spec", "tags", "--replace", OWN])).toContain("paused. When the user wants it to go on: crew resume --spec tags");
   expect(runs()).toMatchObject([{ overseer: "codex-" + THREAD, state: "paused" }]);
   expect(crews.store.read().workers).toMatchObject([{ state: "started", run: runs()[0]!.id, slot: 1 }]);
   expect(change("resume")).toContain("another session took this crew over");
-  expect(withCaller(codex, () => changeCrew("resume", ["--spec", "tags", "--controller", "from an old conversation"], crews, { ...depsOf("", []), env: { CODEX_THREAD_ID: THREAD } }))).toContain("running");
+  expect(changeCrew("resume", ["--spec", "tags", "--controller", "from an old conversation"], crews, { ...depsOf("", []), env: { CODEX_THREAD_ID: THREAD } })).toContain("running");
 });
 
 test("a crew that was handed off waits, and the next session just takes it", async () => {

@@ -1,5 +1,5 @@
-import { sameSession, sameSource } from "../runtime/identity";
-import { livenessOf, type WorkerFacts } from "../runtime/liveness";
+import { crewId, sameSession, sameSource } from "../runtime/identity";
+import { livenessOf, type Liveness, type WorkerFacts } from "../runtime/liveness";
 import type { SessionRef, SessionSnapshot } from "../runtime/sessions";
 import type { ClaimDocument } from "./document";
 import { inactiveClaimStatus, type InactiveClaimContext } from "./inactive-status";
@@ -12,6 +12,8 @@ export interface SnapshotHeldClaim {
 
 interface SnapshotClaimContext extends InactiveClaimContext {
   snapshot: SessionSnapshot;
+  // What is known about some sessions already, by their crew id.
+  judged?: ReadonlyMap<string, Liveness>;
 }
 
 // Only Claude lists every session it has. A Codex thread is also unloaded while it waits.
@@ -25,7 +27,8 @@ function sessionFacts(ref: SessionRef, { sessions, coverage }: SessionSnapshot):
 
 export function heldClaimsFromSnapshot(documents: readonly ClaimDocument[], context: SnapshotClaimContext): SnapshotHeldClaim[] {
   return documents.map((document) => {
-    const { kind } = livenessOf(sessionFacts(document.claim.ref, context.snapshot));
+    const { ref } = document.claim;
+    const { kind } = context.judged?.get(crewId(ref)) ?? livenessOf(sessionFacts(ref, context.snapshot));
     return { document, status: kind === "ended" ? inactiveClaimStatus(document.claim, context) : kind === "running" ? "live" : "unknown" };
   });
 }

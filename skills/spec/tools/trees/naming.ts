@@ -13,6 +13,8 @@ const SPEC_BRANCH = /^feat\/(.+?)(?:-pr-[a-z0-9]+)?$/;
 // A shared branch cut again after a release: the spec, then the start of the commit it was cut from.
 const CONTINUED_BRANCH = /^crew\/(.+)-[0-9a-f]{12}$/;
 
+export const continuedSpec = (branch: string): string | undefined => CONTINUED_BRANCH.exec(branch)?.[1];
+
 const LANE = /-pr-[a-z0-9]+$/;
 
 // The spec whose lanes meet on this branch, or could. A lane's own branch never is one.
@@ -21,5 +23,5 @@ export function sharedBranchSpec(branch: string): string | undefined {
 }
 
 export function specOfBranch(branch: string): string | undefined {
-  return (SPEC_BRANCH.exec(branch) ?? CONTINUED_BRANCH.exec(branch))?.[1];
+  return SPEC_BRANCH.exec(branch)?.[1] ?? continuedSpec(branch);
 }

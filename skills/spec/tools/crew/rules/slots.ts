@@ -87,8 +87,9 @@ function inPlaceAgain(left: Worker): Worker {
 }
 
 // Somebody resumed a worker that had left. It runs whatever we say, so it gets its place back when nobody has it. If not,
-// its row says that it is astray, and nothing new starts in its folder.
+// its row says that it is astray, and nothing new starts in its folder. The same when a person gave its phase away.
 export function cameBack(crews: Crews, left: Worker): Worker {
+  if (left.closing?.takenOver) return { ...left, astray: true };
   const slot = left.kind === "execute" ? freeSlots(crews)[0] : undefined;
   const back: Worker = { ...inPlaceAgain(left), state: "started", ...(slot !== undefined && { slot }) };
   const fits = !clashWith(crews, back) && !releasing(crews, left) && (left.kind === "babysit" || slot !== undefined);

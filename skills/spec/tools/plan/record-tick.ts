@@ -1,12 +1,17 @@
+import { uncommitted } from "../workspaces/changes";
 import { isGateItem } from "../core/gate";
+import { isJournalPath } from "../core/spec-folders";
 import { checkEvidence, type TickRequest } from "../phases/tick";
-import { branchToPush, unsavedCodePaths } from "../publish/push";
+import { branchToPush, pathsOutsideSpecDocs } from "../publish/push";
 import type { PhaseDoc, Task } from "./docs/phase-doc";
 import { waitsForRelease } from "./docs/release-checks";
 import { closedBySameSession, closedLine, findTask, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
 import type { PhaseOutcome } from "./phase-writer";
 import { NO_ORIGIN, saveRecordChange, storeRefusal, type RecordWorld, type RecordWrite } from "./record-send";
 import type { JoinedPlan } from "./state-source";
+import { crewId } from "../runtime/identity";
+import { lostPhaseOf } from "../sessions/phase-folders";
+import { fromHub } from "../workspaces/clone-hub";
 import { pushGateOn } from "./push-hold";
 import { approvalEvidence, approvalOf } from "../questions/gate";
 import { answererOf } from "../questions/who";
@@ -19,6 +24,8 @@ const SHA = /^([0-9a-f]{7})[0-9a-f]{33}\b/;
 // carries the evidence it was given instead.
 export async function recordTick(world: RecordWorld, spec: string, joined: JoinedPlan, request: TickRequest): Promise<PhaseOutcome> {
   if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
+  const { actor } = world, lost = actor && fromHub(world.git, (hub, project) => lostPhaseOf(hub, project, crewId(actor.ref), { spec, phase: request.phase }));
+  if (lost) return { kind: "refused", reason: `${lost}.` };
   const found = findTask(joined, request.phase, request.selector);
   if (!found) return { kind: "invalid", reason: unknownTask(spec, joined, request) };
   const { phase, task } = found;
@@ -55,8 +62,14 @@ async function tickCommit(world: RecordWorld, base: TickBase, note: string | und
   if (!branch.ok) return { kind: "refused", reason: `This commit can't be pushed: ${branch.reason}.` };
   if (!head.ok) return { kind: "refused", reason: head.reason };
   const intent = { ...base, evidence: `${head.value} on origin/${branch.value}${note ? ` · ${note}` : ""}`, unpushed: true };
-  const unsaved = unsavedCodePaths(world.git).length;
-  return send(world, intent, unsaved === 0 ? "" : ` · ${unsaved} edited ${unsaved === 1 ? "file is" : "files are"} not in this commit`, branch.value);
+  return send(world, intent, unsavedCode(world.git), branch.value);
+}
+
+function unsavedCode(git: RecordWorld["git"]): string {
+  const edits = uncommitted(git);
+  if (!edits.ok) return ` · whether this folder has more edits can't be read (${edits.reason})`;
+  const count = pathsOutsideSpecDocs(edits.value.paths).filter((path) => !isJournalPath(path)).length;
+  return count ? ` · ${count} edited ${count === 1 ? "file is" : "files are"} not in this commit` : "";
 }
 
 // `branch`: where the commit goes. When that one ended with a release, the session hears it now. A closed one only waits.

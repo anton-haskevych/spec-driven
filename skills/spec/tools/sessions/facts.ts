@@ -5,7 +5,8 @@ import { authorName, type Git } from "../core/git";
 import type { SessionRef } from "../runtime/sessions";
 import type { RecordPlan } from "../record/write";
 import { treeWork } from "../workspaces/changes";
-import { claudeSessionRef, writerIdentityProblem } from "./session-doc";
+import { ownSession } from "./own";
+import { writerIdentityProblem } from "./session-doc";
 import { withStamp, type SessionFacts } from "./stamp";
 
 const UNKNOWN_PERSON = "unknown";
@@ -33,7 +34,7 @@ export function treeFolder(git: Git, projectDir: string): string {
 
 // Who writes. A problem: an app is named in the environment and this session can't be verified as one of it.
 export function boardWriter({ env = {} }: { env?: Env }): { ref?: SessionRef; problem?: string } {
-  return { ref: claudeSessionRef(env), problem: writerIdentityProblem(env) };
+  return { ref: ownSession(env), problem: writerIdentityProblem(env) };
 }
 
 // For a command that writes the record directly: its plan carries this session's stamp.

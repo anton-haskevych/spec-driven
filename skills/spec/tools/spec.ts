@@ -1,7 +1,5 @@
 #!/usr/bin/env bun
 import { expandNamedTick } from "./crew/short-command";
-import { localProgressOr } from "./runtime/claude/local-progress";
-import { dispatchClaude } from "./runtime/claude/published-status";
 import { findProjectDir } from "./core/spec-folders";
 import { runForSession } from "./dispatch";
 
@@ -15,13 +13,11 @@ async function withStdinArgs(argv: readonly string[]): Promise<readonly string[]
 if (import.meta.main) {
   try {
     if (process.env.CODEX_THREAD_ID) {
-      console.log("spec: Codex requires the packaged native entry; legacy dispatch is unavailable");
+      console.log(`spec: Codex requires the packaged native entry: bun "${import.meta.dir}/codex.ts" <command>`);
       process.exitCode = 1;
     } else {
       const project = findProjectDir(process.cwd());
-      const args = await withStdinArgs(Bun.argv.slice(2));
-      const ordinary = () => runForSession(args, project);
-      console.log(await dispatchClaude(project, args, () => localProgressOr(project, args, ordinary)));
+      console.log(await runForSession(await withStdinArgs(Bun.argv.slice(2)), project));
     }
   } catch (cause) {
     process.exitCode = 1;

@@ -33,13 +33,13 @@ function computer(record: FakeRecord, home: ReturnType<typeof hubFolder>) {
     storeWrite(hub, PROJECT, historyOf(record), tip.sha, 1);
     return undefined;
   };
-  const ports: SendPorts = { hub, project: PROJECT, record, history: () => historyOf(record), planners, validate: () => [], now: () => 1, bringOlder: async (clones) => clones, bring: () => ({ kind: "pushed" }), refresh: async () => read() };
+  const ports: SendPorts = { hub, project: PROJECT, record, history: () => historyOf(record), planners, validate: () => [], now: () => 1, bringOlder: async () => new Map(), bring: () => ({ kind: "pushed" }), refresh: async () => read() };
   read();
   return {
     hub, ports, read,
-    save: (text: string, more: { to?: string; needs?: string } = {}) => {
+    save: (text: string, more: { to?: string; needs?: string } = {}, commonDir = "/crm/.git") => {
       const args = { to: LIST, text, spec: more.to === OTHER ? "search" : "tags", ...more };
-      return saveChange({ hub, project: PROJECT, commonDir: "/crm/.git", planners, validate: () => [] }, { command: "line", args }, planners.line(args));
+      return saveChange({ hub, project: PROJECT, commonDir, planners, validate: () => [] }, { command: "line", args }, planners.line(args));
     },
     send: () => sendGroup(ports),
     waiting: () => valueOf(unsentChanges(hub, PROJECT)).map(({ args }) => (args as { text: string }).text),
@@ -126,6 +126,22 @@ test("a change that waits holds only later ones that need it or touch what it to
   await mac.send();
   expect(linesOf(record)).toEqual(["commit elsewhere", "after it"]);
   expect(linesOf(record, NOTES)).toEqual(["needs it"]);
+});
+
+test("what an older version left in one clone holds nothing of another clone, except what needs it", async () => {
+  using home = hubFolder();
+  const record = board(), mac = computer(record, home);
+  mac.save("from here");
+  mac.save("from the other clone", {}, "/second/.git");
+  mac.save("needs it", { needs: "from here", to: NOTES }, "/second/.git");
+  mac.ports.bringOlder = async () => new Map([["/crm/.git", "5.json can't be read"]]);
+  expect((await mac.send()).kind).toBe("sent");
+  expect([linesOf(record), mac.waiting()]).toEqual([["from the other clone"], ["from here", "needs it"]]);
+  // Nothing the remote could do about it.
+  expect(await mac.send()).toEqual({ kind: "blocked", reason: expect.stringContaining("5.json can't be read") });
+  mac.ports.bringOlder = async () => new Map();
+  await mac.send();
+  expect([linesOf(record), linesOf(record, NOTES), mac.waiting()]).toEqual([["from the other clone", "from here"], ["needs it"], []]);
 });
 
 test("a commit that left its branch gives its change back, and a rule of the server is no lost race", async () => {

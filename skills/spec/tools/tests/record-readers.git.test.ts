@@ -1,7 +1,6 @@
-import { buildRuntimeBoard } from "../board/runtime-board";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { pushClaim } from "./claims-in-hub";
 import { contextPack } from "../commands/context";
 import { systemOriginReads } from "../context/pick-up";
@@ -24,11 +23,7 @@ import { gitRecordPort } from "../record/ref";
 import { roundFor } from "./after-round";
 import { contextDeps } from "./context-fixture";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
-import { fixtureObserver, nativeThread } from "./codex-fixture";
-import { runCodexObservation } from "../runtime/codex/observe";
-import type { TickIntent } from "../plan/ops/tick";
-import { clearUnsent, saveUnsent } from "./unsent-fixture";
-import { waitingHere } from "../record/changes-here";
+import { localProgressOr } from "../commands/local-progress";
 import { phaseDoc, specDoc, task } from "./record-factories";
 
 const NOW = new Date("2026-11-11T20:00:00Z");
@@ -83,7 +78,7 @@ describe("one-spec readers of a joined spec (real git)", () => {
 
   describe("continuing a phase that Taras worked on from another machine", () => {
     const branch = "feat/alpha";
-    const origin = systemOriginReads(isolatedRunner);
+    const origin = systemOriginReads(isolatedRunner, { run: async (argv, options) => isolatedRunner.run(argv, options) });
     const pack = (request: Partial<ContextRequest> = {}) => contextPack(repo.dir, { mode: "execute", name: "alpha", ...request }, contextDeps({ runner: isolatedRunner, now: () => NOW, origin }));
     const newer = "# Phase 2\n\n**Goal:** two, as Taras left it.\n\n## Deliverables\n";
     let taras: ReturnType<TestRepo["clone"]>;
@@ -123,7 +118,7 @@ describe("one-spec readers of a joined spec (real git)", () => {
       const claim = claimOf({ spec: "alpha", phase: "2", sessionId: "s-taras", claimedAt: "2026-11-11T14:00:00Z", branch });
       expect(pushClaim(gitAt(taras.dir, isolatedRunner), { claim, holder }, { kind: "absent" })).toMatchObject({ kind: "pushed" });
       try {
-        const line = 'Taras still holds phase 2 on tmac, last sign 6h ago: 0 of 1 tasks. Next: 2.1 second. Say "take it over" to take it anyway.';
+        const line = 'Taras still holds phase 2 on tmac, last sign 6h ago: 0 of 1 tasks. Next: 2.1 second. Say "continue" to go on where it stopped.';
         const unpicked = await pack();
         expect(unpicked).toContain("Every ready phase is in flight in another session: 2 (in flight: Taras@tmac)");
         expect(unpicked).toContain(line);
@@ -259,53 +254,6 @@ describe("one-spec readers of a joined spec (real git)", () => {
       writeFileSync(spec("progress.md"), STUB);
     }
   });
-
-  test("Codex views a live joined plan and offline queued overlays without replay or publication", async () => {
-    const cwd = realpathSync(repo.dir);
-    const calls: string[] = [];
-    const runner = counting();
-    const observe = async (...command: string[]) => {
-      const result = await runCodexObservation({ cwd, revision: "test", command }, {
-        env: { CODEX_THREAD_ID: "current", CLAUDE_CONFIG_DIR: join(repo.root, "absent") }, runner,
-        asyncRunner: isolatedAsyncRunner, now: () => NOW.toISOString(), assets: { root: cwd, version: "test", revision: "test" },
-        observe: fixtureObserver({ current: nativeThread("current", cwd) }, calls),
-      });
-      if (!result.ok) throw new Error(result.reason);
-      return result.value;
-    };
-    const tip = () => repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
-    const baseline = tip();
-    const git = gitAt(repo.dir, isolatedRunner);
-    const tick: TickIntent = { spec: "alpha", phase: "2", task: "2.1", evidence: "queued", at: NOW.toISOString(), tree: "here", session: "q" };
-    saveUnsent(git, { command: "tick", args: tick });
-    const saved = waitingHere(git);
-    try {
-      const status = await observe("status", "alpha");
-      expect(status).toContain("Board: live · plan v1 · 1 change not sent yet");
-      expect(status).toContain("2 of 2 done");
-      expect(status).not.toMatch(/mode="execute"|Picked:|frozen two/);
-      expect(calls).toEqual([]);
-      const context = await observe("context", "alpha", "2");
-      expect(calls).toContain("thread/read");
-      calls.length = 0;
-      expect(context).toContain("- [x] 2.1 second");
-      expect(context).not.toContain("frozen two");
-      renameSync(repo.origin, repo.origin + ".away");
-      const table = JSON.parse(await observe("list", "table", "all", "alpha", "--json"));
-      expect(table.specs[0]).toMatchObject({ name: "alpha", progress: { done: 2, total: 2 } });
-      expect(table.warnings).toEqual([expect.stringContaining("not sent yet")]);
-      expect(runner.recordFetches).toBe(0);
-      expect(await observe("status", "alpha", "--local")).toContain("Board: local copy");
-      expect(runner.recordFetches).toBe(0);
-      expect(calls).toEqual([]);
-      expect(waitingHere(git)).toEqual(saved);
-      renameSync(repo.origin + ".away", repo.origin);
-      expect(tip()).toBe(baseline);
-      expect(repo.git("status", "--porcelain")).toBe("");
-    } finally {
-      clearUnsent(git);
-    }
-  });
 });
 
 describe("explicit local file status", () => {
@@ -321,22 +269,14 @@ describe("explicit local file status", () => {
   afterAll(() => repo.cleanup());
   test("isolates an unrelated frozen plan without granting ownership", async () => {
     const cwd = realpathSync(repo.dir), runner = counting();
-    const observe = (...command: string[]) => runCodexObservation({ cwd, revision: "test", command }, {
-      env: { CODEX_THREAD_ID: "current" }, runner, buildRuntimeBoard, asyncRunner: isolatedAsyncRunner, now: () => NOW.toISOString(),
-      assets: { root: cwd, version: "test", revision: "test" }, observe: fixtureObserver({ current: nativeThread("current", cwd) }, []),
-    });
-    const result = await observe("status", "--local", "alpha");
-    if (!result.ok) throw Error(result.reason);
-    expect(result.value).toContain("Build");
-    expect(result.value).toContain("Read only. Live sessions not checked.");
-    expect(result.value).not.toContain("Initiating:");
-    for (const command of [["status", "safe-to-close"], ["context", "alpha"], ["list", "table", "all"], ["board"]])
-      expect(await observe(...command, "--local")).toMatchObject({ ok: false, reason: expect.stringContaining("frozen") });
-    expect((await observe("status", "missing", "--local")).ok).toBeFalse();
-    expect(await observe("status", "alpha")).toMatchObject({ ok: false, reason: expect.stringContaining("frozen") });
+    const read = (request: string) => localProgressOr(cwd, ["context", request + " --local"], async () => { throw Error("ordinary"); },
+      { env: { CODEX_THREAD_ID: "current" }, runner, asyncRunner: isolatedAsyncRunner, now: () => NOW });
+    expect(await read("status alpha")).toContain("Build");
+    for (const request of ["status safe-to-close", "list table all", "list flight"]) await expect(read(request)).rejects.toThrow("frozen");
+    await expect(read("status missing")).rejects.toThrow("missing");
     expect(runner.recordFetches).toBe(0);
     expect(repo.git("status", "--porcelain")).toBe("");
     repo.write("nested/docs/specs/alpha/CLAUDE.md", "# Duplicate");
-    expect((await observe("status", "alpha", "--local")).ok).toBeFalse();
+    await expect(read("status alpha")).rejects.toThrow("2 specs");
   });
 });

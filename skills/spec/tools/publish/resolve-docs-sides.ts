@@ -1,10 +1,10 @@
 import type { Git } from "../core/git";
-import { commitOnto } from "./commit-onto";
+import { commitOnto, entriesAt, withoutPaths } from "./commit-onto";
 import { codeOnDefaultBranch, countCommits } from "./push";
 import { remoteLine } from "./render";
 import type { DocsSide } from "./resolve-docs";
 import { mergeIntoCheckout } from "./save";
-import { changedPaths, checkPaths, requireValue } from "./save-scope";
+import { changedPaths, checkOnlyDocs, requireValue } from "./save-scope";
 import { advertised, send, trackBranch } from "./save-send";
 import { buildSnapshot } from "./snapshot";
 
@@ -14,14 +14,14 @@ export function branchSide(git: Git, branch: string, defaultBranch: string, spec
       const snapshot = buildSnapshot(git, { main: tip, spec, source });
       if (!snapshot.ok) return snapshot;
       if (snapshot.value.kind === "nothing") return { ok: false, reason: "this branch has no spec docs main lacks — nothing to resolve" };
-      checkPaths(snapshot.value.files, true);
+      checkOnlyDocs([...snapshot.value.files, ...snapshot.value.deleted]);
       return { ok: true, value: snapshot.value.commit };
     },
     catchUp(save, main, docs) {
       const { state } = save;
       if (state.accepted === "catch-up") return { checkout: branch, lines: [] };
       const paths = changedPaths(git, docs + "^1", docs);
-      checkPaths(paths, true);
+      checkOnlyDocs(paths);
       if (!state.merge) {
         state.merge = resolvedMerge(git, state.source, main, docs, paths);
         save.record();
@@ -59,10 +59,11 @@ export function mainSide(git: Git, defaultBranch: string): DocsSide {
 // snapshot remains a parent even when the resolution differs from its files.
 function resolvedMerge(git: Git, source: string, main: string, docs: string, paths: string[]) {
   if (!paths.length) throw Error("cannot verify resolution paths");
-  const entries = git.run(["--literal-pathspecs", "ls-tree", "-z", main, "--", ...paths]);
-  if (entries.code || entries.stdout.split("\0").filter(Boolean).length !== paths.length)
-    throw Error("cannot verify resolved files on main");
-  const resolved = requireValue(commitOnto(git, source, entries.stdout, "docs(spec): take resolved files"));
+  const entries = entriesAt(git, main, paths);
+  if (!entries.ok) throw Error("cannot verify resolved files on main (" + entries.reason + ")");
+  const onMain = new Set(entries.value.split("\0").map((entry) => entry.slice(entry.indexOf("\t") + 1)));
+  const gone = paths.filter((path) => !onMain.has(path));
+  const resolved = requireValue(commitOnto(git, source, entries.value + withoutPaths(gone), "docs(spec): take resolved files"));
   return requireValue(git.out(["commit-tree", resolved + "^{tree}", "-p", source, "-p", docs,
     "-m", "Merge resolved document snapshot " + docs]));
 }

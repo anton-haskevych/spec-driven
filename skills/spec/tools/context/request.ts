@@ -8,6 +8,9 @@ export type IsSpecName = (name: string) => boolean;
 
 export const SUB_COMMANDS = new Set(["prep", "create", "resume", "execute", "review", "update", "handoff", "status", "list", "idea", "babysit", "oversee-crew"]);
 
+// As a hint: the phase that somebody left.
+export const CONTINUE = "continue";
+
 const TRAILING_PUNCTUATION = /[.,;:!?]+$/;
 const PHASE_ID = /^\d+[a-z]*(\.\d+)?$/i;
 const PHASE_WORD_WITH_ID = /^phase[-\s]*\d+[a-z]*(\.\d+)?$/i;
@@ -53,6 +56,6 @@ function withChunkReferenceAsHint(mode: string, rest: readonly string[], isSpecN
 }
 
 function isChunkReference(token: string, nextToken: string | undefined): boolean {
-  if (token.toLowerCase() === "next" || PHASE_ID.test(token) || PHASE_WORD_WITH_ID.test(token)) return true;
+  if (["next", CONTINUE].includes(token.toLowerCase()) || PHASE_ID.test(token) || PHASE_WORD_WITH_ID.test(token)) return true;
   return PHASE_WORD.test(token) && nextToken !== undefined;
 }

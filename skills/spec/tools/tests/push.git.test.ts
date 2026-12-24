@@ -141,6 +141,21 @@ describe("pushBranch (real git)", () => {
     expect(pushBranch(git, { defaultBranch: "main", base: "feat/s" }, { ...SAVE, gate: open })).toEqual({ kind: "pushed", branch: "feat/s-pr-a", commits: 1, behind: 1 });
   });
 
+  test("a commit with a key is not pushed, and goes once a person cleared that very commit", () => {
+    repo.git("checkout", "-q", "-b", "feat");
+    repo.write("deploy.txt", ["AK", "IA", "Q3EGRZ7LMNOPWXYZ"].join(""));
+    repo.commitAll("deploy");
+    const bad = repo.git("rev-parse", "HEAD");
+    repo.git("rm", "-q", "deploy.txt");
+    repo.commitAll("taken out again");
+
+    expect(pushReport(repo.dir, [], isolatedRunner)).toContain(`${bad.slice(0, 7)} has deploy.txt, which holds what looks like an AWS key`);
+    expect(pushReport(repo.dir, ["--cleared", "HEAD"], isolatedRunner)).toContain("deploy.txt");
+    expect(repo.git("ls-remote", "origin", "feat")).toBe("");
+    expect(pushReport(repo.dir, ["--cleared", bad.slice(0, 7)], isolatedRunner)).toStartWith("Remote: pushed feat");
+    expect(onOrigin("refs/heads/feat")).toBe(repo.git("rev-parse", "HEAD"));
+  });
+
   test("a save skips pre-push hooks; a plain push still runs them", () => {
     repo.git("checkout", "-q", "-b", "feat");
     repo.write(".git/hooks/pre-push", "#!/bin/sh\ntouch \"$GIT_DIR/../hook-ran\"\nexit 1\n");

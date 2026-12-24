@@ -5,6 +5,7 @@ import { tabsInHub } from "../commands/crew/phase-places";
 import type { PlaceFn } from "../launch/place-for-launch";
 import { claim } from "./factories";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { OWN } from "./crew-tick-fast";
 import { stubRunner } from "./stub-runner";
 
 // `claim take` and `claim release` in the hub, beside the claim itself.
@@ -53,6 +54,49 @@ test("a session that ended is in nobody's way, although no crew has looked since
   expect((await next.judge([held])).get("gone")).toMatchObject({ kind: "ended" });
   expect(await next.enter("1")).toBe("in");
   expect(f.workers()).toMatchObject([{ session: "gone", state: "ended" }, { session: "next", state: "started", slot: 1 }]);
+});
+
+test("a person's word gives a phase of a session that runs to another one, once that one has the claim", async () => {
+  const f = await newCrew();
+  const old = f.session("old"), next = f.session("next", "/trees/next");
+  await old.enter("1");
+  old.claimed("1");
+  expect(await next.enter("1")).toContain("has a worker already: session old");
+  expect(await next.enter("1", { takesOver: true })).toBe("in");
+  // Origin may still say no. Until then nothing has moved.
+  expect(f.workers()).toMatchObject([{ state: "started", session: "old", slot: 1 }]);
+  next.claimed("1");
+  expect(f.workers()).toMatchObject([{ state: "released", session: "old", leftWhy: expect.stringContaining("the user gave it to another session") }, { state: "started", session: "next", slot: 1, cwd: "/trees/next", claimedAt: f.now() }]);
+  expect(await old.enter("2"), "it goes on with something else, in its folder").toBe("in");
+});
+
+test("a crew's worker whose phase a person took over can't write, and doesn't come back when the phase is free again", async () => {
+  const f = await newCrew();
+  await f.tick();
+  const worker = f.session(FULL), mine = f.session("mine", "/trees/mine");
+  await worker.enter("1");
+  worker.claimed("1");
+  await mine.enter("1", { takesOver: true });
+  mine.claimed("1");
+  expect(f.workers()).toMatchObject([{ state: "ended", astray: true, closing: { takenOver: true } }, { state: "started", session: "mine", slot: 1 }]);
+  await expect(worker.run("merge-back alpha --push")).rejects.toThrow("was closed");
+  await mine.leave("1");
+  await expect(worker.run("push")).rejects.toThrow("was closed");
+  // Until it stops, nobody else starts in its folder.
+  expect(f.workers()).toMatchObject([{ state: "ended", astray: true }, { state: "released" }]);
+  expect(await f.session("third").enter("2")).toBe(`the worker on phase 1 of alpha is in ${f.lane}`);
+});
+
+test("nobody takes a phase over whose worker is only just starting, and an overseer takes none", async () => {
+  const f = await newCrew();
+  f.state.lost = true;
+  await f.tick();
+  expect(await f.session("mine", "/trees/mine").enter("1", { takesOver: true })).toBe("phase 1 of alpha has a worker already: it is just starting. Try again in a few minutes");
+  const held = f.workers().map((worker) => ({ ...worker, state: "started" as const, session: FULL }));
+  f.crews.store.change((all) => ({ ok: true, value: { ...all, workers: held } }));
+  f.session(FULL);
+  expect(await f.session(OWN, f.root).enter("1", { takesOver: true })).toContain("this session works for a crew");
+  expect(f.workers()).toMatchObject([{ state: "started", session: FULL }]);
 });
 
 test("a babysitter has a place only when a crew sent it", async () => {

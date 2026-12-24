@@ -1,8 +1,8 @@
 import type { Claim } from "../claims/claim";
 import { openHub } from "../hub/open";
-import { callerContext } from "../runtime/caller-context";
 import { codexThread } from "../runtime/identity";
 import type { Liveness } from "../runtime/liveness";
+import { mayMissSessions, ownSessionId } from "../sessions/own";
 import { claimantOf } from "./claimant";
 import type { CrewDeps } from "./deps";
 import { projectCrews, type ProjectCrews } from "./project-crews";
@@ -11,12 +11,11 @@ import { workerPorts } from "./worker-ports";
 
 export type Claimed = Pick<Claim, "spec" | "phase" | "sessionId" | "workspace">;
 
-// The session list of a Claude command already answers for Claude sessions. Only the rest needs evidence.
-const needsEvidence = ({ sessionId }: Claimed) => !!callerContext() || codexThread(sessionId) !== undefined;
-
 // What is known about the sessions behind these claims, by session id. Without the hub nobody can be judged.
 export async function claimEvidence(deps: CrewDeps, commonDir: string, claims: readonly Claimed[]): Promise<ReadonlyMap<string, Liveness>> {
-  const asked = claims.filter(needsEvidence);
+  // The session list answers for Claude sessions, unless who asks may miss some.
+  const needsAll = mayMissSessions(ownSessionId(deps.env));
+  const asked = claims.filter(({ sessionId }) => needsAll || codexThread(sessionId) !== undefined);
   if (!asked.length) return new Map();
   const hub = openHub();
   if (!hub.ok) return new Map();

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { gitAt, type Git } from "../core/git";
-import { gatherCloseFacts, type CloseScope } from "../close/gather";
+import { gatherCloseFacts } from "../close/gather";
+import type { CloseScope } from "../close/scope";
 import { closeVerdict } from "../close/verdict";
 import { ghClient } from "../pr/gh";
 import { specLayout } from "../pr/groups";
@@ -97,24 +98,25 @@ describe("merge-back (real git)", () => {
     const phases = [phaseState({ edges: phaseEdges({ declared: true, pr: "A" }) })];
     const layout = specLayout({ spec, phases, hasProgress: true }, { cutFrom: "c0", shipAlone: [] });
     const scope: CloseScope = {
-      ...lane, specDir: "docs/specs/retry/", also: [], docs: "branch", readBoard: () => ({ ok: true, value: undefined }),
-      layout, lane: { spec: lane.spec, specBranch: lane.specBranch, laneOpen: true },
+      ...lane, specDir: "docs/specs/retry/", also: [], docs: "branch", isPlaced: false,
+      plan: { ok: true, value: { layout, lane: { spec: lane.spec, specBranch: lane.specBranch, laneOpen: true },
+        readBoard: () => ({ ok: true, value: undefined }), readWork: () => ({ worked: { ok: true, value: [] }, elsewhere: [], doctor: [], isJoined: true }) } },
     };
     const gh = ghClient(repo.dir, stubRunner([[["gh", "pr", "view", lane.specBranch], { code: 1, stderr: "no pull requests found" }]]));
     const close = () => closeVerdict(gatherCloseFacts({ git: git(), gh }, scope));
     repo.write("retry/a.txt", "lane\n");
     repo.commitAll("lane work");
     expect(pushLane(git(), lane, open).kind).toBe("pushed");
-    expect(close().kind).toBe("unopened");
+    expect(close()).toMatchObject({ where: { kind: "unopened" } });
     other.git("push", "-q", "origin", "--delete", lane.specBranch);
-    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "unreadable" } });
+    expect(close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "unreadable" })]) });
     other.git("push", "-q", "origin", `main:refs/heads/${lane.specBranch}`);
     repo.git("branch", `origin/${lane.specBranch}`);
-    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "not-merged-back" } });
+    expect(close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "not-merged-back" })]) });
     expect(pushLane(git(), lane, open).kind).toBe("pushed");
-    expect(close().kind).toBe("unopened");
+    expect(close()).toMatchObject({ where: { kind: "unopened" } });
     other.git("push", "-q", "origin", "--delete", lane.branch);
-    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "unreadable" } });
+    expect(close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "unreadable" })]) });
   }, 30_000);
 
   test("a spec branch that moves between the check and the push is refused as moved; the lane is already saved", () => {

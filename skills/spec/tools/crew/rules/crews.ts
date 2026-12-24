@@ -65,6 +65,8 @@ export interface Closing {
   stoodDown?: true;
   // Nobody could tell whether it still ran, and a person said that it is over. Counts like a proven end.
   givenUp?: true;
+  // A person gave its phase to another session. It may still run, and has no way back to its place.
+  takenOver?: true;
 }
 
 // One launch, or an ordinary session that took a phase. One field per column.

@@ -1,4 +1,6 @@
+import { uncommitted } from "../workspaces/changes";
 import type { Git } from "../core/git";
+import { isJournalPath } from "../core/spec-folders";
 import { conflictedPaths } from "../core/git-status";
 import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -82,10 +84,10 @@ function savedAgain(git: Git, lane: LaneRef, landedHead: string, gate: PushGate,
 }
 
 function moveSpecBranch(git: Git, lane: LaneRef, from: string, gate: PushGate, watch: PushWatch | undefined): PushOutcome | Extract<LanePush, { kind: "held" }> {
-  const hold = gate(lane.specBranch);
-  if (hold) return { kind: "held", reason: hold.reason, ...(hold.unread && { unread: hold.unread }) };
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return { kind: "offline", reason: head.reason };
+  const hold = gate(lane.specBranch, head.value);
+  if (hold) return { kind: "held", reason: hold.reason, ...(hold.unread && { unread: hold.unread }) };
   const ref = `refs/heads/${lane.specBranch}`;
   watch?.before(from, head.value);
   const landed = leasePush(git, ref, from, `${head.value}:${ref}`);
@@ -108,9 +110,9 @@ function mergeIn(git: Git, name: string): number | Exclude<LaneMerge, { kind: "m
 
 function notReady(git: Git): string | undefined {
   if (git.run(["rev-parse", "-q", "--verify", "MERGE_HEAD"]).code === 0) return "a merge is in progress here; resolve it and commit first";
-  const status = git.out(["status", "--porcelain", "-z", "--untracked-files=no"]);
-  if (status.ok && status.value !== "") return "uncommitted changes here; commit them first";
-  return undefined;
+  const edits = uncommitted(git);
+  if (!edits.ok) return edits.reason;
+  return edits.value.tracked.some((path) => !isJournalPath(path)) ? "uncommitted changes here; commit them first" : undefined;
 }
 
 function count(git: Git, range: string): number {

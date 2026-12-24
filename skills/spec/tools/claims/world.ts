@@ -1,5 +1,6 @@
 import { phaseActivity, type PhaseActivity } from "../board/activity";
 import { joinedActivity } from "../board/joined-activity";
+import type { Env } from "../core/env";
 import { gitAt, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { defaultBranch, type AsyncRunner, type Runner } from "../core/run";
@@ -9,8 +10,8 @@ import { prDocsFolder } from "../plan/kinds";
 import { planWriteProblem, readPlans, sourceProblem, type PlanSource } from "../plan/read-plans";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { originTip } from "../publish/snapshot";
-import { callerContext } from "../runtime/caller-context";
 import { loadLiveSessions } from "../sessions/live";
+import { mayMissSessions, ownSessionId } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";
 import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
 import { scanListedWorkspaces } from "../workspaces/scan";
@@ -29,6 +30,7 @@ interface Readers {
   runner: Runner;
   asyncRunner: AsyncRunner;
   claudeHome: string;
+  env: Env;
   host: string;
   now: Date;
 }
@@ -72,10 +74,10 @@ export async function loadClaimWorld(projectDir: string, hub: Hub, deps: Readers
   const inputs = await claimInputs({ projectDir, git, currentPath, previous, trees: trees.value }, deps, request);
   if (!inputs.ok) return inputs;
   const { baseStates, ...view } = inputs.value;
-  const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
+  const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner), ownSessionId(deps.env));
   return { ok: true, value: {
     ...view, git, hub, project, claims: claims.value, previous, currentPath,
-    context: { sessions, unlistedMayRun: !!callerContext(), worktrees: new Set(trees.value.map(t => t.path)), baseStates },
+    context: { sessions, unlistedMayRun: mayMissSessions(ownSessionId(deps.env)), worktrees: new Set(trees.value.map(t => t.path)), baseStates },
     branch: trees.value.find(t => t.path === currentPath)?.branch,
     remote: gitRemotePort(git), holder: readHolder(git, deps.host), now: deps.now,
   } };

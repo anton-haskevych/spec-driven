@@ -49,7 +49,7 @@ test("a conflicting runtime cannot become an anonymous writer of direct plans or
   const deps = fixture();
   const stamp = stampedBy(gitAt(tree.root, deps.runner), conflicting, tree.root, now);
   expect(stamp(() => ({ ops: [{ op: "delete", path }] }))(viewOf(docs))).toHaveProperty("refused");
-  expect(await recordCommand(tree.root, ["export", spec, "--unjoin"], recordDeps({ ...deps, env: conflicting }))).toContain("cannot verify");
+  expect(await recordCommand(tree.root, ["export", spec, "--unjoin"], recordDeps({ ...deps, env: conflicting }))).toContain("cannot tell which session");
   expect(deps.record.tip).toBe(deps.tip);
 });
 
@@ -65,7 +65,7 @@ test("join from a tree binds imported ticks to the verified writer", async () =>
   const deps = fixture();
   tree.write("docs/specs/alpha/phases/phase-1.md", "## Deliverables\n\n- [x] Do the thing\n");
   const args = [spec, "--from-tree"];
-  expect(await joinCommand(tree.root, args, joinDeps({ ...deps, env: conflicting }))).toContain("cannot verify");
+  expect(await joinCommand(tree.root, args, joinDeps({ ...deps, env: conflicting }))).toContain("cannot tell which session");
   expect(deps.record.tip).toBe(deps.tip);
   expect(await joinCommand(tree.root, args, joinDeps(deps))).toContain("recorded 1 tick");
   const ref = legacyClaudeRef("s1");
