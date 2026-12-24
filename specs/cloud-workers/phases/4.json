@@ -51,7 +51,21 @@
     {
       "id": "4.3",
       "text": "crew launch execute --cloud claims, branches and starts, and takes none of the six slots. Any number can run at once. It is refused before anything is taken without cloud setup, for a babysitter, for a phase without code and with unsaved edits in the folder",
-      "done": false
+      "done": true,
+      "evidence": "1d3b3ce646a30a579cf1a1a843429b6c54eddaa6 on origin/feat/cloud-workers-pr-b",
+      "doneAt": "2026-12-24T08:19:01.461Z",
+      "doneBy": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-b"
     },
     {
       "id": "4.5",
