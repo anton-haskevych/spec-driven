@@ -54,7 +54,7 @@ test("nothing starts in a folder that can't be read, and by itself it is tried a
   const f = await started();
   f.die();
   f.git.code = 128;
-  expect(await f.tick()).toContain("cannot be read");
+  expect(await f.tick()).toContain("can't be read");
   expect(f.sent()).toBe(1);
   f.git.code = 0;
   f.git.offline = true;

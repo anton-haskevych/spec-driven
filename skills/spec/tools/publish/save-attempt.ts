@@ -32,6 +32,10 @@ export interface Save {
   state: Progress;
   watch?: PushWatch;
   gate: PushGate;
+  // Another command's progress says nothing about how far this one is.
+  isForeign: boolean;
+  // Nothing of it is on its way any more, so it begins again with what is here now.
+  restart(): void;
   check(head?: string): void;
   record(): void;
   // Nothing is unfinished any more.
@@ -40,28 +44,35 @@ export interface Save {
   close(): void;
 }
 
-export function openSave(git: Git, main: string, command: string, gate: PushGate, spec?: string): Save {
+export function openSave(git: Git, main: string, command: string, gate: PushGate, spec?: string, { adopts = false } = {}): Save {
   const scope = publicationScope(git, main, command, spec);
   const publishing = { commonDir: scope.common, branch: scope.branch, key: scope.key };
   // A round could move the folder between two steps otherwise.
   const folder = scope.branch === main ? requireValue(waitForMainFolder(scope.common)) : undefined;
-  const begun = begin(publishing);
+  const begun = begin(publishing, { adopts });
   if (!begun.ok) {
     folder?.();
     throw Error(begun.reason);
   }
-  const state: Progress = begun.value ?? { source: commitAt(git), warnings: [] };
-  return {
-    git, scope, state, gate,
+  const fresh = (): Progress => ({ source: commitAt(git), warnings: [] });
+  const { prior, isForeign } = begun.value;
+  const save: Save = {
+    git, scope, gate, isForeign, state: prior ?? fresh(),
+    restart() {
+      save.state = { ...fresh(), warnings: save.state.warnings };
+      save.isForeign = false;
+      save.record();
+    },
     check(head) {
       checkScope(git, scope, head);
       if (!isMine(publishing)) throw Error(OCCUPIED);
     },
-    record: () => requireValue(note(publishing, state)),
+    record: () => requireValue(note(publishing, save.state)),
     finish: () => requireValue(note(publishing, undefined)),
     close() {
       leave(publishing);
       folder?.();
     },
   };
+  return save;
 }

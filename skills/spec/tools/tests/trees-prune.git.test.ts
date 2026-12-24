@@ -1,5 +1,8 @@
 import { gitAt } from "../core/git";
 import { laneTreeFacts } from "../trees/lane-facts";
+import { change } from "../hub/change";
+import { inHub } from "../hub/open";
+import { keepFolder } from "../trees/folder-turn";
 import { newerPlugin } from "./newer-plugin";
 import { specFiles } from "./join-fixtures";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -9,12 +12,15 @@ import { join } from "node:path";
 import { treesCommand } from "../commands/trees";
 import type { RunOptions } from "../core/run";
 import type { PlaceDeps } from "../trees/place";
+import { valueOf } from "./hub-fixture";
 import { holdInHub } from "./claims-in-hub";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { cannedGh } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
 const recordTreeRoot = (repo: TestRepo, root: string) => repo.write(".git/spec-driven/local.md", `---\nworktrees:\n  root: ${JSON.stringify(root)}\n---\n`);
+
+const freeFolders = () => valueOf(inHub((hub) => change(hub, (db) => ({ ok: true, value: db.run("DELETE FROM leases WHERE name LIKE 'folder %'"), events: "bookkeeping" }))));
 
 describe("trees prune (real git, gh stubbed)", () => {
   let repo: TestRepo;
@@ -146,11 +152,13 @@ describe("trees prune (real git, gh stubbed)", () => {
 describe("trees prune --auto --wait (the background run)", () => {
   let repo: TestRepo;
   let claude: Tree;
-  let squashedHead: string;
+  let squashedHead: string, earlierHead: string;
+  // What an earlier PR of ff shipped.
+  const EARLIER = "crew/ff-" + "a".repeat(12);
   const runner = { run: (argv: readonly string[], options?: RunOptions) => (argv[0] === "ps" ? { code: 0, stdout: `${process.pid} start\n`, stderr: "" } : isolatedRunner.run(argv, options)) };
   const deps = (): PlaceDeps => ({
     runner,
-    asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh", "pr", "list"], { stdout: JSON.stringify([{ number: 8, headRefName: "feat/squashed", headRefOid: squashedHead }]) }]]),
+    asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh", "pr", "list"], { stdout: JSON.stringify([{ number: 8, headRefName: "feat/squashed", headRefOid: squashedHead }, { number: 9, headRefName: EARLIER, headRefOid: earlierHead }]) }]]),
     claudeHome: claude.root,
     env: { CLAUDE_CODE_SESSION_ID: "me" },
     home: repo.root,
@@ -177,6 +185,10 @@ describe("trees prune --auto --wait (the background run)", () => {
     squashed.write("s.md", "x");
     squashed.commitAll("squash-merged as #8");
     squashedHead = squashed.git("rev-parse", "HEAD");
+    const earlier = repo.addWorktree("trees/earlier", EARLIER);
+    earlier.write("e.md", "x");
+    earlier.commitAll("squash-merged as #9");
+    earlierHead = earlier.git("rev-parse", "HEAD");
     const unpushed = repo.addWorktree("trees/unpushed", "feat/unpushed");
     unpushed.write("u.md", "x");
     unpushed.commitAll("never pushed");
@@ -200,12 +212,14 @@ describe("trees prune --auto --wait (the background run)", () => {
 
   test("removes merged, pushed, idle trees without asking and says so in one line; keeps everything else", async () => {
     const prune = (spec: string) => treesCommand(repo.dir, ["prune", "--auto", "--wait", "--spec", spec], deps());
-    expect(await treesCommand(repo.dir, ["prune", "--auto", "--wait"], deps())).toContain("usage:");
-    expect(await prune("ff")).toContain("Pruned 1 merged tree (ff)");
+    expect(await prune("ff")).toContain("Pruned 2 merged trees (earlier, ff)");
     expect(existsSync(at("squashed"))).toBeTrue();
     expect(await prune("fresh")).toContain("Pruned 0");
-    expect(await prune("squashed")).toContain("Pruned 1 merged tree (squashed)");
-    expect(await prune("dirty")).toContain("git refused (dirty)");
+    // A session that starts there has no claim yet.
+    expect(keepFolder(at("squashed"))).toBeUndefined();
+    expect(await prune("squashed")).toContain("Pruned 0 merged trees · kept 1, somebody was just given it (squashed)");
+    freeFolders();
+    expect(await treesCommand(repo.dir, ["prune", "--auto", "--wait"], deps())).toContain("Pruned 1 merged tree (squashed) · kept 1, git refused (dirty)");
     expect(["ff", "squashed"].map((name) => existsSync(at(name)))).toEqual([false, false]);
     expect(["unpushed", "dirty", "fresh", "busy", "leftover"].map((name) => existsSync(at(name)))).toEqual([true, true, true, true, true]);
     expect(repo.git("branch", "--list", "feat/ff", "feat/squashed")).toBe("");

@@ -1,5 +1,6 @@
 import type { CloseFacts, WorkedPhase } from "./facts";
-import { keepsWork, openPoints, type OpenPoint } from "./points";
+import { keepsWork, type OpenPoint } from "./open-point";
+import { openPoints } from "./points";
 
 // Where the work is once nothing keeps it here.
 export type Where =
@@ -9,13 +10,21 @@ export type Where =
   | { kind: "branch"; branch: string };
 
 // `open` of a session that can close are decisions about work that is safe.
-export type CloseVerdict = { kind: "blocked"; open: OpenPoint[] } | { kind: "safe"; where: Where; worked: WorkedPhase[]; open: OpenPoint[] };
+export type CloseVerdict =
+  | { kind: "blocked"; open: OpenPoint[] }
+  | { kind: "safe"; where: Where; worked: WorkedPhase[]; open: OpenPoint[] }
+  // What is in the folder is somebody else's now, so nothing about it is judged.
+  | { kind: "passed-on"; why: string; worked: WorkedPhase[]; open: [] };
 
 export function closeVerdict(facts: CloseFacts): CloseVerdict {
   const open = openPoints(facts), { remote } = facts;
   if (open.some(keepsWork) || remote.kind !== "read" || !remote.worked.ok) return { kind: "blocked", open };
   return { kind: "safe", where: whereOf(facts), worked: remote.worked.value, open };
 }
+
+// What this session worked on, once it has nothing of the spec any more.
+export const handedOff = ({ remote }: CloseFacts): WorkedPhase[] =>
+  remote.kind === "read" && remote.worked.ok ? remote.worked.value.map((phase) => ({ ...phase, isHeld: false })) : [];
 
 function whereOf({ place, remote, branch }: CloseFacts): Where {
   const pr = remote.kind === "read" ? remote.pr : undefined;

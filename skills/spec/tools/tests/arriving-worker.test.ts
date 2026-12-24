@@ -23,15 +23,15 @@ test("a worker whose start was never confirmed enters with its first command", a
   await f.tick();
   expect(f.workers()).toMatchObject([{ state: "uncertain" }]);
   expect(f.workers()[0]).not.toHaveProperty("session");
-  expect(await f.session("stranger").run(FIRST[0]!, async (assignment) => String(assignment))).toBe("undefined");
+  expect(await f.session("stranger").run(FIRST[0]!, async ({ assignment }) => String(assignment))).toBe("undefined");
   expect(f.workers()).toMatchObject([{ state: "uncertain" }]);
   const worker = f.session(FULL, f.lane, TITLE);
-  for (const first of FIRST) await worker.run(first, async (assignment) => {
+  for (const first of FIRST) await worker.run(first, async ({ assignment }) => {
     expect(f.workers()).toMatchObject([{ state: "started", session: FULL, slot: 1 }]);
     expect(assignment).toMatchObject({ spec: "alpha", phase: "1", cwd: f.lane, person: f.runs()[0]!.runner, ofSpecCrew: true, branch: "feat/alpha-pr-a", head: "a".repeat(40), hasClaimed: false });
     return "";
   });
-  expect(await worker.run("claim take alpha 2", async (assignment) => String(assignment))).toBe("undefined");
+  expect(await worker.run("claim take alpha 2", async ({ assignment }) => String(assignment))).toBe("undefined");
 });
 
 const WRITES = ["claim take alpha 1", "claim take alpha 1 --take-over", "push", "merge-back alpha --push"];
@@ -95,11 +95,11 @@ test("a Codex worker whose start was lost enters only with its first turn, and i
   expect(f.workers()).toEqual(before);
 
   found = { kind: "found", worker: { id: ME, sessionId: ME, firstTurn: "turn-1" } };
-  expect(await worker.run("claim take alpha 1", async (assignment) => String(assignment?.phase))).toBe("1");
+  expect(await worker.run("claim take alpha 1", async ({ assignment }) => String(assignment?.phase))).toBe("1");
   expect(f.workers()).toMatchObject([{ state: "started", session: ME, turn: "turn-1" }]);
   await worker.run("push");
   expect(f.workers()[0]).not.toHaveProperty("shutdown");
-  await worker.run("session end");
+  await worker.run("session end", async ({ ended }) => { await ended?.(); return "ended"; });
   expect(f.workers()).toMatchObject([{ state: "started", shutdown: "proof of turn-1" }]);
 });
 

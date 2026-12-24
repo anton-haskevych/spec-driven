@@ -1,4 +1,5 @@
 import { realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { relative, resolve } from "node:path";
 import type { Env } from "../core/env";
 import type { Git } from "../core/git";
@@ -11,6 +12,7 @@ import { phasesToShip } from "../plan/delivery-history";
 import { loadSettings } from "../playbook/settings";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { ownSessionId } from "../sessions/own";
+import { isPlacedTree } from "../trees/prune";
 import { laneBranches, type LaneInfo } from "../trees/prune-rules";
 import type { CloseFacts, RemoteFacts } from "./facts";
 import { journalsAbout } from "./paths";
@@ -25,10 +27,12 @@ export interface ScopePlan {
   lane?: LaneInfo;
   readBoard(): RemoteFacts["board"];
   // What the plan says about this session's work and the spec.
-  readWork(): Pick<RemoteFacts, "worked" | "elsewhere" | "doctor" | "statusDue">;
+  readWork(): Pick<RemoteFacts, "worked" | "elsewhere" | "doctor" | "statusDue" | "isJoined">;
 }
 
 export interface CloseScope extends Pick<CloseFacts, "spec" | "specDir" | "also" | "branch" | "defaultBranch" | "docs"> {
+  // This folder is one of those that are made for a phase and removed after it.
+  isPlaced: boolean;
   plan: Result<ScopePlan>;
 }
 
@@ -60,6 +64,7 @@ export function closeScope(projectDir: string, request: ScopeRequest, deps: Scop
     branch,
     defaultBranch: main,
     docs: settings.docs,
+    isPlaced: isPlacedTree(git, homedir(), root),
     plan: plan.ok ? { ok: true, value: scopePlan(projectDir, folder, branch, plan.value, () => readSessionClaims(git, ownSessionId(env))) } : plan,
   };
 }
@@ -79,6 +84,7 @@ function scopePlan(projectDir: string, folder: SpecFolder, branch: string, { pla
         worked: held.ok ? { ok: true, value: workedPhases(folder.name, now, plan, held.value) } : held,
         elsewhere: held.ok ? held.value.held.filter(({ spec }) => spec !== folder.name) : [],
         doctor: runDoctor(folder, doctorContext(projectDir, shown)).filter(({ severity }) => severity === "error").map(({ file, problem }) => `${relative(folder.dir, file)}: ${problem}`),
+        isJoined: plan !== undefined,
         ...(due && { statusDue: due }),
       };
     },

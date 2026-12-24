@@ -32,7 +32,10 @@ async function crewWith(row: Partial<Worker>, host: Partial<WorkerHost> = {}) {
     slot: 1, cwd: f.lane, branch: "feat/alpha-pr-a", launch: { revision: REVISION }, sentAt: f.now(), thread: THREAD, digest: "d", ...row }] });
   const deps: CrewDeps = { ...f.session(ME).deps, plugin };
   const type = (...argv: string[]) => runCodexCommand(argv, f.lane, deps,
-    (command, project, given) => dispatchForSession(project, command, async ({ assignment }) => `ran for ${assignment?.phase ?? "nobody"}`, given, { folder: f.hub.root, tell: () => {} }));
+    (command, project, given) => dispatchForSession(project, command, async ({ assignment, ended }) => {
+      if (command[0] === "session") await ended?.();
+      return `ran for ${assignment?.phase ?? "nobody"}`;
+    }, given, { folder: f.hub.root, tell: () => {} }));
   return { ...f, deps, type };
 }
 const BRIEFED = ["--skill", join(root, "skills/spec/SKILL.md"), "--request", "execute alpha 1", "--revision", REVISION, "--"];

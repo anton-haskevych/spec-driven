@@ -4,7 +4,7 @@ The session is ending. A fresh agent will start from zero context — the spec i
 
 This mode runs when the session is actually ending: explicitly (`/spec handoff`) or from execute mode's stopping rule. A phase completing does **not** trigger it — that is `update.md` → *Close the phase*, which reuses this file's *Reflect and redirect* and *Commit* but keeps the session going.
 
-**Key rule:** the handoff brain dump is not removed — it is **redirected**. The same reflection that used to produce a `### Handoff — YYYY-MM-DD` block in `progress.md` now routes its output into focused artifacts: durable learnings become ledger entries, ephemeral state becomes this phase's hand-off note (`phase note`). Handoff never edits `progress.md` by hand; for a spec on the board, §3's `join --tidy` cuts it to its stub.
+**Key rule:** the handoff brain dump is not removed — it is **redirected**. The same reflection that used to produce a `### Handoff — YYYY-MM-DD` block in `progress.md` now routes its output into focused artifacts: durable learnings become ledger entries, ephemeral state becomes this phase's hand-off note (`phase note`). Handoff never edits `progress.md` by hand; for a spec on the board, `finish` cuts it to its stub.
 
 See `SKILL.md` for the full layout and the brain-dump redirection rules.
 
@@ -14,7 +14,7 @@ Apply the entry's [workflow capabilities](capabilities.md) throughout this mode.
 
 Run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `legacy-layout.md` → `create`, `prep`, `review`, `handoff` (offer to create the ledger before writing entries).
 
-A scoped handoff covers the note, its commit, the permitted send and verified release. When the managed entry supports that workflow, give it the exact note with the selected spec and phase. Recheck the active assignment or explicit request at each step. Keep a local note edit local. Ask only for a real choice such as conflicting edits or a changed destination. After interruption, verify the original attempt and the actual destination before continuing. Never resend an uncertain operation or report close while ownership is unresolved.
+A handoff covers the note, its commit, the send and giving the phase back. Ask only for a real choice, such as conflicting edits or a changed destination.
 
 ## 1. Run the update flow
 
@@ -92,15 +92,7 @@ Omit subsections that have nothing to report. Err on the side of writing too muc
 
 #### Clean boundary? Clear this phase's note
 
-If the session ended at a **clean boundary**, don't write new pending state — clear this phase's note instead.
-
-**Clean boundary definition (all three must be true):**
-
-1. All current-phase sub-checkboxes in the phase entry are checked (the phase is fully done)
-2. No staged-but-uncommitted spec changes
-3. No open questions or blockers flagged during this session, and no unanswered question on the phase (the pack's `Parked:` line)
-
-When at a clean boundary, run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase note <spec> <phase> --clear` (for `in-flight/pr-<group>.md`, `git rm` it). No note means nothing is pending; there is no marker to write. A note that must outlive the phase, such as a deploy still to do on a ticked phase, stays.
+The session ends at a **clean boundary** when every task of the phase is done, no spec change waits for a commit, and nothing is open: no blocker from this session and no unanswered question (the pack's `Parked:` line). Then nothing is pending, so clear the note with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase note <spec> <phase> --clear` (for `in-flight/pr-<group>.md`, `git rm` it). Only a note that must outlive the phase stays, such as a deploy still to do.
 
 #### Reconcile the docs
 
@@ -109,7 +101,7 @@ Before the commit, fix the facts this session changed, so the next session reads
 - **A decision made or changed** → its row in `design.md`'s decisions table: add it, or change the row it replaces.
 - **A contract that changed** (a command's output, a file format, a function the spec names) → `technical.md`.
 - **A phase whose plan no longer matches the code** → its prose (goal, guidance, files to touch), edited by hand; its deliverables and edges through `spec.ts phase task` and `spec.ts phase set` (SKILL.md → *Plan changes*).
-- **A ledger entry the work contradicted** → set its `superseded-by:` to the new entry and end its INDEX row with `[superseded → <new>]`, as SKILL.md → *Write discipline* says. An entry in another spec: edit it the same way, run `spec.ts doctor <that-spec>`, commit its ledger with yours, and pass its paths to close-check with `--also`.
+- **A ledger entry the work contradicted** → set its `superseded-by:` to the new entry and end its INDEX row with `[superseded → <new>]`, as SKILL.md → *Write discipline* says. An entry in another spec: edit it the same way, run `spec.ts doctor <that-spec>`, commit its ledger with yours, and pass its paths to `finish` with `--also`.
 
 Edit only the line or row that says the opposite; nothing contradicts → move on. Drift this session didn't touch is review's job. review.md §6 is the model for editing spec files directly.
 
@@ -117,30 +109,15 @@ Edit only the line or row that says the opposite; nothing contradicts → move o
 
 Handoff **must not**:
 
-- **Append anything to `progress.md`.** No handoff blocks, no session logs, no "Implementation Notes" entries. Progress.md stays a thin index.
+- **Append anything to `progress.md`.** No handoff blocks, no session logs, no "Implementation Notes" entries.
 - **Tick, edit or add a plan line by hand.** Ticks and plan changes found while reflecting go through `spec.ts phase …` (SKILL.md → *Plan changes*); §1's update flow runs them.
-- **Forward-cite ledger entries for phase N+1.** Do not decide which ledger entries will be relevant for the next phase. That's `resume.md`'s job at pickup time — it filters INDEX by the active phase.
-- **Read or prepare the next phase's context.** Handoff's sole responsibility is closing out the current phase. Preparing the next phase is the resume agent's responsibility, with a hot cache at pickup time and the filtered ledger as the glue.
+- **Prepare the next phase.** Don't read its context or decide which ledger entries matter for it. `resume.md` does that at pickup, with the ledger filtered by the phase.
 
 ## 3. Commit
 
-First run the doctor on this spec (SKILL.md → *Tools*):
+Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts doctor <spec-name>`. Fix every `error` line and any `warning` this session caused, like a ledger entry with no INDEX row. Leave older warnings alone and name them in the completion signal.
 
-```bash
-bun ${CLAUDE_SKILL_DIR}/tools/spec.ts doctor <spec-name>
-```
-
-Fix every `error` line and any `warning` this session caused. For example, a phase you ticked while a sub-item is still open, or a ledger entry with no INDEX row. Leave older warnings alone and name them in the completion signal. Skip this step if `bun` isn't available.
-
-Stage and commit all changes — both spec files and any implementation code:
-
-```bash
-git add docs/specs/<spec-name>/
-# Also add any implementation files that were modified
-git status  # verify what's staged
-```
-
-Commit with a descriptive message:
+Commit all changes, spec files and code, naming the files you mean:
 
 ```
 [handoff] <spec-name>: <1-line summary of session work>
@@ -150,38 +127,22 @@ In-flight state: <"pending" | "clean boundary">
 Next: <what the next agent should pick up>
 ```
 
-If there are no changes to commit (everything was already committed), skip this step and note it.
+**A lane of a spec branch** (the crew brief's `Spec branch:` line, or `push` refusing `… is a lane of <spec>`) first takes in what the others did: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts merge-back <spec-name>`. Run each `Gate:` it prints and commit any fixes. A conflict → resolve it here, commit, run it again. If a required gate fails, keep the phase and say so.
 
-Then send the work to origin. `spec.ts settings` says where spec docs live (`docs on main` or `docs on branch`):
+## 3b. Finish
 
-```bash
-bun ${CLAUDE_SKILL_DIR}/tools/spec.ts publish-docs <spec-name>   # docs: main — pushes the branch, then publishes the spec docs
-bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push                       # docs: branch
-```
+`bun ${CLAUDE_SKILL_DIR}/tools/spec.ts finish <spec-name>` (`--also <path>` for a backlog file or project lesson this session wrote) does the rest, in this order: the spec's status, the send, the leftovers of a frozen `progress.md`, then giving the phase back, ending the session and removing finished folders. It checks before each of them, and gives the phase back only when nothing is left here. Never run those steps yourself.
 
-**A lane of a spec branch** (spec-branch mode: the crew brief's `Spec branch:` line, or `push` refusing `… is a lane of <spec>`) runs neither: its work leaves through merge-back, which publishes the docs too.
+It prints what it did, an `Open:` line for each thing that is still open, and the close sentence as its last line.
 
-1. Confirm that current tasks, questions and handoff notes are saved. A clean boundary can clear a note and may need no extra commit. Keep failed required checks visible and retain ownership if a release prerequisite is missing.
-2. `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts merge-back <spec-name>` brings the spec branch and main in. Run each gate it prints as a `Gate:` line and commit any fixes; a conflict → resolve it here, commit, run it again.
-3. `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts merge-back <spec-name> --push` lease-pushes the lane onto `feat/<spec>` (`Merged back: …`) and, with `docs: main`, publishes the spec docs. `feat/<spec> moved` → another lane landed first: back to step 2. Any other `merge-back:` line is a refusal: print it as is.
+- **An `Open:` line that is yours** (a commit, the note, a doctor error, `merge-back` and its gates) → do all of them, then run `finish` again. It can run any number of times.
+- **The send was refused** → its line says why. Go on as SKILL.md → *Send to origin* says, `resolve-docs` included, then run `finish` again.
+- **Origin or the board didn't answer** → run it again in a moment. If that doesn't help, stop there: the phase stays yours, and the sentence says so.
+- **`One thing for you: …`** is a decision for the person. The work is safe and the phase is free.
+- **`… no longer has phase <id> …`**: another session has the phase now. Print the line as it is, because the user needs to know who goes on with that work.
+- `writer protection:` → stop, as SKILL.md → *Writer protection* says.
 
-Keep its `Merged back:` line as the `Remote:` line for *Signal completion*.
-
-A managed lane with verified publication authority uses the original request through preparation, checks, send and verified release. Local preparation alone grants no send. On a proven stale spec lease recheck the same destination and owner, rebuild and run the gates again. Reconcile an uncertain send or release from the original attempt and exact refs before any further action. Keep unresolved work and claims. A lane handoff never authorizes the final PR.
-
-Pushing is confined: the branch goes to its own name, and only committed spec docs go to the default branch. Send as SKILL.md → *Send to origin* says, including its retry for a refusal that names a command, and keep the output for *Signal completion*.
-
-Then take the frozen lines out of a spec on the board: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec-name> --tidy` (SKILL.md → *Tools* → Join). It commits on the default branch only the files no tree or `feat/<spec>*` branch still changes, and names the tree or branch holding the rest (`left …`); a spec not on the board, or one already tidy, says so. Keep its line as is for *Signal completion*: a later handoff, once that work has merged, finishes the tidy. Without Bun, skip it.
-
-Then the close verdict, after everything above has been sent: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>` (`--also <path>` for a backlog file or project lesson this session wrote). Keep its last line, the close sentence, and an `Also here:` line for *Signal completion* (SKILL.md → *Reports*). Do every `Open:` line that is yours (an uncommitted file, a missing note, a send that didn't happen) as *Commit* and *Send to origin* say, then run close-check again. Anything else stays as printed. A crew worker runs it too, to fix what it names before handing off, but prints no sentence.
-
-If publication of this session's code, progress or handoff is unresolved, retain the claim, registration and checkout. Report the affected work and its location. Verify the destination before retrying. An outstanding PR review alone does not prevent handoff.
-
-Save the handoff before releasing the claim. A crew goes on with an unfinished phase by itself. A park still waits for its answer. Releasing a claim grants no approval.
-
-Then release this session's claims on the spec, so another session can pick the phase up: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts claim release <spec-name>`. Check the result even if the command exited successfully. If it reports `claim refused:`, `writer protection:` or fails, stop here. Report that ownership is unresolved. Keep the session stamp and checkout, skip cleanup and launches, and withhold any positive close verdict. On success keep its `claim:` lines for *Signal completion*. `phase <id> was taken over by <holder> <age> ago; your work is on <branch>` means another session took the phase with `--take-over`. Print it as is: the user needs to know their commits on that branch are now someone else's starting point. Releasing a half-done phase is safe: `claim take` refuses it in any other worktree while the work sits in this one. Then end the session's document, so the board stops counting its last stamp as work not on the remote: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session end` (its line is not part of the report; `no document to remove` is normal off the board). Without Bun, skip both.
-
-After releasing claims and ending the session, run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts trees prune --auto --spec <spec-name>` through this worker's normal command binding. Cleanup is limited to finished groups in this spec. Leave an open phase, pending publication, occupied or reserved checkout, edits, other specs and unknown folders alone. Claude starts the cleanup in the background. Codex verifies the assigned scope and keeps its native inventory through removal. Report the result or refusal. Never replace a refused cleanup with a wider command.
+Without Bun: commit, send with `git push`, delete nothing, and say that the claim was not released.
 
 ## 4. Signal completion
 
@@ -194,20 +155,18 @@ Handoff complete for <spec-name>.
 Committed: <commit hash> — <commit message first line>
 Ledger entries added: <count> — <comma-separated slugs>
 In-flight state: <"has pending work" | "clean boundary">
-<the Remote: line, plus any refusal line, from Commit>
-<the claim: lines from Commit>
-<the Pruning line from Commit>
+<the Remote: or Merged back: line, any refusal, and the claim: lines from Finish>
 
 Unblocked: <specs whose needs point at phases finished this session, from `spec.ts graph <spec-name>`; omit the line if none>
 ---
-<the Also here: line from Commit, if any>
-<the close sentence from Commit>
+<the Also here: lines from Finish, if any>
+<the close sentence, the last line of Finish>
 ```
 
 Then, in this order:
 
-- **Crew worker** follows the [verified assignment](execute.md#crew-worker) and ends here. Stop every server, watcher and background shell started for the assignment. Describe the work delivered, checks and failures, outstanding decisions, release result and remaining work in your own words. Keep discretionary choices visible. Skip the close sentence, PR question and Next sessions. An ordinary summary is optional and cannot authorize further action.
-- **This handoff answers "Babysit it"** or **"Hold for review"** (execute.md §10): run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch babysit <spec-name> <group>` (with `hold` for "Hold for review") as the very last act, after the push and the claim release above, and reply with §10's line for that answer. No *Next sessions* block.
+- **Crew worker** follows the [verified assignment](execute.md#crew-worker) and ends here. Stop every server, watcher and background shell started for the assignment. Say in your own words what is done, which checks failed, what is undecided or left, and your *Say if wrong* choices. `finish` prints no close sentence for a crew worker. Skip the PR question and Next sessions.
+- **This handoff answers "Babysit it"** or **"Hold for review"** (execute.md §10): run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch babysit <spec-name> <group>` (with `hold` for "Hold for review") as the very last act, after `finish`, and reply with §10's line for that answer. No *Next sessions* block.
 - **A PR group is ready and nobody asked**: every code phase of the group is ticked, its pre-PR checks are ticked, no answer was given in this conversation, and `pr status <spec-name> <group>` shows no ready PR (none yet, or a draft). The spec's `ship:`, else the project's `pr.ship`, answers for the user (execute.md §10 step 4): `ship: auto` acts as "Babysit it", `ship: hold-for-review` as "Hold for review", with no question. With neither, ask execute.md §10's question in place of *Next sessions* and act on the answer as §10 says; [babysit.md](babysit.md) is what the babysit session follows.
 - **Otherwise** print SKILL.md → *Next sessions*, with this spec's next ready phase at 1 when it has one.
 

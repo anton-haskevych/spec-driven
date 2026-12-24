@@ -1,41 +1,11 @@
+import { prClaimGroup } from "../claims/pr-claim";
 import { previewPaths } from "../core/preview-paths";
 import type { Result } from "../core/result";
 import type { Away, CloseFacts, RemoteFacts } from "./facts";
+import type { OpenPoint, PointCode } from "./open-point";
 import { splitUncommitted } from "./paths";
 
 // Everything that is still open before a session can close.
-
-interface About {
-  // The work isn't safe without this session, so its phase stays taken.
-  keepsWork: boolean;
-  // `finish` does it by itself. `later`: nobody can now.
-  settledBy: "finish" | "agent" | "person" | "later";
-}
-
-const FINISH: About = { keepsWork: true, settledBy: "finish" }, AGENT: About = { keepsWork: true, settledBy: "agent" }, LATER: About = { keepsWork: true, settledBy: "later" };
-// The work is on the remote already, and somebody decides what becomes of it.
-const DECISION: About = { keepsWork: false, settledBy: "person" };
-
-const ABOUT = {
-  "dirty-docs": AGENT, "dirty-code": AGENT, "no-note": AGENT, doctor: AGENT, "not-merged-up": AGENT, unreadable: AGENT,
-  status: FINISH, "unfinished-save": FINISH, unpushed: FINISH, "pending-docs": FINISH, "not-merged-back": FINISH,
-  offline: LATER, slow: LATER, "pending-board": LATER,
-  "code-on-main": { keepsWork: true, settledBy: "person" },
-  "pr-closed": DECISION, "pr-base": DECISION, "code-after-merge": DECISION, "pr-not-opened": DECISION, "no-pr-group": DECISION,
-} as const satisfies Record<string, About>;
-
-export type PointCode = keyof typeof ABOUT;
-
-export interface OpenPoint {
-  code: PointCode;
-  // For the person.
-  thing: string;
-  // For whoever settles it.
-  next: string;
-}
-
-export const keepsWork = ({ code }: OpenPoint): boolean => ABOUT[code].keepsWork;
-export const settledBy = ({ code }: OpenPoint): About["settledBy"] => ABOUT[code].settledBy;
 
 type Rule = (facts: CloseFacts) => OpenPoint | OpenPoint[] | undefined;
 type RemoteRule = (remote: RemoteFacts, facts: CloseFacts) => OpenPoint | OpenPoint[] | undefined;
@@ -140,7 +110,16 @@ function noPr({ pr }: RemoteFacts, { spec }: CloseFacts) {
   return point("pr-not-opened", `every phase on ${pr.branch} is done and its PR isn't open`, "say if it should be opened now");
 }
 
-function sendCommand({ place, docs, spec }: CloseFacts): string {
-  if (place === "lane") return `spec.ts merge-back ${spec} --push`;
-  return docs === "main" ? `spec.ts publish-docs ${spec}` : "spec.ts push";
+// How everything here gets to the remote.
+export function sendArgs({ place, docs, spec }: CloseFacts): ["merge-back", string, "--push"] | ["publish-docs", string] | ["push"] {
+  if (place === "lane") return ["merge-back", spec, "--push"];
+  return docs === "main" ? ["publish-docs", spec] : ["push"];
+}
+
+const sendCommand = (facts: CloseFacts): string => `spec.ts ${sendArgs(facts).join(" ")}`;
+
+// Giving the phase back came to nothing.
+export function stillClaimed(held: Result<string[]>, { spec }: CloseFacts): OpenPoint {
+  const what = held.ok ? held.value.map((id) => prClaimGroup(id) === undefined ? `phase ${id}` : `the PR of group ${prClaimGroup(id)}`).join(" and ") : `${spec} (${held.reason})`;
+  return point("still-claimed", `this session still has ${what}`, `run spec.ts finish ${spec} again`);
 }

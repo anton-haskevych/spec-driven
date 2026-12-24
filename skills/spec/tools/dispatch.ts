@@ -1,6 +1,5 @@
 import { questionCommand, QUESTION_USAGE } from "./commands/question";
 import { CARD_USAGE, cardCommand } from "./commands/card";
-import type { Assignment } from "./crew/assignment";
 import type { CrewDeps } from "./crew/deps";
 import { CONTINUING_MODES, contextPack, systemContextDeps } from "./commands/context";
 import { parseContextRequest } from "./context/request";
@@ -14,10 +13,11 @@ import { lessonsCommand } from "./commands/lessons";
 import { BOARD_USAGE, boardCommand, systemBoardDeps } from "./commands/board";
 import { CLAIM_USAGE, claimCommand, systemClaimDeps } from "./commands/claim";
 import { CREW_USAGE, crewCommand } from "./commands/crew";
-import { dispatchForSession } from "./commands/crew/arriving-worker";
+import { dispatchForSession, type Dispatched } from "./commands/crew/arriving-worker";
 import type { CrewsAtHand } from "./commands/crew/open-crews";
 import { executionDeps } from "./commands/crew/runtime";
 import { releaseLeftClaims } from "./commands/crew/release-left";
+import { FINISH_USAGE, finishCommand } from "./commands/finish";
 import { FOCUS_USAGE, focusCommand } from "./commands/focus";
 import { LIST_USAGE, listCommand } from "./commands/list";
 import { localProgressOr } from "./commands/local-progress";
@@ -50,9 +50,8 @@ export interface Command {
   run(projectDir: string, args: readonly string[], given: CommandDeps): string | Promise<string>;
 }
 
-export interface CommandDeps extends CrewsAtHand {
-  // What the crew sent this session here for. Only its first commands have it.
-  assignment?: Assignment;
+// `assignment` is what the crew sent this session here for. Only its first commands have it.
+export interface CommandDeps extends CrewsAtHand, Dispatched {
   // The request it works on said that a person reviews the PR first.
   hold?: boolean;
 }
@@ -91,7 +90,15 @@ export const COMMANDS: Record<string, Command> = {
   crew: { board: ([action]) => action !== "wait", usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
   focus: { board: always, usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },
   ship: { board: always, usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
-  session: { usage: SESSION_USAGE, run: (dir, args) => sessionCommand(dir, args) },
+  finish: { board: always, usage: FINISH_USAGE, run: (dir, args, given) => finishCommand(dir, args, given) },
+  session: {
+    usage: SESSION_USAGE,
+    async run(dir, args, given) {
+      const said = await sessionCommand(dir, args);
+      if (args[0] === "end") await given.ended?.();
+      return said;
+    },
+  },
   owner: { board: always, usage: OWNER_USAGE, run: (dir, args) => ownerCommand(dir, args) },
   "spec-status": { board: always, usage: SPEC_STATUS_USAGE, run: (dir, args) => specStatusCommand(dir, args) },
   launch: { board: always, usage: LAUNCH_USAGE, run: (dir, args, given) => launchCommand(dir, args, systemLaunchDeps(dir, given)) },

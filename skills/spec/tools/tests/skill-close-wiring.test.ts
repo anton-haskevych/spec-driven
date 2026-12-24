@@ -17,12 +17,17 @@ function expectInOrder(text: string, ...steps: string[]) {
   }
 }
 
-test("handoff sends, checks closure and releases claims before ending the session", () => {
-  expectInOrder(handoff, SEND, CLOSE_CHECK, "spec.ts claim release <spec-name>", "spec.ts session end");
-});
+const FINISH = "spec.ts finish <spec-name>";
 
-test.each(["review.md", "update.md", "babysit.md"])("%s runs close-check", file => {
-  expect(read(file)).toContain(CLOSE_CHECK);
+// The order of its steps is code (close/step-rules.ts).
+test("handoff and the babysitter end with finish, and a session that goes on only looks", () => {
+  expectInOrder(handoff, "## 3. Commit", "spec.ts merge-back <spec-name>`", FINISH, "## 4. Signal completion");
+  expect(section(handoff, "## 3. Commit"), "update.md runs it in the middle of a session").not.toContain(FINISH);
+  expect(read("babysit.md")).toContain(FINISH);
+  for (const file of ["review.md", "update.md"]) {
+    expect(read(file), file).toContain(CLOSE_CHECK);
+    expect(read(file), file).not.toContain(FINISH);
+  }
 });
 
 // The main checkout may contain another spec or unrelated staged work.

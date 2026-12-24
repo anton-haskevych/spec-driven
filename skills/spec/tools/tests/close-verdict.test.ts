@@ -1,31 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import type { CloseFacts, PrFact, RemoteFacts, WorkedPhase } from "../close/facts";
-import { keepsWork, settledBy, type PointCode } from "../close/points";
-import { closeLine, closeSentence, openLines } from "../close/sentence";
+import type { CloseFacts, PrFact, RemoteFacts } from "../close/facts";
+import { keepsWork, settledBy, type PointCode } from "../close/open-point";
+import { closeLine, closeSentence, folderGoes, openLines } from "../close/sentence";
 import { closeVerdict, type CloseVerdict } from "../close/verdict";
-
-const ok = <T>(value: T) => ({ ok: true as const, value });
-const failed = (reason: string) => ({ ok: false as const, reason });
-const worked = (extra: Partial<WorkedPhase> = {}): WorkedPhase => ({ id: "4", isHeld: true, isPr: false, isDone: false, tasks: { done: 2, total: 5 }, hasNote: true, ...extra });
-
-const OPEN_PR: PrFact = { kind: "found", branch: "feat/x-pr-a", number: 12, state: "open", base: "main", codeAfterMerge: ok(false) };
-
-// A branch with everything sent and an open PR. The first argument is about this folder, the second about the remote.
-function onBranch(here: Partial<CloseFacts> = {}, there: Partial<RemoteFacts> = {}): CloseFacts {
-  return {
-    spec: "x",
-    specDir: "docs/specs/x/",
-    also: [],
-    branch: "feat/x-pr-a",
-    defaultBranch: "main",
-    place: "branch",
-    docs: "main",
-    uncommitted: ok([]),
-    unfinishedSave: ok(false),
-    remote: { kind: "read", board: ok(undefined), unpushed: ok({ commits: 0, code: [] }), pendingDocs: ok([]), pr: OPEN_PR, worked: ok([worked()]), elsewhere: [], doctor: [], ...there },
-    ...here,
-  };
-}
+import { failed, ok, onBranch, OPEN_PR, worked } from "./close-facts";
 
 const remote = (there: Partial<RemoteFacts>) => onBranch({}, there);
 const onMain = (here: Partial<CloseFacts> = {}, there: Partial<RemoteFacts> = {}): CloseFacts =>
@@ -163,5 +141,9 @@ describe("what a person reads", () => {
   test("the folder is said to go only by who starts that", () => {
     const safe: CloseVerdict = closeVerdict(remote(none));
     expect(closeSentence(safe, { folderGoes: true })).toEndWith("headed to main. This folder is removed after you close.");
+    const done = { isFolderDone: true };
+    expect(folderGoes(remote(done))).toBe(true);
+    expect(folderGoes(onBranch({ uncommitted: ok(["docs/specs/y/a.md"]) }, done)), "Git keeps a folder with edits").toBe(false);
+    expect(folderGoes(remote({ ...done, elsewhere: [{ spec: "y", phase: "1" }] }))).toBe(false);
   });
 });

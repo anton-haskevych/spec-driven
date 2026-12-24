@@ -31,7 +31,8 @@ export function pushGate(projectDir: string, deps: PlanReadDeps & { env?: Env },
   };
 }
 
-function lostWorkHere(git: Git, env: Env): string | undefined {
+// Why the work in this folder isn't this session's any more.
+export function lostWorkHere(git: Git, env: Env): string | undefined {
   const session = ownSessionId(env), top = session === undefined ? undefined : git.out(["rev-parse", "--show-toplevel"]);
   return session !== undefined && top?.ok ? fromHub(git, (hub, project) => lostWorkIn(hub, project, session, canonicalPath(top.value))) : undefined;
 }

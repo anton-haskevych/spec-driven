@@ -11,7 +11,7 @@ describe("prune summary line", () => {
       [["git", "worktree", "remove", "/trees/a"], {}],
     ]);
     const candidates = ["a", "b"].map((name) => ({ head: "a1", path: "/trees/" + name, branch: "feat/" + name, evidence: "in origin/main" }));
-    const outcomes = applyPrune(gitAt("/repo", runner), candidates, (_, action) => action === "delete-branch" ? "writer protection: unavailable" : undefined);
+    const outcomes = applyPrune(gitAt("/repo", runner), candidates, (_, action) => action === "delete-branch" ? "writer protection: unavailable" : undefined, () => ({ ok: true, value: () => {} }));
     expect(runner.calls).toHaveLength(2);
     expect(renderPruneSummaryLine(outcomes, { candidates, strays: [] })).toBe(
       "Pruned 1 merged tree (a) · writer protection: unavailable · 1 branch kept (feat/a)",
