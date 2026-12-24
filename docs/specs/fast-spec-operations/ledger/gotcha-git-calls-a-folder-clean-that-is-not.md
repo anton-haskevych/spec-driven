@@ -15,4 +15,8 @@ Whoever deletes a folder asks `workspaces/why-folder-stays.ts`, never `git statu
 - The main folder's `.env.local` can be a link into the folder that goes. Its bytes are the same then, and it is no copy.
 - Names prove little. CRM has an `out/` beside a `package.json` that holds the databases and reports of a studio's move.
 
+- The folder's log goes with it. A commit that somebody reset away there is lost then. Of 56 real folders two had one, both from an amend, so this holds nearly nothing.
+- `git rev-list --objects A --not --all` also prints files that an older commit of the others has. It only leaves out what their edges hold. `left-commits.ts` asks the other way round too.
+- Gradle copies every migration into `build/`. A name like `.sql` proves nothing there, the same bytes in Git's index do.
+
 A test with a canned Git stays green with wrong flags, so `trees-uncommitted.git.test.ts` runs the real command.
