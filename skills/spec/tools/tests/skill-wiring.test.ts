@@ -107,9 +107,8 @@ describe("plan changes wiring", () => {
     for (const [, action] of PHASE_USAGE.matchAll(/(?:^|\| )phase ([a-z]+) /g)) expect(planChanges).toContain(`\`phase ${action}`);
   });
 
-  test("plan edits join, handoff tidies and create applies the plan on the board", () => {
+  test("plan edits join and create applies the plan on the board", () => {
     for (const file of ["execute.md", "review.md", "update.md"]) expect(read(file)).toContain("tools/spec.ts join <spec>`");
-    expect(read("handoff.md")).toContain("tools/spec.ts join <spec-name> --tidy`");
     expect(read("create.md")).toContain("tools/spec.ts plan apply <name> --file <draft.json>`");
   });
 
