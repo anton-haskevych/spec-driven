@@ -31,7 +31,21 @@
     {
       "id": "1.2",
       "text": "`run_overseers` gets a row with every start and takeover, and `run_instructions` holds words, meaning and what is replaced. A crew started again under the same name reads nothing old",
-      "done": false
+      "done": true,
+      "evidence": "8caf0c442f6ca3116e01bf931b882972c9caa795 on origin/feat/overseer-continuity-pr-a",
+      "doneAt": "2026-12-24T12:36:33.672Z",
+      "doneBy": "cloud-387f03b7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-387f03b7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-a"
     },
     {
       "id": "1.3",
