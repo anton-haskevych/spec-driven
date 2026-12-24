@@ -12,11 +12,6 @@
   "code": false,
   "tasks": [
     {
-      "id": "6.6",
-      "text": "Phase 7 was sent to the cloud with the released plugin, came home finished, and what surprised us is written down",
-      "done": false
-    },
-    {
       "id": "6.7",
       "text": "This repo names its cloud setup in its settings, so its own phases can be sent",
       "done": false
