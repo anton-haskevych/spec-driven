@@ -15,6 +15,8 @@ const id = "01a277eb-ddda-7122-a46a-f4bcee51ec58";
 const cwd = "/repo";
 const version = "0.178.0-alpha.5";
 const path = join("/home/.codex/sessions/2026/12/14", "rollout-2026-12-14T20-17-56-" + id + ".jsonl");
+const segment = "01a277fc-abcd-7122-8123-f4bcee51ec59";
+const continued = path.replace(id, id + "_" + segment);
 const thread = { ...nativeThread(id, cwd).thread, sessionId: id, status: { type: "notLoaded" }, path,
   cliVersion: version, ephemeral: false, attachedToThreadId: null };
 const call = { id, cwd, home: "/home/.codex", observedAt: "now" };
@@ -44,7 +46,8 @@ test("only a live Desktop command can account for its own root outside the share
   for (const change of [{ cwd: "/other" }, { id: "another" }, { sessionId: "wrong" }, { parentThreadId: "parent" },
     { threadSource: "subagent" }, { threadSource: {} }, { attachedToThreadId: "owner" }, { ephemeral: true },
     { source: "cli" }, { forkedFromId: "other" }, { status: { type: "idle" } }, { cliVersion: "different" },
-    { path: "/tmp/rollout-" + id + ".jsonl" }, { path: path.replace(id, "other") }]) {
+    { path: "/tmp/rollout-" + id + ".jsonl" }, { path: path.replace(id, "other") },
+    { path: path.replace(id, segment + "_" + id) }, { path: continued.replace(segment, "backup") }]) {
     expect(desktopCaller({ ...reviewer, ...change }, call, () => true)).toBeUndefined();
   }
 });
@@ -79,6 +82,7 @@ test("conversation evidence stays scoped to the predecessor and excludes tool ou
 
 test("one protected Desktop read covers a targeted caller, listed unload or omitted caller", async () => {
   for (const source of ["targeted", "listed", "omitted"]) {
+    const currentPath = source === "targeted" ? continued : path;
     for (const change of ["none", "parent", "file", "project", "caller"]) {
       const events: string[] = [];
       const desktop = {
@@ -86,7 +90,7 @@ test("one protected Desktop read covers a targeted caller, listed unload or omit
         parent: () => { events.push("parent"); return change === "parent" && events.includes("read") ? 21 : 20; },
         open: (pid: number, file: string) => {
           events.push("open");
-          return change !== "file" && pid === 20 && file === path;
+          return change !== "file" && pid === 20 && file === currentPath;
         },
       };
       const rpc: ReadOnlyRpc = {
@@ -94,7 +98,7 @@ test("one protected Desktop read covers a targeted caller, listed unload or omit
         async request(method) {
           if (method === "thread/loaded/list") return { ok: true, value: { data: source === "listed" ? [id] : [], nextCursor: null } };
           events.push("read");
-          return { ok: true, value: { thread: { ...thread, cwd: change === "project" ? "/other" : cwd,
+          return { ok: true, value: { thread: { ...thread, path: currentPath, cwd: change === "project" ? "/other" : cwd,
             sessionId: change === "caller" ? "other" : id } } };
         },
       };

@@ -26,8 +26,10 @@ export function desktopCaller(thread: unknown, call: Call, open: (path: string) 
     || typeof thread.updatedAt !== "number" || !Number.isSafeInteger(thread.updatedAt)) return;
   const changed = new Date(thread.updatedAt * 1000);
   const file = relative(join(home, "sessions"), thread.path);
+  // Desktop can append a segment UUID to the same thread's next rollout.
+  const rollout = basename(file, ".jsonl").replace(/_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, "");
   if (!Number.isFinite(changed.getTime()) || !/^\d{4}\/\d\d\/\d\d\/rollout-[^/]+\.jsonl$/.test(file)
-    || !basename(file).endsWith("-" + id + ".jsonl") || !open(thread.path)) return;
+    || !rollout.endsWith("-" + id) || !open(thread.path)) return;
   return { ref: { source: LOCAL_CODEX, id }, cwd, status: "busy", observedAt,
     changedAt: changed.toISOString(), changedFrom: "updatedAt" };
 }
