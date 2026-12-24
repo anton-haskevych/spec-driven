@@ -1,36 +1,48 @@
-import type { CloseVerdict } from "./verdict";
+import type { WorkedPhase } from "./facts";
+import { keepsWork, settledBy, type OpenPoint } from "./points";
+import type { CloseVerdict, Where } from "./verdict";
 
-// design.md → The close sentence: modes print these words as is, so no other file phrases a close.
-const DOCS_REACHED = "I wrote everything I learned into the docs and reconciled them; they and my code are on the remote";
-const CLOSE = "Yes, you can close.";
-
-export function closeSentence(verdict: CloseVerdict): string {
-  switch (verdict.kind) {
-    case "main":
-      return `I wrote everything I learned into the docs, reconciled and pushed them to main; all my work is on the remote. ${CLOSE}`;
-    case "pr":
-      return `${DOCS_REACHED} in PR #${verdict.pr} (${verdict.branch}), headed to main. ${CLOSE}`;
-    case "unopened":
-      return `${DOCS_REACHED} on ${verdict.branch}, whose PR opens when ${phaseList(verdict.opensAfter)} done. ${CLOSE}`;
-    case "blocked":
-      return `Not yet: ${verdict.blocker.thing} — ${verdict.blocker.next}.`;
+// design.md → The close sentence: modes print these words as they are, so no other file phrases a close. It says only what
+// was checked, and nothing that only an agent understands.
+export function closeSentence(verdict: CloseVerdict, { folderGoes = false } = {}): string {
+  const [first] = verdict.open;
+  if (verdict.kind === "blocked") {
+    const inTheWay = verdict.open.find(keepsWork) ?? first;
+    return `Not yet: ${inTheWay ? asked(inTheWay) : "I couldn't check everything"}.`;
   }
+  const words = [...verdict.worked.flatMap(phaseWords), `this session's work is ${whereWords(verdict.where)}`];
+  const all = words.length > 1 ? `${words.slice(0, -1).join(", ")}, and ${words.at(-1)}` : words.join("");
+  return ["Yes, you can close.", `${all[0]?.toUpperCase()}${all.slice(1)}.`, ...folderGoes ? ["This folder is removed after you close."] : [], ...first ? [`One thing for you: ${asked(first)}.`] : []].join(" ");
 }
 
+// One line for whoever works on it.
 export function closeLine(verdict: CloseVerdict): string {
-  switch (verdict.kind) {
-    case "main":
-      return "Close: safe · on main";
-    case "pr":
-      return `Close: safe · PR #${verdict.pr} (${verdict.branch})`;
-    case "unopened":
-      return `Close: safe · ${verdict.branch}, PR opens after ${phaseList(verdict.opensAfter).replace(/ (is|are)$/, "")}`;
-    case "blocked":
-      return `close-check: ${verdict.blocker.thing} — ${verdict.blocker.next}`;
+  if (verdict.kind === "blocked") return "Close: not yet";
+  const { where } = verdict;
+  switch (where.kind) {
+    case "main": return "Close: safe · on main";
+    case "pr": return `Close: safe · PR #${where.pr} (${where.branch})`;
+    case "unopened": return `Close: safe · ${where.branch}, PR opens after ${phaseList(where.opensAfter)}`;
+    case "branch": return `Close: safe · ${where.branch}`;
   }
 }
 
-function phaseList(ids: readonly string[]): string {
-  if (ids.length <= 1) return `phase ${ids[0] ?? "?"} is`;
-  return `phases ${ids.slice(0, -1).join(", ")} and ${ids.at(-1)} are`;
+export const openLines = (open: readonly OpenPoint[]): string[] => open.map(({ thing, next }) => `Open: ${thing} — ${next}`);
+
+const asked = (point: OpenPoint) => settledBy(point) === "person" ? `${point.thing} — ${point.next}` : point.thing;
+
+function phaseWords({ id, isPr, isDone, isHeld, tasks: { done, total } }: WorkedPhase): string[] {
+  if (isPr) return [];
+  return [isDone ? `phase ${id} is done` : `phase ${id} ${isHeld ? "has" : "is handed off with"} ${done} of ${total} tasks done`];
 }
+
+function whereWords(where: Where): string {
+  switch (where.kind) {
+    case "main": return "on main";
+    case "pr": return `on the remote in PR #${where.pr} (${where.branch}), headed to main`;
+    case "unopened": return `on the remote on ${where.branch}, whose PR opens when ${phaseList(where.opensAfter)} ${where.opensAfter.length > 1 ? "are" : "is"} done`;
+    case "branch": return `on the remote on ${where.branch}`;
+  }
+}
+
+const phaseList = (ids: readonly string[]): string => ids.length <= 1 ? `phase ${ids[0] ?? "?"}` : `phases ${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}`;

@@ -5,7 +5,11 @@ import { inFlightFilesIn } from "../core/in-flight";
 import { parsePhaseLines } from "../core/progress";
 import type { SpecFolder } from "../core/spec-folders";
 import { graphIssues } from "../graph/checks";
-import type { SpecNode } from "../graph/nodes";
+import { isoDay } from "../core/schedule";
+import { allowedStatuses } from "../core/taxonomy";
+import { loadNodes, type SpecNode } from "../graph/nodes";
+import { loadGates } from "../playbook/gates";
+import { loadPlaybooks } from "../playbook/playbooks";
 import type { PlanSource } from "../plan/read-plans";
 import { recordViewOf } from "../record/read";
 import type { Issue } from "./issue";
@@ -29,6 +33,11 @@ export interface DoctorContext {
   playbooks: ReadonlySet<string>;
   plans: PlanSource;
   readOnlyBoard?: boolean;
+}
+
+export function doctorContext(projectDir: string, plans: PlanSource, { nodes = loadNodes(projectDir, plans), readOnlyBoard }: { nodes?: DoctorContext["nodes"]; readOnlyBoard?: boolean } = {}): DoctorContext {
+  return { projectDir, statuses: allowedStatuses(projectDir), nodes, gates: loadGates(projectDir), today: isoDay(new Date()),
+    playbooks: new Set(loadPlaybooks(projectDir).map(({ name }) => name)), plans, readOnlyBoard };
 }
 
 const LEDGER_INDEX = "INDEX.md";

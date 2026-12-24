@@ -19,7 +19,7 @@ export function joinedRepo(prefix: string, phases: readonly PhaseDoc[] = ALPHA_P
   repo.git("push", "-q", "origin", "main");
   const port = gitRecordPort(gitAt(repo.dir, isolatedRunner));
   if (!port) throw new Error("no origin");
-  const docs = Object.entries(joinedDocs("alpha", phases)).map(([path, doc]) => ({ path, text: serializeDoc(doc) }));
+  const docs = Object.entries(joinedDocs("alpha", phases, { status: "active" })).map(([path, doc]) => ({ path, text: serializeDoc(doc) }));
   const commit = port.commit({ kind: "absent" }, docs, "record: join alpha");
   if (!commit.ok) throw new Error(commit.reason);
   port.push(commit.value, { kind: "absent" });

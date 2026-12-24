@@ -103,6 +103,8 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `sync/turn-ended.ts` | What every end-of-turn hook calls | 10 |
 | `sync/read-copies.ts`, `restore-edits.ts`, `context/saved-edits.ts`, `last-sign.ts` | Reading, showing and restoring somebody's copy, and when they last showed life | 10 |
 | `workspaces/changes.ts` | The one reader of what is uncommitted and of commits no remote has | 11 |
+| `close/facts.ts`, `gather.ts`, `scope.ts`, `plan.ts`, `plan-facts.ts`, `session-claims.ts` | What closing depends on, and who reads it. A failed read is said, never "nothing" | 11 |
+| `close/points.ts`, `verdict.ts`, `sentence.ts`, `also-here.ts` | Every open point with who settles it, and the one sentence. `ABOUT` is the table | 11 |
 | `commands/finish.ts`, `close/step-rules.ts` | Closing | 11 |
 | `record/visible-documents.ts` | What people see, from confirmed and unsent | 7 |
 | `sync/bring-up-to-date.ts` | The one place where a command asks the remote before it looks | 7 |
