@@ -13,7 +13,21 @@
     {
       "id": "5.1",
       "text": "A parked commit becomes one question on the board and in the conversation, with its recommended answer, and an answer given anywhere reaches the worker",
-      "done": false
+      "done": true,
+      "evidence": "076853e781e50721a5290838c258797aa684c8dd on origin/feat/cloud-workers-pr-b",
+      "doneAt": "2026-12-24T09:11:04.887Z",
+      "doneBy": "ed814321-f3d7-4d34-a09b-2353d65bcd83",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "ed814321-f3d7-4d34-a09b-2353d65bcd83"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-b"
     },
     {
       "id": "5.2",
