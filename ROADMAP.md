@@ -198,6 +198,14 @@ Born from "is it on main? can I close?", asked in 40+ sessions and true about ha
 |---|---|---|
 | 2.69.0 | **Every session ends with one close sentence.** `spec.ts close-check <spec>` reads what this spec and this session still hold that isn't on its way to main and prints one of four sentences (safe, in a PR, on a branch whose PR opens later, or `Not yet: <the one thing>`); every mode that writes sends its docs (*Send to origin*) and ends with it. A docs conflict with main is no longer left for the next session: `spec.ts resolve-docs [<spec>] [--push]` resolves it in a throwaway tree at origin's tip and lease-pushes to main, up to 3 rounds. The plugin's first every-session hooks (`hooks/hooks.json`) record the spec docs a session writes and, at Stop, ask once to commit and push the ones not on a remote. A context-budget hook inside `/spec` says at 500K tokens to finish the unit and hand off, again from 700K. The doctor checks ledger rows against `superseded-by:`, and `parseJson` moves to `core/json.ts` | in PR |
 
+## Cloud workers (2.104–)
+
+A crew's workers can run in Claude's cloud as well as on this computer, only when asked for. Spec: `docs/specs/cloud-workers/`.
+
+| Version | Change | Status |
+|---|---|---|
+| 2.104.0 | **Two more skills come with the plugin.** `proof-showcase` runs a change in the real app, screenshots each step, checks what the server received and publishes one page with a verdict per claim; without a browser tool it says so and marks what is on screen as not proven. `widen-then-cut` names the real change behind a fix, feature or redesign and how far it reaches, then cuts the plan back; its full loop uses `persona-council` and it stays out of a running `/spec` mode. Both work in Claude Code and Codex, so everyone with the plugin and every cloud session gets them | in PR |
+
 ## Adoption
 
 No bulk backfill. The project ledger and spec relations fill in as specs go through
