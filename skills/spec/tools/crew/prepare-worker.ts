@@ -10,11 +10,11 @@ import { readPlansAt, type PlanSource } from "../plan/read-plans";
 import { loadSettings } from "../playbook/settings";
 import { laneSpecBranch } from "../pr/groups";
 import { layoutIn } from "../pr/load-layout";
-import type { RuntimeId } from "../runtime/sessions";
 import { renderPlacement } from "../trees/render-placement";
 import { uncommitted } from "../workspaces/changes";
 import { renderBrief, type BriefRequest } from "./brief";
 import type { CrewDeps } from "./deps";
+import { traitsOf } from "./host-traits";
 import { recreatedNotice, unsavedNotice } from "./left-work";
 import type { Worker } from "./rules/crews";
 import { phaseProgress } from "./worker-progress";
@@ -36,7 +36,7 @@ export interface PlacedWorker {
   notes: string[];
 }
 
-export async function placeWorker(deps: Deps, work: Work & { host: RuntimeId; runner: string }, place: PlaceFn): Promise<Result<PlacedWorker>> {
+export async function placeWorker(deps: Deps, work: Work & Pick<Worker, "host" | "cloud"> & { runner: string }, place: PlaceFn): Promise<Result<PlacedWorker>> {
   const { kind, spec, target } = work;
   const placed = await placeForLaunch({ subCommand: kind, spec, target, onlyFor: work.runner }, place);
   if (!placed.ok) return placed;
@@ -46,7 +46,7 @@ export async function placeWorker(deps: Deps, work: Work & { host: RuntimeId; ru
   const placement = renderPlacement(placed);
   const notes = [...freshTreeNotes(placement), recreatedNotice(placed.value), unsavedNotice(edits.value.paths)].filter((note) => note !== undefined);
   const found: PlacedWorker = { tree, branch, placement, notes };
-  if (work.host !== "codex" && !(kind === "execute" && existsSync(join(tree, ".git")))) return { ok: true, value: found };
+  if (!traitsOf(work).needsHead && !(kind === "execute" && existsSync(join(tree, ".git")))) return { ok: true, value: found };
   const head = gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]);
   if (!head.ok) return { ok: false, reason: "missing worker commit" };
   const tasksKnown = kind === "execute" && existsSync(tree) && !(placed.value.kind === "added" && placed.value.offline);

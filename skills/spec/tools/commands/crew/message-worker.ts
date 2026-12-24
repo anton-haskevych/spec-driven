@@ -6,6 +6,7 @@ import { lookAfter } from "../../crew/actions/look-after";
 import { tell } from "../../crew/actions/message";
 import { workerRow } from "../../crew/actions/worker-row";
 import type { CrewDeps } from "../../crew/deps";
+import { traitsOf } from "../../crew/host-traits";
 import { FROM_OVERSEER, sitterGoesOn, STARTUP, type Plugin } from "../../crew/message-text";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
 import { isSession, occupies, type Worker } from "../../crew/rules/crews";
@@ -77,7 +78,7 @@ function whyNot(worker: Worker, resume: boolean, deps: CrewDeps): string | undef
 
 // Claude wakes a session only once its process is gone. Until then only the overseer's own SendMessage reaches it.
 async function onlyByHand(worker: Worker, { liveness, seen }: Pick<ReturnType<typeof crewWorkers>, "liveness" | "seen">): Promise<string | undefined> {
-  if (worker.host !== "claude") return undefined;
+  if (traitsOf(worker).hearsAtWork) return undefined;
   const now = await liveness(worker);
   if (now.kind === "unknown") return `crew message: the worker ${describeLiveness(now)}. The next tick checks it again`;
   return now.kind === "running" || seen.get(worker.id)?.turnEnded ? `Not sent. ${knownWorker(worker).id} still has its session → SendMessage "${worker.title}"` : undefined;

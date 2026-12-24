@@ -1,7 +1,7 @@
 import type { Crews } from "../../crew/rules/crews";
 import type { Computer } from "./computer";
 import { names, type Session } from "./fake-hosts";
-import { titleOf } from "./plan";
+import { hasPersonsEdits, titleOf } from "./plan";
 
 // What must hold after every event. Judged from the sessions that really run and written apart from the rules, so a rule
 // can't vouch for itself.
@@ -23,10 +23,11 @@ export function wrongNow({ store, plan, hosts, jobs, violations }: Computer): st
   const twice = (keys: string[]) => keys.filter((key, at) => keys.indexOf(key) !== at);
   return [
     ...violations,
-    ...plan.filter(({ spec, id, edits }) => edits > 0 && !crews.claims.some((claim) => claim.spec === spec && claim.phase === id)).map((phase) => `${titleOf(phase)} was given away with edits in its folder`),
+    ...plan.filter((phase) => hasPersonsEdits(phase) && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)).map((phase) => `${titleOf(phase)} was given away with a person's edits in its folder`),
+    ...hosts.sessions.filter((session) => hosts.alive(session) && session.claimedIn === session.turns && !crews.claims.some((claim) => claim.session === session.id)).map(({ title }) => `${title} runs and its claim was given away`),
     ...twice(ours.map(({ title }) => title)).map((title) => `two sessions work on ${title}`),
     ...twice(ours.map(({ cwd }) => cwd)).map((cwd) => `two sessions work in ${cwd}`),
-    ...(ours.filter(({ title, halfWay }) => !halfWay && title.includes(" execute ")).length > SLOTS ? ["more sessions than slots"] : []),
+    ...(ours.filter(({ title, halfWay, host }) => !halfWay && host !== "claude-cloud" && title.includes(" execute ")).length > SLOTS ? ["more sessions than slots"] : []),
     ...hosts.sessions.filter(({ id, gaveBack }) => gaveBack && placed.some((worker) => names(worker.session, id))).map(({ id }) => `${id} gave its phase back and still has its place`),
     ...crews.workers.filter(({ state, closing }) => (state === "ended") !== (closing !== undefined)).map(({ id, state }) => `${id} is ${state}, and what was found at its end says otherwise`),
     ...ours.filter(({ id, title, halfWay }) => !halfWay && !placed.some((worker) => names(worker.session, id) || (worker.session === undefined && worker.title === title)))
@@ -39,9 +40,10 @@ export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
   const crews = store.read();
   const run = crews.runs.find(({ id }) => id === crew)!;
   const placed = live(crews);
-  const own = placed.filter((worker) => worker.run === run.id && worker.kind === "execute").length;
+  const here = placed.filter(({ kind, cloud }) => kind === "execute" && !cloud);
+  const own = here.filter((worker) => worker.run === run.id).length;
   const promised = crews.queue.places.filter(({ demand, offeredUntil }) => demand.crew !== run.id && offeredUntil !== undefined).length;
-  const free = SLOTS - placed.filter(({ kind }) => kind === "execute").length - promised;
+  const free = SLOTS - here.length - promised;
   if (run.state !== "running" || own >= run.workers || free <= 0) return [];
   const folders = [...placed, ...crews.workers.filter(({ astray }) => astray)].map(({ cwd }) => cwd);
   const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked

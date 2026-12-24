@@ -1,19 +1,27 @@
 import type { ClaimRow } from "../claims/claim-row";
 import { livenessOf, type ClaimFact, type Liveness } from "../runtime/liveness";
 import type { HostReading } from "../runtime/worker-host";
-import { isSession, type Worker } from "./rules/crews";
+import { isSession, occupies, type Worker } from "./rules/crews";
 
 const JUST_SENT_MS = 2 * 60_000;
 
-// Whether a worker runs, from its row, one look at its host and the claims.
+// Whether a worker runs, from its row, one look at its host and the claims. Hosts know nothing of rows.
 export function livenessOfWorker(worker: Worker, { facts, changedAt }: HostReading, claims: readonly ClaimRow[], now: number): Liveness {
   if (worker.session === undefined) return livenessOf({ runtime: "not-started" });
-  if (facts.runtime === "codex") return livenessOf(facts);
-  const { sentAt } = worker;
+  const { sentAt, state } = worker;
   const justSent = sentAt !== undefined && now - sentAt < JUST_SENT_MS;
-  // A message woke it, and its job file is still the one from before.
-  const outdated = justSent && changedAt !== undefined && Date.parse(changedAt) <= sentAt;
-  return livenessOf({ ...facts, ...(outdated && { job: "none" as const }), justSent: facts.justSent || justSent, claim: claimOf(worker, claims) });
+  switch (facts.runtime) {
+    case "codex": return livenessOf(facts);
+    case "claude-cloud": {
+      const onItsWay = state === "starting" || (state === "uncertain" && justSent);
+      return livenessOf({ ...facts, ...(!occupies(worker) ? { row: "left" } : onItsWay && { row: "on its way" }) });
+    }
+    case "claude": {
+      // A message woke it, and its job file is still the one from before.
+      const outdated = justSent && changedAt !== undefined && Date.parse(changedAt) <= sentAt;
+      return livenessOf({ ...facts, ...(outdated && { job: "none" as const }), justSent: facts.justSent || justSent, claim: claimOf(worker, claims) });
+    }
+  }
 }
 
 // It releases its claim last, once its hand-off is saved.

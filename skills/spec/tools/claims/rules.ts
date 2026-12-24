@@ -5,6 +5,7 @@ import type { SpecState } from "../core/spec-state";
 import { type SpecLayout } from "../pr/groups";
 import { isFinalPrGroup } from "../plan/docs/default-pr-group";
 import { sessionLabel } from "../sessions/label";
+import { cloudLaunch, isJudgedByClaudesList } from "../runtime/identity";
 import type { Liveness } from "../runtime/liveness";
 import type { LiveSession } from "../sessions/live";
 import { inactiveClaimStatus } from "./inactive-status";
@@ -51,7 +52,7 @@ export function claimStatus(claim: Claim, context: ClaimContext): ClaimStatus {
   if (known === "ended") return inactiveClaimStatus(claim, context);
   if (!context.sessions.ok) return "unknown";
   if (context.sessions.value.some((session) => session.sessionId === claim.sessionId)) return "live";
-  if (known === "unknown" || context.unlistedMayRun || claim.sessionId.startsWith("codex-")) return "unknown";
+  if (known === "unknown" || context.unlistedMayRun || !isJudgedByClaudesList(claim.sessionId)) return "unknown";
   return inactiveClaimStatus(claim, context);
 }
 
@@ -59,7 +60,8 @@ export function claimStatus(claim: Claim, context: ClaimContext): ClaimStatus {
 export function unknownReason({ sessionId }: Claim, { evidence, sessions }: ClaimContext): string {
   const known = evidence?.get(sessionId);
   if (known?.kind === "unknown") return known.reason;
-  return sessions.ok ? "its session runs in another app" : sessions.reason;
+  if (!sessions.ok) return sessions.reason;
+  return cloudLaunch(sessionId) === undefined ? "its session runs in another app" : "its session runs in the cloud";
 }
 
 export function isStale(status: ClaimStatus): boolean {

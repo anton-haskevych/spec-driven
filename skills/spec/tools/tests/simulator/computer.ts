@@ -1,4 +1,4 @@
-import type { ClaimRow } from "../../claims/claim-row";
+import { claimOfRow, type ClaimRow } from "../../claims/claim-row";
 import { releaseOfEnded } from "../../claims/release-rules";
 import { releaseOnRemote } from "../../claims/release";
 import type { RemotePort } from "../../claims/remote";
@@ -8,15 +8,18 @@ import type { LookAfterPorts } from "../../crew/actions/look-after";
 import { tell } from "../../crew/actions/message";
 import { take as takePlace, tick as tickOf, type Choice } from "../../crew/actions/tick";
 import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
-import { isSession, nameOf, occupies, sameWork, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { claimantOf } from "../../crew/claimant";
+import { holderOf } from "../../crew/rules/claim-holder";
+import { hostKey, isSession, nameOf, occupies, sameWork, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { claimed, enter, enterInstead, takenOver, type Entrant } from "../../crew/rules/entering";
 import type { Admission } from "../../crew/rules/slots";
 import { livenessOfWorker } from "../../crew/worker-liveness";
+import { appOf } from "../../runtime/identity";
 import type { Liveness } from "../../runtime/liveness";
 import { fakeRemote, pushTo } from "../fake-remote";
 import { crewsInMemory } from "./crews-in-memory";
 import { fakeHosts, names, type Sent, type Session } from "./fake-hosts";
-import { folderOf, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
+import { editsIn, folderOf, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
 import { processes, type Luck, type Process } from "./processes";
 
 const HERE = "mac", PERSON = "anton";
@@ -48,7 +51,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     const run = runOf(title.split(" ")[0]!);
     if (tells) return run.overseer === by ? [] : [`${by} told ${title} something, and ${run.overseer ?? "nobody"} directs that crew`];
     const { workers, queue, runs } = store.read();
-    const placed = workers.filter((worker) => worker.kind === "execute" && ["starting", "uncertain", "started"].includes(worker.state));
+    const placed = workers.filter((worker) => worker.kind === "execute" && !worker.cloud && ["starting", "uncertain", "started"].includes(worker.state));
     const canTake = ({ id, state, overseer, workers: most }: CrewRun) => state === "running" && overseer !== undefined && placed.filter((worker) => worker.run === id).length < most;
     const promised = queue.places.filter(({ demand, offeredUntil }) => (offeredUntil ?? 0) > now && runs.some((other) => other.id === demand.crew && other.id !== run.id && canTake(other))).length;
     // What a person resumes takes a slot whatever we promised or allowed.
@@ -73,14 +76,14 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   }
 
   async function liveness(self: Process, worker: Worker): Promise<Liveness> {
-    const [reading] = await hosts.hostFor(self, worker.host).list([{ id: worker.session ?? "", title: worker.title }]);
+    const [reading] = await hosts.hostFor(self, hostKey(worker)).list([{ id: worker.session ?? "", title: worker.title }]);
     return livenessOfWorker(worker, reading!, claims, now);
   }
 
   function ports(self: Process): LookAfterPorts {
-    const claude = hosts.hostFor(self, "claude"), codex = hosts.hostFor(self, "codex");
+    const hostOf = (worker: Worker) => hosts.hostFor(self, hostKey(worker));
     return {
-      me: self.id, hostOf: ({ host }) => ({ claude, codex })[host], isGone: jobs.isGone, now: () => now, crews: () => store.read(),
+      me: self.id, hostOf, isGone: jobs.isGone, now: () => now, crews: () => store.read(),
       liveness: (worker) => liveness(self, worker),
       async measure({ title }) {
         await self.outside(`measure ${title}`);
@@ -91,9 +94,10 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
         return await self.outside(`place ${worker.title}`) === "good" ? { ok: true, value: { cwd: folderOf(plan, worker), branch: "feat/" + worker.spec, launch: { head: "c0ffee" } } } : { ok: false, reason: "its folder can't be made" };
       },
       request: async ({ title, cwd }) => ({ ok: true, value: { title, cwd: cwd ?? "", prompt: title } }),
-      async lateSession({ host, title, cwd, sentAt, thread, digest }) {
+      async lateSession(worker) {
+        const { title, cwd, sentAt, thread, digest } = worker;
         if (sentAt === undefined) return undefined;
-        const found = await { claude, codex }[host].find({ title, cwd: cwd ?? "", sentAt: new Date(sentAt).toISOString(), ...(thread && digest && { thread: { id: thread, digest } }) }, true);
+        const found = await hostOf(worker).find({ title, cwd: cwd ?? "", sentAt: new Date(sentAt).toISOString(), ...(thread && digest && { thread: { id: thread, digest } }) }, true);
         return found.kind === "found" ? found.worker.id : undefined;
       },
     };
@@ -120,12 +124,10 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
 
   async function settleClaims(self: Process) {
     for (const claim of claims) {
-      const session = hosts.sessions.find(({ id }) => id === claim.session);
-      if (!session) continue;
-      const seen = claim.releasing ? undefined : await liveness(self, { session: session.id, host: session.host, title: session.title } as Worker);
-      const luck = await self.outside(`release ${session.title}`);
-      const returning = store.read().workers.some((worker) => occupies(worker) && isSession(worker, session.id));
-      const release = releaseOfEnded(claim, { machine: HERE, liveness: seen ?? { kind: "unknown", reason: "" }, left: { files: phaseOf(session.title)?.edits ?? 0, commits: 0 }, returning, crewGoesOn: false });
+      const holder = claimantOf(store.read().workers, PROJECT, claimOfRow(claim));
+      const seen: Liveness = claim.releasing ? { kind: "unknown", reason: "" } : await liveness(self, holder);
+      const luck = await self.outside(`release ${holder.title}`);
+      const release = releaseOfEnded(claim, { machine: HERE, left: { files: editsIn(plan, claim.cwd), commits: 0 }, ...holderOf(store.read(), claim, holder, seen) });
       const row = claimRow(claim);
       if (!release.ok || (!claim.releasing && row.save(claim, release.value) !== undefined)) continue;
       const now = row.read();
@@ -158,14 +160,14 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   };
 
   const entrantOf = (session: Session, { spec, id }: Phase): Entrant =>
-    ({ project: PROJECT, kind: "execute", spec, target: id, id: `w${++made}`, host: session.host, title: titleOf({ spec, id }), listedAs: session.title, session: session.id, cwd: session.cwd });
+    ({ project: PROJECT, kind: "execute", spec, target: id, id: `w${++made}`, host: appOf(session.id), title: titleOf({ spec, id }), listedAs: session.title, session: session.id, cwd: session.cwd });
 
   const othersRow = (by: Entrant) => store.read().workers.find((worker) => occupies(worker) && sameWork(worker, by) && !isSession(worker, by.session));
 
-  // It has the claim, so whoever is on the phase leaves.
-  function changeRows(session: Session, phase: Phase) {
+  // It has the claim, so whoever is on the phase leaves. A command changes only the row it saw before it asked origin.
+  function changeRows(session: Session, phase: Phase, seen?: Worker) {
     const by = entrantOf(session, phase), from = othersRow(by);
-    if (from && from.state !== "started") return;
+    if ((from && from.state !== "started") || (seen && from?.id !== seen.id)) return;
     if (take((crews) => from ? enterInstead(crews, takenOver(from, {}, now), by, now) : enter(crews, by, now)).kind !== "admitted") return;
     delete session.halfWay;
     for (const other of hosts.sessions) if (from?.session !== undefined && names(from.session, other.id)) other.gaveBack = true;
@@ -181,10 +183,13 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     if (pushed.kind !== "pushed") return;
     claims = [...claims.filter((claim) => claim !== had), { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: "", sha: pushed.sha }];
     // Whoever lost it hears that and works on nothing of it any more.
-    for (const other of hosts.sessions) if (other.title === titleOf(phase)) other.title = "a talk about what it lost";
-    Object.assign(session, { title: titleOf(phase), halfWay: true });
+    for (const other of hosts.sessions) if (other.title === titleOf(phase)) {
+      other.title = "a talk about what it lost";
+      delete other.claimedIn;
+    }
+    Object.assign(session, { title: titleOf(phase), halfWay: true, claimedIn: session.turns });
     await self.outside("change the rows");
-    changeRows(session, phase);
+    changeRows(session, phase, from);
   });
 
   // What a session does with the claim on its phase, on origin and here.
@@ -206,10 +211,12 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     if (pushed.kind !== "pushed") return false;
     claims = [...claims.filter((claim) => claim.spec !== phase.spec || claim.phase !== phase.id),
       { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: "", sha: pushed.sha }];
+    session.claimedIn = session.turns;
     return true;
   }
 
   function giveClaimBack(session: Session) {
+    delete session.claimedIn;
     const claim = claims.find((each) => each.session === session.id);
     if (!claim) return;
     if (claim.sha) origin.remove(claim.spec, claim.phase, claim.sha);
@@ -217,7 +224,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   }
 
   return {
-    plan, store, origin, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, message, takeClaim, takeAway, giveClaimBack,
+    plan, store, origin, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, message, takeClaim, claimFor: pushClaim, takeAway, giveClaimBack,
     now: () => now,
     pass(ms: number) {
       now += ms;

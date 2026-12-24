@@ -59,7 +59,7 @@ async function endIt({ crews, deps, work, by }: GivingUp, workers: CrewWorkers):
   const there = whoIsOn(crews, work);
   if (!there) return refuse(`nobody is on ${nameOf(work)}`);
   const claude = deps.hosts.claude.listNow?.();
-  const blind = there.host === "claude" && claude && blindness(claude, deps);
+  const blind = workers.hostOf(there).listNow && claude && blindness(claude, deps);
   if (blind) return refuse(`${blind}, so it can't tell who else runs. Try from another session`);
   const row = workerRow(store, by, there.id);
   if (occupies(there)) await lookAfterOne({ store, by, workers }, there);

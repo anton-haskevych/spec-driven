@@ -1,14 +1,14 @@
 import type { Result } from "../core/result";
 import type { LiveSession } from "../sessions/live";
-import type { ClaudeFacts, CodexFacts } from "./liveness";
+import type { HostFacts } from "./liveness";
 import type { RuntimeId, SourceRef } from "./sessions";
 
 // What one host knows about one session. A failed read says so in its facts. Whether the worker runs is livenessOf's
 // answer, and which claim it holds is something no host can know.
 export interface HostReading {
-  // How crew records name it: the short id of a Claude session, or codex-<thread>.
+  // How crew records name it: the short id of a Claude session, codex-<thread> or cloud-<launch>.
   id: string;
-  facts: ClaudeFacts | CodexFacts;
+  facts: HostFacts;
   sessionId?: string;
   title?: string;
   cwd?: string;
@@ -127,9 +127,12 @@ export type SendOutcome =
   | { kind: "uncertain"; reason: string };
 export type SendLookup = { kind: "found" } | { kind: "absent" } | { kind: "unknown"; reason: string };
 
+// Where a worker runs. A worker in Claude's cloud is a Claude worker in another place.
+export type HostKey = RuntimeId | "claude-cloud";
+
 // Everything the crew does to workers of one host. It knows nothing of crews, claims or reservations.
 export interface WorkerHost {
-  readonly name: RuntimeId;
+  readonly name: HostKey;
   version?(): string | undefined;
   start(request: StartRequest, gate: SendGate<StartIdentity>): Promise<StartOutcome>;
   // While the process that sent it may still run, a start that is not there yet is unknown, never absent.
@@ -155,4 +158,4 @@ export interface WorkerHost {
   hint?(ids: readonly string[], wake: () => void): { ready: Promise<void>; close(): void };
 }
 
-export type WorkerHosts = Record<RuntimeId, WorkerHost>;
+export type WorkerHosts = Record<HostKey, WorkerHost>;

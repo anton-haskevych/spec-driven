@@ -21,6 +21,14 @@ function computer() {
   };
 }
 
+test("a cloud worker is on no list, so its change is nobody else's for a day", () => {
+  using mac = computer();
+  mac.drop("cloud-1a2b3c4d", "tick on tags 1.1");
+  expect(mac.hears("me")).toEqual([]);
+  mac.drop("cloud-1a2b3c4d", "tick on tags 1.2", DAY + 1);
+  expect(mac.hears("me")).toEqual(["The tick on tags 1.2"]);
+});
+
 test("what nobody else will ask for is told once to whoever comes next, also when that one has a hook of its own", () => {
   using mac = computer();
   valueOf(saveListener(mac.hub, { id: "me", project: "crm", spec: "tags" }, undefined, 1));

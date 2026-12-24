@@ -4,7 +4,7 @@ import { crewOn, type NotMoved, type ProjectCrews } from "../../crew/project-cre
 import { STILL_IN_FILES } from "../../crew/move/old-folder";
 import { CREW_TICK_USAGE } from "../../crew/short-command";
 import { systemClock } from "../../pr/babysit/poll";
-import { appOf } from "../../runtime/identity";
+import { isJudgedByClaudesList } from "../../runtime/identity";
 import { ownSessionId } from "../../sessions/own";
 import { startCoordinator } from "./background-ticks";
 import { CHECK_USAGE, checkWorker } from "./check-worker";
@@ -33,7 +33,7 @@ export async function crewsCommand(root: string, args: readonly string[], crews:
   const [name = "", ...rest] = args;
   const own = ownSessionId(deps.env);
   // Codex's own entry has seen that its thread is no helper. Claude is asked here.
-  if (CHANGES.includes(name) && (own === undefined || appOf(own) === "claude")) {
+  if (CHANGES.includes(name) && (own === undefined || isJudgedByClaudesList(own))) {
     const sessions = deps.liveSessions();
     const actor = sessions.ok && sessions.value.find(({ sessionId }) => sessionId === own);
     if (!actor || actor.status !== "busy" || actor.parkedJobId || actor.cwd !== root) return "crew: active root in the selected checkout required";

@@ -4,6 +4,7 @@ import type { PlaceFn } from "../launch/place-for-launch";
 import type { LaunchPorts } from "./actions/launch";
 import type { CrewStore } from "./actions/worker-row";
 import type { CrewDeps } from "./deps";
+import { traitsOf } from "./host-traits";
 import { placeWorker, writeBrief, type Assignment, type PlacedWorker } from "./prepare-worker";
 import type { Worker } from "./rules/crews";
 import { workerStart } from "./start-request";
@@ -41,6 +42,7 @@ export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection 
   return {
     placementOf: ({ id }) => folders.get(id)?.placement,
     async place(worker) {
+      if (worker.cloud) return refuse("a worker in the cloud isn't started like one on this computer");
       const crew = crewOf(worker);
       if (!crew) return refuse("its crew doesn't exist");
       const plugin = deps.plugin();
@@ -51,7 +53,7 @@ export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection 
       const { tree, branch, head, progress } = placed.value;
       const { hold, review } = toldTo(worker);
       return { ok: true, value: { cwd: tree, branch, launch: {
-        revision: plugin.value.revision, ...(head && { head }), ...(progress && { progress }), ...(hold && { hold }), ...(review && { review }), ...(worker.host === "claude" && { home: deps.claudeHome }),
+        revision: plugin.value.revision, ...(head && { head }), ...(progress && { progress }), ...(hold && { hold }), ...(review && { review }), ...(traitsOf(worker).hasFolders && { home: deps.claudeHome }),
       } } };
     },
     async request(worker): Promise<Result<ReturnType<typeof workerStart>>> {

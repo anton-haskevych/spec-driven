@@ -1,6 +1,7 @@
 import type { Env } from "../../core/env";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../../core/run";
 import { claudeVersion } from "../../runtime/claude/background";
+import { cloudHost } from "../../runtime/claude/cloud-host";
 import { claudeHost } from "../../runtime/claude/worker-host";
 import { readClaudeWorkers } from "../../runtime/claude/workers";
 import { codexHost } from "../../runtime/codex/worker-host";
@@ -19,4 +20,4 @@ export function claudeOn(runner: Runner, env: Env, background: AsyncRunner = { r
 
 export const claudeAt = (home: string) => claudeOn(systemRunner, process.env, systemAsyncRunner, home);
 
-export const workerHosts: WorkerHosts = { claude: claudeOn(systemRunner, process.env, systemAsyncRunner), codex: codexHost() };
+export const workerHosts: WorkerHosts = { claude: claudeOn(systemRunner, process.env, systemAsyncRunner), codex: codexHost(), "claude-cloud": cloudHost };

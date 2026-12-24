@@ -6,6 +6,7 @@ import { workerRow } from "../../crew/actions/worker-row";
 import { judgeClaims } from "../../crew/claim-evidence";
 import { claimedWork } from "../../crew/claimant";
 import type { CrewDeps } from "../../crew/deps";
+import { traitsOf } from "../../crew/host-traits";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { isSession, occupies, sameWork, type Crews, type Work, type Worker } from "../../crew/rules/crews";
 import { claimed, enter, enterInstead, givesBack, isTheirs, takenOver, type Entrant } from "../../crew/rules/entering";
@@ -137,5 +138,5 @@ function entrantOf({ spec, phase, session, name, turn, cwd, branch }: Entering, 
   const work = claimedWork(project, { spec, phase });
   const host = appOf(session);
   return { id: crypto.randomUUID(), ...work, host, title: launchTitle(spec, work.kind, work.target), session, cwd, claimIsFree: true,
-    ...(branch && { branch }), ...(name && { listedAs: name }), ...(turn && { turn }), ...(host === "claude" && { launch: { home: claudeHome } }) };
+    ...(branch && { branch }), ...(name && { listedAs: name }), ...(turn && { turn }), ...(traitsOf({ host }).hasFolders && { launch: { home: claudeHome } }) };
 }

@@ -1,6 +1,6 @@
 import type { Claim } from "../claims/claim";
 import { openHub } from "../hub/open";
-import { codexThread } from "../runtime/identity";
+import { isJudgedByClaudesList } from "../runtime/identity";
 import type { Liveness } from "../runtime/liveness";
 import { mayMissSessions, ownSessionId } from "../sessions/own";
 import { claimantOf } from "./claimant";
@@ -13,9 +13,9 @@ export type Claimed = Pick<Claim, "spec" | "phase" | "sessionId" | "workspace">;
 
 // What is known about the sessions behind these claims, by session id. Without the hub nobody can be judged.
 export async function claimEvidence(deps: CrewDeps, commonDir: string, claims: readonly Claimed[]): Promise<ReadonlyMap<string, Liveness>> {
-  // The session list answers for Claude sessions, unless who asks may miss some.
+  // Claude's list answers for its sessions on this computer, unless who asks may miss some.
   const needsAll = mayMissSessions(ownSessionId(deps.env));
-  const asked = claims.filter(({ sessionId }) => needsAll || codexThread(sessionId) !== undefined);
+  const asked = claims.filter(({ sessionId }) => needsAll || !isJudgedByClaudesList(sessionId));
   if (!asked.length) return new Map();
   const hub = openHub();
   if (!hub.ok) return new Map();

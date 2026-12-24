@@ -1,6 +1,7 @@
 import { MACHINE_WORKERS } from "../machine";
 import type { Result } from "../../core/result";
-import { claimedBy, clashWith, fullCrew, nameOf, occupies, releasing, sameWork, withWorker, type Crews, type Waiting, type Work, type Worker } from "./crews";
+import { cloudId } from "../../runtime/identity";
+import { claimedBy, clashWith, cloudRun, fullCrew, nameOf, occupies, releasing, sameWork, takesSlot, withWorker, type Crews, type Waiting, type Work, type Worker } from "./crews";
 import { advanceQueue, type Line } from "./slot-queue";
 import { startRefusal } from "./takeover";
 
@@ -11,6 +12,8 @@ export interface Start extends Pick<Worker, "id" | "project" | "host" | "kind" |
   run: string;
   // Who was on it last when it was chosen. Somebody since then may have finished it or asked something.
   previous: string | undefined;
+  // It is to run in Claude's cloud.
+  cloud?: true;
 }
 
 export function lastOn({ workers }: Pick<Crews, "workers">, work: Work): string | undefined {
@@ -25,13 +28,14 @@ export type Admission =
 
 const EVERY_SLOT = "every slot is taken or promised to a crew that asked first";
 
-export function admit(crews: Crews, by: string, { previous, ...start }: Start, now: number): Admission {
+export function admit(crews: Crews, by: string, { previous, cloud, ...start }: Start, now: number): Admission {
   const run = crews.runs.find(({ id }) => id === start.run);
-  const worker: Worker = { ...start, state: "starting", madeAt: now };
+  const session = cloudId(start.id);
+  const worker: Worker = { ...start, state: "starting", madeAt: now, ...(cloud && { session, cloud: cloudRun(start, session) }) };
   const refused = startRefusal(run, by) ?? clashWith(crews, worker) ?? claimedBy(crews, start)
-    ?? (lastOn(crews, start) !== previous ? `another worker was on ${nameOf(start)} since it was chosen` : undefined) ?? (run && fullCrew(crews, run, start.kind));
+    ?? (lastOn(crews, start) !== previous ? `another worker was on ${nameOf(start)} since it was chosen` : undefined) ?? (run && fullCrew(crews, run, worker));
   if (refused) return { kind: "refused", reason: refused };
-  if (start.kind === "babysit") return { kind: "admitted", crews: withWorker(crews, worker), worker };
+  if (!takesSlot(worker)) return { kind: "admitted", crews: withWorker(crews, worker), worker };
   const queue = advanceQueue(crews.queue, line(crews, now), { crew: start.run, target: start.target });
   const offered = queue.places.some(({ demand, offeredUntil }) => demand.crew === start.run && offeredUntil !== undefined);
   const slot = freeSlots(crews)[0];
@@ -76,6 +80,8 @@ function inFreeSlot(crews: Crews, worker: Worker, now: number): Admission {
 // A worker that left takes its slot, its target and its folder again before anybody writes to it. This is its row while
 // the message is on its way.
 export function wokenUp(crews: Crews, left: Worker, now: number): Result<Worker> {
+  if (left.closing?.takenOver) return { ok: false, reason: `the user gave ${nameOf(left)} to another session. Start a new worker instead` };
+  if (left.cloud) return { ok: false, reason: `the worker on ${nameOf(left)} in the cloud is closed for good. Start a new one instead` };
   if (left.kind === "babysit") return { ok: true, value: { ...inPlaceAgain(left), state: "uncertain" } };
   const slot = unpromisedSlot(crews, now);
   return slot === undefined ? { ok: false, reason: EVERY_SLOT } : { ok: true, value: { ...inPlaceAgain(left), state: "uncertain", slot } };
@@ -92,12 +98,12 @@ export function cameBack(crews: Crews, left: Worker): Worker {
   if (left.closing?.takenOver) return { ...left, astray: true };
   const slot = left.kind === "execute" ? freeSlots(crews)[0] : undefined;
   const back: Worker = { ...inPlaceAgain(left), state: "started", ...(slot !== undefined && { slot }) };
-  const fits = !clashWith(crews, back) && !releasing(crews, left) && (left.kind === "babysit" || slot !== undefined);
+  const fits = !clashWith(crews, back) && !releasing(crews, left) && !claimedBy(crews, back) && (left.kind === "babysit" || slot !== undefined);
   return fits ? back : { ...left, astray: true };
 }
 
 export function freeSlots({ workers }: Pick<Crews, "workers">): number[] {
-  const phases = workers.filter((worker) => occupies(worker) && worker.kind === "execute");
+  const phases = workers.filter((worker) => occupies(worker) && takesSlot(worker));
   const taken = new Set(phases.map(({ slot }) => slot));
   const all = Array.from({ length: MACHINE_WORKERS }, (_, at) => at + 1);
   // After a move from the old files a worker may have no number. It counts all the same.
@@ -115,7 +121,7 @@ function line(crews: Crews, now: number): Line<Waiting> {
     now,
     waits: ({ crew }) => {
       const run = crews.runs.find(({ id }) => id === crew);
-      return run?.state === "running" && run.overseer !== undefined && fullCrew(crews, run, "execute") === undefined;
+      return run?.state === "running" && run.overseer !== undefined && fullCrew(crews, run, { kind: "execute" }) === undefined;
     },
   };
 }
