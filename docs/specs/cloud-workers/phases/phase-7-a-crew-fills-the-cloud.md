@@ -2,7 +2,7 @@
 
 **Goal:** a crew started with a number of cloud workers fills them from the ready work.
 
-**Outcome:** you say "use up to three in the cloud for this spec" once, and your overseer keeps them busy until the work or your weekly limit runs out.
+**Outcome:** you say "use up to ten in the cloud for this spec" once, and your overseer keeps them busy until the work or your weekly limit runs out.
 
 **Files to touch:**
 - skills/spec/tools/commands/crew/start-crew.ts, direct-crew.ts, tick-selection.ts
@@ -15,7 +15,7 @@ Built while 6a runs. PR C waits for 7a, so nothing here ships before the trial i
 `crew start --cloud-workers <n>`, zero when absent, changeable while it runs and kept on a takeover. The number comes on top of the
 local workers. Phases whose file says `cloud: false` stay local, with that reason.
 
-At most three per computer in all, whatever the crews ask for. The weekly limit is read as in `technical.md` → *Weekly limit*: from 90%
+The number is what the person said, and nothing caps it. The weekly limit is read as in `technical.md` → *Weekly limit*: from 90%
 nothing new starts in the cloud by itself. "No more cloud today" sets the number to zero, and running workers finish.
 
 ## Deliverables
