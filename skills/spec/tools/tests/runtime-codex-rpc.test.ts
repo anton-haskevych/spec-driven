@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { connectPickup } from "../runtime/codex/pickup-native";
+import { connectSocket } from "../runtime/codex/daemon";
 import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { connectProbeRpc } from "../runtime/codex/probe-rpc";
@@ -47,7 +47,7 @@ test("probe RPC refuses public endpoints before any native request", async () =>
   expect(await connectProbeRpc({ url: "ws://public.example/rpc", timeoutMs: 500 }, () => {})).toEqual({ ok: false, reason: "unsupported Codex probe endpoint or deadline" });
 });
 
-test("the private pickup socket forwards command notifications on the original connection", async () => {
+test("the daemon socket forwards command notifications on the original connection", async () => {
   const tree = createTree("probe-live-");
   cleanup.push(tree.cleanup);
   const socket = join(tree.root, "rpc.sock");
@@ -64,7 +64,7 @@ test("the private pickup socket forwards command notifications on the original c
   });
   cleanup.push(() => server.stop(true));
   let disconnects = 0;
-  const connected = await connectPickup(socket, frame => frames.push(frame), () => { disconnects++; });
+  const connected = await connectSocket(socket, frame => frames.push(frame), () => { disconnects++; });
   if (!connected.ok) throw Error(connected.reason);
   cleanup.push(connected.value.close);
   await connected.value.request("thread/read", { threadId: "worker" });

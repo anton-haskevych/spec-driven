@@ -92,7 +92,6 @@ const entryScripts = new Map([
   ["bun ${CLAUDE_SKILL_DIR}/tools/spec.ts", "skills/spec/tools/spec.ts"],
   ["bash ${CLAUDE_SKILL_DIR}/scripts/spec-bump.sh", "skills/spec/scripts/spec-bump.sh"],
   ["bun <plugin-root>/skills/spec/tools/codex.ts", "skills/spec/tools/codex.ts"],
-  ["bun <plugin-root>/skills/spec/tools/runtime/codex/record-status.ts", "skills/spec/tools/runtime/codex/record-status.ts"],
 ]);
 
 function instructionScripts(file: string, text: string) {
@@ -116,7 +115,7 @@ test("a valid invocation cannot mask a stale script path in the same instruction
   for (const stale of [
     'Run `bun "${CLAUDE_SKILL_DIR}/tools/missing.ts" context --check-hosts`.',
     "bash ${CLAUDE_SKILL_DIR}/scripts/missing.sh --now",
-    "bun <plugin-root>/skills/spec/tools/missing.ts --observe",
+    "bun <plugin-root>/skills/spec/tools/missing.ts --anything",
   ]) expect(() => instructionScripts("fixture.md", valid + "\n" + stale)).toThrow("missing.");
 });
 

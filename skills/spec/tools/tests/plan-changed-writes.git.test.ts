@@ -11,10 +11,9 @@ import { PLAN_INTENTS } from "../plan/plan-intents";
 import { RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord, type RecordPlan } from "../record/write";
-import { runCodexObservation } from "../runtime/codex/observe";
+import { bringUpToDate } from "../sync/bring-up-to-date";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath, type SessionDoc } from "../sessions/session-doc";
-import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { isolatedAsyncRunner, isolatedRunner, type TestRepo } from "./git-repo";
 import { roundFor } from "./after-round";
 import { contextDeps } from "./context-fixture";
@@ -42,19 +41,15 @@ describe("published plan attribution (real git)", () => {
     const cwd = realpathSync(peer.dir);
     // Each read is late enough for a round of its own.
     let now = Date.now();
-    const read = async (mode = "context") => {
+    const read = async (mode = "execute") => {
       now += 60_000;
       const refs = repo.git("--git-dir", repo.origin, "show-ref");
-      const result = await runCodexObservation({ cwd, revision: "test", command: [mode, "alpha", "2"] }, {
-        env: { CODEX_THREAD_ID: "writer", CLAUDE_CONFIG_DIR: join(repo.root, "empty") },
-        runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, now: () => new Date(now).toISOString(),
-        assets: { root: cwd, version: "test", revision: "test" },
-        observe: fixtureObserver({ writer: nativeThread("writer", cwd) }, []),
-      });
-      if (!result.ok) throw Error(result.reason);
+      const runners = { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner };
+      await bringUpToDate(cwd, runners, { now: () => now });
+      const pack = await contextPack(cwd, { mode, name: "alpha", hint: "2" }, contextDeps({ runner: isolatedRunner, env: { CODEX_THREAD_ID: "writer" }, now: () => new Date(now) }));
       expect(repo.git("--git-dir", repo.origin, "show-ref")).toBe(refs);
       expect(peer.git("status", "--porcelain")).toBe("");
-      return result.value;
+      return pack;
     };
     const deps = (id: string) => phaseDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => new Date(now) });
     expect(await read()).toContain("Board: live · plan v1");

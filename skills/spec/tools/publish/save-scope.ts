@@ -3,7 +3,6 @@ import { fullCommit } from "../core/commit";
 import { checkoutPaths, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { isSpecDocPath } from "../core/spec-folders";
-import { callerContext } from "../runtime/caller-context";
 import { ownSessionId } from "../sessions/own";
 
 export function requireValue<T>(result: Result<T>): T {
@@ -28,10 +27,8 @@ export function publicationScope(git: Git, main: string, command: string, spec?:
   const branch = branchHere(git);
   const origin = requireValue(claimOriginKey(git));
   if (!paths || !origin) throw Error("cannot verify checkout and origin");
-  const caller = callerContext();
   const owner = ownSessionId(process.env);
-  const identity = { ...paths, branch, main, origin, command, spec, owner,
-    plan: caller?.planPaths, review: caller?.reviewSpec };
+  const identity = { ...paths, branch, main, origin, command, spec, owner };
   return { ...paths, branch, main, origin, command, spec, key: Bun.CryptoHasher.hash("sha256", JSON.stringify(identity), "hex") };
 }
 
@@ -49,16 +46,6 @@ export function changedPaths(git: Git, from: string, to: string) {
   return diff.stdout.split("\0").filter(Boolean);
 }
 
-export function checkPaths(paths: string[], docsOnly: boolean) {
-  const allowed = callerContext()?.planPaths;
-  if (allowed && paths.some(path => !allowed.some(root => path.startsWith(root))))
-    throw Error("Cannot publish unrelated work with this plan");
-  if (docsOnly && paths.some(path => !isSpecDocPath(path))) throw Error("not pushing code to the default branch");
-}
-
-export function checkAuthorHistory(git: Git, source: string) {
-  if (!callerContext()?.planPaths) return;
-  const changes = git.run(["log", "--root", "--name-only", "--no-renames", "--format=", "-z", source, "--not", "--remotes=origin"]);
-  if (changes.code) throw Error("Cannot verify work for this plan");
-  checkPaths(changes.stdout.split("\0").filter(Boolean), false);
+export function checkOnlyDocs(paths: string[]) {
+  if (paths.some(path => !isSpecDocPath(path))) throw Error("not pushing code to the default branch");
 }

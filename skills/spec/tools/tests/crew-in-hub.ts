@@ -23,11 +23,14 @@ import type { CrewRun, Worker } from "../crew/rules/crews";
 import { ended } from "../crew/rules/worker-life";
 import { NOW } from "./board-factories";
 import { OWN } from "./crew-tick-fast";
+import { codexThread } from "../runtime/identity";
 import { liveSession } from "./factories";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { laneWorld } from "./lane-world";
 
 const PS_SELF = `${process.pid} ${process.pid} 1 Mon Oct 12 21:00:00 2026 bun\n`;
+
+const envOf = (session: string) => { const thread = codexThread(session); return thread === undefined ? { CLAUDE_CODE_SESSION_ID: session } : { CODEX_THREAD_ID: thread }; };
 
 // A crew in a hub of its own that ticks and launches for real, up to `claude --bg`.
 export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { workers?: number } = { spec: "alpha" }) {
@@ -90,10 +93,11 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
     // Another session of this computer, as its own commands act.
     session(session: string, cwd = lane, name = "a talk") {
       if (!processes.some((each) => each.sessionId === session)) processes.push({ sessionId: session, state: "live", name, cwd });
-      const own: CrewDeps = { ...deps, env: { CLAUDE_CODE_SESSION_ID: session }, liveSessions: () => ({ ok: true, value: [liveSession({ sessionId: session, name, cwd })] }) };
+      const own: CrewDeps = { ...deps, env: envOf(session), liveSessions: () => ({ ok: true, value: [liveSession({ sessionId: session, name, cwd })] }) };
       const places = placesInHub(crews, root, own);
       const who = (phase: string) => ({ spec: "alpha", phase, session, cwd });
       return {
+        deps: own,
         judge: places.judge,
         run: (args: string, act: (assignment?: Assignment) => Promise<string> = async () => "ran") => dispatchWithCrews(crews, cwd, args.split(" "), own, act),
         enter: async (phase: string) => { const entered = await places.enter(who(phase)); return entered.ok ? "in" : entered.reason; },

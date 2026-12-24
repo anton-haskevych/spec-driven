@@ -18,7 +18,6 @@ import type { CrewDeps } from "../../crew/deps";
 import { openUpkeep } from "../../sync/keep-current";
 import type { PollClock } from "../../pr/babysit/poll";
 import { SPEC_NAME } from "../../launch/title";
-import { callerContext } from "../../runtime/caller-context";
 import { ownSessionId } from "../../sessions/own";
 
 // `crew wait`: ends when the overseer has something to do.
@@ -33,7 +32,7 @@ export async function waitForCrew(root: string, args: readonly string[], crews: 
   if (crews.notMoved) return waitForOldWorkers(crews.notMoved, request.value, deps.clock);
   const by = ownSessionId(deps.env);
   if (!by) return "crew wait: cannot identify the calling overseer";
-  const run = crewOf(crews, by, request.value.spec ?? callerContext()?.waitScope?.spec);
+  const run = crewOf(crews, by, request.value.spec);
   if (!run.ok) return `crew wait: ${run.reason}`;
   const upkeep = (deps.upkeep ?? openUpkeep)(root, deps.runner, deps.asyncRunner, () => deps.now().getTime());
   try {

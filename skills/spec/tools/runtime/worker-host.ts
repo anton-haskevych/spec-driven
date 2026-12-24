@@ -143,6 +143,8 @@ export interface WorkerHost {
   stop(worker: KnownWorker): Promise<Result<true>>;
   // Whoever is open in this app, for one that lists them in no file.
   openSessions?(): Promise<Result<LiveSession[]>>;
+  // Whether another session of this app started this one to help it, for an app where a helper runs commands as itself.
+  isHelper?(session: string): Promise<Result<boolean>>;
   lastWords(worker: KnownWorker): Promise<string | undefined>;
   // What was said in a session that worked in this folder, for the one that takes its crew over.
   conversation(session: string, folder: string): Promise<string[] | undefined>;

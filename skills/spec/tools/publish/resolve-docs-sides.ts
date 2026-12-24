@@ -4,7 +4,7 @@ import { codeOnDefaultBranch, countCommits } from "./push";
 import { remoteLine } from "./render";
 import type { DocsSide } from "./resolve-docs";
 import { mergeIntoCheckout } from "./save";
-import { changedPaths, checkPaths, requireValue } from "./save-scope";
+import { changedPaths, checkOnlyDocs, requireValue } from "./save-scope";
 import { advertised, send, trackBranch } from "./save-send";
 import { buildSnapshot } from "./snapshot";
 
@@ -14,14 +14,14 @@ export function branchSide(git: Git, branch: string, defaultBranch: string, spec
       const snapshot = buildSnapshot(git, { main: tip, spec, source });
       if (!snapshot.ok) return snapshot;
       if (snapshot.value.kind === "nothing") return { ok: false, reason: "this branch has no spec docs main lacks — nothing to resolve" };
-      checkPaths(snapshot.value.files, true);
+      checkOnlyDocs(snapshot.value.files);
       return { ok: true, value: snapshot.value.commit };
     },
     catchUp(save, main, docs) {
       const { state } = save;
       if (state.accepted === "catch-up") return { checkout: branch, lines: [] };
       const paths = changedPaths(git, docs + "^1", docs);
-      checkPaths(paths, true);
+      checkOnlyDocs(paths);
       if (!state.merge) {
         state.merge = resolvedMerge(git, state.source, main, docs, paths);
         save.record();

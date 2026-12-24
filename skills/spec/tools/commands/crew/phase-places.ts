@@ -63,15 +63,15 @@ export function tabsInHub(crews: ProjectCrews, root: string, deps: CrewDeps): Ta
     async open(spec, phase) {
       if (crews.heldUp !== undefined) return { ok: false, reason: crews.heldUp };
       const { judge, askTwice, workers } = asking(crews, root, deps);
-      const work = claimedWork(project, { spec, phase });
-      const tab = { id: crypto.randomUUID(), ...work, host: "claude" as const, title: launchTitle(spec, work.kind, work.target) };
+      const work = claimedWork(project, { spec, phase }), asks = ownSessionId(deps.env);
+      const tab = { id: crypto.randomUUID(), ...work, host: asks === undefined ? "claude" as const : appOf(asks), title: launchTitle(spec, work.kind, work.target) };
       const claim = store.read().claims.find((each) => each.project === project && each.spec === spec && each.phase === phase);
       // Whoever opens there takes the claim of a session that ended over.
       const left = claim && (await judge([{ spec, phase, sessionId: claim.session, workspace: claim.cwd }])).get(claim.session)?.kind === "ended";
       const ask = (rows: Crews) => openTab(rows, tab, workers.now());
       const answer = await askTwice(work, (rows) => left ? withoutClaim(rows, work, ask) : ask(rows));
       if (!answer.ok) return answer;
-      const row = workerRow(store, ownSessionId(deps.env) ?? "", answer.value.id);
+      const row = workerRow(store, asks ?? "", answer.value.id);
       const save = (edit: (worker: Worker) => Worker) => { const now = row.read(); return now && row.save(now, edit(now)); };
       return { ok: true, value: {
         async placedIn(cwd, branch) {

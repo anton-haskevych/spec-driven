@@ -4,7 +4,7 @@ This session becomes the overseer. It keeps a set number of background workers b
 
 Crews, workers, slots and questions live in the hub, one database for all projects on this computer. Read and change them only through the `crew` commands. An overseer is known by its session, so no command needs a token.
 
-In Claude, every command is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …` unless it starts with `claude` or `git`. In Codex, use the [native command binding](native-entry.md#ordinary-crew) for all of them.
+Every command is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …` unless it starts with `claude` or `git`. In Codex the same commands start with [`codex.ts`](native-entry.md#ordinary-invocation).
 
 ## The overseer's rules
 

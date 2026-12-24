@@ -4,21 +4,49 @@
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/tools/crew/rules/cloud-report.ts` | commits to tasks, state and problems, pure | 2 |
+| `skills/spec/tools/crew/read-cloud-branch.ts` | runs git for the reader | 2 |
+| `skills/spec/tools/crew/cloud-brief.ts` | what a cloud worker is told | 3 |
+| `skills/spec/tools/runtime/claude/cloud-host.ts` | starts a cloud session and writes to one, nothing else | 4 |
+| `skills/spec/tools/crew/cloud-observer.ts` | the other half of the host: answers from the report | 4 |
+| `skills/spec/tools/crew/actions/launch-cloud.ts` | folder, claim, branch, start | 4 |
+| `skills/spec/tools/runtime/claude/weekly-limit.ts` | reads Claude's own cache of the weekly limit | 4 |
+| `skills/spec/tools/crew/rules/cloud-step.ts` | the next step for a cloud worker, pure | 4a |
+| `skills/spec/tools/crew/actions/carry-cloud.ts` | ticks, questions and the phase branch | 4a |
+| `skills/spec/tools/crew/actions/deliver-cloud.ts` | doctor, publish or merge back, after a checked "done" | 4a |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
-| `skills/spec/tools/runtime/worker-host.ts` | the interface the cloud host fills | |
-| `skills/spec/tools/runtime/liveness.ts` | silence must be unknown, never ended | |
-| `skills/spec/tools/crew/rules/crews.ts` | the worker row gains its place | |
-| `skills/spec/tools/crew/rules/slots.ts` | cloud workers take no slot | |
+| `skills/spec/tools/crew/rules/crews.ts` | the worker row gains `cloud`; `isSession` links claim and worker | `decision-one-id-for-worker-and-claim.md` |
+| `skills/spec/tools/crew/rules/slots.ts` | `freeSlots` counts workers without a slot too | |
+| `skills/spec/tools/crew/rules/worker-life.ts` | the one lifecycle; `arrived` overwrites the session id today | `decision-only-we-end-a-cloud-worker.md` |
+| `skills/spec/tools/crew/actions/launch.ts` | its steps are shared, it stays as it is | |
+| `skills/spec/tools/crew/closed-work.ts` | starts unfinished phases again, first in line | |
+| `skills/spec/tools/commands/crew/start-check.ts` | refuses any claimed phase, also one we claimed | |
+| `skills/spec/tools/crew/settle-ended.ts` | frees claims whose worker it can't find | `decision-one-id-for-worker-and-claim.md` |
+| `skills/spec/tools/crew/claimant.ts` | invents a local Claude worker for a claim without a row | |
+| `skills/spec/tools/crew/claim-evidence.ts`, `skills/spec/tools/claims/live.ts`, `skills/spec/tools/claims/snapshot-status.ts` | judge a claim by Claude's session list today | |
+| `skills/spec/tools/runtime/identity.ts` | owns the id prefixes | |
+| `skills/spec/tools/crew/actions/tick.ts` | looks after workers, settles, then chooses: carrying comes first | |
+| `skills/spec/tools/crew/actions/close.ts` | `watchLeft` brings a worker back that runs again | `decision-only-we-end-a-cloud-worker.md` |
 | `skills/spec/tools/crew/worker-ports.ts` | picks the host; treats "not Claude" as Codex today | |
-| `skills/spec/tools/crew/brief.ts` | the brief a cloud worker can't use | |
+| `skills/spec/tools/crew/wait-shared.ts` | a push wakes nobody today | |
+| `skills/spec/tools/sync/keep-current.ts` | reads only checked-out branches today | |
+| `skills/spec/tools/runtime/worker-host.ts` | the interface the hosts fill | |
+| `skills/spec/tools/runtime/liveness.ts` | silence must be unknown, never ended | |
+| `skills/spec/tools/context/phase-block.ts`, `skills/spec/tools/context/ledger-block.ts` | the parts of the cloud brief | |
+| `skills/spec/tools/publish/push.ts` | asks before it moves a branch in review | |
+| `skills/spec/tools/commands/merge-back.ts` | its lane lookup and recording move out | |
 | `skills/spec/tools/plan/record-tick.ts` | ticks HEAD of a folder today | |
 | `skills/spec/tools/commands/crew/launch-request.ts` | where `--cloud` is read | |
+| `skills/spec/tools/commands/crew/message-worker.ts` | refuses a running Claude worker today | |
+| `skills/spec/tools/hub/schema.ts`, `skills/spec/tools/hub/change.ts` | the column, and stopping older plugins | |
+| `skills/spec/tools/tests/simulator/computer.ts` | releases claims by a loop of its own today | |
+| `skills/spec/tools/tests/runtime-boundaries.test.ts` | its host rows match only `worker-host` | |
 | `skills/spec/oversee-crew.md`, `skills/spec/execute.md` | instructions for both sides | |
 
 ## External references
 
-- CRM repo spec `team-cloud-setup`
+- CRM repo spec `team-cloud-setup`: its phase 3 uses the commit notes of `technical.md` by hand

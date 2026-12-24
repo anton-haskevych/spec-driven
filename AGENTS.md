@@ -41,7 +41,7 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 
 **From a request to a tool.** `skills/spec/SKILL.md` picks a mode and loads its file (`prep.md`, `create.md`, `execute.md`, `handoff.md` and so on). The mode file tells the agent which `spec.ts` command to run. The `skills/spec-*` folders are only short aliases that route to the main skill.
 
-**Two entries, shared rules.** Claude uses `tools/spec.ts`, whose command table is `COMMANDS` in `dispatch.ts`. Codex uses `tools/codex.ts`. Host-specific code stays in `runtime/claude/` and `runtime/codex/`. Put new rules in the shared folders. `runtime-boundaries.test.ts` fails when shared code reaches a host adapter.
+**Two entries, shared rules.** Claude uses `tools/spec.ts`, whose command table is `COMMANDS` in `dispatch.ts`. Codex uses `tools/codex.ts`, which says who asks and then runs the same table (`runForSession`). Host-specific code stays in `runtime/claude/` and `runtime/codex/`. Put new rules in the shared folders. `runtime-boundaries.test.ts` fails when shared code reaches a host adapter.
 
 **Who may import whom.** `runtime-boundaries.test.ts` checks this for every folder, new ones too. What breaks it today is listed there by name, and that list only gets shorter.
 

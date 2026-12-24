@@ -1,7 +1,7 @@
 import type { CodexSource, RuntimeSession, SessionSnapshot } from "../sessions";
 import { isRecord } from "../../core/frontmatter";
 import { loadedSession, nativeRoot, loadedPage, PAGE_SIZE } from "./decode";
-import type { ReadOnlyRpc } from "./transport";
+import type { ProbeRpc } from "./probe-rpc";
 
 const MAX_PAGES = 20;
 const MAX_THREADS = 200;
@@ -12,20 +12,16 @@ export interface ScanResult {
   reason?: string;
 }
 
-type BeginRead = (id: string) => ((value: unknown) => void) | undefined;
-
-export async function readSession(rpc: ReadOnlyRpc, source: CodexSource, id: string, observedAt: string, begin?: BeginRead) {
-  const unloaded = begin?.(id);
+async function readSession(rpc: ProbeRpc, source: CodexSource, id: string, observedAt: string) {
   const read = await rpc.request("thread/read", { threadId: id, includeTurns: false });
   if (!read.ok) return read;
   const session = loadedSession(read.value, id, source, observedAt);
   if (!session.ok) return { ok: false as const, reason: session.reason + " · thread " + id };
   if (session.value && (!isRecord(read.value) || !isRecord(read.value.thread) || !nativeRoot(read.value.thread))) session.value.nonRoot = true;
-  if (!session.value) unloaded?.(read.value);
   return session;
 }
 
-export async function scanLoaded(rpc: ReadOnlyRpc, source: CodexSource, observedAt: string, deadline = AbortSignal.timeout(10_000), begin?: BeginRead): Promise<ScanResult> {
+export async function scanLoaded(rpc: ProbeRpc, source: CodexSource, observedAt: string, deadline = AbortSignal.timeout(10_000)): Promise<ScanResult> {
   const sessions: RuntimeSession[] = [];
   const cursors = new Set<string>();
   const ids = new Set<string>();
@@ -44,7 +40,7 @@ export async function scanLoaded(rpc: ReadOnlyRpc, source: CodexSource, observed
       if (ids.has(id)) return failed("Codex loaded thread ID repeated");
       if (deadline.aborted || ids.size >= MAX_THREADS) return failed("Codex discovery budget exhausted");
       ids.add(id);
-      const session = await readSession(rpc, source, id, observedAt, begin);
+      const session = await readSession(rpc, source, id, observedAt);
       if (deadline.aborted) return failed("Codex discovery budget exhausted");
       if (!session.ok) return failed(session.reason);
       if (session.value) sessions.push(session.value);

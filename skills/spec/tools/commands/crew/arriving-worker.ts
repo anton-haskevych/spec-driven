@@ -73,7 +73,7 @@ export function reachOf(args: readonly string[]): Reach {
   return looks ? "nothing" : "own clone";
 }
 
-// Every command of a Claude session. One that only looks opens the crews itself when it needs them.
+// Every command of a session. One that only looks opens the crews itself when it needs them.
 export function dispatchForSession(root: string, args: readonly string[], act: (given: CrewsAtHand & { assignment?: Assignment }) => Promise<string>, deps: CrewDeps = executionDeps(), options?: Parameters<typeof withCrews>[4]): Promise<string> {
   if (reachOf(args) === "nothing") tellWhatIsLeft(root, deps, options?.tell);
   if (changesNothing(root, args, deps.runner)) return act({ deps });
