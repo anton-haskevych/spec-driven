@@ -69,7 +69,21 @@
     {
       "id": "2.4",
       "text": "*Extra instructions* in `oversee-crew.md` goes through `crew note`, and says to check the work against the instructions before accepting it",
-      "done": false
+      "done": true,
+      "evidence": "aa52d2e8ddd42a8d32bce320f9774eb746f789d0 on origin/feat/overseer-continuity-pr-a",
+      "doneAt": "2026-12-24T12:54:12.073Z",
+      "doneBy": "cloud-f289def3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-f289def3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-a"
     }
   ]
 }
