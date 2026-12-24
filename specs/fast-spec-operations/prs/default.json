@@ -1,5 +1,73 @@
 {
   "group": "default",
   "branch": "crew/fast-spec-operations-f472430deb9f",
-  "state": "not-opened"
+  "state": "open",
+  "number": 145,
+  "headRefOid": "e3a1b54f1738f176f34b959ccf10013eb24b0447",
+  "delivery": {
+    "number": 145,
+    "base": "main",
+    "head": "e3a1b54f1738f176f34b959ccf10013eb24b0447",
+    "phases": [
+      {
+        "id": "8",
+        "tasks": [
+          "8.1",
+          "8.2",
+          "8.3",
+          "8.4",
+          "8.5",
+          "8.6",
+          "8.7",
+          "8.8",
+          "8.9",
+          "8.10",
+          "8.11"
+        ],
+        "commits": [
+          "efe41316724db09fdd2bfbe572d09a0fb979653c",
+          "503bbcfab4af23b9af7a1ce7f0299bd62bcfcdd3",
+          "055e0d1bff1853c52b776eea5fa0f85803975ceb",
+          "9a540f5c140e69d237dfeb5f5bb96f832419e674",
+          "4c3005689adedbdbbab4278458809b28ecc57710",
+          "89e8bb62f70f4f5169f6bf2fd5be39fce7840147",
+          "606071f53b9f5549579f023a9def9cc9407c54ba",
+          "d8463bc92451d204839e9aca43f1a43a5f9ec259"
+        ]
+      },
+      {
+        "id": "8a",
+        "tasks": [
+          "8a.1",
+          "8a.2",
+          "8a.3",
+          "8a.4",
+          "8a.5",
+          "8a.6"
+        ],
+        "commits": [
+          "fb4528a3e649b73426e2f66302689b82672ef995",
+          "b90d1cc53519af5d376e83012e2745e03e67ee05"
+        ]
+      },
+      {
+        "id": "9",
+        "tasks": [
+          "9.1",
+          "9.2",
+          "9.3",
+          "9.4",
+          "9.5",
+          "9.6",
+          "9.7",
+          "9.8",
+          "9.9"
+        ],
+        "commits": [
+          "2fa5a527d7a0554ce5007152b2f425f8899bda13",
+          "9eb4e3cda2bd4d79b82d915202cb607ade617c69"
+        ]
+      }
+    ]
+  }
 }
