@@ -2,7 +2,7 @@
   "group": "D",
   "branch": "feat/cloud-workers-pr-d",
   "number": 148,
-  "state": "green",
+  "state": "merged",
   "headRefOid": "8b851519f12fdb1c904f4a81abf772531fbf49a2",
   "delivery": {
     "number": 148,
@@ -19,5 +19,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-23",
+  "mergedSha": "25d4a5d0f326e17b465df2f9abcca2ae3b9612ea",
+  "method": "squash"
 }
