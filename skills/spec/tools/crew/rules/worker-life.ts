@@ -35,7 +35,7 @@ function sendRefusal(crews: Crews, by: string, from: Worker, to: Worker): string
   const run = crews.runs.find(({ id }) => id === to.run);
   if (to.message && !from.message && !to.message.resume) return strangerRefusal(run, by);
   if (from.message || !(to.message || (to.state === "uncertain" && from.state !== "uncertain"))) return undefined;
-  return startRefusal(run, by) ?? (run && !occupies(from) ? fullCrew(crews, run, to.kind) : undefined);
+  return startRefusal(run, by) ?? (run && !occupies(from) ? fullCrew(crews, run, to) : undefined);
 }
 
 export function withdrawn(worker: Worker, why: string, now: number): Worker {
@@ -81,6 +81,8 @@ export function afterStartLookup(worker: Worker, lookup: StartLookup, now: numbe
 }
 
 export function arrived(worker: Worker, { id, firstTurn }: FoundStart): Worker {
+  // Its claim is taken for the id it has already. With another one it would belong to nobody.
+  if (worker.cloud) return { ...worker, state: "started", cloud: { ...worker.cloud, session: id } };
   return { ...worker, state: "started", session: id, ...(firstTurn && { turn: firstTurn }) };
 }
 

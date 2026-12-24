@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { codexThread } from "../runtime/identity";
+import { isJudgedByClaudesList } from "../runtime/identity";
 import type { OpenSessions } from "./open-sessions";
 
 // Saved changes that no longer fitted when they were sent, and who hears of each.
@@ -27,7 +27,7 @@ export function droppedOfClosed(db: Database, project: string, reader: string | 
   if (!others.length) return [];
   const running = open();
   return others.flatMap(({ seq, text, session, at }) => {
-    const isJudged = running && session !== null && codexThread(session) === undefined;
+    const isJudged = running && session !== null && isJudgedByClaudesList(session);
     if (isJudged ? running.has(session) : session !== null && now - at <= UNJUDGED_MS) return [];
     const maker = session === null ? "Nobody knows which session made it." : isJudged ? `Session ${session} made it and is closed.` : `Session ${session} made it and did not ask for a day.`;
     return [{ seq, text: `The ${text} ${maker} Make it again if it still matters.` }];

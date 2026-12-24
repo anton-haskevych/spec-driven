@@ -13,17 +13,23 @@ export function babysitterPrefix({ spec, target, hold }: Omit<Sitter, "host">, {
 
 // A sitter that was woken goes on with the plugin that wakes it.
 export function sitterGoesOn(sitter: Sitter, plugin: Plugin) {
-  // A woken Claude session keeps its own skill and commands.
-  const command = sitter.host === "claude" ? [] : [
-    "Use the overseer's installed plugin for this continuation. Keep your original assignment and shipping mode.",
-    "Read " + plugin.root + "/skills/spec/native-entry.md and babysit.md. Use this command prefix for each operation.",
-    babysitterPrefix(sitter, plugin),
-  ];
   return [
     "Resume your existing PR assignment and claim in the same checkout. Preserve all local work and the original CI timeline.",
-    ...command,
+    ...commandsFor(sitter, plugin),
     ...(sitter.hold ? ["Hold for review remains mandatory. Never merge this PR."] : []),
   ].join("\n");
+}
+
+function commandsFor(sitter: Sitter, plugin: Plugin): string[] {
+  switch (sitter.host) {
+    // A woken Claude session keeps its own skill and commands.
+    case "claude": return [];
+    case "codex": return [
+      "Use the overseer's installed plugin for this continuation. Keep your original assignment and shipping mode.",
+      "Read " + plugin.root + "/skills/spec/native-entry.md and babysit.md. Use this command prefix for each operation.",
+      babysitterPrefix(sitter, plugin),
+    ];
+  }
 }
 
 // For one that stopped before it took its claim.

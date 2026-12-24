@@ -13,6 +13,7 @@ import { unsentChanges } from "../record/unsent";
 import { lookAfterOne, type Looked, type TickPorts } from "./actions/tick";
 import { claimantOf } from "./claimant";
 import { holdForRelease } from "./crew-store";
+import { traitsOf } from "./host-traits";
 import type { ProjectCrews } from "./project-crews";
 import { hasItsPlace, holderOf } from "./rules/claim-holder";
 import { occupies } from "./rules/crews";
@@ -95,7 +96,7 @@ export async function removeEndedSessions(looked: readonly Looked[], { stillEnde
   const left = new Map<string, string>();
   for (const { worker, ran } of looked) {
     const row = "row" in ran ? ran.row : undefined;
-    if (worker.host !== "claude" || worker.run === undefined || !occupies(worker) || row?.state !== "ended") continue;
+    if (!traitsOf(worker).listsEnded || worker.run === undefined || !occupies(worker) || row?.state !== "ended") continue;
     const stopped = await stillEnded(row) ? await hostOf(row).stop(knownWorker(row)) : undefined;
     if (stopped && !stopped.ok) left.set(worker.id, `its session is still listed (${stopped.reason})`);
   }

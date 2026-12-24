@@ -3,7 +3,7 @@ import { LOCAL_CODEX } from "../runtime/sessions";
 import { gitAt, gitCommonDir } from "../core/git";
 import type { Runner } from "../core/run";
 import type { Env } from "../core/env";
-import { crewId, sameSession, sameSource } from "../runtime/identity";
+import { cloudLaunch, crewId, isJudgedByClaudesList, sameSession, sameSource } from "../runtime/identity";
 import { sessionLabel } from "../sessions/label";
 import { loadLiveSessions } from "../sessions/live";
 import { CLAUDE_CODE_SOURCE, legacyClaudeRef, ownSession, ownSessionId } from "../sessions/own";
@@ -32,10 +32,10 @@ export async function heldByOthers(projectDir: string, deps: HeldReaderDeps): Pr
   const others = docs.value.map(({ claim }) => claim).filter(({ ref }) => !own || !sameSession(ref, own));
   if (others.length === 0) return new Map();
   const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner), ownSessionId(deps.env));
-  const codex = others.filter(({ ref }) => sameSource(ref.source, LOCAL_CODEX)).map(claim => ({ ...claim, sessionId: crewId(claim.ref) }));
-  const evidence = codex.length ? await deps.evidence?.(common.value, codex) : undefined;
+  const unlisted = others.filter(({ ref }) => sameSource(ref.source, LOCAL_CODEX) || cloudLaunch(ref.id) !== undefined).map(claim => ({ ...claim, sessionId: crewId(claim.ref) }));
+  const evidence = unlisted.length ? await deps.evidence?.(common.value, unlisted) : undefined;
   const held = others.filter(({ ref }) => {
-    if (!sameSource(ref.source, CLAUDE_CODE_SOURCE)) return evidence?.get(crewId(ref))?.kind !== "ended";
+    if (!sameSource(ref.source, CLAUDE_CODE_SOURCE) || !isJudgedByClaudesList(ref.id)) return evidence?.get(crewId(ref))?.kind !== "ended";
     return !sessions.ok || sessions.value.some((session) => sameSession(legacyClaudeRef(session.sessionId), ref));
   });
   return new Map(held.map((claim) => [`${claim.spec}#${claim.phase}`, sessionLabel(claim.sessionName, claim.ref.id)]));

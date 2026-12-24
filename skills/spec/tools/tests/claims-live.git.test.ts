@@ -62,9 +62,8 @@ describe("heldByOthers", () => {
     expect([...held]).toEqual([["a#1", "session s-other"]]);
   });
 
-  test("a Codex session holds its claim until there is evidence that it ended", async () => {
+  test.each(["codex-0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee", "cloud-1a2b3c4d"])("%s is on no list and holds its claim until there is evidence that it ended", async (id) => {
     claude = createTree("spec-claims-live-claude-");
-    const id = "codex-0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee";
     holdInHub(gitAt(repo.dir, isolatedRunner), claim("a", "1", id));
     const deps = { runner, claudeHome: claude.root, env: {} };
     const held = new Map([["a#1", expect.any(String)]]);

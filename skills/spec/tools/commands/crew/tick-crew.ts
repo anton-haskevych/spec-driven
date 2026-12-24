@@ -5,7 +5,7 @@ import { tick, type Looked, type Tried } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
 import { endLine } from "../../crew/ended-work";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
-import { nameOf, occupies, type Worker } from "../../crew/rules/crews";
+import { nameOf, occupies, takesSlot, type Worker } from "../../crew/rules/crews";
 import { lookIn, lookOf, lookText, type LastLook } from "../../crew/last-look";
 import { heardIn } from "../../crew/heard-note";
 import { hear, leftMark, type Findings, type Heard } from "../../crew/rules/heard";
@@ -176,7 +176,7 @@ function needsOf(worker: Worker, looked: readonly Looked[], { seen }: Pick<CrewW
 
 // They keep slots that this crew waits for, and maybe no crew looks after them.
 function silentElsewhere(looked: readonly Looked[], own: string, seen: CrewWorkers["seen"], folderOf: (worker: Worker) => string | undefined): string[] {
-  return looked.map(({ worker }) => worker).filter((worker) => occupies(worker) && worker.kind === "execute" && worker.run !== own && needOf(seen.get(worker.id) ?? { liveness: { kind: "running" } }).kind === "unknown")
+  return looked.map(({ worker }) => worker).filter((worker) => occupies(worker) && takesSlot(worker) && worker.run !== own && needOf(seen.get(worker.id) ?? { liveness: { kind: "running" } }).kind === "unknown")
     .map((worker) => `Nobody can tell whether the worker on ${nameOf(worker)} still runs, and it keeps a slot. ${giveUpStep(worker, folderOf(worker))}.`);
 }
 

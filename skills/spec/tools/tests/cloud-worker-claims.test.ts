@@ -1,0 +1,77 @@
+import { afterEach, expect, test } from "bun:test";
+import { claimStatus, unknownReason, type ClaimContext } from "../claims/rules";
+import { heldClaimsFromSnapshot } from "../claims/snapshot-status";
+import { giveUpWorker } from "../commands/crew/give-up-worker";
+import { claimEvidence } from "../crew/claim-evidence";
+import type { Worker } from "../crew/rules/crews";
+import { cloudHost } from "../runtime/claude/cloud-host";
+import { putClaim } from "./claims-in-hub";
+import { forbiddenCloud } from "./crew-fake-deps";
+import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { claim, phaseState } from "./factories";
+import { claimDocument, claudeSource } from "./runtime-claim-factories";
+
+// The claim of a worker in Claude's cloud. It is taken on this computer, and nothing here can see whether its session runs.
+
+const CLOUD = "cloud-1a2b3c4d";
+let crew: CrewInHub | undefined;
+afterEach(() => { crew?.cleanup(); crew = undefined; });
+
+async function withCloudWorker(row: Partial<Worker> | "no row" = {}) {
+  const f = crew = await crewInHub();
+  f.deps.hosts["claude-cloud"] = cloudHost;
+  const { id: run, project } = f.runs()[0]!;
+  const worker: Worker = { id: "1a2b3c4d-0000-4000-8000-000000000000", project, run, host: "claude", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", madeAt: 1, sentAt: 1,
+    state: "started", session: CLOUD, cwd: f.lane, branch: "feat/alpha-pr-a", cloud: { branch: "cloud/alpha-1-1a2b3c4d", session: "session_01Claude" } };
+  if (row !== "no row") f.add({ workers: [{ ...worker, ...row }] });
+  putClaim(f.crews.hub, project, claim({ spec: "alpha", phase: "1", sessionId: CLOUD, workspace: f.lane }));
+  const onPhase = () => f.workers().filter(({ target }) => target === "1");
+  return { ...f, onPhase, isClaimed: () => f.crews.store.read().claims.some(({ session }) => session === CLOUD), giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
+}
+
+test.each(["its row", "only its claim"])("a silent cloud worker known by %s keeps its phase through every tick, until the user says that it is over", async (known) => {
+  const f = await withCloudWorker(known === "its row" ? {} : "no row");
+  const before = f.onPhase();
+  for (let looked = 0; looked < 3; looked++) await f.tick();
+  expect([f.onPhase(), f.isClaimed()]).toEqual([before, true]);
+  expect(f.removed).toEqual([]);
+  expect(await f.giveUp()).toContain("phase 1 of alpha is free again");
+  expect([f.onPhase().map(({ state }) => state), f.isClaimed()]).toEqual([["ended"], false]);
+  await f.tick();
+  expect(f.onPhase().at(-1)).toMatchObject({ state: "started", session: "dead0001" });
+});
+
+test("a cloud launch whose process died after the claim gives it back, and the phase starts again", async () => {
+  const f = await withCloudWorker({ state: "starting", sentAt: undefined, sender: "text nobody can read", cloud: { branch: "cloud/alpha-1-1a2b3c4d" } });
+  expect(await f.tick()).toContain("1 launched");
+  expect(f.isClaimed()).toBeFalse();
+  expect(f.onPhase()).toMatchObject([{ state: "withdrawn", session: CLOUD }, { state: "started", session: "dead0001" }]);
+});
+
+test("it goes by its own id where people name it, and is written to while it works", async () => {
+  const f = await withCloudWorker();
+  expect(await f.message(CLOUD)).toContain("can't reach Claude's cloud");
+  expect(await f.message("cloud")).toBe("crew message: cloud is no worker of this crew");
+});
+
+test("nobody who only has Claude's session list takes its claim for abandoned", () => {
+  const held = claim({ spec: "alpha", phase: "1", sessionId: CLOUD, workspace: "/gone" });
+  const alpha = { spec: { name: "alpha", dir: "/base/docs/specs/alpha" }, hasProgress: true, phases: [phaseState({ id: "1" })] };
+  const context: ClaimContext = { sessions: { ok: true, value: [] }, unlistedMayRun: false, worktrees: new Set(), baseStates: new Map([["alpha", alpha]]) };
+  expect([claimStatus(held, context), unknownReason(held, context)]).toEqual(["unknown", "its session runs in the cloud"]);
+  expect(claimStatus({ ...held, sessionId: "c0ffee12" }, context)).toBe("gone");
+  const onList = (id: string) => heldClaimsFromSnapshot([claimDocument({ ref: { source: claudeSource, id } })], { ...context, snapshot: { sessions: [], coverage: [{ source: claudeSource, state: "complete" }] } })[0]?.status;
+  expect([onList(CLOUD), onList("c0ffee12")]).toEqual(["unknown", "gone"]);
+});
+
+test("a Claude session asks the crew about it, because its own list says nothing", async () => {
+  const f = await withCloudWorker();
+  const known = await claimEvidence(f.deps, f.common, [CLOUD, "c0ffee12"].map((sessionId) => ({ spec: "alpha", phase: "1", sessionId, workspace: f.lane })));
+  expect([...known].map(([id, { kind }]) => [id, kind])).toEqual([[CLOUD, "unknown"]]);
+});
+
+test("without a cloud worker nobody calls the cloud: every fixture of the crew has a host that throws", async () => {
+  const f = crew = await crewInHub();
+  expect(f.deps.hosts["claude-cloud"]).toBe(forbiddenCloud);
+  expect(() => forbiddenCloud.list([])).toThrow("nobody asked for it");
+});

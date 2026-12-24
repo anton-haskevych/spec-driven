@@ -16,6 +16,7 @@ const worker: Worker = {
   id: "w1", project: "crm", run: "r1", host: "codex", kind: "execute", spec: "tags", target: "2", title: "tags execute 2", madeAt: 5, state: "ended",
   cwd: "/trees/tags", branch: "feat/tags", launch: { head: "c0ffee", hold: true, person: "anton" }, sender: "p1", sentAt: 6, thread: "t1", digest: "d1",
   session: "codex-t1", turn: "turn1", enteredAt: 7, claimedAt: 8, shutdown: "s1", leftAt: 9, leftWhy: "it finished", closing: { ownCommits: 2, doneTasks: ["2.1"] }, astray: true,
+  cloud: { branch: "cloud/tags-2-1a2b3c4d", session: "session_01" },
 };
 const added = (given: Partial<Pick<Crews, "runs" | "workers">>) => (crews: Crews) => ({ ok: true, value: { ...crews, ...given } } as const);
 

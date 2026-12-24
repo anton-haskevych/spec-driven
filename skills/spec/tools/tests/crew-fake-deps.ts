@@ -34,6 +34,10 @@ const silent = { start: async () => ({ kind: "not-started" as const, reason: "no
 export const noCodex: WorkerHost = { ...silent, name: "codex", list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: { unread: "no Codex in this test" } } })) };
 export const stoppedCodex: WorkerHost = { ...noCodex, list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "finished", shutdown: "verified" } })) };
 
+// Nobody asked for the cloud, so whoever calls it breaks the test: a launch, a tick, a wait, a message or a takeover.
+const touched = (): never => { throw Error("Claude's cloud was called, and nobody asked for it"); };
+export const forbiddenCloud: WorkerHost = { name: "claude-cloud", start: touched, find: touched, list: touched, listNow: undefined, send: touched, findSend: touched, stop: touched, lastWords: touched, conversation: touched };
+
 // The real Claude adapter over a list the test gives it. Every `claude` command goes to `runner`.
 export function claudeHostOf(listNow: () => HostSnapshot, runner: () => Pick<Runner, "run"> = () => stubRunner([]), more: Partial<ClaudeHostDeps> = {}): WorkerHost {
   return claudeHost({ home: "/nonexistent-claude-home", env: {}, now: () => CREW_NOW, run: async (argv, options) => runner().run(argv, options), listNow,
@@ -56,7 +60,7 @@ export function crewDepsOn(runner: Runner, overrides: CrewDepsOverrides = {}): F
     plugin: () => ({ ok: true, value: { root: "/plugin", revision: "r" } }),
     liveSessions: () => ({ ok: true, value: sessions }),
     agents: () => ({ ok: true, value: [] }),
-    hosts: { claude: claudeIn(() => deps, () => listedBy(deps)), codex: noCodex },
+    hosts: { claude: claudeIn(() => deps, () => listedBy(deps)), codex: noCodex, "claude-cloud": forbiddenCloud },
     ...rest,
   };
   return deps;

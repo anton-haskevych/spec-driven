@@ -1,7 +1,8 @@
 import { prClaimId } from "../../claims/pr-claim";
 import type { ClaimRow } from "../../claims/claim-row";
 import type { RuntimeId } from "../../runtime/sessions";
-import type { SendAttempt } from "../../runtime/worker-host";
+import { cloudLaunch } from "../../runtime/identity";
+import type { HostKey, SendAttempt } from "../../runtime/worker-host";
 import type { SlotQueue } from "./slot-queue";
 
 // The crews of one computer, as the hub keeps them. The rules beside this file say how they may change.
@@ -69,6 +70,14 @@ export interface Closing {
   takenOver?: true;
 }
 
+// What only a worker in Claude's cloud has.
+export interface CloudRun {
+  // Its own branch, the only place it can push to. It names the launch.
+  branch: string;
+  // Claude's id for it, for messages and the link. Everybody else goes by Worker.session.
+  session?: string;
+}
+
 // One launch, or an ordinary session that took a phase. One field per column.
 export interface Worker {
   id: string;
@@ -83,7 +92,7 @@ export interface Worker {
   title: string;
   madeAt: number;
   state: WorkerState;
-  // Only for phases.
+  // Only for phases, and only on this computer.
   slot?: number;
   // Its folder, once it was placed.
   cwd?: string;
@@ -110,6 +119,8 @@ export interface Worker {
   closing?: Closing;
   // It left, somebody resumed it, and its place was taken. It keeps others out of its folder.
   astray?: true;
+  // It runs in Claude's cloud. Without it, on this computer.
+  cloud?: CloudRun;
 }
 
 // One that is on no board. The overseer asked it for its crew.
@@ -137,6 +148,17 @@ export type Work = Pick<Worker, "project" | "kind" | "spec" | "target">;
 export function occupies({ state }: Pick<Worker, "state">): boolean {
   return state === "starting" || state === "uncertain" || state === "started";
 }
+
+export const hostKey = ({ host, cloud }: Pick<Worker, "host" | "cloud">): HostKey => cloud ? "claude-cloud" : host;
+
+// Which cloud run an id stands for, also when its row is gone.
+export function cloudRun({ spec, target }: Pick<Worker, "spec" | "target">, session: string): CloudRun | undefined {
+  const launch = cloudLaunch(session);
+  return launch === undefined ? undefined : { branch: `cloud/${spec}-${target}-${launch}` };
+}
+
+// A phase on this computer takes one of its slots and counts for its crew's limit. A cloud worker does neither.
+export const takesSlot = ({ kind, cloud }: Pick<Worker, "kind"> & { cloud?: unknown }): boolean => kind === "execute" && cloud === undefined;
 
 export function sameWork(a: Work, b: Work): boolean {
   return a.project === b.project && a.kind === b.kind && a.spec === b.spec && a.target === b.target;
@@ -170,10 +192,15 @@ export function withWorker(crews: Crews, worker: Worker): Crews {
   return { ...crews, workers: known ? crews.workers.map((other) => other.id === worker.id ? worker : other) : [...crews.workers, worker] };
 }
 
-export function fullCrew({ workers }: Crews, run: CrewRun, kind: Worker["kind"]): string | undefined {
-  const busy = workers.filter((worker) => occupies(worker) && worker.run === run.id && worker.kind === kind).length;
-  const cap = kind === "execute" ? run.workers : run.babysitters;
-  return busy < cap ? undefined : `this crew has its ${cap} ${kind === "execute" ? "workers" : "babysitters"} already`;
+export const phasesOnSlots = ({ workers }: Pick<Crews, "workers">, run: Pick<CrewRun, "id">): number =>
+  workers.filter((worker) => occupies(worker) && worker.run === run.id && takesSlot(worker)).length;
+
+export function fullCrew(crews: Pick<Crews, "workers">, run: CrewRun, work: Pick<Worker, "kind"> & { cloud?: unknown }): string | undefined {
+  if (work.kind === "babysit") {
+    const busy = crews.workers.filter((worker) => occupies(worker) && worker.run === run.id && worker.kind === "babysit").length;
+    return busy < run.babysitters ? undefined : `this crew has its ${run.babysitters} babysitters already`;
+  }
+  return !takesSlot(work) || phasesOnSlots(crews, run) < run.workers ? undefined : `this crew has its ${run.workers} workers already`;
 }
 
 export const isClaimOn = (claim: ClaimRow, { project, spec, kind, target }: Work): boolean =>

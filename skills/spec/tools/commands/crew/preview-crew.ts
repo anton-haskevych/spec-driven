@@ -10,7 +10,7 @@ import { overseerLine } from "../../crew/overseer";
 import { whoDirects } from "../../crew/who-directs";
 import { uninspected } from "../../crew/plan-inspection";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
-import { occupies, type CrewRun } from "../../crew/rules/crews";
+import { phasesOnSlots, type CrewRun } from "../../crew/rules/crews";
 import { freeSlots } from "../../crew/rules/slots";
 import { onTheBoardsCrew } from "../../crew/rules/starting";
 import { boardSpecOffered, scopeWorld } from "../../crew/scope";
@@ -104,7 +104,7 @@ async function describe({ root, spec, crews, deps, facts, world, inputs }: Previ
   const workers = facts.crews.workers.filter(({ project }) => project === run.project);
   const seen = await seenNow(crews, root, deps, workers);
   const others = atWorkNow({ workers, seen, world, specs: [spec], root, runner: deps.runner });
-  const room = Math.max(0, run.workers - workers.filter((worker) => worker.run === run.id && occupies(worker) && worker.kind === "execute").length);
+  const room = Math.max(0, run.workers - phasesOnSlots({ workers }, run));
   const ahead = facts.crews.queue.places.filter(({ demand }) => demand.crew !== run.id).length;
   const slots = Math.min(room, Math.max(0, freeSlots(facts.crews).length - ahead));
   const notRead = uninspected(inspectionOf(facts), world, spec);

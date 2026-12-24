@@ -16,17 +16,22 @@ const SKILL = join(import.meta.dir, "../../SKILL.md");
 let folder: Tree | undefined;
 afterEach(() => folder?.cleanup());
 
-async function requestFor(host: RuntimeId, kind: Worker["kind"], target: string, hold = false) {
+async function placed(host: RuntimeId, kind: Worker["kind"], target: string, { hold = false, cloud }: { hold?: boolean } & Pick<Worker, "cloud"> = {}) {
   folder?.cleanup();
   folder = createTree("start-requests-");
   folder.write("tree/.git", "gitdir: elsewhere\n");
   const tree = join(folder.root, "tree"), briefs = join(folder.root, "briefs");
   const deps = fastCrewDeps("/crm", { gitAnswers: [[["git", "rev-parse", "HEAD"], { stdout: "abc123\n" }], [["git", "remote", "get-url", "origin"], { code: 2, stderr: "No such remote" }]] });
-  const worker: Worker = { id: "w1", project: "crm", run: "r1", host, kind, spec: "tags", target, title: `tags ${kind} ${target}`, madeAt: CREW_NOW.getTime(), state: "starting" };
+  const worker: Worker = { id: "w1", project: "crm", run: "r1", host, kind, spec: "tags", target, title: `tags ${kind} ${target}`, madeAt: CREW_NOW.getTime(), state: "starting", ...(cloud && { cloud }) };
   const store = crewsInMemory({ runs: [run], workers: [worker] }, () => []);
   const ports = launchPorts({ deps, store, briefs, placeTree: async () => ({ ok: true, value: { kind: "found", path: tree, branch: "feat/tags" } }),
     toldTo: () => ({ hold, notes: ["Merge main first"] }), objection: async () => undefined });
-  const { launch } = valueOf(await ports.place(worker));
+  return { tree, briefs, ports, worker, place: await ports.place(worker) };
+}
+
+async function requestFor(host: RuntimeId, kind: Worker["kind"], target: string, hold = false) {
+  const { tree, briefs, ports, worker, place } = await placed(host, kind, target, { hold });
+  const { launch } = valueOf(place);
   const request = valueOf(await ports.request(worker));
   const plain = JSON.stringify({ launch, request }).replaceAll(tree, "TREE").replaceAll(briefs, "BRIEFS").replaceAll(SKILL, "SKILL");
   return JSON.parse(plain);
@@ -71,4 +76,9 @@ test("a Codex worker is started with exactly what 2.103.0 gave it", async () => 
     launch: { revision: "r", head: "abc123", hold: true },
     request: { cwd: "TREE", title: "tags babysit B", skill: "SKILL", prompt: codexPrompt("babysit tags B hold", brief("PR group B", "hold-for-review.") + RULES) },
   });
+});
+
+test("a worker for the cloud is never started like one on this computer", async () => {
+  const { place } = await placed("claude", "execute", "1", { cloud: { branch: "cloud/tags-1-1a2b3c4d" } });
+  expect(place).toEqual({ ok: false, reason: "a worker in the cloud isn't started like one on this computer" });
 });

@@ -10,10 +10,11 @@ import { take as takePlace, tick as tickOf, type Choice } from "../../crew/actio
 import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
 import { claimantOf } from "../../crew/claimant";
 import { holderOf } from "../../crew/rules/claim-holder";
-import { isSession, nameOf, occupies, sameWork, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { hostKey, isSession, nameOf, occupies, sameWork, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { claimed, enter, enterInstead, takenOver, type Entrant } from "../../crew/rules/entering";
 import type { Admission } from "../../crew/rules/slots";
 import { livenessOfWorker } from "../../crew/worker-liveness";
+import { appOf } from "../../runtime/identity";
 import type { Liveness } from "../../runtime/liveness";
 import { fakeRemote, pushTo } from "../fake-remote";
 import { crewsInMemory } from "./crews-in-memory";
@@ -50,7 +51,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     const run = runOf(title.split(" ")[0]!);
     if (tells) return run.overseer === by ? [] : [`${by} told ${title} something, and ${run.overseer ?? "nobody"} directs that crew`];
     const { workers, queue, runs } = store.read();
-    const placed = workers.filter((worker) => worker.kind === "execute" && ["starting", "uncertain", "started"].includes(worker.state));
+    const placed = workers.filter((worker) => worker.kind === "execute" && !worker.cloud && ["starting", "uncertain", "started"].includes(worker.state));
     const canTake = ({ id, state, overseer, workers: most }: CrewRun) => state === "running" && overseer !== undefined && placed.filter((worker) => worker.run === id).length < most;
     const promised = queue.places.filter(({ demand, offeredUntil }) => (offeredUntil ?? 0) > now && runs.some((other) => other.id === demand.crew && other.id !== run.id && canTake(other))).length;
     // What a person resumes takes a slot whatever we promised or allowed.
@@ -75,14 +76,14 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   }
 
   async function liveness(self: Process, worker: Worker): Promise<Liveness> {
-    const [reading] = await hosts.hostFor(self, worker.host).list([{ id: worker.session ?? "", title: worker.title }]);
+    const [reading] = await hosts.hostFor(self, hostKey(worker)).list([{ id: worker.session ?? "", title: worker.title }]);
     return livenessOfWorker(worker, reading!, claims, now);
   }
 
   function ports(self: Process): LookAfterPorts {
-    const claude = hosts.hostFor(self, "claude"), codex = hosts.hostFor(self, "codex");
+    const hostOf = (worker: Worker) => hosts.hostFor(self, hostKey(worker));
     return {
-      me: self.id, hostOf: ({ host }) => ({ claude, codex })[host], isGone: jobs.isGone, now: () => now, crews: () => store.read(),
+      me: self.id, hostOf, isGone: jobs.isGone, now: () => now, crews: () => store.read(),
       liveness: (worker) => liveness(self, worker),
       async measure({ title }) {
         await self.outside(`measure ${title}`);
@@ -93,9 +94,10 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
         return await self.outside(`place ${worker.title}`) === "good" ? { ok: true, value: { cwd: folderOf(plan, worker), branch: "feat/" + worker.spec, launch: { head: "c0ffee" } } } : { ok: false, reason: "its folder can't be made" };
       },
       request: async ({ title, cwd }) => ({ ok: true, value: { title, cwd: cwd ?? "", prompt: title } }),
-      async lateSession({ host, title, cwd, sentAt, thread, digest }) {
+      async lateSession(worker) {
+        const { title, cwd, sentAt, thread, digest } = worker;
         if (sentAt === undefined) return undefined;
-        const found = await { claude, codex }[host].find({ title, cwd: cwd ?? "", sentAt: new Date(sentAt).toISOString(), ...(thread && digest && { thread: { id: thread, digest } }) }, true);
+        const found = await hostOf(worker).find({ title, cwd: cwd ?? "", sentAt: new Date(sentAt).toISOString(), ...(thread && digest && { thread: { id: thread, digest } }) }, true);
         return found.kind === "found" ? found.worker.id : undefined;
       },
     };
@@ -158,7 +160,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   };
 
   const entrantOf = (session: Session, { spec, id }: Phase): Entrant =>
-    ({ project: PROJECT, kind: "execute", spec, target: id, id: `w${++made}`, host: session.host, title: titleOf({ spec, id }), listedAs: session.title, session: session.id, cwd: session.cwd });
+    ({ project: PROJECT, kind: "execute", spec, target: id, id: `w${++made}`, host: appOf(session.id), title: titleOf({ spec, id }), listedAs: session.title, session: session.id, cwd: session.cwd });
 
   const othersRow = (by: Entrant) => store.read().workers.find((worker) => occupies(worker) && sameWork(worker, by) && !isSession(worker, by.session));
 
@@ -222,7 +224,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   }
 
   return {
-    plan, store, origin, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, message, takeClaim, takeAway, giveClaimBack,
+    plan, store, origin, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, message, takeClaim, claimFor: pushClaim, takeAway, giveClaimBack,
     now: () => now,
     pass(ms: number) {
       now += ms;

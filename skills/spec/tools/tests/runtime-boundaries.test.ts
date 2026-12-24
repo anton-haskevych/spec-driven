@@ -29,7 +29,7 @@ test("the liveness decision imports nothing, so no host or crew rule can leak in
 });
 
 // What a host saw of a worker. Anyone may pass the facts on, only livenessOf says what they mean.
-const FACTS = ["job", "process", "turn", "shutdown", "justSent", "inFlight"];
+const FACTS = ["job", "process", "turn", "shutdown", "justSent", "inFlight", "pushes"];
 const isFacts = (node: SgNode | null | undefined) => /(^|\.|\?\.)facts$/.test(node?.text() ?? "");
 
 function judgedFacts(source: string): string[] {

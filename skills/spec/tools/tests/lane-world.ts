@@ -4,7 +4,7 @@ import type { PhaseActivity } from "../board/activity";
 import { planSourceOf } from "../plan/read-plans";
 import { snapshotOf, type ClaudeJob, type ClaudeProcess } from "../runtime/claude/snapshot";
 import { boardInputs, NOW, specFixture, workspaceView } from "./board-factories";
-import { claudeIn, fastCrewDeps, noCodex } from "./crew-fake-deps";
+import { claudeIn, fastCrewDeps, forbiddenCloud, noCodex } from "./crew-fake-deps";
 import { env, OWN } from "./crew-tick-fast";
 import { phaseEdges, phaseState } from "./factories";
 import { viewOf } from "./fake-record";
@@ -48,7 +48,7 @@ export function laneWorld({ spec, needs = [] }: { spec?: string; needs?: string[
         ...state.done.map(id => ["alpha#" + id, { wipIn: [], tickedIn: [lane], built: { prGroup: "A", prNotOpened: false } }] as [string, PhaseActivity])]) });
   };
   const deps = fastCrewDeps(root, { env, now: () => new Date(clock), observeBoard: async () => ({ ok: true, value: board() }),
-    hosts: { claude: claudeIn(() => deps, () => snapshotOf({ jobs, processes }, new Date(clock))), codex: noCodex },
+    hosts: { claude: claudeIn(() => deps, () => snapshotOf({ jobs, processes }, new Date(clock))), codex: noCodex, "claude-cloud": forbiddenCloud },
     place: async () => state.remade ? { ok: true, value: { kind: "added", how: "reused-branch", freshness: { kind: "behind", commits: 2, why: "it also has 1 commit of its own", merge: true }, branch: BRANCH, path: lane, setup: { copied: [] } } }
       : { ok: true, value: { kind: "found", branch: BRANCH, path: lane } } });
   const ok = (stdout = "") => ({ stdout, stderr: "", code: 0 });

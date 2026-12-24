@@ -2,13 +2,14 @@ import { startedJob } from "../../runtime/claude/worker-host";
 import { sendThrough } from "../../runtime/gated-send";
 import { momentsAgo, type ClaudeFacts, type CodexFacts } from "../../runtime/liveness";
 import type { RuntimeId } from "../../runtime/sessions";
-import type { HostReading, StartIdentity, WorkerHost } from "../../runtime/worker-host";
+import type { HostKey, HostReading, StartIdentity, WorkerHost } from "../../runtime/worker-host";
+import { cloudFor } from "./cloud";
 import type { Luck, Process } from "./processes";
 
 // A session as it really is, whatever our rows say.
 export interface Session {
   id: string;
-  host: RuntimeId;
+  host: HostKey;
   title: string;
   cwd: string;
   // "idle": it handed off and stays open. Its host never says that this job is done.
@@ -64,6 +65,8 @@ export interface HostWorld {
   reached(moment: string): void;
 }
 
+export type SeenHost = Omit<WorkerHost, "stop" | "lastWords" | "conversation">;
+
 export function fakeHosts(world: HostWorld) {
   const sessions: Session[] = [];
   let onItsWay: OnItsWay[] = [];
@@ -105,7 +108,8 @@ export function fakeHosts(world: HostWorld) {
   }
 
   // What one process sees of a host.
-  function hostFor(self: Process, name: RuntimeId): Omit<WorkerHost, "stop" | "lastWords" | "conversation"> {
+  function hostFor(self: Process, name: HostKey): SeenHost {
+    if (name === "claude-cloud") return cloudFor(self, sessions);
     return {
       name,
       async start({ title, cwd }, gate) {

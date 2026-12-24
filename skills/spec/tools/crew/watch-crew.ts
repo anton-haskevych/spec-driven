@@ -69,7 +69,7 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
 
 const atWork = ({ run, crews }: CrewFacts) => crews.workers.filter((worker) => worker.run === run.id && occupies(worker) && worker.session !== undefined);
 
-// Claude is read every time. Codex answers slowly, so its answers are kept until `renew` asks for new ones.
+// A host with a list is read every time. The others answer slowly, so their answers are kept until `renew` asks for new ones.
 function workerReader({ store }: ProjectCrews, deps: CrewDeps) {
   const kept = new Map<string, Seen>();
   return {
@@ -80,7 +80,7 @@ function workerReader({ store }: ProjectCrews, deps: CrewDeps) {
       return Promise.all(workers.map(async (worker) => {
         if (!kept.has(worker.id)) await ports.liveness(worker);
         const seen = kept.get(worker.id) ?? ports.seen.get(worker.id)!;
-        if (worker.host === "codex") kept.set(worker.id, seen);
+        if (!ports.hostOf(worker).listNow) kept.set(worker.id, seen);
         return watchedWorker(worker, seen);
       }));
     },

@@ -63,7 +63,7 @@ async function startChoices(ports: TickPorts, id: string, seen: Crews, choices: 
       const { value } = choice;
       const now = store.read();
       const run = now.runs.find((each) => each.id === id);
-      if (!run || fullCrew(now, run, value.kind)) return;
+      if (!run || fullCrew(now, run, value)) return;
       const taken = take(store, (crews) => admit(crews, by, { ...value, id: newId(), run: id, sender: workers.me, previous: lastOn(seen, value) }, workers.now()));
       if (taken.kind !== "admitted") {
         tried.push({ choice: value, ran: { kind: taken.kind === "waits" ? "waits" : "not taken", reason: taken.reason } });

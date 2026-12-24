@@ -43,6 +43,8 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 
 **Two entries, shared rules.** Claude uses `tools/spec.ts`, whose command table is `COMMANDS` in `dispatch.ts`. Codex uses `tools/codex.ts`, which says who asks and then runs the same table (`runForSession`). Host-specific code stays in `runtime/claude/` and `runtime/codex/`. Put new rules in the shared folders. `runtime-boundaries.test.ts` fails when shared code reaches a host adapter.
 
+**Where a worker runs.** `hostKey` (`crew/rules/crews.ts`) names one of three places: Claude here, Codex here, or Claude's cloud. What the crew does by place is a row in `crew/host-traits.ts`, a question to the host, or a `switch` without a `default`. `host-decisions.test.ts` refuses `host === "claude"`, because it compiles with a new place and guesses.
+
 **Who may import whom.** `runtime-boundaries.test.ts` checks this for every folder, new ones too. What breaks it today is listed there by name, and that list only gets shorter.
 
 | Code | Never imports |

@@ -10,7 +10,7 @@ import { ownEndInTheWay, ownershipCheck } from "../../crew/ownership-check";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { isSession, nameOf as workOf, occupies, type Worker } from "../../crew/rules/crews";
 import { workerRow } from "../../crew/actions/worker-row";
-import { knownWorker } from "../../crew/worker-ports";
+import { hostIn, knownWorker } from "../../crew/worker-ports";
 import { isTheirs } from "../../crew/rules/entering";
 import { firstWriteOf } from "../../crew/write-command";
 import { openHub } from "../../hub/open";
@@ -117,7 +117,7 @@ export async function dispatchWithCrews(crews: ProjectCrews, cwd: string, args: 
 // for that turn before anything else, and again with the next command when it doesn't answer.
 async function turnUnknown(crews: ProjectCrews, session: string, cwd: string, deps: CrewDeps): Promise<string | undefined> {
   const { store, project } = crews;
-  const mine = () => store.read().workers.find((worker) => worker.project === project && worker.host === "codex" && worker.state === "uncertain" && isTheirs(worker, { session, cwd, host: appOf(session) }));
+  const mine = () => store.read().workers.find((worker) => worker.project === project && worker.thread !== undefined && worker.state === "uncertain" && isTheirs(worker, { session, cwd, host: appOf(session) }));
   const worker = mine();
   if (!worker) return undefined;
   const { ran } = await lookAfterOne({ store, by: session, workers: crewWorkers(crews, cwd, deps) }, worker);
@@ -126,9 +126,9 @@ async function turnUnknown(crews: ProjectCrews, session: string, cwd: string, de
 }
 
 // Its hand-off ends the session, and later nobody may be able to see that its helpers stopped too.
-export async function saveEndProof({ store, project }: ProjectCrews, session: string, { hosts }: CrewDeps): Promise<void> {
+export async function saveEndProof({ store, project }: ProjectCrews, session: string, deps: CrewDeps): Promise<void> {
   const worker = store.read().workers.find((each) => each.project === project && each.run !== undefined && occupies(each) && isSession(each, session));
-  const shutdown = worker && await hosts[worker.host].endProof?.(knownWorker(worker)).catch(() => undefined);
+  const shutdown = worker && await hostIn(deps, worker).endProof?.(knownWorker(worker)).catch(() => undefined);
   if (!worker || shutdown === undefined) return;
   const row = workerRow(store, session, worker.id), now = row.read();
   if (now) row.save(now, { ...now, shutdown });
