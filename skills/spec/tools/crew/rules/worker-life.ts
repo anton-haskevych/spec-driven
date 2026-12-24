@@ -54,7 +54,8 @@ export function givenUp(worker: Worker, seen: Liveness, closing: Closing, now: n
 }
 
 // For everybody who names a worker that nobody can read. The folder is that of its project, for somebody in another one.
-export const giveUpStep = ({ kind, spec, target }: Pick<Worker, "kind" | "spec" | "target">, folder?: string): string =>
+export const giveUpStep = ({ kind, spec, target, cloud }: Pick<Worker, "kind" | "spec" | "target"> & { cloud?: unknown }, folder?: string): string =>
+  cloud ? `It runs in Claude's cloud, and its crew's ticks settle it. To stop it for good, only when the user says so: crew give-up ${kind} ${spec} ${target}` :
   `Ask the user whether it is over. If it still runs, two sessions may write in one folder. Only on their yes: ${folder === undefined ? "" : `in ${folder}, `}crew give-up ${kind} ${spec} ${target}`;
 
 function told({ message: _, ...rest }: Worker): Worker {

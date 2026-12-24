@@ -16,7 +16,7 @@ export interface CrewLaunchRequest {
   cloud?: true;
   // The changes request the PR's worker is started for, so it is not started for it twice.
   review?: number;
-  picked?: { edges?: PhaseEdges; original?: string; handoff?: string; mergeBack?: true };
+  picked?: { edges?: PhaseEdges; original?: string; handoff?: string; mergeBack?: true; toCloud?: true };
 }
 
 export function parseLaunch(args: readonly string[]): Result<CrewLaunchRequest> & { controller?: string } {

@@ -17,6 +17,7 @@ import { describeLiveness } from "../../runtime/liveness";
 import type { Message } from "../../runtime/worker-host";
 import { ownSessionId } from "../../sessions/own";
 import { crewWorkers } from "./crew-workers";
+import { confirmedBy } from "./leave-cloud-worker";
 
 // `crew message`: the overseer writes to one of its workers, and wakes one that ended when it says so.
 
@@ -54,18 +55,29 @@ async function send({ root, crews, deps, by, worker: { id, title }, resume, text
   await runAction(row, lookAfter(workers));
   const worker = row.read();
   if (!worker) return `crew message: ${title} is gone`;
-  const name = knownWorker(worker).id;
+  const name = knownWorker(worker).id, unheard = worker.cloud && whyNotToCloud(worker, name, confirmedBy(worker, crews, deps));
+  if (unheard) return `crew message: ${unheard}`;
   if (worker.message) return `crew message: nobody knows yet whether the last message to ${name} arrived. The next tick checks it. Don't send it again`;
   const against = whyNot(worker, resume, deps) ?? await onlyByHand(worker, workers);
   if (against) return against;
   const plugin = deps.plugin();
   if (!plugin.ok) return `crew message: ${plugin.reason}`;
-  const ran = await runAction(row, tell(workers, messageTo(worker, { text, resume, plugin: plugin.value })));
+  const ran = await runAction(row, tell(workers, messageTo(worker, { text, resume, plugin: plugin.value }), worker.cloud && { confirmed: confirmedBy(worker, crews, deps) }));
   if (ran.kind === "refused") return `crew message: ${ran.reason}`;
   const { message } = ran.row ?? {};
   if (ran.kind === "finished") return `${name} has the message and works again`;
+  if (message?.accepted && message.number !== undefined) return `Sent to ${name} as message ${message.number}. It hears it between its turns and confirms it with a commit, and the ticks watch for that`;
   if (message?.accepted) return `Accepted by ${name} · ${resume ? "resumed" : "steered"} turn ${message.accepted}`;
   return message ? `crew message: nobody knows whether ${name} got it (${ran.reason}). The next tick checks it. Don't send it again` : `crew message: ${ran.reason}`;
+}
+
+// One message is on its way at a time. A higher number would hide that an answer got lost.
+function whyNotToCloud({ title, cloud, message, ...worker }: Worker, name: string, confirmed: number): string | undefined {
+  const answer = cloud?.question?.answerNumber;
+  if (!occupies(worker)) return `${title} is closed for good. Launch its phase again instead`;
+  if (cloud?.leaves) return `${title} was told to stop, and nobody writes to it any more`;
+  if (message) return `not sent. ${name} has not confirmed message ${message.number ?? ""} yet. Say it again once a tick shows that it did`;
+  return answer !== undefined && answer > confirmed ? `not sent. The answer to its question got lost and goes out again with the next tick. Say it after that` : undefined;
 }
 
 function whyNot(worker: Worker, resume: boolean, deps: CrewDeps): string | undefined {

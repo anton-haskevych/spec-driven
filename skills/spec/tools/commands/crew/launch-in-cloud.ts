@@ -23,7 +23,7 @@ interface Launching {
   workers: CrewWorkers;
 }
 
-const RESTART_THEM = "Open sessions here with an older plugin have to restart before they can use the board again.";
+export const RESTART_THEM = "Open sessions here with an older plugin have to restart before they can use the board again.";
 
 export async function launchInCloud(launching: Launching): Promise<string> {
   const { crews: { store, hub }, by, start, workers } = launching;
@@ -45,10 +45,18 @@ async function startThere({ root, crews, deps, by, start, workers }: Launching):
   return outcome(ran, start, deps);
 }
 
-function outcome(ran: Ran<Worker>, { title, spec, target }: Start, { claudeHome, now }: CrewDeps): string[] {
+function limitLine({ claudeHome, now }: Pick<CrewDeps, "claudeHome" | "now">): string {
+  const at = now().getTime();
+  return weeklyLimitLine(weeklyLimit(claudeHome, at), at);
+}
+
+export const startedInCloud = ({ spec, target, cloud }: Worker, deps: Pick<CrewDeps, "claudeHome" | "now">): string[] =>
+  [`In the cloud: ${spec} ${target}${cloud?.session ? ` · ${cloudLink(cloud.session)}` : ""}`, limitLine(deps)];
+
+function outcome(ran: Ran<Worker>, { title }: Start, deps: CrewDeps): string[] {
   if (ran.kind === "refused") return [`crew launch: ${ran.reason}`];
-  const { row } = ran, at = now().getTime(), limit = weeklyLimitLine(weeklyLimit(claudeHome, at), at);
-  if (row?.state === "started") return [`In the cloud: ${spec} ${target}${row.cloud?.session ? ` · ${cloudLink(row.cloud.session)}` : ""}`, limit];
+  const { row } = ran;
+  if (row?.state === "started") return startedInCloud(row, deps);
   if (ran.kind === "finished") return [`crew launch: ${row?.leftWhy}`];
-  return [`crew launch: nobody knows yet whether ${title} started in the cloud (${ran.reason}). Its phase is kept, and the ticks look for its first push for 15 minutes. Don't launch it again`, limit];
+  return [`crew launch: nobody knows yet whether ${title} started in the cloud (${ran.reason}). Its phase is kept, and the ticks look for its first push for 15 minutes. Don't launch it again`, limitLine(deps)];
 }

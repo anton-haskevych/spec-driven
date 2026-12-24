@@ -64,7 +64,7 @@ export function cloudBoard({ deps, planOf, writerFor, mainFolder, report }: Boar
 }
 
 export function questionOnBoard(plan: JoinedPlan | undefined, { target, session }: Pick<Worker, "target" | "session">, askedAt: string): QuestionNow {
-  const asked = plan && questionsOn(plan, target).find((doc: QuestionDoc) => doc.askedBy === session && doc.askedAt === askedAt);
+  const asked = plan && questionsOn(plan, target).findLast((doc: QuestionDoc) => doc.askedBy === session && doc.askedAt === askedAt);
   if (!asked) return { kind: "gone" };
   return asked.answer ? { kind: "answered", question: asked.question, words: asked.answer.text, by: asked.answer.by } : { kind: "open" };
 }

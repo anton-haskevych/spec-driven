@@ -187,7 +187,7 @@ function eligibleWorld(world: TickWorld, run: CrewTerms, closed: ClosedWork, ret
   const available = (work: Pick, advise = false) => {
     const { spec } = work;
     if (!open(spec) || parked.has(rowKey(work))) return false;
-    if (!exceptional && closed.stoodDown(work)) return false;
+    if (!exceptional && (closed.stoodDown(work) || (closed.movesToCloud(work) && !(work as Pick).mergeBack))) return false;
     if (world.handoffs?.has(rowKey(work))) return (run.spec === spec || retries.some(own => rowKey(own) === rowKey(work))) && (advise || canContinue(world, work));
     return true;
   };

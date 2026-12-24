@@ -17,10 +17,16 @@ export interface Standing {
 
 export function cloudLine(worker: Worker, link: string | undefined, { sight, tasks, now }: Standing): string {
   const seen = readPushed(worker, sight), branch = sight.branch(worker);
-  const pushed = branch.ok && hasPushed(worker, branch.value) && branch.value.since !== undefined ? `last push ${howLongAgo(branch.value.since, now)}` : "nothing pushed yet";
-  const step = worker.state === "started" ? stepOf(seen.ok ? seen.value.report?.state : undefined) : "is starting";
+  const pushed = branch.ok && hasPushed(worker, branch.value) && branch.value.since !== undefined ? `last push seen ${howLongAgo(branch.value.since, now)}` : "nothing pushed yet";
   const progress = tasks && `${tasks.filter(({ done }) => done).length} of ${tasks.length} tasks done`;
-  return [`${CLOUD_MARK} ${worker.title}`, knownWorker(worker).id, step, progress, pushed, !seen.ok && seen.reason, link].filter(Boolean).join(" · ");
+  return [`${CLOUD_MARK} ${worker.title}`, knownWorker(worker).id, cloudStep(worker, sight), progress, pushed, !seen.ok && seen.reason, link].filter(Boolean).join(" · ");
+}
+
+export function cloudStep(worker: Worker, sight: CloudSight): string {
+  if (worker.cloud?.leaves) return "was told to stop";
+  if (worker.state !== "started") return "is starting";
+  const seen = readPushed(worker, sight);
+  return stepOf(seen.ok ? seen.value.report?.state : undefined);
 }
 
 function stepOf(state: { kind: "working" } | { kind: "parked"; question: string } | { kind: "done" } | undefined): string {

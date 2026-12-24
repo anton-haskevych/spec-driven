@@ -8,7 +8,7 @@ import { factsOf } from "../../crew/crew-facts";
 import type { CrewDeps } from "../../crew/deps";
 import type { LaunchWorld, Told } from "../../crew/launch-ports";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
-import type { CrewRun } from "../../crew/rules/crews";
+import { occupies, sameWork, type CrewRun } from "../../crew/rules/crews";
 import { admit, lastOn } from "../../crew/rules/slots";
 import { startRefusal } from "../../crew/rules/takeover";
 import { releaseEndedClaims, removeEndedSessions } from "../../crew/settle-ended";
@@ -24,6 +24,7 @@ import { secondLook } from "./second-look";
 import { startCheck, type Selection } from "./start-check";
 import { cloudObjection, noCloudSetup } from "./cloud-objection";
 import { launchInCloud } from "./launch-in-cloud";
+import { changePlace, wantedHere } from "./other-place";
 import type { ObserveBoard } from "./tick-world";
 import { crewBoards } from "./tick-crew";
 import { finalPrReview, unfinishedFinal } from "./unfinished-final";
@@ -44,8 +45,6 @@ export async function launchWorker(root: string, args: readonly string[], crews:
   if (crews.heldUp !== undefined) return `crew launch: ${crews.heldUp}`;
   const valid = launchRequest([request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])]);
   if (!valid.ok) return `crew launch: ${valid.reason}`;
-  const notReady = request.cloud && noCloudSetup(root, deps);
-  if (notReady) return `crew launch: ${notReady}`;
   return unfinishedFinal(root, request, deps) ?? launchNamed({ root, crews, deps, observe, by, run, request });
 }
 
@@ -72,6 +71,11 @@ async function launchNamed(named: Named): Promise<string> {
   };
   const workers = crewWorkers(crews, root, deps, launches);
   await settleFirst(named, workers);
+  const there = kind === "execute" ? store.read().workers.find((worker) => occupies(worker) && worker.run === run.id && sameWork(worker, { project, kind, spec, target })) : undefined;
+  const changed = there && await changePlace({ root, crews, deps, by, workers, notes }, there, request.cloud === true);
+  if (changed) return changed;
+  const against = request.cloud ? noCloudSetup(root, deps) : kind === "execute" ? wantedHere(crews, by, { spec, phase: target }) : undefined;
+  if (against) return `crew launch: ${against}`;
   // Before the board: whoever finishes this phase in between is then somebody new on it.
   const seen = store.read();
   if (kind === "execute") {

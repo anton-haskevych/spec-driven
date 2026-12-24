@@ -62,7 +62,7 @@ export function askedQuestions(plan: readonly Phase[]) {
     },
     sent(by: string) { for (const each of asked) if (each.by === by) each.saved = "origin"; },
     now({ session }: Worker, { on }: OpenQuestion): QuestionNow {
-      const one = "crew" in on ? asked[on.crew] : asked.find((each) => each.by === session && each.at === on.board);
+      const one = "crew" in on ? asked[on.crew] : asked.findLast((each) => each.by === session && each.at === on.board);
       if (!one) return { kind: "gone" };
       return one.answer === undefined ? { kind: "open" } : { kind: "answered", question: one.text, words: one.answer, by: "anton" };
     },

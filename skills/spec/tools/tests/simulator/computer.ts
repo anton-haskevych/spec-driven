@@ -172,7 +172,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     const { run = "" } = store.read().workers.find((worker) => worker.id === id)!, by = store.read().runs.find((each) => each.id === run)?.overseer;
     return jobs.start(by ?? "nobody", async (self) => {
       const workers = ports(self), row = workerRow(store, by ?? "nobody", id), { mind } = cloud.lineOf(row.read()!);
-      await askToLeave(workers, row, { why }, Math.max(0, ...mind.known), by === undefined);
+      await askToLeave(workers, row, { why }, { confirmed: Math.max(0, ...mind.known), atOnce: by === undefined });
       if (by === undefined) await carryAll(cloudPorts(self, { cloud, jobs, store, reached, workers }), { store, by: "nobody", run });
     });
   };

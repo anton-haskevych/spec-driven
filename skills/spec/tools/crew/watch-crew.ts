@@ -46,7 +46,7 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
   function pushedSince(facts: CrewFacts, { at, tips }: LastLook): string | undefined {
     for (const worker of atWork(facts).filter(({ cloud }) => cloud)) {
       const branch = sight.branch(worker), tip = tips.get(worker.id);
-      const news = branch.ok ? cloudNews(worker, branch.value, { at, ...(tip !== undefined && { tip }) }) : undefined;
+      const news = branch.ok ? cloudNews(worker, branch.value, { at, now: deps.now().getTime(), ...(tip !== undefined && { tip }) }) : undefined;
       if (news) return news;
     }
     return undefined;

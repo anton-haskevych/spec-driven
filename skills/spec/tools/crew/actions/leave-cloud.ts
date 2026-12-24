@@ -16,7 +16,7 @@ export function leaving({ message: _, ...worker }: Worker, wish: Omit<Leaving, "
 
 // `confirmed`: the newest message it confirmed. `atOnce`: its crew has no overseer, so nobody can tell it anything or look again
 // in five minutes. Answers with why its wish was not saved.
-export async function askToLeave(ports: MessagePorts, row: RowStore<Worker>, wish: Omit<Leaving, "by">, confirmed: number, atOnce = false): Promise<string | undefined> {
+export async function askToLeave(ports: MessagePorts, row: RowStore<Worker>, wish: Omit<Leaving, "by">, { confirmed, atOnce }: { confirmed: number; atOnce: boolean }): Promise<string | undefined> {
   const worker = row.read();
   if (!worker?.cloud) return "it is gone";
   const isAskedAlready = worker.cloud.leaves !== undefined;

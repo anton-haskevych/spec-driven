@@ -44,7 +44,7 @@ export function waitsForUs({ returned = [], question }: CloudRun, tip: string, {
   return (state.kind === "done" || doneTooEarly === true) && !isAnswered(tip) && !returned.some((each) => each.tip === tip && each.message !== undefined);
 }
 
-export const hadSecondChance = ({ cloud }: Pick<Worker, "cloud">, { since = 0 }: PushedBranch): boolean => (cloud?.secondChanceAt ?? -1) >= since;
+export const hadSecondChance = ({ cloud }: Pick<Worker, "cloud">, { since = 0 }: PushedBranch): boolean => (cloud?.secondChanceAt ?? -1) > since;
 
 // Its last message got no confirmation and no push since, and nobody waits for one any more.
 export const isUnheard = ({ cloud, message, sentAt = 0 }: Pick<Worker, "cloud" | "message" | "sentAt">, { since = 0 }: PushedBranch, { acknowledged }: Pick<CloudReport, "acknowledged">): boolean =>
@@ -59,11 +59,16 @@ export function silenceOf(worker: Worker, branch: PushedBranch, said?: Said): "n
 }
 
 // What a crew's last look knew: when it was, and which commit it brought home or found that it can't.
-export interface LookedAt { at: number; tip?: string }
+export interface LookedAt { at: number; tip?: string; now: number }
 
 // Why that crew has to look again. Only a round that began after its look can know more than it.
-export function cloudNews(worker: Worker, branch: PushedBranch, { at, tip = worker.cloud?.base }: LookedAt): string | undefined {
-  if (!worker.cloud || !occupies(worker) || branch.readAt <= at) return undefined;
+export function cloudNews(worker: Worker, branch: PushedBranch, { at, tip = worker.cloud?.base, now }: LookedAt): string | undefined {
+  const { cloud } = worker;
+  if (!cloud || !occupies(worker)) return undefined;
+  // The clock decides that, not origin.
+  if (cloud.leaves && at < cloud.leaves.by && now >= cloud.leaves.by) return `${worker.title} had its five minutes`;
+  if (branch.readAt <= at) return undefined;
   if (hasPushed(worker, branch) && branch.tip !== tip) return `${worker.title} pushed in the cloud`;
+  if (hadSecondChance(worker, branch) && branch.readAt - cloud.secondChanceAt! >= CLOSED_AFTER_MS) return `${worker.title} stayed quiet in the cloud`;
   return isTooLate(worker, branch) ? `${worker.title} gave no answer in the cloud` : undefined;
 }

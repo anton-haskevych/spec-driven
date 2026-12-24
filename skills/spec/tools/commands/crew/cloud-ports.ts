@@ -11,6 +11,7 @@ import type { CrewDeps } from "../../crew/deps";
 import { landOnPhaseBranch } from "../../crew/land-cloud";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { readCloudBranch } from "../../crew/read-cloud-branch";
+import { isLeavingDue } from "../../crew/rules/cloud-step";
 import { occupies, type Worker } from "../../crew/rules/crews";
 import { ask, questionsOf } from "../../crew/run-notes";
 import { waitingLine } from "../../crew/tick-step";
@@ -46,16 +47,20 @@ export interface BroughtHome {
   waits: boolean;
   // Which commit of each worker this went by.
   tips: ReadonlyMap<string, string>;
+  // Somebody answered a question after this looked, so somebody should look again soon. Asked at the end of the tick.
+  answersWait(): boolean;
 }
 
 // Brings home what they pushed. Without a cloud worker nothing is asked and nothing is built.
 export async function carryCloudWork(carrying: Carrying, workers: MessagePorts, report: Report): Promise<BroughtHome> {
   const { crews, deps, run, by } = carrying;
-  if (!cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).length) return { waits: false, tips: new Map() };
-  const done = await guardedWrite(() => carryAll(cloudPorts(carrying, workers, report), { store: crews.store, by, run }));
+  if (!cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).length) return { waits: false, tips: new Map(), answersWait: () => false };
+  const ports = cloudPorts(carrying, workers, report);
+  const done = await guardedWrite(() => carryAll(ports, { store: crews.store, by, run }));
   const waiting = done.ok ? done.value.flatMap(whatWaits) : [`Nothing of the cloud workers was brought home: ${done.reason}`];
   report.forYou.push(...waiting);
-  return { waits: waiting.length > 0, tips: new Map((done.ok ? done.value : []).flatMap((each) => { const tip = lookedAt(crews.hub, each); return tip === undefined ? [] : [[each.worker.id, tip]]; })) };
+  const isAnswered = (worker: Worker) => { const question = worker.cloud?.question; return question !== undefined && question.answerNumber === undefined && ports.questionNow(worker, question).kind === "answered"; };
+  return { waits: waiting.length > 0, answersWait: () => cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).some((worker) => occupies(worker) && isAnswered(worker)), tips: new Map((done.ok ? done.value : []).flatMap((each) => { const tip = lookedAt(crews.hub, each); return tip === undefined ? [] : [[each.worker.id, tip]]; })) };
 }
 
 // A message is settled by what a round saw. When carrying was ahead of that, the round that catches up has to be news. One
@@ -97,6 +102,8 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     },
     async readBranch(worker) {
       const { base, branch } = worker.cloud ?? {}, git = gitAt(folder(worker), deps.runner);
+      // It never got as far as a branch, so there is nothing to bring home.
+      if (!base && isLeavingDue(worker, deps.now().getTime())) return { ok: true, value: { commits: [] } };
       if (!base || !branch) return { ok: false, reason: "nobody knows where it began" };
       const listed = git.out(["ls-remote", "origin", `refs/heads/${branch}`], NETWORK), tip = listed.ok ? listed.value.split("\t")[0] : undefined;
       if (!listed.ok || !tip) return listed.ok ? { ok: true, value: { commits: [] } } : listed;
