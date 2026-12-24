@@ -13,7 +13,21 @@
     {
       "id": "12aa.1",
       "text": "The tools run from a source checkout instead of an installed plugin never open the real hub, push, or remove a folder of a real project. They use a hub of their own and say so in one line. A person can still point them at one with SPEC_HUB. Hooks and background processes they start inherit that",
-      "done": false
+      "done": true,
+      "evidence": "2b162f171a7057859e9a89934e84771bb9922bf6 on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T05:30:58.619Z",
+      "doneBy": "76946541-c38c-42ef-8752-d8afceb4fbde",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "76946541-c38c-42ef-8752-d8afceb4fbde"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     },
     {
       "id": "12aa.2",
