@@ -11,6 +11,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `runtime/gated-send.ts` | Runs the caller's last check and the send in one step, for starts and messages | 2 |
 | `crew/start-request.ts`, `known-worker.ts` | What a worker gets, and what its host needs to recognize it | 2 |
 | `commands/crew/message-worker.ts`, `crew/actions/message.ts` | How a message reaches a worker, and finding one whose reply got lost | 2 |
+| `core/from-source.ts`, `off-limits.ts` | Whether the tools run from a source checkout, and what they then keep off. The first is all `hub/files.ts` may know. `core/run.ts`, `withCrews`, `ghWrites`, the sweep and `startSender` ask the second | 12aa |
 | `core/fast-forward.ts` | The one way to move the branch that is open in a folder | 2a |
 | `trees/open-sessions.ts` | Who is open on this computer in both apps, for placing and pruning | 12 |
 | `trees/freshness.ts` | How a folder stands against its published branch, and the words for it | 2a |
