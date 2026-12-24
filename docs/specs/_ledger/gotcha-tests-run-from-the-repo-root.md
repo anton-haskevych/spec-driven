@@ -1,7 +1,7 @@
 ---
 kind: gotcha
 paths: [skills/spec/tools/tests/**, bunfig.toml]
-seen-in: [fast-spec-operations]
+seen-in: [fast-spec-operations, cloud-workers]
 created: 2026-12-23T02:58:51-08:00
 ---
 
