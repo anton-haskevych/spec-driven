@@ -51,7 +51,21 @@
     {
       "id": "12aa.3",
       "text": "AGENTS.md says it in one sentence, and the line about running a tool from this branch fits it",
-      "done": false
+      "done": true,
+      "evidence": "2b162f171a7057859e9a89934e84771bb9922bf6 on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T05:30:59.215Z",
+      "doneBy": "76946541-c38c-42ef-8752-d8afceb4fbde",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "76946541-c38c-42ef-8752-d8afceb4fbde"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     }
   ]
 }
