@@ -70,7 +70,21 @@
     {
       "id": "10.5",
       "text": "The pack shows the saved edits and when they were saved",
-      "done": false
+      "done": true,
+      "evidence": "9eb3705cdb7ef2f8c07c1d875257bedb41f48f48 on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T02:49:20.043Z",
+      "doneBy": "bdb4cf76-46f1-48c8-9b63-f91b8d85c4f1",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "bdb4cf76-46f1-48c8-9b63-f91b8d85c4f1"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     },
     {
       "id": "10.6",
