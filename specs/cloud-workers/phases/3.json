@@ -9,7 +9,7 @@
   "tasks": [
     {
       "id": "3.1",
-      "text": "Gate: the hand-run trial in the CRM spec team-cloud-setup is over, and its findings are in technical.md",
+      "text": "Gate: a hand-run trial of a cloud worker is over, and its findings are in technical.md",
       "done": false
     },
     {
