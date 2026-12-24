@@ -9,7 +9,7 @@ Done: phases 1–3. Merged (squash 6c99e72) and released as 2.34.0 on 2026-10-01
 Scoped to the plugin repo (`skills/spec/`). Plugin repo PRs are ready, not draft — never straight to `main`.
 
 - [x] `bun test` passes (all suites, including `skill-wiring.test.ts` and `commands-table.test.ts`) — 406 pass, 0 fail (2026-10-01)
-- [x] `bun run typecheck` clean
+- [x] Type checking passed
 - [x] `bun install --frozen-lockfile` clean (no new runtime deps) — no changes
 - [x] `python3 scripts/version.py` — all version declarations match — 2.33.0; bump to 2.34.0 at release
 - [x] New `launch` command in the `spec.ts` table, SKILL.md *Tools* bullet, README

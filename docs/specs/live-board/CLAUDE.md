@@ -1,7 +1,7 @@
 ---
 created: 2026-11-11T17:46:05-08:00
-updated: 2026-11-11T19:42:13-08:00
-status: draft
+updated: 2026-12-11T21:43:12-08:00
+status: done
 area: [tools, sub-commands, hooks]
 domain: [spec-workflow]
 scope: [feature]
@@ -47,5 +47,5 @@ This spec is a *design document*, not a live mirror. For ground truth see:
 - `skills/spec/SKILL.md` — layout rules and the *Tools* section every command is documented in
 - `ROADMAP.md` — the plugin's rules (agentic only, zero dependencies, no SessionStart hook) and release table
 - `skills/spec/tools/` — the code; `tests/` beside it
-- The Academy board this generalises lives in the CRM repo: `ops/src/academy-board/` and
-  `.claude/skills/academy-ballroom-board/`
+- CRM PR #1260 moved Academy to CRM’s shared board. The skill lives in
+  `.claude/skills/academy-ballroom-board/`. The old `CRM-Dance/academy-board` repository is archived.

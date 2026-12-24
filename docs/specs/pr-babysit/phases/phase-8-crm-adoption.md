@@ -23,7 +23,7 @@ CRM settings live on main (`docs: main`): land the settings and gates edits thro
 
 ## Deliverables
 
-- [ ] CRM `settings.md` + `gates.md` landed on main — evidence: commit link
-- [ ] `git-workflow.md` and `e2e-debugging.md` updated — evidence: commit link
-- [ ] Three CRM memories updated to the question — evidence: file paths
-- [ ] First CRM PR babysat to merged — evidence: PR link + `pr log` excerpt
+- [x] CRM `settings.md` + `gates.md` landed on main — evidence: commit link — https://github.com/CRM-Dance/crm/commit/480bd4855b1bc22189e225c38ae62c27edf55bf1
+- [x] `git-workflow.md` and `e2e-debugging.md` updated — evidence: commit link — https://github.com/CRM-Dance/crm/commit/480bd4855b1bc22189e225c38ae62c27edf55bf1 (+ https://github.com/CRM-Dance/crm/commit/bffcef164d72b693b853ab45ce92706948c1c422: CLAUDE.md, client-websites skill)
+- [x] Three CRM memories updated to the question — evidence: file paths — ~/.claude/projects/-Users-antonhaskevych-IdeaProjects-crm/memory/{feedback_no_babysitting_ci_deploy_verification,feedback_pr_ready_is_antons_call,feedback_merge_decisions_are_antons}.md + MEMORY.md rows, 2026-10-10
+- [x] First CRM PR babysat to merged — evidence: PR link + `pr log` excerpt — [CRM #926](https://github.com/CRM-Dance/crm/pull/926), 2026-10-10 PDT. Log excerpt `babysit-start fast-parallel-backend-tests C4 → waiting → green (10 passed, 16 skipped) → merged 3f2a660`.

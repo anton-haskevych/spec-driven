@@ -19,7 +19,7 @@ Scoped to the plugin repo (`skills/spec/`). Plugin repo PRs are ready, not draft
 
 Every PR:
 - [x] `bun test` passes (incl. `commands-table.test.ts`, `skill-wiring.test.ts`)
-- [x] `bun run typecheck` clean
+- [x] Type checking passed
 - [x] `bun install --frozen-lockfile` clean (no new runtime deps)
 - [x] `python3 scripts/version.py --set <v>`; all declarations match; ROADMAP row added
 - [x] New and touched files under 250 lines, functions under 50 (`principles.md`)
