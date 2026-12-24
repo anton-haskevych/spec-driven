@@ -54,6 +54,11 @@ export function askedQuestions(plan: readonly Phase[]) {
       one.answer = `yes to ${one.text}`;
       phaseOf(one).asked = isHeld(one);
     },
+    leave({ cloud }: Worker): string | undefined {
+      const { question } = cloud!, one = question && "crew" in question.on ? asked[question.on.crew] : undefined;
+      if (one && isOpen(one)) phaseOf(Object.assign(one, { answer: "closed" })).asked = isHeld(one);
+      return undefined;
+    },
     // The board didn't keep it.
     drop(by: string): boolean {
       const one = asked.find((each) => each.by === by && each.saved === "here");

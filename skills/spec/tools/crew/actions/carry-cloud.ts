@@ -3,7 +3,7 @@ import { runAction, type Action, type Answer, type Gate, type Ran } from "../../
 import type { PhaseDoc } from "../../plan/docs/phase-doc";
 import { openTasks, readReport, type CloudCommit, type CloudReport } from "../rules/cloud-report";
 import { isLeavingDue, nextCloudStep, type CloudSeen, type CloudStep } from "../rules/cloud-step";
-import type { CloudRun } from "../rules/cloud-run";
+import type { CloudRun, Leaving } from "../rules/cloud-run";
 import { hadSecondChance, isUnheard, silenceOf, type PushedBranch } from "../rules/cloud-times";
 import { occupies, type Crews, type CrewRun, type Worker } from "../rules/crews";
 import { deliver, handOver, type Brought, type EndPorts } from "./deliver-cloud";
@@ -79,6 +79,9 @@ async function carryOne(ports: CarryPorts, { store, by, worker, pass }: { store:
   return { ran: await runAction(row, carry(ports, branch.value, pass)), ...(tip !== undefined && { tip }) };
 }
 
+// A pull request in review or a folder in use can keep its last commits out for days. Whoever told it to leave doesn't wait for that.
+const LANDS_WITHIN_MS = 5 * 60_000;
+
 const wait = (reason: string) => ({ kind: "wait", reason } as const);
 const next = (row: Worker) => ({ kind: "next", row } as const);
 
@@ -133,7 +136,11 @@ async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: 
   // Asked again after everything was sent: a tick that the board did not keep shows its task as open.
   const isLanded = () => { const now = see(worker); return now !== undefined && nextCloudStep(worker, now, ports.now())?.kind !== "land"; };
   const talking: Talking = { ports, worker, gate, confirmed: seen.confirmed, isLastChance: seen.isLastChance };
-  const orBack = (answer: Answer<Worker> | Back, tip: string) => answer.kind === "back" ? turnBack(talking, { about: answer.about, text: answer.text, tip }) : answer;
+  const leave = (why: Leaving["why"], landed = isLanded) => handOver(ports, worker, { why, ...(seen.tip !== undefined && { tip: seen.tip }), ...(seen.report.lastBody !== undefined && { words: seen.report.lastBody }) }, landed);
+  const { leaves } = worker.cloud ?? {}, isOverdue = leaves !== undefined && leaves.by + LANDS_WITHIN_MS <= ports.now();
+  const orBack = (answer: Answer<Worker> | Back, tip: string) => answer.kind === "back" ? turnBack(talking, { about: answer.about, text: answer.text, tip })
+    // What doesn't get home stays on its own branch, and its note says so.
+    : answer.kind === "wait" && isOverdue ? leave(leaves!.why, () => true) : answer;
   switch (step.kind) {
     case "land": return orBack(await land(ports, worker, step.tip, seen), step.tip);
     case "deliver": {
@@ -142,7 +149,7 @@ async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: 
       pass.delivered = end.kind !== "wait";
       return orBack(end, step.tip);
     }
-    case "hand over": return handOver(ports, worker, { why: step.why, ...(seen.tip !== undefined && { tip: seen.tip }), ...(seen.report.lastBody !== undefined && { words: seen.report.lastBody }) }, isLanded);
+    case "hand over": return leave(step.why);
     case "ask": return askFor(talking, step);
     case "answer": return passOnAnswer(talking, step.text);
     case "turn back": return turnBack({ ...talking, isLastChance: seen.isLastChance || seen.silence === "nudge" }, { about: step.about, tip: step.tip, text: seen.unsaid.join("\n") } satisfies CameBack);

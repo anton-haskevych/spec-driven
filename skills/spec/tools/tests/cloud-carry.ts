@@ -5,6 +5,7 @@ import { digest } from "../core/digest";
 import { projectCrews } from "../crew/project-crews";
 import type { CloudRun } from "../crew/rules/cloud-run";
 import type { CrewRun, Worker } from "../crew/rules/crews";
+import { dropUnsaid, unsaidIn } from "../crew/run-notes";
 import { openHub } from "../hub/open";
 import { sendThrough } from "../runtime/gated-send";
 import { bringUpToDate } from "../sync/bring-up-to-date";
@@ -44,9 +45,11 @@ export function crewWithCloudWorkers(dir: string, at: { branch: string; now: Dat
     async carry(): Promise<string[]> {
       // What confirms a message is what a round saw.
       await bringUpToDate(root, deps, { every: 0, now: () => at.now.getTime() });
-      const report = { done: [], forYou: [] as string[], once: [] as string[] };
+      const report = { done: [], forYou: [] as string[] };
       await carryCloudWork({ crews, deps, run: run.id, by: "s-overseer" }, crewWorkers(crews, root, deps), report);
-      return [...report.forYou, ...report.once];
+      const lines = valueOf(unsaidIn(hub, run.id));
+      valueOf(dropUnsaid(hub, run.id, lines));
+      return [...report.forYou, ...lines];
     },
     close: () => hub.close(),
   };

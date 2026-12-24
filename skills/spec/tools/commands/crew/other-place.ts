@@ -1,3 +1,4 @@
+import type { Result } from "../../core/result";
 import { runAction } from "../../core/run-action";
 import { tell } from "../../crew/actions/message";
 import { workerRow } from "../../crew/actions/worker-row";
@@ -69,8 +70,9 @@ function forgetMove({ store }: ProjectCrews, by: string, worker: Worker): string
   return workerRow(store, by, worker.id).save(worker, rest);
 }
 
-// Its worker left already, and the overseer wants the phase here after all.
-export function wantedHere(crews: ProjectCrews, by: string, work: { spec: string; phase: string }): string | undefined {
+// It was moved, its worker left already, and the overseer names the place now. What the user said with the move still holds.
+export function afterMove(crews: ProjectCrews, by: string, work: { spec: string; phase: string }, toCloud: boolean): Result<readonly string[]> {
   const workers = crews.store.read().workers.filter(({ project }) => project === crews.project), moving = closedWork({ ok: true, value: workers }, []).movesToCloud(work);
-  return moving && forgetMove(crews, by, moving.worker);
+  const unsaved = moving && !toCloud ? forgetMove(crews, by, moving.worker) : undefined;
+  return unsaved === undefined ? { ok: true, value: moving?.notes ?? [] } : { ok: false, reason: unsaved };
 }

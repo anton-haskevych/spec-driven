@@ -112,7 +112,7 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, claim 
 | `Stopped: <spec> <phase> · …` | A cloud worker that the user stopped. Say it. Nobody starts the phase again until they say so |
 | `Back from the cloud: …`, `… went quiet in the cloud, so …` | Tell the user where the phase goes on. `it isn't started here by itself` means two tries without progress: read the last words first |
 | `Needs you: <spec> <phase> runs nowhere …`, `Needs you: … was moved to the cloud and can't start there: <reason> …` | *Needs you*, with the reason and both commands. The ticks try the second one again by themselves |
-| `Needs you: The cloud worker on … · When they answered: crew answer …` | *Needs you*, once. Their answer goes in with that command, and the next tick sends it |
+| `Needs you: The cloud worker on … · When they answered: crew answer …` | *Needs you*, once. Their answer goes in with that command, and the next tick sends it. `question <n> is not open` means that the worker has left: pass the answer on with `--note` at the next launch |
 | `<title> · nothing was pushed for 45 minutes, so it was asked whether it is still there` | Nothing. Repeat a message only when the line says that one was never confirmed and it still matters |
 | `<title> · Say if wrong: … self-approved …` | List it under *Say if wrong* |
 | `Nobody looked for <time>. In the cloud since then: …` | It comes first, after the computer slept. Tick again while a line says that another worker is delivered by the next tick, then give the user one message with all of it |
@@ -322,7 +322,7 @@ A cloud worker builds one phase on a machine of its own. It takes none of the si
 | "put two in the cloud" | Take the first two ready code phases that can go there, launch each, and name them |
 | "my Mac is struggling, move this to the cloud" | The same command for the phase that runs here. When it prints a `SendMessage` line, send that text word for word. That worker saves and hands off, and a tick starts the phase there, never here. When "this" could be several, ask which |
 | "bring it back here" | `crew launch execute <spec> <phase>` without `--cloud`. It has five minutes for a last push, then the phase goes on here from everything that was pushed, once a slot is free. Only when they say so: the same command would call back any phase that runs there |
-| "stop it" | `crew give-up execute <spec> <phase>`. It gets five minutes for a last push, then a tick closes it. In a crew without an overseer it is closed at once. What it pushed stays, and nobody starts the phase again until the user says so |
+| "stop it" | `crew give-up execute <spec> <phase>`. It gets five minutes for a last push, then a tick closes it, up to five minutes later when that push can't land. In a crew without an overseer it is closed at once. What it pushed stays, and nobody starts the phase again until the user says so |
 | "no more cloud today" | Launch none there. Those that run finish |
 | "how is it doing?" | `crew overseer`: the lines with ☁, with tasks done and the last push |
 

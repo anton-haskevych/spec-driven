@@ -101,6 +101,8 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     // The next message never arrives, whatever Claude says.
     losesNext: false,
     limitIsUsedUp: false,
+    // Its pull request is in review, so the phase's branch takes no commits.
+    isInReview: false,
     // Every message that was about to be sent, without its number.
     attempts: new Set<string>(),
     pushedAt: (row: Worker) => lineOf(row).at,

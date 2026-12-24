@@ -78,6 +78,7 @@ readReport(commits, { phase, phases, answered? }): CloudReport
 | `question` | carry | `{ sha, on: { board: askedAt } \| { crew: number }, answerNumber? }`: the commit it is about, how it is found again, and the message with its answer |
 | `lastNumber` | message | numbers never start again and are never given back, also when Claude refused the send |
 | `secondChanceAt` | carry | when it was written to once more after it said nothing. 30 quiet minutes later it is closed |
+| `stayed` | carry | its newest commit when it left, when that is only on its own branch |
 | `swept` | carry | its branch was looked at for the last time |
 | `leaves` | stop, bring back, silence | `{ by, why: "stopped" \| "back" \| "silent", notes? }`: until when a last push counts, and what follows. `closing` on the same row is what was found at the end |
 
@@ -232,7 +233,7 @@ No script runs a project's gates. A red gate shows as a "done" that doesn't hold
   task the board takes none, so the crew's own question does. Its answer (`crew answer`) goes out like any other.
 - **Answer.** One that no commit confirmed goes out once more under its own number, in the words of the question's document. While it is out nobody else writes to the worker, `crew message` included.
 - **A gap in the numbers** (a send that Claude refused, a message that got lost) is explained by the next message, so the worker doesn't park for it.
-- **What a background tick finds for one time only** (`Report.once`) is kept in `run_notes.told` until the overseer's own tick says it. An end in the cloud wakes the overseer too.
+- **What a background tick finds for one time only** (a question of the crew, a self-approved gate) is saved at once in `run_notes.unsaid` and stays there until the overseer's own tick says it. An end in the cloud wakes the overseer too.
 - **An answer that came after the carrying of a tick** makes the crew look again soon: that look has saved the board with the answer in it, so nothing else would.
 
 ## Silence, stop, bring back, move
@@ -246,6 +247,8 @@ No script runs a project's gates. A red gate shows as a "done" that doesn't hold
 
 - Silence is judged by the last round that read the branch, and only when origin still has the same commit. While the weekly limit is known to be used up nobody is nudged or closed, and a nudge from before
   doesn't count.
+- What can't land (a pull request in review, a folder in use) keeps a leaving worker for five more minutes. Then it is closed, and the phase's note names its branch.
+- A question of the crew that nobody answered is closed with its worker. An answer that it did not confirm goes into the phase's note.
 - A crew without an overseer has no tick. There a stop brings home what was pushed and closes at once.
 - **After a move nobody starts the phase here by itself.** What is refused before the start (unsaved edits, no setup) is tried again and told. A start that was sent and came to nothing holds the phase until a
   person decides, because each new one can cost a session.
@@ -287,7 +290,7 @@ only by the first cloud launch on a computer. With the release it would stop old
 places need care: `stopOlderPlugins` has one caller, the move out of old files, which keeps asking for 2 (`FIRST_WRITER`), and a new hub file starts with that number too.
 The launch calls `stopPluginsWithoutCloud`. It leaves `min_writer_since` alone, because the move names workers by it. A hub made new after damage goes to 3 when a cloud row came along. A stopped session can't open the hub at all, reads included, until it restarts.
 
-The new table raises `SCHEMA` to 15 and `move_to_cloud` to 16. Take the next number on `main` right before merging: two branches that both write 12 merge without a
+The new table raises `SCHEMA` to 15 and `move_to_cloud` and `unsaid` to 16. Take the next number on `main` right before merging: two branches that both write 12 merge without a
 conflict, and a hub at 12 never gets the second one.
 
 ## Tests

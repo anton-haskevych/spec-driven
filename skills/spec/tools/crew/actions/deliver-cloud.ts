@@ -19,6 +19,8 @@ export interface EndPorts extends Pick<MessagePorts, "measure" | "now"> {
   askApproval(worker: Worker): Promise<string | undefined>;
   // Checks the spec and brings the phase's branch to where finished work goes. A second time changes nothing.
   deliver(worker: Worker, tip: string): Promise<Brought>;
+  // Closes a question that waits for a person and is on no board. Answers with what a person said to it and it did not confirm.
+  leaveQuestion(worker: Worker): string | undefined;
   // The one note of its phase, as it is now.
   noteNow(worker: Worker): string | undefined;
   // Replaces it. Answers with why it could not be kept.
@@ -41,7 +43,9 @@ export async function deliver(ports: EndPorts, worker: Worker, tip: string, isLa
   if (unasked) return wait(unasked);
   const brought = await ports.deliver(worker, tip);
   if (brought.kind === "waits") return wait(brought.reason);
-  return brought.kind === "back" ? brought : end(ports, worker, "finished its phase", isLanded);
+  if (brought.kind === "back") return brought;
+  ports.leaveQuestion(worker);
+  return end(ports, worker, "finished its phase", isLanded);
 }
 
 const LEFT: Record<Leaving["why"], string> = { stopped: "was stopped", back: "was brought back to this computer", silent: "went quiet in the cloud" };
@@ -49,10 +53,11 @@ const LEFT: Record<Leaving["why"], string> = { stopped: "was stopped", back: "wa
 export async function handOver(ports: EndPorts, worker: Worker, { why, tip, words }: { why: Leaving["why"]; tip?: string; words?: string }, isLanded: IsLanded): Promise<Answer<Worker>> {
   const { branch, base, carried } = worker.cloud!;
   const own = tip !== undefined && tip !== carried && tip !== base ? stayed(branch, tip) : undefined;
-  const text = words || own ? [words, own, ...stayedBefore(ports.noteNow(worker))].filter(Boolean).join("\n\n") : undefined;
+  const answer = ports.leaveQuestion(worker);
+  const text = words || own || answer ? [words, answer, own, ...stayedBefore(ports.noteNow(worker))].filter(Boolean).join("\n\n") : undefined;
   const unkept = text ? await ports.note(worker, text) : undefined;
   const leaves = worker.cloud!.leaves ?? { by: ports.now(), why };
-  return unkept ? wait(unkept) : end(ports, { ...worker, cloud: { ...worker.cloud!, leaves } }, LEFT[why], isLanded);
+  return unkept ? wait(unkept) : end(ports, { ...worker, cloud: { ...worker.cloud!, leaves, ...(own && { stayed: tip }) } }, LEFT[why], isLanded);
 }
 
 async function end({ sendSaved, measure, now }: EndPorts, worker: Worker, why: string, isLanded: IsLanded): Promise<Answer<Worker>> {

@@ -136,7 +136,7 @@ const TABLES: Record<TableName, Table> = {
   },
   slot_queue: { comesBackFrom: "the damaged file", columns: "position INTEGER PRIMARY KEY, run TEXT NOT NULL UNIQUE, target TEXT NOT NULL, offered_until INTEGER" },
   // What a crew remembers from one tick to the next, saved by crew/run-notes.ts.
-  run_notes: { comesBackFrom: "the damaged file", columns: "run TEXT PRIMARY KEY, seen TEXT, told TEXT, plan TEXT" },
+  run_notes: { comesBackFrom: "the damaged file", columns: "run TEXT PRIMARY KEY, seen TEXT, told TEXT, plan TEXT, unsaid TEXT" },
   crew_questions: {
     comesBackFrom: "the damaged file",
     columns: `run TEXT, number INTEGER, spec TEXT, phase TEXT, text TEXT NOT NULL, asked_at INTEGER NOT NULL, answer TEXT, answered_at INTEGER,

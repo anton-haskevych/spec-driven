@@ -24,7 +24,7 @@ import { secondLook } from "./second-look";
 import { startCheck, type Selection } from "./start-check";
 import { cloudObjection, noCloudSetup } from "./cloud-objection";
 import { launchInCloud } from "./launch-in-cloud";
-import { changePlace, wantedHere } from "./other-place";
+import { changePlace, afterMove } from "./other-place";
 import type { ObserveBoard } from "./tick-world";
 import { crewBoards } from "./tick-crew";
 import { finalPrReview, unfinishedFinal } from "./unfinished-final";
@@ -74,8 +74,11 @@ async function launchNamed(named: Named): Promise<string> {
   const there = kind === "execute" ? store.read().workers.find((worker) => occupies(worker) && worker.run === run.id && sameWork(worker, { project, kind, spec, target })) : undefined;
   const changed = there && await changePlace({ root, crews, deps, by, workers, notes }, there, request.cloud === true);
   if (changed) return changed;
-  const against = request.cloud ? noCloudSetup(root, deps) : kind === "execute" ? wantedHere(crews, by, { spec, phase: target }) : undefined;
-  if (against) return `crew launch: ${against}`;
+  const notReady = request.cloud && noCloudSetup(root, deps);
+  if (notReady) return `crew launch: ${notReady}`;
+  const moved = kind === "execute" ? afterMove(crews, by, { spec, phase: target }, request.cloud === true) : undefined;
+  if (moved && !moved.ok) return `crew launch: ${moved.reason}`;
+  told = { ...told, notes: [...moved?.value ?? [], ...notes] };
   // Before the board: whoever finishes this phase in between is then somebody new on it.
   const seen = store.read();
   if (kind === "execute") {

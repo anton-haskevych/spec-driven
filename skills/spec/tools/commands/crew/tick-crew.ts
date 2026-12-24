@@ -14,7 +14,7 @@ import { standstillMark } from "../../crew/rules/standstill";
 import { resumeStep, strangerRefusal } from "../../crew/rules/takeover";
 import { giveUpStep } from "../../crew/rules/worker-life";
 import { needOf } from "../../crew/rules/worker-need";
-import { remember } from "../../crew/run-notes";
+import { dropUnsaid, remember, unsaidIn } from "../../crew/run-notes";
 import { releaseEndedClaims, removeEndedSessions, type Released } from "../../crew/settle-ended";
 import { CREW_TICK_USAGE, parseTickArgs } from "../../crew/short-command";
 import { needLines, waitingLine } from "../../crew/tick-step";
@@ -29,6 +29,7 @@ import { ownSessionId } from "../../sessions/own";
 import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { hearKept } from "../../workspaces/kept-folders";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
+import { heldLine } from "./cloud-moves";
 import { awayLine } from "./away-summary";
 import { startedInCloud } from "./launch-in-cloud";
 import { carryCloudWork, type BroughtHome } from "./cloud-ports";
@@ -78,7 +79,7 @@ export async function tickCrew(root: string, args: readonly string[], crews: Pro
 export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const { root, crews, deps, by, background, noLaunch } = pass;
   const { store, heldUp } = crews;
-  const report: Report = { done: [], once: [], forYou: heldUp === undefined ? [] : [heldUp] };
+  const report: Report = { done: [], forYou: heldUp === undefined ? [] : [heldUp] };
   const board = crewBoard(pass, report);
   const workers = crewWorkers(crews, root, deps, board.starting);
   const wordsOf = async (worker: Worker) => worker.session === undefined ? undefined : workers.hostOf(worker).lastWords(knownWorker(worker));
@@ -125,11 +126,16 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   if (starts.capacity) report.forYou.push(...silentElsewhere(looked, run.id, workers.seen, workerWorld(crews, deps).folderOf));
   if (run.state === "paused") report.done.push(`This crew is paused, so nothing new starts. ${resumeStep(run)}`);
   if (noLaunch && run.state === "running") report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
-  if (!background) report.forYou.unshift(...before?.unsaid ?? [], ...report.once);
+  // Said for one time only. A background tick leaves them, and wakes the overseer for them.
+  const kept = unsaidIn(crews.hub, pass.run), unsaid = kept.ok ? kept.value : [];
+  if (!background) {
+    report.forYou.unshift(...unsaid);
+    dropUnsaid(crews.hub, pass.run, unsaid);
+  }
   const { capacity, uncertain, started } = starts;
   const mark = standstillMark({ state: run.state, before: workersOfRun(decided.facts.crews, run), now: own, waits: capacity || noLaunch || crews.heldUp !== undefined });
   const standstill = mark === undefined ? undefined : { mark, line: standstillLine(decided, report.forYou.length > 0) };
-  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: [...report.forYou, ...background ? ends.filter(({ cloud }) => cloud).map((worker) => `left the cloud ${leftMark(worker)}`) : []], standstill, capacity, tips: home.tips, once: report.once, unanswered: home.waits || home.answersWait() || own.some(waitsForAnswer), tried, workers });
+  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: [...report.forYou, ...background ? unsaid : [], ...background ? ends.filter(({ cloud }) => cloud).map((worker) => `left the cloud ${leftMark(worker)}`) : []], standstill, capacity, tips: home.tips, unanswered: home.waits || home.answersWait() || own.some(waitsForAnswer), tried, workers });
   if (reviewsChanged && !background) report.forYou.push("Held PR review changed. Check the current head and review before acting.");
   if (standstill) report.forYou.push(standstill.line);
   if (saved) report.forYou.push(`What was told could not be saved: ${saved}`);
@@ -154,7 +160,6 @@ interface Telling {
   decided: Decided;
   left: readonly Worker[];
   open: readonly string[];
-  once: readonly string[];
   standstill: Findings["standstill"];
   capacity: boolean;
   unanswered: boolean;
@@ -163,7 +168,7 @@ interface Telling {
   workers: Pick<CrewWorkers, "seen">;
 }
 
-function remembered({ crews, deps, by, background, run }: CrewPass, { before, decided, left, open, once, standstill, capacity, unanswered, tips, tried, workers }: Telling) {
+function remembered({ crews, deps, by, background, run }: CrewPass, { before, decided, left, open, standstill, capacity, unanswered, tips, tried, workers }: Telling) {
   const { world, scope, questions, finished, facts, at } = decided;
   const known = new Set(facts.crews.workers.map(({ id }) => id));
   const started = tried.flatMap(({ ran }) => "row" in ran && ran.row && !known.has(ran.row.id) ? [ran.row] : []);
@@ -173,7 +178,7 @@ function remembered({ crews, deps, by, background, run }: CrewPass, { before, de
     ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }) };
   const reviews = [...look.reviews].sort();
   const retry = capacity || unanswered || crews.heldUp !== undefined;
-  const { heard, fresh, reviewsChanged } = hear(before, { by, background, retry, now: deps.now().getTime(), once, left: left.map(leftMark), open: [...questions.map(questionKey), ...open.map(digest)], standstill, ...(reviews.length && { reviews: digest(reviews) }) });
+  const { heard, fresh, reviewsChanged } = hear(before, { by, background, retry, now: deps.now().getTime(), left: left.map(leftMark), open: [...questions.map(questionKey), ...open.map(digest)], standstill, ...(reviews.length && { reviews: digest(reviews) }) });
   // A finished crew hears nothing more.
   const saved = finished ? undefined : remember(crews.hub, by, run, { told: JSON.stringify(heard), seen: lookText(look) });
   return { fresh, reviewsChanged, saved: saved && !saved.ok ? saved.reason : undefined };
@@ -212,7 +217,8 @@ function startReport(tried: readonly Tried[], own: readonly Worker[], deps: Crew
       result.capacity = true;
       result.done.push(`${spec} ${target} waits for a slot: ${ran.reason}`);
     } else if (row?.state === "withdrawn" && row.cloud) {
-      result.forYou.push(`Needs you: ${spec} ${target} was moved to the cloud and can't start there: ${row.leftWhy}. The ticks try again. To go on here instead: crew launch execute ${spec} ${target}`);
+      const command = `crew launch execute ${spec} ${target}`;
+      result.forYou.push(row.sentAt === undefined ? `Needs you: ${spec} ${target} was moved to the cloud and can't start there: ${row.leftWhy}. The ticks try again. To go on here instead: ${command}` : `${heldLine({ spec, phase: target })}. The reason: ${row.leftWhy}`);
     } else if (row?.state === "withdrawn") {
       result.forYou.push(`${spec} ${target} not launched: ${row.leftWhy}`);
     } else if (ran.kind === "waiting") {

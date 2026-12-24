@@ -43,6 +43,4 @@ export type ObserveBoard = (after?: number) => Promise<Result<BoardInputs>>;
 export interface Report {
   done: string[];
   forYou: string[];
-  // Said for one time only. What a background tick finds is kept until the overseer's own.
-  once: string[];
 }

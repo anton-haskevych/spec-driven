@@ -17,7 +17,7 @@ import { describeLiveness } from "../../runtime/liveness";
 import type { Message } from "../../runtime/worker-host";
 import { ownSessionId } from "../../sessions/own";
 import { crewWorkers } from "./crew-workers";
-import { confirmedBy } from "./leave-cloud-worker";
+import { confirmedBy } from "./confirmed-by";
 
 // `crew message`: the overseer writes to one of its workers, and wakes one that ended when it says so.
 

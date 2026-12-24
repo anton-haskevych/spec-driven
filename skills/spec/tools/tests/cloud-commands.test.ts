@@ -91,6 +91,15 @@ test("move it: refused while the project can't, and the worker here goes on", as
   expect(f.workers()[0]?.moveToCloud).toBeUndefined();
 });
 
+test("move it, and its worker here finishes the phase first: nobody says anything about the cloud", async () => {
+  const f = crew = await crewInHub();
+  await f.tick();
+  valueOf(f.crews.store.change((all) => ({ ok: true, value: { ...all, workers: all.workers.map((worker) => ({ ...worker, moveToCloud: { notes: [] } })) } })));
+  Object.assign(f.state, { done: ["1"] });
+  f.die();
+  for (const said of [await f.tick(), await f.tick()]) expect(said).not.toMatch(/cloud|alpha 1 held/);
+});
+
 test("quiet for 45 minutes: one nudge, which the overseer reads, and 30 minutes later it goes on here", async () => {
   const f = await inCloud();
   f.later(46);

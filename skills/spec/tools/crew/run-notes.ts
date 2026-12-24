@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 import { change, type Edit } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
@@ -31,6 +32,27 @@ export function remember(hub: Hub, by: string, run: string, notes: RunNotes): Re
   }));
 }
 
+// Lines that are said for one time only. Whoever finds one keeps it at once, because its tick can die or be nobody's own.
+// They stay until the overseer read them.
+export const unsaidIn = (hub: Hub, run: string): Result<string[]> => read(hub, (db) => unsaid(db, run));
+
+export function keepUnsaid(hub: Hub, run: string, line: string): Result<void> {
+  return change(hub, (db) => saveUnsaid(db, run, [...new Set([...unsaid(db, run), line])]));
+}
+
+// Only those that were read. Another tick can have found one since.
+export const dropUnsaid = (hub: Hub, run: string, said: readonly string[]): Result<void> => change(hub, (db) => saveUnsaid(db, run, unsaid(db, run).filter((line) => !said.includes(line))));
+
+function unsaid(db: Database, run: string): string[] {
+  const saved = parseJson(db.query<{ unsaid: string | null }, [string]>("SELECT unsaid FROM run_notes WHERE run = ?").get(run)?.unsaid ?? "[]");
+  return Array.isArray(saved) ? saved.filter((line) => typeof line === "string") : [];
+}
+
+function saveUnsaid(db: Database, run: string, lines: readonly string[]): Edit<void> {
+  db.run("INSERT INTO run_notes (run, unsaid) VALUES (?, ?) ON CONFLICT (run) DO UPDATE SET unsaid = excluded.unsaid", [run, lines.length ? JSON.stringify(lines) : null]);
+  return { ok: true, value: undefined, events: "bookkeeping" };
+}
+
 export function questionsOf(hub: Hub, run: string): Result<CrewQuestion[]> {
   return read(hub, (db) => db.query<{ number: number; spec: string | null; phase: string | null; text: string; askedAt: number; answer: string | null; answeredAt: number | null }, [string]>(
     "SELECT number, spec, phase, text, asked_at AS askedAt, answer, answered_at AS answeredAt FROM crew_questions WHERE run = ? ORDER BY number").all(run)
@@ -59,6 +81,16 @@ export function importQuestions(db: Database, questions: readonly ({ run: string
 export function importTold(db: Database, run: string, told: string): void {
   db.run("INSERT INTO run_notes (run, told) VALUES (?, ?) ON CONFLICT (run) DO NOTHING", [run, told]);
 }
+
+// Its worker is gone, so no answer could reach it, and an open question holds its phase.
+export function closeQuestion(hub: Hub, run: string, number: number, now: number): Result<void> {
+  return change(hub, (db) => {
+    db.run("UPDATE crew_questions SET answer = ?, answered_at = ? WHERE run = ? AND number = ? AND answer IS NULL", [NOBODY_ASKS, now, run, number]);
+    return { ok: true, value: undefined, events: "bookkeeping" };
+  });
+}
+
+export const NOBODY_ASKS = "closed, because the worker that asked has left";
 
 export function answer(hub: Hub, by: string, run: string, number: number, words: string, now: number): Result<void> {
   return change(hub, (db) => asOverseer(db, by, run, ({ project }) => {

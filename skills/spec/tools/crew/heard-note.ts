@@ -11,7 +11,7 @@ export function heardIn(text: string | undefined): Heard | undefined {
   const list = (key: string) => { const value = saved[key]; return Array.isArray(value) ? value.filter((each) => typeof each === "string") : []; };
   const reviews = stringField(saved, "reviews"), stood = stringField(saved, "stood"), standstill = stringField(saved, "standstill");
   return { by: stringField(saved, "by") ?? "", left: list("left"), open: list("open"), ...(reviews !== undefined && { reviews }), ...(stood !== undefined && { stood }), ...(standstill !== undefined && { standstill }), ...(saved.news === true && { news: true }), ...(saved.retry === true && { retry: true }),
-    ...(typeof saved.at === "number" && { at: saved.at }), ...(list("unsaid").length && { unsaid: list("unsaid") }) };
+    ...(typeof saved.at === "number" && { at: saved.at }) };
 }
 
 // For a crew whose overseer heard about these before anybody noted it.

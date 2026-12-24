@@ -46,6 +46,8 @@ export interface CloudRun {
   question?: OpenQuestion;
   // When it was written to once more after it had said nothing. The next silence is its last, unless it pushes.
   secondChanceAt?: number;
+  // Its newest commit when it left, which is on its own branch only. The phase's note says so.
+  stayed?: string;
   // It left, and its branch was looked at for the last time.
   swept?: true;
   // It is to end, whatever it does. What it pushes until then still counts.

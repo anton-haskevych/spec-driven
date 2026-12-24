@@ -168,6 +168,35 @@ test("a stop: its last push within five minutes counts, later ones don't, and on
   expect(it.rows("1")).toEqual(["ended", "started"]);
 });
 
+test("a stop while the phase's branch takes no commits: it ends all the same, and the note says where its last push is", async () => {
+  const it = withWorker();
+  it.cloud.act(it.worker.itself, "one task");
+  it.cloud.isInReview = true;
+  await it.look();
+  await it.jobs.finish((await it.leaveCloud(it.worker.id, "stopped")).id);
+  await it.wait(6 * MINUTE);
+  await it.look();
+  expect(it.rows("1")).toEqual(["started"]);
+  await it.wait(5 * MINUTE);
+  await it.look();
+  expect([it.rows("1"), it.worker.row()?.closing?.stoodDown, it.cloud.ticks()]).toEqual([["ended"], true, []]);
+  expect(it.cloud.notes.get("alpha 1")).toContain("They are on origin/cloud/alpha-1-1a2b3c4d");
+});
+
+test("a person was asked about it, and it is brought back before they answer: the phase doesn't wait for that question", async () => {
+  const it = withWorker(), wrong = () => { it.cloud.act(it.worker.itself, "finishes"); it.cloud.goesWrong(it.worker.row()!, "conflict"); };
+  wrong();
+  await it.look();
+  wrong();
+  await it.look();
+  await it.look();
+  expect(it.cloud.questions.open()).toMatchObject([{ by: "crew" }]);
+  await it.jobs.finish((await it.leaveCloud(it.worker.id, "back")).id);
+  await it.wait(6 * MINUTE);
+  await it.look();
+  expect([it.rows("1")[0], it.cloud.questions.open()]).toEqual(["ended", []]);
+});
+
 test("a stop while nobody knows whether it started holds as well, and a crew without an overseer closes it at once", async () => {
   const it = story(), job = await it.launchInCloud(ALPHA, 0);
   await (await it.until(/^start .* in the cloud$/)).goesOn("answer lost");
