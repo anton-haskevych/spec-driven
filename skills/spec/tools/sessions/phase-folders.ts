@@ -23,19 +23,23 @@ export interface PhaseFolder extends Work {
   told: Told;
   // Copies of others that were restored here.
   restored: string[];
+  // The sessions that lost the phase here to a later one.
+  lost: string[];
 }
 
-interface Stored extends Work { released: 0 | 1; askedAt: number | null; lateSince: number | null; copy: string | null; told: string | null; restored: string | null }
+interface Stored extends Work { released: 0 | 1; askedAt: number | null; lateSince: number | null; copy: string | null; told: string | null; restored: string | null; lost: string | null }
 
-const COLUMNS = "project, spec, phase, folder, session, person, host, released, asked_at AS askedAt, late_since AS lateSince, copy, told, restored";
+const COLUMNS = "project, spec, phase, folder, session, person, host, released, asked_at AS askedAt, late_since AS lateSince, copy, told, restored, lost";
 const KEY = "project = ? AND spec = ? AND phase = ? AND folder = ?";
 const ASKED = "asked_at > coalesce(done_at, 0)";
 const keyOf = ({ project, spec, phase, folder }: Omit<Work, "session" | "person" | "host">) => [project, spec, phase, folder];
 
+const idsIn = (text: string | null): string[] => text === null ? [] : JSON.parse(text);
+
 export function phaseFoldersIn(db: Database, project: string, onlyAsked = false): PhaseFolder[] {
   return db.query<Stored, [string]>(`SELECT ${COLUMNS} FROM phase_folders WHERE project = ? ${onlyAsked ? `AND ${ASKED}` : ""} ORDER BY asked_at`).all(project)
-    .map(({ released, askedAt, lateSince, copy, told, restored, ...work }) => ({ ...work, isReleased: released === 1, told: told === null ? {} : JSON.parse(told),
-      restored: restored === null ? [] : JSON.parse(restored), ...(askedAt !== null && { askedAt }), ...(lateSince !== null && { lateSince }), ...(copy !== null && { copy: JSON.parse(copy) }) }));
+    .map(({ released, askedAt, lateSince, copy, told, restored, lost, ...work }) => ({ ...work, isReleased: released === 1, told: told === null ? {} : JSON.parse(told),
+      restored: idsIn(restored), lost: idsIn(lost), ...(askedAt !== null && { askedAt }), ...(lateSince !== null && { lateSince }), ...(copy !== null && { copy: JSON.parse(copy) }) }));
 }
 
 export const phaseFolders = (hub: Hub, project: string): Result<PhaseFolder[]> => read(hub, (db) => phaseFoldersIn(db, project));
@@ -50,8 +54,12 @@ const quietly = (hub: Hub, work: (db: Database) => void): Result<void> => change
 // The session has the phase from now on, and works on it in this folder.
 function putWork(db: Database, work: Work): void {
   if (prClaimGroup(work.phase) !== undefined) return;
-  db.run(`INSERT INTO phase_folders (project, spec, phase, folder, session, person, host, released) VALUES (?, ?, ?, ?, ?, ?, ?, 0)
-    ON CONFLICT DO UPDATE SET session = excluded.session, released = 0 WHERE session <> excluded.session OR released`, [...keyOf(work), work.session, work.person, work.host]);
+  const before = db.query<Pick<Stored, "session" | "released" | "lost">, string[]>(`SELECT session, released, lost FROM phase_folders WHERE ${KEY}`).get(...keyOf(work));
+  const lost = new Set(idsIn(before?.lost ?? null));
+  if (before && !before.released) lost.add(before.session);
+  lost.delete(work.session);
+  db.run(`INSERT INTO phase_folders (project, spec, phase, folder, session, person, host, released) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0)
+    ON CONFLICT DO UPDATE SET session = ?5, released = 0, lost = ?8 WHERE session <> ?5 OR released`, [...keyOf(work), work.session, work.person, work.host, lost.size ? JSON.stringify([...lost]) : null]);
 }
 
 export const workHere = (hub: Hub, work: Work): Result<void> => quietly(hub, (db) => putWork(db, work));
@@ -79,7 +87,7 @@ export interface Settled { copy: Copy | undefined; told: Told; news?: NewEvent[]
 
 // Everything that was asked for until `askedAt` is done. A turn that ended meanwhile asks again.
 export const settleFolder = (hub: Hub, row: PhaseFolder, { copy, told, news = [] }: Settled): Result<void> => change(hub, (db) => {
-  if (row.isReleased && !copy) db.run(`DELETE FROM phase_folders WHERE ${KEY} AND released AND asked_at = ?`, [...keyOf(row), row.askedAt ?? 0]);
+  if (row.isReleased && !copy) db.run(`DELETE FROM phase_folders WHERE ${KEY} AND released AND lost IS NULL AND asked_at = ?`, [...keyOf(row), row.askedAt ?? 0]);
   db.run(`UPDATE phase_folders SET copy = ?, told = ?, done_at = ?, late_since = CASE WHEN asked_at > ? THEN asked_at END WHERE ${KEY}`,
     [copy ? JSON.stringify(copy) : null, JSON.stringify(told), row.askedAt ?? 0, row.askedAt ?? 0, ...keyOf(row)]);
   return { ok: true, value: undefined, events: news.length ? news : "bookkeeping" };
@@ -96,8 +104,8 @@ export const noteRestored = (hub: Hub, row: PhaseFolder, sha: string): Result<vo
 
 // Its copy is gone from the remote.
 export const forgetFolder = (hub: Hub, row: PhaseFolder): Result<void> => quietly(hub, (db) => {
-  if (row.isReleased) db.run(`DELETE FROM phase_folders WHERE ${KEY} AND released`, keyOf(row));
-  else db.run(`UPDATE phase_folders SET copy = NULL WHERE ${KEY}`, keyOf(row));
+  if (row.isReleased) db.run(`DELETE FROM phase_folders WHERE ${KEY} AND released AND lost IS NULL`, keyOf(row));
+  db.run(`UPDATE phase_folders SET copy = NULL WHERE ${KEY}`, keyOf(row));
 });
 
 // Why this session can't go on with a phase it had here: somebody else has it now, or nobody. Undefined: it still has it, or
@@ -106,7 +114,8 @@ export function lostPhaseOf(hub: Hub, project: string, session: string, { spec, 
   const found = read(hub, (db) => db.query<{ session: string | null; by: string | null }, [string, string, string, string]>(`SELECT claims.session, claims.person AS by
     FROM phase_folders AS mine JOIN projects ON projects.id = mine.project LEFT JOIN synced ON synced.project = mine.project
       LEFT JOIN claims ON claims.project = mine.project AND claims.spec = mine.spec AND claims.phase = mine.phase
-    WHERE mine.project = ? AND mine.session = ? AND mine.spec = ? AND mine.phase = ? AND NOT released AND (remote IS NULL OR claims_at > 0)`).get(project, session, spec, phase));
+    WHERE mine.project = ?1 AND mine.spec = ?2 AND mine.phase = ?3 AND (remote IS NULL OR claims_at > 0)
+      AND ((mine.session = ?4 AND NOT released) OR EXISTS (SELECT 1 FROM json_each(mine.lost) WHERE value = ?4))`).get(project, spec, phase, session));
   if (!found.ok || !found.value || found.value.session === session) return undefined;
   const { by } = found.value;
   return `this session no longer has phase ${phase} of ${spec}, ${by === null ? "and nobody has it now. Read who went on with it, then take it again" : `${by} does. What is in this folder stays, and is copied to origin`}`;
@@ -115,6 +124,6 @@ export function lostPhaseOf(hub: Hub, project: string, session: string, { spec, 
 // The same for whoever pushes the branch of a folder. A session that has another phase there goes on with that one.
 export function lostWorkIn(hub: Hub, project: string, session: string, folder: string): string | undefined {
   const rows = phaseFolders(hub, project);
-  const lost = rows.ok ? rows.value.filter((row) => row.folder === folder && row.session === session && !row.isReleased).map((row) => lostPhaseOf(hub, project, session, row)) : [];
+  const lost = rows.ok ? rows.value.filter((row) => row.folder === folder && ((row.session === session && !row.isReleased) || row.lost.includes(session))).map((row) => lostPhaseOf(hub, project, session, row)) : [];
   return lost.includes(undefined) ? undefined : lost[0];
 }

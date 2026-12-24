@@ -9,27 +9,19 @@ import { readLocalPlans } from "../plan/read-plans";
 import { pushRecorder, type PushRecorder } from "../plan/record-push";
 import { recordWorld } from "../plan/record-send";
 import type { PushWatch } from "../publish/push-watch";
-import { crewId } from "../runtime/identity";
-import { boardWriter } from "../sessions/facts";
-import { lostWorkIn } from "../sessions/phase-folders";
-import { fromHub } from "../workspaces/clone-hub";
-import { canonicalPath } from "../workspaces/list";
 import { systemPhaseDeps } from "./phase/context";
 
 export const PUSH_USAGE = "push";
 
-export function pushReport(projectDir: string, _args: readonly string[], runner: Runner = systemRunner, watch?: PushWatch): string {
+export function pushReport(projectDir: string, _args: readonly string[], runner: Runner = systemRunner, watch?: PushWatch, env = process.env): string {
   const branch = defaultBranch(projectDir, runner);
   if (!branch) return "push: " + NO_DEFAULT_BRANCH;
-  return laneRefusal(projectDir, runner, "push") ?? authorSave(gitAt(projectDir, runner), branch, "push", pushGate(projectDir, { runner }, { fix: true }), undefined, watch);
+  return laneRefusal(projectDir, runner, "push") ?? authorSave(gitAt(projectDir, runner), branch, "push", pushGate(projectDir, { runner, env }, { fix: true }), undefined, watch);
 }
 
 export async function pushCommand(projectDir: string, args: readonly string[], deps: PhaseDeps = systemPhaseDeps()): Promise<string> {
-  const git = gitAt(projectDir, deps.runner), top = git.out(["rev-parse", "--show-toplevel"]), { ref } = boardWriter(deps);
-  const lost = ref && top.ok ? fromHub(git, (hub, project) => lostWorkIn(hub, project, crewId(ref), canonicalPath(top.value))) : undefined;
-  if (lost) return `push: refused, ${lost}. To push here all the same, take the phase again first`;
   const recorder = sitterRecorder(projectDir, deps);
-  const report = pushReport(projectDir, args, deps.runner, recorder?.watch);
+  const report = pushReport(projectDir, args, deps.runner, recorder?.watch, deps.env);
   await recorder?.send();
   return report;
 }
