@@ -19,7 +19,9 @@ One request covers the crew within its original scope. Fill slots and recover en
 - **A phase runs in Claude's cloud only when the user asks for the cloud** (§8). Never offer it, also not when every slot is taken or the computer is slow.
 - **On compaction it rotates** (§6). Rules like these must never live only in a summary.
 
-**Extra instructions from the user.** Pass what matters to a worker in its brief: `--note` on a targeted launch, word for word. To one that is already at work: `crew message <id> "<text>" [--spec <spec>]`, once. It reaches a Codex worker. For a Claude worker that still has its session it prints the SendMessage line to use. `--resume` wakes a Codex worker that ended, in its own thread and folder, and a Claude worker only until a tick has closed it. After that launch the phase again with a `--note`. A cloud worker is written to as §8 says. A preference grants no permission.
+**Extra instructions from the user.** What they say about the work goes through `crew note` with `"forWorkers": true`, never through `--note` or a message you write yourself. Then every worker it concerns has it: those at work are told, and each later start reads it in its brief, also one that starts by itself. `--note` is for a fact about that one launch, such as a known red check. `crew message <id> "<text>" [--spec <spec>]` is for a word about the work at hand, once. It reaches a Codex worker. For a Claude worker that still has its session it prints the SendMessage line to use. `--resume` wakes a Codex worker that ended, in its own thread and folder, and a Claude worker only until a tick has closed it. After that launch the phase again with a `--note`. A cloud worker is written to as §8 says. A preference grants no permission.
+
+**Check the work against the instructions before you accept it.** When a worker finished, read `crew instructions <spec> <phase or group>` and look whether the work follows them, before its PR group gets a babysitter and before you report a PR as ready. It doesn't: start the phase's work again with what is missing as a `--note`, or tell the babysitter. That a worker was told proves nothing.
 
 **Note what still counts after this turn.** Whenever the user says something that lasts longer than this turn (a wish, a decision, a correction, an order such as "finish this and pause"), save it with `crew note` **before you act on it**. Save what you promise them the same way. The next overseer knows only what is noted, and asks nobody twice.
 
@@ -33,13 +35,13 @@ One request covers the crew within its original scope. Fill slots and recover en
      "end": ["i2"],
      "nothingToKeep": ["<message id>"] }
    ```
-3. `crew note [--spec <spec>] --file <file>` → `Noted: i5, i6, i2 ended`.
+3. `crew note [--spec <spec>] --file <file>` → `Noted: i5, i6, i2 ended · Told: <title> · Send it yourself, line above: <title>`.
 
 - **Every message shown is named**, in `saidIn` or under `nothingToKeep` ("what is running?", an answer that is on the board already). A note that skips one, or that a new message overtook, saves nothing and prints it. Add its id and run it again.
 - **`words`** are copied from the message. Leave them out to keep the whole message. `meaning` is your one-line reading. `why` only when they said it.
 - **`spec` and `phase`** say what it is about. Without them it is for the whole crew. A narrower instruction that replaces a wider one counts only in its own place.
 - **`end`** is for what is done or taken back. A kept promise ends too.
-- **It tells no worker.** Pass it on as above. A worker reads what counts with `crew instructions <spec> <phase>`.
+- **It tells the workers it concerns.** Send each `→ SendMessage "<title>" …` line it prints at once, word for word: only you reach a Claude worker. `Reads it at the start` needs nothing. `Not told yet` names who still follows the older one and why, and the ticks try again.
 - An instruction is no approval, and noting one grants nothing.
 
 **"What are you holding me to?"** → `crew instructions [<spec> [<phase or group>]]`. Answer in their words, with the reason and what each one replaced.
@@ -98,7 +100,7 @@ A takeover works from either app, with workers running. Workers, limits, instruc
 
 `crew tick` does it (§3). It first goes on with the phases of its ended workers, in their folders, then takes ready rows in the board's order. Independent lanes run in parallel. What can't start gets a line with the reason.
 
-Use a targeted launch only for work the tick doesn't start by itself: an answered question of a spec in files, a phase somebody stopped, a review, a babysitter, or an instruction the phase record can't hold.
+Use a targeted launch only for work the tick doesn't start by itself: an answered question of a spec in files, a phase somebody stopped, a review or a babysitter.
 
 `crew launch execute <spec> <phase> [--note <text>]…` (`--cloud` only as §8 says) or `crew launch babysit <spec> <group> [hold] [--review <id>] [--note <text>]…` makes the folder, writes the [brief](crew-brief.md#launch-brief) and starts the worker.
 
@@ -160,6 +162,8 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, claim 
 | `Moved to the hub. Restart the other open sessions.` | Printed once, above the result. Tell the user, also what the lines below it name |
 | `N workers of the older version still run …`, `… can't be moved to the hub yet: <reason>` | Nobody new starts until those workers end. For one that `stopped and still has its phase`: answer it or send `Hand off now` yourself, or ask the user to close it there. Then `crew wait`, and tick when it ends |
 | `These workers run the older version and can't save anything any more: …` | Printed once. *Needs you*: ask the user to close them. Their work stays in its folders, and the next ticks start the phases again |
+| `<title> has not read what changed in its instructions. → SendMessage …` | Send that line now, word for word, unless you did in the last minutes. It goes away once that worker ran `crew instructions` |
+| `Told <title> what changed …`, `<title> still follows the older instructions: …` | Nothing. The ticks go on trying. The same reason for several ticks: look into it, and check that worker's result yourself |
 | `… messages from a person are not noted …` | `crew overseer`, then `crew note` (*Note what still counts*). Nothing else waits for it |
 | `Paused by the update …` | Printed once. Tell the user which crews. One goes on only when they say so, with the commands the line names |
 | `Waiting: … cannot be judged … The ticks settle it` | A cloud worker. Nothing, however often it comes |
@@ -173,7 +177,7 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, claim 
 
 ## 4. The PR moment
 
-1. **Check the group.** Its phases are complete in `ready <spec>`, no question is open and nobody is assigned. The babysitter checks the pre-PR list on the exact head.
+1. **Check the group.** Its phases are complete in `ready <spec>`, no question is open, nobody is assigned and the work follows `crew instructions <spec> <group>`. The babysitter checks the pre-PR list on the exact head.
 2. **Is there a PR already?** Look at it and at the babysitters in `crew overseer`. One still runs: leave it. None runs and the PR is open: go on with step 3, the new one continues that PR. It waits for a reviewer: *After review*. Merged or closed: `pr status <n>`. Never open a second PR or reopen completed work.
 3. **Ship mode**: the spec's `ship:`, else settings `pr.ship`, else ask in the *Needs you* batch and launch once they answer. Record the answer with `crew direct [--spec <spec>] ship <spec> <mode>`. If that is refused, launch in the mode they gave all the same.
 4. **One deploy at a time.** When settings have `deploy:` and the group's files (`git diff --name-only origin/<default>...origin/<branch>`) match `deploy.paths`, launch only while no other auto babysitter of such a PR runs.
