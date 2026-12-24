@@ -1,4 +1,5 @@
 import { gitAt, gitCommonDir } from "../core/git";
+import { processGone, processHolder } from "../core/pid-file";
 import type { Result } from "../core/result";
 import type { AsyncRunner, Runner } from "../core/run";
 import { bookkeeping } from "../hub/change";
@@ -132,7 +133,7 @@ function gitPorts(project: string, clone: Clone, now: () => number): UpkeepPorts
 }
 
 export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep {
-  const holder = crypto.randomUUID();
+  const holder = processHolder(process.pid);
   const freshness = () => freshnessOf(hub, project);
   // Main as this clone's folder last followed it. Another session's round moves main without telling this clone.
   let followed: { tip: string | undefined; at: number } = { tip: undefined, at: 0 };
@@ -179,7 +180,8 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
 // False: somebody else is at it.
 async function oneRound(hub: Hub, project: string, holder: string, ports: RoundPorts, pullsEvery: number): Promise<boolean> {
   const at = ports.now();
-  const lease = bookkeeping.takeLease(hub, `sync ${project}`, holder, at, LEASE_MS);
+  // One whose process was killed keeps nobody waiting.
+  const lease = bookkeeping.takeLease(hub, `sync ${project}`, holder, at, LEASE_MS, processGone);
   if (!lease.ok || !lease.value) return !lease.ok;
   try {
     const problem = await runRound(hub, project, lease.value, ports, pullsEvery).catch((error: unknown) => (error instanceof Error ? error.message : String(error)));

@@ -268,6 +268,12 @@ test("a second look gets data that is newer than the first, also when another se
   expect(await upkeep.refresh({ every: 15_000, after: first, patience: 5_000 })).toBeTrue();
   expect(ports.calls.remote).toBe(2);
 
+  // Nobody waits for one that was killed in the middle of its round.
+  valueOf(bookkeeping.takeLease(hub, `sync ${PROJECT}`, "process 4194305", clock.now, LEASE));
+  clock.now += 1_000;
+  expect(await upkeep.refresh({ every: 15_000, after: clock.now - 1 })).toBeTrue();
+  expect(ports.calls.remote).toBe(3);
+
   origin.offline = true;
   clock.now += 1_000;
   expect(await upkeep.refresh({ every: 15_000, after: clock.now - 1, patience: 5_000 })).toBeFalse();

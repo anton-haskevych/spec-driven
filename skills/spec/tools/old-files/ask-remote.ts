@@ -6,6 +6,7 @@ import { storedTip } from "../record/confirmed";
 import { gitRecordPort } from "../record/ref";
 import { readRecordSnapshot, viewOfTexts } from "../record/view";
 import { openUpkeep, type OpenUpkeep } from "../sync/keep-current";
+import { RETRY_MS } from "../sync/rules";
 import type { BoardStep } from "./landed";
 
 export type AskRemote = (commonDir: string) => Promise<Result<readonly BoardStep[]>>;
@@ -23,7 +24,9 @@ export function askRemote(runner: Runner, network: AsyncRunner, open: OpenUpkeep
     try {
       if (!await refresh({ every: 0, after: Date.now() - 1, patience: PATIENCE_MS, pulls: Infinity, writes: false })) {
         const seen = freshness();
-        return { ok: false, reason: (seen.ok && seen.value.problem?.text) || "it could not be read" };
+        const { tried = 0, problem } = seen.ok ? seen.value : {};
+        // Nobody asks again for a minute after a failure. An older one is no answer to this question.
+        return { ok: false, reason: (Date.now() - tried < RETRY_MS && problem?.text) || "it could not be read" };
       }
       const tip = storedTip(hub, project);
       return tip.ok ? boardSteps(commonDir, runner, tip.value) : tip;
