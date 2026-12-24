@@ -145,7 +145,21 @@
     {
       "id": "1.8",
       "text": "`crew tick` counts messages nobody noted, `crew instructions` prints what applies, and `oversee-crew.md` says when to note",
-      "done": false
+      "done": true,
+      "evidence": "a8c34e9590c27a2aa192145adf7ad6e7f54cb8d7 on origin/feat/overseer-continuity-pr-a",
+      "doneAt": "2026-12-24T12:40:27.146Z",
+      "doneBy": "cloud-387f03b7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-387f03b7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-a"
     }
   ],
   "handoff": {
