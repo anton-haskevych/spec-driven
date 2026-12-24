@@ -163,6 +163,22 @@ test("a change that landed before its answer got lost is not made again, whateve
   expect(at.news()).toEqual([MOVED, "5 board changes of the older version were on the board already."]);
 });
 
+test("a change is recognized when others changed the same documents between its making and its landing", async () => {
+  using at = world();
+  const phase = { spec: "tags", title: "Fonts", edges: {}, tasks: ["x"] };
+  at.queue(1, "task", addTask("Mine"));
+  at.queue(2, "add", phase);
+  at.queue(3, "ask", ask);
+  at.land("task", addTask("Taras' task"));
+  at.land("add", { ...phase, title: "Taras' phase" });
+  at.land("ask", { ...ask, phase: "2", question: "Taras' question?" });
+  at.land("task", addTask("Mine"));
+  at.land("add", phase);
+  at.land("ask", ask);
+  await at.move();
+  expect(at.waiting()).toEqual([]);
+});
+
 test("a change that only looks like one on the board is still sent", async () => {
   using at = world();
   at.land("card", { action: "tag-set", name: "colors", fields: { kind: "theme" } }, QUEUED / 1000 - 90);
