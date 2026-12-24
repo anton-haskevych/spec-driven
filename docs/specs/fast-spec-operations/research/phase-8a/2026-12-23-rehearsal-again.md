@@ -11,7 +11,9 @@ The first rehearsal is in `.git/evidence/fast-spec-operations/move-rehearsal/rel
 | 3, `together.zsh`: five commands at once | 16 false alarms | none |
 | 4, `faults.zsh` G: two dropped changes of a closed session | told to nobody | the next reader hears both, with their content |
 | 6, `faults.zsh` F: `session register` first | 11 left after 45 s | 0 left |
-| 6, `killtest.sh`: killed at six points | worker names lost (first rehearsal) | KILLTEST |
+| 6, `killtest.sh`: killed at six points | worker names lost (first rehearsal) | the same as uninterrupted, names included. Killed between the import and the end, an empty `workspace.lock` stays, which stops only versions that are refused anyway |
+
+The kill in the middle of reading the remote found one more fault. The dead reader's lease kept everybody waiting for up to 45 s, and the next command then quoted an old error. A lease of a process that is gone is taken over now (`sync/keep-current.ts`), and that point ends the same too.
 
 Changes to the scripts:
 
