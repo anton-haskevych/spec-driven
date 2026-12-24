@@ -176,7 +176,7 @@ describe("a cloud worker's commits come home (real git)", () => {
 
   test("closed half way, then done with an approval open: the next one reads where the rest is, and a person is asked", async () => {
     const cutFrom = (branch: string) => { worker.git("fetch", "-q", "origin", LANE); worker.git("checkout", "-q", "-B", branch, "FETCH_HEAD"); return worker.git("rev-parse", "HEAD"); };
-    const closed = crew.add("2b2b3c4d", "3", cutFrom("cloud/alpha-3-2b2b3c4d"), { closing: { by: NOW.getTime() } });
+    const closed = crew.add("2b2b3c4d", "3", cutFrom("cloud/alpha-3-2b2b3c4d"), { leaves: { by: NOW.getTime(), why: "back" } });
     here.work("others");
     const rest = says("Half of it", "The parser is there, the printer is not.", "Spec-Session: session_02");
     expect(await crew.carry()).toEqual([]);

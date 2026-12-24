@@ -1,8 +1,8 @@
 import { prClaimId } from "../../claims/pr-claim";
 import type { ClaimRow } from "../../claims/claim-row";
 import type { RuntimeId } from "../../runtime/sessions";
-import { cloudLaunch } from "../../runtime/identity";
 import type { HostKey, SendAttempt } from "../../runtime/worker-host";
+import type { CloudRun } from "./cloud-run";
 import type { SlotQueue } from "./slot-queue";
 
 // The crews of one computer, as the hub keeps them. The rules beside this file say how they may change.
@@ -68,37 +68,6 @@ export interface Closing {
   givenUp?: true;
   // A person gave its phase to another session. It may still run, and has no way back to its place.
   takenOver?: true;
-}
-
-// Why something of a cloud worker came back to it. "moved": others pushed meanwhile. "notes": nobody can read what it wrote.
-// "done": it said so too early. "key": a commit holds what looks like one.
-export type ReturnReason = "moved" | "notes" | "done" | "conflict" | "key" | "doctor";
-
-export interface Returned {
-  about: ReturnReason;
-  // The newest commit of its branch at that time.
-  tip: string;
-  // The digest of the message that says so. Without one, a person was asked or nobody was told.
-  message?: string;
-}
-
-// What only a worker in Claude's cloud has.
-export interface CloudRun {
-  // Its own branch, the only place it can push to. It names the launch.
-  branch: string;
-  // Claude's id for it, for messages and the link. Everybody else goes by Worker.session.
-  session?: string;
-  // The commit its branch was cut from.
-  base?: string;
-  // Its newest commit that is on the phase's branch, with its tasks ticked.
-  carried?: string;
-  returned?: readonly Returned[];
-  // Of the last message it was sent. Numbers never start again: it takes one that it knows for something it did already.
-  lastNumber?: number;
-  // It left, and its branch was looked at for the last time.
-  swept?: true;
-  // It is to end, whatever it does. What it pushes until then still counts.
-  closing?: { by: number };
 }
 
 // One launch, or an ordinary session that took a phase. One field per column.
@@ -173,12 +142,6 @@ export function occupies({ state }: Pick<Worker, "state">): boolean {
 }
 
 export const hostKey = ({ host, cloud }: Pick<Worker, "host" | "cloud">): HostKey => cloud ? "claude-cloud" : host;
-
-// Which cloud run an id stands for, also when its row is gone.
-export function cloudRun({ spec, target }: Pick<Worker, "spec" | "target">, session: string): CloudRun | undefined {
-  const launch = cloudLaunch(session);
-  return launch === undefined ? undefined : { branch: `cloud/${spec}-${target}-${launch}` };
-}
 
 // A phase on this computer takes one of its slots and counts for its crew's limit. A cloud worker does neither.
 export const takesSlot = ({ kind, cloud }: Pick<Worker, "kind"> & { cloud?: unknown }): boolean => kind === "execute" && cloud === undefined;

@@ -1,5 +1,6 @@
 import type { Answer } from "../../core/run-action";
-import type { ReturnReason, Worker } from "../rules/crews";
+import type { ReturnReason } from "../rules/cloud-run";
+import type { Worker } from "../rules/crews";
 import { ended } from "../rules/worker-life";
 import type { MessagePorts } from "./message";
 

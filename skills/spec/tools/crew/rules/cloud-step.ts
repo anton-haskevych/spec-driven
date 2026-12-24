@@ -1,5 +1,6 @@
 import type { CloudReport } from "./cloud-report";
-import { occupies, type CloudRun, type Returned, type ReturnReason, type Worker } from "./crews";
+import type { CloudRun, Returned, ReturnReason } from "./cloud-run";
+import { occupies, type Worker } from "./crews";
 
 // What happens next with the work of a cloud worker that has its place. Its branch and the board were read, and the row says how far it got.
 
@@ -23,7 +24,7 @@ export type CloudStep =
 
 const cameBack = ({ returned = [] }: CloudRun, tip: string, ...reasons: ReturnReason[]) => returned.some((each) => each.tip === tip && reasons.includes(each.about));
 
-export const isClosingDue = ({ cloud }: Pick<Worker, "cloud">, now: number): boolean => cloud?.closing !== undefined && cloud.closing.by <= now;
+export const isLeavingDue = ({ cloud }: Pick<Worker, "cloud">, now: number): boolean => cloud?.leaves !== undefined && cloud.leaves.by <= now;
 
 const openTasksIn = ({ report, open }: Pick<CloudSeen, "report" | "open">) => report.tasks.filter(({ id }) => open.has(id));
 
@@ -31,7 +32,7 @@ const openTasksIn = ({ report, open }: Pick<CloudSeen, "report" | "open">) => re
 export function nextCloudStep(worker: Worker, seen: CloudSeen, now: number): CloudStep | undefined {
   const { cloud } = worker;
   if (!cloud || !occupies(worker)) return undefined;
-  const { tip, report, unsaid } = seen, end = isClosingDue(worker, now) ? { kind: "hand over" } as const : undefined;
+  const { tip, report, unsaid } = seen, end = isLeavingDue(worker, now) ? { kind: "hand over" } as const : undefined;
   if (tip === undefined || tip === cloud.base) return end;
   if ((tip !== cloud.carried || openTasksIn(seen).length) && !cameBack(cloud, tip, "moved", "key")) return { kind: "land", tip };
   if (report.state.kind === "done" && !cameBack(cloud, tip, "moved", "key", "conflict", "doctor")) return { kind: "deliver", tip };
@@ -43,12 +44,7 @@ export function nextCloudStep(worker: Worker, seen: CloudSeen, now: number): Clo
 const COUNTS: Record<ReturnReason, boolean> = { moved: false, notes: false, done: true, conflict: true, key: true, doctor: true };
 
 // Who hears that something came back. Nobody writes to a worker that is about to end.
-export function whoHears({ closing, returned = [] }: CloudRun, { about, tip }: Returned): "worker" | "person" | "nobody" {
-  if (closing) return "nobody";
+export function whoHears({ leaves, returned = [] }: CloudRun, { about, tip }: Returned): "worker" | "person" | "nobody" {
+  if (leaves) return "nobody";
   return COUNTS[about] && returned.some((each) => each.about === about && each.tip !== tip) ? "person" : "worker";
-}
-
-export function withReturned(worker: Worker, back: Returned): Worker {
-  const { cloud } = worker;
-  return cloud ? { ...worker, cloud: { ...cloud, returned: [...cloud.returned ?? [], back] } } : worker;
 }

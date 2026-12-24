@@ -48,7 +48,7 @@ test("a worker that is to end hands over: its tasks are ticked, its words and it
   await it.tick(ALPHA);
   it.cloud.act(worker.itself, "claims");
   it.cloud.laneMoves(worker.row()!);
-  it.store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((row) => row.id === worker.id ? { ...row, cloud: { ...row.cloud!, closing: { by: it.now() } } } : row) } }));
+  it.store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((row) => row.id === worker.id ? { ...row, cloud: { ...row.cloud!, leaves: { by: it.now(), why: "back" } } } : row) } }));
   await it.tick(ALPHA);
   expect(worker.row()).toMatchObject({ state: "ended", leftWhy: "was closed before it finished" });
   expect(it.cloud.ticks()).toMatchObject([{ task: "1.1", at: "origin" }]);

@@ -33,7 +33,7 @@ export const cloudEvents: fc.Arbitrary<CloudEvent[]> = fc.array(fc.oneof(
 const cloudRows = ({ store }: Computer) => store.read().workers.filter(({ cloud }) => cloud);
 
 function close({ store, now }: Computer, { id }: Worker, wait: number) {
-  store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((worker) => worker.id === id && worker.cloud && !worker.cloud.closing ? { ...worker, cloud: { ...worker.cloud, closing: { by: now() + wait } } } : worker) } }));
+  store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((worker) => worker.id === id && worker.cloud && !worker.cloud.leaves ? { ...worker, cloud: { ...worker.cloud, leaves: { by: now() + wait, why: "back" } } } : worker) } }));
 }
 
 async function goesWrongAt({ jobs, reached }: Computer, job: Process, { nth, luck }: { nth: number; luck: Luck }): Promise<void> {

@@ -3,8 +3,9 @@ import { runAction, type Action, type Answer, type Gate, type Ran } from "../../
 import type { PhaseDoc } from "../../plan/docs/phase-doc";
 import { askAgain, cameBackText } from "../message-text";
 import { openTasks, readReport, type CloudCommit, type CloudReport } from "../rules/cloud-report";
-import { isClosingDue, nextCloudStep, whoHears, withReturned, type CloudSeen, type CloudStep } from "../rules/cloud-step";
-import { occupies, type CloudRun, type Crews, type CrewRun, type Returned, type Worker } from "../rules/crews";
+import { isLeavingDue, nextCloudStep, whoHears, type CloudSeen, type CloudStep } from "../rules/cloud-step";
+import { withReturned, type CloudRun, type Returned } from "../rules/cloud-run";
+import { occupies, type Crews, type CrewRun, type Worker } from "../rules/crews";
 import { deliver, handOver, type Brought, type EndPorts } from "./deliver-cloud";
 import { tell, type MessagePorts } from "./message";
 import { workerRow, type CrewStore } from "./worker-row";
@@ -50,7 +51,7 @@ interface Crew { store: CrewStore; by: string; run: string }
 export function cloudWorkersFor({ runs, workers }: Crews, id: string, now: number): Worker[] {
   const own = runs.find((run) => run.id === id), without = new Set(runs.filter(({ overseer }) => overseer === undefined).map((run) => run.id));
   const isMine = (worker: Worker, { project }: CrewRun) => worker.run === id
-    || (worker.project === project && (!occupies(worker) || (isClosingDue(worker, now) && without.has(worker.run ?? ""))));
+    || (worker.project === project && (!occupies(worker) || (isLeavingDue(worker, now) && without.has(worker.run ?? ""))));
   return workers.filter((worker) => own && worker.cloud && !worker.cloud.swept && worker.state !== "starting" && worker.state !== "uncertain" && isMine(worker, own));
 }
 
@@ -131,6 +132,8 @@ async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: 
   }
 }
 
+const returnedTo = (worker: Worker, back: Returned): Worker => worker.cloud ? { ...worker, cloud: withReturned(worker.cloud, back) } : worker;
+
 type Back = Extract<Brought, { kind: "back" }>;
 
 // The branch first. The board takes a tick only for a commit that is on it.
@@ -152,14 +155,14 @@ async function land(ports: CarryPorts, worker: Worker, tip: string, { report, op
 async function turnBack(carrying: Carrying, worker: Worker, { text, ...back }: Pick<Back, "about" | "text"> & Pick<Returned, "tip">, gate: Gate<Worker>): Promise<Answer<Worker>> {
   const { ports, told } = carrying, returned = { about: back.about, tip: back.tip };
   switch (whoHears(worker.cloud!, returned)) {
-    case "nobody": return next(withReturned(worker, returned));
+    case "nobody": return next(returnedTo(worker, returned));
     case "person": {
       const unasked = ports.ask(worker, askAgain(worker, text));
-      return unasked ? wait(unasked) : next(withReturned(worker, returned));
+      return unasked ? wait(unasked) : next(returnedTo(worker, returned));
     }
     case "worker": {
       if (told) return wait("it was told something a moment ago, and hears the rest with the next tick");
-      const step = tell(ports, { text: cameBackText(text, back.tip), resume: false }, (row, { input }) => withReturned(row, { ...returned, message: input }))(worker);
+      const step = tell(ports, { text: cameBackText(text, back.tip), resume: false }, (row, { input }) => returnedTo(row, { ...returned, message: input }))(worker);
       // An earlier message is settled first.
       carrying.told = worker.message === undefined;
       return step ? step(gate) : wait("nothing can be sent to it");

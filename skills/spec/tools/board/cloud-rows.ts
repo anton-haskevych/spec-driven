@@ -1,5 +1,5 @@
 import { rowKey } from "../core/row-key";
-import { cloudRun } from "../crew/rules/crews";
+import { cloudRun } from "../crew/rules/cloud-run";
 import type { PlanSource } from "../plan/read-plans";
 import type { SessionRef } from "../runtime/sessions";
 import type { CloudCell, FlightRow } from "./model";

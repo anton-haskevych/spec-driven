@@ -1,6 +1,7 @@
 import type { Result } from "../../core/result";
 import type { StartRequest } from "../../runtime/worker-host";
-import type { CloudRun, Worker } from "../rules/crews";
+import type { CloudRun } from "../rules/cloud-run";
+import type { Worker } from "../rules/crews";
 import type { LaunchPorts, Place } from "./launch";
 
 // How a worker gets its place in Claude's cloud. It can take no claim and make no branch there, so its launch does both for
