@@ -79,7 +79,21 @@
     {
       "id": "11.6",
       "text": "The sentence states only what was checked",
-      "done": false
+      "done": true,
+      "evidence": "9eec345ec91218e24647cd55f60112ac7f4c8fe3 on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T03:22:23.362Z",
+      "doneBy": "5def2c1a-6b88-4905-a577-230207a7599b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "5def2c1a-6b88-4905-a577-230207a7599b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     },
     {
       "id": "11.7",
