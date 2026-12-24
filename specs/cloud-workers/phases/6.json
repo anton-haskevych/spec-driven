@@ -6,6 +6,7 @@
   "needs": [],
   "needsMerged": [
     "4",
+    "4a",
     "5"
   ],
   "code": false,
@@ -19,17 +20,17 @@
     },
     {
       "id": "6.2",
-      "text": "Three phases reached their draft PR from the cloud, two of them at the same time",
+      "text": "The first three phases sent to the cloud reached their draft PR, two of them at the same time",
       "done": false
     },
     {
       "id": "6.3",
-      "text": "A question was asked and answered, and one phase was brought back to the Mac",
+      "text": "Every question, stop and move that came up worked, or became a fix",
       "done": false
     },
     {
       "id": "6.4",
-      "text": "The local crew worked as before on the same day, and Anton confirms it",
+      "text": "The local crew worked as before on the same days",
       "done": false
     },
     {

@@ -21,7 +21,7 @@
     },
     {
       "id": "7.3",
-      "text": "The weekly limit is shown with its age, and from 90% no cloud worker starts by itself",
+      "text": "From 90% of the weekly limit no cloud worker starts by itself",
       "done": false
     },
     {

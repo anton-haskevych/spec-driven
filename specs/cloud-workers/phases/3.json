@@ -6,12 +6,12 @@
   "needs": [
     "2"
   ],
-  "pr": "A",
+  "pr": "B",
   "code": true,
   "tasks": [
     {
       "id": "3.1",
-      "text": "The hand-run trial's findings are in technical.md",
+      "text": "Gate: the hand-run trial in the CRM spec team-cloud-setup is over, and its findings are in technical.md",
       "done": false
     },
     {

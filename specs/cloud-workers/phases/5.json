@@ -1,12 +1,12 @@
 {
   "id": "5",
   "title": "Questions, answers and a stop",
-  "outcome": "a worker's question reaches you in your conversation, your answer reaches the worker, and you can stop it or move the phase back to your Mac.",
+  "outcome": "a worker's question reaches you in your conversation and your answer reaches the worker. You can stop it, bring it back, or move a phase from your Mac to the cloud.",
   "file": "phases/phase-5-talk-stop-bring-back.md",
   "needs": [
-    "4"
+    "4a"
   ],
-  "pr": "A",
+  "pr": "B",
   "code": true,
   "tasks": [
     {
@@ -16,22 +16,27 @@
     },
     {
       "id": "5.2",
-      "text": "An answer is sent once, numbered, and counts as arrived when a commit confirms it",
+      "text": "An answer is numbered, counts as arrived when a commit confirms it, and is sent once more with the same number when none does",
       "done": false
     },
     {
       "id": "5.3",
-      "text": "Forty-five quiet minutes give one line with a link, and the phase stays taken",
+      "text": "Forty-five quiet minutes give one nudge, thirty more close the launch and the phase goes on here. A parked worker is never silent",
       "done": false
     },
     {
       "id": "5.4",
-      "text": "Stop and bring it back close the launch, keep accepted work, and ignore what comes later",
+      "text": "Stop leaves five minutes for a last push, then closes the launch for good. Bring it back goes on here from the accepted work",
       "done": false
     },
     {
       "id": "5.5",
       "text": "After sleep the overseer gives one summary",
+      "done": false
+    },
+    {
+      "id": "5.6",
+      "text": "A phase that is being built here moves to the cloud: its worker saves and hands off, and the cloud goes on from its commits",
       "done": false
     }
   ]

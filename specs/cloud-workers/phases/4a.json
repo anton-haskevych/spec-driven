@@ -1,0 +1,28 @@
+{
+  "id": "4a",
+  "title": "A cloud worker's finished work reaches the board",
+  "outcome": "what a cloud worker built is ticked, on the phase's branch and free for the next step, and no finished phase is ever built a second time.",
+  "file": "phases/phase-4a-a-cloud-worker-s-finished-work-reaches-the-board.md",
+  "needs": [
+    "4"
+  ],
+  "code": true,
+  "tasks": [
+    {
+      "id": "4a.1",
+      "text": "A script never needs judgement: a conflict, a red gate or a doctor error goes back to the worker, and the second refusal for the same reason becomes one question",
+      "done": false
+    },
+    {
+      "id": "4a.2",
+      "text": "A process that dies between two steps repeats nothing and loses nothing, and two ticks at once carry a worker once",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "Each tick moves the phase branch, ticks tasks with their own commits, and at done publishes and frees the phase",
+      "done": false
+    }
+  ],
+  "pr": "B"
+}

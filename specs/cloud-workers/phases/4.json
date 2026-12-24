@@ -1,14 +1,13 @@
 {
   "id": "4",
   "title": "One worker in the cloud, when you ask",
-  "outcome": "you tell your overseer \"run this in the cloud\" and the phase gets built there, with its progress on your board and your Mac free. Without those words nothing changes.",
+  "outcome": "you tell your overseer \"run this in the cloud\" and the phase gets built there, with your Mac free and its last push on your board. Without those words nothing changes.",
   "file": "phases/phase-4-launch-in-the-cloud.md",
   "needs": [
-    "1",
     "2",
     "3"
   ],
-  "pr": "A",
+  "pr": "B",
   "code": true,
   "tasks": [
     {
@@ -18,17 +17,12 @@
     },
     {
       "id": "4.2",
-      "text": "The cloud host starts a session, finds it again by its launch id and never calls it gone",
+      "text": "The cloud host starts a session and writes to one. A start without an answer is found by its first push, and after fifteen minutes without one it is closed and started again",
       "done": false
     },
     {
       "id": "4.3",
-      "text": "crew launch execute --cloud claims, branches and starts, takes none of the six slots, and is refused without cloud setup or for a babysitter",
-      "done": false
-    },
-    {
-      "id": "4.4",
-      "text": "Each tick moves the phase branch, ticks tasks with their own commits, and at done publishes and frees the phase",
+      "text": "crew launch execute --cloud claims, branches and starts, takes none of the six slots, and is refused without cloud setup, for a babysitter, with unsaved edits in the folder or above three",
       "done": false
     },
     {
@@ -40,6 +34,24 @@
       "id": "4.6",
       "text": "The existing launch, start, tick and brief tests pass without an edit",
       "done": false
+    },
+    {
+      "id": "4.7",
+      "text": "A push to a cloud branch wakes the crew's wait",
+      "done": false
+    },
+    {
+      "id": "4.8",
+      "text": "The first cloud launch on a computer stops older plugins there from writing and names the sessions it concerns",
+      "done": false
+    },
+    {
+      "id": "4.9",
+      "text": "The weekly limit is shown with its age at each cloud start",
+      "done": false
     }
+  ],
+  "needsMerged": [
+    "1"
   ]
 }

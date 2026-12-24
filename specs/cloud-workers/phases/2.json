@@ -4,12 +4,12 @@
   "outcome": "nothing you'd notice yet; it is the part that keeps a finished phase from being built a second time.",
   "file": "phases/phase-2-read-a-workers-commits.md",
   "needs": [],
-  "pr": "A",
+  "pr": "B",
   "code": true,
   "tasks": [
     {
       "id": "2.1",
-      "text": "readReport turns commits into tasks, state, confirmed messages and problems, and ignores another launch",
+      "text": "readReport turns commits into tasks, state, confirmed messages and problems, and skips merges and other people's commits",
       "done": false
     },
     {
