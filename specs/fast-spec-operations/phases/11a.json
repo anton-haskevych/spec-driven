@@ -50,7 +50,21 @@
     {
       "id": "11a.3",
       "text": "A folder in which any program still runs is kept",
-      "done": false
+      "done": true,
+      "evidence": "8b1434244d0408ef520d5ed064d07d6cb12c3bc0 on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T04:59:11.261Z",
+      "doneBy": "1e9179f9-b8e1-4d0e-bd63-95a838be43c9",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1e9179f9-b8e1-4d0e-bd63-95a838be43c9"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     },
     {
       "id": "11a.4",
