@@ -39,6 +39,11 @@
       "id": "5.6",
       "text": "crew launch --cloud on a phase that is being built here moves it: its worker saves and hands off, and it goes on in the cloud, never here",
       "done": false
+    },
+    {
+      "id": "5.7",
+      "text": "A gate that the project passes by itself (crew.self-approve) is not asked of a person when a cloud worker's work is delivered",
+      "done": false
     }
   ]
 }
