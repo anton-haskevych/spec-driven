@@ -49,5 +49,20 @@
       "text": "`crew tick` counts messages nobody noted, `crew instructions` prints what applies, and `oversee-crew.md` says when to note",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-24T04:26:11-08:00",
+    "by": "cloud-e2579afa",
+    "note": "Where it stands: only the branch was checked out, with its full history.\nNo code, notes or documents were written, and no task was begun. No\nchecks ran.\n\nWhat comes next: this machine has Bun 1.4.5, so install 1.5.0 and run\nbun install. Then read the spec, check the table in technical.md section 1\nagainst the code (task 1.1), have the plan challenged, and choose the hub\nschema number with 17 already used on feat/cloud-workers-pr-c.",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "cloud-e2579afa"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
