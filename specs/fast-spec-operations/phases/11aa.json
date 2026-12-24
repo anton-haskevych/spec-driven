@@ -32,7 +32,21 @@
     {
       "id": "11aa.2",
       "text": "When origin refuses both the branch and the copy, no line says that the commits are safe on origin. l3-both-refused.zsh passes",
-      "done": false
+      "done": true,
+      "evidence": "c99db0fb0c08b35f8cb61b2f0390e47871a498ab on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T05:32:12.717Z",
+      "doneBy": "360c0b17-b557-4c85-92b2-7911c77f1a65",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "360c0b17-b557-4c85-92b2-7911c77f1a65"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     },
     {
       "id": "11aa.3",
