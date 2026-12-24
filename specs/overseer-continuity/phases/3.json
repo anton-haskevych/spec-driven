@@ -74,7 +74,21 @@
     {
       "id": "3.5",
       "text": "The started session takes over in the same change that ends the rotation. Any other one is refused, also after a takeover by an older version",
-      "done": false
+      "done": true,
+      "evidence": "9dc31932d03f0080006107feadb985b78d991d62 on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T12:55:16.267Z",
+      "doneBy": "cloud-1a47046b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-1a47046b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     },
     {
       "id": "3.6",
