@@ -50,7 +50,21 @@
     {
       "id": "2.3",
       "text": "`crew note` saves the messages to workers in the same change, the next tick sends what a crash left, and it prints who was told and who wasn't",
-      "done": false
+      "done": true,
+      "evidence": "85c7547894d88cd356fb838465c11a512f6546e0 on origin/feat/overseer-continuity-pr-a",
+      "doneAt": "2026-12-24T12:53:34.578Z",
+      "doneBy": "cloud-f289def3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-f289def3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-a"
     },
     {
       "id": "2.4",
