@@ -197,6 +197,14 @@
           "lane": "G",
           "phase": "12a"
         }
+      },
+      {
+        "from": "a9e69df42bed3936b46d2d69be77c3fb037b64ac",
+        "to": "e5df6d0b59b615b550beb613a61b87461a5d3f4e",
+        "by": {
+          "lane": "G",
+          "phase": "12a"
+        }
       }
     ]
   }
