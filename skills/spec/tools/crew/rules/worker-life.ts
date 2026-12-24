@@ -1,7 +1,7 @@
 import type { Result } from "../../core/result";
 import type { Liveness } from "../../runtime/liveness";
 import type { FoundStart, SendLookup, StartLookup } from "../../runtime/worker-host";
-import { claimedBy, clashWith, fullCrew, nameOf, occupies, releasing, withWorker, type Closing, type Crews, type Worker, type WorkerState } from "./crews";
+import { claimedBy, clashWith, fullCloud, fullCrew, nameOf, occupies, releasing, withWorker, type Closing, type Crews, type Worker, type WorkerState } from "./crews";
 import { startRefusal, strangerRefusal } from "./takeover";
 
 // A worker's row from its slot to its end, and what may be concluded from what was seen.
@@ -35,7 +35,9 @@ function sendRefusal(crews: Crews, by: string, from: Worker, to: Worker): string
   const run = crews.runs.find(({ id }) => id === to.run);
   if (to.message && !from.message && !to.message.resume) return strangerRefusal(run, by);
   if (from.message || !(to.message || (to.state === "uncertain" && from.state !== "uncertain"))) return undefined;
-  return startRefusal(run, by) ?? (run && !occupies(from) ? fullCrew(crews, run, to) : undefined);
+  return startRefusal(run, by) ?? (run && !occupies(from) ? fullCrew(crews, run, to) : undefined)
+    // Its folder took a while, and "no more cloud today" can have come meanwhile.
+    ?? (run && from.state === "starting" && to.cloud?.filled ? fullCloud(crews, run, 0) : undefined);
 }
 
 export function withdrawn(worker: Worker, why: string, now: number): Worker {

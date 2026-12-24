@@ -12,8 +12,8 @@ import { releaseEndedClaims } from "../../crew/settle-ended";
 import { knownWorker } from "../../crew/worker-ports";
 import { bookkeeping } from "../../hub/change";
 import { blockedThere, missingSetup } from "./cloud-objection";
+import { RESTART_THEM } from "./cloud-steps";
 import type { CrewWorkers } from "./crew-workers";
-import { RESTART_THEM } from "./launch-in-cloud";
 import { leaveCloud } from "./leave-cloud-worker";
 
 // `crew launch` on a phase that a worker of this crew is on in the other place. It goes on where the overseer names it now.

@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 16;
+export const SCHEMA = 17;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 3;
 // What a hub asks for from its start. Version 3 only adds that a worker in Claude's cloud is one, and versions before it take
@@ -118,7 +118,7 @@ const TABLES: Record<TableName, Table> = {
     comesBackFrom: "the damaged file",
     columns: `id TEXT PRIMARY KEY, project TEXT NOT NULL, common_dir TEXT NOT NULL, spec TEXT, overseer TEXT, home TEXT, runner TEXT NOT NULL,
       state TEXT NOT NULL CHECK (state IN ('running', 'paused', 'finished')), workers INTEGER NOT NULL, babysitters INTEGER NOT NULL,
-      started_at INTEGER NOT NULL, finished_at INTEGER`,
+      started_at INTEGER NOT NULL, finished_at INTEGER, cloud_workers INTEGER`,
     indexes: { one_open_run: "UNIQUE INDEX one_open_run ON runs (common_dir, coalesce(spec, '')) WHERE state <> 'finished'" },
   },
   workers: {

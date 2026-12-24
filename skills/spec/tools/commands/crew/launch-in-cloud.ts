@@ -10,6 +10,7 @@ import { releaseEndedClaims } from "../../crew/settle-ended";
 import { bookkeeping } from "../../hub/change";
 import { cloudLink } from "../../runtime/claude/cloud-host";
 import { weeklyLimit, weeklyLimitLine } from "../../runtime/claude/weekly-limit";
+import { RESTART_THEM } from "./cloud-steps";
 import type { CrewWorkers } from "./crew-workers";
 
 // `crew launch execute … --cloud`, once nothing speaks against it any more.
@@ -22,8 +23,6 @@ interface Launching {
   start: Start;
   workers: CrewWorkers;
 }
-
-export const RESTART_THEM = "Open sessions here with an older plugin have to restart before they can use the board again.";
 
 export async function launchInCloud(launching: Launching): Promise<string> {
   const { crews: { store, hub }, by, start, workers } = launching;
@@ -45,18 +44,18 @@ async function startThere({ root, crews, deps, by, start, workers }: Launching):
   return outcome(ran, start, deps);
 }
 
-function limitLine({ claudeHome, now }: Pick<CrewDeps, "claudeHome" | "now">): string {
+export function limitLine({ claudeHome, now }: Pick<CrewDeps, "claudeHome" | "now">): string {
   const at = now().getTime();
   return weeklyLimitLine(weeklyLimit(claudeHome, at), at);
 }
 
-export const startedInCloud = ({ spec, target, cloud }: Worker, deps: Pick<CrewDeps, "claudeHome" | "now">): string[] =>
-  [`In the cloud: ${spec} ${target}${cloud?.session ? ` · ${cloudLink(cloud.session)}` : ""}`, limitLine(deps)];
+export const startedInCloud = ({ spec, target, cloud }: Worker): string =>
+  `In the cloud: ${spec} ${target}${cloud?.session ? ` · ${cloudLink(cloud.session)}` : ""}`;
 
 function outcome(ran: Ran<Worker>, { title }: Start, deps: CrewDeps): string[] {
   if (ran.kind === "refused") return [`crew launch: ${ran.reason}`];
   const { row } = ran;
-  if (row?.state === "started") return startedInCloud(row, deps);
+  if (row?.state === "started") return [startedInCloud(row), limitLine(deps)];
   if (ran.kind === "finished") return [`crew launch: ${row?.leftWhy}`];
   return [`crew launch: nobody knows yet whether ${title} started in the cloud (${ran.reason}). Its phase is kept, and the ticks look for its first push for 15 minutes. Don't launch it again`, limitLine(deps)];
 }

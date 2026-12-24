@@ -8,6 +8,8 @@ import { claimForWorker } from "../../crew/claim-for-worker";
 import { cloudBrief } from "../../crew/cloud-brief";
 import type { CrewDeps } from "../../crew/deps";
 import { push } from "../../crew/land-cloud";
+import { keepUnsaid } from "../../crew/run-notes";
+import { bookkeeping } from "../../hub/change";
 import type { LaunchWorld } from "../../crew/launch-ports";
 import type { ProjectCrews } from "../../crew/project-crews";
 import type { Worker } from "../../crew/rules/crews";
@@ -26,13 +28,21 @@ interface Launching extends Pick<LaunchWorld, "toldTo" | "objection"> {
   folder: CloudSteps["folder"];
 }
 
+export const RESTART_THEM = "Open sessions here with an older plugin have to restart before they can use the board again.";
+
 const refuse = (reason: string) => ({ ok: false, reason } as const);
 
 export function cloudSteps({ crews, root, deps, folder, toldTo, objection }: Launching): CloudSteps {
   const { hub } = crews;
   return {
     folder, objection,
-    claim: async (worker) => claimForWorker({ hub, root, deps }, worker),
+    async claim(worker) {
+      // Asked as late as this: from here on an older plugin would take it for a worker that is gone.
+      const stopped = bookkeeping.stopPluginsWithoutCloud(hub);
+      if (!stopped.ok) return stopped;
+      if (stopped.value && worker.run !== undefined) keepUnsaid(hub, worker.run, RESTART_THEM);
+      return claimForWorker({ hub, root, deps }, worker);
+    },
     async publish(worker) {
       const { cwd = root } = worker, git = gitAt(cwd, deps.runner), head = git.out(["rev-parse", "HEAD"]);
       if (!head.ok) return head;

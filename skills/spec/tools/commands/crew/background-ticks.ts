@@ -17,6 +17,7 @@ import { codexThread } from "../../runtime/identity";
 import { defaultClaudeHome } from "../../sessions/live";
 import { withCrews } from "./open-crews";
 import { executionDeps } from "./runtime";
+import { isLimitNear } from "./cloud-filling";
 import { crewBoards, crewPass } from "./tick-crew";
 
 // The coordinator as a process of its own: who starts it, what it asks, and the ticks it starts.
@@ -66,7 +67,7 @@ export function coordinatorPorts(hub: Hub, turn: Lease, { tick, clock, deps }: M
       const crews = projectCrews(hub, crew.mainDir, deps.runner, clock.now);
       if (!crews.ok) throw Error(crews.reason);
       const upkeep = (deps.upkeep ?? openUpkeep)(crew.mainDir, deps.runner, deps.asyncRunner, () => deps.now().getTime());
-      return { watch: watchCrew(crews.value, crew.id, deps, upkeep), close() { if (upkeep.ok) upkeep.value.close(); } };
+      return { watch: watchCrew(crews.value, crew.id, deps, upkeep, () => isLimitNear(deps)), close() { if (upkeep.ok) upkeep.value.close(); } };
     },
     wantsRetry: (crew) => heardIn(told(crew))?.retry === true,
     callOverseer: (crew) => void remember(hub, crew.overseer, crew.id, { told: withNews(told(crew), crew.overseer) }),

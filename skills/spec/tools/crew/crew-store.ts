@@ -16,7 +16,7 @@ import type { SlotQueue } from "./rules/slot-queue";
 
 const RUN: Record<keyof CrewRun, string> = {
   id: "id", project: "project", commonDir: "common_dir", spec: "spec", overseer: "overseer", home: "home", runner: "runner", state: "state",
-  workers: "workers", babysitters: "babysitters", startedAt: "started_at", finishedAt: "finished_at",
+  workers: "workers", babysitters: "babysitters", cloudWorkers: "cloud_workers", startedAt: "started_at", finishedAt: "finished_at",
 };
 
 const WORKER: Record<keyof Worker, string> = {

@@ -25,6 +25,8 @@ export interface CrewRun {
   // How many of each it may have at a time.
   workers: number;
   babysitters: number;
+  // How many it keeps at work in Claude's cloud by itself, beside those here. Only a person gives it one.
+  cloudWorkers?: number;
   startedAt: number;
   finishedAt?: number;
 }
@@ -180,13 +182,30 @@ export function withWorker(crews: Crews, worker: Worker): Crews {
   return { ...crews, workers: known ? crews.workers.map((other) => other.id === worker.id ? worker : other) : [...crews.workers, worker] };
 }
 
+// How many of each it may have, as people read it. Nobody who never asked for the cloud reads about it.
+export const limitsText = ({ workers, babysitters, cloudWorkers }: CrewRun, busyInCloud?: number): string =>
+  `${workers} workers, ${babysitters} babysitters${cloudWorkers === undefined ? "" : `, ${busyInCloud === undefined ? "" : `${busyInCloud} of `}${cloudWorkers} cloud workers`}`;
+
+// Each start makes a folder on this computer first, so the number for the cloud doesn't count in full.
+const MOST_FOR_THE_CLOUD = 3;
+export const startsAtOnce = ({ workers, cloudWorkers = 0 }: Pick<CrewRun, "workers" | "cloudWorkers">): number => Math.max(workers, Math.min(cloudWorkers, MOST_FOR_THE_CLOUD));
+
+// Also those that a person named.
+export const ofCrewInCloud = ({ workers }: Pick<Crews, "workers">, run: Pick<CrewRun, "id">): number =>
+  workers.filter((worker) => worker.cloud && worker.run === run.id && occupies(worker)).length;
+
 // Of every crew and project on this computer, as the slots count.
 export const inTheCloud = ({ workers }: Pick<Crews, "workers">): number => workers.filter((worker) => worker.cloud && occupies(worker)).length;
 
 export const phasesOnSlots = ({ workers }: Pick<Crews, "workers">, run: Pick<CrewRun, "id">): number =>
   workers.filter((worker) => occupies(worker) && worker.run === run.id && takesSlot(worker)).length;
 
-export function fullCrew(crews: Pick<Crews, "workers">, run: CrewRun, work: Pick<Worker, "kind"> & { cloud?: unknown }): string | undefined {
+// Nothing limits whom a person sends to the cloud. This is about those the crew chose by itself.
+export const fullCloud = (crews: Pick<Crews, "workers">, run: CrewRun, more: 0 | 1): string | undefined =>
+  ofCrewInCloud(crews, run) + more <= (run.cloudWorkers ?? 0) ? undefined : `this crew keeps ${run.cloudWorkers ?? 0} workers in the cloud by itself`;
+
+export function fullCrew(crews: Pick<Crews, "workers">, run: CrewRun, work: Pick<Worker, "kind" | "cloud">): string | undefined {
+  if (work.cloud?.filled) return fullCloud(crews, run, 1);
   if (work.kind === "babysit") {
     const busy = crews.workers.filter((worker) => occupies(worker) && worker.run === run.id && worker.kind === "babysit").length;
     return busy < run.babysitters ? undefined : `this crew has its ${run.babysitters} babysitters already`;

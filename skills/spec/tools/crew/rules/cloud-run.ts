@@ -34,6 +34,8 @@ export interface Leaving {
 export interface CloudRun {
   // Its own branch, the only place it can push to. It names the launch.
   branch: string;
+  // Its crew chose it by itself, up to the number a person gave. Nobody named it.
+  filled?: true;
   // Claude's id for it, for messages and the link. Everybody else goes by Worker.session.
   session?: string;
   // The commit its branch was cut from.
@@ -55,9 +57,9 @@ export interface CloudRun {
 }
 
 // Which cloud run an id stands for, also when its row is gone.
-export function cloudRun({ spec, target }: { spec: string; target: string }, session: string): CloudRun | undefined {
+export function cloudRun({ spec, target }: { spec: string; target: string }, session: string, filled = false): CloudRun | undefined {
   const launch = cloudLaunch(session);
-  return launch === undefined ? undefined : { branch: `cloud/${spec}-${target}-${launch}` };
+  return launch === undefined ? undefined : { branch: `cloud/${spec}-${target}-${launch}`, ...(filled && { filled }) };
 }
 
 export const withReturned = (cloud: CloudRun, back: Returned): CloudRun => ({ ...cloud, returned: [...cloud.returned ?? [], back] });

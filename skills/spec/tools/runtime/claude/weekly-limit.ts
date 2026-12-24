@@ -24,6 +24,9 @@ export function weeklyLimit(home: string, now: number): WeeklyLimit | undefined 
   }
 }
 
+// A limit nobody knows holds nobody back.
+export const isLimitUsed = (percent: number, home: string, now: number): boolean => (weeklyLimit(home, now)?.usedPercent ?? 0) >= percent;
+
 function limitIn(state: unknown, now: number): WeeklyLimit | undefined {
   const cached = isRecord(state) ? state.cachedUsageUtilization : undefined;
   const week = isRecord(cached) && isRecord(cached.utilization) ? cached.utilization.seven_day : undefined;

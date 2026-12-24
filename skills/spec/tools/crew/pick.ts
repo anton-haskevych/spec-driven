@@ -48,9 +48,10 @@ export function workKey(work: Pick, states: ReadonlyMap<string, SpecState>, layo
   return groupKey(work.spec, phaseOf(states, work)?.edges.pr, layouts.get(work.spec));
 }
 
-export function firstPicks(queue: Iterator<Pick, void>, slots: number): Pick[] {
+// As many as there are slots, or for as long as there is room.
+export function firstPicks(queue: Iterator<Pick, void>, slots: number | (() => boolean)): Pick[] {
   const picks: Pick[] = [];
-  while (picks.length < slots) {
+  while (typeof slots === "number" ? picks.length < slots : slots()) {
     const work = queue.next();
     if (work.done) break;
     picks.push(work.value);

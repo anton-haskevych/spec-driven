@@ -8,7 +8,7 @@ import type { CrewDeps } from "../../crew/deps";
 import { overseerLine } from "../../crew/overseer";
 import { whoDirects } from "../../crew/who-directs";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
-import { inTheCloud, occupies, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { inTheCloud, limitsText, occupies, ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { freeSlots } from "../../crew/rules/slots";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import { knownWorker, type Seen } from "../../crew/worker-ports";
@@ -52,11 +52,11 @@ const LAST_LEFT = 10;
 
 // What its overseer would have to know. A worker that ended while nobody looked still has its place in the rows.
 function crewLines({ run, crews, questions }: CrewFacts, seen: CrewWorkers["seen"], lineInCloud: (worker: Worker) => string): string[] {
-  const { spec, state, runner, workers, babysitters, startedAt } = run;
+  const { spec, state, runner, startedAt } = run;
   const own = workersOfRun(crews, run);
   const isGone = ({ id }: Worker) => seen.get(id)?.liveness.kind === "ended";
   return [
-    `Crew on ${spec ?? "the whole board"} · ${state} · for ${runner} · started ${at(startedAt)} · ${workers} workers, ${babysitters} babysitters`,
+    `Crew on ${spec ?? "the whole board"} · ${state} · for ${runner} · started ${at(startedAt)} · ${limitsText(run, ofCrewInCloud(crews, run))}`,
     ...own.filter(occupies).map((worker) => worker.cloud ? lineInCloud(worker) : workerLine(worker, seen.get(worker.id))),
     ...own.some((worker) => occupies(worker) && isGone(worker)) ? ["Those not running have ended. The next crew tick closes them and starts their phases again. To go on in the same session: crew message <id> --resume"] : [],
     ...own.filter((worker) => !occupies(worker)).slice(-LAST_LEFT).map((worker) => workerLine(worker)),
