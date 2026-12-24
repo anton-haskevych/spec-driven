@@ -17,7 +17,21 @@
     {
       "id": "3.2",
       "text": "`crew/rules/rotation.ts` and `crew/rules/takeover.ts` with a table test for every row of `technical.md` §5. A refusal changes nothing",
-      "done": false
+      "done": true,
+      "evidence": "2aaac510737dbc9b16f82c22a1f60cabf3bf8dc2 on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T12:52:56.516Z",
+      "doneBy": "cloud-1a47046b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-1a47046b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     },
     {
       "id": "3.3",
