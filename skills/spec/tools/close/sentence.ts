@@ -12,7 +12,7 @@ export function closeSentence(verdict: CloseVerdict, { folderGoes: goes = false 
   }
   const words = [...verdict.worked.flatMap(phaseWords), verdict.kind === "passed-on" ? verdict.why : `this session's work is ${whereWords(verdict.where)}`];
   const all = words.length > 1 ? `${words.slice(0, -1).join(", ")}, and ${words.at(-1)}` : words.join("");
-  return ["Yes, you can close.", `${all[0]?.toUpperCase()}${all.slice(1)}.`, ...goes ? ["This folder is removed after you close."] : [], ...first ? [`One thing for you: ${asked(first)}.`] : []].join(" ");
+  return ["Yes, you can close.", `${all[0]?.toUpperCase()}${all.slice(1)}.`, ...goes ? ["This folder is removed after you close, unless something in it is nowhere else."] : [], ...first ? [`One thing for you: ${asked(first)}.`] : []].join(" ");
 }
 
 // Prune takes a finished folder that nobody is in, and leaves one with edits.

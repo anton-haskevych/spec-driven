@@ -43,7 +43,7 @@ export function authorSave(git: Git, main: string, command: string, gate: PushGa
   try {
     save = openSave(git, main, command, gate, spec, { adopts: true });
     save.watch = watch;
-    const hold = gate(save.scope.branch);
+    const hold = gate(save.scope.branch, undefined);
     if (hold?.lost) throw Error(hold.reason);
     if (reconcile(save) === "never arrived" || save.isForeign) save.restart();
     const base = save.state.accepted ? undefined : initial(save, lines);

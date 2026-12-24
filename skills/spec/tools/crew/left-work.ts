@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
+import { isJournalPath } from "../core/spec-folders";
 import type { Placement } from "../trees/place";
 import { uncommitted } from "../workspaces/changes";
 import { workedOn, type ClosedWork } from "./closed-work";
@@ -11,7 +12,9 @@ export const files = (count: number) => count + (count === 1 ? " file" : " files
 // A path is somebody else's text. It stays on one line.
 const plain = (path: string) => path.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, "?").slice(0, 200);
 
-export function unsavedNotice(paths: readonly string[]): string | undefined {
+export function unsavedNotice(unsaved: readonly string[]): string | undefined {
+  // Nobody is asked to commit a journal.
+  const paths = unsaved.filter((path) => !isJournalPath(path));
   if (!paths.length) return;
   const more = paths.length > SHOWN ? ", …" : "";
   return "Unsaved edits from an earlier worker: " + files(paths.length) + " (" + paths.slice(0, SHOWN).map(plain).join(", ") + more

@@ -38,14 +38,15 @@ export type HeldCommit = LeftOut & { commit: string };
 
 // The first commit with a key, also one that a later commit takes out again. `tips` are ids, so that what was checked is
 // what is pushed, whatever the session commits meanwhile.
-export function secretCommit(git: Git, tips: readonly string[]): Result<HeldCommit | undefined> {
+export function secretCommit(git: Git, tips: readonly string[], cleared: readonly string[] = []): Result<HeldCommit | undefined> {
   // Git shows nothing of a merge of more than two branches this way, and a setting can hide the first commit.
   const log = git.run(["-c", "core.quotePath=false", "-c", "log.showRoot=true", "log", "--format=%x00%H%x00%P%x00%B%x00", "--diff-merges=remerge", ...ADDED_LINES, ...tips, ...NOT_ON_ORIGIN, "--"]);
   if (log.code !== 0) return { ok: false, reason: `git log failed: ${gitFailureReason(log.stderr) || `exit ${log.code}`}` };
-  const reading = { blob: blobReader(git), picturesPass: true };
+  const reading = { blob: blobReader(git), isCommitted: true };
   // Each starts on a line of its own. In a patch no line starts with a NUL, but one can follow a carriage return.
   for (const each of log.stdout.split(/(?:^|\n)\0(?=[0-9a-f]{40})/)) {
     const [commit = "", parents = "", message = "", ...patch] = each.split("\0"), kind = secretIn(message);
+    if (cleared.includes(commit)) continue;
     const held = kind ? { path: "its message", ...keyOf(kind) } : parents.split(" ").length > 2 ? { path: "a merge of more than two branches", why: "can't be checked for keys" } : secretsAdded(patch.join("\0"), reading)[0];
     if (held) return { ok: true, value: { ...held, commit } };
   }
@@ -54,9 +55,9 @@ export function secretCommit(git: Git, tips: readonly string[]): Result<HeldComm
 
 export const heldWords = (held: HeldCommit): string => `${held.commit.slice(0, 7)} has ${held.path}, which ${keyWords(held)}`;
 
-// For whoever pushes a commit that nobody asked to push. When nobody can tell, it stays as well.
-export function whyItStays(git: Git, sha: string): string | undefined {
-  const held = secretCommit(git, [sha]);
+// Asked before every push of a branch. When nobody can tell, the commit stays as well.
+export function whyItStays(git: Git, sha: string, cleared: readonly string[] = []): string | undefined {
+  const held = secretCommit(git, [sha], cleared);
   if (!held.ok) return `${sha.slice(0, 7)} could not be checked for keys (${held.reason})`;
   return held.value && heldWords(held.value);
 }

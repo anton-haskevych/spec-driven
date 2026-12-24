@@ -3,10 +3,11 @@ import { docOwner, splitUncommitted } from "../close/paths";
 
 describe("splitUncommitted", () => {
   test("this spec's folder and named extras, other specs' docs, and code", () => {
-    const paths = ["docs/specs/x/design.md", "docs/specs/_backlog/idea.md", "docs/specs/y/CLAUDE.md", "docs/specs/_ledger/g.md", "src/a.ts"];
-    expect(splitUncommitted(paths, "docs/specs/x/", ["docs/specs/_backlog/idea.md"])).toEqual({
+    const paths = ["docs/specs/x/design.md", "docs/specs/_backlog/idea.md", "docs/specs/y/CLAUDE.md", "docs/specs/_ledger/g.md", "docs/journals/a.md", "src/a.ts"];
+    expect(splitUncommitted(paths, "docs/specs/x/", ["docs/specs/_backlog/idea.md", "docs/journals/a.md"])).toEqual({
       mine: ["docs/specs/x/design.md", "docs/specs/_backlog/idea.md"],
       otherDocs: ["docs/specs/y/CLAUDE.md", "docs/specs/_ledger/g.md"],
+      journals: ["docs/journals/a.md"],
       code: ["src/a.ts"],
     });
   });

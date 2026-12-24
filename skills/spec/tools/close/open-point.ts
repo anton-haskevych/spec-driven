@@ -12,7 +12,7 @@ const FINISH: About = { keepsWork: true, settledBy: "finish" }, AGENT: About = {
 const DECISION: About = { keepsWork: false, settledBy: "person" };
 
 const ABOUT = {
-  "dirty-docs": AGENT, "dirty-code": AGENT, "no-note": AGENT, doctor: AGENT, "not-merged-up": AGENT, "still-claimed": AGENT, unreadable: AGENT,
+  "dirty-docs": AGENT, "dirty-code": AGENT, "no-note": AGENT, doctor: AGENT, "not-merged-up": AGENT, "still-claimed": AGENT, "holds-key": AGENT, unreadable: AGENT,
   status: FINISH, "unfinished-save": FINISH, unpushed: FINISH, "pending-docs": FINISH, "not-merged-back": FINISH,
   offline: LATER, slow: LATER, "pending-board": LATER,
   "code-on-main": { keepsWork: true, settledBy: "person" },

@@ -56,6 +56,6 @@ test("whatever pushes asks whether the session still has its phase, and main sti
   }
   hub.close();
   const gate = (session: string) => pushGate(`/trees/${session}`, { runner: gitStub({ commonDir: "/crm/.git", toplevel: `/trees/${session}` }), env: { CLAUDE_CODE_SESSION_ID: session } });
-  expect(gate("old")("feat/alpha-pr-a")?.reason).toContain("this session no longer has phase 1 of alpha");
-  expect([gate("old")("main"), gate("new")("feat/alpha-pr-a")]).toEqual([undefined, undefined]);
+  expect(gate("old")("feat/alpha-pr-a", undefined)?.reason).toContain("this session no longer has phase 1 of alpha");
+  expect([gate("old")("main", undefined), gate("new")("feat/alpha-pr-a", undefined)]).toEqual([undefined, undefined]);
 });

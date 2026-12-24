@@ -1,5 +1,6 @@
 import { uncommitted } from "../workspaces/changes";
 import { isGateItem } from "../core/gate";
+import { isJournalPath } from "../core/spec-folders";
 import { checkEvidence, type TickRequest } from "../phases/tick";
 import { branchToPush, pathsOutsideSpecDocs } from "../publish/push";
 import type { PhaseDoc, Task } from "./docs/phase-doc";
@@ -67,7 +68,7 @@ async function tickCommit(world: RecordWorld, base: TickBase, note: string | und
 function unsavedCode(git: RecordWorld["git"]): string {
   const edits = uncommitted(git);
   if (!edits.ok) return ` · whether this folder has more edits can't be read (${edits.reason})`;
-  const count = pathsOutsideSpecDocs(edits.value.paths).length;
+  const count = pathsOutsideSpecDocs(edits.value.paths).filter((path) => !isJournalPath(path)).length;
   return count ? ` · ${count} edited ${count === 1 ? "file is" : "files are"} not in this commit` : "";
 }
 

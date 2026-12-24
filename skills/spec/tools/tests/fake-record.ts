@@ -109,7 +109,7 @@ export function fakeChanges(record: FakeRecord, commonDir = "/fake/.git"): Chang
   };
   const changes = changesAt({ project, commonDir, on, start, pause: async () => {} });
   return { ...changes, save: (...asked) => (on((hub) => ({ ok: true, value: read(hub) })), changes.save(...asked)),
-    letLeave: async (these) => (await start({ project, commonDir, turn: { name: "", holder: "", epoch: 0 } }), valueOf(changes.waiting()).filter(these)) };
+    letLeave: async (these) => (on((hub) => ({ ok: true, value: read(hub) })), await start({ project, commonDir, turn: { name: "", holder: "", epoch: 0 } }), valueOf(changes.waiting()).filter(these)) };
 }
 
 // Linked to the record as git links a clone's ports: one tracking ref, one fetched stamp.

@@ -1,6 +1,7 @@
 import { prClaimGroup } from "../claims/pr-claim";
 import { previewPaths } from "../core/preview-paths";
 import type { Result } from "../core/result";
+import { WAY_OUT } from "../sessions/saved-edits-rules";
 import type { Away, CloseFacts, RemoteFacts } from "./facts";
 import type { OpenPoint, PointCode } from "./open-point";
 import { splitUncommitted } from "./paths";
@@ -74,7 +75,8 @@ function pendingBoard({ board }: RemoteFacts, { spec }: CloseFacts) {
 
 function notPushed({ unpushed }: RemoteFacts, facts: CloseFacts) {
   if (!unpushed.ok || unpushed.value.commits === 0) return undefined;
-  const { commits, code } = unpushed.value;
+  const { commits, code, held } = unpushed.value;
+  if (held !== undefined) return point("holds-key", held, WAY_OUT);
   if (facts.place === "main" && code.length > 0)
     return point("code-on-main", `${facts.defaultBranch} has commits outside the documents that I won't push (${previewPaths(code)})`, "say if they should go on a branch");
   return point("unpushed", `${commits} ${commits === 1 ? "commit" : "commits"} on ${facts.branch} ${commits === 1 ? "isn't" : "aren't"} on the remote`, sendCommand(facts));
@@ -100,7 +102,7 @@ function prProblem({ pr }: RemoteFacts, { defaultBranch }: CloseFacts) {
   if (pr.base !== defaultBranch) return point("pr-base", `${name} targets ${pr.base}, not ${defaultBranch}`, "say if that's where it should land");
   if (pr.state !== "merged") return undefined;
   if (!pr.codeAfterMerge.ok) return unreadable(pr.codeAfterMerge, `what ${pr.branch} has after ${name} merged`);
-  return pr.codeAfterMerge.value ? point("code-after-merge", `${pr.branch} has code commits after ${name} merged`, "say if they should get a new PR") : undefined;
+  return pr.codeAfterMerge.value ? point("code-after-merge", `${pr.branch} has commits outside the documents after ${name} merged`, "say if they should get a new PR") : undefined;
 }
 
 function noPr({ pr }: RemoteFacts, { spec }: CloseFacts) {

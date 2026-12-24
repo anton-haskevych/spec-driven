@@ -81,7 +81,7 @@ function copyFolder(ports: WorkPorts, row: PhaseFolder, folder: FolderPorts, loo
   }
   const { copy: last } = row, { count, stays } = moved, inTheWay = stays !== undefined && { stays }, outcome = folder.save(copyingOf(row, folder.made, look));
   if (outcome.kind === "saved" || outcome.kind === "same")
-    return settled(ports, row, { copy: { edited: look.edited.length > 0, leftOut: outcome.copy.leftOut }, ...inTheWay }, outcome.copy, count + (outcome.kind === "saved" ? 1 : 0));
+    return settled(ports, row, { copy: { edited: look.edited.length > 0, leftOut: [...outcome.copy.leftOut, ...(look.journals ?? []).map((path) => ({ path, why: "is a journal" }))] }, ...inTheWay }, outcome.copy, count + (outcome.kind === "saved" ? 1 : 0));
   const isDone = outcome.kind === "nothing", answer = outcome.kind !== "nothing" ? outcome : last ? ports.forget(last) : { kind: "pushed" as const };
   switch (answer.kind) {
     case "pushed": return settled(ports, row, { ...inTheWay }, undefined, count + (last ? 1 : 0));

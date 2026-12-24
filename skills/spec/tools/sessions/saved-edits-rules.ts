@@ -53,6 +53,9 @@ export const lostWords = (files: readonly string[], phase: string): string =>
 
 export const keyWords = ({ why, kind }: Pick<LeftOut, "why" | "kind">): string => kind === undefined ? why : `holds what looks like ${kind}`;
 
+// What is left to do about a commit with a key, after the words that name it.
+export const WAY_OUT = "Take it out of the commit. Only a person decides that it may leave: spec.ts push --cleared <commit>";
+
 export const leftOutNames = (leftOut: readonly LeftOut[]): string => firstOf(leftOut.map((each) => `${each.path} (${keyWords(each)})`));
 
 // Whether the last copy of a folder has to stay beside what comes next. Once the folder is clean every file of it must be

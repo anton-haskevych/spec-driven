@@ -1,6 +1,7 @@
 import { digest } from "../core/digest";
 import { isRecord, stringField } from "../core/frontmatter";
 import { parseJson } from "../core/json";
+import { secretIn } from "./secret-rules";
 
 // What a copy of somebody's unsaved work says about itself. It stands in the message of its commit, and its tree is the
 // folder as it was.
@@ -46,7 +47,7 @@ export function savedRef({ spec, phase }: Place, { person, host, cwd, made = "" 
 const MOST_NAMES = 50;
 
 export function savedMessage({ spec, phase }: Place, copy: SavedCopy): string {
-  const leftOut = copy.leftOut.slice(0, MOST_NAMES).map(({ path, why }) => ({ path, why }));
+  const leftOut = copy.leftOut.slice(0, MOST_NAMES).map(({ path, why }) => ({ path: secretIn(path) ? "a file with a key in its name" : path, why }));
   return `Unsaved edits of ${spec} phase ${phase}\n\n${JSON.stringify({ ...copy, leftOut })}\n`;
 }
 

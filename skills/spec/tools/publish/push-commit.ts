@@ -11,7 +11,7 @@ export type CommitPush = { kind: "pushed" } | { kind: "offline" | "waits"; reaso
 // to do, or without it, then the session has to look at its work again.
 export function pushCommit(git: Git, sha: string, branch: string, gate: PushGate): CommitPush {
   const name = sha.slice(0, 7), ref = `refs/heads/${branch}`;
-  const hold = gate(branch);
+  const hold = gate(branch, sha);
   if (hold) {
     const looks = [branch, ...(hold.movedTo === undefined ? [] : [hold.movedTo])].map((each) => lookFor(git, sha, each));
     if (looks.some(({ found }) => found)) return { kind: "pushed" };

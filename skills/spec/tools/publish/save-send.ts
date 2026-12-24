@@ -76,7 +76,8 @@ export function send(save: Save, proposal: Proposal, head: string) {
     credit(save, step);
     return "accepted";
   }
-  const hold = save.gate(branch);
+  // A snapshot has what the branch brought to origin just before.
+  const hold = save.gate(branch, step === "snapshot" || step === "final" ? undefined : commit);
   if (hold) throw Error(hold.reason);
   const watch = branch === save.scope.branch ? save.watch : undefined;
   save.state.pending = proposal;
