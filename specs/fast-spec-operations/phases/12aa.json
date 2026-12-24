@@ -32,7 +32,21 @@
     {
       "id": "12aa.2",
       "text": "It holds for helper agents and for commands that only look: on 2026-12-23 at 20:44 'bun spec.ts context ...' from a worktree raised the real hub's schema and started the cleanup, which removed three folders",
-      "done": false
+      "done": true,
+      "evidence": "2b162f171a7057859e9a89934e84771bb9922bf6 on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T05:30:58.919Z",
+      "doneBy": "76946541-c38c-42ef-8752-d8afceb4fbde",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "76946541-c38c-42ef-8752-d8afceb4fbde"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     },
     {
       "id": "12aa.3",
