@@ -80,7 +80,21 @@
     {
       "id": "11.9",
       "text": "When a file an older version left can't be read, claim release and handoff say which file it is and what to do, not that origin has to answer. Changes from another clone don't wait for it. Steps: f-forever.zsh in .git/evidence/fast-spec-operations/move-rehearsal/release-4/third-look of the main checkout",
-      "done": false
+      "done": true,
+      "evidence": "29d9e7cbba97a79ec122af91614c8bc7141ed47f on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T03:13:07.751Z",
+      "doneBy": "5def2c1a-6b88-4905-a577-230207a7599b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "5def2c1a-6b88-4905-a577-230207a7599b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     }
   ],
   "handoff": {
