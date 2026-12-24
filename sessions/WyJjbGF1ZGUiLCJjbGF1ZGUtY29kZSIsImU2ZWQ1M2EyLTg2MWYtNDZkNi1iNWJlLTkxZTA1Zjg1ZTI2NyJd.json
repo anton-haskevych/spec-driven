@@ -10,10 +10,10 @@
   "host": "Antons-Laptop.local",
   "tree": "cloud-workers-pr-f",
   "mode": "execute",
-  "lastWriteAt": "2026-12-23T23:11:47-08:00",
+  "lastWriteAt": "2026-12-23T23:12:09-08:00",
   "spec": "cloud-workers",
   "branch": "feat/cloud-workers-pr-f",
   "planVersion": 12,
   "ahead": 0,
-  "edited": 6
+  "edited": 0
 }
