@@ -29,3 +29,13 @@ All read the code first. All call the design sound, and nobody found a way to a 
 - **No care for a new hub with cloud rows** (Beck). The next launch repairs it, but until then an older plugin frees a running worker's phase. It is one query.
 - **Moving `CloudRun` out of `crews.ts`** (Martin). It stays under the cap in this phase. Phase 5 adds fields and should.
 - **The overseer starts a start that never came again** (`technical.md`). The crew's next tick would be faster anyway. It goes on here, like after silence.
+
+## A fresh reader of the finished diff
+
+No way to a double build, a leaked claim or a difference without `--cloud`. Three findings, all true and fixed with a test:
+
+- A send that Claude refused gave its number back. If it had arrived, the next text would have been skipped.
+- Carrying can be ahead of the last round. A confirmation that came with that commit was then noticed only after 45 minutes.
+- A branch that could not be read woke the crew after every round.
+
+Found on the way: a refused message was reported as "has the message and works again", for every host, since before this phase.

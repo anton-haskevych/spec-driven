@@ -30,7 +30,6 @@ import { processes, type Luck, type Process } from "./processes";
 import { wrongToSend } from "./wrong-to-send";
 
 const HERE = "mac", PERSON = "anton";
-
 export const newRuns = (): CrewRun[] => ["alpha", "beta"].map((spec, at) =>
   ({ id: "crew-" + spec, project: PROJECT, commonDir: "/crm/.git", spec, overseer: `o${at + 1}`, runner: PERSON, state: "running", workers: 4 - at, babysitters: 1, startedAt: at }));
 
@@ -158,7 +157,6 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     const taken = take((crews) => admit(crews, by, { ...work, id, run: runId, host: "claude", title: titleOf({ spec: work.spec, id: target }), sender: self.id, previous: lastOn(seen, work), cloud: true }, now));
     if (taken.kind === "admitted") await runAction(workerRow(store, by, id), launch(workers));
   });
-
   const message = (runId: string, workerId: string, resume: boolean) => {
     const by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody";
     return jobs.start(by, async (self) => { await runAction(workerRow(store, by, workerId), tell(ports(self), { text: "go on", resume })); });
@@ -250,4 +248,3 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   };
 }
 export type Computer = ReturnType<typeof computer>;
-export type { Phase };

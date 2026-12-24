@@ -17,12 +17,14 @@ import { occupies, type Worker } from "../../crew/rules/crews";
 import { ask } from "../../crew/run-notes";
 import { waitingLine } from "../../crew/tick-step";
 import { bookkeeping } from "../../hub/change";
+import type { Hub } from "../../hub/open";
 import type { PhaseDeps, PhaseOutcome, PhaseWriter } from "../../plan/phase-writer";
 import { readLocalPlans } from "../../plan/read-plans";
 import { madeBy, sendFirst } from "../../plan/send-first";
 import { approvalOf } from "../../questions/gate";
 import { openQuestionOn } from "../../questions/on-phase";
 import { guardedWrite } from "../../runtime/write-guard";
+import { pushedBranch } from "../../sync/cloud-tips";
 import { workerWorld } from "./crew-workers";
 import { phaseContext } from "../phase/context";
 import { inItsName, phaseBranchOf } from "./in-its-name";
@@ -54,8 +56,15 @@ export async function carryCloudWork(carrying: Carrying, workers: MessagePorts, 
   const done = await guardedWrite(() => carryAll(cloudPorts(carrying, workers, report), { store: crews.store, by, run }));
   const waiting = done.ok ? done.value.flatMap(whatWaits) : [`Nothing of the cloud workers was brought home: ${done.reason}`];
   report.forYou.push(...waiting);
-  const carried = done.ok ? done.value : [];
-  return { waits: waiting.length > 0, tips: new Map(carried.flatMap(({ worker, tip }) => tip === undefined ? [] : [[worker.id, tip]])) };
+  return { waits: waiting.length > 0, tips: new Map((done.ok ? done.value : []).flatMap((each) => { const tip = lookedAt(crews.hub, each); return tip === undefined ? [] : [[each.worker.id, tip]]; })) };
+}
+
+// A message is settled by what a round saw. When carrying was ahead of that, the round that catches up has to be news. One
+// whose branch couldn't be read is tried again soon anyway.
+function lookedAt(hub: Hub, { worker, ran, tip }: Carried): string | undefined {
+  const round = worker.cloud && pushedBranch(hub, worker.project, worker.cloud.branch), seen = round?.ok ? round.value.tip : undefined;
+  const isOpen = "row" in ran && ran.row?.message !== undefined;
+  return isOpen && seen !== tip ? undefined : tip ?? seen;
 }
 
 // An open message is told with the worker itself, and one that left can wait for its last look.

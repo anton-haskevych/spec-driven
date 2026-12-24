@@ -76,7 +76,7 @@ readReport(commits, { phase, phases, answered? }): CloudReport
 | `carried` | carry | the newest commit on the phase branch, so a repeat skips it |
 | `returned` | carry | what came back: `{ about, tip, message? }` each, so nothing is said twice for one tip and the second one is seen |
 | `asked` | carry | the parked commit, its question on the board, its message number, how often the answer was sent |
-| `lastNumber` | message | numbers never start again |
+| `lastNumber` | message | numbers never start again and are never given back, also when Claude refused the send |
 | `nudgedAt` | carry | one nudge per silence |
 | `swept` | carry | its branch was looked at for the last time |
 | `closing` | stop, silence, a start that never came | `{ by, why: "stopped" \| "back" \| "silent" \| "never-came" }`: until when a last push counts, and what follows |

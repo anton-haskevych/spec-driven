@@ -2,6 +2,9 @@ import { afterEach, expect, test } from "bun:test";
 import { claimStatus, unknownReason, type ClaimContext } from "../claims/rules";
 import { heldClaimsFromSnapshot } from "../claims/snapshot-status";
 import { giveUpWorker } from "../commands/crew/give-up-worker";
+import type { RunResult } from "../core/run";
+import { lookIn } from "../crew/last-look";
+import { notesOf } from "../crew/run-notes";
 import { claimEvidence } from "../crew/claim-evidence";
 import type { Worker } from "../crew/rules/crews";
 import { showCrew } from "../commands/crew/show-crew";
@@ -23,10 +26,10 @@ afterEach(() => { crew?.cleanup(); crew = undefined; });
 
 async function withCloudWorker(row: Partial<Worker> | "no row" = {}) {
   const f = crew = await crewInHub();
-  const told: string[] = [];
+  const told: string[] = [], answers: RunResult[] = [];
   f.deps.hosts["claude-cloud"] = cloudHost({ terminal: async () => { throw Error("nobody is started here"); }, async run(argv) {
     told.push(argv.slice(2).join(" | "));
-    return { code: 0, stdout: "Sent to cloud session.", stderr: "" };
+    return answers.shift() ?? { code: 0, stdout: "Sent to cloud session.", stderr: "" };
   } });
   const { id: run, project } = f.runs()[0]!;
   const worker: Worker = { id: "1a2b3c4d-0000-4000-8000-000000000000", project, run, host: "claude", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", madeAt: 1, sentAt: 1,
@@ -34,7 +37,7 @@ async function withCloudWorker(row: Partial<Worker> | "no row" = {}) {
   if (row !== "no row") f.add({ workers: [{ ...worker, ...row }] });
   putClaim(f.crews.hub, project, claim({ spec: "alpha", phase: "1", sessionId: CLOUD, workspace: f.lane }));
   const onPhase = () => f.workers().filter(({ target }) => target === "1");
-  return { ...f, told, onPhase, isClaimed: () => f.crews.store.read().claims.some(({ session }) => session === CLOUD), giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
+  return { ...f, told, answers, onPhase, isClaimed: () => f.crews.store.read().claims.some(({ session }) => session === CLOUD), giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
 }
 
 test.each(["its row", "only its claim"])("a silent cloud worker known by %s keeps its phase through every tick, until the user says that it is over", async (known) => {
@@ -113,4 +116,38 @@ test("the overseer sees its step, its last push and its link, and it is counted 
 test("without one the overseer reads nothing about the cloud", async () => {
   const f = crew = await crewInHub();
   expect(await showCrew(f.root, ["--spec", "alpha"], f.crews, f.deps)).not.toContain("cloud");
+});
+
+test("a message that Claude refused uses up its number, because it may have arrived all the same", async () => {
+  const f = await withCloudWorker();
+  f.answers.push({ code: 1, stdout: "", stderr: "connection lost" });
+  expect(await f.message(CLOUD)).toContain("connection lost");
+  await f.message(CLOUD);
+  expect(f.told.map((each) => each.split("\n")[0])).toEqual(["Message 1", "Message 2"]);
+});
+
+// What the look of a tick remembers, with this commit seen by the last round and that one by carrying.
+async function rememberedTip(round: string, carried: string | undefined, row: Partial<Worker>) {
+  const f = await withCloudWorker({ cloud: { branch: "cloud/alpha-1-1a2b3c4d", session: "session_01Claude", base: "c0", carried: "c2" }, ...row }), { hub, project } = f.crews;
+  const { run: git } = f.deps.runner;
+  f.deps.runner.run = (argv, options) => {
+    if (argv[1] === "ls-remote" && argv.at(-1)?.startsWith("refs/heads/cloud/")) return { code: carried ? 0 : 128, stdout: carried ? `${carried}\trefs/heads/x` : "", stderr: "no answer" };
+    return argv[1] === "cat-file" ? { code: 0, stdout: "", stderr: "" } : argv[1] === "log" && argv.at(-2)?.startsWith("c0..") ? { code: 0, stdout: `\x1e${argv.at(-2)!.slice(4)}\x1fStart\x1f\x1fSpec-Session: cse_01`, stderr: "" } : git(argv, options);
+  };
+  const lease = valueOf(bookkeeping.takeLease(hub, "sync", "t", f.now(), 1000))!;
+  valueOf(storeCloudTips(hub, project, [{ branch: "cloud/alpha-1-1a2b3c4d", tip: round }], f.now(), lease));
+  valueOf(bookkeeping.markRead(hub, project, { main: f.now() }));
+  await f.tick("--no-launch");
+  return lookIn(valueOf(notesOf(hub, f.runs()[0]!.id)).seen)?.tips.get("1a2b3c4d-0000-4000-8000-000000000000");
+}
+
+test("a look remembers the commit it carried, unless an open message can only be settled once a round saw that commit", async () => {
+  const message = { resume: false, turns: "", boundary: "", input: "d", number: 1 };
+  expect(await rememberedTip("c1", "c2", {})).toBe("c2");
+  expect(await rememberedTip("c1", "c2", { message })).toBeUndefined();
+  expect(await rememberedTip("c2", "c2", { message })).toBe("c2");
+});
+
+test("a branch that could not be read is tried again later, and wakes nobody after every round", async () => {
+  expect(await rememberedTip("c1", undefined, {})).toBe("c1");
 });

@@ -58,10 +58,8 @@ export interface ParsedSettings {
 }
 
 export const DEFAULT_SETTINGS: ProjectSettings = {
-  docs: "branch",
-  pr: { draft: true },
-  checks: { external: [], infraSignatures: [] },
-  gates: {},
+  docs: "branch", pr: { draft: true },
+  checks: { external: [], infraSignatures: [] }, gates: {},
   crew: { workers: 3, babysitters: 2, selfApprove: [] },
   board: { record: false, people: [] },
 };
@@ -217,7 +215,6 @@ function crewSetting(section: FrontmatterData, problems: string[]): CrewSetting 
   };
 }
 
-
 function sectionOf(data: FrontmatterData, key: string, problems: string[]): FrontmatterData {
   const value = data[key];
   if (value === undefined) return {};
@@ -230,14 +227,12 @@ function sectionOf(data: FrontmatterData, key: string, problems: string[]): Fron
   return value;
 }
 
-
 function draftFlag(value: unknown, problems: string[]): boolean {
   if (value === undefined) return DEFAULT_SETTINGS.pr.draft;
   if (typeof value === "boolean") return value;
   problems.push("pr.draft must be true or false");
   return DEFAULT_SETTINGS.pr.draft;
 }
-
 
 function gateName(value: unknown, key: string, problems: string[]): string | undefined {
   if (value === undefined) return undefined;

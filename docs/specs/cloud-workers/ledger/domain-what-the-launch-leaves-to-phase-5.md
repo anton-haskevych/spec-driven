@@ -10,7 +10,7 @@ created: 2026-12-24T08:12:00+00:00
   round that read its branch, never to now. So a night asleep is no silence. One that asked something or said "done" is never quiet.
 - **A park never ends for the observer** until it gets the answer's number: `readPushed` in `crew/cloud-observer.ts` calls `readReport` without `answered`.
 - **Messages have numbers.** `actions/message.ts` puts `Message <n>` in front, saves `cloud.lastNumber` and `message.number`, and `findSend` looks for `Spec-Ack`. After 45 minutes
-  without one the message counts as lost. A number is never used again, so sending an *answer* once more with its own number has to be added. Only the same words
+  without one the message counts as lost. A number is never used again, also not after a send that Claude refused, so sending an *answer* once more with its own number has to be added. Only the same words
   may go out under the same number: the worker skips a number that it knows.
 - **`crew message` reaches a cloud worker** already. Its answer still speaks of a "steered turn".
 - **`crew give-up`** refuses a cloud worker that counts as running. The stop belongs there.
