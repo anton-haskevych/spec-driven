@@ -35,9 +35,14 @@ The `_playbook/page.md` tag playbook from the draft is out of this spec's scope 
 
 ## Deliverables
 
-- [ ] `.gitattributes` union rules committed (evidence: commit sha; `git check-attr` output)
-- [ ] `_playbook/settings.md` with the decided values (evidence: sha; `spec.ts settings` output)
-- [ ] `_playbook/gates.md` targets + merge-main + bootstrap (evidence: sha; `spec.ts doctor` clean on settings)
-- [ ] `git-workflow.md` reconciled (evidence: sha)
+- [x] `.gitattributes` union rules committed (evidence: commit sha; `git check-attr` output) — 2026-12-11, `git check-attr` at CRM 93b37910e3 returned `merge: union` for both spec roots.
+- [x] `_playbook/settings.md` reflects the current CRM workflow — 2026-12-11, CRM 93b37910e3 has `docs: main`, merge commits and external Vercel checks.
+- [x] `_playbook/gates.md` defines workspace checks, session start and main integration — 2026-12-11, CRM 93b37910e3 has session-start, after-merge-main, per-commit, pre-pr and ci-triage.
+- [x] `git-workflow.md` reconciled (evidence: sha) — 2026-12-11, CRM 93b37910e3 documents the PR question, merge approval and docs publication in `.claude/rules/git-workflow.md`.
 - [x] After 2.36.1 is installed, delete `docs/specs/_ledger/INDEX.md` (phase 11: nothing reads it; an older plugin would write it back) (evidence: sha) — CRM d69d41ab40 (2026-10-02)
-- [ ] Workaround lesson `enforced-by: docs/specs/_playbook/settings.md` (evidence: sha; doctor clean)
+
+## Closure on 2026-12-11
+
+Anton closed the spec with the current CRM workflow. The PR question and merge commits
+supersede the original ready-by-default and squash settings. The workaround lesson already
+documents `publish-docs`. Adding `enforced-by` and collecting historical doctor output are waived.

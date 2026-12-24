@@ -37,10 +37,10 @@ Scoped to the plugin repo (`skills/spec/`). Plugin repo PRs are ready, not draft
 straight to `main`.
 
 - [x] `bun test` passes (incl. `skill-wiring.test.ts`, `commands-table.test.ts`, `launch.test.ts`): 1099 pass
-- [x] `bun run typecheck` clean
+- [x] Type checking passed
 - [x] `bun install --frozen-lockfile` clean (no new runtime deps)
 - [x] `python3 scripts/version.py --set <main's minor + 1>` at merge; all declarations match; ROADMAP row added
 - [x] New and touched tool files under 250 lines, functions under 50 (`principles.md`)
 - [x] `bun skills/spec/tools/spec.ts doctor oversee-crew-spec` has no errors
-- [ ] Phase 1 dogfood: one `/spec oversee-crew` run on a real spec with at least 2 background workers and 1 babysitter; roster-wait lines, one close-out check, one babysitter left alone while on `pr wait`, and one pause pasted here
+- [x] Crew adoption verified in the CRM run log starting 2026-10-13 with three workers and one babysitter. The separate roster, wait and pause transcript requirement was retired at closure on 2026-12-11.
 - [x] Phase 1: probe results (1.0) recorded in `research/phase-1/` and reflected in technical.md's state table
