@@ -7,12 +7,14 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-branch-tools-reach-the-real-hub.md` — [general, load-bearing] — only on a copy with a local bare remote; tell every helper
 - `docs/specs/_ledger/gotcha-parity-table-reaches-main-before-its-code.md` — [general] — the parity table can land before its code and fail the test everywhere
 - `docs/specs/_ledger/gotcha-bun-glob-braces-dont-match-a-slash.md` — [general] — a slash inside glob braces matches nothing, so a source scan passes empty
+- `docs/specs/_ledger/gotcha-tests-run-from-the-repo-root.md` — [general] — Run `bun test` from the repo root, with exact files
 
 ## Principles
 
 ## Domain
 - `domain-what-phase-1-prepared-for-the-launch.md` — [phase 4, 4a, 5, 7] — what admission, hosts and simulator can do already, and what is left
 - `domain-what-carrying-needs-from-the-launch.md` — [phase 4, 4a, 5] — base, a row for its folder, its branch open, a spec on the board
+- `domain-what-carrying-leaves-to-phase-5.md` — [phase 4, 5] — closing ends a worker, parked has no step yet, `tell` saves more
 
 ## Decisions
 - `decision-off-unless-asked.md` — [general, load-bearing] — opt-in only; prove the normal path never touches the cloud

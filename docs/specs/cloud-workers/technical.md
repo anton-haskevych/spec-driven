@@ -74,7 +74,7 @@ readReport(commits, { phase, phases, answered? }): CloudReport
 | `base` | launch, when it cuts the branch | where the report begins |
 | `session` | launch, or the report | Claude's own id, only for messages and the link |
 | `carried` | carry | the newest commit on the phase branch, so a repeat skips it |
-| `refused` | carry | what came back: `{ about, tip, message? }` each, so nothing is said twice for one tip and the second one is seen |
+| `returned` | carry | what came back: `{ about, tip, message? }` each, so nothing is said twice for one tip and the second one is seen |
 | `asked` | carry | the parked commit, its question on the board, its message number, how often the answer was sent |
 | `lastNumber` | message | numbers never start again |
 | `nudgedAt` | carry | one nudge per silence |
@@ -166,10 +166,10 @@ First match wins:
 
 | Row and report | Step |
 |---|---|
-| it left, and its branch wasn't looked at since | sweep: delete the branch with a lease on `carried`. Gone already or moved on: leave it |
+| it left, and its branch wasn't looked at since | sweep, in the same tick: delete the branch with a lease on `carried`, else on `base`. Gone already or moved on: leave it |
 | nothing was pushed | nothing, or hand over once closing is due |
-| a tip that isn't `carried`, or an open task of this phase that the report names, and the tip didn't come back as "moved" | land |
-| a "done" that holds, and nothing came back for this tip | deliver |
+| a tip that isn't `carried`, or an open task of this phase that the report names, and the tip didn't come back as "moved" or for a key | land |
+| a "done" that holds, and nothing but a note or an earlier "done" came back for this tip | deliver |
 | closing is due | hand over |
 | problems, or a "done" that doesn't hold, not said yet for this tip | turn back |
 
@@ -177,7 +177,7 @@ First match wins:
 overseer would let the claim go before they are on origin, and the phase would start again. Only `commands/crew/cloud-ports.ts` may name the
 environment variable for that.
 
-**Land** (`crew/actions/carry-cloud.ts`). Everything before the save of `carried` can be repeated.
+**Land** (`crew/actions/carry-cloud.ts`, its Git in `crew/land-cloud.ts`). Everything before the save of `carried` can be repeated.
 
 1. Ancestry says what to do: origin's phase branch has the tip → landed; the tip has origin's → push, never forced (`pushBranch` with `commit`);
    neither → "moved"; can't tell → wait. The folder must have the row's branch open. Commits that only the folder has go to origin first.
@@ -186,9 +186,9 @@ environment variable for that.
 3. `phase tick` with `commit` for each open task the report names (`ledger/decision-land-the-tip-then-tick.md`). A moved task that can't be ticked is told and
    doesn't make it land again.
 
-**Deliver** (`crew/actions/deliver-cloud.ts`), one per tick:
+**Deliver** (`crew/actions/deliver-cloud.ts`, its checks and pushes in `crew/deliver-lane.ts`), one per tick:
 
-1. The folder is at origin's phase branch and holds the checked tip. If not, wait.
+1. Land once more: whoever died after publishing left a merge that only the folder has. Then the folder has to be at origin's phase branch. If not, wait.
 2. An open approval is asked on the board, so nobody starts the phase only for its gate.
 3. Errors of the spec (`doctor/check.ts` → `inSpecs`), then `plan/lane-delivery.ts`. With `shipsAlone`: push, publish the docs, push again.
 4. What was saved leaves (`sendFirst`), and the board is read again. A tick that was not kept shows its task as open: wait, and it lands again.
@@ -196,7 +196,7 @@ environment variable for that.
 
 **Hand over:** the last words become the phase's hand-off note, with the branch when its last tip didn't fit. Then 4 and 5 as above.
 
-**Turn back** (`refused` on the row). Said already for this tip: nothing. The second time for the same reason at another tip: one question of the crew
+**Turn back** (`returned` on the row). The message names the commit, or a second one with the same words would count as heard with the first. Said already for this tip: nothing. The second time for the same reason at another tip: one question of the crew
 (`crew/run-notes.ts` → `ask`; the board takes none about a phase whose tasks are all ticked). Else a message, saved together with what it is about
 (`tell`). One that never arrived takes its entry with it.
 
