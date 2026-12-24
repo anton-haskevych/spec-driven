@@ -1,7 +1,7 @@
 {
   "id": "6",
-  "title": "The first real phase goes through the cloud",
-  "outcome": "one piece of your real work was built in the cloud by the released plugin, start to PR.",
+  "title": "The plugin builds its own next phase in the cloud",
+  "outcome": "the released plugin sent one of its own phases to the cloud and brought it home by itself, from your word to a finished phase.",
   "file": "phases/phase-6-three-real-phases.md",
   "needs": [],
   "needsMerged": [

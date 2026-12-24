@@ -8,12 +8,12 @@
   },
   "who": "anton-haskevych",
   "host": "Antons-Laptop.local",
-  "tree": "cloud-workers-pr-e",
+  "tree": "spec-driven",
   "mode": "overseer",
-  "lastWriteAt": "2026-12-23T23:44:31-08:00",
+  "lastWriteAt": "2026-12-23T23:49:49-08:00",
   "spec": "cloud-workers",
-  "branch": "feat/cloud-workers-pr-e",
-  "planVersion": 16,
+  "branch": "main",
+  "planVersion": 17,
   "ahead": 0,
   "edited": 0
 }
