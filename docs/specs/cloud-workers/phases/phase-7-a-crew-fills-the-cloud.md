@@ -10,7 +10,7 @@
 
 ## Implementation guidance
 
-The first phase that the released plugin sends to the cloud (6a). PR C waits for 7a, so nothing here ships before the trial is over.
+Built in the cloud, started by hand (`research/phase-7/`). PR C waits for 7a, so nothing here ships before the trial is over.
 
 `crew start --cloud-workers <n>`, zero when absent, changeable while it runs and kept on a takeover. The number comes on top of the
 local workers. Phases whose file says `cloud: false` stay local, with that reason.
