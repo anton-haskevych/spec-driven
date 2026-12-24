@@ -5,11 +5,10 @@ import type { RemotePort } from "../../claims/remote";
 import type { Result } from "../../core/result";
 import { runAction, type RowStore } from "../../core/run-action";
 import { carryAll } from "../../crew/actions/carry-cloud";
-import { askToLeave } from "../../crew/actions/leave-cloud";
 import { closedWork } from "../../crew/closed-work";
 import type { LookAfterPorts } from "../../crew/actions/look-after";
 import { tell } from "../../crew/actions/message";
-import { lookAfterAll, take as takePlace, tick as tickOf, type Choice } from "../../crew/actions/tick";
+import { take as takePlace, tick as tickOf, type Choice } from "../../crew/actions/tick";
 import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
 import { claimantOf } from "../../crew/claimant";
 import { holderOf, waitsForBoard } from "../../crew/rules/claim-holder";
@@ -19,10 +18,10 @@ import { livenessOfWorker } from "../../crew/worker-liveness";
 import { appOf } from "../../runtime/identity";
 import type { Liveness } from "../../runtime/liveness";
 import { fakeRemote, pushTo } from "../fake-remote";
-import { launch } from "../../crew/actions/launch";
 import { observedCloud } from "../../crew/cloud-observer";
-import { admit, lastOn, type Admission } from "../../crew/rules/slots";
+import type { Admission } from "../../crew/rules/slots";
 import { cloudPlaces } from "./cloud-launch";
+import { overseerAsks } from "./overseer-asks";
 import { cloudPorts } from "./cloud-ports";
 import { cloudWorld } from "./cloud-world";
 import { crewsInMemory } from "./crews-in-memory";
@@ -124,7 +123,8 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
       const row = claimRow(claim);
       if (!release.ok || (!claim.releasing && row.save(claim, release.value) !== undefined)) continue;
       const now = row.read();
-      if (now && releaseOnRemote(originWith(luck), now).kind === "gone") row.save(now, undefined);
+      // It goes by the exact claim. Somebody else's can be there by now.
+      if (now?.session === claim.session && releaseOnRemote(originWith(luck), now).kind === "gone") row.save(now, undefined);
     }
   }
 
@@ -152,30 +152,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     await tickOf({ by, store, workers, carry: async () => void await carryAll(cloudPorts(self, { cloud, jobs, store, reached, workers }), { store, by, run: runId }), settle: () => settleClaims(self), choose: (crews) => choose(self, runId, crews), newId: () => `w${++made}`, atOnce: 1 }, runId);
   });
 
-  // `crew launch execute …`: the overseer names a phase because a person asked for it.
-  const launchInCloud = (runId: string, which: number) => launchNamed(runId, which, true);
-  const launchNamed = (runId: string, which: number | string, cloud: boolean, by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody") => jobs.start(by, async (self) => {
-    const workers = ports(self);
-    await lookAfterAll({ by, store, workers });
-    await settleClaims(self);
-    const seen = store.read(), run = seen.runs.find(({ id }) => id === runId)!, free = wanted(plan, seen, run);
-    const target = typeof which === "string" ? free.find((id) => id === which) : free[which % Math.max(1, free.length)];
-    if (target === undefined || seen.claims.some((claim) => claim.spec === run.spec && claim.phase === target)) return;
-    const work = { project: PROJECT, kind: "execute", spec: run.spec!, target } as const;
-    const id = `${String(++made).padStart(8, "0")}-named`;
-    const taken = take((crews) => admit(crews, by, { ...work, id, run: runId, host: "claude", title: titleOf({ spec: work.spec, id: target }), sender: self.id, previous: lastOn(seen, work), ...(cloud && { cloud }) }, now));
-    named.add(id);
-    if (taken.kind === "admitted") await runAction(workerRow(store, by, id), launch(workers));
-  });
-  // `crew give-up` or `crew launch` without --cloud, for a worker in the cloud. Without an overseer nobody ticks for that crew.
-  const leaveCloud = (id: string, why: "stopped" | "back") => {
-    const { run = "" } = store.read().workers.find((worker) => worker.id === id)!, by = store.read().runs.find((each) => each.id === run)?.overseer;
-    return jobs.start(by ?? "nobody", async (self) => {
-      const workers = ports(self), row = workerRow(store, by ?? "nobody", id), { mind } = cloud.lineOf(row.read()!);
-      await askToLeave(workers, row, { why }, { confirmed: Math.max(0, ...mind.known), atOnce: by === undefined });
-      if (by === undefined) await carryAll(cloudPorts(self, { cloud, jobs, store, reached, workers }), { store, by: "nobody", run });
-    });
-  };
+  const asks = overseerAsks({ store, plan, jobs, cloud, reached, ports, settleClaims, named, now: () => now, newId: () => `${String(++made).padStart(8, "0")}-named` });
   const message = (runId: string, workerId: string, resume: boolean) => {
     const by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody";
     return jobs.start(by, async (self) => { await runAction(workerRow(store, by, workerId), tell(ports(self), { text: "go on", resume })); });
@@ -246,7 +223,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   }
 
   return {
-    plan, store, origin, cloud, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, launchInCloud, launchNamed, leaveCloud, named, message, takeClaim, claimFor: pushClaim, takeAway, giveClaimBack,
+    plan, store, origin, cloud, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, ...asks, named, message, takeClaim, claimFor: pushClaim, takeAway, giveClaimBack,
     now: () => now,
     pass(ms: number) {
       now += ms;
