@@ -51,5 +51,20 @@
   "pr": "F",
   "needsMerged": [
     "1"
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-23T23:11:47-08:00",
+    "by": "e6ed53a2-861f-46d6-b5be-91e05f85e267",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-23\n**Active phase:** 4a — A cloud worker's finished work reaches the board\n\n## Where things stand\n\n- Done: 4a.3. `plan/lane-delivery.ts` (`bringLaneBack`, `shipsAlone`) and `doctor/check.ts` (`checkSpecs(...).inSpecs`) are typed. Commands only render. A docs conflict carries `diverged: paths`.\n- Nothing else is coded. The crew doesn't call those two yet.\n- Recon, preflight and council are finished for the WHOLE phase (`research/phase-4a/`). Don't run them again. The result is in `technical.md` → *Carry* and *The worker row*. The council note's *Adopted* table wins over the preflight's plan.\n- This lane merged origin/main 2.105.0 (phase 1). The one conflict, `plan/record-tick.ts`, keeps both sides. merge-back takes that to `feat/cloud-workers` for phases 3, 4 and 5.\n\n## Pick up from here\n\n1. Red first, in `tests/simulator/`: a worker pushes \"task done\" and \"done\". One tick ticks, publishes, ends the row, gives the claim back and starts nobody on that phase.\n2. Rule and row: `crew/rules/cloud-step.ts`, `CloudRun` gains `base?`, `carried?`, `refused?`, `swept?`, `closing?: { by }` (phase 5 adds `why`). Cases only for precedence and for \"second time the same reason\".\n3. `tell` in `crew/actions/message.ts` takes what else goes into the same save. A message that \"never arrived\" removes the refusal with its digest (`fateOfMessage` caller `lookUp`).\n4. `carry-cloud.ts`, `deliver-cloud.ts`, `TickPorts.carry()` first in `tick()`. Then `commands/crew/cloud-ports.ts` and `crewPass`.\n5. Real Git: run the existing describe in `tests/record-tick.git.test.ts:93` through the real ports instead of its `land`/`tickAll`. Its last line expects a folder that didn't move: that changes.\n\n## Implicit context\n\n- Commits of the branch are read once per carry, the board again before every step (`readReport` on fresh phases). Otherwise \"land\" repeats forever after its own ticks.\n- A step that returns the row unchanged throws. A field saved as `undefined` breaks the next save of that row.\n- An early or bare \"done\" is only a string in `problems` today. `CloudReport` needs to say it, because it counts as a refusal and misplaced notes don't.\n- `PushHold` needs a mark for \"the reason is in the commits\" (a key). `pushBranch` flattens holds to `refused`, so pass the hold on. An LFS file passes: the cloud machine's own push brought it.\n- The key check: `--exclude=origin/cloud/*` before `--remotes=origin` in `sync/outgoing-commits.ts`. Tried in a throwaway repository: without the `refs/remotes/` part it works, with it it doesn't.\n- `run-notes.ts` → `ask` must return the open question when the same text is asked again, or a crash asks twice.\n- `notOnBoard` (`crew/settle-ended.ts:80`) becomes a rule the simulator uses too. Its board needs \"saved here\", \"on origin\" and \"dropped\".\n- Simulator: leave `events`, `MOMENTS` and `made++` alone, or the 450 fixed orders change. Extract `play` from `crews.test.ts` and give cloud its own events. `computer.ts` has 248 lines. `act(…, \"finishes\")` sets `done` directly: a cloud session must push commits instead.\n- A tick is killed after 5 minutes (`background-ticks.ts` `TICK_MS`), so one delivery per tick.\n- Take `read-cloud-branch.ts` and `cloud-report.ts` out of `knip.jsonc` once they have a caller.\n- Never run this branch's tools in a real worktree (`ledger/gotcha-branch-tools-reach-the-real-hub.md`).\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "e6ed53a2-861f-46d6-b5be-91e05f85e267"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
