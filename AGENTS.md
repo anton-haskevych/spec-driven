@@ -19,7 +19,7 @@ bun run verify                                              # the gate: types, l
 bun check --incremental                                     # types only
 bun lint                                                    # lint only
 bun run unused                                              # production files, exports and types nothing uses
-bun skills/spec/tools/spec.ts <command>                     # run a tool from this branch
+bun skills/spec/tools/spec.ts <command>                     # try a tool from this branch, it keeps off real work
 bun scripts/version.ts --set <version>                      # set all three version declarations
 ```
 
@@ -31,7 +31,7 @@ bun scripts/version.ts --set <version>                      # set all three vers
 - **Before handoff or a PR:** run `bun run verify` once. It aims for under ten seconds.
 - **When it passes, you are done.** Commit, push and move on. Rerun it only if the code changed.
 - **Skip everything else** unless Anton or the phase asks for it by name: the full suite, `test:fast`, real Git sweeps, repeated runs to look for flakes, timings, benchmarks and comparisons with `main`.
-- **It names unused code:** delete it. A new entry file or hook goes in `knip.jsonc` and in `REQUIRED` in `runtime/codex/candidate.ts`.
+- **It names unused code:** delete it. A new entry file or hook goes in `knip.jsonc` and in `REQUIRED` in `runtime/package/candidate.ts`.
 - **A test fails that you didn't cause:** rerun that one test alone, once. If it still fails, check that one test on `main`. If it fails there too, say so and move on.
 - **A real Git test is named by the phase:** run that file, three files at most. `bun test` refuses more.
 
@@ -41,7 +41,9 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 
 **From a request to a tool.** `skills/spec/SKILL.md` picks a mode and loads its file (`prep.md`, `create.md`, `execute.md`, `handoff.md` and so on). The mode file tells the agent which `spec.ts` command to run. The `skills/spec-*` folders are only short aliases that route to the main skill.
 
-**Two entries, shared rules.** Claude uses `tools/spec.ts`, whose command table is `COMMANDS` in `dispatch.ts`. Codex uses `tools/codex.ts`. Host-specific code stays in `runtime/claude/` and `runtime/codex/`. Put new rules in the shared folders. `runtime-boundaries.test.ts` fails when shared code reaches a host adapter.
+**Two entries, shared rules.** Claude uses `tools/spec.ts`, whose command table is `COMMANDS` in `dispatch.ts`. Codex uses `tools/codex.ts`, which says who asks and then runs the same table (`runForSession`). Host-specific code stays in `runtime/claude/` and `runtime/codex/`. Put new rules in the shared folders. `runtime-boundaries.test.ts` fails when shared code reaches a host adapter.
+
+**Where a worker runs.** `hostKey` (`crew/rules/crews.ts`) names one of three places: Claude here, Codex here, or Claude's cloud. What the crew does by place is a row in `crew/host-traits.ts`, a question to the host, or a `switch` without a `default`. `host-decisions.test.ts` refuses `host === "claude"`, because it compiles with a new place and guesses.
 
 **Who may import whom.** `runtime-boundaries.test.ts` checks this for every folder, new ones too. What breaks it today is listed there by name, and that list only gets shorter.
 
@@ -80,6 +82,7 @@ A spec's plan is either in files or on the board (*joined*). Code that reads or 
 ## Things that will surprise you
 
 - **`/spec` runs the installed release, not your branch.** When your branch changes a rule you are about to follow, read the branch's file.
+- **Tools that run from a source checkout keep off real work.** They have a hub of their own, and in a project with a remote on a network they push nothing, remove no folder and move no old files, also when `SPEC_HUB` names another hub (`core/off-limits.ts`). To see them do that, use a clone whose `origin` is a folder on this computer.
 - **`spec.ts` exits 0 even when it refuses.** Read the last line. Never chain a dependent step with `&&`.
 - **Installed sessions of different versions share the same state.** A change to a stored format must stay safe for older versions still running.
 - **`findProjectDir` is not the Git root.** Use `gitRoot` for any path handed to Git.

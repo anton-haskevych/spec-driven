@@ -8,6 +8,9 @@ export const REMOTE_TIMEOUT_MS = 10_000;
 // A shared write must never wait on a credential prompt.
 export const NETWORK: Omit<RunOptions, "cwd"> = { timeoutMs: REMOTE_TIMEOUT_MS, env: { GIT_TERMINAL_PROMPT: "0" } };
 
+// For a push that nobody asked for: a person's settings can send tags or submodules along.
+export const NOTHING_ELSE = ["--no-follow-tags", "--recurse-submodules=no"] as const;
+
 // A push that runs the project's own pre-push hooks, which can be its tests. Longer than that hangs.
 export const PUSH_WITH_HOOKS: Omit<RunOptions, "cwd"> = { timeoutMs: 10 * 60_000 };
 

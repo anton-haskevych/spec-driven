@@ -13,28 +13,42 @@ const sent = { source: "a".repeat(40), warnings: [] };
 
 test("only one command at a time publishes a branch, and one that died leaves its place", () => {
   const at = place("one");
-  valueOf(begin(at, 1, RUNNING));
-  expect(begin(at, 2)).toMatchObject({ ok: false, reason: expect.stringContaining("in progress") });
+  valueOf(begin(at, { now: 1, sender: RUNNING }));
+  expect(begin(at, { now: 2 })).toMatchObject({ ok: false, reason: expect.stringContaining("in progress") });
   expect(isMine(at)).toBe(false);
-  expect(begin(at, 2 * HOUR).ok, "its number is somebody else's by now").toBe(true);
+  expect(begin(at, { now: 2 * HOUR }).ok, "its number is somebody else's by now").toBe(true);
   valueOf(leave(at));
-  valueOf(begin(at, 3 * HOUR, GONE));
-  expect(begin(at, 3 * HOUR).ok).toBe(true);
+  valueOf(begin(at, { now: 3 * HOUR, sender: GONE }));
+  expect(begin(at, { now: 3 * HOUR }).ok).toBe(true);
 });
 
-test("what was sent without an answer stays with its author until it is finished", () => {
+test("what was sent without an answer stays until it is finished or settled by another command", () => {
   const at = place("two");
   valueOf(begin(at));
   valueOf(note(at, sent));
   valueOf(leave(at));
   expect(isUnfinished(at)).toBe(true);
-  expect(begin({ ...at, key: "somebody else's" }).ok).toBe(false);
-  expect(valueOf(begin(at))).toEqual(sent);
+  const other = { ...at, key: "another command's" };
+  expect(begin(other).ok).toBe(false);
+  expect(valueOf(begin(at))).toEqual({ prior: sent, isForeign: false });
+  valueOf(leave(at));
+  expect(valueOf(begin(other, { adopts: true }))).toEqual({ prior: sent, isForeign: true });
+  valueOf(leave(other));
+  valueOf(begin(at, { adopts: true }));
   valueOf(note(at, undefined));
   valueOf(leave(at));
   expect(isUnfinished(at)).toBe(false);
-  expect(begin({ ...at, key: "somebody else's" }).ok).toBe(true);
+  expect(begin(other).ok).toBe(true);
   expect(note(at, sent).ok, "it isn't this author's any more").toBe(false);
+});
+
+test("resolved documents wait for their own command first, and for nobody after a while", () => {
+  const at = place("three"), other = { ...at, key: "another command's" };
+  valueOf(begin(at, { now: HOUR }));
+  valueOf(note(at, { ...sent, resolution: "b".repeat(40) }, HOUR));
+  valueOf(leave(at));
+  expect(begin(other, { adopts: true, now: HOUR + 1 })).toMatchObject({ ok: false, reason: expect.stringContaining("resolve-docs --push") });
+  expect(begin(other, { adopts: true, now: 2 * HOUR }).ok).toBe(true);
 });
 
 test("a turn on the main folder ends when it is given back", () => {

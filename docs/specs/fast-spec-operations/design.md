@@ -80,7 +80,7 @@ The facts about who works on what live in many files, and the copies disagree. W
 | Keeping it running | No permanent process is required. A waiting command or the existing coordinator does the sync, one at a time | A service per machine | Correct without it. A service means setup and version trouble. Beads removed theirs |
 | Between machines | The board record and claim refs that exist today | A server, or a ref per machine | Works in any repository. One winner per claim is needed |
 | How often to send | Claims at once. The rest grouped, at most every 10 seconds | After every change | GitHub recommends at most 6 pushes a minute |
-| Which finished folder goes | One in which nothing is that isn't elsewhere or made again by a tool. The rest stays and is named once | Remove what Git calls clean | Git doesn't look at ignored files: a rehearsal lost `.env.local` and a database. 35 of 55 real folders still go |
+| Which finished folder goes | One in which nothing is that isn't elsewhere or made again by a tool. The rest stays and is named once | Remove what Git calls clean | Git doesn't look at ignored files: a rehearsal lost `.env.local` and a database. 25 of 35 CRM folders go, and each of the others holds edits or files somebody made |
 | Old versions | Stop them with a clear message, move the data once, restart sessions | Run both side by side | Anton restarts everything anyway. Writing two places brings back the disagreement |
 | Working offline | Not supported. Unsent changes wait and go out by themselves | Offline claims and queue | Claude and Codex don't work offline |
 | Two people on one phase | One check on the remote when taking it | Conflict handling | It has not happened |

@@ -24,8 +24,6 @@ import { hubFolder, valueOf } from "./hub-fixture";
 import { prDocPath, specDocPath } from "../plan/kinds";
 import { pushGate } from "../plan/push-gate";
 import { openPr } from "../pr/actions/open";
-import { withCaller } from "../runtime/caller-context";
-import { LOCAL_CODEX } from "../runtime/sessions";
 import { NOW } from "./board-factories";
 import { crewDepsOn } from "./crew-fake-deps";
 import { fakeClock } from "./fake-clock";
@@ -62,7 +60,7 @@ describe("a release holds its spec (real git)", () => {
   });
 
   const placed = () => crews.store.read().workers.filter(occupies);
-  const runner: Runner = { run: (argv, options) => (argv[0] === "ps" ? { code: 0, stdout: "", stderr: "" } : isolatedRunner.run(argv, options)) };
+  const runner: Runner = { run: (argv, options) => (argv[0] === "ps" ? { code: 0, stdout: `${process.pid} start\n`, stderr: "" } : isolatedRunner.run(argv, options)) };
   // Acts right before, or loses the answer right after, the first push of the claim.
   const aroundClaim = (spec: string, { before, lost }: { before?: () => void; lost?: true }): Runner => {
     let first = true;
@@ -104,11 +102,9 @@ describe("a release holds its spec (real git)", () => {
     const work = await releaseSpec(repo, isolatedRunner, `late-${host}`, { A: { 1: 1 }, B: { 2: 1 } });
     const lane = work.lane("A");
     const tip = originTip(`feat/late-${host}-pr-a`);
-    const own = { source: LOCAL_CODEX, id: crypto.randomUUID() };
     const racing = aroundClaim(work.spec, { before: () => request(work, asked) });
     const cwd = realpathSync(lane.dir);
-    const claim = () => claimCommand(cwd, ["take", work.spec, "1"], deps(lane.dir, codex ? own.id : SESSION, racing, codex));
-    const reply = await (codex ? withCaller({ own, sessions: [], revision: "sha256:" + "c".repeat(64) }, claim) : claim());
+    const reply = await claimCommand(cwd, ["take", work.spec, "1"], deps(lane.dir, codex ? crypto.randomUUID() : SESSION, racing, codex));
     expect(reply).toStartWith(`claim refused: ${work.spec} phase 1`);
     expect(originClaim(work.spec, "1")).toBe("");
     expect(localClaim(lane, work.spec, "1")).toBeFalse();
@@ -203,6 +199,30 @@ describe("a release holds its spec (real git)", () => {
     expect(originTip(work.branch)).toBe(shared.git("rev-parse", "HEAD"));
   }, LONG);
 
+  test("a person takes a phase over from a session that runs here, not into a closed release, and the old one merges nothing back", async () => {
+    const work = await releaseSpec(repo, isolatedRunner, "taken", { A: { 1: 1 }, B: { 2: 1 } });
+    const lane = work.lane("A"), elsewhere = work.lane("B");
+    expect(await take(lane, "taken", "1", SESSION)).toContain("claim: took");
+    const over = () => claimCommand(realpathSync(elsewhere.dir), ["take", "taken", "1", "--take-over"], deps(elsewhere.dir, "next"));
+    const holder = () => [...heldInHub(gitAt(repo.dir, isolatedRunner)).filter(({ spec }) => spec === "taken").map(({ session }) => session), ...placed().filter(({ spec }) => spec === "taken").map(({ session }) => session)];
+    // The old session answers for as long as this process runs.
+    claude.write(`sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: SESSION, cwd: lane.dir, procStart: "start", status: "busy", name: "taken execute 1", updatedAt: NOW.getTime() }));
+    request(work, sealedFor(work));
+    expect(await over()).toContain("Nothing was taken");
+    expect(holder()).toEqual([SESSION, SESSION]);
+    request(work, undefined);
+    expect(await over()).toContain("claim: took over taken phase 1 from");
+    expect(holder()).toEqual(["next", "next"]);
+
+    work.commit(lane, "src/taken/late.ts");
+    const tips = () => [originTip(work.branch), originTip("feat/taken-pr-a"), originTip("main")], before = tips();
+    const env = { CLAUDE_CODE_SESSION_ID: SESSION };
+    expect(await mergeBackReport(lane.dir, ["taken", "--push"], { ...work.deps, runner, env })).toContain("this session no longer has phase 1 of taken");
+    expect(tips()).toEqual(before);
+    expect(await mergeBackReport(elsewhere.dir, ["taken", "--push"], { ...work.deps, runner, env: { CLAUDE_CODE_SESSION_ID: "next" } })).toContain("Merged back");
+    await claimCommand(realpathSync(elsewhere.dir), ["release", "taken", "1"], deps(elsewhere.dir, "next"));
+  }, LONG);
+
   test("between a merge on github.com and the next branch nothing starts, the deleted branch stays gone, and the crew goes on", async () => {
     const work = await releaseSpec(repo, isolatedRunner, "gap", { A: { 1: 1 }, B: { 2: 2 }, F: { 3: 1 } }, { shipAlone: ["F"] });
     await work.write([["default", work.branch], ...["A", "B", "F"].map((group) => [group, `feat/gap-pr-${group.toLowerCase()}`])].map(([group = "", branch = ""]) => ({ op: "create", path: prDocPath("gap", group), doc: { group, branch, state: "not-opened" } })));
@@ -253,6 +273,7 @@ describe("a release holds its spec (real git)", () => {
     await pushReport(shared.dir, [], runner);
     expect(originTip(work.branch)).toBe("");
     expect(await mergeBackReport(work.lane("B").dir, ["gap"], { ...work.deps, runner })).toContain("Merged");
-    expect(await take(work.lane("B"), "gap", "2", SESSION)).toContain("claim: took");
+    // The overseer itself takes no phase.
+    expect(await take(work.lane("B"), "gap", "2", "next")).toContain("claim: took");
   }, LONG);
 });

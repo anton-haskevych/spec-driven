@@ -127,7 +127,7 @@ describe("buildSnapshot (real git)", () => {
     expect(repo.git("log", "-1", "--format=%s %P", commit)).toBe(`docs(spec): snapshot a ${main}`);
   });
 
-  test("a rename publishes the new path and reports the old one as not published", () => {
+  test("a rename publishes the new path and takes the old one away", () => {
     repo.git("checkout", "-q", "-b", "feat-rename");
     repo.git("mv", "docs/specs/a/old.md", "docs/specs/a/new.md");
     repo.commitAll("rename");
@@ -136,7 +136,7 @@ describe("buildSnapshot (real git)", () => {
     if (!snapshot.ok || snapshot.value.kind !== "built") throw new Error(JSON.stringify(snapshot));
     expect(snapshot.value.files).toEqual(["docs/specs/a/new.md"]);
     expect(snapshot.value.deleted).toEqual(["docs/specs/a/old.md"]);
-    expect(filesIn(snapshot.value.commit)).toContain("docs/specs/a/old.md");
+    expect(filesIn(snapshot.value.commit)).not.toContain("docs/specs/a/old.md");
   });
 
   test("bases the next snapshot on the last one merged into the branch", () => {
@@ -147,7 +147,7 @@ describe("buildSnapshot (real git)", () => {
     if (!first.ok || first.value.kind !== "built") throw new Error(JSON.stringify(first));
     repo.git("merge", "-q", "--no-edit", first.value.commit);
 
-    expect(buildSnapshot(git(), { main })).toEqual({ ok: true, value: { kind: "nothing", deleted: [] } });
+    expect(buildSnapshot(git(), { main })).toEqual({ ok: true, value: { kind: "nothing" } });
 
     repo.write("docs/specs/a/design.md", "two\n");
     repo.commitAll("two");
@@ -229,6 +229,6 @@ describe("pendingSpecDocs (real git)", () => {
     repo.git("checkout", "-q", "feat-squash");
 
     expect(pendingSpecDocs(git(), squashed)).toEqual({ ok: true, value: { base, publish: [], deleted: [] } });
-    expect(buildSnapshot(git(), { main: squashed })).toEqual({ ok: true, value: { kind: "nothing", deleted: [] } });
+    expect(buildSnapshot(git(), { main: squashed })).toEqual({ ok: true, value: { kind: "nothing" } });
   });
 });

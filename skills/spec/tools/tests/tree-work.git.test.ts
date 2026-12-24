@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { gitAt } from "../core/git";
-import { commitsNotOn, commitsOnNoRemote, ownCommitPaths, treeWork, uncommittedPaths, unsavedPaths } from "../workspaces/changes";
+import { commitsNotOn, commitsOnNoRemote, ownCommitPaths, treeWork, uncommitted, unsavedPaths } from "../workspaces/changes";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 
 let repo: TestRepo | undefined;
@@ -37,7 +37,7 @@ describe("treeWork", () => {
     expect(workOf(work.dir)).toEqual({ ok: true, value: { ahead: 1, edited: 0 } });
   });
 
-  test("counts uncommitted paths: changed, new, renamed, and names git would quote", () => {
+  test("counts uncommitted paths: changed, new, both places of a moved one, and names git would quote", () => {
     const work = fresh();
     work.write("kept.txt", "1");
     work.write("old.txt", "1");
@@ -46,7 +46,7 @@ describe("treeWork", () => {
     work.write("kept.txt", "2");
     work.write("новий.txt", "x");
     work.git("mv", "old.txt", "new.txt");
-    expect(workOf(work.dir)).toEqual({ ok: true, value: { ahead: 0, edited: 3 } });
+    expect(workOf(work.dir)).toEqual({ ok: true, value: { ahead: 0, edited: 4 } });
   });
 
   test("a repo with no remote has no ahead to report", () => {
@@ -62,18 +62,27 @@ describe("treeWork", () => {
   });
 });
 
-describe("uncommittedPaths", () => {
+describe("uncommitted", () => {
   test("lists code and spec docs alike, and a new folder as one entry", () => {
     const work = fresh();
     work.write("src/x.ts", "1");
     work.commitAll("code");
     work.write("src/x.ts", "2");
     work.write("docs/specs/a/research/phase-2/note.md", "n");
-    expect(uncommittedPaths(gitAt(work.dir, isolatedRunner))).toEqual({ ok: true, value: ["src/x.ts", "docs/"] });
+    expect(uncommitted(gitAt(work.dir, isolatedRunner))).toEqual({ ok: true, value: { paths: ["src/x.ts", "docs/"], tracked: ["src/x.ts"] } });
+  });
+
+  test("a moved file is gone from its old place, which counts as well", () => {
+    const work = fresh();
+    work.write("docs/specs/a/old.md", "a text that is long enough to be found again");
+    work.commitAll("doc");
+    work.git("mv", "docs/specs/a/old.md", "docs/specs/a/new.md");
+    const moved = uncommitted(gitAt(work.dir, isolatedRunner));
+    expect(moved.ok && moved.value.tracked.toSorted()).toEqual(["docs/specs/a/new.md", "docs/specs/a/old.md"]);
   });
 
   test("outside a repository is a failure, not an empty list", () => {
-    expect(uncommittedPaths(gitAt("/", isolatedRunner)).ok).toBe(false);
+    expect(uncommitted(gitAt("/", isolatedRunner)).ok).toBe(false);
   });
 });
 

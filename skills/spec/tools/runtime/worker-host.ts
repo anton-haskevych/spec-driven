@@ -1,13 +1,14 @@
 import type { Result } from "../core/result";
-import type { ClaudeFacts, CodexFacts } from "./liveness";
+import type { LiveSession } from "../sessions/live";
+import type { HostFacts } from "./liveness";
 import type { RuntimeId, SourceRef } from "./sessions";
 
 // What one host knows about one session. A failed read says so in its facts. Whether the worker runs is livenessOf's
 // answer, and which claim it holds is something no host can know.
 export interface HostReading {
-  // How crew records name it: the short id of a Claude session, or codex-<thread>.
+  // How crew records name it: the short id of a Claude session, codex-<thread> or cloud-<launch>.
   id: string;
-  facts: ClaudeFacts | CodexFacts;
+  facts: HostFacts;
   sessionId?: string;
   title?: string;
   cwd?: string;
@@ -126,9 +127,12 @@ export type SendOutcome =
   | { kind: "uncertain"; reason: string };
 export type SendLookup = { kind: "found" } | { kind: "absent" } | { kind: "unknown"; reason: string };
 
+// Where a worker runs. A worker in Claude's cloud is a Claude worker in another place.
+export type HostKey = RuntimeId | "claude-cloud";
+
 // Everything the crew does to workers of one host. It knows nothing of crews, claims or reservations.
 export interface WorkerHost {
-  readonly name: RuntimeId;
+  readonly name: HostKey;
   version?(): string | undefined;
   start(request: StartRequest, gate: SendGate<StartIdentity>): Promise<StartOutcome>;
   // While the process that sent it may still run, a start that is not there yet is unknown, never absent.
@@ -140,9 +144,18 @@ export interface WorkerHost {
   send(worker: KnownWorker, message: Message, gate: SendGate<SendAttempt>): Promise<SendOutcome>;
   findSend(worker: KnownWorker, attempt: SendAttempt): Promise<SendLookup>;
   stop(worker: KnownWorker): Promise<Result<true>>;
+  // Whoever is open in this app, for one that lists them in no file.
+  openSessions?(): Promise<Result<LiveSession[]>>;
+  // Whether another session of this app started this one to help it, for an app where a helper runs commands as itself.
+  isHelper?(session: string): Promise<Result<boolean>>;
   lastWords(worker: KnownWorker): Promise<string | undefined>;
+  // What was said in a session that worked in this folder, for the one that takes its crew over.
+  conversation(session: string, folder: string): Promise<string[] | undefined>;
+  // Taken while the worker ends its own session, for a host that can't show later that nothing of it still runs. The
+  // assignment brings it back as `shutdown`.
+  endProof?(worker: KnownWorker): Promise<string | undefined>;
   // Calls back when one of these workers may have changed. It only shortens a wait, nothing depends on it.
   hint?(ids: readonly string[], wake: () => void): { ready: Promise<void>; close(): void };
 }
 
-export type WorkerHosts = Record<RuntimeId, WorkerHost>;
+export type WorkerHosts = Record<HostKey, WorkerHost>;

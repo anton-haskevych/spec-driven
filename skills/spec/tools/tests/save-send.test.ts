@@ -15,7 +15,7 @@ test("only an explicit stale destination permits rebuilding a proposal", () => {
   expect(reply({ code: 1, stdout: "", stderr: "fatal: disconnected\nerror: failed to push some refs" }, ref)).toBe("unknown");
 });
 
-test.each([1, 128])("missing ancestry proof retains the original proposal, status %s", code => {
+test.each([1, 128])("only an origin that surely lacks the commit lets it go out again, status %s", code => {
   const expected = "a".repeat(40);
   const commit = "b".repeat(40);
   const runner = stubRunner([
@@ -28,15 +28,17 @@ test.each([1, 128])("missing ancestry proof retains the original proposal, statu
     [["git", "--no-replace-objects", "merge-base"], { code }],
   ]);
   const pending = { branch: "main", expected, commit, step: "branch" as const, paths: ["docs/specs/a/design.md"] };
+  let saved = 0;
   const save: Save = {
     git: gitAt("/project", runner),
     scope: { top: "/project", common: "/project/.git", main: "main", branch: "main", spec: "a",
       command: "publish-docs", origin: "origin", key: "owner" },
     state: { source: commit, pending, warnings: [] },
-    gate: () => undefined, check() {}, record() { throw Error("unexpected write"); }, finish() { throw Error("unexpected completion"); }, close() {},
+    gate: () => undefined, isForeign: false, restart() {}, check() {}, record() { saved++; }, finish() { throw Error("unexpected completion"); }, close() {},
   };
-  expect(() => reconcile(save)).toThrow("unconfirmed");
-  expect(save.state.pending).toEqual(pending);
+  if (code === 1) expect(reconcile(save)).toBe("never arrived");
+  else expect(() => reconcile(save)).toThrow("unconfirmed");
+  expect([save.state.pending, saved]).toEqual(code === 1 ? [undefined, 1] : [pending, 0]);
   expect(runner.calls.some(call => call.includes("merge-base"))).toBeTrue();
   expect(runner.calls.some(call => call.includes("push"))).toBeFalse();
 });

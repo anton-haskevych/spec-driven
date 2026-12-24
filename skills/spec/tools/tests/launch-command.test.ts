@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { launchCommand } from "../commands/launch";
 import type { Placement } from "../trees/place";
+import type { StartOutcome, StartLookup, StartRequest, WorkerHost } from "../runtime/worker-host";
+import { noCodex } from "./crew-fake-deps";
 import { stubRunner } from "./stub-runner";
 
 // Every start asks git whether a release holds the spec. Anything else would open a session.
@@ -91,5 +93,67 @@ describe("launchCommand", () => {
     expect(reply).toContain("unknown");
     expect(reply).not.toContain("claude -n");
     expect(runner.calls).toHaveLength(1);
+  });
+});
+
+describe("launchCommand of a Codex session", () => {
+  const THREAD = "019c0000-0000-7000-8000-000000000001";
+  const env = { CODEX_THREAD_ID: "019c0000-0000-7000-8000-00000000000a" };
+  const uncertain = { kind: "uncertain", reason: "no answer" } as const;
+
+  function codex(outcome: StartOutcome, lookup: StartLookup = { kind: "unknown", reason: "silent" }) {
+    const requests: StartRequest[] = [], lookups: string[] = [];
+    const host: WorkerHost = {
+      ...noCodex,
+      async start(request, gate) {
+        requests.push(request);
+        const { title, cwd } = request;
+        if (outcome.kind !== "not-started") await gate({ title, cwd, thread: { id: THREAD, digest: "d" } }, () => {});
+        return outcome;
+      },
+      async find({ thread }) {
+        lookups.push(thread!.id);
+        return lookup;
+      },
+    };
+    return { host, requests, lookups };
+  }
+  const started = { kind: "started", worker: { id: "codex-" + THREAD, sessionId: THREAD } } as const;
+  const place = async () => ({ ok: true as const, value: { kind: "found" as const, branch: "feat/alpha", path: "/trees/alpha" } });
+
+  test("opens a Codex chat in the phase's tree and never a terminal", async () => {
+    const { host, requests } = codex(started), runner = stubRunner([]);
+    const report = await launchCommand("/w", ["execute", "alpha", "6"], { place, env: { ...env, TMUX: "1" }, runner, codex: host });
+    expect(report.split("\n").at(-1)).toBe(`Launched: Codex — alpha execute 6 · codex://threads/${THREAD}`);
+    expect(requests).toMatchObject([{ cwd: "/trees/alpha", title: "alpha execute 6", skill: expect.stringMatching(/skills\/spec\/SKILL\.md$/), prompt: expect.stringContaining("Request: execute alpha 6") }]);
+    // Only a crew's brief starts with this.
+    expect(requests[0]!.prompt).not.toStartWith("Assigned crew member");
+    expect(runner.calls.some(([program]) => program === "tmux")).toBeFalse();
+  });
+
+  test("a review carries the author's words, and no other launch does", async () => {
+    const { host, requests } = codex(started), deps = { place, env, runner: stubRunner([]), codex: host };
+    await launchCommand("/w", ["review", "alpha", "--prompt", "Is it --overbuilt?\nSay so.", "--context", "The layout is agreed."], deps);
+    expect(requests[0]!.prompt).toContain("User guidance:\nIs it --overbuilt?\nSay so.\nAuthor context:\nThe layout is agreed.");
+    expect(await launchCommand("/w", ["execute", "alpha", "6", "--prompt", "x"], deps)).toContain("usage");
+    expect(requests).toHaveLength(1);
+  });
+
+  test("a lost answer is looked up once, and its place stays when nobody can tell", async () => {
+    const places: string[] = [];
+    const tabs = { open: async () => ({ ok: true as const, value: {
+      placedIn: async () => ({ ok: true as const, value: undefined }), giveUp: async () => { places.push("given up"); return undefined; } } }) };
+    const run = (outcome: StartOutcome, lookup?: StartLookup) => {
+      const { host, lookups } = codex(outcome, lookup);
+      return launchCommand("/w", ["execute", "alpha", "6"], { place, tabs, env, runner: stubRunner([]), codex: host }).then((said) => ({ said, lookups }));
+    };
+    const found = await run(uncertain, { kind: "found", worker: started.worker });
+    expect([found.lookups, found.said]).toEqual([[THREAD], expect.stringContaining("Launched: Codex")]);
+    const unknown = await run(uncertain);
+    expect(unknown.said).toContain(`codex://threads/${THREAD}`);
+    expect(unknown.said).not.toContain("Launched");
+    expect(places).toEqual([]);
+    expect((await run({ kind: "not-started", reason: "no daemon" })).said).toBe("launch: no daemon");
+    expect(places).toEqual(["given up"]);
   });
 });

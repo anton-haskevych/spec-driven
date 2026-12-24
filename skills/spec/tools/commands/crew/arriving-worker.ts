@@ -8,8 +8,11 @@ import { assignmentOf, startsOn, type Assignment } from "../../crew/assignment";
 import type { CrewDeps } from "../../crew/deps";
 import { ownEndInTheWay, ownershipCheck } from "../../crew/ownership-check";
 import type { ProjectCrews } from "../../crew/project-crews";
-import { isSession, occupies, type Worker } from "../../crew/rules/crews";
+import { isSession, nameOf as workOf, occupies, type Worker } from "../../crew/rules/crews";
+import { workerRow } from "../../crew/actions/worker-row";
+import { hostIn, knownWorker } from "../../crew/worker-ports";
 import { isTheirs } from "../../crew/rules/entering";
+import { firstWriteOf } from "../../crew/write-command";
 import { openHub } from "../../hub/open";
 import { leftInFiles } from "../../old-files/claims-and-changes";
 import { appOf } from "../../runtime/identity";
@@ -71,11 +74,11 @@ export function reachOf(args: readonly string[]): Reach {
   return looks ? "nothing" : "own clone";
 }
 
-// Every command of a Claude session. One that only looks opens the crews itself when it needs them.
-export function dispatchForSession(root: string, args: readonly string[], act: (given: CrewsAtHand & { assignment?: Assignment }) => Promise<string>, deps: CrewDeps = executionDeps(), options?: Parameters<typeof withCrews>[4]): Promise<string> {
+// Every command of a session. One that only looks opens the crews itself when it needs them.
+export function dispatchForSession(root: string, args: readonly string[], act: (given: CrewsAtHand & Dispatched) => Promise<string>, deps: CrewDeps = executionDeps(), options?: Parameters<typeof withCrews>[4]): Promise<string> {
   if (reachOf(args) === "nothing") tellWhatIsLeft(root, deps, options?.tell);
   if (changesNothing(root, args, deps.runner)) return act({ deps });
-  return withCrews(root, deps, reachOf(args), (crews) => dispatchWithCrews(crews, root, args, deps, (assignment) => act({ crews, deps, ...(assignment && { assignment }) })), options);
+  return withCrews(root, deps, reachOf(args), (crews) => dispatchWithCrews(crews, root, args, deps, (given) => act({ crews, deps, ...given })), options);
 }
 
 // Whoever only looks moves nothing out of old files, and would take what is in them for lost.
@@ -84,21 +87,51 @@ function tellWhatIsLeft(root: string, { runner }: CrewDeps, tell: (line: string)
   if (left) tell(left);
 }
 
+// What a command gets from the dispatch.
+export interface Dispatched {
+  assignment?: Assignment;
+  // The command ended its session.
+  ended?(): Promise<void>;
+}
+
 // Runs a command that may change something. A worker that was given up and goes on, because somebody resumed it or its
 // start came late, first gets its place back when nobody took it.
-export async function dispatchWithCrews(crews: ProjectCrews, cwd: string, args: readonly string[], deps: CrewDeps, act: (assignment?: Assignment) => Promise<string>): Promise<string> {
+export async function dispatchWithCrews(crews: ProjectCrews, cwd: string, args: readonly string[], deps: CrewDeps, act: (given: Dispatched) => Promise<string>): Promise<string> {
   const { store, project } = crews;
   const session = ownSessionId(deps.env), own = session === undefined ? undefined : sessionRefOf(session);
   const reads = { runner: deps.runner, workers: () => ({ ok: true, value: store.read().workers.filter((worker) => worker.project === project) } as const) };
-  const givenUp = ownEndInTheWay(cwd, args, own, reads)(realpathSync.native(crews.commonDir)) ?? (session && leftHere(store.read().workers, session, cwd, args));
+  const givenUp = ownEndInTheWay(cwd, firstWriteOf(args), own, reads)(realpathSync.native(crews.commonDir)) ?? (session && leftHere(store.read().workers, session, cwd, args));
   if (session && givenUp) await lookAfterOne({ store, by: session, workers: crewWorkers(crews, cwd, deps) }, givenUp);
+  const unknown = session && await turnUnknown(crews, session, cwd, deps);
+  if (unknown) throw Error(`writer protection: ${args.slice(0, 2).join(" ")} · ${unknown}`);
   const arrival = arrivingWorker(crews, cwd, args, deps);
   const refuses = ownershipCheck(cwd, args, own, reads);
   return dispatchGuarded(cwd, args, deps.runner, async () => {
     const entered = await arrival?.enter();
     if (entered && !entered.ok) throw Error(`writer protection: ${args.slice(0, 2).join(" ")} · ${entered.reason}`);
-    return act(arrival?.assignment);
+    return act({ ...(arrival && { assignment: arrival.assignment }), async ended() { if (session) await saveEndProof(crews, session, deps); } });
   }, { refusal: (stateDir) => refuses(stateDir) ?? (arrival && !arrival.current() ? "the crew gave this work to somebody else" : undefined) });
+}
+
+// The answer to its own start got lost. Codex knows a worker by the turn its first message started, so its thread is asked
+// for that turn before anything else, and again with the next command when it doesn't answer.
+async function turnUnknown(crews: ProjectCrews, session: string, cwd: string, deps: CrewDeps): Promise<string | undefined> {
+  const { store, project } = crews;
+  const mine = () => store.read().workers.find((worker) => worker.project === project && worker.thread !== undefined && worker.state === "uncertain" && isTheirs(worker, { session, cwd, host: appOf(session) }));
+  const worker = mine();
+  if (!worker) return undefined;
+  const { ran } = await lookAfterOne({ store, by: session, workers: crewWorkers(crews, cwd, deps) }, worker);
+  if (!mine()) return undefined;
+  return `the start of the worker on ${workOf(worker)} isn't confirmed yet${"reason" in ran ? ` (${ran.reason})` : ""}. Nothing was changed. Run this again in a moment`;
+}
+
+// Its hand-off ends the session, and later nobody may be able to see that its helpers stopped too.
+export async function saveEndProof({ store, project }: ProjectCrews, session: string, deps: CrewDeps): Promise<void> {
+  const worker = store.read().workers.find((each) => each.project === project && each.run !== undefined && occupies(each) && isSession(each, session));
+  const shutdown = worker && await hostIn(deps, worker).endProof?.(knownWorker(worker)).catch(() => undefined);
+  if (!worker || shutdown === undefined) return;
+  const row = workerRow(store, session, worker.id), now = row.read();
+  if (now) row.save(now, { ...now, shutdown });
 }
 
 // A start that was given up knows no session. Its host says whether it is this one.

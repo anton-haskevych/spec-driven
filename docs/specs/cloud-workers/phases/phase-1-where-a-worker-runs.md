@@ -5,7 +5,7 @@
 **Outcome:** nothing you'd notice; it makes sure the cloud can be added without touching how Claude and Codex workers run today.
 
 **Files to touch:**
-- skills/spec/tools/crew/rules/crews.ts, crew/rules/slots.ts, crew/actions/close.ts, crew/settle-ended.ts, crew/claimant.ts
+- skills/spec/tools/crew/rules/crews.ts, crew/rules/slots.ts, crew/rules/claim-holder.ts (new), crew/actions/close.ts, crew/actions/tick.ts, crew/settle-ended.ts, crew/claimant.ts
 - skills/spec/tools/crew/rules/worker-life.ts, crew/actions/launch.ts, crew/worker-liveness.ts, runtime/liveness.ts, runtime/worker-host.ts
 - skills/spec/tools/crew/worker-ports.ts, crew/start-request.ts, crew/prepare-worker.ts, crew/message-text.ts
 - skills/spec/tools/runtime/identity.ts, crew/claim-evidence.ts, claims/rules.ts, claims/live.ts, claims/snapshot-status.ts, sessions/dropped-changes.ts

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { defaultClaudeHome, loadLiveSessions, parseSessionFile, type ProcStarts } from "../sessions/live";
+import { defaultClaudeHome, loadLiveSessions, loadSessionProcesses, parseSessionFile, type ProcStarts } from "../sessions/live";
 import { parseProcStarts, psProcStarts } from "../sessions/proc-starts";
 import { stubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
@@ -108,7 +108,7 @@ describe("loadLiveSessions", () => {
     tree = createTree();
     mkdirSync(join(tree.root, "start"));
     tree.write("sessions/25603.json", BUSY);
-    const loaded = loadLiveSessions(tree.root, alive, () => new Map([[25603, join(tree.root, "start")]]));
+    const loaded = loadSessionProcesses(tree.root, (sessions) => ({ ok: true, value: [...sessions] }), () => new Map([[25603, join(tree.root, "start")]]));
     expect(loaded.ok && loaded.value[0]?.startDir).toBe(realpathSync(join(tree.root, "start")));
     const unknown = loadLiveSessions(tree.root, alive);
     expect(unknown.ok && unknown.value[0]).not.toHaveProperty("startDir");
@@ -125,6 +125,8 @@ describe("loadLiveSessions", () => {
   test("a missing sessions folder fails, so callers treat liveness as unknown", () => {
     tree = createTree();
     expect(loadLiveSessions(tree.root, alive)).toEqual({ ok: false, reason: `no ${join(tree.root, "sessions")}` });
+    expect(loadLiveSessions(tree.root, alive, "a-claude-session").ok).toBeFalse();
+    expect(loadLiveSessions(tree.root, alive, "codex-thread"), "a computer may have Codex alone").toEqual({ ok: true, value: [] });
   });
 
   test("an unreadable folder or a file that never parses fails", () => {

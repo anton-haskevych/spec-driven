@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { phaseActivity, type PhaseActivity } from "../board/activity";
 import { joinedActivity } from "../board/joined-activity";
@@ -23,9 +24,11 @@ import { workspaceStates } from "../workspaces/views";
 import { specLayout } from "../pr/groups";
 import { pinBranch } from "../publish/snapshot";
 import { addTree } from "./acquire";
+import { keepFolder } from "./folder-turn";
 import { bringForward } from "./freshness";
 import { treeRoot } from "./local-settings";
 import type { TreeName } from "./naming";
+import { openInBoth } from "./open-sessions";
 import { copyIncludedFiles } from "./setup";
 import { hasUncommittedChanges } from "./uncommitted";
 import { PLACE_FETCH_TIMEOUT_MS, type PlaceDeps, type Placement, type PlacementDeps, type PlaceWorld } from "./place";
@@ -40,6 +43,7 @@ export function placeDepsFor(projectDir: string, deps: PlaceDeps): PlacementDeps
     loadWorld: (spec) => loadPlaceWorld(projectDir, spec, deps),
     addTree: (name, base, world) => addPlacedTree(projectDir, name, base, world, deps),
     hasUncommittedChanges: (path) => hasUncommittedChanges(path, deps.runner),
+    keepFolder: (path) => existsSync(path) ? keepFolder(path) : "it was just removed. Try again in a moment",
     fetchPublished: (branch) => pinBranch(gitAt(projectDir, deps.runner), branch, async (args) => {
       const result = await deps.asyncRunner.run(["git", ...args], { ...NETWORK, cwd: projectDir });
       return result.code === 0 ? { ok: true, value: result.stdout.trim() } : { ok: false, reason: gitFailureReason(result.stderr) || "git " + args[0] + " exit " + result.code };
@@ -102,15 +106,17 @@ async function loadPlaceWorld(projectDir: string, spec: string, deps: PlaceDeps)
   const evidence = here.ok ? await deps.evidence?.(common.value, here.value) : undefined;
   const { endedWorkers } = deps;
   const ended = endedWorkers && ((phase: string, tree: string) => endedWorkers(common.value, { spec, phase }, tree));
+  const self = ownSessionId(deps.env);
+  const codex = await deps.codexSessions?.();
   const occupants = () => {
-    const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
-    return { sessions, claims: heldClaims(git, sessions, states, worktrees, evidence) };
+    const sessions = openInBoth(loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner), self), codex, self);
+    return { sessions, claims: heldClaims(git, { own: self, sessions, baseStates: states, worktrees, evidence }) };
   };
   const startingWorker = (tree: string) => deps.startingWorker?.(common.value, tree);
   const layout = views[0] && specLayout(views[0], nodes.get(spec)?.specBranch);
   return {
     ok: true,
-    value: { ownSessionId: ownSessionId(deps.env), defaultBranch: branch, worktrees: worktrees.value, ...occupants(), occupants, startingWorker, activity: activityOn(spec, main.value, worktrees.value, branch), views, ...(ended && { ended }), ...(layout ? { layout } : {}), ...(owner === undefined ? {} : { owner }) },
+    value: { ownSessionId: self, defaultBranch: branch, worktrees: worktrees.value, ...occupants(), occupants, startingWorker, activity: activityOn(spec, main.value, worktrees.value, branch), views, ...(ended && { ended }), ...(layout ? { layout } : {}), ...(owner === undefined ? {} : { owner }) },
   };
 }
 

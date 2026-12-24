@@ -15,7 +15,7 @@ export async function startThread(rpc: ProbeRpc, request: StartRequest, gate: Se
   const window = windowOn(rpc, cwd, true);
   const { native } = window;
   try {
-    const session = await createWorkerRoot(native, []);
+    const session = await createWorkerRoot(native);
     const { id } = session;
     await checkEmptyRoot(native, id);
     await nameWorker(native, id, title);

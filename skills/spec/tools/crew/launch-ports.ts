@@ -4,6 +4,7 @@ import type { PlaceFn } from "../launch/place-for-launch";
 import type { LaunchPorts } from "./actions/launch";
 import type { CrewStore } from "./actions/worker-row";
 import type { CrewDeps } from "./deps";
+import { traitsOf } from "./host-traits";
 import { placeWorker, writeBrief, type Assignment, type PlacedWorker } from "./prepare-worker";
 import type { Worker } from "./rules/crews";
 import { workerStart } from "./start-request";
@@ -17,14 +18,12 @@ export interface Told extends Omit<Assignment, "overseer"> {
 }
 
 export interface LaunchWorld {
-  deps: Pick<CrewDeps, "runner" | "env" | "now" | "claudeHome">;
+  deps: Pick<CrewDeps, "runner" | "env" | "now" | "claudeHome" | "plugin">;
   store: Pick<CrewStore, "read">;
   // Holds the lease it needs while it makes the folder.
   placeTree: PlaceFn;
   // Where the briefs are kept.
   briefs: string;
-  // Of the plugin this process runs.
-  revision: string;
   toldTo(worker: Worker): Told;
   // Looks at the board again, now that the folder is there. Says why it should not start after all.
   objection(worker: Worker): Promise<string | undefined>;
@@ -37,21 +36,24 @@ export type PlacementsOf = Pick<LaunchPorts, "place" | "request"> & {
 
 const refuse = (reason: string) => ({ ok: false, reason } as const);
 
-export function launchPorts({ deps, store, placeTree, briefs, revision, toldTo, objection }: LaunchWorld): PlacementsOf {
+export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection }: LaunchWorld): PlacementsOf {
   const folders = new Map<string, PlacedWorker>();
   const crewOf = (worker: Worker) => store.read().runs.find(({ id }) => id === worker.run);
   return {
     placementOf: ({ id }) => folders.get(id)?.placement,
     async place(worker) {
+      if (worker.cloud) return refuse("a worker in the cloud isn't started like one on this computer");
       const crew = crewOf(worker);
       if (!crew) return refuse("its crew doesn't exist");
+      const plugin = deps.plugin();
+      if (!plugin.ok) return plugin;
       const placed = await placeWorker(deps, { ...worker, runner: crew.runner }, placeTree);
       if (!placed.ok) return placed;
       folders.set(worker.id, placed.value);
       const { tree, branch, head, progress } = placed.value;
       const { hold, review } = toldTo(worker);
       return { ok: true, value: { cwd: tree, branch, launch: {
-        revision, ...(head && { head }), ...(progress && { progress }), ...(hold && { hold }), ...(review && { review }), ...(worker.host === "claude" && { home: deps.claudeHome }),
+        revision: plugin.value.revision, ...(head && { head }), ...(progress && { progress }), ...(hold && { hold }), ...(review && { review }), ...(traitsOf(worker).hasFolders && { home: deps.claudeHome }),
       } } };
     },
     async request(worker): Promise<Result<ReturnType<typeof workerStart>>> {
@@ -61,10 +63,12 @@ export function launchPorts({ deps, store, placeTree, briefs, revision, toldTo, 
       const told = toldTo(worker);
       const words = launchRequest([kind, spec, target, ...(told.hold ? ["hold"] : [])]);
       if (!words.ok) return words;
+      const plugin = deps.plugin();
+      if (!plugin.ok) return plugin;
       const against = await objection(worker);
       if (against !== undefined) return refuse(against);
       const brief = writeBrief(deps, briefs, worker, folder, { ...told, overseer });
-      return { ok: true, value: workerStart({ runtime: host, cwd: folder.tree, title, request: words.value, brief, revision }) };
+      return { ok: true, value: workerStart({ runtime: host, cwd: folder.tree, title, request: words.value, brief, revision: plugin.value.revision }) };
     },
   };
 }

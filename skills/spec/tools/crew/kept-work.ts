@@ -1,8 +1,8 @@
 import { counted } from "../core/counted";
-import type { Git } from "../core/git";
+import { gitAt, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Runner } from "../core/run";
-import { unsavedEdits } from "../trees/uncommitted";
+import { uncommitted } from "../workspaces/changes";
 import { loadWorkspaces } from "../workspaces/list";
 
 export interface KeptWork {
@@ -24,7 +24,7 @@ export function readKeptWork(git: Git, runner: Runner, branches: readonly string
     const tips = [published, local.ok ? local.value : undefined].filter((tip) => !!tip) as string[];
     const ahead = tips.length ? git.out(["--no-replace-objects", "rev-list", "--count", ...tips, `^${next}`]) : { ok: true as const, value: "0" };
     const tree = trees.ok ? trees.value.find((each) => each.branch === branch && !each.prunable) : undefined;
-    const edits = tree && unsavedEdits(tree.path, runner);
+    const edits = tree && uncommitted(gitAt(tree.path, runner));
     const unread = !listed.ok ? listed.reason : !fetched ? "it could not be fetched" : !ahead.ok ? ahead.reason : !trees.ok ? trees.reason : edits && !edits.ok ? edits.reason : undefined;
     return { branch, commits: ahead.ok ? Number(ahead.value) : 0, unsaved: edits?.ok ? edits.value.paths.length : 0, ...(unread ? { unread } : {}) };
   });

@@ -29,6 +29,8 @@ export interface MergeDeps {
   env?: Env;
   // Why a requested release doesn't let this PR merge as it is now.
   unsealed?: (spec: string, pr: { branch: string; number: number; head: string }) => string | undefined;
+  // Why the session that asks may not merge this PR.
+  forbidden?: (pr: { branch: string; now: boolean }) => string | undefined;
 }
 
 interface Merged {
@@ -54,6 +56,8 @@ export async function mergePr(projectDir: string, request: MergeRequest, deps: M
     return recordMerge(projectDir, request, deps, plans, { view, sha: view.mergeCommit, ...(method ? { method } : {}) });
   }
   if (view.state === "CLOSED") return `pr merge: #${view.number} is closed, not merged`;
+  const forbidden = deps.forbidden?.({ branch: view.headRefName, now: request.now });
+  if (forbidden) return `pr merge: ${forbidden}`;
   const blocker = request.now ? undefined : notGreen(gh, view, settings, deps.now());
   if (blocker) return `pr merge: not green — ${blocker}`;
   if (!method) return NO_METHOD;

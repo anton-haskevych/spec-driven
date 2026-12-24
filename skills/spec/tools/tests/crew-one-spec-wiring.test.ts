@@ -15,14 +15,11 @@ test("one-spec crew instructions use scoped commands and retain the default revi
   expect(text).toMatch(/`ship:`.*`pr.ship`.*`hold-for-review`/);
 });
 
-test("lane workers merge before execution and push through merge-back at handoff", () => {
+test("lane workers merge before execution and finish after merging again", () => {
   const execute = read("execute.md");
   expect(execute).toContain("tools/spec.ts merge-back <spec>`");
   expect(execute).toContain("merge-back <spec> --push");
   const handoff = read("handoff.md");
-  const merge = "tools/spec.ts merge-back <spec-name>";
-  expect(handoff).toContain(merge + "`");
-  expect(handoff.indexOf(merge + " --push`")).toBeGreaterThan(handoff.indexOf(merge + "`"));
-  expect(handoff).toContain("claim release <spec-name>`");
+  expect(handoff.indexOf("tools/spec.ts finish <spec-name>`")).toBeGreaterThan(handoff.indexOf("tools/spec.ts merge-back <spec-name>`"));
   expect(read("babysit.md")).toContain("pre-PR checks");
 });

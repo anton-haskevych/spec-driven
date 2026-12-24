@@ -1,8 +1,15 @@
+import { UNCOMMITTED } from "../workspaces/changes";
+import { createHash } from "node:crypto";
 import { dirname } from "node:path";
 import { HELD_COMMITS } from "../publish/held-commits";
 import type { AsyncRunner, RunResult, Runner } from "../core/run";
 
 export type CannedRuns = ReadonlyArray<readonly [argvPrefix: readonly string[], result: Partial<RunResult>]>;
+
+// Tests run from a checkout, so core/off-limits.ts asks whose project this is. Without remotes it is a throwaway one. That is
+// no step of the code under test, so it isn't recorded. A test about it cans the answer.
+const NO_REMOTES: RunResult = { code: 0, stdout: "", stderr: "" };
+const asksWhoseProject = (argv: readonly string[]) => argv.join(" ") === "git remote -v";
 
 const FAILED: RunResult = { code: 1, stdout: "", stderr: "no canned result" };
 
@@ -11,8 +18,9 @@ export function stubRunner(canned: CannedRuns): Runner & { calls: string[][] } {
   return {
     calls,
     run(argv) {
-      calls.push([...argv]);
       const match = canned.find(([prefix]) => prefix.every((part, index) => argv[index] === part));
+      if (!match && asksWhoseProject(argv)) return NO_REMOTES;
+      calls.push([...argv]);
       return match ? { code: 0, stdout: "", stderr: "", ...match[1] } : FAILED;
     },
   };
@@ -47,6 +55,7 @@ export function sequencedRunner(replies: Array<[readonly string[], Partial<RunRe
   return {
     calls,
     run(argv) {
+      if (asksWhoseProject(argv)) return NO_REMOTES;
       calls.push([...argv]);
       const entry = replies.find(([prefix]) => prefix.every((part, index) => argv[index] === part));
       const reply = entry && (entry[1].length > 1 ? entry[1].shift() : entry[1][0]);
@@ -77,13 +86,29 @@ export function strictRunner(canned: CannedRuns): Runner & { calls: string[][] }
   return {
     calls,
     run(argv) {
-      calls.push([...argv]);
       const match = canned.find(([known]) => known.length === argv.length && known.every((part, index) => argv[index] === part));
+      if (!match && asksWhoseProject(argv)) return NO_REMOTES;
+      calls.push([...argv]);
       if (!match) throw new Error(`no answer for: ${argv.join(" ")}`);
       return { code: 0, stdout: "", stderr: "", ...match[1] };
     },
   };
 }
+
+// What workspaces/why-folder-stays.ts asks, for a folder with nothing in it that no program uses. `ignored` as Git lists it,
+// `committed`: what is in the files that Git has.
+export function emptyFolder(path: string, main: string, ignored: Partial<RunResult> = {}, committed: readonly string[] = ["tracked"]): CannedRuns {
+  return [
+    [["git", "--no-optional-locks", "worktree", "list", "--porcelain"], { stdout: `worktree ${main}\nHEAD ${STUB_HEAD}\nbranch refs/heads/main\n\n` }],
+    [["git", "-C", path, "--no-optional-locks", "ls-files", "--cached", "-v", "-s", "-z"], { stdout: committed.map((text, at) => `H 100644 ${blobId(text)} 0\ttracked${at}\0`).join("") }],
+    [["git", "-C", path, "log", "-g", "--format=%H%x00%gs", "HEAD", "--"], { stdout: `${STUB_HEAD}\0commit: tracked\n` }],
+    [["git", "-C", path, ...UNCOMMITTED, "--ignored=matching", "--ignore-submodules=none"], ignored],
+    [["lsof", "-w", "-d", "cwd,txt", "-F", "pcn"], { stdout: `p${process.pid}\ncbun\nfcwd\nn/elsewhere\n` }],
+    [["ps", "-axww", "-o", "pid=,command="], { stdout: `${process.pid} bun test\n` }],
+  ];
+}
+
+const blobId = (text: string) => createHash("sha1").update(`blob ${Buffer.byteLength(text)}\0${text}`).digest("hex");
 
 export interface GitStubOptions {
   commonDir: string;
@@ -120,7 +145,7 @@ export function gitStub(options: GitStubOptions): Runner & { calls: string[][] }
     [["git", "rev-parse", "HEAD"], line(head)],
     [["git", "var", "GIT_AUTHOR_IDENT"], identity],
     [["git", "-c", "user.useConfigOnly=true", "-c", "user.email=spec-driven@invalid", "var", "GIT_AUTHOR_IDENT"], identity],
-    [["git", "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"], { stdout: "" }],
+    [["git", ...UNCOMMITTED], { stdout: "" }],
     [["git", "remote"], line("origin")],
     [["git", "remote", "get-url", "origin"], line(STUB_ORIGIN)],
     [["git", "rev-list", "--count", "HEAD", "--not", "--remotes", HELD_COMMITS], line("0")],

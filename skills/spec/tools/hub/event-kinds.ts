@@ -7,6 +7,8 @@ export const EVENT_KINDS = [
   "change-saved",
   // One that no longer fitted when it was sent.
   "change-dropped",
+  // What a session hears about its own unsaved work.
+  "saved-edits",
   "claim-taken", "claim-released", "main-moved", "branch-moved", "pr-changed", "main-folder-moved", "main-folder-held",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];

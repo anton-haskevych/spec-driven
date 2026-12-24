@@ -6,6 +6,7 @@ import { parseJson } from "../core/json";
 import { systemRunner, type Runner } from "../core/run";
 import { crewId } from "../runtime/identity";
 import { LOCAL_CODEX } from "../runtime/sessions";
+import { LONG_TURN_MS, noteTurnEnd } from "../sync/turn-ended";
 import { contextOutput } from "./context-output";
 import { newsAtHook, printAndMark } from "./hub-news";
 import { patchPaths, type PatchPaths } from "./codex-patch";
@@ -73,13 +74,24 @@ function unsavedNotice(trees: readonly TreeCheck[]): string {
 const TELLING = new Set(["PostToolUse", "UserPromptSubmit", "SessionStart"]);
 
 function newsFor({ session_id: id, hook_event_name: event }: HookInput) {
-  return typeof id === "string" && typeof event === "string" && TELLING.has(event) ? newsAtHook(crewId({ source: LOCAL_CODEX, id }), { isReopened: event === "SessionStart" }) : undefined;
+  return typeof id === "string" && typeof event === "string" && TELLING.has(event) ? newsAtHook(crewId({ source: LOCAL_CODEX, id }), { isReopened: event === "SessionStart", isPrompt: event === "UserPromptSubmit" }) : undefined;
+}
+
+// Before anything can end the hook. A turn can last for hours, so its steps count as well.
+function noteTurn(input: unknown): void {
+  if (!isRecord(input) || input.agent_id != null || typeof input.session_id !== "string" || !["Stop", "PostToolUse"].includes(String(input.hook_event_name))) return;
+  try {
+    noteTurnEnd(crewId({ source: LOCAL_CODEX, id: input.session_id }), input.hook_event_name === "Stop" ? {} : { every: LONG_TURN_MS });
+  } catch {
+    // The next turn asks again.
+  }
 }
 
 if (import.meta.main) {
   try {
     const runner: Runner = { run: (argv, options) => systemRunner.run(argv, { timeoutMs: 1200, ...options }) };
     const input = parseJson(await Bun.stdin.text());
+    noteTurn(input);
     const own = codexHookResponse(input, { runner });
     const telling = own === undefined && isRecord(input) && input.agent_id == null ? await newsFor(input) : undefined;
     await printAndMark(own ?? contextOutput(String(isRecord(input) && input.hook_event_name), [telling?.text]), telling);

@@ -6,6 +6,7 @@ import { lookAfter } from "../../crew/actions/look-after";
 import { tell } from "../../crew/actions/message";
 import { workerRow } from "../../crew/actions/worker-row";
 import type { CrewDeps } from "../../crew/deps";
+import { traitsOf } from "../../crew/host-traits";
 import { FROM_OVERSEER, sitterGoesOn, STARTUP, type Plugin } from "../../crew/message-text";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
 import { isSession, occupies, type Worker } from "../../crew/rules/crews";
@@ -21,7 +22,7 @@ import { crewWorkers } from "./crew-workers";
 
 export const MESSAGE_USAGE = 'crew message <id> "<text>" [--resume] [--spec <spec>]';
 
-export async function messageWorker(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, plugin: Plugin): Promise<string> {
+export async function messageWorker(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps): Promise<string> {
   const request = parseMessage(args);
   if (!request) return `usage: ${MESSAGE_USAGE}`;
   const { id, text, resume, spec } = request;
@@ -33,7 +34,7 @@ export async function messageWorker(root: string, args: readonly string[], crews
   if (!run || refused) return `crew message: ${refused}`;
   const worker = workersOfRun(rows, run).findLast((each) => each.session !== undefined && (isSession(each, id) || knownWorker(each).id === id));
   if (!worker) return `crew message: ${id} is no worker of this crew`;
-  return send({ root, crews, deps, by, worker, resume, text, plugin });
+  return send({ root, crews, deps, by, worker, resume, text });
 }
 
 interface Sending {
@@ -44,10 +45,9 @@ interface Sending {
   worker: Worker;
   resume: boolean;
   text: string;
-  plugin: Plugin;
 }
 
-async function send({ root, crews, deps, by, worker: { id, title }, resume, text, plugin }: Sending): Promise<string> {
+async function send({ root, crews, deps, by, worker: { id, title }, resume, text }: Sending): Promise<string> {
   const workers = crewWorkers(crews, root, deps);
   const row = workerRow(crews.store, by, id);
   // An end nobody saved yet is saved first, with what it made.
@@ -58,7 +58,9 @@ async function send({ root, crews, deps, by, worker: { id, title }, resume, text
   if (worker.message) return `crew message: nobody knows yet whether the last message to ${name} arrived. The next tick checks it. Don't send it again`;
   const against = whyNot(worker, resume, deps) ?? await onlyByHand(worker, workers);
   if (against) return against;
-  const ran = await runAction(row, tell(workers, messageTo(worker, { text, resume, plugin })));
+  const plugin = deps.plugin();
+  if (!plugin.ok) return `crew message: ${plugin.reason}`;
+  const ran = await runAction(row, tell(workers, messageTo(worker, { text, resume, plugin: plugin.value })));
   if (ran.kind === "refused") return `crew message: ${ran.reason}`;
   const { message } = ran.row ?? {};
   if (ran.kind === "finished") return `${name} has the message and works again`;
@@ -76,13 +78,13 @@ function whyNot(worker: Worker, resume: boolean, deps: CrewDeps): string | undef
 
 // Claude wakes a session only once its process is gone. Until then only the overseer's own SendMessage reaches it.
 async function onlyByHand(worker: Worker, { liveness, seen }: Pick<ReturnType<typeof crewWorkers>, "liveness" | "seen">): Promise<string | undefined> {
-  if (worker.host !== "claude") return undefined;
+  if (traitsOf(worker).hearsAtWork) return undefined;
   const now = await liveness(worker);
   if (now.kind === "unknown") return `crew message: the worker ${describeLiveness(now)}. The next tick checks it again`;
   return now.kind === "running" || seen.get(worker.id)?.turnEnded ? `Not sent. ${knownWorker(worker).id} still has its session → SendMessage "${worker.title}"` : undefined;
 }
 
-function messageTo({ kind, host, spec, target, launch, enteredAt, claimedAt }: Worker, { text, resume, plugin }: Pick<Sending, "text" | "resume" | "plugin">): Message {
+function messageTo({ kind, host, spec, target, launch, enteredAt, claimedAt }: Worker, { text, resume, plugin }: Pick<Sending, "text" | "resume"> & { plugin: Plugin }): Message {
   if (resume && kind === "babysit") return { resume, text: `${FROM_OVERSEER}${sitterGoesOn({ host, spec, target, hold: !!launch?.hold }, plugin)}\n${text}`, skill: join(plugin.root, "skills/spec/SKILL.md") };
   const begins = resume && enteredAt === undefined && claimedAt === undefined;
   return { resume, text: FROM_OVERSEER + (begins ? `${STARTUP}\n` : "") + text };

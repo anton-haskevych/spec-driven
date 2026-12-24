@@ -1,15 +1,18 @@
+import { uncommitted } from "../workspaces/changes";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Git } from "../core/git";
 import { conflictedPaths } from "../core/git-status";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
+import type { Runner } from "../core/run";
 import { RESOLVE_DOCS_BRANCH_PREFIX } from "../workspaces/list";
+import { staysBecause } from "../workspaces/stays";
 import { pathsOutsideSpecDocs, type PushGate } from "./push";
 import { readRound, reapStaleTrees, removeTree, writeRound, type Round } from "./resolve-docs-tree";
 import { isUnfinished } from "./publications";
 import { openSave, type Save } from "./save-attempt";
-import { changedPaths, checkAuthorHistory, checkScope, commitAt, publicationScope } from "./save-scope";
+import { changedPaths, checkScope, commitAt, publicationScope } from "./save-scope";
 import { containsCommit, reconcile, send } from "./save-send";
 import { pinDefault } from "./snapshot";
 
@@ -28,6 +31,9 @@ export interface CaughtUp {
 
 export interface ResolveSetup {
   spec?: string;
+  // The checkout that asks, its Git and the runner of both.
+  clone: string;
+  runner: Runner;
   git: Git;
   gitIn(dir: string): Git;
   defaultBranch: string;
@@ -42,7 +48,7 @@ export type Resolution =
   | { kind: "conflict"; tree: string; paths: string[]; round: number }
   | { kind: "unfinished"; tree: string; reason: string }
   | { kind: "pushed"; sha: string; caughtUp: Result<CaughtUp> }
-  | { kind: "stuck"; paths: string[] }
+  | { kind: "stuck"; tree: string; paths: string[] }
   | { kind: "refused"; reason: string };
 
 interface Tree {
@@ -64,8 +70,11 @@ function startResolution(setup: ResolveSetup): Resolution {
   const tree = treeOf(setup);
   const scope = publicationScope(setup.git, setup.defaultBranch, "resolve-docs", setup.spec);
   if (isUnfinished({ commonDir: scope.common, branch: scope.branch })) return pushResolution(setup);
-  reapStaleTrees(setup.git, setup.gitIn, tree.dir, setup.now);
-  const standing = existsSync(tree.dir) ? readRound(tree.git) : undefined;
+  reapStaleTrees(setup, setup.gitIn, tree.dir, setup.now);
+  const found = existsSync(tree.dir) ? readRound(tree.git) : undefined;
+  const stays = found?.isLanded && removeTree(setup, tree);
+  if (stays) return { kind: "refused", reason: `the tree of an earlier resolution is still there, ${tree.dir}: ${staysBecause(stays)}` };
+  const standing = found?.isLanded ? undefined : found;
   if (standing && standing.owner !== scope.key) throw Error("resolution owner changed");
   if (standing) return whereItStands(tree, standing);
 
@@ -73,17 +82,18 @@ function startResolution(setup: ResolveSetup): Resolution {
   if (!tip.ok) return { kind: "refused", reason: `can't reach origin (${tip.reason})` };
   if (existsSync(tree.dir)) throw Error("cannot verify existing resolution tree");
   const source = commitAt(setup.git);
-  checkAuthorHistory(setup.git, source);
   const docs = setup.side.pick(tip.value, source);
   checkScope(setup.git, scope, source);
   if (!docs.ok) return { kind: "refused", reason: docs.reason };
 
-  removeTree(setup.git, tree.dir, tree.branch);
+  removeTree(setup, tree);
   const added = setup.git.out(["worktree", "add", "-q", "-B", tree.branch, tree.dir, tip.value]);
   if (!added.ok) return { kind: "refused", reason: added.reason };
   const round: Round = { source, owner: scope.key, branch: scope.branch, tip: tip.value, docs: docs.value, round: 1 };
   writeRound(tree.git, round);
-  const merged = mergeDocs(setup, tree, round, docs.value);
+  const merged = mergeDocs(tree, round, docs.value);
+  // Nobody resolved anything in it yet.
+  if (merged !== "clean" && merged.kind === "refused") removeTree(setup, tree);
   return merged === "clean" ? pushResolution(setup) : merged;
 }
 
@@ -109,7 +119,10 @@ export function pushResolution(setup: ResolveSetup): Resolution {
     save.check();
     if (commitAt(tree.git) !== head || notCommitted(tree, round.tip)) throw Error("resolution tree changed");
     save.finish();
-    removeTree(setup.git, tree.dir, tree.branch);
+    const stays = removeTree(setup, tree);
+    if (stays) writeRound(tree.git, { ...round, isLanded: true });
+    // The shell that pushes can still be in it. The next resolution or the next day takes it then.
+    if (stays && stays.why !== "in-use") caught.lines.push(`${tree.dir} stays: ${staysBecause(stays)}`);
     return { kind: "pushed", sha: head, caughtUp: { ok: true, value: caught } };
   } catch (error) {
     const state = save?.state;
@@ -124,13 +137,12 @@ export function pushResolution(setup: ResolveSetup): Resolution {
   }
 }
 
-function landResolution(setup: ResolveSetup, save: Save, tree: Tree, round: Round, head: string) {
-  checkAuthorHistory(setup.git, round.source);
+function landResolution(setup: ResolveSetup, save: Save, tree: Tree, round: Round, head: string): Resolution | undefined {
   const paths = changedPaths(tree.git, round.tip, head);
   const outside = pathsOutsideSpecDocs(paths);
   if (outside.length > 0) {
     save.finish();
-    return giveUp(setup, tree, `the resolution changes ${outside.join(", ")}, outside spec docs — nothing pushed; the tree is removed`);
+    return { kind: "refused", reason: `the resolution changes ${outside.join(", ")}, outside spec docs — nothing pushed; take that out in ${tree.dir}, commit, then spec.ts resolve-docs --push` };
   }
   if (!containsCommit(tree.git, head, round.tip) || !containsCommit(tree.git, head, round.docs))
     throw Error("resolution lost the original tip or document history");
@@ -149,28 +161,31 @@ function treeOf(setup: ResolveSetup): Tree {
   return { dir, branch: `${RESOLVE_DOCS_BRANCH_PREFIX}${setup.session}`, git: setup.gitIn(dir) };
 }
 
-function mergeDocs(setup: ResolveSetup, tree: Tree, round: Round, commit: string): Resolution | "clean" {
+function mergeDocs(tree: Tree, round: Round, commit: string): Resolution | "clean" {
   const merged = tree.git.run(["merge", "-q", "--no-edit", commit]);
   if (merged.code === 0) return "clean";
   const paths = conflictedPaths(tree.git);
   if (paths.length > 0) return { kind: "conflict", tree: tree.dir, paths: paths.map((path) => join(tree.dir, path)), round: round.round };
-  return giveUp(setup, tree, `git merge failed in the tree: ${merged.stderr.trim() || `exit ${merged.code}`}`);
+  return { kind: "refused", reason: `git merge failed in the tree: ${merged.stderr.trim() || `exit ${merged.code}`}` };
 }
 
 // Origin moved during the resolution: its new tip becomes the first parent again and the resolution is merged onto
 // it, so nothing resolved is lost. A clean re-merge is reported, not pushed: no retry loop inside --push.
 function nextRound(setup: ResolveSetup, tree: Tree, round: Round, resolution: string, changed: string[]): Resolution {
-  if (round.round >= MAX_ROUNDS) {
-    removeTree(setup.git, tree.dir, tree.branch);
-    return { kind: "stuck", paths: changed };
-  }
+  if (round.round >= MAX_ROUNDS) return { kind: "stuck", tree: tree.dir, paths: changed };
   const tip = pinDefault(setup.git, setup.defaultBranch, NETWORK);
   if (!tip.ok) return { kind: "unfinished", tree: tree.dir, reason: `can't reach origin (${tip.reason}); run spec.ts resolve-docs --push again` };
   const reset = tree.git.out(["reset", "-q", "--hard", tip.value]);
-  if (!reset.ok) return giveUp(setup, tree, reset.reason);
+  if (!reset.ok) return { kind: "unfinished", tree: tree.dir, reason: reset.reason };
   const next: Round = { ...round, tip: tip.value, round: round.round + 1 };
   writeRound(tree.git, next);
-  const merged = mergeDocs(setup, tree, next, resolution);
+  const merged = mergeDocs(tree, next, resolution);
+  if (merged !== "clean" && merged.kind === "refused") {
+    // The tree goes back to the resolution, which is nowhere else.
+    tree.git.run(["reset", "-q", "--hard", resolution]);
+    writeRound(tree.git, round);
+    return { kind: "unfinished", tree: tree.dir, reason: `${merged.reason}. Your resolution is still in ${tree.dir}` };
+  }
   return merged === "clean" ? { kind: "conflict", tree: tree.dir, paths: [], round: next.round } : merged;
 }
 
@@ -183,9 +198,9 @@ function whereItStands(tree: Tree, round: Round): Resolution {
 function notCommitted(tree: Tree, tip: string): string | undefined {
   const commit = `git -C ${tree.dir} commit -a --no-edit`;
   if (tree.git.run(["rev-parse", "-q", "--verify", "MERGE_HEAD"]).code === 0) return `the merge in ${tree.dir} isn't committed — resolve, then ${commit}, then spec.ts resolve-docs --push`;
-  const status = tree.git.out(["status", "--porcelain", "-z", "--untracked-files=normal"]);
-  if (!status.ok) return status.reason;
-  if (status.value !== "") return `uncommitted edits in ${tree.dir} — ${commit}, then spec.ts resolve-docs --push`;
+  const edits = uncommitted(tree.git);
+  if (!edits.ok) return edits.reason;
+  if (edits.value.paths.length) return `uncommitted edits in ${tree.dir} — ${commit}, then spec.ts resolve-docs --push`;
   const markers = markerFiles(tree.git, tip);
   if (markers.length > 0) return `conflict markers left in ${markers.map((path) => join(tree.dir, path)).join(", ")} — fix them, commit, then spec.ts resolve-docs --push`;
   return undefined;
@@ -197,9 +212,4 @@ function markerFiles(git: Git, tip: string): string[] {
   if (checked.code !== 0 && checked.code !== 2) throw Error("cannot verify conflict markers");
   const lines = checked.stdout.split("\n").filter((line) => line.includes("leftover conflict marker"));
   return [...new Set(lines.map((line) => line.split(":")[0] ?? ""))].filter(Boolean);
-}
-
-function giveUp(setup: ResolveSetup, tree: Tree, reason: string): Resolution {
-  removeTree(setup.git, tree.dir, tree.branch);
-  return { kind: "refused", reason };
 }

@@ -119,6 +119,16 @@ test("whoever only looks leaves the old files alone and hears how the crew gets 
   expect(await f.type("crew overseer --spec beta")).toContain("Crew on beta · paused");
 });
 
+test("source code leaves the old files of a real project where they are, whatever it was asked to do", async () => {
+  const f = await inOldFiles("gone");
+  f.old.close();
+  f.later();
+  const { run } = f.deps.runner, before = f.files();
+  f.deps.runner.run = (argv, options) => argv.join(" ") === "git remote -v" ? { code: 0, stdout: "origin\tgit@github.com:acme/app.git (push)\n", stderr: "" } : run(argv, options);
+  for (const words of ["crew tick --spec beta", "crew pause --spec beta"]) await f.type(words);
+  expect(f.files()).toEqual(before);
+});
+
 test("whoever only looks hears of claims and changes that are still in files, and the next change brings them in", async () => {
   const f = crew = await crewInHub(), told: string[] = [];
   process.env.SPEC_HUB = f.hub.root;

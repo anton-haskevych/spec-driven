@@ -1,36 +1,26 @@
 import type { Env } from "../core/env";
 import type { Result } from "../core/result";
-import { sameSource, sourceKey } from "./identity";
+import { sourceKey } from "./identity";
 import type { SessionRef, SourceRef } from "./sessions";
 
 interface IdentityRequest {
   env: Env;
   sources: readonly SourceRef[];
-  binding?: SessionRef;
 }
 
 export function resolveIdentity(request: IdentityRequest): Result<SessionRef> {
-  const { sources, binding } = request;
+  const { sources } = request;
   if (sources.some((source) => !validSource(source)) || new Set(sources.map(sourceKey)).size !== sources.length) {
     return { ok: false, reason: "invalid or duplicate execution source configuration" };
   }
   const evidence = environmentIdentity(request.env);
   if (!evidence.ok) return evidence;
-  if (binding) {
-    if (!validSource(binding.source) || !validId(binding.id) || !sources.some((source) => sameSource(source, binding.source))) {
-      return { ok: false, reason: "host identity requires a configured source and native ID" };
-    }
-    if (evidence.value && (evidence.value.runtime !== binding.source.runtime || evidence.value.id !== binding.id)) {
-      return { ok: false, reason: "host identity conflicts with runtime environment" };
-    }
-    return { ok: true, value: binding };
-  }
   if (!evidence.value) return { ok: false, reason: "initiating runtime identity unavailable" };
   const matching = sources.filter((source) => source.runtime === evidence.value?.runtime);
   const source = matching.length === 1 ? matching[0] : undefined;
   return source
     ? { ok: true, value: { source, id: evidence.value.id } }
-    : { ok: false, reason: "runtime identity requires one configured source or an explicit host binding" };
+    : { ok: false, reason: "runtime identity requires one configured source" };
 }
 
 function environmentIdentity(env: Env): Result<{ runtime: SourceRef["runtime"]; id: string } | undefined> {

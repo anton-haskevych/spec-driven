@@ -1,13 +1,8 @@
 import { isRecord } from "../../core/frontmatter";
-import { systemAsyncRunner } from "../../core/run";
-import { localDaemon } from "./probe";
-import { connectPickup } from "./pickup-native";
+import { connectDaemon } from "./daemon";
 import type { ProbeRpc } from "./probe-rpc";
 
-async function connect(frame: Parameters<typeof connectPickup>[1], lost: () => void) {
-  const daemon = await localDaemon(systemAsyncRunner);
-  return daemon.ok ? connectPickup(daemon.value.socketPath, frame, lost) : daemon;
-}
+const connect = (observe: Parameters<typeof connectDaemon>[1], lost: () => void) => connectDaemon(undefined, observe, lost);
 
 export function workerSignals(ids: readonly string[], wake: () => void, open = connect) {
   const subscribers = new Set<{ watched: Set<string>; wake(): void }>();

@@ -16,7 +16,8 @@ import { defaultClaudeHome, loadLiveSessions } from "../sessions/live";
 import { ownSessionId } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";
 import { treeHolder } from "../trees/find";
-import { hasUncommittedChanges, unsavedEdits } from "../trees/uncommitted";
+import { hasUncommittedChanges } from "../trees/uncommitted";
+import { uncommitted } from "../workspaces/changes";
 import { loadWorkspaces } from "../workspaces/list";
 
 function startupChecks(root: string) {
@@ -36,10 +37,11 @@ function freeCheckout(root: string, runner: Runner, state: SpecState, { branch, 
   if (!trees.ok) return false;
   const tree = trees.value.find(t => t.branch === branch);
   if (!tree || tree.prunable || tree.path !== root || tree.head !== head) return false;
-  const sessions = loadLiveSessions(defaultClaudeHome(), psProcStarts(runner), undefined, "checkout");
+  const own = ownSessionId(process.env);
+  const sessions = loadLiveSessions(defaultClaudeHome(), psProcStarts(runner), own);
   if (!sessions.ok) return false;
-  const claims = heldClaims(git, sessions, new Map([[state.spec.name, state]]));
-  const view = { sessions, claims, worktreePaths: trees.value.map(t => t.path), ownSessionId: ownSessionId(process.env), ended };
+  const claims = heldClaims(git, { own, sessions, baseStates: new Map([[state.spec.name, state]]) });
+  const view = { sessions, claims, worktreePaths: trees.value.map(t => t.path), ownSessionId: own, ended };
   return !treeHolder(root, view, () => hasUncommittedChanges(root, runner));
 }
 
@@ -66,7 +68,7 @@ async function verified(root: string, runner: Runner, worker: Assignment, plans:
 // After the claim the edits in this folder are the worker's own.
 function leftEdits(root: string, runner: Runner, { hasClaimed }: Assignment): string | undefined {
   if (hasClaimed) return;
-  const edits = unsavedEdits(root, runner);
+  const edits = uncommitted(gitAt(root, runner));
   return edits.ok ? unsavedNotice(edits.value.paths) : "Stop: " + edits.reason;
 }
 

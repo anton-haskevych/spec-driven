@@ -70,11 +70,6 @@ function confirmation(write: LogWrite, event: Omit<BabysitEvent, "at">): string 
   }
 }
 
-export function localLogOnly(args: readonly string[]): boolean {
-  const parsed = parseLogArgs(args);
-  return typeof parsed !== "string" && (!parsed.write || parsed.write.kind === "note");
-}
-
 function parseLogArgs(args: readonly string[]): LogArgs | string {
   try {
     const options = { add: { type: "string" }, start: { type: "string" }, group: { type: "string" }, pushed: { type: "boolean" }, stopped: { type: "string" } } as const;

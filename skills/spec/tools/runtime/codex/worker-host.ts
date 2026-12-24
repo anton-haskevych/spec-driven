@@ -1,16 +1,18 @@
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
-import { systemAsyncRunner } from "../../core/run";
+import type { LiveSession } from "../../sessions/live";
 import type { HostReading, KnownWorker, SendLookup, SendOutcome, StartLookup, StartOutcome, WorkerHost } from "../worker-host";
-import { threadOf, threadTurns } from "./ordinary-history";
-import { connectPickup } from "./pickup-native";
-import { localDaemon } from "./probe";
+import { codexHistory } from "./controller-history";
+import { connectDaemon } from "./daemon";
+import { spawnParent } from "./decode";
+import { threadOf, threadTurns } from "./worker-history";
+import { openThreads } from "./open-threads";
 import type { ProbeRpc } from "./probe-rpc";
 import { findThread, startThread } from "./worker-start";
 import { workerRpc } from "./worker-rpc";
 import { findInThread, sendToThread } from "./worker-send";
 import { workerSignals } from "./worker-signals";
-import { codexReadings, threadWords, unreadWorker } from "./worker-status";
+import { codexReadings, endProofOf, threadWords, unreadWorker } from "./worker-status";
 
 // One stream for the whole process, however many crews listen.
 let stream: ReturnType<typeof workerSignals> | undefined;
@@ -32,11 +34,6 @@ type Connect = (timeoutMs?: number) => Promise<Result<ProbeRpc>>;
 // One silent thread may cost a decision this much, and not more.
 const READ_MS = 5_000;
 
-async function connectDaemon(timeoutMs?: number): Promise<Result<ProbeRpc>> {
-  const daemon = await localDaemon(systemAsyncRunner);
-  return daemon.ok ? connectPickup(daemon.value.socketPath, undefined, undefined, timeoutMs) : daemon;
-}
-
 // Interrupting a turn leaves the terminals it opened running, so they are ended too. Then the thread has to show it.
 async function stopThread(rpc: ProbeRpc, threadId: string): Promise<Result<true>> {
   const [last] = await threadTurns(rpc, threadId);
@@ -50,6 +47,15 @@ async function stopThread(rpc: ProbeRpc, threadId: string): Promise<Result<true>
   const left = await rpc.request("thread/backgroundTerminals/list", { threadId, limit: 1 });
   const none = left.ok && isRecord(left.value) && Array.isArray(left.value.data) && !left.value.data.length;
   return now?.status !== "inProgress" && none ? { ok: true, value: true } : { ok: false, reason: "it still works after it was interrupted" };
+}
+
+async function isHelper(rpc: ProbeRpc, threadId: string): Promise<Result<boolean>> {
+  const read = await rpc.request("thread/read", { threadId, includeTurns: false });
+  if (!read.ok) return read;
+  const thread = isRecord(read.value) && read.value.thread;
+  if (!isRecord(thread) || thread.id !== threadId) return { ok: false, reason: "Codex answered for another thread" };
+  const parent = spawnParent(thread, threadId);
+  return parent.ok ? { ok: true, value: parent.value !== undefined || thread.threadSource === "subagent" } : parent;
 }
 
 export function codexHost(connect: Connect = connectDaemon): WorkerHost {
@@ -69,6 +75,10 @@ export function codexHost(connect: Connect = connectDaemon): WorkerHost {
     findSend: (worker, attempt) => connected<SendLookup>(rpc => findInThread(rpc, worker, attempt), reason => ({ kind: "unknown", reason }), READ_MS),
     stop: ({ id }) => connected<Result<true>>(rpc => stopThread(rpc, threadOf(id)), reason => ({ ok: false, reason })),
     hint: watchThreads,
+    endProof: (worker) => connected<string | undefined>(rpc => endProofOf(rpc, worker), () => undefined),
+    conversation: (session, folder) => connected<string[] | undefined>(rpc => codexHistory(rpc, session, folder), reason => { throw Error(reason); }),
+    openSessions: () => connected<Result<LiveSession[]>>(openThreads, reason => ({ ok: false, reason }), READ_MS),
+    isHelper: (session) => connected<Result<boolean>>(rpc => isHelper(rpc, threadOf(session)), reason => ({ ok: false, reason }), READ_MS),
     lastWords: ({ id }) => connected<string | undefined>(rpc => threadWords(rpc, threadOf(id)), () => undefined),
   };
 }

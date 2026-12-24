@@ -88,10 +88,10 @@ describe("ticks made while origin is unreachable (real git)", () => {
     await tick("3.1");
     online();
     tree.git("push", "-q", "origin", BRANCH);
-    expect(JSON.parse(close()).verdict).toMatchObject({ kind: "blocked", blocker: { code: "pending-board" } });
+    expect(JSON.parse(close()).verdict).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "pending-board" })]) });
     expect(recordPhase(repo, "3").tasks[0]?.done).toBe(false);
     await send();
-    expect(JSON.parse(close()).verdict.kind).toBe("pr");
+    expect(JSON.parse(close()).verdict).toMatchObject({ where: { kind: "pr" } });
     expect(recordPhase(repo, "3").tasks[0]?.done).toBe(true);
   }, REAL_GIT_MS);
 
@@ -106,7 +106,7 @@ describe("ticks made while origin is unreachable (real git)", () => {
 
     await send();
     expect(await status()).toContain(`Your tick on alpha 2.5 (text five) was not kept: ${dropped.slice(0, 7)} is no longer on ${BRANCH}. Tick it again on the new commit.`);
-    expect(JSON.parse(close()).verdict.kind).toBe("pr");
+    expect(JSON.parse(close()).verdict).toMatchObject({ where: { kind: "pr" } });
     expect(recordPhase(repo, "2").tasks[2]?.done).toBe(false);
   }, REAL_GIT_MS);
 });
@@ -144,7 +144,7 @@ describe("handoff reads the published plan (real git)", () => {
     repo.git("--git-dir", repo.origin, "update-ref", RECORD_REF, tip);
     reader.git("update-ref", RECORD_TRACKING_REF, complete ? open : done);
     const before = repo.git("--git-dir", repo.origin, "show-ref");
-    const expected = complete ? { kind: "blocked", blocker: { code: "pr-not-opened" } } : { kind: "unopened", opensAfter: ["1"] };
+    const expected = complete ? { kind: "safe", open: [expect.objectContaining({ code: "pr-not-opened" })] } : { kind: "safe", where: { kind: "unopened", opensAfter: ["1"] } };
     expect(close()).toMatchObject(expected);
     expect(repo.git("--git-dir", repo.origin, "show-ref")).toBe(before);
     expect(reader.git("status", "--porcelain")).toBe("");
@@ -156,7 +156,7 @@ describe("handoff reads the published plan (real git)", () => {
       run: (args, options) => args[1] === "fetch" && args.some((arg) => arg.includes(RECORD_REF))
         ? { code: 1, stderr: "timed out after 5000 ms", stdout: "" } : isolatedRunner.run(args, options),
     };
-    expect(close(failed)).toMatchObject({ kind: "blocked", blocker: { code: "unreadable" } });
+    expect(close(failed)).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "unreadable" })]) });
   });
 
   test("a plan changed during branch verification invalidates the earlier PR decision", () => {
@@ -170,8 +170,8 @@ describe("handoff reads the published plan (real git)", () => {
         return isolatedRunner.run(args, options);
       },
     };
-    expect(close(racing).kind).toBe("blocked");
-    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "pr-not-opened" } });
+    expect(close(racing)).toMatchObject({ kind: "blocked" });
+    expect(close()).toMatchObject({ kind: "safe", open: [expect.objectContaining({ code: "pr-not-opened" })] });
   }, REAL_GIT_MS);
 
   test("a local edit during the final board probe still blocks closing", () => {
@@ -184,7 +184,7 @@ describe("handoff reads the published plan (real git)", () => {
       },
     };
     try {
-      expect(close(editing)).toMatchObject({ kind: "blocked", blocker: { code: "dirty-docs" } });
+      expect(close(editing)).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "dirty-docs" })]) });
     } finally {
       reader.git("restore", "--", file);
     }
@@ -203,7 +203,7 @@ describe("handoff reads the published plan (real git)", () => {
     renameSync(repo.origin, repo.origin + ".away");
     await note("Resume from here");
     renameSync(repo.origin + ".away", repo.origin);
-    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "pending-board" } });
+    expect(close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "pending-board" })]) });
     expect(remoteTip()).toBe(before);
     expect(recordPhase(repo, "1").handoff?.note).toBe("Earlier note");
 
@@ -211,7 +211,7 @@ describe("handoff reads the published plan (real git)", () => {
     const sent = remoteTip();
     expect(sent).not.toBe(before);
     expect(recordPhase(repo, "1").handoff).toMatchObject({ by: ENV.CLAUDE_CODE_SESSION_ID, note: "Resume from here" });
-    expect(close()).toMatchObject({ kind: "unopened", opensAfter: ["1"] });
+    expect(close()).toMatchObject({ kind: "safe", where: { kind: "unopened", opensAfter: ["1"] } });
     await sendHere({ commonDir: join(reader.dir, ".git") }, isolatedRunner, aMinuteLater);
     expect(remoteTip()).toBe(sent);
     expect(reader.git("status", "--porcelain")).toBe("");

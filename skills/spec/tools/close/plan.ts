@@ -1,15 +1,22 @@
 import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
-import { planSourceOf, planWriteProblem, type PlanSource, type SpecPlans } from "../plan/read-plans";
+import { planning } from "../plan/intents";
+import { planSourceOf, planWriteProblem, type PlanSource } from "../plan/read-plans";
+import { waitingHere } from "../record/changes-here";
 import { RECORD_REF } from "../record/layout";
+import { withUnsent } from "../record/with-unsent";
 import { gitRecordReadPort, readRecord, recordViewOf, type RecordReadPort } from "../record/read";
 import { pendingBoardChange } from "./board";
-import { CLOSE_FETCH_TIMEOUT_MS, type CloseScope } from "./gather";
+import type { RemoteFacts } from "./facts";
+import { CLOSE_FETCH_TIMEOUT_MS } from "./gather";
 
-interface ClosePlan {
-  plans: SpecPlans & Pick<PlanSource, "record">;
-  readBoard: CloseScope["readBoard"];
+export interface ClosePlan {
+  // As origin has it.
+  plans: PlanSource;
+  // With what this computer saved and didn't send yet, because a change that waits for a release is no undone work.
+  shown: PlanSource;
+  readBoard(): RemoteFacts["board"];
 }
 
 interface PlanRequest {
@@ -34,13 +41,16 @@ export function readClosePlan(git: Git, request: PlanRequest): Result<ClosePlan>
     if (problem) return { ok: false, reason: problem };
     const view = recordViewOf(record);
     const expected = view?.tip.kind === "at" ? view.tip.sha : undefined;
-    const readBoard: CloseScope["readBoard"] = () => {
+    const readBoard: ClosePlan["readBoard"] = () => {
       if (fetch && !stillCurrent(git, expected)) {
         return { ok: false, reason: "the board changed or couldn't be verified on origin during close-check" };
       }
       return pendingBoardChange(git, spec, fetch ? view : undefined);
     };
-    return { ok: true, value: { plans, readBoard } };
+    const saved = view ? waitingHere(git) : { ok: true as const, value: [] };
+    if (!saved.ok) return saved;
+    const shown = record.kind === "read" && saved.value.length ? planSourceOf({ ...record, view: withUnsent(record.view, saved.value, planning.planners, planning.validate) }) : plans;
+    return { ok: true, value: { plans, shown, readBoard } };
   } catch {
     return { ok: false, reason: "can't read the board plan" };
   }

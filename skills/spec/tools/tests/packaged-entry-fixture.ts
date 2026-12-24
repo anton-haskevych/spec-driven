@@ -1,7 +1,7 @@
 import { chmodSync, cpSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { inspectCandidate } from "../runtime/codex/candidate";
+import { inspectCandidate } from "../runtime/package/candidate";
 import type { WorkingCopy } from "./git-repo";
 import type { Tree } from "./tree";
 

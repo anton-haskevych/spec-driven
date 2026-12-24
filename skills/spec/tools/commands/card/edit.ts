@@ -2,8 +2,7 @@ import { coverRefProblem } from "../../cards/cover";
 import { cardDocPath } from "../../cards/paths";
 import { loadNodes } from "../../graph/nodes";
 import { resolveAssignee } from "../../cards/people";
-import { callerContext } from "../../runtime/caller-context";
-import { findCard, type CardFields } from "../../cards/plans";
+import { type CardFields } from "../../cards/plans";
 import { SOURCE_ROLES, type SourceRole } from "../../cards/source-doc";
 import { oneOf } from "../../core/read-fields";
 import type { PhaseDeps } from "../../plan/phase-writer";
@@ -25,11 +24,6 @@ export async function updateCard(projectDir: string, args: readonly string[], de
   if (Object.keys(fields).length === 0) return `usage: ${usage}`;
   const named = flags.values["if-version"];
   return sendCardIntent(projectDir, deps, "update", (view) => {
-    const spec = callerContext()?.planningSpec;
-    if (spec) {
-      const card = findCard(view, id);
-      if (typeof card === "string" || !card.coveredBy.includes(spec)) return "Card does not cover this plan";
-    }
     const ifVersion = named ?? view.version(cardDocPath(id));
     return { action: "update", id, fields, ...(ifVersion ? { ifVersion } : {}) };
   });

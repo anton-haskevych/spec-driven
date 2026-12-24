@@ -133,7 +133,7 @@ function publicationRefusal(projectDir: string, runner: Runner): string | undefi
 async function reportOrMarkReady(view: PrView, keepDraft: boolean, projectDir: string, deps: OpenDeps, log: BabysitLogger, recorded: Recorded): Promise<string> {
   if (!view.isDraft) return recorded(`PR: #${view.number} already open · ${view.url}`, prObservedOf(view));
   if (keepDraft) return recorded(`PR: #${view.number} already open as a draft · ${view.url}`, prObservedOf(view));
-  const hold = deps.gate(view.headRefName);
+  const hold = deps.gate(view.headRefName, undefined);
   if (hold) return `pr open: ${hold.reason}`;
   const reads = ghClient(projectDir, deps.runner);
   const writes = ghWrites(projectDir, deps.runner);

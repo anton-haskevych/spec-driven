@@ -13,8 +13,6 @@ import type { Lease } from "../../hub/lease";
 import { openHub, read, type Hub } from "../../hub/open";
 import { pluginVersion } from "../../page/process";
 import { systemClock } from "../../pr/babysit/poll";
-import { inspectCandidate } from "../../runtime/codex/candidate";
-import { withScheduledHost } from "../../runtime/codex/scheduled-crew";
 import { codexThread } from "../../runtime/identity";
 import { defaultClaudeHome } from "../../sessions/live";
 import { withCrews } from "./open-crews";
@@ -88,12 +86,10 @@ export async function tickOnce(id: string, by: string): Promise<"looked" | "unre
   const root = folderOf(id, by);
   // It was paused or changed hands meanwhile.
   if (root === undefined) return "looked";
-  const deps = executionDeps();
+  const deps = actingFor(by, executionDeps());
   return withCrews(root, deps, "every clone", async (crews) => {
-    const tick = () => crewPass({ root, crews, deps, run: id, by, background: true, noLaunch: false, boards: crewBoards(root, deps) });
-    const thread = codexThread(by);
-    const result = thread === undefined ? await tick() : await asCodex(thread, root, tick);
-    return result?.kind === "scheduled" ? "looked" : "unread";
+    const result = await crewPass({ root, crews, deps, run: id, by, background: true, noLaunch: false, boards: crewBoards(root, deps) });
+    return result.kind === "scheduled" ? "looked" : "unread";
   }, { unread: true });
 }
 
@@ -104,8 +100,8 @@ function folderOf(id: string, by: string): string | undefined {
   finally { hub.value.close(); }
 }
 
-async function asCodex<T>(thread: string, checkout: string, tick: () => Promise<T>): Promise<T | undefined> {
-  const plugin = inspectCandidate(join(TOOLS, "../../.."));
-  if (!plugin.ok) throw Error(plugin.reason);
-  return withScheduledHost({ checkout, revision: plugin.value.revision }, thread, tick);
+// A Codex overseer's thread is not in Claude's list. By its id nobody takes that for blindness.
+function actingFor(by: string, deps: CrewDeps): CrewDeps {
+  const thread = codexThread(by);
+  return thread === undefined ? deps : { ...deps, env: { ...deps.env, CODEX_THREAD_ID: thread } };
 }

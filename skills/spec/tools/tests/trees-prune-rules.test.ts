@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { specLayout } from "../pr/groups";
-import { laneBranches, pruneCandidates, type LaneTreeFacts, type TreeFacts } from "../trees/prune-rules";
+import { finishedWork, laneBranches, pruneCandidates, type LaneTreeFacts, type TreeFacts } from "../trees/prune-rules";
 import type { Workspace } from "../workspaces/list";
 import { phaseEdges, phaseState } from "./factories";
 
@@ -91,4 +91,19 @@ describe("laneBranches", () => {
     const layouts = new Map([["x", specLayout(state(phases))]]);
     expect(laneBranches(layouts, () => [doc("A", { state: "merged", number: 31 }), doc("B")])).toEqual(new Map([["feat/x-pr-a", { spec: "x", laneOpen: false, mergedPr: 31 }]]));
   });
+});
+
+test("a branch is finished with its published group, a shared one only once its PR is merged", () => {
+  const phase = (id: string, pr: string, done: boolean): PhaseState => phaseState({ id, done, edges: phaseEdges({ declared: true, pr }) });
+  const layoutOf = (phases: PhaseState[], cutFrom?: string) => specLayout({ spec: { name: "x", dir: "/specs/x" }, hasProgress: true, phases }, cutFrom === undefined ? undefined : { cutFrom, shipAlone: [], isolated: true });
+  const earlier = "crew/x-" + "a".repeat(12), current = "crew/x-" + "b".repeat(12), cut = "b".repeat(40);
+  const doc = (state: PrDoc["state"]): PrDoc[] => [{ group: "default", branch: current, state, number: 9 }];
+  const open = finishedWork(new Map([["x", layoutOf([phase("1", "A", true), phase("2", "B", false)], cut)]]), () => doc("merged"));
+  expect(open("feat/x-pr-a")).toEqual({ isKnown: true, spec: "x" });
+  // The lane still open merges back there, whatever was merged before.
+  expect([open("feat/x-pr-b"), open(current)]).toEqual([{ isKnown: true }, { isKnown: true }]);
+  expect(open(earlier)).toEqual({ isKnown: true, spec: "x" });
+  expect([open("feat/x-pr-c"), open("me/notes"), open("crew/y-" + "a".repeat(12))]).toEqual([{ isKnown: false }, { isKnown: false }, { isKnown: false }]);
+  const done = new Map([["x", layoutOf([phase("1", "A", true)], cut)]]);
+  expect([finishedWork(done, () => doc("open"))(current), finishedWork(done, () => doc("merged"))(current)]).toEqual([{ isKnown: true }, { isKnown: true, spec: "x" }]);
 });

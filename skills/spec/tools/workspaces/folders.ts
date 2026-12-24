@@ -1,3 +1,4 @@
+import { UNCOMMITTED } from "./changes";
 import { join } from "node:path";
 import { gitFailureReason } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
@@ -53,7 +54,7 @@ export async function committedSpecs(runner: AsyncRunner, { path, head }: Worksp
 
 // Every uncommitted path and the specs among them, from one status.
 export async function editedFiles(runner: AsyncRunner, { path }: Pick<Workspace, "path">): Promise<Result<FilesRead>> {
-  const status = await runner.run([...GIT, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal"], { cwd: path });
+  const status = await runner.run(["git", ...UNCOMMITTED], { cwd: path });
   if (status.code !== 0) return failed("status", status);
   const edited = parsePorcelainZ(status.stdout);
   // A new folder that holds a spec root says nothing about the specs in it.

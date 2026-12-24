@@ -15,10 +15,6 @@ import { prMerge } from "../commands/pr/merge";
 import { prOpen } from "../commands/pr/open";
 import { pushCommand } from "../commands/push";
 import type { AsyncRunner, Runner } from "../core/run";
-import { crewRequest } from "../runtime/codex/crew-request";
-import { ordinaryRequest } from "../runtime/codex/invocation";
-import { withCaller, type CallerContext } from "../runtime/caller-context";
-import { LOCAL_CODEX } from "../runtime/sessions";
 import { phaseCommand } from "../commands/phase";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import type { SpecDoc } from "../plan/docs/spec-doc";
@@ -35,19 +31,8 @@ import { sendHere, sendsHere } from "./send-here";
 import { withSettings } from "./tree";
 
 export const SITTER = prClaimId("default");
-const PACKAGE = "sha256:" + "a".repeat(64);
-const PLUGIN = "/plugin";
-
-// The words a Codex session's command has after the shared entry let it through for that request.
-export function codexRoute(request: string, ...command: string[]): string[] {
-  return crewRequest(ordinaryRequest(["spec", request, PACKAGE, "--", ...command], PLUGIN)).args;
-}
 
 export const CODEX = { env: { CODEX_THREAD_ID: SESSION }, sessions: [liveSession({ sessionId: `codex-${SESSION}`, status: "busy" })] };
-const codexHost: CallerContext = {
-  own: { source: LOCAL_CODEX, id: SESSION }, sessions: CODEX.sessions, revision: PACKAGE,
-  crew: true, refresh: async () => {},
-};
 
 // A crew of this clone that runs, in place of the one it had.
 export function crewAtWork(crews: ProjectCrews, spec: string, overseer: string): void {
@@ -117,9 +102,8 @@ async function crewOn({ repo, git, claudeHome, clock }: Origin, spec: string, la
     const overseer = codex ? `codex-${session}` : session;
     const crews = valueOf(projectCrews(valueOf(openHub()), root, runner, () => now().getTime()));
     const change = crews.store.change;
-    // As the overseer types it. In Codex the shared entry lets it through, and it runs inside that session.
     const crew = async (args: string[], run: (args: string[]) => Promise<string>) => {
-      const line = await (codex ? withCaller(codexHost, () => run(codexRoute(`oversee ${spec}`, "crew", ...args).slice(2))) : run(args.slice(1)));
+      const line = await run(args.slice(1));
       await sendWhatWaits();
       return line;
     };
@@ -144,6 +128,13 @@ async function crewOn({ repo, git, claudeHome, clock }: Origin, spec: string, la
       paused: (action: "pause" | "resume") => crew([action, ...own], async (args) => changeCrew(action, args, crews, deps)),
       continue: () => crew(["continue", ...own], (args) => continueShipping(root, args, crews, deps)),
       wait: () => crew(["wait", ...own, "--timeout", "2m"], (args) => waitForCrew(root, args, crews, { ...deps, clock })),
+      // The tick before can have GitHub's answer from before the PR was there. Then a wait says so once, and the next tick knows it.
+      async quiet() {
+        const first = await this.wait();
+        if (first !== "PR #42 waits for a review") return first;
+        await this.tick();
+        return this.wait();
+      },
       // A plan correction by the overseer.
       direct: (...command: string[]) => crew(["direct", ...own, ...command], (args) => directWork(root, args, crews, deps, async (each) => phaseCommand(root, each.slice(1), deps))),
     };

@@ -17,8 +17,15 @@ interface CrewStart {
 
 // What a crew worker gets on each host. A Claude worker skips permission prompts and keeps its brief in its system
 // prompt. A Codex worker finds everything in its first message, which its later checks read again.
-export function workerStart({ runtime, cwd, title, request, brief, revision }: CrewStart): StartRequest {
-  if (runtime === "claude") return { cwd, title, prompt: launchPrompt(request), permissions: "bypass", brief: brief.file };
+export function workerStart(start: CrewStart): StartRequest {
+  const { runtime, cwd, title, request, brief } = start;
+  switch (runtime) {
+    case "claude": return { cwd, title, prompt: launchPrompt(request), permissions: "bypass", brief: brief.file };
+    case "codex": return codexStart(start);
+  }
+}
+
+function codexStart({ cwd, title, request, brief, revision }: CrewStart): StartRequest {
   const { subCommand, spec, target, hold } = request;
   return { cwd, title, skill: SKILL, prompt: [
     "Assigned crew member. Use the ordinary crew section in native-entry.md.",

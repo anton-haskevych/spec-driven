@@ -22,8 +22,8 @@ describe("resolutionLines", () => {
   });
 
   test("out of rounds says to stop", () => {
-    expect(resolutionLines({ kind: "stuck", paths: ["docs/specs/a/design.md"] })).toEqual([
-      "resolve-docs: still conflicting after 3 rounds in docs/specs/a/design.md — the tree is removed; stop and report Blocked:",
+    expect(resolutionLines({ kind: "stuck", tree: TREE, paths: ["docs/specs/a/design.md"] })).toEqual([
+      "resolve-docs: still conflicting after 3 rounds in docs/specs/a/design.md — your resolution stays in /trees/.resolve-docs-s1; stop and report Blocked:",
     ]);
   });
 
@@ -44,8 +44,8 @@ describe("staleTrees", () => {
   ];
   const ages: Record<string, number | undefined> = { "/trees/.resolve-docs-old": 25 * HOUR, "/trees/.resolve-docs-new": HOUR };
 
-  test("other sessions' resolve-docs trees a day old or with no round file; never its own, never a real tree", () => {
-    expect(staleTrees(trees, TREE, (dir) => ages[dir]).map(({ path }) => path)).toEqual(["/trees/.resolve-docs-old", "/trees/.resolve-docs-lost"]);
+  test("other sessions' resolve-docs trees a day old; never its own, a real tree, or one whose age nobody can tell", () => {
+    expect(staleTrees(trees, TREE, (dir) => ages[dir]).map(({ path }) => path)).toEqual(["/trees/.resolve-docs-old"]);
   });
 });
 

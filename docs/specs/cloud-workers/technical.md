@@ -67,10 +67,11 @@ readReport(commits, { phase, phases, answered? }): CloudReport
 | `base` | launch, when it cuts the branch | where the report begins |
 | `session` | launch, or the report | Claude's own id, only for messages and the link |
 | `carried` | carry | the newest commit on the phase branch, so a repeat skips it |
+| `refused` | carry | what came back: `{ about, tip, message? }` each, so nothing is said twice for one tip and the second one is seen |
 | `asked` | carry | the parked commit, its question on the board, its message number, how often the answer was sent |
 | `lastNumber` | message | numbers never start again |
 | `nudgedAt` | carry | one nudge per silence |
-| `delivered` | deliver | its work is on the board and on origin |
+| `swept` | carry | its branch was looked at for the last time |
 | `closing` | stop, silence, a start that never came | `{ by, why: "stopped" \| "back" \| "silent" \| "never-came" }`: until when a last push counts, and what follows |
 
 And one field for local workers too, `goesOn?: "cloud"`: a person asked to move this phase, so the next worker on it starts there.
@@ -85,10 +86,11 @@ leaves `session` alone. `hostId` (`crew/worker-ports.ts:108`) keeps it whole, or
 **One lifecycle.** `Worker.state` and its table of allowed changes (`crew/rules/worker-life.ts:9`) hold for cloud workers unchanged.
 `livenessOf` gets one more kind of facts, built from the row and the report:
 
+A host only says "working" or that it can't tell. That a worker left, or hasn't arrived yet, `livenessOfWorker` adds from the row, so no host can end one.
+
 | The row and the report say | Liveness |
 |---|---|
 | the row left (`withdrawn`, `ended`, `released`) | ended |
-| `delivered`, or `closing.by` is over and a round that began later reached origin | ended |
 | parked, done, or a tip seen in the last 45 minutes | running |
 | nothing new for 45 minutes, judged after a round that reached origin | unknown |
 
@@ -96,15 +98,14 @@ The first line does three things: a launch that stops after its claim gives the 
 (`crew/actions/close.ts:41`), and nothing writes to a session that is finished. `wokenUp` refuses a cloud worker that left.
 
 **Counting.** The machine's slots (`freeSlots`, `slots.ts:98`) and a crew's worker limit (`fullCrew`, `crews.ts:171`) leave cloud
-workers out; babysitters count as before. `commands/crew/crew-board.ts:112` and `preview-crew.ts:107` count by themselves today and use
-the same rule. `fullCloud` allows three per computer (`MACHINE_CLOUD_WORKERS`), and its refusal names the crews that hold them.
+workers out; babysitters count as before. All ask `takesSlot` (`crews.ts`), also the crew board and the preview. `fullCloud` allows three per computer (`MACHINE_CLOUD_WORKERS`), and its refusal names the crews that hold them.
 
 ## Hosts
 
 `hostKey(worker): "claude" | "codex" | "claude-cloud"`, and `WorkerHosts` is a record over those keys. A two-way comparison such as
 `host === "claude" ? … : …` still compiles with a third key and makes it Codex. So every decision by host in `crew/` and
-`commands/crew/` is a record over the keys, a host method or a switch the compiler checks, and `runtime-boundaries.test.ts` refuses the
-rest. `RuntimeId` stays `claude | codex`.
+`commands/crew/` is a record over the keys, a host method or a switch the compiler checks, and `host-decisions.test.ts` refuses the
+rest, also `hosts[worker.host]` and a `switch` with a `default`. `crew/move/` reads files from before the hub and is left out. `RuntimeId` stays `claude | codex`.
 
 The cloud host is a full `WorkerHost` in two halves, joined where the crew wires its hosts:
 
@@ -149,35 +150,55 @@ branch, so it costs tokens and never work.
 ## Carry: bringing work home
 
 `crew/rules/cloud-step.ts` (pure) names the next step from row, report and time. The actions do one step at a time through `runAction`
-over the worker's row, so two ticks at once save nothing twice. They run before `lookAfterAll` and the settle step, and only for the
-crew that owns the worker, because they send work. A worker whose crew has no overseer waits for the takeover; only its closing doesn't.
+over the worker's row, under one hub lease per worker that is free at once when its process is gone. So two ticks at once carry a worker once.
+They run before `lookAfterAll` and the settle step, and only for the crew that owns the worker, because they send work. A worker whose crew has no
+overseer waits for the takeover; only its closing doesn't. Without a cloud worker nothing is built and nobody is asked.
 
-**`crew/actions/carry-cloud.ts`**
+First match wins:
 
-1. The tip that was read goes to the phase branch first, never forced, after asking the gate for branches in review (`publish/push.ts:33`).
-   `fastForward` moves the folder. Then `recordTick` with `commit` for each open task the report names. It refuses a commit that isn't on the
-   phase branch yet. In this order because the commit that names a task can't be pushed by itself once the phase branch moved
-   (`ledger/decision-land-the-tip-then-tick.md`).
-2. It doesn't fit: the phase branch moved → a message to merge it. The folder has edits → the overseer hears it, origin goes on. Origin
-   doesn't answer → wait.
-3. Parked: ask through the plan writer behind `phase park`, once. Answered, by whoever and wherever: send it.
-4. Closing: the last tip read goes to the phase branch too, also for an unfinished task (`pushBranch` with `pushGateOn`). The words of
-   its last commit become the phase's hand-off note, through the function behind `phase note`.
-
-**`crew/actions/deliver-cloud.ts`**, after a checked `done`: doctor, then `publish-docs` or `merge-back --push`, then `delivered`. The
-crew's own `close` and settle steps end the row and give the claim back. The cloud branch is deleted once all of it is on the phase
-branch. One delivery per tick, under a hub lease that is renewed between steps and free at once when its process is gone.
-
-What comes back from it:
-
-| Result | Then |
+| Row and report | Step |
 |---|---|
-| another lane landed first | a message: merge, run the gates, `done` again. Doesn't count as a failure |
-| conflict, red gate, doctor error | a message. The second time for the same reason: one question to the person |
-| origin doesn't answer | the next tick |
+| it left, and its branch wasn't looked at since | sweep: delete the branch with a lease on `carried`. Gone already or moved on: leave it |
+| nothing was pushed | nothing, or hand over once closing is due |
+| a tip that isn't `carried`, or an open task of this phase that the report names, and the tip didn't come back as "moved" | land |
+| a "done" that holds, and nothing came back for this tip | deliver |
+| closing is due | hand over |
+| problems, or a "done" that doesn't hold, not said yet for this tip | turn back |
 
-Today merge-back's lane lookup and recording live in `commands/merge-back.ts` and answer with text, which `crew/` may not import. They
-move behind a typed result that the command and the crew share. The same for the doctor.
+**Everything is written as the worker, from its folder.** The board's changes, the push gate and `settle-ended.ts` go by the session. Ticks of the
+overseer would let the claim go before they are on origin, and the phase would start again. Only `commands/crew/cloud-ports.ts` may name the
+environment variable for that.
+
+**Land** (`crew/actions/carry-cloud.ts`). Everything before the save of `carried` can be repeated.
+
+1. Ancestry says what to do: origin's phase branch has the tip → landed; the tip has origin's → push, never forced (`pushBranch` with `commit`);
+   neither → "moved"; can't tell → wait. The folder must have the row's branch open. Commits that only the folder has go to origin first.
+   A sealed release and a PR in review or merged (`publish/branch-rules.ts`) are waits.
+2. `fastForward` moves the folder. Edits in the way → the overseer hears it, origin goes on.
+3. `phase tick` with `commit` for each open task the report names (`ledger/decision-land-the-tip-then-tick.md`). A moved task that can't be ticked is told and
+   doesn't make it land again.
+
+**Deliver** (`crew/actions/deliver-cloud.ts`), one per tick:
+
+1. The folder is at origin's phase branch and holds the checked tip. If not, wait.
+2. An open approval is asked on the board, so nobody starts the phase only for its gate.
+3. Errors of the spec (`doctor/check.ts` → `inSpecs`), then `plan/lane-delivery.ts`. With `shipsAlone`: push, publish the docs, push again.
+4. What was saved leaves (`sendFirst`), and the board is read again. A tick that was not kept shows its task as open: wait, and it lands again.
+5. `ended(worker, why, await measure(worker), now)`. The settle step gives the claim back.
+
+**Hand over:** the last words become the phase's hand-off note, with the branch when its last tip didn't fit. Then 4 and 5 as above.
+
+**Turn back** (`refused` on the row). Said already for this tip: nothing. The second time for the same reason at another tip: one question of the crew
+(`crew/run-notes.ts` → `ask`; the board takes none about a phase whose tasks are all ticked). Else a message, saved together with what it is about
+(`tell`). One that never arrived takes its entry with it.
+
+| Came back | Counts |
+|---|---|
+| the phase branch or the shared branch moved: merge, run the gates, `done` again · notes nobody can read | no |
+| a conflict · something that looks like a key in a commit · a doctor error · a "done" with tasks or results missing | yes |
+| no answer, a hold, edits in the way | not told to the worker: the overseer hears it, and the next tick tries again |
+
+No script runs a project's gates. A red gate shows as a "done" that doesn't hold.
 
 **The worker does what needs judgement.** Before `done` it merges the spec's shared branch, runs the gates, and commits its lessons.
 
@@ -232,9 +253,9 @@ conflict, and a hub at 12 never gets the second column.
 
 - **Rules:** `readReport` (order, merges with and without notes, a note outside the last paragraph, empty commits, done too early, open
   approvals, parked then answered); `cloud-step`; the liveness table; counting; who starts a phase again.
-- **Simulator.** What decides whether a claim is released sits inside a function that needs the hub, Git and origin
-  (`crew/settle-ended.ts:40`), and the simulator has a loop of its own that skips unknown sessions (`tests/simulator/computer.ts:121`). First
-  the decision becomes a pure rule both use. Then cloud workers join, with pushes and a second computer.
+- **Simulator.** What decided whether a claim is released sat inside a function that needs the hub, Git and origin
+  (`crew/settle-ended.ts:40`), and the simulator had a loop of its own that skipped unknown sessions (`tests/simulator/computer.ts:121`). Since
+  phase 1 both ask `crew/rules/claim-holder.ts`, through the real `claimantOf`. In phase 4 cloud workers join, with pushes and a second computer.
   - It must hold: a running cloud worker has its claim. No claim outlives its worker. No commit of a closed launch reaches the phase
     branch. Every ticked commit is on it. A stopped phase starts only when asked. A closed session may still run beside its successor.
   - It must reach: a process that dies after the claim, a lost start, a push after closing, a death between tick and publish, an answer

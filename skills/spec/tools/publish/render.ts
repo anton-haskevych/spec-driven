@@ -16,12 +16,12 @@ export function remoteLine(pushed: Pushed, defaultBranch: string, docsSha?: stri
 }
 
 export function publishLines(published: Published, defaultBranch: string): string[] {
-  const deleted = published.deleted.length > 0 ? [`not published (deleted on the branch): ${published.deleted.join(", ")}`] : [];
-  if (published.kind === "nothing") return ["no spec doc changes since the last publish", ...deleted];
-  const { files, sha, snapshotMerged } = published;
+  if (published.kind === "nothing") return ["no spec doc changes since the last publish"];
+  const { files, deleted, sha, snapshotMerged } = published;
+  const landed = files.length === 0 ? "published" : `published ${files.length} file${files.length === 1 ? "" : "s"}`;
   return [
-    `published ${files.length} file${files.length === 1 ? "" : "s"} to ${defaultBranch} (${sha.slice(0, SHORT_SHA)}): ${files.join(", ")}`,
+    `${landed} to ${defaultBranch} (${sha.slice(0, SHORT_SHA)})${files.length === 0 ? "" : `: ${files.join(", ")}`}`,
+    ...(deleted.length > 0 ? [`deleted on ${defaultBranch}: ${deleted.join(", ")}`] : []),
     ...(snapshotMerged.ok ? [] : [`snapshot merge failed: ${snapshotMerged.reason}`]),
-    ...deleted,
   ];
 }

@@ -1,79 +1,83 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { cpSync, existsSync } from "node:fs";
-import { join } from "node:path";
-import { hookDir } from "../hooks/codex-state";
+import { appendFileSync, cpSync, existsSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { workersOf } from "../crew/read-workers";
 import { createContextFixture } from "./context-fixture";
-import { isolatedRunner, isolatedAsyncRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
-import { createTree, type Tree } from "./tree";
+import { repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
+import { valueOf } from "./hub-fixture";
 import { packagedFixture } from "./packaged-entry-fixture";
-import { ordinaryCommands, supportCards } from "./ordinary-commands";
-import { ordinaryRevision } from "./ordinary-revision";
+import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
-let legacy: TestRepo;
-let pilot: WorkingCopy;
-let root: string, revision: string, version: string;
-let cli: ReturnType<typeof packagedFixture>["cli"];
-let fixtureDaemon: ReturnType<typeof packagedFixture>["fixtureDaemon"];
-let stop: () => void;
+let origin: TestRepo;
+let repo: WorkingCopy;
+let f: ReturnType<typeof packagedFixture>;
 
 beforeEach(() => {
   tree = createTree("pkg-entry-");
-  legacy = repoWithOrigin("pkg-legacy-");
-  pilot = legacy.clone("pilot");
-  ({ root, revision, version, cli, fixtureDaemon, stop } = packagedFixture(tree, pilot));
+  origin = repoWithOrigin("pkg-origin-");
+  repo = origin.clone("pilot");
+  f = packagedFixture(tree, repo);
   const fixture = createContextFixture();
-  cpSync(join(fixture.project, "docs"), join(pilot.dir, "docs"), { recursive: true });
+  cpSync(join(fixture.project, "docs"), join(repo.dir, "docs"), { recursive: true });
   fixture.cleanup();
 });
-afterEach(() => { stop?.(); legacy?.cleanup(); tree?.cleanup(); });
+afterEach(() => { f?.stop(); origin?.cleanup(); tree?.cleanup(); });
 
-test("ordinary aliases and the main skill reach the shared spec workflow", () =>
-  ordinaryCommands(pilot, legacy, { root, revision, version, cli, fixtureDaemon, stop }), 30000);
+// One phase from its start to its hand-off, typed by two Codex chats in a copy of the package, with a Codex server that
+// only knows the chats. Nothing starts Claude.
+test("a phase is started, worked on and handed over through the packaged entry alone", async () => {
+  const { root, revision, cli, fixtureDaemon } = f;
+  const home = dirname(root);
+  const chat = (id: string, cwd = repo.dir) => {
+    const { env, bin } = fixtureDaemon(id, home, "active", cwd);
+    const claude = join(bin, "claude-ran");
+    writeFileSync(join(bin, "claude"), `#!/bin/sh\ntouch "${claude}"\nexit 99\n`, { mode: 0o755 });
+    async function type(...argv: string[]) {
+      const { stdout, stderr, code } = await cli(argv, { ...env, HOME: home, GIT_ALLOW_PROTOCOL: "file",
+        GIT_AUTHOR_NAME: "tester", GIT_AUTHOR_EMAIL: "test@example.com", GIT_COMMITTER_NAME: "tester", GIT_COMMITTER_EMAIL: "test@example.com" }, cwd);
+      expect(code, stdout + stderr).toBe(0);
+      expect(existsSync(claude)).toBeFalse();
+      return stdout;
+    }
+    return type;
+  };
+  const dir = "docs/specs/checkout";
+  repo.write("docs/specs/_playbook/settings.md", "---\ndocs: main\nboard:\n  record: off\n---\n");
+  appendFileSync(join(repo.dir, dir, "phases/phase-2.md"), "- [ ] total the receipts\n");
+  repo.commitAll("Original plan");
+  repo.git("push", "origin", "HEAD:main");
 
-test("Spec Support records a scoped incident on the plugin board and follows it through recovery", () =>
-  supportCards(pilot, legacy, { root, revision, cli, fixtureDaemon }), 60_000);
+  const first = chat("01ab1234-1234-7123-a123-123456789abc");
+  expect(await first("spec-status", "checkout")).toContain("1 of 2 done");
+  const start = await first("--skill", join(root, "skills/spec-execute/SKILL.md"), "--request", "checkout 2", "--revision", revision);
+  for (const part of [join(root, "skills/spec/execute.md"), "Picked: Phase 2"]) expect(start).toContain(part);
+  const placed = /^Tree: (.+?) ·/m.exec(await first("trees", "place", "checkout", "2"))?.[1] ?? "";
+  expect(placed).toStartWith(home + "/");
 
-test("ordinary revision binds a second spec through save and independent pickup", () =>
-  ordinaryRevision(pilot, legacy, { root, revision, version, cli, fixtureDaemon, stop },
-    { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, now: () => new Date(), env: {} }), 60_000);
+  const thread = "01ab1234-1234-7123-a123-123456789def", worker = chat(thread, placed);
+  const rows = () => valueOf(workersOf(realpathSync.native(join(repo.dir, ".git"))));
+  expect(await worker("claim", "take", "checkout", "2")).toContain("claim: took");
+  expect(rows()).toMatchObject([{ session: "codex-" + thread, host: "codex", spec: "checkout", target: "2", cwd: placed, state: "started", slot: 1 }]);
+  expect(await first("claim", "take", "checkout", "2")).toContain("claim refused");
+  expect(await worker("phase", "tick", "checkout", "2", "#1")).toContain("ticked");
+  const note = join(home, "note.md");
+  writeFileSync(note, "Check receipt totals next.");
+  await worker("phase", "note", "checkout", "2", "--file", note);
+  repo.git("-C", placed, "add", dir);
+  repo.git("-C", placed, "commit", "-m", "Handoff");
+  expect(await worker("publish-docs", "checkout")).toContain("published");
+  expect(await worker("claim", "release", "checkout")).toContain("claim: released");
+  await worker("session", "end");
+  expect(rows()).toMatchObject([{ state: "released" }]);
 
-test("the installed-style observation entry binds an alias, preserves JSON and rejects command tails", async () => {
-  const { methods, env } = fixtureDaemon();
-  const header = ["--observe", "--revision", revision];
-  const attempt = await cli([...header, "--", "status", "checkout", "2", "--", "phase", "tick"], env);
-  expect(attempt.code).toBe(1);
-  expect(methods).toEqual([]);
-  const status = await cli([...header, "--skill", join(root, "skills/spec-status/SKILL.md"), "--", "checkout"], env);
-  expect(status.code, status.stdout).toBe(0);
-  expect(status.stdout).toContain("Workflow: project-observation");
-  expect(status.stdout).toContain("1 of 2 done");
-  const list = await cli([...header, "--", "list", "--json", "--local"], env);
-  expect(list.code, list.stdout).toBe(0);
-  expect(JSON.parse(list.stdout).specs[0].name).toBe("checkout");
+  repo.git("pull", "--ff-only", "origin", "main");
+  expect(await first("spec", "resume checkout")).toContain("Check receipt totals next.");
+}, 60_000);
+
+test("inspecting the package asks no Codex server", async () => {
+  const { root, version, revision } = f, { env, methods } = f.fixtureDaemon();
+  const { stdout, code } = await f.cli(["--assets"], env);
+  expect([code, JSON.parse(stdout)]).toEqual([0, { root, version, revision }]);
   expect(methods).toEqual([]);
 });
-
-test("installed board alias renders v3 JSON without registering feedback or taking a claim", async () => {
-  const { methods, env } = fixtureDaemon();
-  const header = ["--observe", "--revision", revision, "--skill", join(root, "skills/spec-list/SKILL.md"), "--"];
-  const result = await cli([...header, "ready", "--for", "me", "--json", "--local"], env);
-  expect(result.code, result.stdout).toBe(0);
-  expect(JSON.parse(result.stdout).board).toMatchObject({ version: 3, lanes: { ready: expect.any(Array) } });
-  expect(methods).toEqual([]);
-  expect(existsSync(hookDir("package-own", tree.root))).toBe(false);
-  expect(existsSync(join(pilot.dir, ".git/spec-board/claims"))).toBe(false);
-});
-
-test("asset inspection has no native reads and shared modes route through the capability contract", async () => {
-  const native = fixtureDaemon();
-  const result = await cli(["--assets"], native.env);
-  expect(result.code, result.stdout + result.stderr).toBe(0);
-  expect(JSON.parse(result.stdout)).toEqual({ root, version, revision });
-  expect(native.methods).toEqual([]);
-  for (const file of ["SKILL.md", "execute.md", "handoff.md", "update.md"]) {
-    expect(await Bun.file(join(root, "skills/spec", file)).text()).toContain("capabilities.md");
-  }
-  expect(await Bun.file(join(root, "skills/spec/SKILL.md")).text()).toContain("native-entry.md");
-});
-

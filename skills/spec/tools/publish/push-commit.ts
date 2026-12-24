@@ -1,15 +1,17 @@
 import type { Git } from "../core/git";
 import { gitFailureReason } from "../core/git";
-import { NETWORK, pushDeclined, pushOutcome } from "../core/remote-push";
+import { NETWORK, NOTHING_ELSE, pushDeclined, pushOutcome } from "../core/remote-push";
 import type { PushGate } from "./push";
 
-export type CommitPush = { kind: "pushed" } | { kind: "offline" | "gone" | "waits"; reason: string };
+export type CommitPush = { kind: "pushed" } | { kind: "offline" | "waits"; reason: string }
+  // `isBehind`: the branch on the remote has commits that this one lacks.
+  | { kind: "gone"; reason: string; isBehind?: true };
 
 // Sends the commit a session ticked a task with. The branch can have gone on since: with the commit, then nothing is left
 // to do, or without it, then the session has to look at its work again.
 export function pushCommit(git: Git, sha: string, branch: string, gate: PushGate): CommitPush {
   const name = sha.slice(0, 7), ref = `refs/heads/${branch}`;
-  const hold = gate(branch);
+  const hold = gate(branch, sha);
   if (hold) {
     const looks = [branch, ...(hold.movedTo === undefined ? [] : [hold.movedTo])].map((each) => lookFor(git, sha, each));
     if (looks.some(({ found }) => found)) return { kind: "pushed" };
@@ -27,12 +29,13 @@ export function pushCommit(git: Git, sha: string, branch: string, gate: PushGate
   const branchIsHere = git.run(["rev-parse", "--verify", "-q", ref]).code === 0;
   if (branchIsHere && !isHere(sha, ref)) return stillOn();
   if (isHere(sha, `refs/remotes/origin/${branch}`)) return { kind: "pushed" };
-  const result = git.run(["push", "--porcelain", "--no-verify", "origin", `${sha}:${ref}`], NETWORK);
+  const result = git.run(["push", "--porcelain", "--no-verify", ...NOTHING_ELSE, "origin", `${sha}:${ref}`], NETWORK);
   if (result.code === 0) return { kind: "pushed" };
   const rule = pushDeclined(result, ref);
   if (rule !== undefined) return { kind: "gone", reason: `the remote turned ${name} down (${rule})` };
   if (pushOutcome(result, ref).kind === "offline") return { kind: "offline", reason: gitFailureReason(result.stderr) || `exit ${result.code}` };
-  return stillOn();
+  const now = stillOn();
+  return now.kind === "gone" ? { ...now, isBehind: true } : now;
 }
 
 const NO_REMOTE_REF = /couldn't find remote ref/i;

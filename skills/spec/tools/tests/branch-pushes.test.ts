@@ -88,7 +88,7 @@ describe("who moved the spec branch", () => {
       git.head = "c2";
       return { ok: true as const, value: { kind: "published" as const, sha: "m", main: "m", snapshot: "s", files: [], deleted: [], snapshotMerged: { ok: true as const, value: undefined } } };
     };
-    expect(pushLane(git, LANE, (branch) => (sealed ? closed(branch) : undefined), publish)).toMatchObject({ kind: "pushed", unsaved: "PR #42 is open" });
+    expect(pushLane(git, LANE, (branch) => (sealed ? closed(branch, undefined) : undefined), publish)).toMatchObject({ kind: "pushed", unsaved: "PR #42 is open" });
     expect(git.origin).toBe("c1");
   });
 

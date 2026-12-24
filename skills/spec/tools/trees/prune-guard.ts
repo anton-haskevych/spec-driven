@@ -1,23 +1,28 @@
-import { callerContext } from "../runtime/caller-context";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { workersOf } from "../crew/read-workers";
 import { nameOf, occupies } from "../crew/rules/crews";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { writeRefusal } from "../runtime/write-guard";
-import { loadSessionProcesses } from "../sessions/live";
+import type { Result } from "../core/result";
+import { loadSessionProcesses, type LiveSession } from "../sessions/live";
+import { mayMissSessions, ownSessionId } from "../sessions/own";
 import { verifySessionProcesses } from "../sessions/proc-starts";
 import { procStartDirs } from "../sessions/procfs";
 import { canonicalPath } from "../workspaces/list";
 import { treeOccupant } from "./find";
+import { openInBoth } from "./open-sessions";
 import type { PlaceDeps } from "./place";
 import type { PruneCandidate } from "./prune-rules";
 
-export function pruneSessions(deps: Pick<PlaceDeps, "runner" | "claudeHome">) {
-  const caller = callerContext();
-  if (caller && !existsSync(join(deps.claudeHome, "sessions"))) return { ok: true as const, value: caller.sessions };
-  const local = loadSessionProcesses(deps.claudeHome, verifySessionProcesses(deps.runner), procStartDirs());
-  return caller && local.ok ? { ok: true as const, value: [...local.value, ...caller.sessions] } : local;
+type Asked = Pick<PlaceDeps, "runner" | "claudeHome" | "env">;
+type CodexSessions = Awaited<ReturnType<NonNullable<PlaceDeps["codexSessions"]>>>;
+
+// Codex was asked before, because it can't answer at once.
+export function pruneSessions({ claudeHome, runner, env }: Asked, codex: CodexSessions | undefined): Result<LiveSession[]> {
+  const own = ownSessionId(env);
+  const hasClaude = existsSync(join(claudeHome, "sessions")) || !mayMissSessions(own);
+  return openInBoth(hasClaude ? loadSessionProcesses(claudeHome, verifySessionProcesses(runner), procStartDirs()) : { ok: true, value: [] }, codex, own);
 }
 
 function unchangedTree(git: Git, candidate: PruneCandidate): boolean {
@@ -39,11 +44,11 @@ function unchangedBranch(git: Git, candidate: PruneCandidate): boolean {
   return !branch.code && !branch.stderr && branch.stdout === ref + "\t" + candidate.head + "\t\t\n";
 }
 
-export function pruneGuard(projectDir: string, deps: Pick<PlaceDeps, "runner" | "claudeHome">) {
+export function pruneGuard(projectDir: string, deps: Asked, codex?: CodexSessions) {
   const git = gitAt(projectDir, deps.runner);
   return (candidate: PruneCandidate, action: "remove" | "delete-branch"): string | undefined => {
     try {
-      const sessions = pruneSessions(deps);
+      const sessions = pruneSessions(deps, codex);
       if (!sessions.ok) return `prune stopped: sessions can't be read (${sessions.reason})`;
       const busy = treeOccupant(candidate.path, { sessions, claims: [], worktreePaths: [candidate.path] });
       if (busy) return "prune stopped: " + busy;

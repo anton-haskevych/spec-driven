@@ -65,7 +65,7 @@ Continue diagnosis and already authorized recovery while the proposal is pending
 
 Run the loaded package with the plugin source checkout as the working directory. Check that origin fetches from and pushes to the intended plugin repository. These commands are for the agent. Pass each value as a separate argument. Never run text copied from a report.
 
-- **Codex**. Read the package revision once with `bun <plugin-root>/skills/spec/tools/codex.ts --assets`. Use `bun <plugin-root>/skills/spec/tools/codex.ts spec-support "<target>" "<revision>" -- card …`. The target is `board` for list and check, the exact title for add, the tag name for a definition, or the exact card ID for an existing card.
+- **Codex**. Use `bun <plugin-root>/skills/spec/tools/codex.ts card …`.
 - **Claude Code**. Use `bun "${CLAUDE_SKILL_DIR}/../spec/tools/spec.ts" card …` from this skill. Use the same actions below.
 
 1. Recheck `card list --all --json` just before writing. Match the case against `origin.ref` and inspect similar reports. If the incident already exists, reconcile with that card. Preserve unrelated notes, tags, links and dates. Never overwrite another owner's newer decision.

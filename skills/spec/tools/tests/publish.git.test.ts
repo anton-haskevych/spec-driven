@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
@@ -133,11 +133,31 @@ describe("publishDocs (real git)", () => {
     expect(onOrigin("docs/specs/a/progress.md")).toBe("- [x] Phase 1");
   });
 
+  test("a deleted document goes from main too, also when the branch did nothing else, and only once", () => {
+    repo.git("rm", "-q", "docs/specs/a/design.md");
+    repo.commitAll("design is gone");
+    const outcome = publish();
+    if (!outcome.ok || outcome.value.kind !== "published") throw new Error(JSON.stringify(outcome));
+    expect(outcome.value).toMatchObject({ files: [], deleted: ["docs/specs/a/design.md"] });
+    expect(() => onOrigin("docs/specs/a/design.md")).toThrow();
+    expect(onOrigin("docs/specs/a/progress.md")).toBe("- [ ] Phase 1");
+    expect(publish()).toMatchObject({ ok: true, value: { kind: "nothing" } });
+  });
+
+  test("a document deleted here and edited on main is a conflict, and main keeps it", () => {
+    repo.git("rm", "-q", "docs/specs/a/design.md");
+    repo.commitAll("design is gone");
+    mainMoves("docs/specs/a/design.md", "budget 150\n");
+    const before = originMain();
+    expect(publish()).toMatchObject({ ok: false, reason: expect.stringContaining("diverged on main in docs/specs/a/design.md") });
+    expect(originMain()).toBe(before);
+  });
+
   test("nothing changed since the last publish → nothing pushed", () => {
     repo.write("src/app.ts", "code only\n");
     repo.commitAll("code");
     const before = originMain();
-    expect(publish()).toEqual({ ok: true, value: { kind: "nothing", deleted: [], main: before } });
+    expect(publish()).toEqual({ ok: true, value: { kind: "nothing", main: before } });
     expect(originMain()).toBe(before);
   });
 });
@@ -165,7 +185,7 @@ describe("resolveDocs (real git): a docs conflict lands on main from a throwaway
     const git = gitAt(repo.dir, runner);
     const branch = repo.git("branch", "--show-current");
     const side = branch === "main" ? mainSide(git, "main") : branchSide(git, branch, "main", "a");
-    return { git, gitIn: (dir: string) => gitAt(dir, runner), defaultBranch: "main", treesRoot: join(repo.root, "trees"), session: "s1", side, gate: () => undefined, now: new Date() };
+    return { clone: repo.dir, runner, git, gitIn: (dir: string) => gitAt(dir, runner), defaultBranch: "main", treesRoot: join(repo.root, "trees"), session: "s1", side, gate: () => undefined, now: new Date() };
   };
   const conflictIn = (resolution: Resolution) => {
     if (resolution.kind !== "conflict") throw new Error(JSON.stringify(resolution));
@@ -199,6 +219,25 @@ describe("resolveDocs (real git): a docs conflict lands on main from a throwaway
     expect(repo.git("diff", "--name-only", "origin/main", "HEAD")).toBe("");
   });
 
+  test.each([
+    ["it stays gone", "gone"],
+    ["main's edit wins", "kept"],
+  ])("a document deleted on the branch and edited on main: %s, on main and on the branch", (_, choice) => {
+    repo.git("checkout", "-q", "-b", "feat");
+    repo.git("rm", "-q", DESIGN);
+    repo.commitAll("design is gone");
+    const { tree } = conflictIn(resolveDocs(setup()));
+    if (choice === "gone") {
+      rmSync(join(tree, DESIGN));
+      isolatedRunner.run(["git", "commit", "-q", "-a", "--no-edit"], { cwd: tree });
+    } else resolveWith(tree, "budget 150\n");
+
+    expect(pushResolution(setup())).toMatchObject({ kind: "pushed", caughtUp: { ok: true } });
+    const documents = () => repo.git("ls-tree", "-r", "--name-only", "HEAD", "docs").split("\n").filter(Boolean);
+    expect(documents()).toEqual(choice === "gone" ? [] : [DESIGN]);
+    expect(repo.git("diff", "--name-only", "origin/main", "HEAD")).toBe("");
+  });
+
   test("a code edit made during the resolution is refused at --push", () => {
     branchBudget();
     const before = originMain();
@@ -207,8 +246,15 @@ describe("resolveDocs (real git): a docs conflict lands on main from a throwaway
     isolatedRunner.run(["git", "add", "src.ts"], { cwd: tree });
     resolveWith(tree, "budget 135\n");
 
-    expect(pushResolution(setup())).toEqual({ kind: "refused", reason: "the resolution changes src.ts, outside spec docs — nothing pushed; the tree is removed" });
+    expect(pushResolution(setup())).toEqual({ kind: "refused", reason: `the resolution changes src.ts, outside spec docs — nothing pushed; take that out in ${tree}, commit, then spec.ts resolve-docs --push` });
     expect(originMain()).toBe(before);
+    // Nobody else has the resolution, and a day later it still is somebody's.
+    expect(conflictIn(resolveDocs(setup()))).toMatchObject({ tree });
+    resolveDocs({ ...setup(), session: "s2", now: new Date(Date.now() + 25 * 60 * 60_000) });
+    expect(readFileSync(join(tree, DESIGN), "utf8")).toBe("budget 135\n");
+    isolatedRunner.run(["git", "rm", "-q", "src.ts"], { cwd: tree });
+    isolatedRunner.run(["git", "commit", "-q", "-m", "only documents"], { cwd: tree });
+    expect(pushResolution(setup())).toMatchObject({ kind: "pushed" });
     expect(existsSync(tree)).toBe(false);
   });
 

@@ -30,6 +30,9 @@ export type Target =
   | { kind: "spec"; spec?: string }
   | { kind: "folder" };
 
+// `finish` isn't refused itself, because whoever lost the work still ends their session with it. This is what it would write.
+export const firstWriteOf = (args: readonly string[]): readonly string[] => args[0] === "finish" ? ["publish-docs", ...args.slice(1, 2)] : args;
+
 export function writeTarget(args: readonly string[]): Target | undefined {
   const { positionals } = parseArgs({ args: [...args], options: FLAGS, strict: false, allowPositionals: true });
   const [name = "", action = "", spec, id, third] = positionals;

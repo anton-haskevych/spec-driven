@@ -37,9 +37,11 @@ function clean(git: Git, paths: string[]) {
 }
 
 export function stage(git: Git, base: Publication, files: FileChange[], key: string, gate: PushGate) {
-  const { branch, head, remote } = checkout(git);
-  const hold = remote && gate(branch);
-  if (hold) throw Error(hold.reason);
+  const { branch, head, remote } = checkout(git), mayGo = (leaving?: string) => {
+    const hold = remote && gate(branch, leaving);
+    if (hold) throw Error(hold.reason);
+  };
+  mayGo();
   if (branch !== base.branch || head !== base.head || remote !== base.remote) throw Error("Checkout changed");
   const paths = files.map(f => f.path);
   if (!paths.length || paths.some(path => !/^(?:[^/]+\/)?docs\/specs\/[\w.-]+\//.test(path))) throw Error("Unsafe revision scope");
@@ -48,6 +50,7 @@ export function stage(git: Git, base: Publication, files: FileChange[], key: str
   if (remote && tipOf(git, ref) !== head) throw Error("Published branch changed, nothing written. Bring this checkout up to origin (session register does it on the default branch), then preview again");
   const commit = commitChanges(git, { kind: "at", sha: head }, files, "plan revision " + key);
   if (!commit.ok) throw Error(commit.reason);
+  mayGo(commit.value);
   return { ref, commit: commit.value, paths, ...base };
 }
 

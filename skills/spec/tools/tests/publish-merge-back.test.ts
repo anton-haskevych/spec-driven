@@ -37,7 +37,7 @@ describe("laneMergeLines", () => {
 describe("lanePushLines", () => {
   test("landed, with docs published, with none, and with docs: branch", () => {
     expect(lanePushLines(LANE, { kind: "pushed", commits: 4, docs: { ok: true, value: PUBLISHED } })).toEqual(["Merged back: feat/x-pr-b → feat/x (+4) · docs published to main"]);
-    expect(lanePushLines(LANE, { kind: "pushed", commits: 4, docs: { ok: true, value: { kind: "nothing", main: "m", deleted: [] } } })).toEqual(["Merged back: feat/x-pr-b → feat/x (+4) · no new spec docs"]);
+    expect(lanePushLines(LANE, { kind: "pushed", commits: 4, docs: { ok: true, value: { kind: "nothing", main: "m" } } })).toEqual(["Merged back: feat/x-pr-b → feat/x (+4) · no new spec docs"]);
     expect(lanePushLines(LANE, { kind: "pushed", commits: 0 })).toEqual(["Merged back: feat/x already holds feat/x-pr-b"]);
   });
 
