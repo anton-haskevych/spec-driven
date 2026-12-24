@@ -85,7 +85,7 @@ git fetch origin
 git merge --no-ff origin/${sharedBranch}
 \`\`\`
 
-Merge the phase's branch only when a message says that it moved:
+Merge the phase's branch only when a message says that it moved, and another one only when a message names it:
 
 \`\`\`bash
 git fetch origin

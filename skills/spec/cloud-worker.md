@@ -18,8 +18,8 @@ If earlier turns were summarised, read this text again before you go on. It is y
 
 - **Use the plugin's own commands**: `spec.ts`, `codex.ts` or anything that starts with `/spec`. What they would tell you is in this text. What they would save can't leave this machine. The board, its boxes and `progress.md` are the overseer's.
 - **Open a pull request, or push to another branch or ref.**
-- **Amend, rebase or force a push.** The overseer knows your commits by their ids.
-- **Write a token, a key or the value of a secret** into a file, a commit or a reply.
+- **Amend, rebase or force a push**, unless the answer to a question of yours says so. The overseer knows your commits by their ids.
+- **Write a token, a key or the value of a secret** into a file, a commit or a reply. When something that looks like one is in a commit already, ask what to do and don't repeat the value: a real key has to be replaced by a person.
 
 Pass the first point on to every helper you start, word for word.
 

@@ -19,7 +19,7 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 | `Spec-Task: <task id>` | the commit that finishes a task | several lines allowed. On an empty commit: the task needed no change, and the body says why |
 | `Spec-State: parked` | its own commit, may be empty | the body holds the question and a recommended answer |
 | `Spec-State: done` | the last commit | the body holds the result line of each check that ran |
-| `Spec-Ack: <n>` | the first commit after message n, also a merge | the message arrived. The worker ignores a number it had before |
+| `Spec-Ack: <n>` | the first commit after message n, also a merge | the message arrived. A number it had before is confirmed again and the work isn't done twice |
 
 - **The branch names the launch**, so no commit has to.
 - **Range:** `git log --reverse --first-parent <base>..<tip>`. A commit without notes is never a problem: merges usually have none.
@@ -33,7 +33,7 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 `cloud/…` branch we named, wrote every note right, parked, got its answer and finished. Three things to build for:
 
 - Its own id reads `cse_<x>`, while the start prints `session_<x>` and messages go to that form. Compare and send by `<x>`.
-- The plugin's skills are not on the machine, so the brief carries the rules or names the file in the checkout.
+- The plugin's skills are not on the machine, and another project's checkout has none of its files either. So the brief carries the rules whole.
 - A refused push can end with `Everything up-to-date`. Only its exit code counts.
 
 ## `crew/rules/cloud-report.ts` (pure)
@@ -231,9 +231,19 @@ While the weekly limit is known to be used up, nobody is nudged or closed.
 
 ## Brief
 
-`crew/cloud-brief.ts` puts the phase entry, tasks with ids and matching ledger rows (`context/phase-block.ts`, `context/ledger-block.ts`)
-together with the overseer's notes, the commit notes above and the checks to run. It names the section *Cloud worker* in `execute.md`,
-which overrides what a normal worker does: no claim, no `phase` command, no board, no PR, no handoff command, park through a commit.
+`cloudBrief(tree, { state, phase, assignment })` in `crew/cloud-brief.ts` gives the whole first message, about 20 KB. It reads the phase's folder, starts
+no Git and can refuse: a plan that is still in files, tasks or text that can't be read, a phase that is done. So ask it before anything is taken. The brief is, in this order:
+
+1. `skills/spec/cloud-worker.md`, whole. The rules live only there, as a procedure of their own, because the machine may have no other plugin file.
+   `execute.md` → *Cloud worker* is short: for whom it is, and which steps no longer hold.
+2. The overseer's notes, then the launch's branch, the shared one and the phase's, each with its commands.
+3. The phase with its task ids, earlier hand-off notes with their answers, the lessons that apply and the project's checks written out.
+4. `principles.md`.
+
+- **The clone is shallow** (50 commits), and a merge with an older fork point is refused. The brief starts with `git fetch --unshallow origin`.
+- **Quiet work:** the rules ask for a push every 30 minutes, so 45 without one mean something.
+- **Messages begin with `Message <n>`**, and each number is one more than the last. The worker notices a lost one by the gap.
+- `tests/record-tick.git.test.ts` runs the example commits of the rules through Git and `readReport`.
 
 ## Which phases can't go
 
