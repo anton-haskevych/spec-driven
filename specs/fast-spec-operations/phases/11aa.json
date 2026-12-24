@@ -1,0 +1,34 @@
+{
+  "id": "11aa",
+  "title": "The last faults of the rehearsal",
+  "outcome": "",
+  "file": "phases/phase-11aa-the-last-faults-of-the-rehearsal.md",
+  "needs": [
+    "10a",
+    "11a"
+  ],
+  "pr": "F",
+  "code": true,
+  "tasks": [
+    {
+      "id": "11aa.1",
+      "text": "Cleaning up keeps a folder when somebody put a file of their own into an ignored dist, build or node_modules (export.csv, notes.md, dump.sql, server.pem, a repository with edits), or when a commit is only in its reflog. d2-beat-the-rule.zsh passes. Ignored .log files and logs folders no longer keep a finished folder, or nearly every CRM folder stays",
+      "done": false
+    },
+    {
+      "id": "11aa.2",
+      "text": "When origin refuses both the branch and the copy, no line says that the commits are safe on origin. l3-both-refused.zsh passes",
+      "done": false
+    },
+    {
+      "id": "11aa.3",
+      "text": "Passwords in an unsaved dump.sql, wp-config.php or curl -u, bearer tokens and Stripe test keys stay on the computer and are named. The rest of b1-secrets.zsh and n3-gate.zsh still passes",
+      "done": false
+    },
+    {
+      "id": "11aa.4",
+      "text": "A commit with a Git LFS file isn't pushed by itself, because its content would not go along. It is named with the way to push it",
+      "done": false
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "fast-spec-operations",
-  "planVersion": 48,
+  "planVersion": 49,
   "phases": [
     "1",
     "2",
@@ -22,6 +22,7 @@
     "10a",
     "11",
     "11a",
+    "11aa",
     "12",
     "12a",
     "12aa"
