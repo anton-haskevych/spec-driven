@@ -80,16 +80,15 @@ function root(ctx: NativeStart, result: Record<string, unknown>, id: string) {
   return decoded.value;
 }
 
-export async function createWorkerRoot(ctx: NativeStart, excluded: readonly string[], inspect?: (reply: Record<string, unknown>) => void): Promise<SessionRef> {
+export async function createWorkerRoot(ctx: NativeStart): Promise<SessionRef> {
   ctx.stage = "thread/start";
   const result = await call(ctx, { method: "thread/start", cwd: ctx.cwd, ephemeral: false });
   const t = result.thread;
-  check(result.cwd === ctx.cwd && isRecord(t) && token(t.id) && !excluded.includes(t.id)
+  check(result.cwd === ctx.cwd && isRecord(t) && token(t.id)
     && Array.isArray(t.turns) && !t.turns.length && t.name == null);
   const fresh = root(ctx, result, t.id);
   check(fresh.status === "idle");
   ctx.created = { id: t.id, history: t.historyMode, session: t.sessionId, source: t.source };
-  inspect?.(result);
   return fresh.ref;
 }
 
@@ -168,10 +167,6 @@ export async function acknowledgeTask(ctx: NativeStart, threadId: string, name: 
   const { turn } = await reply;
   check(isRecord(turn) && token(turn.id) && turn.status === "inProgress");
   return confirmTask(ctx, threadId, name, turn.id, digest);
-}
-
-export function sendWorkerTask(ctx: NativeStart, threadId: string, name: string, input: WorkerInput) {
-  return acknowledgeTask(ctx, threadId, name, assignmentDigest(input), issueTask(ctx, threadId, input));
 }
 
 export async function recoverTask(ctx: NativeStart, threadId: string, name: string, digest: string) {

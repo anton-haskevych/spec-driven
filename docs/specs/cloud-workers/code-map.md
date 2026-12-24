@@ -4,10 +4,13 @@
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/tools/crew/host-traits.ts` | what differs by the place a worker runs, one row per place | 1 |
+| `skills/spec/tools/crew/rules/claim-holder.ts` | who holds a claim and whether that is over, for the crews and the simulator | 1 |
+| `skills/spec/tools/tests/simulator/cloud.ts` | a cloud worker in the simulator, for stories | 1 |
 | `skills/spec/tools/crew/rules/cloud-report.ts` | commits to tasks, state and problems, pure | 2 |
 | `skills/spec/tools/crew/read-cloud-branch.ts` | runs git for the reader | 2 |
 | `skills/spec/tools/crew/cloud-brief.ts` | what a cloud worker is told | 3 |
-| `skills/spec/tools/runtime/claude/cloud-host.ts` | starts a cloud session and writes to one, nothing else | 4 |
+| `skills/spec/tools/runtime/claude/cloud-host.ts` | starts a cloud session and writes to one, nothing else. A stand-in since phase 1 | 4 |
 | `skills/spec/tools/crew/cloud-observer.ts` | the other half of the host: answers from the report | 4 |
 | `skills/spec/tools/crew/actions/launch-cloud.ts` | folder, claim, branch, start | 4 |
 | `skills/spec/tools/runtime/claude/weekly-limit.ts` | reads Claude's own cache of the weekly limit | 4 |
@@ -43,8 +46,8 @@
 | `skills/spec/tools/commands/crew/launch-request.ts` | where `--cloud` is read | |
 | `skills/spec/tools/commands/crew/message-worker.ts` | refuses a running Claude worker today | |
 | `skills/spec/tools/hub/schema.ts`, `skills/spec/tools/hub/change.ts` | the column, and stopping older plugins | |
-| `skills/spec/tools/tests/simulator/computer.ts` | releases claims by a loop of its own today | |
-| `skills/spec/tools/tests/runtime-boundaries.test.ts` | its host rows match only `worker-host` | |
+| `skills/spec/tools/tests/simulator/computer.ts` | releases claims through `claim-holder.ts` since phase 1 | |
+| `skills/spec/tools/tests/host-decisions.test.ts` | refuses decisions that guess where a worker runs | |
 | `skills/spec/oversee-crew.md`, `skills/spec/execute.md` | instructions for both sides | |
 
 ## External references

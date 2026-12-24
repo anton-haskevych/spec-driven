@@ -1,7 +1,7 @@
 import type { Result } from "../core/result";
 import { eventsAfter } from "../hub/events";
 import { read, type Hub } from "../hub/open";
-import { droppedOf, type Dropped } from "./dropped-changes";
+import { droppedOf, savedEditsNews, type Dropped } from "./dropped-changes";
 import { listenerIn, markHeard, seenBy, type ListenerRow, type Place } from "./listeners";
 import type { Who } from "./news-rules";
 
@@ -19,7 +19,7 @@ export interface News {
 export async function newsOf(hub: Hub, session: string, now = Date.now()): Promise<Result<News | undefined>> {
   const quick = read(hub, (db) => {
     const listener = listenerIn(db, session);
-    return listener && { listener, seen: seenBy(db, hub.id, listener), dropped: droppedOf(db, listener.project, session) };
+    return listener && { listener, seen: seenBy(db, hub.id, listener), dropped: [...droppedOf(db, listener.project, session), ...savedEditsNews(db, listener.project, session)] };
   });
   if (!quick.ok || !quick.value) return quick as Result<undefined>;
   const { listener, seen, dropped } = quick.value;

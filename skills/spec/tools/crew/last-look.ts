@@ -6,7 +6,7 @@ import { termsOf, type CrewFacts } from "./crew-facts";
 import { fileFacts } from "./folder-facts";
 import { isSession, occupies, type Crews, type Worker } from "./rules/crews";
 import { boardFacts } from "./wait-board";
-import { reviewFacts } from "./wait-pr";
+import { awaitedPulls, reviewFacts, type AwaitedPulls } from "./wait-pr";
 import { decisionScope, type DecisionInputs, type WatchScope } from "./wait-scope";
 import type { CrewScope } from "./scope";
 import type { Facts } from "./wait-state";
@@ -25,6 +25,8 @@ export interface LastLook {
   board: Facts;
   claims: Facts;
   reviews: Facts;
+  // Whose review it waits for, also when it doesn't know the PR yet.
+  awaited: AwaitedPulls;
   // It found no slot when so many were free.
   slotsFree?: number;
   // Nobody knew what came of a start.
@@ -43,7 +45,7 @@ interface Look {
 
 export function lookOf({ facts, workers, world, scope, at, before }: Look): LastLook {
   const { specs, producers, excluded, ...rest } = decisionScope(termsOf(facts), ownWorkers(facts).map(({ spec }) => spec), world, scope);
-  const isOurs = sessionsHere(facts.crews, facts.run.project);
+  const isOurs = sessionsHere(facts.crews, facts.run.project), awaited = awaitedPulls(world, specs);
   return {
     at, specs, producers, excluded,
     needs: workerFacts(workers),
@@ -51,7 +53,8 @@ export function lookOf({ facts, workers, world, scope, at, before }: Look): Last
     board: world.plans ? boardFacts(world.plans.published ?? world.plans, { specs, producers, excluded, ...rest }) : new Map(),
     // What could not be read is compared with what was known before.
     claims: world.knownClaims ? new Map(world.knownClaims.filter(({ spec, session }) => specs.has(spec) && !isOurs(session)).map(({ spec, phase, sha }) => [remoteClaim(spec, phase), sha ?? ""])) : before?.claims ?? new Map(),
-    reviews: world.prFailure ? before?.reviews ?? new Map() : reviewFacts(world, specs),
+    reviews: world.prFailure ? before?.reviews ?? new Map() : reviewFacts(world.prs, awaited),
+    awaited,
   };
 }
 
@@ -102,8 +105,13 @@ export function lookIn(text: string | undefined): LastLook | undefined {
   const facts = (value: unknown): Facts => new Map(isRecord(value) ? Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string") : []);
   return { at, specs: names(saved.specs), excluded: names(saved.excluded),
     producers: new Map(isRecord(saved.producers) ? Object.entries(saved.producers).map(([spec, phases]) => [spec, names(phases)]) : []),
-    needs: facts(saved.needs), here: facts(saved.here), board: facts(saved.board), claims: facts(saved.claims), reviews: facts(saved.reviews),
+    needs: facts(saved.needs), here: facts(saved.here), board: facts(saved.board), claims: facts(saved.claims), reviews: facts(saved.reviews), awaited: awaitedIn(saved.awaited),
     ...(typeof slotsFree === "number" && { slotsFree }), ...(unanswered === true && { unanswered }) };
+}
+
+function awaitedIn(saved: unknown): AwaitedPulls {
+  const { branches, released } = isRecord(saved) ? saved : {};
+  return { branches: Array.isArray(branches) ? branches.filter((each) => typeof each === "string") : [], released: Array.isArray(released) ? released.filter((each) => typeof each === "number") : [] };
 }
 
 export const scopeOfLook = ({ specs, producers, excluded }: LastLook, { run }: CrewFacts): WatchScope =>

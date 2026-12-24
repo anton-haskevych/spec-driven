@@ -1,20 +1,20 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { inspectCandidate } from "../runtime/codex/candidate";
+import { inspectCandidate } from "../runtime/package/candidate";
 import knip from "../../../../knip.jsonc";
-import { importedFiles } from "../runtime/codex/package-imports";
+import { importedFiles } from "../runtime/package/imports";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { createTree, type Tree } from "./tree";
 
 const source = join(import.meta.dir, "../../../..");
 const entry = "skills/spec/tools/codex.ts";
-const deep = "skills/spec/tools/runtime/codex/ordinary-history.ts";
+const deep = "skills/spec/tools/runtime/codex/worker-history.ts";
 
 const tools = "skills/spec/tools/";
 const hooks = ["hooks/hooks.json", "codex-hooks/hooks.json", "skills/spec/SKILL.md"].flatMap(file =>
   [...readFileSync(join(source, file), "utf8").matchAll(/tools\/(hooks\/[\w-]+)\.ts/g)].map(match => match[1]!));
-const entries = ["spec", "codex", "runtime/codex/record-status", "commands/crew/coordinator-main", "sync/sender-main", "sync/look-main", ...new Set(hooks)]
+const entries = ["spec", "codex", "commands/crew/coordinator-main", "sync/sender-main", "sync/look-main", ...new Set(hooks)]
   .map(name => tools + name + ".ts");
 
 test("the unused-code check starts from exactly the live entries", () => {

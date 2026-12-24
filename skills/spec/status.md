@@ -2,8 +2,6 @@
 
 For `status <spec> [phase] --local`, show the checkout result with all cache and pending warnings. Stop even if the result is missing or unavailable. Never fetch, retry live or use frozen files. A `Status unavailable` line ends the request on either host.
 
-On Codex in a normal checkout, use [ordinary daily work](native-entry.md#ordinary-daily-work) with the explicit name. Preserve freshness and availability warnings alongside the status table. A refusal stops this request before any fallback or execution.
-
 For a published status request, require a named spec. Use the verified published read and include its branch, commit, ownership and warnings with the table. Stop after reporting the result or refusal. Skip the local file steps below. Leave queued board changes untouched.
 
 Print a single-table snapshot of every phase in the spec. No briefing, no ledger filtering, no questions. Just the table.

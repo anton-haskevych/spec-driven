@@ -1,5 +1,5 @@
 import { mayPush, type Push } from "../crew/rules/release-hold";
-import type { PushGate, PushHold } from "../publish/push";
+import type { PushHold } from "../publish/push";
 import type { RecordView } from "../record/view";
 import { sharedBranchSpec } from "../trees/naming";
 import { deliveryBranch } from "./docs/pr-doc";
@@ -8,7 +8,8 @@ import type { ReleaseRead } from "./release-request";
 import { readJoinedPlan } from "./state-source";
 
 // For a queued change: the board it is about to be written on was just fetched. Whoever sends it isn't who made it.
-export function pushGateOn(view: RecordView): PushGate {
+// Its commit is checked for keys by whoever sends it (sync/sender-ports.ts).
+export function pushGateOn(view: RecordView): (branch: string) => PushHold | undefined {
   return (branch) => {
     const spec = sharedBranchSpec(branch);
     const plan = spec === undefined ? undefined : readJoinedPlan(view, spec);

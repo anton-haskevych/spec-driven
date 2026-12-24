@@ -8,6 +8,7 @@ import type { RecordView } from "../../record/view";
 import { withUnsent } from "../../record/with-unsent";
 import { docOf } from "../fake-record";
 import { valueOf } from "../hub-fixture";
+import { leakedKeys } from "./folders";
 import type { PersonsComputer } from "./persons-computer";
 import type { Saved, TwoPeople } from "./two-people";
 
@@ -22,7 +23,7 @@ export const notKept = (world: TwoPeople, computer: PersonsComputer) => newsOf(w
 export function wrongNow(world: TwoPeople): string[] {
   const { origin, saved, computers, told, wrong } = world;
   const markers = origin.markers(), twice = markers.filter((marker, at) => markers.indexOf(marker) !== at);
-  return [...wrong, ...told.problems(), ...saved.filter(({ marker }) => twice.includes(marker)).map((each) => `${nameOf(world, each)} landed twice`), ...computers.flatMap((computer) => wrongOn(world, computer))];
+  return [...wrong, ...told.problems(), ...leakedKeys(origin), ...computers.flatMap(({ folders }) => folders.wrong), ...saved.filter(({ marker }) => twice.includes(marker)).map((each) => `${nameOf(world, each)} landed twice`), ...computers.flatMap((computer) => wrongOn(world, computer))];
 }
 
 function wrongOn(world: TwoPeople, computer: PersonsComputer): string[] {

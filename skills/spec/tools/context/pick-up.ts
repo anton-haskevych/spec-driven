@@ -1,37 +1,39 @@
+import { hostname } from "node:os";
 import { remoteHeldClaims, type RemoteHeld } from "../claims/held";
 import { remoteHolderName } from "../claims/holder";
 import type { HeldPhases } from "../claims/live";
 import type { HeldClaim } from "../claims/rules";
-import { authorName, gitAt, type Git } from "../core/git";
-import { phaseInFlightFile } from "../core/in-flight";
+import { authorName, gitAt } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import { rowKey } from "../core/row-key";
-import type { Runner } from "../core/run";
+import type { Result } from "../core/result";
+import type { AsyncRunner, Runner } from "../core/run";
 import type { ReadSpecFile } from "../core/spec-docs";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
-import { phaseDocPath } from "../plan/kinds";
 import type { PlanSource } from "../plan/read-plans";
 import { branchOf, specLayout } from "../pr/groups";
 import { pinDefault, type Pin } from "../publish/snapshot";
-import { recordViewOf } from "../record/read";
-import { readSessions } from "../sessions/list";
-import { sameHost } from "../sessions/session-doc";
+import { listCopies, type CopyRef, type FoundCopy } from "../sync/read-copies";
 import { branchDocuments, type BranchDocuments } from "./branch-documents";
+import { holderSign, noteSign, recordSign, sessionOf } from "./last-sign";
 import { lastWorkLine, type LastWork } from "./last-work";
+import { copiesFor, copyLine } from "./saved-edits";
 import type { SpecFolder } from "../core/spec-folders";
 
 // What a pack asks origin. A route that must stay offline has none.
 export interface OriginReads {
   claims(projectDir: string): Promise<RemoteHeld>;
   branch(projectDir: string, branch: string): Promise<Pin>;
+  copies(projectDir: string, spec: string): Promise<Result<CopyRef[]>>;
 }
 
-export function systemOriginReads(runner: Runner): OriginReads {
+export function systemOriginReads(runner: Runner, network: AsyncRunner): OriginReads {
   return {
     claims: (projectDir) => Promise.resolve(remoteHeldClaims(gitAt(projectDir, runner))),
     branch: (projectDir, branch) => Promise.resolve(pinDefault(gitAt(projectDir, runner), branch, NETWORK)),
+    copies: (projectDir, spec) => listCopies(network, projectDir, spec),
   };
 }
 
@@ -71,11 +73,18 @@ export interface PickedUp {
   read?: ReadSpecFile;
 }
 
-type Facts = Before & { claims: ClaimsElsewhere };
+type Facts = Before & { claims: ClaimsElsewhere; copies?: readonly FoundCopy[] };
+
+// What others did on these phases and didn't commit.
+export function savedWork({ projectDir, runner, state, now }: Pick<Before, "projectDir" | "runner" | "state" | "now">, phases: readonly PhaseState[], listed: Result<CopyRef[]>): { copies: FoundCopy[]; lines: string[] } {
+  const git = gitAt(projectDir, runner), me = authorName(git), { copies, problem } = copiesFor(git, phases.filter(({ done }) => !done).map(({ id }) => id), listed, hostname());
+  return { copies, lines: [...copies.map((copy) => copyLine(state.spec.name, copy, me, now)), ...(problem === undefined ? [] : [problem])] };
+}
 
 // `choose` names the phase the pack is about. It is asked again once the newer documents are read.
 export async function pickUp(before: Before, choose: (state: SpecState<SpecFolder>, held: HeldPhases) => PhaseState | undefined, origin?: OriginReads): Promise<PickedUp> {
-  const claims = await claimsElsewhere(before.projectDir, origin);
+  // Asked beside the other questions, so it costs no time of its own.
+  const listed = origin?.copies(before.projectDir, before.state.spec.name), claims = await claimsElsewhere(before.projectDir, origin);
   // Origin decides: its holder replaces a stale local one.
   const held = new Map([...before.held, ...claims.claims.flatMap(({ claim, holder }) => holder ? [[rowKey(claim), remoteHolderName({ claim, holder })] as const] : [])]);
   const facts: Facts = { ...before, held, claims };
@@ -85,8 +94,9 @@ export async function pickUp(before: Before, choose: (state: SpecState<SpecFolde
   const state = documents?.read ? before.plans.state(before.state.spec, documents.read) : before.state;
   const elsewhere = elsewhereIn(state);
   const about = new Set([choose(state, held), ...elsewhere].filter((phase) => phase !== undefined));
-  const work = [...about].map((phase) => lastWorkOn(phase, { ...facts, state }, documents?.tip));
-  const lines = [...work, claims.problem, documents?.note].filter((line) => line !== undefined);
+  const left = listed ? savedWork(before, [...about], await listed) : { lines: [], copies: [] };
+  const work = [...about].map((phase) => lastWorkOn(phase, { ...facts, state, copies: left.copies }, documents?.tip));
+  const lines = [...work, ...left.lines, claims.problem, documents?.note].filter((line) => line !== undefined);
   return { lines, state, held, elsewhere, ...(documents?.read && { read: documents.read }) };
 }
 
@@ -107,7 +117,7 @@ function claimOn({ claims }: ClaimsElsewhere, spec: string, phase: string): Held
 }
 
 function lastWorkOn(phase: PhaseState, from: Facts, tip?: string): string | undefined {
-  const { projectDir, runner, plans, state, claims, held, ownSession, now } = from;
+  const { projectDir, runner, plans, state, claims, held, ownSession, now, copies = [] } = from;
   const spec = state.spec.name;
   if (phase.done) return undefined;
   const git = gitAt(projectDir, runner);
@@ -124,16 +134,14 @@ function lastWorkOn(phase: PhaseState, from: Facts, tip?: string): string | unde
     phase: phase.id,
     ...(counts && { tasks: { done: counts.checked, total: counts.checked + counts.unchecked } }),
     ...(phase.summary?.nextRun[0] && { next: phase.summary.nextRun[0].replace(/\.$/, "") }),
-    ...(session && { left: session }),
+    // A copy says it better.
+    ...(session && !copies.some((copy) => copy.phase === phase.id && copy.session === session.ref.id) && { left: session }),
     claimsRead: claims.checked,
     me: authorName(git),
     now,
   };
   if (!remote?.holder) return lastWorkLine({ ...facts, ...(sign && { sign }), ...(holder && { holder }) });
-  // Only the holder's own signs say whether the holder is still there.
-  const signs = [remote.claim.claimedAt, session?.lastWriteAt, sign?.who === remote.holder.user ? sign.at : undefined];
-  const at = signs.filter((time) => time !== undefined && Number.isFinite(Date.parse(time))).toSorted((a, b) => Date.parse(b ?? "") - Date.parse(a ?? ""))[0];
-  return lastWorkLine({ ...facts, holder, ...(at && { sign: { who: remote.holder.user, at } }) });
+  return lastWorkLine({ ...facts, holder, sign: { who: remote.holder.user, at: holderSign(git, plans, { claim: remote.claim, holder: remote.holder }, copies, sign).at } });
 }
 
 interface Worker {
@@ -148,30 +156,4 @@ function lastWorker({ handoff, tasks }: PhaseDoc): Worker | undefined {
     ...tasks.flatMap(({ doneAt, doneBy, doneBySession }) => doneAt && doneBy ? [{ at: doneAt, session: doneBy, host: doneBySession?.host }] : []),
   ];
   return stamps.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-}
-
-function sessionOf({ record }: PlanSource, { session, host }: Worker) {
-  const view = recordViewOf(record);
-  return view && readSessions(view).find((doc) => doc.ref.id === session && (host === undefined || sameHost(doc.host, host)));
-}
-
-// Sessions are deleted at hand-off, so the person comes from the record's own commits. A plan edit is no work on the phase.
-const WORK = /^record: (?:tick|note) /;
-const WORK_WALK = "50";
-
-function recordSign(git: Git, { record }: PlanSource, spec: string, phase: string): LastWork["sign"] {
-  const tip = recordViewOf(record)?.tip;
-  if (tip?.kind !== "at") return undefined;
-  const log = git.out(["log", `--max-count=${WORK_WALK}`, "--format=%an%x00%aI%x00%s", tip.sha, "--", phaseDocPath(spec, phase)]);
-  return log.ok ? signOf(log.value.split("\n").find((line) => WORK.test(line.split("\0")[2] ?? ""))) : undefined;
-}
-
-function noteSign(git: Git, phase: string, tip = "HEAD"): LastWork["sign"] {
-  const log = git.out(["log", "--max-count=1", "--format=%an%x00%aI", "HEAD", tip, "--", phaseInFlightFile(phase)]);
-  return log.ok ? signOf(log.value) : undefined;
-}
-
-function signOf(line: string | undefined): LastWork["sign"] {
-  const [who, at] = line?.split("\0") ?? [];
-  return who && at ? { who, at } : undefined;
 }

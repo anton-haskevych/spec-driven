@@ -4,13 +4,13 @@ import { openTab } from "../../crew/rules/slots";
 import { handOff, pause, resumeCrew, takeOver } from "../../crew/rules/takeover";
 import { idle } from "./checks";
 import type { Computer } from "./computer";
-import type { Session } from "./fake-hosts";
+import { names, type Session } from "./fake-hosts";
 import { folderOf, PROJECT, titleOf } from "./plan";
 import type { Luck } from "./processes";
 
 // One thing that happens. `which` picks among whatever is there at that moment.
 export type Event =
-  | { what: "tick" | "whole tick" | "wake" | "pause" | "resume" | "hand off" | "take over" | "answer" | "own session" | "open tab"; crew: string }
+  | { what: "tick" | "whole tick" | "wake" | "pause" | "resume" | "hand off" | "take over" | "answer" | "own session" | "open tab" | "take away"; crew: string }
   | { what: "go on"; which: number; luck: Luck }
   | { what: "session"; which: number; does: "claims" | "finishes" | "asks" | "dies" | "leaves edits" | "gives back" }
   | { what: "by hand" | "crash"; which: number }
@@ -27,7 +27,7 @@ export const events: fc.Arbitrary<Event[]> = fc.array(fc.oneof(
   { weight: 12, arbitrary: fc.record({ what: of("session"), which, does: fc.constantFrom("claims", "finishes", "finishes", "asks", "dies", "leaves edits", "gives back") }) },
   { weight: 5, arbitrary: fc.record({ what: of("wait"), seconds: fc.constantFrom(20, 130, 130, 4000) }) },
   { weight: 4, arbitrary: fc.record({ what: of("wake"), crew }) },
-  { weight: 6, arbitrary: fc.record({ what: of("pause", "resume", "resume", "hand off", "take over", "take over", "answer", "own session", "own session", "open tab"), crew }) },
+  { weight: 6, arbitrary: fc.record({ what: of("pause", "resume", "resume", "hand off", "take over", "take over", "answer", "own session", "own session", "open tab", "take away", "take away"), crew }) },
   { weight: 3, arbitrary: fc.record({ what: of("by hand", "crash"), which }) },
   { weight: 1, arbitrary: fc.record({ what: of("restart", "origin goes", "origin is back") }) },
 ), { minLength: 1, maxLength: 70, size: "max" });
@@ -49,6 +49,7 @@ export async function apply(computer: Computer, event: Event): Promise<void> {
     case "go on": {
       const job = pick(jobs.waiting(), event.which);
       if (!job) return;
+      if (event.luck === "dies" && job.call === "change the rows") reached.add("a phase was taken over by a process that died half way");
       if (event.luck === "dies" && !/^(start|wake) /.test(job.call)) return jobs.kill(job.id);
       return jobs.advance(job.id, event.luck);
     }
@@ -73,6 +74,7 @@ export async function apply(computer: Computer, event: Event): Promise<void> {
     }
     case "own session": return ownSession(computer, event.crew);
     case "open tab": return tabOpens(computer, event.crew);
+    case "take away": return takeAway(computer, event.crew);
     case "session": {
       const session = pick(hosts.sessions.filter(hosts.alive), event.which);
       if (session) act(computer, session, event.does);
@@ -97,7 +99,7 @@ export function act(computer: Computer, session: Session, does: Extract<Event, {
   const phase = computer.phaseOf(session.title);
   const settle = (life: Session["life"]) => { Object.assign(session, { life, changedAt: computer.now() }); delete session.byHand; };
   if (does === "dies" || does === "leaves edits") {
-    if (phase && does === "leaves edits" && computer.takeClaim(session)) phase.edits = 3;
+    if (phase && does === "leaves edits" && computer.takeClaim(session)) Object.assign(phase, { edits: 3, editedBy: { session: session.id, cwd: session.cwd } });
     return settle("died");
   }
   // Nobody here can know yet what a session does that a person just resumed. It may die, it finishes nothing.
@@ -128,6 +130,17 @@ function tabOpens(computer: Computer, crew: string): void {
   const work = { kind: "execute", spec: phase.spec, target: phase.id } as const;
   const id = `promise${computer.store.read().workers.length + 1}`;
   computer.take((crews) => openTab(crews, { id, project: PROJECT, host: "claude", title: titleOf(phase), cwd: folderOf(computer.plan, work), ...work }, computer.now()));
+}
+
+// A person opens a session in a folder of its own, for a phase that somebody of this crew works on.
+async function takeAway({ store, hosts, jobs, plan, now, takeAway: start }: Computer, crew: string): Promise<void> {
+  const worker = store.read().workers.find(({ run, kind, state, session }) => run === crew && kind === "execute" && state === "started" && hosts.sessions.some((each) => !each.byHand && hosts.alive(each) && names(session, each.id)));
+  const phase = worker && plan.find(({ spec, id }) => spec === worker.spec && id === worker.target);
+  if (!phase || jobs.waiting().length >= 4) return;
+  const id = `own${hosts.sessions.length + 1}`;
+  const session: Session = { id, host: "claude", title: "a talk", cwd: `/own/${id}`, life: "working", told: [], turns: 1, createdAt: now(), changedAt: now() };
+  hosts.sessions.push(session);
+  await start(session, phase);
 }
 
 // A person opens a session and takes a phase in it.

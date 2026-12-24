@@ -10,6 +10,7 @@ import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { MOVED } from "../crew/move/news";
+import { errorCode } from "../claims/atomic-file";
 import { keep, namesIn } from "../crew/move/old-folder";
 import { readCrews } from "../crew/crew-store";
 import { isSession, occupies, type Worker } from "../crew/rules/crews";
@@ -48,6 +49,23 @@ function oldPaths(commonDir: string): string[] {
   return names.filter((name) => Object.values(FILES).some((pattern) => pattern.test(name))).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
 }
 
+interface OldFile { path: string; text: string }
+
+// The queue's lock is a folder.
+function readOld(commonDir: string): Result<OldFile[]> {
+  const files: OldFile[] = [];
+  for (const path of oldPaths(commonDir).filter((each) => each.endsWith(".json"))) {
+    const file = stateDirIn(commonDir, path);
+    try { files.push({ path, text: readFileSync(file, "utf8") }); }
+    catch (error) {
+      // Somebody moved it since it was listed.
+      if (errorCode(error) === "ENOENT") continue;
+      return { ok: false, reason: `${file} can't be read (${errorCode(error)}). Make it readable, or move it to another folder when nothing in it matters` };
+    }
+  }
+  return { ok: true, value: files };
+}
+
 const isMovedIn = (db: Database, commonDir: string, move: string): boolean => db.query("SELECT 1 FROM moves WHERE common_dir = ? AND move = ?").get(commonDir, move) !== null;
 
 const wasMoved = (hub: Hub, commonDir: string, move = MOVE): boolean => {
@@ -63,38 +81,53 @@ export function leftInFiles(open: () => Result<Hub>, commonDir: string): string 
   const opened = open();
   if (!opened.ok) return undefined;
   try {
-    return wasMoved(opened.value, commonDir) ? undefined : "An older version left claims or unsent board changes in files here. The next command that changes something brings them in, once the remote answers.";
+    if (wasMoved(opened.value, commonDir)) return undefined;
+    const files = readOld(commonDir);
+    return "An older version left claims or unsent board changes in files here. " + (files.ok ? "The next command that changes something brings them in, once the remote answers." : files.reason + ".");
   } finally { opened.value.close(); }
 }
 
-// Answers with why it couldn't be done yet. What it has to say otherwise is saved with the rows (`hearNews`).
+// `why` it couldn't be done yet, and how whoever runs the command is told.
+interface NotYet { why: string; said: string }
+
+// Answers with what to say when it couldn't be done yet. What it has to say otherwise is saved with the rows (`hearNews`).
 export async function moveClaimsAndChanges(ports: RestPorts, clone: Clone): Promise<string[]> {
+  const notYet = await moveOnce(ports, clone);
+  return notYet ? [notYet.said] : [];
+}
+
+async function moveOnce(ports: RestPorts, clone: Clone): Promise<NotYet | undefined> {
   const { hub } = ports, { commonDir } = clone;
   // The process that moved them can have died before it was done with this.
   if (wasMoved(hub, commonDir)) putAway(commonDir);
   // A clone whose crews still wait for workers of an even older version goes on in its files. Its workers can't read the
   // number that stops them.
-  if (wasMoved(hub, commonDir) || !wasMoved(hub, commonDir, "crew")) return [];
+  if (wasMoved(hub, commonDir) || !wasMoved(hub, commonDir, "crew")) return undefined;
   const stopped = bookkeeping.stopOlderPlugins(hub, Date.now());
-  if (!stopped.ok) return [stopped.reason];
+  if (!stopped.ok) return { why: stopped.reason, said: stopped.reason };
   // Commands that start together wait here for the first one, and then find no files.
   const moved = await withoutOlderWriters(commonDir, () => moveClone(ports, clone, stopped.value))
     .catch((error: unknown) => ({ ok: false, reason: String(error) } as const));
-  return moved.ok ? moved.value : [`Claims and unsent changes of the older version can't be moved to the hub yet: ${moved.reason}. The next command tries again.`];
+  return moved.ok ? moved.value : { why: moved.reason, said: `Claims and unsent changes of the older version can't be moved to the hub yet: ${moved.reason}. The next command tries again.` };
 }
 
 // For whoever sends: what was saved in a clone since goes after what an older version left there in files. Answers with the
-// clones that have nothing left. What a move has to say waits for the next command there.
-export async function bringOlder(ports: RestPorts, project: string, commonDirs: ReadonlySet<string>): Promise<ReadonlySet<string>> {
-  for (const commonDir of [...commonDirs].filter(hasOldChanges)) await moveClaimsAndChanges(ports, { commonDir, project });
-  return new Set([...commonDirs].filter((commonDir) => !hasOldChanges(commonDir)));
+// clones where something is left, and why. What a move has to say waits for the next command there.
+export async function bringOlder(ports: RestPorts, project: string, commonDirs: ReadonlySet<string>): Promise<ReadonlyMap<string, string>> {
+  const stuck = new Map<string, string>();
+  for (const commonDir of [...commonDirs].filter(hasOldChanges)) {
+    const notYet = await moveOnce(ports, { commonDir, project });
+    if (hasOldChanges(commonDir)) stuck.set(commonDir, notYet?.why ?? "its crews are moved first");
+  }
+  return stuck;
 }
 
 // `stoppedAt`: when the older versions were stopped.
-async function moveClone({ hub, planning, runner, self, ask }: RestPorts, clone: Clone, stoppedAt: number): Promise<Result<string[]>> {
+async function moveClone({ hub, planning, runner, self, ask }: RestPorts, clone: Clone, stoppedAt: number): Promise<Result<NotYet | undefined>> {
   const { commonDir, project } = clone;
-  // The queue's lock is a folder.
-  const files = oldPaths(commonDir).filter((path) => path.endsWith(".json")).map((path) => ({ path, text: readFileSync(stateDirIn(commonDir, path), "utf8") }));
+  const read = readOld(commonDir);
+  if (!read.ok) return read;
+  const files = read.value;
   const of = (kind: keyof typeof FILES) => files.filter(({ path }) => FILES[kind].test(path));
   const claims = of("claims").flatMap(({ text }) => claimFromRecord(parseJson(text)) ?? []), git = gitAt(commonDir, runner);
   const hasRemote = git.out(["remote", "get-url", "origin"]).ok, holder = hasRemote ? undefined : readHolder(git, hostname());
@@ -102,7 +135,7 @@ async function moveClone({ hub, planning, runner, self, ask }: RestPorts, clone:
   let history: BoardHistory | undefined;
   if (hasRemote && (claims.length || of("outbox").length)) {
     const board = await ask(commonDir);
-    if (!board.ok) return { ok: true, value: [notAsked({ changes: of("outbox").length, claims: claims.length }, board.reason)] };
+    if (!board.ok) return { ok: true, value: { why: `the remote didn't answer (${board.reason.trim()})`, said: notAsked({ changes: of("outbox").length, claims: claims.length }, board.reason) } };
     history = board.value;
   }
   const changes = oldChanges(of("outbox").map(({ path, text }) => ({ name: path, text })), commonDir, planning.planners,
@@ -122,7 +155,7 @@ async function moveClone({ hub, planning, runner, self, ask }: RestPorts, clone:
   });
   if (!saved.ok) return saved;
   putAway(commonDir);
-  return { ok: true, value: [] };
+  return { ok: true, value: undefined };
 }
 
 function putAway(commonDir: string): void {

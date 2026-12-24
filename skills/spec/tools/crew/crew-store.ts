@@ -23,10 +23,10 @@ const WORKER: Record<keyof Worker, string> = {
   id: "id", project: "project", run: "run", host: "host", kind: "kind", spec: "spec", target: "target", title: "title", madeAt: "made_at",
   state: "state", slot: "slot", cwd: "cwd", branch: "branch", launch: "launch", sender: "sender", sentAt: "sent_at", thread: "thread",
   digest: "digest", session: "session", turn: "turn", enteredAt: "entered_at", claimedAt: "claimed_at", message: "message",
-  shutdown: "shutdown", leftAt: "left_at", leftWhy: "left_why", closing: "closing", astray: "astray",
+  shutdown: "shutdown", leftAt: "left_at", leftWhy: "left_why", closing: "closing", astray: "astray", cloud: "cloud",
 };
 
-const KEPT_AS_TEXT = new Set(["launch", "message", "closing"]);
+const KEPT_AS_TEXT = new Set(["launch", "message", "closing", "cloud"]);
 
 export function crewStore(hub: Hub, now: () => number = Date.now): CrewStore {
   return {
@@ -153,14 +153,14 @@ function runEvent(was: CrewRun | undefined, run: CrewRun): NewEvent[] {
 function workerEvent(was: Worker | undefined, worker: Worker): NewEvent[] {
   const { project, spec, target, kind, leftWhy } = worker;
   const about = { project, spec, ...(kind === "execute" && { phase: target }) };
-  if (worker.astray && !was?.astray) return [{ ...about, kind: "crew-changed", text: `The worker on ${nameOf(worker)} runs again, and its place was taken.` }];
+  if (worker.astray && !was?.astray && !worker.closing?.takenOver) return [{ ...about, kind: "crew-changed", text: `The worker on ${nameOf(worker)} runs again, and its place was taken.` }];
   if (was?.state === worker.state) return [];
   const why = leftWhy ? `: ${leftWhy}` : "";
   switch (worker.state) {
     case "starting": case "uncertain": return [];
     case "started": return [{ ...about, kind: "worker-started", text: `A worker is on ${nameOf(worker)}.` }];
     case "ended": return [{ ...about, kind: "worker-ended", text: `The worker on ${nameOf(worker)} ended${why}.` }];
-    case "released": return [{ ...about, kind: "worker-ended", text: `The session on ${nameOf(worker)} gave it back.` }];
+    case "released": return [{ ...about, kind: "worker-ended", text: `The session on ${nameOf(worker)} ${leftWhy ?? "gave it back"}.` }];
     case "withdrawn": return [{ ...about, kind: "worker-ended", text: `The start on ${nameOf(worker)} came to nothing${why}.` }];
   }
 }

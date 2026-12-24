@@ -7,6 +7,10 @@ export interface Heard {
   // Digests of what waits for its answer.
   open: readonly string[];
   reviews?: string;
+  // The last standstill it heard of, as `standstillMark` names it.
+  stood?: string;
+  // One it has not heard of, as its wait says it.
+  standstill?: string;
   // Something waits that it has not heard yet.
   news?: true;
   // A start found no slot, or nobody knows what came of it. So another look is worth it although nothing changed.
@@ -20,6 +24,7 @@ export interface Findings {
   left: readonly string[];
   open: readonly string[];
   reviews?: string;
+  standstill?: { mark: string; line: string };
   retry: boolean;
 }
 
@@ -30,14 +35,17 @@ export interface Hearing {
   reviewsChanged: boolean;
 }
 
-export function hear(before: Heard | undefined, { by, background, left, open, reviews, retry }: Findings): Hearing {
-  const known = new Set(before?.by === by ? before.open : []);
+export function hear(before: Heard | undefined, { by, background, left, open, reviews, standstill, retry }: Findings): Hearing {
+  const own = before?.by === by ? before : undefined;
+  const known = new Set(own?.open);
   const fresh = new Set(open.filter((each) => !known.has(each)));
   const reviewsChanged = before?.reviews !== reviews;
   const told = background ? { left: before?.left ?? [], open: open.filter((each) => known.has(each)), reviews: before?.reviews } : { left, open, reviews };
   const { reviews: seen, ...rest } = told;
-  const news = background && (fresh.size > 0 || reviewsChanged);
-  return { heard: { by, ...rest, ...(seen !== undefined && { reviews: seen }), ...(news && { news }), ...(retry && { retry }) }, fresh, reviewsChanged };
+  const stood = background ? own?.stood : standstill?.mark ?? own?.stood;
+  const unheard = standstill && standstill.mark !== stood ? standstill.line : undefined;
+  const news = background && (fresh.size > 0 || reviewsChanged || unheard !== undefined);
+  return { heard: { by, ...rest, ...(seen !== undefined && { reviews: seen }), ...(stood !== undefined && { stood }), ...(unheard !== undefined && { standstill: unheard }), ...(news && { news }), ...(retry && { retry }) }, fresh, reviewsChanged };
 }
 
 // A worker can come back and leave once more.

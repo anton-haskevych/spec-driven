@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { findProjectDir, findSpecs, listSpecs, gitRoot, isSpecDocPath, resolveSpec, specRoots } from "../core/spec-folders";
+import { findProjectDir, findSpecs, listSpecs, gitRoot, isJournalPath, isSpecDocPath, resolveSpec, specRoots } from "../core/spec-folders";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
@@ -46,6 +46,12 @@ describe("isSpecDocPath", () => {
     for (const path of ["src/docs/specs.ts", "docs/README.md", "docs/specs", "a/b/docs/specs/x/progress.md", "/abs/docs/specs/a/x.md"]) {
       expect(isSpecDocPath(path)).toBe(false);
     }
+  });
+
+  test("a journal is none, also when Git prints only its new folder", () => {
+    const journals = ["docs/journals/a.md", "web/docs/journals/snapshots/b.jsonl", "docs/journals/"];
+    expect([journals.filter(isSpecDocPath), journals.filter(isJournalPath)]).toEqual([[], journals]);
+    expect(["docs/journals.md", "src/journals/a.ts", "docs/specs/journals/CLAUDE.md"].filter(isJournalPath)).toEqual([]);
   });
 });
 

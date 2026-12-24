@@ -15,7 +15,6 @@ import { specCardSeed } from "../cards/spec-card";
 import { stampedBy } from "../sessions/facts";
 import { recordPortsOf } from "../core/git-seams";
 import type { RecordPort } from "../record/ref";
-import { callerContext } from "../runtime/caller-context";
 import { writeRecord, type StoreWrite } from "../record/write";
 import { newSpecPlan, systemJoinDeps, type JoinDeps } from "./join";
 import { planReadiness } from "./crew/proposed-readiness";
@@ -85,8 +84,7 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   if (missing.length > 0) return refused(`Write the phase files first: ${missing.join(", ")}.`);
   const claudeMd = readTextIfExists(join(folder.dir, "CLAUDE.md")) ?? "";
   const spec = { ...planned.spec, ...specFieldsFromFiles(claudeMd) };
-  const destination = callerContext()?.planningSpec === folder.name ? verifyPlanPush(port) : port;
-  const written = await writeRecord(destination, stamp(newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", () => {})), { validate: validateRecordDoc });
+  const written = await writeRecord(confirmedByReading(port), stamp(newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", () => {})), { validate: validateRecordDoc });
   if (written.kind !== "landed") return writtenRefusal(folder.name, written);
   try {
     writeFileSync(join(folder.dir, "progress.md"), progressStub("", folder.name, isoTimestamp(now).slice(0, 10)), { flag: "wx" });
@@ -99,9 +97,8 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   return created + "\n" + readiness;
 }
 
-// A new plan is never queued. Only write its progress stub after Git
-// acknowledges the push or the exact attempted commit is read back.
-function verifyPlanPush(port: RecordPort): RecordPort {
+// A new plan is never queued. When the answer to its push got lost, origin is asked whether it has this very commit.
+function confirmedByReading(port: RecordPort): RecordPort {
   return { ...port, push(commit, lease) {
     const result = port.push(commit, lease);
     if (result.kind !== "offline") return result;

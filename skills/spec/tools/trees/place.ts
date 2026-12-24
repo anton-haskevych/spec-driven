@@ -27,6 +27,8 @@ export interface PlaceDeps extends BoardRunners {
   home: string;
   // Whether the sessions behind these claims still work, where the session list cannot tell.
   evidence?(commonDir: string, claims: readonly Claim[]): Promise<ClaimContext["evidence"]>;
+  // Codex's open sessions. Claude's are read from their files.
+  codexSessions?(): Promise<Result<LiveSession[]>>;
   // The sessions of ended workers of this phase in that tree.
   endedWorkers?(commonDir: string, work: { spec: string; phase: string }, tree: string): (sessionId: string) => boolean;
   // Why a worker sent to that tree may still need it as it was: no session or claim shows it at first.
@@ -79,6 +81,8 @@ export interface PlacementDeps {
   loadWorld(spec: string): Promise<Result<PlaceWorld>>;
   addTree(name: TreeName, base: string, world: PlaceWorld): Promise<Result<Placement>>;
   hasUncommittedChanges(path: string): boolean;
+  // From now on nobody removes the folder until its new session shows. Answers with why it can't be given away.
+  keepFolder(path: string): string | undefined;
   fetchPublished(branch: string): Promise<Pin>;
   bringForward(folder: OpenFolder, published: Pin, stay: () => string | undefined): Freshness;
 }
@@ -108,6 +112,8 @@ export async function placeTree(request: PlaceRequest, deps: PlacementDeps): Pro
   const busy = (holder: TreeHolder): Result<Placement> => ({ ok: true, value: { kind: "busy", branch, path: found.path, holder: describeHolder(holder) } });
   const holder = holderNow({ sessions, claims });
   if (holder) return busy(holder);
+  const removed = deps.keepFolder(found.path);
+  if (removed !== undefined) return { ok: true, value: { kind: "busy", branch, path: found.path, holder: removed } };
   const published = await deps.fetchPublished(branch);
   const occupants = world.value.occupants();
   const arrived = holderNow(occupants);

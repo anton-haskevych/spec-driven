@@ -5,14 +5,18 @@ import { publishDocsReport } from "../commands/publish-docs";
 import { resolveDocsReport } from "../commands/resolve-docs";
 import { pushReport } from "../commands/push";
 import type { Runner } from "../core/run";
-import { withCaller } from "../runtime/caller-context";
-import { LOCAL_CODEX } from "../runtime/sessions";
 import type { TestRepo } from "./git-repo";
 
 const path = "docs/specs/a/progress.md";
 const timeout = { code: 124, stdout: "", stderr: "timed out after 10000 ms" };
-const author = (id: string, save: () => string) => withCaller({ own: { source: LOCAL_CODEX, id },
-  revision: "test", sessions: [], planPaths: ["docs/specs/a/"] }, save);
+// `publish-docs` as this session types it.
+function author(id: string, save: () => string): string {
+  const { CLAUDE_CODE_SESSION_ID: before, CODEX_THREAD_ID: thread } = process.env;
+  Object.assign(process.env, { CODEX_THREAD_ID: id, CLAUDE_CODE_SESSION_ID: "" });
+  try { return save(); } finally {
+    Object.assign(process.env, { CLAUDE_CODE_SESSION_ID: before ?? "", CODEX_THREAD_ID: thread ?? "" });
+  }
+}
 
 function hook(repo: TestRepo) {
   const file = join(repo.root, "hooks.log");
@@ -55,35 +59,43 @@ function featureChecks(get: () => TestRepo, isolatedRunner: Runner) {
     expect(repo.git("--git-dir", repo.origin, "rev-parse", "feat^2")).toBe(repo.git("rev-parse", main + "^2"));
   });
 
-  test("a prior sibling and a newer local commit cannot ride an author's snapshot", () => {
+  // Each of these left a push without an answer, and nobody of that session comes back.
+  test.each([true, false])("another session goes on with a save whose session is gone, arrived %s", (arrives) => {
     const repo = get();
-    const sibling = "docs/specs/b/design.md";
-    repo.write(sibling, "private");
-    repo.commitAll("sibling");
-    repo.git("push", "origin", "feat");
     repo.write(path, "mine");
     repo.commitAll("mine");
-    const source = repo.git("rev-parse", "HEAD");
     let sends = 0, offline = false;
     const runner: Runner = { run(argv, options) {
       if (offline && argv[1] === "ls-remote") return timeout;
-      const result = isolatedRunner.run(argv, options);
-      if (argv[1] !== "push") return result;
+      if (argv[1] !== "push") return isolatedRunner.run(argv, options);
       sends++;
+      if (sends > 1) return isolatedRunner.run(argv, options);
       offline = true;
-      return timeout;
+      return arrives ? { ...isolatedRunner.run(argv, options), ...timeout } : timeout;
     } };
     const save = () => publishDocsReport(repo.dir, ["a"], runner);
     expect(author("owner", save)).toContain("unconfirmed");
-    repo.write(path, "later");
-    repo.commitAll("later");
     offline = false;
-    expect(author("peer", save)).toContain("ownership changed");
-    expect(author("owner", save)).toContain("unrelated work");
-    expect(sends).toBe(1);
-    expect(repo.git("--git-dir", repo.origin, "rev-parse", "feat")).toBe(source);
-    expect(repo.git("--git-dir", repo.origin, "ls-tree", "main", sibling)).toBe("");
-    expect(repo.git("show", "HEAD:" + path)).toBe("later");
+    expect(author("peer", save)).toContain("docs → main");
+    expect(sends).toBe(arrives ? 3 : 4);
+    for (const branch of ["feat", "main"]) expect(repo.git("--git-dir", repo.origin, "show", branch + ":" + path)).toBe("mine");
+  });
+
+  test("a push that was stopped is settled by another command, also when main moved on", () => {
+    const repo = get();
+    repo.git("push", "-q", "origin", "feat");
+    repo.write(path, "mine");
+    repo.commitAll("mine");
+    const stopAt = (branch: string): Runner => ({ run(argv, options) {
+      if (argv[1] === "push" && argv.at(-1)!.endsWith(branch)) throw Error("killed");
+      return isolatedRunner.run(argv, options);
+    } });
+    author("owner", () => publishDocsReport(repo.dir, ["a"], stopAt("main")));
+    const main = repo.git("rev-parse", "origin/main");
+    repo.git("push", "-q", "origin", repo.git("commit-tree", main + "^{tree}", "-p", main, "-m", "theirs") + ":refs/heads/main");
+    expect(author("peer", () => pushReport(repo.dir, [], isolatedRunner))).toContain("Remote:");
+    expect(author("peer", () => publishDocsReport(repo.dir, ["a"], isolatedRunner))).toContain("docs → main");
+    expect(repo.git("--git-dir", repo.origin, "show", "main:" + path)).toBe("mine");
   });
 }
 

@@ -19,7 +19,7 @@ Use one answer for each question wave 2 found answered several times: uncommitte
 
 Then cut `handoff.md`. Steps the command does leave the prose. What stays is what only the agent can do: write the note, the lessons and the documents.
 
-Journals name their specs in `specs:`. The check covers those files being committed and published. It can't judge whether their text is right, so the sentence must not claim that.
+Journals stay on the computer and don't hold up closing (phase 10a). The check can't judge whether a text is right, so the sentence must not claim that.
 
 ## Deliverables
 

@@ -145,11 +145,11 @@ Append to the "Existing files touched" table:
 
 Don't bump `updated:` for an ordinary session: parallel sessions on one spec each bumped it and collided on that line. It moves only with a status change (below) or a review or prep rewrite.
 
-Transition status if applicable, with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts spec-status <spec> <status>`: it writes `status:` in `CLAUDE.md` on main, or the record for a spec on the board (SKILL.md → *Tools* → Spec fields on the board). Report its line. A spec not yet on the default branch is refused (`land the spec first`): edit `status:` by hand in this tree instead. Without Bun, edit it by hand.
+**On the board leave the status alone**: `finish` sets `active` with the first done task, and `done` once every phase is done and nothing waits for a PR. For a spec in files transition it if applicable, with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts spec-status <spec> <status>`: it writes `status:` in `CLAUDE.md` on main. Report its line. A spec not yet on the default branch is refused (`land the spec first`): edit `status:` by hand in this tree instead. Without Bun, edit it by hand.
 
 - Only ever write a value the project allows (SKILL.md → *Stage vs. status*). The spec-file hook blocks any other value.
 - `draft` → `active`: first items checked off across any phase
-- `active` → `done`: every phase is done (`spec.ts ready <name>` says no phase is left)
+- `active` → `done`: every phase is done (`spec.ts ready <name>` says no phase is left) and its PRs are merged. A crew drops a finished spec
 - A legacy `in-progress` status counts as `active` — rewrite it to `active` on the next transition
 - Print a notice when status transitions: "Status: draft → active"
 - After a transition, run `bash ${CLAUDE_SKILL_DIR}/scripts/spec-bump.sh <spec-name>` (it bumps `updated:`, which stays in `CLAUDE.md`)
@@ -183,10 +183,11 @@ You have uncommitted changes — consider committing the implementation + spec u
 
 If `phase tick` just said `Phase <N> complete` (all its tasks are done), **do not just report it** — close the phase so the spec is resumable at the boundary and phase N's durable learnings reach the ledger:
 
-1. Read [handoff.md](handoff.md) and run its *Reflect and redirect* and *Commit* sections; *Commit* also pushes, and in `docs: main` projects publishes the spec docs. Skip *Signal completion* — the session is **not** ending.
-2. Print the `Remote:` line, then one line: `Phase <N> complete — Phase <N+1> ready.` (or `All phases complete — see pr-opening.md for the PR gate.`), then the close sentence from `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>` (SKILL.md → *Reports*; a crew worker skips it), then continue with whatever the session was doing.
+1. Read [handoff.md](handoff.md) and run its *Reflect and redirect* and *Commit* sections, and stop there. Never `finish`: it gives the phase back and ends the session.
+2. Send it as SKILL.md → *Send to origin* says.
+3. Print the `Remote:` line, then `Phase <N> complete — Phase <N+1> ready.` (or `All phases complete — see pr-opening.md for the PR gate.`), then the last line of `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>` (SKILL.md → *Reports*; a crew worker skips it), and go on with whatever the session was doing.
 
-Ending the session is a separate decision — `/spec handoff`, or execute mode's stopping rule.
+Ending the session is a separate decision: `/spec handoff`, or execute mode's stopping rule.
 
 ## 10. Flat-to-folder promotion (opt-in)
 

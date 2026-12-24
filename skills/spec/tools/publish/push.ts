@@ -1,8 +1,7 @@
 import type { Git } from "../core/git";
 import { gitFailureReason } from "../core/git";
-import { parsePorcelainZ } from "../core/git-status";
 import { previewPaths } from "../core/preview-paths";
-import { NETWORK, PUSH_WITH_HOOKS, pushOutcome } from "../core/remote-push";
+import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RunOptions, RunResult } from "../core/run";
 import { isSpecDocPath } from "../core/spec-folders";
@@ -25,9 +24,12 @@ export interface PushHold {
   reason: string;
   unread?: true;
   movedTo?: string;
+  // The session has its phase no more, so nothing of it leaves, documents included.
+  lost?: true;
 }
 
-export type PushGate = (branch: string) => PushHold | undefined;
+// `leaving`: the commit that is about to go there. Undefined: nothing new leaves, or its content is on origin already.
+export type PushGate = (branch: string, leaving: string | undefined) => PushHold | undefined;
 
 export interface PushOptions {
   // Required: a push that forgot to ask could restart the checks of a PR in review.
@@ -35,6 +37,8 @@ export interface PushOptions {
   network?: Omit<RunOptions, "cwd">;
   verify?: boolean;
   beforePush?: () => string | undefined;
+  // Exactly this one, however far the session is by then, and nothing beside it. Absent: what is checked out.
+  commit?: string;
 }
 
 // A save while working: never waits on a credential prompt or a slow origin, never runs pre-push hooks.
@@ -45,12 +49,6 @@ const FATAL = /^fatal:/m;
 
 export function pathsOutsideSpecDocs(paths: readonly string[]): string[] {
   return [...new Set(paths.filter((path) => path && !isSpecDocPath(path)))];
-}
-
-// Code edits a commit doesn't hold yet, tracked or not; spec docs don't count.
-export function unsavedCodePaths(git: Git): string[] {
-  const status = git.run(["status", "--porcelain", "-z"]);
-  return status.code === 0 ? pathsOutsideSpecDocs(parsePorcelainZ(status.stdout)) : [];
 }
 
 // `base` is the branch this one was cut from (a lane's is feat/<spec>): new commits and "behind" count against it.
@@ -74,13 +72,18 @@ export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: Pu
   const commits = countCommits(git, ["--first-parent", unpushed]);
   const upstream = git.out(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
   const setUpstream = !upstream.ok || upstream.value !== `origin/${branch.value}`;
-  const flags = [...(setUpstream ? ["-u"] : []), ...(options.verify === false ? ["--no-verify"] : [])];
+  const flags = [...(setUpstream ? ["-u"] : []), ...(options.verify === false ? ["--no-verify"] : []), ...(options.commit ? NOTHING_ELSE : [])];
   const ref = `refs/heads/${branch.value}`;
   const refusal = options.beforePush?.();
   if (refusal) return { kind: "refused", reason: refusal };
-  const hold = options.gate(branch.value);
+  // What was checked is what is pushed, whatever is committed here meanwhile.
+  const head = options.commit === undefined ? git.out(["rev-parse", "HEAD"]) : { ok: true as const, value: options.commit };
+  if (!head.ok) return { kind: "refused", reason: head.reason };
+  const hold = options.gate(branch.value, head.value);
   if (hold) return hold.unread ? { kind: "offline", branch: branch.value, reason: hold.reason } : { kind: "refused", reason: hold.reason };
-  const result = git.run(["push", "--porcelain", ...flags, "origin", `HEAD:${ref}`], options.network ?? PUSH_WITH_HOOKS);
+  const result = git.run(["push", "--porcelain", ...flags, "origin", `${head.value}:${ref}`], options.network ?? PUSH_WITH_HOOKS);
+  // Git only sets it for a branch that is pushed by its name.
+  if (result.code === 0 && setUpstream) git.run(["branch", "-q", `--set-upstream-to=origin/${branch.value}`]);
   if (result.code === 0) return { kind: "pushed", branch: branch.value, commits, behind: countCommits(git, [`HEAD..${remoteBase}`]) };
   const reason = `git push failed: ${gitFailureReason(result.stderr) || `exit ${result.code}`}`;
   return { kind: answeredNo(result, ref) ? "rejected" : "offline", branch: branch.value, reason };

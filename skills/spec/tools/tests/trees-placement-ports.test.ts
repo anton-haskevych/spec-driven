@@ -14,7 +14,8 @@ const world: PlaceWorld = {
 };
 
 // A new tree, or one that is busy, never looks at its published branch.
-const unasked: Pick<PlacementDeps, "fetchPublished" | "bringForward"> = {
+const unasked: Pick<PlacementDeps, "fetchPublished" | "bringForward" | "keepFolder"> = {
+  keepFolder: () => { throw new Error("must not keep"); },
   fetchPublished: async () => { throw new Error("must not fetch"); },
   bringForward: () => { throw new Error("must not move"); },
 };
@@ -122,6 +123,7 @@ test("pr-default finds the tree already on feat/<spec>", async () => {
     },
     addTree: async () => { throw new Error("must not add"); },
     hasUncommittedChanges: () => false,
+    keepFolder: () => undefined,
   };
   expect(await placeTree({ spec: "one", phase: "pr-default", existingOnly: true }, deps)).toEqual({ ok: true, value: { kind: "found", branch: "feat/one", path: "/trees/one" } });
 });
@@ -150,12 +152,13 @@ describe("an existing folder never moves under somebody's work", () => {
   const alone = { sessions: { ok: true as const, value: [] }, claims: [] };
   const claimOf = (sessionId: string) => ({ ...alone, claims: [heldClaim("live", { spec: "one", phase: "2", sessionId, workspace: path })] });
   // What placement decides after the fetch: a busy answer, or what keeps the folder where it is.
-  async function placed({ after = alone, dirty = false, ...more }: { after?: Occupants; dirty?: boolean; assigned?: string } & Partial<Pick<PlaceWorld, "startingWorker">>) {
+  async function placed({ after = alone, dirty = false, removed, ...more }: { after?: Occupants; dirty?: boolean; removed?: string; assigned?: string } & Partial<Pick<PlaceWorld, "startingWorker">>) {
     const { startingWorker, assigned } = more;
     const result = await placeTree({ spec: "one", phase: "1", ...(assigned && { assigned }) }, {
       loadWorld: async () => ({ ok: true, value: { ...world, ...alone, occupants: () => after, ...(startingWorker && { startingWorker }) } }),
       addTree: async () => { throw new Error("must not add"); },
       hasUncommittedChanges: () => dirty,
+      keepFolder: () => removed,
       fetchPublished: async () => ({ ok: true, value: "newer" }),
       bringForward: (_folder, _published, stay) => ({ kind: "unknown", why: stay() ?? "moved" }),
     });
@@ -165,6 +168,10 @@ describe("an existing folder never moves under somebody's work", () => {
 
   test("a free, clean folder moves", async () => {
     expect(await placed({})).toEqual({ kind: "unknown", why: "moved" });
+  });
+
+  test("a folder that is being removed is given to nobody", async () => {
+    expect(await placed({ removed: "it is being removed" })).toBe("busy: it is being removed");
   });
 
   test("a claim that appears during the fetch makes it busy", async () => {

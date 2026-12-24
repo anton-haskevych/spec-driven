@@ -1,8 +1,9 @@
+import { phaseFinished } from "../core/spec-state";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { NETWORK } from "../core/remote-push";
 import { fullCommit } from "../core/commit";
-import { unsavedEdits } from "../trees/uncommitted";
+import { uncommitted } from "../workspaces/changes";
 import { shareFiles } from "../ready/ready-set";
 import type { ReadyRow } from "../board/model";
 import type { BoardInputs } from "../board/inputs";
@@ -41,7 +42,7 @@ export function sharedLaneProblem(row: ReadyRow, world: LaneWorld, runner: Runne
       if (!shareFiles(phase, other)) continue;
       const activity = world.joinedActivity?.get(rowKey({ spec: row.spec, phase: other.id }));
       if (!activity?.built) continue;
-      if (source.base.kind !== "spec-branch" || source.base.branch !== group.base.branch || !other.done || other.pendingPush
+      if (source.base.kind !== "spec-branch" || source.base.branch !== group.base.branch || !phaseFinished(other)
         || activity.built.prGroup !== name || activity.tickedIn.length > 1 || activity.wipIn.length)
         return "unsettled shared work from phase " + other.id;
       const [path] = activity.tickedIn;
@@ -77,7 +78,7 @@ export function sharedLaneProblem(row: ReadyRow, world: LaneWorld, runner: Runne
     const current = local.out(["branch", "--show-current"]);
     const head = local.out(["rev-parse", "HEAD"]);
     const continues = branch === group.branch && head.ok && own(path, head.value);
-    const edits = unsavedEdits(path, runner);
+    const edits = uncommitted(gitAt(path, runner));
     if (!edits.ok || (edits.value.paths.length && !continues)) return "shared checkout has edits or is unreadable";
     if (!current.ok || current.value !== branch || !head.ok || !fullCommit(head.value)
       || !continues && head.value !== (tips.get(branch) ?? (branch === group.branch ? base : undefined))) return "shared checkout changed";

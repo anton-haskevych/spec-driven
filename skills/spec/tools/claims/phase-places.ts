@@ -10,6 +10,8 @@ export interface Entering extends Pick<Claim, "spec" | "phase"> {
   turn?: string;
   cwd: string;
   branch?: string;
+  // The claim is theirs, or a person gave it to them. Whoever has the place leaves it, once they have the claim.
+  takesOver?: boolean;
 }
 
 // A tab that is about to open for a phase.
@@ -30,6 +32,7 @@ export interface PhasePlaces {
   judge(claims: readonly Claim[]): Promise<ReadonlyMap<string, Liveness>>;
   // Before the claim is taken. Somebody made sure that it may be.
   enter(who: Entering): Promise<Result<void>>;
+  // It has the claim. Whoever it takes over from leaves now.
   claimed(who: Entering): Result<void>;
   // It gave its phases back or never got the claim. False: its place is still held.
   leave(session: string, spec: string, phases: readonly string[]): Promise<boolean>;

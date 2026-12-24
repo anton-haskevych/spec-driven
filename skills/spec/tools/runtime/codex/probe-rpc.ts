@@ -9,7 +9,6 @@ export interface ProbeRpc {
 
 export interface ConnectionOptions {
   url: string;
-  bearerToken?: string;
   expectedHome?: string;
   timeoutMs: number;
 }
@@ -52,7 +51,6 @@ async function openSocket(options: ConnectionOptions): Promise<Result<WebSocket>
   try {
     socket = new WebSocket(options.url, {
       perMessageDeflate: false,
-      ...(options.bearerToken ? { headers: { Authorization: `Bearer ${options.bearerToken}` } } : {}),
     });
   } catch {
     return { ok: false, reason: "Codex socket construction failed" };

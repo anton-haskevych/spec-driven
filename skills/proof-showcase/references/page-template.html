@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- An invented example. Keep the CSS, the token block and the section shapes; replace the title (2-4 words, e.g.
+     "PR 123 Refund QA"), every text, every img src and the request block. Drop the chips you don't need. -->
+<title>PR 123 Refund QA</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; each check is a row of caption beside its screenshot, stacking on phones. */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --ink: #18202b; --muted: #5d6877; --line: #dde2e8;
+  --accent: #2563eb; --pass: #1f8a4c; --pass-bg: #e6f4ec; --note: #a15c07; --note-bg: #fdf1df; --open: #5d6877; --open-bg: #e9edf2;
+  --display: "Fraunces", Georgia, serif; --body: "Inter Tight", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11151b; --surface: #181e26; --ink: #e8ecf1; --muted: #9aa5b3; --line: #2a333e;
+  --accent: #7aa7ff; --pass: #5fd093; --pass-bg: #15301f; --note: #f2b25c; --note-bg: #33240f; --open: #9aa5b3; --open-bg: #252e39; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11151b; --surface: #181e26; --ink: #e8ecf1; --muted: #9aa5b3; --line: #2a333e;
+  --accent: #7aa7ff; --pass: #5fd093; --pass-bg: #15301f; --note: #f2b25c; --note-bg: #33240f; --open: #9aa5b3; --open-bg: #252e39; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px }
+.wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px }
+h1 { font: 600 clamp(28px, 4vw, 40px)/1.15 var(--display); margin: 0; text-wrap: balance }
+h2 { font: 600 22px/1.25 var(--display); margin: 0 0 4px; text-wrap: balance }
+p { margin: 0; max-width: 68ch }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+header { display: flex; flex-direction: column; gap: 12px }
+.meta { font: 13px/1.5 var(--mono); color: var(--muted) }
+.verdict { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px }
+.tile b { font: 600 15px/1.3 var(--body) }
+.tile span { color: var(--muted); font-size: 14px }
+.chip { display: inline-block; font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 99px; width: fit-content }
+.chip.pass { color: var(--pass); background: var(--pass-bg) }
+.chip.note { color: var(--note); background: var(--note-bg) }
+.chip.open { color: var(--open); background: var(--open-bg) }
+section { display: flex; flex-direction: column; gap: 20px }
+.step { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 20px; align-items: start;
+  border-top: 1px solid var(--line); padding-top: 20px }
+.step .cap { display: flex; flex-direction: column; gap: 8px; min-width: 0 }
+.step .n { font: 500 12px/1 var(--mono); color: var(--muted) }
+.step h3 { font: 600 16px/1.35 var(--body); margin: 0 }
+.step p { color: var(--muted); font-size: 14px }
+.step img { width: 100%; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; display: block; background: var(--surface) }
+code { font: 13px var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere }
+.req { font: 12px/1.6 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; white-space: pre; color: var(--ink) }
+ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; max-width: 72ch }
+@media (max-width: 760px) { .step { grid-template-columns: 1fr } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">QA run · PR #123 · seat-refunds B</span>
+    <h1>Cancelling an event asks what happens to paid seats</h1>
+    <p>Tested by an agent in the real app (local stack, head <code>abc1234</code>), logged in as the organizer, on 2026-01-15. Every click went through the UI; the server's request log confirms what was sent.</p>
+    <p class="meta">Guest: Test Guest · Events: Workshop A and Workshop B, one paid seat each</p>
+  </header>
+
+  <div class="verdict">
+    <div class="tile"><span class="chip pass">Pass</span><b>The question appears before anything is cancelled</b><span>Lists the paid seat and guest; Go back cancels nothing.</span></div>
+    <div class="tile"><span class="chip pass">Pass</span><b>Refund gives the money back</b><span>Toast: "Event cancelled. 1 seat refunded." The order shows Refunded.</span></div>
+    <div class="tile"><span class="chip pass">Pass</span><b>Double click cancels once</b><span>One cancel request in the server log.</span></div>
+    <div class="tile"><span class="chip note">Expected until phase 4</span><b>A seat sold after the dialog opened is kept silently</b><span>The server doesn't ask yet. Details below.</span></div>
+    <div class="tile"><span class="chip note">Finding</span><b>The guest list still counts cancelled events</b><span>Outside this PR. Details below.</span></div>
+    <div class="tile"><span class="chip open">Not proven</span><b>The guest gets the refund email</b><span>Real emails are off on the local stack.</span></div>
+  </div>
+
+  <section>
+    <div><h2>Workshop A: refund</h2><p>One paid seat. Cancel the event and choose Refund.</p></div>
+
+    <div class="step"><div class="cap"><span class="n">01</span><h3>The starting state</h3><p>One paid seat, order status Paid.</p></div><img src="shots/01-paid-seat.png" alt="Event page with one paid seat"></div>
+
+    <div class="step"><div class="cap"><span class="n">02</span><h3>New: the question</h3><p>Cancel event opens this first: the guest, the amount, and Refund / Keep payment with one line each on what they mean.</p><span class="chip pass">Pass</span></div><img src="shots/02-question.png" alt="Question: 1 paid seat, Refund or Keep payment"></div>
+
+    <div class="step"><div class="cap"><span class="n">03</span><h3>Go back cancels nothing</h3><p>The event is still on, with no cancel request in the server log.</p><span class="chip pass">Pass</span></div><img src="shots/03-after-go-back.png" alt="Event page unchanged after Go back"></div>
+
+    <div class="step"><div class="cap"><span class="n">04</span><h3>Toast says what happened</h3><p>"Event cancelled. 1 seat refunded."</p><span class="chip pass">Pass</span></div><img src="shots/04-refund-toast.png" alt="Toast after the refund"></div>
+
+    <div class="step"><div class="cap"><span class="n">05</span><h3>The refund is really there</h3><p>Reopened the order: status Refunded.</p><span class="chip pass">Pass</span></div><img src="shots/05-order-refunded.png" alt="Order page with status Refunded"></div>
+  </section>
+
+  <section>
+    <div><h2>Workshop B: a seat sold after the dialog opened, and a double click</h2><p>Open the dialog with nothing sold, sell a seat in a second tab, then press Cancel event twice.</p></div>
+
+    <div class="step"><div class="cap"><span class="n">06</span><h3>No question; the event is cancelled and the payment kept</h3><p>The dialog still held the old list. The server accepted the cancel with no choice. Toast: "Event cancelled."</p><span class="chip note">Expected until phase 4</span></div><img src="shots/06-late-sale.png" alt="Toast without a refund line"></div>
+    <p>This is the design for this PR: the server requires a choice from phase 4 on. Then it refuses here and the app opens the question with the new list.</p>
+  </section>
+
+  <section>
+    <h2>What the app sent</h2>
+    <div class="req">POST /events/1/cancel  {"payments":"REFUND"}
+POST /events/2/cancel  {}   (no choice: the late sale; once, despite two clicks)</div>
+  </section>
+
+  <section>
+    <h2>Not covered here, and findings</h2>
+    <ul>
+      <li><b>No e2e test covers this question.</b> It's covered by unit tests; this run is the real-app check.</li>
+      <li><b>Real emails</b> weren't sent, so the refund email is not proven.</li>
+      <li><b>Finding, outside this PR:</b> the guest list counts cancelled events. It belongs to the guest history work.</li>
+    </ul>
+  </section>
+</div>
+</body>
+</html>

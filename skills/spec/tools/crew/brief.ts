@@ -35,11 +35,11 @@ export function renderBrief({ overseer, spec, target, tree, ship, specBranch, me
 }
 
 function mergeBackLine(spec: string, what: string, branch = "the spec branch"): string {
-  return `Only the merge back is left. Every task of ${what} is done, but its commits are not on ${branch}. No recon, council or new work. Settle unsaved edits, claim the phase, run merge-back ${spec}, the gates it names, merge-back ${spec} --push, then hand off.`;
+  return `Only the merge back is left. Every task of ${what} is done, but its commits are not on ${branch}. No recon, council or new work. Settle unsaved edits, claim the phase, run merge-back ${spec} and the gates it names, then hand off.`;
 }
 
 function specBranchLine(spec: string, branch: string): string {
-  return `Spec branch: ${branch}. Before coding: merge-back ${spec}. At handoff: merge-back ${spec}, the gates it names, merge-back ${spec} --push. Never create or push other branches.`;
+  return `Spec branch: ${branch}. Before coding: merge-back ${spec}. At handoff: merge-back ${spec}, the gates it names, then finish ${spec}. Never create or push other branches.`;
 }
 
 // A one-spec run never waits on the question: with nothing set, the final PR holds (decision-final-pr-holds-by-default).

@@ -69,8 +69,7 @@ function pageRefresh(projectDir: string) {
 }
 
 function pageAnswers(projectDir: string, by: string, current: () => boolean): AnswerDeps {
-  const env = { ...process.env, CLAUDE_CODE_SESSION_ID: undefined };
-  const phaseDeps = { runner: systemRunner, env, now: () => new Date() };
+  const phaseDeps = { runner: systemRunner, env: process.env, now: () => new Date() };
   return {
     by, now: phaseDeps.now,
     async send(intent, plan) {

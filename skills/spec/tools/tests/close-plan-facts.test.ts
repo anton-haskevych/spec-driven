@@ -1,0 +1,37 @@
+import { expect, test } from "bun:test";
+import { statusDue, workedPhases } from "../close/plan-facts";
+import type { PhaseDoc } from "../plan/docs/phase-doc";
+import { joinedSpecState } from "../plan/state-source";
+import { RECORD_LAYOUT } from "../record/layout";
+import { phaseDoc, prDoc, questionDoc, specDoc, task } from "./record-factories";
+
+const NOTE = { by: "s1", at: "2026-12-23T10:00:00Z", note: "Go on with b" };
+const planOf = (phases: PhaseDoc[], status?: string) => ({ spec: specDoc({ name: "x", layout: RECORD_LAYOUT, phases: phases.map(({ id }) => id), ...(status && { status }) }), phases });
+const spec = { name: "x", dir: "/nowhere/x" };
+const has = (phase: string) => ({ spec: "x", phase });
+
+test("a phase is done when nothing is left to do and nobody is asked, also while its tick waits for a release", () => {
+  const plan = { ...planOf([
+    phaseDoc({ id: "1", tasks: [task({ id: "1.1", done: true, unpushed: true })] }),
+    phaseDoc({ id: "2", tasks: [task({ id: "2.1", done: true }), task({ id: "2.2" })], handoff: NOTE }),
+    phaseDoc({ id: "3", tasks: [task({ id: "3.1", done: true })] }),
+  ]), questions: [questionDoc({ id: "q1", about: "x#3" })] };
+  const worked = workedPhases("x", joinedSpecState(spec, () => undefined, plan), plan, { held: [has("1"), has("2"), has("3"), has("pr-A"), { spec: "y", phase: "9" }], released: [has("2")] });
+  expect(worked.map(({ id, isHeld, isPr, isDone, hasNote, tasks }) => [id, isHeld, isPr, isDone, hasNote, tasks.done, tasks.total])).toEqual([
+    ["1", true, false, true, false, 1, 1], ["2", true, false, false, true, 1, 2],
+    // The question is no note for whoever goes on.
+    ["3", true, false, false, false, 1, 1], ["pr-A", true, true, false, false, 0, 0],
+  ]);
+});
+
+test("a spec is active with its first task, and done only when nothing finished waits for a PR", () => {
+  const done = phaseDoc({ id: "1", pr: "A", tasks: [task({ id: "1.1", done: true })] }), open = phaseDoc({ id: "2", pr: "A", tasks: [task({ id: "2.1" })] });
+  const merged = prDoc({ group: "A", state: "merged", number: 7 });
+  expect(statusDue(planOf([open]), [], [])).toBeUndefined();
+  expect(statusDue(planOf([done, open], "draft"), [], [])).toBe("active");
+  expect(statusDue(planOf([done], "active"), [], []), "its crew would drop it before the PR").toBeUndefined();
+  expect(statusDue(planOf([done], "active"), [merged], [])).toBe("done");
+  expect(statusDue(planOf([done, phaseDoc({ id: "3", code: false, tasks: [task({ id: "3.1", done: true })] })], "active"), [merged], [])).toBe("done");
+  for (const status of ["paused", "abandoned", "good-enough", "done"]) expect(statusDue(planOf([done], status), [merged], [])).toBeUndefined();
+  expect(statusDue(planOf([done], "active"), [merged], ["active", "shipped"]), "a word this project doesn't have").toBeUndefined();
+});

@@ -1,15 +1,11 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { listCommand } from "../commands/list";
-import { observeProject } from "../commands/observe";
 import { tickPlan, type TickIntent } from "../plan/ops/tick";
 import { planning } from "../plan/intents";
-import { localProgressOr } from "../runtime/claude/local-progress";
-import { parseOrdinary } from "../runtime/codex/invocation";
-import { localReport } from "../runtime/codex/ordinary-context";
+import { localProgressOr } from "../commands/local-progress";
 import { fakeRecord, fakeChanges, fakeRecordReadPort, seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
-import { claimant } from "./runtime-claim-factories";
 import { asyncStubRunner, stubRunner } from "./stub-runner";
 import { createTree, joinedFiles, withSettings } from "./tree";
 
@@ -61,38 +57,21 @@ test("local status isolates one joined plan while project views require complete
     const changes = fakeChanges(record);
     expect(changes.save({ command: "tick", args: tick }, tickPlan(tick), planning).kind).toBe("saved");
     const deps = {
-      runner: stubRunner([[["git", "rev-parse"], { stdout: common }]]), asyncRunner: asyncStubRunner([]), now, readers: [],
+      runner: stubRunner([[["git", "rev-parse"], { stdout: common }]]), asyncRunner: asyncStubRunner([]), env: {}, now: () => now,
       seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes }) },
     };
-    const status = () => observeProject(tree.root, { kind: "status", name: "alpha", local: true }, deps);
+    const read = (request: string) => localProgressOr(tree.root, ["context", request], async () => "ordinary", deps);
+    const status = () => read("status alpha --local");
     const hit = await status();
-    if (!hit.ok) throw Error(hit.reason);
-    expect(hit.value).toContain("1 of 2 done");
-    expect(hit.value).toContain("1 change not sent yet");
-    expect(hit.value).toContain("Tree is ahead");
-    expect(hit.value).not.toContain("Run join");
-    expect(hit.value).toMatch(/local copy from .* ago · plan v3/);
-    expect(await observeProject(tree.root, { kind: "table", args: ["alpha"], local: true }, deps))
-      .toMatchObject({ ok: false, reason: expect.stringContaining("unavailable for other") });
+    expect(hit).toContain("1 of 2 done");
+    expect(hit).toContain("1 change not sent yet");
+    expect(hit).toContain("Tree is ahead");
+    expect(hit).not.toContain("Run join");
+    expect(hit).toMatch(/local copy from .* ago · plan v3/);
+    await expect(read("list table alpha --local")).rejects.toThrow("unavailable for other");
     tree.write("nested/docs/specs/alpha/CLAUDE.md", "# Duplicate");
-    expect(await status()).toMatchObject({ ok: false, reason: expect.stringContaining("2 specs are named alpha") });
+    await expect(status()).rejects.toThrow("2 specs are named alpha");
     expect(record.fetches).toBe(0);
-  } finally { tree.cleanup(); }
-});
-
-test("implicit status cannot disguise an unreadable newer default as checkout progress", async () => {
-  const tree = createTree();
-  try {
-    tree.spec("alpha", { "progress.md": "- [ ] Phase 1 — Older → `phases/phase-1.md`\n" });
-    const runner = stubRunner([
-      [["git", "symbolic-ref", "--short", "HEAD"], { stdout: "main" }],
-      [["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], { stdout: "origin/main" }],
-      [["git", "rev-parse", "--verify"], { stdout: "a".repeat(40) }],
-      [["git", "merge-base"], {}], [["git", "diff"], { code: 1 }],
-    ]);
-    const report = (args: string) => localReport(parseOrdinary(["spec-status", args], tree.root), tree.root, runner, claimant);
-    expect(await report("alpha")).toMatchObject({ ok: false, reason: expect.stringContaining("Cached default unavailable") });
-    expect(await report("alpha --local")).toMatchObject({ ok: true, value: expect.stringContaining("Older") });
   } finally { tree.cleanup(); }
 });
 
@@ -101,7 +80,7 @@ test("only status and list with --local are read from this checkout, anything el
   try {
     tree.write(".git/HEAD", "ref: refs/heads/main\n");
     joinedFiles(tree, []);
-    const read = { runner: stubRunner([]), asyncRunner: asyncStubRunner([]), env: {} };
+    const read = { runner: stubRunner([]), asyncRunner: asyncStubRunner([]), env: {}, now: () => new Date() };
     const asked = (...args: string[]) => localProgressOr(tree.root, args, async () => "ordinary", read);
     for (const args of [["context", "status checkout"], ["context", "resume checkout 2"], ["context", "status checkout --published"], ["list", "table", "--local"], ["board"]])
       expect(await asked(...args)).toBe("ordinary");

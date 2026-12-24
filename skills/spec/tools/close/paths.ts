@@ -1,16 +1,18 @@
-import { isSpecDocPath, locateSpecFile } from "../core/spec-folders";
+import { isJournalPath, isSpecDocPath, locateSpecFile } from "../core/spec-folders";
 
 export interface SplitPaths {
   mine: string[];
   otherDocs: string[];
+  journals: string[];
   code: string[];
 }
 
 // Porcelain prints a wholly new folder as one `dir/` entry, which may hold this spec's folder.
 export function splitUncommitted(paths: readonly string[], specDir: string, also: readonly string[]): SplitPaths {
-  const split: SplitPaths = { mine: [], otherDocs: [], code: [] };
+  const split: SplitPaths = { mine: [], otherDocs: [], journals: [], code: [] };
   for (const path of paths) {
-    if (isMine(path, specDir, also)) split.mine.push(path);
+    if (isJournalPath(path)) split.journals.push(path);
+    else if (isMine(path, specDir, also)) split.mine.push(path);
     else if (isSpecDocPath(path)) split.otherDocs.push(path);
     else split.code.push(path);
   }

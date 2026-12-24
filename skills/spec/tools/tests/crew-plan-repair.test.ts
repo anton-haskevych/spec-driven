@@ -6,8 +6,6 @@ import { join } from "node:path";
 import { directWork } from "../commands/crew/direct-crew";
 import { phaseCommand } from "../commands/phase";
 import { planCommand } from "../commands/plan";
-import { crewRequest } from "../runtime/codex/crew-request";
-import { ordinaryRequest } from "../runtime/codex/invocation";
 import type { CrewRun } from "../crew/rules/crews";
 import { crewsAt, hubFolder, valueOf } from "./hub-fixture";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
@@ -97,14 +95,6 @@ test("before the start the same correction needs no crew, and gives way to one",
   expect(phase("12").needs).toEqual(["11a"]);
   started({ overseer: "somebody" });
   expect(await revise([RETARGET])).toContain("another session took this crew over");
-});
-
-test("a Codex overseer reaches the same route, for its own spec only", () => {
-  const request = (...command: string[]) => crewRequest(ordinaryRequest(["spec", "oversee alpha", "sha256:" + "a".repeat(64), "--", ...command], tree.root)).args;
-  const revise = ["crew", "direct", "--spec", "alpha", "--before-start", "plan", "revise", "alpha", "--file", "changes.json"];
-  expect(request(...revise)).toEqual(revise);
-  expect(() => request("crew", "direct", "--spec", "beta", "--before-start", "plan", "show", "beta")).toThrow();
-  expect(() => request("plan", "revise", "alpha", "--file", "changes.json")).toThrow("crew direct");
 });
 
 test("a plan another machine already started is not corrected as if it were new", async () => {

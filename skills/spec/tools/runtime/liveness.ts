@@ -22,17 +22,27 @@ export type ClaudeFacts = {
   claim?: ClaimFact;
 };
 
-// The same facts from a list that may not be this session's own. Only a process seen working is certain then.
-export function doubted(facts: ClaudeFacts, unread: string): ClaudeFacts {
-  return facts.process === "live" || typeof facts.process === "object" ? facts : { ...facts, process: { unread } };
-}
-
 export type CodexFacts =
   | { runtime: "codex"; turn: "running" }
   | { runtime: "codex"; turn: Unread }
   | { runtime: "codex"; turn: "finished"; shutdown: "verified" | Unread };
 
-export type WorkerFacts = ClaudeFacts | CodexFacts | { runtime: "not-started" } | { runtime: "other-machine" };
+// Nobody can ask a cloud session anything. Its host sees pushes or nothing, so it can't say that one is over. Whether the
+// worker is on its way or left is in its row.
+export type CloudFacts = { runtime: "claude-cloud"; pushes: "recent" | Unread; row?: "on its way" | "left" };
+
+// What a host can say.
+export type HostFacts = ClaudeFacts | CodexFacts | CloudFacts;
+
+// The same facts from a list that may not be this session's own. Only a process seen working is certain then.
+export function doubted(facts: HostFacts, unread: string): HostFacts {
+  switch (facts.runtime) {
+    case "claude": return facts.process === "live" || typeof facts.process === "object" ? facts : { ...facts, process: { unread } };
+    case "codex": case "claude-cloud": return facts;
+  }
+}
+
+export type WorkerFacts = HostFacts | { runtime: "not-started" } | { runtime: "other-machine" };
 
 const JUST_SENT_MS = 2 * 60_000;
 
@@ -41,7 +51,7 @@ export function momentsAgo(at: string | undefined, now: Date): boolean {
   return !(now.getTime() - Date.parse(at ?? "") >= JUST_SENT_MS);
 }
 
-export type EndProof = "job-settled" | "handed-off" | "process-gone" | "pid-reused" | "turn-finished" | "not-running";
+export type EndProof = "job-settled" | "handed-off" | "process-gone" | "pid-reused" | "turn-finished" | "not-running" | "left";
 
 export type Liveness =
   | { kind: "running" }
@@ -59,6 +69,7 @@ export function livenessOf(facts: WorkerFacts): Liveness {
     case "other-machine": return unknown("runs on another computer");
     case "claude": return claudeLiveness(facts);
     case "codex": return codexLiveness(facts);
+    case "claude-cloud": return cloudLiveness(facts);
   }
 }
 
@@ -92,9 +103,16 @@ function codexLiveness(facts: CodexFacts): Liveness {
   return facts.shutdown === "verified" ? ended("turn-finished") : unknown(facts.shutdown.unread);
 }
 
+// What is saved of it comes first: a late push brings nobody back.
+function cloudLiveness({ pushes, row }: CloudFacts): Liveness {
+  if (row === "left") return ended("left");
+  if (pushes === "recent") return running;
+  return row === "on its way" ? { ...unknown(pushes.unread), starting: true } : unknown(pushes.unread);
+}
+
 const PROOF: Record<EndProof, string> = {
   "job-settled": "job finished", "handed-off": "handed off and idle", "process-gone": "process gone", "pid-reused": "process replaced by another",
-  "turn-finished": "last turn finished", "not-running": "no job or process left",
+  "turn-finished": "last turn finished", "not-running": "no job or process left", left: "its launch is closed",
 };
 
 export function describeLiveness(liveness: Liveness): string {

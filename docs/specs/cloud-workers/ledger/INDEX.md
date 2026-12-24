@@ -4,11 +4,14 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-branch-tools-reach-the-real-hub.md` — [general, load-bearing] — only on a copy with a local bare remote; tell every helper
 - `docs/specs/_ledger/gotcha-parity-table-reaches-main-before-its-code.md` — [general] — the parity table can land before its code and fail the test everywhere
+- `docs/specs/_ledger/gotcha-bun-glob-braces-dont-match-a-slash.md` — [general] — a slash inside glob braces matches nothing, so a source scan passes empty
 
 ## Principles
 
 ## Domain
+- `domain-what-phase-1-prepared-for-the-launch.md` — [phase 4, 4a, 5, 7] — what admission, hosts and simulator can do already, and what is left
 
 ## Decisions
 - `decision-off-unless-asked.md` — [general, load-bearing] — opt-in only; prove the normal path never touches the cloud

@@ -49,13 +49,13 @@ describe("push and publish-docs commands (real git)", () => {
     repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
     expect(pushReport(repo.dir, [], isolatedRunner)).not.toContain("Remote: pushed");
     repo.git("remote", "set-url", "origin", repo.origin);
-    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "unpushed" } });
+    expect(close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "unpushed" })]) });
     expect(pushReport(repo.dir, [], isolatedRunner)).toContain("Remote: pushed feat");
     if (docs === "main") {
-      expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "pending-docs" } });
+      expect(close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "pending-docs" })]) });
       expect(publishDocsReport(repo.dir, ["a"], isolatedRunner)).toContain("docs → main");
     }
-    expect(close().kind).toBe("pr");
+    expect(close()).toMatchObject({ where: { kind: "pr" } });
     expect(repo.git("--git-dir", repo.origin, "show", `${docs === "main" ? "main" : "feat"}:${note}`)).toBe("Pick up here.");
   }, 30_000);
 
@@ -71,9 +71,9 @@ describe("push and publish-docs commands (real git)", () => {
     repo.git("branch", "origin/feat");
     repo.git("tag", "origin/main");
     expect(repo.git("rev-parse", "refs/remotes/origin/feat")).toBe(headRefOid);
-    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "unpushed" } });
+    expect(close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "unpushed" })]) });
     repo.git("push", "-q", "origin", "feat");
-    expect(close().kind).toBe("pr");
+    expect(close()).toMatchObject({ where: { kind: "pr" } });
   });
 
   test("a board change saved during a remote check prevents a safe close", () => {
@@ -87,7 +87,7 @@ describe("push and publish-docs commands (real git)", () => {
         return isolatedRunner.run(argv, options);
       },
     };
-    expect(JSON.parse(closeCheckReport(repo.dir, ["a", "--json"], runner)).verdict).toMatchObject({ kind: "blocked", blocker: { code: "pending-board" } });
+    expect(JSON.parse(closeCheckReport(repo.dir, ["a", "--json"], runner)).verdict).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "pending-board" })]) });
   });
 
   test("publish-docs pushes the branch, publishes, pushes the merge-back, and prints one Remote line", () => {

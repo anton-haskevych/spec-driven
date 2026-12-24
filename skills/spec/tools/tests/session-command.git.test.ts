@@ -1,7 +1,6 @@
 import { mkdirSync, realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { buildRuntimeBoard } from "../board/runtime-board";
 import { boardCommand } from "../commands/board";
 import { gitAt } from "../core/git";
 import { claimRef } from "../claims/remote-payload";
@@ -9,8 +8,6 @@ import { validateRecordDoc } from "../plan/kinds";
 import { RECORD_REF } from "../record/layout";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
-import { runCodexObservation, type CodexObservationDeps } from "../runtime/codex/observe";
-import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { sessionDoc } from "./record-factories";
 import { heldInHub, pushClaim } from "./claims-in-hub";
 import { claim as claimOf } from "./factories";
@@ -20,7 +17,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { contextPack } from "../commands/context";
 import { phaseCommand } from "../commands/phase";
 import { sessionCommand } from "../commands/session";
-import { claudeSessionRef, sessionDocPath, type SessionDoc } from "../sessions/session-doc";
+import { sessionDocPath, type SessionDoc } from "../sessions/session-doc";
+import { legacyClaudeRef } from "../sessions/own";
 import { contextDeps } from "./context-fixture";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
@@ -36,7 +34,7 @@ describe("session register (real git)", () => {
   const deps = (id: string | undefined) => phaseDeps({ runner: isolatedRunner, env: id ? { CLAUDE_CODE_SESSION_ID: id } : {}, now: () => NOW });
   const run = (id: string | undefined, ...args: string[]) => Promise.resolve(sessionCommand(tree.dir, args, deps(id)));
   const origin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
-  const path = (id: string) => sessionDocPath(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: id })!);
+  const path = (id: string) => sessionDocPath(legacyClaudeRef(id));
   const doc = (id: string): SessionDoc => JSON.parse(origin("show", `${RECORD_REF}:${path(id)}`));
 
   beforeAll(() => {
@@ -115,7 +113,7 @@ describe("entry session identities on a joined Git record", () => {
   const ref = (key: string) => ({ source: { runtime: "codex", key }, id: "same" } as const);
   let repo: TestRepo;
   let cwd: string;
-  let deps: CodexObservationDeps;
+  const asyncRunner = cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]);
   // Of a Codex session that no service lists.
   const offline = () => claimOf({ spec: "alpha", phase: "3", sessionId: "codex-0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee", workspace: cwd });
   beforeEach(() => void pushClaim(gitAt(repo.dir, isolatedRunner), { claim: offline(), holder: { user: "spec-tests", host: hostname() } }, { kind: "absent" }));
@@ -126,22 +124,9 @@ describe("entry session identities on a joined Git record", () => {
     cwd = realpathSync(repo.dir);
     const home = join(repo.root, "other-home");
     mkdirSync(join(home, "sessions"), { recursive: true });
-    deps = {
-      runner: isolatedRunner, asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]),
-      assets: { root: repo.root, version: "test", revision: "verified" },
-      env: { CODEX_THREAD_ID: "same", CLAUDE_CONFIG_DIR: home }, now: () => now,
-      observe: fixtureObserver({ same: nativeThread("same", cwd) }, []),
-      buildRuntimeBoard,
-    };
     await register();
   }, REAL_GIT_MS);
   afterAll(() => repo.cleanup());
-
-  async function read(...command: string[]) {
-    const result = await runCodexObservation({ cwd, revision: "verified", command }, deps);
-    if (!result.ok) throw new Error(result.reason);
-    return result.value;
-  }
 
   async function register() {
     const port = gitRecordPort(gitAt(repo.dir, isolatedRunner));
@@ -158,25 +143,6 @@ describe("entry session identities on a joined Git record", () => {
     expect(record.kind).toBe("landed");
   }
 
-  test("remote namesakes remain visible, only recent local registrations participate and a disconnected claimant stays protected", async () => {
-    const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
-    const before = refs();
-    const context = await read("context", "alpha", "3");
-    for (const who of ["Robin", "Taylor", "Casey"]) expect(context).toContain(`Session: execute by ${who} on`);
-    expect(context).not.toContain("History");
-    expect(context).toContain("Claim: alpha#3 · unknown");
-    expect(context).toContain("codex sessions unavailable: missing-daemon");
-    expect(context).toContain("claude sessions unavailable:");
-    const { board } = JSON.parse(await read("board", "--json"));
-    expect(board.lanes.inFlight).toContainEqual(expect.objectContaining({ spec: "alpha", phase: "3", session: { status: "unknown" } }));
-    expect(board.footer.sessions).toContain("codex/missing-daemon");
-    expect(board.footer.sessions).not.toMatch(/codex\/(elsewhere|old|configured-local-daemon)/);
-    expect(board.footer.sessions).toContain("alternate Claude home");
-    expect(heldInHub(gitAt(repo.dir, isolatedRunner)).map(({ phase }) => phase)).toEqual(["3"]);
-    expect(refs()).toBe(before);
-    expect(repo.git("status", "--porcelain")).toBe("");
-  }, 20_000);
-
   test("the board in Claude shows a Codex claim as unknown, and contacts no missing service", async () => {
     const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
     const before = refs();
@@ -186,7 +152,7 @@ describe("entry session identities on a joined Git record", () => {
         if (argv[0] === "codex" || argv.includes("commit-tree") || argv.includes("push")) throw new Error("unexpected side effect");
         return isolatedRunner.run(argv, opts);
       } },
-      asyncRunner: deps.asyncRunner, now: new Date(now), env: { CLAUDE_CODE_SESSION_ID: "same" },
+      asyncRunner, now: new Date(now), env: { CLAUDE_CODE_SESSION_ID: "same" },
       claudeHome: join(repo.root, "other-home"),
     });
     const { board } = JSON.parse(result);

@@ -2,9 +2,8 @@ import { existsSync } from "node:fs";
 import { parseJson } from "../core/json";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
-import { LOCAL_CODEX } from "../runtime/sessions";
-import type { Liveness } from "../runtime/liveness";
-import type { HostReading, HostSnapshot, KnownWorker, WorkerHost } from "../runtime/worker-host";
+import type { HostFacts, Liveness } from "../runtime/liveness";
+import type { HostKey, HostReading, HostSnapshot, KnownWorker, WorkerHost } from "../runtime/worker-host";
 import { isOwner, ownerIn, ownerNow, processTable } from "../workspaces/process-owner";
 import type { ClosePorts } from "./actions/close";
 import { startOf, type LaunchPorts } from "./actions/launch";
@@ -14,7 +13,8 @@ import { assignmentLine } from "./brief";
 import { ownCommits } from "./finished-work";
 import type { CrewDeps } from "./deps";
 import { blindness, distrusted } from "./gather-liveness";
-import { occupies, type Closing, type Worker } from "./rules/crews";
+import { traitsOf } from "./host-traits";
+import { hostKey, occupies, type Closing, type Worker } from "./rules/crews";
 import { livenessOfWorker } from "./worker-liveness";
 
 // What the crew's actions ask about a worker, answered by its host, its folder and its board. What an answer means is
@@ -61,7 +61,7 @@ export function workerPorts(world: WorkerWorld): WorkerPorts {
     seen,
     async liveness(worker) {
       let now = await judge(worker);
-      if (now.liveness.kind === "ended" && worker.host === "claude" && occupies(worker)) {
+      if (now.liveness.kind === "ended" && hostOf(worker).listNow && occupies(worker)) {
         lists.clear();
         now = await judge(worker);
       }
@@ -84,10 +84,19 @@ export function workerPorts(world: WorkerWorld): WorkerPorts {
 }
 
 // A person can have several Claude folders. Asked in the wrong one, every worker would look ended.
-function hostIn({ hosts, claudeHome, claudeAt }: WorkerWorld["deps"], { host, launch }: Worker): WorkerHost {
-  const home = launch?.home;
-  return host === "claude" && home !== undefined && home !== claudeHome && claudeAt ? claudeAt(home) : hosts[host];
+export function hostIn({ hosts, claudeHome, claudeAt }: Pick<CrewDeps, "hosts" | "claudeHome" | "claudeAt">, worker: Worker): WorkerHost {
+  const key = hostKey(worker), home = worker.launch?.home;
+  switch (key) {
+    case "claude": return home !== undefined && home !== claudeHome && claudeAt ? claudeAt(home) : hosts.claude;
+    case "codex": case "claude-cloud": return hosts[key];
+  }
 }
+
+const NO_ANSWER: Record<HostKey, HostFacts> = {
+  claude: { runtime: "claude", job: { unread: "no answer from Claude" }, process: { unread: "no answer from Claude" }, justSent: false },
+  codex: { runtime: "codex", turn: { unread: "no answer from Codex" } },
+  "claude-cloud": { runtime: "claude-cloud", pushes: { unread: "no answer from Claude's cloud" } },
+};
 
 type ClaudeLists = Map<WorkerHost, HostSnapshot>;
 
@@ -101,19 +110,16 @@ async function look(deps: WorkerWorld["deps"], worker: Worker, lists: ClaudeList
     return (blind ? distrusted(claude, blind) : claude).of(known.id);
   }
   const [reading] = await host.list([known]);
-  return reading ?? { id: known.id, facts: { runtime: "codex", turn: { unread: "no answer from Codex" } } };
+  return reading ?? { id: known.id, facts: NO_ANSWER[hostKey(worker)] };
 }
 
-// Claude's own commands take the first part of an id.
-const hostId = ({ host, session = "" }: Worker) => host === "claude" ? session.split("-")[0]! : session;
-
 export function knownWorker(worker: Worker): KnownWorker {
-  const { id, host, kind, spec, target, title, cwd = "", launch = {}, turn, shutdown, digest } = worker;
-  const known = { id: hostId(worker), title };
-  // Claude knows its sessions by their id alone.
-  if (host === "claude" || turn === undefined) return known;
+  const { id, kind, spec, target, title, cwd = "", launch = {}, turn, shutdown, digest, session = "" } = worker;
+  const { shortIds, assignedBy } = traitsOf(worker);
+  const known = { id: shortIds ? session.split("-")[0]! : session, title };
+  if (!assignedBy || turn === undefined) return known;
   return { ...known, assignment: {
-    source: LOCAL_CODEX, cwd, firstTurn: turn, revision: launch.revision ?? "", launchKey: id, ...(shutdown !== undefined && { shutdown }),
+    source: assignedBy, cwd, firstTurn: turn, revision: launch.revision ?? "", launchKey: id, ...(shutdown !== undefined && { shutdown }),
     words: [kind, spec, target, ...(launch.hold ? ["hold"] : [])],
     headline: assignmentLine({ spec, target: kind === "execute" ? { phase: target } : { group: target }, tree: cwd }),
     accepts: (sent) => digest === undefined || digest === sent,

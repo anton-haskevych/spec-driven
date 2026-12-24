@@ -29,7 +29,7 @@ test("the liveness decision imports nothing, so no host or crew rule can leak in
 });
 
 // What a host saw of a worker. Anyone may pass the facts on, only livenessOf says what they mean.
-const FACTS = ["job", "process", "turn", "shutdown", "justSent", "inFlight"];
+const FACTS = ["job", "process", "turn", "shutdown", "justSent", "inFlight", "pushes"];
 const isFacts = (node: SgNode | null | undefined) => /(^|\.|\?\.)facts$/.test(node?.text() ?? "");
 
 function judgedFacts(source: string): string[] {
@@ -137,10 +137,19 @@ const HOST_OR_ENTRY_IMPORTS = [
 ];
 
 test("only entries and host adapters import commands, hooks or a host adapter, in every folder", () => {
-  // Files at the top (spec.ts, codex.ts, dispatch.ts) are entries. A host adapter runs commands for its host.
+  // Files at the top (spec.ts, codex.ts, dispatch.ts) are entries.
   const shared = shipped.filter((file) => { const path = relative(tools, file); return path.includes("/") && !ENTRY.test(path) && !HOST.test(path); });
   const crossings = shared.flatMap((file) => writtenImports(file).filter((path) => ENTRY.test(path) || HOST.test(path)).map((path) => relative(tools, file) + " → " + path));
   expect([...new Set(crossings)].sort()).toEqual(HOST_OR_ENTRY_IMPORTS);
+});
+
+// Everybody else reaches Codex through WorkerHost, so what both apps share can't grow a second version for one of them.
+test("only the Codex entry, the list of worker hosts and the installation check know Codex's own code", () => {
+  const isCodex = (path: string) => path.startsWith("runtime/codex/");
+  const importers = shipped.map((file) => relative(tools, file)).filter((path) => !isCodex(path) && writtenImports(join(tools, path)).some(isCodex));
+  expect(importers.sort()).toEqual(["codex.ts", "commands/crew/worker-hosts.ts", "commands/writer-readiness.ts"]);
+  const crossings = shipped.filter((file) => HOST.test(relative(tools, file))).flatMap((file) => writtenImports(file).filter((path) => ENTRY.test(path) || /^(dispatch|codex|spec)\.ts$/.test(path)));
+  expect(crossings).toEqual([]);
 });
 
 // Folders and files that later phases add are held to their row from their first line.

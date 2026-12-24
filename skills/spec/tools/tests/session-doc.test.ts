@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { validateRecordDoc } from "../plan/kinds";
-import { CLAUDE_CODE_SOURCE, claudeSessionRef, readSessionDoc, sessionDocPath, sessionSlug } from "../sessions/session-doc";
+import { CLAUDE_CODE_SOURCE, readSessionDoc, sessionDocPath, sessionSlug } from "../sessions/session-doc";
 import { sessionDoc } from "./record-factories";
 
 describe("sessionSlug", () => {
@@ -25,16 +25,6 @@ describe("sessionSlug", () => {
     const slugs = ["a/b", "a b", "a:b", 'a"b'].map((id) => sessionSlug({ source: CLAUDE_CODE_SOURCE, id }));
     for (const slug of slugs) expect(slug).toMatch(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
     expect(new Set(slugs).size).toBe(4);
-  });
-});
-
-describe("claudeSessionRef", () => {
-  test("a Claude session id becomes a ref under the one Claude source", () => {
-    expect(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: "s1" })).toEqual({ source: CLAUDE_CODE_SOURCE, id: "s1" });
-  });
-
-  test("no id, no ref", () => {
-    expect(claudeSessionRef({})).toBeUndefined();
   });
 });
 
@@ -75,10 +65,4 @@ describe("the sessions kind on the record", () => {
     const other = sessionDocPath({ source: CLAUDE_CODE_SOURCE, id: "yours" });
     expect(validateRecordDoc(other, doc)).toEqual([`${other}: ref ${JSON.stringify(doc.ref)} does not match the path`]);
   });
-});
-
-test("unverified or conflicting evidence cannot bind a Claude stamp", () => {
-  expect(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: "same", CODEX_THREAD_ID: "same" })).toBeUndefined();
-  expect(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: " " })).toBeUndefined();
-  expect(claudeSessionRef({ CODEX_THREAD_ID: "same" })).toBeUndefined();
 });

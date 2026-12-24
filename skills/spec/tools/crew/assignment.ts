@@ -39,6 +39,7 @@ export function startsOn(args: readonly string[]): { spec: string; phase?: strin
     return mode === "execute" && name && hint ? { spec: name, phase: normalizePhaseHint(hint) } : undefined;
   }
   if (args.length === 2 && command === "join" && action) return { spec: action };
-  const isPlacing = (command === "trees" && action === "place") || (command === "claim" && action === "take");
-  return args.length === 4 && isPlacing && spec && phase ? { spec, phase } : undefined;
+  const isTaking = command === "claim" && action === "take", isPlacing = isTaking || (command === "trees" && action === "place");
+  // Also when it says how, which a worker may not.
+  return (isTaking ? args.filter((arg) => !arg.startsWith("--")) : args).length === 4 && isPlacing && spec && phase ? { spec, phase } : undefined;
 }

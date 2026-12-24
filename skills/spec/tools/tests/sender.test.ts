@@ -23,6 +23,7 @@ function sender(hub: Hub, answer: (at: number) => Sent, during: (at: number) => 
   return { sentAt, run: (turn: NonNullable<ReturnType<typeof save>>) => sendUntilNothingIsLeft({
     hub, project: PROJECT, pid: process.pid, now: () => now,
     async send() { sentAt.push(now); return answer(now); },
+    sendWork: async () => ({ kind: "nothing" }),
     settleClaims: () => undefined,
     async pause(ms) { now += ms; during(now); },
   }, turn) };
@@ -46,6 +47,14 @@ test("without a remote it tries once a minute, and gives up after thirty tries w
   await run(save(hub, "a")!);
   expect([sentAt.length, sentAt[1]]).toEqual([30, 60_000]);
   expect(valueOf(change(hub, (db) => ({ ok: true, value: db.query("SELECT marker FROM unsent").all(), events: "bookkeeping" })))).toEqual([{ marker: "a" }]);
+});
+
+test("while only something on this computer is in the way, what others save still leaves after ten seconds", async () => {
+  using home = hubFolder();
+  const hub = home.open();
+  const { sentAt, run } = sender(hub, (at) => at < 20_000 ? { kind: "blocked", reason: "a file can't be read" } : sendAll(hub));
+  await run(save(hub, "a")!);
+  expect(sentAt).toEqual([0, 10_000, 20_000]);
 });
 
 test("a sender that was killed holds nobody up, and one that lost its turn sends nothing", async () => {

@@ -2,8 +2,6 @@
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
   "entry": [
     "skills/spec/tools/{spec,codex}.ts!",
-    // skills/spec/native-entry.md tells Codex to run this file.
-    "skills/spec/tools/runtime/codex/record-status.ts!",
     // The hooks the manifests and skills/spec/SKILL.md register.
     "skills/spec/tools/hooks/{spec-writes,unsaved-work,codex,lesson-recall,spec-file-check,after-step,hub-news}.ts!",
     // commands/crew/background-ticks.ts starts this file by path.

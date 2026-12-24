@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 11;
+export const SCHEMA = 14;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 2;
 
@@ -14,8 +14,8 @@ interface Table {
 }
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "claim_attempts"
-  | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "main_documents"
-  | "listeners" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
+  | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "kept_folders" | "main_documents"
+  | "listeners" | "phase_folders" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
 
@@ -84,12 +84,28 @@ const TABLES: Record<TableName, Table> = {
     columns: `path TEXT PRIMARY KEY, common_dir TEXT NOT NULL, head TEXT NOT NULL, main TEXT NOT NULL, merge_base TEXT NOT NULL, committed TEXT NOT NULL,
       edited TEXT, edited_specs TEXT, checked_at INTEGER, busy INTEGER NOT NULL`,
   },
+  // Finished folders that nobody removes, and why, saved by workspaces/kept-folders.ts. `names` is JSON. Without `told_at` no
+  // person heard of it.
+  kept_folders: {
+    comesBackFrom: "the folders",
+    columns: `path TEXT PRIMARY KEY, common_dir TEXT NOT NULL, branch TEXT, why TEXT NOT NULL, names TEXT NOT NULL, since INTEGER NOT NULL,
+      looked_at INTEGER NOT NULL, told_at INTEGER`,
+  },
   // Sessions that want news about a spec, saved by sessions/listeners.ts. `heard` is what each was last told. It was true at
   // `stamp`, and `told_seq` was the newest event of the hub `told_hub` then.
   listeners: {
     comesBackFrom: "the damaged file",
     columns: `id TEXT PRIMARY KEY, project TEXT NOT NULL, spec TEXT NOT NULL, phase TEXT, heard TEXT, stamp TEXT, told_hub TEXT, told_seq INTEGER,
       seen_at INTEGER NOT NULL`,
+  },
+  // Where each phase was worked on here, saved by sessions/phase-folders.ts. What is only in that folder leaves when somebody
+  // asked for it after `done_at`, and `late_since` says since when. `copy` is the newest copy of its edits on the remote.
+  // `lost` are the sessions that had the phase there before and lost it.
+  phase_folders: {
+    comesBackFrom: "the damaged file",
+    columns: `project TEXT, spec TEXT, phase TEXT, folder TEXT, session TEXT NOT NULL, person TEXT NOT NULL, host TEXT NOT NULL, released INTEGER NOT NULL,
+      asked_at INTEGER, late_since INTEGER, done_at INTEGER, copy TEXT, told TEXT, aside TEXT, restored TEXT, lost TEXT, PRIMARY KEY (project, spec, phase, folder)`,
+    indexes: { folders_of_session: "INDEX folders_of_session ON phase_folders (session)" },
   },
   // One column per field of CrewRun and Worker (crew/rules/crews.ts), saved by crew/crew-store.ts.
   runs: {
@@ -105,7 +121,7 @@ const TABLES: Record<TableName, Table> = {
       title TEXT NOT NULL, made_at INTEGER NOT NULL,
       state TEXT NOT NULL CHECK (state IN ('starting', 'uncertain', 'started', 'ended', 'released', 'withdrawn')),
       slot INTEGER CHECK (slot BETWEEN 1 AND 6), cwd TEXT, branch TEXT, launch TEXT, sender TEXT, sent_at INTEGER, thread TEXT, digest TEXT,
-      session TEXT, turn TEXT, entered_at INTEGER, claimed_at INTEGER, message TEXT, shutdown TEXT, left_at INTEGER, left_why TEXT, closing TEXT, astray INTEGER`,
+      session TEXT, turn TEXT, entered_at INTEGER, claimed_at INTEGER, message TEXT, shutdown TEXT, left_at INTEGER, left_why TEXT, closing TEXT, astray INTEGER, cloud TEXT`,
     indexes: {
       one_worker_per_target: `UNIQUE INDEX one_worker_per_target ON workers (project, spec, kind, target) WHERE ${LIVE}`,
       one_worker_per_folder: `UNIQUE INDEX one_worker_per_folder ON workers (cwd) WHERE ${LIVE} AND cwd IS NOT NULL`,

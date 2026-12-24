@@ -11,10 +11,13 @@ import { bookkeeping } from "../hub/change";
 import { madeBy } from "../plan/send-first";
 import { unsentChanges } from "../record/unsent";
 import { lookAfterOne, type Looked, type TickPorts } from "./actions/tick";
-import { claimantOf, claimedWork } from "./claimant";
+import { claimantOf } from "./claimant";
 import { holdForRelease } from "./crew-store";
+import { traitsOf } from "./host-traits";
 import type { ProjectCrews } from "./project-crews";
-import { isSession, occupies, sameWork, type Worker } from "./rules/crews";
+import { hasItsPlace, holderOf } from "./rules/claim-holder";
+import { occupies } from "./rules/crews";
+import { leaveFolder } from "../sessions/phase-folders";
 import { waitingLine } from "./tick-step";
 import { knownWorker, type WorkerPorts } from "./worker-ports";
 
@@ -43,18 +46,14 @@ export async function releaseEndedClaims({ crews, root, runner, by, workers }: S
   const origin = gitRemotePort(gitAt(root, runner));
   const claims = claimsOf(hub, project);
   for (const claim of claims.ok ? claims.value.filter((each) => isHere(each)) : []) {
-    const isTheirs = (worker: Worker) => worker.project === project && isSession(worker, claim.session);
-    const rows = store.read().workers.filter(isTheirs);
-    if (rows.some(occupies)) continue;
-    const worker = claimantOf(rows, project, claimOfRow(claim));
-    const liveness = await workers.liveness(worker);
-    // One that was given up and runs all the same keeps its claim.
-    const isGivenUp = liveness.kind === "unknown" && rows.some((row) => row.closing?.givenUp && sameWork(row, claimedWork(project, claim)));
-    if (liveness.kind !== "ended" && !isGivenUp) continue;
-    const crewGoesOn = isGivenUp || store.read().runs.some(({ id, state }) => id === worker.run && state !== "finished");
-    const left = crewGoesOn ? NOTHING_LEFT : leftIn(claim.cwd, runner), work = describeLeft(left);
+    const now = store.read();
+    if (hasItsPlace(now, claim)) continue;
+    const worker = claimantOf(now.workers, project, claimOfRow(claim));
+    const holder = holderOf(now, claim, worker, await workers.liveness(worker));
+    if (holder.liveness.kind !== "ended") continue;
+    const left = holder.crewGoesOn ? NOTHING_LEFT : leftIn(claim.cwd, runner), work = describeLeft(left);
     if (work) result.stopped.push({ spec: claim.spec, line: `Stopped: ${worker.title} · its session ended with ${work} in ${claim.cwd}. No crew starts on it. Whoever says "continue" picks it up.` });
-    if (!releaseOfEnded(claim, { machine: claim.machine, liveness: { kind: "ended" }, left, returning: false, crewGoesOn }).ok) continue;
+    if (!releaseOfEnded(claim, { machine: claim.machine, left, ...holder }).ok) continue;
     const waits = notOnBoard(crews, claim);
     if (waits) {
       result.waiting.push(waitingLine(worker, waits));
@@ -66,8 +65,12 @@ export async function releaseEndedClaims({ crews, root, runner, by, workers }: S
     try {
       const released = releaseClaim(hub, origin, claim);
       if (released.kind === "stays") result.waiting.push(waitingLine(worker, released.reason));
-      // The end of a crew's worker is told by its crew.
-      else if (worker.run === undefined) result.done.push(`Settled: ${worker.title} · its session ended. The phase is free again.`);
+      else {
+        // Whoever looks at the project next sends what is left there.
+        leaveFolder(hub, claim, workers.now());
+        // The end of a crew's worker is told by its crew.
+        if (worker.run === undefined) result.done.push(`Settled: ${worker.title} · its session ended. The phase is free again.`);
+      }
     } finally { bookkeeping.giveBackLease(hub, lease.value); }
   }
   return result;
@@ -93,7 +96,7 @@ export async function removeEndedSessions(looked: readonly Looked[], { stillEnde
   const left = new Map<string, string>();
   for (const { worker, ran } of looked) {
     const row = "row" in ran ? ran.row : undefined;
-    if (worker.host !== "claude" || worker.run === undefined || !occupies(worker) || row?.state !== "ended") continue;
+    if (!traitsOf(worker).listsEnded || worker.run === undefined || !occupies(worker) || row?.state !== "ended") continue;
     const stopped = await stillEnded(row) ? await hostOf(row).stop(knownWorker(row)) : undefined;
     if (stopped && !stopped.ok) left.set(worker.id, `its session is still listed (${stopped.reason})`);
   }

@@ -16,7 +16,7 @@ export function sameSession(first: SessionRef, second: SessionRef): boolean {
   return sessionKey(first) === sessionKey(second);
 }
 
-const CODEX_ID = "codex-";
+const CODEX_ID = "codex-", CLOUD_ID = "cloud-";
 
 // How claims and rows name a session: one token that is safe as an argument.
 export function crewId(ref: SessionRef): string {
@@ -26,6 +26,15 @@ export function crewId(ref: SessionRef): string {
 export function codexThread(id: string): string | undefined {
   return id.startsWith(CODEX_ID) ? id.slice(CODEX_ID.length) : undefined;
 }
+
+// A cloud worker has this id from its admission to its end, whatever Claude calls its session. Its claim has the same.
+export const cloudId = (worker: string): string => CLOUD_ID + worker.slice(0, 8);
+
+// Which launch such an id names.
+export const cloudLaunch = (id: string): string | undefined => id.startsWith(CLOUD_ID) ? id.slice(CLOUD_ID.length) : undefined;
+
+// Whether Claude's list of sessions can say that this one is gone. It knows nobody in another app or on another machine.
+export const isJudgedByClaudesList = (id: string): boolean => codexThread(id) === undefined && cloudLaunch(id) === undefined;
 
 // The app a session runs in.
 export const appOf = (id: string): RuntimeId => codexThread(id) === undefined ? "claude" : "codex";

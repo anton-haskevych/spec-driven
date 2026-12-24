@@ -1,9 +1,10 @@
 import { existsSync, readdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { PACKAGE, runsFromSource } from "../core/from-source";
 
-// A process that a test started without SPEC_HUB still has bun's NODE_ENV. It must not write the hub of whoever runs the tests.
-export const hubFolder = () => process.env.SPEC_HUB || join(process.env.NODE_ENV === "test" ? tmpdir() : homedir(), ".spec-driven");
+// Each source checkout has its own, because its schema can be newer than what everybody else runs.
+export const hubFolder = () => process.env.SPEC_HUB || (runsFromSource() ? join(tmpdir(), "spec-driven-from-source", PACKAGE) : join(homedir(), ".spec-driven"));
 
 // The first hub is hub.sqlite. A replacement gets the next number, and the highest number is the hub.
 export function hubFile(folder: string, number: number): string {

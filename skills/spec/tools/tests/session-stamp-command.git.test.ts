@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { cardCommand } from "../commands/card";
 import { phaseCommand } from "../commands/phase";
-import { sessionDocPath, claudeSessionRef, type SessionDoc } from "../sessions/session-doc";
+import { sessionDocPath, type SessionDoc } from "../sessions/session-doc";
+import { legacyClaudeRef } from "../sessions/own";
 import { isolatedRunner, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
 import { roundFor } from "./after-round";
@@ -20,7 +21,7 @@ describe("every phase write stamps its session (real git)", () => {
     repo.git("fetch", "-q", "origin", `+refs/spec-board/record:${TRACKING}`);
     return repo.git("ls-tree", "-r", "--name-only", TRACKING).split("\n").filter((path) => path.startsWith("sessions/"));
   };
-  const stamped = (id: string) => JSON.parse(repo.git("show", `${TRACKING}:${sessionDocPath(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: id })!)}`)) as SessionDoc;
+  const stamped = (id: string) => JSON.parse(repo.git("show", `${TRACKING}:${sessionDocPath(legacyClaudeRef(id))}`)) as SessionDoc;
 
   beforeAll(async () => {
     repo = joinedRepo("spec-stamp-");
