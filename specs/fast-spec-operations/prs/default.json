@@ -4,10 +4,12 @@
   "number": 145,
   "state": "merged",
   "headRefOid": "df69fa0e33fe7aafcb9d6d3f3d6fd2b66c7cedd9",
+  "mergedAt": "2026-12-24",
+  "mergedSha": "5ea13643160961d9e75858ccf930e2c92104ce27",
   "delivery": {
     "number": 145,
     "base": "main",
-    "head": "e3a1b54f1738f176f34b959ccf10013eb24b0447",
+    "head": "115513b905a4620d9777f7878ae29656bdfbd8b7",
     "phases": [
       {
         "id": "8",
@@ -69,7 +71,5 @@
         ]
       }
     ]
-  },
-  "mergedAt": "2026-12-24",
-  "mergedSha": "5ea13643160961d9e75858ccf930e2c92104ce27"
+  }
 }
