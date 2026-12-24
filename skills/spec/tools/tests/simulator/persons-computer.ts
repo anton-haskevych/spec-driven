@@ -84,7 +84,7 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
       const upkeep = upkeepOf(self);
       const refresh = async () => await upkeep.refresh({ every: 0, after: now() - 1, patience: 30_000 }) ? undefined : OFFLINE;
       await sendUntilNothingIsLeft({ hub, project, pid: process.pid, now, pause: (ms) => wait(self, ms),
-        send: () => sendGroup({ ...sendPlanning, hub, project, record: board, now, history: () => history, bring, refresh }),
+        send: () => sendGroup({ ...sendPlanning, hub, project, record: board, now, history: () => history, bring, bringOlder: async (clones) => clones, refresh }),
         settleClaims: () => settleAttempts({ hub, project, remote, now, mayKeep }) }, turn);
     }, (died) => {
       // It also gives up after half an hour without origin.

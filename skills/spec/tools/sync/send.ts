@@ -6,17 +6,19 @@ import { withMarker } from "../record/event-rules";
 import { changeWords } from "../record/change-words";
 import { nextGroup, type Group, type GroupPorts } from "../record/next-group";
 import type { RecordPort } from "../record/ref";
-import { giveUp, noteWaiting, unsentIn, type UnsentChange } from "../record/unsent";
+import { giveUp, noteWaiting, unsentChanges, unsentIn, type UnsentChange } from "../record/unsent";
 import type { RecordView } from "../record/view";
 import { withBoardLayout } from "../record/write";
 import { crewId } from "../runtime/identity";
 
-export interface SendPorts extends GroupPorts {
+export interface SendPorts extends Omit<GroupPorts, "isTooEarly"> {
   hub: Hub;
   project: string;
   record: Pick<RecordPort, "commit" | "push">;
   history(): RecordHistory;
   now(): number;
+  // Brings in what an older version left in files of these clones. Answers with the clones that have nothing left.
+  bringOlder(commonDirs: ReadonlySet<string>): Promise<ReadonlySet<string>>;
   // Reads the remote now. Answers with why it couldn't.
   refresh(): Promise<string | undefined>;
 }
@@ -30,15 +32,19 @@ const TRIES = 3;
 // answer is found when the hub reads the record, and only then is it safe to send it again.
 export async function sendGroup(ports: SendPorts): Promise<Sent> {
   for (let attempt = 0; attempt < TRIES; attempt++) {
+    const waiting = unsentChanges(ports.hub, ports.project);
+    if (!waiting.ok) return { kind: "problem", reason: waiting.reason };
+    // Before the hub is read for sending, so what came in is part of that read.
+    const ready = await ports.bringOlder(new Set(waiting.value.map(({ commonDir }) => commonDir)));
     const problem = await ports.refresh();
     if (problem !== undefined) return { kind: "problem", reason: problem };
-    const sent = sendOnce(ports);
+    const sent = sendOnce(ports, ready);
     if (sent.kind !== "raced") return sent;
   }
   return { kind: "problem", reason: "the board moved each time a change was sent" };
 }
 
-function sendOnce(ports: SendPorts): Sent | { kind: "raced" } {
+function sendOnce(ports: SendPorts, ready: ReadonlySet<string>): Sent | { kind: "raced" } {
   const { hub, project, record, history, now } = ports;
   // One look: the push goes on top of exactly the board it was planned on.
   const seen = read(hub, (db) => ({ board: confirmedIn(db, project), unsent: unsentIn(db, project) }));
@@ -46,7 +52,7 @@ function sendOnce(ports: SendPorts): Sent | { kind: "raced" } {
   const { board, unsent } = seen.value;
   if (!unsent.length) return { kind: "nothing" };
   if (board.tip.kind === "absent") return { kind: "problem", reason: "the board can't be read" };
-  const group = nextGroup(board, unsent, ports);
+  const group = nextGroup(board, unsent, { ...ports, isTooEarly: ({ commonDir }) => !ready.has(commonDir) });
   const settled = settle(ports, group, board.tip.sha);
   if (settled !== undefined) return { kind: "problem", reason: settled };
   const silent = group.wait.find(({ held }) => !held);

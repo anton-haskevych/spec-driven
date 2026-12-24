@@ -101,7 +101,7 @@ export function fakeChanges(record: FakeRecord, commonDir = "/fake/.git"): Chang
   const start: ChangesPlace["start"] = async ({ turn }) => {
     const hub = valueOf(openHub());
     try {
-      await sendGroup({ hub, project, record, history: () => historyOf(record), ...planning, now: Date.now, bring: () => ({ kind: record.offline ? "offline" : "pushed", reason: "origin unreachable" }),
+      await sendGroup({ hub, project, record, history: () => historyOf(record), ...planning, now: Date.now, bringOlder: async (clones) => clones, bring: () => ({ kind: record.offline ? "offline" : "pushed", reason: "origin unreachable" }),
         stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
         refresh: async () => record.offline ? "origin unreachable" : void read(hub) });
       change(hub, (db) => (giveBack(db, turn), { ok: true, value: undefined, events: "bookkeeping" }));

@@ -7,16 +7,19 @@ import { crewStore } from "../../crew/crew-store";
 import type { CrewRun, Worker } from "../../crew/rules/crews";
 import { bookkeeping, change } from "../../hub/change";
 import type { Hub } from "../../hub/open";
-import { leftInFiles, moveClaimsAndChanges } from "../../old-files/claims-and-changes";
+import { bringOlder, leftInFiles, moveClaimsAndChanges } from "../../old-files/claims-and-changes";
 import { planWrites, type RecordOp } from "../../record/plan-writes";
-import type { BoardStep } from "../../old-files/landed";
+import type { BoardHistory } from "../../old-files/landed";
+import { blobVersion } from "../../record/document";
+import { sendGroup } from "../../sync/send";
+import { stepTo, storedTip, storeStep } from "../../record/confirmed";
 import { sendPlanning } from "../../sync/sender-ports";
 import { unsentChanges } from "../../record/unsent";
 import { sessionDocPath } from "../../sessions/session-doc";
 import { putClaim } from "../claims-in-hub";
 import { legacyClaudeRef } from "../../sessions/own";
 import { hubFolder, valueOf } from "../hub-fixture";
-import { fakeRecord, seedRecord, viewOfTexts } from "../fake-record";
+import { docOf, fakeRecord, historyOf, seedRecord, viewOfTexts } from "../fake-record";
 import { joinedDocs, phaseDoc, sessionDoc, task } from "../record-factories";
 import { gitStub } from "../stub-runner";
 import { createTree } from "../tree";
@@ -57,23 +60,53 @@ function world() {
     if (written.kind !== "planned") throw Error(JSON.stringify(written));
     made.set(record.landFromAnotherMachine(written.changes), second);
   };
-  const stepsTo = (sha: string | undefined): BoardStep[] => {
-    const commit = sha === undefined ? undefined : record.commits.get(sha);
-    return sha === undefined || !commit ? [] : [...stepsTo(commit.parent), { second: made.get(sha) ?? 0, before: () => viewAt(commit.parent), version: (path) => viewAt(sha).version(path) }];
+  const read: string[] = [];
+  const history = (): BoardHistory => {
+    const versions = (sha: string | undefined) => new Map([...record.filesAt(sha)].map(([path, text]) => [path, blobVersion(text)]));
+    const shas: string[] = [];
+    for (let sha = record.tip; sha !== undefined; sha = record.commits.get(sha)?.parent) shas.unshift(sha);
+    return {
+      since(second) {
+        const first = shas.findIndex((sha) => (made.get(sha) ?? 0) >= second), later = first < 0 ? [] : shas.slice(first), parent = later[0] && record.commits.get(later[0])?.parent;
+        return { before: versions(parent), steps: later.map((sha) => {
+          const before = versions(record.commits.get(sha)?.parent), after = versions(sha);
+          return { second: made.get(sha) ?? 0, changed: new Map([...new Set([...before.keys(), ...after.keys()])].filter((path) => before.get(path) !== after.get(path)).map((path) => [path, after.get(path)])) };
+        }) };
+      },
+      read(version) {
+        const [path, text] = shas.flatMap((sha) => [...record.filesAt(sha)]).find(([, each]) => blobVersion(each) === version)!;
+        read.push(path);
+        return text;
+      },
+    };
   };
   const asked: string[] = [];
   const ask = async (commonDir: string) => {
     asked.push(commonDir);
     await Bun.sleep(1);
-    return away === undefined ? { ok: true, value: stepsTo(record.tip) } as const : { ok: false, reason: away } as const;
+    return away === undefined ? { ok: true, value: history() } as const : { ok: false, reason: away } as const;
   };
   const write = (path: string, value: unknown) => tree.write(join("app/.git/spec-board", path), typeof value === "string" ? value : JSON.stringify(value));
   // A clone without an origin says so.
   const gitIn = (name: string) => gitStub({ commonDir: clone(name), ident: "anton", ...(name === "alone" && { answers: [[["git", "remote", "get-url", "origin"], { code: 2 }]] }) });
   return {
-    home, hub, root, clone, project, remember, write, tree, land, asked,
+    home, hub, root, clone, project, remember, write, tree, land, asked, read,
     setAway: (reason?: string) => away = reason,
+    save: (command: string, args: object, actor: object = {}) => valueOf(change(hub, () => ({ ok: true, value: undefined, events: [{ project, kind: "change-saved", text: command }],
+      unsent: [{ project, commonDir: clone("app"), kind: command, args, actor: JSON.stringify(actor), marker: crypto.randomUUID() }] }))),
     queue: (n: number, command: string, args: object, more: object = {}) => write(`outbox/${n}.json`, { n, command, args, session: SESSION, queuedAt: new Date(QUEUED).toISOString(), ...more }),
+    // The sender of this version. It reads the board by itself.
+    send: () => {
+      const read = async () => {
+        const waiting = new Set(valueOf(unsentChanges(hub, project)).map(({ marker }) => marker));
+        const step = valueOf(stepTo(historyOf(record), project, valueOf(storedTip(hub, project)), record.tip!, true, waiting));
+        if (typeof step !== "string") valueOf(storeStep(hub, project, step));
+        return undefined;
+      };
+      return sendGroup({ hub, project, record, ...sendPlanning, history: () => historyOf(record), now: () => 1, bring: () => ({ kind: "pushed" }), refresh: read,
+        bringOlder: (clones) => bringOlder({ hub, runner: gitIn("app"), ask, planning: sendPlanning }, project, clones) });
+    },
+    phase: () => docOf(record, "specs/tags/phases/1.json"),
     move: ({ self, name = "app" }: { self?: string; name?: string } = {}) => moveClaimsAndChanges({ hub, runner: gitIn(name), ask, planning: sendPlanning, ...(self !== undefined && { self }) },
       { commonDir: clone(name), project: hub.db.query<{ project: string }, [string]>("SELECT project FROM clones WHERE common_dir = ?").get(clone(name))!.project }),
     news: (name = "app") => valueOf(hearNews(hub, clone(name))),
@@ -155,11 +188,41 @@ test("without an answer from the remote everything stays in files and is said so
   expect(await at.move()).toEqual(["2 board changes and 1 claim of the older version stay in files here, because the remote didn't answer (could not resolve host). The next command that changes something asks again."]);
   expect([at.files(), at.waiting(), at.news()]).toEqual([before, [], []]);
 
-  valueOf(change(at.hub, () => ({ ok: true, value: undefined, events: [{ project: at.project, kind: "change-saved", text: "New" }],
-    unsent: [{ project: at.project, commonDir: at.clone("app"), kind: "task", args: addTask("New"), actor: "{}", marker: "new" }] })));
+  at.save("task", addTask("New"));
   at.setAway();
   expect(await at.move()).toEqual([]);
   expect(at.waiting().map(({ args }) => args)).toEqual([addTask("Old one"), addTask("Old two"), addTask("New")]);
+});
+
+const retitle = (title: string) => ({ spec: "tags", phase: "1", fields: { title } });
+
+test("the sender lets nothing go before what an older version left in files, so the newer title stays", async () => {
+  using at = world();
+  at.setAway("could not resolve host");
+  at.queue(1, "set", retitle("Older title"));
+  await at.move();
+  at.save("set", retitle("Newer title"));
+  // A failed read is not repeated for a minute. Meanwhile the board itself can be reached again.
+  expect(await at.send()).toEqual({ kind: "problem", reason: expect.stringContaining("go first") });
+  expect(at.phase()).toMatchObject({ title: "Colors" });
+  at.setAway();
+  expect(await at.send()).toEqual({ kind: "sent", count: 2 });
+  expect(at.phase()).toMatchObject({ title: "Newer title" });
+  expect([at.waiting(), at.news()]).toEqual([[], [MOVED, "1 board change of the older version is sent now."]]);
+});
+
+test("an old change costs as little on a board that moved on a lot as on a quiet one", async () => {
+  const readFor = async (commits: number) => {
+    using at = world();
+    for (let i = 0; i < commits; i++) at.land("card", { action: "tag-set", name: `tag-${i}`, fields: { kind: "theme" } });
+    at.queue(1, "task", addTask("Never landed"));
+    await at.move();
+    expect(at.waiting()).toHaveLength(1);
+    return at.read;
+  };
+  const quiet = await readFor(1);
+  expect(quiet.length).toBeLessThan(5);
+  expect(await readFor(60)).toEqual(quiet);
 });
 
 test("commands that start together bring everything in once and say nothing wrong", async () => {
@@ -209,6 +272,9 @@ test("the workers that can't save any more are named once, except the one that a
       valueOf(bookkeeping.stopOlderPlugins(at.hub, 5));
       valueOf(crewStore(at.hub).change((all) => ({ ok: true, value: { ...all, workers: [...all.workers, worker("3", "cccccccc-1234-4567-8912-123456789abc", 6)] } })));
     }
+    // Saved while the remote was away, so the sender moves the clone later and not this session.
+    valueOf(crewStore(at.hub).change((all) => ({ ok: true, value: { ...all, workers: [...all.workers, worker("4", "dddddddd-1234-4567-8912-123456789abc")] } })));
+    at.save("task", addTask("New"), { actor: { ref: legacyClaudeRef("dddddddd-1234-4567-8912-123456789abc"), host: "mac" } });
     await at.move({ self: SESSION });
     expect(at.news()).toEqual([MOVED, "These workers run the older version and can't save anything any more: tags execute 2 (bbbbbbbb). Ask the user to close them. Their crew starts the phases again."]);
   }

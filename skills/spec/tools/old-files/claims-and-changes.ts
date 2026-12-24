@@ -15,11 +15,11 @@ import { readCrews } from "../crew/crew-store";
 import { isSession, occupies, type Worker } from "../crew/rules/crews";
 import { bookkeeping, change } from "../hub/change";
 import { read, type Hub } from "../hub/open";
-import { bringIn } from "../record/unsent";
+import { bringIn, unsentIn } from "../record/unsent";
 import type { AskRemote } from "./ask-remote";
-import { landedIn, type Planning } from "./landed";
+import { landedAmong, type BoardHistory, type Planning } from "./landed";
 import { changeNews, claimNews, notAsked, publishingNews, workerNews } from "./moved-news";
-import { oldChange } from "./old-changes";
+import { oldChanges } from "./old-changes";
 import { withoutOlderWriters } from "./older-writers";
 
 // The second move out of files: what versions up to 2.101 kept of claims, board changes that were not sent and unfinished
@@ -55,6 +55,8 @@ const wasMoved = (hub: Hub, commonDir: string, move = MOVE): boolean => {
   return row.ok && row.value;
 };
 
+const hasOldChanges = (commonDir: string): boolean => oldPaths(commonDir).some((path) => FILES.outbox.test(path) && path.endsWith(".json"));
+
 // For whoever only looks: one line when something of this clone is still in files, so that nobody takes it for lost.
 export function leftInFiles(open: () => Result<Hub>, commonDir: string): string | undefined {
   if (!oldPaths(commonDir).some((path) => !FILES.publishing.test(path))) return undefined;
@@ -81,6 +83,13 @@ export async function moveClaimsAndChanges(ports: RestPorts, clone: Clone): Prom
   return moved.ok ? moved.value : [`Claims and unsent changes of the older version can't be moved to the hub yet: ${moved.reason}. The next command tries again.`];
 }
 
+// For whoever sends: what was saved in a clone since goes after what an older version left there in files. Answers with the
+// clones that have nothing left. What a move has to say waits for the next command there.
+export async function bringOlder(ports: RestPorts, project: string, commonDirs: ReadonlySet<string>): Promise<ReadonlySet<string>> {
+  for (const commonDir of [...commonDirs].filter(hasOldChanges)) await moveClaimsAndChanges(ports, { commonDir, project });
+  return new Set([...commonDirs].filter((commonDir) => !hasOldChanges(commonDir)));
+}
+
 // `stoppedAt`: when the older versions were stopped.
 async function moveClone({ hub, planning, runner, self, ask }: RestPorts, clone: Clone, stoppedAt: number): Promise<Result<string[]>> {
   const { commonDir, project } = clone;
@@ -90,16 +99,22 @@ async function moveClone({ hub, planning, runner, self, ask }: RestPorts, clone:
   const claims = of("claims").flatMap(({ text }) => claimFromRecord(parseJson(text)) ?? []), git = gitAt(commonDir, runner);
   const hasRemote = git.out(["remote", "get-url", "origin"]).ok, holder = hasRemote ? undefined : readHolder(git, hostname());
   // Whatever an older version still had under way has arrived by now or never will.
-  const board = hasRemote && (claims.length || of("outbox").length) ? await ask(commonDir) : { ok: true, value: [] } as const;
-  if (!board.ok) return { ok: true, value: [notAsked({ changes: of("outbox").length, claims: claims.length }, board.reason)] };
-  const hasLanded = landedIn(board.value, planning);
-  const changes = of("outbox").map(({ path, text }) => oldChange(path, text, commonDir, { planners: planning.planners, hasLanded }));
+  let history: BoardHistory | undefined;
+  if (hasRemote && (claims.length || of("outbox").length)) {
+    const board = await ask(commonDir);
+    if (!board.ok) return { ok: true, value: [notAsked({ changes: of("outbox").length, claims: claims.length }, board.reason)] };
+    history = board.value;
+  }
+  const changes = oldChanges(of("outbox").map(({ path, text }) => ({ name: path, text })), commonDir, planning.planners,
+    (each) => history ? landedAmong(history, each, planning) : new Set());
   const saved = change(hub, (db) => {
     // By one that this one waited for.
     if (isMovedIn(db, commonDir, MOVE)) return { ok: true, value: undefined, events: "bookkeeping" };
+    // What a session here saved in the hub it saved with this version.
+    const upToDate = [self, ...unsentIn(db, project).filter((each) => each.commonDir === commonDir).map(({ actor }) => actor?.ref.id)].filter((session) => session !== undefined);
     bringIn(db, clone, changes.flatMap((each) => "change" in each ? [each.change] : []));
     if (holder) for (const claim of claims) putIfFree(db, project, { claim, holder });
-    const workers = workersThere(db, commonDir).filter((worker) => worker.madeAt < stoppedAt && (self === undefined || !isSession(worker, self)));
+    const workers = workersThere(db, commonDir).filter((worker) => worker.madeAt < stoppedAt && !upToDate.some((session) => isSession(worker, session)));
     const news = files.length || workers.length ? [MOVED, ...changeNews(changes), ...claimNews(holder ? [] : unknownThere(db, project, claims)),
       ...publishingNews(of("publishing")), ...workerNews(workers)].join("\n") : null;
     db.run("INSERT INTO moves (common_dir, move, at, news) VALUES (?, ?, ?, ?)", [commonDir, MOVE, Date.now(), news]);

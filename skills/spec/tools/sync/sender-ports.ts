@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import { bringCommit } from "../core/bring-commit";
 import { gitAt } from "../core/git";
 import type { AsyncRunner, Runner } from "../core/run";
+import { askRemote } from "../old-files/ask-remote";
+import { bringOlder } from "../old-files/claims-and-changes";
 import { validateRecordDoc } from "../plan/kinds";
 import { pushedCommit, readTickIntent } from "../plan/ops/tick";
 import { pushGateOn } from "../plan/push-hold";
@@ -31,7 +33,7 @@ export const sendPlanning: Pick<SendPorts, "planners" | "validate" | "stamp"> = 
 };
 
 // What sending needs from Git and from the plans, in one of the project's clones.
-export function senderPorts(upkeep: Upkeep, commonDir: string, { runner }: { runner: Runner; asyncRunner: AsyncRunner }, now: () => number): SendPorts | undefined {
+export function senderPorts(upkeep: Upkeep, commonDir: string, { runner, asyncRunner }: { runner: Runner; asyncRunner: AsyncRunner }, now: () => number): SendPorts | undefined {
   const git = gitAt(commonDir, runner), record = gitRecordPort(git);
   if (!record) return undefined;
   return {
@@ -43,6 +45,7 @@ export function senderPorts(upkeep: Upkeep, commonDir: string, { runner }: { run
       commit: (base, changes, message) => base.kind === "at" && !bringCommit(git, base.sha) ? { ok: false, reason: "the board's newest version can't be read" } : record.commit(base, changes, message),
     },
     bring: (change, view) => bringTicked(change, view, runner),
+    bringOlder: (commonDirs) => bringOlder({ hub: upkeep.hub, runner, ask: askRemote(runner, asyncRunner), planning: sendPlanning }, upkeep.project, commonDirs),
     async refresh() {
       const asked = now() - 1;
       if (await upkeep.refresh({ every: 0, after: asked, patience: PATIENCE_MS })) return undefined;

@@ -17,6 +17,8 @@ export interface GroupPorts {
   planners: ChangePlanners;
   validate: Validate;
   bring(change: UnsentChange, view: RecordView): Brought;
+  // Older ones of the same clone are not here yet, and they go first.
+  isTooEarly?(change: UnsentChange): boolean;
   // What the session says about itself in the same commit. It is left out when the board has something newer.
   stamp?(change: UnsentChange, view: RecordView, ops: readonly RecordOp[]): RecordOp[];
 }
@@ -31,11 +33,12 @@ export interface Group {
 
 const NOT_READABLE = "it can't be read";
 const UNKNOWN = "this version doesn't know it, a newer one sends it";
+const TOO_EARLY = "older changes of the version before this one are still in files here and go first";
 const BEHIND = "an earlier change of the same phase or plan waits";
 
 // What can go now, in order. Each is planned on the board as the ones before it leave it. A change that waits holds only
 // later ones that touch one of its documents or need what it does.
-export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[], { planners, validate, bring, stamp = () => [] }: GroupPorts): Group {
+export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[], { planners, validate, bring, isTooEarly = () => false, stamp = () => [] }: GroupPorts): Group {
   const group: Group = { send: [], wait: [], drop: [] };
   // With everything that waits as well, to see what a later change would touch.
   let withWaiting = confirmed, board = confirmed;
@@ -59,6 +62,10 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       const written = planWrites(withWaiting, touched, validate);
       if (written.kind === "planned") withWaiting = viewWith(withWaiting, written.changes);
     };
+    if (isTooEarly(change)) {
+      wait(TOO_EARLY, false);
+      continue;
+    }
     if (touched.some(({ path }) => heldPaths.has(path))) {
       // Its commit doesn't have to wait as well.
       const brought = bring(change, board);

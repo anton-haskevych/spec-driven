@@ -33,7 +33,7 @@ function computer(record: FakeRecord, home: ReturnType<typeof hubFolder>) {
     storeWrite(hub, PROJECT, historyOf(record), tip.sha, 1);
     return undefined;
   };
-  const ports: SendPorts = { hub, project: PROJECT, record, history: () => historyOf(record), planners, validate: () => [], now: () => 1, bring: () => ({ kind: "pushed" }), refresh: async () => read() };
+  const ports: SendPorts = { hub, project: PROJECT, record, history: () => historyOf(record), planners, validate: () => [], now: () => 1, bringOlder: async (clones) => clones, bring: () => ({ kind: "pushed" }), refresh: async () => read() };
   read();
   return {
     hub, ports, read,
