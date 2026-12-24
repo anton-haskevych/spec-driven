@@ -16,7 +16,7 @@
     },
     {
       "id": "7.2",
-      "text": "Phases that can't run in the cloud stay on the computer, with the reason",
+      "text": "A phase whose file says cloud: false stays on the computer, with the reason",
       "done": false
     },
     {

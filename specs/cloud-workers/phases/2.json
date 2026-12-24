@@ -9,12 +9,12 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "readReport turns commits into tasks, state, confirmed messages and problems, and skips merges and other people's commits",
+      "text": "readReport turns commits into tasks, state, confirmed messages and problems, and a merge or another person's commit is never a problem",
       "done": false
     },
     {
       "id": "2.2",
-      "text": "Done counts only at the tip with every open task named, and parked ends when the answer is confirmed",
+      "text": "Done counts only at the tip with every open task named, approvals aside, and parked ends when the answer is confirmed, also by a merge",
       "done": false
     },
     {

@@ -22,7 +22,7 @@
     },
     {
       "id": "4.3",
-      "text": "crew launch execute --cloud claims, branches and starts, takes none of the six slots, and is refused without cloud setup, for a babysitter, with unsaved edits in the folder or above three",
+      "text": "crew launch execute --cloud claims, branches and starts, and takes none of the six slots. It is refused before anything is taken without cloud setup, for a babysitter, for a phase without code, with unsaved edits in the folder or above three",
       "done": false
     },
     {
@@ -42,7 +42,7 @@
     },
     {
       "id": "4.8",
-      "text": "The first cloud launch on a computer stops older plugins there from writing and names the sessions it concerns",
+      "text": "The first cloud launch on a computer stops older plugins there, after every refusal and before its row is saved, and says so. A release alone stops nobody",
       "done": false
     },
     {
