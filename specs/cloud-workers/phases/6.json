@@ -13,7 +13,7 @@
   "tasks": [
     {
       "id": "6.7",
-      "text": "This repo names its cloud setup in its settings, so its own phases can be sent",
+      "text": "The release is installed, this repo names its cloud setup in its settings, and an overseer here can send a phase with the command",
       "done": false
     }
   ]
