@@ -11,11 +11,6 @@
       "id": "8.1",
       "text": "Both skills load from the plugin in Claude and Codex and name what they need",
       "done": false
-    },
-    {
-      "id": "8.2",
-      "text": "Anton's personal copies are gone after his yes, and both skills still answer in another project",
-      "done": false
     }
   ]
 }

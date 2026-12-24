@@ -1,0 +1,20 @@
+{
+  "id": "8a",
+  "title": "One copy of each shared skill",
+  "outcome": "",
+  "file": "phases/phase-8a-one-copy-of-each-shared-skill.md",
+  "needs": [
+    "8"
+  ],
+  "needsMerged": [
+    "8"
+  ],
+  "code": false,
+  "tasks": [
+    {
+      "id": "8.2",
+      "text": "Anton's personal copies are gone after his yes, and both skills still answer in another project",
+      "done": false
+    }
+  ]
+}

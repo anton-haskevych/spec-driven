@@ -42,5 +42,8 @@
       "text": "A worker whose launch stopped after its claim gives the claim back, and the phase can start again",
       "done": false
     }
+  ],
+  "needsMerged": [
+    "fast-spec-operations#11"
   ]
 }

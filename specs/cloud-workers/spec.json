@@ -1,6 +1,6 @@
 {
   "name": "cloud-workers",
-  "planVersion": 10,
+  "planVersion": 11,
   "phases": [
     "1",
     "2",
@@ -12,11 +12,12 @@
     "6a",
     "7",
     "7a",
-    "8"
+    "8",
+    "8a"
   ],
   "joinedAt": "2026-12-23T17:40:25-08:00",
   "joinedFrom": "b8957dac331b565899085ed3bae9a28f52413e1a",
   "layout": 5,
   "status": "draft",
-  "lastRevision": "eb48156f239c4639aa1d4d5ef4ec52389e944870095b6c408ce7230983dc5616"
+  "lastRevision": "1e451f662a9cd1c4ee79f924da7aac35b089e05c3e2c19296fa16020af826457"
 }
