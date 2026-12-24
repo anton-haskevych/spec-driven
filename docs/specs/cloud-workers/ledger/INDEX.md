@@ -11,6 +11,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `docs/specs/_ledger/gotcha-some-tests-fail-on-a-cloud-machine.md` — [general] — four files fail there on every branch: root, and Git's own settings
 - `gotcha-a-higher-number-hides-a-lost-answer.md` — [phase 5, 7] — don't send the next message while an answer is unconfirmed
 - `gotcha-a-question-is-found-by-its-time-not-its-id.md` — [general] — an unsent question can change its id or vanish; keep who asked and when
+- `gotcha-a-simulated-process-makes-one-call-at-a-time.md` — [general] — `atOnce` above 1 hangs there; play two ticks
 
 ## Principles
 
@@ -32,5 +33,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-a-start-that-never-came-goes-on-here.md` — [phase 5, 7] — closed after 15 minutes, never started again in the cloud by itself
 - `decision-a-moved-phase-never-starts-here-by-itself.md` — [phase 6a, 7] — a move whose cloud start failed waits for a person
 - `decision-what-the-overseer-types-for-the-cloud.md` — [phase 4, 5, 7] — stop is `give-up`, back is a launch without `--cloud`
+- `decision-a-crew-sends-a-phase-to-the-cloud-once.md` — [phase 7a, general] — the cloud first; what was begun here or came back stays here
+- `decision-a-dead-machine-stops-the-filling.md` — [phase 7a, general] — one dead start: nobody for an hour, then one at a time
 
 ## Workarounds
