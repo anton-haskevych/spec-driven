@@ -56,7 +56,21 @@
     {
       "id": "12a.4",
       "text": "merge-back --push refuses for a session that lost its phase, as a tick and spec.ts push do",
-      "done": false
+      "done": true,
+      "evidence": "3f3735c6f39e33b61f17522834e80c45bfce4837 on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T03:18:28.193Z",
+      "doneBy": "639045a0-f2f6-4bbe-b5f3-e73f29b6978c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "639045a0-f2f6-4bbe-b5f3-e73f29b6978c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     }
   ]
 }
