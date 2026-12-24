@@ -43,7 +43,7 @@ Every message and chat title names the crew. Titles count up: `reports oversee-c
 
 - A move that works sends no notification. It is one line in the old chat.
 - Something that needs him goes to the board as a question and to his phone as a push notification, once. This is the crew's existing rule, and a move doesn't change it.
-- A move that fails leaves the old overseer in charge. It tries again at its next reminder. After the app has summarized the chat, it reads the briefing again instead of trusting the summary. If the move still fails then, he gets one notification.
+- A move that fails leaves the old overseer in charge. It tries again at its next reminder, an hour later at the earliest. After the app has summarized the chat, it reads the briefing again instead of trusting the summary. If the move still fails then, he gets one notification.
 
 ## Decisions
 
