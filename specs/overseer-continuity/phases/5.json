@@ -88,7 +88,21 @@
     {
       "id": "5.5",
       "text": "Two rotations in a row in a fixture with a small limit: same worker, an early correction, a pause during the second",
-      "done": false
+      "done": true,
+      "evidence": "ccd64cae4a61e032e8d6886cd9a33e818695b8f4 on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T13:29:46.530Z",
+      "doneBy": "1a92e292-42dc-48ad-ad83-4d356e210d99",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1a92e292-42dc-48ad-ad83-4d356e210d99"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     }
   ]
 }
