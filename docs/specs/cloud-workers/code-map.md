@@ -56,6 +56,7 @@
 | `skills/spec/tools/hub/schema.ts`, `skills/spec/tools/hub/change.ts` | the column, and stopping older plugins | |
 | `skills/spec/tools/tests/simulator/computer.ts` | releases claims through `claim-holder.ts` since phase 1 | |
 | `skills/spec/tools/tests/host-decisions.test.ts` | refuses decisions that guess where a worker runs | |
+| `skills/spec/tools/crew/cloud-brief.ts`, `skills/spec/cloud-worker.md` | the one text a cloud worker gets, and the rules in it | |
 | `skills/spec/oversee-crew.md`, `skills/spec/execute.md` | instructions for both sides | |
 
 ## External references
