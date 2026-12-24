@@ -12,7 +12,21 @@
     {
       "id": "2.1",
       "text": "Every brief carries the instructions for its work: chosen launch, refill, babysitter and merge-back only",
-      "done": false
+      "done": true,
+      "evidence": "deb5079d5ce599b3fb8d79600166485aa2e28428 on origin/feat/overseer-continuity-pr-a",
+      "doneAt": "2026-12-24T12:51:14.402Z",
+      "doneBy": "cloud-f289def3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-f289def3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-a"
     },
     {
       "id": "2.2",
