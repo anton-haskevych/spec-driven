@@ -95,7 +95,7 @@ Corrections to wave 0 are marked **(corrects wave 0)**.
 - `launch/command-line.ts:17-27` takes `[subCommand, specName]` only.
 
 ### Conventions and tests
-- CI: `bun test` + `tsc --noEmit` (`strict`, `noUncheckedIndexedAccess`). File < 250 / function < 50 lines are
+- CI: `bun test` and the TypeScript compiler without emitting files (`strict`, `noUncheckedIndexedAccess`). File < 250 / function < 50 lines are
   prose rules (`principles.md:23-25`), not enforced.
 - Keeping the board under `list` avoids `tests/skill-wiring.test.ts:86-111`'s new-sub-command requirements.
   `tests/commands-table.test.ts:16-18` calls `run()` synchronously.

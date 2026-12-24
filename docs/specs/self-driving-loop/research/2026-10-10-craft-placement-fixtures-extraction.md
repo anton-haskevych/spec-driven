@@ -47,7 +47,7 @@ Three Explore agents worked from the brief and waves 1–2. Paths are under `ski
 ## Fixtures: reuse vs create
 
 - **Run and cost.**
-  - `bun test` and `tsc --noEmit` run in CI (`.github/workflows/plugin-metadata.yml:20-25`, bun 1.4.2). `bunfig.toml` uses root `skills` and ignores `**/fixtures/**`.
+  - CI ran `bun test` and the TypeScript compiler without emitting files (`.github/workflows/plugin-metadata.yml:20-25`, bun 1.4.2). `bunfig.toml` uses root `skills` and ignores `**/fixtures/**`.
   - There are no tags or timeouts. 24 files and about 150 of the 866 tests use real git, at about 0.5–1 s each.
   - Real-git blocks are labelled `describe("… (real git)")`. Read-only suites share a repo in `beforeAll`. Suites that change the repo use `beforeEach` and `cleanup`.
 - **Reuse as-is.**

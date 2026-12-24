@@ -14,7 +14,7 @@ Scoped to the plugin repo (`skills/spec/`). Plugin repo PRs are ready, not draft
 
 PR A:
 - [x] `bun test` passes (all suites, including `commands-table.test.ts`, `skill-wiring.test.ts`, `portfolio.test.ts`) — 523 pass, 2026-10-01
-- [x] `bun run typecheck` clean
+- [x] Type checking passed
 - [x] `bun install --frozen-lockfile` clean (no new runtime deps)
 - [x] `python3 scripts/version.py` — all version declarations match (2.34.0); bump to 2.35.0 at release
 - [ ] Smoke in CRM: `spec.ts list` from the main checkout and from one worktree print the same board except `◀ here`; time it cold and warm (target < 3 s without gh) — same board ✓; warm 2.2 s ✓; **cold 3.3 s ✗** (fetch 0.6 s + archive 0.7 s + scan 0.9 s + loaders 0.6 s)
@@ -23,7 +23,7 @@ PR A:
 - [x] `list.md` no-Bun fallback still describes the table; README + SKILL.md *Tools* updated; ROADMAP row
 
 PR B:
-- [x] `bun test`, `bun run typecheck`, frozen lockfile, `version.py` as above — 724 pass, tsc clean, lockfile unchanged, 2.36.0 everywhere (2026-10-01)
+- [x] `bun test`, type checking, frozen lockfile, `version.py` as above — 724 pass, types clean, lockfile unchanged, 2.36.0 everywhere (2026-10-01)
 - [x] Smoke in CRM: PR and session cells match `gh pr list` and the open sessions; total < 5 s — 4.71 s; #848 draft matches gh; `page-seo-check` busy matches a live claude process there
 - [x] Smoke: two sessions `claim take` the same phase — one wins, the other gets the holder's name; same for a takeover of a closed claim; handoff releases — scratch clone with a bare local origin, spec-loop-automation 10
 - [x] Smoke on GitHub with two clones: the second clone's take is refused with `user@host`; `--take-over` wins and prints the branch; the first clone's release says `taken over by`; the board in each clone shows the other's claim as `remote <age>` — first run: clone 1 still showed its own stale file; fixed (`withoutTakenOver`), re-run green; refs cleaned
@@ -32,6 +32,6 @@ PR B:
 - [x] Every mode-file tool step touched has a no-Bun fallback line; README, SKILL.md, ROADMAP row — added the missing ones to handoff's release and execute §0.2
 
 PR C:
-- [x] `bun test`, `bun run typecheck`, frozen lockfile, `version.py` as above — 742 pass, tsc clean, lockfile unchanged, 2.36.2 everywhere (2026-10-02, phase 7 release)
+- [x] `bun test`, type checking, frozen lockfile, `version.py` as above — 742 pass, types clean, lockfile unchanged, 2.36.2 everywhere (2026-10-02, phase 7 release)
 - [ ] Smoke in CRM: a handed-off session left open in a tree; launching the next phase into that tree from it succeeds and the new session places and claims — covered by the real-repo test `trees-command.test.ts` ("an idle session that left the tree clean doesn't hold it"); still to observe in CRM on the next same-tree launch (sessions started before 2.36.2 run the old rule)
 - [x] Smoke in iTerm: two launches fired at once while typing in a third tab; each command lands in its own tab, focus never leaves the third — 2026-10-02, iTerm 3.6.11: two concurrent probes landed in tabs 9 and 10 with the right numbers; a single launch left focus unchanged. Typing during the launch wasn't simulated

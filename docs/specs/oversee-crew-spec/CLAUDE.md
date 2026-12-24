@@ -1,7 +1,7 @@
 ---
 created: 2026-10-12T14:06:26-07:00
-updated: 2026-10-13T01:57:53-07:00
-status: active
+updated: 2026-12-11T21:43:12-08:00
+status: done
 area: [tools, sub-commands]
 domain: [spec-workflow]
 scope: [feature]
