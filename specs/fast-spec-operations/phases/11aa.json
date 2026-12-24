@@ -51,7 +51,21 @@
     {
       "id": "11aa.3",
       "text": "Passwords in an unsaved dump.sql, wp-config.php or curl -u, bearer tokens and Stripe test keys stay on the computer and are named. The rest of b1-secrets.zsh and n3-gate.zsh still passes",
-      "done": false
+      "done": true,
+      "evidence": "127ad49c51fd4c188fe570c30d6894f4a488ab80 on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T05:35:17.453Z",
+      "doneBy": "360c0b17-b557-4c85-92b2-7911c77f1a65",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "360c0b17-b557-4c85-92b2-7911c77f1a65"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     },
     {
       "id": "11aa.4",
