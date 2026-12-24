@@ -1,0 +1,13 @@
+{
+  "id": "q1",
+  "about": "cloud-workers#3:3.1",
+  "kind": "gate",
+  "askedAt": "2026-12-24T07:30:44.370Z",
+  "askedBy": "anton-haskevych",
+  "question": "Gate: a hand-run trial of a cloud worker is over, and its findings are in technical.md",
+  "answer": {
+    "text": "Anton on 2026-12-23, after the results of the trial in this repo: 'go, start phase 3 in the cloud'",
+    "by": "anton-haskevych",
+    "at": "2026-12-24T07:30:44.370Z"
+  }
+}
