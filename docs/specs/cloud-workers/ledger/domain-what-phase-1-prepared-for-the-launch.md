@@ -7,7 +7,7 @@ created: 2026-12-23T22:21:43-08:00
 # What phase 1 prepared for a cloud launch, and what it left open
 
 **There already** (`skills/spec/tools/`):
-- `admit(crews, by, { …, cloud: true })` gives the row its id, its branch name and no slot. `fullCrew` never stops one. The limit of three is not built.
+- `admit(crews, by, { …, cloud: true })` gives the row its id, its branch name and no slot. `fullCrew` never stops one. There is no limit on cloud workers (`decision-cloud-workers-have-no-limit.md`).
 - `arrived` writes the host's id to `cloud.session`. A row that left is over, so a launch that stops after its claim needs no undo of its own.
 - `runtime/claude/cloud-host.ts` is a stand-in that starts nobody and answers "unknown". Replace what is in it.
 - `tests/simulator/cloud.ts` puts a cloud worker beside the crews (`workerInTheCloud`). Its cloud host throws until a story does that, and the hosts in
