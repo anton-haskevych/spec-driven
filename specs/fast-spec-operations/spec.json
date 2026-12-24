@@ -31,6 +31,17 @@
     "shipAlone": [],
     "isolated": true,
     "cutFrom": "a5e55acee4b9a4ddf578b9dead5f378c3e1af4f2",
-    "cutAt": "2026-12-24T01:52:08.672Z"
+    "cutAt": "2026-12-24T01:52:08.672Z",
+    "pushes": [
+      {
+        "from": "a5e55acee4b9a4ddf578b9dead5f378c3e1af4f2",
+        "to": "1790cf46da9cff4d5f6f4d04cdfa5262b9b70e65",
+        "by": {
+          "lane": "F",
+          "phase": "9a",
+          "unfinished": true
+        }
+      }
+    ]
   }
 }
