@@ -41,7 +41,7 @@ The facts about who works on what live in many files, and the copies disagree. W
 | **"What is happening?"** | The board answers from the hub in about a second, and says how old the remote part is. |
 | **A new spec from a call** | The main folder is current. A local edit that equals main's version no longer blocks it. |
 | **Everything closed at once** | The hub knows what was running. Each worker shows as ended, with its folder and phase, ready to resume. |
-| **Closing a session** | One step hands off, updates status, checks that documents, journals and board agree, releases the claim and cleans up. It ends with one sentence. |
+| **Closing a session** | One step hands off, updates status, checks that documents and board agree, releases the claim and cleans up. It ends with one sentence. |
 
 ## What people see
 
@@ -64,7 +64,7 @@ The facts about who works on what live in many files, and the copies disagree. W
 | A phase with work left behind | `Phase 4 is stopped, with 3 edited files on this machine. Say "continue" to pick it up.` |
 | A crew can't be taken over yet | `This crew belongs to a Codex session and phase 4 is still running. Pause it there, or wait for phase 4, then ask again.` |
 | Main folder can't move | `Main is 12 commits behind. Your edit in SKILL.md is in the way. It was left alone.` |
-| Safe to close | `Yes, you can close. Phase 4 is handed off with 5 of 8 tasks done, and this session's work is on the remote.` For a finished group also `This folder is removed after you close.` |
+| Safe to close | `Yes, you can close. Phase 4 is handed off with 5 of 8 tasks done, and this session's work is on the remote.` For a finished group also `This folder is removed after you close, unless something in it is nowhere else.` |
 | Not yet | `Not yet: phase 4 has no hand-off note.` |
 | An old session after an update | `This session runs an older plugin. Restart it to continue.` |
 | Codex sandbox | `Can't write to ~/.spec-driven. In Codex, allow that folder in its permissions, then try again.` |
