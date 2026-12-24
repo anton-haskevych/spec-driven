@@ -30,7 +30,21 @@
     {
       "id": "1.5",
       "text": "Whether a claim is released is decided by one pure rule that the simulator uses too, and breaking it on purpose turns the simulator red",
-      "done": false
+      "done": true,
+      "evidence": "8248a9929ad46953dc9b8518a90e5f3331bae2b1 on origin/feat/cloud-workers-pr-a",
+      "doneAt": "2026-12-24T06:15:31.537Z",
+      "doneBy": "d3ba979f-a1a4-4861-9981-deb508db0341",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d3ba979f-a1a4-4861-9981-deb508db0341"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-a"
     },
     {
       "id": "1.6",
