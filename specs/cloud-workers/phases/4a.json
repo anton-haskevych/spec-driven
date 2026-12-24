@@ -107,5 +107,19 @@
   "pr": "F",
   "needsMerged": [
     "1"
+  ],
+  "merges": [
+    {
+      "number": 150,
+      "head": "a5f9533e30340a1d22a86b707ca3edc24e74f54c",
+      "mergedSha": "df5fc643bcf0743f6c121393f54f99bf3e28222a",
+      "tasks": [
+        "4a.1",
+        "4a.2",
+        "4.4",
+        "4a.3",
+        "4a.4"
+      ]
+    }
   ]
 }

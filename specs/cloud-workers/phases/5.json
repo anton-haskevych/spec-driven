@@ -143,5 +143,21 @@
       },
       "doneIn": "cloud-workers-pr-b"
     }
+  ],
+  "merges": [
+    {
+      "number": 150,
+      "head": "a5f9533e30340a1d22a86b707ca3edc24e74f54c",
+      "mergedSha": "df5fc643bcf0743f6c121393f54f99bf3e28222a",
+      "tasks": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5",
+        "5.6",
+        "5.7"
+      ]
+    }
   ]
 }
