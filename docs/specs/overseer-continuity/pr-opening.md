@@ -8,7 +8,7 @@ It merges after PR #151 (cloud-workers C, 2.107.0). That one has hub schema 17 a
 
 ## Pre-PR checks
 
-- [ ] gate: pre-pr
-- [ ] The version is 2.108.0 in all three declarations.
-- [ ] If `codex-hooks/hooks.json` changed, [the Codex trust step](../_ledger/gotcha-changed-codex-hooks-stop-the-codex-install.md) is reported to Anton separately.
+- [x] gate: pre-pr
+- [x] The version is 2.108.0 in all three declarations.
+- [x] `codex-hooks/hooks.json` did not change. If it does after all, [the Codex trust step](../_ledger/gotcha-changed-codex-hooks-stop-the-codex-install.md) is reported to Anton separately.
 - [ ] Once PR #151 is on main: main is merged in, `SCHEMA` is still 20 and `runs.cloud_workers` is in the table.
