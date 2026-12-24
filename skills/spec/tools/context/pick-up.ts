@@ -3,7 +3,7 @@ import { remoteHeldClaims, type RemoteHeld } from "../claims/held";
 import { remoteHolderName } from "../claims/holder";
 import type { HeldPhases } from "../claims/live";
 import type { HeldClaim } from "../claims/rules";
-import { authorName, gitAt, type Git } from "../core/git";
+import { authorName, gitAt } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import { rowKey } from "../core/row-key";
 import type { Result } from "../core/result";

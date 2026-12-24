@@ -10,13 +10,6 @@ export function bringMainFolder(projectDir: string, runner: Runner): string | un
   return branch && syncLine(broughtMain(gitAt(projectDir, runner), branch));
 }
 
-// A push that origin would turn down for being behind never leaves, and the refusal says why.
-export function syncBeforePush(git: Git, defaultBranch: string): { lines: string[]; stop: boolean } {
-  const sync = broughtMain(git, defaultBranch);
-  if (sync.kind === "refused") return { lines: [syncLine(sync) ?? "", "push: nothing pushed, because main could not be brought up to date (above)"], stop: true };
-  return { lines: sync.kind === "updated" ? [syncLine(sync) ?? ""] : [], stop: false };
-}
-
 function broughtMain(git: Git, branch: string): MainSync {
   const common = gitCommonDir(git);
   const synced = common.ok ? inMainFolder(common.value, () => syncMain(git, branch)) : common;

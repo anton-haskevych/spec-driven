@@ -40,6 +40,6 @@ const LINES: readonly (readonly [RegExp, Read])[] = [
     const fact = `answer alpha ${phase} ${question}`;
     return now.get(fact) === words ? { facts: [fact] } : { wrong: "heard a wrong answer" };
   }],
-  [/^(?:(\w+) took|Nobody holds|\w+ went on with) phase (\w+) of alpha/, ([to, phase]) => ({ lost: phase!, ...(to && { to }) })],
+  [/^(?:(\w+) took|Nobody holds) phase (\w+) of alpha/, ([to, phase]) => ({ lost: phase!, ...(to && { to }) })],
   [/^Your .* was not kept/, () => ({ notKept: true })],
 ];

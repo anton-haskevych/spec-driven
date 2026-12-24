@@ -113,7 +113,7 @@ test("Anton goes on where Taras stopped, and nothing that Taras did is lost or l
 
   // Taras opens the lid.
   await taras.look();
-  expect(await taras.hears()).toContain("Anton went on with phase 2 of alpha and gave it back. It is not finished.");
+  expect(await taras.hears()).toContain("Nobody holds phase 2 of alpha any more. Anton worked on it meanwhile, and it is not finished.");
   await taras.send();
   expect(await taras.hears()).toContain("this session no longer has phase 2 of alpha");
   expect([await taras.tick("2.5"), await taras.push()]).toEqual([expect.stringContaining("no longer has phase 2"), expect.stringContaining("no longer has phase 2")]);

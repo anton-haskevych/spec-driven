@@ -2,7 +2,7 @@ import { ago } from "../board/cells";
 import type { Claim } from "../claims/claim";
 import { remoteHolderName, type Holder } from "../claims/holder";
 import { claimStatus, holderName, unknownReason, type ClaimContext } from "../claims/rules";
-import type { Sign } from "../context/last-sign";
+import { isRecent, type Sign } from "../context/last-sign";
 import { claimedWork } from "../crew/claimant";
 import { giveUpStep } from "../crew/rules/worker-life";
 
@@ -30,7 +30,7 @@ export function refusedBy(holder: Claim, context: ClaimContext): string {
 }
 
 export function elsewhereRefusal({ claim, holder }: { claim: Claim; holder: Holder }, now: Date): string {
-  return `claim refused: ${claim.spec} phase ${claim.phase} is claimed by ${remoteHolderName({ claim, holder })} ${ago(new Date(claim.claimedAt), now)} ago; say "continue" to go on where they stopped`;
+  return `claim refused: ${claim.spec} phase ${claim.phase} is claimed by ${remoteHolderName({ claim, holder })} ${ago(new Date(claim.claimedAt), now)} ago; ${isRecent({ at: claim.claimedAt }, now) ? TAKE_OVER_HINT : 'say "continue" to go on where they stopped'}`;
 }
 
 // Somebody said "continue", and whoever has it may still sit there.

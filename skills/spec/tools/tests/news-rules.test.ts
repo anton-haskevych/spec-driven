@@ -111,9 +111,9 @@ describe("its own spec", () => {
 test("a session hears who holds its phase now, unless that is itself", () => {
   const tags = { tags: spec({ "7": phase() }) };
   expect(newsOf({ was: tags, is: tags, held: { before: "me", now: "other" } })).toEqual(["Anton took phase 7 of tags at 09:10. The phase is theirs now. What is in your folder stays there."]);
-  expect(newsOf({ was: tags, is: tags, held: { before: "me" } })).toEqual(["Nobody holds phase 7 of tags any more. Take it again before you go on with it."]);
+  expect(newsOf({ was: tags, is: tags, held: { before: "me" } })).toEqual(["Nobody holds phase 7 of tags any more. What is in your folder stays there. Take it again before you go on with it."]);
   expect(newsOf({ was: tags, is: { tags: spec({ "7": phase({ progress: "finished" }) }) }, held: { before: "me" }, authors: { "7": { others: ["Anton"] } } }), "it came and went while the laptop slept")
-    .toEqual(["Anton went on with phase 7 of tags and gave it back. It is finished. What is in your folder stays there. Take it again before you go on with it."]);
+    .toEqual(["Nobody holds phase 7 of tags any more. Anton worked on it meanwhile, and it is finished. What is in your folder stays there. Take it again before you go on with it."]);
   expect(newsOf({ was: tags, is: tags, held: { before: "other", now: "me" } })).toEqual([]);
   expect(newsOf({ was: {}, is: {}, held: { before: "me", now: "other" } }), "a plan in files").toHaveLength(1);
 });

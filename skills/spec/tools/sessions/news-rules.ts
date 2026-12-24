@@ -78,16 +78,14 @@ function isOwn({ who }: Comparison, spec: string, phase?: string): boolean {
   return !!authors?.self && !authors.others.length;
 }
 
-const FREE_AGAIN = "Take it again before you go on with it.";
-
 // The other claim can have come and gone while this computer slept. Then the board says who went on.
 function holderNews({ self, listener: { spec, phase }, heard, now, who }: Comparison): string[] {
   const { holder } = now;
   if (phase === undefined || holder?.session === heard.holder || holder?.session === self) return [];
   if (holder) return [`${holder.person} took phase ${phase} of ${spec} ${holder.at}. The phase is theirs now. What is in your folder stays there.`];
   const others = who(spec, phase)?.others ?? [], is = now.heard.specs[spec]?.phases[phase];
-  if (!others.length) return [`Nobody holds phase ${phase} of ${spec} any more. ${FREE_AGAIN}`];
-  return [`${listed(others)} went on with phase ${phase} of ${spec} and gave it back${is ? `. It is ${is.progress === "open" ? "not finished" : howFar(is)}` : ""}. What is in your folder stays there. ${FREE_AGAIN}`];
+  const went = others.length ? ` ${listed(others)} worked on it meanwhile${is ? `, and it is ${is.progress === "open" ? "not finished" : howFar(is)}` : ""}.` : "";
+  return [`Nobody holds phase ${phase} of ${spec} any more.${went} What is in your folder stays there. Take it again before you go on with it.`];
 }
 
 function statusNews(compared: Comparison, was: SpecHeard, is: SpecHeard): string[] {

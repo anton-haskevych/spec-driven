@@ -72,7 +72,7 @@ Bullet rules:
 - **No trailing paragraph** elaborating on parallelizable tasks, blockers, or rationale. If a parallel task matters at Stage A scale, mention it as one extra bullet: `- (parallelizable: 4-pre, 4a)`.
 - If the pack's *Related specs* shows open `needs` ("Blocked by"), add one bullet: `- (blocked by: <spec>#<phase>, not done)`, or `<spec>` alone for a whole-spec need.
 - If the ready set has other phases, add one bullet: `- (also ready: 3, 5)`. That replaces the hand-written parallelizable bullet.
-- If the pack skips a phase that somebody on another machine holds, never leave it out silently: its `### Picked up from` line is already above. “Take it over” binds that phase, and execute takes the claim.
+- If the pack skips a phase that somebody on another machine holds, never leave it out silently: its `### Picked up from` line is already above. “Continue” and “take it over” both mean that phase, and execute takes the claim with the matching flag.
 - For `Stale: <text>`, report the reason. Suggest `/spec review <spec>` where permitted. Keep the bound target and wait.
 
 Avoid duplicating last-session items in the suggestion.
@@ -110,6 +110,7 @@ In one read-only batch within tool limits, deduplicate and open independent gaps
 
 - Include the spec guide, selected phase and required supplements, matching playbooks including the phase override, and applicable project and subsystem rules. Follow applicable sections of `design.md` and `technical.md` using the source links and headings. Include cross-cutting constraints, shared ownership and release decisions. Read the entire source when required, scope is broad or coverage is uncertain. Workers without separate file access use the full inline references. Respect host precedence. Follow newly revealed required links or narrower rules in the next batch.
 - Use effective code/task mode, gate kind and playbook. On joined plans the phase file supplies prose. Recover live tasks, questions, answers and handoffs including queued edits via permitted reads. A tracking ref alone may be stale. Stop if required content cannot be recovered.
+- When `### Picked up from` lists unsaved work, name it with its time. Execute §1 asks whether to restore it, after the claim and before the first edit.
 - When `### Picked up from` says documents are newer on the branch, read the ones this pack only links with the command it gives, never from this folder.
 - Use whole phase, PR-group and legacy handoffs. Include relevant predecessor decisions. Use the saved additional handoffs when scope expands. List `research/phase-<N>/` for this phase and open only notes for this interrupted chunk. Skip prep snapshots.
 - **Read scoped ledger and code-map**. For partial or uncertain coverage inspect `ledger/INDEX.md` for live load-bearing, general and matching phase rows (exact, lists or open ranges). Skip superseded rows. Read applicable decisions and needed linked entries, including map pointers. Use only map rows relevant to the phase. If the optional map is absent, locate code during recon.

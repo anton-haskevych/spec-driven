@@ -3,7 +3,10 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } f
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import { readSavedCopy, savedRef } from "../sessions/saved-copy";
+import { readCopies } from "../sync/read-copies";
+import { restoreCopy } from "../sync/restore-edits";
 import { forgetCopy, lookAtFolder, saveCopy } from "../sync/saved-edits";
+import { valueOf } from "./hub-fixture";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 
 const BRANCH = "feat/tags", KEY = ["AK", "IA", "Q3EGRZ7LMNOPWXYZ"].join("");
@@ -129,6 +132,50 @@ test("in the middle of a merge the copy keeps the other side and says so", () =>
   expect(repo.git("rev-parse", `${copy.sha}^1`, `${copy.sha}^2`).split("\n")).toEqual([repo.git("rev-parse", "HEAD"), repo.git("rev-parse", "main")]);
   expect(copy.at("src/edited.ts").stdout).toContain("<<<<<<<");
 });
+
+// Somebody else's folder, on the branch as the remote has it.
+function other(name: string) {
+  const folder = repo.clone(name);
+  folder.git("checkout", "-q", BRANCH);
+  return { ...folder, restore: (sha: string) => {
+    const on = (dir: string) => gitAt(dir, isolatedRunner), [copy] = valueOf(readCopies(on(folder.dir), [{ phase: "4", sha }]));
+    return valueOf(restoreCopy({ git: on(folder.dir), folder: folder.dir, gitAt: on, copy: copy! }));
+  } };
+}
+
+test("a restored copy is there as edits on top of its commits, and nothing in the folder is overwritten", () => {
+  repo.write("src/edited.ts", "committed\n");
+  repo.commitAll("waits");
+  repo.write("src/both.ts", "an edit\n");
+  repo.write("notes/new.md", "new\n");
+  rmSync(join(repo.dir, "src/deleted.ts"));
+  const { sha } = saved(), head = repo.git("rev-parse", "HEAD"), edits = [" M src/both.ts", " D src/deleted.ts", "?? notes/"];
+  const status = (dir: string) => isolatedRunner.run(["git", "status", "--porcelain"], { cwd: dir }).stdout.trimEnd().split("\n");
+
+  const clean = other("clean");
+  expect(clean.restore(sha)).toEqual({ folder: clean.dir, files: 3 });
+  expect([clean.git("rev-parse", "HEAD"), clean.git("symbolic-ref", "--short", "HEAD"), status(clean.dir)]).toEqual([head, BRANCH, edits]);
+
+  // Its own commit is no obstacle, an edit, an ignored file at the same place and a conflict are.
+  const ahead = other("ahead");
+  ahead.write("src/ahead.ts", "x\n");
+  ahead.commitAll("ahead");
+  const own = ahead.git("rev-parse", "HEAD");
+  expect(ahead.restore(sha)).toEqual({ folder: ahead.dir, files: 4 });
+  expect([ahead.git("rev-parse", "HEAD"), status(ahead.dir)]).toEqual([own, [" M src/both.ts", " D src/deleted.ts", " M src/edited.ts", "?? notes/"]]);
+
+  for (const [name, path, why, commits] of [["edited", "src/staged.ts", "edits of its own", false], ["ignored", "notes", "notes is here already", false], ["conflict", "src/both.ts", "conflicts with this folder in src/both.ts", true]] as const) {
+    const folder = other(name);
+    if (name === "ignored") folder.write(".git/info/exclude", "notes\n");
+    folder.write(path, "mine\n");
+    if (commits) folder.commitAll("mine");
+    const was = [folder.git("rev-parse", "HEAD"), ...status(folder.dir)], restored = folder.restore(sha);
+    expect(restored, name).toMatchObject({ folder: `${folder.dir}-edits-${sha.slice(0, 7)}`, why: expect.stringContaining(why) });
+    expect([folder.git("rev-parse", "HEAD"), ...status(folder.dir)], name).toEqual(was);
+    expect(readFileSync(join(folder.dir, path), "utf8")).toBe("mine\n");
+    expect([isolatedRunner.run(["git", "rev-parse", "HEAD"], { cwd: restored.folder }).stdout.trim(), status(restored.folder).slice(0, 2), readFileSync(join(restored.folder, "notes/new.md"), "utf8")], name).toEqual([head, edits.slice(0, 2), "new\n"]);
+  }
+}, 30_000);
 
 test("a server that turns the copy down is an answer, a missing one is not", () => {
   repo.write("src/new.ts", "one\n");
