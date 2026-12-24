@@ -159,7 +159,9 @@ type SendGate<About> = (about: About, issue: () => void) => Promise<string | und
 - **Telling a worker is not an adapter action.** `commands/crew/message-worker.ts` decides, behind `crew message` in both apps. An ended worker gets `send`, after the same claim, folder and slot checks on both hosts. A Claude worker that still has its session is told by the `SendMessage` line the command prints, because `send` can't reach it. An event addressed to a working one was rejected: its turn can end before the next hook, and the overseer would believe that it arrived.
 - **A delivered send without a turn is proof**, so its receipt is settled at once. One that Codex only took is looked up by the next tick. A send that provably failed takes its receipt back, so the worker can be told again or closed.
 - **An uncertain start or send is never repeated.** It is looked up first. An uncertain message keeps its worker from being closed.
-- **`CallerContext` (`runtime/caller-context.ts`) says who is calling** and what a Codex planning session may publish. It knows nothing about workers. `crew` marks an overseer or an assigned worker, who never takes a phase on their own. Phase 12 passes it openly.
+- **The environment says who is calling** (`ownSession` in `sessions/own.ts`), for both apps, and nobody when it names both. `CallerContext` (`runtime/caller-context.ts`) only holds what the old Codex commands may still do. It goes with them in phase 12.
+- **A Codex session may miss Claude sessions**, because its commands run in a sandbox. So a claim whose Claude session isn't listed is unknown to it, never closed (`mayMissSessions`).
+- **Codex's open threads are asked for only where a folder is given away or removed** (`openSessions` of its adapter, `trees/open-sessions.ts`), by both apps. Without an answer a Codex session removes nothing, and a Claude session goes by Claude's own list.
 - **A run keeps its identity when it changes apps.** Its id is its row's, and a takeover changes only who directs it. Workers may run meanwhile.
 - **An abandoned run of a Claude overseer is closed from either app**, because both read Claude's session list. Nobody can tell that a Codex Desktop overseer is gone, so its runs wait for a takeover.
 - **`livenessOf` (`runtime/liveness.ts`) is the only judge** of running, ended or unknown. `runtime-boundaries.test.ts` fails when anything else reads the raw facts or calls a host. Everything in wave 1's list of 11 other answers calls it or is deleted.
@@ -382,7 +384,7 @@ The release note says the same. Taras restarts his sessions after updating.
 
 ## 10. Between the releases
 
-- **The startup check.** `runtime/codex/candidate.ts` refuses to start Codex commands and automatic crew starts when a packaged file is missing. Modules are found from their importers. Only entries, hooks, instructions and manifests are listed by name.
+- **The startup check.** `runtime/package/candidate.ts` refuses to start Codex commands and automatic crew starts when a packaged file is missing. Modules are found from their importers. Only entries, hooks, instructions and manifests are listed by name.
 
 ## 11. Known limits
 
