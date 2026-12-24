@@ -102,7 +102,6 @@ Compare each entry in `skills/spec/tools/spec.ts` COMMANDS with this table. Ever
 | `explore-waves` | 4a, 4b, 4d | Run read-only exploration on request, frame unclear prep asks and inspect the selected code chunk before preflight | Pending I, J · Private delegated recon. Verify ordinary prep, execute and direct calls. |
 | `phase-preflight`, `persona-council` | 4d, 4b | Preserve execution checks and independent review | Pending J · Private council. Repeat after clean installation with overrides. |
 | `structural-principles`, `code-quality-review` | 4b | Apply project rules and the code quality lens | Pending J · Assets present. Verify loaded project guidance and quality review. |
-| `proof-showcase`, `widen-then-cut` | 4 | Run from the bundled files in any project and say which tool is missing | Added by `cloud-workers` phase 8. Verify both in a fresh Codex session. |
 | `principal-engineer`, `integration-architect`, `adversarial-tester`, `prior-art-reviewer`, `code-quality-reviewer` | 4b | Run all five review lenses separately | Pending J · Private panel. Verify independent participation and incomplete reports. |
 | `debugger`, `deep-research-analyst` | 4b | Preserve specialist delegation and overrides | Pending J · Assets present. Exercise both specialists with project overrides. |
 
