@@ -1,0 +1,34 @@
+{
+  "id": "10a",
+  "title": "Saved edits are never lost and never carry a key",
+  "outcome": "",
+  "file": "phases/phase-10a-saved-edits-are-never-lost-and-never-carry-a-key.md",
+  "needs": [
+    "10",
+    "12a"
+  ],
+  "pr": "G",
+  "code": true,
+  "tasks": [
+    {
+      "id": "10a.1",
+      "text": "A copy of edits is deleted only when what it holds is known to be somewhere else: committed, restored or discarded by a person. A folder that was made again at the same path is offered its own copy. Faults and steps are in .git/evidence/fast-spec-operations/move-rehearsal/release-5/FINDINGS.md of the main checkout",
+      "done": false
+    },
+    {
+      "id": "10a.2",
+      "text": "edits restore says it worked only when the files are there, also after a kill or a failed step, and running it again finishes it",
+      "done": false
+    },
+    {
+      "id": "10a.3",
+      "text": "What origin already has is asked of origin alone, so a commit that only another remote has is checked for keys and not sent on",
+      "done": false
+    },
+    {
+      "id": "10a.4",
+      "text": "Keys are found in files Git takes for binary, and the common names for key files are kept back. What can't be read is left out and named",
+      "done": false
+    }
+  ]
+}
