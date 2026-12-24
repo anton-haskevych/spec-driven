@@ -4,7 +4,7 @@ import { workerSentTo } from "../crew/at-work";
 import { workersOf } from "../crew/read-workers";
 import { systemCrewDeps } from "../crew/deps";
 import { workerHosts } from "./crew/worker-hosts";
-import { callerContext } from "../runtime/caller-context";
+import { mayMissSessions, ownSessionId } from "../sessions/own";
 import { homedir } from "node:os";
 import { gitAt, stateDir } from "../core/git";
 import { SPEC_NAME } from "../core/spec-folders";
@@ -29,7 +29,7 @@ const PRUNE_FLAGS = new Set([APPLY_FLAG, AUTO_FLAG, WAIT_FLAG]);
 export type TreesDeps = PlaceDeps & { spawner?: Spawner; assigned?: string };
 
 export function systemPlaceDeps(): PlaceDeps {
-  return { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), env: process.env, home: homedir(),
+  return { codexSessions: workerHosts.codex.openSessions, runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), env: process.env, home: homedir(),
     evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts), commonDir, claims),
     endedWorkers: (commonDir, work, tree) => endedWorkers(workersOf(commonDir), work, tree),
     startingWorker: (commonDir, tree) => workerSentTo(workersOf(commonDir), tree) };
@@ -57,7 +57,8 @@ async function pruneCommand(projectDir: string, args: readonly string[], deps: T
   if (auto ? !spec : args.some(arg => !PRUNE_FLAGS.has(arg))) return `usage: ${TREES_USAGE}`;
   const runDir = spec ? stateDir(gitAt(projectDir, deps.runner), "prune", spec) : undefined;
   if (runDir && !runDir.ok) return `trees: ${runDir.reason}`;
-  if (runDir && spec && !args.includes(WAIT_FLAG)) return startBackgroundPrune(projectDir, runDir.value, deps.spawner ?? detachedSpawner, backgroundPruneArgv(spec));
+  // The process for the background is Claude's entry, and it would know nothing of who asked.
+  if (runDir && spec && !args.includes(WAIT_FLAG) && !mayMissSessions(ownSessionId(deps.env))) return startBackgroundPrune(projectDir, runDir.value, deps.spawner ?? detachedSpawner, backgroundPruneArgv(spec));
   const run = runDir && beginPruneRun(runDir.value, deps.env.SPEC_PRUNE_TOKEN);
   if (run && !run.ok) return run.reason;
   const finish = (line: string) => run ? recordPruneRun(run.value, line) : line;
@@ -65,9 +66,8 @@ async function pruneCommand(projectDir: string, args: readonly string[], deps: T
   if (!found.ok) return finish(`trees: ${found.reason}`);
   const report = found.value;
   if (!auto && !args.includes(APPLY_FLAG)) return renderPruneList(report);
-  try { await callerContext()?.refresh?.(); }
-  catch { return finish("trees: active session refresh failed, no trees removed"); }
-  const guard = pruneGuard(projectDir, deps);
+  // Looking took a while, and somebody can have opened one meanwhile.
+  const guard = pruneGuard(projectDir, deps, await deps.codexSessions?.());
   const outcomes = applyPrune(gitAt(projectDir, deps.runner), report.candidates, (candidate, action) =>
     guard(candidate, action) ?? (run && pruneRunRefusal(run.value)));
   return run ? finish(renderPruneSummaryLine(outcomes, report)) : renderPruneApplied(outcomes, report);

@@ -9,7 +9,7 @@ import type { Result } from "../core/result";
 import { claudeSessionReader } from "../runtime/claude/sessions";
 import { loadLiveSessions } from "../sessions/live";
 import { psProcStarts } from "../sessions/proc-starts";
-import { CLAUDE_CODE_SOURCE, ownSession } from "../sessions/own";
+import { CLAUDE_CODE_SOURCE, ownSession, ownSessionId } from "../sessions/own";
 import type { BoardArgs, BoardDeps } from "./board";
 
 // The Claude display has one configured reader. Persisted references never start another host.
@@ -22,7 +22,7 @@ export async function displayBoard(projectDir: string, request: Pick<BoardArgs, 
   } : undefined;
   const inputs = await loadRuntimeBoardInputs(projectDir, { local: request.local }, {
     runner, asyncRunner, legacySource: CLAUDE_CODE_SOURCE, remote,
-    readers: [claudeSessionReader(CLAUDE_CODE_SOURCE, () => loadLiveSessions(claudeHome, psProcStarts(runner)))],
+    readers: [claudeSessionReader(CLAUDE_CODE_SOURCE, () => loadLiveSessions(claudeHome, psProcStarts(runner), ownSessionId(deps.env)))],
   }, now);
   if (!inputs.ok) return inputs;
   const board = buildRuntimeBoard(inputs.value, now, boardMe(projectDir, runner), ownSession(deps.env), request.who);

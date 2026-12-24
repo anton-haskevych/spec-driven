@@ -1,9 +1,11 @@
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 import { systemAsyncRunner } from "../../core/run";
+import type { LiveSession } from "../../sessions/live";
 import type { HostReading, KnownWorker, SendLookup, SendOutcome, StartLookup, StartOutcome, WorkerHost } from "../worker-host";
 import { codexHistory } from "./controller-history";
 import { threadOf, threadTurns } from "./ordinary-history";
+import { openThreads } from "./open-threads";
 import { connectPickup } from "./pickup-native";
 import { localDaemon } from "./probe";
 import type { ProbeRpc } from "./probe-rpc";
@@ -72,6 +74,7 @@ export function codexHost(connect: Connect = connectDaemon): WorkerHost {
     hint: watchThreads,
     endProof: (worker) => connected<string | undefined>(rpc => endProofOf(rpc, worker), () => undefined),
     conversation: (session, folder) => connected<string[] | undefined>(rpc => codexHistory(rpc, session, folder), reason => { throw Error(reason); }),
+    openSessions: () => connected<Result<LiveSession[]>>(openThreads, reason => ({ ok: false, reason }), READ_MS),
     lastWords: ({ id }) => connected<string | undefined>(rpc => threadWords(rpc, threadOf(id)), () => undefined),
   };
 }

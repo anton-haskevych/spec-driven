@@ -18,7 +18,7 @@ import { codexIdentity, taxonomy, type CodexEntryDeps } from "./entry";
 import { inspectCandidate } from "../package/candidate";
 import { commandSessions } from "./verify-session";
 import type { OrdinaryRequest } from "./invocation";
-import { liveSession } from "./caller-sessions";
+import { liveSession } from "./open-threads";
 import { personaBindings } from "./personas";
 
 // Planning takes no phase claim. Keep execution, crew control, bulk imports and

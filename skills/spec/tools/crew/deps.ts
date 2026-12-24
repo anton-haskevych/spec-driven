@@ -8,6 +8,7 @@ import type { PlaceFn } from "../launch/place-for-launch";
 import { inspectCandidate } from "../runtime/package/candidate";
 import type { WorkerHost, WorkerHosts } from "../runtime/worker-host";
 import { defaultClaudeHome, loadLiveSessions, type LiveSession } from "../sessions/live";
+import { ownSessionId } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";
 
 export interface CrewDeps {
@@ -41,6 +42,6 @@ export function systemCrewDeps(hosts: WorkerHosts): CrewDeps {
     env: process.env,
     now: () => new Date(),
     plugin: () => (plugin ??= inspectCandidate(join(import.meta.dir, "../../../.."))),
-    liveSessions: () => loadLiveSessions(claudeHome, psProcStarts(systemRunner)),
+    liveSessions: () => loadLiveSessions(claudeHome, psProcStarts(systemRunner), ownSessionId(process.env)),
   };
 }

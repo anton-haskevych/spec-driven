@@ -145,7 +145,7 @@ function sharedLists(pulls: SharedPulls | undefined): Lists {
 export async function loadBoardInputs(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date = new Date()): Promise<Result<BoardInputs>> {
   const start = await loadBoardBase(projectDir, request, runners, now);
   if (!start.ok) return start;
-  const sessions = request.local ? "local" : loadLiveSessions(runners.claudeHome, psProcStarts(runners.runner));
+  const sessions = request.local ? "local" : loadLiveSessions(runners.claudeHome, psProcStarts(runners.runner), request.ownSessionId);
   const { asyncRunner } = localGitReaders(runners);
   const { git, shared, mainline: { states } } = start.value;
   const trees = loadWorkspaces(git);

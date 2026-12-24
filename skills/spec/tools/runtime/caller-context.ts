@@ -16,8 +16,6 @@ export interface CallerContext {
   waitScope?: { spec?: string };
   // Reads the sessions again.
   refresh?(): Promise<void>;
-  // What a former overseer said, for the one that takes over.
-  history?(owner: string, root: string): Promise<string[] | undefined>;
 }
 
 const binding = new AsyncLocalStorage<CallerContext>();

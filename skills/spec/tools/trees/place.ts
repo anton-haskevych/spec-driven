@@ -27,6 +27,8 @@ export interface PlaceDeps extends BoardRunners {
   home: string;
   // Whether the sessions behind these claims still work, where the session list cannot tell.
   evidence?(commonDir: string, claims: readonly Claim[]): Promise<ClaimContext["evidence"]>;
+  // Codex's open sessions. Claude's are read from their files.
+  codexSessions?(): Promise<Result<LiveSession[]>>;
   // The sessions of ended workers of this phase in that tree.
   endedWorkers?(commonDir: string, work: { spec: string; phase: string }, tree: string): (sessionId: string) => boolean;
   // Why a worker sent to that tree may still need it as it was: no session or claim shows it at first.

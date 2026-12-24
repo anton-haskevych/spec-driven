@@ -26,6 +26,7 @@ import { addTree } from "./acquire";
 import { bringForward } from "./freshness";
 import { treeRoot } from "./local-settings";
 import type { TreeName } from "./naming";
+import { openInBoth } from "./open-sessions";
 import { copyIncludedFiles } from "./setup";
 import { hasUncommittedChanges } from "./uncommitted";
 import { PLACE_FETCH_TIMEOUT_MS, type PlaceDeps, type Placement, type PlacementDeps, type PlaceWorld } from "./place";
@@ -103,8 +104,9 @@ async function loadPlaceWorld(projectDir: string, spec: string, deps: PlaceDeps)
   const { endedWorkers } = deps;
   const ended = endedWorkers && ((phase: string, tree: string) => endedWorkers(common.value, { spec, phase }, tree));
   const self = ownSessionId(deps.env);
+  const codex = await deps.codexSessions?.();
   const occupants = () => {
-    const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
+    const sessions = openInBoth(loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner), self), codex, self);
     return { sessions, claims: heldClaims(git, { own: self, sessions, baseStates: states, worktrees, evidence }) };
   };
   const startingWorker = (tree: string) => deps.startingWorker?.(common.value, tree);

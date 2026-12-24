@@ -74,7 +74,7 @@ export async function loadClaimWorld(projectDir: string, hub: Hub, deps: Readers
   const inputs = await claimInputs({ projectDir, git, currentPath, previous, trees: trees.value }, deps, request);
   if (!inputs.ok) return inputs;
   const { baseStates, ...view } = inputs.value;
-  const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
+  const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner), ownSessionId(deps.env));
   return { ok: true, value: {
     ...view, git, hub, project, claims: claims.value, previous, currentPath,
     context: { sessions, unlistedMayRun: mayMissSessions(ownSessionId(deps.env)), worktrees: new Set(trees.value.map(t => t.path)), baseStates },

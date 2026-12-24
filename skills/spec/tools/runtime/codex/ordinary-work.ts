@@ -27,7 +27,7 @@ import { changesNothing, dispatchGuarded } from "../write-guard";
 import { isAssigned, leftRow } from "./crew-row";
 import { codexIdentity, type CodexEntryDeps } from "./entry";
 import type { OrdinaryRequest } from "./invocation";
-import { liveSession } from "./caller-sessions";
+import { liveSession } from "./open-threads";
 import { ordinaryContext, ordinarySelection } from "./ordinary-context";
 import { ordinaryCrew } from "./ordinary-crew";
 import { launchReview } from "./ordinary-review";

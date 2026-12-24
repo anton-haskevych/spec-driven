@@ -78,7 +78,7 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: s
     ? !!t.branch && owners.get(t.branch) === spec
     : !t.branch || !owners.has(t.branch) || !!owners.get(t.branch)));
   const merged = mergedHeads(projectDir, deps.asyncRunner);
-  const sessions = pruneSessions(deps);
+  const sessions = pruneSessions(deps, await deps.codexSessions?.());
   const facts = await treeFacts(git, eligible, base.sha, projectDir, { sessions, deps });
   const lanes = laneBranches(layouts, plans.prs);
   const prs = await merged;
