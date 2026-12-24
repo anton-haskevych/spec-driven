@@ -11,7 +11,6 @@ import { messageWorker } from "../commands/crew/message-worker";
 import type { Entering } from "../claims/phase-places";
 import { placesInHub } from "../commands/crew/phase-places";
 import { dispatchWithCrews } from "../commands/crew/arriving-worker";
-import type { Assignment } from "../crew/assignment";
 import type { CrewDeps } from "../crew/deps";
 import { startOrTakeOver } from "../commands/crew/start-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
@@ -100,7 +99,7 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
       return {
         deps: own,
         judge: places.judge,
-        run: (args: string, act: (assignment?: Assignment) => Promise<string> = async () => "ran") => dispatchWithCrews(crews, cwd, args.split(" "), own, act),
+        run: (args: string, act: Parameters<typeof dispatchWithCrews>[4] = async () => "ran") => dispatchWithCrews(crews, cwd, args.split(" "), own, act),
         enter: async (phase: string, more?: Pick<Entering, "takesOver">) => { const entered = await places.enter(who(phase, more)); return entered.ok ? "in" : entered.reason; },
         claimed: (phase: string) => valueOf(places.claimed(who(phase))),
         leave: (...phases: string[]) => places.leave(session, "alpha", phases),

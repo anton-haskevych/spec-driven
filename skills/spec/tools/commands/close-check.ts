@@ -41,16 +41,17 @@ export function readCloseFacts(projectDir: string, request: ScopeRequest, { runn
 }
 
 function parseRequest(args: readonly string[]): CloseRequest | string {
+  const isJson = args.includes("--json"), request = closeRequest(args.filter((arg) => arg !== "--json"), CLOSE_CHECK_USAGE);
+  return typeof request === "string" ? request : { ...request, json: isJson };
+}
+
+// What `finish` and `close-check` are asked with. A text is the usage.
+export function closeRequest(args: readonly string[], usage: string): ScopeRequest | string {
   try {
-    const { values, positionals } = parseArgs({
-      args: [...args],
-      options: { json: { type: "boolean" }, also: { type: "string", multiple: true } },
-      allowPositionals: true,
-      strict: true,
-    });
+    const { values, positionals } = parseArgs({ args: [...args], options: { also: { type: "string", multiple: true } }, allowPositionals: true, strict: true });
     const [spec, ...extra] = positionals;
-    return spec === undefined || extra.length > 0 ? `usage: ${CLOSE_CHECK_USAGE}` : { spec, json: values.json === true, also: values.also ?? [] };
+    return spec === undefined || extra.length > 0 ? `usage: ${usage}` : { spec, also: values.also ?? [] };
   } catch {
-    return `usage: ${CLOSE_CHECK_USAGE}`;
+    return `usage: ${usage}`;
   }
 }

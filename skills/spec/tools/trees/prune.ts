@@ -169,6 +169,12 @@ export function placementRoot(git: Git, home: string): string | undefined {
   return canonicalPath(recordedTreeRoot(commonDir.value, home) ?? join(home, "claude-worktrees", repoName(commonDir.value)));
 }
 
+// Prune leaves folders alone that other tools made.
+export function isPlacedTree(git: Git, home: string, path: string): boolean {
+  const root = placementRoot(git, home);
+  return root !== undefined && isInside(canonicalPath(path), root);
+}
+
 function isInside(path: string, root: string): boolean {
   return path === root || path.startsWith(root + sep);
 }

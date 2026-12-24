@@ -38,10 +38,10 @@ const state = (phases: PhaseState[]): SpecState => ({ spec: { name: "x", dir: "/
 const MID_GROUP = specLayout(state([grouped("1", "A", { done: true }), grouped("2", "A")]));
 
 const planOf = (extra: Partial<ScopePlan> = {}): CloseScope["plan"] => ({ ok: true, value: {
-  readBoard: () => ({ ok: true, value: undefined }), layout: MID_GROUP, readWork: () => ({ worked: { ok: true, value: [] }, elsewhere: [], doctor: [] }), ...extra } });
+  readBoard: () => ({ ok: true, value: undefined }), layout: MID_GROUP, readWork: () => ({ worked: { ok: true, value: [] }, elsewhere: [], doctor: [], isJoined: true }), ...extra } });
 
 function scope(extra: Partial<CloseScope> = {}): CloseScope {
-  return { spec: "x", specDir: "docs/specs/x/", also: [], branch: "feat/x-pr-a", defaultBranch: "main", docs: "main", plan: planOf(), ...extra };
+  return { spec: "x", specDir: "docs/specs/x/", also: [], branch: "feat/x-pr-a", defaultBranch: "main", docs: "main", isPlaced: false, plan: planOf(), ...extra };
 }
 
 const fetchArgs = (name: string) => ["-q", "--no-tags", "origin", `+refs/heads/${name}:refs/remotes/origin/${name}`];

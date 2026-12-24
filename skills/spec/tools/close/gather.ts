@@ -38,6 +38,8 @@ function remoteFacts({ git, gh }: CloseDeps, scope: CloseScope, plan: ScopePlan,
   const specBranch = place === "lane" ? laneSpecBranch(plan.layout, branch) : undefined;
   const fetchedSpec = specBranch && fetchOrigin(git, specBranch).kind === "fresh" ? specBranch : undefined;
   const pr = place === "main" ? undefined : prFact(git, gh, specBranch ?? branch, { defaultBranch, plan });
+  const lane = place === "lane" ? laneFact(git, branch, plan.lane, onOrigin, fetchedSpec) : undefined;
+  const phases = phasesOnBranch(plan.layout, branch), isDone = scope.isPlaced && phases.length > 0 && phases.every(phaseFinished);
   return {
     kind: "read",
     ...plan.readWork(),
@@ -45,7 +47,8 @@ function remoteFacts({ git, gh }: CloseDeps, scope: CloseScope, plan: ScopePlan,
     unpushed: unpushed(git, place, excludedRefs(scope, { onOrigin, specBranch: fetchedSpec, pr })),
     ...(pr ? { pr: pr.fact } : {}),
     ...(place !== "main" && scope.docs === "main" ? { pendingDocs: pendingDocs(git, defaultBranch) } : {}),
-    ...(place === "lane" ? { lane: laneFact(git, branch, plan.lane, onOrigin, fetchedSpec) } : {}),
+    ...(lane && { lane }),
+    isFolderDone: isDone && (lane ? lane.ok && lane.value.mergedBack : pr?.mergedHead !== undefined && isIn(git, "HEAD", pr.mergedHead)),
   };
 }
 
@@ -94,6 +97,8 @@ function codeBeyond(git: Git, head: string, defaultBranch: string): Result<boole
   const paths = ownCommitPaths(git, "HEAD", [head, `refs/remotes/origin/${defaultBranch}`]);
   return paths.ok ? { ok: true, value: paths.value.some((path) => !isSpecDocPath(path)) } : paths;
 }
+
+const isIn = (git: Git, commit: string, tip: string): boolean => git.run(["merge-base", "--is-ancestor", commit, tip]).code === 0;
 
 function hasCommit(git: Git, sha: string): boolean {
   return sha !== "" && git.run(["cat-file", "-e", `${sha}^{commit}`]).code === 0;

@@ -45,8 +45,12 @@ export interface RemoteFacts {
   pendingDocs?: Result<string[]>;
   // `isMergedUp`: it has everything its shared branch has.
   lane?: Result<{ specBranch: string; mergedBack: boolean; isMergedUp: boolean }>;
+  // Every phase of this folder's branch is finished and its commits are where their PR or shared branch is.
+  isFolderDone: boolean;
   pr?: PrFact;
   worked: Result<WorkedPhase[]>;
+  // Whether the spec's plan is on the board.
+  isJoined: boolean;
   // What this session has of other specs.
   elsewhere: { spec: string; phase: string }[];
   // Errors in the spec's documents, and between them and the board.
