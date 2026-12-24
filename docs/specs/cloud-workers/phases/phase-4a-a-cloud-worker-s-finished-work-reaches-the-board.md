@@ -25,6 +25,10 @@ table over row and report. Then the actions, one step at a time through `runActi
 The order inside a tick matters. Carrying comes before `lookAfterAll` and the settle step. The other way round, a finished worker
 loses its claim before its tasks are ticked, and the same tick offers the phase again.
 
+Phase 4 is built at the same time in another folder, so nothing here waits for a real start: a prepared branch and a made-up row are
+enough. This phase owns `actions/tick.ts`, the carry and deliver actions and their simulator events. Whoever merges back second runs
+both sets of simulator checks together.
+
 `lookAfter` runs for every crew's workers and never sends work. Carrying does send, so it is an action of its own, only for the crew
 that owns the worker. `crewPass` in `tick-crew.ts` is long already: its ports go into `cloud-ports.ts`.
 

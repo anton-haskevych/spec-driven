@@ -22,6 +22,8 @@ it could push, what it lacked, whether it can read its own session id.
 
 The worker does what needs judgement: before `done` it merges the shared branch, runs the gates, and commits lessons and hand-off.
 
+It needs nothing from phase 2: the notes are agreed in `technical.md`, so both can be built at the same time.
+
 The parts of the brief exist in `context/`; `crew/brief.ts` holds none of them.
 
 Three instructions are wrong for a cloud worker today and one section must override them by name: claiming, `phase park`, and

@@ -21,6 +21,8 @@ The overseer closes a silent launch by itself, because nobody reads its branch a
 local workers: there two sessions could write in one folder. The crew starts unfinished phases again by itself, first in line. So a
 stop and a move are saved on the row before the worker ends.
 
+Starts after both 4 and 4a. It joins them: the first run from start to delivery in the simulator belongs here.
+
 Say honestly that a stop can't be proven: the launch is closed on our side, and later commits are ignored.
 
 ## Deliverables
