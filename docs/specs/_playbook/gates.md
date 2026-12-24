@@ -17,6 +17,11 @@ Real Git tests are slow, some take minutes each. Run only the ones the phase nam
 `*.git.test.ts` files at once. Don't split a wide sweep into several runs to get around it. `SPEC_GIT_SWEEP=1` allows
 one, for a full audit or when Anton asks.
 
+## bootstrap
+
+- [ ] `bun --version` says 1.5.0. On a cloud machine with another version run `curl -fsSL https://bun.sh/install | bash -s "bun-v1.5.0"` and put `~/.bun/bin` first on `PATH`.
+- [ ] Run `bun install` once.
+
 ## per-commit
 
 - [ ] Use `bun check --incremental` and `bun lint` with the focused test from the edit. Credit checks already run. On the last code change of the phase run `bun run verify` instead, once before handoff.
