@@ -32,7 +32,21 @@
     {
       "id": "12a.2",
       "text": "The real Git tests that phase 12 changed without running them pass. Its phase note and hand-off name them",
-      "done": false
+      "done": true,
+      "evidence": "8752d53993509391bec43b351e8aa95832a3f6c3 on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T03:22:58.234Z",
+      "doneBy": "639045a0-f2f6-4bbe-b5f3-e73f29b6978c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "639045a0-f2f6-4bbe-b5f3-e73f29b6978c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     },
     {
       "id": "12a.3",
