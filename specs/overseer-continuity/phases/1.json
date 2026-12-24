@@ -41,7 +41,21 @@
     {
       "id": "1.4",
       "text": "`currentInstructions` alone decides what applies to whom, with a table test: narrower, wider, ended, PR group, split phase",
-      "done": false
+      "done": true,
+      "evidence": "76486f12930d31ef915b80fcb9e926be56223ac8 on origin/feat/overseer-continuity-pr-a",
+      "doneAt": "2026-12-24T12:33:46.420Z",
+      "doneBy": "cloud-387f03b7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-387f03b7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-a"
     },
     {
       "id": "1.5",
