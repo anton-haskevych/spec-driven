@@ -53,7 +53,14 @@ const BY_A_PERSON = ["typed", "queued", "suggestion_accepted"];
 // Of the many rows only these can be one of a person, end an answer or wait in the queue.
 const MAY_COUNT = /"kind":\s*"human"|"type":\s*"(assistant|queue-operation)"/;
 
+// Our tools start chats in the background, and a plain text they start one with is marked as typed.
+const isInBackground = (jsonl: string) => jsonl.split("\n").some((line) => {
+  const row = line.includes('"sessionKind"') ? parseJson(line) : undefined;
+  return isRecord(row) && row.sessionKind === "bg";
+});
+
 function personMessages(jsonl: string): PersonMessage[] {
+  const firstMayBeOurs = isInBackground(jsonl);
   const messages = new Map<string, PersonMessage>();
   let before = "", waiting: PersonMessage[] = [], isFirst = true;
   for (const line of jsonl.split("\n")) {
@@ -64,11 +71,11 @@ function personMessages(jsonl: string): PersonMessage[] {
     if (row.type === "queue-operation") waiting = row.operation === "enqueue" ? [...waiting, ...inQueue(row)] : [];
     const said = personRow(row);
     if (!said) continue;
-    const isLaunchPrompt = isFirst && said.source === undefined;
+    const isLaunchPrompt = isFirst && said.source === undefined, isPerson = said.isPerson && !(isFirst && firstMayBeOurs);
     isFirst = false;
     if (isLaunchPrompt || typeof row.uuid !== "string" || messages.has(row.uuid)) continue;
     const at = timeOf(row);
-    messages.set(row.uuid, { id: row.uuid, text: asTyped(said.text), sender: said.isPerson ? "person" : "unclear", ...(at !== undefined && { at }), ...(before && { before: endOfAnswer(before) }) });
+    messages.set(row.uuid, { id: row.uuid, text: asTyped(said.text), sender: isPerson ? "person" : "unclear", ...(at !== undefined && { at }), ...(before && { before: endOfAnswer(before) }) });
   }
   return [...messages.values(), ...waiting];
 }

@@ -6,8 +6,19 @@ import { isSession, occupies, type Worker } from "./rules/crews";
 const JUST_SENT_MS = 2 * 60_000;
 const isJustSent = (sentAt: number | undefined, now: number) => sentAt !== undefined && now - sentAt < JUST_SENT_MS;
 
-// A session that a crew started and that is no worker. It has no claim.
-export function livenessOfStarted({ facts }: HostReading, sentAt: number | undefined, now: number): Liveness {
+// Claude can stop a new chat at a question about the project before it reads its prompt. Its job then asks and has no
+// process. Later the same facts mean that an idle session was ended, so this holds only for one that was just started.
+export const asksBeforeItsFirstStep = ({ facts }: HostReading): boolean => {
+  switch (facts.runtime) {
+    case "claude": return facts.job === "asking" && facts.process === "none";
+    case "codex": case "claude-cloud": return false;
+  }
+};
+
+// A session that a crew started minutes ago and that is no worker. It has no claim.
+export function livenessOfStarted(reading: HostReading, sentAt: number | undefined, now: number): Liveness {
+  const { facts } = reading;
+  if (asksBeforeItsFirstStep(reading)) return { kind: "running" };
   switch (facts.runtime) {
     case "claude": return livenessOf({ ...facts, justSent: facts.justSent || isJustSent(sentAt, now) });
     case "codex": case "claude-cloud": return livenessOf(facts);

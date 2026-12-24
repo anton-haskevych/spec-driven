@@ -72,7 +72,7 @@ Which commands change something, may start somebody, work before the move out of
 
 **Messages nobody noted.** A chat's history is on disk and survives a crash, so messages are not copied. `messages(session)` returns what a person typed in one chat, with ids, and `crew/rules/noting.ts` says what comes after the mark. Each message carries the end of the answer before it, because "yes, 2" means nothing alone.
 
-- **Claude, checked on 2.1.357.** A person's message has `origin.kind` `human` and a `promptSource` (`typed`, `queued`, `suggestion_accepted`). Typed while the overseer works, it is an `attachment` row of type `queued_command` with origin `human`. Our own `claude --bg` prompt is `human` too. A slash command has no `promptSource`, a plain text has `typed` (2.1.358), so our tools start chats with a command and nothing in front of it. Other agents are `peer`, notifications `task-notification`. Rows count wherever the session's folder was at that moment. A `human` row with another source is unclear (2.1.358 writes `sdk` in a cloud session). One without a source is left out only as the first of its chat, where our launch prompt stands. A message that still waited in the queue when the session ended is a `queue-operation` row without a sender, so it is unclear too.
+- **Claude, checked on 2.1.357.** A person's message has `origin.kind` `human` and a `promptSource` (`typed`, `queued`, `suggestion_accepted`). Typed while the overseer works, it is an `attachment` row of type `queued_command` with origin `human`. Our own `claude --bg` prompt is `human` too. A slash command has no `promptSource`, a plain text has `typed` (2.1.358), so our tools start chats with a command and nothing in front of it. In a chat whose rows have `sessionKind` `bg` the first message is unclear in any case. Other agents are `peer`, notifications `task-notification`. Rows count wherever the session's folder was at that moment. A `human` row with another source is unclear (2.1.358 writes `sdk` in a cloud session). One without a source is left out only as the first of its chat, where our launch prompt stands. A message that still waited in the queue when the session ended is a `queue-operation` row without a sender, so it is unclear too.
 - **Codex.** `desktopDelivery` (`runtime/codex/worker-observe.ts:55`) already recognises a message another thread sent. A thread's first message may be our own launch, so it is unclear. **Not tried with a real thread yet:** whether `thread/read` shows the message of the turn that is running. A message whose sender is unclear is shown as such and approves nothing.
 - **A note names every message it deals with,** as the source of an instruction or as nothing to keep. If it skips one that came before, or a new one arrived meanwhile, it is refused and prints that message. Running the same note twice changes nothing. The words are checked against the message, so nobody writes them from memory.
 - **Long chats.** The apps cut long output, so messages are shown in parts of 16,000 characters, each message whole. A note has to name the part it was shown.
@@ -113,7 +113,7 @@ CREATE UNIQUE INDEX one_open_rotation ON rotations (run) WHERE stage IN ('starti
 | `starting` | Not started | `cancelled`, the reason is printed |
 | `starting` | No answer, or the process died | unchanged. The next `crew rotate` or `crew start` asks `find` |
 | `starting`, `started` | `crew rotate` again within 10 minutes | unchanged, it joins the wait |
-| `starting`, `started` | 10 minutes are over, or the started session is proven ended | `cancelled`, then the session is stopped if there is one |
+| `starting`, `started` | 10 minutes are over, or the started session is proven ended | `cancelled`, then the session is stopped if there is one. One that stopped at a question before its first step stays open for the answer |
 | `started` | That session runs `crew start` | `done`, and it is the overseer, in one change |
 | `starting`, `started` | Someone else takes over, or the crew finishes | no longer counts |
 | `cancelled`, or no longer counts | That session runs `crew start` or `crew overseer`, or its start answers late | refused, also with `--replace` and when the crew is finished. It says so and stops. Any other chat can take over |
@@ -161,7 +161,15 @@ export interface OverseerChat {
 | Start | `claude --bg` in the main checkout | An independent thread in the same project |
 | Permissions, as the old chat had them | `permissionMode` on its latest message | `approval_policy` and `sandbox_policy` of its latest turn |
 | Show it | A tab with `claude attach <id>`, without taking the focus. Else the line to type, always in Orca | A link to the thread |
-| Must be tried for real | Take over, a 30-minute wait, attach and type, then idle for over an hour while paused. Claude ends idle background sessions after 60 minutes, so write down what brings it back | Desktop shows the thread, and it may run a crew |
+| Must be tried for real | Tried, see below. Only a whole rotation with the released command is left for phase 5a | Desktop shows the thread, and it may run a crew |
+
+**Tried on a Mac on December 24 with Claude Code 2.1.358.**
+
+- **A background overseer runs a crew.** It takes over, directs real workers and waits in the background. A person can attach and type into it. On 2.106.0 a fresh one took a crew over by itself.
+- **Idle for an hour.** Claude ended a background chat 60 minutes after its last turn, and it left `claude agents --json`. One whose background command still ran was `busy`. So an overseer with a `crew wait` is not idle, also while its crew is paused, and `oversee-crew.md` keeps one running then.
+- **What brings an ended one back:** `claude attach <id>` and typing. It goes on in the same conversation with the same session id. One that was idle for 18 hours did. SendMessage doesn't: `No agent named … is reachable` (tried on a chat ended with `claude stop`).
+- **A new chat can stop before its first step.** With `--permission-mode` `default` and `auto` it halted at `New MCP server found in this project`, before it read its prompt. Its row is then `blocked`, without pid, status or `waitingFor`. Such a chat is not taken for ended (`asksBeforeItsFirstStep` in `crew/worker-liveness.ts`). When its ten minutes are over it is cancelled like any other, but not stopped, and the old chat names the `claude attach` line, so that the person can answer. Without that question both modes ran `crew overseer` without asking. With `bypassPermissions` no chat asked.
+- **Not tried:** the whole `crew rotate`, because it isn't released.
 
 Permissions that can't be read refuse the rotation with the reason. `openTerminal` moves from `commands/launch.ts` into `launch/`, so opening a tab or printing the line exists once.
 

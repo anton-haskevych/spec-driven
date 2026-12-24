@@ -249,7 +249,7 @@ What is on no board is saved with the crew, so a successor sees it: `crew ask [-
 4. **Until it ends you run the crew** as before: ticks, waits, answers, also `crew pause`. Never `crew handoff` meanwhile, which would leave the new chat without the crew.
 5. Read its last lines:
    - `<Spec> crew: moved to a new chat, …` → tell the user that line and stop. Your `crew wait` ends then too, with `another session took this crew over`. Don't report that one.
-   - `I'm still running the … crew` → you go on, with what `crew overseer` prints and not with a summary. Tell the user the reason. Try again when it is out of the way, or at the next reminder. Once is enough for the same reason.
+   - `I'm still running the … crew` → you go on, with what `crew overseer` prints and not with a summary. Tell the user the reason, and the `claude attach` line when it names one: the new chat stopped at a question that only they can answer. Try again when it is out of the way, or at the next reminder. Once is enough for the same reason.
    - It names somebody else who took the crew over → stop and say so.
 
 The same command again is safe at any time. It goes on with a move that was interrupted, clears one away that is older than 10 minutes, and says where the crew is after a move. Never start the next overseer in another way, and never stop its chat yourself.

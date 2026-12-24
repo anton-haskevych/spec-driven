@@ -14,7 +14,7 @@ export interface RotatePorts {
   request(rotation: Rotation): Promise<Result<StartRequest>>;
   // Whether that process and everything it started are gone.
   isGone(sender: string): boolean;
-  look(rotation: Rotation & { session: string }): Promise<{ liveness: Liveness; waitingFor?: string }>;
+  look(rotation: Rotation & { session: string }): Promise<{ liveness: Liveness; stoppedAt?: string }>;
   // False once somebody else directs the crew, or nobody.
   counts(rotation: Rotation): boolean;
   now(): number;
@@ -59,6 +59,6 @@ function afterUnsent({ isGone, now }: RotatePorts, row: Rotation): Answer<Rotati
 }
 
 async function look({ look, now }: RotatePorts, row: Rotation & { session: string }): Promise<Answer<Rotation>> {
-  const { liveness, waitingFor } = await look(row);
-  return afterwards(afterLook(row, liveness, now(), waitingFor), "it has not taken the crew over yet");
+  const { liveness, stoppedAt } = await look(row);
+  return afterwards(afterLook(row, liveness, now(), stoppedAt), "it has not taken the crew over yet");
 }

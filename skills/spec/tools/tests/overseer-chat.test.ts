@@ -70,6 +70,15 @@ test("Claude: the ordinary command as launch prompt is ours. Any other text we s
   expect(told(await claude(row(`A move. ${command}`)))).toHaveLength(1);
 });
 
+test("Claude: the first message of a background chat is unclear, also as typed plain text. What a person types there later counts", async () => {
+  const bg = { sessionKind: "bg" };
+  expect(told(await claude(row("Release it", bg), row("Yes, go", bg)))).toEqual(["? Release it", "Yes, go"]);
+  // Not every row of such a chat has to say it.
+  expect(told(await claude(row("Release it"), { type: "system", ...bg }))).toEqual(["? Release it"]);
+  // A tool's answer that only quotes such a row says nothing about this chat.
+  expect(told(await claude(row("Release it"), { type: "user", message: { content: JSON.stringify(bg) } }))).toEqual(["Release it"]);
+});
+
 test("Claude: the permissions are those of its latest message, and never guessed", async () => {
   const read = async (...lines: object[]) => { await claude(...lines); return claudeChat(tree.root).permissions(SESSION); };
   const quoted = { type: "user", timestamp: at(9), toolUseResult: { permissionMode: "bypassPermissions" }, message: { content: '"permissionMode":"bypassPermissions"' } };

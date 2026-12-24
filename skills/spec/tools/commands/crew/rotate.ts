@@ -10,7 +10,7 @@ import { occupies, type CrewRun } from "../../crew/rules/crews";
 import { beginRotation, counts, openRotation, type Rotation } from "../../crew/rules/rotation";
 import { strangerRefusal } from "../../crew/rules/takeover";
 import { overseerStart } from "../../crew/start-request";
-import { livenessOfStarted } from "../../crew/worker-liveness";
+import { asksBeforeItsFirstStep, livenessOfStarted } from "../../crew/worker-liveness";
 import { lookAt, workerPorts } from "../../crew/worker-ports";
 import { overseerTitle, SPEC_NAME } from "../../launch/title";
 import { systemClock, type PollClock } from "../../pr/babysit/poll";
@@ -61,19 +61,27 @@ async function waitForIt(rotating: Rotating, begun: Rotation, clock: PollClock):
     const refused = strangerRefusal(crews.store.read().runs.find(({ id }) => id === run.id), by);
     if (rotation.stage === "done") return moved(rotating, rotation);
     if (refused) return `crew rotate: ${refused}. The chat "${rotation.title}" can't take it over any more`;
-    if (rotation.stage === "cancelled") return `${failed(rotation)} ${stillHere(run)}`;
+    if (rotation.stage === "cancelled") return `${await failed(rotating, rotation)} ${stillHere(run)}`;
   }
 }
 
 // As far as it gets now. From the moment a rotation is cancelled its chat is refused, so it doesn't matter who stops it, or
-// whether that works.
+// whether that works. One that waits for a person's answer stays, so that they can give it.
 async function lookOnce(rotating: Rotating, { id }: Rotation): Promise<Rotation> {
-  const { crews: { store }, deps, by } = rotating, row = rotationRow(store, id);
+  const { crews: { store } } = rotating, row = rotationRow(store, id);
   await runAction(row, rotate(portsOf(rotating)));
   const rotation = row.read();
   if (!rotation) throw Error("the rotation is gone from the hub. Run crew rotate again");
-  if (rotation.stage === "cancelled" && rotation.session !== undefined) await deps.hosts[appOf(by)].stop({ id: rotation.session, title: rotation.title });
+  if (rotation.stage === "cancelled" && !await waitsForAnswer(rotating, rotation)) await stop(rotating, rotation);
   return rotation;
+}
+
+async function waitsForAnswer({ deps, by }: Rotating, { session, title }: Rotation): Promise<boolean> {
+  return session !== undefined && asksBeforeItsFirstStep(await lookAt(deps, deps.hosts[appOf(by)], { id: session, title }));
+}
+
+async function stop({ deps, by }: Rotating, { session, title }: Rotation): Promise<void> {
+  if (session !== undefined) await deps.hosts[appOf(by)].stop({ id: session, title });
 }
 
 async function begin({ crews, deps, by, run }: Rotating): Promise<Result<{ rotation: Rotation; permissions: string }>> {
@@ -94,7 +102,8 @@ function portsOf({ root, crews, deps, by, run, permissions }: Rotating): RotateP
   const now = () => deps.now().getTime();
   const seen = async ({ session, title, start }: Rotation & { session: string }) => {
     const reading = await lookAt(deps, host, { id: session, title });
-    return { liveness: livenessOfStarted(reading, start?.sentAt === undefined ? undefined : Date.parse(start.sentAt), now()), ...(reading.waitingFor && { waitingFor: reading.waitingFor }) };
+    const stoppedAt = asksBeforeItsFirstStep(reading) ? "a question before its first step" : reading.waitingFor && `a question for a person: ${reading.waitingFor}`;
+    return { liveness: livenessOfStarted(reading, start?.sentAt === undefined ? undefined : Date.parse(start.sentAt), now()), ...(stoppedAt && { stoppedAt }) };
   };
   return {
     me, isGone, host, now,
@@ -118,8 +127,10 @@ function moved({ crews, deps, run }: Rotating, { title, session = "" }: Rotation
     "You no longer run this crew. Tell the user the line above and stop"].join("\n");
 }
 
-function failed({ title, session, why }: Rotation): string {
+async function failed(rotating: Rotating, rotation: Rotation): Promise<string> {
+  const { title, session, why } = rotation;
   if (session === undefined) return `The new chat "${title}" didn't start: ${why}.`;
+  if (await waitsForAnswer(rotating, rotation)) return `The new chat "${title}" can't take the crew over any more: ${why}. Tell the user: Open it with ${rotating.deps.chatOf(session).show(session)} and answer, then run crew rotate again.`;
   return `The new chat "${title}" was stopped: ${why}. It can't take the crew over any more.`;
 }
 

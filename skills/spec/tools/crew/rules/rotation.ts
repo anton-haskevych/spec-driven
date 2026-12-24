@@ -85,9 +85,9 @@ export function afterStartOf(rotation: Rotation, fate: StartFate, now: number): 
   }
 }
 
-export function afterLook(rotation: Rotation, seen: Liveness, now: number, waitingFor?: string): Rotation | undefined {
+export function afterLook(rotation: Rotation, seen: Liveness, now: number, stoppedAt?: string): Rotation | undefined {
   if (seen.kind === "ended") return cancelled(rotation, "it ended without taking the crew over");
-  return isLate(rotation, now) ? cancelled(rotation, `it didn't take the crew over within 10 minutes${waitingFor ? `. It waited for a person: ${waitingFor}` : ""}`) : undefined;
+  return isLate(rotation, now) ? cancelled(rotation, `it didn't take the crew over within 10 minutes${stoppedAt ? `. It stopped at ${stoppedAt}` : ""}`) : undefined;
 }
 
 // What a session is to a crew that moved, or tried to. Undefined: a chat like any other.

@@ -100,6 +100,21 @@ test("it never takes over: it is stopped after ten minutes, is refused from then
   expect(rows().map(({ title }) => title)).toEqual([TITLE, "alpha oversee-crew 3"]);
 });
 
+test("it stops at a question before its first step: it is no dead chat, and the person is told how to answer", async () => {
+  const halts = () => {
+    crew.jobs.set("dead0001", { ...crew.jobs.get("dead0001")!, asking: true });
+    crew.processes.splice(0, crew.processes.length, ...crew.processes.filter(({ jobId }) => jobId !== "dead0001"));
+  };
+  const minutes = Array.from({ length: 60 }, () => () => { expect(rows()).toMatchObject([{ stage: "started" }]); });
+  const said = await rotating(halts, ...minutes);
+  expect(said).toContain("within 10 minutes. It stopped at a question before its first step");
+  expect(said).toContain("Open it with claude attach dead0001 and answer, then run crew rotate again");
+  // Whoever is to answer needs it there. It can't take the crew over any more.
+  expect(crew.removed).not.toContain("stop dead0001");
+  expect(await as(NEXT, TITLE).type("start", "--replace", OWN)).toContain("came too late");
+  expect(crew.runs()[0]?.overseer).toBe(OWN);
+});
+
 test("a process that died half way: the next command joins what runs, and clears away what is too old", async () => {
   const dies = () => { throw Error("died"); };
   await expect(rotating(dies)).rejects.toThrow("died");
