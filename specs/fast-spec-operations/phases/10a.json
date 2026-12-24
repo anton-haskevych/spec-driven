@@ -146,7 +146,21 @@
     {
       "id": "10a.8",
       "text": "Unsaved .env.development, .env.test and server.key.test stay here again, a key in a file or folder name leaves neither in the copy nor in its message, and edits discard says that a key that left has to be replaced, because the remote may still give the commit out by its number",
-      "done": false
+      "done": true,
+      "evidence": "626a47b1a8100247acbb59de24b631bdd39d9ba3 on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T05:03:02.437Z",
+      "doneBy": "78742e69-d498-436b-8435-6c26dba816ee",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "78742e69-d498-436b-8435-6c26dba816ee"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     }
   ],
   "handoff": {
