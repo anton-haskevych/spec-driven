@@ -1,5 +1,23 @@
 {
   "group": "D",
   "branch": "feat/cloud-workers-pr-d",
-  "state": "not-opened"
+  "state": "open",
+  "number": 148,
+  "headRefOid": "63aeb06e2c0adcf8131603a5d72885b7d943e77e",
+  "delivery": {
+    "number": 148,
+    "base": "main",
+    "head": "63aeb06e2c0adcf8131603a5d72885b7d943e77e",
+    "phases": [
+      {
+        "id": "8",
+        "tasks": [
+          "8.1"
+        ],
+        "commits": [
+          "a467241afbe67ded0124efabd53fbbe095858fb0"
+        ]
+      }
+    ]
+  }
 }
