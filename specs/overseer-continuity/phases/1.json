@@ -126,7 +126,21 @@
     {
       "id": "1.7",
       "text": "`crew overseer` prints the briefing instead of the last 30 excerpts, tried with two takeovers in a row and a correction nobody noted in the first chat",
-      "done": false
+      "done": true,
+      "evidence": "98b0db48e6330cd30488063ffed3646b9f567445 on origin/feat/overseer-continuity-pr-a",
+      "doneAt": "2026-12-24T12:39:34.792Z",
+      "doneBy": "cloud-387f03b7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-387f03b7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-a"
     },
     {
       "id": "1.8",
