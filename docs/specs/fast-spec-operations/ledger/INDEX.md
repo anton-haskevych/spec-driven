@@ -53,6 +53,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-a-phase-summary-renders-its-markdown.md` — [phase 7+] — worked out on demand, don't read it for every phase
 - `gotcha-one-silent-app-is-not-everybody.md` — [phase 7+] — one unavailable source must not void the others
 - `docs/specs/_ledger/gotcha-apple-git-wrapper-doubles-every-call.md` — [general] — On a Mac /usr/bin/git is a wrapper that doubles every call
+- `gotcha-the-end-proof-hangs-on-session-end.md` — [phase 11, load-bearing] — `finish` has to ask for a Codex worker's proof too
 - `gotcha-codex-identity-can-fail-open.md` — [phase 12, load-bearing] — no known session means no ownership check
 - `docs/specs/_ledger/gotcha-bun-swallows-a-leading-double-dash.md` — [general] — bun file.ts -- x: the script never sees the --
 
