@@ -22,9 +22,9 @@ Notes from the overseer:
 
 - **Ship mode** is the spec's `ship:`, else settings `pr.ship`. `hold` on a babysitter launch makes it hold-for-review. A lane with neither says `hold-for-review` (oversee-crew.md → §7).
 - **The spec branch line** goes to workers of a lane. A ship-alone group PRs to main and gets none.
-- **`crew.self-approve` is never in it.** Workers read that from the repo's settings.
+- **`crew.self-approve` is never in it.** Workers on this computer read that from the repo's settings.
 - **An approval** goes into a `--note` only when the person running the crew gave it in the overseer's conversation, in their words.
 
 ## In the cloud
 
-A cloud worker gets another text, as its first message (`crew/cloud-brief.ts`). It may have no plugin, so nothing is a pointer to one: [cloud-worker.md](cloud-worker.md) goes in whole, then its branches with the commands, the phase with task ids, earlier hand-off notes and answers, the lessons that apply, the project's checks written out, and [principles.md](principles.md). Keep cloud-worker.md free of links and of other plugin files. Its example commits are run through Git by a test.
+A cloud worker gets another text, as its first message (`crew/cloud-brief.ts`). It may have no plugin, so nothing is a pointer to one: [cloud-worker.md](cloud-worker.md) goes in whole, then its branches with the commands, the phase with task ids, earlier hand-off notes and answers, the lessons that apply, the project's checks written out, whether `crew.self-approve` covers an open gate, and [principles.md](principles.md). Keep cloud-worker.md free of links and of other plugin files. Its example commits are run through Git by a test.

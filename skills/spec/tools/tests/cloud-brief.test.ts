@@ -46,21 +46,24 @@ test("the brief holds everything a worker needs that only reads its checkout", (
     "git merge --no-ff origin/feat/tags\n", "git merge --no-ff origin/feat/tags-pr-a\n",
     "- [ ] 2.2 Skip days away", "- [ ] 2.3 Show the reason", "hosts can be away",
     "Yes, greyed out.", "keep the old colours", "slots start at one", "Dates are strings here",
-    "Install the packages", "Run the quick tests", "Renumber the migrations", "docs/specs/tags/design.md",
+    "Install the packages", "Run the quick tests", "Renumber the migrations", "docs/specs/tags/design.md", "Conditions are in `docs/specs/_playbook/gates.md`",
     skillFile("cloud-worker.md").trim(), skillFile("principles.md").trim(),
   ]) expect(brief).toContain(part);
   for (const foreign of ["mail is queued", "Run everything", "docs/specs/tags/technical.md", tree?.root ?? "", "lessons recall"]) expect(brief).not.toContain(foreign);
 });
 
-test("the rules point at nothing the machine may lack", () => {
-  expect(skillFile("cloud-worker.md")).not.toMatch(/§|\]\(|CLAUDE_SKILL_DIR|execute\.md|handoff\.md|SKILL\.md/);
+test.each(["cloud-worker.md", "principles.md"])("%s points at nothing the machine may lack", (name) => {
+  expect(skillFile(name)).not.toMatch(/§|\]\(|CLAUDE_SKILL_DIR|execute\.md|handoff\.md|SKILL\.md/);
 });
 
 test("only a gate kind that the project passes by itself lets a worker go on without asking", () => {
   const passed = "This project passes design gates by itself";
-  expect(textFor()).not.toContain(passed);
-  expect(textFor(phase, "---\ncrew:\n  self-approve: [outward]\n---\n")).not.toContain(passed);
-  expect(textFor(phase, "---\ncrew:\n  self-approve: [design]\n---\n")).toContain(passed);
+  const waiting = { ...phase, liveTasks: { record: "r", prose, lines: ["- [ ] 2.1 Gate: design agreed", "- [ ] 2.2 Skip days away"] } };
+  const settings = (kind: string) => `---\ncrew:\n  self-approve: [${kind}]\n---\n`;
+  expect(textFor(waiting, settings("design"))).toContain(passed);
+  expect(textFor(waiting)).not.toContain(passed);
+  expect(textFor(waiting, settings("outward"))).not.toContain(passed);
+  expect(textFor(phase, settings("design")), "given already").not.toContain(passed);
 });
 
 test("without a gate for commits the worker runs the tests its change affects", () => {

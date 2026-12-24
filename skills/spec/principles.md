@@ -1,6 +1,6 @@
 # Engineering Principles
 
-Reference loaded by `execute.md` at the start of every execution cycle. These rules govern code that ships from a spec-driven workflow.
+Read at the start of every execution cycle. These rules govern code that ships from a spec-driven workflow.
 
 ## 1. Self-documenting code
 

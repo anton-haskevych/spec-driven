@@ -5,6 +5,7 @@ import { ledgerBlock } from "../context/ledger-block";
 import { phaseBlock } from "../context/phase-block";
 import { projectLessonsBlock } from "../context/project-lessons";
 import { loadPackReferences } from "../context/references";
+import { gateItemText } from "../core/gate";
 import type { Result } from "../core/result";
 import { docsOf } from "../core/spec-docs";
 import type { SpecFolder } from "../core/spec-folders";
@@ -46,7 +47,7 @@ export function cloudBrief(tree: string, { state, phase, assignment }: CloudWork
     branchBlock(assignment),
     `## Read first\n\nThe spec is in \`${folder}/\`. Paths below that begin with \`phases/\` or \`ledger/\` are in there.\n\n${READ_FIRST.filter(docs.has).map((name) => `- ${folder}/${name}`).join("\n")}`,
     phaseBlock(phase, true),
-    ...(phase.gate && settings.crew.selfApprove.includes(phase.gate) ? [`This project passes ${phase.gate} gates by itself (crew.self-approve in its settings). Go on past the open \`Gate:\` task without asking, and list it under *Say if wrong*.`] : []),
+    ...(phase.gate && settings.crew.selfApprove.includes(phase.gate) && phase.liveTasks?.lines?.some(isOpenGate) ? [`This project passes ${phase.gate} gates by itself (crew.self-approve in its settings). Go on past the open \`Gate:\` task without asking, and list it under *Say if wrong*.`] : []),
     `### Hand-off notes and answers\n${wholeNotes(workerNotes(state, phase).selected) || "(none)"}`,
     ledgerBlock(loadPackReferences(docs.read).ledgerIndex, phase.id),
     projectLessonsBlock(loadProjectLessons(tree), phase.entry, "read those that fit before you change a matching file", "look through that folder"),
@@ -54,6 +55,8 @@ export function cloudBrief(tree: string, { state, phase, assignment }: CloudWork
     ownFile("principles.md"),
   ].join("\n\n") + "\n" };
 }
+
+const isOpenGate = (line: string) => line.startsWith("- [ ]") && gateItemText(line) !== undefined;
 
 // Its commits name tasks by their ids on the board, and it can't go and get what is missing here.
 function cannotTell(spec: string, { id, done, liveTasks }: PhaseState): string | undefined {
@@ -97,7 +100,8 @@ function checksBlock(gates: ProjectSettings["gates"], defined: ReturnType<typeof
   const linesOf = (names: readonly (string | undefined)[]) => [...new Set(names)].flatMap((name) => name === undefined ? []
     : (defined?.get(name.toLowerCase()) ?? [`${name}: not defined in ${GATES_FILE}`]).map((check) => `- ${check}`));
   const list = (title: string, lines: readonly string[], otherwise: string) => `**${title}**\n${lines.join("\n") || `- ${otherwise}`}`;
-  return ["## Checks",
+  const conditions = defined ? ` Conditions are in \`${GATES_FILE}\`.` : "";
+  return ["## Checks", `Do the lines for the parts you touched. For a part that no line names, run the tests your change affects.${conditions}`,
     list("Before you build", linesOf([defined?.has("session-start") ? "session-start" : undefined, gates.bootstrap]), "nothing beyond the project's own instructions"),
     list("For each commit", linesOf([gates.perCommit]), "the tests your change affects"),
     list("After a merge that brought in work", linesOf([gates.afterMergeMain]), "the check for each commit"),

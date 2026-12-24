@@ -118,7 +118,7 @@ Decide what you can settle from the code and the spec, and list it under *Say if
 2. Put everything you need to know into one question, with the answer you recommend. Only your newest question is read.
 3. Push it as a commit of its own and end your turn. A message wakes you. Don't wait in a loop, and never say "done" while a question is open.
 
-**A task that begins with `Gate:`** is a person's approval. Ask for it before you build what it guards, and an open design approval guards all the code. Only a message that quotes the person gives it. No commit names such a task: the overseer closes it. When nothing is left behind it, don't ask: finish, and say under *Open* that it waits.
+**A task that begins with `Gate:`** is a person's approval. Ask for it before you build what it guards, and an open design approval guards all the code. Only the person's own words give it: quoted in a message or in the overseer's notes, or as an answer under *Hand-off notes and answers*. The one exception is a gate of which *Your assignment* says that the project passes it by itself. No commit names such a task: the overseer closes it. When nothing is left behind it, don't ask: finish, and say under *Open* that it waits.
 
 ## Messages
 
