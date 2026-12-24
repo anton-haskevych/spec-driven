@@ -22,7 +22,10 @@ export function droppedOfClosed(db: Database, project: string, reader: string | 
   const others = untoldIn(db, project).filter(({ session }) => session !== (reader ?? null));
   if (!others.length) return [];
   const running = open();
-  const isClosed = ({ session, at }: Untold) => session === null || (running && codexThread(session) === undefined ? !running.has(session) : now - at > UNJUDGED_MS);
-  return others.filter(isClosed).map(({ seq, text, session }) => ({ seq,
-    text: `The ${text} ${session === null ? "Nobody knows which session made it." : `Session ${session} made it and is closed.`} Make it again if it still matters.` }));
+  return others.flatMap(({ seq, text, session, at }) => {
+    const isJudged = running && session !== null && codexThread(session) === undefined;
+    if (isJudged ? running.has(session) : session !== null && now - at <= UNJUDGED_MS) return [];
+    const maker = session === null ? "Nobody knows which session made it." : isJudged ? `Session ${session} made it and is closed.` : `Session ${session} made it and did not ask for a day.`;
+    return [{ seq, text: `The ${text} ${maker} Make it again if it still matters.` }];
+  });
 }
