@@ -48,6 +48,11 @@
       "id": "11.8",
       "text": "`finish` stopped after each step and run again ends the same",
       "done": false
+    },
+    {
+      "id": "11.9",
+      "text": "When a file an older version left can't be read, claim release and handoff say which file it is and what to do, not that origin has to answer. Changes from another clone don't wait for it. Steps: f-forever.zsh in .git/evidence/fast-spec-operations/move-rehearsal/release-4/third-look of the main checkout",
+      "done": false
     }
   ]
 }
