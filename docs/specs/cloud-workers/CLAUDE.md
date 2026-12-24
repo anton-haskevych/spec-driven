@@ -19,8 +19,8 @@ related:
 
 The overseer on your computer starts workers in Claude's cloud, hears from them and answers them. Off unless asked for.
 
-**Its other half** is `team-cloud-setup` in the CRM repo: the scripts that make a cloud machine ready, and its phase 3, the
-first real phase run through the cloud by hand with this spec's brief and commit notes. Phase 3 here waits for that.
+**CRM is not part of this spec** (Anton, 2026-12-23). This repo tries the plugin on itself. The spec `team-cloud-setup` in the CRM repo owns
+CRM's cloud machines, tools and environments, and its own first runs and checks.
 
 ## Files
 

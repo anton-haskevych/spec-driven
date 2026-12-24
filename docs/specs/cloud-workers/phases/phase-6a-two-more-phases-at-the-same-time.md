@@ -2,18 +2,23 @@
 code: false
 ---
 
-# Phase 6a — Two more phases, at the same time
+# Phase 6a — The plugin builds its own next phases in the cloud
 
-**Goal:** two more CRM phases go through the cloud side by side.
+**Goal:** the plugin is tried on itself: phase 7 first, then two more phases of this repo side by side.
 
-**Outcome:** you know it works on your real work, and what it costs from your weekly limit, before a crew does it by itself.
+**Outcome:** the plugin was tried on itself, one phase and then several at once, so you know that it works and what it costs from your weekly limit before a crew does it by itself.
 
 **Files to touch:**
 - none; results go to `research/phase-6a/`
 
 ## Implementation guidance
 
-As phase 6: the next two phases Anton sends. Each surprise becomes a lesson or a fix. Phase 7 is built meanwhile and ships after this.
+This is ordinary use, not a test day. Take ready code phases of other specs in this repo, on Anton's word. Write down cost, time, memory and
+every surprise. Each surprise becomes a lesson or a fix. Read the weekly limit right before and after a phase, with nothing else to compare
+it to than the crews that ran meanwhile, and say so.
+
+Phases 3 and 4 were sent to the cloud by hand before the release (`research/phase-3/`). They don't count here: 6a is about the
+released commands.
 
 ## Deliverables
 
