@@ -28,6 +28,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-only-we-end-a-cloud-worker.md` — [phase 1, 4, 4a, 5, load-bearing] — one lifecycle; "done" and late pushes end nothing
 - `decision-a-running-phase-can-move-to-the-cloud.md` — [phase 5, 7] — Anton: yes; the wish is saved on the worker's row
 - `decision-cloud-workers-have-no-limit.md` — [phase 4, 5, 7] — Anton: unlimited; every count names its place
+- `decision-crm-owns-its-own-cloud-runs.md` — [phase 6, 6a, 7a] — Anton: this repo tries it on itself, CRM runs its own
 - `decision-the-first-three-phases-are-the-trial.md` — [phase 6, 6a, 7, 7a] — Anton: no approval stops in phase 6
 - `decision-a-start-that-never-came-goes-on-here.md` — [phase 5, 7] — closed after 15 minutes, never started again in the cloud by itself
 - `decision-what-the-overseer-types-for-the-cloud.md` — [phase 4, 5, 7] — stop is `give-up`, back is a launch without `--cloud`

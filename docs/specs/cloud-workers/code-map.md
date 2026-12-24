@@ -67,4 +67,4 @@
 
 ## External references
 
-- CRM repo spec `team-cloud-setup`: its phase 3 uses the commit notes of `technical.md` by hand
+- CRM repo spec `team-cloud-setup`: uses the released plugin for CRM's own cloud runs. Nothing here waits for it
