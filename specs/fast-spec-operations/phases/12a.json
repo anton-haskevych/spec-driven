@@ -1,0 +1,34 @@
+{
+  "id": "12a",
+  "title": "Who may act on a phase, the same everywhere",
+  "outcome": "",
+  "file": "phases/phase-12a-who-may-act-on-a-phase-the-same-everywhere.md",
+  "needs": [
+    "10",
+    "12"
+  ],
+  "pr": "G",
+  "code": true,
+  "tasks": [
+    {
+      "id": "12a.1",
+      "text": "release-hold.git.test.ts, 'between a merge on github.com and the next branch nothing starts', fails with 'this session works for a crew, and phase 2 of gap is not what it was sent for'. Find out whether the rule from phase 12 or the test is wrong, and fix that one",
+      "done": false
+    },
+    {
+      "id": "12a.2",
+      "text": "The real Git tests that phase 12 changed without running them pass. Its phase note and hand-off name them",
+      "done": false
+    },
+    {
+      "id": "12a.3",
+      "text": "claim take --take-over does what its text offers, also against a live session on the same computer, on the user's word only. Reproduce it first, it was only read in the code",
+      "done": false
+    },
+    {
+      "id": "12a.4",
+      "text": "merge-back --push refuses for a session that lost its phase, as a tick and spec.ts push do",
+      "done": false
+    }
+  ]
+}
