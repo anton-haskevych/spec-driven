@@ -126,7 +126,21 @@
     {
       "id": "11.7",
       "text": "`handoff.md`, `update.md` and `babysit.md` are shorter and call it",
-      "done": false
+      "done": true,
+      "evidence": "d2e5e6bb5429190e53a876eb5c9cbb1ef655173e on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T03:44:00.852Z",
+      "doneBy": "a890a1b1-05cc-4937-b2b2-188647468d9d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "a890a1b1-05cc-4937-b2b2-188647468d9d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     },
     {
       "id": "11.8",
