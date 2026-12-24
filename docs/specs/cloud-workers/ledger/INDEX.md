@@ -12,6 +12,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 
 ## Domain
 - `domain-what-phase-1-prepared-for-the-launch.md` — [phase 4, 4a, 5, 7] — what admission, hosts and simulator can do already, and what is left
+- `domain-what-carrying-needs-from-the-launch.md` — [phase 4, 4a, 5] — base, a row for its folder, its branch open, a spec on the board
 
 ## Decisions
 - `decision-off-unless-asked.md` — [general, load-bearing] — opt-in only; prove the normal path never touches the cloud
