@@ -56,11 +56,19 @@ export async function carryCloudWork(carrying: Carrying, workers: MessagePorts, 
   const { crews, deps, run, by } = carrying;
   if (!cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).length) return { waits: false, tips: new Map(), answersWait: () => false };
   const ports = cloudPorts(carrying, workers, report);
+  for (const worker of cloudWorkersFor(crews.store.read(), run, deps.now().getTime())) if (occupies(worker) && makeFolderAgain(worker, workerWorld(crews, deps).folderOf(worker), deps))
+    ports.report(worker, `its folder ${worker.cwd} was gone and was made again from its branch`);
   const done = await guardedWrite(() => carryAll(ports, { store: crews.store, by, run }));
   const waiting = done.ok ? done.value.flatMap(whatWaits) : [`Nothing of the cloud workers was brought home: ${done.reason}`];
   report.forYou.push(...waiting);
   const isAnswered = (worker: Worker) => { const question = worker.cloud?.question; return question !== undefined && question.answerNumber === undefined && ports.questionNow(worker, question).kind === "answered"; };
   return { waits: waiting.length > 0, answersWait: () => cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).some((worker) => occupies(worker) && isAnswered(worker)), tips: new Map((done.ok ? done.value : []).flatMap((each) => { const tip = lookedAt(crews.hub, each); return tip === undefined ? [] : [[each.worker.id, tip]]; })) };
+}
+
+// Its work comes home through its folder, so without one it could never end.
+function makeFolderAgain({ cwd, branch }: Worker, main: string | undefined, { runner }: CrewDeps): boolean {
+  if (cwd === undefined || !branch || main === undefined || existsSync(cwd)) return false;
+  return gitAt(main, runner).out(["worktree", "add", "-q", "--force", cwd, branch], NETWORK).ok;
 }
 
 // A message is settled by what a round saw. When carrying was ahead of that, the round that catches up has to be news. One
@@ -136,7 +144,10 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
       if (main === undefined) return { ok: false, reason: "its clone is gone" };
       // Refused: something was pushed after that, or it is gone already. Either way nobody looks again.
       const removed = leasePush(gitAt(main, deps.runner), ref, at, `:${ref}`);
-      return removed.kind === "offline" ? { ok: false, reason: removed.reason } : { ok: true, value: undefined };
+      if (removed.kind === "offline") return { ok: false, reason: removed.reason };
+      const listed = removed.kind === "refused" ? gitAt(main, deps.runner).out(["ls-remote", "origin", ref], NETWORK) : undefined;
+      if (listed?.ok && listed.value) say(worker, `it pushed after it was closed. Nobody read those commits, and they are on origin/${worker.cloud?.branch}`);
+      return { ok: true, value: undefined };
     },
   };
 }

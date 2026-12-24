@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { claimsOf } from "../claims/claim-store";
 import { launchWorker } from "../commands/crew/launch-worker";
+import { tickCrew } from "../commands/crew/tick-crew";
 import { cloudOn } from "../commands/crew/worker-hosts";
 import type { TerminalRunner } from "../core/run-in-terminal";
 import { projectCrews, type ProjectCrews } from "../crew/project-crews";
+import { MOVE_NOW } from "../crew/message-text";
 import type { CrewRun, Worker } from "../crew/rules/crews";
 import { openHub, read } from "../hub/open";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
@@ -107,5 +109,34 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     expect(await launch("execute", "alpha", "2", "--cloud")).toContain("alpha 2 held · claimed by");
     expect(started).toHaveLength(2);
   }, REAL_GIT_MS);
-});
 
+  test("a phase that is built here moves: its worker is asked to hand off, and the tick that finds it gone starts it there", async () => {
+    const edit = (change: (worker: Worker) => Worker) => valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, workers: all.workers.map(change) } })));
+    edit((worker) => worker.cloud && worker.state === "started" ? { ...worker, state: "ended", leftAt: Date.now(), closing: { ownCommits: 1 }, cloud: { ...worker.cloud, swept: true } } : worker);
+    const here: Worker = { id: "here", project: crews.project, run: "crew", host: "claude", kind: "execute", spec: "alpha", target: "2", title: "alpha execute 2", madeAt: Date.now(), sentAt: Date.now(), state: "started", session: "c0ffee12", cwd: realpathSync(folder.dir), branch: LANE };
+    valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, workers: [...all.workers, here] } })));
+    const before = started.length;
+    expect(await launch("execute", "alpha", "2", "--cloud", "--note", "Mind src/begun.ts")).toBe(`Moving alpha 2 to the cloud. The worker here saves and hands off first, then a tick starts it there.\n→ SendMessage "alpha execute 2": "${MOVE_NOW}"`);
+    expect([started.length, crews.store.read().workers.find(({ id }) => id === "here")?.moveToCloud]).toEqual([before, { notes: ["Mind src/begun.ts"] }]);
+
+    // It died with something unsaved. Nobody in the cloud can see that, and nobody starts here either.
+    edit((worker) => worker.id === "here" ? { ...worker, state: "ended", leftAt: Date.now(), leftWhy: "handed off", closing: { ownCommits: 1 } } : worker);
+    folder.write("src/half.ts", "half\n");
+    const tick = () => tickCrew(root, ["--spec", "alpha"], crews, deps);
+    expect(await tick()).toMatch(/Needs you: alpha 2 was moved to the cloud and can't start there: 1 file with unsaved edits in .* To go on here instead: crew launch execute alpha 2/);
+    expect(started).toHaveLength(before);
+    folder.git("clean", "-fdq");
+    expect(await tick()).toContain("In the cloud: alpha 2 · https://claude.ai/code/session_01AbC\nWeekly Claude limit: not known");
+    expect(started).toHaveLength(before + 1);
+    expect(started.at(-1)!.argv[2]).toContain("- Mind src/begun.ts");
+    expect(cloudRows().at(-1)).toMatchObject({ state: "started", target: "2" });
+  }, REAL_GIT_MS);
+
+  test("its folder is deleted: it is made again, or its work could never come home and it could never end", async () => {
+    const path = folder.dir;
+    rmSync(path, { recursive: true });
+    expect(await tickCrew(root, ["--spec", "alpha"], crews, deps)).toContain("was gone and was made again from its branch");
+    expect([existsSync(join(path, "src/begun.ts")), folder.git("branch", "--show-current")]).toEqual([true, LANE]);
+    expect(cloudRows().at(-1)?.state).toBe("started");
+  }, REAL_GIT_MS);
+});
