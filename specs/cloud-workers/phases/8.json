@@ -10,7 +10,21 @@
     {
       "id": "8.1",
       "text": "Both skills load from the plugin in Claude and Codex and name what they need",
-      "done": false
+      "done": true,
+      "evidence": "a467241afbe67ded0124efabd53fbbe095858fb0 on origin/feat/cloud-workers-pr-d",
+      "doneAt": "2026-12-24T03:40:55.267Z",
+      "doneBy": "a3e16063-5920-43f7-a37c-985c1ed7c50a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "a3e16063-5920-43f7-a37c-985c1ed7c50a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-d"
     }
   ]
 }
