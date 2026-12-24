@@ -79,7 +79,7 @@ A takeover works from either app, with workers running. Workers, limits, questio
 
 Use a targeted launch only for work the tick doesn't start by itself: an answered question of a spec in files, a phase somebody stopped, a review, a babysitter, or an instruction the phase record can't hold.
 
-`crew launch execute <spec> <phase> [--note <text>]…` or `crew launch babysit <spec> <group> [hold] [--review <id>] [--note <text>]…` makes the folder, writes the [brief](crew-brief.md#launch-brief) and starts the worker.
+`crew launch execute <spec> <phase> [--note <text>]…` (`--cloud` only as §8 says) or `crew launch babysit <spec> <group> [hold] [--review <id>] [--note <text>]…` makes the folder, writes the [brief](crew-brief.md#launch-brief) and starts the worker.
 
 - `Launched: background <id> · <title>` → done.
 - `… held · <reason>`, `… is busy, …`, `… has a worker already` → nothing was sent. The line names what is in the way and what clears it.
@@ -111,6 +111,7 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, claim 
 | `Settled: <title> · …` | Nothing. Report its `Last words:` in one line, a babysitter's always (§4 step 6). `told to stop …` means that a person stopped it before it began: launch it when they want it |
 | `Ready again: <title> · …` | Nothing |
 | `<title> came to nothing: <reason>` | Nothing was sent and the slot is free. The tick tries again by itself. Repeat a targeted launch that carried a note. The same reason three times: look into it, and when only a person can fix it, `crew pause` and *Needs you* |
+| `<title> came to nothing: nothing came from the cloud …` | Tell the user: that start is closed, and the phase goes on here. Launch it with `--cloud` again only when they say so |
 | `Waiting: <title> · <reason> …` | Nothing the first time. When the same reason stays for several ticks, look into what it names. For a start nobody can confirm, look for a session with that title |
 | `Needs you: <title> · <id> waits on <what> → claude attach <id>` | *Needs you* (§5) plus a push notification |
 | `Needs you: … was resumed after it ended, and its place was taken …` | *Needs you*: that session has to be closed |
@@ -315,10 +316,12 @@ A cloud worker builds one phase on a machine of its own. It takes none of the si
 | "bring it back here" | `crew launch execute <spec> <phase>` without `--cloud`. It goes on here from what was pushed, once a slot is free |
 | "stop it" | `crew give-up execute <spec> <phase>`. It gets five minutes for a last push. What it pushed stays, and nobody starts the phase again until the user says so |
 | "no more cloud today" | Launch none there. Those that run finish |
-| "how is it doing?" | `crew overseer`: tasks done and the last push |
+| "how is it doing?" | `crew overseer`: the lines with ☁, with tasks done and the last push |
 
 - **Started:** `In the cloud: <spec> <phase> · <link>. Your computer may sleep. Questions and new starts wait until it is awake.` Add the weekly limit that the launch prints.
-- **Refused:** say the reason in one line. `This project has no cloud setup yet, so nothing was started there. Start it here instead?` is their choice. Never start it here by yourself.
+- **`Open sessions here with an older plugin have to restart …`** comes once, with the first cloud start on a computer. Tell the user.
+- **`… nobody knows yet whether … started in the cloud …`:** don't launch it again. Its first push shows that it runs. Without one the ticks close that start after 15 minutes.
+- **Refused:** say the reason in one line. The project gets its setup with `cloud: { ready: <file> }` in its settings, once a machine there can build it. `This project has no cloud setup yet, so nothing was started there. Start it here instead?` is their choice. Never start it here by yourself.
 - **Its question** is on the board like any other: §5. Record the answer there, and the tick sends it. An approval has to quote the person.
 - **A word to it:** `crew message <id> "<text>"`, once. SendMessage, `claude attach` and `Hand off now` don't reach it.
 - **It went quiet:** the ticks write to it once, then close it, and the phase goes on here. Tell the user when that happens. While its question is open it isn't quiet.

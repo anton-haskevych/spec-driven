@@ -116,32 +116,39 @@ the cloud. A phase that comes back from the cloud waits for one of the six slots
 `commands/crew/` is a record over the keys, a host method or a switch the compiler checks, and `host-decisions.test.ts` refuses the
 rest, also `hosts[worker.host]` and a `switch` with a `default`. `crew/move/` reads files from before the hub and is left out. `RuntimeId` stays `claude | codex`.
 
-The cloud host is a full `WorkerHost` in two halves, joined where the crew wires its hosts:
+The cloud host is a full `WorkerHost` in two halves. `crew/worker-ports.ts` joins them for one row, because only the row says which branch to look at:
 
 | Method | Answered by |
 |---|---|
 | `start`, `send` | `runtime/claude/cloud-host.ts`. Reads no Git, knows no crew |
-| `find` | `crew/cloud-observer.ts`: the first push. `unknown` until 15 minutes are over, then `absent` |
+| `find` | `crew/cloud-observer.ts`: the first push. `unknown`, and `absent` once a round that began 15 minutes after the send found none |
 | `list` | the observer: the facts above |
-| `findSend` | the observer: `Spec-Ack`, or a checked `done`. `unknown` until the next push or 45 minutes, then `absent` |
+| `findSend` | the observer: `Spec-Ack`. `unknown` for 45 minutes, then `absent`. A push without it says nothing: the worker reads messages between its turns |
 | `stop` | does nothing: nobody can prove it, and a message would wake a finished session |
 | `lastWords` | the observer: body of the last commit |
 
-`start` runs `claude --cloud <brief>` in a terminal, through a runner that is passed in and through the send gate like the other hosts.
+`start` runs `claude --cloud <brief>` in a terminal (`core/run-in-terminal.ts`, on `Bun.Terminal`), from the main folder, through a runner that is passed in and through the send gate like the other hosts.
+It ends the program once the whole id was printed. An answer that takes longer than a minute is uncertain.
 A `Bun.spawn` of its own would go around the fakes, and a test could start a paid session. `send` is
-`claude -p "<text>" --cloud <id> --output-format json`. Both use the Claude folder the worker belongs to.
+`claude -p "<text>" --cloud <id>`, which was tried without a JSON format. Both use the Claude folder the worker belongs to.
 
 **Waking.** A push wakes nobody today: sync reads only branches that are checked out (`sync/keep-current.ts:111`), and a crew's wait
-compares claims, board and reviews (`wait-shared.ts:70`). Both learn the live cloud branches. The hub saves each tip and when it was
-first seen.
+compares claims, board and reviews. A round now also asks for the live cloud branches, and `cloud_tips` keeps each tip and when it was
+first seen (`sync/cloud-tips.ts`). Their commits are not fetched in the round: one that can't be had would keep every session's board old.
+
+- **Time counts to the last round that read the branch** (`crew/rules/cloud-times.ts`), never to now. The tick looks after its workers before it syncs, so after a night asleep
+  the clock alone would close a start that pushed hours ago.
+- **The look keeps the commit that carrying went by** (`LastLook.tips`), and `watch-crew.ts` compares it with what a later round saw. The newest tip would hide a push that arrived
+  between carrying and the board, and a first push whose start was only found in that tick.
 
 ## Launch
 
 `crew launch execute <spec> <phase> --cloud`. Refused before anything is taken: a babysitter, a phase with `code: false`, no `cloud.ready` in settings (a file the project names; `playbook/settings.ts` knows the key), unsaved edits in the
 phase's folder.
 
-`crew/actions/launch-cloud.ts` is an action of its own that shares its steps with `launch.ts`. `lookAfter` picks one by place, and the
-local one stays as it is.
+There is one launch action. `crew/actions/launch-cloud.ts` holds the order of the cloud's steps as its `place` and `request`, and
+`commands/crew/crew-workers.ts` picks them by the row. Looking up a start and taking over from a process that died are the same for both places. `commands/crew/cloud-objection.ts` has every
+refusal that is asked first, `launch-in-cloud.ts` what follows, `crew/claim-for-worker.ts` the claim.
 
 | Step | If it stops here |
 |---|---|
@@ -149,10 +156,11 @@ local one stays as it is.
 | admit: row with `cloud`, no slot | withdrawn, as today |
 | folder for the phase, then the second look at the board. It refuses any phase that is claimed (`start-check.ts:151`), so it comes before our own claim | withdrawn |
 | claim for the worker's id, through the claim store, not `claim take`, which binds it to the caller | withdrawn, so the settle step gives the claim back |
-| branch cut from the phase branch and pushed | the same; the branch goes too |
+| the phase branch goes to origin as the folder has it, because its work comes home there | the same |
+| brief, then the worker's branch, made at that commit | the same; the sweep removes the branch |
 | start | uncertain, and found by its first push |
 
-A start that never came is closed after 15 minutes. The overseer starts it again. If the first one runs after all, nobody reads its
+A start that never came is closed after 15 minutes, and the crew goes on with the phase here (`ledger/decision-a-start-that-never-came-goes-on-here.md`). If the first one runs after all, nobody reads its
 branch, so it costs tokens and never work.
 
 ## Carry: bringing work home
@@ -174,7 +182,7 @@ First match wins:
 | problems, or a "done" that doesn't hold, not said yet for this tip | turn back |
 
 **Everything is written as the worker, from its folder.** The board's changes, the push gate and `settle-ended.ts` go by the session. Ticks of the
-overseer would let the claim go before they are on origin, and the phase would start again. Only `commands/crew/cloud-ports.ts` may name the
+overseer would let the claim go before they are on origin, and the phase would start again. Only `commands/crew/in-its-name.ts` may name the
 environment variable for that.
 
 **Land** (`crew/actions/carry-cloud.ts`, its Git in `crew/land-cloud.ts`). Everything before the save of `carried` can be repeated.
@@ -254,18 +262,18 @@ it skips other work. A launch that names it is refused.
 
 `runtime/claude/weekly-limit.ts` reads `cachedUsageUtilization.utilization.seven_day`, with its age, from the Claude folder the worker
 starts in. Shown at each start. Missing or older than a day: `unknown`, and nothing is refused. It is Claude Code's own cache and may
-change shape: one reader, one test, never a crash. To check: where it lies when `CLAUDE_CONFIG_DIR` is set.
+change shape: one reader, one test, never a crash. It lies in `~/.claude.json`, and in `$CLAUDE_CONFIG_DIR/.claude.json` when that is set. A value whose week is over is
+unknown, however young it is.
 
 ## Older plugins on the same computer
 
 An older version would read a cloud row as a local worker that is gone, and free its phase. `WRITER` rises, but `min_writer` is raised
 only by the first cloud launch on a computer. With the release it would stop older open sessions of people who never use the cloud. Two
-places need care: `stopOlderPlugins` has one caller, which returns early on a computer that has moved and keeps asking for 2
-(`old-files/claims-and-changes.ts:77`), and a new hub file starts with the current `WRITER` (`hub/open.ts:80`), so it gets a number of its
-own. A stopped session can't open the hub at all, reads included, until it restarts.
+places need care: `stopOlderPlugins` has one caller, the move out of old files, which keeps asking for 2 (`FIRST_WRITER`), and a new hub file starts with that number too.
+The launch calls `stopPluginsWithoutCloud`. It leaves `min_writer_since` alone, because the move names workers by it. A hub made new after damage goes to 3 when a cloud row came along. A stopped session can't open the hub at all, reads included, until it restarts.
 
-The new column raises `SCHEMA`. Take the next number on `main` right before merging: two branches that both write 12 merge without a
-conflict, and a hub at 12 never gets the second column.
+The new table raises `SCHEMA` (15). Take the next number on `main` right before merging: two branches that both write 12 merge without a
+conflict, and a hub at 12 never gets the second one.
 
 ## Tests
 

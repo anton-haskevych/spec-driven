@@ -8,6 +8,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `docs/specs/_ledger/gotcha-parity-table-reaches-main-before-its-code.md` — [general] — the parity table can land before its code and fail the test everywhere
 - `docs/specs/_ledger/gotcha-bun-glob-braces-dont-match-a-slash.md` — [general] — a slash inside glob braces matches nothing, so a source scan passes empty
 - `docs/specs/_ledger/gotcha-tests-run-from-the-repo-root.md` — [general] — Run `bun test` from the repo root, with exact files
+- `docs/specs/_ledger/gotcha-some-tests-fail-on-a-cloud-machine.md` — [general] — four files fail there on every branch: root, and Git's own settings
 - `gotcha-a-higher-number-hides-a-lost-answer.md` — [phase 5] — don't send the next message while an answer is unconfirmed
 - `gotcha-delivery-asks-for-a-gate-the-project-passes-itself.md` — [phase 5, 6] — `askApproval` doesn't read `crew.self-approve`
 
@@ -17,6 +18,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `domain-what-phase-1-prepared-for-the-launch.md` — [phase 4, 4a, 5, 7] — what admission, hosts and simulator can do already, and what is left
 - `domain-what-carrying-needs-from-the-launch.md` — [phase 4, 4a, 5] — base, a row for its folder, its branch open, a spec on the board
 - `domain-what-carrying-leaves-to-phase-5.md` — [phase 4, 5] — closing ends a worker, parked has no step yet, `tell` saves more
+- `domain-what-the-launch-leaves-to-phase-5.md` — [phase 5, 7] — silence shows and nobody acts, messages have numbers, what wakes the wait
 - `domain-what-the-cloud-brief-needs-from-its-caller.md` — [phase 4, 5] — what the launch hands in, and what the worker was promised
 
 ## Decisions
@@ -27,6 +29,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-a-running-phase-can-move-to-the-cloud.md` — [phase 5, 7] — Anton: yes; the wish is saved on the worker's row
 - `decision-cloud-workers-have-no-limit.md` — [phase 4, 5, 7] — Anton: unlimited; every count names its place
 - `decision-the-first-three-phases-are-the-trial.md` — [phase 6, 6a, 7, 7a] — Anton: no approval stops in phase 6
+- `decision-a-start-that-never-came-goes-on-here.md` — [phase 5, 7] — closed after 15 minutes, never started again in the cloud by itself
 - `decision-what-the-overseer-types-for-the-cloud.md` — [phase 4, 5, 7] — stop is `give-up`, back is a launch without `--cloud`
 
 ## Workarounds
