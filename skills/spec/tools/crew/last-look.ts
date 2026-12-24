@@ -73,9 +73,12 @@ export function sessionsHere({ workers }: Pick<Crews, "workers">, project: strin
 const workerKey = ({ title }: Pick<Worker, "title">) => title + " worker";
 
 // What this computer knows of the specs a crew watches, without asking anybody.
-export function factsHere({ run, crews, questions }: CrewFacts, specs: ReadonlySet<string>): Facts {
+export function factsHere({ run, crews, questions, instructions }: CrewFacts, specs: ReadonlySet<string>): Facts {
   const facts: Facts = new Map([["crew", digest([run.state, run.overseer, run.workers, run.babysitters])]]);
   for (const { number, answer } of questions) facts.set(`question ${number}`, digest([answer]));
+  // A note whose command died before it told the workers.
+  const forWorkers = instructions.filter((row) => row.forWorkers);
+  if (forWorkers.length) facts.set("instructions", digest(forWorkers.map(({ id, endedAt }) => [id, endedAt ?? 0])));
   const workers = crews.workers.filter((worker) => worker.project === run.project && (occupies(worker) || worker.astray));
   for (const worker of workers) if (worker.run === run.id || specs.has(worker.spec)) facts.set(workerKey(worker), digest([worker.id, !!worker.astray]));
   for (const { project, spec, phase, session, cwd, takenAt } of crews.claims)

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { stateDirIn } from "../../core/git";
+import type { Result } from "../../core/result";
 import { read } from "../../hub/open";
 import type { LookAfterPorts } from "../../crew/actions/look-after";
 import { cloudLaunch } from "../../crew/actions/launch-cloud";
@@ -9,7 +10,7 @@ import { unseenInCloud } from "../../crew/left-work";
 import { doneTaskIds } from "../../crew/finished-work";
 import type { CrewDeps } from "../../crew/deps";
 import { launchPorts, type LaunchWorld, type PlacementsOf } from "../../crew/launch-ports";
-import { forWorker } from "../../crew/overseer/worker-instructions";
+import { forWorker, type ForWorker } from "../../crew/overseer/worker-instructions";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { clashWith, type Worker } from "../../crew/rules/crews";
 import type { CrewStore } from "../../crew/actions/worker-row";
@@ -24,7 +25,7 @@ import { cloudSteps } from "./cloud-steps";
 
 // Everything a crew's command may do about workers, with this computer's hosts, folders and Git.
 
-export type CrewWorkers = Omit<LookAfterPorts, "hostOf"> & WorkerPorts & Pick<PlacementsOf, "placementOf">;
+export type CrewWorkers = Omit<LookAfterPorts, "hostOf" | "instructionsFor"> & WorkerPorts & Pick<PlacementsOf, "placementOf"> & { instructionsFor(worker: Worker): Result<ForWorker> };
 
 const never = () => { throw Error("this command starts nobody"); };
 

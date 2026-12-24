@@ -58,7 +58,7 @@ async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: 
   const open = known?.state === "finished" ? undefined : known;
   if (open?.state === "paused") return none("the crew is paused");
   const run = open ?? newCrew(root, spec, crews, deps);
-  const facts: CrewFacts = open ? factsOf(crews, open.id, rows) : { run, crews: rows, notes: {}, questions: [] };
+  const facts: CrewFacts = open ? factsOf(crews, open.id, rows) : { run, crews: rows, notes: {}, questions: [], instructions: [] };
   if (!run.runner) return { ok: false, reason: "verify the crew runner" };
   if (!boardSpecOffered(node, run.runner)) return none(`${node.meta.stale ?? "check owner or status"} · ${ownerOf(node.meta) ?? node.status}`);
   const state = inputs.states.get(spec);

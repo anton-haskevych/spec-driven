@@ -103,12 +103,13 @@ export function fateOfMessage(worker: Worker, seen: { lookup: SendLookup["kind"]
 }
 
 export function afterMessage(worker: Worker): Worker {
-  return { ...told(worker), state: "started" };
+  const { instructions } = worker.message ?? {};
+  return { ...told(worker), state: "started", ...(instructions && { knownInstructions: instructions }) };
 }
 
 // What it should have heard came back to nobody, so it is said again. Once: whoever died hears nothing the third time either.
 export function afterLostMessage(worker: Worker): Worker {
-  const { message, cloud, sentAt = 0 } = worker, row = afterMessage(worker);
+  const { message, cloud, sentAt = 0 } = worker, row: Worker = { ...told(worker), state: "started" };
   if (cloud?.secondChanceAt !== undefined && cloud.secondChanceAt >= sentAt) return row;
   return message && cloud?.returned ? { ...row, cloud: { ...cloud, returned: cloud.returned.filter((each) => each.message !== message.input) } } : row;
 }

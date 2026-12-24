@@ -1,6 +1,8 @@
 import type { SpecLayout } from "../pr/groups";
+import { instructionsOf } from "./overseer/instruction-store";
 import type { ProjectCrews } from "./project-crews";
 import type { CrewQuestion, CrewRun, Crews } from "./rules/crews";
+import type { Instruction } from "./rules/instructions";
 import { notesOf, questionsOf, type RunNotes } from "./run-notes";
 import { boardScope, type CrewScope, type CrewTerms } from "./scope";
 
@@ -11,15 +13,18 @@ export interface CrewFacts {
   crews: Crews;
   notes: RunNotes;
   questions: readonly CrewQuestion[];
+  // What the person told it.
+  instructions: readonly Instruction[];
 }
 
 export function factsOf({ hub, store }: Pick<ProjectCrews, "hub" | "store">, id: string, crews: Crews = store.read()): CrewFacts {
   const run = crews.runs.find((each) => each.id === id);
   if (!run) throw Error("this crew doesn't exist");
-  const notes = notesOf(hub, id), questions = questionsOf(hub, id);
+  const notes = notesOf(hub, id), questions = questionsOf(hub, id), instructions = instructionsOf(hub, id);
   if (!notes.ok) throw Error(notes.reason);
   if (!questions.ok) throw Error(questions.reason);
-  return { run, crews, notes: notes.value, questions: questions.value };
+  if (!instructions.ok) throw Error(instructions.reason);
+  return { run, crews, notes: notes.value, questions: questions.value, instructions: instructions.value };
 }
 
 export function termsOf({ run: { spec, runner, state }, questions }: Pick<CrewFacts, "run" | "questions">): CrewTerms {
