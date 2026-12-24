@@ -11,19 +11,20 @@ import type { RecordView } from "../record/view";
 import { withBoardLayout } from "../record/write";
 import { crewId } from "../runtime/identity";
 
-export interface SendPorts extends Omit<GroupPorts, "isTooEarly"> {
+export interface SendPorts extends Omit<GroupPorts, "tooEarly"> {
   hub: Hub;
   project: string;
   record: Pick<RecordPort, "commit" | "push">;
   history(): RecordHistory;
   now(): number;
-  // Brings in what an older version left in files of these clones. Answers with the clones that have nothing left.
-  bringOlder(commonDirs: ReadonlySet<string>): Promise<ReadonlySet<string>>;
+  // Brings in what an older version left in files of these clones. Answers with those that still have some, and why.
+  bringOlder(commonDirs: ReadonlySet<string>): Promise<ReadonlyMap<string, string>>;
   // Reads the remote now. Answers with why it couldn't.
   refresh(): Promise<string | undefined>;
 }
 
-export type Sent = { kind: "sent"; count: number } | { kind: "nothing" } | { kind: "problem"; reason: string };
+// `blocked`: by something on this computer, so waiting for the remote doesn't help.
+export type Sent = { kind: "sent"; count: number } | { kind: "nothing" } | { kind: "problem" | "blocked"; reason: string };
 
 // Somebody else can be faster this many times in a row.
 const TRIES = 3;
@@ -36,16 +37,16 @@ export async function sendGroup(ports: SendPorts): Promise<Sent> {
     if (!waiting.ok) return { kind: "problem", reason: waiting.reason };
     if (!waiting.value.length) return { kind: "nothing" };
     // Before the hub is read for sending, so what came in is part of that read.
-    const ready = await ports.bringOlder(new Set(waiting.value.map(({ commonDir }) => commonDir)));
+    const stuck = await ports.bringOlder(new Set(waiting.value.map(({ commonDir }) => commonDir)));
     const problem = await ports.refresh();
     if (problem !== undefined) return { kind: "problem", reason: problem };
-    const sent = sendOnce(ports, ready);
+    const sent = sendOnce(ports, stuck);
     if (sent.kind !== "raced") return sent;
   }
   return { kind: "problem", reason: "the board moved each time a change was sent" };
 }
 
-function sendOnce(ports: SendPorts, ready: ReadonlySet<string>): Sent | { kind: "raced" } {
+function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): Sent | { kind: "raced" } {
   const { hub, project, record, history, now } = ports;
   // One look: the push goes on top of exactly the board it was planned on.
   const seen = read(hub, (db) => ({ board: confirmedIn(db, project), unsent: unsentIn(db, project) }));
@@ -53,11 +54,11 @@ function sendOnce(ports: SendPorts, ready: ReadonlySet<string>): Sent | { kind: 
   const { board, unsent } = seen.value;
   if (!unsent.length) return { kind: "nothing" };
   if (board.tip.kind === "absent") return { kind: "problem", reason: "the board can't be read" };
-  const group = nextGroup(board, unsent, { ...ports, isTooEarly: ({ commonDir }) => !ready.has(commonDir) });
+  const group = nextGroup(board, unsent, { ...ports, tooEarly: ({ commonDir }) => stuck.get(commonDir) });
   const settled = settle(ports, group, board.tip.sha);
   if (settled !== undefined) return { kind: "problem", reason: settled };
-  const silent = group.wait.find(({ held }) => !held);
-  if (!group.send.length) return silent ? { kind: "problem", reason: silent.reason } : { kind: "nothing" };
+  const silent = group.wait.find(({ behind }) => behind === "remote"), early = group.wait.find(({ behind }) => behind === "older changes");
+  if (!group.send.length) return silent ? { kind: "problem", reason: silent.reason } : early ? { kind: "blocked", reason: early.reason } : { kind: "nothing" };
   const began = now();
   const tip = commitAll(record, board, group);
   if (!tip.ok) return { kind: "problem", reason: tip.reason };
@@ -84,8 +85,8 @@ function settle({ hub, project }: SendPorts, { wait, drop }: Group, tip: string)
   const dropped = drop.map(({ change, reason }) => ({ id: change.id, ...(reason !== undefined && { news: droppedNews(project, change, reason) }) }));
   const steps = [
     ...(dropped.length ? [giveUp(hub, dropped)] : []),
-    noteWaiting(hub, wait.filter(({ held }) => held), tip),
-    noteWaiting(hub, wait.filter(({ held }) => !held)),
+    noteWaiting(hub, wait.filter(({ behind }) => behind === "board"), tip),
+    noteWaiting(hub, wait.filter(({ behind }) => behind !== "board")),
   ];
   return steps.flatMap((step) => step.ok ? [] : [step.reason])[0];
 }

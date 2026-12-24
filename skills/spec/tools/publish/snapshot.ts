@@ -4,7 +4,7 @@ import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RunOptions } from "../core/run";
 import { isSpecDocPath } from "../core/spec-folders";
-import { commitOnto } from "./commit-onto";
+import { commitOnto, entriesAt, withoutPaths } from "./commit-onto";
 
 export const SNAPSHOT_SUBJECT = "docs(spec): snapshot";
 
@@ -15,7 +15,7 @@ export interface SpecDocChanges {
 
 export type Snapshot =
   | { kind: "built"; commit: string; base: string; files: string[]; deleted: string[] }
-  | { kind: "nothing"; deleted: string[] };
+  | { kind: "nothing" };
 
 export interface SnapshotRequest {
   source?: string;
@@ -100,25 +100,26 @@ export function pendingSpecDocs(git: Git, main: string, source = "HEAD"): Result
   const diff = git.run(["diff", "--name-status", "--no-renames", "-z", base.value, source]);
   if (diff.code !== 0) return { ok: false, reason: `git diff failed: ${gitFailureReason(diff.stderr)}` };
   const { publish, deleted } = specDocChanges(diff.stdout);
-  const differing = differFromMain(git, main, publish, source);
-  return differing.ok ? { ok: true, value: { base: base.value, publish: differing.value, deleted } } : differing;
+  const differing = differFromMain(git, main, [...publish, ...deleted], source);
+  if (!differing.ok) return differing;
+  const stillThere = (path: string) => differing.value.has(path);
+  return { ok: true, value: { base: base.value, publish: publish.filter(stillThere), deleted: deleted.filter(stillThere) } };
 }
 
 export function buildSnapshot(git: Git, request: SnapshotRequest): Result<Snapshot> {
   const pending = pendingSpecDocs(git, request.main, request.source);
   if (!pending.ok) return pending;
   const { base, publish, deleted } = pending.value;
-  if (publish.length === 0) return { ok: true, value: { kind: "nothing", deleted } };
-  const commit = snapshotCommit(git, base, publish, request.spec, request.source);
+  if (publish.length + deleted.length === 0) return { ok: true, value: { kind: "nothing" } };
+  const commit = snapshotCommit(git, base, pending.value, request.spec, request.source);
   return commit.ok ? { ok: true, value: { kind: "built", commit: commit.value, base, files: publish, deleted } } : commit;
 }
 
-function differFromMain(git: Git, main: string, paths: readonly string[], source: string): Result<string[]> {
-  if (paths.length === 0) return { ok: true, value: [] };
-  const diff = git.run(["--literal-pathspecs", "diff", "--name-only", "-z", main, source, "--", ...paths]);
+function differFromMain(git: Git, main: string, paths: readonly string[], source: string): Result<Set<string>> {
+  if (paths.length === 0) return { ok: true, value: new Set() };
+  const diff = git.run(["--literal-pathspecs", "diff", "--name-only", "--no-renames", "-z", main, source, "--", ...paths]);
   if (diff.code !== 0) return { ok: false, reason: `git diff failed: ${gitFailureReason(diff.stderr)}` };
-  const differing = new Set(diff.stdout.split("\0").filter(Boolean));
-  return { ok: true, value: paths.filter((path) => differing.has(path)) };
+  return { ok: true, value: new Set(diff.stdout.split("\0").filter(Boolean)) };
 }
 
 function snapshotBase(git: Git, main: string, source: string): Result<string> {
@@ -130,8 +131,8 @@ function snapshotBase(git: Git, main: string, source: string): Result<string> {
   return alreadyOnMain ? mergeBase : last;
 }
 
-function snapshotCommit(git: Git, base: string, files: readonly string[], spec: string | undefined, source = "HEAD"): Result<string> {
-  const entries = git.run(["--literal-pathspecs", "ls-tree", "-z", source, "--", ...files]);
-  if (entries.code !== 0) return { ok: false, reason: `git ls-tree failed: ${gitFailureReason(entries.stderr)}` };
-  return commitOnto(git, base, entries.stdout, spec ? `${SNAPSHOT_SUBJECT} ${spec}` : SNAPSHOT_SUBJECT);
+function snapshotCommit(git: Git, base: string, { publish, deleted }: SpecDocChanges, spec: string | undefined, source = "HEAD"): Result<string> {
+  const entries = entriesAt(git, source, publish);
+  if (!entries.ok) return entries;
+  return commitOnto(git, base, entries.value + withoutPaths(deleted), spec ? `${SNAPSHOT_SUBJECT} ${spec}` : SNAPSHOT_SUBJECT);
 }

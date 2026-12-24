@@ -1,3 +1,4 @@
+import { uncommitted } from "../workspaces/changes";
 import type { Git } from "../core/git";
 import { conflictedPaths } from "../core/git-status";
 import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
@@ -108,9 +109,9 @@ function mergeIn(git: Git, name: string): number | Exclude<LaneMerge, { kind: "m
 
 function notReady(git: Git): string | undefined {
   if (git.run(["rev-parse", "-q", "--verify", "MERGE_HEAD"]).code === 0) return "a merge is in progress here; resolve it and commit first";
-  const status = git.out(["status", "--porcelain", "-z", "--untracked-files=no"]);
-  if (status.ok && status.value !== "") return "uncommitted changes here; commit them first";
-  return undefined;
+  const edits = uncommitted(git);
+  if (!edits.ok) return edits.reason;
+  return edits.value.tracked.length ? "uncommitted changes here; commit them first" : undefined;
 }
 
 function count(git: Git, range: string): number {

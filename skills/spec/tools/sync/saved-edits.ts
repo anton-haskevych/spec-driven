@@ -1,3 +1,4 @@
+import { ON_A_REMOTE } from "../workspaces/changes";
 import { copyFileSync, existsSync, lstatSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +8,6 @@ import { parsePorcelainZ } from "../core/git-status";
 import { pushDeclined, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RunOptions } from "../core/run";
-import { HELD_COMMITS } from "../publish/held-commits";
 import { savedMessage, savedRef, type Copy, type During, type LeftOut, type Place, type SavedCopy } from "../sessions/saved-copy";
 import { ADDED_LINES, secretsAdded, type Secret } from "./added-lines";
 
@@ -18,7 +18,7 @@ const LARGEST_FILE = 20 * 1024 * 1024;
 const MOST_BYTES = 100 * 1024 * 1024;
 const PUSH: Omit<RunOptions, "cwd"> = { timeoutMs: 60_000, env: { GIT_TERMINAL_PROMPT: "0" } };
 // What some branch of the remote has, as far as this clone knows.
-const NOT_ON_REMOTE = ["--not", "--remotes", HELD_COMMITS] as const;
+const NOT_ON_REMOTE = ["--not", ...ON_A_REMOTE] as const;
 
 export interface FolderLook {
   head: string;

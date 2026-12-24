@@ -1,3 +1,4 @@
+import { phaseFinished } from "../core/spec-state";
 import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
 import { repoName } from "../board/load";
@@ -69,7 +70,7 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: s
   const owners = new Map<string, string | undefined>();
   for (const [name, layout] of layouts) {
     for (const { branch, phases } of layout.groups.values()) {
-      const done = phases.length && phases.every(p => p.done && !p.pendingPush);
+      const done = phases.length && phases.every(phaseFinished);
       owners.set(branch, !owners.has(branch) && done ? name : undefined);
     }
     if (layout.finalPr) owners.set(layout.finalPr.head, undefined);

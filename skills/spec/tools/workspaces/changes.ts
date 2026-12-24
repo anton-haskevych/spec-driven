@@ -13,20 +13,33 @@ export interface TreeWork {
 }
 
 export function treeWork(git: Git): Result<TreeWork> {
-  const paths = uncommittedPaths(git);
-  if (!paths.ok) return paths;
+  const edits = uncommitted(git);
+  if (!edits.ok) return edits;
   const ahead = commitsOnNoRemote(git);
-  const edited = paths.value.length;
+  const edited = edits.value.paths.length;
   return { ok: true, value: ahead.ok && ahead.value.kind === "count" ? { ahead: ahead.value.commits, edited } : { edited } };
 }
 
-// Repo-relative, as porcelain prints them; a new folder is one `dir/` entry. No pathspec: a glob makes status
-// walk every untracked directory, and literal spec roots would hide code.
-export function uncommittedPaths(git: Git): Result<string[]> {
-  const status = git.run(["--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"]);
+// `tracked`: without the files Git has never seen.
+export interface Uncommitted { paths: string[]; tracked: string[] }
+
+// What a folder holds that no commit has. This is the only place that decides it, so that everybody who gives a folder away,
+// closes a session or merges sees the same. A folder that is gone or can't be read is an error, never "nothing".
+// Repo-relative, as porcelain prints them; a new folder is one `dir/` entry, and a move leaves both of its paths. No
+// pathspec: a glob makes status walk every untracked directory, and literal spec roots would hide code.
+// --no-optional-locks keeps status from rewriting the index under the session that works there.
+export const UNCOMMITTED = ["--no-optional-locks", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal"] as const;
+
+// `folder`: another one than where `git` is.
+export function uncommitted(git: Git, folder?: string): Result<Uncommitted> {
+  const status = git.run([...folder === undefined ? [] : ["-C", folder], ...UNCOMMITTED]);
   if (status.code !== 0) return { ok: false, reason: `git status failed: ${gitFailureReason(status.stderr) || `exit ${status.code}`}` };
-  return { ok: true, value: parsePorcelainZ(status.stdout) };
+  const tracked = status.stdout.split("\0").filter((entry) => !entry.startsWith("?? ")).join("\0");
+  return { ok: true, value: { paths: parsePorcelainZ(status.stdout), tracked: parsePorcelainZ(tracked) } };
 }
+
+// For `git rev-list --not`: everything some remote is known to have.
+export const ON_A_REMOTE = ["--remotes", HELD_COMMITS] as const;
 
 export type RemoteCount = { kind: "no-remote" } | { kind: "count"; commits: number };
 
@@ -34,14 +47,14 @@ export function commitsOnNoRemote(git: Git): Result<RemoteCount> {
   const remote = hasRemote(git);
   if (!remote.ok) return remote;
   if (!remote.value) return { ok: true, value: { kind: "no-remote" } };
-  const counted = commitsNotOn(git, ["--remotes", HELD_COMMITS]);
+  const counted = commitsNotOn(git, ON_A_REMOTE);
   return counted.ok ? { ok: true, value: { kind: "count", commits: counted.value } } : counted;
 }
 
 // As above, and also not in `known`: commits seen on the remote that no ref here says so of. One that is missing here
 // doesn't matter. Undefined: it couldn't be counted.
 export async function commitsNowhereElse(runner: AsyncRunner, path: string, known: readonly string[]): Promise<number | undefined> {
-  const counted = await runner.run(["git", "rev-list", "--count", "--ignore-missing", "HEAD", "--not", "--remotes", HELD_COMMITS, ...known], { cwd: path });
+  const counted = await runner.run(["git", "rev-list", "--count", "--ignore-missing", "HEAD", "--not", ...ON_A_REMOTE, ...known], { cwd: path });
   return counted.code === 0 ? Number(counted.stdout.trim()) : undefined;
 }
 
@@ -65,7 +78,7 @@ export function unsavedPaths(git: Git, paths: readonly string[]): Result<string[
 }
 
 function commitsOnNoRemotePaths(git: Git, paths: readonly string[]): Result<string[]> {
-  const log = git.run(["--no-optional-locks", "log", "--cc", "--format=", "--name-only", "-z", "HEAD", "--not", "--remotes", HELD_COMMITS, "--", ...paths]);
+  const log = git.run(["--no-optional-locks", "log", "--cc", "--format=", "--name-only", "-z", "HEAD", "--not", ...ON_A_REMOTE, "--", ...paths]);
   if (log.code !== 0) return { ok: false, reason: `git log failed: ${gitFailureReason(log.stderr) || `exit ${log.code}`}` };
   return { ok: true, value: splitTrimmedZ(log.stdout) };
 }

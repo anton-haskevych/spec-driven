@@ -1,3 +1,4 @@
+import { UNCOMMITTED } from "../workspaces/changes";
 import { dirname } from "node:path";
 import { HELD_COMMITS } from "../publish/held-commits";
 import type { AsyncRunner, RunResult, Runner } from "../core/run";
@@ -120,7 +121,7 @@ export function gitStub(options: GitStubOptions): Runner & { calls: string[][] }
     [["git", "rev-parse", "HEAD"], line(head)],
     [["git", "var", "GIT_AUTHOR_IDENT"], identity],
     [["git", "-c", "user.useConfigOnly=true", "-c", "user.email=spec-driven@invalid", "var", "GIT_AUTHOR_IDENT"], identity],
-    [["git", "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"], { stdout: "" }],
+    [["git", ...UNCOMMITTED], { stdout: "" }],
     [["git", "remote"], line("origin")],
     [["git", "remote", "get-url", "origin"], line(STUB_ORIGIN)],
     [["git", "rev-list", "--count", "HEAD", "--not", "--remotes", HELD_COMMITS], line("0")],

@@ -1,8 +1,18 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Git } from "../core/git";
+import { gitFailureReason, type Git } from "../core/git";
 import type { Result } from "../core/result";
+
+// The entries of these files in a commit, ready for `commitOnto`. Without a path `git ls-tree` prints everything.
+export function entriesAt(git: Git, commit: string, paths: readonly string[]): Result<string> {
+  if (paths.length === 0) return { ok: true, value: "" };
+  const entries = git.run(["--literal-pathspecs", "ls-tree", "-z", commit, "--", ...paths]);
+  return entries.code === 0 ? { ok: true, value: entries.stdout } : { ok: false, reason: `git ls-tree failed: ${gitFailureReason(entries.stderr)}` };
+}
+
+// Mode 0 takes a path out of the index.
+export const withoutPaths = (paths: readonly string[]): string => paths.map((path) => `0 ${"0".repeat(40)}\t${path}\0`).join("");
 
 // `indexInfo` is `git update-index -z --index-info` input (what `git ls-tree -z` prints). A scratch index
 // keeps the checkout's index and working tree untouched. No base: a first commit, starting from an empty tree.

@@ -20,8 +20,9 @@ const TOP_SPEC_ROOT = "docs/specs";
 const NESTED_SPEC_ROOT = "*/docs/specs";
 export const SPEC_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const SPEC_FILE_PATTERN = /^(.*\/docs\/specs\/)([^/]+)\/(.+)$/;
-// Same two roots as scanSpecs, for repo-relative paths as git prints them.
-const SPEC_DOC_PATH = /^(?:[^/]+\/)?docs\/specs\/./;
+// Same two roots as scanSpecs, for repo-relative paths as git prints them. Journals are written beside the specs they are
+// about and go to main the same way.
+const SPEC_DOC_PATH = /^(?:[^/]+\/)?docs\/(?:specs|journals)\/./;
 const RESERVED_PREFIX = "_";
 // A folder without it is no spec.
 export const SPEC_ROOT_FILE = "CLAUDE.md";

@@ -22,7 +22,7 @@ export async function releaseCommand(world: ClaimWorld, { spec, phase, session }
   const own = world.claims.filter((claim) => about(claim) && claim.session === session && isHere(claim, deps.host));
   if (places && !(phase && prClaimGroup(phase)) && own.some(({ cwd }) => cwd !== world.currentPath)) return "claim refused: use the original checkout";
   const waits = own.length ? await ownChangesLeft(world, spec, session, deps) : undefined;
-  if (waits) return `claim refused: ${spec} phase ${own.map((claim) => claim.phase).join(", ")} stays yours, because ${waits}. Others would see it free and undone. Run claim release again once origin answers.`;
+  if (waits) return `claim refused: ${spec} phase ${own.map((claim) => claim.phase).join(", ")} stays yours, because ${waits}. Others would see it free and undone. Run claim release again once they are sent.`;
 
   const released: string[] = [], refused: string[] = [];
   for (const claim of own) {

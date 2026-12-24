@@ -1,3 +1,4 @@
+import { phaseFinished } from "../../core/spec-state";
 import { rowKey, splitKey } from "../../core/row-key";
 import { askedPhases } from "../../crew/asked-phases";
 import { termsOf } from "../../crew/crew-facts";
@@ -43,6 +44,6 @@ function finishedInNoPr(spec: string, world: TickWorld, unlanded: readonly Unlan
   const phases = world.layouts.get(spec)?.finalPr?.phases ?? [];
   const missing = new Set(unlanded.map(rowKey));
   if (!plan || plan.spec.release || phases.every(({ done }) => done)) return [];
-  const finished = phases.filter(({ id, code, done, pendingPush }) => code && done && !pendingPush && !missing.has(rowKey({ spec, phase: id })));
+  const finished = phases.filter((phase) => phase.code && phaseFinished(phase) && !missing.has(rowKey({ spec, phase: phase.id })));
   return phasesToShip(finished, plan, plans?.prs(spec)).map(({ id }) => id);
 }

@@ -1,3 +1,4 @@
+import { phaseFinished } from "../core/spec-state";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { laneOf, type SpecLayout } from "../pr/groups";
 import type { Workspace } from "../workspaces/list";
@@ -70,7 +71,7 @@ export function laneBranches(layouts: ReadonlyMap<string, SpecLayout>, prDocs: (
       const mergedPr = doc?.state === "merged" ? doc.number : undefined;
       const specBranch = laneOf(layout, branch) === undefined ? undefined : layout.finalPr?.head;
       if (specBranch === undefined && mergedPr === undefined) continue;
-      lanes.set(branch, { spec, ...(specBranch ? { specBranch } : {}), laneOpen: phases.some((phase) => !phase.done || !!phase.pendingPush), ...(mergedPr === undefined ? {} : { mergedPr }) });
+      lanes.set(branch, { spec, ...(specBranch ? { specBranch } : {}), laneOpen: !phases.every(phaseFinished), ...(mergedPr === undefined ? {} : { mergedPr }) });
     }
   }
   return lanes;

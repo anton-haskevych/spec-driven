@@ -24,11 +24,15 @@ describe("publishLines", () => {
     snapshotMerged: { ok: true as const, value: undefined },
   };
 
-  test("names what landed and what was not published", () => {
+  test("names what landed and what is gone", () => {
     expect(publishLines(published, "main")).toEqual([
       "published 2 files to main (abcdef0): docs/specs/a/progress.md, docs/specs/a/ledger/INDEX.md",
-      "not published (deleted on the branch): docs/specs/a/old.md",
+      "deleted on main: docs/specs/a/old.md",
     ]);
+  });
+
+  test("only deletions", () => {
+    expect(publishLines({ ...published, files: [] }, "main")).toEqual(["published to main (abcdef0)", "deleted on main: docs/specs/a/old.md"]);
   });
 
   test("a failed snapshot merge is reported after the publish, with the command to run", () => {
@@ -37,6 +41,6 @@ describe("publishLines", () => {
   });
 
   test("nothing to publish", () => {
-    expect(publishLines({ kind: "nothing", main: "m", deleted: [] }, "main")).toEqual(["no spec doc changes since the last publish"]);
+    expect(publishLines({ kind: "nothing", main: "m" }, "main")).toEqual(["no spec doc changes since the last publish"]);
   });
 });

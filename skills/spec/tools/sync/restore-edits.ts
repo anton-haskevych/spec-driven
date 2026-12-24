@@ -1,3 +1,4 @@
+import { uncommitted } from "../workspaces/changes";
 import { existsSync, lstatSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fastForward } from "../core/fast-forward";
@@ -33,9 +34,9 @@ export function restoreCopy({ git, folder, gitAt, copy }: Restoring): Result<Res
 interface Plan { tree: string; forward?: string }
 
 function planHere(git: Git, folder: string, parent: string, sha: string): Plan | { why: string } {
-  const status = git.run(["--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"]);
-  if (status.code !== 0) return { why: "this folder can't be read" };
-  if (status.stdout) return { why: "this folder has edits of its own" };
+  const edits = uncommitted(git);
+  if (!edits.ok) return { why: "this folder can't be read" };
+  if (edits.value.paths.length) return { why: "this folder has edits of its own" };
   const isAhead = git.run(["merge-base", "--is-ancestor", "HEAD", parent]).code === 0;
   const merged = isAhead ? { kind: "clean" as const, tree: `${sha}^{tree}` } : mergeTree(git, "HEAD", sha);
   if (merged.kind === "conflict") return { why: `it conflicts with this folder in ${merged.paths.slice(0, 5).join(", ")}` };

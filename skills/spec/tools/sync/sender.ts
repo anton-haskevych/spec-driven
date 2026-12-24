@@ -28,10 +28,10 @@ export async function sendUntilNothingIsLeft({ hub, project, pid, send, sendWork
   for (let failures = 0; goesOn();) {
     const sent = [await send()], open = settleClaims();
     sent.push(await sendWork(goesOn));
-    const isStuck = sent.some(({ kind }) => kind === "problem");
+    const isStuck = sent.some(({ kind }) => kind === "problem"), isBlocked = sent.some(({ kind }) => kind === "blocked");
     // Without a change to send, only the open claim says that the remote doesn't answer.
-    failures = isStuck || open !== undefined ? failures + 1 : 0;
-    if (open !== undefined || sent.some(({ kind }) => kind === "sent")) await pause(BETWEEN_PUSHES_MS);
+    failures = isStuck || isBlocked || open !== undefined ? failures + 1 : 0;
+    if (open !== undefined || isBlocked || sent.some(({ kind }) => kind === "sent")) await pause(BETWEEN_PUSHES_MS);
     if (leavesSending(hub, project, turn, now()) || failures === MOST_FAILURES) return;
     if (isStuck) await pause(RETRY_MS);
   }

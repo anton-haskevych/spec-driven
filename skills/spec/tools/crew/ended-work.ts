@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
+import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
 import type { PrRow } from "../pr/checks/rollup";
-import { uncommittedCount } from "../trees/uncommitted";
+import { uncommitted } from "../workspaces/changes";
 import type { ClosedWork } from "./closed-work";
 import { delivered } from "./completion";
 import { offerAgain, unlandedReason, type LandedWork } from "./landed-work";
@@ -47,10 +48,10 @@ export function endLine(worker: Worker, { world, root, runner, closed, words, li
   const landed = kind === "babysit" ? sitterLanded(world, spec, target) : phaseLanded(worldOf(world, spec, cwd), { spec, phase: target }, closing, root, runner);
   const again = kind === "execute" && !closing.takenOver && offerAgain(landed, closing.stoodDown) && !closed.stopped({ spec, phase: target });
   const told = closing.stoodDown && `told to stop before it claimed the phase, so it is not offered again. To start it: crew launch execute ${spec} ${target}`;
-  const edits = cwd === undefined ? 0 : uncommittedCount(cwd, runner);
+  const edits = cwd === undefined || !existsSync(cwd) ? undefined : uncommitted(gitAt(cwd, runner));
   const said = words?.trim().replace(/\s+/g, " ");
   const parts = [(again ? "Ready again: " : "Settled: ") + title, "worker " + leftWhy, outcome(world, worker, landed, again), told,
-    edits && `${files(edits)} with unsaved edits in ${cwd}`, listed].filter(Boolean);
+    edits && (edits.ok ? edits.value.paths.length > 0 && `${files(edits.value.paths.length)} with unsaved edits in ${cwd}` : `its folder ${cwd} can't be read (${edits.reason})`), listed].filter(Boolean);
   return parts.join(" · ") + "." + (said ? " Last words: " + said : "");
 }
 

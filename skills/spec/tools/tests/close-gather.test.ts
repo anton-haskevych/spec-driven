@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { gitAt } from "../core/git";
 import type { RunOptions, RunResult, Runner } from "../core/run";
 import type { PhaseState, SpecState } from "../core/spec-state";
-import { CLOSE_FETCH_TIMEOUT_MS, gatherCloseFacts, type CloseScope } from "../close/gather";
+import { CLOSE_FETCH_TIMEOUT_MS, gatherCloseFacts } from "../close/gather";
+import type { CloseScope, ScopePlan } from "../close/scope";
 import { closeVerdict } from "../close/verdict";
 import { ghClient } from "../pr/gh";
 import { specLayout } from "../pr/groups";
@@ -36,8 +37,11 @@ const grouped = (id: string, pr: string, extra: Partial<PhaseState> = {}) => pha
 const state = (phases: PhaseState[]): SpecState => ({ spec: { name: "x", dir: "/repo/docs/specs/x" }, hasProgress: true, phases });
 const MID_GROUP = specLayout(state([grouped("1", "A", { done: true }), grouped("2", "A")]));
 
+const planOf = (extra: Partial<ScopePlan> = {}): CloseScope["plan"] => ({ ok: true, value: {
+  readBoard: () => ({ ok: true, value: undefined }), layout: MID_GROUP, readWork: () => ({ worked: { ok: true, value: [] }, elsewhere: [], doctor: [] }), ...extra } });
+
 function scope(extra: Partial<CloseScope> = {}): CloseScope {
-  return { spec: "x", specDir: "docs/specs/x/", also: [], branch: "feat/x-pr-a", defaultBranch: "main", docs: "main", readBoard: () => ({ ok: true, value: undefined }), layout: MID_GROUP, ...extra };
+  return { spec: "x", specDir: "docs/specs/x/", also: [], branch: "feat/x-pr-a", defaultBranch: "main", docs: "main", plan: planOf(), ...extra };
 }
 
 const fetchArgs = (name: string) => ["-q", "--no-tags", "origin", `+refs/heads/${name}:refs/remotes/origin/${name}`];
@@ -49,6 +53,7 @@ function branchRepo(pr: Reply, branchFetch: Reply = {}): Script {
     if (command === fetchCommand("main")) return {};
     if (command === fetchCommand("feat/x-pr-a")) return branchFetch;
     if (command.startsWith("gh pr view feat/x-pr-a")) return pr;
+    if (command === COMMON_DIR) return { stdout: "/repo/.git\n" };
     if (command.startsWith("git --no-optional-locks status")) return { stdout: "" };
     if (command.startsWith("git rev-list --count HEAD --not")) return { stdout: argv.includes("refs/remotes/origin/feat/x-pr-a") || argv.includes("h1") ? "0" : "2" };
     if (command.startsWith("git cat-file -e h1")) return {};
@@ -61,13 +66,15 @@ function branchRepo(pr: Reply, branchFetch: Reply = {}): Script {
   };
 }
 
+const COMMON_DIR = "git rev-parse --path-format=absolute --git-common-dir";
 const NO_PR: Reply = { code: 1, stderr: 'no pull requests found for branch "feat/x-pr-a"' };
 const OPEN_PR: Reply = { stdout: ghPrViewJson({ number: 12, state: "OPEN", headRefName: "feat/x-pr-a", headRefOid: "h1" }) };
 const MERGED_PR: Reply = { stdout: ghPrViewJson({ number: 12, state: "MERGED", headRefName: "feat/x-pr-a", headRefOid: "h1" }) };
 const GONE: Reply = { code: 128, stderr: "fatal: couldn't find remote ref feat/x-pr-a" };
 
 function verdictOf(runner: Runner, extra: Partial<CloseScope> = {}) {
-  return closeVerdict(gatherCloseFacts({ git: gitAt("/repo", runner), gh: ghClient("/repo", runner) }, scope(extra)));
+  const verdict = closeVerdict(gatherCloseFacts({ git: gitAt("/repo", runner), gh: ghClient("/repo", runner) }, scope(extra)));
+  return verdict.kind === "safe" ? verdict.where : { kind: verdict.kind, open: verdict.open.map(({ code }) => code) };
 }
 
 function checkReadFailures(happy: ReturnType<typeof scripted>, script: Script, extra: Partial<CloseScope> = {}) {
@@ -91,7 +98,7 @@ describe("gatherCloseFacts", () => {
   });
 
   test("a branch origin doesn't have counts every commit, whatever its stale tracking ref says", () => {
-    expect(verdictOf(scripted(branchRepo(NO_PR, GONE)))).toMatchObject({ kind: "blocked", blocker: { code: "unpushed" } });
+    expect(verdictOf(scripted(branchRepo(NO_PR, GONE)))).toMatchObject({ kind: "blocked", open: ["unpushed"] });
   });
 
   test("fetches only the default branch and this branch, each with the time limit", () => {
@@ -105,13 +112,14 @@ describe("gatherCloseFacts", () => {
   test("a default-branch fetch that runs out of time reads slow, not offline", () => {
     const slow = branchRepo(OPEN_PR);
     const runner = scripted((command, argv) => (command === fetchCommand("main") ? { code: 1, stderr: `timed out after ${CLOSE_FETCH_TIMEOUT_MS} ms` } : slow(command, argv)));
-    expect(verdictOf(runner)).toMatchObject({ kind: "blocked", blocker: { code: "slow" } });
+    expect(verdictOf(runner)).toMatchObject({ kind: "blocked", open: ["slow"] });
   });
 
   test("a lane merged back reads the spec branch's PR, unopened while lane phases remain", () => {
     const layout = specLayout(state([grouped("1", "A", { done: true }), grouped("2", "B")]), { cutFrom: "c0", shipAlone: [] });
     const script: Script = (command) => {
       if (["main", "feat/x", "feat/x-pr-a"].some((name) => fetchCommand(name) === command)) return {};
+      if (command === COMMON_DIR) return { stdout: "/repo/.git\n" };
       if (command.startsWith("gh pr view feat/x ")) return { code: 1, stderr: 'no pull requests found for branch "feat/x"' };
       if (command.startsWith("git --no-optional-locks status")) return { stdout: "" };
       if (command.startsWith("git rev-list --count HEAD --not refs/remotes/origin/main")) return { stdout: "0" };
@@ -125,26 +133,27 @@ describe("gatherCloseFacts", () => {
     };
     const runner = scripted(script);
     const lane = { spec: "x", specBranch: "feat/x", laneOpen: false };
-    expect(verdictOf(runner, { layout, lane })).toEqual({ kind: "unopened", branch: "feat/x", opensAfter: ["2"] });
-    checkReadFailures(runner, script, { layout, lane });
+    expect(verdictOf(runner, { plan: planOf({ layout, lane }) })).toEqual({ kind: "unopened", branch: "feat/x", opensAfter: ["2"] });
+    checkReadFailures(runner, script, { plan: planOf({ layout, lane }) });
   });
 
   test("the main checkout names code commits it won't push", () => {
     const runner = scripted((command) => {
       if (command === fetchCommand("main")) return {};
+      if (command === COMMON_DIR) return { stdout: "/repo/.git\n" };
       if (command.startsWith("git --no-optional-locks status")) return { stdout: "" };
       if (command.startsWith("git rev-list --count HEAD --not refs/remotes/origin/main")) return { stdout: "1" };
       if (command.startsWith("git log --no-merges")) return { stdout: "src/app.ts\0docs/specs/x/design.md\0" };
       return undefined;
     });
-    expect(verdictOf(runner, { branch: "main" })).toMatchObject({ kind: "blocked", blocker: { code: "code-on-main" } });
+    expect(verdictOf(runner, { branch: "main" })).toMatchObject({ kind: "blocked", open: ["code-on-main"] });
   });
 });
 
 // Every read a safe verdict rests on, failed in turn, must block. Skipped: a call that already failed on the
 // happy path, and the last-snapshot lookup, which falls back to the merge-base, a wider base.
 describe("gatherCloseFacts under failure", () => {
-  const paths: Array<[string, Script, ReturnType<typeof closeVerdict>["kind"]]> = [
+  const paths: Array<[string, Script, "pr" | "main"]> = [
     ["an open PR", branchRepo(OPEN_PR), "pr"],
     ["a squash-merged PR whose branch is gone", branchRepo(MERGED_PR, GONE), "main"],
   ];

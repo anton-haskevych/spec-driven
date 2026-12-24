@@ -1,11 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { closeSentence, closeLine } from "../close/sentence";
-import { closeVerdict, type BlockerCode, type CloseFacts, type PrFact } from "../close/verdict";
+import type { CloseFacts, PrFact, RemoteFacts, WorkedPhase } from "../close/facts";
+import { keepsWork, settledBy, type PointCode } from "../close/points";
+import { closeLine, closeSentence, openLines } from "../close/sentence";
+import { closeVerdict, type CloseVerdict } from "../close/verdict";
 
 const ok = <T>(value: T) => ({ ok: true as const, value });
 const failed = (reason: string) => ({ ok: false as const, reason });
+const worked = (extra: Partial<WorkedPhase> = {}): WorkedPhase => ({ id: "4", isHeld: true, isPr: false, isDone: false, tasks: { done: 2, total: 5 }, hasNote: true, ...extra });
 
-function onBranch(extra: Partial<CloseFacts> = {}): CloseFacts {
+const OPEN_PR: PrFact = { kind: "found", branch: "feat/x-pr-a", number: 12, state: "open", base: "main", codeAfterMerge: ok(false) };
+
+// A branch with everything sent and an open PR. The first argument is about this folder, the second about the remote.
+function onBranch(here: Partial<CloseFacts> = {}, there: Partial<RemoteFacts> = {}): CloseFacts {
   return {
     spec: "x",
     specDir: "docs/specs/x/",
@@ -14,153 +20,148 @@ function onBranch(extra: Partial<CloseFacts> = {}): CloseFacts {
     defaultBranch: "main",
     place: "branch",
     docs: "main",
-    origin: { kind: "fresh" },
-    board: ok(undefined),
     uncommitted: ok([]),
-    unpushed: ok({ commits: 0, code: [] }),
-    pendingDocs: ok([]),
-    pr: { kind: "found", branch: "feat/x-pr-a", number: 12, state: "open", base: "main", codeAfterMerge: ok(false) },
-    ...extra,
+    unfinishedSave: ok(false),
+    remote: { kind: "read", board: ok(undefined), unpushed: ok({ commits: 0, code: [] }), pendingDocs: ok([]), pr: OPEN_PR, worked: ok([worked()]), elsewhere: [], doctor: [], ...there },
+    ...here,
   };
 }
 
-const onMain = (extra: Partial<CloseFacts> = {}): CloseFacts => {
-  const { pr: _pr, pendingDocs: _pending, ...rest } = onBranch({ branch: "main", place: "main", ...extra });
-  return { ...rest, ...(extra.pr ? { pr: extra.pr } : {}), ...(extra.pendingDocs ? { pendingDocs: extra.pendingDocs } : {}) };
-};
+const remote = (there: Partial<RemoteFacts>) => onBranch({}, there);
+const onMain = (here: Partial<CloseFacts> = {}, there: Partial<RemoteFacts> = {}): CloseFacts =>
+  onBranch({ branch: "main", place: "main", ...here }, { pr: undefined, pendingDocs: undefined, ...there });
+const merged = (extra: Partial<Extract<PrFact, { kind: "found" }>> = {}): PrFact => ({ ...OPEN_PR, state: "merged", ...extra } as PrFact);
 
-const merged = (extra: Partial<Extract<PrFact, { kind: "found" }>> = {}): PrFact => ({
-  kind: "found",
-  branch: "feat/x-pr-a",
-  number: 12,
-  state: "merged",
-  base: "main",
-  codeAfterMerge: ok(false),
-  ...extra,
-});
-
-const code = (facts: CloseFacts) => {
+const codes = (facts: CloseFacts) => closeVerdict(facts).open.map(({ code }) => code);
+const where = (facts: CloseFacts) => {
   const verdict = closeVerdict(facts);
-  return verdict.kind === "blocked" ? verdict.blocker.code : verdict.kind;
+  return verdict.kind === "safe" && verdict.open.length === 0 ? verdict.where : verdict;
 };
 
-describe("closeVerdict: safe", () => {
+describe("closeVerdict: nothing open", () => {
   test("the main checkout with nothing left is main", () => {
-    expect(closeVerdict(onMain())).toEqual({ kind: "main" });
+    expect(where(onMain())).toEqual({ kind: "main" });
   });
 
   test("a branch with an open PR is that PR", () => {
-    expect(closeVerdict(onBranch())).toEqual({ kind: "pr", branch: "feat/x-pr-a", pr: 12 });
+    expect(where(onBranch())).toEqual({ kind: "pr", branch: "feat/x-pr-a", pr: 12 });
   });
 
   test("a branch mid-group with no PR is unopened, naming the open phases", () => {
-    const facts = onBranch({ pr: { kind: "none", branch: "feat/x-pr-a", group: { openPhases: ["4", "5"] } } });
-    expect(closeVerdict(facts)).toEqual({ kind: "unopened", branch: "feat/x-pr-a", opensAfter: ["4", "5"] });
+    expect(where(remote({ pr: { kind: "none", branch: "feat/x-pr-a", group: { openPhases: ["4", "5"] } } }))).toEqual({ kind: "unopened", branch: "feat/x-pr-a", opensAfter: ["4", "5"] });
   });
 
   test("a merged PR with nothing after it is main, even with the branch's commits on no remote", () => {
-    expect(closeVerdict(onBranch({ pr: merged() }))).toEqual({ kind: "main" });
+    expect(where(remote({ pr: merged() }))).toEqual({ kind: "main" });
   });
 
   test("a lane merged back reads its spec branch's PR", () => {
-    const facts = onBranch({
-      branch: "feat/x-pr-b",
-      place: "lane",
-      lane: ok({ specBranch: "feat/x", mergedBack: true }),
-      pr: { kind: "none", branch: "feat/x", group: { openPhases: ["6"] } },
-    });
-    expect(closeVerdict(facts)).toEqual({ kind: "unopened", branch: "feat/x", opensAfter: ["6"] });
+    const facts = onBranch({ branch: "feat/x-pr-b", place: "lane" }, { lane: ok({ specBranch: "feat/x", mergedBack: true, isMergedUp: true }), pr: { kind: "none", branch: "feat/x", group: { openPhases: ["6"] } } });
+    expect(where(facts)).toEqual({ kind: "unopened", branch: "feat/x", opensAfter: ["6"] });
   });
 
-  test("other specs' docs and the project ledger never block", () => {
-    const facts = onBranch({ uncommitted: ok(["docs/specs/goal-paths/design.md", "docs/specs/_ledger/gotcha-x.md"]) });
-    expect(code(facts)).toBe("pr");
+  test("other specs' documents, code in the main checkout and a change that waits for the board keep nobody", () => {
+    expect(codes(onBranch({ uncommitted: ok(["docs/specs/goal-paths/design.md", "docs/specs/_ledger/gotcha-x.md"]) }))).toEqual([]);
+    expect(codes(onMain({ uncommitted: ok(["src/app.ts"]) }))).toEqual([]);
+    expect(codes(onMain({}, { board: ok({ n: 2, state: "waits" }) }))).toEqual([]);
   });
 
-  test("uncommitted code in the main checkout never blocks", () => {
-    expect(code(onMain({ uncommitted: ok(["src/app.ts"]) }))).toBe("main");
+  test("a finished phase, a PR and a phase that was given back need no note", () => {
+    const none = { hasNote: false };
+    expect(codes(remote({ worked: ok([worked({ ...none, isDone: true }), worked({ ...none, id: "pr-A", isPr: true }), worked({ ...none, id: "3", isHeld: false })]) }))).toEqual([]);
   });
 });
 
-const BLOCKING_ALONE: Array<[BlockerCode, CloseFacts]> = [
-  ["unreadable", onBranch({ uncommitted: failed("git status failed: x") })],
-  ["dirty-docs", onBranch({ uncommitted: ok(["docs/specs/x/design.md"]) })],
-  ["dirty-docs", onBranch({ uncommitted: ok(["docs/specs/x/research/phase-2/"]) })],
-  ["dirty-docs", onBranch({ uncommitted: ok(["docs/"]) })],
-  ["dirty-docs", onBranch({ also: ["docs/specs/_backlog/idea.md"], uncommitted: ok(["docs/specs/_backlog/idea.md"]) })],
-  ["dirty-code", onBranch({ uncommitted: ok(["src/x.ts"]) })],
-  ["offline", onBranch({ origin: { kind: "offline", reason: "could not resolve host" } })],
-  ["slow", onBranch({ origin: { kind: "slow", reason: "timed out after 5000 ms" } })],
-  ["unreadable", onBranch({ unpushed: failed("git rev-list failed: x") })],
-  ["code-on-main", onMain({ unpushed: ok({ commits: 1, code: ["src/app.ts"] }) })],
-  ["unpushed", onMain({ unpushed: ok({ commits: 2, code: [] }) })],
-  ["unpushed", onBranch({ unpushed: ok({ commits: 1, code: [] }) })],
-  ["unreadable", onBranch({ pendingDocs: failed("git diff failed: x") })],
-  ["pending-docs", onBranch({ pendingDocs: ok(["docs/specs/x/design.md"]) })],
-  ["pending-board", onBranch({ board: ok({ n: 1, state: "unsent" }) })],
-  ["unreadable", onBranch({ board: failed("no hub") })],
-  ["unreadable", onBranch({ place: "lane", lane: failed("can't read the record") })],
-  ["not-merged-back", onBranch({ place: "lane", lane: ok({ specBranch: "feat/x", mergedBack: false }) })],
-  ["unreadable", onBranch({ pr: { kind: "failed", reason: "gh: not logged in" } })],
-  ["pr-closed", onBranch({ pr: merged({ state: "closed" }) })],
-  ["pr-base", onBranch({ pr: merged({ state: "open", base: "feat/other" }) })],
-  ["unreadable", onBranch({ pr: merged({ codeAfterMerge: failed("git log failed: x") }) })],
-  ["code-after-merge", onBranch({ pr: merged({ codeAfterMerge: ok(true) }) })],
-  ["pr-not-opened", onBranch({ pr: { kind: "none", branch: "feat/x-pr-a", group: { openPhases: [] } } })],
-  ["no-pr-group", onBranch({ pr: { kind: "none", branch: "feat/x-pr-a" } })],
+const read = failed("git failed");
+// The point, whether it keeps the work here, who settles it, and facts that have it alone.
+const ALONE: [PointCode, boolean, string, CloseFacts][] = [
+  ["unreadable", true, "agent", onBranch({ uncommitted: read })],
+  ["unreadable", true, "agent", onBranch({ unfinishedSave: read })],
+  ["dirty-docs", true, "agent", onBranch({ uncommitted: ok(["docs/specs/x/design.md"]) })],
+  ["dirty-docs", true, "agent", onBranch({ uncommitted: ok(["docs/specs/x/research/phase-2/"]) })],
+  ["dirty-docs", true, "agent", onBranch({ uncommitted: ok(["docs/"]) })],
+  ["dirty-docs", true, "agent", onBranch({ also: ["docs/journals/a.md"], uncommitted: ok(["docs/journals/a.md"]) })],
+  ["dirty-code", true, "agent", onBranch({ uncommitted: ok(["src/x.ts"]) })],
+  ["unfinished-save", true, "finish", onBranch({ unfinishedSave: ok(true) })],
+  ["offline", true, "later", onBranch({ remote: { kind: "offline", reason: "could not resolve host" } })],
+  ["slow", true, "later", onBranch({ remote: { kind: "slow", reason: "timed out after 5000 ms" } })],
+  ["unreadable", true, "agent", onBranch({ remote: { kind: "unreadable", reason: "only a cached board plan" } })],
+  ["unreadable", true, "agent", remote({ worked: read })],
+  ["no-note", true, "agent", remote({ worked: ok([worked({ hasNote: false })]) })],
+  ["doctor", true, "agent", remote({ doctor: ["ledger/INDEX.md: no row for a.md"] })],
+  ["status", true, "finish", remote({ statusDue: "active" })],
+  ["unreadable", true, "agent", remote({ unpushed: read })],
+  ["code-on-main", true, "person", onMain({}, { unpushed: ok({ commits: 1, code: ["src/app.ts"] }) })],
+  ["unpushed", true, "finish", onMain({}, { unpushed: ok({ commits: 2, code: [] }) })],
+  ["unpushed", true, "finish", remote({ unpushed: ok({ commits: 1, code: [] }) })],
+  ["unreadable", true, "agent", remote({ pendingDocs: read })],
+  ["pending-docs", true, "finish", remote({ pendingDocs: ok(["docs/specs/x/design.md"]) })],
+  ["pending-board", true, "later", remote({ board: ok({ n: 1, state: "unsent" }) })],
+  ["unreadable", true, "agent", remote({ board: read })],
+  ["unreadable", true, "agent", onBranch({ place: "lane" }, { lane: read })],
+  ["not-merged-back", true, "finish", onBranch({ place: "lane" }, { lane: ok({ specBranch: "feat/x", mergedBack: false, isMergedUp: true }) })],
+  ["not-merged-up", true, "agent", onBranch({ place: "lane" }, { lane: ok({ specBranch: "feat/x", mergedBack: false, isMergedUp: false }) })],
+  ["unreadable", true, "agent", remote({ pr: { kind: "failed", reason: "gh: not logged in" } })],
+  ["unreadable", true, "agent", remote({ pr: merged({ codeAfterMerge: read }) })],
+  ["pr-closed", false, "person", remote({ pr: merged({ state: "closed" }) })],
+  ["pr-base", false, "person", remote({ pr: merged({ state: "open", base: "feat/other" }) })],
+  ["code-after-merge", false, "person", remote({ pr: merged({ codeAfterMerge: ok(true) }) })],
+  ["pr-not-opened", false, "person", remote({ pr: { kind: "none", branch: "feat/x-pr-a", group: { openPhases: [] } } })],
+  ["no-pr-group", false, "person", remote({ pr: { kind: "none", branch: "feat/x-pr-a" } })],
 ];
 
-describe("closeVerdict: blocked", () => {
-  for (const [index, [expected, facts]] of BLOCKING_ALONE.entries()) {
-    test(`case ${index}: ${expected} blocks on its own`, () => {
-      expect(code(facts)).toBe(expected);
-    });
-  }
-
-  test("this spec's dirty docs come before everything else", () => {
-    const facts = onBranch({ uncommitted: ok(["src/x.ts", "docs/specs/x/design.md"]), origin: { kind: "offline", reason: "x" }, pr: { kind: "failed", reason: "y" } });
-    expect(code(facts)).toBe("dirty-docs");
+describe("closeVerdict: open points", () => {
+  for (const [index, [code, keeps, by, facts]] of ALONE.entries()) test(`case ${index}: ${code} is found alone`, () => {
+    const { kind, open } = closeVerdict(facts);
+    expect({ kind, open: open.map((point) => `${point.code} ${keepsWork(point)} ${settledBy(point)}`) }).toEqual({ kind: keeps ? "blocked" : "safe", open: [`${code} ${keeps} ${by}`] });
   });
 
-  test("a change that waits for the board keeps no session open: it is saved here and its commit is on the remote", () => {
-    expect(closeVerdict(onMain({ board: ok({ n: 2, state: "waits" }) }))).toEqual({ kind: "main" });
+  test("every open point is named at once, in the order they are settled", () => {
+    expect(codes(onBranch({ uncommitted: ok(["src/x.ts", "docs/specs/x/design.md"]) }, { worked: ok([worked({ hasNote: false })]), doctor: ["x"], unpushed: ok({ commits: 1, code: [] }) })))
+      .toEqual(["dirty-docs", "dirty-code", "no-note", "doctor", "unpushed"]);
+  });
+
+  test("while origin is away only what this folder shows is listed beside it", () => {
+    expect(codes(onBranch({ uncommitted: ok(["src/x.ts"]), remote: { kind: "offline", reason: "x" } }))).toEqual(["dirty-code", "offline"]);
   });
 
   test("a merged PR excuses nothing committed after its head", () => {
-    expect(code(onBranch({ pr: merged(), unpushed: ok({ commits: 1, code: [] }) }))).toBe("unpushed");
-    expect(code(onBranch({ pr: merged(), pendingDocs: ok(["docs/specs/x/design.md"]) }))).toBe("pending-docs");
-  });
-
-  test("the main checkout's code commits are named before its doc commits", () => {
-    expect(code(onMain({ unpushed: ok({ commits: 3, code: ["src/a.ts"] }) }))).toBe("code-on-main");
+    expect(codes(remote({ pr: merged(), unpushed: ok({ commits: 1, code: [] }), pendingDocs: ok(["docs/specs/x/design.md"]) }))).toEqual(["unpushed", "pending-docs"]);
   });
 });
 
-describe("closeSentence", () => {
-  test("one golden line per form", () => {
-    expect(closeSentence({ kind: "main" })).toBe(
-      "I wrote everything I learned into the docs, reconciled and pushed them to main; all my work is on the remote. Yes, you can close.",
-    );
-    expect(closeSentence({ kind: "pr", branch: "feat/x-pr-a", pr: 1412 })).toBe(
-      "I wrote everything I learned into the docs and reconciled them; they and my code are on the remote in PR #1412 (feat/x-pr-a), headed to main. Yes, you can close.",
-    );
-    expect(closeSentence({ kind: "unopened", branch: "feat/x-pr-a", opensAfter: ["5"] })).toBe(
-      "I wrote everything I learned into the docs and reconciled them; they and my code are on the remote on feat/x-pr-a, whose PR opens when phase 5 is done. Yes, you can close.",
-    );
-    expect(closeSentence({ kind: "blocked", blocker: { code: "pr-closed", thing: "PR #3 was closed", next: "say where the work goes" } })).toBe(
-      "Not yet: PR #3 was closed — say where the work goes.",
-    );
+describe("what a person reads", () => {
+  const sentence = (facts: CloseFacts) => closeSentence(closeVerdict(facts));
+  const none = { worked: ok([]) };
+
+  test("one golden line per place", () => {
+    expect(sentence(onMain({}, none))).toBe("Yes, you can close. This session's work is on main.");
+    expect(sentence(remote(none))).toBe("Yes, you can close. This session's work is on the remote in PR #12 (feat/x-pr-a), headed to main.");
+    expect(sentence(remote({ ...none, pr: { kind: "none", branch: "feat/x-pr-a", group: { openPhases: ["3", "4", "5"] } } }))).toBe(
+      "Yes, you can close. This session's work is on the remote on feat/x-pr-a, whose PR opens when phases 3, 4 and 5 are done.");
   });
 
-  test("names several open phases as a list", () => {
-    expect(closeSentence({ kind: "unopened", branch: "b", opensAfter: ["3", "4", "5"] })).toContain("whose PR opens when phases 3, 4 and 5 are done");
-    expect(closeSentence({ kind: "unopened", branch: "b", opensAfter: ["4", "5"] })).toContain("phases 4 and 5 are done");
+  test("it says how far the phase is, so a tick that was handed back shows", () => {
+    expect(sentence(onMain())).toBe("Yes, you can close. Phase 4 has 2 of 5 tasks done, and this session's work is on main.");
+    expect(sentence(onMain({}, { worked: ok([worked({ id: "3", isDone: true }), worked({ isHeld: false })]) }))).toBe(
+      "Yes, you can close. Phase 3 is done, phase 4 is handed off with 2 of 5 tasks done, and this session's work is on main.");
   });
 
-  test("the close line says safe or names the blocker", () => {
-    expect(closeLine({ kind: "pr", branch: "feat/x-pr-a", pr: 12 })).toBe("Close: safe · PR #12 (feat/x-pr-a)");
-    expect(closeLine({ kind: "blocked", blocker: { code: "offline", thing: "origin is unreachable", next: "I'll push when it's back" } })).toBe(
-      "close-check: origin is unreachable — I'll push when it's back",
-    );
+  test("a decision about work that is safe stands beside the yes", () => {
+    expect(sentence(remote({ ...none, pr: { kind: "none", branch: "feat/x-pr-a", group: { openPhases: [] } } }))).toBe(
+      "Yes, you can close. This session's work is on the remote on feat/x-pr-a. One thing for you: every phase on feat/x-pr-a is done and its PR isn't open — say if it should be opened now.");
+  });
+
+  test("what is in the way is named without a word that only an agent understands", () => {
+    const verdict = closeVerdict(remote({ unpushed: ok({ commits: 1, code: [] }) }));
+    expect(sentence(remote({ worked: ok([worked({ hasNote: false })]) }))).toBe("Not yet: phase 4 has no hand-off note.");
+    expect(closeSentence(verdict)).toBe("Not yet: 1 commit on feat/x-pr-a isn't on the remote.");
+    expect([openLines(verdict.open), closeLine(verdict)]).toEqual([["Open: 1 commit on feat/x-pr-a isn't on the remote — spec.ts publish-docs x"], "Close: not yet"]);
+    for (const [, , by, facts] of ALONE) if (by !== "person") expect(sentence(facts)).not.toMatch(/spec\.ts|—/);
+  });
+
+  test("the folder is said to go only by who starts that", () => {
+    const safe: CloseVerdict = closeVerdict(remote(none));
+    expect(closeSentence(safe, { folderGoes: true })).toEndWith("headed to main. This folder is removed after you close.");
   });
 });
