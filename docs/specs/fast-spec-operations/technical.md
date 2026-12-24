@@ -111,7 +111,7 @@ Waits compare what they know with what is true now (`crew/wait-loop.ts`, `pr wai
 
 The hub only knows what someone wrote. A crash writes nothing. So `crew wait` and the coordinator wait at most 2 s at a time and check in between: that lists the watched workers through the adapter, judges them with `livenessOf` and writes what changed as events.
 
-**What a crew's wait compares** is its last look (`crew/last-look.ts`, saved by the tick as `run_notes.seen`): what each worker needed, what this computer knew, and what the remote had. What the crew started itself is no news. **The coordinator's turn is a lease** (`crew/coordinator-turn.ts`). While it is held, a wait ends only for what is left for the overseer. When it runs out, the wait looks itself. So every command works without a coordinator.
+**What a crew's wait compares** is its last look (`crew/last-look.ts`, saved by the tick as `run_notes.seen`): what each worker needed, what this computer knew, and what the remote had. What the crew started itself is no news. **The coordinator's turn is a lease** (`crew/coordinator-turn.ts`). While it is held, a wait ends only for what is left for the overseer. That includes a standstill (`crew/rules/standstill.ts`): nobody is out, nothing starts and nothing waits for a slot. It is named by the worker that left last, so each one is told once, whatever changes about what holds the work. When it runs out, the wait looks itself. So every command works without a coordinator.
 
 ## 2. The worker adapter
 
