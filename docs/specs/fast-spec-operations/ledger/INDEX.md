@@ -6,6 +6,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Gotchas
 - `gotcha-a-tick-can-know-github-from-two-minutes-ago.md` — [general] — look for what the last look never knew
 - `gotcha-places-and-claims-change-hands-apart.md` — [general] — pass places in tests of claim take
+- `gotcha-note-a-release-before-the-claim-goes.md` — [general, load-bearing] — else a death in between looks like a lost phase
 - `gotcha-close-reads-this-folder-last.md` — [phase 11, load-bearing] — edits are read after the remote was asked
 - `gotcha-a-finished-spec-stops-its-crew.md` — [phase 11] — set `done` only when nothing waits for a PR
 - `gotcha-what-landed-shows-only-in-the-history.md` — [phase 10, 11] — plan the change on a commit's parent and compare
@@ -57,7 +58,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-a-phase-summary-renders-its-markdown.md` — [phase 7+] — worked out on demand, don't read it for every phase
 - `gotcha-one-silent-app-is-not-everybody.md` — [phase 7+] — one unavailable source must not void the others
 - `docs/specs/_ledger/gotcha-apple-git-wrapper-doubles-every-call.md` — [general] — On a Mac /usr/bin/git is a wrapper that doubles every call
-- `gotcha-the-end-proof-hangs-on-session-end.md` — [phase 11, load-bearing] — `finish` has to ask for a Codex worker's proof too
+- `gotcha-the-end-proof-hangs-on-session-end.md` — [phase 11, load-bearing] — whatever ends a session calls `ended()` for the proof
 - `gotcha-codex-identity-can-fail-open.md` — [phase 12, load-bearing] — no known session means no ownership check
 - `docs/specs/_ledger/gotcha-bun-swallows-a-leading-double-dash.md` — [general] — bun file.ts -- x: the script never sees the --
 - `gotcha-head-is-not-the-remote.md` — [phase 10, 11, load-bearing] — compare with the remote before anything leaves by itself
@@ -72,6 +73,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Domain
 
 ## Decisions
+- `decision-finish-judges-steps-by-looking-again.md` — [phase 11, load-bearing] — facts are read again, step output is only printed
 - `decision-prune-alone-decides-which-folder-goes.md` — [phase 11, load-bearing] — no table, a background sweep by tick and opening a spec
 - `decision-news-compares-state.md` — [phase 9, 10, 11, load-bearing] — add facts to what is compared, not event kinds
 - `decision-a-standstill-is-named-by-who-left-last.md` — [phase 10+] — told once needs a name, never its text

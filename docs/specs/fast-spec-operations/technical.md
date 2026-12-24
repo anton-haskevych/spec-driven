@@ -286,10 +286,12 @@ The order and what each step needs is a plain function, `close/step-rules.ts`. `
 - **Each open point says two things:** whether it keeps the work here (`keepsWork`), and who settles it: `finish`, the agent, a person, or nobody now because the remote is away. A PR that isn't open is a person's decision and keeps nothing. Then the sentence says that the session can close, and names the PR beside it.
 - **`finish` sends only when something isn't sent.** In a lane it runs only the push half of `merge-back`. When the shared branch moved, the point names `merge-back` and its gates.
 - **`done` is set only when nothing finished waits for a PR,** because a crew drops a finished spec. In files the agent sets it.
-- **A push that never arrived is sent again** when origin still has the commit from before, with the same lease. Another session may go on with a save whose process is gone.
-- **Folders:** prune alone decides (`ledger/decision-prune-alone-decides-which-folder-goes.md`). The session's own folder goes after it is gone, by the next sweep.
+- **A push that never arrived is sent again.** Origin's branch says whether it has the commit. Any session may go on with a save whose process is gone, also with another command. Only resolved documents wait half an hour for their own.
+- **Whether a step worked is read, not asked.** The facts are read again after the send, and the claims after giving back (`ledger/decision-finish-judges-steps-by-looking-again.md`). `close/finish.ts` runs the steps through ports.
+- **Whoever lost the phase** only ends the session and cleans up. Pushes ask by themselves in `plan/push-gate.ts`.
+- **Folders:** prune alone decides (`ledger/decision-prune-alone-decides-which-folder-goes.md`). The session's own folder goes after it is gone, by the next sweep (`trees/sweep.ts`): a crew's tick or somebody opening a spec, at most once an hour. A folder is given away or removed, never both (`trees/folder-turn.ts`).
 
-It prints every open point at once, or the one sentence. The points and their table are `close/points.ts`, the facts `close/facts.ts`. `close-check` uses them already. The sentence states only what was checked. The session's own folder still exists at that moment, so the sentence says it will be removed, not that it is gone. A crew worker gets no sentence. Decided in full on December 23 (`research/phase-11/2026-12-23-11.1-council-plan.md`).
+It prints every open point at once, or the one sentence. The points are found in `close/points.ts`, their table is `close/open-point.ts`, the facts `close/facts.ts`. `close-check` uses them already. The sentence states only what was checked. The session's own folder still exists at that moment, so the sentence says it will be removed, not that it is gone. A crew worker gets no sentence. Decided in full on December 23 (`research/phase-11/2026-12-23-11.1-council-plan.md`).
 
 ## 7. Rules, actions and the simulator
 
