@@ -24,7 +24,8 @@ In scope: the crew's comparisons, and the claims code that judges whose claim it
 
 This phase ships alone, before anything that can start a cloud worker. `SCHEMA` rises here (take the next number on main right before
 merging), `WRITER` in phase 4.
-`fast-spec-operations` 10 to 12 edit crew files too: look at what is in flight first.
+`fast-spec-operations` ends at `SCHEMA` 13, so this phase starts at 14. This is the phase that can raise the real hub by accident: read
+`ledger/gotcha-branch-tools-reach-the-real-hub.md` before running anything, and pass it on to every helper.
 
 ## Deliverables
 

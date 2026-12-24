@@ -4,6 +4,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-branch-tools-reach-the-real-hub.md` — [general, load-bearing] — sandbox HOME and SPEC_HUB; tell every helper
 - `docs/specs/_ledger/gotcha-parity-table-reaches-main-before-its-code.md` — [general] — the parity table can land before its code and fail the test everywhere
 
 ## Principles
