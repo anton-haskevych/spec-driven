@@ -69,7 +69,21 @@
     {
       "id": "5.4",
       "text": "A person's message in an old chat reaches the current overseer, working, waiting or idle, and the old chat says truthfully what happened to it",
-      "done": false
+      "done": true,
+      "evidence": "8b3209f3f56665e21dbfa36253c69e061b087194 on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T13:26:16.003Z",
+      "doneBy": "1a92e292-42dc-48ad-ad83-4d356e210d99",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1a92e292-42dc-48ad-ad83-4d356e210d99"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     },
     {
       "id": "5.5",
