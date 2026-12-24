@@ -1,11 +1,12 @@
 {
   "id": "c17",
-  "title": "Cloud Workers Spec",
+  "title": "Workers in Claude's cloud, run by the overseer on your computer, only when asked for",
   "status": "open",
   "commitment": "asked",
   "tags": [],
   "coveredBy": [
     "cloud-workers"
   ],
-  "createdAt": "2026-12-23T17:40:25-08:00"
+  "createdAt": "2026-12-23T17:40:25-08:00",
+  "priority": "p0"
 }
