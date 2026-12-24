@@ -8,6 +8,7 @@ import { sendThrough } from "../gated-send";
 import { livenessOf } from "../liveness";
 import type { HostSnapshot, KnownWorker, Message, SendAttempt, SendGate, SendLookup, SendOutcome, StartIdentity, StartLookup, StartOutcome, StartRequest, WorkerHost } from "../worker-host";
 import { inBackground, parseBackgrounded, startArguments } from "./background";
+import { claudeHistory } from "./controller-history";
 import { claudeFlags, launchSettings } from "./launch";
 
 export interface ClaudeHostDeps {
@@ -107,6 +108,7 @@ export function claudeHost(deps: ClaudeHostDeps): WorkerHost {
     send: (worker, message, gate) => send(deps, worker, message, gate),
     findSend: async (worker, attempt) => findSend(deps, worker, attempt),
     stop: ({ id }) => remove(deps, id),
+    conversation: async (session, folder) => claudeHistory(home, session, folder),
     lastWords: async ({ id }) => lastTurnText(home, listNow().of(id).sessionId ?? id),
   };
 }

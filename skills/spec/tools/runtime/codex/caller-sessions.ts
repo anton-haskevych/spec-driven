@@ -1,11 +1,11 @@
 import { workerRpc } from "./worker-rpc";
 import type { LiveSession } from "../../sessions/live";
 import { type CallerContext } from "../caller-context";
-import { crewId, sameSession } from "../identity";
+import { sameSession } from "../identity";
 import { LOCAL_CODEX, type RuntimeSession, type SessionRef } from "../sessions";
 import { loadedSession, PAGE_SIZE } from "./decode";
-import { codexHistory } from "./controller-history";
 import { callingDesktop } from "./desktop-caller";
+import { liveSession } from "./open-threads";
 import type { ProbeRpc } from "./probe-rpc";
 import { readSession, scanLoaded } from "./scan";
 import { workerSources } from "./worker-activity";
@@ -20,12 +20,6 @@ interface Context {
   scheduled?: true;
   desktopWorker?: RuntimeSession;
   rpc: ProbeRpc;
-}
-
-export function liveSession(session: RuntimeSession): LiveSession {
-  const problem = session.parent || session.nonRoot ? "not a root thread" : session.attention === "error" ? "thread error" : undefined;
-  return { ...(problem && { controllerProblem: problem }), sessionId: crewId(session.ref), cwd: session.cwd, name: session.name,
-    status: session.status, updatedAt: new Date(session.changedAt), updatedFrom: session.changedFrom };
 }
 
 type Scope = "caller" | "checkout" | "sessions";
@@ -86,11 +80,9 @@ type CrewCaller = CallerContext & { refresh(scope?: Scope): Promise<void> };
 
 export function crewCaller(context: Context): CrewCaller {
   const { own, cwd } = context;
-  const rpc = workerRpc(context.rpc);
   const sessions: LiveSession[] = [];
   return {
     own, sessions, revision: context.revision,
-    history: (owner, root) => codexHistory(rpc, owner, root),
     async refresh(scope: Scope = "sessions") {
       if (context.scheduled) {
         const scan = await scanLoaded(workerRpc(context.rpc, true), LOCAL_CODEX, new Date().toISOString());

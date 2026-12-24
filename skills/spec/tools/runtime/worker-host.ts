@@ -1,4 +1,5 @@
 import type { Result } from "../core/result";
+import type { LiveSession } from "../sessions/live";
 import type { ClaudeFacts, CodexFacts } from "./liveness";
 import type { RuntimeId, SourceRef } from "./sessions";
 
@@ -140,7 +141,11 @@ export interface WorkerHost {
   send(worker: KnownWorker, message: Message, gate: SendGate<SendAttempt>): Promise<SendOutcome>;
   findSend(worker: KnownWorker, attempt: SendAttempt): Promise<SendLookup>;
   stop(worker: KnownWorker): Promise<Result<true>>;
+  // Whoever is open in this app, for one that lists them in no file.
+  openSessions?(): Promise<Result<LiveSession[]>>;
   lastWords(worker: KnownWorker): Promise<string | undefined>;
+  // What was said in a session that worked in this folder, for the one that takes its crew over.
+  conversation(session: string, folder: string): Promise<string[] | undefined>;
   // Taken while the worker ends its own session, for a host that can't show later that nothing of it still runs. The
   // assignment brings it back as `shutdown`.
   endProof?(worker: KnownWorker): Promise<string | undefined>;

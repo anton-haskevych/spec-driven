@@ -41,8 +41,7 @@ import { sessionLine, sessionsOnSpec } from "../sessions/list";
 import { listenHere } from "../sessions/listen";
 import type { Listener } from "../sessions/news-rules";
 import { openSessions } from "../sessions/open-sessions";
-import { ownSessionId } from "../sessions/own";
-import { claudeSessionRef } from "../sessions/session-doc";
+import { ownSession, ownSessionId } from "../sessions/own";
 import { boardWriter } from "../sessions/facts";
 import { crewId } from "../runtime/identity";
 import { gitAt } from "../core/git";
@@ -212,7 +211,7 @@ function sessionLinesFor(plans: PlanSource, spec: string, deps: BoardLineDeps): 
 }
 
 function ownRef({ observer, env }: Pick<ContextDeps, "observer" | "env">): SessionRef | undefined {
-  return observer ?? (env ? claudeSessionRef(env) : undefined);
+  return observer ?? (env ? ownSession(env) : undefined);
 }
 
 function packBlock(spec: string, mode: string, inferredFrom: string | undefined, body: string): string {

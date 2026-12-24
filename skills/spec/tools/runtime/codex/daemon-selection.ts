@@ -7,7 +7,7 @@ import { parseJson } from "../../core/json";
 import { writeAtomically } from "../../core/session-state";
 import { identity, writerInstance } from "../../core/writer-instance";
 import { socketInstance } from "./writer-instance";
-import type { CandidateAssets } from "./candidate";
+import type { CandidateAssets } from "../package/candidate";
 
 // This CLI computes the control path from home. Keep custom selectors and unverified layouts on fresh discovery.
 const supportedCli = "0.179.0";

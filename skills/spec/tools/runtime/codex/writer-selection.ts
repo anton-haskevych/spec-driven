@@ -3,8 +3,8 @@ import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 import { type SessionRef, type SourceRef } from "../sessions";
 import { checkoutPath, terminalWord } from "../../launch/request";
-import type { CandidateAssets } from "./candidate";
-import { ALIASES } from "./invocation";
+import type { CandidateAssets } from "../package/candidate";
+import { ALIASES } from "../package/contents";
 
 interface Header { source: SourceRef; cwd: string; state: "complete" | "partial" | "unsupported" }
 type Receipt = { ref: SessionRef; cwd: string; assetsAtLoad: CandidateAssets } & (

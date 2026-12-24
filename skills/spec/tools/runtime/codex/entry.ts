@@ -5,7 +5,7 @@ import type { Runner } from "../../core/run";
 import { join } from "node:path";
 import { resolveIdentity } from "../resolve-identity";
 import { LOCAL_CODEX as SOURCE, type SessionRef } from "../sessions";
-import type { CandidateAssets } from "./candidate";
+import type { CandidateAssets } from "../package/candidate";
 import type { connectPickup } from "./pickup-native";
 import type { ProbeReport, ProbeRequest } from "./probe";
 

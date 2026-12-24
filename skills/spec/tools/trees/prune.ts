@@ -13,6 +13,7 @@ import { aboutSpec, sendFirst } from "../plan/send-first";
 import { specLayout } from "../pr/groups";
 import { parseJson } from "../core/json";
 import type { LiveSession } from "../sessions/live";
+import { ownSessionId } from "../sessions/own";
 import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
 import { ownerOf } from "../workspaces/owner";
 import { treeOccupant } from "./find";
@@ -77,7 +78,7 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: s
     ? !!t.branch && owners.get(t.branch) === spec
     : !t.branch || !owners.has(t.branch) || !!owners.get(t.branch)));
   const merged = mergedHeads(projectDir, deps.asyncRunner);
-  const sessions = pruneSessions(deps);
+  const sessions = pruneSessions(deps, await deps.codexSessions?.());
   const facts = await treeFacts(git, eligible, base.sha, projectDir, { sessions, deps });
   const lanes = laneBranches(layouts, plans.prs);
   const prs = await merged;
@@ -148,7 +149,7 @@ async function treeFacts(git: Git, worktrees: readonly Workspace[], baseSha: str
   const results = await runAll(deps.asyncRunner, jobs, SCAN_CONCURRENCY);
   const root = placementRoot(git, deps.home);
   const upstreams = branchUpstreams(git);
-  const claims = heldClaims(git, sessions, new Map());
+  const claims = heldClaims(git, { own: ownSessionId(deps.env), sessions, baseStates: new Map() });
   const view = { sessions, claims, worktreePaths: paths };
   // A closed claim's phase is still pending in that tree; placement would hand it to the next session.
   const pending = new Map(claims.filter(({ status }) => status === "closed").map(({ claim }) => [claim.workspace, `pending ${claim.spec} ${claim.phase}`]));

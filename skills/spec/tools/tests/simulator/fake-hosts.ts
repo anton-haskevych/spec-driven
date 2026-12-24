@@ -101,7 +101,7 @@ export function fakeHosts(world: HostWorld) {
   }
 
   // What one process sees of a host.
-  function hostFor(self: Process, name: RuntimeId): Omit<WorkerHost, "stop" | "lastWords"> {
+  function hostFor(self: Process, name: RuntimeId): Omit<WorkerHost, "stop" | "lastWords" | "conversation"> {
     return {
       name,
       async start({ title, cwd }, gate) {

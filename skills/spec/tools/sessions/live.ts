@@ -1,4 +1,3 @@
-import { callerContext } from "../runtime/caller-context";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -6,6 +5,7 @@ import { isRecord, numberField, stringField } from "../core/frontmatter";
 import type { Result } from "../core/result";
 import { parseJson } from "../core/json";
 import { canonicalPath } from "../workspaces/list";
+import { codexThread } from "../runtime/identity";
 import type { NameSource, SessionStatus } from "../runtime/sessions";
 
 export type { SessionStatus, NameSource } from "../runtime/sessions";
@@ -75,13 +75,11 @@ export function parseSessionFile(text: string): ProcessSession | undefined {
   };
 }
 
-export function loadLiveSessions(claudeHome: string, procStarts: ProcStarts, startDirs: StartDirs = () => new Map(),
-  needed: "all" | "checkout" | "claude" = "all"): Result<LiveSession[]> {
-  const caller = callerContext();
-  if (caller?.sessionScope && needed !== "claude" && needed !== caller.sessionScope)
-    return { ok: false, reason: "Full Codex session inventory required" };
-  if (caller && !existsSync(join(claudeHome, "sessions"))) return { ok: true, value: [...caller.sessions] };
-  const observed = loadSessionProcesses(claudeHome, (sessions) => {
+// Claude's sessions. `own` is who asks: a Claude session that finds no folder here looks in the wrong place, a Codex one may
+// be on a computer without Claude.
+export function loadLiveSessions(claudeHome: string, procStarts: ProcStarts, own?: string): Result<LiveSession[]> {
+  if (own !== undefined && codexThread(own) !== undefined && !existsSync(join(claudeHome, "sessions"))) return { ok: true, value: [] };
+  return loadSessionProcesses(claudeHome, (sessions) => {
     if (procStarts.verify) {
       const verified = procStarts.verify(sessions);
       return verified.ok ? { ok: true, value: newestPerSession(verified.value) } : verified;
@@ -89,11 +87,10 @@ export function loadLiveSessions(claudeHome: string, procStarts: ProcStarts, sta
     const starts = procStarts(sessions.map((session) => session.pid));
     const live = sessions.filter((session) => sameStart(starts.get(session.pid), session.procStart));
     return { ok: true, value: newestPerSession(live) };
-  }, startDirs);
-  return caller && observed.ok ? { ok: true, value: [...observed.value, ...caller.sessions] } : observed;
+  });
 }
 
-export function loadSessionProcesses(claudeHome: string, check: ProcessCheck, startDirs: StartDirs): Result<ProcessSession[]> {
+export function loadSessionProcesses(claudeHome: string, check: ProcessCheck, startDirs: StartDirs = () => new Map()): Result<ProcessSession[]> {
   try {
     const sessions = readSessions(join(claudeHome, "sessions"));
     if (!sessions.ok || !sessions.value.length) return sessions;

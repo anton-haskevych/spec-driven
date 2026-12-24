@@ -1,13 +1,17 @@
 import { forgetClaims, holdInHub } from "./claims-in-hub";
 import type { Worker } from "../crew/rules/crews";
 import { openHub } from "../hub/open";
+import { liveSession } from "./factories";
 import { crewsAt, valueOf } from "./hub-fixture";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { Claim } from "../claims/claim";
 import { gitAt } from "../core/git";
+import type { Env } from "../core/env";
+import type { Result } from "../core/result";
 import type { RunResult } from "../core/run";
+import type { LiveSession } from "../sessions/live";
 import { applyPrune } from "../trees/prune";
 import { pruneGuard } from "../trees/prune-guard";
 import { gitStub } from "./stub-runner";
@@ -18,7 +22,9 @@ const head = "a".repeat(40);
 const moved = "b".repeat(40);
 const branch = "feat/late";
 
-function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Partial<RunResult> = { stdout: "H tracked\0" }, inUse = "") {
+interface Asked { env?: Env; claudeHome?: string; codex?: Result<LiveSession[]> }
+
+function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Partial<RunResult> = { stdout: "H tracked\0" }, inUse = "", asked: Asked = {}) {
   const path = realpathSync(join(tree.root, "target"));
   const candidate = { head, path, branch, evidence: "merged" };
   const stdout = ["worktree /main", "HEAD " + head, "branch refs/heads/main", "",
@@ -32,7 +38,7 @@ function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Parti
     [["git", "worktree", "remove", path], {}],
     [["git", "update-ref", "--no-deref", "-d", "refs/heads/" + branch, head], {}],
   ] });
-  const guard = pruneGuard("/main", { runner, claudeHome: tree.root });
+  const guard = pruneGuard("/main", { runner, claudeHome: asked.claudeHome ?? tree.root, env: asked.env ?? {} }, asked.codex);
   return { runner, candidate, guard, apply: () => applyPrune(gitAt("/main", runner), [candidate], guard) };
 }
 
@@ -55,6 +61,25 @@ describe("prune checks the target again before each change", () => {
     }));
     expect(apply()[0]?.kept).toContain("open there");
     expect(runner.calls.some((argv) => argv.includes("remove"))).toBeFalse();
+  });
+
+  test("a Codex thread that is open in the folder holds it, whoever cleans up", () => {
+    const codex = { ok: true as const, value: [liveSession({ sessionId: "codex-t1", name: "a thread", cwd: join(fixture().candidate.path, "src") })] };
+    for (const env of [{ CLAUDE_CODE_SESSION_ID: "me" }, { CODEX_THREAD_ID: "me" }])
+      expect(fixture(head, undefined, undefined, undefined, { env, codex }).apply()[0]?.kept).toContain("open there");
+  });
+
+  test("without an answer from Codex a Codex session removes nothing, and a Claude session goes on", () => {
+    const silent = { ok: false as const, reason: "cannot reach Codex" };
+    const as = (env: Env, asked: Asked = {}) => fixture(head, undefined, undefined, undefined, { env, codex: silent, ...asked });
+    const { apply, runner } = as({ CODEX_THREAD_ID: "me" });
+    expect(apply()[0]?.kept).toContain("cannot reach Codex");
+    expect(runner.calls.some((argv) => argv.includes("remove"))).toBeFalse();
+    expect(as({ CLAUDE_CODE_SESSION_ID: "me" }).apply()[0]?.kept).toBeUndefined();
+    // A computer without Claude has no folder of its sessions.
+    const elsewhere = { claudeHome: "/nonexistent" };
+    expect(as({ CODEX_THREAD_ID: "me" }, { ...elsewhere, codex: { ok: true, value: [] } }).apply()[0]?.kept).toBeUndefined();
+    expect(as({ CLAUDE_CODE_SESSION_ID: "me" }, elsewhere).apply()[0]?.kept).toContain("sessions can't be read");
   });
 
   test("a read that ran out of time stops the cleanup and names the folder", () => {

@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { sameSession, sameSource, sessionKey, sourceKey } from "../runtime/identity";
 import { resolveIdentity } from "../runtime/resolve-identity";
 import type { SessionRef, SourceRef } from "../runtime/sessions";
-import { ownSessionId } from "../sessions/own";
 
 const claude = { runtime: "claude", key: "local-home" } as const;
 const codex = { runtime: "codex", key: "local-daemon" } as const;
@@ -59,10 +58,5 @@ describe("initiating runtime resolution", () => {
       { CODEX_THREAD_ID: "different" },
       { CLAUDE_CODE_SESSION_ID: "same" },
     ]) expect(resolveIdentity({ sources, env, binding: ref(codex) })).toMatchObject({ ok: false });
-  });
-
-  test("the explicit legacy Claude API retains its original decoding", () => {
-    expect(ownSessionId({ CODEX_THREAD_ID: "native" })).toBeUndefined();
-    expect(ownSessionId({ CODEX_THREAD_ID: "native", CLAUDE_CODE_SESSION_ID: "legacy" })).toBe("legacy");
   });
 });

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } fro
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AsyncRunner } from "../core/run";
-import { inspectCandidate, type CandidateAssets } from "../runtime/codex/candidate";
+import { inspectCandidate, type CandidateAssets } from "../runtime/package/candidate";
 import { writerReadiness } from "../runtime/codex/writer-readiness";
 import type { RuntimeId } from "../runtime/sessions";
 import { copyCandidateFiles } from "./packaged-entry-fixture";

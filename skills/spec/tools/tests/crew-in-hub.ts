@@ -102,7 +102,7 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
         close() { processes.splice(processes.findIndex((each) => each.sessionId === session), 1); },
       };
     },
-    message: (id: string, ...flags: string[]) => messageWorker(root, [id, "Fix the type error too", ...flags, ...spec ? ["--spec", spec] : []], crews, deps, { root: "/plugin", revision: "r" }),
+    message: (id: string, ...flags: string[]) => messageWorker(root, [id, "Fix the type error too", ...flags, ...spec ? ["--spec", spec] : []], crews, deps),
     // As its crew does when its host says that it ended.
     close(session: string) {
       processes.splice(0, processes.length, ...processes.filter((each) => each.sessionId !== session));

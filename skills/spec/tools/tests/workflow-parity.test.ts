@@ -7,9 +7,8 @@ import { parseFrontmatter } from "../core/frontmatter";
 import { outlineMarkdown } from "../core/markdown";
 import { parsePhaseTitle } from "../core/phase-title";
 import { parsePhaseLines } from "../core/progress";
-import { inspectCandidate } from "../runtime/codex/candidate";
-import { ALIASES } from "../runtime/codex/invocation";
-import { PERSONAS, REVIEWERS } from "../runtime/codex/personas";
+import { inspectCandidate } from "../runtime/package/candidate";
+import { ALIASES, PERSONAS, REVIEWERS } from "../runtime/package/contents";
 import { COMMANDS } from "../spec";
 
 const root = realpathSync(join(import.meta.dir, "../../../.."));

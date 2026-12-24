@@ -2,9 +2,7 @@ import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { isRecord, parseFrontmatter } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
-
-export const REVIEWERS = ["principal-engineer", "integration-architect", "adversarial-tester", "code-quality-reviewer", "prior-art-reviewer"] as const;
-export const PERSONAS = [...REVIEWERS, "debugger", "deep-research-analyst"] as const;
+import { PERSONAS, REVIEWERS } from "../package/contents";
 
 export function selectedPersona(project: string, root: string, role: string, host: "codex" | "claude" = "codex") {
   const native = join(project, ".codex/agents", role + ".toml");

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { claudeSnapshot } from "../runtime/claude/sessions";
 import { hookResponse } from "../hooks/spec-file-check";
-import { ownSessionId } from "../sessions/own";
 import { parseSessionFile } from "../sessions/live";
 import { sessionLaunch } from "./session-launch";
 import { liveSession } from "./factories";
@@ -14,11 +13,6 @@ let tree: Tree | undefined;
 afterEach(() => tree?.cleanup());
 
 describe("Claude compatibility boundary", () => {
-  test("Codex variables never create a legacy Claude identity", () => {
-    expect(ownSessionId({ CODEX_THREAD_ID: "native-thread", CODEX_SESSION_ID: "other" })).toBeUndefined();
-    expect(ownSessionId({ CLAUDE_CODE_SESSION_ID: "claude", CODEX_THREAD_ID: "native-thread" })).toBe("claude");
-  });
-
   test("the normal launch remains the named qualified Claude command", () => {
     expect(sessionLaunch("/work/spec", ["execute", "alpha", "1"])).toEqual({
       ok: true,

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { inspectCandidate } from "../runtime/codex/candidate";
+import { inspectCandidate } from "../runtime/package/candidate";
 import knip from "../../../../knip.jsonc";
-import { importedFiles } from "../runtime/codex/package-imports";
+import { importedFiles } from "../runtime/package/imports";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { createTree, type Tree } from "./tree";
 

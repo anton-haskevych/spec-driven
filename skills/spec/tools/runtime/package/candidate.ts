@@ -2,9 +2,8 @@ import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
-import { ALIASES } from "./invocation";
-import { importedFiles } from "./package-imports";
-import { PERSONAS } from "./personas";
+import { ALIASES, PERSONAS } from "./contents";
+import { importedFiles } from "./imports";
 
 export interface CandidateAssets {
   root: string;

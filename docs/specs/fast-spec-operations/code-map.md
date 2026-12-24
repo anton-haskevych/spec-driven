@@ -12,6 +12,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/start-request.ts`, `known-worker.ts` | What a worker gets, and what its host needs to recognize it | 2 |
 | `commands/crew/message-worker.ts`, `crew/actions/message.ts` | How a message reaches a worker, and finding one whose reply got lost | 2 |
 | `core/fast-forward.ts` | The one way to move the branch that is open in a folder | 2a |
+| `trees/open-sessions.ts` | Who is open on this computer in both apps, for placing and pruning | 12 |
 | `trees/freshness.ts` | How a folder stands against its published branch, and the words for it | 2a |
 | `context/pick-up.ts`, `last-work.ts`, `branch-documents.ts` | Who worked on a phase last, and the newest documents. Phase 7 changes where the facts come from | 2a |
 | `crew/sent-worker.ts` | Whether a crew worker still needs a folder as it was at launch | 2a |
@@ -112,13 +113,14 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
-| `runtime/codex/candidate.ts` | Startup refuses when a file it lists, or any module's import, is missing | |
+| `runtime/package/candidate.ts` | Startup refuses when a file it lists, or any module's import, is missing | |
 | `crew/overseer.ts`, `commands/crew/overseer.ts` | Who may run a crew | |
 | `crew/independent.ts` | Ordinary sessions hold a row like workers | |
 | `crew/wait-scope.ts` | What a waiting spec depends on | |
 | `publish/sync-main.ts`, `publish/save-attempt.ts` | Moves main, second queue for documents | |
 | `runtime/liveness.ts` | The one rule for "is it running?" | |
-| `runtime/caller-context.ts` | Who is calling, on a host that has to be asked | |
+| `runtime/caller-context.ts` | What the old Codex commands may do. Goes with them in phase 12 | |
+| `sessions/own.ts` | Who runs a command, from its environment, for both apps | `gotcha-codex-identity-can-fail-open.md` |
 | `crew/run-state.ts` | The run file, and the identity its workers are reserved with | `gotcha-a-run-identity-comes-from-its-file.md` |
 | `crew/reservation-transaction.ts` | Lease, lock and compare around every worker change | |
 | `crew/slot-store.ts` | The queue's file, with its boot and offer ids, around the rule | |

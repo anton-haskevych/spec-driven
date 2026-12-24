@@ -1,9 +1,8 @@
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { expandNamedTick } from "../../crew/short-command";
-import { contextCommand, SUB_COMMANDS } from "../../context/request";
-
-export const ALIASES = new Map([...SUB_COMMANDS].map((mode) => [`skills/spec-${mode}/SKILL.md`, mode]));
+import { contextCommand } from "../../context/request";
+import { ALIASES } from "../package/contents";
 
 function aliasMode(root: string, skill?: string): string | undefined {
   if (skill === undefined || skill === join(root, "skills/spec/SKILL.md")) return undefined;

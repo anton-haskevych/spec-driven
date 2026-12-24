@@ -1,11 +1,14 @@
+import { join } from "node:path";
 import type { BoardInputs } from "../board/inputs";
 import type { Env } from "../core/env";
 import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
 import type { OpenUpkeep } from "../sync/keep-current";
 import type { PlaceFn } from "../launch/place-for-launch";
+import { inspectCandidate } from "../runtime/package/candidate";
 import type { WorkerHost, WorkerHosts } from "../runtime/worker-host";
 import { defaultClaudeHome, loadLiveSessions, type LiveSession } from "../sessions/live";
+import { ownSessionId } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";
 
 export interface CrewDeps {
@@ -21,9 +24,13 @@ export interface CrewDeps {
   liveSessions: () => Result<LiveSession[]>;
   // An entry point supplies both. Which one a worker belongs to comes from its record, never from who asks.
   hosts: WorkerHosts;
+  // The plugin this process runs, or what its package lacks. A Codex worker compares its own with it.
+  plugin(): Result<{ root: string; revision: string }>;
   // Claude with another folder than this session's own, for a worker that was started from there.
   claudeAt?(home: string): WorkerHost;
 }
+
+let plugin: ReturnType<typeof inspectCandidate> | undefined;
 
 export function systemCrewDeps(hosts: WorkerHosts): CrewDeps {
   const claudeHome = defaultClaudeHome();
@@ -34,6 +41,7 @@ export function systemCrewDeps(hosts: WorkerHosts): CrewDeps {
     claudeHome,
     env: process.env,
     now: () => new Date(),
-    liveSessions: () => loadLiveSessions(claudeHome, psProcStarts(systemRunner)),
+    plugin: () => (plugin ??= inspectCandidate(join(import.meta.dir, "../../../.."))),
+    liveSessions: () => loadLiveSessions(claudeHome, psProcStarts(systemRunner), ownSessionId(process.env)),
   };
 }

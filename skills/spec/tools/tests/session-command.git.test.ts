@@ -20,7 +20,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { contextPack } from "../commands/context";
 import { phaseCommand } from "../commands/phase";
 import { sessionCommand } from "../commands/session";
-import { claudeSessionRef, sessionDocPath, type SessionDoc } from "../sessions/session-doc";
+import { sessionDocPath, type SessionDoc } from "../sessions/session-doc";
+import { legacyClaudeRef } from "../sessions/own";
 import { contextDeps } from "./context-fixture";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
@@ -36,7 +37,7 @@ describe("session register (real git)", () => {
   const deps = (id: string | undefined) => phaseDeps({ runner: isolatedRunner, env: id ? { CLAUDE_CODE_SESSION_ID: id } : {}, now: () => NOW });
   const run = (id: string | undefined, ...args: string[]) => Promise.resolve(sessionCommand(tree.dir, args, deps(id)));
   const origin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
-  const path = (id: string) => sessionDocPath(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: id })!);
+  const path = (id: string) => sessionDocPath(legacyClaudeRef(id));
   const doc = (id: string): SessionDoc => JSON.parse(origin("show", `${RECORD_REF}:${path(id)}`));
 
   beforeAll(() => {

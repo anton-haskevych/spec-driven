@@ -1,8 +1,7 @@
 import type { BoardInputs } from "../../board/inputs";
 import { loadBoardInputs } from "../../board/load";
 import type { CrewDeps } from "../../crew/deps";
-import { callerContext } from "../../runtime/caller-context";
-import { claudeHistory } from "../../runtime/claude/controller-history";
+import { appOf } from "../../runtime/identity";
 import { ownSessionId } from "../../sessions/own";
 
 // What is saved about a crew: its notes as text, and the specs it has work on.
@@ -42,9 +41,8 @@ export async function transferContext(root: string, deps: CrewDeps, saved: Saved
     lines.push(...(observed.ok ? savedWork(observed.value, saved) : ["Board unavailable · " + observed.reason]));
   } catch (error) { lines.push("Board unavailable · " + String(error)); }
   if (owner === undefined) return lines.join("\n");
-  const caller = callerContext();
   try {
-    const messages = await caller?.history?.(owner, root) ?? claudeHistory(deps.claudeHome, owner, root);
+    const messages = await deps.hosts[appOf(owner)].conversation(owner, root);
     if (messages?.length) return [...lines, "Conversation excerpts for " + owner + " (may be incomplete)",
       ...messages.slice(-30).map(line => JSON.stringify(line.slice(0, 2000)))].join("\n");
   } catch (error) { lines.push("History unavailable · " + String(error)); }

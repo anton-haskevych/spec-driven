@@ -11,7 +11,7 @@ import { isPlanningMode } from "./context/planning";
 import { ordinaryPlanning } from "./runtime/codex/ordinary-planning";
 import { shortInvocation, parseOrdinary, parseObservationInvocation } from "./runtime/codex/invocation";
 import { systemAsyncRunner, systemRunner } from "./core/run";
-import { inspectCandidate } from "./runtime/codex/candidate";
+import { inspectCandidate } from "./runtime/package/candidate";
 import type { CodexEntryDeps } from "./runtime/codex/entry";
 import { runCodexObservation } from "./runtime/codex/observe";
 import { connectPickup } from "./runtime/codex/pickup-native";
