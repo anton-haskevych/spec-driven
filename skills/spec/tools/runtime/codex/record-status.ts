@@ -19,7 +19,7 @@ import { sameActor, type SessionActor } from "../../sessions/session-doc";
 import { resolveIdentity } from "../resolve-identity";
 import { captureRestartCodex } from "./active-capture";
 import { pageSummary } from "./page-summary";
-import { inspectCandidate } from "./candidate";
+import { inspectCandidate } from "../package/candidate";
 import type { CodexInstallationReader } from "./installation";
 
 const unavailable = { ok: false, reason: "Cannot verify the current Codex reader or local board state." } as const;

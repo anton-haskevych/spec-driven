@@ -5,7 +5,7 @@ import type { Result } from "../../core/result";
 import { systemAsyncRunner, type AsyncRunner } from "../../core/run";
 import { LOCAL_CODEX, type RuntimeId } from "../sessions";
 import { readClaudeInstallation } from "../claude/installation";
-import { inspectCandidate, type CandidateAssets } from "./candidate";
+import { inspectCandidate, type CandidateAssets } from "../package/candidate";
 import { inspectCodexCatalog } from "./installation";
 import { configuredCodexCatalog } from "./installation-rpc";
 

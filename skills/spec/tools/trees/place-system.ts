@@ -102,15 +102,16 @@ async function loadPlaceWorld(projectDir: string, spec: string, deps: PlaceDeps)
   const evidence = here.ok ? await deps.evidence?.(common.value, here.value) : undefined;
   const { endedWorkers } = deps;
   const ended = endedWorkers && ((phase: string, tree: string) => endedWorkers(common.value, { spec, phase }, tree));
+  const self = ownSessionId(deps.env);
   const occupants = () => {
     const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
-    return { sessions, claims: heldClaims(git, sessions, states, worktrees, evidence) };
+    return { sessions, claims: heldClaims(git, { own: self, sessions, baseStates: states, worktrees, evidence }) };
   };
   const startingWorker = (tree: string) => deps.startingWorker?.(common.value, tree);
   const layout = views[0] && specLayout(views[0], nodes.get(spec)?.specBranch);
   return {
     ok: true,
-    value: { ownSessionId: ownSessionId(deps.env), defaultBranch: branch, worktrees: worktrees.value, ...occupants(), occupants, startingWorker, activity: activityOn(spec, main.value, worktrees.value, branch), views, ...(ended && { ended }), ...(layout ? { layout } : {}), ...(owner === undefined ? {} : { owner }) },
+    value: { ownSessionId: self, defaultBranch: branch, worktrees: worktrees.value, ...occupants(), occupants, startingWorker, activity: activityOn(spec, main.value, worktrees.value, branch), views, ...(ended && { ended }), ...(layout ? { layout } : {}), ...(owner === undefined ? {} : { owner }) },
   };
 }
 

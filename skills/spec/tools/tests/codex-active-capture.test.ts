@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import { inspectCandidate, type CandidateAssets } from "../runtime/codex/candidate";
+import { inspectCandidate, type CandidateAssets } from "../runtime/package/candidate";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { nativeThread } from "./codex-fixture";
 import { copyCandidateFiles } from "./packaged-entry-fixture";

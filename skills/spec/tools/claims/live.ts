@@ -6,8 +6,7 @@ import type { Env } from "../core/env";
 import { crewId, sameSession, sameSource } from "../runtime/identity";
 import { sessionLabel } from "../sessions/label";
 import { loadLiveSessions } from "../sessions/live";
-import { CLAUDE_CODE_SOURCE, claudeSessionRef } from "../sessions/session-doc";
-import { legacyClaudeRef } from "../sessions/own";
+import { CLAUDE_CODE_SOURCE, legacyClaudeRef, ownSession } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";
 import type { Claim } from "./claim";
 import { claimDocumentsHere } from "./on-this-computer";
@@ -27,7 +26,7 @@ export interface HeldReaderDeps {
 export async function heldByOthers(projectDir: string, deps: HeldReaderDeps): Promise<HeldRead> {
   const git = gitAt(projectDir, deps.runner), common = gitCommonDir(git);
   if (!common.ok) return new Map();
-  const own = claudeSessionRef(deps.env);
+  const own = ownSession(deps.env);
   const docs = claimDocumentsHere(git, CLAUDE_CODE_SOURCE);
   if (!docs.ok) return docs;
   const others = docs.value.map(({ claim }) => claim).filter(({ ref }) => !own || !sameSession(ref, own));

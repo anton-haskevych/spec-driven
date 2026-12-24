@@ -31,7 +31,7 @@ bun scripts/version.ts --set <version>                      # set all three vers
 - **Before handoff or a PR:** run `bun run verify` once. It aims for under ten seconds.
 - **When it passes, you are done.** Commit, push and move on. Rerun it only if the code changed.
 - **Skip everything else** unless Anton or the phase asks for it by name: the full suite, `test:fast`, real Git sweeps, repeated runs to look for flakes, timings, benchmarks and comparisons with `main`.
-- **It names unused code:** delete it. A new entry file or hook goes in `knip.jsonc` and in `REQUIRED` in `runtime/codex/candidate.ts`.
+- **It names unused code:** delete it. A new entry file or hook goes in `knip.jsonc` and in `REQUIRED` in `runtime/package/candidate.ts`.
 - **A test fails that you didn't cause:** rerun that one test alone, once. If it still fails, check that one test on `main`. If it fails there too, say so and move on.
 - **A real Git test is named by the phase:** run that file, three files at most. `bun test` refuses more.
 

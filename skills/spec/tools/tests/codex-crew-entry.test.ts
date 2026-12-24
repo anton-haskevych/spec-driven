@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Worker } from "../crew/rules/crews";
-import { inspectCandidate } from "../runtime/codex/candidate";
+import { inspectCandidate } from "../runtime/package/candidate";
 import { crewRequest } from "../runtime/codex/crew-request";
 import { claimsOn, isAssigned, leftRow, rowFor } from "../runtime/codex/crew-row";
 import { ordinaryRequest } from "../runtime/codex/invocation";

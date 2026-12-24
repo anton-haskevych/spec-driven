@@ -3,8 +3,8 @@ import { cpSync, existsSync, readFileSync, realpathSync, rmSync, symlinkSync, wr
 import { join } from "node:path";
 import { syncVersions } from "../../../../scripts/version";
 import { SUB_COMMANDS } from "../context/request";
-import { inspectCandidate } from "../runtime/codex/candidate";
-import { PERSONAS } from "../runtime/codex/personas";
+import { inspectCandidate } from "../runtime/package/candidate";
+import { PERSONAS } from "../runtime/package/contents";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { createTree, type Tree } from "./tree";
 

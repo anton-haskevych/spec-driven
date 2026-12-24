@@ -149,7 +149,7 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   const { asyncRunner } = localGitReaders(runners);
   const { git, shared, mainline: { states } } = start.value;
   const trees = loadWorkspaces(git);
-  const local = withLeftWork(heldClaims(git, sessions === "local" ? LOCAL_LIVENESS : sessions, states, trees), localGitReaders(runners).runner);
+  const local = withLeftWork(heldClaims(git, { own: request.ownSessionId, sessions: sessions === "local" ? LOCAL_LIVENESS : sessions, baseStates: states, worktrees: trees }), localGitReaders(runners).runner);
   if (shared && !shared.claims.ok) return shared.claims;
   const known = shared?.claims.ok ? shared.claims.value : [];
   const forceLive = new Set(local.map((held) => held.claim.workspace));

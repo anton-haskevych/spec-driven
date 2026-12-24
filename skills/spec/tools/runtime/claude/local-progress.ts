@@ -3,7 +3,7 @@ import { localListWithFallback, observationRequest, observeProject } from "../..
 import { contextCommand } from "../../context/request";
 import type { Env } from "../../core/env";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../../core/run";
-import { CLAUDE_CODE_SOURCE, claudeSessionRef } from "../../sessions/session-doc";
+import { CLAUDE_CODE_SOURCE, ownSession } from "../../sessions/own";
 
 function commandFor(argv: readonly string[]) {
   if (argv[0] !== "context") return;
@@ -27,7 +27,7 @@ export async function localProgressOr(cwd: string, args: readonly string[], ordi
   const parsed = observationRequest(command);
   if (!parsed.ok) throw Error(parsed.reason);
   if (parsed.value.kind === "published-status") throw Error("Use published status");
-  const readers = { runner, asyncRunner, now: new Date(), own: claudeSessionRef(env), readers: [], legacySource: CLAUDE_CODE_SOURCE, buildRuntimeBoard };
+  const readers = { runner, asyncRunner, now: new Date(), own: ownSession(env), readers: [], legacySource: CLAUDE_CODE_SOURCE, buildRuntimeBoard };
   const result = command[0] === "list" && command.length === 2
     ? await localListWithFallback(cwd, readers) : await observeProject(cwd, parsed.value, readers);
   if (!result.ok) throw Error("Local progress unavailable: " + result.reason);

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readClaudeInstallation } from "../runtime/claude/installation";
-import { inspectCandidate, type CandidateAssets } from "../runtime/codex/candidate";
+import { inspectCandidate, type CandidateAssets } from "../runtime/package/candidate";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { asyncStubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";

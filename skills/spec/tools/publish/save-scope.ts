@@ -29,8 +29,8 @@ export function publicationScope(git: Git, main: string, command: string, spec?:
   const origin = requireValue(claimOriginKey(git));
   if (!paths || !origin) throw Error("cannot verify checkout and origin");
   const caller = callerContext();
-  const owner = caller?.own ?? ownSessionId(process.env);
-  const identity = { ...paths, branch, main, origin, command, spec, owner, revision: caller?.revision,
+  const owner = ownSessionId(process.env);
+  const identity = { ...paths, branch, main, origin, command, spec, owner,
     plan: caller?.planPaths, review: caller?.reviewSpec };
   return { ...paths, branch, main, origin, command, spec, key: Bun.CryptoHasher.hash("sha256", JSON.stringify(identity), "hex") };
 }

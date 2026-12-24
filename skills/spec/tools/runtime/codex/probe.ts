@@ -1,4 +1,4 @@
-import type { CandidateAssets } from "./candidate";
+import type { CandidateAssets } from "../package/candidate";
 import { cliInstance, publicationSelection, readSelection, rememberSelection, reportedVersion } from "./daemon-selection";
 import { desktopObservation, type DesktopHost } from "./desktop-caller";
 import { isAbsolute, normalize } from "node:path";

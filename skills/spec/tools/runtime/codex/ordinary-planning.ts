@@ -15,7 +15,7 @@ import { ownershipCheck } from "../../crew/ownership-check";
 import { dispatchGuarded } from "../write-guard";
 
 import { codexIdentity, taxonomy, type CodexEntryDeps } from "./entry";
-import { inspectCandidate } from "./candidate";
+import { inspectCandidate } from "../package/candidate";
 import { commandSessions } from "./verify-session";
 import type { OrdinaryRequest } from "./invocation";
 import { liveSession } from "./caller-sessions";
