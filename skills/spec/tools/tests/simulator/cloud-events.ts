@@ -154,7 +154,7 @@ function startedUnasked({ store, named }: Computer): string[] {
 }
 
 // People answer, and start again what they stopped. Whoever still lives in the cloud pushes something now and then.
-const calm = (world: Computer): Calm => ({ rounds: 9, pauseMs: 31 * 60_000, async eachRound() {
+const calm = (world: Computer): Calm => ({ rounds: 14, pauseMs: 31 * 60_000, async eachRound() {
   const { cloud, hosts } = world;
   Object.assign(cloud, { losesNext: false, limitIsUsedUp: false });
   for (const question of cloud.questions.open()) cloud.questions.answer(question);

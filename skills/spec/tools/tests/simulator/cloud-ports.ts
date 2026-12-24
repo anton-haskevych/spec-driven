@@ -80,6 +80,7 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       cloud.delivered.add(`${worker.id} ${tip}`);
       return luck === "good" ? { kind: "done" } : waits;
     },
+    noteNow: ({ spec, target }) => cloud.notes.get(`${spec} ${target}`),
     async note({ spec, target, cloud: run }, text) {
       if (await self.outside(`note on ${spec} ${target}`) === "refused") return "the hub is busy";
       if (text.includes(run!.branch)) reached.add("the last commits stayed on their own branch");

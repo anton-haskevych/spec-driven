@@ -10,7 +10,8 @@ import { doneTaskIds } from "../../crew/finished-work";
 import type { CrewDeps } from "../../crew/deps";
 import { launchPorts, type LaunchWorld, type PlacementsOf } from "../../crew/launch-ports";
 import type { ProjectCrews } from "../../crew/project-crews";
-import type { Worker } from "../../crew/rules/crews";
+import { clashWith, type Worker } from "../../crew/rules/crews";
+import type { CrewStore } from "../../crew/actions/worker-row";
 import { workerPorts, type WorkerPorts, type WorkerWorld } from "../../crew/worker-ports";
 import type { PlaceFn } from "../../launch/place-for-launch";
 import { readLocalPlans } from "../../plan/read-plans";
@@ -30,17 +31,18 @@ export function crewWorkers(crews: ProjectCrews, root: string, deps: CrewDeps, l
   const { store, commonDir } = crews;
   const asked = workerPorts(workerWorld(crews, deps));
   const starts = launchPorts({ deps, store, ...launches, placeTree: guardedPlace(root, deps), briefs: join(stateDirIn(commonDir, "crew"), "briefs") });
-  const inCloud = cloudLaunch(cloudSteps({ crews, root, deps, folder: folderForCloud(starts, deps), ...launches }), asked.now);
+  const inCloud = cloudLaunch(cloudSteps({ crews, root, deps, folder: folderForCloud(starts, deps, store), ...launches }), asked.now);
   return Object.assign(asked, starts, {
     place: (worker: Worker) => (worker.cloud ? inCloud : starts).place(worker),
     request: (worker: Worker) => (worker.cloud ? inCloud : starts).request(worker),
   });
 }
 
-// Somebody can have edited something there since the launch was asked for.
-const folderForCloud = ({ folder }: PlacementsOf, { runner }: CrewDeps): PlacementsOf["folder"] => async (worker) => {
-  const placed = await folder(worker), unseen = placed.ok ? unseenInCloud(placed.value.cwd, runner) : undefined;
-  return unseen === undefined ? placed : { ok: false, reason: unseen };
+// Asked before the claim is taken: somebody can have edited something there since the launch was asked for, or sit there again.
+const folderForCloud = ({ folder }: PlacementsOf, { runner }: CrewDeps, store: CrewStore): PlacementsOf["folder"] => async (worker) => {
+  const placed = await folder(worker);
+  const against = placed.ok ? unseenInCloud(placed.value.cwd, runner) ?? clashWith(store.read(), { ...worker, cwd: placed.value.cwd }) : undefined;
+  return against === undefined ? placed : { ok: false, reason: against };
 };
 
 // What the hosts say about these workers, for whoever only looks.

@@ -19,11 +19,17 @@ export interface EndPorts extends Pick<MessagePorts, "measure" | "now"> {
   askApproval(worker: Worker): Promise<string | undefined>;
   // Checks the spec and brings the phase's branch to where finished work goes. A second time changes nothing.
   deliver(worker: Worker, tip: string): Promise<Brought>;
-  // The hand-off note of its phase. Answers with why it could not be kept.
+  // The one note of its phase, as it is now.
+  noteNow(worker: Worker): string | undefined;
+  // Replaces it. Answers with why it could not be kept.
   note(worker: Worker, text: string): Promise<string | undefined>;
   // Waits until what was saved in its name is on the board. Answers with why some of it stays.
   sendSaved(worker: Worker): Promise<string | undefined>;
 }
+
+const stayed = (branch: string, tip: string) => `Its last commits did not fit on the phase's branch. They are on origin/${branch}, up to ${tip.slice(0, 7)}.`;
+// A note replaces the one before it. Nobody may have brought those commits home yet.
+const stayedBefore = (note = "") => note.split("\n").filter((line) => line.startsWith("Its last commits did not fit"));
 
 const wait = (reason: string) => ({ kind: "wait", reason } as const);
 
@@ -42,8 +48,8 @@ const LEFT: Record<Leaving["why"], string> = { stopped: "was stopped", back: "wa
 
 export async function handOver(ports: EndPorts, worker: Worker, { why, tip, words }: { why: Leaving["why"]; tip?: string; words?: string }, isLanded: IsLanded): Promise<Answer<Worker>> {
   const { branch, base, carried } = worker.cloud!;
-  const stayed = tip !== undefined && tip !== carried && tip !== base;
-  const text = [words, stayed && `Its last commits did not fit on the phase's branch. They are on origin/${branch}, up to ${tip.slice(0, 7)}.`].filter(Boolean).join("\n\n");
+  const own = tip !== undefined && tip !== carried && tip !== base ? stayed(branch, tip) : undefined;
+  const text = words || own ? [words, own, ...stayedBefore(ports.noteNow(worker))].filter(Boolean).join("\n\n") : undefined;
   const unkept = text ? await ports.note(worker, text) : undefined;
   const leaves = worker.cloud!.leaves ?? { by: ports.now(), why };
   return unkept ? wait(unkept) : end(ports, { ...worker, cloud: { ...worker.cloud!, leaves } }, LEFT[why], isLanded);

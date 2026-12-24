@@ -1,7 +1,7 @@
 import { cloudLaunch } from "../../crew/actions/launch-cloud";
 import type { LaunchPorts } from "../../crew/actions/launch";
 import type { CrewStore } from "../../crew/actions/worker-row";
-import { nameOf, type Worker } from "../../crew/rules/crews";
+import { clashWith, nameOf, type Worker } from "../../crew/rules/crews";
 import { laneOf, type CloudWorld } from "./cloud-world";
 import { editsIn, folderOf, wanted, type Phase } from "./plan";
 import type { Process } from "./processes";
@@ -29,7 +29,8 @@ export function cloudPlaces(self: Process, { cloud, plan, store, now, isOffline,
     async folder(worker) {
       const cwd = folderOf(plan, worker);
       if (await self.outside(`place ${worker.title} for the cloud`) !== "good") return { ok: false, reason: "its folder can't be made" };
-      return editsIn(plan, cwd) ? { ok: false, reason: "its folder has edits" } : { ok: true, value: { cwd, branch: laneOf(cloud.phaseOf(worker)) } };
+      const against = editsIn(plan, cwd) ? "its folder has edits" : clashWith(store.read(), { ...worker, cwd });
+      return against ? { ok: false, reason: against } : { ok: true, value: { cwd, branch: laneOf(cloud.phaseOf(worker)) } };
     },
     async objection(worker) {
       await self.outside("read the board again");

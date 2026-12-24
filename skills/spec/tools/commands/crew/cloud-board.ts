@@ -24,7 +24,7 @@ export interface BoardOf {
   report(worker: Worker, line: string): void;
 }
 
-type BoardPorts = Pick<CarryPorts, "phases" | "tick" | "isOnBoard" | "askOnBoard"> & Pick<EndPorts, "passGates" | "askApproval" | "note">;
+type BoardPorts = Pick<CarryPorts, "phases" | "tick" | "isOnBoard" | "askOnBoard"> & Pick<EndPorts, "passGates" | "askApproval" | "note" | "noteNow">;
 
 const phaseIn = (plan: JoinedPlan | undefined, { target }: Worker) => plan?.phases.find(({ id }) => id === target);
 
@@ -53,6 +53,7 @@ export function cloudBoard({ deps, planOf, writerFor, mainFolder, report }: Boar
     },
     isOnBoard: (worker) => phaseIn(planOf(worker), worker)?.tasks.some(({ done }) => !done) === true,
     askOnBoard: async (worker, asked) => refusalOf(await writerFor(worker).park({ phase: worker.target, ...asked, fromCloud: true })),
+    noteNow: (worker) => phaseIn(planOf(worker), worker)?.handoff?.note,
     async note(worker, text) {
       const kept = await writerFor(worker).note({ phase: worker.target, note: text, at: isoTimestamp(deps.now()) });
       // Trying again changes nothing about that, and the worker has to end.
