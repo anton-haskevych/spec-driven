@@ -48,7 +48,21 @@
     {
       "id": "1.3",
       "text": "A worker row can hold a cloud run and keeps the crew's one lifecycle. Machine slots and crew limits leave cloud workers out",
-      "done": false
+      "done": true,
+      "evidence": "6cf90d74c9947235e48f130fff88152481883ee3 on origin/feat/cloud-workers-pr-a",
+      "doneAt": "2026-12-24T06:21:15.481Z",
+      "doneBy": "d3ba979f-a1a4-4861-9981-deb508db0341",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d3ba979f-a1a4-4861-9981-deb508db0341"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-a"
     },
     {
       "id": "1.4",
