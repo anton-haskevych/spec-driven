@@ -85,6 +85,8 @@ leaves `session` alone. `hostId` (`crew/worker-ports.ts:108`) keeps it whole, or
 **One lifecycle.** `Worker.state` and its table of allowed changes (`crew/rules/worker-life.ts:9`) hold for cloud workers unchanged.
 `livenessOf` gets one more kind of facts, built from the row and the report:
 
+A host only says "working" or that it can't tell. That a worker left, or hasn't arrived yet, `livenessOfWorker` adds from the row, so no host can end one.
+
 | The row and the report say | Liveness |
 |---|---|
 | the row left (`withdrawn`, `ended`, `released`) | ended |
@@ -104,7 +106,7 @@ the same rule. `fullCloud` allows three per computer (`MACHINE_CLOUD_WORKERS`), 
 `hostKey(worker): "claude" | "codex" | "claude-cloud"`, and `WorkerHosts` is a record over those keys. A two-way comparison such as
 `host === "claude" ? … : …` still compiles with a third key and makes it Codex. So every decision by host in `crew/` and
 `commands/crew/` is a record over the keys, a host method or a switch the compiler checks, and `runtime-boundaries.test.ts` refuses the
-rest. `RuntimeId` stays `claude | codex`.
+rest, also `hosts[worker.host]` and a `switch` with a `default`. `crew/move/` reads files from before the hub and is left out. `RuntimeId` stays `claude | codex`.
 
 The cloud host is a full `WorkerHost` in two halves, joined where the crew wires its hosts:
 
