@@ -1,4 +1,5 @@
 import type { Env } from "../core/env";
+import { isOffLimits } from "../core/off-limits";
 import { gitAt, stateDir } from "../core/git";
 import { processHolder } from "../core/pid-file";
 import type { Runner } from "../core/run";
@@ -15,7 +16,7 @@ export const EVERY_SPEC = "_every";
 // be merged long after its last session. At most once an hour for a clone.
 export function sweepFolders(projectDir: string, { runner, env }: { runner: Runner; env: Env }, spawner: Spawner = detachedSpawner, now = Date.now()): void {
   // That process is Claude's entry, and couldn't tell a Codex session it doesn't see.
-  if (mayMissSessions(ownSessionId(env))) return;
+  if (mayMissSessions(ownSessionId(env)) || isOffLimits(projectDir, runner)) return;
   const dir = stateDir(gitAt(projectDir, runner), "prune", EVERY_SPEC);
   if (!dir.ok) return;
   // Never given back, so it is the hour.

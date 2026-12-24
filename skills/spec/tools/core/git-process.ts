@@ -26,6 +26,19 @@ export function gitExecutable(argv: readonly string[], options: RunOptions = {})
   return git ? [git, ...argv.slice(1)] : argv;
 }
 
+// The Git command and what follows it, after Git's own options. Empty for any other program.
+export function gitCommand(argv: readonly string[]): readonly string[] {
+  if (argv[0] !== "git" && !argv[0]?.endsWith("/git")) return [];
+  let i = 1;
+  while (i < argv.length) {
+    const arg = argv[i];
+    if (arg === "-C" || arg === "-c") i += 2;
+    else if (arg?.startsWith("--") && arg !== "--") i++;
+    else break;
+  }
+  return argv.slice(i);
+}
+
 // Git's file monitor can stop answering, and then any command that reads the index waits forever.
 // Set through the environment, so the git that hooks start skips it too. The repo's own setting stays as it is.
 export function withoutFileMonitor(argv: readonly string[], options: RunOptions): RunOptions {

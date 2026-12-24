@@ -36,7 +36,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-an-older-copy-looks-like-news.md` — [phase 6+, load-bearing] — compare only what was read after the tick
 - `gotcha-commands-can-be-late-too.md` — [phase 5+, load-bearing] — note the newest event before a push
 - `gotcha-a-copied-hub-still-names-real-folders.md` — [general, load-bearing] — rewrite common_dir in a copy before rehearsing a move
-- `gotcha-a-trial-run-moves-the-crew-files.md` — [general, load-bearing] — never run the branch in a real clone, `ready` moves files
+- `gotcha-a-trial-run-moves-the-crew-files.md` — [general, load-bearing] — rehearse on a copy with a local origin, the guard needs it
 - `gotcha-one-status-uses-every-core.md` — [phase 7+] — folders take turns, act only on what was read now
 - `gotcha-tests-of-a-command-need-a-round-first.md` — [phase 7+] — use roundFor before and sendHere after a command in tests
 - `gotcha-a-new-hub-knows-no-project.md` — [phase 9, 10, 11, load-bearing] — a missing row is not an answer, wait until it was read
@@ -91,6 +91,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-the-app-is-no-reason-to-refuse-a-takeover.md` — [phase 2b, 5] — Codex and Claude crews can swap
 - `decision-order-with-overseer-continuity.md` — [phase 5] — that spec waits for this whole one
 - `decision-commands-run-side-by-side.md` — [phase 8, 9, 10, 11, load-bearing] — no writer lease, use a hub transaction or lease
+- `decision-the-project-says-whether-source-code-may-act.md` — [general, load-bearing] — a network remote means hands off, SPEC_HUB lifts nothing
 - `decision-restart-instead-of-bridging.md` — [general, load-bearing] — old versions are stopped, never bridged
 - `decision-old-crews-stop-starting-before-they-move.md` — [phase 5, 8] — the manifest moves first, so waiting ends
 - `decision-the-coordinator-needs-only-a-lease.md` — [phase 5, 8, 9] — no socket, supervisor or grant any more
