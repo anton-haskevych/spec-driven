@@ -3,7 +3,7 @@ import type { SavedChange } from "./unsent";
 
 // What a saved change was, for people: which command, on what, and what it said.
 
-const WHERE_AND_WHO = new Set(["spec", "phase", "task", "id", "card", "action", "at", "by", "session", "tree", "actor", "ifVersion", "ifText", "expected", "evidence", "unpushed"]);
+const WHERE_AND_WHO = new Set(["spec", "phase", "task", "id", "card", "action", "at", "by", "session", "tree", "actor", "ifVersion", "ifText", "expected", "evidence", "unpushed", "key"]);
 const MOST = 160;
 
 export function changeWords({ command, args }: Pick<SavedChange, "command" | "args">): string {
@@ -11,7 +11,9 @@ export function changeWords({ command, args }: Pick<SavedChange, "command" | "ar
   const { action, spec, phase, task, id } = args, source = isPlainObject(args.source) ? args.source : {};
   const where = [spec, task ?? (phase === undefined ? id ?? source.card : `phase ${phase}`)].filter((each) => typeof each === "string").join(" ");
   const said = Object.entries(args).flatMap(([name, value]) => contentOf(name, value)).join(", ");
-  return [command, typeof action === "string" && action, where && `on ${where}`, said && `(${said.length > MOST ? `${said.slice(0, MOST)}…` : said})`].filter(Boolean).join(" ");
+  // People know a field's command by the field.
+  const name = typeof args.key === "string" ? args.key : command;
+  return [name, typeof action === "string" && action, where && `on ${where}`, said && `(${said.length > MOST ? `${said.slice(0, MOST)}…` : said})`].filter(Boolean).join(" ");
 }
 
 function contentOf(name: string, value: unknown): string[] {
