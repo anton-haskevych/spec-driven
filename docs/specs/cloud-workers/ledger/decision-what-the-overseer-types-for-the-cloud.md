@@ -14,5 +14,7 @@ created: 2026-12-23T23:39:49-08:00
 | bring it back here | `crew launch execute <spec> <phase>` without `--cloud` | this phase: the mirror of the move |
 | stop it | `crew give-up execute <spec> <phase>` | this phase: the command exists and already needs the user's word |
 | a word to it | `crew message <id> "<text>"` | `technical.md` |
+| use up to ten there | `crew start --cloud-workers 10` | phase 7 |
+| no more cloud today | `crew start --cloud-workers 0` | phase 7 |
 
-Phase 7 changes "put two in the cloud" and "no more cloud today" to its number.
+"Put two in the cloud" stays two launches: it is said once and means two phases.

@@ -273,8 +273,20 @@ no Git and can refuse: a plan that is still in files, tasks or text that can't b
 
 ## Which phases can't go
 
-A phase file may say `cloud: false` (a deploy, a tunnel, a person's computer). `crew/pick.ts` skips it for the cloud with that reason, as
-it skips other work. A launch that names it is refused.
+A phase file may say `cloud: false` (a deploy, a tunnel, a person's computer). It stays in the file when the plan is on the board (`PhaseState.cloud`). `crew/cloud-brief.ts` refuses it, so a named launch and a
+move hear the reason before anything is taken, and a crew keeps it for a worker here.
+
+## A crew fills the cloud by itself
+
+`crew start --cloud-workers <n>` saves the number on the crew (`runs.cloud_workers`). Absent is zero, and then nothing of this section runs.
+
+- **Where a phase goes** is one pure rule, asked while it is drawn from the queue (`crew/rules/cloud-places.ts`, `placedPicks` in `crew/pick.ts`). The cloud first, else here. Whoever finds no place stays in the queue.
+- **What stays here** (`stayAfter`, `commands/crew/cloud-filling.ts`): `cloud: false`, a merge-back, a phase begun here, and one that was brought back, went quiet or never arrived there. A start that was refused before
+  anything was sent goes here next, and there again only while no place here is free.
+- **The number** counts all cloud workers of the crew and holds only for those it chose (`cloud.filled` on the row): in the transaction of the admission, before the claim, and in the transaction of the send.
+- **Order:** moves, then the cloud, then here, because a start that waits for a slot ends the starts after it. At most as many at once as the crew has workers here, or three.
+- **Older plugins** are stopped in the claim step of the launch, not when the number is saved.
+- The preview (`ready <spec> --order`) asks the same rule.
 
 ## Weekly limit
 
@@ -283,6 +295,8 @@ starts in. Shown at each start. Missing or older than a day: `unknown`, and noth
 change shape: one reader, one test, never a crash. It lies in `~/.claude.json`, and in `$CLAUDE_CONFIG_DIR/.claude.json` when that is set. A value whose week is over is
 unknown, however young it is.
 
+From 90% a crew sends nothing there by itself. What a person names or moves still goes. The look remembers that (`limitNear`), and the wait ends when there is room again.
+
 ## Older plugins on the same computer
 
 An older version would read a cloud row as a local worker that is gone, and free its phase. `WRITER` rises, but `min_writer` is raised
@@ -290,7 +304,7 @@ only by the first cloud launch on a computer. With the release it would stop old
 places need care: `stopOlderPlugins` has one caller, the move out of old files, which keeps asking for 2 (`FIRST_WRITER`), and a new hub file starts with that number too.
 The launch calls `stopPluginsWithoutCloud`. It leaves `min_writer_since` alone, because the move names workers by it. A hub made new after damage goes to 3 when a cloud row came along. A stopped session can't open the hub at all, reads included, until it restarts.
 
-The new table raises `SCHEMA` to 15 and `move_to_cloud` and `unsaid` to 16. Take the next number on `main` right before merging: two branches that both write 12 merge without a
+The new table raises `SCHEMA` to 15 `move_to_cloud` and `unsaid` to 16, and `runs.cloud_workers` to 17. Take the next number on `main` right before merging: two branches that both write 12 merge without a
 conflict, and a hub at 12 never gets the second one.
 
 ## Tests

@@ -80,6 +80,7 @@ Weekly Claude limit: 70% used, as of 28 min ago
 - **The phase branch moved meanwhile.** Nothing is merged by guess: the worker is told to merge it and push again.
 - **A phase needs what the cloud lacks** (a deploy, a tunnel, a real studio's copy): it says `cloud: false` and is refused. Where nobody
   wrote that, the worker parks and says so.
+- **A crew with a number** sends each phase to the cloud by itself once. What came back, went quiet or never arrived goes on here. It never waits for the cloud while a worker here is free.
 - **The weekly limit** is shared with your computer. It is shown at each start. From 90% no new cloud worker starts by itself.
   While it is known to be used up, a quiet worker is not nudged or closed: work goes on after the reset.
 - **An older plugin on the same computer** can't read a cloud worker. The first cloud start there stops it from writing, not the release.

@@ -75,6 +75,7 @@ function branchBlock({ branch, phaseBranch, sharedBranch }: CloudAssignment): st
 
 \`\`\`bash
 git fetch --unshallow origin || git fetch origin
+git fetch origin +refs/heads/${branch}:refs/remotes/origin/${branch}
 git switch -c ${branch} --track origin/${branch}
 \`\`\`
 

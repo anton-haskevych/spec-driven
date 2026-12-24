@@ -39,6 +39,9 @@
 | `skills/spec/tools/tests/cloud-carry.ts` | a crew with cloud workers in a real repository | 4a |
 | `skills/spec/tools/plan/lane-delivery.ts` | how a lane gets to the shared branch, typed, for the command and the crew | 4a |
 | `skills/spec/tools/doctor/check.ts` | what the doctor found, typed | 4a |
+| `skills/spec/tools/crew/rules/cloud-places.ts` | cloud, here or nowhere yet, and why a phase stays here, pure | 7 |
+| `skills/spec/tools/commands/crew/cloud-filling.ts` | the room there, the 90%, and the lines about them | 7 |
+| `skills/spec/tools/tests/simulator/filling.ts`, `filling-choices.ts` | crews that fill the cloud, in random orders | 7 |
 
 ## Existing files touched
 
