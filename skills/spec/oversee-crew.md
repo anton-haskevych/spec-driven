@@ -16,6 +16,7 @@ One request covers the crew within its original scope. Fill slots and recover en
 - **It never repeats an uncertain start or message.** The next tick finds out what became of it.
 - **It names sessions by title and id** (`cross-studio execute 9 · 2c555dd2`), never by tab number. `claude attach` takes the id, SendMessage takes the title.
 - **It reports only** one line per merge, deploy, hold or standstill, and the *Needs you* batch, unless asked.
+- **A phase runs in Claude's cloud only when the user asks for the cloud** (§8). Never offer it, also not when every slot is taken or the computer is slow.
 - **On compaction it rotates** (§6). Rules like these must never live only in a summary.
 
 **Extra instructions from the user.** Pass what matters to a worker in its brief: `--note` on a targeted launch, word for word. To one that is already at work: `crew message <id> "<text>" [--spec <spec>]`, once. It reaches a Codex worker. For a Claude worker that still has its session it prints the SendMessage line to use. `--resume` wakes a Codex worker that ended, in its own thread and folder, and a Claude worker only until a tick has closed it. After that launch the phase again with a `--note`. A preference grants no permission.
@@ -299,3 +300,26 @@ The spec's `ship:`, else settings `pr.ship`, else `hold-for-review`: babysit the
 
 - **A release check blocks nothing it shouldn't.** The board records a merge, `phase deployed` a deployment on the release owner's word. Both end a wait, and the next tick starts what waited.
 - **A plan change by another session** ends your wait, and a `spec-driven news:` line says who changed what. Read `ready <spec> --order` again before the next launch.
+
+## 8. In the cloud, when the user asks
+
+Skip this section until the user speaks of the cloud themselves. Their word counts for the phases or the number they named, not for later ones. No setting, full crew or slow computer replaces it, and you never bring it up.
+
+A cloud worker builds one phase on a machine of its own. It takes none of the six slots and doesn't count for the crew's limit, and there is no limit on how many run. Name the place with every count: `4 of 6 slots busy · 9 in the cloud`. It can only push its own branch. Each tick reads that, ticks its tasks, frees the phase at the end and prints what needs you.
+
+| They say | Do |
+|---|---|
+| "run 9.2 in the cloud" | `crew launch execute <spec> <phase> --cloud [--note <text>]…` |
+| "put two in the cloud" | Take the first two ready code phases that can go there, launch each, and name them |
+| "my Mac is struggling, move this to the cloud" | The same command for the phase that runs here. Its worker saves and hands off first, then it goes on there. When "this" could be several, ask which |
+| "bring it back here" | `crew launch execute <spec> <phase>` without `--cloud`. It goes on here from what was pushed, once a slot is free |
+| "stop it" | `crew give-up execute <spec> <phase>`. It gets five minutes for a last push. What it pushed stays, and nobody starts the phase again until the user says so |
+| "no more cloud today" | Launch none there. Those that run finish |
+| "how is it doing?" | `crew overseer`: tasks done and the last push |
+
+- **Started:** `In the cloud: <spec> <phase> · <link>. Your computer may sleep. Questions and new starts wait until it is awake.` Add the weekly limit that the launch prints.
+- **Refused:** say the reason in one line. `This project has no cloud setup yet, so nothing was started there. Start it here instead?` is their choice. Never start it here by yourself.
+- **Its question** is on the board like any other: §5. Record the answer there, and the tick sends it. An approval has to quote the person.
+- **A word to it:** `crew message <id> "<text>"`, once. SendMessage, `claude attach` and `Hand off now` don't reach it.
+- **It went quiet:** the ticks write to it once, then close it, and the phase goes on here. Tell the user when that happens. While its question is open it isn't quiet.
+- **A stop can't be proven.** Say that later pushes stay on its own branch, not that it has ended.
