@@ -15,7 +15,7 @@ done", and start the same phase again.
 | What a cloud worker is | A Claude worker whose *place* is the cloud | A third kind beside Claude and Codex | 63 lines compare against "claude" or "codex", 20 in crew code, and several treat "not Claude" as Codex |
 | How it reports | Notes in its commit messages | A status file; asking the session | Git is the one thing both sides reach. It survives both machines and costs no tokens. A file can't name its own commit |
 | Who ticks, claims, publishes | The crew's own scripts on the computer | A helper session per cloud worker; the overseer by hand | A helper costs memory and limit. The overseer may not push in a worker's folder |
-| Silence | Unknown. The overseer looks, nudges once, then closes the launch and goes on here by itself | Counted as ended; waiting for a person | A closed launch's branch is no longer read, so a worker that still runs costs tokens, never work |
+| Silence | Unknown. The ticks look, nudge once, then closes the launch and goes on here by itself | Counted as ended; waiting for a person | A closed launch's branch is no longer read, so a worker that still runs costs tokens, never work |
 | Late commits | Each launch has its own branch, and a closed one is no longer read | Pushing to the phase branch; a launch id on every commit | No script can stop a cloud session for certain. A merge or a co-author line would lose the id |
 | Its lifecycle | The crew's own: same states, same message slot, same host interface | States of its own beside them; reading an end from Git | Two lifecycles blocked a phase for good on paper. A push after a stop would bring a worker back, and a "done" would free the phase before its tasks are ticked |
 | After a stop or a move | The row remembers what the person wanted | Leaving it to the crew | The crew would start the phase on the Mac by itself, first in line |
@@ -75,7 +75,7 @@ Weekly Claude limit: 70% used, as of 28 min ago
 - **It waits for your answer overnight.** That is not silence. Nothing is nudged or closed.
 - **You stop it.** It is told to push and stop, and gets five minutes for it. Then its launch is closed, whatever it does. What it pushed by then is kept, and nothing starts the phase again until you say so.
 - **Bring it back.** The same, then a normal worker goes on from everything that was pushed, also half a task.
-- **Move a running phase there.** The worker here saves, pushes and hands off, then the phase starts in the cloud from its commits.
+- **Move a running phase there.** The worker here saves, pushes and hands off, then the phase starts in the cloud from its commits. If that start comes to nothing, the phase waits for your word: never here by itself.
 - **Unsaved edits in the phase's folder.** The cloud can't see them, so the start is refused and says where they are.
 - **The phase branch moved meanwhile.** Nothing is merged by guess: the worker is told to merge it and push again.
 - **A phase needs what the cloud lacks** (a deploy, a tunnel, a real studio's copy): it says `cloud: false` and is refused. Where nobody
