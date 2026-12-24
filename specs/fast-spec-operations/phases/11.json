@@ -22,7 +22,21 @@
     {
       "id": "11.3",
       "text": "Deleted spec documents are published as deleted",
-      "done": false
+      "done": true,
+      "evidence": "e1a675361fc90609499778e87683bab7e629acac on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T03:11:10.553Z",
+      "doneBy": "5def2c1a-6b88-4905-a577-230207a7599b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "5def2c1a-6b88-4905-a577-230207a7599b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     },
     {
       "id": "11.4",
