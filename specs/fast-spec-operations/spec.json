@@ -223,6 +223,15 @@
           "lane": "F",
           "phase": "11"
         }
+      },
+      {
+        "from": "06f2785b6d5a355f04528c73d7fa8346e49eacd8",
+        "to": "cc6d339e4745eb484fe0551e5960a484ca1de25a",
+        "by": {
+          "lane": "G",
+          "phase": "10a",
+          "unfinished": true
+        }
       }
     ]
   }
