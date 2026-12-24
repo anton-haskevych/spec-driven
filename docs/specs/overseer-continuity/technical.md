@@ -4,27 +4,25 @@ Paths start at `skills/spec/tools/`.
 
 ## 1. What this builds on
 
-This starts after [fast-spec-operations](../fast-spec-operations/technical.md) is finished. The names below come from its plan. **Check each one against the code before phase 1**, and correct this table when something landed differently.
+This starts after [fast-spec-operations](../fast-spec-operations/technical.md) is finished. The table was checked against its code on December 24, before phase 1.
 
-| We use | It gives us | Its section |
+| We use | It gives us | Where |
 | --- | --- | --- |
-| `runs` in the hub, `change` in `hub/change.ts` | One transaction for a state, its event and its check | 1 |
-| Takeover as one change to `runs.overseer` | The old overseer's next write fails. Workers stay | phase 5 |
-| `WorkerHost.start` with its gate, `find`, `stop` | Starting a session on either app, saved before anything is sent, and looked up when the answer was lost | 2 |
-| `core/run-action.ts` | An action that continues from any row a crash left | 7 |
-| `livenessOf` | The only proof that a session ended | 2 |
-| `messages`, `crew/tell-worker.ts` | Telling a worker once, working or idle | 2 |
-| `hooks/after-step.ts`, the prompt hook, events with `to_session` | Reaching a working or returning session on both apps | 4 |
-| `crew/rules/`, `tests/simulator/` | Plain rules, tried in random orders with crashes | 7 |
+| `runs` in the hub, `change` in `hub/change.ts` | One transaction for a state, its event and its check. `runs.id` is new for every start, `finished_at` says when it ended | `hub/schema.ts`, `crew/crew-store.ts` |
+| Takeover as one change to `runs.overseer` | The old overseer's next write fails. Workers and a pause stay. Every change of a run is saved by `saveCrews` | `crew/rules/takeover.ts`, `commands/crew/start-crew.ts` |
+| `WorkerHost.start` with its gate, `find`, `stop` | Starting a session on either app, saved before anything is sent, and looked up when the answer was lost. `find` says unknown while the process that launches may still run | `runtime/worker-host.ts` |
+| `StartRequest` | Title, prompt, folder, permissions and an optional brief as plain values | the same file |
+| `core/run-action.ts` | An action that continues from any row a crash left | |
+| `livenessOf` | The only proof that a session ended | `runtime/liveness.ts` |
+| `tell` and `workers.message` | Telling a worker once, working or idle. **One message per worker can be on its way.** There is no `messages` table and no `crew/tell-worker.ts` | `crew/actions/message.ts` |
+| `hooks/after-step.ts`, the prompt hook, events with `to_session` | Reaching a working or returning session on both apps. Only `sync/` writes `to_session` so far | `hooks/hub-news.ts` |
+| `crew/rules/`, `tests/simulator/` | Plain rules, tried in random orders with crashes | |
 
-**What this spec needs from it,** cheap while it is being built:
+**What it left to us:** a chat's history was read through `WorkerHost.conversation`, by the takeover text alone. Phase 1 replaces that with `OverseerChat` (§7).
 
-- `runs.id` is new for every start, also under the same name. `runs` has the time it finished.
-- `StartRequest` carries title, prompt, folder, permissions and an optional brief as plain values. `crew/actions/launch.ts` fills in what a worker gets. Today `launch/background.ts:37` always bypasses permissions and always adds a brief.
-- `find` says unknown, never absent, while the process that launches may still be running.
-- Reading a chat's history has a home after `CrewHost.history` goes.
+**Files with another name than the phases say:** `commands/crew/overseer.ts` is `show-crew.ts`, `commands/crew/tick.ts` is `tick-crew.ts`, `commands/crew.ts` hands every command but `crew board` to `commands/crew/crew-commands.ts`. `commands/crew/tick-refill.ts` is gone: chosen launches and refills both go through `crew/actions/launch.ts`.
 
-The research in this folder describes 2.97.23. Its failure cases still hold. Its file map does not: nine files it names are gone, and more go with that spec.
+The research in this folder describes 2.97.23. Its failure cases still hold. Its file map does not.
 
 ## 2. Words
 
@@ -82,8 +80,8 @@ Which commands need the active session, take a spec, only read, or are allowed b
 
 ## 4. Workers
 
-- `crew/actions/launch.ts` adds the current instructions to every brief: chosen launch, refill, babysitter, merge-back only. Today a refill passes none (`commands/crew/tick-refill.ts:145`).
-- `crew note` saves the instruction and one `messages` row per affected worker in one change. Sending comes after, by `crew/tell-worker.ts`, and the next tick sends what a crash left.
+- `crew/actions/launch.ts` adds the current instructions to every brief: chosen launch, refill, babysitter, merge-back only. Today a refill passes none.
+- `crew note` saves the instruction and who still has to be told in one change. Sending comes after, by `tell` in `crew/actions/message.ts`, and the next tick sends what a crash left. A worker has one message on its way at a time (`workers.message`), so what waits needs a place of its own.
 - What a working worker gets is one plain fact: `Anton changed an instruction for phase 4 (i12). "crew instructions reports 4" prints what counts now.` The news prints five lines at most, and an order in there can be ignored.
 - `crew note` prints who was told, who the overseer has to message itself, who reads it at the start, and who still follows an older one.
 - Whether the work follows an instruction is the overseer's check before it accepts the work. `oversee-crew.md` says so. Anything Anton said goes through `crew note`. `--note` on a launch is for facts about that one launch.
