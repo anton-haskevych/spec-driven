@@ -1,5 +1,97 @@
 {
   "group": "default",
   "branch": "feat/overseer-continuity",
-  "state": "not-opened"
+  "state": "open",
+  "number": 152,
+  "headRefOid": "ffad78f953f55b5b7f8d5c3a0e49dd62319d5cf4",
+  "delivery": {
+    "number": 152,
+    "base": "main",
+    "head": "ffad78f953f55b5b7f8d5c3a0e49dd62319d5cf4",
+    "phases": [
+      {
+        "id": "1",
+        "tasks": [
+          "1.1",
+          "1.2",
+          "1.3",
+          "1.4",
+          "1.5",
+          "1.6",
+          "1.7",
+          "1.8"
+        ],
+        "commits": [
+          "afbe001e6a82067e7e74bdeed01872b515e6fa2f",
+          "8caf0c442f6ca3116e01bf931b882972c9caa795",
+          "1df044734167e2204dd6051ce1491db6fd91746d",
+          "76486f12930d31ef915b80fcb9e926be56223ac8",
+          "98b0db48e6330cd30488063ffed3646b9f567445",
+          "a8c34e9590c27a2aa192145adf7ad6e7f54cb8d7"
+        ]
+      },
+      {
+        "id": "2",
+        "tasks": [
+          "2.1",
+          "2.2",
+          "2.3",
+          "2.4"
+        ],
+        "commits": [
+          "deb5079d5ce599b3fb8d79600166485aa2e28428",
+          "32bc3f4c176b25ecae661d19f0e7809e0b858c7f",
+          "85c7547894d88cd356fb838465c11a512f6546e0",
+          "aa52d2e8ddd42a8d32bce320f9774eb746f789d0"
+        ]
+      },
+      {
+        "id": "3",
+        "tasks": [
+          "3.1",
+          "3.2",
+          "3.3",
+          "3.4",
+          "3.5",
+          "3.6",
+          "3.7"
+        ],
+        "commits": [
+          "8de58a87b726fe22dc1b54847cec119cddaaf576",
+          "2aaac510737dbc9b16f82c22a1f60cabf3bf8dc2",
+          "9dc31932d03f0080006107feadb985b78d991d62",
+          "d1eac24a8a793bc0293016b793706a75a1cf889a",
+          "3b5ae2eae3017e6b954edc7e4ca48314bb952f15"
+        ]
+      },
+      {
+        "id": "4",
+        "tasks": [
+          "4.1",
+          "4.2",
+          "4.3",
+          "4.4"
+        ],
+        "commits": [
+          "f05d9a8941e3ebb60842413bbe33427906f76d3d"
+        ]
+      },
+      {
+        "id": "5",
+        "tasks": [
+          "5.1",
+          "5.2",
+          "5.3",
+          "5.4",
+          "5.5"
+        ],
+        "commits": [
+          "7b964f3ab0f1579f968a8b9ecc2ffa90c4540a8a",
+          "1913918d5e21b675c52df1085e162051a885e268",
+          "8b3209f3f56665e21dbfa36253c69e061b087194",
+          "ccd64cae4a61e032e8d6886cd9a33e818695b8f4"
+        ]
+      }
+    ]
+  }
 }
