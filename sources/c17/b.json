@@ -1,0 +1,9 @@
+{
+  "card": "c17",
+  "role": "mention",
+  "app": "claude-code",
+  "person": "Anton",
+  "occurredAt": "2026-12-23T17:40:41-08:00",
+  "quote": "I want this to be prioritized to deliver this value sooner and to make sure that we could manage the overseer locally and workers on the cloud. I want to make sure that the overseer is capable of talking to the workers. [...] I want it to be opt-in. I don't want it to be forced. I don't want it to be default",
+  "ref": "session 032b1981-493b-48cc-8b2c-2b6eb41306e2"
+}
