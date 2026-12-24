@@ -16,7 +16,7 @@ import { CREW_USAGE, crewCommand } from "./commands/crew";
 import { dispatchForSession, type Dispatched } from "./commands/crew/arriving-worker";
 import type { CrewsAtHand } from "./commands/crew/open-crews";
 import { executionDeps } from "./commands/crew/runtime";
-import { releaseLeftClaims } from "./commands/crew/release-left";
+import { keptForPerson, releaseLeftClaims } from "./commands/crew/release-left";
 import { FINISH_USAGE, finishCommand } from "./commands/finish";
 import { FOCUS_USAGE, focusCommand } from "./commands/focus";
 import { LIST_USAGE, listCommand } from "./commands/list";
@@ -65,8 +65,10 @@ export const COMMANDS: Record<string, Command> = {
     usage: "context <sub-command> <spec-name> [hint]",
     async run(dir, args, given) {
       const { assignment } = given, request = parseContextRequest(args, (name) => name === assignment?.spec || findSpecs(dir, name).length > 0);
-      if (!assignment && CONTINUING_MODES.has(request.mode)) await releaseLeftClaims(dir, given);
-      return contextPack(dir, request, { ...systemContextDeps(), ...(assignment && { worker: assignment }) });
+      const isPersons = !assignment && CONTINUING_MODES.has(request.mode);
+      if (isPersons) await releaseLeftClaims(dir, given);
+      const pack = await contextPack(dir, request, { ...systemContextDeps(), ...(assignment && { worker: assignment }) });
+      return pack && isPersons ? [pack, ...keptForPerson(dir, given)].join("\n") : pack;
     },
   },
   lessons: { usage: "lessons …", run: lessonsCommand },

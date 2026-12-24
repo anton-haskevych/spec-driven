@@ -4,6 +4,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-git-calls-a-folder-clean-that-is-not.md` — [phase 11+, load-bearing] — ignored files, hidden edits, stderr with exit 0
 - `gotcha-a-tick-can-know-github-from-two-minutes-ago.md` — [general] — look for what the last look never knew
 - `gotcha-places-and-claims-change-hands-apart.md` — [general] — pass places in tests of claim take
 - `gotcha-note-a-release-before-the-claim-goes.md` — [general, load-bearing] — else a death in between looks like a lost phase

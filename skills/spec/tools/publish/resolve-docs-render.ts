@@ -10,7 +10,7 @@ export function resolutionLines(resolution: Resolution): string[] {
     case "refused":
       return [`resolve-docs: ${resolution.reason}`];
     case "stuck":
-      return [`resolve-docs: still conflicting after ${MAX_ROUNDS} rounds in ${resolution.paths.join(", ")} — the tree is removed; stop and report Blocked:`];
+      return [`resolve-docs: still conflicting after ${MAX_ROUNDS} rounds in ${resolution.paths.join(", ")} — your resolution stays in ${resolution.tree}; stop and report Blocked:`];
     case "pushed": {
       const landed = `Resolved: docs on main (${resolution.sha.slice(0, SHORT_SHA)})`;
       const { caughtUp } = resolution;

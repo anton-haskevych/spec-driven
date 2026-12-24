@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
@@ -185,7 +185,7 @@ describe("resolveDocs (real git): a docs conflict lands on main from a throwaway
     const git = gitAt(repo.dir, runner);
     const branch = repo.git("branch", "--show-current");
     const side = branch === "main" ? mainSide(git, "main") : branchSide(git, branch, "main", "a");
-    return { git, gitIn: (dir: string) => gitAt(dir, runner), defaultBranch: "main", treesRoot: join(repo.root, "trees"), session: "s1", side, gate: () => undefined, now: new Date() };
+    return { clone: repo.dir, runner, git, gitIn: (dir: string) => gitAt(dir, runner), defaultBranch: "main", treesRoot: join(repo.root, "trees"), session: "s1", side, gate: () => undefined, now: new Date() };
   };
   const conflictIn = (resolution: Resolution) => {
     if (resolution.kind !== "conflict") throw new Error(JSON.stringify(resolution));
@@ -246,8 +246,15 @@ describe("resolveDocs (real git): a docs conflict lands on main from a throwaway
     isolatedRunner.run(["git", "add", "src.ts"], { cwd: tree });
     resolveWith(tree, "budget 135\n");
 
-    expect(pushResolution(setup())).toEqual({ kind: "refused", reason: "the resolution changes src.ts, outside spec docs — nothing pushed; the tree is removed" });
+    expect(pushResolution(setup())).toEqual({ kind: "refused", reason: `the resolution changes src.ts, outside spec docs — nothing pushed; take that out in ${tree}, commit, then spec.ts resolve-docs --push` });
     expect(originMain()).toBe(before);
+    // Nobody else has the resolution, and a day later it still is somebody's.
+    expect(conflictIn(resolveDocs(setup()))).toMatchObject({ tree });
+    resolveDocs({ ...setup(), session: "s2", now: new Date(Date.now() + 25 * 60 * 60_000) });
+    expect(readFileSync(join(tree, DESIGN), "utf8")).toBe("budget 135\n");
+    isolatedRunner.run(["git", "rm", "-q", "src.ts"], { cwd: tree });
+    isolatedRunner.run(["git", "commit", "-q", "-m", "only documents"], { cwd: tree });
+    expect(pushResolution(setup())).toMatchObject({ kind: "pushed" });
     expect(existsSync(tree)).toBe(false);
   });
 

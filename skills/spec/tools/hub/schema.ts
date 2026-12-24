@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 12;
+export const SCHEMA = 13;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 2;
 
@@ -14,7 +14,7 @@ interface Table {
 }
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "claim_attempts"
-  | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "main_documents"
+  | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "kept_folders" | "main_documents"
   | "listeners" | "phase_folders" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
@@ -83,6 +83,13 @@ const TABLES: Record<TableName, Table> = {
     comesBackFrom: "the folders",
     columns: `path TEXT PRIMARY KEY, common_dir TEXT NOT NULL, head TEXT NOT NULL, main TEXT NOT NULL, merge_base TEXT NOT NULL, committed TEXT NOT NULL,
       edited TEXT, edited_specs TEXT, checked_at INTEGER, busy INTEGER NOT NULL`,
+  },
+  // Finished folders that nobody removes, and why, saved by workspaces/kept-folders.ts. `names` is JSON. Without `told_at` no
+  // person heard of it.
+  kept_folders: {
+    comesBackFrom: "the folders",
+    columns: `path TEXT PRIMARY KEY, common_dir TEXT NOT NULL, branch TEXT, why TEXT NOT NULL, names TEXT NOT NULL, since INTEGER NOT NULL,
+      looked_at INTEGER NOT NULL, told_at INTEGER`,
   },
   // Sessions that want news about a spec, saved by sessions/listeners.ts. `heard` is what each was last told. It was true at
   // `stamp`, and `told_seq` was the newest event of the hub `told_hub` then.

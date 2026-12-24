@@ -132,6 +132,7 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, claim 
 | `These workers run the older version and can't save anything any more: …` | Printed once. *Needs you*: ask the user to close them. Their work stays in its folders, and the next ticks start the phases again |
 | `Paused by the update …` | Printed once. Tell the user which crews. One goes on only when they say so, with the commands the line names |
 | `Nobody can tell whether the worker on … still runs …`, or the same `Waiting: … cannot be judged` for several ticks | *Needs you*, once: is that session over? `crew give-up …` only on their yes to exactly that. It frees the slot, the folder and the phase |
+| `The finished folder … stays: …`, `N finished folders stay: …` | Printed once. Tell the user which folders and what is in them. Delete one only when they say so (SKILL.md → *Trees*) |
 | `This crew is paused …` | §6. Also a crew that worked before the update can come in paused |
 
 `a command of an older version is still writing here · <file>: <why>` comes from a move out of old files. Try again, and restart that session if it stays. Never delete a file in `spec-board/`, and never stop a process only to free a lock.

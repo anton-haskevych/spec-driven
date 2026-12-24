@@ -14,11 +14,14 @@ import { renderPlacement } from "../trees/render-placement";
 import { placeDepsFor } from "../trees/place-system";
 import { removeTurn } from "../trees/folder-turn";
 import { EVERY_SPEC } from "../trees/sweep";
-import { applyPrune, findPrunable, type PruneScope } from "../trees/prune";
+import { findPrunable, type PruneScope } from "../trees/prune";
+import { applyPrune } from "../trees/remove-trees";
 import { backgroundPruneArgv, beginPruneRun, detachedSpawner, pruneRunRefusal, recordPruneRun, startBackgroundPrune, type Spawner } from "../trees/prune-background";
 import { renderPruneApplied, renderPruneList, renderPruneSummaryLine } from "../trees/prune-render";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { defaultClaudeHome } from "../sessions/live";
+import { keptFolders, noteKept } from "../workspaces/kept-folders";
+import { isFresh } from "../workspaces/kept-folders-rules";
 
 export const TREES_USAGE = "trees place <spec> <phase> [--json] | trees prune [--apply | --auto [--wait] [--spec <spec>]]";
 
@@ -68,11 +71,15 @@ async function pruneCommand(projectDir: string, args: readonly string[], deps: T
   const finish = (line: string) => run ? recordPruneRun(run.value, line) : line;
   const found = await findPrunable(projectDir, deps, scope);
   if (!found.ok) return finish(`trees: ${found.reason}`);
-  const report = found.value;
-  if (!auto && !args.includes(APPLY_FLAG)) return renderPruneList(report);
+  const report = found.value, git = gitAt(projectDir, deps.runner), kept = keptFolders(git);
+  if (!auto && !args.includes(APPLY_FLAG)) return renderPruneList(report, kept);
   // Looking took a while, and somebody can have opened one meanwhile.
   const guard = pruneGuard(projectDir, deps, await deps.codexSessions?.());
-  const outcomes = applyPrune(gitAt(projectDir, deps.runner), report.candidates, (candidate, action) =>
-    guard(candidate, action) ?? (run && pruneRunRefusal(run.value)), removeTurn);
+  const outcomes = applyPrune(projectDir, deps.runner, report.candidates, {
+    beforeChange: (candidate, action) => guard(candidate, action) ?? (run && pruneRunRefusal(run.value)),
+    turnOn: removeTurn,
+    known: ({ path, branch }) => auto ? kept.find((folder) => folder.path === path && folder.branch === branch && isFresh(folder, Date.now()))?.stays : undefined,
+  });
+  noteKept(git, outcomes.filter(({ stays, kept, isKnown }) => !isKnown && (stays || kept === undefined)), { isTold: !auto });
   return run ? finish(renderPruneSummaryLine(outcomes, report)) : renderPruneApplied(outcomes, report);
 }

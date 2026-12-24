@@ -1,14 +1,18 @@
 import { basename } from "node:path";
-import type { PruneOutcome, PruneReport } from "./prune";
+import type { KeptFolder } from "../workspaces/kept-folders-rules";
+import { staysBecause } from "../workspaces/stays";
+import type { PruneReport } from "./prune";
+import type { PruneOutcome } from "./remove-trees";
 
 const NAMED_AT_MOST = 10;
 
-export function renderPruneList(report: PruneReport): string {
-  const { candidates } = report;
+// `kept`: those that somebody looked through already. Nobody reads the others for a list.
+export function renderPruneList(report: PruneReport, kept: readonly KeptFolder[] = []): string {
+  const candidates = report.candidates.filter(({ path }) => !kept.some((folder) => folder.path === path));
   const head = candidates.length === 0
     ? ["trees: nothing to prune"]
-    : [`prune ${candidates.length} merged ${plural(candidates.length, "tree")} (idle, nothing unpushed; trees with edits are kept):`, ...candidates.map(({ path, branch, evidence }) => `  ${[path, branch, evidence].filter(Boolean).join(" · ")}`)];
-  return [...head, ...strayLines(report.strays), ...uncheckedLines(report)].join("\n");
+    : [`prune ${candidates.length} merged ${plural(candidates.length, "tree")} (idle, nothing unpushed; one that holds what is nowhere else stays):`, ...candidates.map(({ path, branch, evidence }) => `  ${[path, branch, evidence].filter(Boolean).join(" · ")}`)];
+  return [...head, ...keptLines(kept), ...strayLines(report.strays), ...uncheckedLines(report)].join("\n");
 }
 
 export function renderPruneApplied(outcomes: readonly PruneOutcome[], report: PruneReport): string {
@@ -17,16 +21,15 @@ export function renderPruneApplied(outcomes: readonly PruneOutcome[], report: Pr
 
 export function renderPruneSummaryLine(outcomes: readonly PruneOutcome[], report: PruneReport): string {
   const removed = outcomes.filter(({ kept }) => kept === undefined);
-  const kept = outcomes.filter((outcome) => outcome.kept !== undefined && !outcome.protected && !outcome.indexKept && !outcome.isGiven);
+  // What stays for what is in it is told a person once (workspaces/kept-folders.ts). This line comes again and again.
+  const kept = outcomes.filter((outcome) => outcome.kept !== undefined && !outcome.protected && !outcome.stays && !outcome.isGiven);
   const given = outcomes.filter(({ isGiven }) => isGiven);
-  const indexKept = outcomes.filter((outcome) => outcome.indexKept);
   const blocked = outcomes.find((outcome) => outcome.protected);
   const refusal = blocked?.kept ?? blocked?.branchKept;
   const branchesKept = removed.filter(({ branchKept }) => branchKept !== undefined);
   return [
     `Pruned ${removed.length} merged ${plural(removed.length, "tree")}${named(folderNames(removed))}`,
     ...(kept.length > 0 ? [`kept ${kept.length}, git refused${named(folderNames(kept))}`] : []),
-    ...(indexKept.length > 0 ? [`kept ${indexKept.length}, index may hide edits or could not be verified${named(folderNames(indexKept))}`] : []),
     ...(given.length > 0 ? [`kept ${given.length}, somebody was just given ${given.length === 1 ? "it" : "them"}${named(folderNames(given))}`] : []),
     ...(refusal ? [refusal] : []),
     ...(branchesKept.length > 0 ? [`${branchesKept.length} ${plural(branchesKept.length, "branch", "branches")} kept${named(branchesKept.map(({ branch }) => branch ?? ""))}`] : []),
@@ -40,6 +43,11 @@ function appliedLine({ path, branch, kept, branchKept }: PruneOutcome): string {
   if (kept !== undefined) return `kept ${path}: ${kept}`;
   if (!branch) return `removed ${path}`;
   return branchKept === undefined ? `removed ${path} and branch ${branch}` : `removed ${path}; branch ${branch} kept: ${branchKept}`;
+}
+
+function keptLines(kept: readonly KeptFolder[]): string[] {
+  if (kept.length === 0) return [];
+  return [`${kept.length} finished ${plural(kept.length, "folder stays", "folders stay")}:`, ...kept.map(({ path, stays }) => `  ${path} · ${staysBecause(stays)}`)];
 }
 
 function strayLines(strays: readonly string[]): string[] {
