@@ -26,13 +26,13 @@ const turnOn = () => ({ ok: true as const, value: () => {} });
 
 interface Asked { env?: Env; claudeHome?: string; codex?: Result<LiveSession[]> }
 
-function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Partial<RunResult> = { stdout: "H tracked\0" }, inUse = "", asked: Asked = {}) {
+function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Partial<RunResult> = {}, inUse = "", asked: Asked = {}) {
   const path = realpathSync(join(tree.root, "target"));
   const candidate = { head, path, branch, evidence: "merged" };
   const stdout = ["worktree /main", "HEAD " + head, "branch refs/heads/main", "",
     "worktree " + path, "HEAD " + head, attrs, "", ""].join("\0");
   const runner = gitStub({ commonDir: realpathSync(tree.root), answers: [
-    [["git", "-C", path, "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], index],
+    [["git", "-C", path, "--no-optional-locks", "ls-files", "--cached", "-v", "-s", "-z"], index],
     [["git", "--no-optional-locks", "worktree", "list", "--porcelain", "-z"], { stdout }],
     [["git", "for-each-ref", "--format=%(refname)%09%(objectname)%09%(worktreepath)%09%(symref)", "refs/heads/" + branch],
       { stdout: "refs/heads/" + branch + "\t" + tip + "\t" + inUse + "\t\n" }],
@@ -138,7 +138,7 @@ describe("prune checks the target again before each change", () => {
 
   test.each([
     { code: 1 }, { stderr: "warning" }, { stdout: "H truncated" }, { stdout: "H \0" },
-    { stdout: "H tracked\0X unknown\0" }, { stdout: "s both-flags\0" },
+    { stdout: "H 100644 ab 0\ttracked\0X unknown\0" }, { stdout: "s 100644 ab 0\tboth-flags\0" },
   ])("an unverifiable index blocks removal and branch deletion (%j)", (index) => {
     const { apply, runner } = fixture(head, undefined, index);
     expect(apply()[0]?.stays).toBeDefined();

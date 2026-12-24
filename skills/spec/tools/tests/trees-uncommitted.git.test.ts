@@ -92,7 +92,7 @@ describe("a finished folder goes only when nothing in it would be lost", () => {
   let repo: TestRepo;
   const trees = new Map<string, WorkingCopy>();
   // What each folder holds beside installed packages and a copy of the main folder's settings, and whether it is told.
-  const HOLDS: Record<string, { files: Record<string, string>; named?: string }> = {
+  const HOLDS: Record<string, { files: Record<string, string>; named?: string; before?: (tree: WorkingCopy) => void }> = {
     nothing: { files: { "dist/bundle.js": "built", "node_modules/a/.env": "a package's own" } },
     settings: { files: { ".env.local": "KEY=changed" }, named: ".env.local" },
     database: { files: { "data/dev.sqlite": "rows" }, named: "data/dev.sqlite" },
@@ -101,7 +101,20 @@ describe("a finished folder goes only when nothing in it would be lost", () => {
     built: { files: { "dist/bundle.js": "built", "dist/local.db": "rows" }, named: "dist/" },
     journal: { files: { "docs/journals/mine.md": "ignored by .git/info/exclude" }, named: "docs/journals/mine.md" },
     untracked: { files: { "work.ts": "never added" }, named: "work.ts" },
+    "thrown-away": { files: {}, named: "lost.ts (in a commit that was thrown away)", before: (tree) => { commit(tree, "lost.ts", "mine"); tree.git("reset", "-q", "--hard", "HEAD~1"); } },
+    // Nothing is lost by putting commits together, writing one anew or moving them.
+    rewritten: {
+      files: {}, before: (tree) => {
+        commit(tree, "one.ts", "1"); commit(tree, "two.ts", "2");
+        tree.git("reset", "-q", "--soft", "HEAD~2"); tree.git("commit", "-qm", "both");
+        commit(tree, "one.ts", "1, better"); tree.write("one.ts", "1, best"); tree.git("commit", "-qa", "--amend", "-m", "best");
+        tree.git("commit", "-q", "--allow-empty", "-m", "moved"); tree.git("rebase", "-q", "--force-rebase", "HEAD~2");
+        tree.git("push", "-q", "origin", "HEAD:main");
+      },
+    },
   };
+
+  const commit = (tree: WorkingCopy, path: string, text: string) => { tree.write(path, text); tree.git("add", path); tree.git("commit", "-qm", path); };
 
   beforeAll(() => {
     repo = repoWithOrigin("spec-only-copies-");
@@ -118,8 +131,9 @@ describe("a finished folder goes only when nothing in it would be lost", () => {
     repo.git("config", "status.showUntrackedFiles", "no");
     repo.write(".git/info/exclude", "docs/journals/mine.md\n");
     repo.write(".env.local", "KEY=1");
-    for (const [name, { files }] of Object.entries(HOLDS)) {
+    for (const [name, { files, before }] of Object.entries(HOLDS)) {
       const tree = repo.addWorktree(name, "feat/" + name);
+      before?.(tree);
       tree.git("push", "-qu", "origin", "HEAD");
       for (const [path, text] of Object.entries({ ".env.local": "KEY=1", "node_modules/a/index.js": "installed", ...files })) tree.write(path, text);
       trees.set(name, tree);
@@ -132,7 +146,7 @@ describe("a finished folder goes only when nothing in it would be lost", () => {
   });
 
   test("in the background, and the list says what each of the others holds", async () => {
-    expect(await prune("--auto", "--wait")).toContain("Pruned 1 merged tree (nothing)");
+    expect(await prune("--auto", "--wait")).toContain("Pruned 2 merged trees (nothing, rewritten)");
     const list = (await prune()).split("\n");
     for (const [name, { files, named }] of Object.entries(HOLDS)) {
       const { dir } = trees.get(name)!;

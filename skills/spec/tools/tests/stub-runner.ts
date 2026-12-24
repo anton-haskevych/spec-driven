@@ -1,4 +1,5 @@
 import { UNCOMMITTED } from "../workspaces/changes";
+import { createHash } from "node:crypto";
 import { dirname } from "node:path";
 import { HELD_COMMITS } from "../publish/held-commits";
 import type { AsyncRunner, RunResult, Runner } from "../core/run";
@@ -86,16 +87,20 @@ export function strictRunner(canned: CannedRuns): Runner & { calls: string[][] }
   };
 }
 
-// What workspaces/why-folder-stays.ts asks, for a folder with nothing in it that no program uses. `ignored` as Git lists it.
-export function emptyFolder(path: string, main: string, ignored: Partial<RunResult> = {}): CannedRuns {
+// What workspaces/why-folder-stays.ts asks, for a folder with nothing in it that no program uses. `ignored` as Git lists it,
+// `committed`: what is in the files that Git has.
+export function emptyFolder(path: string, main: string, ignored: Partial<RunResult> = {}, committed: readonly string[] = ["tracked"]): CannedRuns {
   return [
     [["git", "--no-optional-locks", "worktree", "list", "--porcelain"], { stdout: `worktree ${main}\nHEAD ${STUB_HEAD}\nbranch refs/heads/main\n\n` }],
-    [["git", "-C", path, "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], { stdout: "H tracked\0" }],
+    [["git", "-C", path, "--no-optional-locks", "ls-files", "--cached", "-v", "-s", "-z"], { stdout: committed.map((text, at) => `H 100644 ${blobId(text)} 0\ttracked${at}\0`).join("") }],
+    [["git", "-C", path, "log", "-g", "--format=%H%x00%gs", "HEAD", "--"], { stdout: `${STUB_HEAD}\0commit: tracked\n` }],
     [["git", "-C", path, ...UNCOMMITTED, "--ignored=matching", "--ignore-submodules=none"], ignored],
     [["lsof", "-w", "-d", "cwd,txt", "-F", "pcn"], { stdout: `p${process.pid}\ncbun\nfcwd\nn/elsewhere\n` }],
     [["ps", "-axww", "-o", "pid=,command="], { stdout: `${process.pid} bun test\n` }],
   ];
 }
+
+const blobId = (text: string) => createHash("sha1").update(`blob ${Buffer.byteLength(text)}\0${text}`).digest("hex");
 
 export interface GitStubOptions {
   commonDir: string;

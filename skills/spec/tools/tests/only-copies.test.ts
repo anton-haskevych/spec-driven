@@ -16,13 +16,13 @@ beforeEach(() => {
 });
 afterEach(() => tree.cleanup());
 
-const look = (ignored: Partial<RunResult>, now?: () => number) => onlyCopiesIn(gitAt(main, strictRunner(emptyFolder(folder, main, ignored))), folder, main, now);
+const look = (ignored: Partial<RunResult>, now?: () => number, committed: string[] = []) => onlyCopiesIn(gitAt(main, strictRunner(emptyFolder(folder, main, ignored, committed))), folder, main, now);
 const found = (...entries: string[]) => look({ stdout: entries.map((entry) => `!! ${entry}\0`).join("") });
 
 test("only the same file at the same place in the main folder excuses one", () => {
-  for (const [path, text] of Object.entries({ ".env": "A=1", "a/.env": "A=1", "logs/run.json": "{}", "logs/old.json": "{}" })) tree.write("folder/" + path, text);
-  for (const [path, text] of Object.entries({ ".env": "A=1", "a/.env": "A=2", "logs/old.json": "{}" })) tree.write("main/" + path, text);
-  expect(found(".env", "a/.env", "logs/")).toEqual({ ok: true, value: ["a/.env", "logs/"] });
+  for (const [path, text] of Object.entries({ ".env": "A=1", "a/.env": "A=1", "out/run.json": "{}", "out/old.json": "{}" })) tree.write("folder/" + path, text);
+  for (const [path, text] of Object.entries({ ".env": "A=1", "a/.env": "A=2", "out/old.json": "{}" })) tree.write("main/" + path, text);
+  expect(found(".env", "a/.env", "out/")).toEqual({ ok: true, value: ["a/.env", "out/"] });
 });
 
 test("a link in the main folder that leads here is no copy, and a link here holds nothing", () => {
@@ -32,9 +32,19 @@ test("a link in the main folder that leads here is no copy, and a link here hold
   expect(found(".env", "link")).toEqual({ ok: true, value: [".env"] });
 });
 
-test("a repository counts although the main folder has the same files, and one that a tool cloned doesn't", () => {
-  for (const at of ["folder", "main"]) for (const path of ["own/.git/HEAD", "node_modules/a/.git/HEAD"]) tree.write(`${at}/${path}`, "ref");
-  expect(found("own/", "node_modules/")).toEqual({ ok: true, value: ["own/"] });
+test("a repository counts although the main folder has the same files, also as an installed package, and one that is only linked here doesn't", () => {
+  for (const at of ["folder", "main"]) for (const path of ["own/.git/HEAD", "node_modules/lib/.git/HEAD", "web/node_modules/@crm/lib/.git/HEAD"]) tree.write(`${at}/${path}`, "ref");
+  tree.write("folder/app/node_modules/a/index.js", "installed"); tree.write("elsewhere/.git/HEAD", "ref");
+  symlinkSync(join(folder, "..", "elsewhere"), join(folder, "app/node_modules/linked"));
+  expect(found("own/", "node_modules/", "web/node_modules/", "app/node_modules/")).toEqual({ ok: true, value: ["own/", "node_modules/", "web/node_modules/"] });
+});
+
+test("a file of a person's in the output of a build counts, unless the build copied it from a commit", () => {
+  const files = { "package.json": "{}", "dist/app.js": "built", "dist/sub/export.csv": "orders", "build/V1__tables.sql": "create table", "logs/run.json": "{}", "node_modules/notes.md": "mine", "node_modules/a/README.md": "a package's own", "web/node_modules/a/README.md": "a package's own" };
+  for (const [path, text] of Object.entries(files)) tree.write("folder/" + path, text);
+  const entries = ["dist/", "build/", "logs/", "node_modules/", "web/node_modules/"].map((entry) => `!! ${entry}\0`).join("");
+  expect(look({ stdout: entries }, undefined, ["create table"])).toEqual({ ok: true, value: ["dist/", "node_modules/"] });
+  expect(look({ stdout: entries })).toMatchObject({ value: ["dist/", "build/", "node_modules/"] });
 });
 
 test("a cache that ignores its own content is still one when Git names what is in it", () => {
