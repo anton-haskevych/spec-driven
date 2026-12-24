@@ -9,7 +9,8 @@
 
 **Files to touch** (under `skills/spec/tools/`):
 - `context/saved-edits.ts`, `sync/send-work.ts`, `sync/restore-edits.ts`
-- `sync/saved-edits.ts`, `sync/added-lines.ts`, `workspaces/changes.ts`, `sessions/secret-rules.ts`
+- `sync/saved-edits.ts`, `sync/added-lines.ts`, `sync/outgoing-commits.ts`, `workspaces/changes.ts`, `sessions/secret-rules.ts`, `sessions/set-passwords.ts`
+- `plan/push-gate.ts`, `publish/push.ts`, `core/spec-folders.ts`, `close/` for journals and keys
 
 ## Implementation guidance
 
@@ -19,7 +20,7 @@ A clean folder does not prove that the edits are safe. Somebody may have deleted
 
 When a file can't be checked for keys, leave it out and name it. Never send it unchecked.
 
-Phase 11 is built at the same time on group F and removes finished folders. Stay out of `close/` and `trees/prune.ts`.
+Phases 11 and 11a on group F remove finished folders. Stay out of `trees/prune.ts`.
 
 ## Deliverables
 
