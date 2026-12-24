@@ -50,7 +50,21 @@
     {
       "id": "5.3",
       "text": "The new chat opens in a tab without taking the focus, or the line to type is printed, through the one function every launch uses",
-      "done": false
+      "done": true,
+      "evidence": "1913918d5e21b675c52df1085e162051a885e268 on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T13:24:14.080Z",
+      "doneBy": "1a92e292-42dc-48ad-ad83-4d356e210d99",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1a92e292-42dc-48ad-ad83-4d356e210d99"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     },
     {
       "id": "5.4",
