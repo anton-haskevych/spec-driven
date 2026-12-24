@@ -41,6 +41,11 @@
       "id": "1.7",
       "text": "A worker whose launch stopped after its claim gives the claim back, and the phase can start again",
       "done": false
+    },
+    {
+      "id": "1.8",
+      "text": "The simulator's order from CI seed 616752778 (run 51522654776, 'beta execute 1 was started twice') is kept as a fixed test and passes: a phase somebody claims while the crew starts a worker for it is never built by both",
+      "done": false
     }
   ],
   "needsMerged": [
