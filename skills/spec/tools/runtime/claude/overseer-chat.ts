@@ -3,7 +3,9 @@ import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
 import type { Result } from "../../core/result";
+import { defaultClaudeHome } from "../../sessions/live";
 import { endOfAnswer, queuedId, type OverseerChat, type PersonMessage } from "../overseer-chat";
+import { shellQuote } from "./launch";
 
 // `<home>/projects/<folder>/<session>.jsonl`, one row per line. The session can have worked in several folders.
 export function claudeChat(home: string): OverseerChat {
@@ -18,7 +20,8 @@ export function claudeChat(home: string): OverseerChat {
       const mode = latestMode(read.value);
       return mode === undefined ? { ok: false, reason: "its transcript names no permission mode" } : { ok: true, value: mode };
     },
-    show: (session) => `claude attach ${session.split("-")[0]}`,
+    // Another folder than the usual one has to be named, because a new terminal may not know it.
+    show: (session) => ({ command: `${home === defaultClaudeHome({}) ? "" : `CLAUDE_CONFIG_DIR=${shellQuote(home)} `}claude attach ${session.split("-")[0]}` }),
   };
 }
 

@@ -30,7 +30,7 @@ export function prepareClaude(request: LaunchRequest, env: Env): Result<ClaudeCo
   return { ok: true, value: { title, prompt, command, ...settings.value } };
 }
 
-export function inCheckout(projectDir: string, launch: ClaudeCommand): SessionLaunch {
+export function inCheckout<T extends Pick<ClaudeCommand, "command">>(projectDir: string, launch: T): T & Pick<SessionLaunch, "projectDir" | "shellLine"> {
   return { ...launch, projectDir, shellLine: `cd ${shellQuote(projectDir)} && ${launch.command}` };
 }
 

@@ -18,8 +18,13 @@ export interface OverseerChat {
   messages(session: string): Promise<Result<PersonMessage[]>>;
   // What this chat may do without asking now, for StartRequest.permissions. Never guessed: the next chat gets the same.
   permissions(session: string): Promise<Result<string>>;
-  // How a person opens it.
-  show(session: string): string;
+  // How a person opens it: a command for a terminal, or a link.
+  show(session: string): { command: string } | { link: string };
+}
+
+export function howToOpen(chat: OverseerChat, session: string): string {
+  const way = chat.show(session);
+  return "command" in way ? way.command : way.link;
 }
 
 // Each session has its app, and Claude keeps a chat in the folder it was started from.

@@ -3,6 +3,7 @@ import { overseerStart } from "../crew/start-request";
 import { claudeChat } from "../runtime/claude/overseer-chat";
 import { codexChat } from "../runtime/codex/overseer-chat";
 import type { PersonMessage } from "../runtime/overseer-chat";
+import { defaultClaudeHome } from "../sessions/live";
 import { valueOf } from "./hub-fixture";
 import { createTree, type Tree } from "./tree";
 
@@ -108,4 +109,10 @@ test("Codex: a person's messages, with the first one unclear and what another th
     { id: "item-5@c0ffee12", text: "Pause then", sender: "person", before: "Go?" },
   ] });
   expect(closed).toBe(1);
+});
+
+test("how a person opens it. A Claude folder of their own is named, because a new terminal may not know it", () => {
+  expect(claudeChat(defaultClaudeHome({})).show(SESSION)).toEqual({ command: "claude attach 48777164" });
+  expect(claudeChat("/Users/a b/.claude-work").show(SESSION)).toEqual({ command: "CLAUDE_CONFIG_DIR='/Users/a b/.claude-work' claude attach 48777164" });
+  expect(codexChat().show("codex-t1")).toEqual({ link: "codex://threads/t1" });
 });

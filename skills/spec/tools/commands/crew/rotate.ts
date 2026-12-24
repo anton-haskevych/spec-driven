@@ -3,6 +3,7 @@ import type { Result } from "../../core/result";
 import { runAction } from "../../core/run-action";
 import { rotate, type RotatePorts } from "../../crew/actions/rotate";
 import type { CrewDeps } from "../../crew/deps";
+import { crewName } from "../../crew/overseer/crews-of-chat";
 import { chatsOf } from "../../crew/overseer/instruction-store";
 import { rotationRow } from "../../crew/overseer/rotation-store";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
@@ -12,9 +13,12 @@ import { strangerRefusal } from "../../crew/rules/takeover";
 import { overseerStart } from "../../crew/start-request";
 import { asksBeforeItsFirstStep, livenessOfStarted } from "../../crew/worker-liveness";
 import { lookAt, workerPorts } from "../../crew/worker-ports";
+import { inCheckout } from "../../launch/command-line";
+import { openTab } from "../../launch/open-terminal";
 import { overseerTitle, SPEC_NAME } from "../../launch/title";
 import { systemClock, type PollClock } from "../../pr/babysit/poll";
 import { appOf } from "../../runtime/identity";
+import { howToOpen } from "../../runtime/overseer-chat";
 import { ownSessionId } from "../../sessions/own";
 import { canonicalPath } from "../../workspaces/list";
 import { workerWorld } from "./crew-workers";
@@ -59,7 +63,7 @@ async function waitForIt(rotating: Rotating, begun: Rotation, clock: PollClock):
   for (let rotation = begun; ; await clock.sleep(LOOK_EVERY_MS)) {
     rotation = await lookOnce(rotating, rotation);
     const refused = strangerRefusal(crews.store.read().runs.find(({ id }) => id === run.id), by);
-    if (rotation.stage === "done") return moved(rotating, rotation);
+    if (rotation.stage === "done") return moved(rotating, rotation, inTab(rotating, rotation));
     if (refused) return `crew rotate: ${refused}. The chat "${rotation.title}" can't take it over any more`;
     if (rotation.stage === "cancelled") return `${await failed(rotating, rotation)} ${stillHere(run)}`;
   }
@@ -117,20 +121,31 @@ function portsOf({ root, crews, deps, by, run, permissions }: Rotating): RotateP
   };
 }
 
-const named = ({ spec }: CrewRun) => spec === undefined ? "board's crew" : `${spec} crew`;
-const stillHere = (run: CrewRun) => `I'm still running the ${named(run)}. Next: go on as before. Nothing changed for its workers`;
+const stillHere = (run: CrewRun) => `I'm still running the ${crewName(run)}. Next: go on as before. Nothing changed for its workers`;
 
-function moved({ crews, deps, run }: Rotating, { title, session = "" }: Rotation): string {
+function moved({ crews, deps, run }: Rotating, { title, session = "" }: Rotation, tab = ""): string {
   const working = workersOfRun(crews.store.read(), run).filter(occupies).length;
-  const name = named(run);
-  return [`${name[0]?.toUpperCase()}${name.slice(1)}: moved to a new chat, "${title}". ${working === 1 ? "1 worker" : `${working} workers`} running. Open it: ${deps.chatOf(session).show(session)}`,
+  const name = crewName(run);
+  return [`${name[0]?.toUpperCase()}${name.slice(1)}: moved to a new chat, "${title}". ${working === 1 ? "1 worker" : `${working} workers`} running. ${tab}Open it: ${howToOpen(deps.chatOf(session), session)}`,
     "You no longer run this crew. Tell the user the line above and stop"].join("\n");
+}
+
+// Only the process that started that chat shows it. Another one that waits for the same move would open a second tab.
+function inTab({ root, crews, deps }: Rotating, { title, session, sender }: Rotation): string {
+  const way = session !== undefined && sender === workerPorts(workerWorld(crews, deps)).me ? deps.chatOf(session).show(session) : undefined;
+  if (!way || !("command" in way)) return "";
+  const opened = openTab(inCheckout(canonicalPath(root), { title, command: way.command }), deps.env, deps.runner);
+  switch (opened.kind) {
+    case "opened": return `It is in ${opened.where}. `;
+    case "unclear": return `Look for it in ${opened.terminal} first, which didn't answer. `;
+    case "not opened": return "";
+  }
 }
 
 async function failed(rotating: Rotating, rotation: Rotation): Promise<string> {
   const { title, session, why } = rotation;
   if (session === undefined) return `The new chat "${title}" didn't start: ${why}.`;
-  if (await waitsForAnswer(rotating, rotation)) return `The new chat "${title}" can't take the crew over any more: ${why}. Tell the user: Open it with ${rotating.deps.chatOf(session).show(session)} and answer, then run crew rotate again.`;
+  if (await waitsForAnswer(rotating, rotation)) return `The new chat "${title}" can't take the crew over any more: ${why}. Tell the user: Open it with ${howToOpen(rotating.deps.chatOf(session), session)} and answer, then run crew rotate again.`;
   return `The new chat "${title}" was stopped: ${why}. It can't take the crew over any more.`;
 }
 

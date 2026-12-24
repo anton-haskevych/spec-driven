@@ -7,6 +7,7 @@ import { claudeHostOf, unreadableChat } from "./crew-fake-deps";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import { OWN } from "./crew-tick-fast";
 import { liveSession } from "./factories";
+import { valueOf } from "./hub-fixture";
 
 const ALPHA = ["--spec", "alpha"], NEXT = "dead0001-1234-4567-8912-123456789abc", OTHER = "4efef1e3-0f75-4623-beeb-95b1e6509824";
 const TITLE = "alpha oversee-crew 2";
@@ -16,7 +17,7 @@ beforeEach(async () => {
   crew = await crewInHub();
   // The turn is taken, so no command starts a process that ticks.
   takeTurn(crew.crews.hub, "9.9.9", crew.deps.now().getTime());
-  crew.deps.chatOf = () => ({ ...unreadableChat, permissions: async () => ({ ok: true, value: "acceptEdits" }), show: (id) => `claude attach ${id.split("-")[0]}` });
+  crew.deps.chatOf = () => ({ ...unreadableChat, permissions: async () => ({ ok: true, value: "acceptEdits" }), show: (id) => ({ command: `claude attach ${id.split("-")[0]}` }) });
 });
 afterEach(() => crew.cleanup());
 
@@ -34,6 +35,18 @@ function as(session: string, name = "a talk") {
 function rotating(...between: (() => unknown)[]) {
   const clock = { now: crew.now, sleep: async (ms: number) => { crew.later(ms / 60_000); await between.shift()?.(); } };
   return rotateCrew(crew.root, ALPHA, crew.crews, as(OWN).deps, clock);
+}
+
+// The same command, started in a terminal of that kind.
+function rotatingIn(env: Record<string, string>, answer: { code?: number; stdout?: string; stderr?: string } = {}) {
+  const { deps } = as(OWN), { run } = deps.runner, tabs: string[] = [];
+  const runner = { ...deps.runner, run: (argv: readonly string[], options?: object) => {
+    if (argv[0] !== "osascript") return run([...argv], options);
+    tabs.push(argv[2] ?? "");
+    return { code: 0, stdout: "6\n", stderr: "", ...answer };
+  } };
+  const inTerminal = { ...deps, runner, env: { ...deps.env, ...env } };
+  return { tabs, rotate: (...between: (() => unknown)[]) => rotateCrew(crew.root, ALPHA, crew.crews, inTerminal, { now: crew.now, sleep: async (ms: number) => { crew.later(ms / 60_000); await between.shift()?.(); } }) };
 }
 
 // The new chat does what it is told, and nobody else is there to ask.
@@ -56,6 +69,34 @@ test("one command moves the crew: the next chat gets the ordinary command and th
   const count = bg().length;
   expect(await rotating()).toBe(said);
   expect(bg()).toHaveLength(count);
+});
+
+test("the new chat opens in one tab, once it has the crew, and the line to type is there too", async () => {
+  const { tabs, rotate } = rotatingIn({ ITERM_PROFILE: "Default" });
+  const said = await rotate(async () => { expect(tabs).toEqual([]); await nextChat(); });
+  expect(tabs).toHaveLength(1);
+  expect(tabs[0]).toContain(`cd '${crew.root}' && claude attach dead0001`);
+  expect(said).toContain("It is in iTerm tab 6 (⌘6). Open it: claude attach dead0001");
+  expect(await rotate()).toContain("running. Open it: claude attach dead0001");
+  expect(tabs).toHaveLength(1);
+});
+
+test("a second command that waits for the same move opens no second tab", async () => {
+  const { tabs, rotate } = rotatingIn({ ITERM_PROFILE: "Default" });
+  const said = await rotate(async () => {
+    valueOf(crew.crews.store.change((all) => ({ ok: true, value: { ...all, rotations: all.rotations.map((each) => ({ ...each, sender: "the first command" })) } })));
+    await nextChat();
+  });
+  expect(said).toContain("moved to a new chat");
+  expect(tabs).toEqual([]);
+});
+
+test.each([
+  ["iTerm doesn't run", { TERM_PROGRAM: "iTerm.app" }, { code: 1, stderr: "execution error: iTerm doesn't run (-2700)" }, "running. Open it: "],
+  ["iTerm doesn't answer", { TERM_PROGRAM: "iTerm.app" }, { code: 124, stderr: "timed out after 15000 ms" }, "Look for it in iTerm first, which didn't answer. Open it: "],
+  ["Orca, which only starts new chats", { ORCA_CLI_COMMAND: "/bin/orca", TERM_PROGRAM: "iTerm.app" }, {}, "running. Open it: "],
+])("%s: the line to type is printed", async (_, env, answer, expected) => {
+  expect(await rotatingIn(env, answer).rotate(() => nextChat())).toContain(`${expected}claude attach dead0001`);
 });
 
 test("the next overseer stays an ordinary one: it can start again, and nobody calls it late", async () => {

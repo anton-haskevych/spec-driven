@@ -23,7 +23,7 @@ export function codexChat(connect: () => Promise<Result<ProbeRpc>> = connectDaem
       } finally { connection.value.close(); }
     },
     permissions: async () => ({ ok: false, reason: "Codex chats don't move by themselves yet. The user opens a new chat and types /spec oversee-crew there" }),
-    show: (session) => `codex://threads/${codexThread(session)}`,
+    show: (session) => ({ link: `codex://threads/${codexThread(session)}` }),
   };
 }
 
