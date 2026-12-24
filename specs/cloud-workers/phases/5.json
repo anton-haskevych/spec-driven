@@ -4,6 +4,7 @@
   "outcome": "a worker's question reaches you in your conversation and your answer reaches the worker. You can stop it, bring it back, or move a phase from your Mac to the cloud.",
   "file": "phases/phase-5-talk-stop-bring-back.md",
   "needs": [
+    "4",
     "4a"
   ],
   "pr": "B",

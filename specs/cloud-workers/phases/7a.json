@@ -1,0 +1,19 @@
+{
+  "id": "7a",
+  "title": "What the first phases taught is in",
+  "outcome": "a crew fills the cloud by itself only after your own first phases there showed that it can.",
+  "file": "phases/phase-7a-what-the-first-phases-taught-is-in.md",
+  "needs": [
+    "6a",
+    "7"
+  ],
+  "code": true,
+  "tasks": [
+    {
+      "id": "7a.1",
+      "text": "Every surprise of the first three phases is fixed or ruled out for a crew that fills the cloud by itself",
+      "done": false
+    }
+  ],
+  "pr": "C"
+}

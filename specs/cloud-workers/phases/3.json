@@ -3,10 +3,8 @@
   "title": "What a cloud worker is told",
   "outcome": "cloud workers know what to build, how to report and when to ask, so you don't have to explain it.",
   "file": "phases/phase-3-what-a-cloud-worker-is-told.md",
-  "needs": [
-    "2"
-  ],
-  "pr": "B",
+  "needs": [],
+  "pr": "E",
   "code": true,
   "tasks": [
     {

@@ -1,0 +1,32 @@
+{
+  "id": "6a",
+  "title": "Two more phases, at the same time",
+  "outcome": "you know it works on your real work, and what it costs from your weekly limit, before a crew does it by itself.",
+  "file": "phases/phase-6a-two-more-phases-at-the-same-time.md",
+  "needs": [
+    "6"
+  ],
+  "code": false,
+  "tasks": [
+    {
+      "id": "6.2",
+      "text": "The next two phases sent to the cloud reached their draft PR, side by side",
+      "done": false
+    },
+    {
+      "id": "6.3",
+      "text": "Every question, stop and move that came up worked, or became a fix",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "The local crew worked as before on the same days",
+      "done": false
+    },
+    {
+      "id": "6.5",
+      "text": "Cost, time and memory saved per phase are written down",
+      "done": false
+    }
+  ]
+}

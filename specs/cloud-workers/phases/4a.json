@@ -4,7 +4,7 @@
   "outcome": "what a cloud worker built is ticked, on the phase's branch and free for the next step, and no finished phase is ever built a second time.",
   "file": "phases/phase-4a-a-cloud-worker-s-finished-work-reaches-the-board.md",
   "needs": [
-    "4"
+    "2"
   ],
   "code": true,
   "tasks": [
@@ -34,5 +34,8 @@
       "done": false
     }
   ],
-  "pr": "B"
+  "pr": "F",
+  "needsMerged": [
+    "1"
+  ]
 }
