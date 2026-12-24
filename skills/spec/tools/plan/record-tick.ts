@@ -1,8 +1,11 @@
 import { isGateItem } from "../core/gate";
+import type { Git } from "../core/git";
+import type { Result } from "../core/result";
 import { checkEvidence, type TickRequest } from "../phases/tick";
 import { branchToPush, unsavedCodePaths } from "../publish/push";
 import type { PhaseDoc, Task } from "./docs/phase-doc";
 import { waitsForRelease } from "./docs/release-checks";
+import { taskCommit } from "./docs/task-evidence";
 import { closedBySameSession, closedLine, findTask, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
 import type { PhaseOutcome } from "./phase-writer";
 import { NO_ORIGIN, saveRecordChange, storeRefusal, type RecordWorld, type RecordWrite } from "./record-send";
@@ -24,7 +27,7 @@ export async function recordTick(world: RecordWorld, spec: string, joined: Joine
   const { phase, task } = found;
   const by = world.actor ? { session: world.actor.ref.id, actor: world.actor } : {};
   const base: TickBase = { spec, phase: phase.id, task: task.id, text: task.text, at: world.now.toISOString(), tree: world.tree, ...by };
-  if (task.done) return doneAlready(task, base);
+  if (task.done) return doneAlready(task, base, request.commit);
   if (task.gate || isGateItem(task.text)) return tickGate(world, joined, base, task, request.evidence);
   if (!phase.code) {
     const problem = checkEvidence({ id: phase.id, code: phase.code }, task.text, request.evidence);
@@ -33,7 +36,7 @@ export async function recordTick(world: RecordWorld, spec: string, joined: Joine
   }
   if (phase.id !== request.phase && waitsForRelease(phase))
     return { kind: "refused", reason: `${task.id} is now in phase ${phase.id}, which waits for a release. Tick it there once the release is verified.` };
-  return tickCommit(world, base, request.evidence);
+  return tickCommit(world, base, request.evidence, request.commit);
 }
 
 // A Gate: task pushes nothing. Its evidence is the approval given now, recorded as its answered gate question,
@@ -49,14 +52,23 @@ function tickGate(world: RecordWorld, joined: JoinedPlan, base: TickBase, task: 
   return send(world, { ...base, evidence, approval: { text: evidence, by: answererOf(world.git), at: base.at } }, "");
 }
 
-async function tickCommit(world: RecordWorld, base: TickBase, note: string | undefined): Promise<PhaseOutcome> {
+async function tickCommit(world: RecordWorld, base: TickBase, note: string | undefined, named?: string): Promise<PhaseOutcome> {
   if (!world.defaultBranch) return { kind: "refused", reason: "Can't tell the default branch (no origin/HEAD, no gh), so nobody knows where the commit goes." };
-  const branch = branchToPush(world.git, world.defaultBranch), head = world.git.out(["rev-parse", "HEAD"]);
+  const branch = branchToPush(world.git, world.defaultBranch);
+  const head = named !== undefined && branch.ok ? commitOnBranch(world.git, named, branch.value) : world.git.out(["rev-parse", "HEAD"]);
   if (!branch.ok) return { kind: "refused", reason: `This commit can't be pushed: ${branch.reason}.` };
   if (!head.ok) return { kind: "refused", reason: head.reason };
   const intent = { ...base, evidence: `${head.value} on origin/${branch.value}${note ? ` · ${note}` : ""}`, unpushed: true };
   const unsaved = unsavedCodePaths(world.git).length;
   return send(world, intent, unsaved === 0 ? "" : ` · ${unsaved} edited ${unsaved === 1 ? "file is" : "files are"} not in this commit`, branch.value);
+}
+
+// Whoever sends the tick gives back a commit that the branch lacks. Here it can still be said at once.
+function commitOnBranch(git: Git, named: string, branch: string): Result<string> {
+  const commit = git.out(["rev-parse", "--verify", "-q", "--end-of-options", `${named}^{commit}`]);
+  if (!commit.ok) return { ok: false, reason: `There is no commit ${named} in this clone.` };
+  const isThere = ["HEAD", `refs/remotes/origin/${branch}`].some((tip) => git.run(["merge-base", "--is-ancestor", commit.value, tip]).code === 0);
+  return isThere ? commit : { ok: false, reason: `${commit.value.slice(0, 7)} is not on ${branch} yet. Bring it there first.` };
 }
 
 // `branch`: where the commit goes. When that one ended with a release, the session hears it now. A closed one only waits.
@@ -89,8 +101,10 @@ function tickedLine(seen: Extract<TickSeen, { kind: "ticked" }>, intent: TickInt
   return seen.phaseComplete ? `${line}\nPhase ${seen.phase} complete — run update.md → Close the phase` : line;
 }
 
-function doneAlready(task: Task, base: TickBase): PhaseOutcome {
-  if (closedBySameSession(task, base)) return { kind: "unchanged", line: `tick: ${task.id} is already done (${evidenceLabel(task.evidence)})` };
+// A branch is read again by whoever goes on with it. The commit that closed a task then is no news.
+function doneAlready(task: Task, base: TickBase, named: string | undefined): PhaseOutcome {
+  const isSameCommit = named !== undefined && taskCommit(task)?.startsWith(named);
+  if (isSameCommit || closedBySameSession(task, base)) return { kind: "unchanged", line: `tick: ${task.id} is already done (${evidenceLabel(task.evidence)})` };
   return { kind: "refused", reason: `${closedLine(task, base.at)}.` };
 }
 

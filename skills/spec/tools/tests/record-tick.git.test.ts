@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { phaseCommand } from "../commands/phase";
 import { recordCommand } from "../commands/record";
+import { gitAt } from "../core/git";
+import { readCloudBranch } from "../crew/read-cloud-branch";
+import { readReport } from "../crew/rules/cloud-report";
 import type { WorkingCopy } from "./git-repo";
 import { isolatedRunner, type TestRepo } from "./git-repo";
 import { joinedRepo, recordPhase } from "./joined-repo";
@@ -84,5 +87,78 @@ describe("a tick whose commit the branch can't take (real git)", () => {
     await mine.tick("2", "2.3");
     expect(await recordCommand(mine.copy.dir, ["status"], recordDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "sm" } }))).toMatch(/Your tick on alpha 2\.3 \(text three\) was not kept: [0-9a-f]{7} is no longer on feat\/alpha-pr-a/);
     expect(recordPhase(repo, "2").tasks[0]?.done).toBe(false);
+  }, REAL_GIT_MS);
+});
+
+describe("a cloud worker's commits close its tasks (real git)", () => {
+  const LANE = "feat/alpha-pr-a", CLOUD = "cloud/alpha-2-1a2b3c4d";
+  let repo: TestRepo;
+  let worker: WorkingCopy;
+  let here: ReturnType<typeof session>;
+  let next: ReturnType<typeof session>;
+  let base: string;
+  beforeAll(async () => {
+    repo = joinedRepo("spec-cloud-ticks-");
+    worker = repo.clone("cloud");
+    here = session(repo.clone("here"), "s-overseer");
+    here.copy.git("checkout", "-q", "-b", LANE);
+    here.copy.git("push", "-q", "origin", LANE);
+    next = session(here.copy, "s-next-overseer");
+    base = here.copy.git("rev-parse", "HEAD");
+    worker.git("checkout", "-q", "-b", CLOUD);
+    await roundFor(here.copy.dir, new Date());
+  });
+  afterAll(() => repo.cleanup());
+
+  const says = (...paragraphs: string[]) => {
+    worker.git("commit", "-q", "--allow-empty", ...paragraphs.flatMap((each) => ["-m", each]));
+    return worker.git("rev-parse", "HEAD");
+  };
+  const onOrigin = (ref: string) => repo.git("--git-dir", repo.origin, "rev-parse", ref);
+  const read = () => {
+    worker.git("push", "-q", "origin", CLOUD);
+    const commits = readCloudBranch(gitAt(here.copy.dir, isolatedRunner), { base, tip: onOrigin(`refs/heads/${CLOUD}`) });
+    if (!commits.ok) throw new Error(commits.reason);
+    return readReport(commits.value, { phase: "2", phases: [recordPhase(repo, "2"), recordPhase(repo, "3")] });
+  };
+  const land = (sha: string) => here.copy.git("push", "-q", "origin", `${sha}:refs/heads/${LANE}`);
+  const tickAll = async (who: typeof here) => {
+    const lines: string[] = [];
+    for (const { id, sha } of read().tasks) lines.push(await who.tick("2", id, "--commit", sha));
+    return lines;
+  };
+
+  test("also after the phase branch moved, and reading again changes nothing", async () => {
+    says("Start", "Spec-Session: session_01");
+    worker.write("src/reader.ts", "reader\n");
+    worker.git("add", "-A");
+    const first = says("Read the notes", "Spec-Task: 2.3\nCo-Authored-By: Claude <c@example.com>");
+    says("Nothing to change", "It was there already.", "spec-task: 2.4", "Co-Authored-By: Claude <c@example.com>");
+    expect(read()).toEqual({ tasks: [{ id: "2.3", sha: first }], state: { kind: "working" }, session: "session_01", acknowledged: 0, lastBody: "It was there already.",
+      problems: [expect.stringContaining('"spec-task: 2.4"')] });
+
+    expect(await here.tick("2", "2.3", "--commit", first)).toBe(`tick: refused, nothing written. ${first.slice(0, 7)} is not on ${LANE} yet. Bring it there first.`);
+    expect(recordPhase(repo, "2").tasks[0]?.done).toBe(false);
+
+    const other = repo.clone("other");
+    other.git("checkout", "-q", "-b", LANE);
+    other.write("src/theirs.ts", "theirs\n");
+    other.commitAll("Their work\n\nSpec-Task: 3.1");
+    other.git("push", "-q", "origin", LANE);
+    worker.git("fetch", "-q", "origin", LANE);
+    worker.git("merge", "-q", "--no-ff", "FETCH_HEAD", "-m", "Merge the phase branch", "-m", "Spec-Ack: 1");
+    const last = says("Name what was missing", "Spec-Task: 2.4\nCo-Authored-By: Claude <c@example.com>");
+    const report = read();
+    expect(report).toMatchObject({ tasks: [{ id: "2.3", sha: first }, { id: "2.4", sha: last }], acknowledged: 1, problems: [] });
+
+    land(last);
+    expect(await tickAll(here)).toEqual([expect.stringContaining("2.3 done"), expect.stringContaining("2.4 done")]);
+    expect(recordPhase(repo, "2").tasks.map(({ id, done, evidence }) => [id, done, evidence])).toEqual([["2.3", true, `${first} on origin/${LANE}`], ["2.4", true, `${last} on origin/${LANE}`], ["2.5", false, undefined]]);
+
+    const after = onOrigin("refs/spec-board/record");
+    for (const who of [here, next]) expect(await tickAll(who)).toEqual([expect.stringContaining("2.3 is already done"), expect.stringContaining("2.4 is already done")]);
+    expect(onOrigin("refs/spec-board/record")).toBe(after);
+    expect(onOrigin(`refs/heads/${LANE}`)).toBe(last);
+    expect(here.copy.git("rev-parse", "HEAD")).toBe(base);
   }, REAL_GIT_MS);
 });

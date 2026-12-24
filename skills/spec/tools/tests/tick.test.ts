@@ -40,6 +40,12 @@ describe("phase tick (code phase)", () => {
     expect(read(spec.dir, "progress.md")).toBe(PROGRESS);
   });
 
+  test("a named commit is refused in files, where it would be lost", () => {
+    const spec = checkout();
+    expect(phaseCommand(tree.root, ["tick", "checkout", "2", "#1", "--commit", "abc1234"], phaseDeps())).toContain("--commit needs a spec on the board");
+    expect(read(spec.dir, "phases/phase-2-tick.md")).toBe(ENTRY);
+  });
+
   test("ticking the last open item flips the progress box and says to close the phase", () => {
     const spec = checkout();
     phaseCommand(tree.root, ["tick", "checkout", "2", "#1"], phaseDeps());
