@@ -10,10 +10,10 @@
   "host": "Antons-Laptop.local",
   "tree": "overseer-continuity-pr-b",
   "mode": "execute",
-  "lastWriteAt": "2026-12-24T05:29:46-08:00",
+  "lastWriteAt": "2026-12-24T05:30:02-08:00",
   "spec": "overseer-continuity",
   "branch": "feat/overseer-continuity-pr-b",
   "planVersion": 3,
-  "ahead": 1,
+  "ahead": 2,
   "edited": 0
 }
