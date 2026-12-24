@@ -50,7 +50,21 @@
     {
       "id": "4.3",
       "text": "The old thread links to the new one, and a message typed there reaches the current overseer. Two rotations in a row, as in phase 5",
-      "done": false
+      "done": true,
+      "evidence": "f05d9a8941e3ebb60842413bbe33427906f76d3d on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T14:24:03.686Z",
+      "doneBy": "223fd39a-ae38-457c-b56c-349dcc54e096",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "223fd39a-ae38-457c-b56c-349dcc54e096"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     },
     {
       "id": "4.4",
