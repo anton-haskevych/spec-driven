@@ -53,6 +53,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-a-phase-summary-renders-its-markdown.md` — [phase 7+] — worked out on demand, don't read it for every phase
 - `gotcha-one-silent-app-is-not-everybody.md` — [phase 7+] — one unavailable source must not void the others
 - `docs/specs/_ledger/gotcha-apple-git-wrapper-doubles-every-call.md` — [general] — On a Mac /usr/bin/git is a wrapper that doubles every call
+- `gotcha-codex-identity-can-fail-open.md` — [phase 12, load-bearing] — no known session means no ownership check
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
@@ -76,5 +77,6 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-restart-instead-of-bridging.md` — [general, load-bearing] — old versions are stopped, never bridged
 - `decision-old-crews-stop-starting-before-they-move.md` — [phase 5, 8] — the manifest moves first, so waiting ends
 - `decision-the-coordinator-needs-only-a-lease.md` — [phase 5, 8, 9] — no socket, supervisor or grant any more
+- `decision-codex-has-no-permission-lists.md` — [phase 11, 12, load-bearing] — a rule sits beside its action, for both apps
 
 ## Workarounds
