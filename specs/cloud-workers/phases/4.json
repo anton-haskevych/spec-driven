@@ -13,7 +13,21 @@
     {
       "id": "4.1",
       "text": "The simulator runs cloud workers with lost starts, silence and late commits, and no phase is built twice",
-      "done": false
+      "done": true,
+      "evidence": "1d3b3ce646a30a579cf1a1a843429b6c54eddaa6 on origin/feat/cloud-workers-pr-b",
+      "doneAt": "2026-12-24T08:18:59.725Z",
+      "doneBy": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-b"
     },
     {
       "id": "4.2",
