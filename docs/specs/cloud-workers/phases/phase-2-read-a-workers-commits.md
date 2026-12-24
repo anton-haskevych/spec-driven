@@ -5,13 +5,15 @@
 **Outcome:** nothing you'd notice yet; it is the part that keeps a finished phase from being built a second time.
 
 **Files to touch:**
-- skills/spec/tools/crew/cloud-report.ts (new)
+- skills/spec/tools/crew/rules/cloud-report.ts (new), crew/read-cloud-branch.ts (new)
+- knip.jsonc: both wait for their caller in phase 4
 - skills/spec/tools/plan/record-tick.ts, commands/phase/
 - one real-git test
 
 ## Implementation guidance
 
-Follow `technical.md` → *Commit notes* and *crew/cloud-report.ts*. Pure first, with a table of cases, then the tick.
+Follow `technical.md` → *Commit notes* and *crew/rules/cloud-report.ts*. Pure first, with a table of cases, then the tick. Two cases
+were tried in git and lose notes without a word: a blank line before `Co-Authored-By`, and a merge.
 
 A tick gets the commit and branch as input. Without them it behaves as today. The push step already accepts a commit that is on
 origin, so nothing new is needed there.

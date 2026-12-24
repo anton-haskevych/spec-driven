@@ -1,100 +1,235 @@
 # Cloud Workers: Technical
 
-Paths under `skills/spec/tools/`. Line numbers are 2.101.0. Start from main with PR #145 merged (fast-spec-operations 8, 8a, 9).
+Paths under `skills/spec/tools/`. Line numbers are 2.102.0. The rule behind all of it: a cloud worker goes through the crew's own
+lifecycle, message slot, host interface and step runner. New are only reading commits, starting in a terminal, the brief, and carrying
+work home.
 
 ## Commit notes (the contract)
 
 ```
 Slot rules skip days the host is away
 
-Spec-Launch: 7f3c1a
 Spec-Task: 9.2.3
+Co-Authored-By: Claude <noreply@anthropic.com>
 ```
 
 | Note | On | Meaning |
 |---|---|---|
-| `Spec-Launch: <id>` | every commit | which launch this belongs to. Another id is ignored |
-| `Spec-Task: <task id>` | the commit that finishes a task | several lines allowed |
+| `Spec-Session: <id>` | the first commit: empty, pushed before any work. Without the id when the machine doesn't show it | the start arrived, and how to write to it when its answer was lost |
+| `Spec-Task: <task id>` | the commit that finishes a task | several lines allowed. On an empty commit: the task needed no change, and the body says why |
 | `Spec-State: parked` | its own commit, may be empty | the body holds the question and a recommended answer |
 | `Spec-State: done` | the last commit | the body holds the result line of each check that ran |
-| `Spec-Ack: <n>` | the first commit after message n | the message arrived |
+| `Spec-Ack: <n>` | the first commit after message n, also a merge | the message arrived. The worker ignores a number it had before |
 
-Read with git's own trailer parser (`git log --format='%H%x00%(trailers:unfold,only)%x00%B'`), oldest first.
+- **The branch names the launch**, so no commit has to.
+- **Range:** `git log --reverse --first-parent <base>..<tip>`. A commit without notes is never a problem: merges usually have none.
+- **Merging** is always `--no-ff`. A fast-forward would put other people's commits, with their notes, into this worker's own line.
+- **All notes stand in the last paragraph**, together with `Co-Authored-By`. Git reads no other (tried: a blank line between them hides
+  the notes without a word). A line that starts with `Spec-` elsewhere is a problem the worker is told about.
+- **Format** as in `record/git-history.ts:21`: one `%(trailers:key=…,valueonly,separator=%x1f)` per note, records end with `%x1e`.
 
-## `crew/cloud-report.ts` (pure)
+## `crew/rules/cloud-report.ts` (pure)
 
 ```ts
-interface CloudCommit { sha: string; body: string; notes: Notes }
 interface CloudReport {
   // In the order they were pushed. Each task keeps the commit that names it.
   tasks: { id: string; sha: string }[];
   state: { kind: "working" } | { kind: "parked"; question: string; sha: string } | { kind: "done"; checks: string; sha: string };
+  session?: string;
   acknowledged: number;
+  // The last words, for whoever goes on.
+  lastBody?: string;
   problems: string[];
 }
-readReport(commits: readonly CloudCommit[], launch: string, phaseTasks: readonly TaskRef[]): CloudReport
+readReport(commits: readonly CloudCommit[], phaseTasks: readonly TaskRef[]): CloudReport
 ```
 
-`done` counts only at the tip, with every open task named. A parked state ends at the first newer commit that confirms the
-answer. Unknown task ids and a missing launch id are problems, never ticks.
+`done` counts only at the tip, with every open task named. `Gate:` tasks are left out of that check and asked as their own question. A
+parked state ends at the first newer commit that confirms the answer. An unknown task id is a problem, never a tick; one that moved to
+another phase is followed as `findTask` does. `crew/read-cloud-branch.ts` runs git for it, and brings a commit this clone lacks first
+(`core/bring-commit.ts`). A read that failed is "not read", never silence.
 
-## Place
+## The worker row
 
-`Worker` gains `place?: "cloud"` (`crew/rules/crews.ts`); absent means this computer. The hub adds the column by itself.
-`RuntimeId` stays `claude | codex`. Before that, the crew's two-way comparisons become switches that cover every case, first
-of all `crew/start-request.ts:21` and `crew/worker-ports.ts:104`. The host is picked from runtime and place in one function.
+`Worker` gains `cloud?: CloudRun`, saved as JSON like `launch` and `closing`. Its presence is the place. `host` stays `"claude"`.
 
-## The cloud host (`runtime/claude/cloud-host.ts`)
+| Field | Written by | For |
+|---|---|---|
+| `branch` | admission: `cloud/<spec>-<phase>-<first 8 of the worker id>` | which launch, and what sync reads |
+| `base` | launch, when it cuts the branch | where the report begins |
+| `session` | launch, or the report | Claude's own id, only for messages and the link |
+| `carried` | carry | the newest commit on the phase branch, so a repeat skips it |
+| `asked` | carry | the parked commit, its question on the board, its message number, how often the answer was sent |
+| `lastNumber` | message | numbers never start again |
+| `nudgedAt` | carry | one nudge per silence |
+| `delivered` | deliver | its work is on the board and on origin |
+| `closing` | stop, silence, a start that never came | `{ by, why: "stopped" \| "back" \| "silent" \| "never-came" }`: until when a last push counts, and what follows |
 
-| Method | How |
+And one field for local workers too, `goesOn?: "cloud"`: a person asked to move this phase, so the next worker on it starts there.
+
+**One id.** `Worker.session` is `cloud-<first 8 of the worker id>` from admission to the end. The claim is taken for it, the branch
+ends in it, and people and `crew message` use it. `arrived` (`crew/rules/worker-life.ts:82`) writes the host's id to `cloud.session` and
+leaves `session` alone. `hostId` (`crew/worker-ports.ts:108`) keeps it whole, or every cloud worker is called `cloud`.
+
+`runtime/identity.ts` owns the prefix and one question, "can Claude's session list judge this id?". Every judge of a claim asks it:
+`crew/claim-evidence.ts:15`, `claims/rules.ts:48`, `claims/live.ts:36`, `claims/snapshot-status.ts:16`, `sessions/dropped-changes.ts:26`.
+
+**One lifecycle.** `Worker.state` and its table of allowed changes (`crew/rules/worker-life.ts:9`) hold for cloud workers unchanged.
+`livenessOf` gets one more kind of facts, built from the row and the report:
+
+| The row and the report say | Liveness |
 |---|---|
-| `start` | `claude --cloud <brief>` in a terminal from `Bun.spawn`, from the worker's folder. Reads the session id, then ends the terminal |
-| `find` | the launch id on origin's branch, else unknown |
-| `list` | from git: last push and state. Never "gone" |
-| `send` | `claude -p "<text>" --cloud <id> --output-format json`, numbered |
-| `findSend` | `Spec-Ack` |
-| `stop` | sends "push and stop"; reports that it can't be proven |
-| `lastWords` | body of the last commit |
+| the row left (`withdrawn`, `ended`, `released`) | ended |
+| `delivered`, or `closing.by` is over and a round that began later reached origin | ended |
+| parked, done, or a tip seen in the last 45 minutes | running |
+| nothing new for 45 minutes, judged after a round that reached origin | unknown |
 
-`WorkerFacts` gains `{ runtime: "cloud", … }`. `livenessOf` answers running after a push within 45 minutes, unknown after
-that, and ended only for a checked `done` or a launch the person closed.
+The first line does three things: a launch that stops after its claim gives the claim back, a late push never brings a worker back
+(`crew/actions/close.ts:41`), and nothing writes to a session that is finished. `wokenUp` refuses a cloud worker that left.
+
+**Counting.** The machine's slots (`freeSlots`, `slots.ts:98`) and a crew's worker limit (`fullCrew`, `crews.ts:171`) leave cloud
+workers out; babysitters count as before. `commands/crew/crew-board.ts:112` and `preview-crew.ts:107` count by themselves today and use
+the same rule. `fullCloud` allows three per computer (`MACHINE_CLOUD_WORKERS`), and its refusal names the crews that hold them.
+
+## Hosts
+
+`hostKey(worker): "claude" | "codex" | "claude-cloud"`, and `WorkerHosts` is a record over those keys. A two-way comparison such as
+`host === "claude" ? … : …` still compiles with a third key and makes it Codex. So every decision by host in `crew/` and
+`commands/crew/` is a record over the keys, a host method or a switch the compiler checks, and `runtime-boundaries.test.ts` refuses the
+rest. `RuntimeId` stays `claude | codex`.
+
+The cloud host is a full `WorkerHost` in two halves, joined where the crew wires its hosts:
+
+| Method | Answered by |
+|---|---|
+| `start`, `send` | `runtime/claude/cloud-host.ts`. Reads no Git, knows no crew |
+| `find` | `crew/cloud-observer.ts`: the first push. `unknown` until 15 minutes are over, then `absent` |
+| `list` | the observer: the facts above |
+| `findSend` | the observer: `Spec-Ack`, or a checked `done`. `unknown` until the next push or 45 minutes, then `absent` |
+| `stop` | does nothing: nobody can prove it, and a message would wake a finished session |
+| `lastWords` | the observer: body of the last commit |
+
+`start` runs `claude --cloud <brief>` in a terminal, through a runner that is passed in and through the send gate like the other hosts.
+A `Bun.spawn` of its own would go around the fakes, and a test could start a paid session. `send` is
+`claude -p "<text>" --cloud <id> --output-format json`. Both use the Claude folder the worker belongs to.
+
+**Waking.** A push wakes nobody today: sync reads only branches that are checked out (`sync/keep-current.ts:111`), and a crew's wait
+compares claims, board and reviews (`wait-shared.ts:70`). Both learn the live cloud branches. The hub saves each tip and when it was
+first seen.
 
 ## Launch
 
-`crew launch execute <spec> <phase> --cloud`. `babysit --cloud` is refused. Order: admit (no slot, own limit, `slot` stays
-null) → folder for the phase as today → claim for `cloud-<worker id>` → branch `cloud/<spec>-<phase>-<launch>` pushed from the
-phase branch → start. A project is ready when `ops/src/cloud-setup/start.sh` exists, or `cloud.ready:` in settings names
-another file. Without it: refused before anything is taken.
+`crew launch execute <spec> <phase> --cloud`. Refused before anything is taken: a babysitter, a phase with `code: false`, three cloud
+workers already, no `cloud.ready` in settings (a file the project names; `playbook/settings.ts` knows the key), unsaved edits in the
+phase's folder.
 
-The claim is taken for the worker by the launch, through the claim store, not by `claim take`, which binds it to the
-caller's own session. A retry keeps the place of the row it replaces.
+`crew/actions/launch-cloud.ts` is an action of its own that shares its steps with `launch.ts`. `lookAfter` picks one by place, and the
+local one stays as it is.
 
-## Tick, for each cloud worker
+| Step | If it stops here |
+|---|---|
+| stop older plugins, on the first cloud launch of a computer | nothing was taken |
+| admit: row with `cloud`, no slot | withdrawn, as today |
+| folder for the phase, then the second look at the board. It refuses any phase that is claimed (`start-check.ts:151`), so it comes before our own claim | withdrawn |
+| claim for the worker's id, through the claim store, not `claim take`, which binds it to the caller | withdrawn, so the settle step gives the claim back |
+| branch cut from the phase branch and pushed | the same; the branch goes too |
+| start | uncertain, and found by its first push |
 
-1. Fetch its branch; read the report.
-2. New tasks: fast-forward the phase branch in the worker's folder to the newest accepted commit. Not possible: tell the worker.
-3. Tick each with its own commit: `recordTick` takes a commit and branch instead of reading HEAD. The push step already
-   accepts a commit that is on origin.
-4. Parked: ask the question document. Answered: send it, numbered.
-5. Done and checked: the handoff's steps in order (doctor, publish or merge back, release the claim), then close the worker.
-6. Nothing for 45 minutes: one `Silent:` line, once per silence.
+A start that never came is closed after 15 minutes. The overseer starts it again. If the first one runs after all, nobody reads its
+branch, so it costs tokens and never work.
 
-This runs in the crew's scripts, so `oversee-crew.md` says: the overseer writes no code; the scripts carry a cloud worker's
-commits. Each step can be repeated: an accepted commit and a ticked task are skipped.
+## Carry: bringing work home
+
+`crew/rules/cloud-step.ts` (pure) names the next step from row, report and time. The actions do one step at a time through `runAction`
+over the worker's row, so two ticks at once save nothing twice. They run before `lookAfterAll` and the settle step, and only for the
+crew that owns the worker, because they send work. A worker whose crew has no overseer waits for the takeover; only its closing doesn't.
+
+**`crew/actions/carry-cloud.ts`**
+
+1. A commit that names tasks: `recordTick` with that commit and the phase branch, instead of reading HEAD. Its sender pushes the commit
+   to the phase branch and asks the gate for branches in review first (`publish/push.ts:33`). Then `fastForward` moves the folder.
+2. It doesn't fit: the phase branch moved → a message to merge it. The folder has edits → the overseer hears it, origin goes on. Origin
+   doesn't answer → wait.
+3. Parked: ask through the plan writer behind `phase park`, once. Answered, by whoever and wherever: send it.
+4. Closing: the last tip read goes to the phase branch too, also for an unfinished task (`pushBranch` with `pushGateOn`). The words of
+   its last commit become the phase's hand-off note, through the function behind `phase note`.
+
+**`crew/actions/deliver-cloud.ts`**, after a checked `done`: doctor, then `publish-docs` or `merge-back --push`, then `delivered`. The
+crew's own `close` and settle steps end the row and give the claim back. The cloud branch is deleted once all of it is on the phase
+branch. One delivery per tick, under a hub lease that is renewed between steps and free at once when its process is gone.
+
+What comes back from it:
+
+| Result | Then |
+|---|---|
+| another lane landed first | a message: merge, run the gates, `done` again. Doesn't count as a failure |
+| conflict, red gate, doctor error | a message. The second time for the same reason: one question to the person |
+| origin doesn't answer | the next tick |
+
+Today merge-back's lane lookup and recording live in `commands/merge-back.ts` and answer with text, which `crew/` may not import. They
+move behind a typed result that the command and the crew share. The same for the doctor.
+
+**The worker does what needs judgement.** Before `done` it merges the spec's shared branch, runs the gates, and commits its lessons.
+
+## Messages
+
+`Worker.message` is the one slot, with `tell` and `settleMessage` as today, so a replaced overseer can't send. `SendAttempt` gains the
+number. An answer that no commit confirmed is sent once more with the same number, from the question on the board, so no text is kept
+twice. After that the silence clock starts, also for a parked worker. An ordinary message that got lost is told to the overseer, as
+today. Closing doesn't wait for an open message.
+
+## Silence, stop, bring back, move
+
+| | Then | Who starts the phase again |
+|---|---|---|
+| **Silence** (never while parked) | the overseer looks once and sends one nudge. Quiet for 30 more minutes: `closing`, at once | the crew, on this computer |
+| **Stop** | "push and stop" goes out if it can, and `closing` ends five minutes later, whatever the session does | nobody. `closing.stoodDown`, as in `dead-workers-never-block` |
+| **Bring back** | as a stop | the crew, on this computer |
+| **Move to the cloud** | `crew launch … --cloud` on a phase with a worker here saves `goesOn` on its row and says to have it save, push and hand off | the tick that sees it end, in the cloud |
+
+Without `goesOn` and `stoodDown` the crew would start each of these on this computer by itself, first in line (`crew/closed-work.ts:56`).
+A move that the limit refuses starts nothing and is told. While the weekly limit is known to be used up, nobody is nudged or closed.
 
 ## Brief
 
-Its own renderer beside `crew/brief.ts:20`: the phase entry, tasks with ids, matching ledger rows, notes from the overseer,
-the commit notes above, and the checks to run. It names the section *Cloud worker* in `execute.md`, which overrides what a
-normal worker does: no claim, no `phase` command, no board, no PR, no handoff command, park through a commit.
+`crew/cloud-brief.ts` puts the phase entry, tasks with ids and matching ledger rows (`context/phase-block.ts`, `context/ledger-block.ts`)
+together with the overseer's notes, the commit notes above and the checks to run. It names the section *Cloud worker* in `execute.md`,
+which overrides what a normal worker does: no claim, no `phase` command, no board, no PR, no handoff command, park through a commit.
+
+## Which phases can't go
+
+A phase file may say `cloud: false` (a deploy, a tunnel, a person's computer). `crew/pick.ts` skips it for the cloud with that reason, as
+it skips other work. A launch that names it is refused.
 
 ## Weekly limit
 
-`cachedUsageUtilization.utilization.seven_day` in `~/.claude.json`, with its age. Missing or older than a day: `unknown`,
-and nothing is refused. It is Claude Code's own cache and may change shape: one reader, one test, never a crash.
+`runtime/claude/weekly-limit.ts` reads `cachedUsageUtilization.utilization.seven_day`, with its age, from the Claude folder the worker
+starts in. Shown at each start. Missing or older than a day: `unknown`, and nothing is refused. It is Claude Code's own cache and may
+change shape: one reader, one test, never a crash. To check: where it lies when `CLAUDE_CONFIG_DIR` is set.
+
+## Older plugins on the same computer
+
+An older version would read a cloud row as a local worker that is gone, and free its phase. `WRITER` rises, but `min_writer` is raised
+only by the first cloud launch on a computer. With the release it would stop older open sessions of people who never use the cloud. Two
+places need care: `stopOlderPlugins` has one caller, which returns early on a computer that has moved and keeps asking for 2
+(`old-files/claims-and-changes.ts:77`), and a new hub file starts with the current `WRITER` (`hub/open.ts:80`), so it gets a number of its
+own. A stopped session can't open the hub at all, reads included, until it restarts.
+
+The new column raises `SCHEMA`. Take the next number on `main` right before merging: two branches that both write 12 merge without a
+conflict, and a hub at 12 never gets the second column.
 
 ## Tests
 
-Unit: `readReport` table (order, wrong launch, empty commits, done too early, parked then answered). Rules: cloud workers in
-the crew simulator, with lost starts, lost answers, silence, late commits and a closed overseer; no phase is ever built
-twice. "Off means off" as in `design.md`. One real-git test: branch in, ticks and a moved phase branch out, run twice.
+- **Rules:** `readReport` (order, merges with and without notes, a note outside the last paragraph, empty commits, done too early, open
+  approvals, parked then answered); `cloud-step`; the liveness table; counting; who starts a phase again.
+- **Simulator.** What decides whether a claim is released sits inside a function that needs the hub, Git and origin
+  (`crew/settle-ended.ts:40`), and the simulator has a loop of its own that skips unknown sessions (`tests/simulator/computer.ts:121`). First
+  the decision becomes a pure rule both use. Then cloud workers join, with pushes and a second computer.
+  - It must hold: a running cloud worker has its claim. No claim outlives its worker. No commit of a closed launch reaches the phase
+    branch. Every ticked commit is on it. A stopped phase starts only when asked. A closed session may still run beside its successor.
+  - It must reach: a process that dies after the claim, a lost start, a push after closing, a death between tick and publish, an answer
+    lost while parked, the computer asleep through `done`, a takeover in the middle of a delivery.
+- **Hub:** a file from the last release gains the column, whatever its number.
+- **Off means off** as in `design.md`.
+- **One real-git test:** branch in with a merge of main, ticks and a moved phase branch out, run twice.
+- Files that wait for their caller (phases 2 and 3) are listed in `knip.jsonc` until the phase that calls them.
