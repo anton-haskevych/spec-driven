@@ -55,7 +55,21 @@
     {
       "id": "3.4",
       "text": "`crew rotate` starts the next overseer with the old chat's permissions, joins an open rotation and cancels one after 10 minutes",
-      "done": false
+      "done": true,
+      "evidence": "9dc31932d03f0080006107feadb985b78d991d62 on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T12:55:16.109Z",
+      "doneBy": "cloud-1a47046b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-1a47046b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     },
     {
       "id": "3.5",
