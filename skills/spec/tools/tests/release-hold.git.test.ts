@@ -249,6 +249,7 @@ describe("a release holds its spec (real git)", () => {
     await pushReport(shared.dir, [], runner);
     expect(originTip(work.branch)).toBe("");
     expect(await mergeBackReport(work.lane("B").dir, ["gap"], { ...work.deps, runner })).toContain("Merged");
-    expect(await take(work.lane("B"), "gap", "2", SESSION)).toContain("claim: took");
+    // The overseer itself takes no phase.
+    expect(await take(work.lane("B"), "gap", "2", "next")).toContain("claim: took");
   }, LONG);
 });
