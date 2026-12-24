@@ -26,5 +26,20 @@
       },
       "doneIn": "cloud-workers-pr-d"
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-23T19:42:12-08:00",
+    "by": "a3e16063-5920-43f7-a37c-985c1ed7c50a",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-23\n**Active phase:** 8 — done, its PR (group D, feat/cloud-workers-pr-d) is not open\n\n## Pick up from here\n\n- Merge after fast-spec-operations. Until then `workflow-parity.test.ts` \"every dispatcher command has an owner\" fails here and\n  on main: the table names `edits`, a command only that branch has. `bun run verify` and CI stop on it. The two branches merge clean.\n- Send this branch with `spec.ts push`, never `publish-docs`. The last commit adds the parity row for the two skills, and\n  publishing would put it on main before the skills exist, which breaks the parity test there.\n- The version is not bumped yet: take the next one after fast-spec-operations' release.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "a3e16063-5920-43f7-a37c-985c1ed7c50a"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
