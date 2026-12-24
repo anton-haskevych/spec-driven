@@ -1,5 +1,146 @@
 {
   "group": "default",
   "branch": "crew/fast-spec-operations-a5e55acee4b9",
-  "state": "not-opened"
+  "state": "open",
+  "number": 147,
+  "headRefOid": "3f4ca6a9db6474c9f43071b644f69a5f9a085be4",
+  "delivery": {
+    "number": 147,
+    "base": "main",
+    "head": "3f4ca6a9db6474c9f43071b644f69a5f9a085be4",
+    "phases": [
+      {
+        "id": "9a",
+        "tasks": [
+          "9a.1",
+          "9a.2"
+        ],
+        "commits": [
+          "a510ee5d71be0491e3005f89db5429d1dd2882a0"
+        ]
+      },
+      {
+        "id": "10",
+        "tasks": [
+          "10.1",
+          "10.2",
+          "10.3",
+          "10.5",
+          "10.6",
+          "10.7",
+          "10.8"
+        ],
+        "commits": [
+          "9eb3705cdb7ef2f8c07c1d875257bedb41f48f48"
+        ]
+      },
+      {
+        "id": "10a",
+        "tasks": [
+          "10a.1",
+          "10a.2",
+          "10a.3",
+          "10a.4",
+          "10a.5",
+          "10a.6",
+          "10a.7",
+          "10a.8"
+        ],
+        "commits": [
+          "6e4fae633943a5818b8a3d453f30133b08b22241",
+          "626a47b1a8100247acbb59de24b631bdd39d9ba3",
+          "0426af06ec606de2f0a1bba088415e5ac09b5c45"
+        ]
+      },
+      {
+        "id": "11",
+        "tasks": [
+          "11.1",
+          "11.2",
+          "11.3",
+          "11.4",
+          "11.5",
+          "11.6",
+          "11.7",
+          "11.8",
+          "11.9"
+        ],
+        "commits": [
+          "9eec345ec91218e24647cd55f60112ac7f4c8fe3",
+          "64b2023c40bf4a20245b61d36915d74ba2bb1a98",
+          "e1a675361fc90609499778e87683bab7e629acac",
+          "809f56c1ad2cba11f4f20ee5ee9ac95424d3cbf9",
+          "d2e5e6bb5429190e53a876eb5c9cbb1ef655173e",
+          "29d9e7cbba97a79ec122af91614c8bc7141ed47f"
+        ]
+      },
+      {
+        "id": "11a",
+        "tasks": [
+          "11a.1",
+          "11a.2",
+          "11a.3",
+          "11a.4"
+        ],
+        "commits": [
+          "8b1434244d0408ef520d5ed064d07d6cb12c3bc0"
+        ]
+      },
+      {
+        "id": "11aa",
+        "tasks": [
+          "11aa.1",
+          "11aa.2",
+          "11aa.3",
+          "11aa.4"
+        ],
+        "commits": [
+          "09968ac6f3194939838451bf02e076605aaefdb2",
+          "c99db0fb0c08b35f8cb61b2f0390e47871a498ab",
+          "127ad49c51fd4c188fe570c30d6894f4a488ab80",
+          "3e08f211c1de16366da520ffc5016ff92de01b02"
+        ]
+      },
+      {
+        "id": "12",
+        "tasks": [
+          "12.1",
+          "12.2",
+          "12.3",
+          "12.4",
+          "12.5",
+          "12.6"
+        ],
+        "commits": [
+          "1cc489d9585db80931f5a8b1c6e35e60c174d7bc",
+          "5ca7981ebc775be2e612dfa5a8e943e4c923fff4"
+        ]
+      },
+      {
+        "id": "12a",
+        "tasks": [
+          "12a.1",
+          "12a.2",
+          "12a.3",
+          "12a.4"
+        ],
+        "commits": [
+          "b7c8a0cc042083bec547bb7eb19339d93e890ce1",
+          "8752d53993509391bec43b351e8aa95832a3f6c3",
+          "3f3735c6f39e33b61f17522834e80c45bfce4837"
+        ]
+      },
+      {
+        "id": "12aa",
+        "tasks": [
+          "12aa.1",
+          "12aa.2",
+          "12aa.3"
+        ],
+        "commits": [
+          "2b162f171a7057859e9a89934e84771bb9922bf6"
+        ]
+      }
+    ]
+  }
 }
