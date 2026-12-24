@@ -23,10 +23,10 @@ const WORKER: Record<keyof Worker, string> = {
   id: "id", project: "project", run: "run", host: "host", kind: "kind", spec: "spec", target: "target", title: "title", madeAt: "made_at",
   state: "state", slot: "slot", cwd: "cwd", branch: "branch", launch: "launch", sender: "sender", sentAt: "sent_at", thread: "thread",
   digest: "digest", session: "session", turn: "turn", enteredAt: "entered_at", claimedAt: "claimed_at", message: "message",
-  shutdown: "shutdown", leftAt: "left_at", leftWhy: "left_why", closing: "closing", astray: "astray", cloud: "cloud",
+  shutdown: "shutdown", leftAt: "left_at", leftWhy: "left_why", closing: "closing", astray: "astray", cloud: "cloud", moveToCloud: "move_to_cloud",
 };
 
-const KEPT_AS_TEXT = new Set(["launch", "message", "closing", "cloud"]);
+const KEPT_AS_TEXT = new Set(["launch", "message", "closing", "cloud", "moveToCloud"]);
 
 export function crewStore(hub: Hub, now: () => number = Date.now): CrewStore {
   return {
@@ -69,6 +69,10 @@ export function readCrews(db: Database, now: number): Crews {
   const held = claimsIn(db).map((claim) => leases.has(releaseOf(claim)) ? { ...claim, releasing: true as const } : claim);
   return { runs, workers, claims: held, queue: readQueue(db) };
 }
+
+// The branches of the workers that have their place in Claude's cloud, for whoever reads the remote.
+export const cloudBranches = (hub: Hub, project: string): Result<string[]> => read(hub, (db) => readCrews(db, 0).workers
+  .flatMap((worker) => worker.project === project && worker.cloud && occupies(worker) ? [worker.cloud.branch] : []));
 
 export interface CrewAtWork extends CrewRun { overseer: string; mainDir: string }
 

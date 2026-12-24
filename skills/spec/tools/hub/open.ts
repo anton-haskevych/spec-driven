@@ -4,7 +4,7 @@ import type { Result } from "../core/result";
 import { hubFile, hubFolder, newestNumber, wasReplaced } from "./files";
 import { isBusy, isDamage, OLD_PLUGIN, Refusal, refused, REPLACED, sqliteProblem } from "./problems";
 import { copyFromDamaged, refuseNewerFile } from "./replace";
-import { addWhatIsMissing, readMeta, SCHEMA, schemaOf, WRITER, writeMeta } from "./schema";
+import { addWhatIsMissing, CLOUD_WRITER, FIRST_WRITER, readMeta, SCHEMA, schemaOf, WRITER, writeMeta } from "./schema";
 
 const BUSY_MS = 5000;
 
@@ -77,8 +77,10 @@ function bringUpToDate(db: Database, folder: string, number: number): void {
   addWhatIsMissing(db);
   if (schema > 0) return;
   writeMeta(db, "hub_id", crypto.randomUUID());
-  writeMeta(db, "min_writer", String(WRITER));
+  writeMeta(db, "min_writer", String(FIRST_WRITER));
   if (number > 1) withDamaged(folder, number - 1, (damaged) => copyFromDamaged(damaged, db));
+  // The page that said so may be the damaged one.
+  if (db.query("SELECT 1 FROM workers WHERE cloud IS NOT NULL OR move_to_cloud IS NOT NULL").get() && Number(readMeta(db, "min_writer")) < CLOUD_WRITER) writeMeta(db, "min_writer", String(CLOUD_WRITER));
 }
 
 function withDamaged(folder: string, number: number, look: (damaged: Database) => void): void {

@@ -54,7 +54,8 @@ export function givenUp(worker: Worker, seen: Liveness, closing: Closing, now: n
 }
 
 // For everybody who names a worker that nobody can read. The folder is that of its project, for somebody in another one.
-export const giveUpStep = ({ kind, spec, target }: Pick<Worker, "kind" | "spec" | "target">, folder?: string): string =>
+export const giveUpStep = ({ kind, spec, target, cloud }: Pick<Worker, "kind" | "spec" | "target"> & { cloud?: unknown }, folder?: string): string =>
+  cloud ? `It runs in Claude's cloud, and its crew's ticks settle it. To stop it for good, only when the user says so: crew give-up ${kind} ${spec} ${target}` :
   `Ask the user whether it is over. If it still runs, two sessions may write in one folder. Only on their yes: ${folder === undefined ? "" : `in ${folder}, `}crew give-up ${kind} ${spec} ${target}`;
 
 function told({ message: _, ...rest }: Worker): Worker {
@@ -72,17 +73,21 @@ export function afterTabOpened(tab: Worker, now: number): Worker | undefined {
   return now - tab.madeAt < TAB_OPENS_MS ? undefined : withdrawn(tab, "no session in its tab took the phase", now);
 }
 
+const NEVER_CAME = "nothing came from the cloud within 15 minutes, so that start is closed";
+
 const canStillArrive = ({ sentAt }: Worker, now: number) => now - (sentAt ?? now) < LATEST_ARRIVAL_MS;
 
 // What a start is, after its host was asked. Undefined: nobody can tell yet, and it keeps its place.
 export function afterStartLookup(worker: Worker, lookup: StartLookup, now: number): Worker | undefined {
   if (lookup.kind === "found") return arrived(worker, lookup.worker);
-  return lookup.kind === "absent" && !canStillArrive(worker, now) ? withdrawn(worker, "it was sent and never arrived", now) : undefined;
+  // Somebody stopped it meanwhile. Closed as "never came", the crew would start its phase again.
+  if (worker.cloud?.leaves) return undefined;
+  return lookup.kind === "absent" && !canStillArrive(worker, now) ? withdrawn(worker, worker.cloud ? NEVER_CAME : "it was sent and never arrived", now) : undefined;
 }
 
 export function arrived(worker: Worker, { id, firstTurn }: FoundStart): Worker {
   // Its claim is taken for the id it has already. With another one it would belong to nobody.
-  if (worker.cloud) return { ...worker, state: "started", cloud: { ...worker.cloud, session: id } };
+  if (worker.cloud) return { ...worker, state: "started", cloud: { ...worker.cloud, ...(id && { session: id }) } };
   return { ...worker, state: "started", session: id, ...(firstTurn && { turn: firstTurn }) };
 }
 
@@ -99,4 +104,11 @@ export function fateOfMessage(worker: Worker, seen: { lookup: SendLookup["kind"]
 
 export function afterMessage(worker: Worker): Worker {
   return { ...told(worker), state: "started" };
+}
+
+// What it should have heard came back to nobody, so it is said again. Once: whoever died hears nothing the third time either.
+export function afterLostMessage(worker: Worker): Worker {
+  const { message, cloud, sentAt = 0 } = worker, row = afterMessage(worker);
+  if (cloud?.secondChanceAt !== undefined && cloud.secondChanceAt >= sentAt) return row;
+  return message && cloud?.returned ? { ...row, cloud: { ...cloud, returned: cloud.returned.filter((each) => each.message !== message.input) } } : row;
 }

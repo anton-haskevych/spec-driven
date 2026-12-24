@@ -30,7 +30,7 @@ test("each worker that leaves last makes a new standstill, and a start that keep
 });
 
 test("who takes a crew over hears of its standstill again", () => {
-  const findings = { left: [], open: [], retry: false, standstill: { mark: "m", line: "Nobody is at work." } };
+  const findings = { left: [], open: [], retry: false, now: 1, standstill: { mark: "m", line: "Nobody is at work." } };
   const { heard } = hear(undefined, { ...findings, by: "first", background: false });
   expect(hear(heard, { ...findings, by: "first", background: true }).heard.news).toBeUndefined();
   expect(hear(heard, { ...findings, by: "next", background: true }).heard).toMatchObject({ news: true, standstill: "Nobody is at work." });

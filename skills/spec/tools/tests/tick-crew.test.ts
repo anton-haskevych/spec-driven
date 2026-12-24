@@ -191,7 +191,8 @@ test("a delivered crew stays while a worker is out or a question is open", async
   f.deps.runner.run = (argv, options) => argv.includes(RECORD_REF) ? { stdout: `${view.tip.kind === "at" && view.tip.sha}\t${RECORD_REF}`, stderr: "", code: 0 } : run(argv, options);
   const state = async () => { await f.tick(); return f.runs()[0]?.state; };
   expect(await state()).toBe("running");
-  askForCrew(["--spec", "alpha", "Who tells the customer?"], f.crews, f.deps);
+  // Whoever died after asking asks again.
+  for (const _ of ["first", "again"]) expect(askForCrew(["--spec", "alpha", "Who tells the customer?"], f.crews, f.deps)).toContain("Question 1 saved");
   f.die();
   expect(await state()).toBe("running");
   expect(f.workers()).toMatchObject([{ state: "ended" }]);

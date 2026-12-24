@@ -4,7 +4,7 @@ import type { NewEvent } from "./event-kinds";
 import { giveBack, holding, isHeld, LEASE_LOST, renew, take, type Lease } from "./lease";
 import { onHub, refuseOldPlugin, refuseReplaced, type Hub } from "./open";
 import { projectOf } from "./project-id";
-import { readMeta, WRITER, writeMeta } from "./schema";
+import { CLOUD_WRITER, FIRST_WRITER, readMeta, writeMeta } from "./schema";
 
 export interface Unsent {
   project: string;
@@ -61,15 +61,24 @@ const KEEP_EVENTS_MS = 14 * 24 * 60 * 60 * 1000;
 
 // Writes that nobody needs to hear about. Each has a name and does one thing.
 export const bookkeeping = {
-  // From now on every version that writes less than this one is refused, on the whole computer. Answers since when that is
-  // so. 0: none could ever write this hub.
+  // From now on every version from before the second move out of files is refused, on the whole computer. Answers since when
+  // that is so. 0: none could ever write this hub.
   stopOlderPlugins(hub: Hub, now: number): Result<number> {
     return write(hub, (db) => {
-      if (Number(readMeta(db, "min_writer")) < WRITER) {
-        writeMeta(db, "min_writer", String(WRITER));
+      if (Number(readMeta(db, "min_writer")) < FIRST_WRITER) {
+        writeMeta(db, "min_writer", String(FIRST_WRITER));
         writeMeta(db, "min_writer_since", String(now));
       }
       return { ok: true, value: Number(readMeta(db, "min_writer_since") ?? 0) };
+    });
+  },
+  // The same for every version that doesn't know workers in Claude's cloud. True: this was the first time here. The time above
+  // stays, because workers are judged by it that wrote files.
+  stopPluginsWithoutCloud(hub: Hub): Result<boolean> {
+    return write(hub, (db) => {
+      const isFirst = Number(readMeta(db, "min_writer")) < CLOUD_WRITER;
+      if (isFirst) writeMeta(db, "min_writer", String(CLOUD_WRITER));
+      return { ok: true, value: isFirst };
     });
   },
   rememberClone(hub: Hub, clone: { commonDir: string; mainDir: string; origin?: string }): Result<string> {

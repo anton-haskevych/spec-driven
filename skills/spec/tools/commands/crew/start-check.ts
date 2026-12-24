@@ -6,7 +6,7 @@ import type { PhaseEdges } from "../../core/phase-edges";
 import type { Result } from "../../core/result";
 import { rowKey } from "../../core/row-key";
 import type { AtWork } from "../../crew/at-work";
-import { awaitsMergeBack, type ClosedWork } from "../../crew/closed-work";
+import { awaitsMergeBack } from "../../crew/closed-work";
 import type { CrewDeps } from "../../crew/deps";
 import { describeHold, type Hold } from "../../crew/holds";
 import { unlandedReason, type UnlandedPhase } from "../../crew/landed-work";
@@ -31,7 +31,8 @@ export interface AskingCrew {
   scope(world: SelectionWorld): CrewScope;
   // Phases whose plan changed since the overseer read it.
   unread(world: SelectionWorld): readonly Uninspected[];
-  stoodDown: ClosedWork["stoodDown"];
+  // Where a worker left it that a person stopped or moved to the cloud. Nothing goes on there by itself.
+  leftBy(work: Work): { cwd?: string } | undefined;
   sentFor: SentFor;
   // Whether these notes pass on what was answered to this question.
   passesOnAnswer(work: Work, question: string, notes: readonly string[]): boolean;
@@ -90,7 +91,7 @@ function evidence(board: BoardInputs, work: Work, crew: AskingCrew, { root, deps
   const park = parkedPhases(board).get(rowKey(work));
   if (park && !crew.passesOnAnswer(work, park.park.question, request.notes))
     return 'waits for an answer to "' + park.park.question + '". Next: launch with the saved answer as --note';
-  const stopped = crew.stoodDown(work);
+  const stopped = crew.leftBy(work);
   const tree = stopped?.cwd;
   if (stopped && !tree) return "nobody knows in which folder its stood-down work is";
   // A lane has no PR of its own. A review of the shared one goes to that PR's worker.
@@ -164,7 +165,7 @@ function checkOne({ work, crew, scope, found, others, placed, start }: Question)
   const ready = coordinated ? world.ready.map(candidate => candidate === row ? { ...candidate, safe: true } : candidate) : world.ready;
   const { picks, reasons } = selectWork({ world: { ...world, ready }, run: crew.run, unread: crew.unread(world), projectDir: root, deps, scope, paused: false,
     holds: holds.filter(({ source }) => source !== "claim"), awaited, slots: 1, target: finished ? { ...work, mergeBack: true } : work,
-    exceptional: exceptional && !request.picked, placed, closed, noted });
+    exceptional: exceptional && (!request.picked || request.picked.toCloud === true), placed, closed, noted });
   if (!picks.some(p => rowKey(p) === rowKey(work))) return reasons[0] ?? held("the board does not offer it");
   return { ...selection, ...(coordinated && { coordination: coordinated }) };
 }

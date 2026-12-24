@@ -4,26 +4,33 @@ import { releaseOnRemote } from "../../claims/release";
 import type { RemotePort } from "../../claims/remote";
 import type { Result } from "../../core/result";
 import { runAction, type RowStore } from "../../core/run-action";
+import { carryAll } from "../../crew/actions/carry-cloud";
+import { closedWork } from "../../crew/closed-work";
 import type { LookAfterPorts } from "../../crew/actions/look-after";
 import { tell } from "../../crew/actions/message";
 import { take as takePlace, tick as tickOf, type Choice } from "../../crew/actions/tick";
 import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
 import { claimantOf } from "../../crew/claimant";
-import { holderOf } from "../../crew/rules/claim-holder";
+import { holderOf, waitsForBoard } from "../../crew/rules/claim-holder";
 import { hostKey, isSession, nameOf, occupies, sameWork, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { claimed, enter, enterInstead, takenOver, type Entrant } from "../../crew/rules/entering";
-import type { Admission } from "../../crew/rules/slots";
 import { livenessOfWorker } from "../../crew/worker-liveness";
 import { appOf } from "../../runtime/identity";
 import type { Liveness } from "../../runtime/liveness";
 import { fakeRemote, pushTo } from "../fake-remote";
+import { observedCloud } from "../../crew/cloud-observer";
+import type { Admission } from "../../crew/rules/slots";
+import { cloudPlaces } from "./cloud-launch";
+import { overseerAsks } from "./overseer-asks";
+import { cloudPorts } from "./cloud-ports";
+import { cloudWorld } from "./cloud-world";
 import { crewsInMemory } from "./crews-in-memory";
-import { fakeHosts, names, type Sent, type Session } from "./fake-hosts";
+import { fakeHosts, names, type Session } from "./fake-hosts";
 import { editsIn, folderOf, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
 import { processes, type Luck, type Process } from "./processes";
+import { wrongToSend } from "./wrong-to-send";
 
 const HERE = "mac", PERSON = "anton";
-
 export const newRuns = (): CrewRun[] => ["alpha", "beta"].map((spec, at) =>
   ({ id: "crew-" + spec, project: PROJECT, commonDir: "/crm/.git", spec, overseer: `o${at + 1}`, runner: PERSON, state: "running", workers: 4 - at, babysitters: 1, startedAt: at }));
 
@@ -38,52 +45,35 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   const origin = fakeRemote();
   const jobs = processes();
   const violations: string[] = [];
-  const reached = new Set<string>();
   let now = Date.parse("2026-12-23T10:00:00Z");
+  const cloud = cloudWorld(plan, () => store.read().workers, violations, () => now);
+  const reached = new Set<string>();
+  // The rows of those that a person asked for.
+  const named = new Set<string>();
   let made = 0;
 
-  const hosts = fakeHosts({ now: () => now, kill: jobs.kill, reached: (moment) => reached.add(moment), accepted: ({ by }, sent) => violations.push(...wrongToSend(by, sent)) });
+  const hosts = fakeHosts({ now: () => now, cloud: () => cloud, kill: jobs.kill, reached: (moment) => reached.add(moment), accepted: ({ by }, sent) => violations.push(...wrongToSend({ store, hosts, plan, now }, by, sent)) });
   const phaseOf = (title: string) => plan.find((phase) => titleOf(phase) === title);
   const runOf = (spec: string) => store.read().runs.find((run) => run.spec === spec)!;
 
-  // Judged from the sessions that really exist, not from our rows.
-  function wrongToSend(by: string, { title, cwd, wakes, tells }: Sent): string[] {
-    const run = runOf(title.split(" ")[0]!);
-    if (tells) return run.overseer === by ? [] : [`${by} told ${title} something, and ${run.overseer ?? "nobody"} directs that crew`];
-    const { workers, queue, runs } = store.read();
-    const placed = workers.filter((worker) => worker.kind === "execute" && !worker.cloud && ["starting", "uncertain", "started"].includes(worker.state));
-    const canTake = ({ id, state, overseer, workers: most }: CrewRun) => state === "running" && overseer !== undefined && placed.filter((worker) => worker.run === id).length < most;
-    const promised = queue.places.filter(({ demand, offeredUntil }) => (offeredUntil ?? 0) > now && runs.some((other) => other.id === demand.crew && other.id !== run.id && canTake(other))).length;
-    // What a person resumes takes a slot whatever we promised or allowed.
-    const everByHand = hosts.sessions.some(({ resumed }) => resumed);
-    const phase = phaseOf(title);
-    // A message starts nobody when its session runs, and a second one goes to the same session. That can only be needed
-    // when a person woke it before the first one did.
-    const isNote = (other: Sent) => other.tells ?? (other.wakes && wakes && everByHand);
-    const others = [...hosts.sessions.filter((session) => hosts.alive(session) && !session.byHand), ...hosts.onItsWay().filter((other) => !isNote(other))];
-    const astray = store.read().workers.some((worker) => worker.astray && worker.cwd === cwd && worker.title !== title);
-    return [
-      ...(run.overseer !== by ? [`${by} started ${title}, and ${run.overseer ?? "nobody"} directs that crew`] : []),
-      ...(run.state !== "running" ? [`${title} was started in a crew that is ${run.state}`] : []),
-      ...(phase?.done && !wakes ? [`${title} was started again after it was done`] : []),
-      ...(phase?.asked && !wakes ? [`${title} was started with a question open`] : []),
-      ...(phase && phase.needs.some((need) => !plan.find(({ spec, id }) => spec === phase.spec && id === need)?.done) ? [`${title} was started before what it needs`] : []),
-      ...(!everByHand && placed.length + promised > 6 ? [`${title} took a slot that was promised to another crew`] : []),
-      ...(!everByHand && placed.filter((worker) => worker.run === run.id).length > run.workers ? [`${title} is one worker too many for ${run.id}`] : []),
-      ...(others.some((other) => other.title === title) ? [`${title} was started twice`] : []),
-      ...(astray ? [`${title} was started in the folder of a worker that came back`] : []),
-    ];
+  // As crew/worker-ports.ts picks and joins them.
+  function hostOf(self: Process, worker: Worker) {
+    const key = hostKey(worker);
+    switch (key) {
+      case "claude": case "codex": return hosts.hostFor(self, key);
+      case "claude-cloud": return observedCloud(hosts.cloudHost(self), worker, cloud.sight);
+    }
   }
 
   async function liveness(self: Process, worker: Worker): Promise<Liveness> {
-    const [reading] = await hosts.hostFor(self, hostKey(worker)).list([{ id: worker.session ?? "", title: worker.title }]);
+    const [reading] = await hostOf(self, worker).list([{ id: worker.session ?? "", title: worker.title }]);
     return livenessOfWorker(worker, reading!, claims, now);
   }
 
   function ports(self: Process): LookAfterPorts {
-    const hostOf = (worker: Worker) => hosts.hostFor(self, hostKey(worker));
+    const inCloud = cloudPlaces(self, { cloud, plan, store, now: () => now, isOffline: () => origin.offline, claimFor: ({ session = "", cwd = "" }, phase) => pushClaim({ id: session, cwd, turns: 1 }, phase) });
     return {
-      me: self.id, hostOf, isGone: jobs.isGone, now: () => now, crews: () => store.read(),
+      me: self.id, hostOf: (worker) => hostOf(self, worker), isGone: jobs.isGone, now: () => now, crews: () => store.read(),
       liveness: (worker) => liveness(self, worker),
       async measure({ title }) {
         await self.outside(`measure ${title}`);
@@ -91,13 +81,14 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
       },
       known: ({ session, title }) => ({ id: session ?? "", title }),
       async place(worker) {
+        if (worker.cloud) return inCloud.place(worker);
         return await self.outside(`place ${worker.title}`) === "good" ? { ok: true, value: { cwd: folderOf(plan, worker), branch: "feat/" + worker.spec, launch: { head: "c0ffee" } } } : { ok: false, reason: "its folder can't be made" };
       },
-      request: async ({ title, cwd }) => ({ ok: true, value: { title, cwd: cwd ?? "", prompt: title } }),
+      request: async (worker) => worker.cloud ? inCloud.request(worker) : { ok: true, value: { title: worker.title, cwd: worker.cwd ?? "", prompt: worker.title } },
       async lateSession(worker) {
         const { title, cwd, sentAt, thread, digest } = worker;
         if (sentAt === undefined) return undefined;
-        const found = await hostOf(worker).find({ title, cwd: cwd ?? "", sentAt: new Date(sentAt).toISOString(), ...(thread && digest && { thread: { id: thread, digest } }) }, true);
+        const found = await hostOf(self, worker).find({ title, cwd: cwd ?? "", sentAt: new Date(sentAt).toISOString(), ...(thread && digest && { thread: { id: thread, digest } }) }, true);
         return found.kind === "found" ? found.worker.id : undefined;
       },
     };
@@ -127,11 +118,13 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
       const holder = claimantOf(store.read().workers, PROJECT, claimOfRow(claim));
       const seen: Liveness = claim.releasing ? { kind: "unknown", reason: "" } : await liveness(self, holder);
       const luck = await self.outside(`release ${holder.title}`);
+      if (waitsForBoard(cloud.unsent(), ({ by, spec }) => by === claim.session && spec === claim.spec)) continue;
       const release = releaseOfEnded(claim, { machine: HERE, left: { files: editsIn(plan, claim.cwd), commits: 0 }, ...holderOf(store.read(), claim, holder, seen) });
       const row = claimRow(claim);
       if (!release.ok || (!claim.releasing && row.save(claim, release.value) !== undefined)) continue;
       const now = row.read();
-      if (now && releaseOnRemote(originWith(luck), now).kind === "gone") row.save(now, undefined);
+      // It goes by the exact claim. Somebody else's can be there by now.
+      if (now?.session === claim.session && releaseOnRemote(originWith(luck), now).kind === "gone") row.save(now, undefined);
     }
   }
 
@@ -139,21 +132,27 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
 
   // What this crew would start, with the board as it is after it was read.
   async function choose(self: Process, runId: string, crews: Crews): Promise<Choice[]> {
-    await self.outside("read the board");
+    const { stoodDown, movesToCloud } = closedWork({ ok: true, value: crews.workers }, []);
+    if (await self.outside("read the board") === "good" && !origin.offline) cloud.round();
     const run = crews.runs.find(({ id }) => id === runId)!;
     const spec = run.spec!;
     const finished = plan.filter((phase) => phase.spec === spec).every(({ done }) => done);
     const works = finished ? [{ kind: "babysit" as const, target: "default", title: sitterTitle(spec) }]
-      : wanted(plan, crews, run).map((target) => ({ kind: "execute" as const, target, title: titleOf({ spec, id: target }) }));
+      : wanted(plan, crews, run).filter((phase) => !stoodDown({ spec, phase }) && !movesToCloud({ spec, phase })?.isHeld)
+        .map((target) => ({ kind: "execute" as const, target, title: titleOf({ spec, id: target }), ...(movesToCloud({ spec, phase: target }) && { cloud: true as const }) }));
     // Time passes between reading the board and the first start.
     await self.outside("look at the folders");
-    return works.map((work) => ({ project: PROJECT, spec, host: made++ % 2 ? "codex" : "claude", ...work }));
+    // Those need no slot, so they come first.
+    const inCloud = (work: object) => "cloud" in work;
+    return works.toSorted((a, b) => Number(inCloud(b)) - Number(inCloud(a))).map((work) => ({ project: PROJECT, spec, host: made++ % 2 && !inCloud(work) ? "codex" : "claude", ...work }));
   }
 
   const tick = (runId: string, by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody") => jobs.start(by, async (self) => {
-    await tickOf({ by, store, workers: ports(self), settle: () => settleClaims(self), choose: (crews) => choose(self, runId, crews), newId: () => `w${++made}`, atOnce: 1 }, runId);
+    const workers = ports(self);
+    await tickOf({ by, store, workers, carry: async () => void await carryAll(cloudPorts(self, { cloud, jobs, store, reached, workers }), { store, by, run: runId }), settle: () => settleClaims(self), choose: (crews) => choose(self, runId, crews), newId: () => `w${++made}`, atOnce: 1 }, runId);
   });
 
+  const asks = overseerAsks({ store, plan, jobs, cloud, reached, ports, settleClaims, named, now: () => now, newId: () => `${String(++made).padStart(8, "0")}-named` });
   const message = (runId: string, workerId: string, resume: boolean) => {
     const by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody";
     return jobs.start(by, async (self) => { await runAction(workerRow(store, by, workerId), tell(ports(self), { text: "go on", resume })); });
@@ -205,7 +204,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     return holds;
   }
 
-  function pushClaim(session: Session, phase: Phase): boolean {
+  function pushClaim(session: Pick<Session, "id" | "cwd" | "turns" | "claimedIn">, phase: Phase): boolean {
     if (claims.some((claim) => claim.session === session.id && !claim.releasing)) return true;
     const pushed = pushTo(origin, { claim: { spec: phase.spec, phase: phase.id, sessionId: session.id, workspace: session.cwd, claimedAt: "" }, holder: { user: PERSON, host: HERE } }, { kind: "absent" });
     if (pushed.kind !== "pushed") return false;
@@ -224,7 +223,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   }
 
   return {
-    plan, store, origin, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, message, takeClaim, claimFor: pushClaim, takeAway, giveClaimBack,
+    plan, store, origin, cloud, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, ...asks, named, message, takeClaim, claimFor: pushClaim, takeAway, giveClaimBack,
     now: () => now,
     pass(ms: number) {
       now += ms;
@@ -245,4 +244,3 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   };
 }
 export type Computer = ReturnType<typeof computer>;
-export type { Phase };

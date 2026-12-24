@@ -45,7 +45,7 @@ export interface BoardRequest { local: boolean; ownSessionId?: string }
 export interface BoardRunners { runner: Runner; asyncRunner: AsyncRunner; claudeHome: string }
 
 type ProjectInputs = Omit<BoardInputs, "sessions" | "claims" | "ownSessionId">;
-export interface RuntimeBoardInputs extends ProjectInputs, RuntimeBoardClaimInputs {}
+export interface RuntimeBoardInputs extends ProjectInputs, RuntimeBoardClaimInputs { cloudPushes?: Shared["cloudPushes"] }
 export interface RuntimeBoardRunners extends Omit<StoredRuntimeClaimDeps, "readBaseStates" | "now"> {
   asyncRunner: AsyncRunner;
 }
@@ -111,7 +111,7 @@ export async function loadRuntimeBoardInputs(
     const problem = planProblem(project.plans, states.map(state => state.spec));
     if (problem) return { ok: false, reason: problem };
   }
-  return { ok: true, value: { ...project, ...observed.value } };
+  return { ok: true, value: { ...project, ...observed.value, ...(shared && { cloudPushes: shared.cloudPushes }) } };
 }
 
 async function loadBoardBase(projectDir: string, { local, from: asked, purpose }: RuntimeBoardRequest, { runner, asyncRunner }: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {

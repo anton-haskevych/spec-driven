@@ -5,6 +5,7 @@ import { eventsAfter, newestEvent } from "../hub/events";
 import type { Hub } from "../hub/open";
 import { confirmedRecord, storedTip } from "../record/confirmed";
 import { storeWrite } from "../record/confirm-write";
+import { pushedBranch } from "../sync/cloud-tips";
 import { beginRound, storeRound } from "../sync/round";
 import { upkeepOn } from "../sync/keep-current";
 import { fakeOrigin, originPorts, pullReading } from "./fake-origin";
@@ -277,4 +278,25 @@ test("a second look gets data that is newer than the first, also when another se
   origin.offline = true;
   clock.now += 1_000;
   expect(await upkeep.refresh({ every: 15_000, after: clock.now - 1, patience: 5_000 })).toBeFalse();
+});
+
+test("the tip of a cloud worker's branch is kept with when it was first seen, and only a round that read it counts as a look", () => {
+  const { home, hub, origin, whole, begin } = board();
+  using _ = home;
+  const seen = () => valueOf(pushedBranch(hub, PROJECT, "cloud/tags-4-1a2b3c4d"));
+  expect(seen()).toEqual({ readAt: 1 });
+  origin.cloud.set("cloud/tags-4-1a2b3c4d", "c1");
+  whole(5);
+  whole(9);
+  expect(seen()).toEqual({ tip: "c1", since: 5, readAt: 9 });
+  const before = valueOf(newestEvent(hub));
+  origin.cloud.set("cloud/tags-4-1a2b3c4d", "c2");
+  const lost = begin(12);
+  lost.end();
+  valueOf(bookkeeping.takeLease(hub, "sync", "somebody else", 13, LEASE));
+  expect(lost.store()).toBeDefined();
+  expect(seen()).toEqual({ tip: "c1", since: 5, readAt: 9 });
+  whole(100_000);
+  expect(seen()).toEqual({ tip: "c2", since: 100_000, readAt: 100_000 });
+  expect(eventsOf(hub, before)).toEqual([{ kind: "branch-moved", text: "New commits on cloud/tags-4-1a2b3c4d" }]);
 });

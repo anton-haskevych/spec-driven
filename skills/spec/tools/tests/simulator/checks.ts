@@ -1,13 +1,16 @@
 import type { Crews } from "../../crew/rules/crews";
 import type { Computer } from "./computer";
 import { names, type Session } from "./fake-hosts";
-import { hasPersonsEdits, titleOf } from "./plan";
+import { hasPersonsEdits, titleOf, type Phase } from "./plan";
 
 // What must hold after every event. Judged from the sessions that really run and written apart from the rules, so a rule
 // can't vouch for itself.
 
 const LIVE = ["starting", "uncertain", "started"];
 const SLOTS = 6;
+
+// A cloud session that was closed goes on as long as it likes, and nobody reads its branch any more.
+export const isClosed = ({ workers }: Crews, { id, host }: Session) => host === "claude-cloud" && workers.some(({ session, state }) => session === id && !LIVE.includes(state));
 
 const live = ({ workers }: Crews) => workers.filter(({ state }) => LIVE.includes(state));
 
@@ -18,13 +21,13 @@ export function wrongNow({ store, plan, hosts, jobs, violations }: Computer): st
   // is no proof while somebody who saw it ended is still about to save that.
   const isNoticed = ({ id, lookedBefore = [] }: Session) => lookedBefore.every(jobs.isGone) && placed.some((worker) => names(worker.session, id) && worker.state === "started");
   for (const session of hosts.sessions) if (session.byHand && isNoticed(session)) delete session.byHand;
-  const running = hosts.sessions.filter((session) => hosts.alive(session) && !session.byHand && session.title.includes(" "));
+  const running = hosts.sessions.filter((session) => hosts.alive(session) && !session.byHand && !isClosed(crews, session) && session.title.includes(" "));
   const ours = running.filter(({ title }) => / (execute|babysit) /.test(title));
   const twice = (keys: string[]) => keys.filter((key, at) => keys.indexOf(key) !== at);
   return [
     ...violations,
     ...plan.filter((phase) => hasPersonsEdits(phase) && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)).map((phase) => `${titleOf(phase)} was given away with a person's edits in its folder`),
-    ...hosts.sessions.filter((session) => hosts.alive(session) && session.claimedIn === session.turns && !crews.claims.some((claim) => claim.session === session.id)).map(({ title }) => `${title} runs and its claim was given away`),
+    ...hosts.sessions.filter((session) => hosts.alive(session) && !isClosed(crews, session) && session.claimedIn === session.turns && !crews.claims.some((claim) => claim.session === session.id)).map(({ title }) => `${title} runs and its claim was given away`),
     ...twice(ours.map(({ title }) => title)).map((title) => `two sessions work on ${title}`),
     ...twice(ours.map(({ cwd }) => cwd)).map((cwd) => `two sessions work in ${cwd}`),
     ...(ours.filter(({ title, halfWay, host }) => !halfWay && host !== "claude-cloud" && title.includes(" execute ")).length > SLOTS ? ["more sessions than slots"] : []),
@@ -46,12 +49,14 @@ export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
   const free = SLOTS - here.length - promised;
   if (run.state !== "running" || own >= run.workers || free <= 0) return [];
   const folders = [...placed, ...crews.workers.filter(({ astray }) => astray)].map(({ cwd }) => cwd);
-  const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked
+  // A person stopped it or moved it to the cloud.
+  const isTheirs = (phase: Phase) => { const last = crews.workers.findLast(({ kind, spec, target, state }) => kind === "execute" && spec === phase.spec && target === phase.id && state !== "withdrawn"); return last?.closing?.stoodDown || last?.moveToCloud; };
+  const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked && !isTheirs(phase)
     && phase.needs.every((need) => plan.some(({ spec, id, done }) => spec === phase.spec && id === need && done))
     && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)
     && !folders.includes(`/trees/${phase.spec}-${phase.group}`)
     && !placed.some((worker) => worker.spec === phase.spec && plan.find(({ spec, id }) => spec === worker.spec && id === worker.target)?.group === phase.group)
-    && !hosts.sessions.some((session) => session.title === titleOf(phase) && hosts.alive(session)));
+    && !hosts.sessions.some((session) => session.title === titleOf(phase) && hosts.alive(session) && !isClosed(crews, session)));
   return lost.length ? [`${crew} stays idle with ${free} free slots, and could start ${lost.map(titleOf).join(", ")}`] : [];
 }
 

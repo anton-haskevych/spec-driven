@@ -22,6 +22,8 @@ import type { QuestionRow } from "../../questions/list";
 import { appOf } from "../../runtime/identity";
 import { guardedWrite } from "../../runtime/write-guard";
 import { inspectionOf } from "./asking-crew";
+import { missingSetup } from "./cloud-objection";
+import { movesNow } from "./cloud-moves";
 import { deliveryNotices } from "./delivery";
 import { releasingCrew } from "./releasing-crew";
 import { secondLook } from "./second-look";
@@ -47,6 +49,8 @@ export interface CrewPass {
   inspected?: string;
 }
 
+type Picked = Work & { toCloud?: true };
+
 const TRY_AGAIN_MS = 5 * 60_000;
 
 interface Asked {
@@ -70,7 +74,7 @@ export interface Decided {
 export function crewBoard(pass: CrewPass, report: Report) {
   const { root, crews, deps, boards, by, background } = pass;
   const { runner } = deps;
-  const picks = new Map<string, Work>();
+  const picks = new Map<string, Picked>();
   let decided: Decided | undefined;
   let problem: string | undefined;
 
@@ -109,13 +113,16 @@ export function crewBoard(pass: CrewPass, report: Report) {
     if (run.state === "running") report.forYou.push(...deliveryNotices({ world, run: terms, scope, unlanded: others.unlanded, lookup: boards.lookup, assigned: workers.filter(occupies) }));
     const { unread, toRead } = inspect(facts, world, others);
     const words = await wordsOfStopped(world, others.closed, wordsOf);
-    const result = selectWork({ world, run: terms, unread, projectDir: root, deps, scope, paused: pass.noLaunch || crews.heldUp !== undefined || run.state !== "running" || finished,
-      holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: Math.max(0, run.workers - phasesOnSlots(rows, run)), closed: others.closed, lastWords: (worker) => words.get(worker) });
-    decided = { facts, at, world, scope, others, finished, questions: result.questions, waits: () => [...result.notices, ...toRead ? [toRead] : [], ...result.reasons] };
-    return choicesOf(result, background ? failedLately(workers) : new Set());
+    const paused = pass.noLaunch || crews.heldUp !== undefined || run.state !== "running" || finished;
+    const asked = { world, run: terms, unread, projectDir: root, deps, scope, paused, holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, closed: others.closed, lastWords: (worker: Worker) => words.get(worker) };
+    const moves = paused ? { picks: [], waits: [] } : movesNow(others.closed, ({ spec }) => inScope(spec, scope), (target) => selectWork({ ...asked, target, exceptional: true, slots: 1 }));
+    const result = selectWork({ ...asked, slots: Math.max(0, run.workers - phasesOnSlots(rows, run)) });
+    decided = { facts, at, world, scope, others, finished, questions: result.questions, waits: () => [...moves.waits, ...result.notices, ...toRead ? [toRead] : [], ...result.reasons] };
+    return choicesOf(result, moves.picks, background ? failedLately(workers) : new Set());
   }
 
-  function* choicesOf({ picks: first, fallback }: ReturnType<typeof selectWork>, skipped: ReadonlySet<string>): Generator<Choice> {
+  function* choicesOf({ picks: first, fallback }: ReturnType<typeof selectWork>, moves: readonly Work[], skipped: ReadonlySet<string>): Generator<Choice> {
+    for (const pick of moves) if (!skipped.has(rowKey(pick))) yield choiceOf({ ...pick, toCloud: true });
     for (const pick of first) if (!skipped.has(rowKey(pick))) yield choiceOf(pick);
     while (fallback && !isFull()) {
       const next = fallback.next();
@@ -137,10 +144,10 @@ export function crewBoard(pass: CrewPass, report: Report) {
     return !run || fullCrew(now, run, { kind: "execute" }) !== undefined;
   }
 
-  function choiceOf(pick: Work): Choice {
+  function choiceOf(pick: Picked): Choice {
     const { spec, phase } = pick;
     picks.set(rowKey(pick), pick);
-    return { project: crews.project, host: appOf(by), kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase) };
+    return { project: crews.project, host: pick.toCloud ? "claude" : appOf(by), kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase), ...(pick.toCloud && { cloud: true as const }) };
   }
 
   function finishIfDone({ run, questions }: CrewFacts, world: TickWorld, { unlanded }: AtWork): boolean {
@@ -170,15 +177,21 @@ export function crewBoard(pass: CrewPass, report: Report) {
   }
 
   const starting: Pick<LaunchWorld, "toldTo" | "objection"> = {
-    toldTo: (worker) => ({ hold: false, notes: [], ...(pickOf(worker)?.mergeBack && { mergeBack: true }) }),
+    toldTo: (worker) => ({ hold: false, notes: notesFor(pickOf(worker)), ...(pickOf(worker)?.mergeBack && { mergeBack: true }) }),
     async objection(worker) {
       const pick = pickOf(worker);
       if (!pick || !decided) return "nobody chose it";
-      const { world, at } = decided;
+      const { world, at } = decided, missing = pick.toCloud && missingSetup(root, deps);
+      if (missing) return missing;
       return secondLook({ root, crews, deps, since: at, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
-        picked: { edges: world.states.get(pick.spec)?.phases.find(({ id }) => id === pick.phase)?.edges, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }) } } }) }, worker);
+        picked: { edges: world.states.get(pick.spec)?.phases.find(({ id }) => id === pick.phase)?.edges, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }), ...(pick.toCloud && { toCloud: true }) } } }) }, worker);
     },
   };
+  // What the user said when it was moved or brought back.
+  function notesFor(pick: Picked | undefined): readonly string[] {
+    const closed = decided?.others.closed;
+    return pick && closed ? closed.movesToCloud(pick)?.notes ?? closed.last(pick)?.cloud?.leaves?.notes ?? [] : [];
+  }
   const pickOf = ({ spec, target }: Worker) => picks.get(rowKey({ spec, phase: target }));
 
   return { choose, starting, decided: () => decided, problem: () => problem };

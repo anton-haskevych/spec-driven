@@ -8,6 +8,7 @@ import { storedLists } from "../pr/seen-pulls";
 import { gitRecordPort } from "../record/ref";
 import { catchUp, sharedRecord, type SharedRecord } from "../record/shared-record";
 import { fromHub } from "../workspaces/clone-hub";
+import { cloudPushes } from "./cloud-tips";
 import { heldBy, type HeldBack } from "./main-folder";
 import { storedMain, storedTips } from "./tips";
 
@@ -23,6 +24,8 @@ export interface Shared {
   main?: { name: string; tip: string };
   // The newest commit of each branch it saw.
   tips: readonly string[];
+  // When the branch of each worker in Claude's cloud last had something new.
+  cloudPushes: ReadonlyMap<string, number>;
   // Why this clone's main folder stays behind.
   mainFolder?: HeldBack;
   pulls: SharedPulls;
@@ -47,11 +50,11 @@ export function readShared(git: Git): Shared | undefined {
     const found = read(hub, (db): Shared | undefined => {
       const times = db.query<{ claims: number | null; main: number | null; prs: number | null; problem: string | null }, [string]>("SELECT claims_at AS claims, main_at AS main, prs_at AS prs, prs_problem AS problem FROM synced WHERE project = ?").get(project);
       const record = sharedRecord(hub, project), main = storedMain(hub, project), lists = storedLists(hub, project);
-      const tips = storedTips(hub, project), mainFolder = heldBy(hub, common.value);
+      const tips = storedTips(hub, project), mainFolder = heldBy(hub, common.value), pushes = cloudPushes(hub, project);
       const readAt = Math.min(record?.readAt ?? 0, times?.claims ?? 0, times?.main ?? 0);
       if (!record || !main.ok || !lists.ok || !readAt) return undefined;
       const pulls = { readAt: times?.prs ?? 0, lists: lists.value, ...(times?.problem && { problem: times.problem }) };
-      return { readAt, record, pulls, claims: claimsOf(hub, project), tips: tips.ok ? [...tips.value.values()] : [], ...(mainFolder && { mainFolder }), ...(main.value && { main: main.value }), ...(record.problem !== undefined && { problem: record.problem }) };
+      return { readAt, record, pulls, claims: claimsOf(hub, project), tips: tips.ok ? [...tips.value.values()] : [], cloudPushes: pushes.ok ? pushes.value : new Map(), ...(mainFolder && { mainFolder }), ...(main.value && { main: main.value }), ...(record.problem !== undefined && { problem: record.problem }) };
     });
     return found.ok ? found.value : undefined;
   });

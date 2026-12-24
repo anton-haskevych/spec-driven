@@ -15,6 +15,8 @@ export interface TickRequest {
   phase: string;
   selector: string;
   evidence?: string;
+  // Work that was made elsewhere and is on this phase's branch by now. Without it the commit of this folder counts.
+  commit?: string;
 }
 
 export interface Tick {
@@ -25,6 +27,7 @@ export interface Tick {
 }
 
 export function planTick(spec: SpecFolder, request: TickRequest): Tick {
+  if (request.commit !== undefined) return invalid("--commit needs a spec on the board; a tick in files names no commit");
   const state = loadSpecStateFromFiles(spec);
   const phase = findPhase(state, request.phase);
   if (typeof phase === "string") return invalid(phase);

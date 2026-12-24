@@ -240,6 +240,22 @@ Once admitted, these rules win over §10's question, *Next sessions* and any ste
 
 handoff.md §4 → *Crew worker* says how the session ends.
 
+## Cloud worker
+
+Only for a session whose first message begins with `You are a cloud worker`. Its rules, [cloud-worker.md](cloud-worker.md), stand in that message and are complete: they win over this whole file, *Crew worker* included. Nobody else follows them.
+
+§2 to §7 are still the way to work, as far as the machine has the skills they name. These steps are different there:
+
+| Step | A cloud worker |
+|---|---|
+| §1 place, join, claim, restore edits, merge-back | does none of it. The launch did. It works on the branch it was given and merges with Git |
+| `phase tick`, `phase task`, boxes edited by hand | names the task in the commit that finishes it |
+| `phase park`, a fork, an open `Gate:` item | asks in a commit of its own, pushes and ends its turn. Its brief says when the project passes the gate by itself |
+| `gates`, `lessons recall` and every other `spec.ts` command | finds the answer in its brief |
+| "Your work reaches origin by itself" | pushes after every commit |
+| §8 and handoff.md | writes the hand-off into its last commit |
+| §9 and §10, the PR and *Next sessions* | does none of it |
+
 ## Task phases
 
 A task phase (`code: false`) delivers work outside the repo. No recon waves, no preflight, no TDD, no commits of production code.

@@ -11,7 +11,8 @@ import { viewOfTexts } from "../record/view";
 import { boardInputs, NOW, specFixture, workspaceView } from "./board-factories";
 import { runtimeBoardClaim as held } from "./board-runtime-factories";
 import { phaseEdges, phaseState } from "./factories";
-import { sessionDoc } from "./record-factories";
+import { sessionDoc, phaseDoc, task, joinedDocs } from "./record-factories";
+import { viewOf } from "./fake-record";
 import { claimant, claudeSource, codexSource, otherCodexSource, runtimeSession } from "./runtime-claim-factories";
 
 const phase = (id: string) => phaseState({ id, edges: phaseEdges({ declared: true, needs: [], pr: "A" }) });
@@ -147,4 +148,23 @@ test("filtering to an owner never turns a tree touching two specs into evidence 
   expect(board.people?.[0]?.sessions?.[0]?.spec).toBeUndefined();
   expect(boardFor(board, "Taras").footer.otherSessions).toBeUndefined();
   expect(boardFor(board, "me").footer.otherSessions).toMatchObject([{ label: "untitled" }]);
+});
+
+test("a phase in the cloud has a mark, its tasks and its last push, and is counted there and nowhere else", () => {
+  const cloud = { source: claudeSource, id: "cloud-1a2b3c4d" };
+  const claims = [held("unknown", { ref: cloud, phase: "1" }), held("live", { ref: claimant, phase: "2" })];
+  const plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs("alpha", [phaseDoc({ id: "1", tasks: [task({ id: "1.1", done: true }), task({ id: "1.2" })] })])) });
+  const board = buildRuntimeBoard(observation({ claims, plans, cloudPushes: new Map([["cloud/alpha-1-1a2b3c4d", NOW.getTime() - 6 * 60_000]]) }), NOW, "Anton", undefined, "me");
+  const text = renderBoard(board);
+  expect(text).toContain("1 in flight · 1 in the cloud · ");
+  expect(text).toMatch(/☁ alpha · 1 .*in the cloud +pushed 6m ago +\S+ +1 of 2 tasks done/);
+  expect(text).toContain("alpha 1 · claimed");
+  expect(text.match(/claimed .*? ago in the cloud/g)).toHaveLength(1);
+  // Nobody here knows the pushes of a worker that another computer started.
+  const theirs = { ...held("unknown", { ref: cloud, phase: "1" }), status: "remote" as const, holder: { user: "taras", host: "tmac" } };
+  expect(renderBoard(buildRuntimeBoard(observation({ claims: [theirs as (typeof claims)[number]] }), NOW))).toMatch(/☁ alpha · 1 .*in the cloud +— /);
+});
+
+test("without a cloud worker the head of the board says nothing about the cloud", () => {
+  expect(renderBoard(buildRuntimeBoard(observation({ claims: [held("live", { ref: claimant, phase: "2" })] }), NOW))).not.toContain("cloud");
 });

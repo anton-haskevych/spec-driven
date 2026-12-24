@@ -118,6 +118,8 @@ export interface SendAttempt {
   input: string;
   // The turn the host named when it took the message.
   accepted?: string;
+  // What a worker in the cloud confirms.
+  number?: number;
 }
 export type SendOutcome =
   // With a turn the host only took it, and findSend tells whether it arrived. Without one it has arrived.

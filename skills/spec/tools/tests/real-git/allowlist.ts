@@ -8,6 +8,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "claim-command.git.test.ts": "branch and claim refs, takeover rollback and cross-worktree ownership",
   "claims-live.git.test.ts": "independent origins, published status and release after lost replies",
   "claims-remote.git.test.ts": "remote port contract on gitRemotePort; the holder from git; pushers racing on a bare origin",
+  "cloud-launch.git.test.ts": "what a cloud launch takes on origin for its worker, and what a refused one leaves: claim refs, the phase's branch, the worker's own",
   "codex-packaged-entry.git.test.ts": "the copied Codex CLI reaches stored context in a real workspace",
   "commit-onto.git.test.ts": "commitOnto: builds a commit on another branch's tip with plumbing, leaving the checkout alone",
   "crew-tick.git.test.ts": "remote claims, independent lane histories and process restart receipts",
@@ -74,7 +75,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 72;
+export const REAL_GIT_CAP = 73;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {

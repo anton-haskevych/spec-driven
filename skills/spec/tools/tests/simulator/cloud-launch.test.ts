@@ -1,0 +1,77 @@
+import { expect, test } from "bun:test";
+import { nameOf } from "../../crew/rules/crews";
+import { ALPHA, BETA, story } from "./story";
+
+// The overseer asks for one worker in Claude's cloud, and its launch or its answer gets lost.
+
+// Phase 1 of alpha. The launch goes on until it is about to make this call.
+async function launching(until: RegExp) {
+  const it = story(), job = await it.launchInCloud(ALPHA, 0), at = await it.until(until);
+  const row = () => it.store.read().workers.find(({ cloud }) => cloud)!;
+  return { ...it, ...at, job, row, isClaimed: () => it.store.read().claims.some(({ session }) => session === row().session), itself: () => it.hosts.sessions.find(({ host }) => host === "claude-cloud") };
+}
+
+test("a cloud launch takes the claim and makes the branch before anybody starts, and takes no slot", async () => {
+  const it = await launching(/^start .* in the cloud$/);
+  expect(it.row()).toMatchObject({ state: "starting", cloud: { base: "c0ffee" }, claimedAt: it.now() });
+  expect([it.isClaimed(), it.cloud.branches.get(it.row().cloud!.branch), it.row().slot]).toEqual([true, "c0ffee", undefined]);
+  await it.finish();
+  expect(it.row()).toMatchObject({ state: "started", cloud: { session: "session_01Claude" } });
+});
+
+test("a start whose answer was lost keeps its phase and its claim over a night asleep, until a new look at origin finds its push", async () => {
+  const it = await launching(/^start .* in the cloud$/);
+  await it.goesOn("answer lost");
+  await it.tick(ALPHA);
+  it.cloud.act(it.itself()!, "one task");
+  await it.wait(8 * 3600);
+  await it.tick(ALPHA);
+  expect([it.rows("1"), it.isClaimed()]).toEqual([["uncertain"], true]);
+  await it.tick(ALPHA);
+  expect(it.row()).toMatchObject({ state: "started", cloud: { session: "session_01Claude" } });
+  await it.tick(ALPHA);
+  expect(it.cloud.ticks()).toMatchObject([{ task: "1.1" }]);
+});
+
+test("a start that never came is closed once a look at origin after 15 minutes found nothing: its phase starts here, and what it pushes later goes nowhere", async () => {
+  const it = await launching(/^start .* in the cloud$/);
+  await it.goesOn("answer lost");
+  await it.wait(14 * 60);
+  await it.tick(ALPHA);
+  await it.tick(BETA);
+  await it.tick(ALPHA);
+  expect([it.rows("1"), it.isClaimed()]).toEqual([["uncertain"], true]);
+  await it.wait(2 * 60);
+  await it.tick(BETA);
+  await it.tick(ALPHA);
+  expect([it.rows("1"), it.isClaimed(), it.row().leftWhy]).toEqual([["withdrawn"], false, expect.stringContaining("within 15 minutes")]);
+  // The crew has all its workers by then. One of them finishes.
+  await it.happens({ what: "session", which: it.hosts.sessions.filter(it.hosts.alive).findIndex(({ title }) => title === "alpha execute 2"), does: "finishes" });
+  await it.tick(ALPHA);
+  expect(it.rows("1")).toEqual(["withdrawn", "started"]);
+  it.cloud.act(it.itself()!, "finishes");
+  await it.tick(ALPHA);
+  await it.tick(ALPHA);
+  expect(it.cloud.ticks()).toEqual([]);
+  expect(it.cloud.branches.get("feat/alpha-A")).toBe("c0ffee");
+});
+
+test("a launch that dies at any step before the start gives the phase, the claim and the branch back", async () => {
+  for (const step of [/^place/, /^read the board again/, /^claim/, /^publish/, /^make/, /^start/]) {
+    const it = await launching(step);
+    it.dies();
+    // Its last look at the branch comes before it is known to be gone.
+    await it.tick(ALPHA);
+    await it.tick(ALPHA);
+    expect([it.rows("1"), it.isClaimed(), it.cloud.branches.has(it.row().cloud!.branch)], String(step)).toEqual([["withdrawn", "started"], false, false]);
+  }
+});
+
+test("somebody takes the phase while its folder is made: nothing is claimed or started", async () => {
+  const it = await launching(/^read the board again/);
+  const tab = { id: "tab9", cwd: "/own/tab9", turns: 1 };
+  it.claimFor(tab, it.plan[0]!);
+  await it.finish();
+  expect(it.row()).toMatchObject({ state: "withdrawn", leftWhy: `${nameOf(it.row())} is not free any more` });
+  expect(it.store.read().claims.map(({ session }) => session)).toEqual(["tab9"]);
+});

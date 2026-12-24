@@ -2,7 +2,8 @@ import type { Claim } from "../claims/claim";
 import { prClaimGroup } from "../claims/pr-claim";
 import { launchTitle } from "../launch/title";
 import { appOf } from "../runtime/identity";
-import { cloudRun, isSession, type Work, type Worker } from "./rules/crews";
+import { cloudRun } from "./rules/cloud-run";
+import { isSession, type Work, type Worker } from "./rules/crews";
 
 export function claimedWork(project: string, { spec, phase }: Pick<Claim, "spec" | "phase">): Work {
   const group = prClaimGroup(phase);
