@@ -127,7 +127,21 @@
     {
       "id": "4.8",
       "text": "The first cloud launch on a computer stops older plugins there, after every refusal and before its row is saved, and says so. A release alone stops nobody",
-      "done": false
+      "done": true,
+      "evidence": "1d3b3ce646a30a579cf1a1a843429b6c54eddaa6 on origin/feat/cloud-workers-pr-b",
+      "doneAt": "2026-12-24T08:19:03.149Z",
+      "doneBy": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-b"
     },
     {
       "id": "4.9",
