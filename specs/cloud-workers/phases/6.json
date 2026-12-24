@@ -14,7 +14,21 @@
     {
       "id": "6.7",
       "text": "The release is installed, this repo names its cloud setup in its settings, and an overseer here can send a phase with the command",
-      "done": false
+      "done": true,
+      "evidence": "2026-12-24, 04:26: crew launch execute overseer-continuity 1 --cloud on 2.106.0 started https://claude.ai/code/session_016VyLiheHd8xQ2jYpBfAD2z, first push within a minute. A first try at 03:45 died in the setup script of another project's environment",
+      "doneAt": "2026-12-24T12:27:51.771Z",
+      "doneBy": "b5c76d9f-4366-4a84-aa4f-b64789c9cbf6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "b5c76d9f-4366-4a84-aa4f-b64789c9cbf6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-driven"
     }
   ]
 }
