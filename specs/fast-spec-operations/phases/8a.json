@@ -12,7 +12,21 @@
     {
       "id": "8a.1",
       "text": "A change of an older version that is already on the board is not made again: a task, a phase, a split, an answered question. The import compares with a board read just now, or says it could not check. All six faults with steps to reproduce are in .git/evidence/fast-spec-operations/move-rehearsal/release-4/REPORT.md of the main checkout",
-      "done": false
+      "done": true,
+      "evidence": "fb4528a3e649b73426e2f66302689b82672ef995 on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-24T00:27:05.546Z",
+      "doneBy": "77060caa-0dbb-4e7b-a43c-224d3796c239",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "77060caa-0dbb-4e7b-a43c-224d3796c239"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "8a.2",
