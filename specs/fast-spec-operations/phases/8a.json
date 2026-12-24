@@ -1,0 +1,43 @@
+{
+  "id": "8a",
+  "title": "The move sends nothing twice and tells the truth",
+  "outcome": "",
+  "file": "phases/phase-8a-the-move-sends-nothing-twice-and-tells-the-truth.md",
+  "needs": [
+    "8"
+  ],
+  "pr": "E",
+  "code": true,
+  "tasks": [
+    {
+      "id": "8a.1",
+      "text": "A change of an older version that is already on the board is not made again: a task, a phase, a split, an answered question. The import compares with a board read just now, or says it could not check. All six faults with steps to reproduce are in .git/evidence/fast-spec-operations/move-rehearsal/release-4/REPORT.md of the main checkout",
+      "done": false
+    },
+    {
+      "id": "8a.2",
+      "text": "A claim in a clone the hub never read is brought in or named, and one that is on origin is not called local only",
+      "done": false
+    },
+    {
+      "id": "8a.3",
+      "text": "Commands that start together during the move print no false alarm",
+      "done": false
+    },
+    {
+      "id": "8a.4",
+      "text": "A dropped change says what it was, and somebody hears of it when its session never comes back",
+      "done": false
+    },
+    {
+      "id": "8a.5",
+      "text": "After the move the unsent changes really leave, also when session register was the first command, and a move that was killed still names the workers on the old version",
+      "done": false
+    },
+    {
+      "id": "8a.6",
+      "text": "The rehearsal's scripts for these faults pass on the fixed code, in the sandbox they bring",
+      "done": false
+    }
+  ]
+}
