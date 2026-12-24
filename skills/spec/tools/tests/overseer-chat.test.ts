@@ -95,20 +95,42 @@ test("a chat that isn't there or doesn't answer is a problem, not an empty one",
   expect(await codexChat(async () => ({ ok: false, reason: "offline" })).messages("codex-t")).toEqual({ ok: false, reason: "cannot reach Codex: offline" });
 });
 
-test("Codex: a person's messages, with the first one unclear and what another thread sent left out", async () => {
-  const user = (id: string, text: string) => ({ type: "userMessage", id, content: [{ type: "text", text }, { type: "skill", name: "spec" }] });
-  const thread = { id: "thread-c0ffee12", turns: [
-    { id: "t1", startedAt: 100, items: [user("item-1", "oversee reports"), { type: "agentMessage", text: "Go?" }, user("item-3", "Yes, both private")] },
-    { id: "t2", items: [{ type: "functionCallOutput", id: "item-4", name: "send_message_to_thread", output: "<codex_delegation>hi</codex_delegation>" }, user("item-5", "Pause then")] },
-  ] };
+const user = (id: string, text: string) => ({ type: "userMessage", id, content: [{ type: "text", text }, { type: "skill", name: "spec" }] });
+
+// Codex's server with one thread in it, page by page. A page that is too large ends the connection, as the real one does.
+function codexThreadOf(items: { turnId: string; startedAtMs?: number; item: object }[]) {
+  const asked: Record<string, unknown>[] = [];
   let closed = 0;
-  const chat = codexChat(async () => ({ ok: true, value: { close() { closed++; }, request: async () => ({ ok: true, value: { thread } }) } }));
+  const chat = codexChat(async () => ({ ok: true, value: { close() { closed++; }, async request(method, params) {
+    asked.push({ method, ...params });
+    if (method !== "thread/items/list") return { ok: false, reason: "invalid Codex RPC frame" };
+    const from = Number(params.cursor ?? 0), to = from + Number(params.limit), data = items.slice(from, to);
+    if (JSON.stringify(data).length > 2_000_000) return { ok: false, reason: "invalid Codex RPC frame" };
+    return { ok: true, value: { data, nextCursor: to < items.length ? String(to) : null } };
+  } } }));
+  return { chat, asked, closed: () => closed };
+}
+
+test("Codex: a person's messages, with the first one unclear and what another thread sent left out", async () => {
+  const { chat, closed } = codexThreadOf([
+    { turnId: "t1", startedAtMs: 100_000, item: user("item-1", "oversee reports") }, { turnId: "t1", item: { type: "agentMessage", text: "Go?" } },
+    { turnId: "t1", startedAtMs: 130_000, item: user("item-3", "Yes, both private") },
+    { turnId: "t2", item: { type: "functionCallOutput", id: "item-4", name: "send_message_to_thread", output: "<codex_delegation>hi</codex_delegation>" } }, { turnId: "t2", item: user("item-5", "Pause then") },
+  ]);
   expect(await chat.messages("codex-thread-c0ffee12")).toEqual({ ok: true, value: [
     { id: "item-1@c0ffee12", text: "oversee reports", sender: "unclear", at: 100_000 },
-    { id: "item-3@c0ffee12", text: "Yes, both private", sender: "person", before: "Go?" },
+    { id: "item-3@c0ffee12", text: "Yes, both private", sender: "person", at: 130_000, before: "Go?" },
     { id: "item-5@c0ffee12", text: "Pause then", sender: "person", before: "Go?" },
   ] });
-  expect(closed).toBe(1);
+  expect(closed()).toBe(1);
+});
+
+test("Codex: a chat as long as an overseer's is read whole, although one answer may only hold 2 MB", async () => {
+  const work = (n: number) => ({ turnId: "t1", item: { type: "commandExecution", id: `c${n}`, aggregatedOutput: "x".repeat(100_000) } });
+  const { chat, asked } = codexThreadOf([{ turnId: "t1", item: user("first", "oversee reports") }, ...Array.from({ length: 60 }, (_, n) => work(n)), { turnId: "t1", item: user("last", "Pause then") }]);
+  expect(await chat.messages("codex-t")).toMatchObject({ ok: true, value: [{ text: "oversee reports" }, { text: "Pause then" }] });
+  // A picture alone can be larger than an answer may be.
+  expect(asked.every(({ deferImages }) => deferImages === true)).toBeTrue();
 });
 
 test("how a person opens it. A Claude folder of their own is named, because a new terminal may not know it", () => {
