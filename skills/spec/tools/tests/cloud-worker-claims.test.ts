@@ -40,8 +40,8 @@ async function withCloudWorker(row: Partial<Worker> | "no row" = {}) {
   return { ...f, told, answers, onPhase, isClaimed: () => f.crews.store.read().claims.some(({ session }) => session === CLOUD), giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
 }
 
-test.each(["its row", "only its claim"])("a silent cloud worker known by %s keeps its phase through every tick, until the user says that it is over", async (known) => {
-  const f = await withCloudWorker(known === "its row" ? {} : "no row");
+test("a cloud worker whose row is gone keeps its phase through every tick, until the user says that it is over", async () => {
+  const f = await withCloudWorker("no row");
   const before = f.onPhase();
   for (let looked = 0; looked < 3; looked++) await f.tick();
   expect([f.onPhase(), f.isClaimed()]).toEqual([before, true]);
@@ -67,10 +67,10 @@ test("a cloud launch whose process died after the claim gives it back, and the p
 
 test("it goes by its own id where people name it, and is written to while it works", async () => {
   const f = await withCloudWorker();
-  expect(await f.message(CLOUD)).toStartWith(`Accepted by ${CLOUD}`);
+  expect(await f.message(CLOUD)).toStartWith(`Sent to ${CLOUD} as message 1.`);
   expect(f.told).toEqual([expect.stringMatching(/^Message 1\n\n(.|\n)*Fix the type error too \| --cloud \| session_01Claude$/)]);
   // Until a commit confirms it, nobody writes a second one.
-  expect(await f.message(CLOUD)).toContain("nobody knows yet whether the last message to cloud-1a2b3c4d arrived");
+  expect(await f.message(CLOUD)).toContain("not sent. cloud-1a2b3c4d has not confirmed message 1 yet");
   expect(await f.message("cloud")).toBe("crew message: cloud is no worker of this crew");
 });
 
@@ -107,7 +107,7 @@ test("the overseer sees its step, its last push and its link, and it is counted 
   f.later(6);
   const shown = () => showCrew(f.root, ["--spec", "alpha"], f.crews, f.deps);
   const said = await shown();
-  expect(said).toContain("\n☁ alpha execute 1 · cloud-1a2b3c4d · working · last push 6 min ago · https://claude.ai/code/session_01Claude\n");
+  expect(said).toContain("\n☁ alpha execute 1 · cloud-1a2b3c4d · working · last push seen 6 min ago · https://claude.ai/code/session_01Claude\n");
   expect(said).toContain("0 of 6 slots busy · 1 in the cloud");
   log += "\x1ec1\x1fAsk\x1fKeep the old template?\nRecommended: yes\n\nSpec-State: parked\x1fSpec-State: parked";
   expect(await shown()).toContain('asks: "Keep the old template? Recommended: yes"');

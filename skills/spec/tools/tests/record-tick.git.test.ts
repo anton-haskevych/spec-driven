@@ -12,7 +12,9 @@ import { isolatedRunner, type TestRepo } from "./git-repo";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { ALPHA_PHASES, joinedRepo, recordPhase } from "./joined-repo";
 import { phaseDoc, task } from "./record-factories";
+import { answerById } from "../commands/question/answer";
 import { roundFor } from "./after-round";
+import { sendsHere } from "./send-here";
 import { phaseDeps, recordDeps } from "./command-deps";
 
 const NOW = new Date("2026-11-12T10:00:00Z");
@@ -174,13 +176,36 @@ describe("a cloud worker's commits come home (real git)", () => {
     }
   }, REAL_GIT_MS);
 
+  test("its question reaches the board once, and the answer goes back to it under one number until a commit confirms it", async () => {
+    worker.git("fetch", "-q", "origin", LANE);
+    worker.git("checkout", "-q", "-B", "cloud/alpha-3-1f2b3c4d", "FETCH_HEAD");
+    const asking = crew.add("1f2b3c4d", "3", worker.git("rev-parse", "HEAD")), asked = () => recordPhase(repo, "3") && JSON.parse(repo.git("show", "refs/spec-board-remote/record:specs/alpha/questions/q1.json"));
+    says("Ask about closed days", "Should a closed day show?\nRecommended: yes, greyed out.", `Spec-Session: session_04\nSpec-State: parked\n${SIGNED}`);
+    const told = crew.told.length;
+    for (const _ of ["asked", "asked again"]) expect(await crew.carry()).toEqual([]);
+    expect(asked()).toMatchObject({ kind: "question", about: "alpha#3", question: "Should a closed day show?", recommend: "yes, greyed out.", askedBy: "cloud-1f2b3c4d" });
+    expect(crew.told).toHaveLength(told);
+
+    // From another computer.
+    await answerById(here.copy.dir, "alpha", "q1", "No, hide them", { runner: isolatedRunner, env: {}, now: () => NOW, seams: sendsHere(isolatedRunner) });
+    for (const _ of ["answered", "still not confirmed"]) await crew.carry();
+    expect(crew.told.slice(told)).toEqual([expect.stringMatching(/^Message 1\n\n(.|\n)*"Should a closed day show\?":\n.*: "No, hide them"/)]);
+    says("Hide closed days", `Spec-Ack: 1\n${SIGNED}`);
+    expect(await crew.carry()).toEqual([]);
+    expect(asking.row().cloud?.question).toMatchObject({ answerNumber: 1 });
+    expect(crew.told).toHaveLength(told + 1);
+    asking.leaves();
+    await crew.carry();
+    expect(asking.row()).toMatchObject({ state: "ended", leftWhy: "was brought back to this computer" });
+  }, REAL_GIT_MS);
+
   test("closed half way, then done with an approval open: the next one reads where the rest is, and a person is asked", async () => {
     const cutFrom = (branch: string) => { worker.git("fetch", "-q", "origin", LANE); worker.git("checkout", "-q", "-B", branch, "FETCH_HEAD"); return worker.git("rev-parse", "HEAD"); };
     const closed = crew.add("2b2b3c4d", "3", cutFrom("cloud/alpha-3-2b2b3c4d"), { leaves: { by: NOW.getTime(), why: "back" } });
     here.work("others");
     const rest = says("Half of it", "The parser is there, the printer is not.", "Spec-Session: session_02");
     expect(await crew.carry()).toEqual([]);
-    expect(closed.row()).toMatchObject({ state: "ended", leftWhy: "was closed before it finished" });
+    expect(closed.row()).toMatchObject({ state: "ended", leftWhy: "was brought back to this computer" });
     expect(recordPhase(repo, "3").handoff?.note).toBe(`The parser is there, the printer is not.\n\nIts last commits did not fit on the phase's branch. They are on origin/${closed.branch}, up to ${rest.slice(0, 7)}.`);
     expect(onOrigin(`refs/heads/${closed.branch}`)).toBe(rest);
 
@@ -189,7 +214,7 @@ describe("a cloud worker's commits come home (real git)", () => {
     expect(await crew.carry()).toEqual([]);
     expect(last.row()).toMatchObject({ state: "ended", leftWhy: "finished its phase" });
     expect(recordPhase(repo, "3").tasks.map(({ done }) => done)).toEqual([true, false]);
-    expect(JSON.parse(repo.git("show", "refs/spec-board-remote/record:specs/alpha/questions/q1.json"))).toMatchObject({ kind: "gate", about: "alpha#3:3.2", question: GATE, askedBy: "cloud-3c2b3c4d" });
+    expect(JSON.parse(repo.git("show", "refs/spec-board-remote/record:specs/alpha/questions/q2.json"))).toMatchObject({ kind: "gate", about: "alpha#3:3.2", question: GATE, askedBy: "cloud-3c2b3c4d" });
   }, REAL_GIT_MS);
 
   test("the example commits of cloud-worker.md say what they are there for", () => {

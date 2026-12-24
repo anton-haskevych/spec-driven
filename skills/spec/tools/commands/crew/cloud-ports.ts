@@ -73,7 +73,7 @@ function lookedAt(hub: Hub, { worker, ran, tip }: Carried): string | undefined {
 
 // An open message is told with the worker itself, and one that left can wait for its last look.
 function whatWaits({ worker, ran }: Carried): string[] {
-  if (ran.kind === "waiting" && (ran.row.message || !occupies(ran.row))) return [];
+  if (ran.kind === "waiting" && ((ran.row.message && !ran.row.cloud?.leaves) || !occupies(ran.row))) return [];
   return ran.kind === "waiting" || ran.kind === "failed" ? [waitingLine(worker, ran.reason, "The same after several ticks: look at it yourself")] : [];
 }
 
