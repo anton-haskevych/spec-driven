@@ -1,9 +1,13 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 14;
+export const SCHEMA = 16;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
-export const WRITER = 2;
+export const WRITER = 3;
+// What a hub asks for from its start. Version 3 only adds that a worker in Claude's cloud is one, and versions before it take
+// such a worker for one that is gone. So they are stopped by the first cloud launch on a computer, not by the release.
+export const FIRST_WRITER = 2;
+export const CLOUD_WRITER = 3;
 
 interface Table {
   columns: string;
@@ -14,7 +18,7 @@ interface Table {
 }
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "claim_attempts"
-  | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "kept_folders" | "main_documents"
+  | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "main_folders" | "folders" | "kept_folders" | "main_documents"
   | "listeners" | "phase_folders" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
@@ -73,6 +77,8 @@ const TABLES: Record<TableName, Table> = {
       seen_at INTEGER, answer TEXT, PRIMARY KEY (project, number)`,
   },
   branches: { comesBackFrom: "the remote", columns: "project TEXT, name TEXT, tip TEXT NOT NULL, PRIMARY KEY (project, name)" },
+  // The branches of workers in Claude's cloud, saved by sync/cloud-tips.ts. `seen_at` is when that tip was first seen.
+  cloud_tips: { comesBackFrom: "the remote", columns: "project TEXT, branch TEXT, tip TEXT NOT NULL, seen_at INTEGER NOT NULL, PRIMARY KEY (project, branch)" },
   // What keeps a clone's main folder behind, and for which commits that was worked out.
   main_folders: { comesBackFrom: "the remote", columns: "common_dir TEXT PRIMARY KEY, judged TEXT NOT NULL, in_the_way TEXT NOT NULL, behind INTEGER NOT NULL" },
   // The spec documents of main at `synced.docs_tip`, saved by mainline/main-documents.ts. One without a body is only known to be there.
@@ -121,7 +127,7 @@ const TABLES: Record<TableName, Table> = {
       title TEXT NOT NULL, made_at INTEGER NOT NULL,
       state TEXT NOT NULL CHECK (state IN ('starting', 'uncertain', 'started', 'ended', 'released', 'withdrawn')),
       slot INTEGER CHECK (slot BETWEEN 1 AND 6), cwd TEXT, branch TEXT, launch TEXT, sender TEXT, sent_at INTEGER, thread TEXT, digest TEXT,
-      session TEXT, turn TEXT, entered_at INTEGER, claimed_at INTEGER, message TEXT, shutdown TEXT, left_at INTEGER, left_why TEXT, closing TEXT, astray INTEGER, cloud TEXT`,
+      session TEXT, turn TEXT, entered_at INTEGER, claimed_at INTEGER, message TEXT, shutdown TEXT, left_at INTEGER, left_why TEXT, closing TEXT, astray INTEGER, cloud TEXT, move_to_cloud TEXT`,
     indexes: {
       one_worker_per_target: `UNIQUE INDEX one_worker_per_target ON workers (project, spec, kind, target) WHERE ${LIVE}`,
       one_worker_per_folder: `UNIQUE INDEX one_worker_per_folder ON workers (cwd) WHERE ${LIVE} AND cwd IS NOT NULL`,
@@ -130,7 +136,7 @@ const TABLES: Record<TableName, Table> = {
   },
   slot_queue: { comesBackFrom: "the damaged file", columns: "position INTEGER PRIMARY KEY, run TEXT NOT NULL UNIQUE, target TEXT NOT NULL, offered_until INTEGER" },
   // What a crew remembers from one tick to the next, saved by crew/run-notes.ts.
-  run_notes: { comesBackFrom: "the damaged file", columns: "run TEXT PRIMARY KEY, seen TEXT, told TEXT, plan TEXT" },
+  run_notes: { comesBackFrom: "the damaged file", columns: "run TEXT PRIMARY KEY, seen TEXT, told TEXT, plan TEXT, unsaid TEXT" },
   crew_questions: {
     comesBackFrom: "the damaged file",
     columns: `run TEXT, number INTEGER, spec TEXT, phase TEXT, text TEXT NOT NULL, asked_at INTEGER NOT NULL, answer TEXT, answered_at INTEGER,

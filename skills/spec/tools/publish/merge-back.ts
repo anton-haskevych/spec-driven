@@ -3,8 +3,7 @@ import type { Git } from "../core/git";
 import { isJournalPath } from "../core/spec-folders";
 import { conflictedPaths } from "../core/git-status";
 import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
-import type { Result } from "../core/result";
-import type { Published } from "./publish";
+import type { Publication } from "./publish";
 import { pushBranch, SAVE, type PushGate } from "./push";
 import type { PushWatch } from "./push-watch";
 
@@ -25,7 +24,7 @@ export type LanePush =
   | { kind: "moved" }
   // Saved under the lane's own name. The shared branch takes nothing now.
   | { kind: "held"; reason: string; unread?: true }
-  | { kind: "pushed"; commits: number; docs?: Result<Published>; unsaved?: string };
+  | { kind: "pushed"; commits: number; docs?: Publication; unsaved?: string };
 
 // The spec branch first, then main: main reaches the spec branch only through a lane, gated in its tree
 // (ledger: decision-main-reaches-the-spec-branch-through-lanes).
@@ -45,7 +44,7 @@ export function mergeLane(git: Git, lane: LaneRef): LaneMerge {
 
 // The lane goes to its own name first, so nothing is lost when the spec branch moved. The lease is a forced push;
 // checking HEAD holds the fetched tip first is what keeps it a fast-forward.
-export function pushLane(git: Git, lane: LaneRef, gate: PushGate, publish?: () => Result<Published>, watch?: PushWatch): LanePush {
+export function pushLane(git: Git, lane: LaneRef, gate: PushGate, publish?: () => Publication, watch?: PushWatch): LanePush {
   const blocked = notReady(git);
   if (blocked) return { kind: "refused", reason: blocked };
   const fetched = git.out(["fetch", "-q", "origin", lane.specBranch], NETWORK);

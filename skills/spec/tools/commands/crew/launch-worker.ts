@@ -8,7 +8,7 @@ import { factsOf } from "../../crew/crew-facts";
 import type { CrewDeps } from "../../crew/deps";
 import type { LaunchWorld, Told } from "../../crew/launch-ports";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
-import type { CrewRun } from "../../crew/rules/crews";
+import { occupies, sameWork, type CrewRun } from "../../crew/rules/crews";
 import { admit, lastOn } from "../../crew/rules/slots";
 import { startRefusal } from "../../crew/rules/takeover";
 import { releaseEndedClaims, removeEndedSessions } from "../../crew/settle-ended";
@@ -22,6 +22,9 @@ import { crewWorkers, type CrewWorkers } from "./crew-workers";
 import { parseLaunch, type CrewLaunchRequest } from "./launch-request";
 import { secondLook } from "./second-look";
 import { startCheck, type Selection } from "./start-check";
+import { cloudObjection, noCloudSetup } from "./cloud-objection";
+import { launchInCloud } from "./launch-in-cloud";
+import { changePlace, afterMove } from "./other-place";
 import type { ObserveBoard } from "./tick-world";
 import { crewBoards } from "./tick-crew";
 import { finalPrReview, unfinishedFinal } from "./unfinished-final";
@@ -68,18 +71,30 @@ async function launchNamed(named: Named): Promise<string> {
   };
   const workers = crewWorkers(crews, root, deps, launches);
   await settleFirst(named, workers);
+  const there = kind === "execute" ? store.read().workers.find((worker) => occupies(worker) && worker.run === run.id && sameWork(worker, { project, kind, spec, target })) : undefined;
+  const changed = there && await changePlace({ root, crews, deps, by, workers, notes }, there, request.cloud === true);
+  if (changed) return changed;
+  const notReady = request.cloud && noCloudSetup(root, deps);
+  if (notReady) return `crew launch: ${notReady}`;
+  const moved = kind === "execute" ? afterMove(crews, by, { spec, phase: target }, request.cloud === true) : undefined;
+  if (moved && !moved.ok) return `crew launch: ${moved.reason}`;
+  told = { ...told, notes: [...moved?.value ?? [], ...notes] };
   // Before the board: whoever finishes this phase in between is then somebody new on it.
   const seen = store.read();
   if (kind === "execute") {
     const first = await firstLook(named, check, workers);
     if (typeof first === "string") return `crew launch: ${first}`;
+    const against = request.cloud && cloudObjection({ root, crews, deps, request, selection: first });
+    if (against) return `crew launch: ${against}`;
     told = { ...told, ...(first.mergeBack && { mergeBack: true }), ...(first.review && { review: first.review }) };
   } else {
     const review = finalPrReview(root, request, deps);
     if (review) told = { ...told, review };
   }
-  const choice: Choice = { project, host: appOf(by), kind, spec, target, title: launchTitle(spec, kind, target) };
-  const admission = take(store, (now) => admit(now, by, { ...choice, id: crypto.randomUUID(), run: run.id, sender: workers.me, previous: lastOn(seen, choice) }, workers.now()));
+  const choice: Choice = { project, host: request.cloud ? "claude" : appOf(by), kind, spec, target, title: launchTitle(spec, kind, target), ...(request.cloud && { cloud: true }) };
+  const start = { ...choice, id: crypto.randomUUID(), run: run.id, sender: workers.me, previous: lastOn(seen, choice) };
+  if (request.cloud) return launchInCloud({ root, crews, deps, by, start, workers });
+  const admission = take(store, (now) => admit(now, by, start, workers.now()));
   if (admission.kind !== "admitted") return `crew launch: ${admission.reason}`;
   const ran = await runAction(workerRow(store, by, admission.worker.id), launch(workers));
   if (ran.kind === "refused") return `crew launch: ${ran.reason}`;

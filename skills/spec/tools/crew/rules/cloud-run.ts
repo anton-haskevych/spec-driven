@@ -1,0 +1,63 @@
+import { cloudLaunch } from "../../runtime/identity";
+
+// What only a worker in Claude's cloud has.
+
+// Why something of it came back to it. "moved": others pushed meanwhile. "notes": nobody can read what it wrote.
+// "done": it said so too early. "key": a commit holds what looks like one.
+export type ReturnReason = "moved" | "notes" | "done" | "conflict" | "key" | "doctor";
+
+export interface Returned {
+  about: ReturnReason;
+  // The newest commit of its branch at that time.
+  tip: string;
+  // The digest of the message that says so. Without one, a person was asked or nobody was told.
+  message?: string;
+}
+
+// Something it waits for a person with. `sha` is the commit it is about.
+export interface OpenQuestion {
+  sha: string;
+  // On the board it is found by who asked and when, because its id can still change. The crew's own have a number.
+  on: { board: string } | { crew: number };
+  // Of the message with the answer. It is sent again under the same one.
+  answerNumber?: number;
+}
+
+// "stopped": nobody starts its phase again by itself. "back": a person wants the phase here. "silent": it stopped answering.
+export interface Leaving {
+  by: number;
+  why: "stopped" | "back" | "silent";
+  // For whoever goes on.
+  notes?: readonly string[];
+}
+
+export interface CloudRun {
+  // Its own branch, the only place it can push to. It names the launch.
+  branch: string;
+  // Claude's id for it, for messages and the link. Everybody else goes by Worker.session.
+  session?: string;
+  // The commit its branch was cut from.
+  base?: string;
+  // Its newest commit that is on the phase's branch, with its tasks ticked.
+  carried?: string;
+  returned?: readonly Returned[];
+  // Of the last message it was sent. Numbers never start again: it takes one that it knows for something it did already.
+  lastNumber?: number;
+  question?: OpenQuestion;
+  // When it was written to once more after it had said nothing. The next silence is its last, unless it pushes.
+  secondChanceAt?: number;
+  // Its newest commit when it left, which is on its own branch only. The phase's note says so.
+  stayed?: string;
+  // It left, and its branch was looked at for the last time.
+  swept?: true;
+  // It is to end, whatever it does. What it pushes until then still counts.
+  leaves?: Leaving;
+}
+
+// Which cloud run an id stands for, also when its row is gone.
+export function cloudRun({ spec, target }: { spec: string; target: string }, session: string): CloudRun | undefined {
+  const launch = cloudLaunch(session);
+  return launch === undefined ? undefined : { branch: `cloud/${spec}-${target}-${launch}` };
+}
+
+export const withReturned = (cloud: CloudRun, back: Returned): CloudRun => ({ ...cloud, returned: [...cloud.returned ?? [], back] });

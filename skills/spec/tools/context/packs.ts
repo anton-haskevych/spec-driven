@@ -1,4 +1,3 @@
-import { outlineMarkdown } from "../core/markdown";
 import { notesForPhase } from "../core/in-flight";
 import { lastPark } from "../core/park";
 import type { PhaseState, SpecState } from "../core/spec-state";
@@ -7,11 +6,11 @@ import { renderReadySet } from "../ready/render";
 import type { Playbook } from "../playbook/playbooks";
 import { renderExecutePlaybooks, renderOrientationPlaybooks } from "../playbook/render";
 import type { Lesson } from "../lessons/project-ledger";
-import { lessonsForFiles, pointToLesson } from "../lessons/recall";
 import { codeMapBlock } from "./code-map";
 import { ledgerBlock } from "./ledger-block";
 import { renderStatusTable } from "./status-table";
-import { fileBlock, kilobytes, splitAtBudget } from "./text";
+import { projectLessonsBlock } from "./project-lessons";
+import { fileBlock, kilobytes } from "./text";
 import type { HeldPhases } from "../claims/live";
 import { exactPhase } from "./select-phase";
 import { firstUnheld } from "./held-phases";
@@ -39,9 +38,7 @@ export interface PackInput {
 }
 
 const SMALL_FILE_LIMIT = 3000;
-const PROJECT_LESSONS_LIMIT = 3000;
 const DELIVERY_CHECK = "Check for the closing spec-pack tag and host truncation warnings. If cut, recover the full result before trusting coverage.";
-const PATH_LIKE = /^[\w@.{}-]+(\/[\w@.{}*-]+)+$/;
 const TASK_PHASE_NOTE = "Task phase (code: false): follow execute.md → Task phases. No recon, preflight or TDD; tick each item with its evidence.";
 
 function phaseStatus(phase: PhaseState, ready: ReadySet) {
@@ -121,7 +118,7 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
     ] : ["### Ready set\n" + renderReadySet(input.ready), phaseBlock(phase)]),
     ledgerBlock(references.ledgerIndex, phase.id),
     codeMapBlock(references.codeMap, phase.entry, worker ? phase.id : undefined),
-    projectLessonsBlock(input, phase.entry),
+    projectLessonsBlock(input.lessons, phase.entry, ...lessonRecall(input)),
     `### CLAUDE.md\n${fileBlock(references.instructions.text, worker ? Infinity : SMALL_FILE_LIMIT, locationOf(references.instructions))}`,
     renderExecutePlaybooks(input.playbooks, phase.playbook, input.unresolvedMatches),
     worker ? workerReferences(references.stable) : stableReferencesBlock(references.stable),
@@ -174,19 +171,8 @@ function stableReferencesBlock(references: PackReferences["stable"]): string {
   return ["### Read now (not inlined)", ...lines].join("\n");
 }
 
-function projectLessonsBlock({ lessons, managedPhase, startup }: PackInput, phaseEntry: string | undefined): string {
-  const paths = outlineMarkdown(phaseEntry ?? "").codeSpans.map((span) => span.code).filter((code) => PATH_LIKE.test(code));
-  const matching = lessonsForFiles(lessons, paths);
-  const { shown } = splitAtBudget(matching.map(pointToLesson), PROJECT_LESSONS_LIMIT, String);
-  const recall = managedPhase !== undefined
-    ? "read the applicable project lessons before editing matching files"
-    : startup
-    ? "run `lessons recall <file…>` through the verified entry before edits, including when native feedback is unavailable"
-    : "the edit hook shows its rule before you change a matching file";
-  const hiddenNote = shown.length < matching.length
-    ? `\n${matching.length - shown.length} more lessons match; ${startup || managedPhase !== undefined ? recall : "the edit hook shows each before its file changes, or run `spec.ts lessons recall <file…>`"}.`
-    : "";
-  const coverage = phaseEntry === undefined || shown.length < matching.length ? "Partial" : "Complete";
-  const heading = `### Project lessons for this phase's files (${matching.length} match, most-seen first)`;
-  return `${heading}\n${coverage} pointer list. Linked lessons in docs/specs/_ledger/<file> — ${recall}.\n${shown.join("\n")}${hiddenNote}`;
+function lessonRecall({ managedPhase, startup }: PackInput): [recall: string, more?: string] {
+  if (managedPhase !== undefined) return ["read the applicable project lessons before editing matching files"];
+  if (startup) return ["run `lessons recall <file…>` through the verified entry before edits, including when native feedback is unavailable"];
+  return ["the edit hook shows its rule before you change a matching file", "the edit hook shows each before its file changes, or run `spec.ts lessons recall <file…>`"];
 }

@@ -12,6 +12,7 @@ import type { CrewStore } from "./actions/worker-row";
 import { assignmentLine } from "./brief";
 import { ownCommits } from "./finished-work";
 import type { CrewDeps } from "./deps";
+import { observedCloud, type CloudSight } from "./cloud-observer";
 import { blindness, distrusted } from "./gather-liveness";
 import { traitsOf } from "./host-traits";
 import { hostKey, occupies, type Closing, type Worker } from "./rules/crews";
@@ -21,12 +22,14 @@ import { livenessOfWorker } from "./worker-liveness";
 // decided elsewhere.
 
 export interface WorkerWorld {
-  deps: Pick<CrewDeps, "hosts" | "runner" | "env" | "now" | "claudeHome" | "claudeAt">;
+  deps: Pick<CrewDeps, "hosts" | "runner" | "env" | "now" | "claudeHome" | "claudeAt" | "cloudAt">;
   store: Pick<CrewStore, "read">;
   // The main folder of the clone this worker belongs to. None when it is gone.
   folderOf(worker: Worker): string | undefined;
   // Which tasks of its phase are done, read in its own folder, or in the main one when that is gone.
   doneTasks(worker: Worker, folder: string): string[] | undefined;
+  // What cloud workers pushed. Without it nobody can tell anything about them.
+  sight?: CloudSight;
 }
 
 // What its host said about a worker, as far as somebody may have to act on it.
@@ -46,11 +49,11 @@ export function workerPorts(world: WorkerWorld): WorkerPorts {
   const { runner } = deps;
   const seen = new Map<string, Seen>();
   const lists: ClaudeLists = new Map();
+  const hostOf = (worker: Worker) => seenThrough(world, worker);
   async function judge(worker: Worker): Promise<HostReading & { liveness: Liveness }> {
-    const reading = await look(deps, worker, lists);
+    const reading = await look(world, worker, lists);
     return { ...reading, liveness: livenessOfWorker(worker, reading, store.read().claims, deps.now().getTime()) };
   }
-  const hostOf = (worker: Worker) => hostIn(deps, worker);
   return {
     get me() { return thisProcess(runner); },
     isGone: (sender) => isGone(sender, runner),
@@ -83,12 +86,20 @@ export function workerPorts(world: WorkerWorld): WorkerPorts {
   };
 }
 
+// Only its row and its branch say what became of a worker in the cloud.
+function seenThrough({ deps, sight }: WorkerWorld, worker: Worker): WorkerHost {
+  const host = hostIn(deps, worker);
+  return worker.cloud && sight ? observedCloud(host, worker, sight) : host;
+}
+
 // A person can have several Claude folders. Asked in the wrong one, every worker would look ended.
-export function hostIn({ hosts, claudeHome, claudeAt }: Pick<CrewDeps, "hosts" | "claudeHome" | "claudeAt">, worker: Worker): WorkerHost {
+export function hostIn({ hosts, claudeHome, claudeAt, cloudAt }: Pick<CrewDeps, "hosts" | "claudeHome" | "claudeAt" | "cloudAt">, worker: Worker): WorkerHost {
   const key = hostKey(worker), home = worker.launch?.home;
+  const inAnother = (at?: (home: string) => WorkerHost) => home !== undefined && home !== claudeHome ? at?.(home) : undefined;
   switch (key) {
-    case "claude": return home !== undefined && home !== claudeHome && claudeAt ? claudeAt(home) : hosts.claude;
-    case "codex": case "claude-cloud": return hosts[key];
+    case "claude": return inAnother(claudeAt) ?? hosts.claude;
+    case "codex": return hosts.codex;
+    case "claude-cloud": return inAnother(cloudAt) ?? hosts[key];
   }
 }
 
@@ -100,9 +111,8 @@ const NO_ANSWER: Record<HostKey, HostFacts> = {
 
 type ClaudeLists = Map<WorkerHost, HostSnapshot>;
 
-async function look(deps: WorkerWorld["deps"], worker: Worker, lists: ClaudeLists = new Map()): Promise<HostReading> {
-  const known = knownWorker(worker);
-  const host = hostIn(deps, worker);
+async function look(world: WorkerWorld, worker: Worker, lists: ClaudeLists = new Map()): Promise<HostReading> {
+  const { deps } = world, known = knownWorker(worker), host = seenThrough(world, worker);
   if (host.listNow) {
     const claude = lists.get(host) ?? host.listNow();
     lists.set(host, claude);
@@ -126,10 +136,11 @@ export function knownWorker(worker: Worker): KnownWorker {
   } };
 }
 
-async function measure({ deps, folderOf, doneTasks }: WorkerWorld, worker: Worker): Promise<Closing> {
+async function measure(world: WorkerWorld, worker: Worker): Promise<Closing> {
+  const { deps, folderOf, doneTasks } = world;
   const { kind, enteredAt, claimedAt, launch } = worker;
   const folder = folderOf(worker);
-  const seen = await look(deps, worker);
+  const seen = await look(world, worker);
   const endHead = endOf(worker, folder, deps.runner);
   const own = folder === undefined ? undefined : ownCommits(gitAt(folder, deps.runner), launch?.head, endHead);
   const board = worker.cwd !== undefined && existsSync(worker.cwd) ? worker.cwd : folder;

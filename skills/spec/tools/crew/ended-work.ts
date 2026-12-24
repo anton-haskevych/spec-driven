@@ -9,6 +9,7 @@ import { delivered } from "./completion";
 import { offerAgain, unlandedReason, type LandedWork } from "./landed-work";
 import { files } from "./left-work";
 import { phaseLanded, type LandedWorld } from "./read-landed-work";
+import type { Leaving } from "./rules/cloud-run";
 import type { Worker } from "./rules/crews";
 
 // What became of the work of a worker that ended, and the line its overseer reads about it.
@@ -47,12 +48,23 @@ export function endLine(worker: Worker, { world, root, runner, closed, words, li
   if (worker.state !== "ended") return `${title} came to nothing: ${leftWhy}.`;
   const landed = kind === "babysit" ? sitterLanded(world, spec, target) : phaseLanded(worldOf(world, spec, cwd), { spec, phase: target }, closing, root, runner);
   const again = kind === "execute" && !closing.takenOver && offerAgain(landed, closing.stoodDown) && !closed.stopped({ spec, phase: target });
+  if (worker.cloud?.leaves) return leftCloud(worker, worker.cloud.leaves.why, outcome(world, worker, landed, again), again) + (words?.trim() ? " Last words: " + words.trim().replace(/\s+/g, " ") : "");
   const told = closing.stoodDown && `told to stop before it claimed the phase, so it is not offered again. To start it: crew launch execute ${spec} ${target}`;
   const edits = cwd === undefined || !existsSync(cwd) ? undefined : uncommitted(gitAt(cwd, runner));
   const said = words?.trim().replace(/\s+/g, " ");
   const parts = [(again ? "Ready again: " : "Settled: ") + title, "worker " + leftWhy, outcome(world, worker, landed, again), told,
     edits && (edits.ok ? edits.value.paths.length > 0 && `${files(edits.value.paths.length)} with unsaved edits in ${cwd}` : `its folder ${cwd} can't be read (${edits.reason})`), listed].filter(Boolean);
   return parts.join(" · ") + "." + (said ? " Last words: " + said : "");
+}
+
+// Somebody closed its launch, though it may still run. So nothing here says that it ended.
+function leftCloud({ spec, target }: Worker, why: Leaving["why"], progress: string, again: boolean): string {
+  const title = `${spec} ${target}`, here = again ? `it goes on here (${progress})` : `it isn't started here by itself (${progress})`;
+  switch (why) {
+    case "stopped": return `Stopped: ${title} · ${progress}. What it pushed is kept, and anything it pushes later stays on its own branch. To go on: crew launch execute ${title}.`;
+    case "back": return `Back from the cloud: ${title}, and ${here}.`;
+    case "silent": return `${title} went quiet in the cloud, so ${here}.`;
+  }
 }
 
 function outcome(world: EndedWorld, { kind, spec, target }: Worker, landed: LandedWork, again: boolean): string {

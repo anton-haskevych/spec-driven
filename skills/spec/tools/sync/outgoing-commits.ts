@@ -8,7 +8,8 @@ import { ADDED_LINES, KEPT_BY_LFS, keyOf, secretsAdded, type Reading } from "./a
 
 // Commits that origin doesn't have yet, and whether one of them may leave without anybody asking for it.
 
-const NOT_ON_ORIGIN = ["--not", ...ON_ORIGIN] as const;
+// A cloud worker pushes to a branch of its own without any check of ours. What is only there counts as not on origin yet.
+const NOT_ON_ORIGIN = ["--not", "--exclude=origin/cloud/*", ...ON_ORIGIN] as const;
 
 export function commitsToSend(git: Git, head: string): Result<number> {
   const counted = git.out(["rev-list", "--count", head, ...NOT_ON_ORIGIN]);
@@ -59,9 +60,9 @@ export function heldCommit(git: Git, tips: readonly string[], { cleared = [], ru
 export const whyHeld = (held: HeldCommit): Held => ({ what: `${held.commit.slice(0, 7)} has ${held.path}, which ${keyWords(held)}`, wayOut: held.why === KEPT_BY_LFS ? LFS_WAY_OUT : WAY_OUT });
 
 // Asked before every push of a branch. When nobody can tell, the commit stays as well.
-export function whyItStays(git: Git, sha: string, sending?: Sending): Held | undefined {
+export function whyItStays(git: Git, sha: string, sending?: Sending): (Held & { unchecked?: true }) | undefined {
   const held = heldCommit(git, [sha], sending);
-  if (!held.ok) return { what: `${sha.slice(0, 7)} could not be checked for keys (${held.reason})`, wayOut: WAY_OUT };
+  if (!held.ok) return { what: `${sha.slice(0, 7)} could not be checked for keys (${held.reason})`, wayOut: WAY_OUT, unchecked: true };
   return held.value && whyHeld(held.value);
 }
 

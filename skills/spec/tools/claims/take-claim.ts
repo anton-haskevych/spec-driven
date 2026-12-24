@@ -21,7 +21,7 @@ export type RemoteTake =
   // Nothing was taken.
   | { kind: "nothing"; reason: string }
   // Nobody knows yet. The sender finds out and keeps it when it is there.
-  | { kind: "unknown"; reason: string };
+  | { kind: "unknown"; reason: string; sha: string };
 
 // Others can be faster this many times in a row.
 const TRIES = 3;
@@ -55,7 +55,7 @@ export function takeOnRemote({ hub, project, remote, pid, now }: Taker, payload:
     if (!claims.ok) {
       if (pushed.kind === "refused") forgetAttempt(hub, project, sha);
       else leaveAttempt(hub, project, sha, true);
-      return pushed.kind === "refused" ? nothing(claims.reason) : { kind: "unknown", reason: pushed.reason };
+      return pushed.kind === "refused" ? nothing(claims.reason) : { kind: "unknown", reason: pushed.reason, sha };
     }
     const seen = remoteClaimOf(claims.value, spec, phase);
     if (seen?.sha === sha) return taken;
@@ -63,7 +63,7 @@ export function takeOnRemote({ hub, project, remote, pid, now }: Taker, payload:
       // It can still arrive. To undo a take-over then would leave whoever had the phase without their claim, so it counts.
       const replacesSomebody = from !== undefined && seen?.sha === from.sha;
       leaveAttempt(hub, project, sha, replacesSomebody);
-      return replacesSomebody ? { kind: "unknown", reason: pushed.reason } : nothing(pushed.reason);
+      return replacesSomebody ? { kind: "unknown", reason: pushed.reason, sha } : nothing(pushed.reason);
     }
     forgetAttempt(hub, project, sha);
     if (seen?.sha === there?.sha) return nothing("origin doesn't accept the claim");

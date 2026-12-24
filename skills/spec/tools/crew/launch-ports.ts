@@ -30,6 +30,8 @@ export interface LaunchWorld {
 }
 
 export type PlacementsOf = Pick<LaunchPorts, "place" | "request"> & {
+  // The folder alone, for a worker that starts somewhere else.
+  folder: LaunchPorts["place"];
   // What a person reads about the folder it got.
   placementOf(worker: Pick<Worker, "id">): string | undefined;
 };
@@ -39,23 +41,24 @@ const refuse = (reason: string) => ({ ok: false, reason } as const);
 export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection }: LaunchWorld): PlacementsOf {
   const folders = new Map<string, PlacedWorker>();
   const crewOf = (worker: Worker) => store.read().runs.find(({ id }) => id === worker.run);
+  const folder: LaunchPorts["place"] = async (worker) => {
+    const crew = crewOf(worker);
+    if (!crew) return refuse("its crew doesn't exist");
+    const plugin = deps.plugin();
+    if (!plugin.ok) return plugin;
+    const placed = await placeWorker(deps, { ...worker, runner: crew.runner }, placeTree);
+    if (!placed.ok) return placed;
+    folders.set(worker.id, placed.value);
+    const { tree, branch, head, progress } = placed.value;
+    const { hold, review } = toldTo(worker);
+    return { ok: true, value: { cwd: tree, branch, launch: {
+      revision: plugin.value.revision, ...(head && { head }), ...(progress && { progress }), ...(hold && { hold }), ...(review && { review }), ...(traitsOf(worker).hasFolders && { home: deps.claudeHome }),
+    } } };
+  };
   return {
+    folder,
     placementOf: ({ id }) => folders.get(id)?.placement,
-    async place(worker) {
-      if (worker.cloud) return refuse("a worker in the cloud isn't started like one on this computer");
-      const crew = crewOf(worker);
-      if (!crew) return refuse("its crew doesn't exist");
-      const plugin = deps.plugin();
-      if (!plugin.ok) return plugin;
-      const placed = await placeWorker(deps, { ...worker, runner: crew.runner }, placeTree);
-      if (!placed.ok) return placed;
-      folders.set(worker.id, placed.value);
-      const { tree, branch, head, progress } = placed.value;
-      const { hold, review } = toldTo(worker);
-      return { ok: true, value: { cwd: tree, branch, launch: {
-        revision: plugin.value.revision, ...(head && { head }), ...(progress && { progress }), ...(hold && { hold }), ...(review && { review }), ...(traitsOf(worker).hasFolders && { home: deps.claudeHome }),
-      } } };
-    },
+    place: async (worker) => worker.cloud ? refuse("a worker in the cloud isn't started like one on this computer") : folder(worker),
     async request(worker): Promise<Result<ReturnType<typeof workerStart>>> {
       const folder = folders.get(worker.id), overseer = crewOf(worker)?.overseer;
       if (!folder || overseer === undefined) return refuse("nobody knows any more what it should be told");

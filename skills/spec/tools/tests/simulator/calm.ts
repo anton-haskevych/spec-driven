@@ -3,11 +3,14 @@ import type { Computer } from "./computer";
 import { act, apply } from "./events";
 import { wrongNow } from "./checks";
 import { names } from "./fake-hosts";
-import { editsIn, isPersons } from "./plan";
+import { editsIn, hasPersonsEdits, isPersons } from "./plan";
 
 // The trouble is over: everything answers, and both crews have an overseer who ticks. Now everything that got stuck has to
 // come loose without anybody's help.
-export async function calmDown(computer: Computer): Promise<string[]> {
+// `eachRound`: what people and sessions go on doing. A silence takes longer to settle, so some need more time.
+export interface Calm { eachRound?(): Promise<void>; pauseMs?: number; rounds?: number }
+
+export async function calmDown(computer: Computer, { eachRound = async () => {}, pauseMs = 130_000, rounds = 3 }: Calm = {}): Promise<string[]> {
   const { store, jobs, hosts, origin, plan } = computer;
   const crews = store.read().runs.map(({ id }) => id);
   origin.offline = false;
@@ -17,29 +20,28 @@ export async function calmDown(computer: Computer): Promise<string[]> {
   const started = () => store.read().workers.filter(({ state }) => state !== "withdrawn").length;
   const before = paused.length === crews.length ? started() : undefined;
   const round = async () => {
-    computer.pass(130_000);
+    await eachRound();
+    computer.pass(pauseMs);
     for (const crew of crews) await apply(computer, { what: "whole tick", crew });
   };
-  // Longer than anything that was sent or opened may take.
-  computer.pass(600_000);
-  await round();
-  await round();
-  await round();
+  // Longer than anything that was sent or opened may take, also to a worker in the cloud.
+  computer.pass(50 * 60_000);
+  for (let count = 0; count < rounds; count++) await round();
   const { workers, claims, runs } = store.read();
   const problems = [
     ...wrongNow(computer),
     ...workers.filter(({ state }) => state === "starting" || state === "uncertain").map(({ id }) => `nobody ever finds out what became of ${id}`),
     ...workers.filter((worker) => worker.state === "started" && !hosts.sessions.some((session) => names(worker.session, session.id) && hosts.alive(session))).map(({ id }) => `${id} keeps its place although its session ended`),
-    ...claims.filter((claim) => !hosts.sessions.some((session) => session.id === claim.session && hosts.alive(session)) && !(isPersons(claim.session) && editsIn(plan, claim.cwd) > 0)).map(({ spec, phase }) => `the claim on ${spec} ${phase} is kept for no reason`),
+    ...claims.filter((claim) => !hosts.sessions.some((session) => session.id === claim.session && hosts.alive(session)) && !(isPersons(claim.session) && editsIn(plan, claim.cwd) > 0) && !plan.some((phase) => hasPersonsEdits(phase) && phase.editedBy?.session === claim.session)).map(({ spec, phase }) => `the claim on ${spec} ${phase} is kept for no reason`),
     ...[...origin.refs.values()].filter(({ claim: { sessionId } }) => !claims.some(({ session }) => session === sessionId)).map(({ claim: { spec, phase } }) => `origin keeps the claim on ${spec} ${phase} for nobody`),
     ...runs.filter(({ id, state }) => paused.includes(id) && state !== "paused").map(({ id }) => `the pause of ${id} got lost`),
     ...(before !== undefined && started() > before ? ["a paused crew started something"] : []),
   ];
-  return problems.length ? problems : finishEverything(computer, round);
+  return problems.length ? problems : finishEverything(computer, round, 5 + rounds);
 }
 
 // Every worker does its job from now on. Then every phase gets done, except one that waits for a person.
-async function finishEverything(computer: Computer, round: () => Promise<void>): Promise<string[]> {
+async function finishEverything(computer: Computer, round: () => Promise<void>, most: number): Promise<string[]> {
   const { hosts, plan, runOf } = computer;
   for (const phase of plan) Object.assign(phase, { asked: false, edits: 0 });
   // A person who resumed something long ago closes it.
@@ -48,7 +50,7 @@ async function finishEverything(computer: Computer, round: () => Promise<void>):
     const again = pause(run);
     return again.ok ? resumeCrew(again.value, run.overseer ?? "") : again;
   });
-  for (let rounds = 0; rounds < 8; rounds++) {
+  for (let rounds = 0; rounds < most; rounds++) {
     for (const session of hosts.sessions.filter(hosts.alive)) act(computer, session, "finishes");
     await round();
   }

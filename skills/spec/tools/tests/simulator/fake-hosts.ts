@@ -4,6 +4,7 @@ import { momentsAgo, type ClaudeFacts, type CodexFacts } from "../../runtime/liv
 import type { RuntimeId } from "../../runtime/sessions";
 import type { HostKey, HostReading, StartIdentity, WorkerHost } from "../../runtime/worker-host";
 import { cloudFor } from "./cloud";
+import type { CloudWorld } from "./cloud-world";
 import type { Luck, Process } from "./processes";
 
 // A session as it really is, whatever our rows say.
@@ -63,6 +64,7 @@ export interface HostWorld {
   // Told the moment a host accepts a start or a message.
   accepted(by: Process, sent: Sent): void;
   reached(moment: string): void;
+  cloud(): CloudWorld;
 }
 
 export type SeenHost = Omit<WorkerHost, "stop" | "lastWords" | "conversation">;
@@ -108,9 +110,8 @@ export function fakeHosts(world: HostWorld) {
   }
 
   // What one process sees of a host.
-  function hostFor(self: Process, name: HostKey): SeenHost {
-    if (name === "claude-cloud") return cloudFor(self, sessions);
-    return {
+  function hostFor(self: Process, name: RuntimeId): SeenHost {
+        return {
       name,
       async start({ title, cwd }, gate) {
         const luck = await self.outside(`start ${title}`);
@@ -195,12 +196,13 @@ export function fakeHosts(world: HostWorld) {
 
   return {
     sessions, alive, hostFor, arrive,
+    cloudHost: (self: Process) => cloudFor(self, sessions, world),
     onItsWay: () => onItsWay,
     // Against everything we count on.
     arriveAfter(ms: number) { arrivesWithin = ms; },
     restart() {
       onItsWay = [];
-      for (const session of sessions) if (alive(session)) session.life = "died";
+      for (const session of sessions) if (alive(session) && session.host !== "claude-cloud") session.life = "died";
     },
     // Whatever has been on its way for long arrives, whether anybody waits for it or not.
     arriveOverdue() {

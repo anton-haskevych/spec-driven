@@ -13,6 +13,8 @@ export interface Heard {
   standstill?: string;
   // Something waits that it has not heard yet.
   news?: true;
+  // When it looked itself the last time.
+  at?: number;
   // A start found no slot, or nobody knows what came of it. So another look is worth it although nothing changed.
   retry?: true;
 }
@@ -26,6 +28,7 @@ export interface Findings {
   reviews?: string;
   standstill?: { mark: string; line: string };
   retry: boolean;
+  now: number;
 }
 
 export interface Hearing {
@@ -35,7 +38,7 @@ export interface Hearing {
   reviewsChanged: boolean;
 }
 
-export function hear(before: Heard | undefined, { by, background, left, open, reviews, standstill, retry }: Findings): Hearing {
+export function hear(before: Heard | undefined, { by, background, left, open, reviews, standstill, retry, now }: Findings): Hearing {
   const own = before?.by === by ? before : undefined;
   const known = new Set(own?.open);
   const fresh = new Set(open.filter((each) => !known.has(each)));
@@ -44,8 +47,9 @@ export function hear(before: Heard | undefined, { by, background, left, open, re
   const { reviews: seen, ...rest } = told;
   const stood = background ? own?.stood : standstill?.mark ?? own?.stood;
   const unheard = standstill && standstill.mark !== stood ? standstill.line : undefined;
+  const at = background ? before?.at : now;
   const news = background && (fresh.size > 0 || reviewsChanged || unheard !== undefined);
-  return { heard: { by, ...rest, ...(seen !== undefined && { reviews: seen }), ...(stood !== undefined && { stood }), ...(unheard !== undefined && { standstill: unheard }), ...(news && { news }), ...(retry && { retry }) }, fresh, reviewsChanged };
+  return { heard: { by, ...rest, ...(seen !== undefined && { reviews: seen }), ...(stood !== undefined && { stood }), ...(unheard !== undefined && { standstill: unheard }), ...(news && { news }), ...(retry && { retry }), ...(at !== undefined && { at }) }, fresh, reviewsChanged };
 }
 
 // A worker can come back and leave once more.

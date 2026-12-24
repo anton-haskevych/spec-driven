@@ -27,7 +27,7 @@ function ownsCell(owns: readonly OwnedSpec[]): string {
 }
 
 function claimText(claim: PersonClaim, now: Date): string {
-  return `${claim.spec} ${claim.phase} · claimed ${ago(new Date(claim.since), now)} ago ${claim.host ? `on ${claim.host}` : "here"}`;
+  return `${claim.spec} ${claim.phase} · claimed ${ago(new Date(claim.since), now)} ago ${claim.cloud ? "in the cloud" : claim.host ? `on ${claim.host}` : "here"}`;
 }
 
 // Spec PR branches read `feat/<spec>-pr-<group>` (trees/naming.ts). `none` (CI never ran) is

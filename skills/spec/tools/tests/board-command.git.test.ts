@@ -3,7 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBoardInputs, loadRuntimeBoardInputs } from "../board/load";
+import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
+import { forgetClaims, holdInHub } from "./claims-in-hub";
 import { claim } from "./factories";
 import { boardCommand, type BoardDeps } from "../commands/board";
 import { listCommand } from "../commands/list";
@@ -36,7 +38,7 @@ describe("board and list commands (real git)", () => {
   });
 
   test("a refresh uses one worktree list and an unreadable list never abandons a claim", async () => {
-    const file = ".git/spec-board/claims/a#1.json";
+    const git = gitAt(repo.dir, isolatedRunner);
     const held = claim({ spec: "a", workspace: repo.dir });
     let lists = 0;
     let broken = false;
@@ -51,7 +53,7 @@ describe("board and list commands (real git)", () => {
     const legacy = () => loadBoardInputs(repo.dir, { local: true }, { ...deps, runner }, NOW);
     expect((await runtime()).ok).toBeTrue();
     expect(lists).toBe(1);
-    repo.write(file, JSON.stringify(held));
+    holdInHub(git, held);
     try {
       const claims = [{ claim: held, status: "unknown" }];
       expect(await legacy()).toMatchObject({ ok: true, value: { claims } });
@@ -59,7 +61,7 @@ describe("board and list commands (real git)", () => {
       broken = true;
       expect(await legacy()).toMatchObject({ ok: true, value: { claims, workspaces: [] } });
       expect(lists).toBe(3);
-    } finally { rmSync(join(repo.dir, file)); }
+    } finally { forgetClaims(git); }
     expect(await runtime()).toMatchObject({ ok: false, reason: expect.stringContaining("unreadable") });
     expect(lists).toBe(4);
   });

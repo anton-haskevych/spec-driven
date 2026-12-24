@@ -3,7 +3,7 @@ import { gitAt } from "../core/git";
 import { systemRunner, type Runner } from "../core/run";
 import { listSpecs } from "../core/spec-folders";
 import { hasBoardBanner } from "../plan/banner";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { count, oneOf, stringArray } from "../core/read-fields";
 import { isRecord, parseFrontmatter, type FrontmatterData } from "../core/frontmatter";
@@ -26,6 +26,7 @@ export interface ProjectSettings {
   deploy?: DeploySetting;
   crew: CrewSetting;
   board: BoardSetting;
+  cloud?: CloudSetting;
 }
 
 // Whether specs may join the board's shared record. Read from the default branch, so every tree agrees.
@@ -42,6 +43,9 @@ export interface CrewSetting {
   selfApprove: GateKind[];
 }
 
+// `ready`: a file of the project that is there once a machine in Claude's cloud can build it.
+export interface CloudSetting { ready: string }
+
 // Only infra deploys are babysat: a merged PR touching `paths` goes through the `gate` section.
 export interface DeploySetting {
   paths: string[];
@@ -54,10 +58,8 @@ export interface ParsedSettings {
 }
 
 export const DEFAULT_SETTINGS: ProjectSettings = {
-  docs: "branch",
-  pr: { draft: true },
-  checks: { external: [], infraSignatures: [] },
-  gates: {},
+  docs: "branch", pr: { draft: true },
+  checks: { external: [], infraSignatures: [] }, gates: {},
   crew: { workers: 3, babysitters: 2, selfApprove: [] },
   board: { record: false, people: [] },
 };
@@ -71,6 +73,7 @@ const SECTION_KEYS: Record<string, readonly string[]> = {
   deploy: ["paths", "gate"],
   crew: ["workers", "babysitters", "self-approve"],
   board: ["record", "people"],
+  cloud: ["ready"],
 };
 const TOP_KEYS = new Set(["docs", ...Object.keys(SECTION_KEYS)]);
 
@@ -143,6 +146,7 @@ export function parseSettings(text: string): ParsedSettings {
     ...optional("deploy", deploy),
     crew: crewSetting(section("crew"), problems),
     board: boardSetting(section("board"), problems),
+    ...optional("cloud", cloudSetting(section("cloud"), problems)),
   };
   problems.push(...Object.keys(data).filter((key) => !TOP_KEYS.has(key)).map((key) => `unknown key: ${key}`));
   return { settings, problems };
@@ -165,6 +169,7 @@ export function describeSettings(settings: ProjectSettings): string {
     ...(gates.bootstrap ? [`fresh worktree: gate ${gates.bootstrap}`] : []),
     ...(gates.ciTriage ? [`CI triage: gate ${gates.ciTriage}`] : []),
     ...(deploy ? [`deploy: gate ${deploy.gate} for ${deploy.paths.length} ${deploy.paths.length === 1 ? "path" : "paths"}`] : []),
+    ...(settings.cloud ? [`cloud ready with ${settings.cloud.ready}`] : []),
     ...(settings.board.record ? ["board record on"] : []),
     ...(settings.board.people.length > 0 ? [`people ${settings.board.people.join(", ")}`] : []),
   ].join(" · ");
@@ -195,6 +200,12 @@ function boardSetting(section: FrontmatterData, problems: string[]): BoardSettin
   return { record: oneOf(section.record, SWITCH, "board.record", problems) === "on", people: stringArray(section.people, "board.people", problems) };
 }
 
+function cloudSetting({ ready }: FrontmatterData, problems: string[]): CloudSetting | undefined {
+  if (typeof ready === "string" && ready.trim() && !isAbsolute(ready.trim())) return { ready: ready.trim() };
+  if (ready !== undefined) problems.push("cloud.ready must name a file of this project");
+  return undefined;
+}
+
 function crewSetting(section: FrontmatterData, problems: string[]): CrewSetting {
   const defaults = DEFAULT_SETTINGS.crew;
   return {
@@ -203,7 +214,6 @@ function crewSetting(section: FrontmatterData, problems: string[]): CrewSetting 
     selfApprove: selfApproveKinds(stringArray(section["self-approve"], "crew.self-approve", problems)).kinds,
   };
 }
-
 
 function sectionOf(data: FrontmatterData, key: string, problems: string[]): FrontmatterData {
   const value = data[key];
@@ -217,14 +227,12 @@ function sectionOf(data: FrontmatterData, key: string, problems: string[]): Fron
   return value;
 }
 
-
 function draftFlag(value: unknown, problems: string[]): boolean {
   if (value === undefined) return DEFAULT_SETTINGS.pr.draft;
   if (typeof value === "boolean") return value;
   problems.push("pr.draft must be true or false");
   return DEFAULT_SETTINGS.pr.draft;
 }
-
 
 function gateName(value: unknown, key: string, problems: string[]): string | undefined {
   if (value === undefined) return undefined;

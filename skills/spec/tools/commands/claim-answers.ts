@@ -4,6 +4,7 @@ import { remoteHolderName, type Holder } from "../claims/holder";
 import { claimStatus, holderName, unknownReason, type ClaimContext } from "../claims/rules";
 import { isRecent, type Sign } from "../context/last-sign";
 import { claimedWork } from "../crew/claimant";
+import { cloudLaunch } from "../runtime/identity";
 import { giveUpStep } from "../crew/rules/worker-life";
 
 // What `claim take` says about whoever has a phase.
@@ -25,7 +26,7 @@ export function refusedBy(holder: Claim, context: ClaimContext): string {
   const held = `claim refused: ${holder.spec} phase ${holder.phase} is claimed by ${holderName(holder)} in ${holder.workspace}`;
   // A take-over is refused as well while nobody can say whether that session works.
   return claimStatus(holder, context) === "unknown"
-    ? held + ". Cannot tell whether it still works: " + unknownReason(holder, context) + ". Next: release it from that session, or try again. " + giveUpStep(claimedWork("", holder)) + "."
+    ? held + ". Cannot tell whether it still works: " + unknownReason(holder, context) + ". Next: release it from that session, or try again. " + giveUpStep({ ...claimedWork("", holder), cloud: cloudLaunch(holder.sessionId) }) + "."
     : held + "; " + TAKE_OVER_HINT;
 }
 

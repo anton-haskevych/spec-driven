@@ -1,0 +1,146 @@
+import type { CloudCommit } from "../../crew/rules/cloud-report";
+import type { CloudSight } from "../../crew/cloud-observer";
+import { occupies, type Worker } from "../../crew/rules/crews";
+import { askedQuestions, hears, type Mind } from "./cloud-talk";
+import type { Session } from "./fake-hosts";
+import type { Phase } from "./plan";
+
+// What cloud workers pushed, the phases' branches on origin and what the board says of their tasks, as it really is.
+
+export const BASE = "c0ffee";
+
+export interface Tick { spec: string; phase: string; task: string; sha: string; by: string; at: "here" | "origin" }
+
+// What is wrong with a commit until the worker pushes another one.
+export type Wrong = "conflict" | "doctor" | "key";
+
+// `heard`: how much it was told before it last pushed. `at`: when it first did.
+interface Line { at?: number; last?: number; commits: CloudCommit[]; heard: number; mind: Mind; wrong?: { tip: string; what: Wrong } }
+
+export type CloudDoes = "claims" | "finishes" | "asks" | "dies" | "leaves edits" | "gives back" | "one task" | "all but done" | "done too early";
+
+export const tasksOf = ({ id }: Pick<Phase, "id">) => [`${id}.1`, `${id}.2`];
+export const laneOf = ({ spec, group }: Pick<Phase, "spec" | "group">) => `feat/${spec}-${group}`;
+
+export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worker[], violations: string[], now: () => number) {
+  const lines = new Map<string, Line>();
+  // Which commits each commit has, itself included.
+  const holds = new Map<string, ReadonlySet<string>>([[BASE, new Set([BASE])]]);
+  const branches = new Map<string, string>(plan.map((phase) => [laneOf(phase), BASE]));
+  let ticks: Tick[] = [], made = 0;
+  // The tips as the last round on this computer saw them.
+  const saved = new Map<string, { tip: string; since: number }>();
+  let readAt = 0;
+  // What was pushed for a launch that was closed already.
+  const late = new Set<string>();
+
+  const has = (commit: string, sha: string) => holds.get(commit)?.has(sha) === true;
+  const phaseOf = ({ spec, target }: Pick<Worker, "spec" | "target">) => plan.find((phase) => phase.spec === spec && phase.id === target)!;
+  const isDone = (phase: Phase, task: string) => phase.done || ticks.some((tick) => tick.spec === phase.spec && tick.task === task);
+
+  function commit(...parents: string[]): string {
+    const sha = `c${String(++made).padStart(6, "0")}`;
+    holds.set(sha, new Set([sha, ...parents.flatMap((parent) => [...holds.get(parent) ?? []])]));
+    return sha;
+  }
+
+  function lineOf({ cloud }: Worker): Line {
+    const known = lines.get(cloud!.branch) ?? { commits: [], heard: 0, mind: { known: new Set(), answers: new Map(), texts: new Map() } };
+    lines.set(cloud!.branch, known);
+    return known;
+  }
+
+  function push(row: Worker, { subject = "work", body = "", notes = [], merges = [] }: { subject?: string; body?: string; notes?: string[]; merges?: string[] }) {
+    const line = lineOf(row), { commits } = line, said = [...commits.length ? [] : ["Spec-Session: session_01Claude"], ...notes];
+    const sha = commit(commits.at(-1)?.sha ?? row.cloud!.base!, ...merges);
+    line.at ??= now();
+    if (occupies(row)) line.last = now();
+    if (!occupies(row)) late.add(sha);
+    commits.push({ sha, subject, body, notes: said.map((note) => ({ name: note.split(": ")[0]!, value: note.split(": ")[1]! })) });
+    branches.set(row.cloud!.branch, sha);
+  }
+
+  const questions = askedQuestions(plan);
+  // It sleeps after its "done" or its question until somebody writes to it.
+  function isAsleep(row: Worker, told: number): boolean {
+    const { commits, heard } = lineOf(row), tip = commits.at(-1);
+    return tip?.notes.some(({ value }) => value === "done" || value === "parked") === true && heard === told;
+  }
+
+  function act(session: Session, does: CloudDoes): void {
+    const row = workers().find((worker) => worker.session === session.id && worker.cloud);
+    if (does === "dies" || does === "leaves edits") session.life = "died";
+    if (!row || session.life === "died" || isAsleep(row, session.told.length)) return;
+    const phase = phaseOf(row), tasks = tasksOf(phase), lane = branches.get(laneOf(phase))!;
+    const unread = session.told.slice(lineOf(row).heard), ack = unread.map((text) => `Spec-Ack: ${/^Message (\d+)/.exec(text)![1]}`);
+    for (const text of unread) violations.push(...hears(lineOf(row).mind, `${row.title} (${row.id})`, text));
+    lineOf(row).heard = session.told.length;
+    switch (does) {
+      case "one task": return push(row, { body: "one is done", notes: [...ack, `Spec-Task: ${tasks.find((task) => !isDone(phase, task)) ?? tasks[0]}`] });
+      case "asks": return push(row, { body: `Which one, ${row.id} ${lineOf(row).commits.length}?\nRecommended: the first`, notes: [...ack, "Spec-State: parked"] });
+      case "all but done": return push(row, { body: "all of it", notes: [...ack, ...tasks.map((task) => `Spec-Task: ${task}`)], merges: [lane] });
+      case "done too early": return push(row, { notes: [...ack, "Spec-State: done"] });
+      case "finishes": return push(row, { body: "verify: passed", notes: [...ack, ...tasks.map((task) => `Spec-Task: ${task}`), "Spec-State: done"], merges: [lane] });
+      default: return push(row, { body: "half of it", notes: ack });
+    }
+  }
+
+  const sight: CloudSight = {
+    branch: ({ cloud }) => ({ ok: true, value: { ...saved.get(cloud!.branch), readAt } }),
+    commits(worker, tip) {
+      const { commits } = lineOf(worker);
+      return { ok: true, value: commits.slice(0, commits.findIndex(({ sha }) => sha === tip) + 1) };
+    },
+  };
+
+  return {
+    late, sight,
+    rows: () => workers().filter(({ cloud }) => cloud),
+    // A start without an answer never arrived, from now on.
+    losesStarts: false,
+    // The next message never arrives, whatever Claude says.
+    losesNext: false,
+    limitIsUsedUp: false,
+    // Its pull request is in review, so the phase's branch takes no commits.
+    isInReview: false,
+    // Every message that was about to be sent, without its number.
+    attempts: new Set<string>(),
+    pushedAt: (row: Worker) => lineOf(row).at,
+    lastPushAt: (row: Worker) => lineOf(row).last,
+    lastRound: ({ cloud }: Worker) => ({ ...saved.get(cloud!.branch), readAt }),
+    wrongToStart: ({ id, title, cloud }: Worker) => [
+      ...cloud?.base !== undefined && branches.get(cloud.branch) === cloud.base ? [] : [`${title} (${id}) was started without a branch of its own`],
+    ],
+    // A round of this computer. It keeps the tip of a branch that is gone.
+    round() {
+      readAt = now();
+      for (const { cloud } of workers().filter((worker) => worker.cloud && occupies(worker))) {
+        const tip = branches.get(cloud!.branch);
+        if (tip !== undefined && saved.get(cloud!.branch)?.tip !== tip) saved.set(cloud!.branch, { tip, since: readAt });
+      }
+    },
+    plan, branches, violations, questions, has, phaseOf, isDone, lineOf, act,
+    // Which process is at a worker, by its turn and in truth.
+    turns: new Map<string, string>(),
+    delivering: new Map<string, string>(),
+    // By worker and commit.
+    delivered: new Set<string>(),
+    notes: new Map<string, string>(),
+    ticks: () => ticks,
+    unsent: () => ticks.filter(({ at }) => at === "here").map((tick) => ({ ...tick, held: false })),
+    // The board as this computer shows it, also with what is only saved here.
+    tick(tick: Tick) {
+      const phase = phaseOf({ spec: tick.spec, target: tick.phase });
+      if (!isDone(phase, tick.task)) ticks.push(tick);
+      phase.done = tasksOf(phase).every((task) => isDone(phase, task));
+    },
+    // The board didn't keep it.
+    drop(tick: Tick) {
+      ticks = ticks.filter((each) => each !== tick);
+      phaseOf({ spec: tick.spec, target: tick.phase }).done = false;
+    },
+    laneMoves(row: Worker) { const lane = laneOf(phaseOf(row)); branches.set(lane, commit(branches.get(lane)!)); },
+    goesWrong(row: Worker, what: Wrong) { const tip = lineOf(row).commits.at(-1)?.sha; if (tip) lineOf(row).wrong = { tip, what }; },
+  };
+}
+export type CloudWorld = ReturnType<typeof cloudWorld>;

@@ -1,11 +1,13 @@
 import type { Result } from "../core/result";
 import { newestEvent } from "../hub/events";
 import type { Upkeep } from "../sync/keep-current";
+import { cloudSight } from "./cloud-sight";
 import { factsOf, type CrewFacts } from "./crew-facts";
 import type { CrewDeps } from "./deps";
 import { filesStamp } from "./file-stamps";
 import { factsHere, lookIn, scopeOfLook, sessionsHere, withOwnStarts, type LastLook } from "./last-look";
 import type { ProjectCrews } from "./project-crews";
+import { cloudNews } from "./rules/cloud-times";
 import { freeSlots } from "./rules/slots";
 import { occupies, type Worker } from "./rules/crews";
 import type { Watch, Workers } from "./wait-loop";
@@ -40,7 +42,15 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
     text = facts.notes.seen;
     return last = { look, shared: sharedWatch(upkeep, scopeOfLook(look, facts), look, sessionsHere(facts.crews, facts.run.project)) };
   }
-  const now = () => factsOf(crews, id);
+  const now = () => factsOf(crews, id), sight = cloudSight(hub, deps.runner);
+  function pushedSince(facts: CrewFacts, { at, tips }: LastLook): string | undefined {
+    for (const worker of atWork(facts).filter(({ cloud }) => cloud)) {
+      const branch = sight.branch(worker), tip = tips.get(worker.id);
+      const news = branch.ok ? cloudNews(worker, branch.value, { at, now: deps.now().getTime(), ...(tip !== undefined && { tip }) }) : undefined;
+      if (news) return news;
+    }
+    return undefined;
+  }
 
   return {
     isNew: () => lookIn(now().notes.seen) === undefined,
@@ -61,7 +71,7 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
       const { look } = last;
       if (look.slotsFree !== undefined && freeSlots(store.read()).length > look.slotsFree) return "A slot is free again";
       if (look.unanswered && deps.now().getTime() - look.at > ANSWERED_BY_MS) return "A start without an answer can be settled now";
-      return changeReason(look.here, here) ?? shared.change();
+      return changeReason(look.here, here) ?? shared.change() ?? pushedSince(facts, look);
     },
     remote: () => current(now()).shared.sync(),
   };
@@ -70,13 +80,13 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
 const atWork = ({ run, crews }: CrewFacts) => crews.workers.filter((worker) => worker.run === run.id && occupies(worker) && worker.session !== undefined);
 
 // A host with a list is read every time. The others answer slowly, so their answers are kept until `renew` asks for new ones.
-function workerReader({ store }: ProjectCrews, deps: CrewDeps) {
+function workerReader({ store, hub }: ProjectCrews, deps: CrewDeps) {
   const kept = new Map<string, Seen>();
   return {
     renew: () => kept.clear(),
     async read(workers: readonly Worker[]): Promise<WatchedWorker[]> {
       // It only looks, so nobody asks what a worker made.
-      const ports = workerPorts({ deps, store, folderOf: () => undefined, doneTasks: () => undefined });
+      const ports = workerPorts({ deps, store, sight: cloudSight(hub, deps.runner), folderOf: () => undefined, doneTasks: () => undefined });
       return Promise.all(workers.map(async (worker) => {
         if (!kept.has(worker.id)) await ports.liveness(worker);
         const seen = kept.get(worker.id) ?? ports.seen.get(worker.id)!;

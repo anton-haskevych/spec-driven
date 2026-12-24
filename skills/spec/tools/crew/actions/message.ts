@@ -1,10 +1,11 @@
 import type { Action, Answer, Gate } from "../../core/run-action";
 import { describeLiveness, type Liveness } from "../../runtime/liveness";
-import type { KnownWorker, Message, WorkerHost } from "../../runtime/worker-host";
+import type { KnownWorker, Message, SendAttempt, WorkerHost } from "../../runtime/worker-host";
 import type { Result } from "../../core/result";
 import { occupies, type Closing, type Crews, type Worker } from "../rules/crews";
+import { numbered } from "../message-text";
 import { wokenUp } from "../rules/slots";
-import { afterMessage, ended, fateOfMessage } from "../rules/worker-life";
+import { afterLostMessage, afterMessage, ended, fateOfMessage } from "../rules/worker-life";
 
 export interface MessagePorts {
   me: string;
@@ -19,15 +20,29 @@ export interface MessagePorts {
 const wait = (reason: string) => ({ kind: "wait", reason } as const);
 const next = (row: Worker) => ({ kind: "next", row } as const);
 
+// Saved together with the message, so neither is there without the other.
+type AlsoSaved = (worker: Worker, sent: SendAttempt) => Worker;
+
+export interface Telling {
+  also?: AlsoSaved;
+  // Saved instead when its host turned the message down.
+  tried?(worker: Worker, number: number): Worker;
+  // Said before under this number, in the same words. A cloud worker does nothing twice for one number.
+  number?: number;
+  // The newest message it confirmed. The ones between that and this one may never have arrived.
+  confirmed?: number;
+}
+
 // Writes to a worker once. An earlier message is settled first, because only one can be on its way.
-export function tell(ports: MessagePorts, message: Message): Action<Worker> {
+export function tell(ports: MessagePorts, message: Message, telling: Telling = {}): Action<Worker> {
   const settle = settleMessage(ports);
-  let sent = false;
+  let sent = false, turnedDown: string | undefined;
   return (worker) => {
+    if (turnedDown !== undefined && !worker.message) return async () => wait(turnedDown!);
     if (worker.message || sent) return settle(worker);
     if (worker.state === "starting" || worker.state === "uncertain") return async () => wait("it is still starting");
     sent = true;
-    return (gate) => send(ports, worker, message, gate);
+    return (gate) => send(ports, worker, { message, telling, isTurnedDown: (why) => { turnedDown = why; } }, gate);
   };
 }
 
@@ -42,19 +57,26 @@ function inItsPlace({ crews, now }: MessagePorts, worker: Worker): Result<Worker
   return occupies(worker) ? { ok: true, value: worker } : wokenUp(crews(), worker, now());
 }
 
-async function send(ports: MessagePorts, worker: Worker, message: Message, gate: Gate<Worker>): Promise<Answer<Worker>> {
+async function send(ports: MessagePorts, worker: Worker, { message, telling: { also = (row) => row, tried = (row) => row, number: again, confirmed }, isTurnedDown }: { message: Message; telling: Telling; isTurnedDown(why: string): void }, gate: Gate<Worker>): Promise<Answer<Worker>> {
   const { hostOf, known, me, now } = ports;
   let telling = worker;
-  const outcome = await hostOf(worker).send(known(worker), message, async (attempt, issue) => {
+  const { cloud } = worker, last = cloud?.lastNumber ?? 0, number = cloud && (again ?? last + 1);
+  const text = number === undefined ? message.text : numbered(number, message.text, confirmed);
+  const outcome = await hostOf(worker).send(known(worker), { ...message, text }, async (attempt, issue) => {
     const placed = inItsPlace(ports, worker);
     if (!placed.ok) return placed.reason;
-    const row = { ...placed.value, message: attempt, sender: me, sentAt: now() };
+    const row = also({ ...placed.value, message: { ...attempt, ...(number && { number }) }, ...(cloud && { cloud: { ...cloud, lastNumber: Math.max(last, number ?? 0) } }), sender: me, sentAt: now() }, attempt);
     return gate(row, () => {
       telling = row;
       issue();
     });
   });
-  if (outcome.kind === "not-delivered") return telling === worker ? wait(outcome.reason) : next(worker);
+  if (outcome.kind === "not-delivered") {
+    if (telling === worker) return wait(outcome.reason);
+    isTurnedDown(outcome.reason);
+    // It may have arrived all the same, and then its number is one that the worker knows.
+    return next(cloud && number !== undefined ? tried({ ...worker, cloud: { ...cloud, lastNumber: Math.max(last, number) } }, number) : worker);
+  }
   if (outcome.kind === "uncertain") return wait(outcome.reason);
   // Its host only took the message. The lookup says whether it arrived.
   if (outcome.turn !== undefined && telling.message) return next({ ...telling, message: { ...telling.message, accepted: outcome.turn } });
@@ -68,6 +90,7 @@ async function lookUp({ hostOf, known, liveness, measure, now }: MessagePorts, w
   const seen = await liveness(worker);
   const fate = fateOfMessage(worker, { lookup, liveness: seen }, now());
   if (fate === undefined) return wait("nobody can tell yet whether its message arrived");
-  if (fate !== "ended without it") return next(afterMessage(worker));
+  if (fate === "never arrived") return next(afterLostMessage(worker));
+  if (fate === "arrived") return next(afterMessage(worker));
   return next(ended(worker, describeLiveness(seen) + ". Nobody knows whether its last message arrived", await measure(worker), now()));
 }

@@ -6,10 +6,12 @@ import { computer } from "./computer";
 import { apply } from "./events";
 import { ALPHA, BETA, story } from "./story";
 
-// One worker in Claude's cloud beside both crews. Its host never answers.
+// One worker in Claude's cloud beside both crews.
 
-test("a cloud worker that says nothing keeps its phase and its claim for hours, and all six slots stay for this computer", async () => {
+test("a cloud worker that waits for an answer keeps its phase and its claim for hours, and all six slots stay for this computer", async () => {
   const it = story(), cloud = workerInTheCloud(it, ALPHA, "1");
+  it.cloud.act(cloud.itself, "asks");
+  await it.tick(ALPHA);
   const admitted = cloud.row();
   for (let hours = 0; hours < 5; hours++) {
     await it.tick(ALPHA);

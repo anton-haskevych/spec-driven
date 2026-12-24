@@ -4,7 +4,7 @@ import { NETWORK } from "../core/remote-push";
 import { codeOnDefaultBranch, countCommits, type PushGate } from "./push";
 import { preparePublication } from "./publish";
 import type { PushWatch } from "./push-watch";
-import { publishLines, RESOLVE_DOCS_STEP, remoteLine } from "./render";
+import { publishLines, remoteLine } from "./render";
 import { openSave, type Save } from "./save-attempt";
 import { changedPaths, checkOnlyDocs, commitAt, requireValue } from "./save-scope";
 import { advertised, containsCommit, reconcile, send, trackBranch } from "./save-send";
@@ -72,7 +72,7 @@ function snapshot(save: Save, base?: string) {
     const tip = !attempt && base ? base : requireValue(pinDefault(git, main, NETWORK));
     const prepared = preparePublication(git, { defaultBranch: main, spec, source: state.source }, tip);
     if (!prepared.ok) {
-      if (prepared.reason.includes(RESOLVE_DOCS_STEP)) save.finish();
+      if (prepared.diverged) save.finish();
       throw Error(prepared.reason);
     }
     const value = prepared.value;

@@ -27,7 +27,7 @@ export function pushGate(projectDir: string, deps: PlanReadDeps & { env?: Env },
     const lost = lostWorkHere(gitAt(projectDir, deps.runner), deps.env ?? process.env);
     if (lost && branch !== defaultBranch(projectDir, deps.runner)) return { reason: lost, lost: true };
     const key = leaving === undefined ? undefined : whyItStays(gitAt(projectDir, deps.runner), leaving, { cleared, runsHooks });
-    if (key) return { reason: `${key.what}. ${key.wayOut}` };
+    if (key) return { reason: `${key.what}. ${key.wayOut}`, ...(!key.unchecked && { inCommits: true as const }) };
     const spec = sharedBranchSpec(branch);
     if (spec === undefined) return undefined;
     const read = readRelease(projectDir, gitAt(projectDir, deps.runner), deps, spec);

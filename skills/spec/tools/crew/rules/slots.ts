@@ -1,7 +1,8 @@
 import { MACHINE_WORKERS } from "../machine";
 import type { Result } from "../../core/result";
 import { cloudId } from "../../runtime/identity";
-import { claimedBy, clashWith, cloudRun, fullCrew, nameOf, occupies, releasing, sameWork, takesSlot, withWorker, type Crews, type Waiting, type Work, type Worker } from "./crews";
+import { cloudRun } from "./cloud-run";
+import { claimedBy, clashWith, fullCrew, nameOf, occupies, releasing, sameWork, takesSlot, withWorker, type Crews, type Waiting, type Work, type Worker } from "./crews";
 import { advanceQueue, type Line } from "./slot-queue";
 import { startRefusal } from "./takeover";
 

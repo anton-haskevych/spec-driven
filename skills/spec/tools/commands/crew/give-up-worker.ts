@@ -13,6 +13,7 @@ import { givenUp } from "../../crew/rules/worker-life";
 import { releaseEndedClaims } from "../../crew/settle-ended";
 import { ownSessionId } from "../../sessions/own";
 import { crewWorkers, type CrewWorkers } from "./crew-workers";
+import { leaveCloud } from "./leave-cloud-worker";
 
 // `crew give-up`: ends a worker nobody can read, because a person said that it is over. It may belong to a crew or to
 // nobody, and its phase may be done already. Work that can't be seen may still run, so nothing else ever does this.
@@ -32,12 +33,23 @@ export async function giveUpWorker(root: string, args: readonly string[], crews:
 async function giveUp(asked: GivingUp): Promise<Result<string>> {
   const { root, crews, deps, work, by } = asked;
   const workers = crewWorkers(crews, root, deps);
+  const there = whoIsOn(crews, work);
+  if (there?.cloud && occupies(there) && crews.store.read().workers.some(({ id }) => id === there.id)) return stopInCloud(asked, there, workers);
   const ended = await endIt(asked, workers);
   if (!ended.ok) return ended;
   const { waiting } = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
   const what = work.kind === "execute" ? "its slot and its folder" : "its folder";
   if (claimOn(crews, work)) return { ok: true, value: `${nameOf(work)} was given up. ${what.replace("its", "Its")} are free. Its claim is still there, and every crew tick here tries again.\n${waiting.join("\n")}` };
   return { ok: true, value: `${nameOf(work)} is free again, with ${what}. A running crew starts what is left of it on its next tick` };
+}
+
+// Its host can't prove an end, so its launch is closed on our side. Nobody reads its branch after that.
+async function stopInCloud({ root, crews, deps, by }: GivingUp, worker: Worker, workers: CrewWorkers): Promise<Result<string>> {
+  const { spec, target } = worker, left = await leaveCloud({ crews, deps, by, workers }, worker, { why: "stopped" });
+  if (!left.ok) return left;
+  if (!left.value) return { ok: true, value: `Stopping ${spec} ${target}. It has five minutes for a last push. Nobody starts it again until the user says so: crew launch execute ${spec} ${target}` };
+  const { waiting } = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
+  return { ok: true, value: [`Stopped: ${spec} ${target}. What it pushed is kept, and anything it pushes later stays on its own branch. To go on: crew launch execute ${spec} ${target}`, ...left.value, ...waiting].join("\n") };
 }
 
 function claimOn({ hub, project }: ProjectCrews, work: Work) {

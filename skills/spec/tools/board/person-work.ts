@@ -1,4 +1,5 @@
 import { ownerOf, samePerson } from "../core/people";
+import { cloudLaunch } from "../runtime/identity";
 import { isFinished, type SpecNode } from "../graph/nodes";
 import { boardSessions, focusNow } from "./focus";
 import type { BoardView } from "./observed";
@@ -49,9 +50,11 @@ function liveClaims({ claims, states }: BoardView, theirs: Matches, mine: boolea
     const here = mine && (status === "live" || status === "unknown");
     const elsewhere = status === "remote" && theirs(holder?.user);
     if (!(here || elsewhere) || doneOnBase(claim.spec, claim.phase)) return [];
-    return [{ spec: claim.spec, phase: claim.phase, since: claim.claimedAt, ...(elsewhere && holder ? { host: holder.host } : {}) }];
+    return [{ spec: claim.spec, phase: claim.phase, since: claim.claimedAt, ...(elsewhere && holder ? { host: holder.host } : {}), ...(cloudLaunch(sessionOf(claim)) !== undefined && { cloud: true as const }) }];
   });
 }
+
+const sessionOf = (claim: BoardView["claims"][number]["claim"]) => "ref" in claim ? claim.ref.id : claim.sessionId;
 
 function authoredPrs({ prs }: BoardView, theirs: Matches): PersonPr[] {
   if (prs === "local" || !prs.ok) return [];

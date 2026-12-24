@@ -21,7 +21,8 @@ const which = fc.nat(11);
 const crew = fc.constantFrom("crew-alpha", "crew-beta");
 const of = <const What extends Event["what"]>(...what: What[]) => fc.constantFrom(...what);
 
-export const events: fc.Arbitrary<Event[]> = fc.array(fc.oneof(
+// How often each kind of thing happens, for whoever adds some of their own.
+export const kinds = [
   { weight: 30, arbitrary: fc.record({ what: of("go on"), which, luck: fc.constantFrom<Luck>("good", "good", "good", "good", "good", "good", "answer lost", "refused", "dies", "dies") }) },
   { weight: 10, arbitrary: fc.record({ what: of("tick", "whole tick", "whole tick"), crew }) },
   { weight: 12, arbitrary: fc.record({ what: of("session"), which, does: fc.constantFrom("claims", "finishes", "finishes", "asks", "dies", "leaves edits", "gives back") }) },
@@ -30,9 +31,11 @@ export const events: fc.Arbitrary<Event[]> = fc.array(fc.oneof(
   { weight: 6, arbitrary: fc.record({ what: of("pause", "resume", "resume", "hand off", "take over", "take over", "answer", "own session", "own session", "open tab", "take away", "take away"), crew }) },
   { weight: 3, arbitrary: fc.record({ what: of("by hand", "crash"), which }) },
   { weight: 1, arbitrary: fc.record({ what: of("restart", "origin goes", "origin is back") }) },
-), { minLength: 1, maxLength: 70, size: "max" });
+] satisfies fc.WeightedArbitrary<Event>[];
 
-const pick = <T>(from: readonly T[], which: number): T | undefined => from[which % Math.max(1, from.length)];
+export const events: fc.Arbitrary<Event[]> = fc.array(fc.oneof(...kinds), { minLength: 1, maxLength: 70, size: "max" });
+
+export const pick = <T>(from: readonly T[], which: number): T | undefined => from[which % Math.max(1, from.length)];
 
 export async function apply(computer: Computer, event: Event): Promise<void> {
   const { store, jobs, hosts, origin, plan, reached } = computer;
@@ -50,7 +53,7 @@ export async function apply(computer: Computer, event: Event): Promise<void> {
       const job = pick(jobs.waiting(), event.which);
       if (!job) return;
       if (event.luck === "dies" && job.call === "change the rows") reached.add("a phase was taken over by a process that died half way");
-      if (event.luck === "dies" && !/^(start|wake) /.test(job.call)) return jobs.kill(job.id);
+      if (event.luck === "dies" && !/^(start|wake|send in) /.test(job.call)) return jobs.kill(job.id);
       return jobs.advance(job.id, event.luck);
     }
     case "crash": return jobs.kill(pick(jobs.waiting(), event.which)?.id ?? "");
@@ -68,6 +71,8 @@ export async function apply(computer: Computer, event: Event): Promise<void> {
       return void computer.editRun(event.crew, (run) => takeOver(run, { by: `${run.overseer ?? "o"}'`, asked: true, overseer: { kind: "running" } }));
     }
     case "answer": {
+      const question = computer.cloud.questions.open().find(({ spec }) => event.crew.endsWith(spec));
+      if (question) return computer.cloud.questions.answer(question);
       const asked = plan.find(({ spec, asked }) => asked && event.crew.endsWith(spec));
       if (asked) asked.asked = false;
       return;
@@ -81,7 +86,7 @@ export async function apply(computer: Computer, event: Event): Promise<void> {
       return;
     }
     case "by hand": {
-      const session = pick(hosts.sessions.filter((each) => !hosts.alive(each)), event.which);
+      const session = pick(hosts.sessions.filter((each) => !hosts.alive(each) && each.host !== "claude-cloud"), event.which);
       if (session) Object.assign(session, { life: "working", changedAt: computer.now(), byHand: true, resumed: true, lookedBefore: jobs.waiting().map(({ id }) => id), turns: session.turns + 1 });
       return;
     }
@@ -95,11 +100,16 @@ export async function apply(computer: Computer, event: Event): Promise<void> {
 }
 
 export function act(computer: Computer, session: Session, does: Extract<Event, { what: "session" }>["does"]): void {
+  // It can only push.
+  if (session.host === "claude-cloud") return computer.cloud.act(session, does);
   const { store } = computer;
   const phase = computer.phaseOf(session.title);
   const settle = (life: Session["life"]) => { Object.assign(session, { life, changedAt: computer.now() }); delete session.byHand; };
   if (does === "dies" || does === "leaves edits") {
-    if (phase && does === "leaves edits" && computer.takeClaim(session)) Object.assign(phase, { edits: 3, editedBy: { session: session.id, cwd: session.cwd } });
+    if (phase && does === "leaves edits" && computer.takeClaim(session)) {
+      const row = store.read().workers.find((worker) => worker.state === "started" && names(worker.session, session.id));
+      Object.assign(phase, { edits: 3, editedBy: { session: session.id, cwd: session.cwd, inPersonsTab: row !== undefined && row.run === undefined } });
+    }
     return settle("died");
   }
   // Nobody here can know yet what a session does that a person just resumed. It may die, it finishes nothing.
