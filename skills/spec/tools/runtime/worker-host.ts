@@ -98,6 +98,7 @@ export type StartOutcome =
   | { kind: "uncertain"; reason: string };
 export type StartLookup =
   | { kind: "found"; worker: FoundStart }
+  // It isn't there and can't start any more. The host may have to take back what still waits for that.
   | { kind: "absent" }
   | { kind: "unknown"; reason: string };
 

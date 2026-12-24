@@ -2,20 +2,29 @@ import { isRecord } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
 import type { Result } from "../../core/result";
 import { lastInTail, WHOLE_FILE, type TailReader } from "../../sessions/usage";
+import type { ProbeRpc } from "./probe-rpc";
 
 // The log Codex keeps of a thread, one row per line. Only what its server doesn't answer about a thread of another server is
 // read here.
 
-export interface ChatSize {
+export async function logOf(rpc: ProbeRpc, threadId: string): Promise<string> {
+  const read = await rpc.request("thread/read", { threadId, includeTurns: false });
+  if (!read.ok) throw Error(read.reason);
+  const thread = isRecord(read.value) && read.value.thread;
+  if (!isRecord(thread) || thread.id !== threadId || typeof thread.path !== "string") throw Error("Codex names no log of this thread");
+  return thread.path;
+}
+
+export interface LogSize {
   tokens?: number;
   window?: number;
   // Codex counts from 0 after it summarized a chat, and at no other time.
   isSummarized?: true;
 }
 
-export const chatSize = (read: TailReader): ChatSize => lastInTail(read, sizeOf) ?? {};
+export const chatSize = (read: TailReader): LogSize => lastInTail(read, sizeOf) ?? {};
 
-function sizeOf(line: string): ChatSize | undefined {
+function sizeOf(line: string): LogSize | undefined {
   const event = eventOf(line, "token_count");
   if (!isRecord(event?.info) || !isRecord(event.info.last_token_usage)) return undefined;
   const { last_token_usage: { input_tokens: tokens }, model_context_window: window } = event.info;

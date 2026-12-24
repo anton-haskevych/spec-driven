@@ -30,7 +30,7 @@ export interface FakeCrewDeps extends CrewDeps { agents: () => Result<Agent[]> }
 export type CrewDepsOverrides = Partial<FakeCrewDeps> & { sessions?: LiveSession[] };
 
 const unreadable = async () => ({ ok: false as const, reason: "no chats in this test" });
-export const unreadableChat: OverseerChat = { messages: unreadable, permissions: unreadable, show: (session) => ({ command: `claude attach ${session}` }) };
+export const unreadableChat: OverseerChat = { messages: unreadable, permissions: unreadable, show: async (session) => ({ command: `claude attach ${session}` }) };
 
 const silent = { start: async () => ({ kind: "not-started" as const, reason: "no Codex in this test" }), find: async () => ({ kind: "unknown" as const, reason: "no Codex in this test" }),
   send: async () => ({ kind: "not-delivered" as const, reason: "no Codex in this test" }), findSend: async () => ({ kind: "unknown" as const, reason: "no Codex in this test" }),

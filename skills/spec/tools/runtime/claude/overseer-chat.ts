@@ -21,7 +21,7 @@ export function claudeChat(home: string): OverseerChat {
       return mode === undefined ? { ok: false, reason: "its transcript names no permission mode" } : { ok: true, value: mode };
     },
     // Another folder than the usual one has to be named, because a new terminal may not know it.
-    show: (session) => ({ command: `${home === defaultClaudeHome({}) ? "" : `CLAUDE_CONFIG_DIR=${shellQuote(home)} `}claude attach ${session.split("-")[0]}` }),
+    show: async (session) => ({ command: `${home === defaultClaudeHome({}) ? "" : `CLAUDE_CONFIG_DIR=${shellQuote(home)} `}claude attach ${session.split("-")[0]}` }),
   };
 }
 

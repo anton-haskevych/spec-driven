@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { overseerStart } from "../crew/start-request";
 import { claudeChat } from "../runtime/claude/overseer-chat";
-import { codexChat } from "../runtime/codex/overseer-chat";
+import { codexAtWork, codexChat } from "../runtime/codex/overseer-chat";
 import type { PersonMessage } from "../runtime/overseer-chat";
 import { defaultClaudeHome } from "../sessions/live";
 import { valueOf } from "./hub-fixture";
@@ -133,8 +133,32 @@ test("Codex: a chat as long as an overseer's is read whole, although one answer 
   expect(asked.every(({ deferImages }) => deferImages === true)).toBeTrue();
 });
 
-test("how a person opens it. A Claude folder of their own is named, because a new terminal may not know it", () => {
-  expect(claudeChat(defaultClaudeHome({})).show(SESSION)).toEqual({ command: "claude attach 48777164" });
-  expect(claudeChat("/Users/a b/.claude-work").show(SESSION)).toEqual({ command: "CLAUDE_CONFIG_DIR='/Users/a b/.claude-work' claude attach 48777164" });
-  expect(codexChat().show("codex-t1")).toEqual({ link: "codex://threads/t1" });
+test("how a person opens it. A Claude folder of their own is named, because a new terminal may not know it", async () => {
+  expect(await claudeChat(defaultClaudeHome({})).show(SESSION)).toEqual({ command: "claude attach 48777164" });
+  expect(await claudeChat("/Users/a b/.claude-work").show(SESSION)).toEqual({ command: "CLAUDE_CONFIG_DIR='/Users/a b/.claude-work' claude attach 48777164" });
+});
+
+test("Codex: only the server that runs a thread can write to it, so one on the shared server is opened in a terminal", async () => {
+  const on = (type: string) => codexChat(async () => ({ ok: true, value: { close() {}, request: async () => ({ ok: true, value: { thread: { id: "t1", status: { type } } } }) } })).show("codex-t1");
+  expect(await on("active")).toEqual({ command: "codex resume --remote unix:// t1" });
+  expect(await on("notLoaded")).toEqual({ link: "codex://threads/t1" });
+  expect(await codexChat(async () => ({ ok: false, reason: "offline" })).show("codex-t1")).toEqual({ link: "codex://threads/t1" });
+});
+
+test("Codex: an overseer is there as long as its turn runs, whichever server has it", async () => {
+  const at = (...events: string[]) => {
+    tree.write("log.jsonl", events.map((type) => JSON.stringify({ type: "event_msg", payload: { type } })).join("\n"));
+    return codexAtWork("codex-t1", async () => ({ ok: true, value: { close() {}, request: async () => ({ ok: true, value: { thread: { id: "t1", path: `${tree.root}/log.jsonl` } } }) } }));
+  };
+  expect(await at("task_complete", "task_started")).toMatchObject({ ok: true, value: [{ sessionId: "codex-t1" }] });
+  expect(await at("task_started", "task_complete")).toEqual({ ok: true, value: [] });
+});
+
+test("Codex: what a chat may do is read from its log, and a sandbox is refused with the reason", async () => {
+  const rights = (profile: string) => {
+    tree.write("log.jsonl", JSON.stringify({ type: "turn_context", payload: { approval_policy: "never", approvals_reviewer: "user", permission_profile: { type: profile } } }));
+    return codexChat(async () => ({ ok: true, value: { close() {}, request: async () => ({ ok: true, value: { thread: { id: "t1", path: `${tree.root}/log.jsonl` } } }) } })).permissions("codex-t1");
+  };
+  expect(await rights("disabled")).toEqual({ ok: true, value: '{"approvalPolicy":"never","approvalsReviewer":"user","permissions":":danger-full-access"}' });
+  expect(await rights("managed")).toMatchObject({ ok: false, reason: expect.stringContaining("sandbox") });
 });

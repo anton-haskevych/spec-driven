@@ -7,7 +7,7 @@ import { lookSoon, wasAway } from "../sync/look-soon";
 import { afterSummary, CONTEXT_TAG, moveLine, sessionBudgetMemory } from "./context-budget";
 import { contextOutput } from "./context-output";
 import { hubForHook } from "./hook-hub";
-import { crewsHere, leftOrder } from "./overseer-lines";
+import { CLAUDE_WORDS, crewsHere, leftOrder } from "./overseer-lines";
 
 // Tells a session what happened to its spec, with its next prompt and when it is reopened, and a chat that runs or ran a crew
 // what that means for it. Between its steps after-step.ts does the same.
@@ -58,8 +58,8 @@ async function crewLine(payload: HookPayload): Promise<string | undefined> {
   if (event !== "UserPromptSubmit" && !isCompact(payload)) return undefined;
   const crews = crewsHere(session);
   if (isCompact(payload)) return crews?.directs.length ? afterSummary(crews.directs, sessionBudgetMemory(session)) : crews?.left.length ? `${CONTEXT_TAG} ${leftOrder(crews.left)}` : undefined;
-  if (!crews?.directs.length) return crews?.left.length && isPersonsMessage(payload.prompt) ? (await import("./old-chat")).personTyped(crews.left) : undefined;
-  return moveLine(payload, crews.directs, (id) => sessionBudgetMemory(id), (transcript) => lastContextTokens(fileTail(transcript)));
+  if (!crews?.directs.length) return crews?.left.length && isPersonsMessage(payload.prompt) ? (await import("./old-chat")).personTyped(crews.left, { canMessage: true }) : undefined;
+  return moveLine(payload, crews.directs, (id) => sessionBudgetMemory(id), (transcript) => ({ tokens: lastContextTokens(fileTail(transcript)) }), CLAUDE_WORDS);
 }
 
 if (import.meta.main) {

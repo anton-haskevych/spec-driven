@@ -25,7 +25,7 @@ beforeEach(async () => {
   crew = await crewInHub();
   takeTurn(crew.crews.hub, "9.9.9", crew.deps.now().getTime());
   for (const session of [OWN, NEXT, THIRD]) chats[session] = [];
-  crew.deps.chatOf = (session) => ({ ...unreadableChat, messages: async () => ({ ok: true, value: chats[session] ?? [] }), show: (id) => ({ command: `claude attach ${id.split("-")[0]}` }) });
+  crew.deps.chatOf = (session) => ({ ...unreadableChat, messages: async () => ({ ok: true, value: chats[session] ?? [] }), show: async (id) => ({ command: `claude attach ${id.split("-")[0]}` }) });
   await crew.tick();
   await moveTo(NEXT);
 });
@@ -42,9 +42,9 @@ async function moveTo(session: string) {
 const open = (status: LiveSession["status"] = "busy") => [liveSession({ sessionId: NEXT, name: TITLE, status })];
 
 // What the first chat of the crew is told when a person typed there.
-const typedInFirst = (sessions: LiveSession[] | undefined, more: { cantWrite?: true } = {}) =>
+const typedInFirst = (sessions: LiveSession[] | undefined, more: { cantWrite?: true; canMessage?: false } = {}) =>
   answerInOldChat(crew.crews.hub, valueOf(crewsOfChat(crew.crews.hub, OWN)).left, {
-    sessions: () => sessions ? { ok: true, value: sessions } : { ok: false, reason: "no list" }, chatOf: crew.deps.chatOf, ...(more.cantWrite && { keep: () => ({ ok: false as const, reason: "the hub is busy" }) }) });
+    sessions: async () => sessions ? { ok: true, value: sessions } : { ok: false, reason: "no list" }, chatOf: crew.deps.chatOf, canMessage: true, ...(more.canMessage === false && { canMessage: false }), ...(more.cantWrite && { keep: () => ({ ok: false as const, reason: "the hub is busy" }) }) });
 
 const waitsFor = (between: (() => unknown)[] = [], ...flags: string[]) => {
   const { clock } = crew;
@@ -53,40 +53,49 @@ const waitsFor = (between: (() => unknown)[] = [], ...flags: string[]) => {
 
 test("the overseer waits: its wait ends for the message, and the old chat says that it was passed on", async () => {
   let said = "";
-  const heard = await waitsFor([() => {}, () => { said = typedInFirst(open("shell")); }]);
+  const heard = await waitsFor([() => {}, async () => { said = await typedInFirst(open("shell")); }]);
   expect(said).toContain(PASSED);
   expect(said).not.toContain("SendMessage");
   expect(heard).toStartWith(HEARD);
   expect(heard).toContain("crew overseer --spec alpha");
 });
 
-test.each(["busy", "idle"] as const)("the overseer is %s without a wait: the old chat sends it one line first, and only then says so", (status) => {
-  const said = typedInFirst(open(status));
+test.each(["busy", "idle"] as const)("the overseer is %s without a wait: the old chat sends it one line first, and only then says so", async (status) => {
+  const said = await typedInFirst(open(status));
   expect(said).toContain(`SendMessage to "${TITLE}"`);
   expect(said).toContain(`"${HEARD}`);
   expect(said.indexOf("SendMessage")).toBeLessThan(said.indexOf(PASSED));
   expect(said).toContain(LATER);
 });
 
+test("a chat without a way to write to others promises only what a running wait does", async () => {
+  let said = "";
+  await waitsFor([() => {}, async () => { said = await typedInFirst(open(), { canMessage: false }); }]);
+  expect(said).toContain(PASSED);
+  said = await typedInFirst(open(), { canMessage: false });
+  expect(said).toContain(LATER);
+  expect(said).not.toContain("SendMessage");
+});
+
 test("nobody can reach the overseer: the old chat promises nothing, also when a wait of a dead one is left", async () => {
   for (const sessions of [[], undefined, [liveSession({ sessionId: "other", name: TITLE })]]) {
-    const said = typedInFirst(sessions);
+    const said = await typedInFirst(sessions);
     expect(said).toContain(LATER.replace(`"${TITLE}"`, "session dead0002"));
     expect(said).not.toContain("passed");
   }
   let orphaned = "";
-  await waitsFor([() => { orphaned = typedInFirst([]); }]);
+  await waitsFor([async () => { orphaned = await typedInFirst([]); }]);
   expect(orphaned).not.toContain("passed");
 });
 
 test("the hub can't save it: a running wait hears nothing then, so the message is sent", async () => {
   let said = "";
-  expect(await waitsFor([() => { said = typedInFirst(open("shell"), { cantWrite: true }); }])).toStartWith("heartbeat");
+  expect(await waitsFor([async () => { said = await typedInFirst(open("shell"), { cantWrite: true }); }])).toStartWith("heartbeat");
   expect(said).toContain("SendMessage to");
 });
 
 test("it stays with the crew until it was dealt with: after a wait nobody read, a message that comes late and another move", async () => {
-  typedInFirst(open());
+  await typedInFirst(open());
   expect(await waitsFor()).toStartWith(HEARD);
   // The app writes the message down after its hook.
   chats[OWN]!.push({ id: "a1", text: "Pause after phase 1", sender: "person" });
@@ -94,7 +103,7 @@ test("it stays with the crew until it was dealt with: after a wait nobody read, 
   expect(first).toContain(HEARD);
   expect(first).toContain("1 message from a person is not noted");
   // It isn't gone with that either: the person goes on in the old chat.
-  typedInFirst(open());
+  await typedInFirst(open());
   expect(await waitsFor()).toStartWith(HEARD);
   const type = (...args: string[]) => crewsCommand(crew.root, [...args, "--spec", "alpha"], crew.crews, async () => "", crew.deps);
   expect(await type("overseer")).toContain("Pause after phase 1");
@@ -105,7 +114,7 @@ test("it stays with the crew until it was dealt with: after a wait nobody read, 
 });
 
 test("a tick says it once", async () => {
-  typedInFirst(open());
+  await typedInFirst(open());
   expect(await crew.tick()).toContain(HEARD);
   expect(await crew.tick()).not.toContain(HEARD);
 });

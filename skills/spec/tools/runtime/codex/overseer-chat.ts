@@ -1,30 +1,62 @@
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
+import { systemAsyncRunner } from "../../core/run";
+import type { LiveSession } from "../../sessions/live";
+import { fileTail } from "../../sessions/usage";
 import { codexThread } from "../identity";
 import { endOfAnswer, type OverseerChat, type PersonMessage } from "../overseer-chat";
+import { logOf, rightsInLog, turnRuns } from "./chat-log";
 import { connectDaemon } from "./daemon";
+import { isInsideDesktop, openInDesktop } from "./desktop";
+import { isLoaded, nextChat, type NextChatPorts } from "./next-chat";
+import { withOwnServer } from "./own-server";
 import type { ProbeRpc } from "./probe-rpc";
 
-export function codexChat(connect: () => Promise<Result<ProbeRpc>> = connectDaemon): OverseerChat {
+type Connect = () => Promise<Result<ProbeRpc>>;
+
+const system = (connect: Connect): NextChatPorts => ({ connect, own: withOwnServer, isInsideDesktop: () => isInsideDesktop(systemAsyncRunner), open: (link) => openInDesktop(systemAsyncRunner, link) });
+
+export function codexChat(connect: Connect = connectDaemon): OverseerChat {
+  async function ask<T>(session: string, work: (rpc: ProbeRpc, threadId: string) => Promise<Result<T>>): Promise<Result<T>> {
+    const threadId = codexThread(session);
+    if (threadId === undefined) return { ok: false, reason: `${session} is no Codex thread` };
+    const connection = await connect();
+    if (!connection.ok) return { ok: false, reason: `cannot reach Codex: ${connection.reason}` };
+    try { return await work(connection.value, threadId); }
+    catch (error) { return { ok: false, reason: error instanceof Error ? error.message : String(error) }; }
+    finally { connection.value.close(); }
+  }
   return {
-    async messages(session) {
-      const threadId = codexThread(session);
-      if (threadId === undefined) return { ok: false, reason: `${session} is no Codex thread` };
-      const connection = await connect();
-      if (!connection.ok) return { ok: false, reason: `cannot reach Codex: ${connection.reason}` };
-      try { return { ok: true, value: personMessages(threadId, await itemsOf(connection.value, threadId)) }; }
-      catch (error) { return { ok: false, reason: error instanceof Error ? error.message : String(error) }; }
-      finally { connection.value.close(); }
+    messages: (session) => ask(session, async (rpc, threadId) => ({ ok: true, value: personMessages(threadId, await itemsOf(rpc, threadId)) })),
+    permissions: (session) => ask(session, async (rpc, threadId) => {
+      const rights = rightsInLog(fileTail(await logOf(rpc, threadId)));
+      return rights.ok ? { ok: true, value: JSON.stringify(rights.value) } : rights;
+    }),
+    // Desktop shows a thread of the shared server too, but only a terminal can type in it.
+    async show(session) {
+      const threadId = codexThread(session) ?? session, isShared = await ask(session, async (rpc) => ({ ok: true, value: await isLoaded(rpc, threadId) }));
+      return isShared.ok && isShared.value ? { command: `codex resume --remote unix:// ${threadId}` } : { link: `codex://threads/${threadId}` };
     },
-    permissions: async () => ({ ok: false, reason: "Codex chats don't move by themselves yet. The user opens a new chat and types /spec oversee-crew there" }),
-    show: (session) => ({ link: `codex://threads/${codexThread(session)}` }),
+    next: (session) => nextChat(session, system(connect)),
   };
+}
+
+// This one session, as long as its turn runs. The shared server lists no thread of Desktop, so its log decides. It has no
+// name here, because no chat can write to it.
+export async function codexAtWork(session: string, connect: Connect = connectDaemon): Promise<Result<LiveSession[]>> {
+  const threadId = codexThread(session), connection = await connect();
+  if (!connection.ok) return connection;
+  try {
+    const runs = threadId !== undefined && turnRuns(fileTail(await logOf(connection.value, threadId)));
+    return { ok: true, value: runs ? [{ sessionId: session, cwd: "", status: "busy", updatedAt: new Date(), updatedFrom: "startedAt" }] : [] };
+  } catch (error) { return { ok: false, reason: error instanceof Error ? error.message : String(error) }; }
+  finally { connection.value.close(); }
 }
 
 type Row = Record<string, unknown>;
 
-// One answer may hold 2 MB, and single items of real chats had 250 KB.
-const ITEMS_A_PAGE = 10;
+// One answer may hold 2 MB, and single items of real chats had up to 252 KB.
+const ITEMS_A_PAGE = 8;
 
 async function itemsOf(rpc: ProbeRpc, threadId: string): Promise<Row[]> {
   const items: Row[] = [];

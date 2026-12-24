@@ -17,7 +17,7 @@ beforeEach(async () => {
   crew = await crewInHub();
   // The turn is taken, so no command starts a process that ticks.
   takeTurn(crew.crews.hub, "9.9.9", crew.deps.now().getTime());
-  crew.deps.chatOf = () => ({ ...unreadableChat, permissions: async () => ({ ok: true, value: "acceptEdits" }), show: (id) => ({ command: `claude attach ${id.split("-")[0]}` }) });
+  crew.deps.chatOf = () => ({ ...unreadableChat, permissions: async () => ({ ok: true, value: "acceptEdits" }), show: async (id) => ({ command: `claude attach ${id.split("-")[0]}` }) });
 });
 afterEach(() => crew.cleanup());
 
@@ -167,11 +167,31 @@ test("a process that died half way: the next command joins what runs, and clears
   expect(crew.removed).toContain("stop dead0001");
 });
 
-test("nothing starts when the old chat's permissions can't be read, or for somebody who doesn't run the crew", async () => {
-  crew.deps.chatOf = () => unreadableChat;
-  expect(await rotating()).toContain("I'm still running the alpha crew");
+test("nobody else starts when the old chat's rights can't be passed on. It counts as a try, so the chat isn't told again for an hour", async () => {
+  crew.deps.chatOf = () => ({ ...unreadableChat, permissions: async () => ({ ok: false, reason: "it works in a sandbox" }) });
+  const said = await rotating();
+  expect(said).toContain(`didn't start: what this chat may do can't be passed on, because it works in a sandbox`);
+  expect(said).toContain("I'm still running the alpha crew");
+  expect(bg()).toEqual([]);
+  expect(rows()).toMatchObject([{ stage: "cancelled", byOverseer: OWN }]);
+});
+
+test("somebody who doesn't run the crew starts nothing", async () => {
   expect(await rotateCrew(crew.root, ALPHA, crew.crews, as(OTHER).deps)).toBe("crew rotate: another session took this crew over");
   expect([rows(), bg()]).toEqual([[], []]);
+});
+
+test("an app that has a place of its own for the next chat starts it there, and not as it starts a worker", async () => {
+  const started: string[] = [], chat = crew.deps.chatOf(OWN);
+  crew.deps.chatOf = () => ({ ...chat, next: () => ({ start: async ({ title, cwd }, gate) => {
+    await gate({ title, cwd }, () => started.push(title));
+    crew.jobs.set("dead0001", { sessionId: NEXT, settled: false, createdAt: crew.deps.now().toISOString(), name: title, cwd });
+    crew.processes.push({ sessionId: NEXT, jobId: "dead0001", state: "live", name: title, cwd });
+    return { kind: "started", worker: { id: "dead0001", sessionId: NEXT } };
+  }, find: async () => ({ kind: "unknown", reason: "" }) }) });
+  expect(await rotating(() => nextChat())).toContain("moved to a new chat");
+  expect(started).toEqual([TITLE]);
+  expect(bg()).toEqual([]);
 });
 
 test("Claude refuses to start it: the reason is printed and the crew stays", async () => {

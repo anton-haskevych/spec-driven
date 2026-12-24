@@ -10,6 +10,7 @@ import { OWN } from "./crew-tick-fast";
 import { valueOf } from "./hub-fixture";
 import { reply } from "./transcript-lines";
 
+
 test.each([
   [649_999, 828_400, false], [650_000, 828_400, true],
   [167_999, 200_000, false], [168_000, 200_000, true],
@@ -103,5 +104,66 @@ describe("the hooks as Claude starts them", () => {
     expect(step(30_000)).toBe("");
     expect(hook("hub-news", "SessionStart", { tokens: 20_000, source: "compact" })).toContain("no longer runs the alpha crew");
     expect(hook("hub-news", "SessionStart", { tokens: 20_000, source: "compact", session: "a-worker" })).toBe("");
+  });
+});
+
+describe("the hook as Codex starts it", () => {
+  const THREAD = "01a2a84e-40d2-72f3-a99c-b16ecaf96660", OTHER = "codex-01a2a842-8692-7f00-aa40-e6f2294987b8";
+  let crew: CrewInHub, dir: string;
+  beforeEach(async () => {
+    crew = await crewInHub();
+    crew.change({ overseer: `codex-${THREAD}` });
+    dir = mkdtempSync(join(tmpdir(), "rotation-due-"));
+  });
+  afterEach(() => { crew.cleanup(); rmSync(dir, { recursive: true, force: true }); });
+
+  // Its window is 258,400, so 226,400 tokens are too many.
+  function hook(event: string, tokens: number, more: { session_id?: string; prompt?: string; agent_id?: string } = {}): string {
+    const log = join(dir, "log.jsonl");
+    writeFileSync(log, JSON.stringify({ type: "event_msg", payload: { type: "token_count", info: { last_token_usage: { input_tokens: tokens }, model_context_window: 258_400 } } }) + "\n");
+    const payload = { session_id: THREAD, turn_id: "t", hook_event_name: event, cwd: crew.root, transcript_path: log, model: "m", permission_mode: "default", tool_name: "Bash", ...more };
+    const said = Bun.spawnSync(["bun", join(import.meta.dir, "..", "hooks", "codex.ts")], { stdin: Buffer.from(JSON.stringify(payload)), env: { ...process.env, SPEC_HUB: crew.hub.root, TMPDIR: dir } }).stdout.toString();
+    return said && JSON.parse(said).hookSpecificOutput.additionalContext;
+  }
+
+  test("an overseer is told to move its crew, in its own words, at the first step and every eighth", () => {
+    expect(hook("PostToolUse", 226_000)).toBe("");
+    expect(hook("PostToolUse", 230_000, { agent_id: "helper" })).toBe("");
+    const said = hook("PostToolUse", 230_000);
+    expect(said).toMatch(/bun ".*\/tools\/codex\.ts" crew rotate --spec alpha/);
+    expect(said).toContain("Resume this one until it returns, and crew wait only after it");
+    expect(said).not.toContain("background Bash");
+    const later = Array.from({ length: 8 }, (_, n) => hook(n % 2 ? "UserPromptSubmit" : "PostToolUse", 230_000, { prompt: "On" }));
+    expect(later.map(Boolean)).toEqual([...Array.from({ length: 7 }, () => false), true]);
+  });
+
+  test("nobody else is told anything, however long the chat is", () => {
+    expect(hook("PostToolUse", 250_000, { session_id: "a-worker" })).toBe("");
+    crew.change({ overseer: OTHER });
+    expect(hook("PostToolUse", 250_000)).toBe("");
+  });
+
+  test("Codex summarized the chat: it is told once, and reminded although the count is low again", () => {
+    const first = hook("PostToolUse", 0);
+    expect(first).toContain("Don't act on the summary");
+    expect(first.indexOf("crew overseer --spec alpha")).toBeLessThan(first.indexOf("crew rotate --spec alpha"));
+    // Every call of the same step still reads the 0.
+    expect(hook("PostToolUse", 0)).toBe("");
+    const later = Array.from({ length: 7 }, () => hook("PostToolUse", 43_000));
+    expect(later.map(Boolean)).toEqual([...Array.from({ length: 6 }, () => false), true]);
+  });
+
+  test("a person types in a chat that left its crew: it passes that on and promises nothing. Its own commands and other threads are no person", () => {
+    crew.change({ overseer: OWN });
+    const type = (prompt: string) => hook("UserPromptSubmit", 1_000, { prompt });
+    for (const prompt of ["$spec-oversee-crew alpha", "[$spec-driven:spec](/p/SKILL.md) status", "/compact", "<codex_delegation>\n <input>hi</input>"]) expect(type(prompt), prompt).toBe("");
+    const kept = () => crew.hub.raw((db) => JSON.stringify(db.query("SELECT unsaid FROM run_notes").all()));
+    expect(kept()).not.toContain("earlier chat");
+    const said = type("Keep the zebra report private");
+    expect(said).toContain("Do nothing for it here and approve nothing");
+    expect(said).toContain("It reads your message when you open it");
+    expect(said).not.toContain("SendMessage");
+    expect(kept()).toContain("earlier chat");
+    expect(kept()).not.toContain("zebra");
   });
 });

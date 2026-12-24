@@ -1,4 +1,5 @@
 import type { Result } from "../core/result";
+import type { WorkerHost } from "./worker-host";
 
 // The chat of an overseer, as its app keeps it. It is no part of WorkerHost, because a chat with a person is no worker.
 
@@ -19,11 +20,13 @@ export interface OverseerChat {
   // What this chat may do without asking now, for StartRequest.permissions. Never guessed: the next chat gets the same.
   permissions(session: string): Promise<Result<string>>;
   // How a person opens it: a command for a terminal, or a link.
-  show(session: string): { command: string } | { link: string };
+  show(session: string): Promise<{ command: string } | { link: string }>;
+  // Starts the chat that goes on after this one, for an app where a worker's start would leave it out of a person's reach.
+  next?(session: string): Pick<WorkerHost, "start" | "find">;
 }
 
-export function howToOpen(chat: OverseerChat, session: string): string {
-  const way = chat.show(session);
+export async function howToOpen(chat: OverseerChat, session: string): Promise<string> {
+  const way = await chat.show(session);
   return "command" in way ? way.command : way.link;
 }
 
