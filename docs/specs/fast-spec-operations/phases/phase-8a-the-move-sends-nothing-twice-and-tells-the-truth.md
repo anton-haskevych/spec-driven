@@ -1,6 +1,4 @@
 ---
-needs: [8]
-pr: E
 ---
 
 # Phase 8a — The move sends nothing twice and tells the truth
