@@ -1,31 +1,54 @@
-import { secretIn, secretName } from "../sessions/secret-rules";
 import { parseJson } from "../core/json";
+import type { LeftOut } from "../sessions/saved-copy";
+import { isPictureOrFont, isPlainText, isPrivateKey, secretIn, secretName } from "../sessions/secret-rules";
 
 // Reads what `git diff` and `git log` print with these, whatever the person's own settings are.
-export const ADDED_LINES = ["--raw", "-p", "-U0", "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "--submodule=short"] as const;
+export const ADDED_LINES = ["--raw", "-p", "-U0", "--text", "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "--submodule=short"] as const;
 
-export interface Secret { path: string; why: string }
+export interface Reading {
+  // The content of a file by its id. Undefined: it can't be read.
+  blob(id: string): string | undefined;
+  // In a commit somebody decided about them. Whoever makes a screenshot of a key and doesn't commit it, didn't.
+  picturesPass: boolean;
+}
 
-const NEW_FILE = /^::?0+ [0-7 ]+ [0-9a-f ]+ A\t(.+)$/;
+interface Changed { path: string; blob: string; isNew: boolean; added: string[] }
 
-// Files that hold a key, by their name or by a line that was added.
-export function secretsAdded(patch: string): Secret[] {
-  const found = new Map<string, string>(), added = new Map<string, string[]>();
-  let lines: string[] | undefined;
+const CHANGED = /^:+[0-7 ]+ (?:[0-9a-f]+ )+([A-Z])\d*\t(.+)$/;
+const GONE = "D", NEW = "A";
+
+// Files that hold a key by their name or by what was added, and those where nobody can tell.
+export function secretsAdded(patch: string, reading: Reading): LeftOut[] {
+  return changedFiles(patch).flatMap((file) => {
+    const found = secretOf(file, reading);
+    return found ? [{ path: file.path, ...found }] : [];
+  });
+}
+
+function secretOf({ path, blob, isNew, added }: Changed, reading: Reading): Omit<LeftOut, "path"> | undefined {
+  if (secretName(path)) return { why: "looks like a secret by its name" };
+  const text = added.join("\n"), whole = () => reading.blob(blob), kind = secretIn(text) ?? (!isNew && isPrivateKey(text, whole) ? "a private key" : undefined);
+  if (kind) return keyOf(kind);
+  return isPlainText(text) || (reading.picturesPass && isPictureOrFont(whole() ?? "")) ? undefined : { why: "isn't plain text, so nobody can tell whether it holds a key" };
+}
+
+export const keyOf = (kind: string): Omit<LeftOut, "path"> => ({ why: "may hold a key", kind });
+
+function changedFiles(patch: string): Changed[] {
+  const files = new Map<string, Changed>();
+  // The lines of a file start at its first `@@`. Until then `+++` names it, after that it is a line like any other.
+  let lines: string[] | undefined, isHeader = false;
   for (const line of patch.split("\n")) {
-    const created = NEW_FILE.exec(line)?.[1];
-    if (created && secretName(pathOf(created))) found.set(pathOf(created), "looks like a secret by its name");
-    if (line.startsWith("diff --git ")) lines = undefined;
-    else if (lines === undefined && line.startsWith("+++ b/") || line.startsWith('+++ "b/')) {
-      const path = pathOf(line.slice(4).replace(/\t$/, "")).slice(2);
-      added.set(path, lines = added.get(path) ?? []);
-    } else if (line.startsWith("+")) lines?.push(line.slice(1));
+    const [, status, name] = CHANGED.exec(line) ?? [];
+    if (status && name && status !== GONE) {
+      const path = pathOf(name);
+      files.set(path, { path, blob: line.slice(0, line.indexOf("\t")).split(" ").at(-2) ?? "", isNew: status === NEW, added: [] });
+    } else if (line.startsWith("diff --git ")) [lines, isHeader] = [undefined, true];
+    else if (line.startsWith("@@ ")) isHeader = false;
+    else if (isHeader && line.startsWith("+++ ")) lines = files.get(pathOf(line.slice(4).replace(/\t$/, "")).slice(2))?.added;
+    else if (!isHeader && line.startsWith("+")) lines?.push(line.slice(1));
   }
-  for (const [path, text] of added) {
-    const kind = found.has(path) ? undefined : secretIn(text.join("\n"));
-    if (kind) found.set(path, `holds what looks like ${kind}`);
-  }
-  return [...found].map(([path, why]) => ({ path, why }));
+  return [...files.values()];
 }
 
 // Git quotes a name with a quote, a backslash or a control character in it.

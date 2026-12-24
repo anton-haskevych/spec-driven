@@ -9,7 +9,8 @@ export interface BranchSeen {
   // The session has the phase, or it gave it back and nobody has it since.
   isYours: boolean;
   pull?: { number: number; state: string; draft: boolean };
-  secret?: { commit: string; path: string; why: string };
+  // The commit that holds a key, in words.
+  secret?: string;
 }
 
 // `reason`: what the session should hear about it.
@@ -20,7 +21,7 @@ export const SAFE = "Until then they are safe on origin, in the copy of your uns
 export function whyCommitsStay({ branch, main, isYours, pull, secret }: BranchSeen): Stays | undefined {
   if (!branch || branch === main || !isYours) return {};
   if (pull?.state === "MERGED") return { reason: `PR #${pull.number} of ${branch} is merged, so new commits don't go there. Bring them to the branch the work goes on at. ${SAFE}` };
-  if (secret) return { reason: `${secret.commit.slice(0, 7)} has ${secret.path}, which ${secret.why}. So ${branch} isn't pushed by itself. Take it out of the commit, or run spec.ts push when it is none. The copy of your unsaved work has everything else.` };
+  if (secret) return { reason: `${secret}. So ${branch} isn't pushed by itself. Take it out of the commit, or run spec.ts push when it is none. The copy of your unsaved work has everything else.` };
   if (pull?.state === "OPEN" && !pull.draft) return { reason: `PR #${pull.number} is in review, and each push would start its checks again. So your commits don't go there by themselves. Run spec.ts push once when the work is finished. ${SAFE}` };
   return undefined;
 }

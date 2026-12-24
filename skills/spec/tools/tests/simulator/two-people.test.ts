@@ -8,7 +8,7 @@ import { withSettings } from "../tree";
 import { holdsInEveryOrder, LONG_SEARCH_MS, sameOrdersEveryTime } from "./random-orders";
 import { PHASES, SPECS, TASKS, type Trouble } from "./shared-origin";
 import { SESSIONS, twoPeople, type TwoPeople } from "./two-people";
-import { notSent, workLeft } from "./folders";
+import { notSent, vanished, workLeft } from "./folders";
 import { notKept, wrongAtTheEnd, wrongNow } from "./two-people-checks";
 
 const who = fc.constantFrom(...SESSIONS), at = fc.record({ spec: fc.constantFrom(...SPECS), phase: fc.constantFrom(...PHASES) });
@@ -27,7 +27,8 @@ const step = fc.oneof(
   { weight: 2, arbitrary: fc.record({ does: fc.constant("late pushes arrive" as const) }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constant("line" as const), who }) },
   { weight: 1, arbitrary: fc.record({ does: fc.constantFrom("forgets the board" as const, "rewrites the branch" as const), who }) },
-  { weight: 6, arbitrary: fc.record({ does: fc.constantFrom("edits" as const, "commits" as const, "commits" as const, "ends a turn" as const, "ends a turn" as const, "ends a turn" as const, "merges" as const, "commits a key" as const), who }) },
+  { weight: 6, arbitrary: fc.record({ does: fc.constantFrom("edits" as const, "edits another file" as const, "commits one file" as const, "commits" as const, "commits" as const, "ends a turn" as const, "ends a turn" as const, "ends a turn" as const, "merges" as const, "commits a key" as const), who }) },
+  { weight: 2, arbitrary: fc.record({ does: fc.constantFrom("loses its folder" as const, "throws its edits away" as const), who }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constant("work trouble" as const), lost: fc.boolean() }) },
   { weight: 1, arbitrary: fc.record({ does: fc.constant("PR" as const), state: fc.constantFrom("draft" as const, "in review" as const, "merged" as const, undefined) }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constant("release" as const), state: fc.constantFrom("asked" as const, "sealed" as const, "sealed" as const, undefined) }) },
@@ -50,7 +51,10 @@ async function play(world: TwoPeople, step: Step) {
     case "line": { const { line } = world.computers[step.who.on]; return void (line.offline = !line.offline); }
     case "forgets the board": return world.computers[step.who.on].forgetBoard();
     case "rewrites the branch": return world.rewriteBranch(step.who);
-    case "edits": return world.computers[step.who.on].folders.edit(step.who.id);
+    case "edits": case "edits another file": return world.computers[step.who.on].folders.edit(step.who.id, step.does === "edits" ? "a" : "b");
+    case "commits one file": return world.computers[step.who.on].folders.commit(step.who.id, false, "a");
+    case "loses its folder": return world.computers[step.who.on].folders.remake(step.who.id);
+    case "throws its edits away": return world.computers[step.who.on].folders.throwAway(step.who.id);
     case "commits": case "commits a key": return world.computers[step.who.on].folders.commit(step.who.id, step.does === "commits a key");
     case "merges": return world.computers[step.who.on].folders.merge(step.who.id);
     case "ends a turn": return world.computers[step.who.on].endTurn(step.who.id);
@@ -99,7 +103,26 @@ test("whatever two people save and claim lands once, in order, and nobody is tol
   }, sameOrdersEveryTime ? 40 : 150);
 }, LONG_SEARCH_MS);
 
-const [ANTON, , TARAS] = SESSIONS, ALPHA = { spec: "alpha", phase: "1" } as const, BETA = { spec: "beta", phase: "1" } as const;
+const [ANTON, other, TARAS] = SESSIONS, ALPHA = { spec: "alpha", phase: "1" } as const, BETA = { spec: "beta", phase: "1" } as const;
+
+const inFolder = fc.oneof(
+  { weight: 8, arbitrary: fc.constantFrom("edits" as const, "edits another file" as const, "commits one file" as const, "commits" as const, "commits a key" as const, "throws its edits away" as const, "loses its folder" as const) },
+  { weight: 7, arbitrary: fc.constantFrom("ends a turn" as const, "all go on" as const) },
+  { weight: 2, arbitrary: fc.constantFrom("work trouble" as const, "line" as const, "goes on" as const) },
+);
+
+test("whatever becomes of a folder, edits that were copied stay on origin until they are committed", async () => {
+  await holdsInEveryOrder(fc.record({ steps: fc.array(inFolder, { minLength: 5, maxLength: 30, size: "max" }), inReview: fc.boolean(), lost: fc.boolean() }), async ({ steps, inReview, lost }) => {
+    const world = await started();
+    await world.take(ANTON, ALPHA, false);
+    if (inReview) world.openPr("in review");
+    for (const does of steps) {
+      await play(world, does === "work trouble" ? { does, lost } : does === "all go on" ? { does } : does === "goes on" ? { does, which: 0 } : { does, who: ANTON });
+      expect(wrongNow(world)).toEqual([]);
+    }
+    expect(await calmDown(world)).toEqual([]);
+  }, sameOrdersEveryTime ? 40 : 150);
+}, LONG_SEARCH_MS);
 
 test("while a release holds the branch, a tick on it holds only what touches its phase, and its session can hand off", async () => {
   const world = await started();
@@ -146,9 +169,9 @@ test("two people tick the same task: the first one on the board has it, and the 
 });
 
 test("commits go to their branch and edits to a copy, a PR in review gets neither, and a finished phase keeps no copy", async () => {
-  const world = await started(), { origin, computers: [mac] } = world, there = () => [origin.branches.get("feat/alpha")?.length ?? 0, [...origin.copies.values()].map(({ edits, commits }) => [edits > 0, commits.length])];
+  const world = await started(), { origin, computers: [mac] } = world, there = () => [origin.branches.get("feat/alpha")?.length ?? 0, [...origin.copies.values()].map(({ edits, commits }) => [Object.keys(edits).length > 0, commits.length])];
   const turn = async (...does: ("edit" | "commit")[]) => {
-    for (const each of does) mac.folders[each](ANTON.id, false);
+    for (const each of does) if (each === "edit") mac.folders.edit(ANTON.id); else mac.folders.commit(ANTON.id, false);
     mac.endTurn(ANTON.id);
     await world.letRun();
     return there();
@@ -167,6 +190,76 @@ test("commits go to their branch and edits to a copy, a PR in review gets neithe
   await world.release(ANTON, ALPHA);
   await world.letRun();
   expect([there(), wrongNow(world)]).toEqual([[3, []], []]);
+});
+
+test("a copy outlives its folder and edits that were thrown away, and goes once its work is committed", async () => {
+  const world = await started(), { origin, computers: [mac] } = world, versions = () => [...origin.copies.values()].map(({ edits }) => edits);
+  const turn = async () => {
+    mac.endTurn(ANTON.id);
+    await world.letRun();
+    return versions();
+  };
+  await world.take(ANTON, ALPHA, false);
+  mac.folders.edit(ANTON.id, "a");
+  mac.folders.edit(ANTON.id, "b");
+  const [first] = await turn();
+  // The folder is deleted and made again at the same path. Then work goes on in it.
+  mac.folders.remake(ANTON.id);
+  expect(await turn()).toEqual([first!]);
+  mac.folders.edit(ANTON.id, "a");
+  const [, second] = await turn();
+  expect(versions()).toEqual([first!, { a: expect.any(Number) }]);
+  mac.folders.edit(ANTON.id, "b");
+  await turn();
+  // One of two files is committed and the other one is thrown away.
+  mac.folders.commit(ANTON.id, false, "a");
+  mac.folders.throwAway(ANTON.id);
+  const kept = await turn();
+  expect([kept.length, kept[1]!.a, Object.keys(kept[1]!)]).toEqual([2, second!.a!, ["a", "b"]]);
+  mac.folders.edit(ANTON.id, "a");
+  await turn();
+  mac.folders.edit(ANTON.id, "a");
+  mac.folders.commit(ANTON.id, false);
+  expect(await turn(), "the newer version is in a commit").toEqual(kept);
+  expect(await calmDown(world)).toEqual([]);
+});
+
+test("a folder that is lost while its work is being sent loses nothing", async () => {
+  for (let steps = 0; steps < 6; steps++) {
+    const world = await started(), { computers: [mac], jobs } = world;
+    await world.take(ANTON, ALPHA, false);
+    mac.folders.commit(ANTON.id, true);
+    mac.folders.edit(ANTON.id);
+    mac.endTurn(ANTON.id);
+    await world.letRun();
+    mac.endTurn(ANTON.id);
+    for (let step = 0; step < steps; step++) await jobs.advance(jobs.waiting()[0]?.id ?? "");
+    mac.folders.remake(ANTON.id);
+    mac.folders.edit(ANTON.id);
+    expect(await calmDown(world), `after ${steps} steps`).toEqual([]);
+  }
+});
+
+test.each(["remake", "remove"] as const)("the copy of a folder that is gone outlives its phase by a month (%s)", async (goes) => {
+  const world = await started(), { origin, computers: [mac] } = world, turn = async (who: typeof ANTON | typeof other) => {
+    mac.endTurn(who.id);
+    await world.letRun();
+  };
+  await world.take(ANTON, ALPHA, false);
+  mac.folders.edit(ANTON.id);
+  await turn(ANTON);
+  const [copy] = origin.copies.keys();
+  for (const task of TASKS) world.save(ANTON, ALPHA, { task, branch: "feat/alpha" });
+  await world.release(ANTON, ALPHA);
+  mac.folders[goes](ANTON.id);
+  await world.letRun();
+  // Any work of this person makes the computer look.
+  await world.take(other, BETA, false);
+  for (const [days, left] of [[0, 1], [29, 1], [2, 0]] as const) {
+    world.pass(days * 24 * 60 * 60_000);
+    await turn(other);
+    expect([...origin.copies.keys()].filter((ref) => ref === copy), `${days} days later`).toHaveLength(left);
+  }
 });
 
 test("somebody continues a phase: what the other one does from then on stays off their branch and their board, and is copied", async () => {
@@ -214,5 +307,5 @@ async function calmDown(world: TwoPeople): Promise<string[]> {
   await world.letRun();
   await look(world);
   return [...problems, ...leftOn(world).flatMap(({ unsent }) => unsent.map(({ command, problem }) => `a ${command} never leaves: ${problem}`)), ...wrongAtTheEnd(world),
-    ...computers.flatMap(({ folders, hub }) => workLeft(origin, folders, hub, world.project))];
+    ...computers.flatMap(({ folders, hub }) => [...workLeft(origin, folders, hub, world.project), ...vanished(origin, folders)])];
 }

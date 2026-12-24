@@ -68,10 +68,11 @@ At every change of checkout or plan (including placement, joining, takeover and 
 **Your work reaches origin by itself.** Commit after every unit (§6 step 5) and push nothing. When a turn ends, or a long one goes on for 5 minutes, commits go to the remote branch, and edits you didn't commit are copied to a ref of their own. Your folder and branch stay as they are.
 - What can't go is told once, in a line that starts with `spec-driven news:`. A PR in review waits for you: run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push` once, when the chunk is finished. Another commit on the remote branch: merge it here. A key in a commit: take it out of the commit, and never push past that line without the user's word.
 - A file that is `Not in the copy` exists only on this computer. Pass that line on to the user.
+- `Edits that were copied before are now neither in this folder nor in a commit of it`: you know whether that was on purpose. Then `edits discard`, else `edits restore`.
 - `claim: PR #<n> … is merged` at claim → stop: that PR group is finished. Tell the user and don't commit here.
 - Without Bun, push yourself after each commit: `git push -u origin "HEAD:refs/heads/$(git branch --show-current)"`. Never `--no-verify`.
 
-**Unsaved work of somebody else.** When `### Picked up from` lists some, ask the user once, before the first edit, whether to restore it. On yes run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts edits restore <spec> <phase>` after the claim, and read what it brought before you build on it. It never overwrites anything: when something is in the way it uses a folder of its own and says why. On no, go on without it. The copy stays, and so does the other person's folder. A crew worker restores it without asking.
+**Unsaved work that was left.** It can be yours, from a folder that is gone. When `### Picked up from` lists some, ask the user once, before the first edit, whether to restore it. On yes run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts edits restore <spec> <phase>` after the claim, and read what it brought before you build on it. It never overwrites anything: when something is in the way it uses a folder of its own and says why. On no, run `edits discard <spec> <phase>`, so nobody is asked again. Another person's copy and folder stay. A crew worker restores it without asking.
 
 **Task phase?** If the picked phase has `code: false` (the execute pack says so under `Picked:`), skip to *Task phases* below; §1–§7 are for code.
 

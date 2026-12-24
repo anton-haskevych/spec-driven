@@ -1,6 +1,6 @@
 import type { Git } from "../core/git";
 import { gitFailureReason } from "../core/git";
-import { NETWORK, pushDeclined, pushOutcome } from "../core/remote-push";
+import { NETWORK, NOTHING_ELSE, pushDeclined, pushOutcome } from "../core/remote-push";
 import type { PushGate } from "./push";
 
 export type CommitPush = { kind: "pushed" } | { kind: "offline" | "waits"; reason: string }
@@ -29,7 +29,7 @@ export function pushCommit(git: Git, sha: string, branch: string, gate: PushGate
   const branchIsHere = git.run(["rev-parse", "--verify", "-q", ref]).code === 0;
   if (branchIsHere && !isHere(sha, ref)) return stillOn();
   if (isHere(sha, `refs/remotes/origin/${branch}`)) return { kind: "pushed" };
-  const result = git.run(["push", "--porcelain", "--no-verify", "origin", `${sha}:${ref}`], NETWORK);
+  const result = git.run(["push", "--porcelain", "--no-verify", ...NOTHING_ELSE, "origin", `${sha}:${ref}`], NETWORK);
   if (result.code === 0) return { kind: "pushed" };
   const rule = pushDeclined(result, ref);
   if (rule !== undefined) return { kind: "gone", reason: `the remote turned ${name} down (${rule})` };

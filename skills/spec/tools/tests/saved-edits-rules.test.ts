@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { PullRead } from "../pr/seen-pulls";
 import { pullOf, whyCommitsStay, type BranchSeen } from "../publish/branch-rules";
-import { LATE_MS, whatToTell, type Looked, type Told } from "../sessions/saved-edits-rules";
+import { LATE_MS, mustStay, whatToTell, type Looked, type Told } from "../sessions/saved-edits-rules";
 
 // What a session reads over several turns, one entry each.
 function told(...turns: [Looked, now?: number][]): string[][] {
@@ -41,11 +41,18 @@ test("a branch moves by itself unless it is main, somebody else's, in review, me
   const pull = (state: string, draft = false) => ({ pull: { number: 7, state, draft } });
   expect([seen(), seen(pull("OPEN", true)), seen(pull("CLOSED"))]).toEqual([undefined, undefined, undefined]);
   expect([seen({ branch: undefined }), seen({ branch: "main" }), seen({ isYours: false, ...pull("OPEN") })], "nobody has to hear this").toEqual([{}, {}, {}]);
-  expect([seen(pull("OPEN")), seen(pull("MERGED")), seen({ secret: { commit: "abcdef0123", ...env } })].map((stays) => stays?.reason)).toEqual([says("in review"), says("is merged"), says("abcdef0 has .env, which looks like a secret")]);
+  expect([seen(pull("OPEN")), seen(pull("MERGED")), seen({ secret: "abcdef0 has .env, which looks like a secret by its name" })].map((stays) => stays?.reason)).toEqual([says("in review"), says("is merged"), says("abcdef0 has .env, which looks like a secret")]);
 });
 
 test("the open PR of a branch counts, else its newest one, and none that nobody read", () => {
   const read = (number: number, state: "OPEN" | "MERGED" | "CLOSED", branch = "feat/tags"): [number, PullRead] => [number, { seenAt: 1, pull: { number, branch, state, draft: false, reviewIds: [], held: false } }];
   const of = (...reads: [number, PullRead][]) => pullOf(new Map(reads), "feat/tags")?.number;
   expect([of(read(3, "OPEN"), read(5, "CLOSED")), of(read(3, "MERGED"), read(5, "CLOSED")), of(read(9, "OPEN", "feat/other"), [11, "unread"]), of()]).toEqual([3, 5, undefined, undefined]);
+});
+
+test("a copy stays for every file that is nowhere else, unless its folder goes on and has some of it", () => {
+  const stays = (lost: string[], isSameFolder: boolean, isClean: boolean) => mustStay({ files: ["a", "b"], lost }, { isSameFolder, isClean });
+  expect([stays([], true, true), stays([], false, false)], "all of it is somewhere").toEqual([false, false]);
+  expect([stays(["b"], true, true), stays(["b"], false, false), stays(["b"], false, true)]).toEqual([true, true, true]);
+  expect([stays(["b"], true, false), stays(["a", "b"], true, false)], "dropping one is work, losing all is none").toEqual([false, true]);
 });

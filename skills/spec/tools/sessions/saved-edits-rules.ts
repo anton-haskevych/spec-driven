@@ -45,7 +45,19 @@ export function whatToTell(told: Told, { copy, problem, stays }: Looked, now: nu
   };
 }
 
-export function leftOutNames(leftOut: readonly LeftOut[]): string {
-  const more = leftOut.length - MOST_NAMES;
-  return [...leftOut.slice(0, MOST_NAMES).map(({ path, why }) => `${path} (${why})`), ...(more > 0 ? [`${more} more`] : [])].join(", ");
+const firstOf = (names: readonly string[]): string => [...names.slice(0, MOST_NAMES), ...(names.length > MOST_NAMES ? [`${names.length - MOST_NAMES} more`] : [])].join(", ");
+
+// For the session in whose folder they were: it knows whether that was on purpose.
+export const lostWords = (files: readonly string[], phase: string): string =>
+  `Edits that were copied before are now neither in this folder nor in a commit of it: ${firstOf(files)}. Their copy stays on origin. \`edits discard ${phase}\` deletes it if they were given up on purpose, \`edits restore ${phase}\` brings them back.`;
+
+export const keyWords = ({ why, kind }: Pick<LeftOut, "why" | "kind">): string => kind === undefined ? why : `holds what looks like ${kind}`;
+
+export const leftOutNames = (leftOut: readonly LeftOut[]): string => firstOf(leftOut.map((each) => `${each.path} (${keyWords(each)})`));
+
+// Whether the last copy of a folder has to stay beside what comes next. Once the folder is clean every file of it must be
+// somewhere. While work goes on there, dropping some of it is part of the work, and only losing all of it is not.
+// `isSameFolder`: the one it was made in.
+export function mustStay({ files, lost }: { files: readonly string[]; lost: readonly string[] }, { isSameFolder, isClean }: { isSameFolder: boolean; isClean: boolean }): boolean {
+  return lost.length > 0 && (!isSameFolder || isClean || lost.length === files.length);
 }

@@ -1,5 +1,5 @@
 import { gitFailureReason, type Git } from "../core/git";
-import { NETWORK } from "../core/remote-push";
+import { NETWORK, NOTHING_ELSE } from "../core/remote-push";
 import type { Result } from "../core/result";
 
 // Commits whose branch is closed for a release. Each is on the remote under a ref of its own, and this clone has the same
@@ -12,7 +12,7 @@ export const HELD_COMMITS = `--glob=${FOLDER}`;
 export function keepHeldCommit(git: Git, spec: string, sha: string): Result<void> {
   const ref = `${FOLDER}/${spec}/${sha}`;
   if (git.run(["rev-parse", "--verify", "-q", ref]).code === 0) return { ok: true, value: undefined };
-  const pushed = git.run(["push", "--porcelain", "--no-verify", "origin", `${sha}:${ref}`], NETWORK);
+  const pushed = git.run(["push", "--porcelain", "--no-verify", ...NOTHING_ELSE, "origin", `${sha}:${ref}`], NETWORK);
   if (pushed.code !== 0) return { ok: false, reason: gitFailureReason(pushed.stderr) || `exit ${pushed.code}` };
   const known = git.out(["update-ref", ref, sha]);
   return known.ok ? { ok: true, value: undefined } : known;

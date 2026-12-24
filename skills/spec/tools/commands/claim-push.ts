@@ -5,6 +5,7 @@ import { pushGate } from "../plan/push-gate";
 import { seenPulls } from "../pr/seen-pulls";
 import { pullOf } from "../publish/branch-rules";
 import { pushBranch, SAVE } from "../publish/push";
+import { whyItStays } from "../sync/outgoing-commits";
 
 // The branch is on origin from the start. Later commits go there by themselves (sync/send-work.ts), by the same rule: a PR
 // that is in review isn't started again.
@@ -19,7 +20,9 @@ export function pushAfterTake(projectDir: string, runner: Runner, line: string, 
   const gate = pushGate(projectDir, { runner });
   const hold = gate(branch.value);
   if (hold && !hold.unread && !hold.movedTo) return [line, ...strayCommits(git, branch.value)].join("\n");
-  const pushed = pushBranch(git, { defaultBranch: base }, { ...SAVE, gate: () => hold });
+  const head = git.out(["rev-parse", "HEAD"]), stays = head.ok ? whyItStays(git, head.value) : head.reason;
+  if (!head.ok || stays) return `${line}\nclaim: ${branch.value} was not pushed: ${stays}. Take it out of the commit, or run spec.ts push when it is none`;
+  const pushed = pushBranch(git, { defaultBranch: base }, { ...SAVE, gate: () => hold, commit: head.value });
   return pushed.kind === "pushed" ? line : line + "\nclaim: " + branch.value + " is not on origin yet (" + pushed.reason + ")";
 }
 

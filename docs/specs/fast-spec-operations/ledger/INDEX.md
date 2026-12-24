@@ -62,6 +62,8 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-the-end-proof-hangs-on-session-end.md` — [phase 11, load-bearing] — whatever ends a session calls `ended()` for the proof
 - `gotcha-codex-identity-can-fail-open.md` — [phase 12, load-bearing] — no known session means no ownership check
 - `docs/specs/_ledger/gotcha-bun-swallows-a-leading-double-dash.md` — [general] — bun file.ts -- x: the script never sees the --
+- `gotcha-a-clean-folder-proves-nothing.md` — [phase 10a, 11, load-bearing] — a copy goes only when each file is accounted for
+- `gotcha-text-in-a-patch-hides-lines.md` — [phase 10a, load-bearing] — four ways a key hid from the check of a patch
 - `gotcha-head-is-not-the-remote.md` — [phase 10, 11, load-bearing] — compare with the remote before anything leaves by itself
 - `gotcha-what-git-does-to-a-copied-folder.md` — [phase 10] — staged secrets, silent overwrites, unfinished merges, tags
 

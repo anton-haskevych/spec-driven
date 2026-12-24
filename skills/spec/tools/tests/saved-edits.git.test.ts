@@ -1,11 +1,14 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import { readSavedCopy, savedRef } from "../sessions/saved-copy";
 import { readCopies } from "../sync/read-copies";
 import { restoreCopy } from "../sync/restore-edits";
+import { whereaboutsOf } from "../sync/left-copies";
+import { whyItStays } from "../sync/outgoing-commits";
 import { forgetCopy, lookAtFolder, saveCopy } from "../sync/saved-edits";
+import { folderId } from "../workspaces/folder-id";
 import { valueOf } from "./hub-fixture";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 
@@ -15,7 +18,8 @@ const git = () => gitAt(repo.dir, isolatedRunner);
 const who = () => ({ person: "Taras", host: "tmac", session: "s1", cwd: repo.dir, branch: BRANCH, at: "2026-12-16T18:40:00.000Z" });
 const place = () => ({ spec: "tags", phase: "4" });
 const ref = () => savedRef(place(), who());
-const save = (last?: Parameters<typeof saveCopy>[1]["last"]) => saveCopy(git(), { ...place(), by: who(), ...(last && { last }) });
+const save = (last?: Parameters<typeof saveCopy>[1]["last"], after?: string) => saveCopy(git(), { ...place(), by: who(), ...(last && { last }), ...(after && { after }) });
+const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const saved = (outcome = save()) => {
   if (outcome.kind !== "saved") throw Error(JSON.stringify(outcome));
   const said = readSavedCopy(repo.git("log", "-1", "--format=%B", outcome.copy.sha));
@@ -94,7 +98,7 @@ test("commits that wait travel with the copy, unless one of them holds a key: th
   repo.commitAll("oops");
   repo.write("src/config.ts", "const key = env.KEY;\n");
   repo.commitAll("taken out again");
-  expect(lookAtFolder(git())).toMatchObject({ ok: true, value: { ahead: 3, secret: { path: expect.any(String) } } });
+  expect(lookAtFolder(git())).toMatchObject({ ok: true, value: { ahead: 3, secret: expect.stringContaining("has") } });
   const other = saved(save(one));
   expect(reachable(other.sha)).not.toContain(KEY);
   expect(repo.git("rev-parse", `${other.sha}^`)).toBe(repo.git("rev-parse", "origin/main"));
@@ -108,14 +112,130 @@ test("the same work is not sent twice, newer work replaces the own copy only, an
   expect(save(first).kind).toBe("same");
   repo.write("src/new.ts", "two\n");
   // The hub was rebuilt and doesn't know what it sent.
-  const second = saved(save());
+  expect(save(), "nobody looked at what is there yet").toEqual({ kind: "elsewhere", ref: ref(), sha: first.sha });
+  const second = saved(save(first));
   expect(second.at("src/new.ts").stdout).toBe("two\n");
   expect(savedRef(place(), { ...who(), person: "Anton" })).not.toBe(ref());
   expect(savedRef(place(), { ...who(), cwd: "/elsewhere" })).not.toBe(ref());
+  expect(savedRef(place(), { ...who(), made: "another folder" })).not.toBe(ref());
   rmSync(join(repo.dir, "src/new.ts"));
   expect(save(second).kind).toBe("nothing");
-  expect(forgetCopy(git(), ref(), second.sha).kind).toBe("pushed");
+  expect(forgetCopy(git(), first), "a newer one is there").toEqual({ kind: "elsewhere", ref: ref(), sha: second.sha });
+  expect(forgetCopy(git(), second).kind).toBe("pushed");
   expect(repo.git("ls-remote", "origin", "refs/spec-saved/*")).toBe("");
+});
+
+test("a key is found in whatever Git takes for binary, and what nobody can read stays here", () => {
+  repo.write(".gitattributes", "*.lock -diff\n*.gen binary\n");
+  repo.write("a.lock", `${KEY}\n`);
+  repo.write("b.gen", `${KEY}\n`);
+  repo.write("fine.gen", "generated\n");
+  writeFileSync(join(repo.dir, "nul.dat"), `x\0${KEY}\n`);
+  writeFileSync(join(repo.dir, "wide.txt"), Buffer.from(`\uFEFFkey ${KEY}`, "utf16le"));
+  writeFileSync(join(repo.dir, "logo.png"), PNG);
+  const copy = saved();
+  expect(repo.git("ls-tree", "-r", "--name-only", copy.sha).split("\n").filter((path) => !path.startsWith("src/"))).toEqual([".gitattributes", ".gitignore", "fine.gen"]);
+  expect(copy.leftOut.map(({ path, kind }) => [path, kind])).toEqual([["a.lock", "an AWS key"], ["b.gen", "an AWS key"], ["logo.png", undefined], ["nul.dat", "an AWS key"], ["wide.txt", undefined]]);
+  expect(copy.said.leftOut.map(({ why }) => why), "everybody can read this").not.toContainEqual(expect.stringContaining("AWS"));
+
+  // Somebody decided about a picture that is in a commit.
+  repo.git("reset", "-q", "--hard");
+  repo.git("clean", "-fdq");
+  writeFileSync(join(repo.dir, "logo.png"), PNG);
+  repo.commitAll("a logo");
+  repo.write("src/new.ts", "new\n");
+  const next = saved(save(copy));
+  expect([next.leftOut, next.said.files, next.said.commits]).toEqual([[], 1, 1]);
+});
+
+test("a commit stays when any part of it may hold a key, by what origin has and not by what another remote has", () => {
+  const stays = () => whyItStays(git(), repo.git("rev-parse", "HEAD")), again = () => repo.git("reset", "-q", "--hard", base);
+  const elsewhere = join(repo.root, "private.git");
+  repo.git("init", "-q", "--bare", elsewhere);
+  repo.git("remote", "add", "private", elsewhere);
+  repo.write("src/config.ts", `const key = "${KEY}";\n`);
+  repo.commitAll("for us only");
+  repo.git("push", "-q", "private", BRANCH);
+  repo.write("src/new.ts", "new\n");
+  expect(lookAtFolder(git())).toMatchObject({ ok: true, value: { ahead: 1, secret: expect.stringContaining("src/config.ts") } });
+  expect(reachable(saved().sha)).not.toContain(KEY);
+  repo.git("remote", "remove", "private");
+  again();
+
+  repo.git("commit", "-q", "--allow-empty", "-m", `Deploy with ${KEY}`);
+  expect(stays()).toContain("has its message, which holds what looks like an AWS key");
+  again();
+  // A NUL after a carriage return is not the start of the next commit.
+  writeFileSync(join(repo.dir, "src/odd.gen"), `a\r\0b\n${KEY}\n`);
+  repo.commitAll("odd");
+  expect(stays()).toContain("src/odd.gen");
+  again();
+  repo.git("config", "log.showRoot", "false");
+  repo.git("checkout", "-q", "--orphan", "fresh");
+  repo.write("src/config.ts", `const key = "${KEY}";\n`);
+  repo.commitAll("first");
+  expect(stays()).toContain("src/config.ts");
+  repo.git("config", "--unset", "log.showRoot");
+  expect(whyItStays(git(), "f".repeat(40)), "nobody can tell").toContain("could not be checked for keys");
+});
+
+test("a copy is accounted for only by a version that was committed here, or by one that is still being edited", () => {
+  const start = () => {
+    repo.git("reset", "-q", "--hard", base);
+    repo.write("src/both.ts", "an edit\n");
+    repo.write("src/edited.ts", "an edit\n");
+    return saved(save(undefined, repo.git("rev-parse", "HEAD") + Math.random()));
+  };
+  const lost = ({ sha }: { sha: string }) => valueOf(whereaboutsOf(git(), sha, valueOf(lookAtFolder(git())).edited)).lost;
+  const both = ["src/both.ts", "src/edited.ts"], later = (message: string, paths = ["-A"]) => {
+    add(...paths);
+    // The folder's log counts in seconds.
+    process.env.GIT_COMMITTER_DATE = `@${Math.floor(Date.now() / 1000) + 5} +0000`;
+    repo.git("commit", "-q", "-m", message);
+    delete process.env.GIT_COMMITTER_DATE;
+  };
+
+  // Somebody else changed the same file, and it came with a merge.
+  let copy = start();
+  repo.git("reset", "-q", "--hard");
+  const theirs = repo.git("commit-tree", "-p", base, "-m", "theirs", (() => { repo.write("src/both.ts", "theirs\n"); add("src/both.ts"); return repo.git("write-tree"); })());
+  repo.git("reset", "-q", "--hard");
+  repo.git("merge", "-q", theirs);
+  expect(lost(copy)).toEqual(both);
+  // A rebase that brings an older commit of one's own, and a new message for it, are no proof either.
+  repo.git("reset", "-q", "--hard", base);
+  repo.write("src/both.ts", "older\n");
+  repo.commitAll("older");
+  repo.write("src/both.ts", "older, edited\n");
+  copy = saved(save(undefined, "rebase"));
+  repo.git("reset", "-q", "--hard");
+  repo.git("commit", "-q", "--amend", "-m", "older, in other words");
+  repo.git("rebase", "-q", "--force-rebase", base);
+  expect(lost(copy)).toEqual(["src/both.ts"]);
+
+  copy = start();
+  expect(lost(copy), "nothing happened yet").toEqual([]);
+  repo.write("src/both.ts", "a better one\n");
+  later("newer");
+  expect(lost(copy), "committed as it was, and in a newer version").toEqual([]);
+  copy = start();
+  later("one of two", ["src/both.ts"]);
+  repo.git("checkout", "--", "src/edited.ts");
+  expect(lost(copy)).toEqual(["src/edited.ts"]);
+  copy = start();
+  later("committed");
+  repo.git("reset", "-q", "--hard", base);
+  expect(lost(copy), "the commit was thrown away").toEqual(both);
+});
+
+test("a folder that is made again at the same path is another one, and a repack doesn't change it", () => {
+  const folder = repo.addWorktree("again", "again-branch"), first = folderId(folder.dir);
+  isolatedRunner.run(["git", "gc", "-q"], { cwd: folder.dir });
+  expect(folderId(folder.dir)).toBe(first!);
+  rmSync(folder.dir, { recursive: true });
+  expect(folderId(folder.dir)).toBeUndefined();
+  repo.git("worktree", "add", "-q", "--force", folder.dir, "again-branch");
+  expect([folderId(folder.dir) === first, typeof folderId(folder.dir)]).toEqual([false, "string"]);
 });
 
 test("in the middle of a merge the copy keeps the other side and says so", () => {
@@ -142,6 +262,30 @@ function other(name: string) {
     return valueOf(restoreCopy({ git: on(folder.dir), folder: folder.dir, gitAt: on, copy: copy! }));
   } };
 }
+
+test("a restore that was killed in the middle of its files is gone on with, here and in a folder of its own", () => {
+  repo.write(".gitattributes", "src/m* filter=stops\n");
+  repo.commitAll("waits");
+  const names = ["a", "k", "m", "x", "z"];
+  for (const name of names) repo.write(`src/${name}.ts`, `new ${name}\n`);
+  const { sha } = saved(), files = (dir: string) => names.filter((name) => existsSync(join(dir, `src/${name}.ts`)));
+
+  for (const isBusy of [false, true]) {
+    const folder = other(`killed-${isBusy}`), once = join(folder.dir, ".git/once");
+    // Kills the Git that writes the files, as when the computer goes down.
+    folder.git("config", "filter.stops.smudge", `if [ -e '${once}' ]; then cat; else touch '${once}'; kill -9 $PPID; fi`);
+    folder.git("config", "filter.stops.clean", "cat");
+    if (isBusy) folder.write("mine.txt", "mine\n");
+    expect(() => folder.restore(sha), "it doesn't say that it worked").toThrow();
+    expect(existsSync(once)).toBe(true);
+    const done = folder.restore(sha);
+    expect([files(done.folder), done.files]).toEqual([names, 5]);
+    expect(done.folder === folder.dir).toBe(!isBusy);
+    expect(folder.restore(sha), "once more changes nothing").toEqual(done);
+    // Its index is free for whoever works there.
+    expect(isolatedRunner.run(["git", "add", "-A"], { cwd: done.folder }).code).toBe(0);
+  }
+});
 
 test("a restored copy is there as edits on top of its commits, and nothing in the folder is overwritten", () => {
   repo.write("src/edited.ts", "committed\n");
