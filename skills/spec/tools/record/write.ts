@@ -17,7 +17,6 @@ type Interrupted = { kind: "failed"; reason: string } | { kind: "offline"; reaso
 type Stopped = { kind: "unchanged" } | { kind: "refused"; reason: string; waits?: true } | Conflict | { kind: "invalid"; problems: string[] } | Interrupted;
 export type PreparedPlan = (view: RecordView) => ReturnType<RecordPlan> | Interrupted;
 
-// `offline` never reaches a caller as is: the outbox turns it into `queued`.
 export type StoreWrite = { kind: "landed"; tip: string; versions: Record<string, string> } | Stopped;
 
 export interface WriteOptions {

@@ -112,7 +112,7 @@ export function closeTask(task: Task, intent: Pick<TickIntent, "session" | "acto
   };
 }
 
-// The outbox hands back JSON; a malformed entry plans nothing rather than a guess.
+// Unsent changes come back as JSON; a malformed one plans nothing rather than a guess.
 export function readTickIntent(args: unknown): TickIntent | undefined {
   if (!isPlainObject(args)) return undefined;
   const text = (key: string) => (typeof args[key] === "string" && args[key] !== "" ? args[key] : undefined);
