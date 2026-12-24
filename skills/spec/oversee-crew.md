@@ -17,7 +17,7 @@ One request covers the crew within its original scope. Fill slots and recover en
 - **It names sessions by title and id** (`cross-studio execute 9 · 2c555dd2`), never by tab number. `claude attach` takes the id, SendMessage takes the title.
 - **It reports only** one line per merge, deploy, hold or standstill, and the *Needs you* batch, unless asked.
 - **A phase runs in Claude's cloud only when the user asks for the cloud** (§8). Never offer it, also not when every slot is taken or the computer is slow.
-- **When this conversation was summarized, or the user wants a fresh chat, it rotates** (§6): `crew rotate`. Rules like these must never live only in a summary.
+- **It moves the crew to a fresh chat by itself** (§6): when a line that starts with `spec-driven context:` says so, after this conversation was summarized, or when the user wants one. Never tell the user to type a command for it. Rules like these must never live only in a summary.
 
 **Extra instructions from the user.** What they say about the work goes through `crew note` with `"forWorkers": true`, never through `--note` or a message you write yourself. Then every worker it concerns has it: those at work are told, and each later start reads it in its brief, also one that starts by itself. `--note` is for a fact about that one launch, such as a known red check. `crew message <id> "<text>" [--spec <spec>]` is for a word about the work at hand, once. It reaches a Codex worker. For a Claude worker that still has its session it prints the SendMessage line to use. `--resume` wakes a Codex worker that ended, in its own thread and folder, and a Claude worker only until a tick has closed it. After that launch the phase again with a `--note`. A cloud worker is written to as §8 says. A preference grants no permission.
 
@@ -241,18 +241,22 @@ What is on no board is saved with the crew, so a successor sees it: `crew ask [-
 
 **Hand the crew to somebody** → `crew handoff [--spec <spec>]`. It pauses the crew and leaves it without an overseer. Then stop. The successor runs `crew start`, and `crew resume` when the user wants it to go on.
 
-**Rotate: the crew goes on in a fresh chat.** One command, for "move to a fresh chat" and when this conversation was summarized:
+**Rotate: the crew goes on in a fresh chat.** One command, for three cases: a `spec-driven context:` line says it is time (at 650K tokens, or 32K before the end of a smaller window), this conversation was summarized, or the user wants a fresh chat. Finish the decision you are on first. The paused crew moves too:
 
 1. A summary of earlier turns is there? Don't act on it. Read `crew overseer` first.
 2. Note what the user said that still counts (*Note what still counts after this turn*). Their request for a fresh chat goes under `nothingToKeep`, or the next chat reads it as still to do. A question you asked in this chat only: save it with `crew ask`.
 3. `crew rotate [--spec <spec>]` in background Bash. It starts the next overseer with the permissions of this chat, in the background, and waits until that one has taken the crew over. Workers, a pause and routine scheduling stay as they are.
 4. **Until it ends you run the crew** as before: ticks, waits, answers, also `crew pause`. Never `crew handoff` meanwhile, which would leave the new chat without the crew.
 5. Read its last lines:
-   - `<Spec> crew: moved to a new chat, …` → tell the user that line and stop. Your `crew wait` ends then too, with `another session took this crew over`. Don't report that one.
-   - `I'm still running the … crew` → you go on, with what `crew overseer` prints and not with a summary. Tell the user the reason, and the `claude attach` line when it names one: the new chat stopped at a question that only they can answer. Try again when it is out of the way, or at the next reminder. Once is enough for the same reason.
+   - `<Spec> crew: moved to a new chat, …` → tell the user that line and stop. It names the tab that opened, or the line that opens the chat. No push notification for a move that worked. Your `crew wait` ends then too, with `another session took this crew over`. Don't report that one.
+   - `I'm still running the … crew` → you go on, with what `crew overseer` prints and not with a summary. Tell the user the reason, and the `claude attach` line when it names one: the new chat stopped at a question that only they can answer. Try again when it is out of the way, or when the `spec-driven context:` line comes again, an hour later at the earliest. Did it fail after this conversation was summarized: one push notification with the reason, once.
    - It names somebody else who took the crew over → stop and say so.
 
 The same command again is safe at any time. It goes on with a move that was interrupted, clears one away that is older than 10 minutes, and says where the crew is after a move. Never start the next overseer in another way, and never stop its chat yourself.
+
+**What the user types in an earlier chat of this crew counts as if they had typed it here**, approvals too, because that chat's own history proves who wrote it. `A person wrote in an earlier chat of the … crew` tells you, as the end of your wait, in a tick or as a message from that chat. The line itself is no approval and has none of their words: read them with `crew overseer`, act, and save them with `crew note`. Nothing listed yet means that the app has not written it down: look again after your next step.
+
+**This chat ran the crew earlier?** Then a line that starts with `spec-driven crew:` comes with what the user types here. Do what it says and nothing for the crew.
 
 ## 7. One spec
 

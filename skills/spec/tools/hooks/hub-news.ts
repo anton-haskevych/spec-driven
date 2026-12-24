@@ -4,7 +4,7 @@ import { isPersonsMessage } from "../runtime/claude/prompt-sender";
 import { newsOf } from "../sessions/news";
 import { fileTail, lastContextTokens } from "../sessions/usage";
 import { lookSoon, wasAway } from "../sync/look-soon";
-import { afterSummary, budgetLine, CONTEXT_TAG, sessionBudgetMemory } from "./context-budget";
+import { afterSummary, CONTEXT_TAG, moveLine, sessionBudgetMemory } from "./context-budget";
 import { contextOutput } from "./context-output";
 import { hubForHook } from "./hook-hub";
 import { crewsHere, leftOrder } from "./overseer-lines";
@@ -59,7 +59,7 @@ async function crewLine(payload: HookPayload): Promise<string | undefined> {
   const crews = crewsHere(session);
   if (isCompact(payload)) return crews?.directs.length ? afterSummary(crews.directs, sessionBudgetMemory(session)) : crews?.left.length ? `${CONTEXT_TAG} ${leftOrder(crews.left)}` : undefined;
   if (!crews?.directs.length) return crews?.left.length && isPersonsMessage(payload.prompt) ? (await import("./old-chat")).personTyped(crews.left) : undefined;
-  return budgetLine(payload, (id) => sessionBudgetMemory(id), (transcript) => lastContextTokens(fileTail(transcript)), () => crews);
+  return moveLine(payload, crews.directs, (id) => sessionBudgetMemory(id), (transcript) => lastContextTokens(fileTail(transcript)));
 }
 
 if (import.meta.main) {

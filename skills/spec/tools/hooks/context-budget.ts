@@ -47,7 +47,7 @@ const TRIES_AGAIN_MS = 60 * 60_000;
 
 // An overseer has nothing to hand off. It moves its crew, and it isn't told again while a move is under way or just failed.
 function moveResponse(tokens: number | undefined, state: BudgetState, isDue: boolean, directs: readonly ChatCrew[], now: number): BudgetResponse {
-  if (!isDue) return state.stepsOver ? { next: { ...state, stepsOver: 0 } } : {};
+  if (!isDue) return {};
   const crews = directs.filter(({ triedAt }) => triedAt === undefined || now - triedAt >= TRIES_AGAIN_MS);
   if (!crews.length) return {};
   const next = { ...state, stepsOver: state.stepsOver + 1 };
@@ -63,21 +63,43 @@ export function afterSummary(directs: readonly ChatCrew[], memory: BudgetMemory)
   return `${CONTEXT_TAG} ${moveOrder(directs, SUMMARIZED)}`;
 }
 
-type CrewsOf = (sessionId: string) => ChatCrews | undefined;
+type MemoryFor = (sessionId: string) => BudgetMemory;
+type TokensOf = (transcript: string) => number | undefined;
 
-export function budgetLine(payload: unknown, memoryFor: (sessionId: string) => BudgetMemory, tokensOf: (transcript: string) => number | undefined, crewsOf: CrewsOf = () => undefined): string | undefined {
+interface Reading { sessionId: string; memory: BudgetMemory; state: BudgetState; tokens?: number; isDue: boolean }
+
+function readingOf(payload: unknown, memoryFor: MemoryFor, tokensOf: TokensOf): Reading | undefined {
   if (!isRecord(payload) || payload.agent_id !== undefined) return undefined;
   const { session_id: sessionId, transcript_path: transcript } = payload;
   if (typeof sessionId !== "string" || typeof transcript !== "string") return undefined;
 
   const memory = memoryFor(sessionId), state = memory.read(), tokens = tokensOf(transcript), window = windowIn(payload);
-  const isDue = state.summarized === true || rotationDue({ ...(tokens !== undefined && { tokens }), ...(window !== undefined && { window }) });
-  // Most steps of most sessions need no look at the crews.
-  const crews = isDue || (tokens ?? 0) >= WARN_AT ? crewsOf(sessionId) : undefined;
-  if (!crews?.directs.length && crews?.left.length) return undefined;
-  const { output, next } = crews?.directs.length ? moveResponse(tokens, state, isDue, crews.directs, Date.now()) : budgetResponse(tokens, state);
+  const size = { ...(tokens !== undefined && { tokens }), ...(window !== undefined && { window }) };
+  return { sessionId, memory, state, ...size, isDue: state.summarized === true || rotationDue(size) };
+}
+
+function said({ output, next }: BudgetResponse, memory: BudgetMemory): string | undefined {
   if (next) memory.write(next);
   return output;
+}
+
+const lineToMove = ({ tokens, state, isDue, memory }: Reading, directs: readonly ChatCrew[]) => said(moveResponse(tokens, state, isDue, directs, Date.now()), memory);
+
+// For a chat that directs these crews, wherever it is asked. Without a window in the payload it can come too late, never too often.
+export function moveLine(payload: unknown, directs: readonly ChatCrew[], memoryFor: MemoryFor, tokensOf: TokensOf): string | undefined {
+  const reading = readingOf(payload, memoryFor, tokensOf);
+  return reading && lineToMove(reading, directs);
+}
+
+// For any session, after a step.
+export function budgetLine(payload: unknown, memoryFor: MemoryFor, tokensOf: TokensOf, crewsOf: (sessionId: string) => ChatCrews | undefined = () => undefined): string | undefined {
+  const reading = readingOf(payload, memoryFor, tokensOf);
+  if (!reading) return undefined;
+  const { sessionId, memory, state, tokens, isDue } = reading;
+  // Most steps of most sessions need no look at the crews.
+  const crews = isDue || (tokens ?? 0) >= WARN_AT ? crewsOf(sessionId) : undefined;
+  if (crews?.directs.length) return lineToMove(reading, crews.directs);
+  return crews?.left.length ? undefined : said(budgetResponse(tokens, state), memory);
 }
 
 function windowIn({ context_window: window }: Record<string, unknown>): number | undefined {

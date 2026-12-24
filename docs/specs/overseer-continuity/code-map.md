@@ -24,6 +24,12 @@ Record the files future maintainers need as each phase lands.
 | `crew/actions/rotate.ts`, `crew/overseer/rotation-store.ts`, `commands/crew/rotate.ts` | `crew rotate` | 3 |
 | `crew/actions/started-chat.ts`, `commands/crew/started-chat.ts` | Whether the calling chat was started to run the crew, and what one that came too late reads | 3 |
 | `tests/simulator/moving-crews.ts` | Crews that move while everything else goes on | 3 |
+| `crew/rules/rotation-due.ts`, `crew/overseer/crews-of-chat.ts` | When a chat is long enough, and which crews a session directs or left | 5 |
+| `hooks/overseer-lines.ts`, `hooks/hook-hub.ts` | What such a chat is told, and the hub as a hook opens it | 5 |
+| `crew/overseer/wrote-elsewhere.ts`, `crew/rules/old-chat.ts`, `hooks/old-chat.ts` | A person wrote in an old chat: the line that wakes the overseer, and what the old chat says | 5 |
+| `runtime/claude/prompt-sender.ts` | Whether a prompt is a person's message | 5 |
+| `crew/wait-file.ts` | Which process waits for an overseer | 5 |
+| `tests/two-rotations.test.ts` | Two moves in a row, with the real hooks | 5 |
 
 Paths start at `skills/spec/tools/`.
 
@@ -33,6 +39,8 @@ Paths start at `skills/spec/tools/`.
 | --- | --- | --- |
 | `crew/crew-store.ts` | Saves rotations together with runs and workers | |
 | `launch/title.ts` | The number of an overseer's chat is no phase | |
+| `launch/open-terminal.ts`, `launch/terminal.ts` | `openTab` for a launch and for a move | `docs/specs/_ledger/gotcha-claude-background-chat-has-no-terminal.md` |
+| `hooks/context-budget.ts`, `hooks/hub-news.ts` | An overseer has its own line, after a step, with a prompt and after a summary | `docs/specs/_ledger/gotcha-claude-prompt-hook-fires-for-everybody.md` |
 | `hub/schema.ts` | Triggers on `runs` write `run_overseers`. 19 adds `workers.known_instructions`, 20 `rotations` | `decision-the-database-notes-every-overseer.md` |
 | `commands/crew/show-crew.ts` | `crew overseer` prints the briefing | |
 | `commands/crew/saved-work.ts` | The board work of a crew, was `transfer-context.ts` | |

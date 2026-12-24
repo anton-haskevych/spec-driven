@@ -47,7 +47,12 @@ describe("the hooks as Claude starts them", () => {
 
   test("on a small window it comes at the first step and every eighth, also for a paused crew", () => {
     crew.change({ state: "paused" });
-    const said = Array.from({ length: 9 }, () => step(170_000, { window: 200_000 }));
+    const said = Array.from({ length: 9 }, () => {
+      const line = step(170_000, { window: 200_000 });
+      // Its payload names no window, so it can't tell. It must not start the count anew either.
+      expect(hook("hub-news", "UserPromptSubmit", { tokens: 170_000, prompt: "How is it going?" })).toBe("");
+      return line;
+    });
     expect(said.map((line) => line.includes("crew rotate"))).toEqual([true, ...Array.from({ length: 7 }, () => false), true]);
   });
 
