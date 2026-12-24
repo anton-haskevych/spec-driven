@@ -49,7 +49,21 @@
     {
       "id": "6.4",
       "text": "The local crew worked as before on the same days",
-      "done": false
+      "done": true,
+      "evidence": "docs/specs/cloud-workers/research/phase-6a/2026-12-24-three-phases-with-the-command.md: CRM's local workers ended and started as before, 2026-12-24",
+      "doneAt": "2026-12-24T13:05:30.026Z",
+      "doneBy": "b5c76d9f-4366-4a84-aa4f-b64789c9cbf6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "b5c76d9f-4366-4a84-aa4f-b64789c9cbf6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-driven"
     },
     {
       "id": "6.5",
