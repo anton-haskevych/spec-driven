@@ -133,10 +133,6 @@ test("whoever only looks hears of claims and changes that are still in files, an
   expect([told.splice(0), existsSync(file)]).toEqual([[left, left], true]);
 
   await type("crew pause --spec alpha");
-  expect([told.splice(0), existsSync(file)]).toEqual([["1 claim of the older version stays in files here, because the remote didn't answer (this project has no origin). The next command that changes something asks again."], true]);
-  const { hub, project } = f.crews;
-  f.deps.upkeep = () => ({ ok: true, value: { hub, project, refresh: async () => true, current: async () => {}, freshness: () => ({ ok: true, value: { record: 1, claims: 1, pulls: 0 } }), news: () => 0, close() {} } });
-  await type("crew pause --spec alpha");
   expect(told.splice(0)[0]).toBe("Moved to the hub. Restart the other open sessions.");
   expect(existsSync(file)).toBeFalse();
   await type("crew overseer --spec alpha");

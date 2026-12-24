@@ -325,13 +325,21 @@ The same steps also run against the real hub in a temporary file (`tests/simulat
 
 **Which clones.** Every command looks at its own clone. The first start of a worker also moves the others in `clones`, because the six slots are shared. Another one whose workers still run holds up only new workers. One that can't be moved is named and holds up nothing, or a broken clone nobody uses would stop every start. One whose folder is gone holds up nothing either: nobody can work there.
 
-**The second move, `claims-and-unsent`,** runs right after the first one, in the first command that changes something. It raises `min_writer` first, which stops 2.100 and 2.101 on the whole computer, and then brings in every known clone at once. A clone whose crews still wait for older workers is left out until they moved, because those workers can't read that number. In each clone it takes the lock file older versions stop at (`old-files/older-writers.ts`), saves everything together with its row in `moves` and puts the files away.
+**The second move, `claims-and-unsent`,** runs right after the first one, in the first command that changes something in a clone, and for that clone only. Another one keeps its files until somebody works there, as its queue always waited for that, so a remote that is gone slows nobody else. A clone whose crews still wait for older workers waits with them, because those workers can't read `min_writer`. The order matters:
 
-- **Unsent changes** keep their order, their author and their clone. One that was refused for good, is on the board already or can't be read is named and stays in `moved-to-hub/outbox/`. One that waited for a release, or that an older version couldn't judge, comes in.
+1. Raise `min_writer`, which stops 2.100 and 2.101 on the whole computer, and keep when (`min_writer_since`).
+2. Take the lock file older versions stop at (`old-files/older-writers.ts`). It waits 1.5 s for an older writer. Commands of this version that start together wait up to 45 s for each other there.
+3. Ask the remote (`ask-remote.ts`), when there are changes or claims to compare. Only now nothing of an older version can still arrive. Without an answer everything stays in files, the command says so and goes on, and the next one asks again.
+4. Save everything together with its row in `moves`, put the files away, start a sender.
+
+- **Unsent changes** keep their order, their author and their clone, and go before whatever waits already. One that was refused for good or can't be read is named and stays in `moved-to-hub/outbox/`. One that waited for a release, or that an older version couldn't judge, comes in.
+- **A change that landed while its answer got lost** is not made again. The board's documents can't show that for most commands, its commits do: planned on the board before a commit from that second or later, the change gives exactly the documents of that commit (`landed.ts`). One commit proves one change.
 - **Claims:** the remote decides. A file without a claim there is named and never pushed. Without an origin the file becomes the row.
 - **Publishing files** are only put away. An unfinished one is named by its commit, and publishing again compares with main first.
-- **Workers of the older version** are named once, not waited for. They can't tick any more and would keep a slot unseen.
+- **Workers of the older version** (from before `min_writer_since`) are named once, not waited for. They can't tick any more and would keep a slot unseen.
 - **A lock nobody can account for** holds the move for an hour at most.
+
+**A saved change that is not kept** says what it was (`record/change-words.ts`). Its session hears it. When that session is closed, whoever loads a spec or changes a plan in the project next hears it instead (`sessions/dropped-changes.ts`). A Codex session can't be judged there and has a day.
 
 **The board's layout** is a number of its own now (`BOARD_LAYOUT` 7 in `meta.json`), above every spec's. The first write of this version raises it. From then on older versions neither read nor write that board, on any computer. That is intended: everybody restarts after updating.
 

@@ -10,8 +10,10 @@ import type { OldChange } from "./old-changes";
 // What the move of claims and unsent changes has to say.
 
 export function changeNews(changes: readonly OldChange[]): string[] {
-  const brought = changes.filter((each) => "change" in each).length, left = changes.flatMap((each) => "why" in each ? [`${each.about} (${each.why})`] : []);
-  return [...brought ? [`${brought} board ${brought === 1 ? "change" : "changes"} of the older version ${brought === 1 ? "is" : "are"} sent now.`] : [],
+  const brought = changes.filter((each) => "change" in each).length, landed = changes.filter((each) => "hasLanded" in each).length;
+  const left = changes.flatMap((each) => "why" in each ? [`${each.about} (${each.why})`] : []);
+  return [...brought ? [`${counted(brought, "board change")} of the older version ${brought === 1 ? "is" : "are"} sent now.`] : [],
+    ...landed ? [`${counted(landed, "board change")} of the older version ${landed === 1 ? "was" : "were"} on the board already.`] : [],
     ...left.length ? [`Not sent, and kept in spec-board/${KEPT}/outbox: ${left.join(", ")}.`] : []];
 }
 

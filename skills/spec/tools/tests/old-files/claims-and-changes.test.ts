@@ -127,7 +127,7 @@ test("a change that landed before its answer got lost is not made again, whateve
   at.land("answer", { spec: "tags", id: "q1", text: "navy", by: "taras", at: "2026-12-23T02:00:00Z" });
   await at.move();
   expect(at.waiting()).toEqual([]);
-  expect(at.news()[1]?.match(/it is on the board already/g)).toHaveLength(landed.length);
+  expect(at.news()).toEqual([MOVED, "5 board changes of the older version were on the board already."]);
 });
 
 test("a change that only looks like one on the board is still sent", async () => {
