@@ -1,0 +1,41 @@
+{
+  "id": "6",
+  "title": "Three real phases through the cloud",
+  "outcome": "you know it works on your real work, and what it costs from your weekly limit, before a crew does it by itself.",
+  "file": "phases/phase-6-three-real-phases.md",
+  "needs": [],
+  "needsMerged": [
+    "4",
+    "5"
+  ],
+  "code": false,
+  "gate": "outward",
+  "tasks": [
+    {
+      "id": "6.1",
+      "text": "Gate: Anton names or agrees the three phases",
+      "done": false,
+      "gate": true
+    },
+    {
+      "id": "6.2",
+      "text": "Three phases reached their draft PR from the cloud, two of them at the same time",
+      "done": false
+    },
+    {
+      "id": "6.3",
+      "text": "A question was asked and answered, and one phase was brought back to the Mac",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "The local crew worked as before on the same day, and Anton confirms it",
+      "done": false
+    },
+    {
+      "id": "6.5",
+      "text": "Cost, time and memory saved per phase are written down",
+      "done": false
+    }
+  ]
+}

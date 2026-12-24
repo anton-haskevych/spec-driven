@@ -1,0 +1,21 @@
+{
+  "id": "8",
+  "title": "Two of Anton's skills come with the plugin",
+  "outcome": "Taras and every cloud session get the two skills Anton uses most to prove and to simplify work.",
+  "file": "phases/phase-8-two-shared-skills.md",
+  "needs": [],
+  "pr": "D",
+  "code": true,
+  "tasks": [
+    {
+      "id": "8.1",
+      "text": "Both skills load from the plugin in Claude and Codex and name what they need",
+      "done": false
+    },
+    {
+      "id": "8.2",
+      "text": "Anton's personal copies are gone after his yes, and both skills still answer in another project",
+      "done": false
+    }
+  ]
+}

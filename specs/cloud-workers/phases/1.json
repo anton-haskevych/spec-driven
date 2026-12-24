@@ -1,0 +1,31 @@
+{
+  "id": "1",
+  "title": "Where a worker runs is separate from who it is",
+  "outcome": "nothing you'd notice; it makes sure the cloud can be added without touching how Claude and Codex workers run today.",
+  "file": "phases/phase-1-where-a-worker-runs.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Start requests for Claude and Codex are held word for word by saved copies, and an old worker row still loads",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "The crew's comparisons with claude and codex cover every case, so a new kind fails to compile instead of becoming Codex",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "A worker row can say that it runs in the cloud, a retry keeps it, and the host is picked from both in one place",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "With a cloud host that throws on every call, launch, tick, wait, retry and takeover pass",
+      "done": false
+    }
+  ]
+}

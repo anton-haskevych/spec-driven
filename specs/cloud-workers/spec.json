@@ -1,0 +1,18 @@
+{
+  "name": "cloud-workers",
+  "planVersion": 1,
+  "phases": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8"
+  ],
+  "joinedAt": "2026-12-23T17:40:25-08:00",
+  "joinedFrom": "b8957dac331b565899085ed3bae9a28f52413e1a",
+  "layout": 5,
+  "status": "draft"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "7",
+  "title": "A crew keeps cloud workers busy by itself",
+  "outcome": "you say \"use up to three in the cloud for this spec\" once, and your overseer keeps them busy until the work or your weekly limit runs out.",
+  "file": "phases/phase-7-a-crew-fills-the-cloud.md",
+  "needs": [
+    "6"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "7.1",
+      "text": "A crew takes a number of cloud workers, zero unless given, and fills them beside the local ones",
+      "done": false
+    },
+    {
+      "id": "7.2",
+      "text": "Phases that can't run in the cloud stay on the computer, with the reason",
+      "done": false
+    },
+    {
+      "id": "7.3",
+      "text": "The weekly limit is shown with its age, and from 90% no cloud worker starts by itself",
+      "done": false
+    },
+    {
+      "id": "7.4",
+      "text": "A crew started without the number behaves as before in the simulator, step by step",
+      "done": false
+    }
+  ]
+}
