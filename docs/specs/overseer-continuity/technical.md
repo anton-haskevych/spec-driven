@@ -15,7 +15,7 @@ This starts after [fast-spec-operations](../fast-spec-operations/technical.md) i
 | `core/run-action.ts` | An action that continues from any row a crash left | |
 | `livenessOf` | The only proof that a session ended | `runtime/liveness.ts` |
 | `tell` and `workers.message` | Telling a worker once, working or idle. **One message per worker can be on its way.** There is no `messages` table and no `crew/tell-worker.ts` | `crew/actions/message.ts` |
-| `hooks/after-step.ts`, the prompt hook, events with `to_session` | Reaching a working or returning session on both apps. Only `sync/` writes `to_session` so far | `hooks/hub-news.ts` |
+| `hooks/after-step.ts`, the prompt hook | Reaching a working or returning session on both apps | `hooks/hub-news.ts` |
 | `crew/rules/`, `tests/simulator/` | Plain rules, tried in random orders with crashes | |
 
 **What it left to us:** a chat's history was read through `WorkerHost.conversation`, by the takeover text alone. Phase 1 replaces that with `OverseerChat` (§7).
@@ -139,9 +139,12 @@ CREATE UNIQUE INDEX one_open_rotation ON rotations (run) WHERE stage IN ('starti
 | 650,000 | unknown | yes |
 | unknown | any | no |
 
-- `hooks/after-step.ts` asks this for the current overseer of a crew that isn't finished or handed off, paused ones included. It is the same condition `crew rotate` checks, in one function. That session gets its own line instead of the 500K and 700K ones. Today's text sends an overseer away at 500K (`hooks/context-budget.ts:61`), and a test pins it. How often a line repeats stays with the counter that exists.
-- **Tokens:** the growing tail reader in `sessions/usage.ts` takes the row parser as an argument. Codex writes `token_count` with `last_token_usage.input_tokens` and `model_context_window` in its thread log. Cached tokens are already in that number.
-- **Claude doesn't report its window.** On a small one the app summarizes first, and the count is low again. `SessionStart` with source `compact` then tells an overseer to read `crew overseer` and run `crew rotate`. That replaces the line telling Anton to type a command (`oversee-crew.md` §6).
+- **Who is asked:** `crewsOfChat` (`crew/overseer/crews-of-chat.ts`) is one look in the hub. A session `directs` crews that aren't finished or handed off, paused ones included, and it `left` those that somebody else directs now. One that holds a phase meanwhile is about that phase and left none.
+- **After a step** (`hooks/after-step.ts`) an overseer gets its own line instead of the 500K and 700K ones, at the first step and every 8th. For an hour after it began a move it gets none, so nobody is told again while the move is under way or right after it failed. A chat that left its crew gets no line at all: it has nothing to hand off.
+- **With a prompt** (`hooks/hub-news.ts`) it gets the same line. Claude drops the hooks of a skill when it reopens a chat (tried on 2.1.358), and the prompt hook belongs to the plugin. It also comes when a `crew wait` ends. Both share one counter.
+- **Tokens:** the growing tail reader in `sessions/usage.ts` takes the row parser as an argument, once phase 4 brings the second parser. Codex writes `token_count` with `last_token_usage.input_tokens` and `model_context_window` in its thread log. Cached tokens are already in that number.
+- **Claude reports its window** in the payload of `PostToolBatch` (`context_window.context_window_size`, 2.1.358), but not with a prompt, where it counts as unknown.
+- **The app may summarize first,** and then the count is low again. `SessionStart` with source `compact` tells an overseer to read `crew overseer` and run `crew rotate`. That it was summarized is kept with the counter, so it is reminded until the crew has moved.
 
 ## 7. The two apps
 
@@ -150,9 +153,8 @@ What differs is one small interface, `runtime/overseer-chat.ts`, with one implem
 ```ts
 export interface OverseerChat {
   messages(session: string): Promise<Result<PersonMessage[]>>;                   // each with id, text and sender: person or unclear
-  size(session: string): Promise<{ tokens?: number; window?: number }>;
   permissions(session: string): Promise<Result<string>>;                         // in the app's own words, for StartRequest.permissions
-  show(session: string): string;                                                  // how the person opens it. Phase 5 makes a tab of it
+  show(session: string): { command: string } | { link: string };                  // how the person opens it. A command gets a tab
 }
 ```
 
@@ -160,7 +162,7 @@ export interface OverseerChat {
 | --- | --- | --- |
 | Start | `claude --bg` in the main checkout | An independent thread in the same project |
 | Permissions, as the old chat had them | `permissionMode` on its latest message | `approval_policy` and `sandbox_policy` of its latest turn |
-| Show it | A tab with `claude attach <id>`, without taking the focus. Else the line to type, always in Orca | A link to the thread |
+| Show it | A tab with `claude attach <id>`, without taking the focus, once the new chat has the crew. The line to type is always printed too, and it is all there is in Orca, which only starts new chats | A link to the thread |
 | Must be tried for real | Tried, see below. Only a whole rotation with the released command is left for phase 5a | Desktop shows the thread, and it may run a crew |
 
 **Tried on a Mac on December 24 with Claude Code 2.1.358.**
@@ -171,17 +173,21 @@ export interface OverseerChat {
 - **A new chat can stop before its first step.** With `--permission-mode` `default` and `auto` it halted at `New MCP server found in this project`, before it read its prompt. Its row is then `blocked`, without pid, status or `waitingFor`. Such a chat is not taken for ended (`asksBeforeItsFirstStep` in `crew/worker-liveness.ts`). When its ten minutes are over it is cancelled like any other, but not stopped, and the old chat names the `claude attach` line, so that the person can answer. Without that question both modes ran `crew overseer` without asking. With `bypassPermissions` no chat asked.
 - **Not tried:** the whole `crew rotate`, because it isn't released.
 
-Permissions that can't be read refuse the rotation with the reason. `openTerminal` moves from `commands/launch.ts` into `launch/`, so opening a tab or printing the line exists once.
+Permissions that can't be read refuse the rotation with the reason. There is no `size` in this interface: the hook that needs it has the transcript's path and the window in its payload.
 
-**The old chat.** `run_overseers` tells the prompt hook that this session used to run a crew. The message stays where it is, in that chat's history, and the current overseer finds it there. The hook only wakes the current overseer, and gives the old chat its text:
+**The tab.** `openTab` in `launch/open-terminal.ts` opens one, for launches too. Only the process that started the new chat does it, so a second `crew rotate` opens no second one. A background chat has no `TERM_PROGRAM`, only `ITERM_PROFILE` (2.1.358), so that counts as iTerm when nothing else is known. The script stops when iTerm doesn't run.
 
-| Current overseer | What happens | The old chat says |
+**The old chat.** `run_overseers` tells the prompt hook that this session used to run a crew. The message stays where it is, in that chat's history, and the current overseer finds it there. The hook keeps one line with the crew that says so and never what was written (`crew/overseer/wrote-elsewhere.ts`, in `run_notes.unsaid`). It belongs to the crew and not to a session, so it outlasts another move. The overseer's `crew wait` ends for it, its tick prints it, and only a tick or a `crew note` takes it away. The old chat gets its text word for word:
+
+| Current overseer | What wakes it | The old chat says |
 | --- | --- | --- |
-| Works or waits | An event with `to_session` | I passed your message on |
-| Idle | The old chat sends it one message. It doesn't repeat Anton's words | I passed your message on |
-| Can't be reached | Nothing | It reads your message when you open it |
+| Its session is there and its `crew wait` runs | That wait ends for the line | I passed your message on |
+| Its session is there, working or idle | The old chat sends it the line with SendMessage first | I passed your message on, once that was sent |
+| Can't be reached, or sending failed | Nothing | It reads your message when you open it, and how |
 
-What Anton types in an old chat counts as if he had typed it in the current one, approvals too, because the history proves that a person typed it. The prompt hook also fires for other agents' messages, so it looks at the sender first. Whether it fires for notifications is tried in phase 5.
+The pid of a wait alone proves nothing, because it can outlive its session. An event with `to_session` was the first idea: it is lost when the crew moves on, and whoever prints it uses it up.
+
+What Anton types in an old chat counts as if he had typed it in the current one, approvals too, because the history proves that a person typed it. **The prompt hook also fires for notifications and for other agents' messages** (tried on 2.1.358). Its payload doesn't name the sender, and the transcript has the message only later, so the wrapper in the text decides (`runtime/claude/prompt-sender.ts`). A wrong guess costs one look for nothing. A slash command is for the chat it was typed in.
 
 ## 8. Tests
 
@@ -203,9 +209,11 @@ That after a note every affected worker was told, or is listed as not told, is h
 | Every row of the table in section 5 and every reason to allow or refuse a takeover. Refusals change nothing | `tests/crew-rotation.test.ts`, table, and `tests/start-crew.test.ts` |
 | The command and the new chat, which does what it is told: lost answer, late chat, a process that died | `tests/crew-rotate.test.ts` |
 | Crews that move in random orders, the lost pause | `tests/simulator/moving-crews.test.ts` |
-| The table in section 6, paused and handed-off crews | `tests/crew-rotation-due.test.ts` |
+| The table in section 6, and the hooks for an overseer, a paused one, one that left, a worker, a reopened chat and a summary | `tests/crew-rotation-due.test.ts` |
 | Typed, queued mid-turn, accepted suggestion, our own launch prompt, other agent, notification, after a `cd`, unreadable | `tests/overseer-chat.test.ts`, fixtures per app |
 | Rows of every start and takeover, one mark per chat, two weeks, damage | `tests/instruction-store.test.ts` |
 | Permissions carry over, unreadable ones refuse | `tests/overseer-chat.test.ts`, `tests/crew-rotate.test.ts` |
 | A refill, a chosen launch, a merge-back and a babysitter carry the instructions | `tests/crew-note.test.ts` |
-| Overseer, paused overseer, former overseer and worker get different lines | the after-step and prompt hook tests |
+| A message in an old chat: waiting, working, idle, gone, a dead wait, a late row, another move, a notification | `tests/old-chat.test.ts` |
+| One tab, and only the line where none can open | `tests/crew-rotate.test.ts` |
+| Two moves in a row with a window of 200K | `tests/two-rotations.test.ts` |

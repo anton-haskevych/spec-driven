@@ -23,3 +23,9 @@ The tasks are on the board: `phase tick overseer-continuity 4 <task-id>` closes 
 ## Phase-local notes
 
 The largest gap between a token count and the end of a tool result was 1 MB. Read the log in growing steps, as the Claude reader does.
+
+From phase 5, what Codex still lacks:
+
+- **The size.** `hooks/codex.ts` calls neither `budgetLine` nor `crewsHere`. The rule, the counter and the order of steps (`hooks/overseer-lines.ts`) are shared. Its commands name `spec.ts`, and Codex needs `codex.ts`.
+- **An old chat.** Its prompt hook doesn't say who wrote. `answerInOldChat` (`hooks/old-chat.ts`) is ready for it, but SendMessage doesn't exist there, and a Codex overseer isn't in Claude's list of sessions, so today an old Claude chat says "It reads your message when you open it" for one. The line is kept with the crew all the same, so its next tick prints it.
+- **Its manifest** `codex-hooks/hooks.json` is unchanged.
