@@ -47,11 +47,13 @@ The facts about who works on what live in many files, and the copies disagree. W
 
 | Situation | Text |
 |---|---|
-| Picking up someone's work | `Taras stopped here 6 h ago: phase 4, 5 of 8 tasks. Next: 4.6, the import test. Unsaved edits in 3 files were copied at 18:40, say "restore them" to use them.` |
-| Someone still holds the phase | `Taras still holds phase 4 on tmac, last sign 6h ago: 5 of 8 tasks. Next: 4.6 the import test. Say "take it over" to take it anyway.` |
+| Picking up someone's work | `Taras stopped here 6 h ago: phase 4, 5 of 8 tasks. Next: 4.6, the import test. Unsaved edits in 3 files were copied at 18:40, say "restore them" to use them. Left out: .env.local.` |
+| Someone left the phase over an hour ago | `Taras still holds phase 4 on tmac, last sign 6h ago: 5 of 8 tasks. Next: 4.6 the import test. Say "continue" to go on from there.` |
+| Someone was there in the last hour | `Taras holds phase 4 on tmac and may still be working, last sign 12m ago: 5 of 8 tasks. Say "take it over" to take it anyway.` |
 | A folder that stays behind | `Not up to date: 3 commits on origin/feat/tags are missing here, because it has unsaved edits. The folder was left alone.` |
-| First copy of someone's edits | `Your unsaved edits are copied to GitHub so the other person can continue. Left out: .env.local.` |
-| Your phase was continued | `Anton continued tags phase 4 at 09:10. The phase is theirs now.` |
+| First copy of someone's edits | `Your unsaved edits are copied to origin so the other person can continue. Left out: .env.local.` |
+| Your phase was continued | `Anton continued tags phase 4 at 09:10. The phase is theirs now. What you changed here stays in this folder.` |
+| It was continued and given back while you were away | `Anton continued phase 4 of tags while you were away: 7 of 8 tasks done. Nobody holds it now. What you changed here stays in this folder. Bring it up to date and claim the phase before you go on.` |
 | A worker can't be reached | `Can't reach the worker on phase 4 since 14:10. Its slot stays taken until it answers or its end is proven.` |
 | Saved, not sent | `Phase 4, task 4.6 is done. Saved here, not sent yet.` |
 | A change was dropped | `Your rewording of task 5.3 was not kept: Taras closed that task at 10:20.` |
@@ -83,7 +85,7 @@ The facts about who works on what live in many files, and the copies disagree. W
 | Two people on one phase | One check on the remote when taking it | Conflict handling | It has not happened |
 | Telling a working session | A hook at its next step, which compares what the session last heard with the board | A message into the chat | Messages between permission modes are held for approval |
 | Telling an idle session | At its next prompt or when reopened. Only sessions that wait are woken | Wake every idle session | Waking costs tokens, and Codex hooks can't do it |
-| Unsaved edits | Copy them to a ref of their own on the remote, one per machine, in every repository. Leave branch and folder alone | Commit them to the branch. Or only in private repositories | No half-done commits in the history, and no CI run. Anton wants handover to work the same everywhere |
+| Unsaved edits | Copy them to a ref of their own on the remote, one per folder, in every repository. Only what the remote has already counts as known. Leave branch and folder alone | Commit them to the branch. Or only in private repositories | No half-done commits in the history, and no CI run. Anton wants handover to work the same everywhere |
 | Taking over someone's phase | A person saying "continue" is enough, unless the other side showed life in the last hour | Always ask | Anton, December 22. A sleeping laptop can't be told from a busy one, so nothing takes it over by itself |
 | Where events of the other machine come from | The record's own commits, one per change | Compare the documents before and after | A comparison can't say who did what |
 | A damaged hub | A new numbered file beside it, the old one is left | Switch every open process over live | It has never happened, so the small version is enough |
@@ -98,6 +100,8 @@ The facts about who works on what live in many files, and the copies disagree. W
 - **A worker can't be reached:** its state is unknown and its slot stays taken. Only proof of an end frees it, or a person who says that it is over. People are told that it is held.
 - **A host gives no list:** nothing is judged dead from a failed read.
 - **Someone's edits conflict with the saved copy when restoring:** the copy is put in a separate folder, never over their files.
+- **A commit that isn't on the remote holds a key:** nothing pushes it by itself. Its session is told which file, and the rest of the work is copied without that history.
+- **Someone comes back to a phase that was continued:** their folder is left alone, their session can't tick or push the phase, and their edits go on being copied beside the other person's.
 - **The feature branch moved on both machines:** nothing is overwritten. The session says so and asks for a merge.
 - **A worker is messaged after it ended:** it takes its slot and folder again first. If they are taken, the message is refused.
 - **A terminal is closed with work in it:** the phase stays taken and shows as stopped. No crew starts on it.
