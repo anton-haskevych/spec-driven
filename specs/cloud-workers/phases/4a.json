@@ -30,7 +30,21 @@
     {
       "id": "4a.2",
       "text": "A process that dies between two steps repeats nothing and loses nothing, and two ticks at once carry a worker once",
-      "done": false
+      "done": true,
+      "evidence": "e476e022c512d2e0280d34ccee8fa87158d29e0f on origin/feat/cloud-workers-pr-f",
+      "doneAt": "2026-12-24T07:34:29.379Z",
+      "doneBy": "661e483a-ba35-4046-a4ea-779f8e421a10",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "661e483a-ba35-4046-a4ea-779f8e421a10"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-f"
     },
     {
       "id": "4.4",
