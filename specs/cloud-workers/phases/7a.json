@@ -29,20 +29,5 @@
       "doneIn": "cloud-workers-pr-c"
     }
   ],
-  "pr": "C",
-  "handoff": {
-    "at": "2026-12-24T05:05:52-08:00",
-    "by": "b5c76d9f-4366-4a84-aa4f-b64789c9cbf6",
-    "note": "# In-flight · phase 7a\n\nWritten by the overseer on 2026-12-24, after phases 6 and 6a. Nothing is built yet.\n\n## Start\n\n- Merge main into this lane first. The results are in `docs/specs/cloud-workers/research/phase-6a/2026-12-24-three-phases-with-the-command.md`.\n- Phase 7 is on this branch, built and read. This phase ships with it as PR C, held for Anton's review.\n- HUB SCHEMA: this branch has 17 for `runs.cloud_workers`. `feat/overseer-continuity` has 18, 19 and 20. If it is on main when this PR merges, this branch has to take 21, or a hub that is\n  at 20 already never gets the column and every crew command fails. Make the check part of the PR's notes.\n\n## To fix, most important first\n\n1. **A dead start looks like work.** A cloud session that died in its setup script showed as `working · nothing pushed yet` for 31 minutes, and would have for 75. Every live one pushed\n   its first commit within a minute. A crew that fills the cloud by itself would keep starting dead workers. Found out too: one message to the dead session woke it, and it worked.\n2. **The weekly limit can be unknown.** The first launch said `Weekly Claude limit: not known`, because Claude's cached value was out of date. Phase 7 starts nothing by itself from 90% on. What does\n   it do when nobody knows? `claude -p \"/usage\"` refreshed the value within seconds.\n3. **A project can't name its cloud environment.** `claude --cloud` takes Claude's default, which another project may have changed. It is chosen with `remote.defaultEnvironmentId` in\n   `.claude/settings.local.json` of the folder the start runs in, and a new lane folder doesn't get that file. The id belongs to one person's account, so it can't be committed.\n4. **An overseer resumed in another folder** is refused with `crew: active root in the selected checkout required`. It should say: start this session in <folder>.\n5. **\"Restart it\" isn't enough** for a session with an older plugin: the resumed chat keeps using the old path until `/spec` is loaded again. The refusal and RESTART_THEM should say both.\n6. **A cloud worker reads the overseer's own answer as the person's**: `anton-haskevych: \"…\"`. An answer the overseer gave must not look like an approval.\n\n## Rule out or leave, one line each\n\n`crew wait` for one crew per session · `Read before it starts` stopping sound plans for \"merge-back only\" and \"released\" · `phase tick --evidence` refusing \"December 24\" · `plan show` naming the Mac for a\ncloud worker · `crew give-up` waiting five minutes for a session that never started.\n\n## Rules from the overseer\n\n- Run the tools of a source checkout only on a copy of the project whose only remote is a bare repository on this computer, with HOME and SPEC_HUB in a sandbox. That holds for helpers too.\n- Start no cloud session. Anton's go covered three phases, and they are done.\n",
-    "actor": {
-      "ref": {
-        "source": {
-          "runtime": "claude",
-          "key": "claude-code"
-        },
-        "id": "b5c76d9f-4366-4a84-aa4f-b64789c9cbf6"
-      },
-      "host": "Antons-Laptop.local"
-    }
-  }
+  "pr": "C"
 }
