@@ -1,6 +1,4 @@
 ---
-needs: [9]
-pr: F
 ---
 
 # Phase 9a — The overseer hears when its crew has nothing left to do

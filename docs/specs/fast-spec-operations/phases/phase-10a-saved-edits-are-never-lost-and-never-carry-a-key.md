@@ -1,6 +1,4 @@
 ---
-needs: [10, 12a]
-pr: G
 ---
 
 # Phase 10a — Saved edits are never lost and never carry a key

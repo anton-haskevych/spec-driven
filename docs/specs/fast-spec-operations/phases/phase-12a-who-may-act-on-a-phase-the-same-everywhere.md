@@ -1,6 +1,4 @@
 ---
-needs: [10, 12]
-pr: G
 ---
 
 # Phase 12a — Who may act on a phase, the same everywhere
