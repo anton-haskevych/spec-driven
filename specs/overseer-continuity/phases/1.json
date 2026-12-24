@@ -36,7 +36,21 @@
     {
       "id": "1.3",
       "text": "`crew/crew-actions.ts` replaces every hand-kept list of crew commands, and a missing command doesn't compile",
-      "done": false
+      "done": true,
+      "evidence": "1df044734167e2204dd6051ce1491db6fd91746d on origin/feat/overseer-continuity-pr-a",
+      "doneAt": "2026-12-24T12:34:25.118Z",
+      "doneBy": "cloud-387f03b7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-387f03b7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-a"
     },
     {
       "id": "1.4",
