@@ -4,6 +4,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-a-finished-spec-stops-its-crew.md` — [phase 11] — set `done` only when nothing waits for a PR
 - `gotcha-what-landed-shows-only-in-the-history.md` — [phase 10, 11] — plan the change on a commit's parent and compare
 - `gotcha-a-held-tick-changes-what-people-see.md` — [phase 8, 9, 10, 11, load-bearing] — direct writes compare with plans.published
 - `gotcha-a-release-can-overtake-its-own-changes.md` — [phase 8, 10, 11, load-bearing] — a claim goes only after its session's changes left
@@ -68,6 +69,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Domain
 
 ## Decisions
+- `decision-prune-alone-decides-which-folder-goes.md` — [phase 11, load-bearing] — no table, a background sweep by tick and opening a spec
 - `decision-news-compares-state.md` — [phase 9, 10, 11, load-bearing] — add facts to what is compared, not event kinds
 - `decision-a-standstill-is-named-by-who-left-last.md` — [phase 10+] — told once needs a name, never its text
 - `decision-one-sender-and-rounds-that-only-read.md` — [phase 8+, load-bearing] — markers, the sender's turn, what a round never does
