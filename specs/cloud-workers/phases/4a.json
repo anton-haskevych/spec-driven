@@ -11,7 +11,21 @@
     {
       "id": "4a.1",
       "text": "A script never needs judgement: a conflict, a red gate or a doctor error goes back to the worker, and the second refusal for the same reason becomes one question",
-      "done": false
+      "done": true,
+      "evidence": "e476e022c512d2e0280d34ccee8fa87158d29e0f on origin/feat/cloud-workers-pr-f",
+      "doneAt": "2026-12-24T07:34:29.066Z",
+      "doneBy": "661e483a-ba35-4046-a4ea-779f8e421a10",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "661e483a-ba35-4046-a4ea-779f8e421a10"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-f"
     },
     {
       "id": "4a.2",
