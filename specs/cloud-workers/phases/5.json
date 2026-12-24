@@ -127,7 +127,21 @@
     {
       "id": "5.7",
       "text": "A gate that the project passes by itself (crew.self-approve) is not asked of a person when a cloud worker's work is delivered",
-      "done": false
+      "done": true,
+      "evidence": "076853e781e50721a5290838c258797aa684c8dd on origin/feat/cloud-workers-pr-b",
+      "doneAt": "2026-12-24T09:11:08.328Z",
+      "doneBy": "ed814321-f3d7-4d34-a09b-2353d65bcd83",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "ed814321-f3d7-4d34-a09b-2353d65bcd83"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-b"
     }
   ]
 }
