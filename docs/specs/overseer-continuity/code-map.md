@@ -30,6 +30,10 @@ Record the files future maintainers need as each phase lands.
 | `runtime/claude/prompt-sender.ts` | Whether a prompt is a person's message | 5 |
 | `crew/wait-file.ts` | Which process waits for an overseer | 5 |
 | `tests/two-rotations.test.ts` | Two moves in a row, with the real hooks | 5 |
+| `runtime/codex/next-chat.ts` | Starts the next chat where the old one lives, and takes back what never started | 4 |
+| `runtime/codex/own-server.ts`, `runtime/codex/desktop.ts` | A Codex server that ends with its work. Whether a command runs in Desktop, its link and the focus | 4 |
+| `runtime/codex/chat-log.ts` | Size, summary, rights and a running turn from a thread's log | 4 |
+| `runtime/codex/prompt-sender.ts` | Whether a prompt in Codex is a person's message | 4 |
 
 Paths start at `skills/spec/tools/`.
 
