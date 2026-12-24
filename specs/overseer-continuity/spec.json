@@ -26,6 +26,16 @@
   "specBranch": {
     "cutFrom": "25b59d06c6403775a7ddc57c4818fe4f3a7bbd6b",
     "cutAt": "2026-12-24T11:45:13.167Z",
-    "shipAlone": []
+    "shipAlone": [],
+    "pushes": [
+      {
+        "from": "25b59d06c6403775a7ddc57c4818fe4f3a7bbd6b",
+        "to": "01265f5add138dcaf6769e689d96da8b49f372dc",
+        "by": {
+          "lane": "A",
+          "phase": "1"
+        }
+      }
+    ]
   }
 }
