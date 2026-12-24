@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { askForCrew } from "../commands/crew/crew-questions";
 import { COORDINATOR } from "../crew/coordinator-turn";
 import { bookkeeping } from "../hub/change";
 import type { Worker } from "../crew/rules/crews";
@@ -13,6 +14,7 @@ import { heldClaim } from "./factories";
 import { viewOf } from "./fake-record";
 import { OWN } from "./crew-tick-fast";
 import { valueOf } from "./hub-fixture";
+import { FIX } from "./lane-world";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
 import { sharedOrigin } from "./wait-deps";
 
@@ -116,6 +118,36 @@ test("while the coordinator looks after the crew only its findings end a wait, a
   expect(await f.wait()).toContain("not running");
 });
 
+test("a crew that stands still ends its overseer's wait once, and again when the next worker has ended", async () => {
+  const f = await ticked();
+  const lookedAfter = () => valueOf(bookkeeping.takeLease(f.crews.hub, COORDINATOR, "c", f.now(), 60_000));
+  const ask = (text: string, phase: string) => askForCrew(["--spec", "alpha", text, "--about", "alpha", "--phase", phase], f.crews, f.deps);
+  ask("Skipped until Anton says go", "2");
+  await f.tick();
+  Object.assign(f.git, { head: FIX, own: 1, merged: true });
+  f.state.done = ["1"];
+  f.die();
+  await f.pass();
+  // Another look before the overseer heard it takes nothing back.
+  await f.pass();
+  lookedAfter();
+  const said = await f.wait();
+  for (const part of ["Nobody is at work", "Skipped until Anton says go", "alpha 2", "crew release --spec alpha", "Run crew tick"]) expect(said).toContain(part);
+  expect(await f.tick()).toContain("Skipped until Anton says go");
+  // What the overseer does itself is no news to it.
+  ask("Which color?", "1");
+  await f.tick("--no-launch");
+  await f.pass();
+  lookedAfter();
+  expect(await f.wait("--timeout", "20s")).toBe("heartbeat");
+  // No tick follows a launch of its own.
+  expect(await f.launch("babysit", "alpha", "A")).toContain("Launched");
+  f.die();
+  await f.pass();
+  lookedAfter();
+  expect(await f.wait()).toContain("Nobody is at work");
+});
+
 test("an answer on the remote ends a wait, and a claim of this crew's own worker doesn't", async () => {
   const f = await ticked();
   using shared = sharedOrigin(f.now);
@@ -168,6 +200,17 @@ test("a second review of the same held commit ends a wait once somebody looked, 
   await f.see("second");
   expect(await f.wait("--timeout", "70s")).toBe("heartbeat");
   f.github("second", "MERGED");
+  expect(await f.wait()).toBe("PR #41 review changed");
+});
+
+test("a held PR that the last tick didn't know yet ends the wait once, and then its review does", async () => {
+  using f = await heldPr();
+  f.extra.prs = [];
+  await f.tick();
+  expect(await f.wait()).toBe("PR #41 waits for a review");
+  await f.see("first");
+  expect(await f.wait("--timeout", "70s")).toBe("heartbeat");
+  f.github("second");
   expect(await f.wait()).toBe("PR #41 review changed");
 });
 

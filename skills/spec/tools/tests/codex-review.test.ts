@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { personaBindings, PERSONAS, REVIEWERS } from "../runtime/codex/personas";
+import { personaBindings } from "../runtime/codex/personas";
+import { PERSONAS, REVIEWERS } from "../runtime/package/contents";
 import { createTree, type Tree } from "./tree";
 
 const root = realpathSync(join(import.meta.dir, "../../../.."));

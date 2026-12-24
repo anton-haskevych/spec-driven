@@ -10,9 +10,7 @@ import type { ProjectCrews } from "../../crew/project-crews";
 import type { Worker } from "../../crew/rules/crews";
 import { workerPorts, type WorkerPorts, type WorkerWorld } from "../../crew/worker-ports";
 import type { PlaceFn } from "../../launch/place-for-launch";
-import { pluginVersion } from "../../page/process";
 import { readLocalPlans } from "../../plan/read-plans";
-import { callerContext } from "../../runtime/caller-context";
 import { guardedWrite } from "../../runtime/write-guard";
 import { placeTree } from "../../trees/place";
 import { placeDepsFor } from "../../trees/place-system";
@@ -27,8 +25,7 @@ const never = () => { throw Error("this command starts nobody"); };
 export function crewWorkers(crews: ProjectCrews, root: string, deps: CrewDeps, launches: Pick<LaunchWorld, "toldTo" | "objection"> = { toldTo: never, objection: never }): CrewWorkers {
   const { store, commonDir } = crews;
   const asked = workerPorts(workerWorld(crews, deps));
-  const starts = launchPorts({ deps, store, ...launches, placeTree: guardedPlace(root, deps), briefs: join(stateDirIn(commonDir, "crew"), "briefs"),
-    revision: callerContext()?.revision ?? pluginVersion(join(import.meta.dir, "../..")) });
+  const starts = launchPorts({ deps, store, ...launches, placeTree: guardedPlace(root, deps), briefs: join(stateDirIn(commonDir, "crew"), "briefs") });
   return Object.assign(asked, starts);
 }
 

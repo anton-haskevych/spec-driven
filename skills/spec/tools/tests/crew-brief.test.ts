@@ -34,7 +34,7 @@ describe("renderBrief", () => {
     const brief = renderBrief({ overseer: "4877", spec: "checkout", target: { phase: "3" }, tree: "/t", ship: { mode: "auto", from: "spec" }, specBranch: "feat/checkout", notes: [] });
     expect(brief.split("\n").slice(1, 3)).toEqual([
       "Spec checkout · phase 3 · tree /t",
-      "Spec branch: feat/checkout. Before coding: merge-back checkout. At handoff: merge-back checkout, the gates it names, merge-back checkout --push. Never create or push other branches.",
+      "Spec branch: feat/checkout. Before coding: merge-back checkout. At handoff: merge-back checkout, the gates it names, then finish checkout. Never create or push other branches.",
     ]);
   });
 

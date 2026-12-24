@@ -1,10 +1,10 @@
 import { questionCommand, QUESTION_USAGE } from "./commands/question";
 import { CARD_USAGE, cardCommand } from "./commands/card";
-import type { Assignment } from "./crew/assignment";
 import type { CrewDeps } from "./crew/deps";
 import { CONTINUING_MODES, contextPack, systemContextDeps } from "./commands/context";
 import { parseContextRequest } from "./context/request";
 import { doctorCommand, DOCTOR_USAGE } from "./commands/doctor";
+import { editsCommand, EDITS_USAGE } from "./commands/edits";
 import { GATES_USAGE, gatesReport } from "./commands/gates";
 import { JOIN_USAGE, joinCommand } from "./commands/join";
 import { graphCommand } from "./commands/graph";
@@ -13,17 +13,21 @@ import { lessonsCommand } from "./commands/lessons";
 import { BOARD_USAGE, boardCommand, systemBoardDeps } from "./commands/board";
 import { CLAIM_USAGE, claimCommand, systemClaimDeps } from "./commands/claim";
 import { CREW_USAGE, crewCommand } from "./commands/crew";
-import { dispatchForSession } from "./commands/crew/arriving-worker";
+import { dispatchForSession, type Dispatched } from "./commands/crew/arriving-worker";
 import type { CrewsAtHand } from "./commands/crew/open-crews";
-import { releaseLeftClaims } from "./commands/crew/release-left";
+import { executionDeps } from "./commands/crew/runtime";
+import { keptForPerson, releaseLeftClaims } from "./commands/crew/release-left";
+import { FINISH_USAGE, finishCommand } from "./commands/finish";
 import { FOCUS_USAGE, focusCommand } from "./commands/focus";
 import { LIST_USAGE, listCommand } from "./commands/list";
+import { localProgressOr } from "./commands/local-progress";
 import { OWNER_USAGE, ownerCommand } from "./commands/owner";
 import { PAGE_USAGE, pageCommand } from "./commands/page";
 import { PHASE_USAGE, phaseCommand } from "./commands/phase";
 import { playbooksReport } from "./commands/playbooks";
 import { PR_USAGE, prCommand } from "./commands/pr";
 import { PUBLISH_DOCS_USAGE, publishDocsReport } from "./commands/publish-docs";
+import { publishedOr } from "./commands/published-status";
 import { PUSH_USAGE, pushCommand } from "./commands/push";
 import { MERGE_BACK_USAGE, mergeBackReport } from "./commands/merge-back";
 import { RESOLVE_DOCS_USAGE, resolveDocsReport } from "./commands/resolve-docs";
@@ -36,6 +40,7 @@ import { SESSION_USAGE, sessionCommand } from "./commands/session";
 import { SHIP_USAGE, shipCommand } from "./commands/ship";
 import { SPEC_STATUS_USAGE, specStatusCommand } from "./commands/spec-status";
 import { TREES_USAGE, treesCommand, systemPlaceDeps } from "./commands/trees";
+import { runsFromSource } from "./core/from-source";
 import { findSpecs } from "./core/spec-folders";
 import { bringUpToDate } from "./sync/bring-up-to-date";
 
@@ -46,9 +51,10 @@ export interface Command {
   run(projectDir: string, args: readonly string[], given: CommandDeps): string | Promise<string>;
 }
 
-export interface CommandDeps extends CrewsAtHand {
-  // What the crew sent this session here for. Only its first commands have it.
-  assignment?: Assignment;
+// `assignment` is what the crew sent this session here for. Only its first commands have it.
+export interface CommandDeps extends CrewsAtHand, Dispatched {
+  // The request it works on said that a person reviews the PR first.
+  hold?: boolean;
 }
 
 const always = () => true;
@@ -60,8 +66,10 @@ export const COMMANDS: Record<string, Command> = {
     usage: "context <sub-command> <spec-name> [hint]",
     async run(dir, args, given) {
       const { assignment } = given, request = parseContextRequest(args, (name) => name === assignment?.spec || findSpecs(dir, name).length > 0);
-      if (!assignment && CONTINUING_MODES.has(request.mode)) await releaseLeftClaims(dir, given);
-      return contextPack(dir, request, { ...systemContextDeps(), ...(assignment && { worker: assignment }) });
+      const isPersons = !assignment && CONTINUING_MODES.has(request.mode);
+      if (isPersons) await releaseLeftClaims(dir, given);
+      const pack = await contextPack(dir, request, { ...systemContextDeps(), ...(assignment && { worker: assignment }) });
+      return pack && isPersons ? [pack, ...keptForPerson(dir, given)].join("\n") : pack;
     },
   },
   lessons: { usage: "lessons …", run: lessonsCommand },
@@ -73,18 +81,27 @@ export const COMMANDS: Record<string, Command> = {
   playbooks: { usage: "playbooks <spec-name>", run: (dir, args) => playbooksReport(dir, args[0]) },
   phase: { board: always, usage: PHASE_USAGE, run: (dir, args) => phaseCommand(dir, args) },
   settings: { usage: "settings", run: (dir) => settingsReport(dir) },
-  pr: { board: always, usage: PR_USAGE, run: (dir, args) => prCommand(dir, args) },
-  push: { usage: PUSH_USAGE, run: (dir, args) => pushCommand(dir, args) },
-  "publish-docs": { usage: PUBLISH_DOCS_USAGE, run: (dir, args) => publishDocsReport(dir, args) },
-  "resolve-docs": { usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
-  "merge-back": { usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
+  pr: { board: always, usage: PR_USAGE, run: (dir, args, given) => prCommand(dir, args, given) },
+  push: { board: always, usage: PUSH_USAGE, run: (dir, args) => pushCommand(dir, args) },
+  "publish-docs": { board: always, usage: PUBLISH_DOCS_USAGE, run: (dir, args) => publishDocsReport(dir, args) },
+  "resolve-docs": { board: (args) => args.includes("--push"), usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
+  "merge-back": { board: (args) => args.includes("--push"), usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
   "close-check": { usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckCommand(dir, args) },
   claim: { board: always, usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment !== undefined }) },
+  edits: { usage: EDITS_USAGE, run: (dir, args) => editsCommand(dir, args) },
   // A wait reads the remote by itself.
   crew: { board: ([action]) => action !== "wait", usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
   focus: { board: always, usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },
   ship: { board: always, usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
-  session: { usage: SESSION_USAGE, run: (dir, args) => sessionCommand(dir, args) },
+  finish: { board: always, usage: FINISH_USAGE, run: (dir, args, given) => finishCommand(dir, args, given) },
+  session: {
+    usage: SESSION_USAGE,
+    async run(dir, args, given) {
+      const said = await sessionCommand(dir, args);
+      if (args[0] === "end") await given.ended?.();
+      return said;
+    },
+  },
   owner: { board: always, usage: OWNER_USAGE, run: (dir, args) => ownerCommand(dir, args) },
   "spec-status": { board: always, usage: SPEC_STATUS_USAGE, run: (dir, args) => specStatusCommand(dir, args) },
   launch: { board: always, usage: LAUNCH_USAGE, run: (dir, args, given) => launchCommand(dir, args, systemLaunchDeps(dir, given)) },
@@ -113,7 +130,21 @@ export async function run(argv: readonly string[], projectDir: string, deps: Com
 const asksHow = (args: readonly string[]) => args.slice(0, 2).includes("--help");
 const printsUsage = ([name, ...args]: readonly string[]) => name === undefined || !Object.hasOwn(COMMANDS, name) || asksHow(args);
 
-// A command as a Claude session types it.
-export function runForSession(argv: readonly string[], projectDir: string, deps?: CrewDeps, options?: Parameters<typeof dispatchForSession>[4]): Promise<string> {
-  return printsUsage(argv) ? run(argv, projectDir) : dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, given), deps, options);
+type Options = Pick<CommandDeps, "hold"> & Parameters<typeof dispatchForSession>[4];
+
+const OWN_HUB = "These tools run from a source checkout with a hub of their own, so what sessions here do is missing. In a real project they push nothing and remove no folder. The installed plugin has the real hub.";
+
+// Beside the output, which may be parsed. Only a skill reads context, and it throws the rest away.
+async function sayingWhichHub(argv: readonly string[], act: () => Promise<string>): Promise<string> {
+  if (process.env.SPEC_HUB || !runsFromSource()) return act();
+  if (argv[0] === "context") return [OWN_HUB, await act()].join("\n");
+  console.error(OWN_HUB);
+  return act();
+}
+
+// A command as a session types it, in either app.
+export async function runForSession(argv: readonly string[], projectDir: string, deps: CrewDeps = executionDeps(), { hold = false, ...options }: Options = {}): Promise<string> {
+  if (printsUsage(argv)) return run(argv, projectDir);
+  const ordinary = () => sayingWhichHub(argv, () => dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, { ...given, hold }), deps, options));
+  return publishedOr(projectDir, argv, () => localProgressOr(projectDir, argv, ordinary, deps), deps);
 }

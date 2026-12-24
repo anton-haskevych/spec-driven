@@ -2,8 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { codexSession, loadedPage } from "../runtime/codex/decode";
 import { nativeThread } from "./codex-fixture";
 import { scanLoaded } from "../runtime/codex/scan";
-import { unverifiedManagedCapabilities } from "../runtime/capabilities";
-import type { ReadOnlyRpc } from "../runtime/codex/transport";
+import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 
 const source = { runtime: "codex", key: "fixture" } as const;
 const observedAt = "2026-11-09T04:00:00Z";
@@ -46,19 +45,13 @@ describe("native session values", () => {
   });
 
   test("transport failure never certifies complete empty coverage", async () => {
-    const rpc: ReadOnlyRpc = {
+    const rpc: ProbeRpc = {
       request: async (method) => method === "thread/loaded/list" ? { ok: true, value: { data: ["own", "later"], nextCursor: null } } : { ok: false, reason: "connection lost" },
       close() {},
     };
     const result = await scanLoaded(rpc, source, observedAt);
     expect(result.reason).toBe("connection lost");
     expect(result.snapshot.coverage).toEqual([{ source, state: "unavailable", reason: "connection lost" }]);
-  });
-
-  test("read-only observations cannot enable any managed capability", () => {
-    expect(unverifiedManagedCapabilities(source).map((c) => [c.capability, c.state])).toEqual([
-      ["managed-ownership", "unverified"], ["background-workers", "unverified"], ["mixed-writers", "unverified"], ["native-installation", "unverified"],
-    ]);
   });
 });
 
@@ -81,7 +74,7 @@ test("only explicit pagination completion and well formed bounded IDs count", ()
 
 test("a late final thread read cannot complete the scan", async () => {
   const controller = new AbortController();
-  const rpc: ReadOnlyRpc = {
+  const rpc: ProbeRpc = {
     async request(method) {
       if (method === "thread/loaded/list") return { ok: true, value: { data: ["own"], nextCursor: null } };
       controller.abort();

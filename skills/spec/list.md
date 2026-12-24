@@ -2,8 +2,6 @@
 
 Keep `--local` on boards, lanes, filters and tables, including JSON. Show the local result with its warnings and stop. If unavailable, report that and stop without any live retry or manual reconstruction.
 
-On Codex use [ordinary daily work](native-entry.md#ordinary-daily-work) for ordinary lists and [project observation](native-entry.md#project-observation-in-a-normal-checkout) for explicit live or structured reads. Preserve source and freshness warnings. Stop after reporting. The managed actions and legacy fallbacks below are unavailable in this mode.
-
 Answers "what can I start next, what waits on what, and what's open": a board of every open phase across every spec, or the table of open specs and backlog ideas. No briefing and no questions. Print the result and stop.
 
 ## 1. Run the tool

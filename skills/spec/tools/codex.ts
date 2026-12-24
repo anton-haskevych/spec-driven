@@ -1,92 +1,61 @@
 #!/usr/bin/env bun
-import { ordinaryCrew } from "./runtime/codex/ordinary-crew";
-import { localGit } from "./core/local-git";
+import { realpathSync } from "node:fs";
 import { join } from "node:path";
-import { buildRuntimeBoard } from "./board/runtime-board";
-import { ordinaryContext, localReport, simpleRead } from "./runtime/codex/ordinary-context";
-import { ordinaryWork } from "./runtime/codex/ordinary-work";
-import { resolveIdentity } from "./runtime/resolve-identity";
-import { LOCAL_CODEX } from "./runtime/sessions";
-import { isPlanningMode } from "./context/planning";
-import { ordinaryPlanning } from "./runtime/codex/ordinary-planning";
-import { shortInvocation, parseOrdinary, parseObservationInvocation } from "./runtime/codex/invocation";
-import { systemAsyncRunner, systemRunner } from "./core/run";
-import { inspectCandidate } from "./runtime/codex/candidate";
-import type { CodexEntryDeps } from "./runtime/codex/entry";
-import { runCodexObservation } from "./runtime/codex/observe";
-import { connectPickup } from "./runtime/codex/pickup-native";
-import { writerReadiness } from "./runtime/codex/writer-readiness";
-import { probeCodex } from "./runtime/codex/probe";
-import { connectReadOnly } from "./runtime/codex/transport";
+import { reachOf } from "./commands/crew/arriving-worker";
+import { executionDeps } from "./commands/crew/runtime";
+import type { Env } from "./core/env";
+import { findProjectDir } from "./core/spec-folders";
+import type { CrewDeps } from "./crew/deps";
+import { runForSession } from "./dispatch";
+import { withInstructions } from "./runtime/codex/entry";
+import { parseInvocation } from "./runtime/codex/invocation";
+import { appOf } from "./runtime/identity";
+import { inspectCandidate } from "./runtime/package/candidate";
+import { ownSessionId } from "./sessions/own";
 
-type Parsed = ReturnType<typeof parseOrdinary>;
-
-async function read(input: Parsed, cwd: string, root: string, deps: Pick<CodexEntryDeps, "runner" | "env">) {
-  const identity = resolveIdentity({ env: deps.env, sources: [LOCAL_CODEX] });
-  if (!identity.ok) return identity;
-  return input.mode === "resume" ? ordinaryContext(input, cwd, root, localGit(deps.runner), identity.value)
-    : localReport(input, cwd, deps.runner, identity.value);
+// Codex's way to the same commands as spec.ts. It says who asks, and what Claude learns while it loads the skill.
+export async function runCodexCommand(argv: readonly string[], project: string, deps: CrewDeps = executionDeps(), run = runForSession): Promise<string> {
+  const session = callerOf(deps.env);
+  const root = realpathSync(join(import.meta.dir, "../../.."));
+  const { mode, command, isBare, revision, hold } = parseInvocation(argv, root);
+  if (revision !== undefined) checkRevision(revision, deps);
+  if (reachOf(command) !== "nothing") await refuseHelper(session, command, deps);
+  const said = await run(command, project, deps, { hold });
+  return isBare && mode !== undefined ? withInstructions(said, { mode, asked: command.at(-1) ?? "", project, root }) : said;
 }
 
-function ordinary(input: Parsed, cwd: string, deps: CodexEntryDeps) {
-  if (input.revision && input.revision !== deps.assets.revision) throw Error("Plugin revision changed. Refresh the selected skill.");
-  if (simpleRead(input)) return read(input, cwd, deps.assets.root, deps);
-  const request = { ...input, revision: input.revision ?? deps.assets.revision };
-  if (input.mode === "support" || isPlanningMode(input.mode)) return ordinaryPlanning(request, input.mode, input.words, cwd, deps);
-  if (input.mode === "oversee-crew") return ordinaryCrew(request, cwd, deps);
-  if (input.mode === "status" && input.words.includes("--published") && !input.positionals.length)
-    return runCodexObservation({ cwd, revision: request.revision, command: ["status", ...input.words] },
-      { ...deps, asyncRunner: systemAsyncRunner, buildRuntimeBoard });
-  return ordinaryWork(request, cwd, deps);
+// Without a known session no phase and no crew could tell whose command this is.
+function callerOf(env: Env): string {
+  const session = ownSessionId(env);
+  if (session === undefined || appOf(session) !== "codex") throw Error("this environment names no Codex thread, or also a Claude session");
+  if (env.CODEX_HOME) throw Error("only the usual Codex home is supported, and CODEX_HOME names another");
+  return session;
 }
 
-export function runCodexCommand(args: string[], cwd: string, deps: CodexEntryDeps) {
-  return ordinary(parseOrdinary(args, deps.assets.root), cwd, deps);
+function checkRevision(expected: string, { plugin }: CrewDeps): void {
+  const running = plugin();
+  if (!running.ok) throw Error(running.reason);
+  if (running.value.revision !== expected) throw Error("this is another package than the revision names. Use the skill path you were given");
 }
 
-async function main(): Promise<void> {
-  const args = Bun.argv.slice(2);
-  const root = join(import.meta.dir, "../../..");
-  const input = shortInvocation(args) || args[0] === "--skill" || args[0] === "--request" || args[0] === "--revision"
-    ? parseOrdinary(args, root) : undefined;
-  if (input && !input.revision && simpleRead(input)) {
-    const result = await read(input, process.cwd(), root, { runner: systemRunner, env: process.env });
-    if (!result.ok) throw Error(result.reason);
-    console.log(result.value);
-    return;
-  }
-  const assets = inspectCandidate(root);
-  if (!assets.ok) throw new Error(assets.reason);
-  if (args.length === 1 && args[0] === "--assets") {
-    console.log(JSON.stringify(assets.value));
-    return;
-  }
-  const cwd = process.cwd();
-  if (args[0] === "--check-hosts") {
-    if (args.length !== 1) throw Error("use --check-hosts alone");
-    const report = await writerReadiness(cwd, "codex");
-    if (!report.ok) throw Error(report.reason);
-    console.log(report.value);
-    return;
-  }
-  const deps: CodexEntryDeps = {
-    connectPickup, env: process.env, assets: assets.value, runner: systemRunner, now: () => new Date().toISOString(),
-    observe: (request) => probeCodex(request, { runner: systemAsyncRunner, connect: connectReadOnly, observedAt: new Date().toISOString() }),
-  };
-  const result = args[0] === "--observe"
-    ? await runCodexObservation({ cwd, ...parseObservationInvocation(args.slice(1), assets.value.root) }, { ...deps, asyncRunner: systemAsyncRunner, buildRuntimeBoard })
-    : await (input ? ordinary(input, cwd, deps) : runCodexCommand(args, cwd, deps));
-  if (!result.ok) throw new Error(result.reason);
-  if (input && !input.revision && shortInvocation(args)) console.error(JSON.stringify(assets.value));
-  console.log(result.value);
+// A helper has a thread of its own, and what it takes or changes would belong to another session than the one it helps.
+// A merge can't be taken back, everything else goes on when Codex doesn't answer.
+async function refuseHelper(session: string, command: readonly string[], { hosts }: CrewDeps): Promise<void> {
+  const answer = await hosts.codex.isHelper?.(session) ?? { ok: false, reason: "nobody can be asked" };
+  if (answer.ok && answer.value) throw Error("a helper only reads. Report back, and the session that started you runs this command");
+  if (!answer.ok && command[0] === "pr" && command[1] === "merge") throw Error(`Codex can't say whether this thread is a helper (${answer.reason}). Nothing was merged`);
 }
 
 if (import.meta.main) {
-  try { await main(); }
-  catch (cause) {
-    const reason = `native entry: ${cause instanceof Error ? cause.message : String(cause)}`;
-    const json = Bun.argv[2] === "--observe" && Bun.argv.slice(3).includes("--json");
-    console.log(json ? JSON.stringify({ board: null, error: reason }) : reason);
+  try {
+    const argv = Bun.argv.slice(2);
+    if (argv.length === 1 && argv[0] === "--assets") {
+      const assets = inspectCandidate(join(import.meta.dir, "../../.."));
+      if (!assets.ok) throw Error(assets.reason);
+      console.log(JSON.stringify(assets.value));
+    } else console.log(await runCodexCommand(argv, findProjectDir(process.cwd())));
+  } catch (cause) {
     process.exitCode = 1;
+    console.log(`native entry: ${cause instanceof Error ? cause.message : String(cause)}`);
   }
 }

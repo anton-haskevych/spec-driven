@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { HANDS_OFF } from "../core/off-limits";
 import type { RunOptions } from "../core/run";
 import { ghWrites, GH_WRITE_BUDGET } from "../pr/actions/gh-writes";
 import { GH_TIMEOUT_MS } from "../pr/gh-lists";
@@ -84,9 +85,15 @@ describe("ghWrites.merge", () => {
 describe("ghWrites limits", () => {
   test("every call runs in the repo with GH_TIMEOUT_MS", () => {
     const seen: Array<RunOptions | undefined> = [];
-    const runner = { run: (_argv: readonly string[], options?: RunOptions) => (seen.push(options), { code: 0, stdout: "", stderr: "" }) };
+    const runner = { run: (argv: readonly string[], options?: RunOptions) => (argv[0] === "gh" && seen.push(options), { code: 0, stdout: "", stderr: "" }) };
     ghWrites("/repo", runner).ready(1);
     expect(seen).toEqual([{ cwd: "/repo", timeoutMs: GH_TIMEOUT_MS }]);
+  });
+
+  test("source code changes nothing on GitHub for a real project", () => {
+    const runner = stubRunner([[["git", "remote", "-v"], { stdout: "origin\thttps://github.com/acme/app.git (push)\n" }], [["gh"], {}]]);
+    expect(ghWrites("/repo", runner).merge(921, "merge", "abc")).toEqual({ merged: false, message: HANDS_OFF });
+    expect(runner.calls.filter(([program]) => program === "gh")).toEqual([]);
   });
 
   test("refuses once its own budget is spent", () => {

@@ -3,11 +3,11 @@ import { sameSource } from "../identity";
 import type { CodexFacts, Unread } from "../liveness";
 import { LOCAL_CODEX } from "../sessions";
 import type { HostReading, KnownWorker } from "../worker-host";
-import { assignmentTurns, checkAssignment, threadOf, threadTurns, workerThread, type Turn } from "./ordinary-history";
+import { assignmentTurns, checkAssignment, threadOf, threadTurns, workerThread, type Turn } from "./worker-history";
 import type { ProbeRpc } from "./probe-rpc";
 import type { WorkerHistory } from "./worker-activity";
 import { turnItems } from "./worker-observe";
-import { verifyShutdown } from "./worker-shutdown";
+import { captureShutdown, verifyShutdown } from "./worker-shutdown";
 import type { WorkerStartRpc } from "./worker-start-native";
 
 const SHUTDOWN_MS = 15_000;
@@ -39,6 +39,15 @@ async function shutdown(rpc: ProbeRpc, worker: KnownWorker, thread: { id: string
   await verifyShutdown({ worker: { id, cwd, turn: turns[0].id, launchKey: assignment?.launchKey, shutdown: assignment?.shutdown }, read, signal }, actions, thread.unloaded);
   if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, worker))) throw Error("worker changed during shutdown");
   return { followedUp: inputs > 1 };
+}
+
+// What its helpers look like when it hands off. An interrupted hand-off still has its whole last turn to look at.
+export async function endProofOf(rpc: ProbeRpc, worker: KnownWorker): Promise<string | undefined> {
+  const { assignment } = worker;
+  if (!assignment) return undefined;
+  const [last] = await assignmentTurns(rpc, worker);
+  const { cwd, launchKey } = assignment;
+  return captureShutdown({ worker: { id: threadOf(worker.id), cwd, turn: last.id, launchKey }, read: reader(rpc), signal: AbortSignal.timeout(SHUTDOWN_MS) });
 }
 
 // A daemon can unload an idle thread. Only a finished turn and its history show that a worker stopped, never the

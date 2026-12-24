@@ -25,6 +25,8 @@ export interface Session {
   resumed?: true;
   // It gave its phase back and goes on with something else.
   gaveBack?: true;
+  // It took the claim of somebody who runs, and the rows don't know yet.
+  halfWay?: true;
   thread?: string;
   // When a message last woke it, and when it had ended before that.
   woken?: { at: number; endedAt: number };
@@ -101,7 +103,7 @@ export function fakeHosts(world: HostWorld) {
   }
 
   // What one process sees of a host.
-  function hostFor(self: Process, name: RuntimeId): Omit<WorkerHost, "stop" | "lastWords"> {
+  function hostFor(self: Process, name: RuntimeId): Omit<WorkerHost, "stop" | "lastWords" | "conversation"> {
     return {
       name,
       async start({ title, cwd }, gate) {

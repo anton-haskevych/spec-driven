@@ -10,6 +10,14 @@ const OLD_FOR_REOPENED_MS = 15_000;
 // One start a minute is enough, also when it fails at once.
 const HELD_MS = 60_000;
 
+const AWAY_MS = 60 * 60_000;
+
+// Nobody here has looked at the remote for so long that this computer probably slept.
+export function wasAway(hub: Hub, project: string, now: number): boolean {
+  const last = read(hub, (db) => db.query<{ at: number | null }, [string]>("SELECT max(coalesce(tried_at, 0), coalesce(record_at, 0)) AS at FROM synced WHERE project = ?").get(project)?.at);
+  return last.ok && !!last.value && now - last.value > AWAY_MS;
+}
+
 // A session that only edits asks nobody. So its hook starts a look at the remote when the last one is old, in a process of
 // its own, and the news of it comes at a later step. Undefined: nothing was started.
 export function lookSoon(hub: Hub, project: string, now: number, isReopened = false, start: (mainDir: string) => Promise<unknown> | undefined = startLook): Promise<unknown> | undefined {

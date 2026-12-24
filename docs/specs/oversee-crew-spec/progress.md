@@ -23,4 +23,4 @@
 - [x] Phase 3 — Gates and parking → `phases/phase-3-gates-and-parking.md`
 - [x] Phase 4 — Crew tools → `phases/phase-4-crew-tools.md`
 - [x] Phase 5 — Standing go in settings → `phases/phase-5-standing-go.md`
-- [ ] Phase 6 — CRM adoption → `phases/phase-6-crm-adoption.md`
+- [x] Phase 6 — CRM adoption → `phases/phase-6-crm-adoption.md`

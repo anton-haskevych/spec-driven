@@ -1,3 +1,4 @@
+import { isOffLimits } from "../../core/off-limits";
 import type { CrewDeps } from "../../crew/deps";
 import { isAllMoved, moveCrews, stillInFiles } from "../../crew/move/move-crews";
 import { hearNews } from "../../crew/move/news";
@@ -36,7 +37,8 @@ interface Told {
 
 // The crews for one command, moved out of their old files first when that is still to do. What the move did is told beside
 // the command's own output, which may be parsed.
-export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, work: (crews: ProjectCrews) => T | Promise<T>, { tell = console.error, folder, unread }: Told = {}): Promise<T> {
+export async function withCrews<T>(root: string, deps: CrewDeps, asked: Reach, work: (crews: ProjectCrews) => T | Promise<T>, { tell = console.error, folder, unread }: Told = {}): Promise<T> {
+  const reach = asked !== "nothing" && isOffLimits(root, deps.runner) ? "nothing" : asked;
   const hub = openHub(folder);
   if (!hub.ok) throw Error(hub.reason);
   try {

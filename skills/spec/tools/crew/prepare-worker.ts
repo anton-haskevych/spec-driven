@@ -12,7 +12,7 @@ import { laneSpecBranch } from "../pr/groups";
 import { layoutIn } from "../pr/load-layout";
 import type { RuntimeId } from "../runtime/sessions";
 import { renderPlacement } from "../trees/render-placement";
-import { unsavedEdits } from "../trees/uncommitted";
+import { uncommitted } from "../workspaces/changes";
 import { renderBrief, type BriefRequest } from "./brief";
 import type { CrewDeps } from "./deps";
 import { recreatedNotice, unsavedNotice } from "./left-work";
@@ -41,7 +41,7 @@ export async function placeWorker(deps: Deps, work: Work & { host: RuntimeId; ru
   const placed = await placeForLaunch({ subCommand: kind, spec, target, onlyFor: work.runner }, place);
   if (!placed.ok) return placed;
   const { path: tree, branch } = placed.value;
-  const edits = unsavedEdits(tree, deps.runner);
+  const edits = uncommitted(gitAt(tree, deps.runner));
   if (!edits.ok) return edits;
   const placement = renderPlacement(placed);
   const notes = [...freshTreeNotes(placement), recreatedNotice(placed.value), unsavedNotice(edits.value.paths)].filter((note) => note !== undefined);

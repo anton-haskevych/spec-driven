@@ -1,7 +1,8 @@
 import type { Result } from "../../core/result";
-import { clashWith, isSession, nameOf, occupies, sameWork, withWorker, type Crews, type Worker } from "./crews";
+import { clashWith, isSession, nameOf, occupies, sameWork, withWorker, type Closing, type Crews, type Worker } from "./crews";
 import { codexThread } from "../../runtime/identity";
 import { cameBack, enroll, withoutClaim, type Admission } from "./slots";
+import { ended } from "./worker-life";
 
 // A session starts on its phase. Mostly a row waits for it already: a crew sent it there, or a person opened a tab for it.
 
@@ -14,26 +15,44 @@ export interface Entrant extends Required<Pick<Worker, "project" | "host" | "kin
   turn?: string;
   // Somebody made sure that the claim on this phase may be taken: its session ended, or a person said so.
   claimIsFree?: true;
-  // An overseer or a crew's worker in Codex. It does what it was sent for and takes nothing by itself.
-  ofCrew?: true;
+}
+
+// An overseer or a crew's worker. It does what it was sent for and takes nothing by itself.
+function worksForCrew({ runs, workers }: Crews, session: string): boolean {
+  return runs.some(({ state, overseer }) => state !== "finished" && overseer === session)
+    || workers.some((worker) => occupies(worker) && worker.run !== undefined && isSession(worker, session));
 }
 
 export function enter(crews: Crews, by: Entrant, now: number): Admission {
+  const ofCrew = worksForCrew(crews, by.session);
   const there = crews.workers.find((worker) => occupies(worker) && sameWork(worker, by));
   // Somebody resumed its last worker while the new one was being started. That start is not the old session's.
   const isOldWorker = there?.run !== undefined && there.session === undefined && crews.workers.some((worker) => isSession(worker, by.session));
-  if (there) return isTheirs(there, by) && !isOldWorker ? takesPlace(crews, there, by, now) : { kind: "refused", reason: `${nameOf(by)} has a worker already` };
+  if (there) return isTheirs(there, by, ofCrew) && !isOldWorker ? takesPlace(crews, there, by, now) : { kind: "refused", reason: `${nameOf(by)} has a worker already` };
   const before = crews.workers.findLast((worker) => worker.state === "ended" && sameWork(worker, by) && isSession(worker, by.session));
   if (before) return comesBack(crews, before, by, now);
-  if (by.ofCrew) return { kind: "refused", reason: `this session works for a crew, and ${nameOf(by)} is not what it was sent for` };
+  if (ofCrew) return { kind: "refused", reason: `this session works for a crew, and ${nameOf(by)} is not what it was sent for` };
   const { listedAs: _, turn: __, claimIsFree, ...session } = by;
   const ask = (known: Crews) => enroll(known, { ...session, enteredAt: now }, now);
   return claimIsFree ? withoutClaim(crews, by, ask) : ask(crews);
 }
 
+// Somebody else has its phase now, and it still runs. A person's session goes on with something else. A crew's worker is
+// over: its next write is refused, and it keeps others out of its folder until it stops.
+export function takenOver(worker: Worker, closing: Closing, now: number): Worker {
+  const why = "lost its phase, because the user gave it to another session";
+  return worker.run === undefined ? { ...worker, state: "released", leftAt: now, leftWhy: why } : { ...ended(worker, why, { ...closing, takenOver: true }, now), astray: true };
+}
+
+// `left` goes and `by` enters in one change. That slot was never free, so nobody who stands in line gets it.
+export function enterInstead(crews: Crews, left: Worker, by: Entrant, now: number): Admission {
+  const { queue } = crews, admission = enter({ ...withWorker(crews, left), queue: { ...queue, places: [] } }, by, now);
+  return admission.kind === "admitted" ? { ...admission, crews: { ...admission.crews, queue } } : admission;
+}
+
 // A tab is only a promise, so any session on this computer may keep it. A start whose answer got lost doesn't know its
 // session yet, and then the folder has to match, and the thread it was sent to or the name it was given.
-export function isTheirs(worker: Worker, { session, host, cwd, listedAs, ofCrew }: Pick<Entrant, "session" | "host" | "cwd" | "listedAs" | "ofCrew">): boolean {
+export function isTheirs(worker: Worker, { session, host, cwd, listedAs }: Pick<Entrant, "session" | "host" | "cwd" | "listedAs">, ofCrew = false): boolean {
   if (worker.session !== undefined) return isSession(worker, session);
   if (worker.run === undefined) return worker.state === "starting" && !ofCrew;
   if (worker.state !== "uncertain" || worker.host !== host || worker.cwd !== cwd) return false;

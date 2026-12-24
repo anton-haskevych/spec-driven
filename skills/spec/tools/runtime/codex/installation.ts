@@ -4,8 +4,8 @@ import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 import { LOCAL_CODEX, type CodexSource, type SourceRef } from "../sessions";
 import { sameSource } from "../identity";
-import { inspectCandidate, type CandidateAssets } from "./candidate";
-import { ALIASES } from "./invocation";
+import { inspectCandidate, type CandidateAssets } from "../package/candidate";
+import { ALIASES } from "../package/contents";
 
 export interface CodexInstallationReader {
   source: CodexSource;

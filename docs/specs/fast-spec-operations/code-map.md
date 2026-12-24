@@ -11,6 +11,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `runtime/gated-send.ts` | Runs the caller's last check and the send in one step, for starts and messages | 2 |
 | `crew/start-request.ts`, `known-worker.ts` | What a worker gets, and what its host needs to recognize it | 2 |
 | `commands/crew/message-worker.ts`, `crew/actions/message.ts` | How a message reaches a worker, and finding one whose reply got lost | 2 |
+| `core/from-source.ts`, `off-limits.ts` | Whether the tools run from a source checkout, and what they then keep off. The first is all `hub/files.ts` may know. `core/run.ts`, `withCrews`, `ghWrites`, the sweep and `startSender` ask the second | 12aa |
 | `core/fast-forward.ts` | The one way to move the branch that is open in a folder | 2a |
 | `trees/open-sessions.ts` | Who is open on this computer in both apps, for placing and pruning | 12 |
 | `trees/freshness.ts` | How a folder stands against its published branch, and the words for it | 2a |
@@ -99,15 +100,22 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `sync/look-soon.ts`, `look-main.ts` | A look at the remote for sessions that only edit | 9 |
 | `graph/needed-work.ts` | What a spec waits for, for the news and for `crew wait` | 9 |
 | `sync/saved-edits.ts`, `added-lines.ts` | The copy of a folder's unsaved work: private index, what is left out, its ref | 10 |
-| `sessions/saved-copy.ts`, `secret-rules.ts` | What a copy says about itself and its ref's name, and how a key looks | 10 |
+| `sessions/saved-copy.ts`, `secret-rules.ts`, `unsaved-secrets.ts` | What a copy says about itself and its ref's name, and how a key looks | 10 |
+| `sessions/set-passwords.ts` | Guesses whether a line sets a password without a known format. Only for unsaved edits | 10a |
 | `sync/send-work.ts`, `sessions/phase-folders.ts`, `saved-edits-rules.ts` | When commits and copies leave, the row of each folder and whether its phase was lost, what is told | 10 |
 | `publish/branch-rules.ts` | When a branch may move without anybody asking | 10 |
 | `sync/turn-ended.ts` | What every end-of-turn hook calls | 10 |
+| `sync/left-copies.ts`, `workspaces/folder-id.ts` | Where the files of an earlier copy are now, and which folder this is | 10a |
+| `sync/outgoing-commits.ts` | What origin lacks, and whether a commit may leave: a key in it, or a Git LFS file that only a push with hooks brings | 10a |
 | `sync/read-copies.ts`, `restore-edits.ts`, `context/saved-edits.ts`, `last-sign.ts` | Reading, showing and restoring somebody's copy, and when they last showed life | 10 |
 | `workspaces/changes.ts` | The one reader of what is uncommitted and of commits no remote has | 11 |
 | `close/facts.ts`, `gather.ts`, `scope.ts`, `plan.ts`, `plan-facts.ts`, `session-claims.ts` | What closing depends on, and who reads it. A failed read is said, never "nothing" | 11 |
-| `close/points.ts`, `verdict.ts`, `sentence.ts`, `also-here.ts` | Every open point with who settles it, and the one sentence. `ABOUT` is the table | 11 |
-| `commands/finish.ts`, `close/step-rules.ts` | Closing | 11 |
+| `close/open-point.ts`, `points.ts`, `verdict.ts`, `sentence.ts`, `also-here.ts` | Every open point with who settles it, and the one sentence. `ABOUT` in `open-point.ts` is the table | 11 |
+| `commands/finish.ts`, `close/finish.ts`, `close/step-rules.ts` | Closing: the command and its ports, the order with its second look, and which steps are needed | 11 |
+| `workspaces/why-folder-stays.ts`, `only-copies.ts`, `left-commits.ts`, `made-again-rules.ts`, `programs-in.ts`, `stays.ts` | The one rule for whoever removes a folder: what would be lost, what a tool makes again, which programs use it | 11a |
+| `workspaces/kept-folders.ts`, `kept-folders-rules.ts` | Folders that stay, and what a person hears of them, once | 11a |
+| `trees/remove-trees.ts` | Removes what `trees/prune.ts` found | 11a |
+| `trees/sweep.ts`, `trees/folder-turn.ts` | Finished folders of every spec go by themselves, and never one that was just given away | 11 |
 | `record/visible-documents.ts` | What people see, from confirmed and unsent | 7 |
 | `sync/bring-up-to-date.ts` | The one place where a command asks the remote before it looks | 7 |
 | `sync/shared.ts`, `record/shared-record.ts` | What the hub says about a project, in one look, and whether it is live | 7 |

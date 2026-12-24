@@ -4,6 +4,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-branch-tools-reach-the-real-hub.md` — [general, load-bearing] — only on a copy with a local bare remote; tell every helper
 - `docs/specs/_ledger/gotcha-parity-table-reaches-main-before-its-code.md` — [general] — the parity table can land before its code and fail the test everywhere
 
 ## Principles
@@ -13,6 +14,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Decisions
 - `decision-off-unless-asked.md` — [general, load-bearing] — opt-in only; prove the normal path never touches the cloud
 - `decision-one-id-for-worker-and-claim.md` — [phase 1, 4, 4a, 5, load-bearing] — two ids free a phase that still runs
+- `decision-land-the-tip-then-tick.md` — [phase 4, 4a, 5] — the commit that names a task can't always be pushed itself
 - `decision-only-we-end-a-cloud-worker.md` — [phase 1, 4, 4a, 5, load-bearing] — one lifecycle; "done" and late pushes end nothing
 - `decision-a-running-phase-can-move-to-the-cloud.md` — [phase 5, 7] — Anton: yes; the wish is saved on the worker's row
 - `decision-the-first-three-phases-are-the-trial.md` — [phase 6, 6a, 7, 7a] — Anton: no approval stops in phase 6

@@ -33,7 +33,7 @@ describe("a requested PR in review (real git)", () => {
     const { here, tree, github, launched, work, fix, merge, release } = await held("reviewed");
     expect(await here.tick()).toContain("Waiting for the review");
     // Nobody works, and the wait still notices a person on github.com.
-    expect(await here.wait()).toBe("heartbeat");
+    expect(await here.quiet()).toBe("heartbeat");
     const asked = github.review(42, "CHANGES_REQUESTED");
     expect(await here.wait()).toBe("PR #42 review changed");
     expect(await here.tick()).toContain(`crew launch babysit reviewed default [hold] --review ${asked}`);

@@ -1,5 +1,8 @@
 import { releaseEndedClaims, lookAfterPeople } from "../../crew/settle-ended";
+import { gitAt } from "../../core/git";
+import { isSession } from "../../crew/rules/crews";
 import { ownSessionId } from "../../sessions/own";
+import { hearKept } from "../../workspaces/kept-folders";
 import { crewWorkers } from "./crew-workers";
 import type { CrewsAtHand } from "./open-crews";
 import { executionDeps } from "./runtime";
@@ -12,5 +15,13 @@ export async function releaseLeftClaims(root: string, { crews, deps = executionD
   try {
     await lookAfterPeople({ crews, by, workers });
     await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
+    deps.sweepFolders?.(root);
   } catch { /* asked again the next time */ }
+}
+
+// Which finished folders stay, for a person who opens a spec. A crew's worker talks to nobody, and hearing it uses it up.
+export function keptForPerson(root: string, { crews, deps = executionDeps() }: CrewsAtHand): string[] {
+  const own = ownSessionId(deps.env);
+  const isWorker = own !== undefined && crews?.store.read().workers.some((worker) => worker.run !== undefined && isSession(worker, own));
+  return isWorker ? [] : hearKept(gitAt(root, deps.runner));
 }

@@ -1,35 +1,30 @@
-import type { Env } from "../../core/env";
-import { readTextIfExists } from "../../core/files";
-import type { Result } from "../../core/result";
-import type { Runner } from "../../core/run";
 import { join } from "node:path";
-import { resolveIdentity } from "../resolve-identity";
-import { LOCAL_CODEX as SOURCE, type SessionRef } from "../sessions";
-import type { CandidateAssets } from "./candidate";
-import type { connectPickup } from "./pickup-native";
-import type { ProbeReport, ProbeRequest } from "./probe";
+import { readTextIfExists } from "../../core/files";
+import { personaBindings } from "./personas";
 
-export interface CodexEntryDeps {
-  connectPickup?: typeof connectPickup;
-  env: Env;
-  assets: CandidateAssets;
-  runner: Runner;
-  observe(request: ProbeRequest): Promise<ProbeReport>;
-  now(): string;
-}
+const SPEC_WRITING = new Set(["idea", "prep", "create", "review", "update"]);
+const WITH_REVIEWERS = new Set(["prep", "review"]);
+// Their answer is the whole report.
+const REPORTS = new Set(["status", "list"]);
 
-export function codexIdentity(revision: string, deps: CodexEntryDeps): Result<SessionRef> {
-  if (revision !== deps.assets.revision) return { ok: false, reason: "candidate revision differs from the expected asset content; stop and identify the executed candidate" };
-  const own = resolveIdentity({ env: deps.env, sources: [SOURCE] });
-  if (!own.ok) return own;
-  if (own.value.source.runtime !== "codex") return { ok: false, reason: "native entry requires initiating Codex identity" };
-  if (deps.env.CODEX_HOME) return { ok: false, reason: "alternate-home native entry is unsupported" };
-  return own;
-}
-
-export function taxonomy(cwd: string, root: string) {
+// The answer to a bare request. Claude has just loaded the instructions, with the taxonomy filled in. Here they are named,
+// and the reviewers with their files.
+export function withInstructions(said: string, { mode, asked, project, root }: { mode: string; asked: string; project: string; root: string }): string {
+  if (said && (REPORTS.has(mode) || asked.startsWith("--"))) return said;
+  const skill = join(root, "skills/spec");
+  const reviewers = WITH_REVIEWERS.has(mode) ? personaBindings(project, root, mode === "review") : undefined;
+  if (reviewers && !reviewers.ok) throw Error(reviewers.reason);
   return [
-    "## Taxonomy", readTextIfExists(join(root, "skills/spec/taxonomy.md")) ?? "",
-    readTextIfExists(join(cwd, ".claude/taxonomy.md")) ?? "No project taxonomy found — use free-form area/domain values.",
+    mode === "route" ? `Follow ${skill}/SKILL.md → Routing.` : `Workflow: ${mode}. Follow ${skill}/${mode}.md.`,
+    said,
+    SPEC_WRITING.has(mode) ? taxonomy(project, skill) : "",
+    reviewers?.value ?? "",
+  ].filter(Boolean).join("\n\n");
+}
+
+function taxonomy(project: string, skill: string): string {
+  return [
+    "## Taxonomy", readTextIfExists(join(skill, "taxonomy.md")) ?? "",
+    readTextIfExists(join(project, ".claude/taxonomy.md")) ?? "No project taxonomy found — use free-form area/domain values.",
   ].join("\n");
 }

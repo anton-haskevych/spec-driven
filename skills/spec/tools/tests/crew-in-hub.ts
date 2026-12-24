@@ -8,9 +8,9 @@ import { NO_ORIGIN, type OpenUpkeep } from "../sync/keep-current";
 import { fakeClock } from "./fake-clock";
 import { launchWorker } from "../commands/crew/launch-worker";
 import { messageWorker } from "../commands/crew/message-worker";
+import type { Entering } from "../claims/phase-places";
 import { placesInHub } from "../commands/crew/phase-places";
 import { dispatchWithCrews } from "../commands/crew/arriving-worker";
-import type { Assignment } from "../crew/assignment";
 import type { CrewDeps } from "../crew/deps";
 import { startOrTakeOver } from "../commands/crew/start-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
@@ -23,11 +23,14 @@ import type { CrewRun, Worker } from "../crew/rules/crews";
 import { ended } from "../crew/rules/worker-life";
 import { NOW } from "./board-factories";
 import { OWN } from "./crew-tick-fast";
+import { codexThread } from "../runtime/identity";
 import { liveSession } from "./factories";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { laneWorld } from "./lane-world";
 
 const PS_SELF = `${process.pid} ${process.pid} 1 Mon Oct 12 21:00:00 2026 bun\n`;
+
+const envOf = (session: string) => { const thread = codexThread(session); return thread === undefined ? { CLAUDE_CODE_SESSION_ID: session } : { CODEX_THREAD_ID: thread }; };
 
 // A crew in a hub of its own that ticks and launches for real, up to `claude --bg`.
 export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { workers?: number } = { spec: "alpha" }) {
@@ -90,19 +93,20 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
     // Another session of this computer, as its own commands act.
     session(session: string, cwd = lane, name = "a talk") {
       if (!processes.some((each) => each.sessionId === session)) processes.push({ sessionId: session, state: "live", name, cwd });
-      const own: CrewDeps = { ...deps, env: { CLAUDE_CODE_SESSION_ID: session }, liveSessions: () => ({ ok: true, value: [liveSession({ sessionId: session, name, cwd })] }) };
+      const own: CrewDeps = { ...deps, env: envOf(session), liveSessions: () => ({ ok: true, value: [liveSession({ sessionId: session, name, cwd })] }) };
       const places = placesInHub(crews, root, own);
-      const who = (phase: string) => ({ spec: "alpha", phase, session, cwd });
+      const who = (phase: string, more: Pick<Entering, "takesOver"> = {}) => ({ spec: "alpha", phase, session, cwd, ...more });
       return {
+        deps: own,
         judge: places.judge,
-        run: (args: string, act: (assignment?: Assignment) => Promise<string> = async () => "ran") => dispatchWithCrews(crews, cwd, args.split(" "), own, act),
-        enter: async (phase: string) => { const entered = await places.enter(who(phase)); return entered.ok ? "in" : entered.reason; },
+        run: (args: string, act: Parameters<typeof dispatchWithCrews>[4] = async () => "ran") => dispatchWithCrews(crews, cwd, args.split(" "), own, act),
+        enter: async (phase: string, more?: Pick<Entering, "takesOver">) => { const entered = await places.enter(who(phase, more)); return entered.ok ? "in" : entered.reason; },
         claimed: (phase: string) => valueOf(places.claimed(who(phase))),
         leave: (...phases: string[]) => places.leave(session, "alpha", phases),
         close() { processes.splice(processes.findIndex((each) => each.sessionId === session), 1); },
       };
     },
-    message: (id: string, ...flags: string[]) => messageWorker(root, [id, "Fix the type error too", ...flags, ...spec ? ["--spec", spec] : []], crews, deps, { root: "/plugin", revision: "r" }),
+    message: (id: string, ...flags: string[]) => messageWorker(root, [id, "Fix the type error too", ...flags, ...spec ? ["--spec", spec] : []], crews, deps),
     // As its crew does when its host says that it ended.
     close(session: string) {
       processes.splice(0, processes.length, ...processes.filter((each) => each.sessionId !== session));

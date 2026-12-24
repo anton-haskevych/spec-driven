@@ -99,6 +99,10 @@ export function storeReleased(hub: Hub, claim: ClaimRow, since: number): Result<
   });
 }
 
+// What a session gave back, also when the command that did it died before it could say so.
+export const releasedBy = (hub: Hub, project: string, session: string): Result<{ spec: string; phase: string }[]> => read(hub, (db) => db.query<{ spec: string; phase: string }, [string, string]>(
+  "SELECT spec, phase FROM events WHERE project = ? AND by_session = ? AND kind = 'claim-released' AND spec IS NOT NULL AND phase IS NOT NULL GROUP BY spec, phase ORDER BY max(seq)").all(project, session));
+
 export const claimKey = ({ spec, phase }: { spec: string; phase: string }) => `${spec}#${phase}`;
 
 function changedSince(db: Database, project: string, { spec, phase }: { spec: string; phase: string }, since: number): boolean {

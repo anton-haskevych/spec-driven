@@ -1,7 +1,7 @@
 ---
 created: 2026-09-30T14:26:45-07:00
-updated: 2026-09-30T21:14:30-07:00
-status: active
+updated: 2026-12-11T21:43:12-08:00
+status: done
 area: [tools, hooks, sub-commands]
 domain: [spec-workflow]
 scope: [improvement, bugfix]

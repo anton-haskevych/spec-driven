@@ -1,22 +1,14 @@
 import { test, expect } from "bun:test";
-import { crewCaller } from "../runtime/codex/caller-sessions";
 import { captureShutdown } from "../runtime/codex/worker-shutdown";
-import { assignmentTurns } from "../runtime/codex/ordinary-history";
-import { handoffCaller, handoffOperation } from "../runtime/codex/worker-handoff";
-import { crewRequest } from "../runtime/codex/ordinary-crew";
-import { ordinaryRequest } from "../runtime/codex/invocation";
 import { knownWorker } from "../crew/worker-ports";
-import { LOCAL_CODEX } from "../runtime/sessions";
 import { nativeThread } from "./codex-fixture";
-import { codexAnswer, assignedWorker, completedWorker, helperFixture } from "./crew-native-fixture";
+import { codexAnswer, codexOn, completedWorker, helperFixture, worker as workerRow } from "./crew-native-fixture";
 
 test("workers are read by their own threads, without scanning unrelated loaded ones", async () => {
   const f = await completedWorker();
   f.calls.length = 0;
   expect(await f.closes(f.original)).toBeTrue();
   expect(f.calls).not.toContain("thread/loaded/list");
-  await f.host.refresh();
-  expect(f.calls).toContain("thread/loaded/list");
 });
 
 test("completed native sleeps let the worker and its helper close without hiding unfinished activity", async () => {
@@ -86,45 +78,6 @@ test("a resumed execution retains the original assignment and checks shutdown ac
 const desktopInput = { type: "functionCallOutput", id: "fco_delegate", namespace: "codex_app", name: "send_message_to_thread",
   startedAtMs: 2000, completedAtMs: 2000,
   output: "<codex_delegation>\n  <source_thread_id>controller</source_thread_id>\n  <input>Finish handoff</input>\n</codex_delegation>" };
-
-test("a Desktop handoff requires the retained assignment and active caller in the original worktree", async () => {
-  const f = await assignedWorker();
-  f.followups.push({ id: "desktop", status: "interrupted", completedAt: null, input: desktopInput });
-  const session = { source: LOCAL_CODEX, id: "worker" };
-  const caller = { ref: session, cwd: f.lane, status: "busy", observedAt: "now",
-    changedAt: "now", changedFrom: "updatedAt" } as const;
-  const verify = async (open: boolean) => handoffCaller(f.rpc, knownWorker(f.original), await assignmentTurns(f.rpc, knownWorker(f.original)),
-    async (_, id, cwd) => {
-      expect([id, cwd]).toEqual(["worker", f.lane]);
-      if (open) return caller;
-    });
-  expect(await verify(true)).toEqual(caller);
-  const host = crewCaller({ own: session, cwd: f.lane, revision: f.original.launch!.revision!,
-    desktopWorker: caller, rpc: f.rpc });
-  await host.refresh("sessions");
-  expect(host.sessions.find(s => s.sessionId === "codex-worker")?.status).toBe("busy");
-  await expect(verify(false)).rejects.toThrow("client that owns");
-  f.followups[0]!.completedAt = 5;
-  await expect(verify(true)).rejects.toThrow("client that owns");
-  f.followups[0]!.completedAt = null;
-  f.original.digest = "0".repeat(64);
-  await expect(verify(true)).rejects.toThrow("original worker input changed");
-});
-
-test("shared handoff reads stay on the assigned phase and recovery cannot start work or take over", () => {
-  const request = (...args: string[]) => crewRequest(ordinaryRequest(["spec", "execute alpha 1",
-    "sha256:" + "a".repeat(64), "--", ...args], "/plugin"));
-  expect(request("context", "status", "alpha").args).toEqual(["context", "execute", "alpha", "1"]);
-  expect(() => request("context", "status", "other")).toThrow("assignment");
-  const allowed = (...args: string[]) => handoffOperation(args, "alpha", "1");
-  expect(allowed("phase", "note", "alpha", "1", "--file", "note.md")).toBeTrue();
-  expect(allowed("claim", "release", "alpha", "1", "--continue")).toBeTrue();
-  expect(allowed("session", "end")).toBeTrue();
-  for (const args of [["phase", "tick", "alpha", "1"], ["claim", "take", "alpha", "1"],
-    ["claim", "release", "alpha", "2"], ["phase", "note", "alpha", "1", "--clear"],
-    ["merge-back", "beta"], ["pr", "merge", "alpha"], ["trees", "prune", "--auto"]])
-    expect(allowed(...args)).toBeFalse();
-});
 
 test("an idle daemon can verify a settled Desktop follow-up but cannot claim a running turn has stopped", async () => {
   const f = await completedWorker();
@@ -232,4 +185,16 @@ test.each(["completed", "failed", "interrupted"])("%s execute shutdown is indepe
     f.history.unloaded = false;
     expect(await f.closes(f.original)).toBeFalse();
   }
+});
+
+test("a worker's end proof needs every helper to be seen idle, and the turn it was sent with", async () => {
+  const f = helperFixture("/lane");
+  const turns = { data: [{ id: "original", status: "inProgress" }], nextCursor: null };
+  const host = codexOn({ close() {}, request: async (method, params) => method === "thread/turns/list" && params.threadId === "worker"
+    ? { ok: true, value: turns } : f.read(method, params) ?? { ok: false, reason: "unexpected request" } });
+  const known = knownWorker(workerRow("/lane"));
+  expect(await host.endProof?.(known)).toBeUndefined();
+  f.unloaded.status.type = "idle";
+  expect(await host.endProof?.(known)).toBeString();
+  expect(await host.endProof?.({ id: known.id, title: known.title })).toBeUndefined();
 });

@@ -2,10 +2,10 @@ import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
 import { repoName } from "../board/load";
 import { heldClaims } from "../claims/held";
-import { gitAt, gitCommonDir, gitFailureReason, type Git } from "../core/git";
+import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { isRecord, numberField, stringField } from "../core/frontmatter";
 import type { Result } from "../core/result";
-import { defaultBranch, ranOutOfTime, runAll, type AsyncRunner } from "../core/run";
+import { defaultBranch, runAll, type AsyncRunner } from "../core/run";
 import { loadMainline } from "../mainline/load";
 import { GH_TIMEOUT_MS } from "../pr/gh-lists";
 import { sourceProblem } from "../plan/read-plans";
@@ -13,6 +13,7 @@ import { aboutSpec, sendFirst } from "../plan/send-first";
 import { specLayout } from "../pr/groups";
 import { parseJson } from "../core/json";
 import type { LiveSession } from "../sessions/live";
+import { ownSessionId } from "../sessions/own";
 import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
 import { ownerOf } from "../workspaces/owner";
 import { treeOccupant } from "./find";
@@ -24,9 +25,8 @@ import { pinDefault } from "../publish/snapshot";
 import { laneTreeFacts } from "./lane-facts";
 import { recordedTreeRoot } from "./local-settings";
 import { pruneSessions } from "./prune-guard";
-import { laneBranches, pruneCandidates, type LaneInfo, type MergedHead, type PruneCandidate, type TreeFacts } from "./prune-rules";
+import { finishedWork, laneBranches, pruneCandidates, type LaneInfo, type MergedHead, type PruneCandidate, type TreeFacts } from "./prune-rules";
 import { strayFolders } from "./strays";
-import { READ_LIMIT_MS, readIndexForRemoval } from "./uncommitted";
 
 export type PruneDeps = PlaceDeps;
 
@@ -45,7 +45,12 @@ export interface PruneReport {
 const SCAN_CONCURRENCY = 8;
 const MERGED_PR_LIMIT = "200";
 
-export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: string): Promise<Result<PruneReport>> {
+// Only finished work: of one spec, or of all of them.
+export interface PruneScope { spec?: string }
+
+// Without a scope also branches that are no spec's.
+export async function findPrunable(projectDir: string, deps: PruneDeps, scope?: PruneScope): Promise<Result<PruneReport>> {
+  const spec = scope?.spec;
   const git = gitAt(projectDir, deps.runner);
   const branch = defaultBranch(projectDir, deps.runner);
   if (!branch) return { ok: false, reason: "no default branch (origin/HEAD is unset and gh did not answer)" };
@@ -58,29 +63,21 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: s
   const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
   if (base.fetch === "local" || !base.fetch.ok)
     return { ok: false, reason: "cannot verify the published default branch, every tree kept" };
-  if (spec && (duplicates.includes(spec) || !states.get(spec)?.hasProgress
-    || sourceProblem(projectDir, plans, spec)
-    || (settings.board.record && (plans.record.kind !== "read" || !plans.record.live)))) {
-    return { ok: false, reason: "cannot verify current cleanup scope for " + spec + ", every tree kept" };
+  const isSure = (name: string) => !duplicates.includes(name) && states.get(name)?.hasProgress === true && !sourceProblem(projectDir, plans, name);
+  if (scope && ((spec && !isSure(spec)) || (settings.board.record && (plans.record.kind !== "read" || !plans.record.live)))) {
+    return { ok: false, reason: `cannot verify current cleanup scope for ${spec ?? "the finished specs"}, every tree kept` };
   }
-  // Match the published group, not a branch-name prefix. A branch can still
-  // contain work for a later phase even after its previous PR merged.
-  const owners = new Map<string, string | undefined>();
-  for (const [name, layout] of layouts) {
-    for (const { branch, phases } of layout.groups.values()) {
-      const done = phases.length && phases.every(p => p.done && !p.pendingPush);
-      owners.set(branch, !owners.has(branch) && done ? name : undefined);
-    }
-    if (layout.finalPr) owners.set(layout.finalPr.head, undefined);
-  }
-  const eligible = worktrees.value.filter(t => t.isMain || (spec
-    ? !!t.branch && owners.get(t.branch) === spec
-    : !t.branch || !owners.has(t.branch) || !!owners.get(t.branch)));
-  const merged = mergedHeads(projectDir, deps.asyncRunner);
-  const sessions = pruneSessions(deps);
+  const isFinished = finishedWork(layouts, plans.prs), listed = mergedHeads(projectDir, deps.asyncRunner);
+  const inScope = ({ branch }: Workspace) => {
+    if (!branch) return !scope;
+    const { isKnown, spec: owner } = isFinished(branch);
+    return owner === undefined ? !scope && !isKnown : !scope || (spec ? owner === spec : isSure(owner));
+  };
+  const eligible = worktrees.value.filter((tree) => tree.isMain || inScope(tree));
+  const sessions = pruneSessions(deps, await deps.codexSessions?.());
   const facts = await treeFacts(git, eligible, base.sha, projectDir, { sessions, deps });
   const lanes = laneBranches(layouts, plans.prs);
-  const prs = await merged;
+  const prs = await listed;
   const tips = new Map<string, string | undefined>();
   const published = (lane: LaneInfo) => {
     if (lane.mergedPr !== undefined) {
@@ -101,44 +98,6 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: s
   return { ok: true, value: { candidates, strays: strayFolders(worktrees.value), ...(prs.ok ? {} : { prsUnchecked: prs.reason }), ...(sessions.ok ? {} : { sessionsUnread: sessions.reason }) } };
 }
 
-export interface PruneOutcome {
-  path: string;
-  branch?: string;
-  // Why the tree is still there; unset when it was removed.
-  kept?: string;
-  // Why its branch is still there after the tree went.
-  branchKept?: string;
-  protected?: boolean;
-  indexKept?: boolean;
-}
-
-// Deleting a big tree takes a while, and a removal stopped halfway leaves a tree that reads as edited.
-const REMOVE_LIMIT_MS = 5 * 60_000;
-
-export function applyPrune(git: Git, candidates: readonly PruneCandidate[], beforeChange: (candidate: PruneCandidate, action: "remove" | "delete-branch") => string | undefined): PruneOutcome[] {
-  let refusal: string | undefined;
-  return candidates.map((candidate) => {
-    const { path, branch } = candidate;
-    const kept = (reason: string): PruneOutcome => ({ path, ...(branch ? { branch } : {}), kept: reason });
-    const slow = (doing: string) => `prune stopped: Git did not finish ${doing}`;
-    const index = refusal ? undefined : readIndexForRemoval(git, path);
-    if (index === "timed out") refusal = slow("reading the index of " + path);
-    refusal ??= beforeChange(candidate, "remove");
-    if (refusal) return { path, branch, kept: refusal, protected: true };
-    if (index !== "safe") return { path, branch, kept: "index may hide edits or could not be verified", indexKept: true };
-    const removed = git.run(["worktree", "remove", path], { timeoutMs: REMOVE_LIMIT_MS });
-    if (ranOutOfTime(removed)) return { ...kept(refusal = slow("removing " + path)), protected: true };
-    if (removed.code !== 0) return kept("git worktree failed: " + (gitFailureReason(removed.stderr) || "exit " + removed.code));
-    if (!branch) return { path };
-    refusal = beforeChange(candidate, "delete-branch");
-    if (refusal) return { path, branch, branchKept: refusal, protected: true };
-    // A push or a commit can advance the branch after the guard read it.
-    const deleted = git.run(["update-ref", "--no-deref", "-d", "refs/heads/" + branch, candidate.head], { timeoutMs: READ_LIMIT_MS });
-    if (ranOutOfTime(deleted)) return { path, branch, branchKept: refusal = slow("deleting branch " + branch), protected: true };
-    return deleted.code === 0 ? { path, branch } : { path, branch, branchKept: "git update-ref failed: " + (gitFailureReason(deleted.stderr) || "exit " + deleted.code) };
-  });
-}
-
 async function treeFacts(git: Git, worktrees: readonly Workspace[], baseSha: string, projectDir: string, around: { sessions: Result<LiveSession[]>; deps: PruneDeps }): Promise<TreeFacts[]> {
   const { sessions, deps } = around;
   const paths = worktrees.map((worktree) => worktree.path);
@@ -148,7 +107,7 @@ async function treeFacts(git: Git, worktrees: readonly Workspace[], baseSha: str
   const results = await runAll(deps.asyncRunner, jobs, SCAN_CONCURRENCY);
   const root = placementRoot(git, deps.home);
   const upstreams = branchUpstreams(git);
-  const claims = heldClaims(git, sessions, new Map());
+  const claims = heldClaims(git, { own: ownSessionId(deps.env), sessions, baseStates: new Map() });
   const view = { sessions, claims, worktreePaths: paths };
   // A closed claim's phase is still pending in that tree; placement would hand it to the next session.
   const pending = new Map(claims.filter(({ status }) => status === "closed").map(({ claim }) => [claim.workspace, `pending ${claim.spec} ${claim.phase}`]));
@@ -165,6 +124,12 @@ export function placementRoot(git: Git, home: string): string | undefined {
   const commonDir = gitCommonDir(git);
   if (!commonDir.ok) return undefined;
   return canonicalPath(recordedTreeRoot(commonDir.value, home) ?? join(home, "claude-worktrees", repoName(commonDir.value)));
+}
+
+// Prune leaves folders alone that other tools made.
+export function isPlacedTree(git: Git, home: string, path: string): boolean {
+  const root = placementRoot(git, home);
+  return root !== undefined && isInside(canonicalPath(path), root);
 }
 
 function isInside(path: string, root: string): boolean {

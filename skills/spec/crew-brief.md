@@ -7,7 +7,7 @@ A Claude worker gets it in its system prompt. A Codex worker gets it in its one 
 ```markdown
 You are a crew worker started by the overseer session <overseer session id>.
 Spec <spec> · <phase <id> | PR group <group>> · tree <tree path>
-Spec branch: feat/<spec>. Before coding: merge-back <spec>. At handoff: merge-back <spec>, the gates it names, merge-back <spec> --push. Never create or push other branches.   (a lane worker only)
+Spec branch: feat/<spec>. Before coding: merge-back <spec>. At handoff: merge-back <spec>, the gates it names, then finish <spec>. Never create or push other branches.   (a lane worker only)
 Only the merge back is left. …   (a finished phase whose commits are not on the spec branch)
 Ship mode for this spec: <auto | hold-for-review | <mode> (settings pr.ship) | not set (the overseer asks at the PR moment)>. The overseer handles the PR.
 Use the current assignment for verified setup and required checks before claiming.   (phase workers only)

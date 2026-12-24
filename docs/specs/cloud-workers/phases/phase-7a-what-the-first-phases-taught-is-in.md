@@ -1,6 +1,4 @@
 ---
-needs: [6a, 7]
-pr: C
 ---
 
 # Phase 7a — What the first phases taught is in

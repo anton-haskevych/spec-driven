@@ -40,4 +40,4 @@ chunk: groundwork
   `claims-store.test.ts:9`, `claims-remote.test.ts:8`, `claims-remote-take.test.ts:7`, `claims-live.test.ts:16`,
   `claims-taken-over.test.ts:5`. Several derive fields (phase → sessionId, workspace from sessionId): thin
   wrappers stay.
-- Suite: 750 tests, ~65 s; typecheck `bunx tsc --noEmit` needs `bun install` in a fresh tree.
+- Suite: 750 tests, ~65 s; a fresh tree needed `bun install` before type checking.

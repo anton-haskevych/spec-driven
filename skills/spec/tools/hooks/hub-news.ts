@@ -4,7 +4,7 @@ import { parseJson } from "../core/json";
 import { hubFile, hubFolder } from "../hub/files";
 import { openHub } from "../hub/open";
 import { newsOf } from "../sessions/news";
-import { lookSoon } from "../sync/look-soon";
+import { lookSoon, wasAway } from "../sync/look-soon";
 import { contextOutput } from "./context-output";
 
 // Tells a session what happened to its spec, with its next prompt and when it is reopened. Between its steps after-step.ts
@@ -21,7 +21,7 @@ export interface Telling {
 }
 
 // Undefined: this session follows no spec, or nobody here ever used one. Then nothing is created either.
-export async function newsAtHook(session: string, { isReopened = false } = {}): Promise<Telling | undefined> {
+export async function newsAtHook(session: string, { isReopened = false, isPrompt = false } = {}): Promise<Telling | undefined> {
   const folder = hubFolder();
   if (!existsSync(hubFile(folder, 1))) return undefined;
   const opened = openHub(folder);
@@ -33,8 +33,10 @@ export async function newsAtHook(session: string, { isReopened = false } = {}): 
     hub.close();
     return undefined;
   }
+  // Somebody who opens a lid just types on, and no hook says so.
+  const isBack = isReopened || (isPrompt && wasAway(hub, news.value.listener.project, Date.now()));
   const looked = lookSoon(hub, news.value.listener.project, Date.now(), isReopened);
-  if (isReopened && looked) {
+  if (isBack && looked) {
     await Promise.race([looked, Bun.sleep(REOPENED_WAITS_MS)]);
     const newer = await newsOf(hub, session);
     if (newer.ok && newer.value) news = newer;
@@ -55,7 +57,7 @@ if (import.meta.main) {
     const payload = parseJson(await Bun.stdin.text());
     // A helper agent runs the same hooks under its session's id. The news is for the session itself.
     if (isRecord(payload) && payload.agent_id === undefined && typeof payload.session_id === "string" && typeof payload.hook_event_name === "string") {
-      const telling = await newsAtHook(payload.session_id, { isReopened: payload.hook_event_name === "SessionStart" });
+      const telling = await newsAtHook(payload.session_id, { isReopened: payload.hook_event_name === "SessionStart", isPrompt: payload.hook_event_name === "UserPromptSubmit" });
       await printAndMark(contextOutput(payload.hook_event_name, [telling?.text]), telling);
     }
   } catch {

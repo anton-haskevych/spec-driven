@@ -3,9 +3,9 @@ import { digest } from "../../core/digest";
 import { isRecord } from "../../core/frontmatter";
 import { sendThrough } from "../gated-send";
 import type { KnownWorker, Message, SendAttempt, SendGate, SendLookup, SendOutcome } from "../worker-host";
-import { assignmentTurns, workerThread, type Turn } from "./ordinary-history";
+import { assignmentTurns, workerThread, type Turn } from "./worker-history";
 import type { ProbeRpc } from "./probe-rpc";
-import { assignedThread } from "./worker-handoff";
+import { assignedThread } from "./worker-history";
 import { inputDigest, inputHistory } from "./worker-inputs";
 import { workerToken } from "./worker-pages";
 

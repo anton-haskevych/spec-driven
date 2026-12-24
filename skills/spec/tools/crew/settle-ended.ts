@@ -15,6 +15,7 @@ import { claimantOf, claimedWork } from "./claimant";
 import { holdForRelease } from "./crew-store";
 import type { ProjectCrews } from "./project-crews";
 import { isSession, occupies, sameWork, type Worker } from "./rules/crews";
+import { leaveFolder } from "../sessions/phase-folders";
 import { waitingLine } from "./tick-step";
 import { knownWorker, type WorkerPorts } from "./worker-ports";
 
@@ -66,8 +67,12 @@ export async function releaseEndedClaims({ crews, root, runner, by, workers }: S
     try {
       const released = releaseClaim(hub, origin, claim);
       if (released.kind === "stays") result.waiting.push(waitingLine(worker, released.reason));
-      // The end of a crew's worker is told by its crew.
-      else if (worker.run === undefined) result.done.push(`Settled: ${worker.title} · its session ended. The phase is free again.`);
+      else {
+        // Whoever looks at the project next sends what is left there.
+        leaveFolder(hub, claim, workers.now());
+        // The end of a crew's worker is told by its crew.
+        if (worker.run === undefined) result.done.push(`Settled: ${worker.title} · its session ended. The phase is free again.`);
+      }
     } finally { bookkeeping.giveBackLease(hub, lease.value); }
   }
   return result;

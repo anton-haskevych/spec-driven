@@ -5,7 +5,7 @@ import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { HOLD_LABEL } from "../pr/checks/rollup";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { prDoc, questionDoc } from "./record-factories";
-import { CODEX, codexRoute, releaseCrews, sealedPhases } from "./release-crew";
+import { CODEX, releaseCrews, sealedPhases } from "./release-crew";
 
 const LONG = 120_000;
 const OPEN = ["3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"];
@@ -53,7 +53,6 @@ describe("an existing mixed plan ships on request from Codex (real git)", () => 
     expect(OPEN.flatMap((id) => work.phase(id).tasks.filter(({ done }) => !done))).toHaveLength(33);
     const here = crew.at(repo, undefined, CODEX);
     here.run();
-    expect(() => codexRoute("oversee other", "crew", "release", "--spec", "mixed", "--controller", "x")).toThrow();
 
     // The open task can only pass after the release, so finishing first would never end. The overseer moves it behind.
     expect(await here.release()).toContain("phase 5 is finished first");
@@ -63,8 +62,6 @@ describe("an existing mixed plan ships on request from Codex (real git)", () => 
     expect(sealedPhases(crew)).toEqual(["1", "2", "5"]);
     expect(launched).toEqual([]);
 
-    const sitter = "babysit mixed default hold";
-    expect(codexRoute(sitter, "pr", "open", "mixed", "default")).toEqual(["pr", "open", "mixed", "default"]);
     const tree = crew.sitterTree();
     expect(await crew.open(tree)).toContain("PR: #42 opened ready");
     expect(crew.named(0)).toEqual(["1", "2", "5"]);
@@ -72,14 +69,11 @@ describe("an existing mixed plan ships on request from Codex (real git)", () => 
     github.label(42, HOLD_LABEL);
     const held = await here.tick();
     expect(held).toContain("PR #42 covers phases 1, 2, 5. Waiting for the review");
-    expect(await here.wait()).toBe("heartbeat");
+    expect(await here.quiet()).toBe("heartbeat");
     expect(launched).toEqual([]);
-    // Held for a person: the worker that holds it may not merge, one that carries the approval may.
-    expect(() => codexRoute(sitter, "pr", "merge", "42")).toThrow();
     github.review(42, "APPROVED");
     expect(await here.wait()).toBe("PR #42 review changed");
     expect(await here.tick()).toContain("it was approved");
-    expect(codexRoute("babysit mixed default", "pr", "merge", "42")).toEqual(["pr", "merge", "42"]);
     expect(await crew.merge(tree)).toContain("Merged: #42");
 
     const merged = await here.tick();

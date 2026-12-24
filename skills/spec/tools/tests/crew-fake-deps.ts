@@ -30,7 +30,7 @@ export type CrewDepsOverrides = Partial<FakeCrewDeps> & { sessions?: LiveSession
 
 const silent = { start: async () => ({ kind: "not-started" as const, reason: "no Codex in this test" }), find: async () => ({ kind: "unknown" as const, reason: "no Codex in this test" }),
   send: async () => ({ kind: "not-delivered" as const, reason: "no Codex in this test" }), findSend: async () => ({ kind: "unknown" as const, reason: "no Codex in this test" }),
-  stop: async () => ({ ok: true as const, value: true as const }), lastWords: async () => undefined };
+  stop: async () => ({ ok: true as const, value: true as const }), lastWords: async () => undefined, conversation: async () => undefined };
 export const noCodex: WorkerHost = { ...silent, name: "codex", list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: { unread: "no Codex in this test" } } })) };
 export const stoppedCodex: WorkerHost = { ...noCodex, list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "finished", shutdown: "verified" } })) };
 
@@ -53,6 +53,7 @@ export function crewDepsOn(runner: Runner, overrides: CrewDepsOverrides = {}): F
     claudeHome: "/nonexistent-claude-home",
     env: {},
     now: () => CREW_NOW,
+    plugin: () => ({ ok: true, value: { root: "/plugin", revision: "r" } }),
     liveSessions: () => ({ ok: true, value: sessions }),
     agents: () => ({ ok: true, value: [] }),
     hosts: { claude: claudeIn(() => deps, () => listedBy(deps)), codex: noCodex },

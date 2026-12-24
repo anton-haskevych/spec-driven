@@ -15,9 +15,16 @@ import type { Brought } from "../record/next-group";
 import { gitRecordPort } from "../record/ref";
 import type { UnsentChange } from "../record/unsent";
 import type { RecordView } from "../record/view";
+import { crewId } from "../runtime/identity";
+import { lostPhaseOf } from "../sessions/phase-folders";
 import { stampOps } from "../sessions/stamp";
 import type { Upkeep } from "./keep-current";
+import { folderId } from "../workspaces/folder-id";
+import { whereaboutsOf } from "./left-copies";
+import { whyItStays } from "./outgoing-commits";
+import { forgetCopy, lookAtFolder, saveCopy } from "./saved-edits";
 import type { SendPorts } from "./send";
+import type { WorkPorts } from "./send-work";
 import type { SettlePorts } from "./settle-attempts";
 import { gitRemotePort } from "../claims/remote";
 import { startHold } from "../plan/release-request";
@@ -44,13 +51,27 @@ export function senderPorts(upkeep: Upkeep, commonDir: string, { runner, asyncRu
       // Another clone can have read the board last.
       commit: (base, changes, message) => base.kind === "at" && !bringCommit(git, base.sha) ? { ok: false, reason: "the board's newest version can't be read" } : record.commit(base, changes, message),
     },
-    bring: (change, view) => bringTicked(change, view, runner),
+    bring: (change, view) => bringTicked(change, view, upkeep, runner),
     bringOlder: (commonDirs) => bringOlder({ hub: upkeep.hub, runner, ask: askRemote(runner, asyncRunner), planning: sendPlanning }, upkeep.project, commonDirs),
-    async refresh() {
-      const asked = now() - 1;
-      if (await upkeep.refresh({ every: 0, after: asked, patience: PATIENCE_MS })) return undefined;
-      const { value } = { value: undefined, ...upkeep.freshness() };
-      return value?.problem?.text ?? "the remote could not be read";
+    refresh: () => refreshNow(upkeep, now),
+  };
+}
+
+async function refreshNow(upkeep: Upkeep, now: () => number): Promise<string | undefined> {
+  if (await upkeep.refresh({ every: 0, after: now() - 1, patience: PATIENCE_MS })) return undefined;
+  const { value } = { value: undefined, ...upkeep.freshness() };
+  return value?.problem?.text ?? "the remote could not be read";
+}
+
+// What bringing unsaved work needs from Git. Each folder is read where it is.
+export function workPorts(upkeep: Upkeep, commonDir: string, runner: Runner, now: () => number): WorkPorts {
+  return {
+    hub: upkeep.hub, project: upkeep.project, now, refresh: () => refreshNow(upkeep, now),
+    forget: (copy) => forgetCopy(gitAt(commonDir, runner), copy),
+    folder(path) {
+      if (!existsSync(path)) return undefined;
+      const git = gitAt(path, runner);
+      return { made: folderId(path), look: () => lookAtFolder(git), whereabouts: (sha, edited) => whereaboutsOf(git, sha, edited), save: (copying) => saveCopy(git, copying), push: (sha, branch, board) => pushCommit(git, sha, branch, pushGateOn(board)) };
     },
   };
 }
@@ -70,11 +91,15 @@ function withoutWait(args: unknown): unknown {
 }
 
 // The commit of a tick goes first, from the clone that made it. One that waits for a release is safe on the remote meanwhile.
-function bringTicked({ command, args, commonDir }: UnsentChange, view: RecordView, runner: Runner): Brought {
+function bringTicked({ command, args, commonDir, actor }: UnsentChange, view: RecordView, { hub, project }: Upkeep, runner: Runner): Brought {
   const tick = command === "tick" ? readTickIntent(args) : undefined, commit = tick?.unpushed ? pushedCommit(tick.evidence) : undefined;
   if (!tick || !commit) return { kind: "pushed" };
   if (!existsSync(commonDir)) return { kind: "gone", reason: `the clone with ${commit.sha.slice(0, 7)} is gone` };
-  const git = gitAt(commonDir, runner), pushed = pushCommit(git, commit.sha, commit.branch, pushGateOn(view));
+  const lost = actor && lostPhaseOf(hub, project, crewId(actor.ref), tick);
+  if (lost) return { kind: "gone", reason: lost };
+  const git = gitAt(commonDir, runner), stays = whyItStays(git, commit.sha);
+  if (stays) return { kind: "gone", reason: `${stays.what}, and it did not leave this computer. ${stays.wayOut}. Then tick it again` };
+  const pushed = pushCommit(git, commit.sha, commit.branch, pushGateOn(view));
   if (pushed.kind === "gone") return { kind: "gone", reason: `${pushed.reason}. Tick it again on the new commit` };
   if (pushed.kind === "pushed") letGoOfHeldCommits(git, tick.spec, commit.sha);
   const kept = pushed.kind === "waits" ? keepHeldCommit(git, tick.spec, commit.sha) : undefined;

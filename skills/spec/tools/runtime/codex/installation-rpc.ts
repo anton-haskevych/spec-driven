@@ -7,7 +7,7 @@ import { systemAsyncRunner, type AsyncRunner } from "../../core/run";
 import { LOCAL_CODEX } from "../sessions";
 import { sameSource } from "../identity";
 import { readCodexInstallation, type CodexInstallationReader } from "./installation";
-import { localDaemon } from "./probe";
+import { localDaemon } from "./daemon";
 import { connectProbeRpc, type ProbeRpc } from "./probe-rpc";
 
 interface Dependencies {

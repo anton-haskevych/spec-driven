@@ -1,6 +1,11 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { gitCommonDir, type Git } from "../core/git";
+import { gitCommonDir, gitFailureReason, type Git } from "../core/git";
+import type { Runner } from "../core/run";
+import { commitsNotOn, ON_A_REMOTE } from "../workspaces/changes";
+import { noteKept } from "../workspaces/kept-folders";
+import type { Stays } from "../workspaces/stays";
+import { removeFolder, whyFolderStays } from "../workspaces/why-folder-stays";
 import { isUnfinished } from "./publications";
 import { parseWorktreeList, RESOLVE_DOCS_BRANCH_PREFIX } from "../workspaces/list";
 
@@ -11,7 +16,12 @@ export interface Round {
   tip: string;
   docs: string;
   round: number;
+  // Its documents are on main, and the tree is only still there.
+  isLanded?: true;
 }
+
+// `clone`: the folder whose Git `git` is.
+export interface Clone { git: Git; clone: string; runner: Runner }
 
 // In the tree's own git dir, so `git worktree remove` deletes it with the tree and the two never drift.
 const ROUND_FILE = "spec-driven-resolve.json";
@@ -33,31 +43,41 @@ export function writeRound(tree: Git, round: Round): void {
   if (file) writeFileSync(file, JSON.stringify(round));
 }
 
-// Each step may find nothing to remove; a stale registration is pruned so the branch can go.
-export function removeTree(git: Git, dir: string, branch: string): void {
-  git.run(["worktree", "remove", "--force", dir]);
-  git.run(["worktree", "prune"]);
+// Undefined: it is gone, or there was none. Otherwise why it stays, by the same rule as every other folder.
+export function removeTree({ git, clone, runner }: Clone, { dir, branch }: { dir: string; branch: string }): Stays | undefined {
+  if (existsSync(dir)) {
+    const stays = whyFolderStays(clone, dir, runner);
+    if (stays) return stays;
+  }
+  const removed = removeFolder(clone, dir, runner);
+  if (existsSync(dir)) return { why: "unread", names: [gitFailureReason(removed.stderr) || `exit ${removed.code}`] };
   git.run(["branch", "-q", "-D", branch]);
 }
 
-// A session that died or was resumed under a new id leaves its tree behind; a round takes minutes, not a day.
-export function reapStaleTrees(git: Git, gitIn: (dir: string) => Git, own: string, now: Date): void {
-  const listed = git.run(["worktree", "list", "--porcelain"]);
-  if (listed.code !== 0) return;
-  for (const tree of staleTrees(parseWorktreeList(listed.stdout), own, (dir) => roundAge(gitIn(dir), now))) {
-    const round = readRound(gitIn(tree.path));
-    const common = gitCommonDir(git);
-    if (!common.ok || (round && (!round.branch || isUnfinished({ commonDir: common.value, branch: round.branch })))) continue;
-    removeTree(git, tree.path, tree.branch);
-  }
+// A session that died or was resumed under a new id leaves its tree behind; a round takes minutes, not a day. What it
+// resolved is nowhere else, so only one without any goes.
+export function reapStaleTrees(at: Clone, gitIn: (dir: string) => Git, own: string, now: Date): void {
+  const { git } = at, listed = git.run(["worktree", "list", "--porcelain"]), common = gitCommonDir(git);
+  if (listed.code !== 0 || !common.ok) return;
+  const looked = staleTrees(parseWorktreeList(listed.stdout), own, (dir) => roundAge(gitIn(dir), now)).flatMap(({ path, branch }) => {
+    const round = readRound(gitIn(path));
+    if (!round?.branch || isUnfinished({ commonDir: common.value, branch: round.branch })) return [];
+    const stays = unpublished(gitIn(path)) ?? removeTree(at, { dir: path, branch });
+    return [{ path, branch, ...(stays && { stays }) }];
+  });
+  if (looked.length) noteKept(git, looked, { now: now.getTime() });
 }
 
+function unpublished(tree: Git): Stays | undefined {
+  const own = commitsNotOn(tree, ON_A_REMOTE);
+  if (!own.ok) return { why: "unread", names: [own.reason] };
+  return own.value ? { why: "only-copies", names: ["a commit that no remote has"] } : undefined;
+}
+
+// One without a round may be somebody's who is making it right now.
 export function staleTrees(trees: readonly { path: string; branch?: string }[], own: string, ageOf: (dir: string) => number | undefined): { path: string; branch: string }[] {
-  return trees.flatMap(({ path, branch }) => {
-    if (path === own || !branch?.startsWith(RESOLVE_DOCS_BRANCH_PREFIX)) return [];
-    const age = ageOf(path);
-    return age === undefined || age > STALE_MS ? [{ path, branch }] : [];
-  });
+  return trees.flatMap(({ path, branch }) =>
+    path !== own && branch?.startsWith(RESOLVE_DOCS_BRANCH_PREFIX) && (ageOf(path) ?? 0) > STALE_MS ? [{ path, branch }] : []);
 }
 
 function roundAge(tree: Git, now: Date): number | undefined {
