@@ -31,7 +31,21 @@
     {
       "id": "11.2",
       "text": "`finish` does the mechanical steps in order and lists every open point at once, and `close-check` stays as its reading half",
-      "done": false
+      "done": true,
+      "evidence": "64b2023c40bf4a20245b61d36915d74ba2bb1a98 on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T03:42:21.757Z",
+      "doneBy": "a890a1b1-05cc-4937-b2b2-188647468d9d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "a890a1b1-05cc-4937-b2b2-188647468d9d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     },
     {
       "id": "11.3",
