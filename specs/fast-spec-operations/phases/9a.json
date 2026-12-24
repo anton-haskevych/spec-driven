@@ -1,0 +1,23 @@
+{
+  "id": "9a",
+  "title": "The overseer hears when its crew has nothing left to do",
+  "outcome": "",
+  "file": "phases/phase-9a-the-overseer-hears-when-its-crew-has-nothing-left-to-do.md",
+  "needs": [
+    "9"
+  ],
+  "pr": "F",
+  "code": true,
+  "tasks": [
+    {
+      "id": "9a.1",
+      "text": "While routine scheduling is on, crew wait ends within seconds when the last worker out has ended and nothing new starts, and says so. It also says what is next, for example that the finished phases can be released. Reproduce it first: on 2026-12-23 phase 8a ended at 16:44, phases 10 to 12 were held by crew questions, and the overseer's wait stayed silent until Anton asked at 16:56",
+      "done": false
+    },
+    {
+      "id": "9a.2",
+      "text": "A finished phase whose work goes on by itself still wakes nobody",
+      "done": false
+    }
+  ]
+}
