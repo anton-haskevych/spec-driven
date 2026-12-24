@@ -110,6 +110,9 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `close/facts.ts`, `gather.ts`, `scope.ts`, `plan.ts`, `plan-facts.ts`, `session-claims.ts` | What closing depends on, and who reads it. A failed read is said, never "nothing" | 11 |
 | `close/open-point.ts`, `points.ts`, `verdict.ts`, `sentence.ts`, `also-here.ts` | Every open point with who settles it, and the one sentence. `ABOUT` in `open-point.ts` is the table | 11 |
 | `commands/finish.ts`, `close/finish.ts`, `close/step-rules.ts` | Closing: the command and its ports, the order with its second look, and which steps are needed | 11 |
+| `workspaces/why-folder-stays.ts`, `only-copies.ts`, `made-again-rules.ts`, `programs-in.ts`, `stays.ts` | The one rule for whoever removes a folder: what would be lost, what a tool makes again, which programs use it | 11a |
+| `workspaces/kept-folders.ts`, `kept-folders-rules.ts` | Folders that stay, and what a person hears of them, once | 11a |
+| `trees/remove-trees.ts` | Removes what `trees/prune.ts` found | 11a |
 | `trees/sweep.ts`, `trees/folder-turn.ts` | Finished folders of every spec go by themselves, and never one that was just given away | 11 |
 | `record/visible-documents.ts` | What people see, from confirmed and unsent | 7 |
 | `sync/bring-up-to-date.ts` | The one place where a command asks the remote before it looks | 7 |
