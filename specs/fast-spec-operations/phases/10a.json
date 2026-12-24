@@ -88,7 +88,7 @@
     },
     {
       "id": "10a.5",
-      "text": "Journals in docs/journals are never published by finish, publish-docs or a handoff on their own. One that isn't on main is named as staying on this computer and doesn't hold up closing. A person can still ask to publish one. The repository can be public, and phase 11 began to count them as documents",
+      "text": "Journals in docs/journals never leave the computer on their own: not by finish, publish-docs or a handoff, and not in the copy of unsaved edits either. One that isn't on main is named as staying on this computer and doesn't hold up closing. A person can still ask to publish one. The repository can be public, and phase 11 began to count them as documents",
       "done": false
     }
   ],
