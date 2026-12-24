@@ -1,4 +1,3 @@
-import { betweenWrites } from "../../workspaces/admission";
 import type { Result } from "../../core/result";
 import { pollUntil, type PollClock } from "../babysit/poll";
 import type { CommitRun } from "../checks/types";
@@ -38,7 +37,7 @@ export async function markReadySafely(pr: number, sha: string, deps: RaceDeps): 
   const readyRuns = await pollUntil(newRuns, (runs) => runs.length > 0, { intervalMs, timeoutMs: readyRunMs, clock });
   if (!readyRuns.settled) return { ok: true, value: { kind: "no-run", waitedMs: readyRunMs } };
 
-  await betweenWrites(() => clock.sleep(intervalMs));
+  await clock.sleep(intervalMs);
   const rechecked = newRuns();
   const live = newestLiveRun(rechecked.length > 0 ? rechecked : readyRuns.value, reads);
   return { ok: true, value: live === undefined ? { kind: "skipped" } : { kind: "started", runId: live.id } };

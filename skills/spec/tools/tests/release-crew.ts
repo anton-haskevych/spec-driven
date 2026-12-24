@@ -14,7 +14,6 @@ import { openHub } from "../hub/open";
 import { prMerge } from "../commands/pr/merge";
 import { prOpen } from "../commands/pr/open";
 import { pushCommand } from "../commands/push";
-import { recordCommand, systemRecordDeps } from "../commands/record";
 import type { AsyncRunner, Runner } from "../core/run";
 import { crewRequest } from "../runtime/codex/crew-request";
 import { ordinaryRequest } from "../runtime/codex/invocation";
@@ -32,6 +31,7 @@ import { fakeGithub } from "./fake-github";
 import { liveSession } from "./factories";
 import type { TestRepo, WorkingCopy } from "./git-repo";
 import { releaseSpec, SESSION, type Lanes, type ReleaseSpec } from "./release-repo";
+import { sendHere, sendsHere } from "./send-here";
 import { withSettings } from "./tree";
 
 export const SITTER = prClaimId("default");
@@ -107,6 +107,8 @@ async function crewOn({ repo, git, claudeHome, clock }: Origin, spec: string, la
     launched.push(phase);
     return { ok: true, value: { kind: "found", path: realpathSync(work.lane(group).dir), branch: `feat/${spec}-pr-${group.toLowerCase()}` } };
   };
+  // As the process does that a crew's own commands start. It is a minute later, so a remote that was silent is asked again.
+  const sendWhatWaits = () => sendHere({ commonDir: join(realpathSync(repo.dir), ".git") }, github.runner, () => Date.now() + 61_000);
   const at = (tree: WorkingCopy, session = SESSION, overrides: CrewDepsOverrides = {}) => {
     const root = realpathSync(tree.dir);
     const deps = crewDepsOn(runner, { env: { CLAUDE_CODE_SESSION_ID: session }, now, claudeHome, asyncRunner, sessions: [liveSession({ sessionId: session, cwd: root, status: "busy" })],
@@ -116,8 +118,11 @@ async function crewOn({ repo, git, claudeHome, clock }: Origin, spec: string, la
     const crews = valueOf(projectCrews(valueOf(openHub()), root, runner, () => now().getTime()));
     const change = crews.store.change;
     // As the overseer types it. In Codex the shared entry lets it through, and it runs inside that session.
-    const crew = (args: string[], run: (args: string[]) => Promise<string>) =>
-      codex ? withCaller(codexHost, () => run(codexRoute(`oversee ${spec}`, "crew", ...args).slice(2))) : run(args.slice(1));
+    const crew = async (args: string[], run: (args: string[]) => Promise<string>) => {
+      const line = await (codex ? withCaller(codexHost, () => run(codexRoute(`oversee ${spec}`, "crew", ...args).slice(2))) : run(args.slice(1)));
+      await sendWhatWaits();
+      return line;
+    };
     const own = ["--spec", spec];
     const ends = (is: (worker: Worker) => boolean) => valueOf(change((all) => ({ ok: true, value: { ...all, workers: all.workers.map((worker) => occupies(worker) && is(worker) ? { ...worker, state: "released" as const, slot: undefined } : worker) } })));
     handOffs.push((phase) => ends((worker) => worker.spec === spec && worker.kind === "execute" && worker.target === phase));
@@ -179,10 +184,10 @@ async function crewOn({ repo, git, claudeHome, clock }: Origin, spec: string, la
     finish: async (group: string, task: string) => { await work.build(group, task); const phase = task.split(".")[0] ?? ""; await work.mergeBack(group, phase); for (const handOff of handOffs) handOff(phase); },
     merge: (tree: WorkingCopy) => work.holding(tree, SITTER, () => prMerge(tree.dir, [spec, "default", "--method", "squash"], { ...work.deps, runner: github.runner })),
     open: (tree: WorkingCopy) => work.holding(tree, SITTER, () => prOpen(tree.dir, [spec, "default"], { ...work.deps, runner: github.runner, clock: fakeClock() })),
-    fix: (tree: WorkingCopy, path: string, board: Runner = github.runner) => work.holding(tree, SITTER, () => { work.commit(tree, path); return pushCommand(tree.dir, [], { ...work.deps, runner: board }); }),
+    fix: (tree: WorkingCopy, path: string, board: Runner = github.runner) => work.holding(tree, SITTER, () => { work.commit(tree, path); return pushCommand(tree.dir, [], { ...work.deps, runner: board, seams: sendsHere(board) }); }),
     // Origin takes branches and not the board.
     boardAway: { run: (argv, options) => argv.includes("push") && argv.some((arg) => arg.includes("refs/spec-board/record")) ? { code: 128, stdout: "", stderr: "fatal: unable to access origin" } : github.runner.run(argv, options) } satisfies Runner,
-    sync: () => recordCommand(repo.dir, ["sync"], { ...systemRecordDeps(), ...work.deps, runner: github.runner }),
+    sendWhatWaits,
   };
 }
 export type Crew = Awaited<ReturnType<typeof crewOn>>;

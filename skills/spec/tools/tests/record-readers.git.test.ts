@@ -1,8 +1,8 @@
 import { buildRuntimeBoard } from "../board/runtime-board";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { pushClaim } from "../claims/remote";
+import { readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { pushClaim } from "./claims-in-hub";
 import { contextPack } from "../commands/context";
 import { systemOriginReads } from "../context/pick-up";
 import type { ContextRequest } from "../context/request";
@@ -26,8 +26,9 @@ import { contextDeps } from "./context-fixture";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { runCodexObservation } from "../runtime/codex/observe";
-import { listOutbox, outboxDir, queueIntent } from "../record/outbox";
 import type { TickIntent } from "../plan/ops/tick";
+import { clearUnsent, saveUnsent } from "./unsent-fixture";
+import { waitingHere } from "../record/changes-here";
 import { phaseDoc, specDoc, task } from "./record-factories";
 
 const NOW = new Date("2026-11-11T20:00:00Z");
@@ -274,13 +275,13 @@ describe("one-spec readers of a joined spec (real git)", () => {
     };
     const tip = () => repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
     const baseline = tip();
-    const dir = outboxDir(join(repo.dir, ".git"));
+    const git = gitAt(repo.dir, isolatedRunner);
     const tick: TickIntent = { spec: "alpha", phase: "2", task: "2.1", evidence: "queued", at: NOW.toISOString(), tree: "here", session: "q" };
-    queueIntent(dir, { session: "q", command: "tick", args: tick }, NOW);
-    const queued = listOutbox(dir);
+    saveUnsent(git, { command: "tick", args: tick });
+    const saved = waitingHere(git);
     try {
       const status = await observe("status", "alpha");
-      expect(status).toContain("Board: live · plan v1 · 1 change not shared yet");
+      expect(status).toContain("Board: live · plan v1 · 1 change not sent yet");
       expect(status).toContain("2 of 2 done");
       expect(status).not.toMatch(/mode="execute"|Picked:|frozen two/);
       expect(calls).toEqual([]);
@@ -289,20 +290,20 @@ describe("one-spec readers of a joined spec (real git)", () => {
       calls.length = 0;
       expect(context).toContain("- [x] 2.1 second");
       expect(context).not.toContain("frozen two");
-      repo.git("remote", "set-url", "origin", join(repo.root, "absent.git"));
+      renameSync(repo.origin, repo.origin + ".away");
       const table = JSON.parse(await observe("list", "table", "all", "alpha", "--json"));
       expect(table.specs[0]).toMatchObject({ name: "alpha", progress: { done: 2, total: 2 } });
-      expect(table.warnings).toEqual([expect.stringContaining("cached"), expect.stringContaining("pending")]);
+      expect(table.warnings).toEqual([expect.stringContaining("not sent yet")]);
       expect(runner.recordFetches).toBe(0);
       expect(await observe("status", "alpha", "--local")).toContain("Board: local copy");
       expect(runner.recordFetches).toBe(0);
       expect(calls).toEqual([]);
-      expect(listOutbox(dir)).toEqual(queued);
+      expect(waitingHere(git)).toEqual(saved);
+      renameSync(repo.origin + ".away", repo.origin);
       expect(tip()).toBe(baseline);
       expect(repo.git("status", "--porcelain")).toBe("");
     } finally {
-      repo.git("remote", "set-url", "origin", repo.origin);
-      rmSync(dir, { recursive: true, force: true });
+      clearUnsent(git);
     }
   });
 });

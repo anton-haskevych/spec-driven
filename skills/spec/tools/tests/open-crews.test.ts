@@ -1,5 +1,7 @@
+import { storeReleased } from "../claims/claim-store";
+import { putClaim } from "./claims-in-hub";
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { launchWorker } from "../commands/crew/launch-worker";
 import { withCrews } from "../commands/crew/open-crews";
@@ -36,16 +38,15 @@ async function inOldFiles(overseer = OWN) {
 }
 // The old worker as Claude shows it once it stopped to ask something and kept its phase.
 function stopsWithItsPhase(f: Awaited<ReturnType<typeof inOldFiles>>) {
-  const cwd = join(f.root, "elsewhere"), id = OLD.slice(0, 8), file = join(f.common, "spec-board/claims/beta#3.json");
+  const cwd = join(f.root, "elsewhere"), id = OLD.slice(0, 8);
   f.old.close();
   const process = { sessionId: OLD, jobId: id, state: "idle" as "idle" | "live", name: "beta execute 3", cwd };
   const job = { sessionId: OLD, settled: false, asking: true, updatedAt: "2026-10-01T00:00:00Z", name: "beta execute 3", cwd };
   f.processes.push(process);
   f.jobs.set(id, job);
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify({ spec: "beta", phase: "3", sessionId: OLD, workspace: cwd, claimedAt: "2026-10-01T00:00:00.000Z" }));
+  putClaim(f.crews.hub, f.crews.project, { spec: "beta", phase: "3", sessionId: OLD, workspace: cwd, claimedAt: "2026-10-01T00:00:00.000Z" });
   f.later();
-  return { process, handsOff() { rmSync(file); job.settled = true; } };
+  return { process, handsOff() { storeReleased(f.crews.hub, f.crews.store.read().claims[0]!, Infinity); job.settled = true; } };
 }
 // The overseer's wait, with something that happens at each of its looks.
 const waits = (f: Awaited<ReturnType<typeof inOldFiles>>, timeout: string, meanwhile: (look: number) => void = () => {}) => withCrews(f.root, f.deps, "nothing", (crews) => {
@@ -116,6 +117,26 @@ test("whoever only looks leaves the old files alone and hears how the crew gets 
 
   expect(await f.type("crew tick --no-launch --spec beta")).toBe("crew tick: another session took this crew over");
   expect(await f.type("crew overseer --spec beta")).toContain("Crew on beta · paused");
+});
+
+test("whoever only looks hears of claims and changes that are still in files, and the next change brings them in", async () => {
+  const f = crew = await crewInHub(), told: string[] = [];
+  process.env.SPEC_HUB = f.hub.root;
+  takeTurn(f.crews.hub, "9.9.9", f.now());
+  const type = (words: string) => runForSession(words.split(" "), f.root, f.deps, { tell: (line) => told.push(line) });
+  await type("crew pause --spec alpha");
+  f.crews.hub.db.run("PRAGMA query_only = OFF");
+  f.crews.hub.db.run("DELETE FROM moves WHERE move = 'claims-and-unsent'");
+  const file = f.tree.write(".git/spec-board/claims/beta#3.json", JSON.stringify({ spec: "beta", phase: "3", sessionId: OLD, workspace: f.lane, claimedAt: "2026-12-23T01:00:00.000Z" }));
+  for (const words of ["crew overseer --spec alpha", "claim list"]) await type(words);
+  const left = "An older version left claims or unsent board changes in files here. The next command that changes something brings them in, once the remote answers.";
+  expect([told.splice(0), existsSync(file)]).toEqual([[left, left], true]);
+
+  await type("crew pause --spec alpha");
+  expect(told.splice(0)[0]).toBe("Moved to the hub. Restart the other open sessions.");
+  expect(existsSync(file)).toBeFalse();
+  await type("crew overseer --spec alpha");
+  expect(told).toEqual([]);
 });
 
 test("a move that died while it put files away is finished by the next command that changes something", async () => {

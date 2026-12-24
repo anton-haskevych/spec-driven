@@ -1,10 +1,8 @@
 import { systemRunner } from "../../core/run";
 import { resolveSpec } from "../../core/spec-folders";
 import { phaseWriterFor, type PhaseDeps, type PhaseWriter } from "../../plan/phase-writer";
-import { planMemoryFor } from "../../plan/plan-version";
 import { readPlansAt, type PlanSource } from "../../plan/read-plans";
 import { OLDER_PLUGIN } from "../../record/write";
-import { overseerNoticeFor, withOverseerNotice, type OverseerOf } from "./overseer-notice";
 
 // What every action gets: the writer for its spec, picked once from one read of the record. A record on a
 // newer layout reads as nothing; writing the files then would put the change where nobody reads it.
@@ -16,11 +14,10 @@ export interface PhaseContext {
 }
 
 export function systemPhaseDeps(): PhaseDeps {
-  const memory = planMemoryFor(process.env);
-  return { runner: systemRunner, env: process.env, now: () => new Date(), ...(memory ? { memory } : {}) };
+  return { runner: systemRunner, env: process.env, now: () => new Date() };
 }
 
-export function phaseContext(projectDir: string, deps: PhaseDeps, overseerOf: OverseerOf = overseerNoticeFor(projectDir, deps)): PhaseContext {
+export function phaseContext(projectDir: string, deps: PhaseDeps): PhaseContext {
   let plans: PlanSource | undefined;
   const read = () => (plans ??= readPlansAt(projectDir, deps, deps.now()));
   return {
@@ -29,7 +26,7 @@ export function phaseContext(projectDir: string, deps: PhaseDeps, overseerOf: Ov
     writerFor(specName) {
       if (read().record.kind === "newer") return OLDER_PLUGIN;
       const spec = resolveSpec(projectDir, specName);
-      return typeof spec === "string" ? spec : withOverseerNotice(phaseWriterFor(projectDir, spec, read(), deps), spec.name, overseerOf);
+      return typeof spec === "string" ? spec : phaseWriterFor(projectDir, spec, read(), deps);
     },
     isJoined: (specName) => read().isJoined(specName),
   };

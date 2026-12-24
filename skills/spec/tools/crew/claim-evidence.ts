@@ -1,4 +1,4 @@
-import type { Claim } from "../claims/store";
+import type { Claim } from "../claims/claim";
 import { openHub } from "../hub/open";
 import { callerContext } from "../runtime/caller-context";
 import { codexThread } from "../runtime/identity";

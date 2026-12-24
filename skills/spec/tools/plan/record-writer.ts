@@ -17,7 +17,7 @@ import { recordPlanCommand, type PlannedIntent } from "./record-plan";
 import type { RecordWorld } from "./record-send";
 import { recordTick } from "./record-tick";
 import type { JoinedPlan } from "./state-source";
-import { withPlanNotice } from "./write-notice";
+import { withWriteNotice } from "./write-notice";
 
 interface RecordInputs {
   joined: JoinedPlan;
@@ -29,7 +29,7 @@ interface RecordInputs {
 // left in an in-flight file before parks moved onto the record is answered in that file.
 export function recordWriter(projectDir: string, spec: SpecFolder, { joined, files, view }: RecordInputs, deps: PhaseDeps): PhaseWriter {
   const name = spec.name;
-  const noticed = (write: (world: RecordWorld) => PhaseOutcome | Promise<PhaseOutcome>) => withPlanNotice(projectDir, name, joined, deps, write);
+  const noticed = (write: (world: RecordWorld) => PhaseOutcome | Promise<PhaseOutcome>) => withWriteNotice(projectDir, joined, deps, write);
   const send = (command: PlannedIntent["command"], args: object, plan: PlannedIntent["plan"]) =>
     noticed((world) => recordPlanCommand(world, spec, joined, { command, args, plan }));
   // A park left on the phase document before questions moved to their own documents.
@@ -67,11 +67,11 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
     park(request) {
       const inFile = fileParkOf(spec, joined, request.phase);
       if (inFile) return { kind: "invalid", reason: `Phase ${inFile.phase} is already parked on "${inFile.question}"; ask both in one question` };
-      const intent = { spec: name, phase: request.phase, question: request.question, ...(request.recommend ? { recommend: request.recommend } : {}), at: request.at, by: deps.boardSession?.own.id ?? askerOf(deps.env, projectDir) };
+      const intent = { spec: name, phase: request.phase, question: request.question, ...(request.recommend ? { recommend: request.recommend } : {}), at: request.at, by: askerOf(deps.env, projectDir) };
       return send("ask", intent, (see) => PLAN_INTENTS.ask.plan(intent, see));
     },
     note(request) {
-      const intent = { spec: name, phase: request.phase, ...(request.note === undefined ? {} : { note: request.note }), at: request.at, by: deps.boardSession?.own.id ?? askerOf(deps.env, projectDir) };
+      const intent = { spec: name, phase: request.phase, ...(request.note === undefined ? {} : { note: request.note }), at: request.at, by: askerOf(deps.env, projectDir) };
       return noticed((world) => recordPlanCommand(world, spec, joined, {
         command: "note", args: intent, plan: (see) => PLAN_INTENTS.note.plan(intent, see, world.actor),
       }));

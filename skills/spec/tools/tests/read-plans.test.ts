@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { Runner } from "../core/run";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { readLocalPlans, readPlansAt } from "../plan/read-plans";
-import { fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
+import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
 import { phaseDoc, specDoc } from "./record-factories";
 import { stubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
@@ -26,7 +26,7 @@ function boardOn(): string {
 function joinedAlpha() {
   const record = fakeRecord();
   seedRecord(record, { [specDocPath("alpha")]: specDoc({ name: "alpha", phases: ["1"] }), [phaseDocPath("alpha", "1")]: phaseDoc({ id: "1" }) });
-  return { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record) }) };
+  return { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) };
 }
 
 describe("plan reads through the command's seams", () => {

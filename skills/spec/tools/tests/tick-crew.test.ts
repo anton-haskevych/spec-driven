@@ -1,11 +1,11 @@
+import { storeReleased } from "../claims/claim-store";
+import { putClaim } from "./claims-in-hub";
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
 import { answerForCrew, askForCrew } from "../commands/crew/crew-questions";
 import type { Worker } from "../crew/rules/crews";
 import { planSourceOf } from "../plan/read-plans";
 import { RECORD_REF } from "../record/layout";
 import { readyRow } from "./board-factories";
-import { editMarker } from "./edit-markers";
 import { claudeIn } from "./crew-fake-deps";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import { OWN } from "./crew-tick-fast";
@@ -120,30 +120,32 @@ test("a question is shown once, wakes the overseer when somebody else saw it fir
 
 test("the claim of a session that ended goes back, and its idle session leaves Claude's list", async () => {
   const f = await started();
-  const claim = (phase: string, sessionId: string) => f.tree.write(`.git/spec-board/claims/alpha#${phase}.json`, JSON.stringify({ spec: "alpha", phase, sessionId, workspace: f.lane, claimedAt: "2026-10-12T20:00:00-07:00" }));
+  const claim = (phase: string, sessionId: string, workspace = f.lane) => putClaim(f.crews.hub, f.crews.project, { spec: "alpha", phase, sessionId, workspace, claimedAt: "2026-10-12T20:00:00-07:00" });
+  const claimed = () => f.crews.store.read().claims.map(({ phase }) => phase);
   const session = "dead0001-1234-4567-8912-123456789abc";
-  const mine = claim("1", session), tab = claim("2", "ab12cd34-0000-4000-8000-000000000000");
+  claim("1", session);
+  claim("2", "ab12cd34-0000-4000-8000-000000000000", "/gone");
   f.jobs.get("dead0001")!.settled = true;
   f.processes[1]!.state = "idle";
   f.processes.push({ sessionId: "ab12cd34-0000-4000-8000-000000000000", state: "idle" });
   await f.tick("--no-launch");
   // It has its claim, so its turn is over and it isn't.
   expect(f.workers()).toMatchObject([{ state: "started" }]);
-  expect([existsSync(mine), existsSync(tab), f.removed]).toEqual([true, true, []]);
-  rmSync(mine);
+  expect([claimed(), f.removed]).toEqual([["1", "2"], []]);
+  storeReleased(f.crews.hub, f.crews.store.read().claims[0]!, Infinity);
   f.processes.pop();
   const report = await f.tick("--no-launch");
   expect(report).toContain("Settled: alpha execute 2 · its session ended. The phase is free again.");
-  expect(existsSync(tab)).toBe(false);
+  expect(claimed()).toEqual([]);
   expect(f.removed).toEqual(["stop dead0001", "rm dead0001"]);
 });
 
 test("the claim of a worker that crashed goes back with its place", async () => {
   const f = await started();
-  const file = f.tree.write(".git/spec-board/claims/alpha#1.json", JSON.stringify({ spec: "alpha", phase: "1", sessionId: "dead0001-1234-4567-8912-123456789abc", workspace: f.lane, claimedAt: "2026-10-12T20:00:00-07:00" }));
+  putClaim(f.crews.hub, f.crews.project, { spec: "alpha", phase: "1", sessionId: "dead0001-1234-4567-8912-123456789abc", workspace: f.lane, claimedAt: "2026-10-12T20:00:00-07:00" });
   f.die();
   expect(await f.tick("--no-launch")).not.toContain("The phase is free again");
-  expect([existsSync(file), f.workers()[0]?.state]).toEqual([false, "ended"]);
+  expect([f.crews.store.read().claims, f.workers()[0]?.state]).toEqual([[], "ended"]);
 });
 
 test("a crew waits for a slot while six workers are at work, and starts as soon as one is free", async () => {
@@ -298,27 +300,6 @@ test("work that can't be prepared gives its slot to the next, and a start withou
   expect(await lost.tick()).toContain("nobody knows yet whether its start arrived");
   expect(await lost.tick()).toContain("0 launched");
   expect(lost.workers()).toMatchObject([{ state: "uncertain", slot: 1 }]);
-});
-
-test("a board edit is waited for before and while a folder is made, and an unknown lock is named", async () => {
-  const f = crew = await crewInHub();
-  const waits = async () => {
-    expect(await f.tick()).toContain("Waiting for a board edit · crew wait\nTick: 0 closed out · 0 launched · 0 for you");
-    expect(await f.wait("--timeout", "1m")).toBe("heartbeat");
-    rmSync(marker);
-    expect(await f.wait()).toBe("Board edit changed");
-  };
-  let marker = editMarker(f.tree, "alpha", "9");
-  await waits();
-  const { place } = f.deps;
-  f.deps.place = (...args) => { marker = editMarker(f.tree, "alpha", "9"); return place!(...args); };
-  await waits();
-  f.deps.place = place;
-  const unknown = f.tree.write(".git/spec-board/workspace.legacy-transfer", "unknown");
-  expect(await f.tick()).toContain("workspace.legacy-transfer");
-  expect([f.sent(), existsSync(unknown)]).toEqual([0, true]);
-  rmSync(unknown);
-  expect(await f.tick()).toContain("1 launched");
 });
 
 test("a job that got another name is no longer our worker, and nobody stops it", async () => {

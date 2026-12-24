@@ -1,5 +1,3 @@
-import { gitAt, gitCommonDir } from "../../core/git";
-import { listOutbox, outboxDir } from "../../record/outbox";
 import type { BoardInputs } from "../../board/inputs";
 import { loadBoardInputs } from "../../board/load";
 import type { CrewDeps } from "../../crew/deps";
@@ -39,13 +37,6 @@ function savedWork(board: BoardInputs, { spec, specs }: SavedCrew) {
 export async function transferContext(root: string, deps: CrewDeps, saved: SavedCrew, owner: string | undefined) {
   const lines = ["Saved work and history are context only. No new permissions.", saved.text.trimEnd()];
   try {
-    const common = gitCommonDir(gitAt(root, deps.runner));
-    const { spec } = saved;
-    if (common.ok) for (const entry of listOutbox(outboxDir(common.value))) {
-      if (!entry.refused?.startsWith("Unconfirmed crew decision")) continue;
-      if (spec && (!entry.args || typeof entry.args !== "object" || !("spec" in entry.args) || entry.args.spec !== spec)) continue;
-      lines.push("Reconcile unsent #" + entry.n + " " + entry.command + " " + JSON.stringify(entry.args));
-    }
     const observed = await (deps.observeBoard?.() ?? loadBoardInputs(root,
       { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()));
     lines.push(...(observed.ok ? savedWork(observed.value, saved) : ["Board unavailable · " + observed.reason]));

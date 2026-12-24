@@ -4,6 +4,7 @@ import type { NewEvent } from "./event-kinds";
 import { giveBack, holding, isHeld, LEASE_LOST, renew, take, type Lease } from "./lease";
 import { onHub, refuseOldPlugin, refuseReplaced, type Hub } from "./open";
 import { projectOf } from "./project-id";
+import { readMeta, WRITER, writeMeta } from "./schema";
 
 export interface Unsent {
   project: string;
@@ -11,6 +12,7 @@ export interface Unsent {
   kind: string;
   args: unknown;
   actor: string;
+  marker: string;
 }
 
 export interface FolderRow {
@@ -59,6 +61,17 @@ const KEEP_EVENTS_MS = 14 * 24 * 60 * 60 * 1000;
 
 // Writes that nobody needs to hear about. Each has a name and does one thing.
 export const bookkeeping = {
+  // From now on every version that writes less than this one is refused, on the whole computer. Answers since when that is
+  // so. 0: none could ever write this hub.
+  stopOlderPlugins(hub: Hub, now: number): Result<number> {
+    return write(hub, (db) => {
+      if (Number(readMeta(db, "min_writer")) < WRITER) {
+        writeMeta(db, "min_writer", String(WRITER));
+        writeMeta(db, "min_writer_since", String(now));
+      }
+      return { ok: true, value: Number(readMeta(db, "min_writer_since") ?? 0) };
+    });
+  },
   rememberClone(hub: Hub, clone: { commonDir: string; mainDir: string; origin?: string }): Result<string> {
     const { id, remote } = projectOf(clone.origin, clone.commonDir);
     return write(hub, (db) => {
@@ -155,6 +168,13 @@ export const bookkeeping = {
       return { ok: true, value: undefined };
     });
   },
+  // The session these were addressed to has read them.
+  markTold(hub: Hub, events: readonly number[], at: number): Result<void> {
+    return write(hub, (db) => {
+      for (const seq of events) db.run("UPDATE events SET told_at = ? WHERE seq = ?", [at, seq]);
+      return { ok: true, value: undefined };
+    });
+  },
   // The newest event stays, so the numbers a session remembers keep their meaning.
   pruneEvents(hub: Hub, now: number): Result<void> {
     return write(hub, (db) => {
@@ -196,6 +216,6 @@ function addEvent(db: Database, event: NewEvent, at: number): void {
 }
 
 function addUnsent(db: Database, row: Unsent, at: number): void {
-  db.run("INSERT INTO unsent (project, common_dir, kind, args, actor, made_at) VALUES (?, ?, ?, ?, ?, ?)",
-    [row.project, row.commonDir, row.kind, JSON.stringify(row.args), row.actor, at]);
+  db.run("INSERT INTO unsent (project, common_dir, kind, args, actor, made_at, marker) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [row.project, row.commonDir, row.kind, JSON.stringify(row.args), row.actor, at, row.marker]);
 }

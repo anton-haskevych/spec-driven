@@ -1,11 +1,11 @@
 import { prClaimGroup } from "../claims/pr-claim";
-import type { Git } from "../core/git";
+import { gitAt, type Git } from "../core/git";
+import type { Runner } from "../core/run";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
-import type { ReleaseReading, Start } from "../crew/rules/release-hold";
+import { mayStart, type Held, type ReleaseReading, type Start } from "../crew/rules/release-hold";
 import { loadSettings } from "../playbook/settings";
 import { supportsSpecLayout } from "../record/layout";
 import type { RecordReadPort } from "../record/read";
-import type { BoardBinding } from "../sessions/board-writer";
 import { type PrDoc } from "./docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "./docs/default-pr-group";
 import { shipsAloneIn } from "./docs/spec-branch-rules";
@@ -25,10 +25,10 @@ const BUSY_TRIES = 3;
 
 // Always from origin: a copy can be older than the request. Without an answer only a spec that is known to have a
 // shared branch or a release is held.
-export function readRelease(projectDir: string, git: Git, deps: Seamed & BoardBinding, spec: string): ReleaseRead {
+export function readRelease(projectDir: string, git: Git, deps: Seamed, spec: string): ReleaseRead {
   const read = recordPortsOf(git, deps)?.read;
   if (!read || (!loadSettings(projectDir).board.record && read.trackingTip() === undefined)) return NOTHING;
-  const plans = readPlans(git, { from: "origin", now: new Date(), read: patient(read), sources: deps.boardSession?.sources });
+  const plans = readPlans(git, { from: "origin", now: new Date(), read: patient(read) });
   const { record, joined, prs } = plans.published ?? plans;
   if (record.kind !== "read") return NOTHING;
   const plan = joined(spec);
@@ -45,6 +45,14 @@ function patient(read: RecordReadPort): RecordReadPort {
     for (let tries = 1; tip.kind === "busy" && tries < BUSY_TRIES; tries++) tip = read.fetchTip();
     return tip;
   } };
+}
+
+// Why this phase may not start now. For a claim it is asked once origin has it: a release is written first and reads the
+// claims then, so one of the two sees the other.
+export function startHold(projectDir: string, deps: Seamed & { runner: Runner }, { spec, phase, claim }: { spec: string; phase: string; claim: Start["claim"] }): Held | undefined {
+  const { release, plan } = readRelease(projectDir, gitAt(projectDir, deps.runner), deps, spec);
+  const answer = mayStart(release, { ...startOf(plan, phase), claim });
+  return answer === "yes" ? undefined : answer;
 }
 
 // `id` is a phase, or `pr-<group>` for the worker of a PR.

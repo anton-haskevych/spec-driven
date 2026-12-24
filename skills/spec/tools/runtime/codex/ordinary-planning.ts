@@ -12,7 +12,7 @@ import { SPEC_NAME } from "../../launch/title";
 import { withCaller } from "../caller-context";
 import { sameSession } from "../identity";
 import { ownershipCheck } from "../../crew/ownership-check";
-import { dispatchLegacy } from "../legacy-writer";
+import { dispatchGuarded } from "../write-guard";
 
 import { codexIdentity, taxonomy, type CodexEntryDeps } from "./entry";
 import { inspectCandidate } from "./candidate";
@@ -26,8 +26,7 @@ import { personaBindings } from "./personas";
 function allows(mode: PlanningMode, spec: string | undefined, args: string[], words: string[]) {
   const [command, action, target, name] = args;
   switch (command) {
-    case "settings": case "graph": case "gates": case "doctor": case "playbooks": case "ready":
-    case "sync-main": return true;
+    case "settings": case "graph": case "gates": case "doctor": case "playbooks": case "ready": return true;
     case "push": return args.length === 1;
     case "list": return !!action && !action.startsWith("--");
     case "lessons": return ["candidates", "recall", "similar"].includes(action ?? "");
@@ -107,7 +106,7 @@ export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMod
   if (!top.ok || top.value !== cwd || realpathSync.native(cwd) !== cwd) throw Error("Start planning in the project checkout root");
   const caller = { own, revision, sessions: sessions.map(liveSession), sessionScope, planningSpec: spec,
     planPaths: ["docs/specs/_backlog/", ...(spec ? ["docs/specs/" + spec + "/"] : [])] };
-  const value = await withCaller(caller, () => dispatchLegacy(cwd, args.length ? args : ["context"], deps.runner, async () => {
+  const value = await withCaller(caller, () => dispatchGuarded(cwd, args.length ? args : ["context"], deps.runner, async () => {
     const [command] = args;
     if (command === "push") {
       const settings = loadSettings(cwd);

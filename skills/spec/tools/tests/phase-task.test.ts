@@ -5,7 +5,7 @@ import { phaseCommand } from "../commands/phase";
 import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { planChangePlan, type ChangeSeen } from "../plan/ops/change";
 import { taskEdit, type TaskIntent } from "../plan/ops/task";
-import { planIntentRunner } from "../plan/plan-intents";
+import { planIntentPlanner } from "../plan/plan-intents";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { readJoinedPlan } from "../plan/state-source";
 import { planWrites } from "../record/plan-writes";
@@ -90,7 +90,7 @@ function run(intent: TaskIntent) {
 
 describe("phase task on the record", () => {
   test("queued review edits protect newer wording and moved tasks but accept a completed retry", () => {
-    const replay = planIntentRunner("task");
+    const replay = (args: object) => planIntentPlanner("task")(args)!;
     const edit = { spec: SPEC, phase: "3", action: "edit", task: "3.2", text: "new wording", ifText: "old wording" };
     const view = record(PHASES);
     expect(replay(edit)(view)).toMatchObject({ refused: expect.stringContaining("changed") });

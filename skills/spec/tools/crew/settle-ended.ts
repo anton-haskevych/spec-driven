@@ -1,12 +1,17 @@
-import { hostname } from "node:os";
-import { loadClaims } from "../claims/store";
-import { gitAt, runnerName, stateDirIn } from "../core/git";
-import type { Result } from "../core/result";
+import { claimOfRow, type ClaimRow } from "../claims/claim-row";
+import { claimsOf } from "../claims/claim-store";
+import { isHere } from "../claims/on-this-computer";
+import { releaseClaim } from "../claims/release";
+import { leftIn, NOTHING_LEFT } from "../claims/left-behind";
+import { describeLeft, releaseOfEnded } from "../claims/release-rules";
+import { gitRemotePort } from "../claims/remote";
+import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { bookkeeping } from "../hub/change";
-import type { Looked } from "./actions/tick";
+import { madeBy } from "../plan/send-first";
+import { unsentChanges } from "../record/unsent";
+import { lookAfterOne, type Looked, type TickPorts } from "./actions/tick";
 import { claimantOf, claimedWork } from "./claimant";
-import { releaseExactClaim } from "./claim-recovery";
 import { holdForRelease } from "./crew-store";
 import type { ProjectCrews } from "./project-crews";
 import { isSession, occupies, sameWork, type Worker } from "./rules/crews";
@@ -18,6 +23,8 @@ import { knownWorker, type WorkerPorts } from "./worker-ports";
 export interface Released {
   done: string[];
   waiting: string[];
+  // Phases that stay taken for what is only in their folder.
+  stopped: { spec: string; line: string }[];
 }
 
 interface Settling {
@@ -27,37 +34,57 @@ interface Settling {
   // Who releases. Only to tell two of them apart.
   by: string;
   workers: Pick<WorkerPorts, "liveness" | "now">;
-  // Holds the clone's writer lease, because a claim is still a file.
-  leased<T>(work: () => Promise<T>): Promise<Result<T>>;
 }
 
-export async function releaseEndedClaims({ crews, root, runner, by, workers, leased }: Settling): Promise<Released> {
-  const { hub, store, project, commonDir } = crews;
-  const result: Released = { done: [], waiting: [] };
-  const git = gitAt(root, runner);
-  const name = runnerName(git);
-  for (const claim of loadClaims(stateDirIn(commonDir, "claims")).claims) {
-    const { spec, phase, sessionId, workspace, claimedAt } = claim;
-    const isTheirs = (worker: Worker) => worker.project === project && isSession(worker, sessionId);
+// A person's claim stays while their work is only in its folder. That of a crew's worker goes, because its crew goes on there.
+export async function releaseEndedClaims({ crews, root, runner, by, workers }: Settling): Promise<Released> {
+  const { hub, store, project } = crews;
+  const result: Released = { done: [], waiting: [], stopped: [] };
+  const origin = gitRemotePort(gitAt(root, runner));
+  const claims = claimsOf(hub, project);
+  for (const claim of claims.ok ? claims.value.filter((each) => isHere(each)) : []) {
+    const isTheirs = (worker: Worker) => worker.project === project && isSession(worker, claim.session);
     const rows = store.read().workers.filter(isTheirs);
     if (rows.some(occupies)) continue;
-    const worker = claimantOf(rows, project, claim);
-    const { kind } = await workers.liveness(worker);
+    const worker = claimantOf(rows, project, claimOfRow(claim));
+    const liveness = await workers.liveness(worker);
     // One that was given up and runs all the same keeps its claim.
-    const isGivenUp = kind === "unknown" && rows.some((row) => row.closing?.givenUp && sameWork(row, claimedWork(project, claim)));
-    if (kind !== "ended" && !isGivenUp) continue;
-    const lease = holdForRelease(hub, { project, spec, phase, session: sessionId, person: name.ok ? name.value : "", machine: hostname(), cwd: workspace, takenAt: claimedAt }, by, workers.now());
+    const isGivenUp = liveness.kind === "unknown" && rows.some((row) => row.closing?.givenUp && sameWork(row, claimedWork(project, claim)));
+    if (liveness.kind !== "ended" && !isGivenUp) continue;
+    const crewGoesOn = isGivenUp || store.read().runs.some(({ id, state }) => id === worker.run && state !== "finished");
+    const left = crewGoesOn ? NOTHING_LEFT : leftIn(claim.cwd, runner), work = describeLeft(left);
+    if (work) result.stopped.push({ spec: claim.spec, line: `Stopped: ${worker.title} · its session ended with ${work} in ${claim.cwd}. No crew starts on it. Whoever says "continue" picks it up.` });
+    if (!releaseOfEnded(claim, { machine: claim.machine, liveness: { kind: "ended" }, left, returning: false, crewGoesOn }).ok) continue;
+    const waits = notOnBoard(crews, claim);
+    if (waits) {
+      result.waiting.push(waitingLine(worker, waits));
+      continue;
+    }
+    const lease = holdForRelease(hub, claim, by, workers.now());
     // It has its place again, or somebody else releases it at this moment.
     if (!lease.ok) continue;
     try {
-      const outcome = await leased(async () => releaseExactClaim(git, commonDir, claim, hostname(), () => !store.read().workers.some((row) => isTheirs(row) && occupies(row))));
-      const released = outcome.ok ? outcome.value : { kind: "refused", reason: outcome.reason } as const;
-      if (released.kind === "refused") result.waiting.push(waitingLine(worker, released.reason));
+      const released = releaseClaim(hub, origin, claim);
+      if (released.kind === "stays") result.waiting.push(waitingLine(worker, released.reason));
       // The end of a crew's worker is told by its crew.
-      if (released.kind === "released" && worker.run === undefined) result.done.push(`Settled: ${worker.title} · its session ended. The phase is free again.`);
+      else if (worker.run === undefined) result.done.push(`Settled: ${worker.title} · its session ended. The phase is free again.`);
     } finally { bookkeeping.giveBackLease(hub, lease.value); }
   }
   return result;
+}
+
+// A claim that goes before its session's own changes would show its phase as free and undone.
+function notOnBoard({ hub, project }: ProjectCrews, { session, spec }: ClaimRow): string | undefined {
+  const changes = unsentChanges(hub, project);
+  if (!changes.ok) return changes.reason;
+  const own = changes.value.filter(madeBy(session, spec)).filter(({ held }) => !held);
+  return own.length ? `${own.length} of its changes ${own.length === 1 ? "is" : "are"} not on the board yet` : undefined;
+}
+
+// Finds out which sessions of people ended. Those of crews are looked after by their crews.
+export async function lookAfterPeople({ crews: { store, project }, by, workers }: Pick<Settling, "crews" | "by"> & Pick<TickPorts, "workers">): Promise<void> {
+  const theirs = store.read().workers.filter((worker) => worker.project === project && worker.run === undefined && worker.session !== undefined && occupies(worker));
+  for (const worker of theirs) await lookAfterOne({ store, by, workers }, worker);
 }
 
 // Claude keeps a session that ended in its list, idle. Only whoever saw the end removes it, and not when a person resumed it

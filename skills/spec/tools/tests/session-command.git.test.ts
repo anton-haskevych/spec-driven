@@ -1,9 +1,10 @@
-import { mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { buildRuntimeBoard } from "../board/runtime-board";
 import { boardCommand } from "../commands/board";
 import { gitAt } from "../core/git";
+import { claimRef } from "../claims/remote-payload";
 import { validateRecordDoc } from "../plan/kinds";
 import { RECORD_REF } from "../record/layout";
 import { gitRecordPort } from "../record/ref";
@@ -11,10 +12,11 @@ import { writeRecord } from "../record/write";
 import { runCodexObservation, type CodexObservationDeps } from "../runtime/codex/observe";
 import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { sessionDoc } from "./record-factories";
-import { claimDocument } from "./runtime-claim-factories";
+import { heldInHub, pushClaim } from "./claims-in-hub";
+import { claim as claimOf } from "./factories";
 import { cannedGh } from "./stub-runner";
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { contextPack } from "../commands/context";
 import { phaseCommand } from "../commands/phase";
 import { sessionCommand } from "../commands/session";
@@ -22,32 +24,16 @@ import { claudeSessionRef, sessionDocPath, type SessionDoc } from "../sessions/s
 import { contextDeps } from "./context-fixture";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
-import { prepareRoundTrip } from "./session-handoff";
+import { roundFor } from "./after-round";
+import { phaseDeps } from "./command-deps";
 
 const NOW = new Date("2026-11-13T10:00:00+00:00");
 const REAL_GIT_MS = 30_000;
 
-describe("fresh joined handoffs in both directions", () => {
-  const repos: TestRepo[] = [];
-  const trips: ReturnType<typeof prepareRoundTrip>[] = [];
-  beforeAll(() => {
-    for (const first of ["claude", "codex"] as const) {
-      const repo = repoWithOrigin("spec-session-handoff-");
-      repos.push(repo);
-      trips.push(prepareRoundTrip(repo, isolatedRunner, first));
-    }
-  }, REAL_GIT_MS);
-  afterAll(() => { for (const repo of repos) repo.cleanup(); });
-  test("fresh processes carry the note and plan through a lost reply, then clear registration and claim", async () => {
-    const results = await Promise.allSettled(trips.map(run => run()));
-    for (const result of results) if (result.status === "rejected") throw result.reason;
-  }, 550_000);
-});
-
 describe("session register (real git)", () => {
   let repo: TestRepo;
   let tree: WorkingCopy;
-  const deps = (id: string | undefined) => ({ runner: isolatedRunner, env: id ? { CLAUDE_CODE_SESSION_ID: id } : {}, now: () => NOW });
+  const deps = (id: string | undefined) => phaseDeps({ runner: isolatedRunner, env: id ? { CLAUDE_CODE_SESSION_ID: id } : {}, now: () => NOW });
   const run = (id: string | undefined, ...args: string[]) => Promise.resolve(sessionCommand(tree.dir, args, deps(id)));
   const origin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
   const path = (id: string) => sessionDocPath(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: id })!);
@@ -60,8 +46,9 @@ describe("session register (real git)", () => {
   afterAll(() => repo.cleanup());
 
   test("a review session registers its mode, spec and title and a later write keeps them", async () => {
-    expect(await run("s1", "register", "review", "alpha", "--title", "review alpha")).toBe("session: review alpha registered (s1 in pr-a)");
+    expect(await run("s1", "register", "review", "alpha", "--title", "review alpha")).toEndWith("session: review alpha registered (s1 in pr-a)");
     expect(doc("s1")).toMatchObject({ mode: "review", spec: "alpha", title: "review alpha", tree: "pr-a", who: "spec-tests" });
+    await roundFor(tree.dir, new Date());
     const parked = await phaseCommand(tree.dir, ["park", "alpha", "3", "Ship?"], deps("s1"));
     expect(parked).toContain('open on phase 3 — "Ship?"');
     expect(doc("s1")).toMatchObject({ mode: "review", spec: "alpha", title: "review alpha" });
@@ -69,7 +56,7 @@ describe("session register (real git)", () => {
 
   test("registering again changes the mode: prep hands on to create", async () => {
     await run("s2", "register", "prep", "alpha");
-    expect(await run("s2", "register", "create", "alpha")).toStartWith("session: create alpha registered");
+    expect(await run("s2", "register", "create", "alpha")).toContain("session: create alpha registered");
     expect(doc("s2").mode).toBe("create");
   }, REAL_GIT_MS);
 });
@@ -84,7 +71,7 @@ describe("session register where the board is off (real git)", () => {
       const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
       const before = refs();
       const line = await sessionCommand(repo.dir, ["register", "review", "alpha"], { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW });
-      expect(line).toStartWith("session: nothing registered. The board is off here");
+      expect(line).toContain("session: nothing registered. The board is off here");
       expect(refs()).toBe(before);
       expect(repo.git("status", "--porcelain")).toBe("");
     } finally {
@@ -96,13 +83,14 @@ describe("session register where the board is off (real git)", () => {
 describe("the pack lists the other sessions on its spec (real git)", () => {
   let repo: TestRepo;
   let tree: WorkingCopy;
-  const as = (id: string) => ({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => NOW });
-  const packFor = (env: Record<string, string>) => contextPack(tree.dir, { mode: "execute", name: "alpha" }, contextDeps({ runner: isolatedRunner, now: () => NOW, env }));
+  const as = (id: string) => phaseDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => new Date() });
+  const packFor = (env: Record<string, string>) => contextPack(tree.dir, { mode: "execute", name: "alpha" }, contextDeps({ runner: isolatedRunner, now: () => new Date(), env }));
 
   beforeAll(async () => {
     repo = joinedRepo("spec-session-pack-");
     tree = repo.clone("pr-a");
     await sessionCommand(tree.dir, ["register", "review", "alpha"], as("rev"));
+    await roundFor(tree.dir, new Date());
     await phaseCommand(tree.dir, ["park", "alpha", "3", "Ship?"], as("exe"));
   }, REAL_GIT_MS);
   afterAll(() => repo.cleanup());
@@ -128,6 +116,10 @@ describe("entry session identities on a joined Git record", () => {
   let repo: TestRepo;
   let cwd: string;
   let deps: CodexObservationDeps;
+  // Of a Codex session that no service lists.
+  const offline = () => claimOf({ spec: "alpha", phase: "3", sessionId: "codex-0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee", workspace: cwd });
+  beforeEach(() => void pushClaim(gitAt(repo.dir, isolatedRunner), { claim: offline(), holder: { user: "spec-tests", host: hostname() } }, { kind: "absent" }));
+  afterEach(() => void repo.git("--git-dir", repo.origin, "update-ref", "-d", claimRef("alpha", "3")));
 
   beforeAll(async () => {
     repo = joinedRepo("observed-identity-");
@@ -167,9 +159,6 @@ describe("entry session identities on a joined Git record", () => {
   }
 
   test("remote namesakes remain visible, only recent local registrations participate and a disconnected claimant stays protected", async () => {
-    const path = ".git/spec-board/claims/alpha#3.json";
-    const data = JSON.stringify(claimDocument({ workspace: cwd, phase: "3", ref: ref("offline") }).record);
-    repo.write(path, data);
     const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
     const before = refs();
     const context = await read("context", "alpha", "3");
@@ -180,21 +169,18 @@ describe("entry session identities on a joined Git record", () => {
     expect(context).toContain("claude sessions unavailable:");
     const { board } = JSON.parse(await read("board", "--json"));
     expect(board.lanes.inFlight).toContainEqual(expect.objectContaining({ spec: "alpha", phase: "3", session: { status: "unknown" } }));
-    expect(board.footer.sessions).toContain("codex/offline");
     expect(board.footer.sessions).toContain("codex/missing-daemon");
     expect(board.footer.sessions).not.toMatch(/codex\/(elsewhere|old|configured-local-daemon)/);
     expect(board.footer.sessions).toContain("alternate Claude home");
-    expect(readFileSync(join(cwd, path), "utf8")).toBe(data);
+    expect(heldInHub(gitAt(repo.dir, isolatedRunner)).map(({ phase }) => phase)).toEqual(["3"]);
     expect(refs()).toBe(before);
     expect(repo.git("status", "--porcelain")).toBe("");
   }, 20_000);
 
-  test("Claude board never reinterprets qualified claim aliases or contacts a missing service", async () => {
-    const path = ".git/spec-board/claims/alpha#3.json";
-    const data = JSON.stringify({ ...claimDocument({ workspace: cwd, phase: "3", ref: ref("offline") }).record, sessionId: "same" });
-    repo.write(path, data);
+  test("the board in Claude shows a Codex claim as unknown, and contacts no missing service", async () => {
     const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
     const before = refs();
+    await roundFor(cwd, new Date(now));
     const result = await boardCommand(cwd, ["--who", "me", "--json"], {
       runner: { run(argv, opts) {
         if (argv[0] === "codex" || argv.includes("commit-tree") || argv.includes("push")) throw new Error("unexpected side effect");
@@ -205,10 +191,9 @@ describe("entry session identities on a joined Git record", () => {
     });
     const { board } = JSON.parse(result);
     expect(board.lanes.inFlight).toContainEqual(expect.objectContaining({ spec: "alpha", phase: "3", session: { status: "unknown" } }));
-    expect(board.footer.sessions).toContain("codex/offline");
     expect(board.footer.sessions).toContain("codex/missing-daemon");
     expect(board.footer.sessions).not.toContain("codex/elsewhere");
-    expect(readFileSync(join(cwd, path), "utf8")).toBe(data);
+    expect(heldInHub(gitAt(repo.dir, isolatedRunner)).map(({ phase }) => phase)).toEqual(["3"]);
     expect(refs()).toBe(before);
   }, 20_000);
 });

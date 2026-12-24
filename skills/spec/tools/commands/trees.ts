@@ -4,10 +4,10 @@ import { workerSentTo } from "../crew/at-work";
 import { workersOf } from "../crew/read-workers";
 import { systemCrewDeps } from "../crew/deps";
 import { workerHosts } from "./crew/worker-hosts";
-import { autoPruneSpec } from "../crew/spec-scope";
 import { callerContext } from "../runtime/caller-context";
 import { homedir } from "node:os";
 import { gitAt, stateDir } from "../core/git";
+import { SPEC_NAME } from "../core/spec-folders";
 import { placeTree, type PlaceDeps } from "../trees/place";
 import { pruneGuard } from "../trees/prune-guard";
 import { renderPlacement } from "../trees/render-placement";
@@ -45,9 +45,15 @@ export async function treesCommand(projectDir: string, args: readonly string[], 
   return renderPlacement(placed);
 }
 
+// The caller and the detached cleanup name the spec the same way.
+function autoPruneSpec([auto, ...rest]: readonly string[]): string | undefined {
+  const [flag, spec, ...more] = rest[0] === WAIT_FLAG ? rest.slice(1) : rest;
+  return auto === AUTO_FLAG && flag === "--spec" && spec && SPEC_NAME.test(spec) && !more.length ? spec : undefined;
+}
+
 async function pruneCommand(projectDir: string, args: readonly string[], deps: TreesDeps): Promise<string> {
   const auto = args.includes(AUTO_FLAG);
-  const spec = autoPruneSpec(["prune", ...args]);
+  const spec = autoPruneSpec(args);
   if (auto ? !spec : args.some(arg => !PRUNE_FLAGS.has(arg))) return `usage: ${TREES_USAGE}`;
   const runDir = spec ? stateDir(gitAt(projectDir, deps.runner), "prune", spec) : undefined;
   if (runDir && !runDir.ok) return `trees: ${runDir.reason}`;

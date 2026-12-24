@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { validClaimSha } from "../claims/remote-documents";
-import { bringCommit } from "../core/bring-commit";
 import type { Git } from "../core/git";
 import type { FileChange, RefPort, Tip, TipRead } from "../core/land-on-ref";
 import { leasePushRun, NETWORK, pushOutcome, REMOTE_TIMEOUT_MS } from "../core/remote-push";
@@ -17,7 +16,6 @@ export interface RecordPort extends RefPort {
   retryPause?(ms: number): Promise<void>;
   // A write landed as this tip. It began at `began`.
   landed?(tip: string, began: number): void;
-  includesAttempt?(tip: string, commit: string, trailer: string): Result<boolean>;
   blobIdsByPath(tip: string): Result<Map<string, string>>;
   readBlob(version: string): Result<string>;
   readBlobs(versions: readonly string[]): Result<Map<string, string>>;
@@ -36,7 +34,6 @@ export function gitRecordPort(raw: Git): RecordPort | undefined {
   return {
     ...blobs,
     landed: (tip, began) => confirmWrite(git, blobs, tip, began),
-    includesAttempt: (tip, commit, trailer) => includesAttempt(git, tip, commit, trailer),
     fetchTip: () => fetchRecordTip(git),
     commit: (base, changes, message) => commitChanges(git, base, changes, message),
     push: (commit, lease) => {
@@ -51,18 +48,6 @@ export function gitRecordPort(raw: Git): RecordPort | undefined {
       return read.code === 0 ? { ok: true, value: read.stdout } : { ok: false, reason: `can't read record blob ${version}: ${read.stderr.trim()}` };
     },
   };
-}
-
-function includesAttempt(git: Git, tip: string, commit: string, trailer: string): Result<boolean> {
-  // Another clone of this computer can have read a newer tip than this one ever fetched.
-  bringCommit(git, tip);
-  const message = git.out(["--no-replace-objects", "show", "-s", "--format=%B", commit, "--"]);
-  const unknown = { ok: false, reason: "cannot verify previous record push" } as const;
-  if (!message.ok || !message.value.endsWith("\n\n" + trailer)) return unknown;
-  const ancestry = git.run(["--no-replace-objects", "merge-base", "--is-ancestor", commit, tip]);
-  if (ancestry.code === 0) return { ok: true, value: true };
-  const shallow = git.out(["rev-parse", "--is-shallow-repository"]);
-  return ancestry.code === 1 && shallow.ok && shallow.value === "false" ? { ok: true, value: false } : unknown;
 }
 
 export const directRecordTip = (git: Git): Tip | undefined => directTip(git, RECORD_TRACKING_REF);

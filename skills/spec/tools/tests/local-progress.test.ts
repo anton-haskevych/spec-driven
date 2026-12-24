@@ -2,12 +2,12 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { listCommand } from "../commands/list";
 import { observeProject } from "../commands/observe";
-import type { TickIntent } from "../plan/ops/tick";
-import { listOutbox, outboxDir, queueIntent } from "../record/outbox";
+import { tickPlan, type TickIntent } from "../plan/ops/tick";
+import { planning } from "../plan/intents";
 import { localProgressOr } from "../runtime/claude/local-progress";
 import { parseOrdinary } from "../runtime/codex/invocation";
 import { localReport } from "../runtime/codex/ordinary-context";
-import { fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
+import { fakeRecord, fakeChanges, fakeRecordReadPort, seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { claimant } from "./runtime-claim-factories";
 import { asyncStubRunner, stubRunner } from "./stub-runner";
@@ -53,26 +53,24 @@ test("local status isolates one joined plan while project views require complete
     tree.write("docs/specs/alpha/phases/phase-2.md", "## Deliverables\n- [x] Unsynced\n");
     joinedFiles(tree, [], "other");
     const common = join(tree.root, ".git");
-    const queue = outboxDir(common);
     const now = new Date(120_000);
     const tick: TickIntent = { spec: "alpha", phase: "1", task: "1.1", evidence: "queued", at: now.toISOString(), tree: "here", session: "q" };
-    queueIntent(queue, { session: "q", command: "tick", args: tick }, now);
-    const before = listOutbox(queue);
     const record = fakeRecord();
     record.tracking = seedRecord(record, joinedDocs("alpha", phases, { planVersion: 3 }));
     record.fetchedAt = new Date(0);
+    const changes = fakeChanges(record);
+    expect(changes.save({ command: "tick", args: tick }, tickPlan(tick), planning).kind).toBe("saved");
     const deps = {
       runner: stubRunner([[["git", "rev-parse"], { stdout: common }]]), asyncRunner: asyncStubRunner([]), now, readers: [],
-      seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record) }) },
+      seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes }) },
     };
     const status = () => observeProject(tree.root, { kind: "status", name: "alpha", local: true }, deps);
     const hit = await status();
     if (!hit.ok) throw Error(hit.reason);
     expect(hit.value).toContain("1 of 2 done");
-    expect(hit.value).toContain("1 change not shared yet");
+    expect(hit.value).toContain("1 change not sent yet");
     expect(hit.value).toContain("Tree is ahead");
     expect(hit.value).not.toContain("Run join");
-    expect(listOutbox(queue)).toEqual(before);
     expect(hit.value).toMatch(/local copy from .* ago · plan v3/);
     expect(await observeProject(tree.root, { kind: "table", args: ["alpha"], local: true }, deps))
       .toMatchObject({ ok: false, reason: expect.stringContaining("unavailable for other") });

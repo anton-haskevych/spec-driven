@@ -1,6 +1,29 @@
 {
-  "description": "spec-driven: say when spec docs this session wrote are only on this machine",
+  "description": "spec-driven: tell a session that follows a spec what happened to it, and say when spec docs it wrote are only on this machine",
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v bun >/dev/null 2>&1 && [ -n \"${CLAUDE_PLUGIN_ROOT}\" ] && bun \"${CLAUDE_PLUGIN_ROOT}/skills/spec/tools/hooks/hub-news.ts\" || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v bun >/dev/null 2>&1 && [ -n \"${CLAUDE_PLUGIN_ROOT}\" ] && bun \"${CLAUDE_PLUGIN_ROOT}/skills/spec/tools/hooks/hub-news.ts\" || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Write|Edit|MultiEdit|NotebookEdit",

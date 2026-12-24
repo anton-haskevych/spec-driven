@@ -1,6 +1,5 @@
 import { fetchClaims } from "../claims/remote";
-import { readClaimDocuments } from "../claims/read-documents";
-import { gitAt, gitCommonDir, stateDirIn, type Git } from "../core/git";
+import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { isGateItem } from "../core/gate";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -17,7 +16,6 @@ import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { originTip, pinDefault } from "../publish/snapshot";
 import { aboutOf } from "../questions/question-doc";
-import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { workersOf } from "./read-workers";
 import { readCandidate, type Candidate } from "./read-branch-changes";
 import { contains } from "./read-landed-work";
@@ -63,7 +61,7 @@ export function checkRelease(projectDir: string, spec: string, deps: PlanReadDep
   const check = { spec, ...(plan.spec.release && { release: plan.spec.release }), branch: layout.finalPr.head, open: phases.filter((phase) => !phaseDocDone(phase)).map(({ id }) => id), ...(pr?.number && { number: pr.number }) };
   const git = gitAt(projectDir, deps.runner);
   const unshared = unpublishedPlan(plans, git, projectDir, spec);
-  if (unshared) return { ...check, contents: { kind: "reconcile", reason: `${unshared}; run record sync, then check again` } };
+  if (unshared) return { ...check, contents: { kind: "reconcile", reason: `${unshared}; it is sent by itself, then check again` } };
   const tips = pinTips(git, defaultBranch(projectDir, deps.runner), check.branch, spec);
   if (!tips.ok) return { ...check, contents: { kind: "reconcile", reason: tips.reason } };
   const here = sends ? git.out(["rev-parse", "HEAD"]) : undefined;
@@ -183,11 +181,9 @@ function readWriters(git: Git, spec: string, phases: readonly PhaseDoc[]): Resul
   if (!remote.ok) return { ok: false, reason: `can't read who holds a phase (${remote.reason})` };
   const common = gitCommonDir(git);
   if (!common.ok) return common;
-  const local = readClaimDocuments(stateDirIn(common.value, "claims"), CLAUDE_CODE_SOURCE);
-  if (!local.ok) return { ok: false, reason: `can't read the claims on this machine (${local.reason})` };
   const workers = workersOf(common.value);
   if (!workers.ok) return workers;
-  const claimed = [...remote.value, ...local.value].filter(({ claim }) => claim.spec === spec).map(({ claim }) => ({ phase: claim.phase, session: `session ${"sessionId" in claim ? claim.sessionId : claim.ref.id}` }));
+  const claimed = remote.value.filter(({ claim }) => claim.spec === spec).map(({ claim }) => ({ phase: claim.phase, session: `session ${claim.sessionId}` }));
   const started = workers.value.filter((worker) => occupies(worker) && worker.kind === "execute" && worker.spec === spec).map(({ target }) => ({ phase: target, session: "a worker started here" }));
   const lanes = new Set(phases.map(({ id }) => id));
   const writers = new Map([...started, ...claimed].filter(({ phase }) => lanes.has(phase)).map((writer) => [writer.phase, writer]));

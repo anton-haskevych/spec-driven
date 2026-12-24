@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { joinCommand, type JoinDeps } from "../commands/join";
-import { fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
+import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc } from "./record-factories";
-import { META_PATH, RECORD_LAYOUT } from "../record/layout";
+import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { ON_BOARD } from "../phases/template";
 import { manualReadLine } from "../plan/banner";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
@@ -35,11 +35,11 @@ describe("spec.ts join --tidy (real git)", () => {
     repo.git("push", "-q", "origin", "main");
     const record = fakeRecord();
     seedRecord(record, {
-      [META_PATH]: { layout: RECORD_LAYOUT },
+      [META_PATH]: { layout: BOARD_LAYOUT },
       ...joinedDocs(SPEC, [phaseDoc(), phaseDoc({ id: "2", needs: ["1"] })], { layout: RECORD_LAYOUT }),
     });
     deps = { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, now: () => NOW,
-      seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record) }) } };
+      seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } };
   });
 
   afterEach(() => repo.cleanup());

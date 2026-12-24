@@ -74,11 +74,16 @@ export function withStamp(plan: RecordPlan, facts: () => SessionFacts | undefine
     const intent = plan(view);
     const session = "ops" in intent ? facts() : undefined;
     if (!("ops" in intent) || !session) return intent;
-    const spec = specTouched(intent.ops);
-    const stamp = stampSession(view, session, now, spec === undefined ? {} : stampChange(view, spec, intent.ops));
+    const stamp = stampOps(view, session, now, intent.ops);
     if (!stamp.length) return { refused: STAMP_CONFLICT };
     return { ...intent, alongside: [...(intent.alongside ?? []), ...stamp] };
   };
+}
+
+// Empty when the board has something newer about this session.
+export function stampOps(view: RecordView, session: SessionFacts, at: Date, ops: readonly RecordOp[]): RecordOp[] {
+  const spec = specTouched(ops);
+  return stampSession(view, session, at, spec === undefined ? {} : stampChange(view, spec, ops));
 }
 
 function stampChange(view: RecordView, spec: string, ops: readonly RecordOp[]): SessionChange {

@@ -82,11 +82,11 @@ test("an edit that cannot be recorded says so instead of staying silent", () => 
   expect(event("PostToolUse", add)).toContain("unsaved spec files");
 });
 
-test("the manifest starts the hook only after patches and its command records them", () => {
+test("the manifest starts the hook after each step, prompt and reopening, and its command records patches", () => {
   const plugin = JSON.parse(readFileSync(join(root, ".codex-plugin/plugin.json"), "utf8"));
   const { hooks } = JSON.parse(readFileSync(join(root, plugin.hooks), "utf8"));
-  expect(Object.keys(hooks)).toEqual(["PostToolUse", "Stop", "SessionEnd"]);
-  expect(hooks.PostToolUse[0].matcher).toBe("^apply_patch$");
+  expect(Object.keys(hooks)).toEqual(["SessionStart", "UserPromptSubmit", "PostToolUse", "Stop", "SessionEnd"]);
+  expect(hooks.PostToolUse[0].matcher).toBeUndefined();
   tree.write(file, "# New\n");
   mkdirSync(stateDir);
   const input = { hook_event_name: "PostToolUse", session_id: id, cwd, tool_name: "apply_patch", tool_input: add };

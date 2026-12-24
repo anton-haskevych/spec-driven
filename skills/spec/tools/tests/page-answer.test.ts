@@ -1,34 +1,31 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { answerFromPage, type AnswerDeps } from "../page/answer";
-import { validateRecordDoc } from "../plan/kinds";
 import { questionDocPath } from "../plan/kinds";
 import { blobVersion, serializeDoc } from "../record/document";
-import { sendIntent } from "../record/outbox";
-import { docOf, fakeRecord, seedRecord, type FakeRecord } from "./fake-record";
+import { docOf, fakeChanges, fakeRecord, seedRecord, type FakeRecord } from "./fake-record";
+import { planning } from "../plan/intents";
 import { PAGE_NOW, pageDocs } from "./page-fixture";
 
 const Q12 = questionDocPath("schedule-fixes", "q12");
 
 describe("answering a question from the page", () => {
   let record: FakeRecord;
-  let outbox: string;
   let deps: AnswerDeps;
   const shown = () => blobVersion(record.filesAt(record.tip).get(Q12) ?? "");
 
   beforeEach(() => {
     record = fakeRecord();
     seedRecord(record, pageDocs());
-    outbox = join(mkdtempSync(join(tmpdir(), "spec-page-answer-")), "outbox");
     deps = {
-      send: (intent, plan) => sendIntent(record, outbox, { session: undefined, command: "answer", args: intent }, {}, { validate: validateRecordDoc, pause: async () => {} }, PAGE_NOW, plan),
+      async send(intent, plan) {
+        const saved = fakeChanges(record).save({ command: "answer", args: intent }, plan, planning);
+        if (saved.kind === "saved") await saved.send?.();
+        return saved;
+      },
       by: "Anton",
       now: () => PAGE_NOW,
     };
   });
-  afterEach(() => rmSync(join(outbox, ".."), { recursive: true, force: true }));
 
   test("lands the answer with who and when, at the version the page showed", async () => {
     const reply = await answerFromPage({ spec: "schedule-fixes", id: "q12", text: "No reset", ifVersion: shown() }, deps);
@@ -51,12 +48,6 @@ describe("answering a question from the page", () => {
     const reply = await answerFromPage({ spec: "schedule-fixes", id: "q12", text: "No reset", ifVersion: version }, deps);
     expect(reply.status).toBe(409);
     expect(reply.body.line).toContain('was answered 2026-11-13T20:00:00+00:00 by Taras: "Reset daily"');
-  });
-
-  test("origin unreachable: kept on this machine and said so", async () => {
-    record.offline = true;
-    const reply = await answerFromPage({ spec: "schedule-fixes", id: "q12", text: "No reset", ifVersion: shown() }, deps);
-    expect(reply).toEqual({ status: 202, body: { ok: true, line: "Kept on this machine: origin can't be reached. It is sent with the next write." } });
   });
 
   test("anything but a well-formed answer is refused before it is sent", async () => {

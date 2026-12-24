@@ -1,11 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { readClaimDocuments } from "../../claims/read-documents";
+import { claimDocumentsHere } from "../../claims/on-this-computer";
 import type { ClaimDocument } from "../../claims/document";
 import { loadWorkspaces } from "../../workspaces/list";
 import { unsavedPaths } from "../../workspaces/changes";
-import { claimsDir } from "../../claims/store";
 import { contextPack, inferContextTarget } from "../../commands/context";
 import { localListWithFallback, localStatus, observationRequest, observeProject, planProblem } from "../../commands/observe";
 import { localGit } from "../../core/local-git";
@@ -21,7 +20,8 @@ import { publishedSettings } from "../../playbook/settings";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { sessionLabel } from "../../sessions/label";
 import type { SessionRef } from "../sessions";
-import { sameSession } from "../identity";
+import { crewId, sameSession } from "../identity";
+import { listenHere } from "../../sessions/listen";
 import type { parseOrdinary } from "./invocation";
 import { personaBindings } from "./personas";
 import type { CommittedDocs } from "../../core/spec-docs";
@@ -29,12 +29,6 @@ import type { CommittedDocs } from "../../core/spec-docs";
 type Request = ReturnType<typeof parseOrdinary>;
 export function simpleRead({ mode, words, positionals }: Request) {
   return !positionals.length && ["resume", "status", "list"].includes(mode) && !words.includes("--published");
-}
-
-function localClaims(dir: string, runner: Runner) {
-  const folder = claimsDir(gitAt(dir, runner));
-  if (!folder.ok) return folder;
-  return readClaimDocuments(folder.value, CLAUDE_CODE_SOURCE);
 }
 
 function pendingWork(cwd: string, spec: string, docs: readonly ClaimDocument[], cached: boolean, runner: Runner) {
@@ -111,7 +105,7 @@ export function ordinarySelection({ mode, words }: Request, cwd: string) {
 
 export async function ordinaryContext(input: Request, cwd: string, root: string, runner: Runner, own: SessionRef, parsed = ordinarySelection(input, cwd)) {
   const { mode } = input;
-  const claims = localClaims(cwd, runner);
+  const claims = claimDocumentsHere(gitAt(cwd, runner), CLAUDE_CODE_SOURCE);
   if (!claims.ok && mode !== "resume") throw Error(claims.reason);
   const readClaimsHere = () => claims.ok ? claims.value.flatMap(({ claim }) => claim.workspace === cwd ? [claim] : []) : [];
   const target = parsed.name ? { name: parsed.name, hint: parsed.hint } : inferContextTarget(cwd, parsed, { runner, readClaimsHere });
@@ -129,11 +123,12 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
   const spec = base?.spec ?? checkout;
   if (!existsSync(join(root, "skills/spec", mode + ".md"))) throw Error("Missing " + mode + " instructions");
   const beforeSync = mode === "review" && !input.positionals.length;
-  const syncFirst = { ok: true as const, value: `Workflow: review · follow review.md\nRun sync-main, then context review ${request.name} before reviewing any files.` };
+  const syncFirst = { ok: true as const, value: `Workflow: review · follow review.md\nRun session register review ${request.name}, then context review ${request.name} before reviewing any files.` };
   if (!spec) {
     if (beforeSync) return syncFirst;
     throw Error("no spec named " + request.name);
   }
+  listenHere(gitAt(cwd, runner), crewId(own), { spec: spec.name });
   const readPlans = mode === "review" && !beforeSync ? readPlansAt : readLocalPlans;
   const plans = readPlans(cwd, { runner }, new Date());
   const problem = planProblem(plans, [spec]);
@@ -159,7 +154,7 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
     "Workflow: " + mode + " · follow " + mode + ".md",
     base?.note, base && mode === "execute" ? "Orientation only. Load the requested execute context in the up-to-date worktree before claiming or editing." : "",
     ...(mode === "review" && beforeSync ? ["Authors: use the bound launch review " + spec.name +
-      " command in native-entry.md. Reviewers: sync-main, then context review " + spec.name + "."] : []),
+      " command in native-entry.md. Reviewers: session register review " + spec.name + ", then context review " + spec.name + "."] : []),
     mode === "review" && !beforeSync ? "Live caller verified. Check claim list separately. No work reserved."
       : "Local context. Live and remote ownership not checked. No work reserved.",
     ...(mode === "resume" || mode === "execute" ? pendingWork(cwd, spec.name, claims.ok ? claims.value : [], !!base, runner) : []),

@@ -10,27 +10,30 @@ import { specDocPath } from "../plan/kinds";
 import { RECORD_REF } from "../record/layout";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
+import { roundFor } from "./after-round";
+import { fieldWriteDeps } from "./command-deps";
 
 const NOW = new Date("2026-11-12T10:00:00Z");
 const REAL_GIT_MS = 30_000;
-const deps = { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW };
+const deps = fieldWriteDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW });
 
 describe("spec fields of a joined spec (real git)", () => {
   let repo: TestRepo;
   const onRecord = () => JSON.parse(repo.git("--git-dir", repo.origin, "show", `${RECORD_REF}:${specDocPath("alpha")}`));
   const mainTip = () => repo.git("--git-dir", repo.origin, "rev-parse", "main");
 
-  beforeEach(() => {
+  beforeEach(async () => {
     repo = joinedRepo("spec-field-commands-");
+    await roundFor(repo.dir, new Date());
   });
   afterEach(() => repo.cleanup());
 
   test("owner, ship, focus and spec-status write the record and put no commit on main", async () => {
     const main = mainTip();
-    expect(await ownerCommand(repo.dir, ["alpha", "Taras"], isolatedRunner, deps)).toMatch(/^owner: alpha is Taras \([0-9a-f]{7}\)$/);
-    expect(await shipCommand(repo.dir, ["alpha", "auto"], isolatedRunner, deps)).toMatch(/^ship: alpha is auto \([0-9a-f]{7}\)$/);
-    expect(await focusCommand(repo.dir, ["add", "alpha", "must"], isolatedRunner, deps)).toMatch(/^focus: added alpha to must \([0-9a-f]{7}\)$/);
-    expect(await specStatusCommand(repo.dir, ["alpha", "paused"], isolatedRunner, deps)).toMatch(/^spec-status: alpha is paused \([0-9a-f]{7}\)$/);
+    expect(await ownerCommand(repo.dir, ["alpha", "Taras"], isolatedRunner, deps)).toBe("owner: alpha is Taras · saved here, not sent yet");
+    expect(await shipCommand(repo.dir, ["alpha", "auto"], isolatedRunner, deps)).toBe("ship: alpha is auto · saved here, not sent yet");
+    expect(await focusCommand(repo.dir, ["add", "alpha", "must"], isolatedRunner, deps)).toBe("focus: added alpha to must · saved here, not sent yet");
+    expect(await specStatusCommand(repo.dir, ["alpha", "paused"], isolatedRunner, deps)).toBe("spec-status: alpha is paused · saved here, not sent yet");
     expect(onRecord()).toMatchObject({ layout: 4, owner: "Taras", ship: "auto", focus: "must", status: "paused" });
     expect(mainTip()).toBe(main);
   }, REAL_GIT_MS);
@@ -47,6 +50,7 @@ describe("a hand edit of a moved field (real git)", () => {
     const errors = () => issuesForWrittenFile(file, repo.dir, isolatedRunner).filter((issue) => issue.severity === "error");
     expect(errors()).toEqual([]);
     writeFileSync(file, "---\nstatus: active\n---\n# Alpha\n");
+    await roundFor(repo.dir, new Date());
     await ownerCommand(repo.dir, ["alpha", "Taras"], isolatedRunner, deps);
     writeFileSync(file, "---\nstatus: done\n---\n# Alpha\n");
     expect(errors().map((issue) => issue.problem)).toEqual([

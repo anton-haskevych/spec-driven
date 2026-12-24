@@ -5,6 +5,7 @@ import { ranOutOfTime } from "../core/run";
 import { isSpecDocPath } from "../core/spec-folders";
 import { prLookup, type GhClient } from "../pr/gh";
 import { laneOf, laneSpecBranch, phasesOnBranch, type SpecLayout } from "../pr/groups";
+import { HELD_COMMITS } from "../publish/held-commits";
 import { originTip, pendingSpecDocs } from "../publish/snapshot";
 import { laneTreeFacts } from "../trees/lane-facts";
 import type { LaneInfo } from "../trees/prune-rules";
@@ -104,6 +105,7 @@ function excludedRefs(scope: CloseScope, on: { onOrigin: boolean; specBranch: st
     ...(on.onOrigin ? [`refs/remotes/origin/${scope.branch}`] : []),
     ...(on.specBranch ? [`refs/remotes/origin/${on.specBranch}`] : []),
     ...(on.pr?.mergedHead ? [on.pr.mergedHead] : []),
+    HELD_COMMITS,
   ];
 }
 

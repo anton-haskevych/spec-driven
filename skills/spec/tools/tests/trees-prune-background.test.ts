@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { treesCommand, type TreesDeps } from "../commands/trees";
 import { stateDirIn } from "../core/git";
@@ -217,4 +217,31 @@ test("unsupported job state and an abandoned transition lock cannot authorize la
   mkdirSync(join(dir, "running.lock"));
   expect(start(() => process.pid)).toContain("uncertain");
   expect(text(pid())).toBe(String(dead));
+});
+
+// In a process of its own, because it is killed.
+const inPrune = (dir: string, act: string) => {
+  const tool = (path: string) => JSON.stringify(join(import.meta.dir, path + ".ts"));
+  const child = Bun.spawn([process.execPath, "-e", `
+    import { mkdirSync } from "node:fs";
+    import { crewLock } from ${tool("../claims/crew-lock")};
+    import { beginPruneRun, startBackgroundPrune } from ${tool("../trees/prune-background")};
+    const dir = ${JSON.stringify(dir)};
+    const stop = () => { process.kill(process.pid, "SIGKILL"); Bun.sleepSync(1000); };
+    ${act}
+  `], { detached: true, stdin: "ignore", stdout: "ignore", stderr: "inherit" });
+  return child.exited;
+};
+
+test.each([
+  ["before its cleanup started", "startBackgroundPrune(dir, dir, stop, []);"],
+  ["while the cleanup ran", "beginPruneRun(dir, undefined); stop();"],
+  ["while it changed the job", "mkdirSync(dir, { recursive: true }); crewLock(dir + '/running.lock'); stop();"],
+])("a cleanup killed %s does not hold the next one", async (_, act) => {
+  expect(await inPrune(dir, act)).toBe(137);
+  expect(readdirSync(dir)).not.toEqual([]);
+  const begun = beginPruneRun(dir, undefined);
+  if (!begun.ok) throw Error(begun.reason);
+  expect(recordPruneRun(begun.value, "finished")).toBe("finished");
+  expect(readdirSync(dir)).toEqual(["last.txt"]);
 });

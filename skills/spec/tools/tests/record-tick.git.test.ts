@@ -1,16 +1,19 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { phaseCommand } from "../commands/phase";
+import { recordCommand } from "../commands/record";
 import type { WorkingCopy } from "./git-repo";
 import { isolatedRunner, type TestRepo } from "./git-repo";
 import { joinedRepo, recordPhase } from "./joined-repo";
 import { phaseDoc, task } from "./record-factories";
+import { roundFor } from "./after-round";
+import { phaseDeps, recordDeps } from "./command-deps";
 
 const NOW = new Date("2026-11-12T10:00:00Z");
 // Each tick is a push and a record write against a local origin: about a second apiece on a loaded Mac.
 const REAL_GIT_MS = 30_000;
 
 function session(copy: WorkingCopy, id: string) {
-  const deps = { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => NOW };
+  const deps = phaseDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => NOW });
   return {
     copy,
     work(file: string) {
@@ -39,9 +42,10 @@ describe("phase tick on a joined spec (real git)", () => {
 
   test("two machines tick the same phase and the next one, and all four land (the Nov 11 case)", async () => {
     const shaA = a.work("a1");
-    expect(await a.tick("2", "2.3")).toBe(`tick: phase 2 · 2.3 done (${shaA.slice(0, 7)} on origin/feat/alpha-pr-a)`);
+    await roundFor(a.copy.dir, new Date());
+    expect(await a.tick("2", "2.3")).toBe(`tick: phase 2 · 2.3 done (${shaA.slice(0, 7)} on origin/feat/alpha-pr-a) · saved here, not sent yet`);
     const shaB = b.work("b1");
-    expect(await b.tick("2", "2.4")).toBe(`tick: phase 2 · 2.4 done (${shaB.slice(0, 7)} on origin/feat/alpha-pr-b)`);
+    expect(await b.tick("2", "2.4")).toBe(`tick: phase 2 · 2.4 done (${shaB.slice(0, 7)} on origin/feat/alpha-pr-b) · saved here, not sent yet`);
     a.work("a2");
     expect(await a.tick("2", "2.5")).toStartWith("tick: phase 2 · 2.5 done");
     b.work("b2");
@@ -55,11 +59,11 @@ describe("phase tick on a joined spec (real git)", () => {
 
     a.work("a3");
     a.copy.write("src/loose.ts", "not committed\n");
-    expect(await a.tick("3", "3.2")).toEndWith("· 1 edited file is not in this commit\nPhase 3 complete — run update.md → Close the phase");
+    expect(await a.tick("3", "3.2")).toEndWith("· 1 edited file is not in this commit · saved here, not sent yet\nPhase 3 complete — run update.md → Close the phase");
   }, REAL_GIT_MS);
 });
 
-describe("phase tick refusals before anything is written (real git)", () => {
+describe("a tick whose commit the branch can't take (real git)", () => {
   let repo: TestRepo;
   beforeAll(() => {
     repo = joinedRepo("spec-record-tick-refuse-", [
@@ -68,7 +72,7 @@ describe("phase tick refusals before anything is written (real git)", () => {
   });
   afterAll(() => repo.cleanup());
 
-  test("a rejected push refuses the tick and the task stays open", async () => {
+  test("is given back, and the task stays open", async () => {
     const theirs = session(repo.clone("theirs"), "st");
     theirs.copy.git("checkout", "-q", "-b", "feat/alpha-pr-a");
     theirs.work("theirs");
@@ -76,7 +80,9 @@ describe("phase tick refusals before anything is written (real git)", () => {
     const mine = session(repo.clone("mine"), "sm");
     mine.copy.git("checkout", "-q", "-b", "feat/alpha-pr-a");
     mine.work("mine");
-    expect(await mine.tick("2", "2.3")).toMatch(/^tick: refused, nothing written\. Couldn't push feat\/alpha-pr-a: .+\. Push it, then tick again\.$/);
+    await roundFor(mine.copy.dir, new Date());
+    await mine.tick("2", "2.3");
+    expect(await recordCommand(mine.copy.dir, ["status"], recordDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "sm" } }))).toMatch(/Your tick on alpha 2\.3 \(text three\) was not kept: [0-9a-f]{7} is no longer on feat\/alpha-pr-a/);
     expect(recordPhase(repo, "2").tasks[0]?.done).toBe(false);
   }, REAL_GIT_MS);
 });

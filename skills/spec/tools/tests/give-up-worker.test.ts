@@ -1,6 +1,5 @@
+import { putClaim } from "./claims-in-hub";
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { giveUpWorker } from "../commands/crew/give-up-worker";
 import type { Worker } from "../crew/rules/crews";
 import { NOW } from "./board-factories";
@@ -15,11 +14,9 @@ async function unreadable(row: Partial<Worker> | "no row" = {}) {
   const f = crew = await crewInHub();
   const { project } = f.runs()[0]!;
   if (row !== "no row") f.add({ workers: [{ id: "lost", project, host: "codex", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", madeAt: 1, sentAt: NOW.getTime(), state: "started", slot: 1, cwd: f.lane, session: "codex-t1", thread: "t1", ...row }] });
-  const file = join(f.common, "spec-board/claims/alpha#1.json");
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(claim({ spec: "alpha", phase: "1", sessionId: row === "no row" ? "codex-t1" : row.session ?? "codex-t1", workspace: f.lane })));
+  putClaim(f.crews.hub, project, claim({ spec: "alpha", phase: "1", sessionId: row === "no row" ? "codex-t1" : row.session ?? "codex-t1", workspace: f.lane }), { sha: "c".repeat(40) });
   const lost = () => f.workers().find(({ session }) => session === "codex-t1");
-  return { ...f, lost, isClaimed: () => existsSync(file), giveUp: (words = "execute alpha 1") => giveUpWorker(f.root, words.split(" "), f.crews, f.deps) };
+  return { ...f, lost, isClaimed: () => f.crews.store.read().claims.length > 0, giveUp: (words = "execute alpha 1") => giveUpWorker(f.root, words.split(" "), f.crews, f.deps) };
 }
 const FREE = "crew give-up: phase 1 of alpha is free again, with its slot and its folder. A running crew starts what is left of it on its next tick";
 
@@ -39,12 +36,13 @@ test("a claim that origin doesn't take back stays, and the next tick goes on wit
   const { run } = f.deps.runner;
   f.deps.runner.run = (argv, options) => {
     if (argv.join(" ") === "git remote get-url origin") return { code: 0, stdout: "git@example.org:alpha.git", stderr: "" };
+    if (argv.includes("push")) return { code: 128, stdout: "", stderr: "fatal: no answer" };
     return argv.some((word) => word.startsWith("refs/spec-board-remote")) ? { code: 1, stdout: "", stderr: "" } : run(argv, options);
   };
   f.git.offline = true;
   const said = await f.giveUp();
   expect(said).toContain("Its slot and its folder are free. Its claim is still there");
-  expect(said).toContain("origin did not say who holds its claim");
+  expect(said).toContain("origin didn't confirm that the claim is gone");
   expect([f.lost()?.state, f.isClaimed()]).toEqual(["ended", true]);
   f.deps.runner.run = run;
   await f.tick();

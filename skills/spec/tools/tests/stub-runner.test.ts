@@ -5,5 +5,5 @@ test("runners reject unexpected calls instead of letting a fallback pass", () =>
   expect(() => notARepoRunner.run(["gh", "pr", "view"])).toThrow();
   const runner = strictRunner([[["git", "remote"], { stdout: "origin\n" }]]);
   expect(() => runner.run(["git", "remote", "get-url", "origin"])).toThrow();
-  expect(() => gitStub({ commonDir: "/repo/.git" }).run(["git", "remote", "get-url", "origin"])).toThrow();
+  expect(() => gitStub({ commonDir: "/repo/.git" }).run(["git", "fetch", "origin"])).toThrow();
 });

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { workersOf } from "../crew/read-workers";
 import { nameOf, occupies } from "../crew/rules/crews";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
-import { legacyWriterRefusal } from "../runtime/legacy-writer";
+import { writeRefusal } from "../runtime/write-guard";
 import { loadSessionProcesses } from "../sessions/live";
 import { verifySessionProcesses } from "../sessions/proc-starts";
 import { procStartDirs } from "../sessions/procfs";
@@ -54,7 +54,7 @@ export function pruneGuard(projectDir: string, deps: Pick<PlaceDeps, "runner" | 
       const there = workers.value.find((worker) => (occupies(worker) || worker.astray)
         && (worker.cwd === candidate.path || (candidate.branch !== undefined && worker.branch === candidate.branch)));
       if (there) return "prune stopped: the worker on " + nameOf(there) + " has it";
-      const refusal = legacyWriterRefusal(projectDir, deps.runner, (claim) =>
+      const refusal = writeRefusal(projectDir, deps.runner, (claim) =>
         canonicalPath(claim.workspace) === candidate.path || (!!candidate.branch && claim.branch === candidate.branch));
       if (refusal) return "writer protection: " + refusal;
       if (action === "remove") {

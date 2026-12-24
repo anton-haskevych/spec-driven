@@ -2,7 +2,7 @@ import type { PhaseActivity } from "../board/activity";
 import type { BoardRunners } from "../board/load";
 import { prClaimGroup } from "../claims/pr-claim";
 import type { ClaimContext, HeldClaim } from "../claims/rules";
-import type { Claim } from "../claims/store";
+import type { Claim } from "../claims/claim";
 import type { Result } from "../core/result";
 import { prTreeName } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";

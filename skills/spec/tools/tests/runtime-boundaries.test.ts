@@ -146,7 +146,7 @@ test("only entries and host adapters import commands, hooks or a host adapter, i
 // Folders and files that later phases add are held to their row from their first line.
 const NEVER_REACHES: { who: RegExp; never: (path: string) => boolean }[] = [
   { who: /^hub\//, never: (path) => !/^(hub|core)\//.test(path) || GIT.test(path) },
-  { who: /^(crew\/(crew-store|run-notes)|claims\/claim-store)\./, never: (path) => HOST.test(path) || GIT.test(path) },
+  { who: /^(crew\/(crew-store|run-notes)|claims\/claim-store|record\/unsent)\./, never: (path) => HOST.test(path) || GIT.test(path) },
   { who: /^runtime\/(claude|codex)\/worker-host\./, never: (path) => /^(hub|crew|claims)\//.test(path) },
   { who: /^sync\//, never: (path) => HOST.test(path) || ENTRY.test(path) },
 ];

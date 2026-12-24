@@ -79,7 +79,7 @@ export function syncLine(sync: MainSync): string | undefined {
     case "updated":
       return `Synced: ${sync.branch} ${sync.merged ? "merged with" : "fast-forwarded to"} origin/${sync.branch} (+${counted(sync.commits, "commit")})`;
     case "refused":
-      return `sync-main: ${sync.reason} — ${sync.branch} left as it was${sync.behind > 0 ? `, ${counted(sync.behind, "commit")} behind origin; spec files here may be stale` : ""}${sync.next ? ` — ${sync.next}` : ""}`;
+      return `main folder: ${sync.reason} — ${sync.branch} left as it was${sync.behind > 0 ? `, ${counted(sync.behind, "commit")} behind origin; spec files here may be stale` : ""}${sync.next ? ` — ${sync.next}` : ""}`;
   }
 }
 
@@ -118,5 +118,5 @@ function mergeCommit(git: Git, tip: string, branch: string, source: string): Res
 }
 
 function whyNotMoved({ inTheWay, reason }: Extract<FastForward, { ok: false }>): string {
-  return inTheWay.length > 0 ? `local edits are in the way (${previewPaths(inTheWay)}); commit or stash them, then run sync-main` : reason;
+  return inTheWay.length > 0 ? `local edits are in the way (${previewPaths(inTheWay)}); commit them, then run this again` : reason;
 }

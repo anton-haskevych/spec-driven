@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { HeldClaim } from "../claims/rules";
-import type { Claim } from "../claims/store";
+import type { Claim } from "../claims/claim";
 import type { LiveSession } from "../sessions/live";
 import { describeHolder, findTree, treeHolder, treeOccupant, type FindInputs, type TreeView } from "../trees/find";
 import type { Workspace } from "../workspaces/list";

@@ -1,46 +1,29 @@
 import { localGit } from "../../core/local-git";
-import { lstatSync, readdirSync, realpathSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { ago } from "../../board/cells";
-import { MANAGED_SOURCE, readManagedSource } from "../../cards/intents";
 import { claimOriginKey } from "../../claims/managed-store";
 import { checkoutPaths, gitAt, stateDirIn, type Git } from "../../core/git";
 import { systemRunner, type Runner } from "../../core/run";
 import { LOCAL_CODEX } from "../sessions";
-import { terminalWord } from "../../launch/request";
-import { INTENT_PLANNERS } from "../../plan/intents";
-import { readFieldIntent } from "../../plan/ops/field";
 import { loadSettings } from "../../playbook/settings";
 import { readRecordSnapshot } from "../../record/view";
 import { recordReading } from "../../record/shared-record";
-import { listOutbox, outboxDir, refusedFor, UNREADABLE, type OutboxEntry } from "../../record/outbox";
+import { waitingHere } from "../../record/changes-here";
+import type { UnsentChange } from "../../record/unsent";
 import { directRecordTip, gitRecordPort } from "../../record/ref";
-import { reconcileAttempt } from "../../record/replay";
 import { sessionLabel } from "../../sessions/label";
-import { CLAUDE_CODE_SOURCE, legacyClaudeRef } from "../../sessions/own";
 import { sameActor, type SessionActor } from "../../sessions/session-doc";
 import { resolveIdentity } from "../resolve-identity";
 import { captureRestartCodex } from "./active-capture";
 import { pageSummary } from "./page-summary";
 import { inspectCandidate } from "./candidate";
 import type { CodexInstallationReader } from "./installation";
-import { keepPublishedCommand, validFieldRequest } from "./field-request-target";
 
-const unavailable = { ok: false, reason: "Cannot verify the current Codex reader or local board state. Keep queued work intact." } as const;
+const unavailable = { ok: false, reason: "Cannot verify the current Codex reader or local board state." } as const;
 const local = localGit(systemRunner);
-
-function queueAt(common: string) {
-  const dir = outboxDir(common);
-  const folder = lstatSync(dir, { throwIfNoEntry: false });
-  if (!folder) return [];
-  if (!folder.isDirectory()) return;
-  const files = readdirSync(dir, { withFileTypes: true });
-  if (files.some(f => !f.isFile() || !/^[1-9]\d*\.json$/.test(f.name) || lstatSync(join(dir, f.name)).nlink !== 1)) return;
-  const entries = listOutbox(dir, [LOCAL_CODEX, CLAUDE_CODE_SOURCE]);
-  if (entries.length === files.length) return entries;
-}
 
 function originOf(git: Git) {
   const names = git.out(["remote"]);
@@ -50,56 +33,9 @@ function originOf(git: Git) {
   return key.ok && key.value ? "configured" : "unverified";
 }
 
-type Origin = ReturnType<typeof originOf>;
-type Publication = "unverified" | "in-local-tip" | "not-in-local-tip" | "no-attempt";
-
-function publication(git: Git, entry: OutboxEntry, tip: string | undefined): Publication {
-  if (!entry.attempt) return "no-attempt";
-  const port = gitRecordPort(git);
-  if (!port || !tip) return "unverified";
-  const seen = reconcileAttempt(port, { kind: "at", sha: tip }, entry, entry.attempt);
-  return !seen ? "not-in-local-tip" : "unchanged" in seen ? "in-local-tip" : "unverified";
-}
-
-export function describeQueued(entry: OutboxEntry, actor: SessionActor, state: {
-  origin: Origin; publication: Publication; count: number;
-}) {
-  const { origin, publication, count } = state;
-  const preserve = "Keep this entry and verify the original editor and board before retrying.";
-  const blocked = { n: entry.n, owner: null, mine: false, status: "blocked", next: preserve };
-  if (entry.blocked || !entry.session || !terminalWord(entry.session)) return blocked;
-  const ref = entry.actor?.ref ?? legacyClaudeRef(entry.session);
-  const owner = ref.source.runtime + "/" + ref.source.key + " · " + sessionLabel(undefined, ref.id)
-    + (entry.actor ? " on " + entry.actor.host : " (legacy)");
-  if (!entry.actor || !sameActor(entry.actor, actor)) return {
-    n: entry.n, owner, mine: false, status: "other", next: "Leave this change for its original session.",
-  };
-  if (!Object.hasOwn(INTENT_PLANNERS, entry.command)
-    || INTENT_PLANNERS[entry.command]?.(entry.args, true, entry.actor) === UNREADABLE) return blocked;
-  const refused = refusedFor([entry], actor)[0];
-  const field = entry.command === "field" && readFieldIntent(entry.args);
-  const source = entry.command === MANAGED_SOURCE && readManagedSource(entry.args);
-  const result = { n: entry.n, owner, mine: true, command: entry.command, publication,
-    ...(field && { field: field.key, spec: field.spec }),
-    ...(source && { card: source.source.card }),
-    status: refused ? "refused" : "queued", ...(refused && { reason: refused.refused }) };
-  if (origin !== "configured" || publication === "unverified") return { ...result, next: preserve };
-  if (source && source.expectedTip && entry.attempt && !refused && source.source.role !== "origin"
-    && (count === 1 || publication === "in-local-tip")) return {
-    ...result, next: "Review record sync to verify the source and its publication. Do not submit the source again.",
-  };
-  if (publication === "in-local-tip") return { ...result,
-    next: "This attempt appears in the last local board tip. Verify it on origin before reconciling. Do not resend it." };
-  if (field && entry.attempt && field.expected !== undefined) {
-    const { expected, ...intent } = field;
-    if (validFieldRequest({ action: "field", intent })) {
-      if (refused?.refused && (field.key === "owner" || (field.key === "focus" && field.focus === "move")))
-        return { ...result, next: "Review " + keepPublishedCommand(field.spec, field.key) + " before deciding whether to discard this local change." };
-      if (!refused && count === 1)
-        return { ...result, next: "Use record sync when connected to reconcile this pending change." };
-    }
-  }
-  return { ...result, next: preserve };
+export function describeWaiting({ id, command, actor: by, problem, held }: UnsentChange, actor: SessionActor) {
+  const owner = by && by.ref.source.runtime + "/" + by.ref.source.key + " · " + sessionLabel(undefined, by.ref.id) + " on " + by.host;
+  return { n: id, owner: owner ?? null, mine: !!by && sameActor(by, actor), command, status: held ? "waits" : "unsent", ...(problem !== undefined && { reason: problem }) };
 }
 
 function snapshot(cwd: string, actor: SessionActor, now: Date, git: Git) {
@@ -113,32 +49,21 @@ function snapshot(cwd: string, actor: SessionActor, now: Date, git: Git) {
   const object = tracked?.kind === "at" && git.out(["cat-file", "-t", tracked.sha]);
   const tip = object && object.ok && object.value === "commit" && tracked?.kind === "at" ? tracked.sha : undefined;
   const mirror = recordReading(git, now);
-  const entries = queueAt(common);
-  const queue = entries?.map(entry => describeQueued(entry, actor, { origin, count: entries.length,
-    publication: origin === "configured" && entry.actor && !entry.blocked && sameActor(actor, entry.actor)
-      ? publication(git, entry, tip) : "unverified" }));
+  const waiting = waitingHere(git);
+  const queue = waiting.ok ? waiting.value.map((change) => describeWaiting(change, actor)) : undefined;
   const lines = [
     "Local record status. Current publication on origin was not checked.",
     ...(origin === "missing" ? ["No origin configured. Verify the intended repository before sending anything."]
-      : origin === "unverified" ? ["Origin could not be verified. Keep the queue intact."] : []),
+      : origin === "unverified" ? ["Origin could not be verified."] : []),
     tip ? "Last local board tip " + tip + "." : tracked?.kind === "absent" ? "No board tip fetched yet." : "Local board tip unavailable.",
     mirror ? "Board " + mirror.tip + " read " + ago(new Date(now.getTime() - mirror.ageMs), now) + " ago." : "No session here has read the board yet.",
-    !queue ? "Queue unavailable or busy. Keep all entries and retry status later."
-      : queue.length ? "Local queue contains " + queue.length + " pending " + (queue.length === 1 ? "entry." : "entries.")
-        : "Nothing queued locally.",
-    ...(queue ?? []).map(row => {
-      const state = "command" in row ? row.command + " " + row.status : row.status === "other" ? "pending" : "unverified";
-      const detail = "reason" in row && row.reason ? " " + JSON.stringify(row.reason) : "";
-      const evidence = "publication" in row ? {
-        "no-attempt": " No send attempt recorded.",
-        "not-in-local-tip": " The last local tip has no matching receipt. Publication is uncertain.",
-        "in-local-tip": "",
-        unverified: " Publication is unverified.",
-      }[row.publication] : "";
-      return "#" + row.n + " · " + (row.owner ?? "owner unknown") + " · " + state + "." + detail + evidence + " " + row.next;
-    }),
+    !queue ? "Unsent changes can't be read. Retry later."
+      : queue.length ? queue.length + (queue.length === 1 ? " change is" : " changes are") + " not sent yet. They leave by themselves."
+        : "Everything is sent.",
+    ...(queue ?? []).map(({ n, owner, command, status, reason }) =>
+      "#" + n + " · " + (owner ?? "owner unknown") + " · " + command + " " + status + "." + (reason === undefined ? "" : " " + JSON.stringify(reason))),
   ];
-  return { common, entries, report: { kind: "record-status", live: false, origin, tip: tip ?? null,
+  return { common, report: { kind: "record-status", live: false, origin, tip: tip ?? null,
     mirror: mirror ?? null, pending: queue?.length ?? null, queue: queue ?? null, lines } };
 }
 

@@ -10,7 +10,7 @@ export const OLDER_PLUGIN = "record: this plugin is older than the board's layou
 export function boardLine(read: RecordRead, joined: JoinedPlan | undefined, pending = 0): string | undefined {
   if (read.kind === "newer") return OLDER_PLUGIN;
   if (read.kind !== "read" || !joined) return undefined;
-  const queued = pending === 0 ? "" : ` · ${pending} ${pending === 1 ? "change" : "changes"} not shared yet`;
+  const queued = pending === 0 ? "" : ` · ${pending} ${pending === 1 ? "change" : "changes"} not sent yet`;
   const plan = `plan v${joined.spec.planVersion}${queued}`;
   if (read.live) return `Board: live${read.ageMs ? `, read ${agoInSeconds(new Date(0), new Date(read.ageMs))} ago` : ""} · ${plan}`;
   const age = read.ageMs === undefined ? "of unknown age" : `from ${ago(new Date(0), new Date(read.ageMs))} ago`;

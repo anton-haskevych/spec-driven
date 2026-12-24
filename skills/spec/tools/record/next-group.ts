@@ -1,0 +1,105 @@
+import type { FileChange } from "../core/land-on-ref";
+import { isPlainObject } from "./document";
+import { planWrites, type RecordOp, type Validate } from "./plan-writes";
+import type { UnsentChange } from "./unsent";
+import { viewWith, type RecordView } from "./view";
+import type { RecordPlan } from "./write";
+import type { SessionActor } from "../sessions/session-doc";
+
+// How each command's saved arguments become a plan again. Undefined: they can't be read.
+export type ChangePlanners = Readonly<Record<string, (args: unknown, actor?: SessionActor) => RecordPlan | undefined>>;
+
+// What the remote says about the commit a change names. `waits`: a release holds its branch. `gone`: the branch went on
+// without it. A change that names none is always there.
+export type Brought = { kind: "pushed" } | { kind: "offline" | "waits" | "gone"; reason: string };
+
+export interface GroupPorts {
+  planners: ChangePlanners;
+  validate: Validate;
+  bring(change: UnsentChange, view: RecordView): Brought;
+  // Older ones of the same clone are not here yet, and they go first.
+  isTooEarly?(change: UnsentChange): boolean;
+  // What the session says about itself in the same commit. It is left out when the board has something newer.
+  stamp?(change: UnsentChange, view: RecordView, ops: readonly RecordOp[]): RecordOp[];
+}
+
+export interface Group {
+  send: { change: UnsentChange; changes: FileChange[]; message: string }[];
+  // `held`: something on the board is in the way. Otherwise the remote didn't answer.
+  wait: { id: number; reason: string; held: boolean }[];
+  // Without a reason it was on the board already.
+  drop: { change: UnsentChange; reason?: string }[];
+}
+
+const NOT_READABLE = "it can't be read";
+const UNKNOWN = "this version doesn't know it, a newer one sends it";
+const TOO_EARLY = "older changes of the version before this one are still in files here and go first";
+const BEHIND = "an earlier change of the same phase or plan waits";
+
+// What can go now, in order. Each is planned on the board as the ones before it leave it. A change that waits holds only
+// later ones that touch one of its documents or need what it does.
+export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[], { planners, validate, bring, isTooEarly = () => false, stamp = () => [] }: GroupPorts): Group {
+  const group: Group = { send: [], wait: [], drop: [] };
+  // With everything that waits as well, to see what a later change would touch.
+  let withWaiting = confirmed, board = confirmed;
+  const heldPaths = new Set<string>(), heldSpecs = new Set<unknown>();
+  for (const change of unsent) {
+    const planner = planners[change.command], plan = planner?.(change.args, change.actor);
+    if (!planner) {
+      group.wait.push({ id: change.id, reason: UNKNOWN, held: true });
+      heldSpecs.add(specOf(change));
+      continue;
+    }
+    if (!plan) {
+      group.drop.push({ change, reason: NOT_READABLE });
+      continue;
+    }
+    const later = plan(withWaiting), touched = "ops" in later ? later.ops : [];
+    const wait = (reason: string, held: boolean) => {
+      group.wait.push({ id: change.id, reason, held });
+      for (const { path } of touched) heldPaths.add(path);
+      heldSpecs.add(specOf(change));
+      const written = planWrites(withWaiting, touched, validate);
+      if (written.kind === "planned") withWaiting = viewWith(withWaiting, written.changes);
+    };
+    if (isTooEarly(change)) {
+      wait(TOO_EARLY, false);
+      continue;
+    }
+    if (touched.some(({ path }) => heldPaths.has(path))) {
+      // Its commit doesn't have to wait as well.
+      const brought = bring(change, board);
+      if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
+      else if (brought.kind === "offline") wait(brought.reason, false);
+      else wait(BEHIND, true);
+      continue;
+    }
+    const isBehind = heldSpecs.has(specOf(change));
+    const refuse = (reason: string) => isBehind ? wait(BEHIND, true) : void group.drop.push({ change, reason });
+    const planned = plan(board);
+    if ("unchanged" in planned) group.drop.push({ change });
+    else if ("refused" in planned) refuse(planned.refused);
+    else {
+      const written = planWrites(board, planned.ops, validate, stamp(change, board, planned.ops));
+      if (written.kind === "invalid") refuse(written.problems.join("; "));
+      else if (written.kind === "conflict") refuse(`${written.path} changed since it was read`);
+      else if (!written.changes.length) group.drop.push({ change });
+      else {
+        const brought = bring(change, board);
+        if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
+        else if (brought.kind !== "pushed") wait(brought.reason, brought.kind === "waits");
+        else {
+          group.send.push({ change, changes: written.changes, message: planned.message ?? `record: ${change.command}` });
+          board = viewWith(board, written.changes);
+          withWaiting = viewWith(withWaiting, written.changes);
+        }
+      }
+    }
+  }
+  return group;
+}
+
+// Undefined for a card. Cards don't depend on each other's changes.
+function specOf({ args, id }: UnsentChange): unknown {
+  return isPlainObject(args) && typeof args.spec === "string" ? args.spec : id;
+}

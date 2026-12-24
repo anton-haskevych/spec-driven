@@ -1,3 +1,7 @@
+import { claim } from "./factories";
+import { valueOf } from "./hub-fixture";
+import { claimDocumentsHere } from "../claims/on-this-computer";
+import { holdInHub } from "./claims-in-hub";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -6,13 +10,15 @@ import { CLAIM_REFS, claimRef } from "../claims/remote-payload";
 import { managedStatus, type ManagedStatusDeps } from "../commands/managed-status";
 import { planSourceOf } from "../plan/read-plans";
 import { RECORD_REF } from "../record/layout";
-import { outboxDir, queueIntent } from "../record/outbox";
-import { claimPath, holder, observations, target } from "./claims-managed-fixture";
+import { holder, observations, target } from "./claims-managed-fixture";
 import { viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { claimant, claimDocument, claudeSource, runtimeSession } from "./runtime-claim-factories";
 import { gitStub } from "./stub-runner";
 import { createTree, JOINED_STUB, type Tree } from "./tree";
+import { clearUnsent, saveUnsent } from "./unsent-fixture";
+import { gitAt } from "../core/git";
+import type { Runner } from "../core/run";
 import { withCommits } from "./committed-tree";
 
 const main = "a".repeat(40);
@@ -145,10 +151,14 @@ test("a frozen file or incomplete record cannot stand in for the shared plan", a
   expect((await status()).ok).toBeFalse();
 });
 
+// This session's claim, as the hub has it and as the board read it.
+function ownClaim() {
+  holdInHub(gitAt(cwd, deps.runner), claim({ phase: "1", sessionId: claimant.id, workspace: cwd }));
+  return valueOf(claimDocumentsHere(gitAt(cwd, deps.runner), claudeSource));
+}
+
 test("a remote takeover with the same native id stays visible, including local recovery", async () => {
-  const local = claimDocument({ workspace: cwd });
-  tree.write(claimPath, JSON.stringify(local.record));
-  inputs.documents = [local];
+  inputs.documents = ownClaim();
   inputs.remoteDocuments = [{ document: claimDocument(), holder: { ...holder, host: "desktop" }, sha: feature }];
   listed += "\n" + feature + "\t" + claimRef("alpha", "1");
   deps.runner = runner();
@@ -175,9 +185,7 @@ test("stale base, partial coverage, changed initiator or unchecked origin fail c
 
 test("claim owner liveness uses the last native read and leaves the closed claim intact", async () => {
   const ref = { source: claudeSource, id: claimant.id };
-  const local = claimDocument({ workspace: cwd, ref });
-  tree.write(claimPath, JSON.stringify(local.record));
-  inputs.documents = [local];
+  inputs.documents = ownClaim();
   inputs.snapshot.sessions = [...inputs.snapshot.sessions, runtimeSession(ref, { cwd })];
   deps.refreshSessions = async () => ({ ok: true, value: { ...inputs.snapshot, sessions: [runtimeSession(claimant, { cwd })] } });
   const result = await status();
@@ -205,10 +213,15 @@ test("late claims, origin movement and queued changes require a refresh", async 
   expect((await status()).ok).toBeFalse();
   listed = refs;
   deps.runner = runner();
-  tree.write(claimPath, JSON.stringify(claimDocument().record));
+  const late = ownClaim();
   expect((await status()).ok).toBeFalse();
-  inputs.documents = [claimDocument()];
+  inputs.documents = late;
   expect((await status()).ok).toBeTrue();
-  queueIntent(outboxDir(join(cwd, ".git")), { session: "earlier", command: "field", args: { spec: "alpha" } }, new Date());
-  expect(await status()).toMatchObject({ ok: false, reason: expect.stringContaining("queued") });
+  // Unlike the rest here it has a hub.
+  const plain = runner(), withHub: Runner = { run: (argv, options) => argv.join(" ") === "git remote get-url origin" ? { code: 0, stdout: "https://example.test/alpha.git\n", stderr: "" } : plain.run(argv, options) };
+  const git = gitAt(cwd, withHub);
+  deps.runner = withHub;
+  inputs.documents = [];
+  saveUnsent(git, { command: "field", args: { spec: "alpha" } });
+  try { expect(await status()).toMatchObject({ ok: false, reason: expect.stringContaining("board change #") }); } finally { clearUnsent(git); }
 });

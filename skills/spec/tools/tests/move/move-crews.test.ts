@@ -49,7 +49,7 @@ function world() {
 }
 
 const keeps = (spec: string, there = "") => `Nobody can tell whether the worker on phase 1 of ${spec} still runs (session ${spec === "alpha" ? "aaaaaaaa" : "ssssssss"}-1), so it keeps its place. Ask the user whether it is over. If it still runs, two sessions may write in one folder. Only on their yes: ${there}crew give-up execute ${spec} 1.`;
-const crews = (hub: Hub) => crewStore(hub, () => []).read();
+const crews = (hub: Hub) => crewStore(hub).read();
 
 test("the crews of every clone move once, with two workers on slot 1, and their old files are kept", async () => {
   using at = world();
@@ -74,7 +74,7 @@ test("the crews of every clone move once, with two workers on slot 1, and their 
 
 test("an import finds rows in the way and rows twice, and every other row comes in", async () => {
   using at = world();
-  const hub = at.home.open(), store = crewStore(hub, () => []), common = at.clone("app");
+  const hub = at.home.open(), store = crewStore(hub), common = at.clone("app");
   // What followed the old crew, and a worker that is known already from a hub that was damaged.
   const now: CrewRun = { id: "new", project: "github.com/org/app", commonDir: common, spec: "alpha", overseer: "o-new", runner: "anton", state: "running", workers: 1, babysitters: 1, startedAt: AT };
   const known: Worker = { id: "old-alpha", project: "github.com/org/app", run: "gone", host: "claude", kind: "execute", spec: "alpha", target: "2", title: "alpha execute 2", madeAt: 1, state: "ended", leftAt: 2, leftWhy: "as the hub knows it" };

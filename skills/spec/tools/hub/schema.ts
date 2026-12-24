@@ -1,9 +1,9 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 6;
+export const SCHEMA = 11;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
-export const WRITER = 1;
+export const WRITER = 2;
 
 interface Table {
   columns: string;
@@ -13,9 +13,9 @@ interface Table {
   comesBackFrom: "a new hub" | "the remote" | "the sessions" | "the folders" | "the damaged file";
 }
 
-type TableName = "meta" | "projects" | "clones" | "events" | "unsent"
-  | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "main_documents"
-  | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
+type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "claim_attempts"
+  | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "main_documents"
+  | "listeners" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
 
@@ -26,12 +26,21 @@ const TABLES: Record<TableName, Table> = {
   events: {
     comesBackFrom: "a new hub",
     columns: `seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, project TEXT NOT NULL, spec TEXT, phase TEXT,
-      kind TEXT NOT NULL, person TEXT, by_session TEXT, to_session TEXT, text TEXT NOT NULL`,
+      kind TEXT NOT NULL, person TEXT, by_session TEXT, to_session TEXT, text TEXT NOT NULL, told_at INTEGER`,
+    indexes: { untold: "INDEX untold ON events (to_session) WHERE to_session IS NOT NULL AND told_at IS NULL" },
   },
+  // Changes of the board that aren't on the remote yet, saved by record/unsent.ts. `marker` finds the change in the record's
+  // history. `judged_tip` is the board for which it had to wait, and `last_error` says why.
   unsent: {
     comesBackFrom: "the damaged file",
     columns: `id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, common_dir TEXT NOT NULL, kind TEXT NOT NULL,
-      args TEXT NOT NULL, actor TEXT NOT NULL, made_at INTEGER NOT NULL, attempt TEXT, last_error TEXT`,
+      args TEXT NOT NULL, actor TEXT NOT NULL, made_at INTEGER NOT NULL, marker TEXT, judged_tip TEXT, last_error TEXT`,
+  },
+  // How far publishing the documents of a branch got, saved by publish/publications.ts. `sender` is the process that is at it,
+  // `at` when it last wrote. Without `progress` nothing is unfinished.
+  publications: {
+    comesBackFrom: "the damaged file",
+    columns: "common_dir TEXT, branch TEXT, key TEXT NOT NULL, sender TEXT, progress TEXT, at INTEGER NOT NULL, PRIMARY KEY (common_dir, branch)",
   },
   // A row stays when its lease is given back, so epochs only grow.
   leases: { comesBackFrom: "a new hub", columns: "name TEXT PRIMARY KEY, holder TEXT NOT NULL, epoch INTEGER NOT NULL, until INTEGER NOT NULL" },
@@ -45,10 +54,17 @@ const TABLES: Record<TableName, Table> = {
   // Only what the remote confirmed.
   documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, version TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (project, path)" },
   // `body` is the text of the claim's commit. A row from before it was kept has none, and the next round reads it again.
+  // Without an origin `remote_sha` is empty, and the row is all there is.
   claims: {
     comesBackFrom: "the remote",
     columns: `project TEXT, spec TEXT, phase TEXT, session TEXT NOT NULL, person TEXT NOT NULL, machine TEXT NOT NULL, cwd TEXT NOT NULL,
       branch TEXT, taken_at TEXT NOT NULL, remote_sha TEXT NOT NULL, body TEXT, PRIMARY KEY (project, spec, phase)`,
+  },
+  // Claims whose push got no answer yet, saved by claims/claim-attempts.ts. `sender` is the process that tried.
+  claim_attempts: {
+    comesBackFrom: "the damaged file",
+    columns: `project TEXT, spec TEXT NOT NULL, phase TEXT NOT NULL, sha TEXT, session TEXT NOT NULL, body TEXT NOT NULL, wanted INTEGER NOT NULL,
+      sender TEXT NOT NULL, made_at INTEGER NOT NULL, PRIMARY KEY (project, sha)`,
   },
   // A row without a state is a PR somebody waits for and nobody has read yet. `answer` is what GitHub said, CI included.
   pulls: {
@@ -67,6 +83,13 @@ const TABLES: Record<TableName, Table> = {
     comesBackFrom: "the folders",
     columns: `path TEXT PRIMARY KEY, common_dir TEXT NOT NULL, head TEXT NOT NULL, main TEXT NOT NULL, merge_base TEXT NOT NULL, committed TEXT NOT NULL,
       edited TEXT, edited_specs TEXT, checked_at INTEGER, busy INTEGER NOT NULL`,
+  },
+  // Sessions that want news about a spec, saved by sessions/listeners.ts. `heard` is what each was last told. It was true at
+  // `stamp`, and `told_seq` was the newest event of the hub `told_hub` then.
+  listeners: {
+    comesBackFrom: "the damaged file",
+    columns: `id TEXT PRIMARY KEY, project TEXT NOT NULL, spec TEXT NOT NULL, phase TEXT, heard TEXT, stamp TEXT, told_hub TEXT, told_seq INTEGER,
+      seen_at INTEGER NOT NULL`,
   },
   // One column per field of CrewRun and Worker (crew/rules/crews.ts), saved by crew/crew-store.ts.
   runs: {
@@ -126,10 +149,12 @@ function addMissingColumns(db: Database, table: string, columns: string): void {
   for (const { name, type } of missing) db.run(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
 }
 
-export function readMeta(db: Database, key: "hub_id" | "min_writer"): string | undefined {
+type MetaKey = "hub_id" | "min_writer" | "min_writer_since";
+
+export function readMeta(db: Database, key: MetaKey): string | undefined {
   return db.query<{ value: string }, [string]>("SELECT value FROM meta WHERE key = ?").get(key)?.value;
 }
 
-export function writeMeta(db: Database, key: "hub_id" | "min_writer", value: string): void {
+export function writeMeta(db: Database, key: MetaKey, value: string): void {
   db.run("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [key, value]);
 }

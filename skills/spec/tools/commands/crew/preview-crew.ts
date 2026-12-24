@@ -117,7 +117,7 @@ async function describe({ root, spec, crews, deps, facts, world, inputs }: Previ
   return [`Crew picks ${eligible.slice(0, slots).join(", ") || "none"}`, run.runner, slotsLine(facts),
     eligible.length > slots && `waiting for a slot · eligible ${eligible.slice(slots).join(", ")}`,
     held.size && `assigned ${[...held].join(", ")} until close-out`,
-    result.reasons[0] ?? (result.edits.size ? "waiting for a board edit" : undefined) ?? firstConflict(world, spec) ?? (!room && "crew capacity reached"),
+    result.reasons[0] ?? firstConflict(world, spec) ?? (!room && "crew capacity reached"),
     unread.length && `read before they start · ${unread.map(({ phase, changed }) => `${phase}: ${changed.join("; ")}`).join(" · ")}`,
     question && `${question.kind === "gate" ? "approval" : "decision"} ${question.about}`,
     !inputs.plans.isJoined(spec) && "conditional on board enrollment"].filter(Boolean).join(" · ");

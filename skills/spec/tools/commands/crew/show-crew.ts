@@ -14,7 +14,6 @@ import { describeLiveness } from "../../runtime/liveness";
 import { seenNow, type CrewWorkers } from "./crew-workers";
 import { SPEC_NAME } from "../../launch/title";
 import { ownSessionId } from "../../sessions/own";
-import { betweenWrites } from "../../workspaces/admission";
 import { transferContext } from "./transfer-context";
 
 // `crew overseer`: who directs a crew and how it stands. For whoever may take it over it also shows what the crew was
@@ -36,7 +35,7 @@ export async function showCrew(root: string, args: readonly string[], crews: Pro
   if (run.overseer !== undefined && run.overseer === own) return [saved, now, "Overseer: this session"].join("\n");
   const sessions = deps.liveSessions();
   if (!sessions.ok) return `crew overseer: can't read sessions (${sessions.reason})`;
-  const context = await betweenWrites(() => transferContext(root, deps, { text: saved, ...(spec !== undefined && { spec }), specs: specsOf(facts) }, run.overseer));
+  const context = await transferContext(root, deps, { text: saved, ...(spec !== undefined && { spec }), specs: specsOf(facts) }, run.overseer);
   return [context, now, directedBy(run, start, whoDirects(run.overseer, sessions.value, own))].join("\n");
 }
 

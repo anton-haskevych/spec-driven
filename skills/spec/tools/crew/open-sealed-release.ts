@@ -35,7 +35,7 @@ export function sealedOpening(projectDir: string, spec: string, given: OpeningDe
       const here = git.out(["rev-parse", "HEAD"]);
       const known = leadsTo(sealed, { pushes: now.plan?.spec.specBranch?.pushes ?? [], attributed: now.plan?.spec.specBranch?.attributed ?? [] }, head);
       if (known && (!here.ok || here.value !== head)) return `this folder is not at ${head.slice(0, 7)}, where ${sealed.branch} is on origin. Update it, or push the fix with spec.ts push`;
-      if (!known && unsentPush(git, spec)) return "the last push isn't on the board yet. Run record sync, then try again";
+      if (!known && unsentPush(git, spec)) return "the last push isn't on the board yet. It is sent by itself, so try again in a moment";
       if (known && check.contents.kind === "eligible" && samePhases(check.contents.phases, sealed.phases)) return undefined;
       // No PR was sent, so the seal can go and the request stays.
       const kept = await writeRelease(projectDir, deps, dropSeal(spec, id, sealed.head));

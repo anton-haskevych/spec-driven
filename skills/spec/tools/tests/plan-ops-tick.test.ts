@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { gitAt } from "../core/git";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
-import { intentRunners } from "../plan/intents";
 import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { readTickIntent, tickPlan, type TickIntent, type TickSeen } from "../plan/ops/tick";
 import { planWrites } from "../record/plan-writes";
@@ -75,17 +73,6 @@ describe("tickPlan", () => {
     test("closes with what the release showed, and with its own later commit", () => {
       expect(tickPlan(intent({ phase: "2a", evidence: "installed 2.98.0 shows the fix" }))(board({ code: false, needsMerged: ["2"] }))).toHaveProperty("ops");
       expect(tickPlan(intent({ phase: "2a" }))(board({ needsMerged: ["2"] }))).toHaveProperty("ops");
-    });
-
-    test("a commit queued before the move is neither recorded nor pushed", async () => {
-      const pushes: string[][] = [];
-      const git = gitAt("/repo", { run: (argv) => (pushes.push([...argv]), { code: 0, stdout: "", stderr: "" }) });
-      const run = intentRunners(git).tick!(intent({ unpushed: true }));
-      if (typeof run !== "function") throw Error("offline");
-      expect(run(board({ code: false }))).toHaveProperty("refused");
-      expect(pushes).toEqual([]);
-      expect(run(board({}))).toHaveProperty("ops");
-      expect(pushes.map(([, verb]) => verb)).toContain("push");
     });
   });
 

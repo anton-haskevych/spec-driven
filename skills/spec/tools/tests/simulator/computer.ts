@@ -1,7 +1,7 @@
 import type { ClaimRow } from "../../claims/claim-row";
 import { releaseOfEnded } from "../../claims/release-rules";
-import { releaseClaim } from "../../claims/release";
-import type { RemotePort } from "../../claims/remote-take";
+import { releaseOnRemote } from "../../claims/release";
+import type { RemotePort } from "../../claims/remote";
 import type { Result } from "../../core/result";
 import { runAction, type RowStore } from "../../core/run-action";
 import type { LookAfterPorts } from "../../crew/actions/look-after";
@@ -13,7 +13,7 @@ import { claimed, enter } from "../../crew/rules/entering";
 import type { Admission } from "../../crew/rules/slots";
 import { livenessOfWorker } from "../../crew/worker-liveness";
 import type { Liveness } from "../../runtime/liveness";
-import { fakeRemote } from "../fake-remote";
+import { fakeRemote, pushTo } from "../fake-remote";
 import { crewsInMemory } from "./crews-in-memory";
 import { fakeHosts, type Sent, type Session } from "./fake-hosts";
 import { folderOf, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
@@ -125,9 +125,11 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
       const seen = claim.releasing ? undefined : await liveness(self, { session: session.id, host: session.host, title: session.title } as Worker);
       const luck = await self.outside(`release ${session.title}`);
       const returning = store.read().workers.some((worker) => occupies(worker) && isSession(worker, session.id));
-      const release = releaseOfEnded(claim, { machine: HERE, liveness: seen ?? { kind: "unknown", reason: "" }, left: { files: phaseOf(session.title)?.edits ?? 0, commits: 0 }, returning });
+      const release = releaseOfEnded(claim, { machine: HERE, liveness: seen ?? { kind: "unknown", reason: "" }, left: { files: phaseOf(session.title)?.edits ?? 0, commits: 0 }, returning, crewGoesOn: false });
       const row = claimRow(claim);
-      if (release.ok && (claim.releasing || row.save(claim, release.value) === undefined)) await runAction(row, releaseClaim(originWith(luck)));
+      if (!release.ok || (!claim.releasing && row.save(claim, release.value) !== undefined)) continue;
+      const now = row.read();
+      if (now && releaseOnRemote(originWith(luck), now).kind === "gone") row.save(now, undefined);
     }
   }
 
@@ -170,7 +172,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
 
   function pushClaim(session: Session, phase: Phase): boolean {
     if (claims.some((claim) => claim.session === session.id && !claim.releasing)) return true;
-    const pushed = origin.push({ claim: { spec: phase.spec, phase: phase.id, sessionId: session.id, workspace: session.cwd, claimedAt: "" }, holder: { user: PERSON, host: HERE } }, { kind: "absent" });
+    const pushed = pushTo(origin, { claim: { spec: phase.spec, phase: phase.id, sessionId: session.id, workspace: session.cwd, claimedAt: "" }, holder: { user: PERSON, host: HERE } }, { kind: "absent" });
     if (pushed.kind !== "pushed") return false;
     claims = [...claims.filter((claim) => claim.spec !== phase.spec || claim.phase !== phase.id),
       { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: "", sha: pushed.sha }];

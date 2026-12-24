@@ -9,7 +9,6 @@ import { phaseCommand } from "../commands/phase";
 import { writeJoinedField } from "../commands/spec-field-write";
 import { gitAt } from "../core/git";
 import { phaseDocPath, prDocPath, questionDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
-import { planMemoryFor } from "../plan/plan-version";
 import { prSyncPlan } from "../plan/pr-sync";
 import { writeRecord } from "../record/write";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
@@ -17,7 +16,7 @@ import { stampedBy } from "../sessions/facts";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath } from "../sessions/session-doc";
 import { fakeCheckout, joinDeps, phaseDeps, recordDeps } from "./command-deps";
-import { docOf, seedRecord, viewOf } from "./fake-record";
+import { fakeChanges, docOf, seedRecord, viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, prDoc, questionDoc, releaseRequest, sealedRelease, sessionDoc, specDoc } from "./record-factories";
 import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
 
@@ -81,15 +80,6 @@ test("a future session schema cannot be ended as a known session", async () => {
   expect(deps.record.tip).toBe(deps.tip);
 });
 
-test("IDs which differ only in punctuation have separate notices and hook throttling", () => {
-  const own = planMemoryFor(env, tree.root);
-  own?.show(spec, { version: 2, phases: [] });
-  own?.triedFetch(now, true);
-  const other = planMemoryFor({ CLAUDE_CODE_SESSION_ID: "s.1" }, tree.root);
-  expect(other?.specs()).toEqual([]);
-  expect(other?.lastFetch()).toBeUndefined();
-});
-
 test("a joined phase edit stamps the version it lands and keeps raw extensions", async () => {
   const deps = fixture({ ...docs, [path]: { ...phaseDoc(), extension: [1] } });
   const line = await phaseCommand(tree.root, ["set", spec, "1", "--title", "Edited"], phaseDeps(deps));
@@ -103,8 +93,10 @@ for (const [key, value, other] of [["owner", "Alex", "Tony"], ["ship", "auto", "
     const deps = fixture();
     deps.record.racerBeforeNextPush = () => { seedRecord(deps.record, { [specPath]: specDoc({ name: spec, layout: RECORD_LAYOUT, [key]: other }) }); };
     const result = await writeJoinedField(tree.root, { spec, key, value, ...(key === "focus" ? { focus: "add" } : {}) }, deps);
-    expect(result?.kind).toBe("refused");
+    // It was saved in time and didn't fit any more when it was sent.
+    expect(result?.kind).toBe("saved");
     expect(docOf(deps.record, specPath)).toMatchObject({ [key]: other });
+    expect(fakeChanges(deps.record).notKept("s1", () => undefined, false)).toEqual([expect.stringContaining("was not kept")]);
   });
 }
 
@@ -148,7 +140,8 @@ test("a phase answer cannot follow a new question that replaces the one shown", 
     [q2]: { ...question, id: "q2", question: "Different decision?" },
   }); };
   const line = await phaseCommand(tree.root, ["unpark", spec, "1", "yes"], phaseDeps(deps));
-  expect(line).toContain("refused");
+  expect(line).toContain("not sent yet");
+  expect(fakeChanges(deps.record).notKept("s1", () => undefined, false)).toHaveLength(1);
   expect(docOf(deps.record, q2)).not.toHaveProperty("answer");
 });
 

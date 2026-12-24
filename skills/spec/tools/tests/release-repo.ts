@@ -1,6 +1,6 @@
-import { mkdirSync, rmSync } from "node:fs";
-import { dirname } from "node:path";
-import { attemptClaim, claimFile, claimsDir } from "../claims/store";
+import { hostname } from "node:os";
+import { claimRef } from "../claims/remote-payload";
+import { forgetClaims, holdInHub, pushClaim } from "./claims-in-hub";
 import { mergeBackReport } from "../commands/merge-back";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
@@ -14,6 +14,7 @@ import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
 import type { TestRepo, WorkingCopy } from "./git-repo";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
+import { lookHere, sendsHere } from "./send-here";
 import { joinedFiles } from "./tree";
 
 export const SESSION = "11111111-2222-3333-4444-555555555555";
@@ -26,7 +27,7 @@ export type Lanes = Record<string, Record<string, number>>;
 export async function releaseSpec(repo: TestRepo, runner: Runner, spec: string, lanes: Lanes, cut: Partial<SpecDoc["specBranch"]> = {}) {
   const port = gitRecordPort(gitAt(repo.dir, runner));
   if (!port) throw new Error("no origin");
-  const deps: PhaseDeps = { runner, env: {}, now: () => new Date("2026-12-22T10:00:00Z") };
+  const deps: PhaseDeps = { runner, env: {}, now: () => new Date(), seams: sendsHere(runner) };
   const phases = Object.entries(lanes).flatMap(([pr, group]) => Object.entries(group).map(([id, count]) =>
     phaseDoc({ id, pr, tasks: Array.from({ length: count }, (_, at) => task({ id: `${id}.${at + 1}`, text: `Task ${id}.${at + 1}` })) })));
   const write = async (ops: RecordOp[]) => {
@@ -43,6 +44,9 @@ export async function releaseSpec(repo: TestRepo, runner: Runner, spec: string, 
   repo.git("push", "-q", "origin", `HEAD:refs/heads/${branch}`);
   await write(Object.entries(joinedDocs(spec, phases, { layout: 4, specBranch: { cutFrom, shipAlone: [], ...cut } })).map(([path, doc]) => ({ op: "create", path, doc: { ...doc } })));
 
+  // Every session starts with a look at the board.
+  await lookHere(repo.dir, runner);
+
   const trees = new Map<string, WorkingCopy>();
   const treeOn = (name: string, start: string): WorkingCopy => {
     const open = trees.get(name);
@@ -54,8 +58,6 @@ export async function releaseSpec(repo: TestRepo, runner: Runner, spec: string, 
     return tree;
   };
   const lane = (group: string) => treeOn(`feat/${spec}-pr-${group.toLowerCase()}`, `origin/${branch}`);
-  const claims = claimsDir(gitAt(repo.dir, runner));
-  if (!claims.ok) throw new Error(claims.reason);
 
   const api = {
     spec, branch, cutFrom, deps, lane, write,
@@ -87,12 +89,17 @@ export async function releaseSpec(repo: TestRepo, runner: Runner, spec: string, 
       return commit;
     },
     async holding<T>(tree: WorkingCopy, phase: string, act: () => Promise<T>): Promise<T> {
-      mkdirSync(claims.value, { recursive: true });
-      attemptClaim(claims.value, { spec, phase, sessionId: SESSION, workspace: tree.git("rev-parse", "--show-toplevel"), claimedAt: "2026-12-22T09:00:00Z" }, () => false);
+      const git = gitAt(repo.dir, runner), claim = { spec, phase, sessionId: SESSION, workspace: tree.git("rev-parse", "--show-toplevel"), claimedAt: "2026-12-22T09:00:00Z" };
+      // On origin as well, or the next look would take it for released.
+      const [there = ""] = repo.git("ls-remote", "origin", claimRef(spec, phase)).split("\t");
+      const pushed = pushClaim(git, { claim, holder: { user: "spec-tests", host: hostname() } }, there ? { kind: "at", sha: there } : { kind: "absent" });
+      if (pushed.kind !== "pushed") throw new Error(JSON.stringify(pushed));
+      holdInHub(git, claim, { sha: pushed.sha });
       try {
         return await act();
       } finally {
-        rmSync(claimFile(claims.value, spec, phase), { force: true });
+        repo.git("--git-dir", repo.origin, "update-ref", "-d", claimRef(spec, phase));
+        forgetClaims(git);
       }
     },
     // The worker of `phase` hands off: merge-back, then merge-back --push.
@@ -111,7 +118,6 @@ export async function releaseSpec(repo: TestRepo, runner: Runner, spec: string, 
       return repo.git("diff", "--name-only", "--no-renames", "origin/main", tree).split("\n").filter(Boolean);
     },
   };
-  mkdirSync(dirname(claims.value), { recursive: true });
   return api;
 }
 

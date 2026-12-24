@@ -8,7 +8,7 @@ import { recordViewOf } from "../record/read";
 import { gitRecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
 import { writeRecord } from "../record/write";
-import { legacyEffect } from "../runtime/legacy-writer";
+import { guardedWrite } from "../runtime/write-guard";
 import { validateRecordDoc } from "./kinds";
 import { gitMergeEvidence, mergeProofPlan } from "./merge-proof";
 import { prSyncPlan } from "./pr-sync";
@@ -30,7 +30,7 @@ export async function recordSeenPrs(projectDir: string, runner: Runner, confirme
   const { sightings, merged } = unrecordedPrs({ ...joinedSpecs(plans, confirmed), plans, rows, defaultBranch }, isAncestor, evidence);
   if (!sightings.length && !merged.length) return;
   const options = { validate: validateRecordDoc, maxOps: PLAN_OPS };
-  await legacyEffect(projectDir, runner, async () => {
+  await guardedWrite(async () => {
     // A sighting can put a newer PR's number on a merged document, and its merge couldn't be proven afterwards.
     if (merged.length) await writeRecord(port, mergeProofPlan(merged, evidence), options);
     if (!sightings.length) return;

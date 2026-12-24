@@ -1,11 +1,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, renameSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { buildBoard } from "../board/lanes";
 import { bringUpToDate } from "../sync/bring-up-to-date";
 import { boardMe, loadBoardInputs, loadRuntimeBoardInputs, repoName, type BoardRunners } from "../board/load";
-import { pushClaim } from "../claims/remote";
+import { forgetClaims, holdInHub, pushClaim } from "./claims-in-hub";
 import { gitAt } from "../core/git";
 import { renderBoard } from "../board/render";
 import { NOW } from "./board-factories";
@@ -20,8 +20,9 @@ import type { PrDoc } from "../plan/docs/pr-doc";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
 import { RECORD_REF } from "../record/layout";
-import { listOutbox, outboxDir, queueIntent } from "../record/outbox";
 import { FIELD_COMMAND, type FieldIntent } from "../plan/ops/field";
+import { saveUnsent } from "./unsent-fixture";
+import { waitingHere } from "../record/changes-here";
 import { prDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 
 let home: ReturnType<typeof hubFolder>;
@@ -62,26 +63,21 @@ describe("loadBoardInputs (real git)", () => {
 
   test("loads claims with their status and scans a claimed worktree even with nothing to diff", async () => {
     const claimed = repo.addWorktree("claimed", "feat/claimed");
-    const claimsDir = join(repo.dir, ".git", "spec-board", "claims");
-    mkdirSync(claimsDir, { recursive: true });
     const claim = { spec: "a", phase: "1", sessionId: "s1", workspace: realpathSync(claimed.dir), claimedAt: "t" };
-    writeFileSync(join(claimsDir, "a#1.json"), JSON.stringify(claim));
+    holdInHub(gitAt(repo.dir, isolatedRunner), claim);
     try {
       const inputs = await loadBoardInputs(repo.dir, { local: true }, runners);
       if (!inputs.ok) throw new Error(inputs.reason);
       expect(inputs.value.claims).toEqual([{ claim, status: "unknown" }]);
       expect(inputs.value.workspaces.map((workspace) => workspace.path)).toContain(realpathSync(claimed.dir));
     } finally {
-      rmSync(claimsDir, { recursive: true, force: true });
+      forgetClaims(gitAt(repo.dir, isolatedRunner));
       repo.git("worktree", "remove", "--force", claimed.dir);
     }
   });
 
   test("adds other machines' claims from origin, skips refs that mirror a local claim, and --local skips origin", async () => {
-    const claimsDir = join(repo.dir, ".git", "spec-board", "claims");
-    mkdirSync(claimsDir, { recursive: true });
     const mine = { spec: "a", phase: "1", sessionId: "s1", workspace: realpathSync(repo.dir), claimedAt: "t" };
-    writeFileSync(join(claimsDir, "a#1.json"), JSON.stringify(mine));
     const desktop = gitAt(repo.clone("desktop-board").dir, isolatedRunner);
     const theirs = { spec: "a", phase: "2", sessionId: "s1", workspace: "/Users/taras/crm", claimedAt: "t" };
     pushClaim(desktop, { claim: mine, holder: { user: "spec-tests", host: hostname() } }, { kind: "absent" });
@@ -93,7 +89,7 @@ describe("loadBoardInputs (real git)", () => {
       const local = await loadBoardInputs(repo.dir, { local: true }, runners);
       expect(local.ok && local.value.claims.map((held) => held.status)).toEqual(["unknown"]);
     } finally {
-      rmSync(claimsDir, { recursive: true, force: true });
+      forgetClaims(gitAt(repo.dir, isolatedRunner));
       for (const ref of ["refs/spec-claims/a/1", "refs/spec-claims/a/2"]) repo.git("--git-dir", repo.origin, "update-ref", "-d", ref);
     }
   });
@@ -266,10 +262,10 @@ describe("board load on a joined spec (real git)", () => {
       const expected: PrDoc = { group: "default", branch: "feat/alpha", state: "merged", number: 50, headRefOid: "abc123", mergedSha: "fff999", mergedAt: "2026-11-12" };
       const recordTip = () => repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
       const tip = recordTip();
-      const outbox = outboxDir(join(repo.dir, ".git"));
+      const git = gitAt(repo.dir, isolatedRunner);
       const intent: FieldIntent = { spec: "alpha", key: "owner", value: "Anton" };
-      queueIntent(outbox, { session: "pending", command: FIELD_COMMAND, args: intent }, NOW);
-      const queued = listOutbox(outbox);
+      saveUnsent(git, { command: FIELD_COMMAND, args: intent });
+      const saved = waitingHere(git);
       expect(await round(github, { writes: false })).toBeTrue();
       const observed = await observe(repo.dir, new Date(now + 4_000));
       expect(observed.base).toMatchObject({ fetch: { ok: true }, readAt: new Date(now).toISOString() });
@@ -279,16 +275,9 @@ describe("board load on a joined spec (real git)", () => {
       expect(observed.plans.prs("alpha")?.[0]?.state).toBe("not-opened");
       expect(observed.plans.pending).toBe(1);
       expect(observed.plans.fields("alpha")?.owner).toBe("Anton");
-      expect(listOutbox(outbox)).toEqual(queued);
+      expect(waitingHere(git)).toEqual(saved);
       expect(recordTip()).toBe(tip);
 
-      // The write waits for the clone's other writers. A later round does it.
-      const lease = join(repo.dir, ".git/spec-board/workspace.lock");
-      writeFileSync(lease, "publish-interrupted", { flag: "wx" });
-      try {
-        await round();
-        expect(recordTip()).toBe(tip);
-      } finally { rmSync(lease); }
       await round();
       expect(JSON.parse(repo.git("--git-dir", repo.origin, "show", `${RECORD_REF}:${prDocPath("alpha", "default")}`))).toEqual(expected);
       const written = recordTip();
@@ -310,7 +299,7 @@ describe("board load on a joined spec (real git)", () => {
       expect(cached.plans.record).toMatchObject({ kind: "read", live: false });
       expect(cached.base.fetch).toMatchObject({ ok: false });
       expect(cached.prDocs.get("alpha")).toEqual([expected]);
-      expect(listOutbox(outbox)).toEqual(queued);
+      expect(waitingHere(git)).toEqual(saved);
     } finally {
       repo.cleanup();
     }

@@ -2,7 +2,6 @@ import { remoteHeldClaims, type RemoteHeld } from "../claims/held";
 import { remoteHolderName } from "../claims/holder";
 import type { HeldPhases } from "../claims/live";
 import type { HeldClaim } from "../claims/rules";
-import { claimsDir, loadClaims } from "../claims/store";
 import { authorName, gitAt, type Git } from "../core/git";
 import { phaseInFlightFile } from "../core/in-flight";
 import { NETWORK } from "../core/remote-push";
@@ -19,7 +18,6 @@ import { pinDefault, type Pin } from "../publish/snapshot";
 import { recordViewOf } from "../record/read";
 import { readSessions } from "../sessions/list";
 import { sameHost } from "../sessions/session-doc";
-import { outsideWrites } from "../workspaces/admission";
 import { branchDocuments, type BranchDocuments } from "./branch-documents";
 import { lastWorkLine, type LastWork } from "./last-work";
 import type { SpecFolder } from "../core/spec-folders";
@@ -32,12 +30,8 @@ export interface OriginReads {
 
 export function systemOriginReads(runner: Runner): OriginReads {
   return {
-    claims: (projectDir) => outsideWrites(async () => {
-      const git = gitAt(projectDir, runner);
-      const dir = claimsDir(git);
-      return dir.ok ? remoteHeldClaims(git, loadClaims(dir.value).claims.map((claim) => ({ claim }))) : dir;
-    }),
-    branch: (projectDir, branch) => outsideWrites(async () => pinDefault(gitAt(projectDir, runner), branch, NETWORK)),
+    claims: (projectDir) => Promise.resolve(remoteHeldClaims(gitAt(projectDir, runner))),
+    branch: (projectDir, branch) => Promise.resolve(pinDefault(gitAt(projectDir, runner), branch, NETWORK)),
   };
 }
 

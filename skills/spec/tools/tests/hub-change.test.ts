@@ -3,7 +3,7 @@ import { bookkeeping, change } from "../hub/change";
 import { event, hubFolder, valueOf } from "./hub-fixture";
 
 const addProject = "INSERT INTO projects (id) VALUES ('p')";
-const unsent = { project: "p", commonDir: "/p/.git", kind: "tick", args: { task: "3.2" }, actor: "anton" };
+const unsent = { project: "p", commonDir: "/p/.git", kind: "tick", args: { task: "3.2" }, actor: "anton", marker: "m1" };
 
 function counts(home: ReturnType<typeof hubFolder>) {
   return home.raw((db) => db.query("SELECT (SELECT count(*) FROM projects) AS projects, (SELECT count(*) FROM events) AS events, (SELECT count(*) FROM unsent) AS unsent").get());

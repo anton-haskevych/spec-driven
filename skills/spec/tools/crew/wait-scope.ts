@@ -1,10 +1,10 @@
-import { prerequisiteRefs } from "../core/phase-edges";
-import { parseRef, phasesInRef } from "../core/phase-ref";
+import { phasesInRef } from "../core/phase-ref";
+import { neededWork } from "../graph/needed-work";
 import type { SpecNode } from "../graph/nodes";
 import type { SpecState } from "../core/spec-state";
 import type { SpecLayout } from "../pr/groups";
 import type { HeldClaim } from "../claims/rules";
-import type { ClaimSample } from "../board/inputs";
+import type { ClaimRow } from "../claims/claim-row";
 import type { PrRow } from "../pr/checks/rollup";
 import type { PlanSource } from "../plan/read-plans";
 import { boardSpecOffered, inScope, type CrewScope, type CrewTerms } from "./scope";
@@ -15,7 +15,7 @@ export interface DecisionInputs {
   ready: readonly { spec: string }[];
   layouts: ReadonlyMap<string, SpecLayout>;
   claims: readonly HeldClaim[];
-  claimSample?: ClaimSample;
+  knownClaims?: readonly ClaimRow[];
   plans?: PlanSource;
   prs?: readonly PrRow[];
   prFailure?: string;
@@ -48,15 +48,9 @@ export function decisionScope(run: CrewTerms, assigned: Iterable<string>, world:
     producers.set(name, selected);
   }
   for (const name of specs) {
-    for (const relation of world.nodes?.get(name)?.relations ?? []) {
-      if (relation.type === "needs") include(relation.target, relation.phases);
-    }
-    for (const phase of world.states.get(name)?.phases ?? []) {
-      if (phase.done) continue;
-      for (const ref of prerequisiteRefs(phase.edges)) {
-        const { target, phases } = parseRef(ref.replace(/^phase\s+/i, ""));
-        if (phases || world.nodes?.has(target)) include(target, phases);
-      }
+    for (const { spec, phases, by } of neededWork(name, world.nodes?.get(name)?.relations ?? [], world.states.get(name)?.phases ?? [])) {
+      // A phase can name something that is no spec.
+      if (by === undefined || phases || world.nodes?.has(spec)) include(spec, phases);
     }
   }
   return { specs, producers, excluded, boardRunner: run.spec ? undefined : run.runner };

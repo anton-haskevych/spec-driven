@@ -1,5 +1,3 @@
-import { dispatchLegacy, legacyEffect } from "../runtime/legacy-writer";
-import { preparationScope } from "../crew/pickup-scope";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { prCommand } from "../commands/pr";
@@ -43,25 +41,6 @@ describe("pr wait", () => {
   };
 
   const running = check({ name: "E2E Tests", bucket: "running", startedAt: "2026-10-10T20:59:00Z" });
-
-  test.each([false, true])("a paused babysitter leaves launch admission open and rechecks assignment (changed %s)", async changed => {
-    const { clock, run } = waitWith([{ checks: [running] }, { checks: [running] }, { checks: [check()] }]);
-    const paused = Promise.withResolvers<void>();
-    const resume = Promise.withResolvers<void>();
-    clock.sleep = async () => { paused.resolve(); await resume.promise; };
-    let valid = true;
-    const pending = dispatchLegacy(tree.root, ["pr", "wait", "921"], checkout, async () => run(), { refusal: () => { if (!valid) throw Error("checkout changed"); } });
-    await Promise.race([paused.promise, pending]);
-    const common = join(tree.root, ".git");
-    const launch = await legacyEffect(tree.root, checkout, async () => "placed", { scope: () => preparationScope(common, { spec: "other", phase: "1" }) });
-    expect(events().map(e => e.event)).toEqual(["waiting"]);
-    valid = !changed;
-    resume.resolve();
-    if (changed) await expect(pending).rejects.toThrow("checkout changed");
-    else expect(await pending).toContain("green");
-    expect(events().map(e => e.event)).toEqual(changed ? ["waiting"] : ["waiting", "green"]);
-    expect(launch.ok).toBeTrue();
-  });
 
   test("pending → green: one line, and the log holds waiting then green", async () => {
     const { gh, run } = waitWith([{ checks: [running] }, { checks: [running] }, { checks: [running] }, { checks: [check({ name: "E2E Tests" })] }]);

@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { recordCommand } from "../commands/record";
 import { fakeCheckout, joinedCheckout, recordDeps } from "./command-deps";
+import { fakeChanges } from "./fake-record";
+import { FIELD_COMMAND, fieldPlan } from "../plan/ops/field";
+import { planning } from "../plan/intents";
 import { withCommits } from "./committed-tree";
 import { createTree, JOINED_STUB, type Tree } from "./tree";
 
@@ -21,19 +24,19 @@ test("export without unjoin updates local files while keeping the joined record"
   expect(checkout.record.tip).toBe(before);
 });
 
-test("status reads the local state without fetching and sync distinguishes an empty origin from offline", async () => {
-  const checkout = fakeCheckout({ commonDir: join(tree.root, ".git") });
-  const record = (action: string) => recordCommand(tree.root, [action], recordDeps({ ...checkout, runner: withCommits(checkout.runner).runner }));
-  expect(await record("status")).toBe("record: no record fetched yet · not read by a session here yet · nothing queued");
+test("status reads what is here without fetching, and counts what waits", async () => {
+  const checkout = joinedCheckout(tree), deps = recordDeps({ ...checkout, runner: withCommits(checkout.runner).runner });
+  const status = () => recordCommand(tree.root, ["status"], deps);
+  expect(await status()).toBe("record: no record fetched yet · not read by a session here yet · everything is sent");
   expect(checkout.record.fetches).toBe(0);
-  expect(await record("sync")).toBe("record: no record on origin yet · nothing queued");
-  checkout.record.offline = true;
-  expect(await record("sync")).toBe("record: origin unreachable; not read by a session here yet · nothing queued");
+  const args = { spec: "alpha", key: "owner", value: "Taras" } as const;
+  const saved = fakeChanges(checkout.record).save({ command: FIELD_COMMAND, args }, fieldPlan(args), planning);
+  expect(saved.kind).toBe("saved");
+  expect(await status()).toEndWith("1 change not sent yet");
 });
 
 test("record rejects bad arguments", async () => {
   const checkout = fakeCheckout({ commonDir: join(tree.root, ".git") });
   const record = (...args: string[]) => recordCommand(tree.root, args, recordDeps(checkout));
-  expect(await record("drop", "x")).toBe("usage: record status | sync | drop <n> | export <spec> [--unjoin]");
-  expect(await record()).toBe("usage: record status | sync | drop <n> | export <spec> [--unjoin]");
+  for (const args of [["drop", "1"], ["status", "x"], []]) expect(await record(...args)).toBe("usage: record status | export <spec> [--unjoin]");
 });

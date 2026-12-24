@@ -14,8 +14,10 @@ next step is picked linearly.
   Tools run from a mode's flow or from hooks declared in `skills/spec/SKILL.md`
   frontmatter. Those hooks register only when `/spec` is invoked, so a session
   without `/spec` gets zero extra context.
-- **One fresh session per chunk.** No compaction, no SessionStart hook, no
-  branch-to-spec mapping. Hooks key on file paths.
+- **One fresh session per chunk.** No compaction, no branch-to-spec mapping. Hooks
+  key on file paths. One `SessionStart` hook exists, only for reopened sessions: the
+  hooks of a skill are gone when a session is reopened, and it has to hear what happened
+  to its spec meanwhile. It ends at once in a session that follows no spec.
 - **Bun + TypeScript, zero dependencies.** `Bun.YAML` parses frontmatter and
   `Bun.Glob` matches paths. Tools live in `skills/spec/tools/` and are addressed as
   `${CLAUDE_SKILL_DIR}/tools/…`.

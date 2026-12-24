@@ -11,7 +11,7 @@ import { TRIPWIRE_LOG_ENV } from "./real-git/tripwire";
 const TESTS_DIR = import.meta.dir;
 const SKILLS_DIR = join(TESTS_DIR, "..", "..", "..");
 const REPO_ROOT = join(SKILLS_DIR, "..");
-const REAL_GIT_HELPERS = ["git-repo.ts", "joined-repo.ts"].map((name) => join(TESTS_DIR, name));
+const REAL_GIT_HELPERS = ["git-repo.ts", "joined-repo.ts", "after-round.ts"].map((name) => join(TESTS_DIR, name));
 const GIT_SUFFIX = ".git.test.ts";
 const RULE = [
   "Real git is for code that itself runs git (adapters, parsers of git output).",

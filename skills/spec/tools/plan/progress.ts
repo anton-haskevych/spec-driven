@@ -29,6 +29,6 @@ export function planWarnings(projectDir: string, { record, pending }: PlanSource
   const warnings: string[] = [];
   if (record.kind === "none" && loadSettings(projectDir).board.record) warnings.push("No board snapshot available. Showing file-backed data only.");
   if (record.kind === "read" && !record.live) warnings.push(`Board: cached${record.offline ? " (origin unreachable)" : ""}.`);
-  if (pending) warnings.push(`Board: ${pending} pending change(s) not shared yet.`);
+  if (pending) warnings.push(`Board: ${pending} change(s) not sent yet.`);
   return warnings;
 }

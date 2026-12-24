@@ -14,7 +14,7 @@ const deep = "skills/spec/tools/runtime/codex/ordinary-history.ts";
 const tools = "skills/spec/tools/";
 const hooks = ["hooks/hooks.json", "codex-hooks/hooks.json", "skills/spec/SKILL.md"].flatMap(file =>
   [...readFileSync(join(source, file), "utf8").matchAll(/tools\/(hooks\/[\w-]+)\.ts/g)].map(match => match[1]!));
-const entries = ["spec", "codex", "runtime/codex/record-status", "commands/crew/coordinator-main", ...new Set(hooks)]
+const entries = ["spec", "codex", "runtime/codex/record-status", "commands/crew/coordinator-main", "sync/sender-main", "sync/look-main", ...new Set(hooks)]
   .map(name => tools + name + ".ts");
 
 test("the unused-code check starts from exactly the live entries", () => {

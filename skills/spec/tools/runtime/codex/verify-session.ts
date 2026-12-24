@@ -9,7 +9,7 @@ import type { ProbeReport } from "./probe";
 
 export function callerOnly(args: readonly string[]) {
   const [command, action] = args;
-  return !command || (command === "launch" && action === "review") || ["context", "session", "settings", "playbooks", "gates", "lessons", "graph", "sync-main", "push",
+  return !command || (command === "launch" && action === "review") || ["context", "session", "settings", "playbooks", "gates", "lessons", "graph", "push",
     "publish-docs", "resolve-docs", "merge-back", "close-check"].includes(command)
     || (command === "phase" && ["note", "tick", "park", "unpark"].includes(action ?? ""))
     || (command === "record" && action === "status")

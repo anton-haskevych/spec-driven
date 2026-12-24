@@ -1,4 +1,5 @@
 import { gitAt, gitCommonDir } from "../core/git";
+import { processGone, processHolder } from "../core/pid-file";
 import type { Result } from "../core/result";
 import type { AsyncRunner, Runner } from "../core/run";
 import { bookkeeping } from "../hub/change";
@@ -14,11 +15,13 @@ import { confirmedRecord } from "../record/confirmed";
 import { gitHistory } from "../record/git-history";
 import { gitRecordPort } from "../record/ref";
 import { recordReadPortOn } from "../record/read";
+import { forgetOldListeners } from "../sessions/listeners";
 import { loadWorkspaces } from "../workspaces/list";
 import { readRemote } from "./fetch";
 import { followMain, type Clone } from "./main-folder";
 import { runRound, type RoundPorts } from "./round";
 import { PULLS_EVERY_MS, roundDue } from "./rules";
+import { sendWhatIsLeft } from "./start-sender";
 import { storedMain } from "./tips";
 
 // A little longer than its three calls to the remote can take, so it needs no renewal. Whoever comes later than that
@@ -74,6 +77,8 @@ export interface UpkeepPorts extends RoundPorts {
   // Puts what GitHub decided about the board's PRs onto the board. After the round and without its lease, because it takes as
   // long as the remote does.
   settle(hub: Hub): Promise<void>;
+  // Starts whoever sends what this computer still has to send, unless somebody does already.
+  sendWhatIsLeft(hub: Hub): void;
 }
 
 export type OpenUpkeep = (projectDir: string, runner: Runner, network: AsyncRunner, now?: () => number) => Result<Upkeep>;
@@ -94,6 +99,7 @@ export const openUpkeep: OpenUpkeep = (projectDir, runner, network, now = Date.n
     return project;
   }
   bookkeeping.pruneEvents(hub.value, now());
+  forgetOldListeners(hub.value, now());
   return { ok: true, value: upkeepOn(hub.value, project.value, gitPorts(project.value, { commonDir: common.value, cwd: mainDir, runner, network }, now)) };
 };
 
@@ -114,6 +120,7 @@ function gitPorts(project: string, clone: Clone, now: () => number): UpkeepPorts
       const main = storedMain(hub, project), lists = storedLists(hub, project), record = confirmedRecord(hub, project);
       if (main.ok && main.value && lists.ok && record.ok) await recordSeenPrs(cwd, runner, record.value, toPrRows(lists.value.open, lists.value.recent, []), main.value.name);
     },
+    sendWhatIsLeft: (hub) => sendWhatIsLeft(hub, project, clone.commonDir, now()),
     pulls: { lists: () => fetchPrLists(cwd, network, undefined, true), observe: (numbers) => observePrs(network, cwd, numbers) },
     async remote(known) {
       const began = new Date(now());
@@ -126,7 +133,7 @@ function gitPorts(project: string, clone: Clone, now: () => number): UpkeepPorts
 }
 
 export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep {
-  const holder = crypto.randomUUID();
+  const holder = processHolder(process.pid);
   const freshness = () => freshnessOf(hub, project);
   // Main as this clone's folder last followed it. Another session's round moves main without telling this clone.
   let followed: { tip: string | undefined; at: number } = { tip: undefined, at: 0 };
@@ -135,6 +142,7 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
     const newEnough = await rounds(need);
     const now = freshness();
     if (need.writes !== false && before.ok && now.ok && now.value.pulls > before.value.pulls) await ports.settle(hub).catch(() => undefined);
+    if (need.writes !== false) ports.sendWhatIsLeft(hub);
     return newEnough;
   }
   async function rounds({ every, after, pulls = PULLS_EVERY_MS, patience = 0 }: Need): Promise<boolean> {
@@ -172,7 +180,8 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
 // False: somebody else is at it.
 async function oneRound(hub: Hub, project: string, holder: string, ports: RoundPorts, pullsEvery: number): Promise<boolean> {
   const at = ports.now();
-  const lease = bookkeeping.takeLease(hub, `sync ${project}`, holder, at, LEASE_MS);
+  // One whose process was killed keeps nobody waiting.
+  const lease = bookkeeping.takeLease(hub, `sync ${project}`, holder, at, LEASE_MS, processGone);
   if (!lease.ok || !lease.value) return !lease.ok;
   try {
     const problem = await runRound(hub, project, lease.value, ports, pullsEvery).catch((error: unknown) => (error instanceof Error ? error.message : String(error)));

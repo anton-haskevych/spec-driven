@@ -1,3 +1,4 @@
+import type { ClaimRow } from "../claims/claim-row";
 import type { OwedMerge } from "../plan/merge-proof";
 import type { HeldClaim } from "../claims/rules";
 import type { Result } from "../core/result";
@@ -36,13 +37,9 @@ export interface WorkspaceView {
   branchOnly: ReadonlyMap<string, SpecNode>;
 }
 
-export interface ClaimSample {
-  local: readonly import("../claims/store").Claim[];
-  remote?: readonly Pick<import("../claims/remote").RemoteClaim, "claim" | "sha">[];
-}
-
 export interface BoardInputs {
-  claimSample?: ClaimSample;
+  // Every claim of the project, as the hub had it. Absent: nobody has read them.
+  knownClaims?: readonly ClaimRow[];
   repo: string;
   currentPath: string;
   base: BaseRef;

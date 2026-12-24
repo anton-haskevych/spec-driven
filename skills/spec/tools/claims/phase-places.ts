@@ -1,6 +1,6 @@
 import type { Result } from "../core/result";
 import type { Liveness } from "../runtime/liveness";
-import type { Claim } from "./store";
+import type { Claim } from "./claim";
 
 export interface Entering extends Pick<Claim, "spec" | "phase"> {
   session: string;

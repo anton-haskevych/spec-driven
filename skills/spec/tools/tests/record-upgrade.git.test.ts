@@ -3,9 +3,11 @@ import { phaseCommand } from "../commands/phase";
 import { contextPack } from "../commands/context";
 import { contextDeps } from "./context-fixture";
 import { phaseDocPath, prDocPath, questionDocPath, specDocPath } from "../plan/kinds";
-import { META_PATH, RECORD_REF } from "../record/layout";
+import { BOARD_LAYOUT, META_PATH, RECORD_REF } from "../record/layout";
 import { isolatedRunner, type TestRepo } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
+import { afterRound, roundFor } from "./after-round";
+import { phaseDeps } from "./command-deps";
 
 const NOW = new Date("2026-11-12T10:00:00Z");
 const REAL_GIT_MS = 30_000;
@@ -13,7 +15,7 @@ const REAL_GIT_MS = 30_000;
 describe("a spec joined under layout 1 (real git)", () => {
   let repo: TestRepo;
   const onRecord = (path: string) => JSON.parse(repo.git("--git-dir", repo.origin, "show", `${RECORD_REF}:${path}`));
-  const phase = (...args: string[]) => phaseCommand(repo.dir, args, { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW });
+  const phase = (...args: string[]) => afterRound(repo.dir, phaseCommand)(repo.dir, args, phaseDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW }));
 
   beforeEach(() => {
     repo = joinedRepo("spec-record-upgrade-");
@@ -29,7 +31,7 @@ describe("a spec joined under layout 1 (real git)", () => {
     expect(line).toStartWith("set: phase 3");
     expect(onRecord(specDocPath("alpha"))).toMatchObject({ layout: 4, status: "active", owner: "Taras", ship: "auto", planVersion: 2 });
     expect(onRecord(prDocPath("alpha", "default"))).toEqual({ group: "default", branch: "feat/alpha", state: "merged", number: 12, mergedAt: "2026-11-10", mergedSha: "abc1234", method: "squash" });
-    expect(onRecord(META_PATH)).toEqual({ layout: 4 });
+    expect(onRecord(META_PATH)).toEqual({ layout: BOARD_LAYOUT });
     expect(repo.git("--git-dir", repo.origin, "log", "--format=%s", "-2", RECORD_REF).split("\n")).toEqual(["record: set alpha (plan v2)", "record: upgrade alpha to layout 4"]);
   }, REAL_GIT_MS);
 
@@ -41,6 +43,7 @@ describe("a spec joined under layout 1 (real git)", () => {
     expect(onRecord(phaseDocPath("alpha", "3"))).toMatchObject({ handoff: { by: "unknown", note: "# In-flight — phase 3\n\nPick up at 3.2.\n" } });
     expect(onRecord(questionDocPath("alpha", "q1"))).toMatchObject({ about: "alpha#3", question: "Ship it?", recommend: "yes" });
     repo.write("docs/specs/alpha/in-flight/phase-3.md", "# stale tree copy\n");
+    await roundFor(repo.dir, new Date());
     const pack = await contextPack(repo.dir, { mode: "execute", name: "alpha", hint: "3" }, contextDeps({ runner: isolatedRunner, now: () => NOW }));
     expect(pack).toContain("Pick up at 3.2.");
     expect(pack).not.toContain("stale tree copy");

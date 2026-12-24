@@ -119,9 +119,8 @@ function originDown(origin: Origin): CloseBlocker | undefined {
 }
 
 function pendingBoard({ board, spec }: CloseFacts): CloseBlocker | undefined {
-  if (!board.ok || !board.value) return undefined;
-  const { n, state } = board.value;
-  return blocker("pending-board", `${spec}'s board change #${n} is ${state} on this machine`, "check spec.ts record status before closing");
+  if (!board.ok || board.value?.state !== "unsent") return undefined;
+  return blocker("pending-board", `${spec}'s board change #${board.value.n} is not sent yet`, "spec.ts record status says why");
 }
 
 function unpushed(f: CloseFacts): CloseBlocker | undefined {

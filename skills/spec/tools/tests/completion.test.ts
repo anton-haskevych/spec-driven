@@ -1,3 +1,4 @@
+import { forgetClaims, holdInHub } from "./claims-in-hub";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -7,12 +8,14 @@ import { planSourceOf } from "../plan/read-plans";
 import { summarizeChecks } from "../pr/checks/checks";
 import { CLAIM_REFS } from "../claims/remote-payload";
 import { RECORD_REF } from "../record/layout";
-import { dropEntry, outboxDir, queueIntent } from "../record/outbox";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { claim } from "./factories";
 import { viewOf } from "./fake-record";
 import { check } from "./pr-factories";
 import { joinedDocs, phaseDoc, prDoc, questionDoc, task } from "./record-factories";
+import { gitAt } from "../core/git";
+import { gitStub } from "./stub-runner";
+import { clearUnsent, saveUnsent } from "./unsent-fixture";
 import { createTree, type Tree } from "./tree";
 
 const head = "a".repeat(40);
@@ -43,16 +46,18 @@ test("a crew ends only when the whole published plan is done and nobody waits fo
 });
 
 test("a change that is still on its way, a claim here and a board that moved keep the crew", () => {
-  const dir = outboxDir(join(root, ".git"));
-  const queue = (spec: string) => queueIntent(dir, { session: "worker", command: "tick", args: { spec } }, new Date());
+  const git = gitAt(root, gitStub({ commonDir: join(root, ".git") }));
+  const queue = (spec: string) => saveUnsent(git, { command: "tick", args: { spec } });
   queue("beta");
-  const pending = queue("alpha");
+  queue("alpha");
   expect(problem(docs)).toContain("unpublished board change");
-  dropEntry(dir, pending);
+  clearUnsent(git);
   expect(problem(docs)).toBeUndefined();
   expect(problem(docs, { moved: "b".repeat(40) })).toContain("published board or ownership changed");
-  tree.write(".git/spec-board/claims/alpha#1.json", JSON.stringify(claim({ spec: "alpha", phase: "1", workspace: root })));
+  const runner = gitStub({ commonDir: join(root, ".git") });
+  holdInHub(gitAt(root, runner), claim({ spec: "alpha", phase: "1", workspace: root }));
   expect(problem(docs)).toBe("local ownership unresolved");
+  forgetClaims(gitAt(root, runner));
 });
 
 test("finished code has to be delivered first", () => {

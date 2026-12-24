@@ -12,7 +12,7 @@ import { specPlanProblems } from "../docs/spec-plan";
 import { planJoin } from "../join";
 import { HISTORY } from "./history";
 import { parkOf } from "../../core/park";
-import { planChanges, planShapeOf } from "../plan-diff";
+import { planChanges, phaseShapes } from "../plan-diff";
 import { sourceProblem, readPlansAt, type PlanReadDeps, type PlanSource } from "../read-plans";
 import type { JoinedPlan } from "../state-source";
 import { readAssignments } from "./assignments";
@@ -79,7 +79,7 @@ function impact(before: JoinedPlan, after: JoinedPlan) {
     const prior = before.phases.find(p => p.id === phase.id);
     return isDeepStrictEqual(prior, phase) ? [] : [{ spec: before.spec.name, phase: phase.id, before: prior, after: phase }];
   });
-  const summary = planChanges(planShapeOf(before), planShapeOf(after));
+  const summary = planChanges(phaseShapes(before), phaseShapes(after)).map(({ text }) => text);
   return { affected, summary: summary.length ? summary : affected.map(row => "changed phase " + row.phase) };
 }
 

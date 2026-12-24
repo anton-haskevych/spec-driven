@@ -17,16 +17,16 @@ export function gitHistory(git: Git, blobs: Blobs): RecordHistory {
   };
 }
 
-function commitsBetween(git: Git, from: string, tip: string): Result<RecordCommit[]> {
-  const log = git.out(["-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-renames", "--name-only", "--format=%x1e%an%x1f%s", `${from}..${tip}`, "--"]);
+function commitsBetween(git: Git, from: string | undefined, tip: string): Result<RecordCommit[]> {
+  const log = git.out(["-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-renames", "--name-only", "--format=%x1e%an%x1f%s%x1f%(trailers:key=Spec-Change,valueonly,separator=%x2C)", from === undefined ? tip : `${from}..${tip}`, "--"]);
   if (!log.ok) return log;
   return {
     ok: true,
     value: log.value.split("\x1e").slice(1).map((entry) => {
       const [head = "", ...paths] = entry.split("\n").filter(Boolean);
-      const [person = "", subject = ""] = head.split("\x1f");
+      const [person = "", subject = "", marker = ""] = head.split("\x1f");
       const bySession = paths.flatMap(sessionOfPath)[0];
-      return { person, subject, paths, ...(bySession && { bySession }) };
+      return { person, subject, paths, ...(bySession && { bySession }), ...(marker && { marker }) };
     }),
   };
 }
@@ -53,7 +53,7 @@ function documentsAt(blobs: Blobs, tip: string, only?: readonly string[]): Resul
 const SESSION = /^sessions\/(.+)\.json$/;
 
 // A session's document is named by its key: runtime, installation and id.
-function sessionOfPath(path: string): string[] {
+export function sessionOfPath(path: string): string[] {
   const slug = SESSION.exec(path)?.[1];
   const key = slug === undefined ? undefined : parseJson(Buffer.from(slug, "base64url").toString("utf8"));
   if (!Array.isArray(key)) return [];

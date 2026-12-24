@@ -138,6 +138,17 @@ export function onHub<T>(hub: Hub, work: () => Result<T>): Result<T> {
   }
 }
 
+// For one piece of work in a process that has no hub open.
+export function inHub<T>(work: (hub: Hub) => Result<T>): Result<T> {
+  const hub = openHub();
+  if (!hub.ok) return hub;
+  try {
+    return work(hub.value);
+  } finally {
+    hub.value.close();
+  }
+}
+
 // One consistent look, also across several queries.
 export function read<T>(hub: Hub, look: (db: Database) => T): Result<T> {
   return onHub(hub, () => {

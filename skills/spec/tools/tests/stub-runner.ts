@@ -1,4 +1,5 @@
 import { dirname } from "node:path";
+import { HELD_COMMITS } from "../publish/held-commits";
 import type { AsyncRunner, RunResult, Runner } from "../core/run";
 
 export type CannedRuns = ReadonlyArray<readonly [argvPrefix: readonly string[], result: Partial<RunResult>]>;
@@ -122,7 +123,7 @@ export function gitStub(options: GitStubOptions): Runner & { calls: string[][] }
     [["git", "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"], { stdout: "" }],
     [["git", "remote"], line("origin")],
     [["git", "remote", "get-url", "origin"], line(STUB_ORIGIN)],
-    [["git", "rev-list", "--count", "HEAD", "--not", "--remotes"], line("0")],
+    [["git", "rev-list", "--count", "HEAD", "--not", "--remotes", HELD_COMMITS], line("0")],
   ]);
 }
 

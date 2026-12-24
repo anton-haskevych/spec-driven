@@ -1,5 +1,5 @@
 // Run by claims-remote.git.test.ts as a separate process, so pushers on different clones really race.
-import { pushClaim } from "../../claims/remote";
+import { pushClaim } from "../claims-in-hub";
 import { gitAt } from "../../core/git";
 import { isolatedRunner } from "../git-repo";
 

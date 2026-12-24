@@ -9,6 +9,7 @@ import { defaultBranch, ranOutOfTime, runAll, type AsyncRunner } from "../core/r
 import { loadMainline } from "../mainline/load";
 import { GH_TIMEOUT_MS } from "../pr/gh-lists";
 import { sourceProblem } from "../plan/read-plans";
+import { aboutSpec, sendFirst } from "../plan/send-first";
 import { specLayout } from "../pr/groups";
 import { parseJson } from "../core/json";
 import type { LiveSession } from "../sessions/live";
@@ -50,6 +51,7 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: s
   if (!branch) return { ok: false, reason: "no default branch (origin/HEAD is unset and gh did not answer)" };
   const worktrees = loadWorkspaces(git);
   if (!worktrees.ok) return worktrees;
+  if (spec) await sendFirst(git, {}, aboutSpec(spec));
   const main = await loadMainline(git, branch, { from: "origin", timeoutMs: PLACE_FETCH_TIMEOUT_MS, now: new Date() });
   if (!main.ok) return main;
   const { states, nodes, plans, base, duplicates, settings } = main.value;
@@ -57,7 +59,7 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: s
   if (base.fetch === "local" || !base.fetch.ok)
     return { ok: false, reason: "cannot verify the published default branch, every tree kept" };
   if (spec && (duplicates.includes(spec) || !states.get(spec)?.hasProgress
-    || plans.pending || sourceProblem(projectDir, plans, spec)
+    || sourceProblem(projectDir, plans, spec)
     || (settings.board.record && (plans.record.kind !== "read" || !plans.record.live)))) {
     return { ok: false, reason: "cannot verify current cleanup scope for " + spec + ", every tree kept" };
   }

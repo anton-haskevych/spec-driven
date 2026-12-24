@@ -1,12 +1,15 @@
 export const RECORD_REF = "refs/spec-board/record";
 export const RECORD_TRACKING_REF = "refs/spec-board-remote/record";
+// The board's own, in meta.json. A version that reads fewer neither reads nor writes the board. It is above every spec's,
+// because the versions before this one compared both with the same number.
+export const BOARD_LAYOUT = 7;
+// A spec below this one still keeps something in its files.
 export const RECORD_LAYOUT = 4;
-export const REVISION_LAYOUT = 5;
 // The layout each step of data reached the record at: a spec below it still keeps that data in its files.
 export const FIELDS_LAYOUT = 2;
 export const NOTES_LAYOUT = 3;
 export const CARDS_LAYOUT = 4;
-// One spec's own layout, above the board's. A plugin that can't read merge waits refuses that spec alone.
+// A plugin that can't read merge waits refuses that spec alone.
 export const MERGE_WAIT_LAYOUT = 5;
 // A sealed release. A plugin that doesn't know the hold refuses that spec.
 export const RELEASE_LAYOUT = 6;

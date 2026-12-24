@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import * as fc from "fast-check";
-import { confirmedClaims, storeReleased, storeTaken } from "../../claims/claim-store";
+import { claimsOf, storeReleased, storeTaken } from "../../claims/claim-store";
 import { bookkeeping } from "../../hub/change";
 import { eventsAfter, newestEvent } from "../../hub/events";
 import type { Hub } from "../../hub/open";
@@ -90,16 +90,17 @@ function world(hubs: readonly [Hub, Hub], project: string) {
       const claim = origin.take(person, "tags", step.phase);
       if (claim) tell(of, step.tells, () => {
         const isNews = wasSilent(of, step.phase, since);
-        storeTaken(of.hub, project, claim, since);
+        storeTaken(of.hub, project, claim, since, true);
         if (isNews && origin.claims.get(`tags#${step.phase}`) === claim) of.told.taken.add(claim.sha);
       });
     }
     if (step.kind === "free" && origin.claims.get(`tags#${step.phase}`)?.holder.user === person) {
       const since = valueOf(newestEvent(of.hub));
+      const { claim, holder } = origin.claims.get(`tags#${step.phase}`)!;
       const sha = origin.free("tags", step.phase)!;
       tell(of, step.tells, () => {
         const isNews = wasSilent(of, step.phase, since);
-        storeReleased(of.hub, project, { spec: "tags", phase: step.phase }, sha, since);
+        storeReleased(of.hub, { project, spec: "tags", phase: step.phase, session: claim.sessionId, person: holder.user, machine: holder.host, cwd: claim.workspace, takenAt: claim.claimedAt, sha }, since);
         if (isNews) of.told.freed.add(sha);
       });
     }
@@ -109,7 +110,7 @@ function world(hubs: readonly [Hub, Hub], project: string) {
     const log = origin.log().map(({ id }) => id);
     for (const of of machines) {
       // A round that read the remote earlier can't undo what a command here said since.
-      const known = valueOf(confirmedClaims(of.hub, project)).map(({ sha }) => sha);
+      const known = valueOf(claimsOf(of.hub, project)).flatMap(({ sha }) => sha ?? []);
       expect([...origin.claims.values()].filter(({ sha }) => of.told.taken.has(sha) && !known.includes(sha))).toEqual([]);
       expect(known.filter((sha) => of.told.freed.has(sha))).toEqual([]);
       const tip = valueOf(storedTip(of.hub, project));
@@ -128,7 +129,7 @@ function world(hubs: readonly [Hub, Hub], project: string) {
     for (const { hub } of machines) {
       expect(valueOf(storedTip(hub, project))).toBe(origin.tip());
       expect(hub.db.query("SELECT body FROM documents WHERE project = ?").all(project)).toEqual([{ body: origin.log().at(-1)!.files.get("specs/tags/spec.json") }]);
-      expect(valueOf(confirmedClaims(hub, project)).map(({ phase, person, sha }) => [phase, person, sha]).sort()).toEqual(claims);
+      expect(valueOf(claimsOf(hub, project)).map(({ phase, person, sha }) => [phase, person, sha]).sort()).toEqual(claims);
       const told = valueOf(eventsAfter(hub, { hub: hub.id, seq: 0 })).events.filter((event) => event.project === project && event.kind === "board-changed").map(({ text, person }) => `${person} ${text}`);
       const all = origin.log().map(({ person, subject }) => `${person} ${subject.replace("record: ", "")}`);
       // Everything since this hub first read the board, once and in order.

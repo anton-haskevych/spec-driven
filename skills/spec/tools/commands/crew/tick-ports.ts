@@ -1,4 +1,3 @@
-import { betweenWrites } from "../../workspaces/admission";
 import { ghClient, prLookup } from "../../pr/gh";
 import type { BoardInputs } from "../../board/inputs";
 import { crewCandidates } from "../../board/lanes";
@@ -6,9 +5,6 @@ import { splitKey } from "../../core/row-key";
 import { loadBoardInputs } from "../../board/load";
 import type { Result } from "../../core/result";
 import type { CrewDeps } from "../../crew/deps";
-import { planShapeOf } from "../../plan/plan-diff";
-import { noticePlanChange, planMemoryFor } from "../../plan/plan-version";
-import type { PlanSource } from "../../plan/read-plans";
 import { specLayout } from "../../pr/groups";
 import { questionRows } from "../../questions/list";
 import { recordViewOf } from "../../record/read";
@@ -20,25 +16,15 @@ import type { TickBoards } from "./tick-world";
 // The board and GitHub as a tick reads them.
 export function systemBoards(projectDir: string, deps: CrewDeps): Required<TickBoards> {
   return {
-    async world(spec) {
+    async world() {
       const own = ownSessionId(deps.env);
-      const inputs = await betweenWrites(async () => {
-        await bringUpToDate(projectDir, deps, { now: () => deps.now().getTime() });
-        return loadBoardInputs(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps, deps.now());
-      });
+      await bringUpToDate(projectDir, deps, { now: () => deps.now().getTime() });
+      const inputs = await loadBoardInputs(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps, deps.now());
       if (!inputs.ok) return inputs;
-      const world = selectionWorld(inputs.value, deps.now());
-      const planChange = spec === undefined ? undefined : planChangeOf(spec, inputs.value.plans, deps);
-      return { ok: true, value: { ...world, ...(planChange ? { planChange } : {}) } };
+      return { ok: true, value: selectionWorld(inputs.value, deps.now()) };
     },
     lookup: branch => prLookup(ghClient(projectDir, deps.runner), branch),
   };
-}
-
-function planChangeOf(spec: string, plans: PlanSource, deps: CrewDeps): string | undefined {
-  const memory = planMemoryFor(deps.env);
-  const joined = plans.joined(spec);
-  return memory && joined ? noticePlanChange(memory, spec, planShapeOf(joined)) : undefined;
 }
 
 function publishedHandoffs(inputs: BoardInputs) {
@@ -71,7 +57,7 @@ export function selectionWorld(inputs: BoardInputs, now: Date, proposed?: Readon
   const handoffs = publishedHandoffs(inputs);
   const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
   const phaseTasks = (name: string, phase: string) => inputs.plans.joined(name)?.phases.find((doc) => doc.id === phase)?.tasks;
-  return { claimSample: inputs.claimSample, owedMerges: inputs.owedMerges, prFailure: prs !== "local" && !prs.ok ? prs.reason : undefined,
+  return { knownClaims: inputs.knownClaims, owedMerges: inputs.owedMerges, prFailure: prs !== "local" && !prs.ok ? prs.reason : undefined,
     prs: prs !== "local" && prs.ok ? prs.value : [], plans: inputs.plans, sessions, nodes, claims: inputs.claims,
     handoffs, joinedActivity: inputs.joinedActivity, ready: crewCandidates(inputs, now, new Set(handoffs.keys())), states, layouts, phaseTasks, questions };
 }

@@ -9,6 +9,7 @@ import { hasPhaseLines, planExport, type ExportPlan } from "../plan/export";
 import { frozenProgress } from "../plan/frozen-progress";
 import type { RecordView } from "../record/view";
 import { planWriteProblem, readPlansWith } from "../plan/read-plans";
+import { aboutSpec, sendFirst } from "../plan/send-first";
 import type { JoinedPlan } from "../plan/state-source";
 import { recordPortsOf } from "../core/git-seams";
 import { writeRecord, type RecordPlan, type StoreWrite } from "../record/write";
@@ -20,6 +21,8 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
   const folder = resolveSpec(projectDir, spec);
   if (typeof folder === "string") return `export: ${folder}`;
   const git = gitAt(projectDir, deps.runner);
+  const left = unjoin ? await sendFirst(git, deps, aboutSpec(spec)) : undefined;
+  if (left) return `export: refused, nothing written. ${left}.`;
   const plans = readPlansWith(git, deps, { from: "origin", now: deps.now() });
   const problem = planWriteProblem(projectDir, plans, spec);
   if (problem) return `export: refused, nothing written. ${problem}`;
@@ -30,7 +33,7 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
     return "export: refused, nothing written. A file export would lose revision history.";
   if (unjoin) {
     if (plan.spec.release) return `export: refused, nothing written. A release of ${spec} is under way, asked for by ${plan.spec.release.askedBy}. Finish it, or drop it with crew release --stop.`;
-    if (!plans.record.live || plans.pending) return "export: refused, nothing written. Sync the board and pending changes before unjoining.";
+    if (!plans.record.live) return "export: refused, nothing written. The board can't be read from origin.";
     const invalid = specPaths(view, spec).find((path) => deps.validate(path, view.doc(path)).length > 0);
     if (invalid) return `export: refused, nothing written. Cannot safely unjoin ${invalid}.`;
   }
@@ -42,7 +45,7 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
   if (!unjoin) return `${written}; still on the board`;
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return `${written}; still on the board: this repo has no origin`;
-  const result = await writeRecord(port, unjoinPlan(spec, view), { validate: deps.validate, boardSession: deps.boardSession });
+  const result = await writeRecord(port, unjoinPlan(spec, view), { validate: deps.validate });
   if (result.kind !== "landed" && result.kind !== "unchanged") {
     const current = read("progress.md");
     const banner = current && planBanner(current, plan.spec.joinedAt.slice(0, 10));

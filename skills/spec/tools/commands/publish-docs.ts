@@ -14,5 +14,5 @@ export function publishDocsReport(projectDir: string, args: readonly string[], r
   const lane = laneRefusal(projectDir, runner, "publish-docs");
   if (lane) return lane;
 
-  return authorSave(gitAt(projectDir, runner), runner, branch, "publish-docs", pushGate(projectDir, { runner }), args[0]);
+  return authorSave(gitAt(projectDir, runner), branch, "publish-docs", pushGate(projectDir, { runner }), args[0]);
 }

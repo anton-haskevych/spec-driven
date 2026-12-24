@@ -1,8 +1,8 @@
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import { systemAsyncRunner, systemRunner } from "../core/run";
-import { recordWorld, sendRecordIntent } from "../plan/record-send";
+import { recordWorld, saveRecordChange } from "../plan/record-send";
 import { answererOf } from "../questions/who";
-import { legacyEffect } from "../runtime/legacy-writer";
+import { guardedWrite } from "../runtime/write-guard";
 import { defaultClaudeHome } from "../sessions/live";
 import { openUpkeep } from "../sync/keep-current";
 import { answerFromPage, type AnswerDeps } from "./answer";
@@ -74,10 +74,10 @@ function pageAnswers(projectDir: string, by: string, current: () => boolean): An
   return {
     by, now: phaseDeps.now,
     async send(intent, plan) {
-      const result = await legacyEffect(projectDir, systemRunner, async () => {
+      const result = await guardedWrite(async () => {
         const world = recordWorld(projectDir, phaseDeps);
         if (!current()) return { kind: "refused" as const, reason: "This page server is no longer current. Reopen the board." };
-        return sendRecordIntent(world, "answer", intent, plan);
+        return saveRecordChange(world, "answer", intent, plan);
       });
       return result.ok ? result.value : { kind: "refused", reason: result.reason };
     },

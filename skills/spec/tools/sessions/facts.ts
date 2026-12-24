@@ -5,7 +5,7 @@ import { authorName, type Git } from "../core/git";
 import type { SessionRef } from "../runtime/sessions";
 import type { RecordPlan } from "../record/write";
 import { treeWork } from "../workspaces/changes";
-import { boardRefusal, boardWriter, type BoardBinding } from "./board-writer";
+import { claudeSessionRef, writerIdentityProblem } from "./session-doc";
 import { withStamp, type SessionFacts } from "./stamp";
 
 const UNKNOWN_PERSON = "unknown";
@@ -31,24 +31,18 @@ export function treeFolder(git: Git, projectDir: string): string {
   return basename(top.ok ? top.value : projectDir);
 }
 
-// For a command that writes the record directly: its plan carries this session's stamp.
-export function stampedBy(git: Git, env: Env | undefined, projectDir: string, now: Date): (plan: RecordPlan) => RecordPlan {
-  return boardStamp(git, { env }, projectDir, now);
+// Who writes. A problem: an app is named in the environment and this session can't be verified as one of it.
+export function boardWriter({ env = {} }: { env?: Env }): { ref?: SessionRef; problem?: string } {
+  return { ref: claudeSessionRef(env), problem: writerIdentityProblem(env) };
 }
 
-export function boardStamp(git: Git, deps: BoardBinding & { env?: Env }, projectDir: string, now: Date): (plan: RecordPlan) => RecordPlan {
-  const { ref, problem } = boardWriter(deps);
+// For a command that writes the record directly: its plan carries this session's stamp.
+export function stampedBy(git: Git, env: Env | undefined, projectDir: string, now: Date): (plan: RecordPlan) => RecordPlan {
+  const { ref, problem } = boardWriter({ env });
   if (problem) return () => () => ({ refused: problem });
   if (!ref) return (plan) => plan;
   const facts = once(() => sessionFactsOf(git, ref, treeFolder(git, projectDir), hostname()));
-  return (plan) => {
-    const stamped = withStamp(plan, facts, now);
-    if (!deps.boardSession) return stamped;
-    return (view) => {
-      const reason = boardRefusal(deps);
-      return reason ? { refused: reason } : stamped(view);
-    };
-  };
+  return (plan) => withStamp(plan, facts, now);
 }
 
 export function once<T>(read: () => T): () => T {

@@ -25,3 +25,11 @@ export function probeProcess(pid: number, probe: Probe = signalZero): ProcessSta
   }
 }
 
+
+// How a process signs what it holds in the hub.
+export const processHolder = (pid: number) => `process ${pid}`;
+
+export function processGone(holder: string): boolean {
+  const pid = /^process (\d+)$/.exec(holder)?.[1];
+  return pid !== undefined && probeProcess(Number(pid)) === "gone";
+}

@@ -1,10 +1,11 @@
+import { gitAt } from "../core/git";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { realpathSync, rmSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { heldByOthers } from "../claims/live";
-import { claimsDir, attemptClaim, type Claim } from "../claims/store";
-import { gitAt } from "../core/git";
+import type { Claim } from "../claims/claim";
+import { forgetClaims, holdInHub } from "./claims-in-hub";
 import type { RunOptions } from "../core/run";
 import type { Liveness } from "../runtime/liveness";
 import { managedReaders } from "../runtime/codex/managed";
@@ -23,7 +24,6 @@ describe("heldByOthers", () => {
   let author: WorkingCopy;
   let checkout: WorkingCopy;
   let claude: Tree;
-  let dir = "";
   const runner = { run: (argv: readonly string[], options?: RunOptions) => (argv[0] === "ps" ? { code: 0, stdout: `${process.pid} start\n`, stderr: "" } : isolatedRunner.run(argv, options)) };
   const claim = (spec: string, phase: string, sessionId: string, sessionName?: string): Claim => claimOf({ spec, phase, sessionId, ...(sessionName ? { sessionName } : {}), workspace: "/w", claimedAt: "t" });
   const live = (sessionId: string) =>
@@ -41,13 +41,10 @@ describe("heldByOthers", () => {
     author.git("push", "origin", feature);
     checkout = repo.clone("reader");
     checkout.git("switch", feature);
-    const resolved = claimsDir(gitAt(repo.dir, isolatedRunner));
-    if (!resolved.ok) throw new Error(resolved.reason);
-    dir = resolved.value;
   });
   afterEach(() => {
     repo.write(progress, published);
-    rmSync(dir, { recursive: true, force: true });
+    forgetClaims(gitAt(repo.dir, isolatedRunner));
     claude?.cleanup();
   });
   afterAll(() => repo.cleanup());
@@ -85,7 +82,7 @@ describe("heldByOthers", () => {
     expect(state.prLists).toEqual(new Set(["open", "all"]));
     expect(first.value.prs).toMatchObject({ ok: false, reason: "GitHub unavailable" });
     state.threads = [];
-    attemptClaim(dir, claim("a", "1", "another"), () => false);
+    holdInHub(gitAt(repo.dir, isolatedRunner), claim("a", "1", "another"));
     const next = await read();
     if (!next.ok) throw new Error(next.reason);
     expect(next.value.snapshot.sessions.map((s) => s.ref)).toEqual([own]);
@@ -135,9 +132,9 @@ describe("heldByOthers", () => {
   test("lists phases held by another live session, not the caller's own or a closed session's", async () => {
     claude = createTree("spec-claims-live-claude-");
     live("s-other");
-    attemptClaim(dir, claim("a", "1", "s-other", "a execute 1"), () => false);
-    attemptClaim(dir, claim("a", "2", "s-me"), () => false);
-    attemptClaim(dir, claim("a", "3", "s-closed"), () => false);
+    holdInHub(gitAt(repo.dir, isolatedRunner), claim("a", "1", "s-other", "a execute 1"));
+    holdInHub(gitAt(repo.dir, isolatedRunner), claim("a", "2", "s-me"));
+    holdInHub(gitAt(repo.dir, isolatedRunner), claim("a", "3", "s-closed"));
     const held = await heldByOthers(repo.dir, { runner, claudeHome: claude.root, env: { CLAUDE_CODE_SESSION_ID: "s-me" } });
     if ("ok" in held) throw new Error(held.reason);
     expect([...held]).toEqual([["a#1", "a execute 1"]]);
@@ -145,30 +142,16 @@ describe("heldByOthers", () => {
 
   test("when liveness is unknown every other session's claim counts as held", async () => {
     claude = createTree("spec-claims-live-claude-");
-    attemptClaim(dir, claim("a", "1", "s-other"), () => false);
+    holdInHub(gitAt(repo.dir, isolatedRunner), claim("a", "1", "s-other"));
     const held = await heldByOthers(repo.dir, { runner, claudeHome: join(claude.root, "missing"), env: {} });
     if ("ok" in held) throw new Error(held.reason);
     expect([...held]).toEqual([["a#1", "session s-other"]]);
   });
 
-  test("a matching alias cannot hide an unobserved claimant or a malformed identity", async () => {
-    claude = createTree("spec-claims-live-claude-");
-    live("s-me");
-    const deps = { runner, claudeHome: claude.root, env: { CLAUDE_CODE_SESSION_ID: "s-me" } };
-    const path = ".git/spec-board/claims/a#1.json";
-    for (const runtime of ["codex", "claude"]) {
-      const ref = { source: { runtime, key: "unobserved" }, id: "s-me" };
-      repo.write(path, JSON.stringify({ ...claim("a", "1", "s-me"), schemaVersion: 1, ref }));
-      expect(await heldByOthers(repo.dir, deps)).toEqual(new Map([["a#1", "session s-me"]]));
-    }
-    repo.write(path, JSON.stringify({ ...claim("a", "1", "s-me"), schemaVersion: 9 }));
-    expect(await heldByOthers(repo.dir, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("unsupported") });
-  });
-
   test("a Codex session holds its claim until there is evidence that it ended", async () => {
     claude = createTree("spec-claims-live-claude-");
     const id = "codex-0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee";
-    attemptClaim(dir, claim("a", "1", id), () => false);
+    holdInHub(gitAt(repo.dir, isolatedRunner), claim("a", "1", id));
     const deps = { runner, claudeHome: claude.root, env: {} };
     const held = new Map([["a#1", expect.any(String)]]);
     const known = (liveness: Liveness) => heldByOthers(repo.dir, { ...deps, evidence: async () => new Map([[id, liveness]]) });

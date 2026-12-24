@@ -52,7 +52,7 @@ function branchRepo(pr: Reply, branchFetch: Reply = {}): Script {
     if (command.startsWith("git --no-optional-locks status")) return { stdout: "" };
     if (command.startsWith("git rev-list --count HEAD --not")) return { stdout: argv.includes("refs/remotes/origin/feat/x-pr-a") || argv.includes("h1") ? "0" : "2" };
     if (command.startsWith("git cat-file -e h1")) return {};
-    if (command.startsWith("git log --no-merges") && argv.includes("^refs/remotes/origin/main")) return { stdout: "" };
+    if (command.startsWith("git log --no-merges") && argv.includes("refs/remotes/origin/main")) return { stdout: "" };
     if (command === "git rev-parse --verify --quiet refs/remotes/origin/main^{commit}") return { stdout: "m1\n" };
     if (command === "git merge-base HEAD m1") return { stdout: "b1\n" };
     if (command.startsWith("git log -1 --format=%H")) return { stdout: "" };

@@ -1,6 +1,4 @@
-import { readClaimDocuments } from "../claims/read-documents";
-import { CLAUDE_CODE_SOURCE } from "../sessions/own";
-import { claimsDir } from "../claims/store";
+import { claimsHere } from "../claims/on-this-computer";
 import { gitAt } from "../core/git";
 import { systemRunner } from "../core/run";
 import { canonicalPath, loadWorkspaces } from "../workspaces/list";
@@ -16,11 +14,10 @@ export type ClaimsHereReader = (projectDir: string) => ClaimHere[];
 // Claims record the worktree they were taken in; a session started there is working on that phase.
 export const systemClaimsHere: ClaimsHereReader = (projectDir) => {
   const git = gitAt(projectDir, systemRunner);
-  const dir = claimsDir(git);
   const worktrees = loadWorkspaces(git);
-  if (!dir.ok || !worktrees.ok) return [];
+  if (!worktrees.ok) return [];
   const here = ownerOf(canonicalPath(projectDir), worktrees.value.map((worktree) => worktree.path));
   if (!here) return [];
-  const documents = readClaimDocuments(dir.value, CLAUDE_CODE_SOURCE);
-  return documents.ok ? documents.value.flatMap(({ claim }) => claim.workspace === here ? [{ spec: claim.spec, phase: claim.phase }] : []) : [];
+  const claims = claimsHere(git);
+  return claims.ok ? claims.value.flatMap(({ spec, phase, workspace }) => workspace === here ? [{ spec, phase }] : []) : [];
 };

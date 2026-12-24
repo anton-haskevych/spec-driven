@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostname } from "node:os";
 import { legacyClaudeRef } from "../sessions/own";
@@ -12,16 +12,20 @@ import type { Runner } from "../core/run";
 import { phaseDocPath } from "../plan/kinds";
 import { serializeDoc } from "../record/document";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
-import { listOutbox, outboxDir } from "../record/outbox";
 import { gitRecordPort } from "../record/ref";
 import { contextDeps } from "./context-fixture";
 import { isolatedRunner, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo, recordPhase } from "./joined-repo";
 import { ghPrViewJson } from "./pr-factories";
 import { phaseDoc, task } from "./record-factories";
+import { roundFor } from "./after-round";
+import { phaseDeps } from "./command-deps";
+import { sendHere } from "./send-here";
 import { routeGh, stubRunner } from "./stub-runner";
 
 const NOW = new Date("2026-11-12T10:00:00Z");
+// A remote that didn't answer is asked again after a minute.
+const aMinuteLater = () => Date.now() + 61_000;
 const REAL_GIT_MS = 30_000;
 const ENV = { CLAUDE_CODE_SESSION_ID: "s-offline" };
 const BRANCH = "feat/alpha-pr-a";
@@ -34,39 +38,41 @@ describe("ticks made while origin is unreachable (real git)", () => {
     tree.commitAll(file);
     return tree.git("rev-parse", "HEAD");
   };
-  const tick = (task: string) => phaseCommand(tree.dir, ["tick", "alpha", task.split(".")[0] ?? "", task], { runner: isolatedRunner, env: ENV, now: () => NOW });
-  const sync = () => recordCommand(tree.dir, ["sync"], { ...systemRecordDeps(), runner: isolatedRunner, env: ENV, now: () => NOW });
-  const offline = () => tree.git("remote", "set-url", "origin", join(repo.root, "nowhere.git"));
-  const online = () => tree.git("remote", "set-url", "origin", repo.origin);
+  const deps = phaseDeps({ runner: isolatedRunner, env: ENV, now: () => NOW });
+  const tick = (task: string) => phaseCommand(tree.dir, ["tick", "alpha", task.split(".")[0] ?? "", task], deps);
+  const status = () => recordCommand(tree.dir, ["status"], { ...systemRecordDeps(), ...deps });
+  const offline = () => renameSync(repo.origin, repo.origin + ".away");
+  const online = () => renameSync(repo.origin + ".away", repo.origin);
+  const send = () => sendHere({ commonDir: join(tree.dir, ".git") }, isolatedRunner, aMinuteLater);
   const close = () => {
     const gh = stubRunner([[["gh", "pr", "view", BRANCH], { stdout: ghPrViewJson({ headRefName: BRANCH }) }]]);
     return closeCheckReport(tree.dir, ["alpha", "--json"], routeGh(gh, isolatedRunner), NOW);
   };
 
-  beforeAll(() => {
+  beforeAll(async () => {
     repo = joinedRepo("spec-record-offline-");
     tree = repo.clone("pr-a");
     tree.git("checkout", "-q", "-b", BRANCH);
-    tree.git("fetch", "-q", "origin", "+refs/spec-board/record:refs/spec-board-remote/record");
+    await roundFor(tree.dir, new Date());
   });
 
   afterAll(() => repo.cleanup());
 
-  test("two ticks are kept here, shown done with the pending count, and one sync lands both with their commits", async () => {
+  test("two ticks are saved here, shown done, and leave together with their commits", async () => {
     offline();
     const first = work("one");
-    expect(await tick("2.3")).toBe("tick: kept on this machine (origin unreachable); 1 change not shared yet");
+    expect(await tick("2.3")).toContain("saved here, not sent yet");
     const second = work("two");
-    expect(await tick("2.4")).toBe("tick: kept on this machine (origin unreachable); 2 changes not shared yet");
+    expect(await tick("2.4")).toContain("saved here, not sent yet");
 
     const pack = await contextPack(tree.dir, { mode: "execute", name: "alpha" }, contextDeps({ runner: isolatedRunner, now: () => NOW }));
     expect(pack).toContain("- [x] 2.3 three");
     expect(pack).toContain("- [x] 2.4 four");
-    expect(pack).toContain("· 2 changes not shared yet");
+    expect(pack).toContain("· 2 changes not sent yet");
 
     online();
-    const other = { ...systemRecordDeps(), runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "other" }, now: () => NOW };
-    expect(await recordCommand(tree.dir, ["sync"], other)).toContain("sent 2 · nothing queued");
+    await send();
+    expect(await status()).toContain("everything is sent");
     expect(recordPhase(repo, "2").tasks[0]?.doneBySession).toEqual({ host: hostname(), ref: legacyClaudeRef(ENV.CLAUDE_CODE_SESSION_ID) });
     expect(recordPhase(repo, "2").tasks.slice(0, 2)).toEqual([
       expect.objectContaining({ id: "2.3", done: true, evidence: `${first} on origin/${BRANCH}` }),
@@ -76,30 +82,31 @@ describe("ticks made while origin is unreachable (real git)", () => {
     expect(repo.git("--git-dir", repo.origin, "rev-parse", `refs/heads/${BRANCH}`)).toBe(second);
   }, REAL_GIT_MS);
 
-  test("a branch-only retry leaves the offline tick pending until the record syncs", async () => {
+  test("pushing the branch alone leaves the tick waiting", async () => {
     offline();
     work("branch-only");
-    expect(await tick("3.1")).toEndWith("1 change not shared yet");
+    await tick("3.1");
     online();
     tree.git("push", "-q", "origin", BRANCH);
     expect(JSON.parse(close()).verdict).toMatchObject({ kind: "blocked", blocker: { code: "pending-board" } });
     expect(recordPhase(repo, "3").tasks[0]?.done).toBe(false);
-    expect(await sync()).toContain("sent 1 · nothing queued");
+    await send();
     expect(JSON.parse(close()).verdict.kind).toBe("pr");
     expect(recordPhase(repo, "3").tasks[0]?.done).toBe(true);
   }, REAL_GIT_MS);
 
-  test("a queued tick whose commit left the branch is refused and stays", async () => {
+  test("a tick whose commit left the branch is given back", async () => {
     offline();
     const dropped = work("dropped");
-    expect(await tick("2.5")).toEndWith("1 change not shared yet");
+    await tick("2.5");
     tree.git("reset", "-q", "--hard", "HEAD~1");
     online();
     work("instead");
     tree.git("push", "-q", "origin", BRANCH);
 
-    expect(await sync()).toContain(`1 change not shared yet · #1 refused: ${dropped.slice(0, 7)} is no longer on ${BRANCH} (record drop 1)`);
-    expect(JSON.parse(close()).verdict).toMatchObject({ kind: "blocked", blocker: { code: "pending-board", thing: expect.stringContaining("#1 is refused") } });
+    await send();
+    expect(await status()).toContain(`Your tick on alpha 2.5 (text five) was not kept: ${dropped.slice(0, 7)} is no longer on ${BRANCH}. Tick it again on the new commit.`);
+    expect(JSON.parse(close()).verdict.kind).toBe("pr");
     expect(recordPhase(repo, "2").tasks[2]?.done).toBe(false);
   }, REAL_GIT_MS);
 });
@@ -183,33 +190,29 @@ describe("handoff reads the published plan (real git)", () => {
     }
   }, REAL_GIT_MS);
 
-  test("a failed handoff stays local through close and lands once on explicit retry", async () => {
+  test("a hand-off note stays here through close and lands once", async () => {
     repo.git("--git-dir", repo.origin, "update-ref", RECORD_REF, open);
     const file = join(repo.root, "handoff.md");
     const note = (text: string) => {
       writeFileSync(file, text);
-      return phaseCommand(reader.dir, ["note", "alpha", "1", "--file", file], { runner: isolatedRunner, env: ENV, now: () => NOW });
+      return phaseCommand(reader.dir, ["note", "alpha", "1", "--file", file], phaseDeps({ runner: isolatedRunner, env: ENV, now: () => NOW }));
     };
+    await roundFor(reader.dir, new Date());
     expect(await note("Earlier note")).toContain("hand-off note on the board");
     const before = remoteTip();
-    reader.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
-    expect(await note("Resume from here")).toEndWith("1 change not shared yet");
-    reader.git("remote", "set-url", "origin", repo.origin);
-    const dir = outboxDir(join(reader.dir, ".git"));
-    const queued = listOutbox(dir);
-    expect(queued).toHaveLength(1);
+    renameSync(repo.origin, repo.origin + ".away");
+    await note("Resume from here");
+    renameSync(repo.origin + ".away", repo.origin);
     expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "pending-board" } });
-    expect(listOutbox(dir)).toEqual(queued);
     expect(remoteTip()).toBe(before);
     expect(recordPhase(repo, "1").handoff?.note).toBe("Earlier note");
 
-    const sync = () => recordCommand(reader.dir, ["sync"], { ...systemRecordDeps(), runner: isolatedRunner, env: ENV, now: () => NOW });
-    expect(await sync()).toContain("sent 1 · nothing queued");
+    await sendHere({ commonDir: join(reader.dir, ".git") }, isolatedRunner, aMinuteLater);
     const sent = remoteTip();
     expect(sent).not.toBe(before);
     expect(recordPhase(repo, "1").handoff).toMatchObject({ by: ENV.CLAUDE_CODE_SESSION_ID, note: "Resume from here" });
     expect(close()).toMatchObject({ kind: "unopened", opensAfter: ["1"] });
-    expect(await sync()).toContain("nothing queued");
+    await sendHere({ commonDir: join(reader.dir, ".git") }, isolatedRunner, aMinuteLater);
     expect(remoteTip()).toBe(sent);
     expect(reader.git("status", "--porcelain")).toBe("");
   }, REAL_GIT_MS);

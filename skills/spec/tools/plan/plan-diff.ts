@@ -1,87 +1,90 @@
 import type { JoinedPlan } from "./state-source";
 
-// What a session needs to remember of a plan to tell, later, what changed in it: the record keeps no
-// history to diff an old version against.
-export interface PlanShape {
-  version: number;
-  phases: PhaseShape[];
-}
-
+// What of a plan is compared.
 export interface PhaseShape {
   id: string;
   pr?: string;
   needs: string[];
-  tasks: string[];
+  tasks: TaskShape[];
 }
 
-const MAX_CHANGES = 5;
-
-export function planShapeOf(plan: JoinedPlan): PlanShape {
-  return {
-    version: plan.spec.planVersion,
-    phases: plan.phases.map((phase) => ({ id: phase.id, ...(phase.pr ? { pr: phase.pr } : {}), needs: [...phase.needs], tasks: phase.tasks.map((task) => task.id) })),
-  };
+export interface TaskShape {
+  id: string;
+  // Its words, or anything that is another one when they are.
+  text: string;
 }
 
-export function planChangedLine(from: PlanShape, to: PlanShape): string | undefined {
-  if (from.version === to.version) return undefined;
-  const changes = planChanges(from, to);
-  const shown = changes.length === 0 ? ["plan edited"] : changes.slice(0, MAX_CHANGES);
-  const more = changes.length > MAX_CHANGES ? [`+${changes.length - MAX_CHANGES} more`] : [];
-  return `Plan changed since this session loaded it (v${from.version} → v${to.version}): ${[...shown, ...more].join(" · ")}`;
+export interface PlanChange {
+  phases: string[];
+  text: string;
+  // Tasks with new words.
+  worded?: string[];
 }
 
-export function planChanges(from: PlanShape, to: PlanShape): string[] {
-  const before = new Map(from.phases.map((phase) => [phase.id, phase]));
+export function phaseShapes(plan: Pick<JoinedPlan, "phases">): PhaseShape[] {
+  return plan.phases.map((phase) => ({ id: phase.id, ...(phase.pr ? { pr: phase.pr } : {}), needs: [...phase.needs], tasks: phase.tasks.map(({ id, text }) => ({ id, text })) }));
+}
+
+export function planChanges(from: readonly PhaseShape[], to: readonly PhaseShape[]): PlanChange[] {
+  const before = new Map(from.map((phase) => [phase.id, phase]));
   const homeBefore = taskHomes(from);
-  const kept = to.phases.filter((phase) => before.has(phase.id));
+  const kept = to.filter((phase) => before.has(phase.id));
   return [
-    ...to.phases.filter((phase) => !before.has(phase.id)).map((phase) => newPhaseLine(phase, homeBefore)),
-    ...from.phases.filter((phase) => !to.phases.some((each) => each.id === phase.id)).map((phase) => `phase ${phase.id} removed`),
-    ...kept.flatMap((phase) => prLine(before.get(phase.id), phase)),
-    ...movedTaskLines(kept, homeBefore),
-    ...kept.flatMap((phase) => addedTaskLine(phase, homeBefore)),
-    ...removedTaskLines(from, taskHomes(to)),
-    ...kept.flatMap((phase) => needsLine(before.get(phase.id), phase)),
+    ...to.filter((phase) => !before.has(phase.id)).map((phase) => newPhase(phase, homeBefore)),
+    ...from.filter((phase) => !to.some((each) => each.id === phase.id)).map(({ id }) => ({ phases: [id], text: `phase ${id} removed` })),
+    ...kept.flatMap((phase) => newPr(before.get(phase.id), phase)),
+    ...movedTasks(kept, homeBefore),
+    ...kept.flatMap((phase) => addedTasks(phase, homeBefore)),
+    ...removedTasks(from, taskHomes(to)),
+    ...kept.flatMap((phase) => rewordedTasks(before.get(phase.id), phase)),
+    ...kept.flatMap((phase) => newNeeds(before.get(phase.id), phase)),
   ];
 }
 
-function taskHomes(shape: PlanShape): Map<string, string> {
-  return new Map(shape.phases.flatMap((phase) => phase.tasks.map((id): [string, string] => [id, phase.id])));
+function taskHomes(phases: readonly PhaseShape[]): Map<string, string> {
+  return new Map(phases.flatMap((phase) => phase.tasks.map(({ id }): [string, string] => [id, phase.id])));
 }
+
+const idsOf = (tasks: readonly TaskShape[]) => tasks.map(({ id }) => id);
 
 // A new phase holding tasks that were another phase's is that phase split.
-function newPhaseLine(phase: PhaseShape, homeBefore: Map<string, string>): string {
-  const source = phase.tasks.map((id) => homeBefore.get(id)).find((home) => home !== undefined);
-  return source ? `phase ${source} split into ${source} and ${phase.id}` : `phase ${phase.id} added`;
+function newPhase({ id, tasks }: PhaseShape, homeBefore: Map<string, string>): PlanChange {
+  const source = idsOf(tasks).map((task) => homeBefore.get(task)).find((home) => home !== undefined);
+  return source ? { phases: [source, id], text: `phase ${source} split into ${source} and ${id}` } : { phases: [id], text: `phase ${id} added` };
 }
 
-function prLine(before: PhaseShape | undefined, phase: PhaseShape): string[] {
-  if (!before || before.pr === phase.pr) return [];
-  return [phase.pr ? `phase ${phase.id} moved to PR ${phase.pr}` : `phase ${phase.id} left PR ${before.pr}`];
+function newPr(before: PhaseShape | undefined, { id, pr }: PhaseShape): PlanChange[] {
+  if (!before || before.pr === pr) return [];
+  return [{ phases: [id], text: pr ? `phase ${id} moved to PR ${pr}` : `phase ${id} left PR ${before.pr}` }];
 }
 
-function movedTaskLines(kept: readonly PhaseShape[], homeBefore: Map<string, string>): string[] {
+function movedTasks(kept: readonly PhaseShape[], homeBefore: Map<string, string>): PlanChange[] {
   return kept.flatMap((phase) => {
-    const arrived = phase.tasks.filter((id) => {
-      const home = homeBefore.get(id);
-      return home !== undefined && home !== phase.id;
-    });
-    return arrived.length === 0 ? [] : [`${arrived.join(", ")} moved to phase ${phase.id}`];
+    const arrived = idsOf(phase.tasks).filter((id) => homeBefore.has(id) && homeBefore.get(id) !== phase.id);
+    const homes = [...new Set(arrived.map((id) => homeBefore.get(id)!))];
+    return arrived.length === 0 ? [] : [{ phases: [...homes, phase.id], text: `${arrived.join(", ")} moved to phase ${phase.id}` }];
   });
 }
 
-function addedTaskLine(phase: PhaseShape, homeBefore: Map<string, string>): string[] {
-  const added = phase.tasks.filter((id) => !homeBefore.has(id));
-  return added.length === 0 ? [] : [`${added.join(", ")} added to phase ${phase.id}`];
+function addedTasks({ id: phase, tasks }: PhaseShape, homeBefore: Map<string, string>): PlanChange[] {
+  const added = idsOf(tasks).filter((id) => !homeBefore.has(id));
+  return added.length === 0 ? [] : [{ phases: [phase], text: `${added.join(", ")} added to phase ${phase}`, worded: added }];
 }
 
-function removedTaskLines(from: PlanShape, homeAfter: Map<string, string>): string[] {
-  const gone = from.phases.flatMap((phase) => phase.tasks).filter((id) => !homeAfter.has(id));
-  return gone.length === 0 ? [] : [`${gone.join(", ")} removed`];
+function removedTasks(from: readonly PhaseShape[], homeAfter: Map<string, string>): PlanChange[] {
+  return from.flatMap(({ id: phase, tasks }) => {
+    const gone = idsOf(tasks).filter((id) => !homeAfter.has(id));
+    return gone.length === 0 ? [] : [{ phases: [phase], text: `${gone.join(", ")} removed` }];
+  });
 }
 
-function needsLine(before: PhaseShape | undefined, phase: PhaseShape): string[] {
-  if (!before || before.needs.join(",") === phase.needs.join(",")) return [];
-  return [phase.needs.length === 0 ? `phase ${phase.id} needs nothing now` : `phase ${phase.id} now needs ${phase.needs.join(", ")}`];
+function rewordedTasks(before: PhaseShape | undefined, { id: phase, tasks }: PhaseShape): PlanChange[] {
+  const words = new Map(before?.tasks.map(({ id, text }) => [id, text]));
+  const reworded = tasks.flatMap(({ id, text }) => words.has(id) && words.get(id) !== text ? [id] : []);
+  return reworded.length === 0 ? [] : [{ phases: [phase], text: `${reworded.join(", ")} reworded`, worded: reworded }];
+}
+
+function newNeeds(before: PhaseShape | undefined, { id, needs }: PhaseShape): PlanChange[] {
+  if (!before || before.needs.join(",") === needs.join(",")) return [];
+  return [{ phases: [id], text: needs.length === 0 ? `phase ${id} needs nothing now` : `phase ${id} now needs ${needs.join(", ")}` }];
 }

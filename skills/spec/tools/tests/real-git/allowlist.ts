@@ -8,7 +8,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "claim-command.git.test.ts": "branch and claim refs, takeover rollback and cross-worktree ownership",
   "claims-live.git.test.ts": "independent origins, published status and release after lost replies",
   "claims-remote.git.test.ts": "remote port contract on gitRemotePort; the holder from git; pushers racing on a bare origin",
-  "claims-store.git.test.ts": "claimsDir: every worktree of a clone shares git's common dir",
   "codex-packaged-entry.git.test.ts": "the copied Codex CLI reaches stored context in a real workspace",
   "commit-onto.git.test.ts": "commitOnto: builds a commit on another branch's tip with plumbing, leaving the checkout alone",
   "context-stored-runtime.git.test.ts": "persisted handoff, publication and recovery across separate host processes",
@@ -28,7 +27,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "mainline-record.git.test.ts": "the board's base reads joined specs from the record ref in one fetch",
   "owner-command.git.test.ts": "published owner changes from a named person or configured Git identity",
   "page-process.git.test.ts": "one page server per clone, keyed by git's common dir",
-  "plan-changed-hook.git.test.ts": "planChangedResponse reads a joined spec's record version from origin",
   "plan-changed-writes.git.test.ts": "plan version attribution across a published checkout and another actor",
   "plan-command.git.test.ts": "creation on the published base and a competing progress file during send",
   "plan-frozen-progress.git.test.ts": "frozenProgress: the newest progress.md in git history that still lists its phases",
@@ -40,7 +38,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "publish.git.test.ts": "publish-docs: git merge-tree lands spec docs on main or names the conflict",
   "push.git.test.ts": "pushBranch: push flags (no hooks, no prompt, timeout) against a real origin",
   "sync-upkeep.git.test.ts": "rounds against a real origin: one advertisement, objects by commit id, the folder that has main open, the lease of other commands",
-  "record-command.git.test.ts": "native queue isolation and actual mirror refresh",
   "record-export.git.test.ts": "published history, unjoin recovery and rejoining",
   "record-plan-changes.git.test.ts": "concurrent plan edits, offline sync and installed board approvals",
   "record-race.git.test.ts": "racing record writers on three clones: lease refusals and re-plans on real refs",
@@ -62,6 +59,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "session-stamp-command.git.test.ts": "late writer replacement, branch activity and independent host receipts",
   "ship-command.git.test.ts": "published shipping policy and unchanged local checkout",
   "snapshot.git.test.ts": "specDocChanges: spec docs changed since a base, from git's NUL-separated name-status",
+  "sender.git.test.ts": "a tick's commit pushed from the clone that made it, before its change",
   "spec-field-commands.git.test.ts": "installed replay, layout upgrade and real main versus record publication",
   "tree-work.git.test.ts": "treeWork: commits on no remote and edited paths, from git",
   "trees-acquire.git.test.ts": "addTree: cuts a branch from freshly fetched origin, never local HEAD",
@@ -74,13 +72,12 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 75;
+export const REAL_GIT_CAP = 70;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "board-inputs.git.test.ts": "one repo per file in phase 9",
   "claim-command.git.test.ts": "branch and claim refs, takeover rollback and cross-worktree ownership",
-  "claims-store.git.test.ts": "one repo per file in phase 9",
   "codex-packaged-entry.git.test.ts": "one repo per file in phase 9",
   "commit-onto.git.test.ts": "one repo per file in phase 9",
   "context-stored-runtime.git.test.ts": "persisted handoff, publication and recovery across separate host processes",
@@ -95,7 +92,6 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "land-on-main.git.test.ts": "one repo per file in phase 9",
   "owner-command.git.test.ts": "published owner changes from a named person or configured Git identity",
   "page-process.git.test.ts": "one repo per file in phase 9",
-  "plan-changed-hook.git.test.ts": "one repo per file in phase 9",
   "plan-changed-writes.git.test.ts": "plan version attribution across a published checkout and another actor",
   "plan-command.git.test.ts": "creation on the published base and a competing progress file during send",
   "pr-log.git.test.ts": "shared logs across linked worktrees and the pushed HEAD subject",
@@ -105,7 +101,6 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "publish-commands.git.test.ts": "remote pushes, merge-back, safe closure and recovery from partial publication",
   "publish.git.test.ts": "one repo per file in phase 9",
   "push.git.test.ts": "one repo per file in phase 9",
-  "record-command.git.test.ts": "native queue isolation and actual mirror refresh",
   "record-export.git.test.ts": "published history, unjoin recovery and rejoining",
   "record-tick.git.test.ts": "two independent machine tips, rejected branch pushes and interrupted publication",
   "record-upgrade.git.test.ts": "published fields, notes and upgrade commit order on main",
@@ -115,6 +110,7 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "ship-command.git.test.ts": "published shipping policy and unchanged local checkout",
   "spec-field-commands.git.test.ts": "installed replay, layout upgrade and real main versus record publication",
   "tree-work.git.test.ts": "one repo per file in phase 9",
+  "trees-place-owner.git.test.ts": "a folder made before the other cases changes what they find",
   "trees-acquire.git.test.ts": "one repo per file in phase 9",
   "trees-setup.git.test.ts": "one repo per file in phase 9",
   "trees-uncommitted.git.test.ts": "one repo per file in phase 9",

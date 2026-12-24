@@ -1,10 +1,11 @@
+import { heldInHub } from "./claims-in-hub";
+import { hubFolder } from "./hub-fixture";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { loadBoardInputs } from "../board/load";
 import { loadClaimWorld } from "../claims/world";
 import { takeRefusal } from "../claims/rules";
-import { dropEntry, outboxDir, queueIntent } from "../record/outbox";
 import { valueOf as unwrap } from "./hub-fixture";
-import { existsSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import type { RunOptions } from "../core/run";
@@ -17,6 +18,7 @@ import { placeDepsFor } from "../trees/place-system";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { phaseDoc, prDoc, specDoc, task } from "./record-factories";
 import { checkFirstCommands } from "./crew-first-commands";
+import { clearUnsent, saveUnsent } from "./unsent-fixture";
 import { createTree, type Tree } from "./tree";
 
 describe("trees place for a joined spec (real git)", () => {
@@ -77,16 +79,17 @@ describe("trees place for a joined spec (real git)", () => {
   test("an unreadable PR cannot make a frozen phase available", async () => {
     const claim = await claimCommand(repo.dir, ["take", "broken", "1"], { ...deps(), host: "mac", now: new Date() });
     expect(claim).toContain("unreadable PR");
-    expect(existsSync(join(repo.dir, ".git/spec-board/claims/broken#1.json"))).toBeFalse();
+    expect(heldInHub(gitAt(repo.dir, isolatedRunner)).filter(({ spec }) => spec === "broken")).toEqual([]);
     expect(repo.git("--git-dir", repo.origin, "for-each-ref", "refs/spec-claims/broken")).toBe("");
   });
 
   test("joined decisions agree with the local board before and after a queued tick", async () => {
+    using hub = hubFolder();
     const now = new Date();
-    const dir = outboxDir(join(repo.dir, ".git"));
+    const git = gitAt(repo.dir, isolatedRunner);
     const compare = async (queued: boolean) => {
       const board = unwrap(await loadBoardInputs(repo.dir, { local: true }, deps(), now));
-      const scoped = unwrap(await loadClaimWorld(repo.dir, { ...deps(), now, host: "mac" }, { action: "take", spec: "alpha" }));
+      const scoped = unwrap(await loadClaimWorld(repo.dir, hub.open(), { ...deps(), now, host: "mac" }, { action: "take", spec: "alpha" }));
       expect(scoped.context.baseStates.get("alpha")?.phases).toEqual(board.states.get("alpha")!.phases);
       for (const phase of ["1", "2", "3", "4"]) {
         const busy = phase === "2" || phase === "3" || (queued && phase === "4");
@@ -99,8 +102,8 @@ describe("trees place for a joined spec (real git)", () => {
     await compare(false);
     const args = { spec: "alpha", phase: "4", task: "4.1", session: "other", tree: "elsewhere",
       at: now.toISOString(), evidence: "a".repeat(40) + " on origin/feat/elsewhere", unpushed: true };
-    const n = queueIntent(dir, { session: "other", command: "tick", args }, now);
-    try { await compare(true); } finally { dropEntry(dir, n); }
+    saveUnsent(git, { command: "tick", args });
+    try { await compare(true); } finally { clearUnsent(git); }
   });
 
   test("a task done on another tree's branch: claim take refuses the phase and trees place returns that tree", async () => {

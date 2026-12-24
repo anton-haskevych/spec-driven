@@ -162,20 +162,25 @@ function handler(script: string, timeout: number, variable: string) {
 
 test("hook assignments preserve the host, scope, event, matcher and packaged command", () => {
   const skill = (script: string, timeout = 10) => handler(script, timeout, "$CLAUDE_PLUGIN_ROOT");
-  const plugin = (script: string) => handler(script, 5, "${CLAUDE_PLUGIN_ROOT}");
+  const plugin = (script: string, timeout = 5) => handler(script, timeout, "${CLAUDE_PLUGIN_ROOT}");
   const native = (timeout: number) => handler("codex", timeout, "${PLUGIN_ROOT}");
   const matcher = "Write|Edit|MultiEdit";
   const expected = {
     skill: {
-      PreToolUse: [{ matcher, hooks: [skill("lesson-recall"), skill("plan-changed")] }],
-      PostToolUse: [{ matcher, hooks: [skill("spec-file-check")] }, { matcher: "*", hooks: [skill("context-budget", 5)] }],
+      PreToolUse: [{ matcher, hooks: [skill("lesson-recall")] }],
+      PostToolUse: [{ matcher, hooks: [skill("spec-file-check")] }],
+      PostToolBatch: [{ hooks: [skill("after-step")] }],
     },
     claude: {
+      SessionStart: [{ matcher: "resume", hooks: [plugin("hub-news", 10)] }],
+      UserPromptSubmit: [{ hooks: [plugin("hub-news", 10)] }],
       PostToolUse: [{ matcher: matcher + "|NotebookEdit", hooks: [plugin("spec-writes")] }],
       Stop: [{ hooks: [plugin("unsaved-work")] }],
     },
     codex: {
-      PostToolUse: [{ matcher: "^apply_patch$", hooks: [native(10)] }],
+      SessionStart: [{ matcher: "resume", hooks: [native(10)] }],
+      UserPromptSubmit: [{ hooks: [native(10)] }],
+      PostToolUse: [{ hooks: [native(10)] }],
       Stop: [{ hooks: [native(5)] }],
       SessionEnd: [{ hooks: [native(3)] }],
     },

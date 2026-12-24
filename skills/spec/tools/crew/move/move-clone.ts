@@ -107,7 +107,7 @@ function sameFiles(before: ReadonlyMap<string, string>, now: ReadonlyMap<string,
 function save(hub: Hub, { project, commonDir }: Clone, { files, old, judged }: Found, directed: ReadonlySet<string>, now: number): Result<Brought> {
   return change<Brought>(hub, (db) => {
     if (db.query("SELECT 1 FROM moves WHERE common_dir = ? AND move = 'crew'").get(commonDir)) return { ok: true, value: { unread: [], unseen: [], paused: [] }, events: [] };
-    const before = readCrews(db, [], now);
+    const before = readCrews(db, now);
     const isNew = isNotIn(before);
     const runs = settledRuns(old.runs.filter(isNew), before.runs, directed, now);
     const workers = settled(old.workers.filter(({ worker }) => isNew(worker)), judged, before.workers, now);

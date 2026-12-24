@@ -1,0 +1,81 @@
+import type { Database } from "bun:sqlite";
+import type { Result } from "../core/result";
+import { change } from "../hub/change";
+import type { NewEvent } from "../hub/event-kinds";
+import { read, type Hub } from "../hub/open";
+import type { SessionActor } from "../sessions/session-doc";
+import type { SessionFacts } from "../sessions/stamp";
+
+// The board changes of this computer that the remote doesn't have yet.
+
+// What somebody asked for, so it can be planned again on a newer board.
+export interface SavedChange {
+  command: string;
+  args: unknown;
+  actor?: SessionActor;
+  // What the session stamps on its document. Whoever sends the change isn't who made it.
+  facts?: SessionFacts;
+}
+
+export interface UnsentChange extends SavedChange {
+  id: number;
+  // The clone it was made in. Only that one has the commit of a tick for sure.
+  commonDir: string;
+  marker: string;
+  madeAt: number;
+  // Why it couldn't be sent when somebody last tried.
+  problem?: string;
+  // It waits for something on the board, not for the remote.
+  held: boolean;
+}
+
+interface Row { id: number; commonDir: string; kind: string; args: string; actor: string; marker: string; madeAt: number; problem: string | null; held: 0 | 1 }
+
+export function unsentIn(db: Database, project: string): UnsentChange[] {
+  return db.query<Row, [string]>(`SELECT id, common_dir AS commonDir, kind, args, actor, marker, made_at AS madeAt, last_error AS problem, judged_tip IS NOT NULL AS held
+    FROM unsent WHERE project = ? ORDER BY id`).all(project).map(({ kind, args, actor, problem, held, ...row }) =>
+    ({ ...row, command: kind, args: JSON.parse(args), ...JSON.parse(actor), held: held === 1, ...(problem !== null && { problem }) }));
+}
+
+export const unsentChanges = (hub: Hub, project: string): Result<UnsentChange[]> => read(hub, (db) => unsentIn(db, project));
+
+export type MarkedChange = SavedChange & Pick<UnsentChange, "marker" | "madeAt">;
+
+// Changes that an older version saved elsewhere. They go before everything that waits already, because that was made after
+// them and has the last word.
+export function bringIn(db: Database, { project, commonDir }: { project: string; commonDir: string }, changes: readonly MarkedChange[]): void {
+  const first = db.query<{ id: number | null }, []>("SELECT min(id) AS id FROM unsent").get()?.id ?? undefined;
+  for (const [index, { command, args, marker, madeAt, ...author }] of changes.entries())
+    db.run("INSERT INTO unsent (id, project, common_dir, kind, args, actor, made_at, marker) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      [first === undefined ? null : first - changes.length + index, project, commonDir, command, JSON.stringify(args), JSON.stringify(author), madeAt, marker]);
+}
+
+// Whether somebody has to try. One that waits for something on the board is tried again when the board moved.
+export function isLeftToSend(db: Database, project: string): boolean {
+  return db.query(`SELECT 1 FROM unsent WHERE project = ?1
+    AND (judged_tip IS NULL OR judged_tip IS NOT (SELECT record_tip FROM synced WHERE project = ?1))`).get(project) !== null;
+}
+
+// True when it waited here.
+export function stopWaiting(db: Database, project: string, marker: string): boolean {
+  return db.run("DELETE FROM unsent WHERE project = ? AND marker = ?", [project, marker]).changes > 0;
+}
+
+export interface Waiting { id: number; reason: string }
+
+// `tip`: the board it was judged by. Absent: nothing on the board holds it, so the next try can work.
+export function noteWaiting(hub: Hub, waiting: readonly Waiting[], tip?: string): Result<void> {
+  return change(hub, (db) => {
+    for (const { id, reason } of waiting) db.run("UPDATE unsent SET last_error = ?, judged_tip = ? WHERE id = ?", [reason, tip ?? null, id]);
+    return { ok: true, value: undefined, events: "bookkeeping" };
+  });
+}
+
+// Changes that will never be sent. One without news was on the board already.
+export function giveUp(hub: Hub, given: readonly { id: number; news?: NewEvent }[]): Result<void> {
+  return change(hub, (db) => {
+    const gone = given.filter(({ id }) => db.run("DELETE FROM unsent WHERE id = ?", [id]).changes > 0);
+    const events = gone.flatMap(({ news }) => news ?? []);
+    return { ok: true, value: undefined, events: events.length ? events : "bookkeeping" };
+  });
+}

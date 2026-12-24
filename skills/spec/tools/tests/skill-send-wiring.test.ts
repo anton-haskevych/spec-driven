@@ -26,8 +26,8 @@ test.each(["handoff.md", "review.md", "prep.md", "execute.md"])("%s uses the sha
 });
 
 test.each(["review.md", "prep.md", "create.md"])("%s handles sync conflicts using the published recovery step", file => {
-  const sync = read(file).split(/\n\s*\n/).find(block => block.includes("spec.ts sync-main`"));
-  expect(sync).toContain("`sync-main:`");
+  const sync = read(file).split(/\n\s*\n/).find(block => block.includes("spec.ts session register "));
+  expect(sync).toContain("`main folder:`");
   expect(sync).toContain(`— ${RESOLVE_DOCS_STEP}`);
   expect(sync).toContain("*Send to origin*");
 });

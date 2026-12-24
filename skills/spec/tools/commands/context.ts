@@ -9,8 +9,6 @@ import { join } from "node:path";
 import { findSpecs } from "../core/spec-folders";
 import { diskReader, docsOf, type AnySpec } from "../core/spec-docs";
 import type { PhaseState } from "../core/spec-state";
-import { planShapeOf } from "../plan/plan-diff";
-import { noticePlanChange, planMemoryFor, type PlanMemory } from "../plan/plan-version";
 import { readPlansAt, type PlanReadDeps, type PlanSource } from "../plan/read-plans";
 import { boardLine, treeAheadLine } from "../context/board-lines";
 import { planAuthorLine } from "../context/plan-author";
@@ -40,14 +38,24 @@ import { phaseInView, selectExecutePhase } from "../context/select-phase";
 import { coverLines, coveringCards } from "../cards/cover";
 import type { Env } from "../core/env";
 import { sessionLine, sessionsOnSpec } from "../sessions/list";
+import { listenHere } from "../sessions/listen";
+import type { Listener } from "../sessions/news-rules";
+import { openSessions } from "../sessions/open-sessions";
+import { ownSessionId } from "../sessions/own";
 import { claudeSessionRef } from "../sessions/session-doc";
+import { boardWriter } from "../sessions/facts";
+import { crewId } from "../runtime/identity";
+import { gitAt } from "../core/git";
+import { recordPortsOf } from "../core/git-seams";
 import type { SessionRef } from "../runtime/sessions";
 import { recordViewOf } from "../record/read";
 
 const DOCTOR_LINES = 6;
 const PACK_MODES = new Set(["resume", "status", "execute", "route", "babysit"]);
 // The modes that lead into work somebody may have started.
-const CONTINUING_MODES = new Set(["resume", "execute", "route"]);
+export const CONTINUING_MODES = new Set(["resume", "execute", "route"]);
+// Whoever only asks for the status goes on with what it was doing.
+const LISTENING_MODES = new Set(["resume", "execute", "route", "babysit"]);
 const INFERRING_MODES = new Set(["resume", "status", "execute"]);
 const CONVERSATION_FIRST = "If this conversation already resumed or executed another spec, use that one instead (re-run `spec.ts context <mode> <that spec>`).";
 const NOTHING_HERE = "No spec named, and nothing in this tree points at one (no claim here, no changed spec files).";
@@ -65,12 +73,10 @@ export interface ContextDeps extends PlanReadDeps {
   observer?: SessionRef;
   env?: Env;
   now?: () => Date;
-  memory?: PlanMemory;
   worker?: Assignment;
 }
 
 export function systemContextDeps(): ContextDeps {
-  const memory = planMemoryFor(process.env);
   return {
     runner: systemRunner,
     readHeld: (projectDir) => heldByOthers(projectDir, { runner: systemRunner, claudeHome: defaultClaudeHome(), env: process.env,
@@ -78,7 +84,6 @@ export function systemContextDeps(): ContextDeps {
     readClaimsHere: systemClaimsHere,
     origin: systemOriginReads(systemRunner),
     env: process.env,
-    ...(memory ? { memory } : {}),
   };
 }
 
@@ -114,6 +119,9 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const specs = findSpecs(projectDir, name);
   if (specs.length !== 1 || !specs[0]) return "";
 
+  const listen = (listener: Listener) => deps.env && LISTENING_MODES.has(request.mode) && listenHere(gitAt(projectDir, deps.runner), ownSessionId(deps.env), listener);
+  // Before the plan is read, so a change in between is told.
+  listen({ spec: specs[0].name });
   const plans = deps.localPlans ?? readPlansAt(projectDir, deps, deps.now?.() ?? new Date());
   if (request.mode === "status") {
     const problem = planProblem(plans, specs);
@@ -155,6 +163,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
     if (!selected.ok) body = unpickedPack({ ...common, playbooks: [], lessons: [] }, selected.reason, picked.elsewhere);
     else {
       const { phase } = selected.value;
+      listen({ spec: state.spec.name, phase: phase.id });
       const startup = deps.worker && await workerStartup(projectDir, deps.runner, deps.worker, plans, state, phase);
       const input = { ...common, startup, lessons: loadProjectLessons(projectDir) };
       body = executeBody(projectDir, input, selected.value, picked.read);
@@ -164,21 +173,26 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   return block(body);
 }
 
-type BoardLineDeps = Pick<ContextDeps, "env" | "memory" | "now" | "observer" | "worker"> & { readOnly?: boolean };
+type BoardLineDeps = Pick<ContextDeps, "env" | "now" | "observer" | "worker"> & { readOnly?: boolean };
 
 export function withBoardLines(plans: PlanSource, spec: AnySpec, body: string, deps: BoardLineDeps, history?: Pick<ContextDeps, "runner"> & { dir: string }): string {
-  const { memory } = deps;
   const joined = plans.joined(spec.name);
   const lines = [
     boardLine(plans.record, joined, plans.pending),
-    joined && memory ? noticePlanChange(memory, spec.name, planShapeOf(joined)) : undefined,
     joined && history ? planAuthorLine(history.dir, history.runner, plans, spec.name) : undefined,
+    ...(history && !deps.readOnly ? notKept(history, deps.env) : []),
     joined ? treeAheadLine(joined, docsOf(spec).read, !!deps.readOnly || !!deps.observer) : undefined,
   ].filter((line) => line !== undefined);
   const details = [...cardLinesFor(plans, spec.name), ...sessionLinesFor(plans, spec.name, deps)];
   if (deps.worker) return [...lines, body, ...details].join("\n");
   lines.push(...details);
   return lines.length === 0 ? body : `${lines.join("\n")}\n\n${body}`;
+}
+
+// Changes that no longer fitted when they were sent: its own, and those nobody else will ask for.
+function notKept({ dir, runner }: Pick<ContextDeps, "runner"> & { dir: string }, env: Env | undefined): string[] {
+  const { ref } = boardWriter({ env });
+  return recordPortsOf(gitAt(dir, runner), {})?.changes?.notKept(ref && crewId(ref), openSessions({ env, runner }), true) ?? [];
 }
 
 // Why the work exists, in the customer's words: the open cards that cover this spec.

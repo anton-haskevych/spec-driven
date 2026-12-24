@@ -2,6 +2,7 @@ import { gitFailureReason, type Git } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
 import type { Result } from "../core/result";
 import type { AsyncRunner } from "../core/run";
+import { HELD_COMMITS } from "../publish/held-commits";
 
 // What a tree holds that no remote has: commits on no remote ref, and uncommitted paths. `ahead` is left out
 // when the repo has no remote at all (every commit would then count) or the count can't be read: the board
@@ -33,14 +34,14 @@ export function commitsOnNoRemote(git: Git): Result<RemoteCount> {
   const remote = hasRemote(git);
   if (!remote.ok) return remote;
   if (!remote.value) return { ok: true, value: { kind: "no-remote" } };
-  const counted = commitsNotOn(git, ["--remotes"]);
+  const counted = commitsNotOn(git, ["--remotes", HELD_COMMITS]);
   return counted.ok ? { ok: true, value: { kind: "count", commits: counted.value } } : counted;
 }
 
 // As above, and also not in `known`: commits seen on the remote that no ref here says so of. One that is missing here
 // doesn't matter. Undefined: it couldn't be counted.
 export async function commitsNowhereElse(runner: AsyncRunner, path: string, known: readonly string[]): Promise<number | undefined> {
-  const counted = await runner.run(["git", "rev-list", "--count", "--ignore-missing", "HEAD", "--not", "--remotes", ...known], { cwd: path });
+  const counted = await runner.run(["git", "rev-list", "--count", "--ignore-missing", "HEAD", "--not", "--remotes", HELD_COMMITS, ...known], { cwd: path });
   return counted.code === 0 ? Number(counted.stdout.trim()) : undefined;
 }
 
@@ -64,7 +65,7 @@ export function unsavedPaths(git: Git, paths: readonly string[]): Result<string[
 }
 
 function commitsOnNoRemotePaths(git: Git, paths: readonly string[]): Result<string[]> {
-  const log = git.run(["--no-optional-locks", "log", "--cc", "--format=", "--name-only", "-z", "HEAD", "--not", "--remotes", "--", ...paths]);
+  const log = git.run(["--no-optional-locks", "log", "--cc", "--format=", "--name-only", "-z", "HEAD", "--not", "--remotes", HELD_COMMITS, "--", ...paths]);
   if (log.code !== 0) return { ok: false, reason: `git log failed: ${gitFailureReason(log.stderr) || `exit ${log.code}`}` };
   return { ok: true, value: splitTrimmedZ(log.stdout) };
 }
@@ -81,7 +82,7 @@ export function commitsNotOn(git: Git, excluded: readonly string[]): Result<numb
 
 // The paths `head`'s own non-merge commits touch beyond `excluded`; a merge commit's files are its parents' work.
 export function ownCommitPaths(git: Git, head: string, excluded: readonly string[]): Result<string[]> {
-  const log = git.run(["log", "--no-merges", "--format=", "--name-only", "-z", head, ...excluded.map((ref) => `^${ref}`)]);
+  const log = git.run(["log", "--no-merges", "--format=", "--name-only", "-z", head, "--not", ...excluded]);
   if (log.code !== 0) return { ok: false, reason: `git log failed: ${gitFailureReason(log.stderr) || `exit ${log.code}`}` };
   return { ok: true, value: [...new Set(splitTrimmedZ(log.stdout))].sort() };
 }

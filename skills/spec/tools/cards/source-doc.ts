@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
 import type { FrontmatterData } from "../core/frontmatter";
 import { oneOf, optionalText, requiredText, withoutUndefined } from "../core/read-fields";
 import { readObject, type DocRead } from "../plan/docs/read";
@@ -25,12 +24,6 @@ const OCCURRED_AT = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2}|Z)
 
 export function readSourceDoc(value: unknown): DocRead<SourceDoc> {
   return readObject(value, "source", readSourceFields);
-}
-
-// Pinned submissions require canonical input even when older stored quotes have padding.
-export function canonicalSource(value: unknown): SourceDoc | undefined {
-  const { doc } = readSourceDoc(value);
-  return doc && doc.quote === doc.quote.trim() && isDeepStrictEqual(doc, value) ? doc : undefined;
 }
 
 export function sourceQuoteKey(source: SourceDoc): string {

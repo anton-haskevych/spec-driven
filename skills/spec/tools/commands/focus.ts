@@ -4,7 +4,7 @@ import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../
 import { BAND_CHOICES, FOCUS_BANDS, focusBand } from "../core/spec-meta";
 import { landFocus, type LandOutcome } from "../focus/land";
 import type { FocusAction } from "../focus/plan";
-import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps, type FieldWritten } from "./spec-field-write";
+import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps, type FieldWritten, shaPart } from "./spec-field-write";
 
 type FocusVerb = FocusAction["kind"];
 
@@ -47,13 +47,13 @@ export function focusLine(action: FocusAction, outcome: LandOutcome): string {
   if (outcome.kind !== "landed") return `focus ${action.kind}: ${outcome.reason}`;
   const { verb, spec, band } = outcome.landed;
   const sha = outcome.sha.slice(0, 7);
-  return band ? `focus: ${verb} ${spec} to ${band} (${sha})` : `focus: ${verb} ${spec} (${sha})`;
+  return band ? `focus: ${verb} ${spec} to ${band}${shaPart(sha)}` : `focus: ${verb} ${spec}${shaPart(sha)}`;
 }
 
 function focusRecordLine(action: FocusAction, written: FieldWritten): string {
   if (written.kind === "refused") return [...written.notes, `focus ${action.kind}: ${written.reason}`].join("\n");
   const verb = { add: "added", move: "moved", drop: "dropped" }[action.kind];
-  const landed = (sha: string) => (action.kind === "drop" ? `focus: ${verb} ${action.spec} (${sha})` : `focus: ${verb} ${action.spec} to ${action.band} (${sha})`);
+  const landed = (sha?: string) => (action.kind === "drop" ? `focus: ${verb} ${action.spec}${shaPart(sha)}` : `focus: ${verb} ${action.spec} to ${action.band}${shaPart(sha)}`);
   return fieldLine("focus", written, landed, `${action.spec} already says that`);
 }
 

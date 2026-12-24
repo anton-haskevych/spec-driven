@@ -1,14 +1,14 @@
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { phaseActivity, type PhaseActivity } from "../board/activity";
 import { joinedActivity } from "../board/joined-activity";
 import { repoName } from "../board/load";
 import { heldClaims } from "../claims/held";
-import { claimsDir, loadClaims } from "../claims/store";
+import { claimsHere } from "../claims/on-this-computer";
 import { gitAt, gitCommonDir, gitFailureReason } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import { defaultBranch, type Runner } from "../core/run";
-import { legacyWriterRefusal } from "../runtime/legacy-writer";
+import { writeRefusal } from "../runtime/write-guard";
 import { ownerOf } from "../core/people";
 import { resolveSpec } from "../core/spec-folders";
 import { readSpecFields } from "../graph/spec-fields";
@@ -22,7 +22,6 @@ import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/lis
 import { workspaceStates } from "../workspaces/views";
 import { specLayout } from "../pr/groups";
 import { pinBranch } from "../publish/snapshot";
-import { outsideWrites } from "../workspaces/admission";
 import { addTree } from "./acquire";
 import { bringForward } from "./freshness";
 import { treeRoot } from "./local-settings";
@@ -32,7 +31,7 @@ import { hasUncommittedChanges } from "./uncommitted";
 import { PLACE_FETCH_TIMEOUT_MS, type PlaceDeps, type Placement, type PlacementDeps, type PlaceWorld } from "./place";
 
 export function treeWriterRefusal(projectDir: string, runner: Runner): string | undefined {
-  const refusal = legacyWriterRefusal(projectDir, runner);
+  const refusal = writeRefusal(projectDir, runner);
   return refusal && "writer protection: " + refusal;
 }
 
@@ -41,10 +40,10 @@ export function placeDepsFor(projectDir: string, deps: PlaceDeps): PlacementDeps
     loadWorld: (spec) => loadPlaceWorld(projectDir, spec, deps),
     addTree: (name, base, world) => addPlacedTree(projectDir, name, base, world, deps),
     hasUncommittedChanges: (path) => hasUncommittedChanges(path, deps.runner),
-    fetchPublished: (branch) => outsideWrites(() => pinBranch(gitAt(projectDir, deps.runner), branch, async (args) => {
+    fetchPublished: (branch) => pinBranch(gitAt(projectDir, deps.runner), branch, async (args) => {
       const result = await deps.asyncRunner.run(["git", ...args], { ...NETWORK, cwd: projectDir });
       return result.code === 0 ? { ok: true, value: result.stdout.trim() } : { ok: false, reason: gitFailureReason(result.stderr) || "git " + args[0] + " exit " + result.code };
-    })),
+    }),
     bringForward: (folder, published, stay) => bringForward(folder, published, () => treeWriterRefusal(projectDir, deps.runner) ?? stay(), deps.runner),
   };
 }
@@ -98,15 +97,16 @@ async function loadPlaceWorld(projectDir: string, spec: string, deps: PlaceDeps)
   if (views.length === 0) return { ok: false, reason: typeof own === "string" ? own : `no spec named ${spec}` };
   const baseMeta = nodes.get(spec)?.meta;
   const owner = baseMeta ? ownerOf(baseMeta) : typeof own === "string" ? undefined : ownerOf(readSpecFields(own.dir, plans.fields(spec)).meta);
-  const dir = claimsDir(git);
-  const evidence = dir.ok ? await deps.evidence?.(dirname(dirname(dir.value)), loadClaims(dir.value).claims) : undefined;
+  const common = gitCommonDir(git), here = claimsHere(git);
+  if (!common.ok) return common;
+  const evidence = here.ok ? await deps.evidence?.(common.value, here.value) : undefined;
   const { endedWorkers } = deps;
-  const ended = dir.ok && endedWorkers ? (phase: string, tree: string) => endedWorkers(dirname(dirname(dir.value)), { spec, phase }, tree) : undefined;
+  const ended = endedWorkers && ((phase: string, tree: string) => endedWorkers(common.value, { spec, phase }, tree));
   const occupants = () => {
     const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
     return { sessions, claims: heldClaims(git, sessions, states, worktrees, evidence) };
   };
-  const startingWorker = (tree: string) => dir.ok ? deps.startingWorker?.(dirname(dirname(dir.value)), tree) : undefined;
+  const startingWorker = (tree: string) => deps.startingWorker?.(common.value, tree);
   const layout = views[0] && specLayout(views[0], nodes.get(spec)?.specBranch);
   return {
     ok: true,

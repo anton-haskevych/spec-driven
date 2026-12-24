@@ -4,8 +4,11 @@ import { hearNews } from "../../crew/move/news";
 import { movePorts } from "../../crew/move/move-ports";
 import { projectCrews, type NotMoved, type ProjectCrews } from "../../crew/project-crews";
 import { openHub } from "../../hub/open";
+import { askRemote } from "../../old-files/ask-remote";
+import { moveClaimsAndChanges } from "../../old-files/claims-and-changes";
 import { ownSessionId } from "../../sessions/own";
-import { betweenWrites } from "../../workspaces/admission";
+import { sendPlanning } from "../../sync/sender-ports";
+import { sendWhatIsLeft } from "../../sync/start-sender";
 import { workerWorld } from "./crew-workers";
 import { executionDeps } from "./runtime";
 
@@ -19,10 +22,9 @@ export interface CrewsAtHand {
   deps?: CrewDeps;
 }
 
-// A command that only looks is dispatched without crews and opens them itself. Asking hosts takes a while, and others may
-// write meanwhile.
+// A command that only looks is dispatched without crews and opens them itself.
 export function inCrews<T>(root: string, { crews, deps = executionDeps() }: CrewsAtHand, work: (crews: ProjectCrews, deps: CrewDeps) => Promise<T>): Promise<T> {
-  return crews ? work(crews, deps) : betweenWrites(() => withCrews(root, deps, "nothing", (found) => work(found, deps)));
+  return crews ? work(crews, deps) : withCrews(root, deps, "nothing", (found) => work(found, deps));
 }
 
 interface Told {
@@ -32,9 +34,8 @@ interface Told {
   folder?: string;
 }
 
-// The crews for one command, moved out of their old files first when that is still to do. It must not hold the writer
-// lease yet, because the move keeps every other writer of the clone out. What the move did is told beside the command's own
-// output, which may be parsed.
+// The crews for one command, moved out of their old files first when that is still to do. What the move did is told beside
+// the command's own output, which may be parsed.
 export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, work: (crews: ProjectCrews) => T | Promise<T>, { tell = console.error, folder, unread }: Told = {}): Promise<T> {
   const hub = openHub(folder);
   if (!hub.ok) throw Error(hub.reason);
@@ -43,18 +44,22 @@ export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, w
     if (!found.ok) throw Error(found.reason);
     const crews = found.value;
     const machineFolder = hub.value.folder;
-    // What nobody can read is told to whoever comes next.
-    const told = () => {
-      const news = reach === "nothing" || unread ? undefined : hearNews(hub.value, crews.commonDir);
-      if (news?.ok) news.value.forEach((line) => tell(line));
+    const self = ownSessionId(deps.env), who = self !== undefined && { self };
+    // The claims and changes come after the crews. What nobody can read is told to whoever comes next.
+    const finish = async (lines: readonly string[] = []) => {
+      if (reach === "nothing") return;
+      const more = await moveClaimsAndChanges({ hub: hub.value, runner: deps.runner, ask: askRemote(deps.runner, deps.asyncRunner, deps.upkeep), planning: sendPlanning, ...who }, crews);
+      // Not every command asks the remote, and the last sender can have died.
+      sendWhatIsLeft(hub.value, crews.project, crews.commonDir, Date.now());
+      const news = unread ? undefined : hearNews(hub.value, crews.commonDir);
+      if (news?.ok) for (const line of [...news.value, ...lines, ...more]) tell(line);
     };
     if (isAllMoved({ hub: hub.value, machineFolder }, crews.commonDir, reach === "every clone" ? reach : "own clone")) {
-      told();
+      await finish();
       return await work(crews);
     }
-    const self = ownSessionId(deps.env);
     // New ports ask the hosts again.
-    const ports = () => movePorts(hub.value, workerWorld(crews, deps), { machineFolder, ...(self !== undefined && { self }) });
+    const ports = () => movePorts(hub.value, workerWorld(crews, deps), { machineFolder, ...who });
     const look = () => stillInFiles(ports(), crews);
     const without = (notMoved: NotMoved | undefined): ProjectCrews =>
       notMoved ? { ...crews, notMoved: { ...notMoved, lookAgain: look } } : crews;
@@ -62,8 +67,7 @@ export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, w
     const moved = await moveCrews(ports(), crews.commonDir, reach);
     if (!moved.ok) throw Error(moved.reason);
     const { lines, heldUp, notMoved } = moved.value;
-    told();
-    if (!unread) for (const line of lines) tell(line);
+    await finish(lines);
     return await work({ ...without(notMoved), ...(heldUp !== undefined && { heldUp }) });
   } finally {
     hub.value.close();

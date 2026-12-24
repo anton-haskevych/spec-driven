@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { change } from "../hub/change";
 import { eventsAfter } from "../hub/events";
 import { openHub, read, type Hub } from "../hub/open";
-import { waitForEvents } from "../hub/wait";
 import { event, hubFolder, say, valueOf } from "./hub-fixture";
 
 const REPLACED = { ok: false as const, reason: "The hub was replaced. Run this again." };
@@ -14,7 +13,7 @@ const row = (i: number) => `row-${String(i).padStart(4, "0")}`;
 function fill(hub: Hub) {
   valueOf(change(hub, () => ({
     ok: true, value: 0, events: [event("filled")],
-    unsent: Array.from({ length: ROWS }, (_, i) => ({ project: "p", commonDir: "/p/.git", kind: "tick", args: row(i) + "x".repeat(300), actor: "anton" })),
+    unsent: Array.from({ length: ROWS }, (_, i) => ({ project: "p", commonDir: "/p/.git", kind: "tick", args: row(i) + "x".repeat(300), actor: "anton", marker: String(i) })),
   })));
 }
 
@@ -56,12 +55,10 @@ test("damage found while working starts a new hub with the rows that can still b
   expect(valueOf(eventsAfter(fresh, { hub: damaged.id, seq: 1 })).reload).toBeTrue();
 });
 
-test("a session that has the old file open stops at its next write, read or poll", async () => {
+test("a session that has the old file open stops at its next write or read", () => {
   using home = hubFolder();
   const old = home.open();
-  const waiting = waitForEvents(old, { hub: old.id, seq: 0 }, { everyMs: 1 });
   writeFileSync(home.file("hub-2.sqlite"), "");
-  expect(await waiting).toEqual(REPLACED);
   expect(say(old, "lost")).toEqual(REPLACED);
   expect(read(old, () => 0)).toEqual(REPLACED);
 });
@@ -100,8 +97,9 @@ test("a file a newer plugin wrote is never replaced", () => {
   using home = hubFolder();
   filledFile(home);
   home.raw((db) => { db.run("PRAGMA user_version = 99"); db.run("PRAGMA wal_checkpoint(TRUNCATE)"); });
-  const bytes = readFileSync(home.file());
-  overwrite(home.file(), bytes.indexOf("CREATE TABLE unsent") + "CREATE ".length, "TABLE".length);
+  // SQLite leaves old copies of a text in the free space of its pages.
+  const bytes = readFileSync(home.file()), words = "CREATE TABLE unsent";
+  for (let at = bytes.indexOf(words); at >= 0; at = bytes.indexOf(words, at + 1)) overwrite(home.file(), at + "CREATE ".length, "TABLE".length);
   expect(() => home.raw((db) => db.query("SELECT 1 FROM unsent").all())).toThrow("malformed");
   expect(openHub(home.root)).toEqual({ ok: false, reason: expect.stringContaining("older plugin") });
   expect(readdirSync(home.root)).not.toContain("hub-2.sqlite");

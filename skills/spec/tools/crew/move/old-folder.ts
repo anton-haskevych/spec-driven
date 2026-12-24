@@ -12,7 +12,7 @@ const RECEIPT = /^(pickup|launch-released)-/;
 
 export const STILL_IN_FILES = "The crews of this repository are still in the files of an older version. The next command that changes something moves them.";
 
-const namesIn = (dir: string): string[] => {
+export const namesIn = (dir: string): string[] => {
   try { return readdirSync(dir); }
   catch (error) {
     if (errorCode(error) === "ENOENT") return [];

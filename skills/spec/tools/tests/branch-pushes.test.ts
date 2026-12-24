@@ -1,15 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { join } from "node:path";
 import type { Git } from "../core/git";
 import type { RunResult } from "../core/run";
 import { readSpecDoc } from "../plan/docs/spec-doc";
-import { intentRunners } from "../plan/intents";
 import { specDocPath } from "../plan/kinds";
 import { pushRecorder } from "../plan/record-push";
 import { pushLane, type LaneRef } from "../publish/merge-back";
 import type { PushGate } from "../publish/push";
-import { listOutbox } from "../record/outbox";
-import { docOf, fakeRecord, seedRecord, type FakeRecord } from "./fake-record";
+import { docOf, fakeChanges, fakeRecord, seedRecord, type FakeRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { createTree, type Tree } from "./tree";
 
@@ -66,13 +63,14 @@ describe("who moved the spec branch", () => {
   });
   afterEach(() => tree.cleanup());
 
-  const outbox = () => join(tree.root, "outbox");
+  const waiting = () => fakeChanges(record).waiting();
   const pushes = () => readSpecDoc(docOf(record, specDocPath("alpha"))).doc?.specBranch?.pushes;
   const mergeBack = async (phase = "1", cutFrom = "c0", gate: PushGate = () => undefined) => {
-    const world = { git, port: record, outbox: outbox(), tree: "lane", now: new Date("2026-12-22T10:00:00Z"), runners: intentRunners(git), gate, sessionFacts: () => undefined };
+    const world = { git, port: record, changes: fakeChanges(record), tree: "lane", now: new Date("2026-12-22T10:00:00Z"), gate, sessionFacts: () => undefined };
     const recorder = pushRecorder(world, { spec: "alpha", cutFrom, by: { lane: "A", phase } });
     const pushed = pushLane(git, LANE, world.gate, undefined, recorder.watch);
-    return { pushed, note: await recorder.send() };
+    await recorder.send();
+    return { pushed };
   };
 
   test("a closed branch takes neither push, and the lane is saved first", async () => {
@@ -81,7 +79,7 @@ describe("who moved the spec branch", () => {
     expect((await mergeBack("1", "c0", closed)).pushed).toEqual({ kind: "held", reason: "PR #42 is open" });
     expect(asked).toEqual([LANE.branch, LANE.specBranch]);
     expect(git.origin).toBe("c0");
-    expect(listOutbox(outbox())).toEqual([]);
+    expect(waiting()).toEqual({ ok: true, value: [] });
 
     // Sealed after the first push landed and before the published docs follow.
     let sealed = false;
@@ -107,32 +105,34 @@ describe("who moved the spec branch", () => {
     if (ending === "killed") await expect(mergeBack()).rejects.toThrow("killed");
     else expect((await mergeBack()).pushed.kind).toBe("refused");
     git.ending = "lands";
+    await fakeChanges(record).letLeave(() => true);
     expect((await mergeBack()).pushed).toEqual({ kind: "pushed", commits: 0 });
     await mergeBack();
     expect(pushes()).toEqual([expect.objectContaining({ from: "c0", to: "c1" })]);
-    expect(listOutbox(outbox())).toEqual([]);
+    expect(waiting()).toEqual({ ok: true, value: [] });
   });
 
   test("a push origin turned down leaves nothing", async () => {
     git.ending = "moved";
     expect((await mergeBack()).pushed.kind).toBe("moved");
     expect(pushes()).toBeUndefined();
-    expect(listOutbox(outbox())).toEqual([]);
+    expect(waiting()).toEqual({ ok: true, value: [] });
   });
 
-  test("an unreachable board keeps the entry here and says so; the merge-back itself stands", async () => {
+  test("an unreachable board keeps it here until the next one; the merge-back itself stands", async () => {
+    // A board that was read before.
+    await fakeChanges(record).letLeave(() => true);
     record.offline = true;
-    const { pushed, note } = await mergeBack();
-    expect(pushed.kind).toBe("pushed");
-    expect(note).toContain("kept on this machine");
+    expect((await mergeBack()).pushed.kind).toBe("pushed");
+    expect(waiting()).toMatchObject({ value: [{ command: "pushed" }] });
     record.offline = false;
-    expect((await mergeBack()).note).toBeUndefined();
+    await fakeChanges(record).letLeave(() => true);
     expect(pushes()).toHaveLength(1);
   });
 
   test("an entry sent after its branch ended never reaches the next one", async () => {
     await mergeBack("1", "an-earlier-cut");
     expect(pushes()).toBeUndefined();
-    expect(listOutbox(outbox())).toEqual([]);
+    expect(waiting()).toEqual({ ok: true, value: [] });
   });
 });

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { hostname, tmpdir } from "node:os";
+import { realpathSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { contextPack } from "../commands/context";
 import { phaseCommand } from "../commands/phase";
@@ -8,7 +8,6 @@ import { sessionCommand } from "../commands/session";
 import { gitAt } from "../core/git";
 import { specDocPath, validateRecordDoc } from "../plan/kinds";
 import { PLAN_INTENTS } from "../plan/plan-intents";
-import { sessionPlanMemory } from "../plan/plan-version";
 import { RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord, type RecordPlan } from "../record/write";
@@ -19,6 +18,7 @@ import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { isolatedAsyncRunner, isolatedRunner, type TestRepo } from "./git-repo";
 import { roundFor } from "./after-round";
 import { contextDeps } from "./context-fixture";
+import { phaseDeps } from "./command-deps";
 import { joinedRepo } from "./joined-repo";
 import { ALPHA_PHASES, joinedDocs, sessionDoc } from "./record-factories";
 
@@ -41,7 +41,7 @@ describe("published plan attribution (real git)", () => {
     const peer = repo.clone("observer");
     const cwd = realpathSync(peer.dir);
     // Each read is late enough for a round of its own.
-    let now = NOW.getTime();
+    let now = Date.now();
     const read = async (mode = "context") => {
       now += 60_000;
       const refs = repo.git("--git-dir", repo.origin, "show-ref");
@@ -56,11 +56,11 @@ describe("published plan attribution (real git)", () => {
       expect(peer.git("status", "--porcelain")).toBe("");
       return result.value;
     };
-    const deps = (id: string) => ({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => NOW });
+    const deps = (id: string) => phaseDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => new Date(now) });
     expect(await read()).toContain("Board: live · plan v1");
     const edit = ["task", "alpha", "2", "--edit", "2.3"];
     expect(await phaseCommand(repo.dir, [...edit, "Shared task"], deps("writer"))).toContain("plan v2");
-    expect(await sessionCommand(repo.dir, ["end"], deps("writer"))).toContain("ended");
+    expect(await sessionCommand(repo.dir, ["end"], deps("writer"))).toContain("ended; its document is removed");
     const line = `Last plan change: v2 by spec-tests on ${hostname()} · claude/claude-code · session writer`;
     const ended = await read();
     expect(ended).toContain("2.3 Shared task");
@@ -129,32 +129,5 @@ describe("ambiguous plan authors (real git)", () => {
       if (version === 6) expect(pack).toContain("Last plan change: v6 by spec-tests on mbp");
       else expect(pack).not.toContain("Last plan change:");
     }
-  }, REAL_GIT_MS);
-});
-
-describe("a pack tells the session the plan changed since its last pack (real git)", () => {
-  let repo: TestRepo;
-  let memoryDir: string;
-
-  beforeAll(() => {
-    repo = joinedRepo("spec-plan-changed-pack-");
-    memoryDir = mkdtempSync(join(tmpdir(), "spec-plan-changed-pack-memory-"));
-  });
-  afterAll(() => {
-    repo.cleanup();
-    rmSync(memoryDir, { recursive: true, force: true });
-  });
-
-  test("under the Board line, once per version; the first pack only remembers", async () => {
-    const deps = contextDeps({ runner: isolatedRunner, now: () => NOW, memory: sessionPlanMemory("sp", memoryDir) });
-    const pack = () => roundFor(repo.dir, NOW).then(() => contextPack(repo.dir, { mode: "resume", name: "alpha" }, deps)).then((text) => text.split("\n").filter((line) => !line.startsWith("Card ")).slice(1, 3));
-    expect(await pack()).toEqual(["Board: live · plan v1", ""]);
-
-    const other = repo.clone("pr-b");
-    const add = { runner: isolatedRunner, env: {}, now: () => NOW };
-    expect(await phaseCommand(other.dir, ["add", "alpha", "Polish", "--needs", "3"], add)).toStartWith("add: phase 4 — Polish");
-
-    expect(await pack()).toEqual(["Board: live · plan v2", "Plan changed since this session loaded it (v1 → v2): phase 4 added"]);
-    expect(await pack()).toEqual(["Board: live · plan v2", ""]);
   }, REAL_GIT_MS);
 });

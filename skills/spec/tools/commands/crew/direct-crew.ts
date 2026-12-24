@@ -5,7 +5,6 @@ import { strangerRefusal } from "../../crew/rules/takeover";
 import { SPEC_NAME } from "../../launch/title";
 import { readPlansAt } from "../../plan/read-plans";
 import { revisionScope } from "../../plan/revision/scope";
-import { withControllerWrite } from "../../record/controller-write";
 import { ownSessionId } from "../../sessions/own";
 
 // `crew direct`: what an overseer may change about a phase that is not its own. Before a crew starts it may correct the
@@ -27,13 +26,13 @@ export async function directWork(root: string, args: readonly string[], crews: P
     // A spec with a crew of its own is that crew's.
     const theirs = spec === undefined ? crewOn(rows, crews, target) : undefined;
     const refused = strangerRefusal(run, own) ?? (theirs && theirs.state !== "finished" ? `${target} has a crew of its own` : undefined);
-    return refused ? `crew direct: ${refused}` : withControllerWrite(own, () => execute(command));
+    return refused ? `crew direct: ${refused}` : execute(command);
   }
   if (!isPlan) return "crew direct: before the crew starts only plan show and plan revise run";
   const busy = onTheBoardsCrew(rows, { commonDir: crews.commonDir, spec: target });
   if (busy) return `crew direct: ${busy}`;
   if (readPlansAt(root, deps, deps.now()).joined(target)?.spec.specBranch) return `crew direct: ${target} was started already. Next: crew start --spec ${target}`;
-  return withControllerWrite("setup by " + own, () => execute(command));
+  return execute(command);
 }
 
 const VERBS = ["plan", "ship", "spec-status", "question", "phase"];

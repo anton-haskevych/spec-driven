@@ -3,17 +3,17 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sessionStateFile } from "../core/session-state";
-import { budgetResponse, contextBudgetResponse, FRESH, sessionBudgetMemory, type BudgetMemory, type BudgetState } from "../hooks/context-budget";
+import { budgetResponse, budgetLine, FRESH, sessionBudgetMemory, type BudgetMemory, type BudgetState } from "../hooks/context-budget";
 import { toolResult } from "./transcript-lines";
 
-const HOOK = join(import.meta.dir, "..", "hooks", "context-budget.ts");
+const HOOK = join(import.meta.dir, "..", "hooks", "after-step.ts");
 
 function memoryOf(start: BudgetState = FRESH): BudgetMemory & { now: BudgetState } {
   const memory = { now: start, read: () => memory.now, write: (next: BudgetState) => void (memory.now = next) };
   return memory;
 }
 
-function saidOverToolCalls(sizes: (number | undefined)[]): (string | undefined)[] {
+function saidOverSteps(sizes: (number | undefined)[]): (string | undefined)[] {
   let state = FRESH;
   return sizes.map((tokens) => {
     const { output, next } = budgetResponse(tokens, state);
@@ -52,29 +52,29 @@ function realAssistantLine(read: number): string {
 
 describe("budgetResponse", () => {
   test("silent under 500K and when no usage was found", () => {
-    expect(saidOverToolCalls([undefined, 10_000, 499_999])).toEqual([undefined, undefined, undefined]);
+    expect(saidOverSteps([undefined, 10_000, 499_999])).toEqual([undefined, undefined, undefined]);
   });
 
   test("warns once from 500K, tagged so the text greps to this hook", () => {
-    const said = saidOverToolCalls([510_000, 520_000, 690_000]);
+    const said = saidOverSteps([510_000, 520_000, 690_000]);
     expect(said[0]).toStartWith("spec-driven context: ~510K");
     expect(said[0]).toContain("/spec handoff");
     expect(said.slice(1)).toEqual([undefined, undefined]);
   });
 
-  test("from 700K it says so on the first tool call, then every 10th, numbering the reminders", () => {
-    const said = saidOverToolCalls([700_000, ...Array.from({ length: 10 }, () => 710_000), 720_000]);
+  test("from 700K it says so at the first step, then every 8th, numbering the reminders", () => {
+    const said = saidOverSteps([700_000, ...Array.from({ length: 8 }, () => 710_000), 720_000]);
     expect(said[0]).toContain("~700K tokens, past the 700K hand-off line");
     expect(said[0]).not.toContain("reminder");
-    expect(said.slice(1, 10).every((line) => line === undefined)).toBe(true);
-    expect(said[10]).toContain("~710K");
-    expect(said[10]).toContain("(reminder 2)");
-    expect(said[11]).toBeUndefined();
+    expect(said.slice(1, 8).every((line) => line === undefined)).toBe(true);
+    expect(said[8]).toContain("~710K");
+    expect(said[8]).toContain("(reminder 2)");
+    expect(said[9]).toBeUndefined();
   });
 
   test("both lines tell the overseer to rotate and a session already handing off to carry on", () => {
-    const [warn] = saidOverToolCalls([500_000]);
-    const [handoff] = saidOverToolCalls([700_000]);
+    const [warn] = saidOverSteps([500_000]);
+    const [handoff] = saidOverSteps([700_000]);
     for (const line of [warn, handoff]) {
       expect(line).toContain("Overseer: rotate instead");
       expect(line).toContain("Already handing off: carry on");
@@ -83,7 +83,7 @@ describe("budgetResponse", () => {
   });
 
   test("back under 500K the memory resets, so a refill after /compact warns again", () => {
-    expect(saidOverToolCalls([520_000, 120_000, 530_000]).map(Boolean)).toEqual([true, false, true]);
+    expect(saidOverSteps([520_000, 120_000, 530_000]).map(Boolean)).toEqual([true, false, true]);
   });
 
   test("nothing is written while nothing changes", () => {
@@ -92,31 +92,25 @@ describe("budgetResponse", () => {
   });
 });
 
-describe("contextBudgetResponse", () => {
+describe("budgetLine", () => {
   const payload = { session_id: "s1", transcript_path: "/t.jsonl", tool_name: "Bash" };
-
-  test("answers as PostToolUse context", () => {
-    const out = contextBudgetResponse(payload, () => memoryOf(), () => 520_000);
-    expect(JSON.parse(out ?? "{}")).toMatchObject({ hookSpecificOutput: { hookEventName: "PostToolUse" } });
-    expect(out).toContain("~520K");
-  });
 
   test("silent for a subagent, and with no session or transcript, without reading either", () => {
     const touched: string[] = [];
     const memoryFor = (id: string) => (touched.push(id), memoryOf());
     const tokensOf = (path: string) => (touched.push(path), 800_000);
-    expect(contextBudgetResponse({ ...payload, agent_id: "a1" }, memoryFor, tokensOf)).toBeUndefined();
-    expect(contextBudgetResponse({ tool_name: "Bash", transcript_path: "/t.jsonl" }, memoryFor, tokensOf)).toBeUndefined();
-    expect(contextBudgetResponse({ session_id: "s1" }, memoryFor, tokensOf)).toBeUndefined();
-    expect(contextBudgetResponse("nope", memoryFor, tokensOf)).toBeUndefined();
+    expect(budgetLine({ ...payload, agent_id: "a1" }, memoryFor, tokensOf)).toBeUndefined();
+    expect(budgetLine({ tool_name: "Bash", transcript_path: "/t.jsonl" }, memoryFor, tokensOf)).toBeUndefined();
+    expect(budgetLine({ session_id: "s1" }, memoryFor, tokensOf)).toBeUndefined();
+    expect(budgetLine("nope", memoryFor, tokensOf)).toBeUndefined();
     expect(touched).toEqual([]);
   });
 
   test("remembers the warning in the session's memory", () => {
     const memory = memoryOf();
-    contextBudgetResponse(payload, () => memory, () => 520_000);
+    budgetLine(payload, () => memory, () => 520_000);
     expect(memory.now.warned).toBe(true);
-    expect(contextBudgetResponse(payload, () => memory, () => 530_000)).toBeUndefined();
+    expect(budgetLine(payload, () => memory, () => 530_000)).toBeUndefined();
   });
 });
 
@@ -131,11 +125,11 @@ describe("the hook script", () => {
   test("reads a real transcript line from stdin's payload and answers once", () => {
     const transcript = join(dir, "s1.jsonl");
     writeFileSync(transcript, [realAssistantLine(700_000), toolResult()].join("\n"));
-    const payload = { session_id: "s1", transcript_path: transcript, tool_name: "Bash", hook_event_name: "PostToolUse" };
+    const payload = { session_id: "s1", transcript_path: transcript, tool_name: "Bash", hook_event_name: "PostToolBatch" };
 
     const first = runHook(payload);
     expect(first.exitCode).toBe(0);
-    expect(JSON.parse(first.stdout.toString())).toMatchObject({ hookSpecificOutput: { hookEventName: "PostToolUse" } });
+    expect(JSON.parse(first.stdout.toString())).toMatchObject({ hookSpecificOutput: { hookEventName: "PostToolBatch" } });
     expect(first.stdout.toString()).toContain("~703K tokens, past the 700K hand-off line");
     expect(runHook(payload).stdout.toString()).toBe("");
   });
@@ -158,8 +152,8 @@ describe("sessionBudgetMemory", () => {
     expect(sessionBudgetMemory("s1", dir).read()).toEqual(FRESH);
     writeFileSync(sessionStateFile("context-budget", "s1", { dir }), "{broken");
     expect(sessionBudgetMemory("s1", dir).read()).toEqual(FRESH);
-    sessionBudgetMemory("s1", dir).write({ warned: true, callsOver: 3 });
-    expect(sessionBudgetMemory("s1", dir).read()).toEqual({ warned: true, callsOver: 3 });
+    sessionBudgetMemory("s1", dir).write({ warned: true, stepsOver: 3 });
+    expect(sessionBudgetMemory("s1", dir).read()).toEqual({ warned: true, stepsOver: 3 });
     expect(sessionBudgetMemory("s2", dir).read()).toEqual(FRESH);
   });
 });

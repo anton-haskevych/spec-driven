@@ -1,10 +1,8 @@
-import type { BoardBinding } from "../sessions/board-writer";
-import type { SourceRef } from "../runtime/sessions";
 import { docsOf, type AnySpec, type CommittedDocs } from "../core/spec-docs";
 import { findSpecs } from "../core/spec-folders";
 import { OLDER_PLUGIN } from "../record/write";
 import { hasBoardBanner } from "./banner";
-import { gitAt, gitCommonDir, type Git } from "../core/git";
+import { gitAt, type Git } from "../core/git";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
 import type { Runner } from "../core/run";
 import { loadSettings } from "../playbook/settings";
@@ -16,13 +14,11 @@ import { CARDS_LAYOUT, FIELDS_LAYOUT, supportsSpecLayout } from "../record/layou
 import type { PrDoc } from "./docs/pr-doc";
 import type { SpecDoc } from "./docs/spec-doc";
 import { readSpecPrDocs } from "./pr-sync";
-import { listOutbox, outboxDir, type OutboxEntry } from "../record/outbox";
-import { hasLanded } from "../record/replay";
-import { visibleDocuments } from "../record/visible-documents";
 import { gitRecordReadPort, readRecord, recordViewOf, type RecordRead, type RecordReadOptions, type RecordReadPort } from "../record/read";
-import { INTENT_PLANNERS } from "./intents";
+import { withUnsent } from "../record/with-unsent";
+import { planning } from "./intents";
 import { aboutOf } from "../questions/question-doc";
-import { questionsFolder, specDocPath, validateRecordDoc } from "./kinds";
+import { questionsFolder, specDocPath } from "./kinds";
 import { completePlan, joinedPhaseMarks, readJoinedPlan, stateSourceFor, type JoinedPlan, type SpecSource } from "./state-source";
 
 export interface PlanSource {
@@ -37,7 +33,7 @@ export interface PlanSource {
   // A spec's PR documents once it is on layout 2; before that its PR lines are in pr-opening.md.
   prs(spec: string): PrDoc[] | undefined;
   record: RecordRead;
-  // Changes this clone queued while origin was unreachable; reads already show them.
+  // Changes of this computer that the remote doesn't have yet. Reads show them.
   pending: number;
 }
 
@@ -79,24 +75,16 @@ export function sourceProblem(root: string | CommittedDocs, plans: PlanSource, n
 export const FILES_ONLY: PlanSource = planSourceOf({ kind: "none" });
 
 // What a plan read needs from its command: the runner, and the seams a test swaps for fakes.
-export interface PlanReadDeps extends Seamed, BoardBinding {
+export interface PlanReadDeps extends Seamed {
   runner: Runner;
 }
 
-export function readPlans(git: Git, options: RecordReadOptions & { fetchTimeoutMs?: number; read?: RecordReadPort; sources?: readonly SourceRef[] }): PlanSource {
+export function readPlans(git: Git, options: RecordReadOptions & { fetchTimeoutMs?: number; read?: RecordReadPort }): PlanSource {
   const port = options.read ?? gitRecordReadPort(git, options.fetchTimeoutMs);
   const read: RecordRead = port ? readRecord(port, options) : { kind: "none" };
-  if (!port || read.kind !== "read") return planSourceOf(read);
-  const queued = queuedIntents(git, options.sources);
-  if (!queued.length) return planSourceOf(read);
-  const view = visibleDocuments(read.view, queued, INTENT_PLANNERS, { validate: validateRecordDoc, sources: options.sources, landed: (change) => hasLanded(port, read.view.tip, change) });
-  const plans = planSourceOf({ ...read, view }, queued.length);
-  return { ...plans, published: planSourceOf(read) };
-}
-
-function queuedIntents(git: Git, sources?: readonly SourceRef[]): OutboxEntry[] {
-  const common = gitCommonDir(git);
-  return common.ok ? listOutbox(outboxDir(common.value), sources).filter((entry) => entry.refused === undefined) : [];
+  if (read.kind !== "read" || !read.unsent?.length) return planSourceOf(read);
+  const view = withUnsent(read.view, read.unsent, planning.planners, planning.validate);
+  return { ...planSourceOf({ ...read, view }, read.unsent.length), published: planSourceOf(read) };
 }
 
 export function planSourceOf(record: RecordRead, pending = 0): PlanSource {
@@ -148,9 +136,9 @@ export function keepingStates(plans: PlanSource): PlanSource {
 }
 
 // Through the command's seams: a checkout they give no record port reads its files only.
-export function readPlansWith(git: Git, deps: Seamed & BoardBinding, options: RecordReadOptions): PlanSource {
+export function readPlansWith(git: Git, deps: Seamed, options: RecordReadOptions): PlanSource {
   const ports = recordPortsOf(git, deps);
-  return ports ? readPlans(git, { ...options, read: ports.read, sources: deps.boardSession?.sources }) : FILES_ONLY;
+  return ports ? readPlans(git, { ...options, read: ports.read }) : FILES_ONLY;
 }
 
 // A command in a checkout whose settings turn the board on reads what every session here shares.

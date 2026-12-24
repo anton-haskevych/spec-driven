@@ -104,15 +104,11 @@ test("no crew starts on a spec while the board's crew works there, when its bran
   expect(crews.store.read().runs).toHaveLength(2);
 });
 
-test("two clones of one project have a crew each, and a damaged claim in one gives up none of its workers", async () => {
+test("two clones of one project have a crew each", async () => {
   const first = clone(), second = clone("crm-2");
   await first.start(["--spec", "tags"]);
   await second.start(["--spec", "tags"]);
   expect(first.runs().map(({ commonDir }) => commonDir)).toEqual([join(first.root, ".git"), join(second.root, ".git")]);
-  second.add({ workers: [worker(second.runs()[1]!.id, { cwd: "/trees/tags", claimedAt: 5 })] });
-  tree.write("crm-2/.git/spec-board/claims/tags#1.json", "{ damaged");
-  expect(first.crews.store.read().claims).toMatchObject([{ spec: "tags", phase: "1", session: "c0ffee12" }]);
-  expect(() => second.crews.store.read()).toThrow("tags#1.json");
 });
 
 test("nobody takes a crew over without a list of sessions, or after somebody faster", async () => {

@@ -1,20 +1,13 @@
-import { existsSync } from "node:fs";
-import { hostname } from "node:os";
 import { dirname } from "node:path";
-import type { ClaimRow } from "../claims/claim-row";
-import { prClaimId } from "../claims/pr-claim";
-import { readClaimDocuments } from "../claims/read-documents";
-import { gitAt, gitCommonDir, runnerName, stateDirIn, type Git } from "../core/git";
+import { gitAt, gitCommonDir, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { bookkeeping } from "../hub/change";
-import { read, type Hub } from "../hub/open";
-import { crewId } from "../runtime/identity";
-import { CLAUDE_CODE_SOURCE } from "../sessions/own";
+import type { Hub } from "../hub/open";
 import { loadWorkspaces } from "../workspaces/list";
 import type { CrewStore } from "./actions/worker-row";
 import { crewStore } from "./crew-store";
-import { occupies, type Crews, type CrewRun, type Worker } from "./rules/crews";
+import type { Crews, CrewRun, Worker } from "./rules/crews";
 
 // The crews as one command of one clone works with them.
 export interface ProjectCrews {
@@ -42,11 +35,7 @@ export function projectCrews(hub: Hub, root: string, runner: Runner, now: () => 
   if (!common.ok) return common;
   const project = bookkeeping.rememberClone(hub, cloneAt(common.value, runner));
   if (!project.ok) return project;
-  const own: Clone = { commonDir: common.value, project: project.value };
-  const name = runnerName(gitAt(root, runner));
-  // The files say which session has a claim. Everybody they name works on this computer.
-  const me = { person: name.ok ? name.value : "unknown", machine: hostname() };
-  return { ok: true, value: { hub, ...own, store: crewStore(hub, () => claimsOnComputer(hub, own).map((claim) => ({ ...claim, ...me })), now) } };
+  return { ok: true, value: { hub, commonDir: common.value, project: project.value, store: crewStore(hub, now) } };
 }
 
 export interface CloneFolder { commonDir: string; mainDir: string; origin?: string }
@@ -61,39 +50,6 @@ export function cloneAt(commonDir: string, runner: Runner): CloneFolder {
 export function mainFolder(commonDir: string, git: Git): string {
   const trees = loadWorkspaces(git);
   return (trees.ok && trees.value.find(({ isMain }) => isMain)?.path) || dirname(commonDir);
-}
-
-interface Clone { commonDir: string; project: string }
-type LocalClaim = Omit<ClaimRow, "person" | "machine">;
-
-// Whether a worker still has its claim says whether it still works, so the claims of every project count.
-function claimsOnComputer(hub: Hub, own: Clone): LocalClaim[] {
-  const clones = valueOf(read(hub, (db) => db.query<Clone, []>("SELECT common_dir AS commonDir, project FROM clones").all()));
-  return clones.filter(({ commonDir }) => existsSync(commonDir)).flatMap((clone) => {
-    const claims = claimsIn(clone);
-    if (claims.ok) return claims.value;
-    if (clone.commonDir === own.commonDir) throw Error(claims.reason);
-    return claimsByRows(hub, clone);
-  });
-}
-
-function claimsIn({ commonDir, project }: Clone): Result<LocalClaim[]> {
-  const files = readClaimDocuments(stateDirIn(commonDir, "claims"), CLAUDE_CODE_SOURCE);
-  return files.ok ? { ok: true, value: files.value.map(({ claim }) => ({
-    project, spec: claim.spec, phase: claim.phase, session: crewId(claim.ref), cwd: claim.workspace, takenAt: claim.claimedAt, ...(claim.branch && { branch: claim.branch }),
-  })) } : files;
-}
-
-// Damage in another project stops nobody here, and none of its workers is given up for it.
-function claimsByRows(hub: Hub, { project }: Clone): LocalClaim[] {
-  const { workers } = crewStore(hub, () => []).read();
-  return workers.filter((worker) => worker.project === project && occupies(worker) && worker.claimedAt !== undefined).flatMap(({ spec, kind, target, session, cwd, claimedAt }) =>
-    session && cwd ? [{ project, spec, phase: kind === "execute" ? target : prClaimId(target), session, cwd, takenAt: new Date(claimedAt!).toISOString() }] : []);
-}
-
-function valueOf<T>(result: Result<T>): T {
-  if (!result.ok) throw Error(result.reason);
-  return result.value;
 }
 
 // The crew of this clone on one spec, or on the whole board. A finished one counts only when nothing followed it.

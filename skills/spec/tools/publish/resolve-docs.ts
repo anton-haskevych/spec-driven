@@ -7,8 +7,8 @@ import type { Result } from "../core/result";
 import { RESOLVE_DOCS_BRANCH_PREFIX } from "../workspaces/list";
 import { pathsOutsideSpecDocs, type PushGate } from "./push";
 import { readRound, reapStaleTrees, removeTree, writeRound, type Round } from "./resolve-docs-tree";
-import { systemRunner, type Runner } from "../core/run";
-import { openSave, pendingSave, type Save } from "./save-attempt";
+import { isUnfinished } from "./publications";
+import { openSave, type Save } from "./save-attempt";
 import { changedPaths, checkAuthorHistory, checkScope, commitAt, publicationScope } from "./save-scope";
 import { containsCommit, reconcile, send } from "./save-send";
 import { pinDefault } from "./snapshot";
@@ -27,7 +27,6 @@ export interface CaughtUp {
 }
 
 export interface ResolveSetup {
-  runner?: Runner;
   spec?: string;
   git: Git;
   gitIn(dir: string): Git;
@@ -64,7 +63,7 @@ export function resolveDocs(setup: ResolveSetup): Resolution {
 function startResolution(setup: ResolveSetup): Resolution {
   const tree = treeOf(setup);
   const scope = publicationScope(setup.git, setup.defaultBranch, "resolve-docs", setup.spec);
-  if (pendingSave(scope.common, scope.branch)) return pushResolution(setup);
+  if (isUnfinished({ commonDir: scope.common, branch: scope.branch })) return pushResolution(setup);
   reapStaleTrees(setup.git, setup.gitIn, tree.dir, setup.now);
   const standing = existsSync(tree.dir) ? readRound(tree.git) : undefined;
   if (standing && standing.owner !== scope.key) throw Error("resolution owner changed");
@@ -94,7 +93,7 @@ export function pushResolution(setup: ResolveSetup): Resolution {
   if (!round) return { kind: "refused", reason: "cannot verify the original resolve-docs tree for this session" };
   let save: Save | undefined;
   try {
-    save = openSave(setup.git, setup.runner ?? systemRunner, setup.defaultBranch, "resolve-docs", setup.gate, setup.spec);
+    save = openSave(setup.git, setup.defaultBranch, "resolve-docs", setup.gate, setup.spec);
     if (save.scope.key !== round.owner || save.state.source !== round.source) throw Error("resolution owner or source changed");
     reconcile(save);
     const head = commitAt(tree.git);
@@ -120,6 +119,8 @@ export function pushResolution(setup: ResolveSetup): Resolution {
       try { save.finish(); } catch { return { kind: "unfinished", tree: tree.dir, reason: "resolution ownership changed" }; }
     }
     return { kind: "unfinished", tree: tree.dir, reason: reason(error) };
+  } finally {
+    save?.close();
   }
 }
 

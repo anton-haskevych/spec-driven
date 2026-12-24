@@ -2,7 +2,7 @@ import { isoTimestamp } from "../../core/schedule";
 import { validateRecordDoc } from "../../plan/kinds";
 import type { PhaseDeps } from "../../plan/phase-writer";
 import { readPlansAt, type PlanSource } from "../../plan/read-plans";
-import { recordWorld, sendRecordIntent } from "../../plan/record-send";
+import { asSaved, recordWorld, saveRecordChange } from "../../plan/record-send";
 import { planWrites } from "../../record/plan-writes";
 import { recordViewOf } from "../../record/read";
 import type { RecordView } from "../../record/view";
@@ -16,7 +16,7 @@ export const NO_ORIGIN = "This repo has no origin; the board's record lives ther
 export const refusedLine = (action: string, reason: string) => `card ${action}: refused, nothing written. ${reason}`;
 
 // A card edit is planned on this machine's read first, so a change that can't hold says so before
-// anything is sent or queued; the send plans it again at the tip.
+// anything is saved.
 // `intentAt` builds the intent from that read (an edit names the version it was read at), or says why not.
 export async function sendCardIntent(projectDir: string, deps: PhaseDeps, action: string, intentAt: (view: RecordView, plans: PlanSource) => CardIntent | string): Promise<string> {
   const plans = readPlansAt(projectDir, deps, deps.now());
@@ -28,10 +28,10 @@ export async function sendCardIntent(projectDir: string, deps: PhaseDeps, action
   const dry = dryRun(view, cardIntentPlan(intent));
   if (dry) return refusedLine(action, dry);
   let line: string | undefined;
-  const written = await sendRecordIntent(recordWorld(projectDir, deps), CARD_COMMAND, intent, cardIntentPlan(intent, (seen) => (line = seen)));
+  const written = await saveRecordChange(recordWorld(projectDir, deps), CARD_COMMAND, intent, cardIntentPlan(intent, (seen) => (line = seen)));
   if (!written) return refusedLine(action, NO_ORIGIN);
-  if (written.kind === "landed" || written.kind === "unchanged") return line ?? `card ${action}: done`;
-  if (written.kind === "queued") return `card ${action}: kept on this machine (origin unreachable); ${written.pending} ${written.pending === 1 ? "change" : "changes"} not shared yet`;
+  if (written.kind === "saved") return asSaved(line ?? `card ${action}: done`);
+  if (written.kind === "unchanged") return line ?? `card ${action}: done`;
   return refusedLine(action, writtenReason(written, action));
 }
 

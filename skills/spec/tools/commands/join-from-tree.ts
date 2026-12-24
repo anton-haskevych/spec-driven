@@ -7,8 +7,8 @@ import { validateRecordDoc } from "../plan/kinds";
 import { recordPortsOf } from "../core/git-seams";
 import { writeRecord, type StoreWrite } from "../record/write";
 import { hostname } from "node:os";
-import { boardWriter } from "../sessions/board-writer";
-import { boardStamp } from "../sessions/facts";
+import { boardWriter } from "../sessions/facts";
+import { stampedBy } from "../sessions/facts";
 import type { JoinDeps } from "./join";
 
 // Never queued, like join: it reads this tree against the record as it is now.
@@ -24,11 +24,11 @@ export async function joinFromTree(projectDir: string, spec: string, deps: JoinD
   const tree = basename(top.ok ? top.value : projectDir);
   const { ref } = boardWriter(deps);
   const now = deps.now();
-  const stamp = boardStamp(git, deps, projectDir, now);
+  const stamp = stampedBy(git, deps.env, projectDir, now);
   const author = ref ? { session: ref.id, actor: { ref, host: hostname() } } : {};
   let ticked: string[] = [];
   const copy = { spec, read: diskReader(folder.dir), tree, head: head.value, at: now.toISOString(), ...author };
-  const written = await writeRecord(port, stamp(fromTreePlan(copy, (ids) => (ticked = ids))), { validate: validateRecordDoc, boardSession: deps.boardSession });
+  const written = await writeRecord(port, stamp(fromTreePlan(copy, (ids) => (ticked = ids))), { validate: validateRecordDoc });
   return fromTreeLine(written, tree, ticked, head.value);
 }
 

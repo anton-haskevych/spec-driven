@@ -12,7 +12,7 @@ import type { LiveSession } from "../../sessions/live";
 // The board and GitHub as one tick reads them, and what it tells.
 
 export interface TickWorld {
-  claimSample?: import("../../board/inputs").ClaimSample;
+  knownClaims?: BoardInputs["knownClaims"];
   prFailure?: string;
   // Merges a waiting phase needs that this read could prove but did not write: a background pass writes nothing.
   owedMerges?: BoardInputs["owedMerges"];
@@ -30,8 +30,6 @@ export interface TickWorld {
   phaseTasks?: (spec: string, phase: string) => readonly Task[] | undefined;
   // Open questions of joined specs, from the record; parks of specs in files show as their phases leave ready.
   questions?: readonly QuestionRow[];
-  // A spec crew's plan moved since its last tick (joined specs only).
-  planChange?: string;
 }
 
 export interface TickBoards {

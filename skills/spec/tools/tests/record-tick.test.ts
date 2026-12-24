@@ -31,7 +31,7 @@ test("a gate task accepts explicit evidence without pushing a branch", async () 
   const before = checkout.record.tip;
   expect(await tick()).toBe('phase tick: "Gate: design agreed with Anton" records an approval; answer its gate question (phase unpark) or tick it with --evidence "<who approved, when>"');
   expect(checkout.record.tip).toBe(before);
-  expect(await tick("--evidence", "Anton, 2026-11-12")).toBe("tick: phase 2 · 2.4 done (Anton, 2026-11-12)");
+  expect(await tick("--evidence", "Anton, 2026-11-12")).toBe("tick: phase 2 · 2.4 done (Anton, 2026-11-12) · saved here, not sent yet");
   expect(recordPhaseOf(checkout.record, "alpha", "2")).toMatchObject({
     tasks: [{ id: "2.3", done: false }, { id: "2.4", done: true, evidence: "Anton, 2026-11-12" }],
   });

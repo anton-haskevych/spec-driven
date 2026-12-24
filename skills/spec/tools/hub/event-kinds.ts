@@ -3,6 +3,10 @@ export const EVENT_KINDS = [
   "worker-started", "worker-ended", "question-asked", "question-answered", "crew-changed",
   // One per commit of the record. A commit that only says which session wrote last is "session-seen".
   "board-changed", "session-seen", "board-loaded",
+  // A change this computer saved. When it is on the remote, "board-changed" says so like for everybody else's.
+  "change-saved",
+  // One that no longer fitted when it was sent.
+  "change-dropped",
   "claim-taken", "claim-released", "main-moved", "branch-moved", "pr-changed", "main-folder-moved", "main-folder-held",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];

@@ -20,8 +20,7 @@ import type { Seen } from "../../crew/worker-ports";
 import { launchTitle } from "../../launch/title";
 import type { QuestionRow } from "../../questions/list";
 import { appOf } from "../../runtime/identity";
-import { legacyEffect } from "../../runtime/legacy-writer";
-import { EditInProgress } from "../../workspaces/edit-marker";
+import { guardedWrite } from "../../runtime/write-guard";
 import { inspectionOf } from "./asking-crew";
 import { deliveryNotices } from "./delivery";
 import { releasingCrew } from "./releasing-crew";
@@ -64,9 +63,6 @@ export interface Decided {
   others: AtWork;
   finished: boolean;
   questions: readonly QuestionRow[];
-  // Board edits it waits for, by name, and the starts that were called off for one.
-  edits: ReadonlyMap<string, string>;
-  calledOff: ReadonlySet<string>;
   // Why work waits. It can still grow while other work is tried in place of what could not start.
   waits(): string[];
 }
@@ -75,8 +71,6 @@ export function crewBoard(pass: CrewPass, report: Report) {
   const { root, crews, deps, boards, by, background } = pass;
   const { runner } = deps;
   const picks = new Map<string, Work>();
-  const edits = new Map<string, string>();
-  const calledOff = new Set<string>();
   let decided: Decided | undefined;
   let problem: string | undefined;
 
@@ -90,7 +84,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
   async function afterRelease(world: TickWorld, facts: CrewFacts): Promise<TickWorld | undefined> {
     const { run } = facts;
     if (!releaseIn(world, run.spec)) return world;
-    const step = await legacyEffect(root, runner, () => releaseTurn({ root, spec: run.spec, crew: () => releasingCrew(factsOf(crews, run.id), crews, by), deps, world, running: run.state === "running", background }));
+    const step = await guardedWrite(() => releaseTurn({ root, spec: run.spec, crew: () => releasingCrew(factsOf(crews, run.id), crews, by), deps, world, running: run.state === "running", background }));
     if (!step.ok) report.forYou.push(`Release of ${run.spec} · ${step.reason}. The next tick tries again.`);
     if (!step.ok) return world;
     report.done.push(...step.value.done);
@@ -107,7 +101,6 @@ export function crewBoard(pass: CrewPass, report: Report) {
     if (!fresh) return [];
     const scope = scopeOf(facts, fresh.layouts);
     const world = scopeWorld(fresh, scope);
-    if (world.planChange) report.done.push(world.planChange);
     const workers = rows.workers.filter(({ project }) => project === run.project);
     const inPlay = [...world.ready, ...closedWork({ ok: true, value: workers }, []).again, ...run.spec === undefined ? [] : [{ spec: run.spec }]].map(({ spec }) => spec).filter((spec) => inScope(spec, scope));
     const others = atWorkNow({ workers, seen, world, specs: inPlay, root, runner });
@@ -118,8 +111,8 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const words = await wordsOfStopped(world, others.closed, wordsOf);
     const busy = workersOfRun(rows, run).filter((worker) => occupies(worker) && worker.kind === "execute").length;
     const result = selectWork({ world, run: terms, unread, projectDir: root, deps, scope, paused: pass.noLaunch || crews.heldUp !== undefined || run.state !== "running" || finished,
-      holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: Math.max(0, run.workers - busy), edits, closed: others.closed, lastWords: (worker) => words.get(worker) });
-    decided = { facts, at, world, scope, others, finished, questions: result.questions, edits, calledOff, waits: () => [...result.notices, ...toRead ? [toRead] : [], ...result.reasons] };
+      holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: Math.max(0, run.workers - busy), closed: others.closed, lastWords: (worker) => words.get(worker) });
+    decided = { facts, at, world, scope, others, finished, questions: result.questions, waits: () => [...result.notices, ...toRead ? [toRead] : [], ...result.reasons] };
     return choicesOf(result, background ? failedLately(workers) : new Set());
   }
 
@@ -183,12 +176,8 @@ export function crewBoard(pass: CrewPass, report: Report) {
       const pick = pickOf(worker);
       if (!pick || !decided) return "nobody chose it";
       const { world, at } = decided;
-      const checked = await secondLook({ root, crews, deps, since: at, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
+      return secondLook({ root, crews, deps, since: at, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
         picked: { edges: world.states.get(pick.spec)?.phases.find(({ id }) => id === pick.phase)?.edges, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }) } } }) }, worker);
-      if (!(checked instanceof EditInProgress)) return checked;
-      edits.set(checked.name, checked.fingerprint);
-      calledOff.add(worker.id);
-      return checked.reason;
     },
   };
   const pickOf = ({ spec, target }: Worker) => picks.get(rowKey({ spec, phase: target }));

@@ -1,4 +1,4 @@
-import type { Claim } from "../claims/store";
+import type { Claim } from "../claims/claim";
 import { prClaimGroup } from "../claims/pr-claim";
 import { launchTitle } from "../launch/title";
 import { appOf } from "../runtime/identity";

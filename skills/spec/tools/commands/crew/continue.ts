@@ -84,11 +84,13 @@ const mainPr = (plans: PlanSource, spec: string) => plans.prs(spec)?.find(d => d
 
 // Undefined: the published board can't be trusted for a change right now.
 function currentPlan({ root, spec, deps, git }: Run) {
-  const plans = readPlansNow(root, deps, deps.now());
+  const seen = readPlansNow(root, deps, deps.now());
+  // What waits here for the release is no part of the board that is changed.
+  const plans = seen.published ?? seen;
   const plan = plans.joined(spec);
   const last = mainPr(plans, spec);
   const docs = plans.prs(spec);
-  if (!plan || !last || !docs || unpublishedPlan(plans, git, root, spec) || plans.record.kind !== "read" || plans.record.view.tip.kind !== "at") return;
+  if (!plan || !last || !docs || unpublishedPlan(seen, git, root, spec) || plans.record.kind !== "read" || plans.record.view.tip.kind !== "at") return;
   return { plan, last, docs, tip: plans.record.view.tip.sha };
 }
 

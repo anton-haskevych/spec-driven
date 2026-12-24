@@ -7,7 +7,6 @@ import { claimant, claudeSource, codexSource, otherCodexSource, runtimeSession }
 
 export const target = { spec: "alpha", phase: "1" };
 export const holder = { host: "laptop", user: "spec-tests" };
-export const claimPath = ".git/spec-board/claims/alpha#1.json";
 
 export function observations(dir: string, own: SessionRef = claimant): RuntimeBoardInputs {
   const cwd = realpathSync(dir);
