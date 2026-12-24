@@ -30,7 +30,21 @@
     {
       "id": "6.3",
       "text": "Every question, stop and move that came up worked, or became a fix",
-      "done": false
+      "done": true,
+      "evidence": "docs/specs/cloud-workers/research/phase-6a/2026-12-24-three-phases-with-the-command.md: a question and a stop worked, a dead start goes into 7a, no move came up, 2026-12-24",
+      "doneAt": "2026-12-24T13:05:29.760Z",
+      "doneBy": "b5c76d9f-4366-4a84-aa4f-b64789c9cbf6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "b5c76d9f-4366-4a84-aa4f-b64789c9cbf6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-driven"
     },
     {
       "id": "6.4",
