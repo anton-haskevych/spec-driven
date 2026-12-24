@@ -156,9 +156,9 @@ function remembered({ crews, by, background, run }: CrewPass, { before, decided,
 }
 
 function needsOf(worker: Worker, looked: readonly Looked[], { seen }: Pick<CrewWorkers, "seen">): string[] {
-  const { id, title, state, message, astray } = worker;
+  const { id, title, state, message, astray, closing } = worker;
   const named = { id: knownWorker(worker).id, title };
-  if (astray) return [`Needs you: ${title} · ${named.id} was resumed after it ended, and its place was taken. Close that session`];
+  if (astray) return [`Needs you: ${title} · ${named.id} ${closing?.takenOver ? "still runs, and the user gave its phase to another session" : "was resumed after it ended, and its place was taken"}. Close that session`];
   if (!occupies(worker) || state === "starting") return [];
   const ran = looked.find((each) => each.worker.id === id)?.ran;
   if (ran?.kind === "failed") return [waitingLine(named, ran.reason)];

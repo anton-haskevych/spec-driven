@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { Entering, PhasePlaces, TabPlaces } from "../../claims/phase-places";
 import type { Result } from "../../core/result";
 import { lookAfterAll, take } from "../../crew/actions/tick";
@@ -7,7 +8,7 @@ import { claimedWork } from "../../crew/claimant";
 import type { CrewDeps } from "../../crew/deps";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { isSession, occupies, sameWork, type Crews, type Work, type Worker } from "../../crew/rules/crews";
-import { claimed, enter, givesBack, isTheirs, type Entrant } from "../../crew/rules/entering";
+import { claimed, enter, enterInstead, givesBack, isTheirs, takenOver, type Entrant } from "../../crew/rules/entering";
 import { openTab, withoutClaim, type Admission } from "../../crew/rules/slots";
 import { giveUpStep, withdrawn } from "../../crew/rules/worker-life";
 import { launchTitle } from "../../launch/title";
@@ -25,6 +26,9 @@ export function placesInHub(crews: ProjectCrews, root: string, deps: CrewDeps): 
   const { store, project } = crews;
   const { judge, askTwice, workers } = asking(crews, root, deps);
   const now = () => workers.now();
+
+  // Whoever is on the phase that is taken over, and what becomes of its row once the claim has changed hands.
+  let leaving: { from: Worker; to: Worker; by: Entrant } | undefined;
 
   // The row of this session on this phase, also of one that ended.
   const rowOf = (rows: Crews, { spec, phase, session }: Who) => rows.workers.findLast((worker) => sameWork(worker, claimedWork(project, { spec, phase })) && isSession(worker, session));
@@ -46,9 +50,24 @@ export function placesInHub(crews: ProjectCrews, root: string, deps: CrewDeps): 
       const isKnown = store.read().workers.some((worker) => occupies(worker) && sameWork(worker, by) && isTheirs(worker, by));
       if (crews.heldUp !== undefined && !isKnown) return { ok: false, reason: crews.heldUp };
       const answer = await askTwice(by, (rows) => enter(rows, by, now()));
-      return answer.ok ? DONE : answer;
+      const from = answer.ok || !who.takesOver ? undefined : store.read().workers.find((worker) => occupies(worker) && sameWork(worker, by));
+      if (!from || from.state !== "started" || workers.seen.get(from.id)?.liveness.kind !== "running") return answer.ok ? DONE : answer;
+      const to = takenOver(from, from.run === undefined ? {} : await workers.measure(from), now());
+      const may = enterInstead(store.read(), to, by, now());
+      if (may.kind !== "admitted") return { ok: false, reason: may.reason };
+      leaving = { from, to, by };
+      return DONE;
     },
-    claimed: (who) => change(who, (worker) => ({ ok: true, value: claimed(worker, now()) })),
+    claimed(who) {
+      const swap = leaving;
+      const swapped = swap && take(store, (rows) => {
+        const last = rows.workers.find(({ id }) => id === swap.from.id);
+        // It ended by itself meanwhile.
+        if (last && !occupies(last)) return enter(rows, swap.by, now());
+        return isDeepStrictEqual(last, swap.from) ? enterInstead(rows, swap.to, swap.by, now()) : { kind: "refused", reason: "somebody changed the row of its last worker meanwhile" };
+      });
+      return swapped && swapped.kind !== "admitted" ? { ok: false, reason: swapped.reason } : change(who, (worker) => ({ ok: true, value: claimed(worker, now()) }));
+    },
     async leave(session, spec, phases) {
       // A crew closes its own workers.
       const isTheirs = (worker: Worker | undefined) => worker?.run === undefined && worker?.state === "started";
@@ -107,7 +126,8 @@ function asking(crews: ProjectCrews, root: string, deps: CrewDeps) {
   function whoIsThere(work: Work & Pick<Worker, "session">): string {
     const there = store.read().workers.find((worker) => occupies(worker) && sameWork(worker, work) && (work.session === undefined || !isSession(worker, work.session)));
     const seen = there && workers.seen.get(there.id);
-    if (!there?.session) return "";
+    if (!there) return "";
+    if (!there.session) return ": it is just starting. Try again in a few minutes";
     const says = seen && ` ${describeLiveness(seen.liveness)}${seen.liveness.kind === "unknown" && !seen.liveness.starting ? `. ${giveUpStep(there)}` : ""}`;
     return `: session ${there.session}${there.cwd ? ` in ${there.cwd}` : ""}${says ?? ""}`;
   }

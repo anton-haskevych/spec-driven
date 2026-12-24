@@ -8,6 +8,7 @@ import { NO_ORIGIN, type OpenUpkeep } from "../sync/keep-current";
 import { fakeClock } from "./fake-clock";
 import { launchWorker } from "../commands/crew/launch-worker";
 import { messageWorker } from "../commands/crew/message-worker";
+import type { Entering } from "../claims/phase-places";
 import { placesInHub } from "../commands/crew/phase-places";
 import { dispatchWithCrews } from "../commands/crew/arriving-worker";
 import type { Assignment } from "../crew/assignment";
@@ -95,12 +96,12 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
       if (!processes.some((each) => each.sessionId === session)) processes.push({ sessionId: session, state: "live", name, cwd });
       const own: CrewDeps = { ...deps, env: envOf(session), liveSessions: () => ({ ok: true, value: [liveSession({ sessionId: session, name, cwd })] }) };
       const places = placesInHub(crews, root, own);
-      const who = (phase: string) => ({ spec: "alpha", phase, session, cwd });
+      const who = (phase: string, more: Pick<Entering, "takesOver"> = {}) => ({ spec: "alpha", phase, session, cwd, ...more });
       return {
         deps: own,
         judge: places.judge,
         run: (args: string, act: (assignment?: Assignment) => Promise<string> = async () => "ran") => dispatchWithCrews(crews, cwd, args.split(" "), own, act),
-        enter: async (phase: string) => { const entered = await places.enter(who(phase)); return entered.ok ? "in" : entered.reason; },
+        enter: async (phase: string, more?: Pick<Entering, "takesOver">) => { const entered = await places.enter(who(phase, more)); return entered.ok ? "in" : entered.reason; },
         claimed: (phase: string) => valueOf(places.claimed(who(phase))),
         leave: (...phases: string[]) => places.leave(session, "alpha", phases),
         close() { processes.splice(processes.findIndex((each) => each.sessionId === session), 1); },
