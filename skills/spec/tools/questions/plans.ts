@@ -17,6 +17,9 @@ export interface AskIntent {
   recommend?: string;
   at: string;
   by: string;
+  // For a worker in Claude's cloud. It goes on past gates that are still open here, so its question approves only a gate it
+  // names, and a new one takes the place of its open one.
+  fromCloud?: boolean;
 }
 
 // Names the question by id, or by the phase whose open question it is. `ifVersion`: the version the
@@ -64,22 +67,19 @@ function askEdit(plan: JoinedPlan, intent: AskIntent): Planned {
   if (phase.deployed || allTasksDone(countTasks(phase.tasks))) return { refused: `Phase ${phase.id} is done; nothing to park` };
   const question = oneLine(intent.question);
   const open = openQuestionOn(plan, phase.id);
+  const gate = gateAskedFor(phase, intent);
+  const recommend = intent.recommend?.trim() ? oneLine(intent.recommend) : undefined;
+  const asked = { about: aboutPhase(plan.spec.name, phase.id, gate), kind: gate ? "gate" as const : "question" as const, askedAt: intent.at, askedBy: intent.by, question };
+  const advice = recommend ? ` · recommend: ${recommend}` : "";
+  if (open && intent.fromCloud && open.askedBy === intent.by) {
+    const patch = { ...asked, recommend: recommend ?? null };
+    return { op: { op: "update", path: questionDocPath(plan.spec.name, open.id), patch }, line: `question: ${open.id} on phase ${phase.id} asks now "${question}"${advice}` };
+  }
   if (open?.question === question) return { unchanged: `question: ${open.id} is already open on phase ${phase.id}` };
   if (open) return { refused: `Phase ${phase.id} is already parked on "${open.question}" (${open.id}); ask both in one question` };
   const parked = openRecordPark(phase);
   if (parked) return { refused: `Phase ${phase.id} is already parked on "${parked.question}"; ask both in one question` };
-  const gate = nextGateTask(phase);
-  const recommend = intent.recommend?.trim() ? oneLine(intent.recommend) : undefined;
-  const doc: QuestionDoc = {
-    id: nextQuestionId(plan.questions ?? []),
-    about: aboutPhase(plan.spec.name, phase.id, gate),
-    kind: gate ? "gate" : "question",
-    askedAt: intent.at,
-    askedBy: intent.by,
-    question,
-    ...(recommend ? { recommend } : {}),
-  };
-  const advice = recommend ? ` · recommend: ${recommend}` : "";
+  const doc: QuestionDoc = { id: nextQuestionId(plan.questions ?? []), ...asked, ...(recommend ? { recommend } : {}) };
   return { op: { op: "create", path: questionDocPath(plan.spec.name, doc.id), doc }, line: `question: ${doc.id} open on phase ${phase.id} — "${question}"${advice}\nHand off; the board shows the question.` };
 }
 
@@ -107,6 +107,11 @@ function targetOf(plan: JoinedPlan, intent: AnswerIntent): { question: QuestionD
   if (typeof phase === "string") return phase;
   const question = openQuestionOn(plan, phase.id);
   return question ? { question, phase: phase.id } : `Phase ${phase.id} is not parked`;
+}
+
+function gateAskedFor(phase: PhaseDoc, { fromCloud, question }: AskIntent): string | undefined {
+  const gate = nextGateTask(phase);
+  return !gate || !fromCloud || question.split(/[\s"'`(),:;?!]+/).some((word) => word.replace(/\.$/, "") === gate) ? gate : undefined;
 }
 
 export function nextGateTask(phase: PhaseDoc): string | undefined {

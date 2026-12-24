@@ -5,6 +5,8 @@ import type { RemotePort } from "../../claims/remote";
 import type { Result } from "../../core/result";
 import { runAction, type RowStore } from "../../core/run-action";
 import { carryAll } from "../../crew/actions/carry-cloud";
+import { askToLeave } from "../../crew/actions/leave-cloud";
+import { closedWork } from "../../crew/closed-work";
 import type { LookAfterPorts } from "../../crew/actions/look-after";
 import { tell } from "../../crew/actions/message";
 import { lookAfterAll, take as takePlace, tick as tickOf, type Choice } from "../../crew/actions/tick";
@@ -47,6 +49,8 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   let now = Date.parse("2026-12-23T10:00:00Z");
   const cloud = cloudWorld(plan, () => store.read().workers, violations, () => now);
   const reached = new Set<string>();
+  // The rows of those that a person asked for.
+  const named = new Set<string>();
   let made = 0;
 
   const hosts = fakeHosts({ now: () => now, cloud: () => cloud, kill: jobs.kill, reached: (moment) => reached.add(moment), accepted: ({ by }, sent) => violations.push(...wrongToSend({ store, hosts, plan, now }, by, sent)) });
@@ -128,15 +132,19 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
 
   // What this crew would start, with the board as it is after it was read.
   async function choose(self: Process, runId: string, crews: Crews): Promise<Choice[]> {
+    const { stoodDown, movesToCloud } = closedWork({ ok: true, value: crews.workers }, []);
     if (await self.outside("read the board") === "good" && !origin.offline) cloud.round();
     const run = crews.runs.find(({ id }) => id === runId)!;
     const spec = run.spec!;
     const finished = plan.filter((phase) => phase.spec === spec).every(({ done }) => done);
     const works = finished ? [{ kind: "babysit" as const, target: "default", title: sitterTitle(spec) }]
-      : wanted(plan, crews, run).map((target) => ({ kind: "execute" as const, target, title: titleOf({ spec, id: target }) }));
+      : wanted(plan, crews, run).filter((phase) => !stoodDown({ spec, phase }) && !movesToCloud({ spec, phase })?.isHeld)
+        .map((target) => ({ kind: "execute" as const, target, title: titleOf({ spec, id: target }), ...(movesToCloud({ spec, phase: target }) && { cloud: true as const }) }));
     // Time passes between reading the board and the first start.
     await self.outside("look at the folders");
-    return works.map((work) => ({ project: PROJECT, spec, host: made++ % 2 ? "codex" : "claude", ...work }));
+    // Those need no slot, so they come first.
+    const inCloud = (work: object) => "cloud" in work;
+    return works.toSorted((a, b) => Number(inCloud(b)) - Number(inCloud(a))).map((work) => ({ project: PROJECT, spec, host: made++ % 2 && !inCloud(work) ? "codex" : "claude", ...work }));
   }
 
   const tick = (runId: string, by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody") => jobs.start(by, async (self) => {
@@ -144,19 +152,30 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     await tickOf({ by, store, workers, carry: async () => void await carryAll(cloudPorts(self, { cloud, jobs, store, reached, workers }), { store, by, run: runId }), settle: () => settleClaims(self), choose: (crews) => choose(self, runId, crews), newId: () => `w${++made}`, atOnce: 1 }, runId);
   });
 
-  // `crew launch execute … --cloud`: the overseer names a phase. Nobody chose it for a slot.
-  const launchInCloud = (runId: string, which: number, by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody") => jobs.start(by, async (self) => {
+  // `crew launch execute …`: the overseer names a phase because a person asked for it.
+  const launchInCloud = (runId: string, which: number) => launchNamed(runId, which, true);
+  const launchNamed = (runId: string, which: number | string, cloud: boolean, by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody") => jobs.start(by, async (self) => {
     const workers = ports(self);
     await lookAfterAll({ by, store, workers });
     await settleClaims(self);
     const seen = store.read(), run = seen.runs.find(({ id }) => id === runId)!, free = wanted(plan, seen, run);
-    const target = free[which % Math.max(1, free.length)];
+    const target = typeof which === "string" ? free.find((id) => id === which) : free[which % Math.max(1, free.length)];
     if (target === undefined || seen.claims.some((claim) => claim.spec === run.spec && claim.phase === target)) return;
     const work = { project: PROJECT, kind: "execute", spec: run.spec!, target } as const;
-    const id = `${String(++made).padStart(8, "0")}-cloud`;
-    const taken = take((crews) => admit(crews, by, { ...work, id, run: runId, host: "claude", title: titleOf({ spec: work.spec, id: target }), sender: self.id, previous: lastOn(seen, work), cloud: true }, now));
+    const id = `${String(++made).padStart(8, "0")}-named`;
+    const taken = take((crews) => admit(crews, by, { ...work, id, run: runId, host: "claude", title: titleOf({ spec: work.spec, id: target }), sender: self.id, previous: lastOn(seen, work), ...(cloud && { cloud }) }, now));
+    named.add(id);
     if (taken.kind === "admitted") await runAction(workerRow(store, by, id), launch(workers));
   });
+  // `crew give-up` or `crew launch` without --cloud, for a worker in the cloud. Without an overseer nobody ticks for that crew.
+  const leaveCloud = (id: string, why: "stopped" | "back") => {
+    const { run = "" } = store.read().workers.find((worker) => worker.id === id)!, by = store.read().runs.find((each) => each.id === run)?.overseer;
+    return jobs.start(by ?? "nobody", async (self) => {
+      const workers = ports(self), row = workerRow(store, by ?? "nobody", id), { mind } = cloud.lineOf(row.read()!);
+      await askToLeave(workers, row, { why }, Math.max(0, ...mind.known), by === undefined);
+      if (by === undefined) await carryAll(cloudPorts(self, { cloud, jobs, store, reached, workers }), { store, by: "nobody", run });
+    });
+  };
   const message = (runId: string, workerId: string, resume: boolean) => {
     const by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody";
     return jobs.start(by, async (self) => { await runAction(workerRow(store, by, workerId), tell(ports(self), { text: "go on", resume })); });
@@ -227,7 +246,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   }
 
   return {
-    plan, store, origin, cloud, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, launchInCloud, message, takeClaim, claimFor: pushClaim, takeAway, giveClaimBack,
+    plan, store, origin, cloud, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, launchInCloud, launchNamed, leaveCloud, named, message, takeClaim, claimFor: pushClaim, takeAway, giveClaimBack,
     now: () => now,
     pass(ms: number) {
       now += ms;

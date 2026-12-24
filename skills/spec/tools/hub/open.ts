@@ -80,7 +80,7 @@ function bringUpToDate(db: Database, folder: string, number: number): void {
   writeMeta(db, "min_writer", String(FIRST_WRITER));
   if (number > 1) withDamaged(folder, number - 1, (damaged) => copyFromDamaged(damaged, db));
   // The page that said so may be the damaged one.
-  if (db.query("SELECT 1 FROM workers WHERE cloud IS NOT NULL").get() && Number(readMeta(db, "min_writer")) < CLOUD_WRITER) writeMeta(db, "min_writer", String(CLOUD_WRITER));
+  if (db.query("SELECT 1 FROM workers WHERE cloud IS NOT NULL OR move_to_cloud IS NOT NULL").get() && Number(readMeta(db, "min_writer")) < CLOUD_WRITER) writeMeta(db, "min_writer", String(CLOUD_WRITER));
 }
 
 function withDamaged(folder: string, number: number, look: (damaged: Database) => void): void {

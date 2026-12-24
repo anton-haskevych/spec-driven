@@ -14,6 +14,23 @@ export interface Returned {
   message?: string;
 }
 
+// Something it waits for a person with. `sha` is the commit it is about.
+export interface OpenQuestion {
+  sha: string;
+  // On the board it is found by who asked and when, because its id can still change. The crew's own have a number.
+  on: { board: string } | { crew: number };
+  // Of the message with the answer. It is sent again under the same one.
+  answerNumber?: number;
+}
+
+// "stopped": nobody starts its phase again by itself. "back": a person wants the phase here. "silent": it stopped answering.
+export interface Leaving {
+  by: number;
+  why: "stopped" | "back" | "silent";
+  // For whoever goes on.
+  notes?: readonly string[];
+}
+
 export interface CloudRun {
   // Its own branch, the only place it can push to. It names the launch.
   branch: string;
@@ -26,10 +43,13 @@ export interface CloudRun {
   returned?: readonly Returned[];
   // Of the last message it was sent. Numbers never start again: it takes one that it knows for something it did already.
   lastNumber?: number;
+  question?: OpenQuestion;
+  // When it was written to once more after it had said nothing. The next silence is its last, unless it pushes.
+  secondChanceAt?: number;
   // It left, and its branch was looked at for the last time.
   swept?: true;
-  // A person wants it to end, whatever it does. What it pushes until then still counts.
-  leaves?: { by: number; why: "stopped" | "back" };
+  // It is to end, whatever it does. What it pushes until then still counts.
+  leaves?: Leaving;
 }
 
 // Which cloud run an id stands for, also when its row is gone.

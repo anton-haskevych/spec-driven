@@ -11,7 +11,7 @@ import type { HostWorld, Session } from "./fake-hosts";
 import { folderOf, PROJECT, titleOf } from "./plan";
 import type { Process } from "./processes";
 
-const bodyOf = (text: string) => text.replace(/^Message \d+\n\n/, "");
+const bodyOf = (text: string) => text.replace(/^Message \d+\n\n(Message [\d, ]+ may never .*\n\n)?/, "");
 
 // Claude's cloud as this computer sees it: it takes a start or a message and says nothing about anybody. What became of them
 // is read from what they pushed (crew/cloud-observer.ts). Nobody may ask it before somebody wanted a worker there.
@@ -45,13 +45,14 @@ export function cloudFor(self: Process, sessions: Session[], { kill, reached, no
     },
     // It goes by Claude's id, and all of them have the same here. Its title says who is meant.
     async send({ title }, { text, resume }, gate) {
-      const luck = await asked("send"), itself = sessions.findLast((each) => each.host === "claude-cloud" && each.title === title);
+      const luck = await asked("send"), itself = sessions.find(({ id }) => id === rows().findLast((row) => row.title === title && row.state === "started")?.session);
       if (luck === "refused" || !itself) return { kind: "not-delivered", reason: "nobody reads it" };
       const sent = await sendThrough(gate, { resume, turns: "", boundary: "", input: digest(text) }, () => {
-        if (attempts.has(bodyOf(text))) reached("a message was lost and said again");
+        if (attempts.has(bodyOf(text))) reached(/^Your crew overseer[^\n]*\nThe answer/.test(bodyOf(text)) ? "an answer was sent again" : "a message was lost and said again");
         attempts.add(bodyOf(text));
         if (luck === "dies") return dies();
-        itself.told.push(text);
+        if (cloud().losesNext) cloud().losesNext = false;
+        else itself.told.push(text);
         return Promise.resolve();
       });
       if ("refused" in sent) return { kind: "not-delivered", reason: sent.refused };

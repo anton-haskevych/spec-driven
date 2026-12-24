@@ -3,7 +3,7 @@ import { rowKey } from "../core/row-key";
 import { attemptsWithoutProgress, TRIES } from "./attempts";
 import type { UnlandedPhase } from "./landed-work";
 import type { Pick } from "./pick";
-import { isSession, type Worker } from "./rules/crews";
+import { isSession, occupies, sameWork, type Worker } from "./rules/crews";
 
 // What the ended workers of a project say about starting a phase again. Every caller of the picker asks here.
 export interface ClosedWork {
@@ -19,6 +19,16 @@ export interface ClosedWork {
   again: readonly Pick[];
   // The folder of a worker that a person told to stop. Nothing starts its phase again by itself.
   stoodDown(work: Pick): { cwd?: string } | undefined;
+  // It goes on in Claude's cloud and nowhere else, because a person said so.
+  movesToCloud(work: Pick): Moving | undefined;
+}
+
+export interface Moving {
+  // Who was on it here.
+  worker: Worker;
+  notes: readonly string[];
+  // Its start there was sent and came to nothing. Each new one could cost a session, so a person decides.
+  isHeld: boolean;
 }
 
 export const workedOn = ({ kind, spec, target }: Worker, work: Pick) => kind === "execute" && spec === work.spec && target === work.phase;
@@ -39,6 +49,12 @@ function latestOnPhases(workers: readonly Worker[]): Worker[] {
   return [...new Map(phases.map((worker) => [rowKey({ spec: worker.spec, phase: worker.target }), worker])).values()];
 }
 
+function moving(workers: readonly Worker[], worker: Worker | undefined): Moving | undefined {
+  if (!worker?.moveToCloud || occupies(worker)) return undefined;
+  const since = workers.slice(workers.indexOf(worker) + 1);
+  return { worker, notes: worker.moveToCloud.notes, isHeld: since.some((other) => sameWork(other, worker) && other.cloud && other.sentAt !== undefined) };
+}
+
 export function lastEnded(workers: readonly Worker[], work: Pick): Worker | undefined {
   return newestFirst(workers).find((worker) => workedOn(worker, work));
 }
@@ -54,6 +70,7 @@ export function closedWork(workers: Result<readonly Worker[]>, unlanded: readonl
     stopped: (work) => attemptsWithoutProgress(on(work).map(({ closing }) => closing ?? {})) >= TRIES,
     mergeBacks: unlanded.filter((work) => awaitsMergeBack(unlanded, work) && on(work).length > 0).map(({ spec, phase }) => ({ spec, phase, mergeBack: true as const })),
     again: latest.filter(({ state, run, closing }) => state === "ended" && run !== undefined && !closing?.stoodDown).map(({ spec, target }) => ({ spec, phase: target })),
+    movesToCloud: (work) => moving(workers.ok ? workers.value : [], latest.find((worker) => workedOn(worker, work))),
     stoodDown: (work) => latest.find((worker) => worker.closing?.stoodDown && workedOn(worker, work)),
   };
 }

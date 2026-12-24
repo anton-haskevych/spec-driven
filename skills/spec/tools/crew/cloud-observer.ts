@@ -2,7 +2,7 @@ import type { Result } from "../core/result";
 import type { SendAttempt, SendLookup, StartLookup, WorkerHost } from "../runtime/worker-host";
 import type { HostFacts } from "../runtime/liveness";
 import { readReport, type CloudCommit, type CloudReport } from "./rules/cloud-report";
-import { hasPushed, isQuiet, isTooLate, type PushedBranch } from "./rules/cloud-times";
+import { hasPushed, isQuiet, isTooLate, waitsForUs, type PushedBranch } from "./rules/cloud-times";
 import { occupies, type Worker } from "./rules/crews";
 
 // The half of the cloud host that knows what became of a worker. Nobody can ask Claude's cloud, so its branch answers.
@@ -38,8 +38,9 @@ export function readPushed(worker: Worker, { branch, commits }: CloudSight): Res
   if (!seen.ok) return seen;
   if (!hasPushed(worker, seen.value)) return { ok: true, value: { branch: seen.value } };
   const own = commits(worker, seen.value.tip!);
+  const { sha, answerNumber: number } = worker.cloud?.question ?? {};
   // Which tasks there are doesn't matter here.
-  return own.ok ? { ok: true, value: { branch: seen.value, report: readReport(own.value, { phase: worker.target, phases: [] }) } } : own;
+  return own.ok ? { ok: true, value: { branch: seen.value, report: readReport(own.value, { phase: worker.target, phases: [], ...(sha !== undefined && number !== undefined && { answered: { sha, number } }) }) } } : own;
 }
 
 // Its machine names the session in another way than the commands take it.
@@ -70,13 +71,6 @@ function factsOf(worker: Worker, pushed: () => Result<Pushed>): HostFacts {
   if (!seen.ok) return unread(seen.reason);
   const { branch, report } = seen.value;
   if (!branch.readAt) return unread("origin was not asked about its branch yet");
-  if (!isQuiet(worker, branch) || waitsForUs(worker, branch, report)) return { runtime: "claude-cloud", pushes: "recent" };
+  if (!isQuiet(worker, branch) || (report && worker.cloud && waitsForUs(worker.cloud, branch.tip!, report))) return { runtime: "claude-cloud", pushes: "recent" };
   return unread("nothing was pushed for 45 minutes");
-}
-
-// It asked something, or it said "done" and heard nothing about that yet.
-function waitsForUs({ cloud }: Worker, { tip }: PushedBranch, report?: CloudReport): boolean {
-  if (report?.state.kind === "parked") return true;
-  const saidDone = report?.state.kind === "done" || report?.doneTooEarly === true;
-  return saidDone && !cloud?.returned?.some((each) => each.tip === tip && each.message !== undefined);
 }

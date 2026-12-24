@@ -1,11 +1,9 @@
 import { existsSync } from "node:fs";
-import { isGateItem } from "../../core/gate";
 import { gitAt } from "../../core/git";
 import type { Seamed } from "../../core/git-seams";
 import { processGone, processHolder } from "../../core/pid-file";
 import { leasePush, NETWORK } from "../../core/remote-push";
 import type { Result } from "../../core/result";
-import { isoTimestamp } from "../../core/schedule";
 import { carryAll, cloudWorkersFor, type Carried, type CarryPorts } from "../../crew/actions/carry-cloud";
 import type { MessagePorts } from "../../crew/actions/message";
 import { deliverPhase } from "../../crew/deliver-lane";
@@ -14,17 +12,18 @@ import { landOnPhaseBranch } from "../../crew/land-cloud";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { readCloudBranch } from "../../crew/read-cloud-branch";
 import { occupies, type Worker } from "../../crew/rules/crews";
-import { ask } from "../../crew/run-notes";
+import { ask, questionsOf } from "../../crew/run-notes";
 import { waitingLine } from "../../crew/tick-step";
 import { bookkeeping } from "../../hub/change";
 import type { Hub } from "../../hub/open";
-import type { PhaseDeps, PhaseOutcome, PhaseWriter } from "../../plan/phase-writer";
+import type { PhaseDeps, PhaseWriter } from "../../plan/phase-writer";
 import { readLocalPlans } from "../../plan/read-plans";
 import { madeBy, sendFirst } from "../../plan/send-first";
-import { approvalOf } from "../../questions/gate";
-import { openQuestionOn } from "../../questions/on-phase";
 import { guardedWrite } from "../../runtime/write-guard";
 import { pushedBranch } from "../../sync/cloud-tips";
+import { weeklyLimit } from "../../runtime/claude/weekly-limit";
+import type { QuestionNow } from "../../crew/actions/talk-to-cloud";
+import { cloudBoard, questionOnBoard } from "./cloud-board";
 import { workerWorld } from "./crew-workers";
 import { phaseContext } from "../phase/context";
 import { inItsName, phaseBranchOf } from "./in-its-name";
@@ -86,6 +85,7 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     if (typeof writer === "string") throw Error(writer);
     return writer;
   };
+  const say = ({ title }: Worker, line: string) => void report.once.push(`${title} · ${line}`);
   const phaseBranch = (worker: Worker) => phaseBranchOf(crews, deps, worker, folder(worker));
   return {
     ...workers,
@@ -103,40 +103,27 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
       const commits = readCloudBranch(git, { base, tip });
       return commits.ok ? { ok: true, value: { tip, commits: commits.value } } : commits;
     },
-    phases: (worker) => planOf(worker)?.phases,
+    ...cloudBoard({ deps, planOf, writerFor, mainFolder: folderOf, report: say }),
+    lastRound({ project, cloud }) {
+      const round = cloud && pushedBranch(hub, project, cloud.branch);
+      return round?.ok ? round.value : undefined;
+    },
+    isResting: ({ launch }) => (weeklyLimit(launch?.home ?? deps.claudeHome, deps.now().getTime())?.usedPercent ?? 0) >= 100,
+    questionNow: (worker, { on }) => "board" in on ? questionOnBoard(planOf(worker), worker, on.board) : questionOfCrew(hub, worker, on.crew),
     async land(worker, tip) {
       const landed = landOnPhaseBranch(gitAt(folder(worker), deps.runner), tip, phaseBranch(worker));
-      if (landed.kind === "done" && landed.behind) report.forYou.push(`${worker.title} · its work is on origin and not in ${worker.cwd} (${landed.behind})`);
+      if (landed.kind === "done" && landed.behind) say(worker, `its work is on origin and not in ${worker.cwd} (${landed.behind})`);
       return landed;
     },
-    tick: async (worker, { id, sha }) => refusalOf(await writerFor(worker).tick({ phase: worker.target, selector: id, commit: sha })),
-    async askApproval(worker) {
-      const plan = planOf(worker), phase = plan?.phases.find(({ id }) => id === worker.target);
-      for (const { id, text, done, gate } of phase?.tasks ?? []) {
-        if (!plan || !phase || done || !(gate || isGateItem(text))) continue;
-        const given = approvalOf(plan, phase.id, id);
-        if (!given && openQuestionOn(plan, phase.id)) return undefined;
-        const writer = writerFor(worker), refused = refusalOf(await (given ? writer.tick({ phase: phase.id, selector: id }) : writer.park({ phase: phase.id, question: text, at: isoTimestamp(deps.now()) })));
-        if (refused || !given) return refused;
-      }
-      return undefined;
-    },
     deliver: async (worker, tip) => deliverPhase(folder(worker), worker.spec, tip, phaseBranch(worker), as(worker)),
-    async note(worker, text) {
-      const kept = await writerFor(worker).note({ phase: worker.target, note: text, at: isoTimestamp(deps.now()) });
-      // Trying again changes nothing about that, and the worker has to end.
-      if (kept.kind === "invalid") report.forYou.push(`${worker.title} · its last words are on no board (${kept.reason}): ${text}`);
-      return kept.kind === "refused" ? kept.reason : undefined;
-    },
     sendSaved: (worker) => sendFirst(gitAt(folder(worker), deps.runner), as(worker), madeBy(worker.session ?? "", worker.spec)),
     ask({ spec, target }, text) {
       const asked = ask(hub, by, run, { spec, phase: target, text }, deps.now().getTime());
-      if (!asked.ok) return asked.reason;
       const crew = crews.store.read().runs.find(({ id }) => id === run)?.spec;
-      report.forYou.push(`Needs you: ${text}\nWhen they answered: crew answer${crew ? ` --spec ${crew}` : ""} ${asked.value} "<their words>"`);
-      return undefined;
+      if (asked.ok) report.once.push(`Needs you: ${text}\nWhen they answered: crew answer${crew ? ` --spec ${crew}` : ""} ${asked.value} "<their words>". The next tick sends it to the worker.`);
+      return asked;
     },
-    report: ({ title }, line) => void report.forYou.push(`${title} · ${line}`),
+    report: say,
     async removeBranch(worker, at): Promise<Result<void>> {
       const main = folderOf(worker), ref = `refs/heads/${worker.cloud?.branch}`;
       if (main === undefined) return { ok: false, reason: "its clone is gone" };
@@ -147,6 +134,8 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
   };
 }
 
-function refusalOf(outcome: PhaseOutcome): string | undefined {
-  return outcome.kind === "refused" || outcome.kind === "invalid" ? outcome.reason : undefined;
+// Its answer is the person's who runs the crew.
+function questionOfCrew(hub: Hub, { run = "" }: Worker, number: number): QuestionNow {
+  const asked = questionsOf(hub, run), found = asked.ok ? asked.value.find((each) => each.number === number) : undefined;
+  return found?.answer === undefined ? { kind: "open" } : { kind: "answered", question: found.text, words: found.answer, by: "the person who runs this crew" };
 }

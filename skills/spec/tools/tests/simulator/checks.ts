@@ -1,7 +1,7 @@
 import type { Crews } from "../../crew/rules/crews";
 import type { Computer } from "./computer";
 import { names, type Session } from "./fake-hosts";
-import { hasPersonsEdits, titleOf } from "./plan";
+import { hasPersonsEdits, titleOf, type Phase } from "./plan";
 
 // What must hold after every event. Judged from the sessions that really run and written apart from the rules, so a rule
 // can't vouch for itself.
@@ -49,7 +49,9 @@ export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
   const free = SLOTS - here.length - promised;
   if (run.state !== "running" || own >= run.workers || free <= 0) return [];
   const folders = [...placed, ...crews.workers.filter(({ astray }) => astray)].map(({ cwd }) => cwd);
-  const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked
+  // A person stopped it or moved it to the cloud.
+  const isTheirs = (phase: Phase) => { const last = crews.workers.findLast(({ kind, spec, target, state }) => kind === "execute" && spec === phase.spec && target === phase.id && state !== "withdrawn"); return last?.closing?.stoodDown || last?.moveToCloud; };
+  const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked && !isTheirs(phase)
     && phase.needs.every((need) => plan.some(({ spec, id, done }) => spec === phase.spec && id === need && done))
     && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)
     && !folders.includes(`/trees/${phase.spec}-${phase.group}`)

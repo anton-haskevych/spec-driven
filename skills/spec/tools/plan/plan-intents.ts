@@ -75,7 +75,7 @@ export const PLAN_INTENTS: PlanIntents = {
     plan: (i, see) => phaseStatePlan(i.spec, "unpark", i.phase, unparkEdit(i), see),
   },
   ask: {
-    read: (a) => withSpec(a, { phase: text(a.phase), question: text(a.question), recommend: optional(a.recommend, text), at: text(a.at), by: text(a.by) }),
+    read: (a) => withSpec(a, { phase: text(a.phase), question: text(a.question), recommend: optional(a.recommend, text), at: text(a.at), by: text(a.by), ...(a.fromCloud === true && { fromCloud: true }) }),
     plan: (i, see) => askPlan(i, see),
   },
   answer: {

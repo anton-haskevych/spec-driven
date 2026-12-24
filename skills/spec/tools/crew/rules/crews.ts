@@ -113,6 +113,8 @@ export interface Worker {
   astray?: true;
   // It runs in Claude's cloud. Without it, on this computer.
   cloud?: CloudRun;
+  // A person asked to move its phase to Claude's cloud, so the next worker on it starts there. Only on one that runs here.
+  moveToCloud?: { notes: readonly string[] };
 }
 
 // One that is on no board. The overseer asked it for its crew.

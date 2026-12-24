@@ -79,6 +79,8 @@ const canStillArrive = ({ sentAt }: Worker, now: number) => now - (sentAt ?? now
 // What a start is, after its host was asked. Undefined: nobody can tell yet, and it keeps its place.
 export function afterStartLookup(worker: Worker, lookup: StartLookup, now: number): Worker | undefined {
   if (lookup.kind === "found") return arrived(worker, lookup.worker);
+  // Somebody stopped it meanwhile. Closed as "never came", the crew would start its phase again.
+  if (worker.cloud?.leaves) return undefined;
   return lookup.kind === "absent" && !canStillArrive(worker, now) ? withdrawn(worker, worker.cloud ? NEVER_CAME : "it was sent and never arrived", now) : undefined;
 }
 
@@ -103,8 +105,9 @@ export function afterMessage(worker: Worker): Worker {
   return { ...told(worker), state: "started" };
 }
 
-// What it should have heard came back to nobody, so it is said again.
+// What it should have heard came back to nobody, so it is said again. Once: whoever died hears nothing the third time either.
 export function afterLostMessage(worker: Worker): Worker {
-  const { message, cloud } = worker, row = afterMessage(worker);
+  const { message, cloud, sentAt = 0 } = worker, row = afterMessage(worker);
+  if (cloud?.secondChanceAt !== undefined && cloud.secondChanceAt >= sentAt) return row;
   return message && cloud?.returned ? { ...row, cloud: { ...cloud, returned: cloud.returned.filter((each) => each.message !== message.input) } } : row;
 }

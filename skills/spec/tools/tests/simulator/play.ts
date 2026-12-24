@@ -1,4 +1,4 @@
-import { calmDown } from "./calm";
+import { calmDown, type Calm } from "./calm";
 import { momentsBetween, wrongNow } from "./checks";
 import type { Computer } from "./computer";
 
@@ -6,12 +6,11 @@ import type { Computer } from "./computer";
 export interface Playing<Step> {
   apply(world: Computer, step: Step): Promise<void>;
   wrong?(world: Computer): string[];
-  // Before the calm, and after it.
-  settle?(world: Computer): void;
+  calm?(world: Computer): Calm;
   atTheEnd?(world: Computer): string[];
 }
 
-export async function play<Step>(world: Computer, steps: readonly Step[], { apply, wrong = () => [], settle = () => {}, atTheEnd = () => [] }: Playing<Step>, reached = new Set<string>()): Promise<void> {
+export async function play<Step>(world: Computer, steps: readonly Step[], { apply, wrong = () => [], calm = () => ({}), atTheEnd = () => [] }: Playing<Step>, reached = new Set<string>()): Promise<void> {
   const told: string[] = [];
   const check = (found: string[]) => {
     if (found.length) throw Error([...told, "", ...found, "", world.describe()].join("\n"));
@@ -24,7 +23,6 @@ export async function play<Step>(world: Computer, steps: readonly Step[], { appl
     for (const moment of momentsBetween(before, world.store.read(), world.jobs)) reached.add(moment);
   }
   told.push("then everything calms down");
-  settle(world);
-  check([...await calmDown(world), ...wrong(world), ...atTheEnd(world)]);
+  check([...await calmDown(world, calm(world)), ...wrong(world), ...atTheEnd(world)]);
   for (const moment of world.reached) reached.add(moment);
 }

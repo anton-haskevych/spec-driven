@@ -54,6 +54,18 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       return undefined;
     },
     askApproval: async () => undefined,
+    passGates: async () => undefined,
+    lastRound: cloud.lastRound,
+    isResting: () => cloud.limitIsUsedUp,
+    questionNow: cloud.questions.now,
+    isOnBoard: (worker) => !cloud.phaseOf(worker).done,
+    async askOnBoard({ spec, target, session, title }, { question, at }) {
+      const luck = await self.outside(`ask for ${title}`);
+      if (luck === "refused") return "the hub is busy";
+      cloud.questions.put({ spec, phase: target, by: session!, at, text: question });
+      reached.add("a question is on the board");
+      return luck === "good" ? undefined : "no answer";
+    },
     async deliver(worker, tip) {
       const other = cloud.delivering.get(worker.id);
       if (other !== undefined && !jobs.isGone(other)) violations.push(`${worker.title} was delivered by two processes at once`);
@@ -78,6 +90,8 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
     async sendSaved({ session, title }) {
       const luck = await self.outside(`send what was saved for ${title}`);
       if (luck === "answer lost") return "1 saved change is not on the board yet";
+      if (luck === "refused" && cloud.questions.drop(session!)) reached.add("the board did not keep a question");
+      cloud.questions.sent(session!);
       const own = cloud.ticks().filter((tick) => tick.by === session && tick.at === "here");
       if (luck === "refused" && own[0]) {
         reached.add("the board did not keep a tick");
@@ -88,8 +102,7 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
     },
     ask(worker, text) {
       reached.add("a person was asked");
-      cloud.asked.add(`${worker.id} ${text}`);
-      return undefined;
+      return { ok: true, value: cloud.questions.askCrew(worker, text) };
     },
     report: () => {},
     async removeBranch({ cloud: run }, at) {

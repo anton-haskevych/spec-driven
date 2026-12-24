@@ -1,5 +1,5 @@
 import type { Answer } from "../../core/run-action";
-import type { ReturnReason } from "../rules/cloud-run";
+import type { Leaving, ReturnReason } from "../rules/cloud-run";
 import type { Worker } from "../rules/crews";
 import { ended } from "../rules/worker-life";
 import type { MessagePorts } from "./message";
@@ -13,6 +13,8 @@ export type Brought =
   | { kind: "back"; about: ReturnReason; text: string };
 
 export interface EndPorts extends Pick<MessagePorts, "measure" | "now"> {
+  // Ticks the gates it is past, which no commit can. Answers with what is in the way.
+  passGates(worker: Worker): Promise<string | undefined>;
   // Asks for an approval that is still open, so that nobody starts the phase only for that. Answers with what is in the way.
   askApproval(worker: Worker): Promise<string | undefined>;
   // Checks the spec and brings the phase's branch to where finished work goes. A second time changes nothing.
@@ -29,24 +31,27 @@ const wait = (reason: string) => ({ kind: "wait", reason } as const);
 type IsLanded = () => boolean;
 
 export async function deliver(ports: EndPorts, worker: Worker, tip: string, isLanded: IsLanded): Promise<Answer<Worker> | Extract<Brought, { kind: "back" }>> {
-  const unasked = await ports.askApproval(worker);
+  const unasked = await ports.passGates(worker) ?? await ports.askApproval(worker);
   if (unasked) return wait(unasked);
   const brought = await ports.deliver(worker, tip);
   if (brought.kind === "waits") return wait(brought.reason);
   return brought.kind === "back" ? brought : end(ports, worker, "finished its phase", isLanded);
 }
 
-export async function handOver(ports: EndPorts, worker: Worker, { tip, words }: { tip?: string; words?: string }, isLanded: IsLanded): Promise<Answer<Worker>> {
+const LEFT: Record<Leaving["why"], string> = { stopped: "was stopped", back: "was brought back to this computer", silent: "went quiet in the cloud" };
+
+export async function handOver(ports: EndPorts, worker: Worker, { why, tip, words }: { why: Leaving["why"]; tip?: string; words?: string }, isLanded: IsLanded): Promise<Answer<Worker>> {
   const { branch, base, carried } = worker.cloud!;
   const stayed = tip !== undefined && tip !== carried && tip !== base;
   const text = [words, stayed && `Its last commits did not fit on the phase's branch. They are on origin/${branch}, up to ${tip.slice(0, 7)}.`].filter(Boolean).join("\n\n");
   const unkept = text ? await ports.note(worker, text) : undefined;
-  return unkept ? wait(unkept) : end(ports, worker, "was closed before it finished", isLanded);
+  const leaves = worker.cloud!.leaves ?? { by: ports.now(), why };
+  return unkept ? wait(unkept) : end(ports, { ...worker, cloud: { ...worker.cloud!, leaves } }, LEFT[why], isLanded);
 }
 
 async function end({ sendSaved, measure, now }: EndPorts, worker: Worker, why: string, isLanded: IsLanded): Promise<Answer<Worker>> {
   const stays = await sendSaved(worker);
   if (stays) return wait(stays);
   if (!isLanded()) return wait("the board did not keep a tick of it, so it is made again");
-  return { kind: "next", row: ended(worker, why, await measure(worker), now()) };
+  return { kind: "next", row: ended(worker, why, { ...await measure(worker), ...(worker.cloud?.leaves?.why === "stopped" && why === LEFT.stopped && { stoodDown: true as const }) }, now()) };
 }

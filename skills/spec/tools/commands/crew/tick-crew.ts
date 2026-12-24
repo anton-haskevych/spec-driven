@@ -74,7 +74,7 @@ export async function tickCrew(root: string, args: readonly string[], crews: Pro
 export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const { root, crews, deps, by, background, noLaunch } = pass;
   const { store, heldUp } = crews;
-  const report: Report = { done: [], forYou: heldUp === undefined ? [] : [heldUp] };
+  const report: Report = { done: [], once: [], forYou: heldUp === undefined ? [] : [heldUp] };
   const board = crewBoard(pass, report);
   const workers = crewWorkers(crews, root, deps, board.starting);
   const wordsOf = async (worker: Worker) => worker.session === undefined ? undefined : workers.hostOf(worker).lastWords(knownWorker(worker));

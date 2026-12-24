@@ -1,3 +1,5 @@
+import type { CloudReport } from "./cloud-report";
+import type { CloudRun } from "./cloud-run";
 import { occupies, type Worker } from "./crews";
 
 // What may be concluded from the branch of a cloud worker, which is all there is to see of it. Time counts until the branch
@@ -16,6 +18,7 @@ const MINUTE_MS = 60_000;
 const ARRIVES_WITHIN_MS = 15 * MINUTE_MS;
 // Its rules ask for a push every 30 minutes.
 const QUIET_AFTER_MS = 45 * MINUTE_MS;
+const CLOSED_AFTER_MS = 30 * MINUTE_MS;
 
 export const hasPushed = ({ cloud }: Pick<Worker, "cloud">, { tip }: PushedBranch): boolean => tip !== undefined && tip !== cloud?.base;
 
@@ -30,6 +33,30 @@ function answersBy({ state, message, sentAt = 0 }: Sent): number | undefined {
 export const isTooLate = (worker: Sent, { readAt }: PushedBranch): boolean => readAt >= (answersBy(worker) ?? Infinity);
 
 export const isQuiet = ({ sentAt = 0 }: Pick<Worker, "sentAt">, { since = 0, readAt }: PushedBranch): boolean => readAt - Math.max(since, sentAt) >= QUIET_AFTER_MS;
+
+type Said = Pick<CloudReport, "state" | "doneTooEarly">;
+
+// It can't go on before somebody here does something: with its question, its answer or its "done".
+export function waitsForUs({ returned = [], question }: CloudRun, tip: string, { state, doneTooEarly }: Said): boolean {
+  const isAnswered = (sha: string) => question?.sha === sha && question.answerNumber !== undefined;
+  if (question?.sha === tip && !isAnswered(tip)) return true;
+  if (state.kind === "parked") return !isAnswered(state.sha);
+  return (state.kind === "done" || doneTooEarly === true) && !isAnswered(tip) && !returned.some((each) => each.tip === tip && each.message !== undefined);
+}
+
+export const hadSecondChance = ({ cloud }: Pick<Worker, "cloud">, { since = 0 }: PushedBranch): boolean => (cloud?.secondChanceAt ?? -1) >= since;
+
+// Its last message got no confirmation and no push since, and nobody waits for one any more.
+export const isUnheard = ({ cloud, message, sentAt = 0 }: Pick<Worker, "cloud" | "message" | "sentAt">, { since = 0 }: PushedBranch, { acknowledged }: Pick<CloudReport, "acknowledged">): boolean =>
+  message === undefined && acknowledged < (cloud?.lastNumber ?? 0) && since <= sentAt;
+
+// What its silence asks for: to write to it once more, and then to close it.
+export function silenceOf(worker: Worker, branch: PushedBranch, said?: Said): "nudge" | "close" | undefined {
+  const { cloud } = worker;
+  if (!cloud || (branch.tip !== undefined && said && waitsForUs(cloud, branch.tip, said))) return undefined;
+  if (!hadSecondChance(worker, branch)) return isQuiet(worker, branch) ? "nudge" : undefined;
+  return branch.readAt - cloud.secondChanceAt! >= CLOSED_AFTER_MS ? "close" : undefined;
+}
 
 // What a crew's last look knew: when it was, and which commit it brought home or found that it can't.
 export interface LookedAt { at: number; tip?: string }

@@ -71,6 +71,8 @@ export async function apply(computer: Computer, event: Event): Promise<void> {
       return void computer.editRun(event.crew, (run) => takeOver(run, { by: `${run.overseer ?? "o"}'`, asked: true, overseer: { kind: "running" } }));
     }
     case "answer": {
+      const question = computer.cloud.questions.open().find(({ spec }) => event.crew.endsWith(spec));
+      if (question) return computer.cloud.questions.answer(question);
       const asked = plan.find(({ spec, asked }) => asked && event.crew.endsWith(spec));
       if (asked) asked.asked = false;
       return;

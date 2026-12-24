@@ -12,6 +12,8 @@ export interface ParkRequest {
   question: string;
   recommend?: string;
   at: string;
+  // Asked for a worker in Claude's cloud (questions/plans.ts).
+  fromCloud?: true;
 }
 
 export interface UnparkRequest {

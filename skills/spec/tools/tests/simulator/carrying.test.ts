@@ -35,11 +35,11 @@ test("a process dies before its message is sent: the worker hears once what came
   await it.tick(ALPHA);
   await it.tick(ALPHA);
   expect(worker.itself.told).toEqual([expect.stringMatching(/^Message 2\n\n(.|\n)*conflict at/)]);
-  expect(it.cloud.asked.size).toBe(0);
+  expect(it.cloud.questions.all().length).toBe(0);
   wrong();
   await it.tick(ALPHA);
   await it.tick(ALPHA);
-  expect([worker.itself.told.length, it.cloud.asked.size, it.rows("1"), worker.isClaimed()]).toEqual([1, 1, ["started"], true]);
+  expect([worker.itself.told.length, it.cloud.questions.all().length, it.rows("1"), worker.isClaimed()]).toEqual([1, 1, ["started"], true]);
 });
 
 test("a worker that is to end hands over: its tasks are ticked, its words and its last commits reach the next one, and nobody writes to it", async () => {
@@ -50,7 +50,7 @@ test("a worker that is to end hands over: its tasks are ticked, its words and it
   it.cloud.laneMoves(worker.row()!);
   it.store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((row) => row.id === worker.id ? { ...row, cloud: { ...row.cloud!, leaves: { by: it.now(), why: "back" } } } : row) } }));
   await it.tick(ALPHA);
-  expect(worker.row()).toMatchObject({ state: "ended", leftWhy: "was closed before it finished" });
+  expect(worker.row()).toMatchObject({ state: "ended", leftWhy: "was brought back to this computer" });
   expect(it.cloud.ticks()).toMatchObject([{ task: "1.1", at: "origin" }]);
   expect(it.cloud.notes.get("alpha 1")).toMatch(/^half of it\n\n.*origin\/cloud\/alpha-1-1a2b3c4d, up to c0000/);
   expect(worker.itself.told).toEqual([]);

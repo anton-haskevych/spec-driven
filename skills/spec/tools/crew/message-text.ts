@@ -37,12 +37,27 @@ export const STARTUP = "Continue startup in your assigned checkout using the ori
 
 export const FROM_OVERSEER = "Your crew overseer sent this message within the existing assignment and approvals.\n";
 
-// A worker in the cloud confirms the number in a commit, and a gap tells it that one got lost.
-export const numbered = (number: number, text: string) => `Message ${number}\n\n${text}`;
+// A worker in the cloud confirms the number in a commit, and asks about one that is missing. What was lost or turned down
+// is said again under another number, or nobody needs it any more.
+export function numbered(number: number, text: string, confirmed = number - 1): string {
+  const missing = Array.from({ length: Math.max(0, number - 1 - confirmed) }, (_, at) => confirmed + 1 + at);
+  const gap = missing.length ? `Message ${missing.join(", ")} may never have reached you. Don't ask for it: nothing in it is open any more.\n\n` : "";
+  return `Message ${number}\n\n${gap}${text}`;
+}
 
 // To a worker in Claude's cloud. It can only push, so that is how it answers. The commit makes every such message another
 // one, or the second would count as heard with the first.
 export const cameBackText = (text: string, tip: string) => `${FROM_OVERSEER}What you pushed came back, at ${tip.slice(0, 7)}:\n${text}\nSettle it, run your checks and push. When everything is done, end with a new commit that says Spec-State: done.`;
+
+// The answer to what it asked. Only a person's own words pass a gate, so they are quoted with their name.
+export const answerText = ({ question, words, by }: { question: string; words: string; by: string }) => `${FROM_OVERSEER}The answer to your question "${question}":\n${by}: "${words}"\nGo on with your phase.`;
+
+export const STILL_THERE = `${FROM_OVERSEER}Nothing came from you for 45 minutes. Confirm this message with a commit, push it, say in its body where you stand, and go on. Without a push in the next 30 minutes this launch is closed, and somebody else goes on from your last one.`;
+
+export const LEAVE_NOW = `${FROM_OVERSEER}Stop now. Commit everything, also half a task, but name no task that isn't finished. Skip the checks. Say in the body where you stand and what comes next, confirm this message, push and end your turn. You have five minutes. Nobody reads what you push after that.`;
+
+// To a worker on this computer.
+export const MOVE_NOW = "The user wants this phase to go on in Claude's cloud. Commit everything, also half a task, because nobody there can see unsaved edits. Push, then hand off now.";
 
 // To a person, about the same thing again.
 export const askAgain = (worker: Worker, text: string) => `The cloud worker on ${nameOf(worker)} was told once, and it came back for the same reason. What should happen?\n${text}`;

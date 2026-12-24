@@ -67,7 +67,7 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
     park(request) {
       const inFile = fileParkOf(spec, joined, request.phase);
       if (inFile) return { kind: "invalid", reason: `Phase ${inFile.phase} is already parked on "${inFile.question}"; ask both in one question` };
-      const intent = { spec: name, phase: request.phase, question: request.question, ...(request.recommend ? { recommend: request.recommend } : {}), at: request.at, by: askerOf(deps.env, projectDir) };
+      const intent = { spec: name, phase: request.phase, question: request.question, ...(request.recommend ? { recommend: request.recommend } : {}), at: request.at, by: askerOf(deps.env, projectDir), ...(request.fromCloud && { fromCloud: true }) };
       return send("ask", intent, (see) => PLAN_INTENTS.ask.plan(intent, see));
     },
     note(request) {

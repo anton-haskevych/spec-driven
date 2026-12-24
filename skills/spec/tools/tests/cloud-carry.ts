@@ -40,9 +40,9 @@ export function crewWithCloudWorkers(dir: string, at: { branch: string; now: Dat
       };
     },
     async carry(): Promise<string[]> {
-      const report = { done: [], forYou: [] as string[] };
+      const report = { done: [], forYou: [] as string[], once: [] as string[] };
       await carryCloudWork({ crews, deps, run: run.id, by: "s-overseer" }, crewWorkers(crews, root, deps), report);
-      return report.forYou;
+      return [...report.forYou, ...report.once];
     },
     close: () => hub.close(),
   };
