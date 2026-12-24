@@ -1,7 +1,7 @@
 import type { Result } from "../../core/result";
 import type { Liveness } from "../../runtime/liveness";
 import type { FoundStart, SendLookup, StartLookup } from "../../runtime/worker-host";
-import { clashWith, fullCrew, nameOf, occupies, releasing, withWorker, type Closing, type Crews, type Worker, type WorkerState } from "./crews";
+import { claimedBy, clashWith, fullCrew, nameOf, occupies, releasing, withWorker, type Closing, type Crews, type Worker, type WorkerState } from "./crews";
 import { startRefusal, strangerRefusal } from "./takeover";
 
 // A worker's row from its slot to its end, and what may be concluded from what was seen.
@@ -23,7 +23,8 @@ export function changeWorker(crews: Crews, by: string, from: Worker, to: Worker)
   if (!NEXT[from.state].includes(to.state)) return refuse(`a worker that is ${from.state} can't become ${to.state}`);
   const returns = occupies(to) && !occupies(from);
   const refused = sendRefusal(crews, by, from, to)
-    ?? (returns ? releasing(crews, to) : undefined)
+    // A person can have its phase by now, also when the rows don't say so yet.
+    ?? (returns ? releasing(crews, to) ?? claimedBy(crews, to) : undefined)
     // What it holds already is a fact. Only taking something new can clash.
     ?? (returns || to.cwd !== from.cwd ? clashWith(crews, to) : undefined);
   return refused ? refuse(refused) : { ok: true, value: withWorker(crews, to) };

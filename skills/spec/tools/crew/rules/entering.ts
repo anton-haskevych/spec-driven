@@ -30,10 +30,9 @@ export function enter(crews: Crews, by: Entrant, now: number): Admission {
   const isOldWorker = there?.run !== undefined && there.session === undefined && crews.workers.some((worker) => isSession(worker, by.session));
   if (there) return isTheirs(there, by, ofCrew) && !isOldWorker ? takesPlace(crews, there, by, now) : { kind: "refused", reason: `${nameOf(by)} has a worker already` };
   const before = crews.workers.findLast((worker) => worker.state === "ended" && sameWork(worker, by) && isSession(worker, by.session));
-  if (before) return comesBack(crews, before, by, now);
-  if (ofCrew) return { kind: "refused", reason: `this session works for a crew, and ${nameOf(by)} is not what it was sent for` };
+  if (!before && ofCrew) return { kind: "refused", reason: `this session works for a crew, and ${nameOf(by)} is not what it was sent for` };
   const { listedAs: _, turn: __, claimIsFree, ...session } = by;
-  const ask = (known: Crews) => enroll(known, { ...session, enteredAt: now }, now);
+  const ask = (known: Crews) => before ? comesBack(known, before, by, now) : enroll(known, { ...session, enteredAt: now }, now);
   return claimIsFree ? withoutClaim(crews, by, ask) : ask(crews);
 }
 

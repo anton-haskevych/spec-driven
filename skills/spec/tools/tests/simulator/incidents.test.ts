@@ -102,6 +102,43 @@ describe("a crew that got stuck", () => {
   });
 });
 
+describe("a phase that a person took over", () => {
+  // CI seed 616752778 of 2.103.0, without the steps that change nothing.
+  test("the person's command died before the rows changed: the old worker is not woken beside them", async () => {
+    const { tick, happens, until, rows, running } = story();
+    await tick(BETA);
+    await happens({ what: "take away", crew: BETA });
+    const taking = await until(/^change the rows/);
+    taking.dies();
+    await happens({ what: "session", which: 0, does: "asks" }, { what: "pause", crew: ALPHA }, { what: "wait", seconds: 130 });
+    // The other crew only looks, so its place is still free.
+    await tick(ALPHA);
+    expect(rows("1", "beta")).toEqual(["ended"]);
+    await happens({ what: "wake", crew: BETA });
+    const waking = await until(/^answer to wake/);
+    await waking.finish();
+    expect(rows("1", "beta")).toEqual(["ended"]);
+    expect(running("beta").filter((title) => title === "beta execute 1")).toHaveLength(1);
+  });
+
+  // The same seed, once the order above was right.
+  test("the person is done with it: the worker that lost it has no way back", async () => {
+    const { tick, happens, rows, hosts, jobs, store, message } = story();
+    await tick(BETA);
+    await happens({ what: "take away", crew: BETA });
+    await jobs.finish(jobs.waiting()[0]!.id);
+    const [lost] = store.read().workers;
+    expect(lost?.closing).toEqual({ takenOver: true });
+    const person = hosts.sessions.filter(hosts.alive).findIndex(({ id }) => id.startsWith("own"));
+    await happens({ what: "session", which: person, does: "asks" }, { what: "session", which: 0, does: "dies" }, { what: "pause", crew: ALPHA }, { what: "wait", seconds: 130 });
+    await tick(ALPHA);
+    expect(rows("1", "beta")).toEqual(["ended", "ended"]);
+    const waking = await message(BETA, lost!.id, true);
+    await jobs.finish(waking.id);
+    expect(rows("1", "beta")).toEqual(["ended", "ended"]);
+  });
+});
+
 describe("two ticks at once", () => {
   test("one chose a phase, and the other started and finished it meanwhile: it is not started again", async () => {
     const { happens, until, tick, rows } = story();

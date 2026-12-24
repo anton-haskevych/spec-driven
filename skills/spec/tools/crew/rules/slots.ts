@@ -76,6 +76,7 @@ function inFreeSlot(crews: Crews, worker: Worker, now: number): Admission {
 // A worker that left takes its slot, its target and its folder again before anybody writes to it. This is its row while
 // the message is on its way.
 export function wokenUp(crews: Crews, left: Worker, now: number): Result<Worker> {
+  if (left.closing?.takenOver) return { ok: false, reason: `the user gave ${nameOf(left)} to another session. Start a new worker instead` };
   if (left.kind === "babysit") return { ok: true, value: { ...inPlaceAgain(left), state: "uncertain" } };
   const slot = unpromisedSlot(crews, now);
   return slot === undefined ? { ok: false, reason: EVERY_SLOT } : { ok: true, value: { ...inPlaceAgain(left), state: "uncertain", slot } };
@@ -92,7 +93,7 @@ export function cameBack(crews: Crews, left: Worker): Worker {
   if (left.closing?.takenOver) return { ...left, astray: true };
   const slot = left.kind === "execute" ? freeSlots(crews)[0] : undefined;
   const back: Worker = { ...inPlaceAgain(left), state: "started", ...(slot !== undefined && { slot }) };
-  const fits = !clashWith(crews, back) && !releasing(crews, left) && (left.kind === "babysit" || slot !== undefined);
+  const fits = !clashWith(crews, back) && !releasing(crews, left) && !claimedBy(crews, back) && (left.kind === "babysit" || slot !== undefined);
   return fits ? back : { ...left, astray: true };
 }
 

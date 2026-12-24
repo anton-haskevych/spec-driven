@@ -162,10 +162,10 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
 
   const othersRow = (by: Entrant) => store.read().workers.find((worker) => occupies(worker) && sameWork(worker, by) && !isSession(worker, by.session));
 
-  // It has the claim, so whoever is on the phase leaves.
-  function changeRows(session: Session, phase: Phase) {
+  // It has the claim, so whoever is on the phase leaves. A command changes only the row it saw before it asked origin.
+  function changeRows(session: Session, phase: Phase, seen?: Worker) {
     const by = entrantOf(session, phase), from = othersRow(by);
-    if (from && from.state !== "started") return;
+    if ((from && from.state !== "started") || (seen && from?.id !== seen.id)) return;
     if (take((crews) => from ? enterInstead(crews, takenOver(from, {}, now), by, now) : enter(crews, by, now)).kind !== "admitted") return;
     delete session.halfWay;
     for (const other of hosts.sessions) if (from?.session !== undefined && names(from.session, other.id)) other.gaveBack = true;
@@ -184,7 +184,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     for (const other of hosts.sessions) if (other.title === titleOf(phase)) other.title = "a talk about what it lost";
     Object.assign(session, { title: titleOf(phase), halfWay: true });
     await self.outside("change the rows");
-    changeRows(session, phase);
+    changeRows(session, phase, from);
   });
 
   // What a session does with the claim on its phase, on origin and here.
