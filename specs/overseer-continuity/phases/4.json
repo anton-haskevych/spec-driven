@@ -31,7 +31,21 @@
     {
       "id": "4.2",
       "text": "The Codex `OverseerChat` reads tokens, window and permissions, also behind a 1 MB tool result, and `crew/` doesn't change",
-      "done": false
+      "done": true,
+      "evidence": "f05d9a8941e3ebb60842413bbe33427906f76d3d on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T14:24:03.417Z",
+      "doneBy": "223fd39a-ae38-457c-b56c-349dcc54e096",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "223fd39a-ae38-457c-b56c-349dcc54e096"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     },
     {
       "id": "4.3",
