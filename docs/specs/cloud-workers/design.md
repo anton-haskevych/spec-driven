@@ -23,7 +23,7 @@ done", and start the same phase again.
 | Work that needs judgement | The cloud worker merges, runs the gates and writes the hand-off before "done" | The crew's scripts | A script can't fix a conflict or a red gate, and the overseer writes no code |
 | "Done" | A claim to check: every task named, check results in the note, nothing missing | Trusting it | A wrong tick is worse than a late one |
 | States | `parked` and `done` | question, blocked, done | "Park" is the plugin's word already, and a question and a block need the same thing |
-| Slots | None of the computer's six. A limit of its own, three per computer | Sharing the six | Its machine is elsewhere |
+| Slots | None of the computer's six, and no limit of their own | Sharing the six; three per computer | Its machine is elsewhere. Anton, 2026-12-23: "You can have unlimited numbers" |
 | Names | `Spec-Task`, `Spec-State`, `Spec-Ack`, `Spec-Session`; `--cloud`; `--cloud-workers <n>` | `Worker-Status`; `--cloud <n>` | One prefix to search for. A number beside `--cloud` reads like an id |
 | Order | The crew's own rules ship first and alone, a phase by hand, then `--cloud`, then filling by itself. Built side by side where only the release has to wait | All at once; one chain of seven | If the everyday crew breaks, it has one possible cause |
 | Ready or not | A file the project names in `cloud.ready` | A CRM path as the default | The plugin knows no project's paths |
@@ -52,7 +52,7 @@ You ── "run 9.2 in the cloud" ──► Overseer (your computer)
 ## What you see
 
 ```
-Crew for crm · 2 here · 2 in the cloud (limit 3)
+Crew for crm · 2 here · 2 in the cloud · 5 of 6 slots busy on this computer
 ☁ gift-cards 9.2 · 3 of 5 tasks done · last push 6 min ago
 ☁ lead-follow-up 4 · needs you: "Keep the old template?" Recommended: yes
   founder-call-booking 1 · working
@@ -75,8 +75,7 @@ Weekly Claude limit: 70% used, as of 28 min ago
 - **It waits for your answer overnight.** That is not silence. Nothing is nudged or closed.
 - **You stop it.** It is told to push and stop, and gets five minutes for it. Then its launch is closed, whatever it does. What it pushed by then is kept, and nothing starts the phase again until you say so.
 - **Bring it back.** The same, then a normal worker goes on from everything that was pushed, also half a task.
-- **Move a running phase there.** The worker here saves, pushes and hands off, then the phase starts in the cloud from its commits. If three
-  run there already, nothing starts, and you hear it.
+- **Move a running phase there.** The worker here saves, pushes and hands off, then the phase starts in the cloud from its commits.
 - **Unsaved edits in the phase's folder.** The cloud can't see them, so the start is refused and says where they are.
 - **The phase branch moved meanwhile.** Nothing is merged by guess: the worker is told to merge it and push again.
 - **A phase needs what the cloud lacks** (a deploy, a tunnel, a real studio's copy): it says `cloud: false` and is refused. Where nobody
