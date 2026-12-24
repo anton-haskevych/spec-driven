@@ -18,21 +18,23 @@ const KEY = "[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}
 const WRITER_FILE = new RegExp(`^(${WRITER}([1-9]\\d*)-(${KEY}))(?:\\.lock|\\.tmp-${KEY})?$`);
 // The lock names its holder in its text. One that was publishing put its process before the key.
 const LOCK_TEXT = new RegExp(`^(?:publish-([1-9]\\d*)-)?(${KEY})(?:[|:]|$)`);
-const PATIENCE_MS = 1_500;
+// How long for a writer of an older version, and for whoever has the lock: another command of this version moves the same
+// files then, and asks the remote meanwhile.
+const PATIENCE = { writer: 1_500, lock: 45_000 };
 // No command writes for that long.
 const FORGOTTEN_MS = 60 * 60_000;
 
-export async function withoutOlderWriters<T>(commonDir: string, work: () => Result<T>, patience = PATIENCE_MS): Promise<Result<T>> {
+export async function withoutOlderWriters<T>(commonDir: string, work: () => Result<T> | Promise<Result<T>>, patience = PATIENCE): Promise<Result<T>> {
   const dir = stateDirIn(commonDir), key = crypto.randomUUID(), lock = join(dir, LOCK);
   mkdirSync(dir, { recursive: true });
   recordOwner(dir, key);
   let isOurs = false;
   const take = () => isOurs = createExclusive(lock, key, key);
   try {
-    const until = Date.now() + patience;
-    const holder = await untilFree(() => take() ? undefined : lockHolder(dir) ?? (take() ? undefined : "another command took it first"), until);
-    const writer = holder ?? await untilFree(() => olderWriter(dir), until);
-    return writer === undefined ? work() : { ok: false, reason: `a command of an older version is still writing here · ${writer}` };
+    const holder = await untilFree(() => take() ? undefined : lockHolder(dir) ?? (take() ? undefined : "another command took it first"), Date.now() + patience.lock);
+    if (holder !== undefined) return { ok: false, reason: `another command is still at it · ${holder}` };
+    const writer = await untilFree(() => olderWriter(dir), Date.now() + patience.writer);
+    return writer === undefined ? await work() : { ok: false, reason: `a command of an older version is still writing here · ${writer}` };
   } finally {
     // Its record stays with a lock that can't be removed, so that the next one can clear it.
     if (!isOurs || removeIfUnchanged(lock, key)) forgetOwner(dir, key);

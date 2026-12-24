@@ -149,10 +149,12 @@ function addMissingColumns(db: Database, table: string, columns: string): void {
   for (const { name, type } of missing) db.run(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
 }
 
-export function readMeta(db: Database, key: "hub_id" | "min_writer"): string | undefined {
+type MetaKey = "hub_id" | "min_writer" | "min_writer_since";
+
+export function readMeta(db: Database, key: MetaKey): string | undefined {
   return db.query<{ value: string }, [string]>("SELECT value FROM meta WHERE key = ?").get(key)?.value;
 }
 
-export function writeMeta(db: Database, key: "hub_id" | "min_writer", value: string): void {
+export function writeMeta(db: Database, key: MetaKey, value: string): void {
   db.run("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [key, value]);
 }

@@ -82,8 +82,8 @@ test("a change of its own that was not kept is told by its hook alone", async ()
   using on = team();
   on.round();
   on.follows("me", "7");
-  valueOf(change(on.hub, () => ({ ok: true, value: undefined, events: [{ project: PROJECT, kind: "change-dropped", toSession: "me", text: "Your tick on tags 7.1 was not kept: Taras closed it." }] })));
+  valueOf(change(on.hub, () => ({ ok: true, value: undefined, events: [{ project: PROJECT, kind: "change-dropped", toSession: "me", text: "tick on tags 7.1 was not kept: Taras closed it." }] })));
   expect(await on.hears("other")).toBeUndefined();
-  expect(await on.hears("me")).toContain("was not kept");
+  expect(await on.hears("me")).toContain("Your tick on tags 7.1 was not kept");
   expect(await on.hears("me")).toBeUndefined();
 });

@@ -2,7 +2,9 @@ import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import { bookkeeping } from "../hub/change";
 import { inHub, read, type Hub } from "../hub/open";
-import { droppedIn, listenerIn } from "../sessions/listeners";
+import { droppedOf, droppedOfClosed } from "../sessions/dropped-changes";
+import { listenerIn } from "../sessions/listeners";
+import type { OpenSessions } from "../sessions/open-sessions";
 import { projectHere } from "../workspaces/clone-hub";
 import type { ChangePlanners } from "./next-group";
 import type { Validate } from "./plan-writes";
@@ -28,9 +30,10 @@ export interface ChangesHere {
   giveUp(id: number): void;
   // For whoever must not overtake these: waits until they left. Answers with those that stay.
   letLeave(these: (change: UnsentChange) => boolean): Promise<readonly UnsentChange[]>;
-  // What was not kept of a session's changes. `tell`: the session reads it now, so nobody says it again. One that follows a
-  // spec hears it from its hook as well, because a helper of it can be the one that reads this.
-  notKept(session: string | undefined, tell: boolean): string[];
+  // What was not kept of a session's changes, and of those whose session is closed. `tell`: the session reads it now, so
+  // nobody says it again. One that follows a spec hears its own from its hook as well, because a helper of it can be the
+  // one that reads this.
+  notKept(session: string | undefined, open: OpenSessions, tell: boolean): string[];
 }
 
 export interface ChangesPlace {
@@ -75,13 +78,14 @@ export function changesAt({ project, commonDir, on, start, pause }: ChangesPlace
         await pause(LOOK_AGAIN_MS);
       }
     },
-    notKept(session, tell) {
+    notKept(session, open, tell) {
       const found = on((hub) => {
-        const dropped = read(hub, (db) => ({ all: droppedIn(db, project, session), hasHook: session !== undefined && listenerIn(db, session) !== undefined }));
+        const dropped = read(hub, (db) => ({ own: droppedOf(db, project, session), closed: droppedOfClosed(db, project, session, open, Date.now()),
+          hasHook: session !== undefined && listenerIn(db, session) !== undefined }));
         if (!dropped.ok) return dropped;
-        const { all, hasHook } = dropped.value;
-        if (tell && !hasHook && all.length) bookkeeping.markTold(hub, all.map(({ seq }) => seq), Date.now());
-        return { ok: true, value: all };
+        const { own, closed, hasHook } = dropped.value, told = [...hasHook ? [] : own, ...closed];
+        if (tell && told.length) bookkeeping.markTold(hub, told.map(({ seq }) => seq), Date.now());
+        return { ok: true, value: [...own, ...closed] };
       });
       return found.ok ? found.value.map(({ text }) => text) : [];
     },

@@ -52,6 +52,6 @@ test("a change that no longer fits is told to its session with its next one, onc
   checkout.record.landFromAnotherMachine([{ path: phaseDocPath("alpha", "1"), text: undefined }]);
   const next = () => phaseCommand(tree.root, ["set", "alpha", "2", "--title", "Next"], { ...checkout, now, env: envOf(claude) });
   await next();
-  expect(await next()).toContain("Your set on alpha phase 1 was not kept");
+  expect(await next()).toContain("Your set on alpha phase 1 (title Mine) was not kept");
   expect(await next()).not.toContain("not kept");
 });

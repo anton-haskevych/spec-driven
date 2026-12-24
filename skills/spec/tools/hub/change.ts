@@ -61,13 +61,15 @@ const KEEP_EVENTS_MS = 14 * 24 * 60 * 60 * 1000;
 
 // Writes that nobody needs to hear about. Each has a name and does one thing.
 export const bookkeeping = {
-  // From now on every version that writes less than this one is refused, on the whole computer. Answers whether one still
-  // could write until now.
-  stopOlderPlugins(hub: Hub): Result<boolean> {
+  // From now on every version that writes less than this one is refused, on the whole computer. Answers since when that is
+  // so. 0: none could ever write this hub.
+  stopOlderPlugins(hub: Hub, now: number): Result<number> {
     return write(hub, (db) => {
-      const isNew = Number(readMeta(db, "min_writer")) < WRITER;
-      if (isNew) writeMeta(db, "min_writer", String(WRITER));
-      return { ok: true, value: isNew };
+      if (Number(readMeta(db, "min_writer")) < WRITER) {
+        writeMeta(db, "min_writer", String(WRITER));
+        writeMeta(db, "min_writer_since", String(now));
+      }
+      return { ok: true, value: Number(readMeta(db, "min_writer_since") ?? 0) };
     });
   },
   rememberClone(hub: Hub, clone: { commonDir: string; mainDir: string; origin?: string }): Result<string> {

@@ -79,12 +79,6 @@ export function markHeard(hub: Hub, { id, spec, phase, told }: ListenerRow, plac
   });
 }
 
-export interface Dropped { seq: number; text: string }
-
-// Its own saved changes that no longer fitted when they were sent.
-export const droppedIn = (db: Database, project: string, session: string | undefined): Dropped[] =>
-  db.query<Dropped, [string, string | null]>(`SELECT seq, text FROM events WHERE project = ? AND kind = 'change-dropped' AND to_session IS ? AND told_at IS NULL ORDER BY seq`).all(project, session ?? null);
-
 const FORGOTTEN_MS = 60 * 24 * 60 * 60 * 1000;
 
 export function forgetOldListeners(hub: Hub, now: number): Result<void> {

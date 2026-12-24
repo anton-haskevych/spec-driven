@@ -4,9 +4,11 @@ import { hearNews } from "../../crew/move/news";
 import { movePorts } from "../../crew/move/move-ports";
 import { projectCrews, type NotMoved, type ProjectCrews } from "../../crew/project-crews";
 import { openHub } from "../../hub/open";
+import { askRemote } from "../../old-files/ask-remote";
 import { moveClaimsAndChanges } from "../../old-files/claims-and-changes";
-import { changePlanners } from "../../plan/intents";
 import { ownSessionId } from "../../sessions/own";
+import { sendPlanning } from "../../sync/sender-ports";
+import { sendWhatIsLeft } from "../../sync/start-sender";
 import { workerWorld } from "./crew-workers";
 import { executionDeps } from "./runtime";
 
@@ -46,7 +48,9 @@ export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, w
     // The claims and changes come after the crews. What nobody can read is told to whoever comes next.
     const finish = async (lines: readonly string[] = []) => {
       if (reach === "nothing") return;
-      const more = await moveClaimsAndChanges({ hub: hub.value, runner: deps.runner, planners: changePlanners, ...who }, crews.commonDir);
+      const more = await moveClaimsAndChanges({ hub: hub.value, runner: deps.runner, ask: askRemote(deps.runner, deps.asyncRunner, deps.upkeep), planning: sendPlanning, ...who }, crews);
+      // Not every command asks the remote, and the last sender can have died.
+      sendWhatIsLeft(hub.value, crews.project, crews.commonDir, Date.now());
       const news = unread ? undefined : hearNews(hub.value, crews.commonDir);
       if (news?.ok) for (const line of [...news.value, ...lines, ...more]) tell(line);
     };

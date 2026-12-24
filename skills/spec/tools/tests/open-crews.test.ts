@@ -129,9 +129,13 @@ test("whoever only looks hears of claims and changes that are still in files, an
   f.crews.hub.db.run("DELETE FROM moves WHERE move = 'claims-and-unsent'");
   const file = f.tree.write(".git/spec-board/claims/beta#3.json", JSON.stringify({ spec: "beta", phase: "3", sessionId: OLD, workspace: f.lane, claimedAt: "2026-12-23T01:00:00.000Z" }));
   for (const words of ["crew overseer --spec alpha", "claim list"]) await type(words);
-  const left = "An older version left claims or unsent board changes in files here. The next command that changes something brings them in.";
+  const left = "An older version left claims or unsent board changes in files here. The next command that changes something brings them in, once the remote answers.";
   expect([told.splice(0), existsSync(file)]).toEqual([[left, left], true]);
 
+  await type("crew pause --spec alpha");
+  expect([told.splice(0), existsSync(file)]).toEqual([["1 claim of the older version stays in files here, because the remote didn't answer (this project has no origin). The next command that changes something asks again."], true]);
+  const { hub, project } = f.crews;
+  f.deps.upkeep = () => ({ ok: true, value: { hub, project, refresh: async () => true, current: async () => {}, freshness: () => ({ ok: true, value: { record: 1, claims: 1, pulls: 0 } }), news: () => 0, close() {} } });
   await type("crew pause --spec alpha");
   expect(told.splice(0)[0]).toBe("Moved to the hub. Restart the other open sessions.");
   expect(existsSync(file)).toBeFalse();

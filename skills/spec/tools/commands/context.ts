@@ -40,6 +40,7 @@ import type { Env } from "../core/env";
 import { sessionLine, sessionsOnSpec } from "../sessions/list";
 import { listenHere } from "../sessions/listen";
 import type { Listener } from "../sessions/news-rules";
+import { openSessions } from "../sessions/open-sessions";
 import { ownSessionId } from "../sessions/own";
 import { claudeSessionRef } from "../sessions/session-doc";
 import { boardWriter } from "../sessions/facts";
@@ -188,10 +189,10 @@ export function withBoardLines(plans: PlanSource, spec: AnySpec, body: string, d
   return lines.length === 0 ? body : `${lines.join("\n")}\n\n${body}`;
 }
 
-// Its own changes that no longer fitted when they were sent.
+// Changes that no longer fitted when they were sent: its own, and those nobody else will ask for.
 function notKept({ dir, runner }: Pick<ContextDeps, "runner"> & { dir: string }, env: Env | undefined): string[] {
   const { ref } = boardWriter({ env });
-  return recordPortsOf(gitAt(dir, runner), {})?.changes?.notKept(ref && crewId(ref), true) ?? [];
+  return recordPortsOf(gitAt(dir, runner), {})?.changes?.notKept(ref && crewId(ref), openSessions({ env, runner }), true) ?? [];
 }
 
 // Why the work exists, in the customer's words: the open cards that cover this spec.

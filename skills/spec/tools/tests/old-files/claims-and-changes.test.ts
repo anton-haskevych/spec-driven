@@ -8,18 +8,24 @@ import type { CrewRun, Worker } from "../../crew/rules/crews";
 import { bookkeeping, change } from "../../hub/change";
 import type { Hub } from "../../hub/open";
 import { leftInFiles, moveClaimsAndChanges } from "../../old-files/claims-and-changes";
-import { changePlanners } from "../../plan/intents";
-import { serializeDoc } from "../../record/document";
+import { planWrites, type RecordOp } from "../../record/plan-writes";
+import type { BoardStep } from "../../old-files/landed";
+import { sendPlanning } from "../../sync/sender-ports";
 import { unsentChanges } from "../../record/unsent";
+import { sessionDocPath } from "../../sessions/session-doc";
 import { putClaim } from "../claims-in-hub";
+import { legacyClaudeRef } from "../../sessions/own";
 import { hubFolder, valueOf } from "../hub-fixture";
-import { joinedDocs, phaseDoc, task } from "../record-factories";
+import { fakeRecord, seedRecord, viewOfTexts } from "../fake-record";
+import { joinedDocs, phaseDoc, sessionDoc, task } from "../record-factories";
 import { gitStub } from "../stub-runner";
 import { createTree } from "../tree";
 
 const { renameSync, rmSync } = fs;
 const MOVED = "Moved to the hub. Restart the other open sessions.";
 const SESSION = "0ldc0de1-1234-4567-8912-123456789abc";
+// In the middle of a second, because a commit knows only whole ones.
+const QUEUED = Date.parse("2026-12-23T01:00:00.700Z");
 const oldClaim = (spec: string, phase: string) => ({ spec, phase, sessionId: SESSION, workspace: "/trees/" + spec, claimedAt: "2026-12-23T01:00:00.000Z" });
 
 // Clones as version 2.101 leaves them: crews in the hub, everything else in files. `app` has an origin.
@@ -37,18 +43,39 @@ function world() {
   };
   const crewsMoved = (name: string) => valueOf(change(hub, (db) => (db.run("INSERT INTO moves (common_dir, move, at) VALUES (?, 'crew', 1)", [clone(name)]), { ok: true, value: undefined, events: "bookkeeping" })));
   const project = remember("app", "git@github.com:org/app.git");
-  valueOf(bookkeeping.markRead(hub, project, { claims: 1 }));
-  const docs = joinedDocs("tags", [phaseDoc({ id: "1", title: "Colors", tasks: [task({ id: "1.1" }), task({ id: "1.2", text: "Sent before" })] })], { layout: 4 });
-  valueOf(change(hub, (db) => {
-    for (const [path, doc] of Object.entries(docs)) db.run("INSERT INTO documents (project, path, version, body) VALUES (?, ?, 'v', ?)", [project, path, serializeDoc(doc)]);
-    return { ok: true, value: undefined, events: "bookkeeping" };
-  }));
+  // The board as the remote has it, and when each commit was made.
+  const record = fakeRecord(), made = new Map<string, number>();
+  let away: string | undefined;
+  seedRecord(record, joinedDocs("tags", [phaseDoc({ id: "1", title: "Colors", tasks: ["1.1", "1.2", "1.3", "1.4"].map((id) => task({ id })) })], { layout: 4 }));
+  const viewAt = (sha: string | undefined) => viewOfTexts(record.filesAt(sha), sha ? { kind: "at", sha } : { kind: "absent" });
+  // Version 2.101 wrote what the session did last into the same commit.
+  const land = (command: string, args: object, second = Math.floor(QUEUED / 1000)) => {
+    const now = viewAt(record.tip), planned = sendPlanning.planners[command]!(args)!(now);
+    if (!("ops" in planned)) throw Error(JSON.stringify(planned));
+    const ref = legacyClaudeRef(SESSION), stamp: RecordOp = { op: now.version(sessionDocPath(ref)) ? "replace" : "create", path: sessionDocPath(ref), doc: sessionDoc({ ref, title: `at ${second} ${made.size}` }) };
+    const written = planWrites(now, [...planned.ops, stamp], () => []);
+    if (written.kind !== "planned") throw Error(JSON.stringify(written));
+    made.set(record.landFromAnotherMachine(written.changes), second);
+  };
+  const stepsTo = (sha: string | undefined): BoardStep[] => {
+    const commit = sha === undefined ? undefined : record.commits.get(sha);
+    return sha === undefined || !commit ? [] : [...stepsTo(commit.parent), { second: made.get(sha) ?? 0, before: () => viewAt(commit.parent), version: (path) => viewAt(sha).version(path) }];
+  };
+  const asked: string[] = [];
+  const ask = async (commonDir: string) => {
+    asked.push(commonDir);
+    await Bun.sleep(1);
+    return away === undefined ? { ok: true, value: stepsTo(record.tip) } as const : { ok: false, reason: away } as const;
+  };
   const write = (path: string, value: unknown) => tree.write(join("app/.git/spec-board", path), typeof value === "string" ? value : JSON.stringify(value));
-  const runner = gitStub({ commonDir: clone("app"), ident: "anton" });
+  // A clone without an origin says so.
+  const gitIn = (name: string) => gitStub({ commonDir: clone(name), ident: "anton", ...(name === "alone" && { answers: [[["git", "remote", "get-url", "origin"], { code: 2 }]] }) });
   return {
-    home, hub, root, clone, project, remember, write, tree,
-    queue: (n: number, command: string, args: object, more: object = {}) => write(`outbox/${n}.json`, { n, command, args, session: SESSION, queuedAt: "2026-12-23T01:00:00.000Z", ...more }),
-    move: (self?: string) => moveClaimsAndChanges({ hub, runner, planners: changePlanners, ...(self !== undefined && { self }) }, clone("app")),
+    home, hub, root, clone, project, remember, write, tree, land, asked,
+    setAway: (reason?: string) => away = reason,
+    queue: (n: number, command: string, args: object, more: object = {}) => write(`outbox/${n}.json`, { n, command, args, session: SESSION, queuedAt: new Date(QUEUED).toISOString(), ...more }),
+    move: ({ self, name = "app" }: { self?: string; name?: string } = {}) => moveClaimsAndChanges({ hub, runner: gitIn(name), ask, planning: sendPlanning, ...(self !== undefined && { self }) },
+      { commonDir: clone(name), project: hub.db.query<{ project: string }, [string]>("SELECT project FROM clones WHERE common_dir = ?").get(clone(name))!.project }),
     news: (name = "app") => valueOf(hearNews(hub, clone(name))),
     waiting: () => valueOf(unsentChanges(hub, project)),
     files: () => fs.readdirSync(join(clone("app"), "spec-board"), { recursive: true }).map(String).filter((name) => /\.(json|lock)$/.test(name)).sort(),
@@ -67,16 +94,14 @@ test("what the older version still had to send is sent in its order, and what ca
   at.queue(3, "set", { spec: "tags", phase: "1", fields: { title: "Names" } }, { refused: "record: this plugin is older than the board's layout; update it" });
   at.queue(4, "set", { spec: "tags", phase: "1", fields: { title: "Late" } }, { refused: "a release is under way", waits: true });
   at.queue(5, "set", { spec: "tags", phase: "9", fields: { title: "No" } }, { refused: "no phase 9 in tags" });
-  at.queue(6, "task", addTask("Sent before"));
-  at.queue(7, "add", { spec: "tags", title: "Colors", edges: {}, tasks: ["x"] });
   at.write("outbox/8.json", "{ half");
   at.write("outbox/flush.lock/pid", "1");
   expect(await at.move()).toEqual([]);
   expect(at.waiting().map(({ command, args, actor, commonDir, madeAt }) => [command, args, actor?.ref.id, commonDir, madeAt])).toEqual([
     ["tick", tick], ["set", { spec: "tags", phase: "1", fields: { title: "Names" } }], ["set", { spec: "tags", phase: "1", fields: { title: "Late" } }], ["task", addTask("Written offline")],
-  ].map((each) => [...each, SESSION, at.clone("app"), Date.parse("2026-12-23T01:00:00.000Z")]));
+  ].map((each) => [...each, SESSION, at.clone("app"), QUEUED]));
   expect(at.news()).toEqual([MOVED, "4 board changes of the older version are sent now.",
-    "Not sent, and kept in spec-board/moved-to-hub/outbox: set tags 9 (it was refused: no phase 9 in tags), task tags 1 (it is on the board already), add tags (it is on the board already), outbox/8.json (it can't be read)."]);
+    "Not sent, and kept in spec-board/moved-to-hub/outbox: set on tags phase 9 (title No) (it was refused: no phase 9 in tags), outbox/8.json (it can't be read)."]);
   expect(at.files().filter((name) => !name.startsWith("moved-to-hub"))).toEqual([]);
   expect(at.files()).toContain("moved-to-hub/outbox/10.json");
   expect(minWriter(at.hub)).toEqual({ value: "2" });
@@ -86,6 +111,64 @@ test("what the older version still had to send is sent in its order, and what ca
   expect(at.news()).toEqual([]);
 });
 
+const split = { spec: "tags", id: "1", titles: ["Rest"], items: [[2]] };
+const ask = { spec: "tags", phase: "1", question: "Which blue?", at: "2026-12-23T01:00:00Z", by: "anton" };
+
+test("a change that landed before its answer got lost is not made again, whatever happened to it since", async () => {
+  using at = world();
+  const landed: [string, object][] = [["task", addTask("Landed")], ["add", { spec: "tags", title: "Fonts", edges: {}, tasks: ["x"] }], ["split", split], ["ask", ask],
+    ["set", { spec: "tags", phase: "1", fields: { title: "Hues" } }]];
+  for (const [index, [command, args]] of landed.entries()) {
+    at.queue(index + 1, command, args, command === "split" ? { refused: "Phase 1 is done" } : {});
+    at.land(command, args);
+  }
+  at.land("task", { spec: "tags", action: "edit", phase: "1", task: "1.5", text: "Reworded by Taras" });
+  at.land("set", { spec: "tags", phase: "1", fields: { title: "Taras' title" } });
+  at.land("answer", { spec: "tags", id: "q1", text: "navy", by: "taras", at: "2026-12-23T02:00:00Z" });
+  await at.move();
+  expect(at.waiting()).toEqual([]);
+  expect(at.news()[1]?.match(/it is on the board already/g)).toHaveLength(landed.length);
+});
+
+test("a change that only looks like one on the board is still sent", async () => {
+  using at = world();
+  at.land("card", { action: "tag-set", name: "colors", fields: { kind: "theme" } }, QUEUED / 1000 - 90);
+  at.land("task", addTask("Same words"), QUEUED / 1000 - 60);
+  at.land("task", addTask("Twice on purpose"));
+  at.queue(1, "task", addTask("Same words"));
+  at.queue(2, "task", addTask("Twice on purpose"));
+  at.queue(3, "task", addTask("Twice on purpose"));
+  // On the board as it was, these two would change nothing.
+  at.queue(4, "task", { spec: "tags", action: "drop", phase: "1", task: "1.9" });
+  at.queue(5, "card", { action: "tag-set", name: "colors", fields: { kind: "theme" } });
+  await at.move();
+  expect(at.waiting().map(({ args }) => args)).toEqual([addTask("Same words"), addTask("Twice on purpose"), { spec: "tags", action: "drop", phase: "1", task: "1.9" }, { action: "tag-set", name: "colors", fields: { kind: "theme" } }]);
+});
+
+test("without an answer from the remote everything stays in files and is said so. Later it goes before what was changed meanwhile", async () => {
+  using at = world();
+  at.setAway("could not resolve host");
+  at.queue(1, "task", addTask("Old one"));
+  at.queue(2, "task", addTask("Old two"));
+  at.write("claims/tags#2.json", oldClaim("tags", "2"));
+  const before = at.files();
+  expect(await at.move()).toEqual(["2 board changes and 1 claim of the older version stay in files here, because the remote didn't answer (could not resolve host). The next command that changes something asks again."]);
+  expect([at.files(), at.waiting(), at.news()]).toEqual([before, [], []]);
+
+  valueOf(change(at.hub, () => ({ ok: true, value: undefined, events: [{ project: at.project, kind: "change-saved", text: "New" }],
+    unsent: [{ project: at.project, commonDir: at.clone("app"), kind: "task", args: addTask("New"), actor: "{}", marker: "new" }] })));
+  at.setAway();
+  expect(await at.move()).toEqual([]);
+  expect(at.waiting().map(({ args }) => args)).toEqual([addTask("Old one"), addTask("Old two"), addTask("New")]);
+});
+
+test("commands that start together bring everything in once and say nothing wrong", async () => {
+  using at = world();
+  at.queue(1, "task", addTask("Once"));
+  expect(await Promise.all([at.move(), at.move(), at.move()])).toEqual([[], [], []]);
+  expect([at.waiting().length, at.asked.length]).toEqual([1, 1]);
+});
+
 test("the remote decides who has a phase. A claim it doesn't know is named and not taken for anybody", async () => {
   using at = world();
   for (const phase of ["1", "2"]) at.write(`claims/tags#${phase}.json`, oldClaim("tags", phase));
@@ -93,14 +176,15 @@ test("the remote decides who has a phase. A claim it doesn't know is named and n
   putClaim(at.hub, at.project, { ...oldClaim("tags", "1"), sessionId: "somebody" }, { user: "taras", sha: "c1" });
   expect(await at.move()).toEqual([]);
   expect(valueOf(claimsOf(at.hub, at.project)).map(({ phase, person }) => [phase, person])).toEqual([["1", "taras"]]);
-  expect(at.news()).toEqual([MOVED, `Phase 2 of tags was claimed on this computer only (session ${SESSION}), so everybody sees it as free. Whoever works on it takes it again: claim take tags 2.`]);
+  expect(at.news()).toEqual([MOVED, `Phase 2 of tags is free for everybody else, but session ${SESSION} had it here. If it still works on it: claim take tags 2.`]);
 });
 
 test("without an origin a claim file is the claim", async () => {
   using at = world();
   const alone = at.remember("alone");
   at.tree.write("alone/.git/spec-board/claims/tags#1.json", JSON.stringify(oldClaim("tags", "1")));
-  await at.move();
+  at.setAway("nobody may ask");
+  expect(await at.move({ name: "alone" })).toEqual([]);
   expect(valueOf(claimsOf(at.hub, alone))).toMatchObject([{ spec: "tags", phase: "1", session: SESSION, person: "anton", cwd: "/trees/tags" }]);
   expect(at.news("alone")).toEqual([MOVED]);
 });
@@ -115,24 +199,32 @@ test("only a publication that was not finished is named", async () => {
   expect(at.files()).toEqual(["moved-to-hub/publication-aa.json", "moved-to-hub/publication-bb.json"]);
 });
 
-test("the workers that can't save any more are named once, except the one that asks", async () => {
-  using at = world();
-  const run: CrewRun = { id: "r", project: at.project, commonDir: at.clone("app"), spec: "tags", overseer: "o", runner: "anton", state: "running", workers: 3, babysitters: 1, startedAt: 1 };
-  const worker = (target: string, session: string): Worker => ({ id: "w" + target, project: at.project, run: "r", host: "claude", kind: "execute", spec: "tags", target, title: "tags execute " + target, madeAt: 1, state: "started", slot: Number(target), session });
-  valueOf(crewStore(at.hub).change((all) => ({ ok: true, value: { ...all, runs: [run], workers: [worker("1", SESSION), worker("2", "bbbbbbbb-1234-4567-8912-123456789abc")] } })));
-  await at.move(SESSION);
-  expect(at.news()).toEqual([MOVED, "These workers run the older version and can't save anything any more: tags execute 2 (bbbbbbbb). Ask the user to close them. Their crew starts the phases again."]);
+test("the workers that can't save any more are named once, except the one that asks, also when the first command died right after it stopped them", async () => {
+  for (const isKilled of [false, true]) {
+    using at = world();
+    const run: CrewRun = { id: "r", project: at.project, commonDir: at.clone("app"), spec: "tags", overseer: "o", runner: "anton", state: "running", workers: 3, babysitters: 1, startedAt: 1 };
+    const worker = (target: string, session: string, madeAt = 1): Worker => ({ id: "w" + target, project: at.project, run: "r", host: "claude", kind: "execute", spec: "tags", target, title: "tags execute " + target, madeAt, state: "started", slot: Number(target), session });
+    valueOf(crewStore(at.hub).change((all) => ({ ok: true, value: { ...all, runs: [run], workers: [worker("1", SESSION), worker("2", "bbbbbbbb-1234-4567-8912-123456789abc")] } })));
+    if (isKilled) {
+      valueOf(bookkeeping.stopOlderPlugins(at.hub, 5));
+      valueOf(crewStore(at.hub).change((all) => ({ ok: true, value: { ...all, workers: [...all.workers, worker("3", "cccccccc-1234-4567-8912-123456789abc", 6)] } })));
+    }
+    await at.move({ self: SESSION });
+    expect(at.news()).toEqual([MOVED, "These workers run the older version and can't save anything any more: tags execute 2 (bbbbbbbb). Ask the user to close them. Their crew starts the phases again."]);
+  }
 });
 
-test("one clone that can't be moved stops no other, and one whose crews still wait stays as it is", async () => {
+test("a clone waits while an older version writes there or its crews still wait, and nobody else's files are touched", async () => {
   using at = world();
-  at.remember("site", "git@github.com:org/site.git");
-  at.tree.write(`site/.git/spec-board/workspace.legacy-${process.pid}-${crypto.randomUUID()}`, "");
-  at.tree.write("site/.git/spec-board/claims/tags#1.json", JSON.stringify(oldClaim("tags", "1")));
+  const writer = at.write(`workspace.legacy-${process.pid}-${crypto.randomUUID()}`, "");
+  at.queue(1, "task", addTask("Written offline"));
   valueOf(bookkeeping.rememberClone(at.hub, { commonDir: at.clone("waits"), mainDir: join(at.root, "waits") }));
   const waits = at.tree.write("waits/.git/spec-board/claims/tags#1.json", JSON.stringify(oldClaim("tags", "1")));
-  at.queue(1, "task", addTask("Written offline"));
-  expect(await at.move()).toEqual([expect.stringMatching(/^Claims and unsent changes in .*site can't be moved to the hub yet: a command of an older version is still writing here .* The next command tries again\.$/)]);
+  expect(await at.move()).toEqual([expect.stringMatching(/^Claims and unsent changes of the older version can't be moved to the hub yet: a command of an older version is still writing here .* The next command tries again\.$/)]);
+  expect(await at.move({ name: "waits" })).toEqual([]);
+  expect([at.waiting(), at.asked]).toEqual([[], []]);
+  fs.rmSync(writer);
+  expect(await at.move()).toEqual([]);
   expect(at.waiting()).toHaveLength(1);
   expect(leftInFiles(() => ({ ok: true, value: at.home.open() }), at.clone("app"))).toBeUndefined();
   expect(fs.existsSync(waits)).toBeTrue();

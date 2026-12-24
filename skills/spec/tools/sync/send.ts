@@ -3,6 +3,7 @@ import { read, type Hub } from "../hub/open";
 import { storeWrite } from "../record/confirm-write";
 import { confirmedIn, type RecordHistory } from "../record/confirmed";
 import { withMarker } from "../record/event-rules";
+import { changeWords } from "../record/change-words";
 import { nextGroup, type Group, type GroupPorts } from "../record/next-group";
 import type { RecordPort } from "../record/ref";
 import { giveUp, noteWaiting, unsentIn, type UnsentChange } from "../record/unsent";
@@ -83,9 +84,8 @@ function settle({ hub, project }: SendPorts, { wait, drop }: Group, tip: string)
 }
 
 function droppedNews(project: string, change: UnsentChange, reason: string) {
-  const { command, args, actor, facts } = change;
-  const { spec, phase, task } = (args ?? {}) as Partial<Record<"spec" | "phase" | "task", string>>;
-  const about = [spec, task ?? (phase && `phase ${phase}`)].filter(Boolean).join(" ");
-  return { project, kind: "change-dropped" as const, text: `Your ${command}${about && ` on ${about}`} was not kept: ${reason}.`,
+  const { args, actor, facts } = change;
+  const { spec, phase } = (args ?? {}) as Partial<Record<"spec" | "phase", string>>;
+  return { project, kind: "change-dropped" as const, text: `${changeWords(change)} was not kept: ${reason}.`,
     ...(spec && { spec }), ...(phase && { phase }), ...(facts && { person: facts.who }), ...(actor && { toSession: crewId(actor.ref) }) };
 }

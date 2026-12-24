@@ -41,11 +41,13 @@ export const unsentChanges = (hub: Hub, project: string): Result<UnsentChange[]>
 
 export type MarkedChange = SavedChange & Pick<UnsentChange, "marker" | "madeAt">;
 
-// Changes that an older version saved elsewhere. One that is here already stays as it is.
+// Changes that an older version saved elsewhere. They go before everything that waits already, because that was made after
+// them and has the last word.
 export function bringIn(db: Database, { project, commonDir }: { project: string; commonDir: string }, changes: readonly MarkedChange[]): void {
-  for (const { command, args, marker, madeAt, ...author } of changes)
-    db.run(`INSERT INTO unsent (project, common_dir, kind, args, actor, made_at, marker) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
-      WHERE NOT EXISTS (SELECT 1 FROM unsent WHERE project = ?1 AND marker = ?7)`, [project, commonDir, command, JSON.stringify(args), JSON.stringify(author), madeAt, marker]);
+  const first = db.query<{ id: number | null }, []>("SELECT min(id) AS id FROM unsent").get()?.id ?? undefined;
+  for (const [index, { command, args, marker, madeAt, ...author }] of changes.entries())
+    db.run("INSERT INTO unsent (id, project, common_dir, kind, args, actor, made_at, marker) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      [first === undefined ? null : first - changes.length + index, project, commonDir, command, JSON.stringify(args), JSON.stringify(author), madeAt, marker]);
 }
 
 // Whether somebody has to try. One that waits for something on the board is tried again when the board moved.

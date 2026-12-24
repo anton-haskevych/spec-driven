@@ -7,6 +7,7 @@ import { recordReading } from "../record/shared-record";
 import type { Validate } from "../record/plan-writes";
 import type { UnsentChange } from "../record/unsent";
 import { crewId } from "../runtime/identity";
+import { openSessions } from "../sessions/open-sessions";
 import { boardWriter } from "../sessions/facts";
 import { validateRecordDoc } from "../plan/kinds";
 import { EXPORT_USAGE, recordExport } from "./record-export";
@@ -39,7 +40,7 @@ function statusLine(git: Git, deps: RecordDeps): string {
   return [
     [tip ? `tip ${tip.slice(0, 7)}` : "no record fetched yet", readingPart(git, deps.now()), waiting.ok ? waitingPart(waiting.value) : waiting.reason].join(" · "),
     ...(waiting.ok ? waiting.value.flatMap(problemLine) : []),
-    ...ports.changes?.notKept(ref && crewId(ref), false) ?? [],
+    ...ports.changes?.notKept(ref && crewId(ref), openSessions(deps), false) ?? [],
   ].join("\n");
 }
 

@@ -16,7 +16,7 @@ beforeEach(() => {
 afterEach(() => tree.cleanup());
 
 const files = () => readdirSync(dir);
-const move = () => withoutOlderWriters(tree.root, () => ({ ok: true, value: files() }), 30);
+const move = () => withoutOlderWriters(tree.root, () => ({ ok: true, value: files() }), { writer: 30, lock: 30 });
 const record = (key: string, owner: Owner) => writeFileSync(join(dir, `lock-owner-${key}.json`), JSON.stringify({ ...owner, command: "crew tick" }));
 
 async function endedOwner(): Promise<Owner> {

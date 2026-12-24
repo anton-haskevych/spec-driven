@@ -96,7 +96,7 @@ for (const [key, value, other] of [["owner", "Alex", "Tony"], ["ship", "auto", "
     // It was saved in time and didn't fit any more when it was sent.
     expect(result?.kind).toBe("saved");
     expect(docOf(deps.record, specPath)).toMatchObject({ [key]: other });
-    expect(fakeChanges(deps.record).notKept("s1", false)).toEqual([expect.stringContaining("was not kept")]);
+    expect(fakeChanges(deps.record).notKept("s1", () => undefined, false)).toEqual([expect.stringContaining("was not kept")]);
   });
 }
 
@@ -141,7 +141,7 @@ test("a phase answer cannot follow a new question that replaces the one shown", 
   }); };
   const line = await phaseCommand(tree.root, ["unpark", spec, "1", "yes"], phaseDeps(deps));
   expect(line).toContain("not sent yet");
-  expect(fakeChanges(deps.record).notKept("s1", false)).toHaveLength(1);
+  expect(fakeChanges(deps.record).notKept("s1", () => undefined, false)).toHaveLength(1);
   expect(docOf(deps.record, q2)).not.toHaveProperty("answer");
 });
 
