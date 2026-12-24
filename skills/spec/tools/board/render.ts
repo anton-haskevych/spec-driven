@@ -1,8 +1,8 @@
 import { counted } from "../core/counted";
 import { alignColumns } from "../core/columns";
 import { INVALID_OWNER } from "../core/people";
-import { ago, agoInSeconds, clock, lane, monthDay, prCell, rowName, sessionCell, stamp, workspaceCell, workspaceName } from "./cells";
-import type { AttentionRow, Board, FlightRow, ReadyRow } from "./model";
+import { ago, agoInSeconds, clock, EMPTY, lane, monthDay, prCell, rowName, sessionCell, stamp, workspaceCell, workspaceName } from "./cells";
+import type { AttentionRow, Board, CloudCell, FlightRow, ReadyRow } from "./model";
 import { mainBehindText } from "./main-behind";
 import { focusSection } from "./render-focus";
 import { personSection } from "./render-person";
@@ -46,7 +46,8 @@ function header(board: Board, now: Date): string {
   const freshness =
     mode === "fetched" ? `origin/${branch} ${sha} · ${read ?? `fetched ${clock(now)}`}` : `${STALE_BASE[mode]}, origin/${branch} as of ${sha} ${stamp(new Date(date))}${read ? ` · ${read}` : ""}`;
   const { focus, inFlight, ready, blocked, needsYou } = board.lanes;
-  const counts = `${focus.length > 0 ? `${focus.length} focus · ` : ""}${inFlight.length} in flight · ${ready.length} ready · ${blocked.length} blocked · ${needsYou.length} ${needsYou.length === 1 ? "needs" : "need"} you`;
+  const inCloud = inFlight.filter(({ cloud }) => cloud).length;
+  const counts = `${focus.length > 0 ? `${focus.length} focus · ` : ""}${inFlight.length - inCloud} in flight · ${inCloud ? `${inCloud} in the cloud · ` : ""}${ready.length} ready · ${blocked.length} blocked · ${needsYou.length} ${needsYou.length === 1 ? "needs" : "need"} you`;
   return `spec board · ${board.repo} · ${freshness}\n${counts}`;
 }
 
@@ -56,7 +57,13 @@ function capped(rows: ReadonlyArray<readonly string[]>, cap: number, name: Lane,
 }
 
 function flightCells(board: Board, now: Date): string[][] {
-  return board.lanes.inFlight.map((row) => [rowName(row), row.workspace ? workspaceCell(row.workspace, board) : (row.holder ?? workspaceCell(row.workspace, board)), sessionCell(row.session, now), prCell(row.pr), flightNext(row, board)]);
+  return board.lanes.inFlight.map((row) => row.cloud ? cloudCells(row, row.cloud, now) : [rowName(row), row.workspace ? workspaceCell(row.workspace, board) : (row.holder ?? workspaceCell(row.workspace, board)), sessionCell(row.session, now), prCell(row.pr), flightNext(row, board)]);
+}
+
+// Its folder here only takes the work home.
+function cloudCells(row: FlightRow, { done, of, lastPush }: CloudCell, now: Date): string[] {
+  const next = row.next === "executing" && of !== undefined ? `${done} of ${of} tasks done` : row.next;
+  return [`☁ ${rowName(row)}`, "in the cloud", lastPush ? `pushed ${ago(new Date(lastPush), now)} ago` : EMPTY, prCell(row.pr), next];
 }
 
 function flightNext(row: FlightRow, board: Board): string {

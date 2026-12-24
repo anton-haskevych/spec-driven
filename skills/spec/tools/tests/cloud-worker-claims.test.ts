@@ -4,10 +4,14 @@ import { heldClaimsFromSnapshot } from "../claims/snapshot-status";
 import { giveUpWorker } from "../commands/crew/give-up-worker";
 import { claimEvidence } from "../crew/claim-evidence";
 import type { Worker } from "../crew/rules/crews";
+import { showCrew } from "../commands/crew/show-crew";
+import { storeCloudTips } from "../sync/cloud-tips";
+import { bookkeeping } from "../hub/change";
 import { cloudHost } from "../runtime/claude/cloud-host";
 import { putClaim } from "./claims-in-hub";
 import { forbiddenCloud } from "./crew-fake-deps";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { valueOf } from "./hub-fixture";
 import { claim, phaseState } from "./factories";
 import { claimDocument, claudeSource } from "./runtime-claim-factories";
 
@@ -87,4 +91,26 @@ test("without a cloud worker nobody calls the cloud: every fixture of the crew h
   const f = crew = await crewInHub();
   expect(f.deps.hosts["claude-cloud"]).toBe(forbiddenCloud);
   expect(() => forbiddenCloud.list([])).toThrow("nobody asked for it");
+});
+
+test("the overseer sees its step, its last push and its link, and it is counted apart from the slots here", async () => {
+  const f = await withCloudWorker({ cloud: { branch: "cloud/alpha-1-1a2b3c4d", session: "session_01Claude", base: "c0" } }), { hub, project } = f.crews;
+  const { run: git } = f.deps.runner;
+  let log = "\x1ec1\x1fStart\x1f\x1fSpec-Session: cse_01Claude";
+  f.deps.runner.run = (argv, options) => argv[1] === "cat-file" ? { code: 0, stdout: "", stderr: "" } : argv[1] === "log" && argv.at(-2) === "c0..c1" ? { code: 0, stdout: log, stderr: "" } : git(argv, options);
+  const pushedAt = f.now(), lease = valueOf(bookkeeping.takeLease(hub, "sync", "t", pushedAt, 1000))!;
+  valueOf(storeCloudTips(hub, project, [{ branch: "cloud/alpha-1-1a2b3c4d", tip: "c1" }], pushedAt, lease));
+  valueOf(bookkeeping.markRead(hub, project, { main: pushedAt }));
+  f.later(6);
+  const shown = () => showCrew(f.root, ["--spec", "alpha"], f.crews, f.deps);
+  const said = await shown();
+  expect(said).toContain("\n☁ alpha execute 1 · cloud-1a2b3c4d · working · last push 6 min ago · https://claude.ai/code/session_01Claude\n");
+  expect(said).toContain("0 of 6 slots busy · 1 in the cloud");
+  log += "\x1ec1\x1fAsk\x1fKeep the old template?\nRecommended: yes\n\nSpec-State: parked\x1fSpec-State: parked";
+  expect(await shown()).toContain('asks: "Keep the old template? Recommended: yes"');
+});
+
+test("without one the overseer reads nothing about the cloud", async () => {
+  const f = crew = await crewInHub();
+  expect(await showCrew(f.root, ["--spec", "alpha"], f.crews, f.deps)).not.toContain("cloud");
 });

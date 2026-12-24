@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { readTextIfExists } from "../../core/files";
 import { isRecord } from "../../core/frontmatter";
+import { howLongAgo } from "../../core/how-long-ago";
 import { parseJson } from "../../core/json";
 import { defaultClaudeHome } from "../../sessions/live";
 
@@ -36,7 +37,5 @@ function limitIn(state: unknown, now: number): WeeklyLimit | undefined {
 
 export function weeklyLimitLine(limit: WeeklyLimit | undefined, now: number): string {
   if (!limit) return "Weekly Claude limit: not known";
-  const minutes = Math.floor((now - limit.readAt) / 60_000);
-  const age = minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ago`;
-  return `Weekly Claude limit: ${limit.usedPercent}% used, as of ${age}`;
+  return `Weekly Claude limit: ${limit.usedPercent}% used, as of ${howLongAgo(limit.readAt, now)}`;
 }

@@ -23,6 +23,10 @@ export function storeCloudTips(hub: Hub, project: string, tips: readonly CloudTi
   });
 }
 
+// When each branch last had something new, for whoever shows them all.
+export const cloudPushes = (hub: Hub, project: string): Result<ReadonlyMap<string, number>> => read(hub, (db) =>
+  new Map(db.query<{ branch: string; since: number }, [string]>("SELECT branch, seen_at AS since FROM cloud_tips WHERE project = ?").all(project).map(({ branch, since }) => [branch, since])));
+
 export function pushedBranch(hub: Hub, project: string, branch: string): Result<PushedBranch> {
   return read(hub, (db) => {
     const seen = db.query<{ tip: string; since: number }, [string, string]>("SELECT tip, seen_at AS since FROM cloud_tips WHERE project = ? AND branch = ?").get(project, branch);

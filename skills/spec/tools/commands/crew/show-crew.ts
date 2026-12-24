@@ -1,15 +1,19 @@
 import { parseArgs } from "node:util";
 import { isoTimestamp } from "../../core/schedule";
+import { cloudSight } from "../../crew/cloud-sight";
+import { cloudLine } from "../../crew/cloud-standing";
 import { isCoordinated } from "../../crew/coordinator-turn";
 import { factsOf, type CrewFacts } from "../../crew/crew-facts";
 import type { CrewDeps } from "../../crew/deps";
 import { overseerLine } from "../../crew/overseer";
 import { whoDirects } from "../../crew/who-directs";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
-import { occupies, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { inTheCloud, occupies, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { freeSlots } from "../../crew/rules/slots";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import { knownWorker, type Seen } from "../../crew/worker-ports";
+import { readLocalPlans } from "../../plan/read-plans";
+import { cloudLink } from "../../runtime/claude/cloud-host";
 import { describeLiveness } from "../../runtime/liveness";
 import { seenNow, type CrewWorkers } from "./crew-workers";
 import { SPEC_NAME } from "../../launch/title";
@@ -30,7 +34,7 @@ export async function showCrew(root: string, args: readonly string[], crews: Pro
   const start = `crew start${spec ? ` --spec ${spec}` : ""}`;
   if (!run || run.state === "finished") return `Overseer: none. ${spec ? `The crew on ${spec}` : "The crew of the whole board"} ${run ? "is finished" : "was never started"}. Next: ${start}`;
   const facts = factsOf(crews, run.id, rows);
-  const saved = crewLines(facts, await seenNow(crews, root, deps, workersOfRun(rows, run))).join("\n"), now = standing(crews, facts, deps.now().getTime());
+  const saved = crewLines(facts, await seenNow(crews, root, deps, workersOfRun(rows, run)), cloudLines(root, crews, deps)).join("\n"), now = standing(crews, facts, deps.now().getTime());
   const own = ownSessionId(deps.env);
   if (run.overseer !== undefined && run.overseer === own) return [saved, now, "Overseer: this session"].join("\n");
   const sessions = deps.liveSessions();
@@ -47,17 +51,29 @@ function directedBy({ overseer }: CrewRun, start: string, verdict: ReturnType<ty
 const LAST_LEFT = 10;
 
 // What its overseer would have to know. A worker that ended while nobody looked still has its place in the rows.
-function crewLines({ run, crews, questions }: CrewFacts, seen: CrewWorkers["seen"]): string[] {
+function crewLines({ run, crews, questions }: CrewFacts, seen: CrewWorkers["seen"], lineInCloud: (worker: Worker) => string): string[] {
   const { spec, state, runner, workers, babysitters, startedAt } = run;
   const own = workersOfRun(crews, run);
   const isGone = ({ id }: Worker) => seen.get(id)?.liveness.kind === "ended";
   return [
     `Crew on ${spec ?? "the whole board"} · ${state} · for ${runner} · started ${at(startedAt)} · ${workers} workers, ${babysitters} babysitters`,
-    ...own.filter(occupies).map((worker) => workerLine(worker, seen.get(worker.id))),
+    ...own.filter(occupies).map((worker) => worker.cloud ? lineInCloud(worker) : workerLine(worker, seen.get(worker.id))),
     ...own.some((worker) => occupies(worker) && isGone(worker)) ? ["Those not running have ended. The next crew tick closes them and starts their phases again. To go on in the same session: crew message <id> --resume"] : [],
     ...own.filter((worker) => !occupies(worker)).slice(-LAST_LEFT).map((worker) => workerLine(worker)),
     ...questions.map(({ number, spec: on, phase, text, answer }) => `Question ${number}${on ? ` · ${[on, phase].filter(Boolean).join(" ")}` : ""} · ${text} · ${answer === undefined ? "open" : `answered: ${answer}`}`),
   ];
+}
+
+// Asked only for a worker that is there.
+function cloudLines(root: string, { hub }: ProjectCrews, deps: CrewDeps): (worker: Worker) => string {
+  const sight = cloudSight(hub, deps.runner), now = deps.now(), plans = lazily(() => readLocalPlans(root, deps, now));
+  return (worker) => cloudLine(worker, worker.cloud?.session && cloudLink(worker.cloud.session), { sight, now: now.getTime(),
+    tasks: plans().joined(worker.spec)?.phases.find(({ id }) => id === worker.target)?.tasks });
+}
+
+function lazily<T>(make: () => T): () => T {
+  let made: { value: T } | undefined;
+  return () => (made ??= { value: make() }).value;
 }
 
 function workerLine(worker: Worker, now?: Seen): string {
@@ -69,7 +85,7 @@ function workerLine(worker: Worker, now?: Seen): string {
 function standing({ hub }: ProjectCrews, { run, crews }: CrewFacts, now: number): string {
   const place = crews.queue.places.findIndex(({ demand }) => demand.crew === run.id);
   const scheduling = run.state === "running" && (isCoordinated(hub, now) ? "routine scheduling is on" : "routine scheduling is off, the next crew tick starts it");
-  return [`${MACHINE_WORKERS - freeSlots(crews).length} of ${MACHINE_WORKERS} slots busy`, place >= 0 && `waits for a slot, place ${place + 1}`, scheduling].filter(Boolean).join(" · ");
+  return [`${MACHINE_WORKERS - freeSlots(crews).length} of ${MACHINE_WORKERS} slots busy`, inTheCloud(crews) > 0 && `${inTheCloud(crews)} in the cloud`, place >= 0 && `waits for a slot, place ${place + 1}`, scheduling].filter(Boolean).join(" · ");
 }
 
 function specsOf({ run, crews, questions }: CrewFacts): string[] {

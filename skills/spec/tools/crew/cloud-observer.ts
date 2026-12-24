@@ -19,7 +19,7 @@ const unknown = (reason: string) => ({ kind: "unknown", reason } as const);
 
 // `host` starts sessions and writes to them, and names them as Claude does.
 export function observedCloud(host: WorkerHost, worker: Worker, sight: CloudSight): WorkerHost {
-  const pushed = () => read(worker, sight);
+  const pushed = () => readPushed(worker, sight);
   return {
     ...host,
     find: async () => foundStart(worker, pushed()),
@@ -33,7 +33,7 @@ export function observedCloud(host: WorkerHost, worker: Worker, sight: CloudSigh
   };
 }
 
-function read(worker: Worker, { branch, commits }: CloudSight): Result<Pushed> {
+export function readPushed(worker: Worker, { branch, commits }: CloudSight): Result<Pushed> {
   const seen = branch(worker);
   if (!seen.ok) return seen;
   if (!hasPushed(worker, seen.value)) return { ok: true, value: { branch: seen.value } };

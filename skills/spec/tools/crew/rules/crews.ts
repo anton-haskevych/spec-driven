@@ -215,6 +215,9 @@ export function withWorker(crews: Crews, worker: Worker): Crews {
   return { ...crews, workers: known ? crews.workers.map((other) => other.id === worker.id ? worker : other) : [...crews.workers, worker] };
 }
 
+// Of every crew and project on this computer, as the slots count.
+export const inTheCloud = ({ workers }: Pick<Crews, "workers">): number => workers.filter((worker) => worker.cloud && occupies(worker)).length;
+
 export const phasesOnSlots = ({ workers }: Pick<Crews, "workers">, run: Pick<CrewRun, "id">): number =>
   workers.filter((worker) => occupies(worker) && worker.run === run.id && takesSlot(worker)).length;
 

@@ -1,4 +1,5 @@
 import type { SessionRef } from "../runtime/sessions";
+import { withCloud } from "./cloud-rows";
 import { buildBoard } from "./lanes";
 import type { RuntimeBoardInputs } from "./load";
 import type { Board } from "./model";
@@ -11,6 +12,7 @@ export function buildRuntimeBoard(inputs: RuntimeBoardInputs, now: Date, me?: st
   for (const tree of inputs.workspaces) for (const name of tree.branchOnly.keys()) candidates.add(name);
   const attribution = attributeRuntimeSessions(inputs, candidates);
   const view: ObservedBoard = { ...inputs, attribution, own, health: observationHealth(inputs) };
-  const board = buildBoard(view, now, me);
+  const built = buildBoard(view, now, me);
+  const board: Board = { ...built, lanes: { ...built.lanes, inFlight: built.lanes.inFlight.map((row) => withCloud(row, inputs)) } };
   return who ? { ...board, people: [personWork(view, board, who)] } : board;
 }
