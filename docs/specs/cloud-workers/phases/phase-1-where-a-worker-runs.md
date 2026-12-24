@@ -26,6 +26,7 @@ This phase ships alone, before anything that can start a cloud worker. `SCHEMA` 
 merging), `WRITER` in phase 4.
 `fast-spec-operations` ends at `SCHEMA` 13, so this phase starts at 14. This is the phase that can raise the real hub by accident: read
 `ledger/gotcha-branch-tools-reach-the-real-hub.md` before running anything, and pass it on to every helper.
+A separate `SPEC_HUB` alone protects nothing: trial runs need a copy of the project with a local bare remote.
 
 ## Deliverables
 
