@@ -1,0 +1,9 @@
+{
+  "id": "q1",
+  "about": "overseer-continuity#3",
+  "kind": "question",
+  "askedAt": "2026-12-24T05:00:06-08:00",
+  "askedBy": "cloud-1a47046b",
+  "question": "Tasks 3.2 to 3.7 are built and pushed, the shared branch with phase 2 is merged, and bun run verify passes: 232 tests, types, lint and unused code. Only 3.1 is open. It needs what was tried on a Mac: how does a background overseer that is idle for over an hour while its crew is paused end, and what brings it back? If it is still being tried, two more things are worth a look there, because this machine can't show them. First: an old chat that is not in bypass mode starts the next one with its own permission mode. Does that background chat stop at a question before it has run crew start? Then nobody sees it for ten minutes, and the old chat says so when it cancels. Second: does the chat that was started run the crew start line that crew overseer prints, without asking anybody?",
+  "recommend": "send the results as they are. I write them into technical.md section 7, name 3.1 and finish. If the long idle time can't be settled now, say so, and I write down what is known and leave the rest to phase 5a."
+}
