@@ -48,7 +48,21 @@
     {
       "id": "2.3",
       "text": "phase tick can name a commit that is already on origin, and without one it works as before",
-      "done": false
+      "done": true,
+      "evidence": "0d7f51fa43a35b3c6123e6a6f15cf6e5c250a8fb on origin/feat/cloud-workers-pr-b",
+      "doneAt": "2026-12-24T03:42:56.830Z",
+      "doneBy": "cff76e62-0e44-47b8-8468-8aad9756b42b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cff76e62-0e44-47b8-8468-8aad9756b42b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-b"
     },
     {
       "id": "2.4",
