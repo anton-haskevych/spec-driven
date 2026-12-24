@@ -1,5 +1,8 @@
 {
   "group": "E",
   "branch": "feat/fast-spec-operations-pr-e",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 145,
+  "mergedAt": "2026-12-24",
+  "mergedSha": "5ea13643160961d9e75858ccf930e2c92104ce27"
 }
