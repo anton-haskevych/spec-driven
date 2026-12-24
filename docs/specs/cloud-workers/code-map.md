@@ -17,6 +17,8 @@
 | `skills/spec/tools/crew/rules/cloud-step.ts` | the next step for a cloud worker, pure | 4a |
 | `skills/spec/tools/crew/actions/carry-cloud.ts` | ticks, questions and the phase branch | 4a |
 | `skills/spec/tools/crew/actions/deliver-cloud.ts` | doctor, publish or merge back, after a checked "done" | 4a |
+| `skills/spec/tools/plan/lane-delivery.ts` | how a lane gets to the shared branch, typed, for the command and the crew | 4a |
+| `skills/spec/tools/doctor/check.ts` | what the doctor found, typed | 4a |
 
 ## Existing files touched
 
@@ -41,7 +43,8 @@
 | `skills/spec/tools/runtime/liveness.ts` | silence must be unknown, never ended | |
 | `skills/spec/tools/context/phase-block.ts`, `skills/spec/tools/context/ledger-block.ts` | the parts of the cloud brief | |
 | `skills/spec/tools/publish/push.ts` | asks before it moves a branch in review | |
-| `skills/spec/tools/commands/merge-back.ts` | its lane lookup and recording move out | |
+| `skills/spec/tools/crew/run-notes.ts` | the crew's own questions: the board takes none about a finished phase | |
+| `skills/spec/tools/publish/branch-rules.ts` | a PR in review or merged keeps commits back | |
 | `skills/spec/tools/plan/record-tick.ts` | ticks HEAD of a folder today | |
 | `skills/spec/tools/commands/crew/launch-request.ts` | where `--cloud` is read | |
 | `skills/spec/tools/commands/crew/message-worker.ts` | refuses a running Claude worker today | |
