@@ -94,7 +94,21 @@
     {
       "id": "10a.6",
       "text": "An unsaved file with a line that sets a password, token or secret stays on the computer and is named, also when the value has no known format, for example password: abc in application-prod.yml, wp-config.php or .npmrc. For commits the known formats stay the rule, so that daily work isn't held up. A placeholder or a variable is not a password",
-      "done": false
+      "done": true,
+      "evidence": "0426af06ec606de2f0a1bba088415e5ac09b5c45 on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T05:00:38.821Z",
+      "doneBy": "78742e69-d498-436b-8435-6c26dba816ee",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "78742e69-d498-436b-8435-6c26dba816ee"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     },
     {
       "id": "10a.7",
