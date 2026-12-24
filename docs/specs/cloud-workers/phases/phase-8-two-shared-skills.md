@@ -11,8 +11,8 @@
 ## Implementation guidance
 
 Copy them from `~/.claude/skills`. They hold no personal paths. `widen-then-cut` calls `persona-council` by its bare name: use the
-plugin's. `proof-showcase` needs a browser tool and must say so when there is none. After the release Anton's personal copies go,
-so there is one of each: ask him first.
+plugin's. `proof-showcase` needs a browser tool and must say so when there is none. Leave Anton's
+personal copies alone: phase 8a removes them after the release.
 
 ## Deliverables
 

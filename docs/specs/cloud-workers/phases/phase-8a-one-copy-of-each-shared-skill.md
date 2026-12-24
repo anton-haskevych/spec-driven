@@ -6,16 +6,17 @@ code: false
 
 # Phase 8a — One copy of each shared skill
 
-**Goal:** <one-sentence phase goal>
+**Goal:** Anton's personal copies of proof-showcase and widen-then-cut are gone, and the plugin's copies answer instead.
 
-**Outcome:** <plain words: what changes for the user · cost · risk>
+**Outcome:** there is one of each skill, so a change to it reaches everyone.
 
 **Files to touch:**
-- <path/to/file>
+- none in this repo: `~/.claude/skills/proof-showcase` and `~/.claude/skills/widen-then-cut` on Anton's Mac
 
 ## Implementation guidance
 
-<how to approach this phase>
+Starts after the release that carries phase 8 is installed. Ask Anton before removing anything. Then open a session in another project
+and check that both skills still load, now from the plugin.
 
 ## Deliverables
 
