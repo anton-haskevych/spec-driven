@@ -78,6 +78,16 @@
           "lane": "F",
           "phase": "4a"
         }
+      },
+      {
+        "from": "86686e8712260091bc77a7d85ee63c31a73a73f0",
+        "to": "23f7b174be74d99a2c2e5b3ffa264e083a0db476",
+        "by": {
+          "lane": "E",
+          "beside": [
+            "3"
+          ]
+        }
       }
     ]
   }
