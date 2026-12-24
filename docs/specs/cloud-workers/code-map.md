@@ -66,6 +66,7 @@
 | `skills/spec/tools/runtime/liveness.ts` | silence must be unknown, never ended | |
 | `skills/spec/tools/context/phase-block.ts`, `skills/spec/tools/context/ledger-block.ts` | the parts of the cloud brief | |
 | `skills/spec/tools/publish/push.ts` | asks before it moves a branch in review | |
+| `skills/spec/tools/crew/rules/cloud-arrivals.ts`, `skills/spec/tools/commands/crew/known-limit.ts` | whether machines there come up, and asking for the weekly limit | |
 | `skills/spec/tools/crew/run-notes.ts` | the crew's own questions: the board takes none about a finished phase | |
 | `skills/spec/tools/publish/branch-rules.ts` | a PR in review or merged keeps commits back | |
 | `skills/spec/tools/plan/record-tick.ts` | ticks HEAD of a folder today | |

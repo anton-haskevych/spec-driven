@@ -34,5 +34,6 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-a-moved-phase-never-starts-here-by-itself.md` — [phase 6a, 7] — a move whose cloud start failed waits for a person
 - `decision-what-the-overseer-types-for-the-cloud.md` — [phase 4, 5, 7] — stop is `give-up`, back is a launch without `--cloud`
 - `decision-a-crew-sends-a-phase-to-the-cloud-once.md` — [phase 7a, general] — the cloud first; what was begun here or came back stays here
+- `decision-a-dead-machine-stops-the-filling.md` — [phase 7a, general] — one dead start: nobody for an hour, then one at a time
 
 ## Workarounds

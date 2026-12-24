@@ -129,7 +129,7 @@ The cloud host is a full `WorkerHost` in two halves. `crew/worker-ports.ts` join
 | `stop` | does nothing: nobody can prove it, and a message would wake a finished session |
 | `lastWords` | the observer: body of the last commit |
 
-`start` runs `claude --cloud <brief>` in a terminal (`core/run-in-terminal.ts`, on `Bun.Terminal`), from the main folder, through a runner that is passed in and through the send gate like the other hosts.
+`start` runs `claude --cloud <brief>` in a terminal (`core/run-in-terminal.ts`, on `Bun.Terminal`), from the clone's main folder, where a person can name their environment (`remote.defaultEnvironmentId` in `.claude/settings.local.json`, which Git ignores), through a runner that is passed in and through the send gate like the other hosts.
 It ends the program once the whole id was printed. An answer that takes longer than a minute is uncertain.
 A `Bun.spawn` of its own would go around the fakes, and a test could start a paid session. `send` is
 `claude -p "<text>" --cloud <id>`, which was tried without a JSON format. Both use the Claude folder the worker belongs to.
@@ -232,6 +232,8 @@ No script runs a project's gates. A red gate shows as a "done" that doesn't hold
   change before it is sent. The board didn't keep it: it is asked again. It approves a gate only when it names the gate's task. An open question of the same worker gets the new text. After the last
   task the board takes none, so the crew's own question does. Its answer (`crew answer`) goes out like any other.
 - **Answer.** One that no commit confirmed goes out once more under its own number, in the words of the question's document. While it is out nobody else writes to the worker, `crew message` included.
+- **Whose answer it is.** `answer.by` is a person's name or `the overseer of <name>` (`questions/who.ts`). An overseer's own answers no gate, and `answerText` and the next brief say so. `crew direct` marks each answer as the overseer's unless
+  `--their-words` is there, so a forgotten flag never makes an approval.
 - **A gap in the numbers** (a send that Claude refused, a message that got lost) is explained by the next message, so the worker doesn't park for it.
 - **What a background tick finds for one time only** (a question of the crew, a self-approved gate) is saved at once in `run_notes.unsaid` and stays there until the overseer's own tick says it. An end in the cloud wakes the overseer too.
 - **An answer that came after the carrying of a tick** makes the crew look again soon: that look has saved the board with the answer in it, so nothing else would.
@@ -250,6 +252,7 @@ No script runs a project's gates. A red gate shows as a "done" that doesn't hold
 - What can't land (a pull request in review, a folder in use) keeps a leaving worker for five more minutes. Then it is closed, and the phase's note names its branch.
 - A question of the crew that nobody answered is closed with its worker. An answer that it did not confirm goes into the phase's note.
 - A crew without an overseer has no tick. There a stop brings home what was pushed and closes at once.
+- **Before its first push** the times are 15 and 15 minutes (`NOT_THERE_YET` in `cloud-times.ts`), with a text of its own (`BEGIN_NOW`). The commit its branch was cut from is no push, whenever it was first seen.
 - **After a move nobody starts the phase here by itself.** What is refused before the start (unsaved edits, no setup) is tried again and told. A start that was sent and came to nothing holds the phase until a
   person decides, because each new one can cost a session.
 - `movesToCloud` and `stoodDown` in `crew/closed-work.ts` are asked by the picker for every crew. `commands/crew/cloud-moves.ts` offers moved phases first, because they need no slot.
@@ -285,17 +288,22 @@ move hear the reason before anything is taken, and a crew keeps it for a worker 
   anything was sent goes here next, and there again only while no place here is free.
 - **The number** counts all cloud workers of the crew and holds only for those it chose (`cloud.filled` on the row): in the transaction of the admission, before the claim, and in the transaction of the send.
 - **Order:** moves, then the cloud, then here, because a start that waits for a slot ends the starts after it. At most as many at once as the crew has workers here, or three.
+- **What holds the filling** is one answer, `roomInCloud(…).held`: the week's limit, or doubt about the machines there (`crew/rules/cloud-arrivals.ts`). The newest start that never arrived counts until one that was made after it
+  arrives. For an hour nobody follows, then one at a time. Asked while choosing, right before the claim, by the preview and by the wait (`cloudHeld` in the last look). A dead start is no failed try of its phase (`closed-work.ts`).
 - **Older plugins** are stopped in the claim step of the launch, not when the number is saved.
 - The preview (`ready <spec> --order`) asks the same rule.
 
 ## Weekly limit
 
 `runtime/claude/weekly-limit.ts` reads `cachedUsageUtilization.utilization.seven_day`, with its age, from the Claude folder the worker
-starts in. Shown at each start. Missing or older than a day: `unknown`, and nothing is refused. It is Claude Code's own cache and may
+starts in. Shown at each start. Missing, or older than a day without the end of its week: `unknown`, and nothing is refused. It is Claude Code's own cache and may
 change shape: one reader, one test, never a crash. It lies in `~/.claude.json`, and in `$CLAUDE_CONFIG_DIR/.claude.json` when that is set. A value whose week is over is
 unknown, however young it is.
 
-From 90% a crew sends nothing there by itself. What a person names or moves still goes. The look remembers that (`limitNear`), and the wait ends when there is room again.
+From 90% a crew sends nothing there by itself. What a person names or moves still goes. The look remembers that (`cloudHeld`), and the wait ends when there is room again.
+
+`commands/crew/known-limit.ts` renews a value that is unknown or older than an hour, before a crew with room chooses and before a launch by hand prints it: `claude -p "/usage"`, which writes the cache and takes 7 to 10 seconds. One process
+at a time and once in ten minutes for each Claude folder, by a hub lease that nobody gives back. Within its week an old value still counts, because it only grows.
 
 ## Older plugins on the same computer
 

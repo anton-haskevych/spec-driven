@@ -70,6 +70,7 @@ Weekly Claude limit: 70% used, as of 28 min ago
 ## Edge cases
 
 - **The start got no answer.** The next ticks look for its first push. Nothing after 15 minutes: that launch is closed and the phase starts again.
+- **Its machine never comes up.** Claude says "started" before the setup runs. Without a first push it is told to begin after 15 minutes, and closed after 15 more. A crew then sends nobody there by itself for an hour, then one at a time until one begins.
 - **An answer got lost.** The next commit must confirm its number. Without that it is sent once more with the same number, then the overseer hears it.
 - **The computer sleeps.** Running phases go on and push. Ticks catch up on waking. Nothing new starts, and questions wait.
 - **It waits for your answer overnight.** That is not silence. Nothing is nudged or closed.
@@ -81,7 +82,7 @@ Weekly Claude limit: 70% used, as of 28 min ago
 - **A phase needs what the cloud lacks** (a deploy, a tunnel, a real studio's copy): it says `cloud: false` and is refused. Where nobody
   wrote that, the worker parks and says so.
 - **A crew with a number** sends each phase to the cloud by itself once. What came back, went quiet or never arrived goes on here. It never waits for the cloud while a worker here is free.
-- **The weekly limit** is shared with your computer. It is shown at each start. From 90% no new cloud worker starts by itself.
+- **The weekly limit** is shared with your computer. It is shown at each start. From 90% no new cloud worker starts by itself. A value that is unknown or older than an hour is asked for first. If nobody knows it then, the crew goes on.
   While it is known to be used up, a quiet worker is not nudged or closed: work goes on after the reset.
 - **An older plugin on the same computer** can't read a cloud worker. The first cloud start there stops it from writing, not the release.
 

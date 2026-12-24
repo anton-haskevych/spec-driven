@@ -110,7 +110,7 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, claim 
 |---|---|
 | `Settled: <title> · …` | Nothing. Report its `Last words:` in one line, a babysitter's always (§4 step 6). `told to stop …` means that a person stopped it before it began: launch it when they want it |
 | `Stopped: <spec> <phase> · …` | A cloud worker that the user stopped. Say it. Nobody starts the phase again until they say so |
-| `Back from the cloud: …`, `… went quiet in the cloud, so …` | Tell the user where the phase goes on. `it isn't started here by itself` means two tries without progress: read the last words first |
+| `Back from the cloud: …`, `… went quiet in the cloud, so …`, `… never began in the cloud, so …` | Tell the user where the phase goes on. `it isn't started here by itself` means two tries without progress: read the last words first |
 | `Needs you: <spec> <phase> runs nowhere …`, `Needs you: … was moved to the cloud and can't start there: <reason> …` | *Needs you*, with the reason and both commands. The ticks try the second one again by themselves |
 | `Needs you: The cloud worker on … · When they answered: crew answer …` | *Needs you*, once. Their answer goes in with that command, and the next tick sends it. `question <n> is not open` means that the worker has left: pass the answer on with `--note` at the next launch |
 | `<title> · nothing was pushed for 45 minutes, so it was asked whether it is still there` | Nothing. Repeat a message only when the line says that one was never confirmed and it still matters |
@@ -183,7 +183,7 @@ For a spec on the board the tick prints the open questions of every computer, ea
 2. **Ask the person** one precise question with a recommendation when the choice is theirs, the scope changes, the evidence conflicts or authority is missing.
 3. **A decision by silence** needs their explicit delegation *with* a time to step in. Tell them once the exact choice, recommendation, scope and a deadline three minutes after the message arrived, and save that with `crew ask`. At the deadline look again: a reply wins, and any doubt about time, scope, delivery or authority means hold. Silence never approves a gate, a prompt, a publication, a deployment, a settings change or an operation on live data.
 4. **Park as little as possible.** At a safe handover split off independent unfinished tasks with the plan commands. Question, gate and blocked task stay on the original phase. Keep finished evidence, and give every consumer an explicit edge. If that isn't safe, leave the phase whole and work elsewhere.
-5. **Record** the choice and reason as the overseer's, and list what matters under *Say if wrong*.
+5. **Record** the choice and reason with the command the tick printed. `crew direct … question answer` writes it as yours, so nobody takes it for an approval. List what matters under *Say if wrong*.
 
 **Asking.** One batch message, numbered, recommendation first. Ask each thing once, unless they ask what is open.
 
@@ -200,7 +200,7 @@ What is on no board is saved with the crew, so a successor sees it: `crew ask [-
 
 **An answer.** In their words, as said, then a normal tick:
 
-- **On the board**: `crew direct [--spec <spec>] question answer <spec> <q-id> "<their words>" --if-version <v>`. It is refused when somebody answered first or the question changed. The next worker's pack shows the answer, and a cloud worker that waits for it gets it with the next tick.
+- **On the board**: `crew direct [--spec <spec>] question answer <spec> <q-id> "<their words>" --their-words --if-version <v>`. Without `--their-words` the answer is your own, and an approval is refused. It is also refused when somebody answered first or the question changed. The next worker's pack shows the answer, and a cloud worker that waits for it gets it with the next tick.
 - **A spec in files**: save the park's question once, word for word, when you ask it: `crew ask "<question>" --about <spec> --phase <phase>`. When they answer: `crew answer <number> "<their words>"` for that same question, then `crew launch execute <spec> <phase> --note "<name> answered <question> at <time>: \"<their words>\""`. The worker records it with `phase unpark` first. Never write in a worker's tree yourself.
 - **A ship mode**: §4 step 3.
 
@@ -330,14 +330,17 @@ A cloud worker builds one phase on a machine of its own. It takes none of the si
 - **A crew with a number** sends ready phases to the cloud first and gives the rest to its workers here. The user's own launches and moves count for the number and are never held back by it. A pause and a takeover keep it.
   - **By itself it doesn't send** a phase whose file says `cloud: false`, one that was begun here, one that only has to be merged back, and one that came back, went quiet or never arrived there. `Waits for a worker here, because …` names those that find no place: nothing to do. `Needs you: this crew has no workers here, …` comes when nobody here could take them: ask the user for a worker here, or launch one with `--cloud` when they want that.
   - **`… did not start in the cloud: <reason> …`:** the crew goes on by itself, here when it has a place. The same reason for several phases: tell the user what is wrong there.
-  - **`90% or more of the weekly Claude limit is used …`:** say it once. What the user names themselves still goes there. The number stays, and the filling goes on when the week is over.
+  - **`… never began in the cloud (<link>), so its machine may not come up …`:** open that session. Mostly its environment belongs to another project or its setup script fails (*Which environment* below). Tell the user what you found. Work goes on with the workers here, and the crew tries the cloud again by itself, one at a time.
+  - **`90% or more of the weekly Claude limit is used …`:** say it once. When nobody knows the limit, the plugin asks Claude for it. If it stays `not known`, the crew goes on. What the user names themselves still goes there. The number stays, and the filling goes on when the week is over.
   - **Rows to skip** (§1 step 6): give the number only after the questions are saved, because `--workers 0` holds nothing back there.
 - **Started:** `In the cloud: <spec> <phase> · <link>. Your computer may sleep. Questions and new starts wait until it is awake.` Add the weekly limit that the launch prints.
-- **`Open sessions here with an older plugin have to restart …`** comes once, with the first cloud start on a computer. Tell the user.
+- **Which environment:** Claude takes the account's default one. For another, the person's own id goes into `.claude/settings.local.json` in the project's main folder, as `{ "remote": { "defaultEnvironmentId": "<id>" } }`. Every cloud worker of the clone is started from that folder. The id belongs to one account, so never commit it.
+- **`Open sessions here with an older plugin can't use the board any more …`** comes once, with the first cloud start on a computer. Tell the user both steps: restart each, then load `/spec` again.
 - **`… nobody knows yet whether … started in the cloud …`:** don't launch it again. Its first push shows that it runs. Without one the ticks close that start after 15 minutes.
 - **Refused:** say the reason in one line. The project gets its setup with `cloud: { ready: <file> }` in its settings, once a machine there can build it. `This project has no cloud setup yet, so nothing was started there. Start it here instead?` is their choice. `its file says cloud: false` means that the phase needs something a machine there lacks: say what, and start it here if they want. Never start it here by yourself.
-- **Its question** is on the board like any other: §5. Record the answer there, wherever they gave it, and the tick sends it. Never answer through `crew message`: the question would stay open. An approval has to quote the person. What it asks after its last task comes as a question of the crew, answered with `crew answer`.
+- **Its question** is on the board like any other: §5. Record the answer there, wherever they gave it, and the tick sends it. Never answer through `crew message`: the question would stay open. An approval has to quote the person, with `--their-words`. What it asks after its last task comes as a question of the crew, answered with `crew answer`.
 - **A word to it:** `crew message <id> "<text>"`, once. `not sent` means that an earlier message is still open: try again after a later tick. SendMessage, `claude attach` and `Hand off now` don't reach it.
+- **It never began:** Claude says "started" before the machine's setup runs, and one that comes up pushes within a minute or two. Without a first push the ticks tell it after 15 minutes to begin, which can wake it, and close it 15 minutes later.
 - **It went quiet:** after 45 minutes without a push the ticks write to it once, and 30 minutes later they close it and the phase goes on here. Tell the user when that happens. While its question is open it isn't quiet, and while the weekly limit is known to be used up nobody is closed.
 - **A moved phase whose cloud start came to nothing** starts nowhere by itself. Ask the user: there again, or here.
 - **A stop can't be proven.** Say that its launch is closed and that later pushes stay on its own branch, not that it has ended.
