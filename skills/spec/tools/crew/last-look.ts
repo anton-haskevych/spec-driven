@@ -27,6 +27,8 @@ export interface LastLook {
   reviews: Facts;
   // Whose review it waits for, also when it doesn't know the PR yet.
   awaited: AwaitedPulls;
+  // The commit of each cloud worker that was brought home, or found to be in the way, by the worker's row.
+  tips: Facts;
   // It found no slot when so many were free.
   slotsFree?: number;
   // Nobody knew what came of a start.
@@ -43,7 +45,7 @@ interface Look {
   before: LastLook | undefined;
 }
 
-export function lookOf({ facts, workers, world, scope, at, before }: Look): LastLook {
+export function lookOf({ facts, workers, world, scope, at, before }: Look): Omit<LastLook, "tips"> {
   const { specs, producers, excluded, ...rest } = decisionScope(termsOf(facts), ownWorkers(facts).map(({ spec }) => spec), world, scope);
   const isOurs = sessionsHere(facts.crews, facts.run.project), awaited = awaitedPulls(world, specs);
   return {
@@ -89,7 +91,7 @@ export function withOwnStarts(look: LastLook, facts: CrewFacts, now: Facts): Las
   return { ...look, here: new Map([...look.here, ...theirs]) };
 }
 
-const MAPS = ["needs", "here", "board", "claims", "reviews"] as const;
+const MAPS = ["needs", "here", "board", "claims", "reviews", "tips"] as const;
 
 export function lookText({ specs, excluded, producers, ...look }: LastLook): string {
   const maps = Object.fromEntries(MAPS.map((name) => [name, Object.fromEntries(look[name])]));
@@ -105,7 +107,7 @@ export function lookIn(text: string | undefined): LastLook | undefined {
   const facts = (value: unknown): Facts => new Map(isRecord(value) ? Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string") : []);
   return { at, specs: names(saved.specs), excluded: names(saved.excluded),
     producers: new Map(isRecord(saved.producers) ? Object.entries(saved.producers).map(([spec, phases]) => [spec, names(phases)]) : []),
-    needs: facts(saved.needs), here: facts(saved.here), board: facts(saved.board), claims: facts(saved.claims), reviews: facts(saved.reviews), awaited: awaitedIn(saved.awaited),
+    needs: facts(saved.needs), here: facts(saved.here), board: facts(saved.board), claims: facts(saved.claims), reviews: facts(saved.reviews), tips: facts(saved.tips), awaited: awaitedIn(saved.awaited),
     ...(typeof slotsFree === "number" && { slotsFree }), ...(unanswered === true && { unanswered }) };
 }
 

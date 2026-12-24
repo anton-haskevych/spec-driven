@@ -7,6 +7,7 @@ import type { CrewDeps } from "./deps";
 import { filesStamp } from "./file-stamps";
 import { factsHere, lookIn, scopeOfLook, sessionsHere, withOwnStarts, type LastLook } from "./last-look";
 import type { ProjectCrews } from "./project-crews";
+import { cloudNews } from "./rules/cloud-times";
 import { freeSlots } from "./rules/slots";
 import { occupies, type Worker } from "./rules/crews";
 import type { Watch, Workers } from "./wait-loop";
@@ -41,7 +42,15 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
     text = facts.notes.seen;
     return last = { look, shared: sharedWatch(upkeep, scopeOfLook(look, facts), look, sessionsHere(facts.crews, facts.run.project)) };
   }
-  const now = () => factsOf(crews, id);
+  const now = () => factsOf(crews, id), sight = cloudSight(hub, deps.runner);
+  function pushedSince(facts: CrewFacts, { at, tips }: LastLook): string | undefined {
+    for (const worker of atWork(facts).filter(({ cloud }) => cloud)) {
+      const branch = sight.branch(worker), tip = tips.get(worker.id);
+      const news = branch.ok ? cloudNews(worker, branch.value, { at, ...(tip !== undefined && { tip }) }) : undefined;
+      if (news) return news;
+    }
+    return undefined;
+  }
 
   return {
     isNew: () => lookIn(now().notes.seen) === undefined,
@@ -62,7 +71,7 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
       const { look } = last;
       if (look.slotsFree !== undefined && freeSlots(store.read()).length > look.slotsFree) return "A slot is free again";
       if (look.unanswered && deps.now().getTime() - look.at > ANSWERED_BY_MS) return "A start without an answer can be settled now";
-      return changeReason(look.here, here) ?? shared.change();
+      return changeReason(look.here, here) ?? shared.change() ?? pushedSince(facts, look);
     },
     remote: () => current(now()).shared.sync(),
   };

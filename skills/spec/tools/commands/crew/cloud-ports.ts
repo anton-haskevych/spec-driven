@@ -40,15 +40,22 @@ interface Carrying {
 // Longer than a tick may take.
 const TURN_MS = 30 * 60_000;
 
-// Brings home what they pushed. True: something waits, so somebody should look again soon. Without a cloud worker nothing
-// is asked and nothing is built.
-export async function carryCloudWork(carrying: Carrying, workers: MessagePorts, report: Report): Promise<boolean> {
+export interface BroughtHome {
+  // Something waits, so somebody should look again soon.
+  waits: boolean;
+  // Which commit of each worker this went by.
+  tips: ReadonlyMap<string, string>;
+}
+
+// Brings home what they pushed. Without a cloud worker nothing is asked and nothing is built.
+export async function carryCloudWork(carrying: Carrying, workers: MessagePorts, report: Report): Promise<BroughtHome> {
   const { crews, deps, run, by } = carrying;
-  if (!cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).length) return false;
+  if (!cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).length) return { waits: false, tips: new Map() };
   const done = await guardedWrite(() => carryAll(cloudPorts(carrying, workers, report), { store: crews.store, by, run }));
   const waiting = done.ok ? done.value.flatMap(whatWaits) : [`Nothing of the cloud workers was brought home: ${done.reason}`];
   report.forYou.push(...waiting);
-  return waiting.length > 0;
+  const carried = done.ok ? done.value : [];
+  return { waits: waiting.length > 0, tips: new Map(carried.flatMap(({ worker, tip }) => tip === undefined ? [] : [[worker.id, tip]])) };
 }
 
 // An open message is told with the worker itself, and one that left can wait for its last look.

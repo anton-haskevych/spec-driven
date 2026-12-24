@@ -36,7 +36,12 @@ export interface CarryPorts extends MessagePorts, EndPorts {
   removeBranch(worker: Worker, at: string): Promise<Result<void>>;
 }
 
-export interface Carried { worker: Worker; ran: Ran<Worker> | { kind: "failed"; reason: string } }
+export interface Carried {
+  worker: Worker;
+  ran: Ran<Worker> | { kind: "failed"; reason: string };
+  // The commit this look went by.
+  tip?: string;
+}
 
 interface Crew { store: CrewStore; by: string; run: string }
 
@@ -54,9 +59,9 @@ export async function carryAll(ports: CarryPorts, { store, by, run }: Crew): Pro
   for (const worker of cloudWorkersFor(store.read(), run, ports.now())) {
     const turn = ports.takeTurn(worker);
     if (!turn) continue;
-    const ran = await carryOne(ports, { store, by, worker, pass }).catch((error: unknown) => ({ kind: "failed", reason: String(error) } as const));
+    const one = await carryOne(ports, { store, by, worker, pass }).catch((error: unknown) => ({ ran: { kind: "failed", reason: String(error) } as const }));
     turn.giveBack();
-    carried.push({ worker, ran });
+    carried.push({ worker, ...one });
   }
   return carried;
 }
@@ -64,11 +69,13 @@ export async function carryAll(ports: CarryPorts, { store, by, run }: Crew): Pro
 // A delivery can take minutes and a tick is stopped after five, so each has one at most.
 interface Pass { delivered: boolean }
 
-async function carryOne(ports: CarryPorts, { store, by, worker, pass }: { store: CrewStore; by: string; worker: Worker; pass: Pass }): Promise<Carried["ran"]> {
+async function carryOne(ports: CarryPorts, { store, by, worker, pass }: { store: CrewStore; by: string; worker: Worker; pass: Pass }): Promise<Omit<Carried, "worker">> {
   const row = workerRow(store, by, worker.id);
   // Nobody reads the branch of one that left.
-  const branch = occupies(worker) ? await ports.readBranch(worker) : { ok: true, value: { commits: [] } } as const;
-  return branch.ok ? runAction(row, carry(ports, branch.value, pass)) : { kind: "waiting", row: worker, reason: `its branch could not be read (${branch.reason})` };
+  const branch: Result<CloudBranch> = occupies(worker) ? await ports.readBranch(worker) : { ok: true, value: { commits: [] } };
+  if (!branch.ok) return { ran: { kind: "waiting", row: worker, reason: `its branch could not be read (${branch.reason})` } };
+  const { tip } = branch.value;
+  return { ran: await runAction(row, carry(ports, branch.value, pass)), ...(tip !== undefined && { tip }) };
 }
 
 const wait = (reason: string) => ({ kind: "wait", reason } as const);

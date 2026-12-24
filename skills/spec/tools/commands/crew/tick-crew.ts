@@ -27,7 +27,7 @@ import { ownSessionId } from "../../sessions/own";
 import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { hearKept } from "../../workspaces/kept-folders";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
-import { carryCloudWork } from "./cloud-ports";
+import { carryCloudWork, type BroughtHome } from "./cloud-ports";
 import { crewWorkers, workerWorld, type CrewWorkers } from "./crew-workers";
 import { leaderlessLines } from "./leaderless-crews";
 import { standstillLine } from "./standstill-line";
@@ -79,9 +79,9 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const workers = crewWorkers(crews, root, deps, board.starting);
   const wordsOf = async (worker: Worker) => worker.session === undefined ? undefined : workers.hostOf(worker).lastWords(knownWorker(worker));
   let listed = new Map<string, string>();
-  let carriedAll = true;
+  let home: BroughtHome = { waits: false, tips: new Map() };
   const { looked, tried } = await tick({
-    by, store, workers, async carry() { carriedAll = !await carryCloudWork(pass, workers, report); }, newId: () => crypto.randomUUID(), atOnce: factsOf(crews, pass.run).run.workers,
+    by, store, workers, async carry() { home = await carryCloudWork(pass, workers, report); }, newId: () => crypto.randomUUID(), atOnce: factsOf(crews, pass.run).run.workers,
     async settle(looked) {
       listed = await removeEndedSessions(looked, workers);
       const released = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
@@ -103,7 +103,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   // A start that came to nothing again and again is one line.
   const lastOf = new Map(left.map((worker) => [worker.title, worker]));
   const ends = left.filter((worker) => !before?.left.includes(leftMark(worker))
-    && !(worker.state === "withdrawn" && (justTried.has(worker.title) || lastOf.get(worker.title) !== worker)));
+    && !(worker.state === "withdrawn" && !worker.cloud && (justTried.has(worker.title) || lastOf.get(worker.title) !== worker)));
   for (const worker of ends) {
     const words = await wordsOf(worker), still = listed.get(worker.id);
     report.done.push(endLine(worker, { world: decided.world, root, runner: deps.runner, closed: decided.others.closed, ...(words && { words }), ...(still && { listed: still }) }));
@@ -119,7 +119,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const { capacity, uncertain, started } = starts;
   const mark = standstillMark({ state: run.state, before: workersOfRun(decided.facts.crews, run), now: own, waits: capacity || noLaunch || crews.heldUp !== undefined });
   const standstill = mark === undefined ? undefined : { mark, line: standstillLine(decided, report.forYou.length > 0) };
-  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: report.forYou, standstill, capacity, unanswered: !carriedAll || own.some((worker) => occupies(worker) && (worker.state === "uncertain" || worker.message !== undefined)), tried, workers });
+  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: report.forYou, standstill, capacity, tips: home.tips, unanswered: home.waits || own.some(waitsForAnswer), tried, workers });
   if (reviewsChanged && !background) report.forYou.push("Held PR review changed. Check the current head and review before acting.");
   if (standstill) report.forYou.push(standstill.line);
   if (saved) report.forYou.push(`What was told could not be saved: ${saved}`);
@@ -127,6 +127,9 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   return { kind: "scheduled", report, started, reconciled: ends.length, capacity, uncertain, pending, complete: decided.finished,
     questions: background ? [] : pending.filter((row) => fresh.has(questionKey(row))) };
 }
+
+// Its host may know more in a while. One in the cloud answers with a push, and the wait watches for that.
+const waitsForAnswer = (worker: Worker) => occupies(worker) && !worker.cloud && (worker.state === "uncertain" || worker.message !== undefined);
 
 // A crew names those it would work on otherwise.
 function stoppedFor(crews: ProjectCrews, id: string, { stopped }: Released): string[] {
@@ -144,16 +147,18 @@ interface Telling {
   standstill: Findings["standstill"];
   capacity: boolean;
   unanswered: boolean;
+  tips: BroughtHome["tips"];
   tried: readonly Tried[];
   workers: Pick<CrewWorkers, "seen">;
 }
 
-function remembered({ crews, by, background, run }: CrewPass, { before, decided, left, open, standstill, capacity, unanswered, tried, workers }: Telling) {
+function remembered({ crews, by, background, run }: CrewPass, { before, decided, left, open, standstill, capacity, unanswered, tips, tried, workers }: Telling) {
   const { world, scope, questions, finished, facts, at } = decided;
   const known = new Set(facts.crews.workers.map(({ id }) => id));
   const started = tried.flatMap(({ ran }) => "row" in ran && ran.row && !known.has(ran.row.id) ? [ran.row] : []);
   const seen = workersOfRun(facts.crews, facts.run).flatMap((worker) => { const answer = workers.seen.get(worker.id); return occupies(worker) && worker.session && answer ? [watchedWorker(worker, answer)] : []; });
-  const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, workers: seen, world, scope, at, before: lookIn(facts.notes.seen) }),
+  const last = lookIn(facts.notes.seen);
+  const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, workers: seen, world, scope, at, before: last }), tips: new Map([...last?.tips ?? [], ...tips]),
     ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }) };
   const reviews = [...look.reviews].sort();
   const retry = capacity || unanswered || crews.heldUp !== undefined;
