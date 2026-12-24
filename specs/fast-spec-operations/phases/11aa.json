@@ -70,7 +70,21 @@
     {
       "id": "11aa.4",
       "text": "A commit with a Git LFS file isn't pushed by itself, because its content would not go along. It is named with the way to push it",
-      "done": false
+      "done": true,
+      "evidence": "3e08f211c1de16366da520ffc5016ff92de01b02 on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T05:42:09.042Z",
+      "doneBy": "360c0b17-b557-4c85-92b2-7911c77f1a65",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "360c0b17-b557-4c85-92b2-7911c77f1a65"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     }
   ]
 }
