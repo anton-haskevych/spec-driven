@@ -150,6 +150,19 @@ test("a phase is given back only once the board has what its session did", async
   expect([world.origin.holderOf(BETA), world.origin.markers().length, wrongNow(world)]).toEqual([undefined, 1, []]);
 });
 
+test("when origin doesn't answer a release, the phase stays, and what is in its folder leaves once origin is back", async () => {
+  const world = await started(), { origin, computers: [mac] } = world;
+  await world.take(ANTON, BETA, false);
+  await world.letRun();
+  mac.folders.edit(ANTON.id);
+  mac.line.offline = true;
+  await world.release(ANTON, BETA);
+  mac.line.offline = false;
+  await world.letRun();
+  expect([origin.holderOf(BETA)?.claim.sessionId, origin.copies.size]).toEqual([ANTON.id, 1]);
+  expect(await calmDown(world)).toEqual([]);
+});
+
 test("a command that dies right after it claimed a phase leaves it to the next look, which keeps it", async () => {
   const world = await started();
   world.origin.trouble.claims = "dies";

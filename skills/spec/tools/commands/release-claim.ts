@@ -42,7 +42,8 @@ export async function releaseCommand(world: ClaimWorld, { spec, phase, session }
   const gone = [...released, ...before.ok ? before.value.filter((claim) => about(claim) && !held.has(claim.phase)).map((claim) => claim.phase) : []];
   for (const each of gone) leavePhase(world.hub, session, spec, each);
   await giveUpAttempts(world, about, session, deps);
-  if (released.length) await settleLater(world, deps);
+  // Also after a refused one, because leaving asked for what is only in the folder.
+  if (own.length) await settleLater(world, deps);
   const line = [
     ...(released.length > 0 ? [`claim: released ${spec} phase ${released.join(", ")}`] : []),
     ...refused,
