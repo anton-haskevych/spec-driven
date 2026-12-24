@@ -8,7 +8,7 @@
 
 - `crew/rules/instructions.ts`, `crew/crew-actions.ts`, `crew/overseer/instruction-store.ts`, `crew/overseer/briefing.ts` (new)
 - `commands/crew/note.ts`, `commands/crew/instructions.ts`, `runtime/overseer-chat.ts` with one implementation per app (new)
-- `hub/schema.ts`, `commands/crew.ts`, `commands/crew/overseer.ts`, `commands/crew/tick.ts`, and the lists `crew/crew-actions.ts` replaces
+- `hub/schema.ts`, `commands/crew/crew-commands.ts`, `commands/crew/show-crew.ts`, `commands/crew/tick-crew.ts`, and the lists `crew/crew-actions.ts` replaces
 - `commands/crew/transfer-context.ts`, `runtime/claude/controller-history.ts`, `runtime/codex/controller-history.ts` (replaced)
 - `skills/spec/oversee-crew.md`
 
@@ -30,4 +30,4 @@ The tasks are on the board: `phase tick overseer-continuity 1 <task-id>` closes 
 
 `run_overseers` has to be here, not in phase 3: a person's message can already be left behind by a takeover done by hand.
 
-A crew that was running before this phase has no instructions yet. Its briefing shows the person's messages from the current overseer's chat instead.
+How it was built and what three reviewers changed: [research/phase-1](../research/phase-1/). A crew that was running before this phase has no instructions yet. Its briefing shows the person's messages from the current overseer's chat instead.
