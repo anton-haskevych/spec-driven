@@ -14,3 +14,5 @@ A saved change waits in `unsent`. `sync/sender-main.ts` sends it: refresh, one p
 - **The save writes `change-saved`, its landing `board-changed`** like everybody's (since phase 9). So whoever tells people something reads only what landed, and finds its author there.
 
 Rejected: sending in every round, and a limit kept as a time in `synced`. All five council seats agreed on December 23.
+
+Since phase 10 it also sends what is only in a folder (`sync/send-work.ts`). That work is state, not a queue: each pass compares the folder with the remote, so sending twice does no harm. Whatever the sender waits for must count towards its limit. When it first skipped the look at the remote without changes, an open claim attempt kept it alive for as long as the remote was away, and the simulator found it.
