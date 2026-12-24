@@ -29,6 +29,8 @@ export interface CloudReport {
   lastBody?: string;
   // What the worker should hear about. None of it changes the rest.
   problems: string[];
+  // Its newest commit says "done", and that doesn't hold.
+  doneTooEarly?: true;
 }
 
 export interface CloudQuestion {
@@ -51,6 +53,7 @@ export function readReport(commits: readonly CloudCommit[], at: CloudQuestion): 
     state: done?.state ?? parkedOn(said, acknowledged, at) ?? { kind: "working" },
     ...(session && { session }), acknowledged, ...(lastBody && { lastBody }),
     problems: [...startProblems(commits), ...commits.flatMap((commit, index) => unreadNotes(commit, commits.slice(index))), ...wrong, ...(done?.problems ?? [])],
+    ...(done?.problems.length && { doneTooEarly: true as const }),
   };
 }
 
@@ -105,7 +108,8 @@ function taskProblem(id: string, { phase, phases }: CloudQuestion): string | und
   return isApproval(task) ? `${id} is an approval, which no commit can give; park and ask for it` : undefined;
 }
 
-const openTasks = ({ phase, phases }: CloudQuestion) => phases.filter(({ id }) => id === phase).flatMap(({ tasks }) => tasks.filter((task) => !task.done && !isApproval(task)).map(({ id }) => id));
+// Approvals are left out. No commit can give one.
+export const openTasks = ({ phase, phases }: CloudQuestion): string[] => phases.filter(({ id }) => id === phase).flatMap(({ tasks }) => tasks.filter((task) => !task.done && !isApproval(task)).map(({ id }) => id));
 
 const isApproval = (task: PhaseDoc["tasks"][number]) => task.gate || isGateItem(task.text);
 

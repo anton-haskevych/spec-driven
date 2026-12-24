@@ -1,10 +1,10 @@
 import type { Action, Answer, Gate } from "../../core/run-action";
 import { describeLiveness, type Liveness } from "../../runtime/liveness";
-import type { KnownWorker, Message, WorkerHost } from "../../runtime/worker-host";
+import type { KnownWorker, Message, SendAttempt, WorkerHost } from "../../runtime/worker-host";
 import type { Result } from "../../core/result";
 import { occupies, type Closing, type Crews, type Worker } from "../rules/crews";
 import { wokenUp } from "../rules/slots";
-import { afterMessage, ended, fateOfMessage } from "../rules/worker-life";
+import { afterLostMessage, afterMessage, ended, fateOfMessage } from "../rules/worker-life";
 
 export interface MessagePorts {
   me: string;
@@ -19,15 +19,18 @@ export interface MessagePorts {
 const wait = (reason: string) => ({ kind: "wait", reason } as const);
 const next = (row: Worker) => ({ kind: "next", row } as const);
 
+// Saved together with the message, so neither is there without the other.
+type AlsoSaved = (worker: Worker, sent: SendAttempt) => Worker;
+
 // Writes to a worker once. An earlier message is settled first, because only one can be on its way.
-export function tell(ports: MessagePorts, message: Message): Action<Worker> {
+export function tell(ports: MessagePorts, message: Message, also: AlsoSaved = (worker) => worker): Action<Worker> {
   const settle = settleMessage(ports);
   let sent = false;
   return (worker) => {
     if (worker.message || sent) return settle(worker);
     if (worker.state === "starting" || worker.state === "uncertain") return async () => wait("it is still starting");
     sent = true;
-    return (gate) => send(ports, worker, message, gate);
+    return (gate) => send(ports, worker, { message, also }, gate);
   };
 }
 
@@ -42,13 +45,13 @@ function inItsPlace({ crews, now }: MessagePorts, worker: Worker): Result<Worker
   return occupies(worker) ? { ok: true, value: worker } : wokenUp(crews(), worker, now());
 }
 
-async function send(ports: MessagePorts, worker: Worker, message: Message, gate: Gate<Worker>): Promise<Answer<Worker>> {
+async function send(ports: MessagePorts, worker: Worker, { message, also }: { message: Message; also: AlsoSaved }, gate: Gate<Worker>): Promise<Answer<Worker>> {
   const { hostOf, known, me, now } = ports;
   let telling = worker;
   const outcome = await hostOf(worker).send(known(worker), message, async (attempt, issue) => {
     const placed = inItsPlace(ports, worker);
     if (!placed.ok) return placed.reason;
-    const row = { ...placed.value, message: attempt, sender: me, sentAt: now() };
+    const row = also({ ...placed.value, message: attempt, sender: me, sentAt: now() }, attempt);
     return gate(row, () => {
       telling = row;
       issue();
@@ -68,6 +71,7 @@ async function lookUp({ hostOf, known, liveness, measure, now }: MessagePorts, w
   const seen = await liveness(worker);
   const fate = fateOfMessage(worker, { lookup, liveness: seen }, now());
   if (fate === undefined) return wait("nobody can tell yet whether its message arrived");
-  if (fate !== "ended without it") return next(afterMessage(worker));
+  if (fate === "never arrived") return next(afterLostMessage(worker));
+  if (fate === "arrived") return next(afterMessage(worker));
   return next(ended(worker, describeLiveness(seen) + ". Nobody knows whether its last message arrived", await measure(worker), now()));
 }

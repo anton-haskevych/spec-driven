@@ -6,9 +6,11 @@ import { recordCommand } from "../commands/record";
 import { gitAt } from "../core/git";
 import { readCloudBranch } from "../crew/read-cloud-branch";
 import { readReport } from "../crew/rules/cloud-report";
+import { crewWithCloudWorkers } from "./cloud-carry";
 import type { WorkingCopy } from "./git-repo";
 import { isolatedRunner, type TestRepo } from "./git-repo";
-import { joinedRepo, recordPhase } from "./joined-repo";
+import type { PhaseDoc } from "../plan/docs/phase-doc";
+import { ALPHA_PHASES, joinedRepo, recordPhase } from "./joined-repo";
 import { phaseDoc, task } from "./record-factories";
 import { roundFor } from "./after-round";
 import { phaseDeps, recordDeps } from "./command-deps";
@@ -92,76 +94,102 @@ describe("a tick whose commit the branch can't take (real git)", () => {
   }, REAL_GIT_MS);
 });
 
-describe("a cloud worker's commits close its tasks (real git)", () => {
-  const LANE = "feat/alpha-pr-a", CLOUD = "cloud/alpha-2-1a2b3c4d";
+describe("a cloud worker's commits come home (real git)", () => {
+  const LANE = "feat/alpha-pr-a", CLOUD = "cloud/alpha-2-1a2b3c4d", GATE = "Gate: design agreed with Anton";
   let repo: TestRepo;
   let worker: WorkingCopy;
   let here: ReturnType<typeof session>;
-  let next: ReturnType<typeof session>;
-  let base: string;
+  let crew: ReturnType<typeof crewWithCloudWorkers>;
+  let itself: ReturnType<typeof crew.add>;
   beforeAll(async () => {
-    repo = joinedRepo("spec-cloud-ticks-");
+    const [second, third] = ALPHA_PHASES as [PhaseDoc, PhaseDoc];
+    repo = joinedRepo("spec-cloud-ticks-", [second, { ...third, tasks: [task({ id: "3.1", text: "one" }), task({ id: "3.2", text: GATE, gate: true })] }]);
     worker = repo.clone("cloud");
     here = session(repo.clone("here"), "s-overseer");
     here.copy.git("checkout", "-q", "-b", LANE);
     here.copy.git("push", "-q", "origin", LANE);
-    next = session(here.copy, "s-next-overseer");
-    base = here.copy.git("rev-parse", "HEAD");
     worker.git("checkout", "-q", "-b", CLOUD);
     await roundFor(here.copy.dir, new Date());
+    crew = crewWithCloudWorkers(here.copy.dir, { branch: LANE, now: NOW });
+    itself = crew.add("1a2b3c4d", "2", here.copy.git("rev-parse", "HEAD"));
   });
-  afterAll(() => repo.cleanup());
+  afterAll(() => { crew.close(); repo.cleanup(); });
 
   const says = (...paragraphs: string[]) => {
+    worker.git("add", "-A");
     worker.git("commit", "-q", "--allow-empty", ...paragraphs.flatMap((each) => ["-m", each]));
+    worker.git("push", "-q", "-f", "origin", "HEAD");
     return worker.git("rev-parse", "HEAD");
   };
-  const onOrigin = (ref: string) => repo.git("--git-dir", repo.origin, "rev-parse", ref);
-  const read = () => {
-    worker.git("push", "-q", "origin", CLOUD);
-    const commits = readCloudBranch(gitAt(here.copy.dir, isolatedRunner), { base, tip: onOrigin(`refs/heads/${CLOUD}`) });
-    if (!commits.ok) throw new Error(commits.reason);
-    return readReport(commits.value, { phase: "2", phases: [recordPhase(repo, "2"), recordPhase(repo, "3")] });
-  };
-  const land = (sha: string) => here.copy.git("push", "-q", "origin", `${sha}:refs/heads/${LANE}`);
-  const tickAll = async (who: typeof here) => {
-    const lines: string[] = [];
-    for (const { id, sha } of read().tasks) lines.push(await who.tick("2", id, "--commit", sha));
-    return lines;
-  };
+  const onOrigin = (ref: string) => repo.git("--git-dir", repo.origin, "for-each-ref", "--format=%(objectname)", ref);
+  const lane = () => onOrigin(`refs/heads/${LANE}`);
+  const tasks = () => recordPhase(repo, "2").tasks.map(({ id, done, evidence }) => [id, done, evidence]);
+  const SIGNED = "Co-Authored-By: Claude <c@example.com>";
 
-  test("also after the phase branch moved, and reading again changes nothing", async () => {
+  test("past a phase branch that moved and a key, each task with the commit that names it, and again changes nothing", async () => {
     says("Start", "Spec-Session: session_01");
     worker.write("src/reader.ts", "reader\n");
-    worker.git("add", "-A");
-    const first = says("Read the notes", "Spec-Task: 2.3\nCo-Authored-By: Claude <c@example.com>");
-    says("Nothing to change", "It was there already.", "spec-task: 2.4", "Co-Authored-By: Claude <c@example.com>");
-    expect(read()).toEqual({ tasks: [{ id: "2.3", sha: first }], state: { kind: "working" }, session: "session_01", acknowledged: 0, lastBody: "It was there already.",
-      problems: [expect.stringContaining('"spec-task: 2.4"')] });
-
+    const first = says("Read the notes", `Spec-Task: 2.3\n${SIGNED}`);
+    here.copy.git("fetch", "-q", "origin", CLOUD);
     expect(await here.tick("2", "2.3", "--commit", first)).toBe(`tick: refused, nothing written. ${first.slice(0, 7)} is not on ${LANE} yet. Bring it there first.`);
-    expect(recordPhase(repo, "2").tasks[0]?.done).toBe(false);
 
-    const other = repo.clone("other");
-    other.git("checkout", "-q", "-b", LANE);
-    other.write("src/theirs.ts", "theirs\n");
-    other.commitAll("Their work\n\nSpec-Task: 3.1");
-    other.git("push", "-q", "origin", LANE);
+    // Its folder has a commit that origin lacks. That one goes first, so the cloud's commits don't fit any more.
+    const mine = here.work("mine");
+    expect(await crew.carry()).toEqual([]);
+    expect([lane(), tasks()[0]?.[1]]).toEqual([mine, false]);
+    expect(crew.told).toEqual([expect.stringContaining(`Merge origin/${LANE} into your own branch`)]);
+    expect(await crew.carry()).toEqual([]);
+    expect(crew.told).toHaveLength(1);
+
     worker.git("fetch", "-q", "origin", LANE);
     worker.git("merge", "-q", "--no-ff", "FETCH_HEAD", "-m", "Merge the phase branch", "-m", "Spec-Ack: 1");
-    const last = says("Name what was missing", "Spec-Task: 2.4\nCo-Authored-By: Claude <c@example.com>");
-    const report = read();
-    expect(report).toMatchObject({ tasks: [{ id: "2.3", sha: first }, { id: "2.4", sha: last }], acknowledged: 1, problems: [] });
+    const second = says("Name what was missing", `Spec-Task: 2.4\n${SIGNED}`);
+    expect(await crew.carry()).toEqual([]);
+    expect(tasks()).toEqual([["2.3", true, `${first} on origin/${LANE}`], ["2.4", true, `${second} on origin/${LANE}`], ["2.5", false, undefined]]);
+    expect([lane(), here.copy.git("rev-parse", "HEAD")]).toEqual([second, second]);
+    const board = onOrigin("refs/spec-board/record");
+    await crew.carry();
+    expect(onOrigin("refs/spec-board/record")).toBe(board);
 
-    land(last);
-    expect(await tickAll(here)).toEqual([expect.stringContaining("2.3 done"), expect.stringContaining("2.4 done")]);
-    expect(recordPhase(repo, "2").tasks.map(({ id, done, evidence }) => [id, done, evidence])).toEqual([["2.3", true, `${first} on origin/${LANE}`], ["2.4", true, `${last} on origin/${LANE}`], ["2.5", false, undefined]]);
+    // Somebody's plain fetch brings the cloud's own branch here. The key still counts as not on origin.
+    worker.write("src/key.ts", `const key = "${"AKIA" + "Q3EXAMPLE7KEYZZZ".slice(0, 16)}";\n`);
+    says("With a key", `Spec-Task: 2.5\n${SIGNED}`);
+    here.copy.git("fetch", "-q", "origin");
+    await crew.carry();
+    expect([lane(), itself.row().cloud?.returned?.at(-1)?.about, tasks()[2]?.[1]]).toEqual([second, "key", false]);
+  }, REAL_GIT_MS);
 
-    const after = onOrigin("refs/spec-board/record");
-    for (const who of [here, next]) expect(await tickAll(who)).toEqual([expect.stringContaining("2.3 is already done"), expect.stringContaining("2.4 is already done")]);
-    expect(onOrigin("refs/spec-board/record")).toBe(after);
-    expect(onOrigin(`refs/heads/${LANE}`)).toBe(last);
-    expect(here.copy.git("rev-parse", "HEAD")).toBe(base);
+  test("done: the documents reach main, the worker ends, and its branch goes once", async () => {
+    worker.git("reset", "-q", "--hard", "HEAD~1");
+    worker.write("docs/specs/alpha/technical.md", "# How the reader works\n");
+    const last = says("Finish", "verify: passed", `Spec-Task: 2.5\nSpec-State: done\n${SIGNED}`);
+    expect(await crew.carry()).toEqual([]);
+    expect(tasks()[2]).toEqual(["2.5", true, `${last} on origin/${LANE}`]);
+    expect(itself.row()).toMatchObject({ state: "ended", leftWhy: "finished its phase", closing: { doneTasks: ["2.3", "2.4", "2.5"] } });
+    expect(repo.git("--git-dir", repo.origin, "show", "main:docs/specs/alpha/technical.md")).toBe("# How the reader works");
+    expect(lane()).toBe(here.copy.git("rev-parse", "HEAD"));
+    for (const _ of ["gone", "asked again"]) {
+      itself.lookAgain();
+      expect([await crew.carry(), onOrigin(`refs/heads/${CLOUD}`), itself.row().cloud?.swept]).toEqual([[], "", true]);
+    }
+  }, REAL_GIT_MS);
+
+  test("closed half way, then done with an approval open: the next one reads where the rest is, and a person is asked", async () => {
+    const cutFrom = (branch: string) => { worker.git("fetch", "-q", "origin", LANE); worker.git("checkout", "-q", "-B", branch, "FETCH_HEAD"); return worker.git("rev-parse", "HEAD"); };
+    const closed = crew.add("2b2b3c4d", "3", cutFrom("cloud/alpha-3-2b2b3c4d"), { closing: { by: NOW.getTime() } });
+    here.work("others");
+    const rest = says("Half of it", "The parser is there, the printer is not.", "Spec-Session: session_02");
+    expect(await crew.carry()).toEqual([]);
+    expect(closed.row()).toMatchObject({ state: "ended", leftWhy: "was closed before it finished" });
+    expect(recordPhase(repo, "3").handoff?.note).toBe(`The parser is there, the printer is not.\n\nIts last commits did not fit on the phase's branch. They are on origin/${closed.branch}, up to ${rest.slice(0, 7)}.`);
+    expect(onOrigin(`refs/heads/${closed.branch}`)).toBe(rest);
+
+    const last = crew.add("3c2b3c4d", "3", cutFrom("cloud/alpha-3-3c2b3c4d"));
+    says("All of it", "verify: passed", `Spec-Session: session_03\nSpec-Task: 3.1\nSpec-State: done\n${SIGNED}`);
+    expect(await crew.carry()).toEqual([]);
+    expect(last.row()).toMatchObject({ state: "ended", leftWhy: "finished its phase" });
+    expect(recordPhase(repo, "3").tasks.map(({ done }) => done)).toEqual([true, false]);
+    expect(JSON.parse(repo.git("show", "refs/spec-board-remote/record:specs/alpha/questions/q1.json"))).toMatchObject({ kind: "gate", about: "alpha#3:3.2", question: GATE, askedBy: "cloud-3c2b3c4d" });
   }, REAL_GIT_MS);
 
   test("the example commits of cloud-worker.md say what they are there for", () => {
@@ -169,7 +197,8 @@ describe("a cloud worker's commits close its tasks (real git)", () => {
     const [start = "", finished = "", parked = "", confirmed = "", done = "", ...others] = [...rules.matchAll(/```text\n(.*?)```/gs)].map(([, message = ""]) =>
       message.replace("<session id>", "cse_01").replace("<task id>", "2.3").replaceAll("<phase>", "2"));
     expect(others).toEqual([]);
-    worker.git("checkout", "-q", "-B", "cloud/alpha-2-examples", base);
+    const base = worker.git("rev-parse", "HEAD");
+    worker.git("checkout", "-q", "-B", "cloud/alpha-2-examples");
     const phases = [phaseDoc({ id: "2", tasks: [task({ id: "2.3" }), task({ id: "2.4", text: "Gate: design agreed with Anton", gate: true })] })];
     const after = (message: string, answered?: { sha: string; number: number }) => {
       const sha = says(message);

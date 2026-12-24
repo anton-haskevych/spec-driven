@@ -100,3 +100,9 @@ export function fateOfMessage(worker: Worker, seen: { lookup: SendLookup["kind"]
 export function afterMessage(worker: Worker): Worker {
   return { ...told(worker), state: "started" };
 }
+
+// What it should have heard came back to nobody, so it is said again.
+export function afterLostMessage(worker: Worker): Worker {
+  const { message, cloud } = worker, row = afterMessage(worker);
+  return message && cloud?.returned ? { ...row, cloud: { ...cloud, returned: cloud.returned.filter((each) => each.message !== message.input) } } : row;
+}

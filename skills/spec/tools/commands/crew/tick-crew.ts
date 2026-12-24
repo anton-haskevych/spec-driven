@@ -27,6 +27,7 @@ import { ownSessionId } from "../../sessions/own";
 import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { hearKept } from "../../workspaces/kept-folders";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
+import { carryCloudWork } from "./cloud-ports";
 import { crewWorkers, workerWorld, type CrewWorkers } from "./crew-workers";
 import { leaderlessLines } from "./leaderless-crews";
 import { standstillLine } from "./standstill-line";
@@ -78,8 +79,9 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const workers = crewWorkers(crews, root, deps, board.starting);
   const wordsOf = async (worker: Worker) => worker.session === undefined ? undefined : workers.hostOf(worker).lastWords(knownWorker(worker));
   let listed = new Map<string, string>();
+  let carriedAll = true;
   const { looked, tried } = await tick({
-    by, store, workers, newId: () => crypto.randomUUID(), atOnce: factsOf(crews, pass.run).run.workers,
+    by, store, workers, async carry() { carriedAll = !await carryCloudWork(pass, workers, report); }, newId: () => crypto.randomUUID(), atOnce: factsOf(crews, pass.run).run.workers,
     async settle(looked) {
       listed = await removeEndedSessions(looked, workers);
       const released = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
@@ -117,7 +119,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const { capacity, uncertain, started } = starts;
   const mark = standstillMark({ state: run.state, before: workersOfRun(decided.facts.crews, run), now: own, waits: capacity || noLaunch || crews.heldUp !== undefined });
   const standstill = mark === undefined ? undefined : { mark, line: standstillLine(decided, report.forYou.length > 0) };
-  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: report.forYou, standstill, capacity, unanswered: own.some((worker) => occupies(worker) && (worker.state === "uncertain" || worker.message !== undefined)), tried, workers });
+  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: report.forYou, standstill, capacity, unanswered: !carriedAll || own.some((worker) => occupies(worker) && (worker.state === "uncertain" || worker.message !== undefined)), tried, workers });
   if (reviewsChanged && !background) report.forYou.push("Held PR review changed. Check the current head and review before acting.");
   if (standstill) report.forYou.push(standstill.line);
   if (saved) report.forYou.push(`What was told could not be saved: ${saved}`);

@@ -17,7 +17,8 @@ export type BranchPush =
   | ({ kind: "pushed" } & Pushed)
   | { kind: "offline"; branch: string; reason: string }
   | { kind: "rejected"; branch: string; reason: string }
-  | { kind: "refused"; reason: string };
+  // `hold`: the gate said no.
+  | { kind: "refused"; reason: string; hold?: PushHold };
 
 // Why a branch may not move now. `unread`: nobody could tell, so it counts as offline. `movedTo`: the branch that took over.
 export interface PushHold {
@@ -26,6 +27,8 @@ export interface PushHold {
   movedTo?: string;
   // The session has its phase no more, so nothing of it leaves, documents included.
   lost?: true;
+  // One of the commits is the reason, so only whoever made it can change that.
+  inCommits?: true;
 }
 
 // `leaving`: the commit that is about to go there. Undefined: nothing new leaves, or its content is on origin already.
@@ -80,7 +83,7 @@ export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: Pu
   const head = options.commit === undefined ? git.out(["rev-parse", "HEAD"]) : { ok: true as const, value: options.commit };
   if (!head.ok) return { kind: "refused", reason: head.reason };
   const hold = options.gate(branch.value, head.value);
-  if (hold) return hold.unread ? { kind: "offline", branch: branch.value, reason: hold.reason } : { kind: "refused", reason: hold.reason };
+  if (hold) return hold.unread ? { kind: "offline", branch: branch.value, reason: hold.reason } : { kind: "refused", reason: hold.reason, hold };
   const result = git.run(["push", "--porcelain", ...flags, "origin", `${head.value}:${ref}`], options.network ?? PUSH_WITH_HOOKS);
   // Git only sets it for a branch that is pushed by its name.
   if (result.code === 0 && setUpstream) git.run(["branch", "-q", `--set-upstream-to=origin/${branch.value}`]);

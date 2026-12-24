@@ -9,6 +9,9 @@ import { hasPersonsEdits, titleOf } from "./plan";
 const LIVE = ["starting", "uncertain", "started"];
 const SLOTS = 6;
 
+// A cloud session that was closed goes on as long as it likes, and nobody reads its branch any more.
+export const isClosed = ({ workers }: Crews, { id, host }: Session) => host === "claude-cloud" && workers.some(({ session, state }) => session === id && !LIVE.includes(state));
+
 const live = ({ workers }: Crews) => workers.filter(({ state }) => LIVE.includes(state));
 
 export function wrongNow({ store, plan, hosts, jobs, violations }: Computer): string[] {
@@ -18,13 +21,13 @@ export function wrongNow({ store, plan, hosts, jobs, violations }: Computer): st
   // is no proof while somebody who saw it ended is still about to save that.
   const isNoticed = ({ id, lookedBefore = [] }: Session) => lookedBefore.every(jobs.isGone) && placed.some((worker) => names(worker.session, id) && worker.state === "started");
   for (const session of hosts.sessions) if (session.byHand && isNoticed(session)) delete session.byHand;
-  const running = hosts.sessions.filter((session) => hosts.alive(session) && !session.byHand && session.title.includes(" "));
+  const running = hosts.sessions.filter((session) => hosts.alive(session) && !session.byHand && !isClosed(crews, session) && session.title.includes(" "));
   const ours = running.filter(({ title }) => / (execute|babysit) /.test(title));
   const twice = (keys: string[]) => keys.filter((key, at) => keys.indexOf(key) !== at);
   return [
     ...violations,
     ...plan.filter((phase) => hasPersonsEdits(phase) && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)).map((phase) => `${titleOf(phase)} was given away with a person's edits in its folder`),
-    ...hosts.sessions.filter((session) => hosts.alive(session) && session.claimedIn === session.turns && !crews.claims.some((claim) => claim.session === session.id)).map(({ title }) => `${title} runs and its claim was given away`),
+    ...hosts.sessions.filter((session) => hosts.alive(session) && !isClosed(crews, session) && session.claimedIn === session.turns && !crews.claims.some((claim) => claim.session === session.id)).map(({ title }) => `${title} runs and its claim was given away`),
     ...twice(ours.map(({ title }) => title)).map((title) => `two sessions work on ${title}`),
     ...twice(ours.map(({ cwd }) => cwd)).map((cwd) => `two sessions work in ${cwd}`),
     ...(ours.filter(({ title, halfWay, host }) => !halfWay && host !== "claude-cloud" && title.includes(" execute ")).length > SLOTS ? ["more sessions than slots"] : []),
@@ -51,7 +54,7 @@ export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
     && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)
     && !folders.includes(`/trees/${phase.spec}-${phase.group}`)
     && !placed.some((worker) => worker.spec === phase.spec && plan.find(({ spec, id }) => spec === worker.spec && id === worker.target)?.group === phase.group)
-    && !hosts.sessions.some((session) => session.title === titleOf(phase) && hosts.alive(session)));
+    && !hosts.sessions.some((session) => session.title === titleOf(phase) && hosts.alive(session) && !isClosed(crews, session)));
   return lost.length ? [`${crew} stays idle with ${free} free slots, and could start ${lost.map(titleOf).join(", ")}`] : [];
 }
 

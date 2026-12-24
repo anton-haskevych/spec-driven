@@ -21,8 +21,6 @@
   // Giving a claim back as an action was to start with phase 8 of fast-spec-operations.
   "ignore": [
     "skills/spec/tools/claims/{release,release-rules}.ts",
-    // Phase 4a of cloud-workers calls these two.
-    "skills/spec/tools/crew/{read-cloud-branch,rules/cloud-report}.ts",
     // Phase 4 of cloud-workers calls this one.
     "skills/spec/tools/crew/cloud-brief.ts"
   ],
