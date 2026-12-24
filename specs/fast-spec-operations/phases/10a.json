@@ -13,7 +13,21 @@
     {
       "id": "10a.1",
       "text": "A copy of edits is deleted only when what it holds is known to be somewhere else: committed, restored or discarded by a person. A folder that was made again at the same path is offered its own copy. Faults and steps are in .git/evidence/fast-spec-operations/move-rehearsal/release-5/FINDINGS.md of the main checkout",
-      "done": false
+      "done": true,
+      "evidence": "6e4fae633943a5818b8a3d453f30133b08b22241 on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T04:28:26.875Z",
+      "doneBy": "b24019f0-14a1-4e7b-b944-c632bf150716",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "b24019f0-14a1-4e7b-b944-c632bf150716"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     },
     {
       "id": "10a.2",
