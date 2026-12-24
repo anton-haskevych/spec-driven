@@ -85,7 +85,7 @@ describe("trees prune (real git, gh stubbed)", () => {
 
   test("lists merged trees nobody is in, with their evidence; leaves out unpushed, claimed, open, fresh and other tools' ones", async () => {
     expect((await treesCommand(repo.dir, ["prune"], deps(merged()))).split("\n")).toEqual([
-      "prune 4 merged trees (idle, nothing unpushed; trees with edits are kept):",
+      "prune 4 merged trees (idle, nothing unpushed; one that holds what is nowhere else stays):",
       `  ${at("dirty")} · feat/dirty · in origin/main`,
       `  ${at("ff")} · feat/ff · in origin/main`,
       `  ${at("scratch")} · feat/scratch · in origin/main`,
@@ -96,7 +96,7 @@ describe("trees prune (real git, gh stubbed)", () => {
   test("without gh only base ancestry counts, and it says so", async () => {
     const output = await treesCommand(repo.dir, ["prune"], { ...deps(""), asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { code: 1, stderr: "gh: not logged in" }]]) });
     expect(output.split("\n")).toEqual([
-      "prune 3 merged trees (idle, nothing unpushed; trees with edits are kept):",
+      "prune 3 merged trees (idle, nothing unpushed; one that holds what is nowhere else stays):",
       `  ${at("dirty")} · feat/dirty · in origin/main`,
       `  ${at("ff")} · feat/ff · in origin/main`,
       `  ${at("scratch")} · feat/scratch · in origin/main`,
@@ -136,11 +136,11 @@ describe("trees prune (real git, gh stubbed)", () => {
     expect(late.git("rev-parse", "HEAD")).toBe(repo.git("rev-parse", "refs/heads/feat/late"));
   });
 
-  test("--apply removes the trees and their branches; git itself keeps edited ones", async () => {
+  test("--apply removes the trees and their branches, and names the edits in those that stay", async () => {
     const lines = (await treesCommand(repo.dir, ["prune", "--apply"], deps(merged()))).split("\n");
-    expect(lines[0]).toStartWith(`kept ${at("dirty")}: git worktree failed: fatal: `);
+    expect(lines[0]).toBe(`kept ${at("dirty")}: it holds what is nowhere else: README.md`);
     expect(lines[1]).toBe(`removed ${at("ff")} and branch feat/ff`);
-    expect(lines[2]).toStartWith(`kept ${at("scratch")}: git worktree failed: fatal: `);
+    expect(lines[2]).toBe(`kept ${at("scratch")}: it holds what is nowhere else: notes.md`);
     expect(lines[3]).toBe(`removed ${at("squashed")} and branch feat/squashed`);
     expect(["ff", "squashed"].map((name) => existsSync(at(name)))).toEqual([false, false]);
     expect(["unpushed", "dirty", "scratch", "fresh", "busy", "claimed"].map((name) => existsSync(at(name)))).toEqual([true, true, true, true, true, true]);
@@ -219,7 +219,7 @@ describe("trees prune --auto --wait (the background run)", () => {
     expect(keepFolder(at("squashed"))).toBeUndefined();
     expect(await prune("squashed")).toContain("Pruned 0 merged trees · kept 1, somebody was just given it (squashed)");
     freeFolders();
-    expect(await treesCommand(repo.dir, ["prune", "--auto", "--wait"], deps())).toContain("Pruned 1 merged tree (squashed) · kept 1, git refused (dirty)");
+    expect(await treesCommand(repo.dir, ["prune", "--auto", "--wait"], deps())).toContain("Pruned 1 merged tree (squashed) · 1 folder not a worktree");
     expect(["ff", "squashed"].map((name) => existsSync(at(name)))).toEqual([false, false]);
     expect(["unpushed", "dirty", "fresh", "busy", "leftover"].map((name) => existsSync(at(name)))).toEqual([true, true, true, true, true]);
     expect(repo.git("branch", "--list", "feat/ff", "feat/squashed")).toBe("");

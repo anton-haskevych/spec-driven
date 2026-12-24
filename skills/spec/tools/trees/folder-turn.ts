@@ -3,6 +3,7 @@ import type { Result } from "../core/result";
 import { bookkeeping } from "../hub/change";
 import type { Lease } from "../hub/lease";
 import { inHub } from "../hub/open";
+import { forgetKept } from "../workspaces/kept-folders";
 
 // A folder is given to a session or removed, never both at once. A session that was given one shows its claim there only a
 // while later, and removing a big folder takes minutes.
@@ -20,7 +21,9 @@ const hasDied = (holder: string) => holder.startsWith(REMOVING) && processGone(h
 export function keepFolder(path: string, now = Date.now()): string | undefined {
   const kept = take(path, "given away", (holder) => !holder.startsWith(REMOVING) || hasDied(holder), now);
   if (!kept.ok) return kept.reason;
-  return kept.value ? undefined : "it is being removed. Try again in a moment";
+  if (!kept.value) return "it is being removed. Try again in a moment";
+  forgetKept(path);
+  return undefined;
 }
 
 // Answers with what ends the turn. Undefined: somebody was just given the folder.

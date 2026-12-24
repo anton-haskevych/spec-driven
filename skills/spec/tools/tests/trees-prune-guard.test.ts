@@ -12,15 +12,17 @@ import type { Env } from "../core/env";
 import type { Result } from "../core/result";
 import type { RunResult } from "../core/run";
 import type { LiveSession } from "../sessions/live";
-import { applyPrune } from "../trees/prune";
+import { applyPrune } from "../trees/remove-trees";
 import { pruneGuard } from "../trees/prune-guard";
-import { gitStub } from "./stub-runner";
+import { emptyFolder, gitStub } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
 const head = "a".repeat(40);
 const moved = "b".repeat(40);
 const branch = "feat/late";
+
+const turnOn = () => ({ ok: true as const, value: () => {} });
 
 interface Asked { env?: Env; claudeHome?: string; codex?: Result<LiveSession[]> }
 
@@ -35,11 +37,12 @@ function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Parti
     [["git", "for-each-ref", "--format=%(refname)%09%(objectname)%09%(worktreepath)%09%(symref)", "refs/heads/" + branch],
       { stdout: "refs/heads/" + branch + "\t" + tip + "\t" + inUse + "\t\n" }],
     [["ps", "-o", "pid=,lstart=", "-p", String(process.pid)], { stdout: process.pid + " start\n" }],
-    [["git", "worktree", "remove", path], {}],
+    [["git", "-c", "status.showUntrackedFiles=normal", "worktree", "remove", path], {}],
     [["git", "update-ref", "--no-deref", "-d", "refs/heads/" + branch, head], {}],
+    ...emptyFolder(path, "/main"),
   ] });
   const guard = pruneGuard("/main", { runner, claudeHome: asked.claudeHome ?? tree.root, env: asked.env ?? {} }, asked.codex);
-  return { runner, candidate, guard, apply: () => applyPrune(gitAt("/main", runner), [candidate], guard, () => ({ ok: true, value: () => {} })) };
+  return { runner, candidate, guard, apply: () => applyPrune("/main", runner, [candidate], { beforeChange: guard, turnOn }) };
 }
 
 describe("prune checks the target again before each change", () => {
@@ -82,12 +85,13 @@ describe("prune checks the target again before each change", () => {
     expect(as({ CLAUDE_CODE_SESSION_ID: "me" }, elsewhere).apply()[0]?.kept).toContain("sessions can't be read");
   });
 
-  test("a read that ran out of time stops the cleanup and names the folder", () => {
-    const { candidate, runner, guard } = fixture(head, undefined, { code: 124, stderr: "timed out after 10000 ms" });
-    const outcomes = applyPrune(gitAt("/main", runner), [candidate, { ...candidate, path: "/next" }], guard, () => ({ ok: true, value: () => {} }));
-    for (const { kept } of outcomes) expect(kept).toBe("prune stopped: Git did not finish reading the index of " + candidate.path);
-    expect(runner.calls.filter(argv => argv.includes("ls-files"))).toHaveLength(1);
-    expect(runner.calls.some(argv => argv.includes("remove"))).toBeFalse();
+  test("a folder that takes too long to read stays, and the one behind it still goes", () => {
+    const slow = { ...fixture().candidate, path: "/slow" };
+    const { candidate, runner, guard } = fixture();
+    const late = { run: (argv: readonly string[]) => argv.includes("/slow") ? { code: 124, stdout: "", stderr: "timed out after 60000 ms" } : runner.run(argv) };
+    const [first, second] = applyPrune("/main", late, [slow, candidate], { beforeChange: guard, turnOn });
+    expect(first).toMatchObject({ stays: { why: "unread" } });
+    expect(second).toEqual({ path: candidate.path, branch });
   });
 
   test("an unreadable session keeps the worktree", () => {
@@ -137,7 +141,7 @@ describe("prune checks the target again before each change", () => {
     { stdout: "H tracked\0X unknown\0" }, { stdout: "s both-flags\0" },
   ])("an unverifiable index blocks removal and branch deletion (%j)", (index) => {
     const { apply, runner } = fixture(head, undefined, index);
-    expect(apply()[0]?.kept).toContain("index may hide edits");
+    expect(apply()[0]?.stays).toBeDefined();
     expect(runner.calls.some((argv) => argv.includes("remove") || argv.includes("update-ref"))).toBeFalse();
   });
 

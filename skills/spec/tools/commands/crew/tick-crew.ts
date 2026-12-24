@@ -1,4 +1,5 @@
 import { digest } from "../../core/digest";
+import { gitAt } from "../../core/git";
 import { factsOf, specCrewsBeside } from "../../crew/crew-facts";
 import { tick, type Looked, type Tried } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
@@ -24,6 +25,7 @@ import { launchedLine } from "../../launch/title";
 import type { QuestionRow } from "../../questions/list";
 import { ownSessionId } from "../../sessions/own";
 import { bringUpToDate } from "../../sync/bring-up-to-date";
+import { hearKept } from "../../workspaces/kept-folders";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
 import { crewWorkers, workerWorld, type CrewWorkers } from "./crew-workers";
 import { leaderlessLines } from "./leaderless-crews";
@@ -61,7 +63,10 @@ export async function tickCrew(root: string, args: readonly string[], crews: Pro
   const refused = strangerRefusal(run, by);
   if (refused) return `crew tick: ${refused}`;
   const pass: CrewPass = { root, crews, deps, run: run.id, by, background: false, noLaunch, boards: { ...crewBoards(root, deps), ...boards }, ...(inspected !== undefined && { inspected }) };
-  return renderTick(await crewPass(pass));
+  const result = await crewPass(pass);
+  // Last, because saying it once uses it up.
+  if (result.kind === "scheduled") result.report.forYou.push(...hearKept(gitAt(root, deps.runner)));
+  return renderTick(result);
 }
 
 // One pass for one crew.

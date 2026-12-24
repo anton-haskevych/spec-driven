@@ -2,10 +2,10 @@ import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
 import { repoName } from "../board/load";
 import { heldClaims } from "../claims/held";
-import { gitAt, gitCommonDir, gitFailureReason, type Git } from "../core/git";
+import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { isRecord, numberField, stringField } from "../core/frontmatter";
 import type { Result } from "../core/result";
-import { defaultBranch, ranOutOfTime, runAll, type AsyncRunner } from "../core/run";
+import { defaultBranch, runAll, type AsyncRunner } from "../core/run";
 import { loadMainline } from "../mainline/load";
 import { GH_TIMEOUT_MS } from "../pr/gh-lists";
 import { sourceProblem } from "../plan/read-plans";
@@ -27,7 +27,6 @@ import { recordedTreeRoot } from "./local-settings";
 import { pruneSessions } from "./prune-guard";
 import { finishedWork, laneBranches, pruneCandidates, type LaneInfo, type MergedHead, type PruneCandidate, type TreeFacts } from "./prune-rules";
 import { strayFolders } from "./strays";
-import { READ_LIMIT_MS, readIndexForRemoval } from "./uncommitted";
 
 export type PruneDeps = PlaceDeps;
 
@@ -98,56 +97,6 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, scope?: 
   const candidates = pruneCandidates(withLanes, prs.ok ? prs.value : undefined, branch);
   return { ok: true, value: { candidates, strays: strayFolders(worktrees.value), ...(prs.ok ? {} : { prsUnchecked: prs.reason }), ...(sessions.ok ? {} : { sessionsUnread: sessions.reason }) } };
 }
-
-export interface PruneOutcome {
-  path: string;
-  branch?: string;
-  // Why the tree is still there; unset when it was removed.
-  kept?: string;
-  // Why its branch is still there after the tree went.
-  branchKept?: string;
-  protected?: boolean;
-  // Somebody was given the folder a moment ago.
-  isGiven?: true;
-  indexKept?: boolean;
-}
-
-// Deleting a big tree takes a while, and a removal stopped halfway leaves a tree that reads as edited.
-const REMOVE_LIMIT_MS = 5 * 60_000;
-
-export function applyPrune(git: Git, candidates: readonly PruneCandidate[], beforeChange: (candidate: PruneCandidate, action: "remove" | "delete-branch") => string | undefined,
-  turnOn: (path: string) => Result<(() => void) | undefined>): PruneOutcome[] {
-  let refusal: string | undefined;
-  return candidates.map((candidate) => {
-    const turn = refusal ? undefined : turnOn(candidate.path);
-    if (turn && !turn.ok) refusal = "prune stopped: " + turn.reason;
-    if (turn?.ok && !turn.value) return { ...named(candidate), kept: "somebody was just given it", isGiven: true };
-    try { return remove(candidate); } finally { if (turn?.ok) turn.value?.(); }
-  });
-
-  function remove(candidate: PruneCandidate): PruneOutcome {
-    const { path, branch } = candidate;
-    const kept = (reason: string): PruneOutcome => ({ ...named(candidate), kept: reason });
-    const slow = (doing: string) => `prune stopped: Git did not finish ${doing}`;
-    const index = refusal ? undefined : readIndexForRemoval(git, path);
-    if (index === "timed out") refusal = slow("reading the index of " + path);
-    refusal ??= beforeChange(candidate, "remove");
-    if (refusal) return { path, branch, kept: refusal, protected: true };
-    if (index !== "safe") return { path, branch, kept: "index may hide edits or could not be verified", indexKept: true };
-    const removed = git.run(["worktree", "remove", path], { timeoutMs: REMOVE_LIMIT_MS });
-    if (ranOutOfTime(removed)) return { ...kept(refusal = slow("removing " + path)), protected: true };
-    if (removed.code !== 0) return kept("git worktree failed: " + (gitFailureReason(removed.stderr) || "exit " + removed.code));
-    if (!branch) return { path };
-    refusal = beforeChange(candidate, "delete-branch");
-    if (refusal) return { path, branch, branchKept: refusal, protected: true };
-    // A push or a commit can advance the branch after the guard read it.
-    const deleted = git.run(["update-ref", "--no-deref", "-d", "refs/heads/" + branch, candidate.head], { timeoutMs: READ_LIMIT_MS });
-    if (ranOutOfTime(deleted)) return { path, branch, branchKept: refusal = slow("deleting branch " + branch), protected: true };
-    return deleted.code === 0 ? { path, branch } : { path, branch, branchKept: "git update-ref failed: " + (gitFailureReason(deleted.stderr) || "exit " + deleted.code) };
-  }
-}
-
-const named = ({ path, branch }: PruneCandidate) => ({ path, ...(branch && { branch }) });
 
 async function treeFacts(git: Git, worktrees: readonly Workspace[], baseSha: string, projectDir: string, around: { sessions: Result<LiveSession[]>; deps: PruneDeps }): Promise<TreeFacts[]> {
   const { sessions, deps } = around;
