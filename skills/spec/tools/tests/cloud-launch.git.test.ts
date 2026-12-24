@@ -10,6 +10,7 @@ import type { TerminalRunner } from "../core/run-in-terminal";
 import { projectCrews, type ProjectCrews } from "../crew/project-crews";
 import { MOVE_NOW } from "../crew/message-text";
 import type { CrewRun, Worker } from "../crew/rules/crews";
+import { change } from "../hub/change";
 import { openHub, read } from "../hub/open";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { crewDepsOn, type FakeCrewDeps } from "./crew-fake-deps";
@@ -83,6 +84,22 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     folder.git("clean", "-fdq");
     for (const [answer, said] of refusals) expect(answer).toContain(said);
     expect(taken()).toEqual(NOTHING);
+  }, REAL_GIT_MS);
+
+  test("a crew with a number sends a ready phase there by itself, and only then stops older plugins", async () => {
+    const number = (cloudWorkers: number) => valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: all.runs.map((run) => ({ ...run, cloudWorkers })) } })));
+    terminal = async () => ({ text: "Error: not logged in\n", end: { exit: 1 } });
+    number(1);
+    expect(writer()).toBe("2");
+    const said = await tickCrew(root, ["--spec", "alpha"], crews, deps);
+    expect(said).toContain("alpha 2 did not start in the cloud: claude --cloud ended without a session: Error: not logged in");
+    expect(said).toContain("Open sessions here with an older plugin have to restart before they can use the board again.");
+    expect([cloudRows().map(({ state, cloud }) => [state, cloud?.filled]), writer(), started.length]).toEqual([[["withdrawn", true]], "3", 1]);
+    // The next test begins as if nobody had asked.
+    number(0);
+    await tickCrew(root, ["--spec", "alpha", "--no-launch"], crews, deps);
+    valueOf(change(crews.hub, (db) => { db.run("DELETE FROM workers WHERE cloud IS NOT NULL"); db.run("UPDATE meta SET value = '2' WHERE key = 'min_writer'"); return { ok: true, value: undefined, events: "bookkeeping" }; }));
+    started.length = 0;
   }, REAL_GIT_MS);
 
   test("a refused start gives the phase and its claim back at once", async () => {
