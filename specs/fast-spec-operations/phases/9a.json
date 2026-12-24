@@ -19,5 +19,20 @@
       "text": "A finished phase whose work goes on by itself still wakes nobody",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-23T17:53:57-08:00",
+    "by": "a232deda-e16a-4f7f-8241-b61941433644",
+    "note": "# In-flight state\n\n**Stopped before any code**, because release 4 (2.102.0) was installed while this session ran on 2.101.0. No task is ticked. Only the source was read. The recon note, preflight and council are not done, nothing was reproduced and no test was run.\n\nThe branch has one commit that is not on main: this phase's description, taken unchanged from the main checkout.\n\nWhat reading the code showed (paths under `skills/spec/tools/`):\n\n- `hear` in `crew/rules/heard.ts` sets `news` only for new `open` lines and changed reviews. `left` is kept for the next tick and never counts. In `commands/crew/wait-crew.ts`, `forOverseer` ends a coordinated wait only on `news`, always with \"Something waits for you. Run crew tick\".\n- `crewPass` in `commands/crew/tick-crew.ts` already knows what the rule needs: own workers (`occupies`), `started`, `capacity`, `uncertain`, `decided.finished`, `run.state`, `noLaunch`.\n- `heardIn` in `crew/heard-note.ts` reads the note field by field, so a new field has to be added there too.\n\nIdeas, not decided or tried:\n\n- Mark a standstill with the `leftMark` of the last worker that ended, so it is told once and a later one counts as new. Withdrawn starts may not count: the background tick retries them every 5 minutes, each with a new `leftAt`.\n- Not a standstill: a crew that is paused or finished, `--no-launch`, a start waiting for a slot, a start nobody answered.\n- The wait's own text should name the standstill and the next step (task 9a.1), so the note has to carry more than `news: true`.\n- For \"what is next\", the overseer's tick already prints why phases are held. Finished phases that were not released are not named anywhere I saw. I had not yet looked for a function that lists them.\n\nOpen question: can the background tick read the board before the worker's last tick or merge-back is in it, and call that a standstill although the next phase starts a moment later? `systemBoards.world` calls `bringUpToDate` without `after`. See `gotcha-a-second-look-needs-newer-data.md`. This matters for 9a.2.\n\nTests to extend: \"what became of a worker is told once, also when somebody else closed it\" in `tests/tick-crew.test.ts` (it expects no `news` when the phase starts again), \"while the coordinator looks after the crew only its findings end a wait\" in `tests/wait-crew.test.ts`, and `tests/coordinate-crews.test.ts`. `crewInHub` has `pass()` for a background tick, `die()`, and `needs` for a phase that starts by itself.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "a232deda-e16a-4f7f-8241-b61941433644"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
