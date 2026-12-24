@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "661e483a-ba35-4046-a4ea-779f8e421a10"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "cloud-workers-pr-f",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-23T23:34:28-08:00",
+  "spec": "cloud-workers",
+  "branch": "feat/cloud-workers-pr-f",
+  "planVersion": 15,
+  "ahead": 2,
+  "edited": 0
+}
