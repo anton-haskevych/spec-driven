@@ -27,7 +27,8 @@ export function publicationScope(git: Git, main: string, command: string, spec?:
   const branch = branchHere(git);
   const origin = requireValue(claimOriginKey(git));
   if (!paths || !origin) throw Error("cannot verify checkout and origin");
-  const owner = ownSessionId(process.env);
+  // Any session may go on with a save. A resolution is work in a tree of its session.
+  const owner = command === "resolve-docs" ? ownSessionId(process.env) : undefined;
   const identity = { ...paths, branch, main, origin, command, spec, owner };
   return { ...paths, branch, main, origin, command, spec, key: Bun.CryptoHasher.hash("sha256", JSON.stringify(identity), "hex") };
 }

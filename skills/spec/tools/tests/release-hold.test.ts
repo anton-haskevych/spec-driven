@@ -93,7 +93,7 @@ describe("a closed branch gets no push", () => {
     for (const step of ["branch", "final", "catch-up"] as const) {
       const runner = git();
       const save: Save = { git: gitAt("/w", runner), scope: { top: "/w", common: "/w/.git", main: "main", branch: "feat/checkout", spec: "checkout", command: "push", origin: "o", key: "k" },
-        state: { source: HEAD, warnings: [] }, gate: () => held, check() {}, record() { throw Error("recorded"); }, finish() {}, close() {} };
+        state: { source: HEAD, warnings: [] }, gate: () => held, check() {}, record() { throw Error("recorded"); }, finish() {}, close() {}, isForeign: false, restart() {} };
       expect(() => send(save, { step, branch: "feat/checkout", expected: "", commit: HEAD, paths: [] }, HEAD), step).toThrow("PR #42");
       expect(save.state.pending).toBeUndefined();
       expect(runner.calls.filter(([, verb]) => verb === "push")).toEqual([]);

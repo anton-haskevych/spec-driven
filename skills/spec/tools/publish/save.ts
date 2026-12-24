@@ -41,11 +41,11 @@ export function authorSave(git: Git, main: string, command: string, gate: PushGa
   let save: Save | undefined;
   const lines: string[] = [];
   try {
-    save = openSave(git, main, command, gate, spec);
+    save = openSave(git, main, command, gate, spec, { adopts: true });
     save.watch = watch;
     const hold = gate(save.scope.branch);
     if (hold?.lost) throw Error(hold.reason);
-    reconcile(save);
+    if (reconcile(save) === "never arrived" || save.isForeign) save.restart();
     const base = save.state.accepted ? undefined : initial(save, lines);
     const { scope: { branch }, state } = save;
     const first = state.first!;
