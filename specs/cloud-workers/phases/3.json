@@ -34,7 +34,21 @@
     {
       "id": "3.3",
       "text": "execute.md has a Cloud worker section that overrides claim, park, tick, handoff and PR steps",
-      "done": false
+      "done": true,
+      "evidence": "21b34a2c27b09d68dadfab458aeb7dd157d9393e on origin/feat/cloud-workers-pr-e",
+      "doneAt": "2026-12-24T07:44:01.611Z",
+      "doneBy": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-e"
     },
     {
       "id": "3.4",
