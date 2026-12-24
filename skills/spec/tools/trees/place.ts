@@ -81,6 +81,8 @@ export interface PlacementDeps {
   loadWorld(spec: string): Promise<Result<PlaceWorld>>;
   addTree(name: TreeName, base: string, world: PlaceWorld): Promise<Result<Placement>>;
   hasUncommittedChanges(path: string): boolean;
+  // From now on nobody removes the folder until its new session shows. Answers with why it can't be given away.
+  keepFolder(path: string): string | undefined;
   fetchPublished(branch: string): Promise<Pin>;
   bringForward(folder: OpenFolder, published: Pin, stay: () => string | undefined): Freshness;
 }
@@ -110,6 +112,8 @@ export async function placeTree(request: PlaceRequest, deps: PlacementDeps): Pro
   const busy = (holder: TreeHolder): Result<Placement> => ({ ok: true, value: { kind: "busy", branch, path: found.path, holder: describeHolder(holder) } });
   const holder = holderNow({ sessions, claims });
   if (holder) return busy(holder);
+  const removed = deps.keepFolder(found.path);
+  if (removed !== undefined) return { ok: true, value: { kind: "busy", branch, path: found.path, holder: removed } };
   const published = await deps.fetchPublished(branch);
   const occupants = world.value.occupants();
   const arrived = holderNow(occupants);

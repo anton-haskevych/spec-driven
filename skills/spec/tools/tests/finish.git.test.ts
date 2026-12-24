@@ -1,10 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RECORD_LAYOUT } from "../record/layout";
 import type { SpecDoc } from "../plan/docs/spec-doc";
+import { projectCrews } from "../crew/project-crews";
+import { isSession } from "../crew/rules/crews";
+import { openHub } from "../hub/open";
+import { valueOf } from "./hub-fixture";
 import { selectedAppleGit } from "./installed-commands";
-import type { TestRepo, WorkingCopy } from "./git-repo";
+import { isolatedRunner, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
 import { phaseDoc, task } from "./record-factories";
 
@@ -32,12 +36,13 @@ ${git} "$@"; kill -9 $PPID`);
 // The cleanup it starts in the background may still write.
 afterAll(() => rmSync(repo.root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
-const type = (...command: string[]) => {
+const typeAs = (session: string, ...command: string[]) => {
   const { stdout, stderr, signalCode } = Bun.spawnSync([process.execPath, join(import.meta.dir, "../spec.ts"), ...command], { cwd: tree.dir, env: {
-    PATH: `${bin}:${process.env.PATH}`, HOME: join(repo.root, "home"), SPEC_HUB: join(repo.root, "hub"), CLAUDE_CODE_SESSION_ID: SESSION, TMPDIR: process.env.TMPDIR,
+    PATH: `${bin}:${process.env.PATH}`, HOME: join(repo.root, "home"), SPEC_HUB: join(repo.root, "hub"), CLAUDE_CODE_SESSION_ID: session, TMPDIR: process.env.TMPDIR,
     GIT_AUTHOR_NAME: "spec-tests", GIT_AUTHOR_EMAIL: "spec-tests@example.com", GIT_COMMITTER_NAME: "spec-tests", GIT_COMMITTER_EMAIL: "spec-tests@example.com", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
   return { said: stdout.toString() + stderr.toString(), isKilled: signalCode !== undefined };
 };
+const type = (...command: string[]) => typeAs(SESSION, ...command);
 const onOrigin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
 
 test("a finish that is killed with each of its pushes ends with everything sent and the phase free", () => {
@@ -60,3 +65,21 @@ test("a finish that is killed with each of its pushes ends with everything sent 
   expect(onOrigin("ls-tree", "-r", "--name-only", "refs/spec-board/record")).not.toContain("sessions/");
   expect(existsSync(tree.dir)).toBe(true);
 }, 120_000);
+
+test("the next one's work in the folder is nobody else's to judge, and a crew's worker gets no sentence", () => {
+  const next = "cd34ab12-0000-4000-8000-000000000000";
+  expect(typeAs(next, "claim", "take", "alpha", "2").said).toContain("claim: took alpha phase 2");
+  tree.write("src/b.ts", "half\n");
+  expect(type("finish", "alpha").said).toContain("Yes, you can close. Phase 2 is handed off with 1 of 2 tasks done, and somebody else works in this folder now.");
+  expect(onOrigin("for-each-ref", "refs/spec-claims")).toContain("alpha/2");
+  // As its overseer would have started it.
+  const hub = valueOf(openHub(join(repo.root, "hub")));
+  const { store, project, commonDir } = valueOf(projectCrews(hub, realpathSync(tree.dir), isolatedRunner, Date.now));
+  valueOf(store.change((all) => ({ ok: true, value: { ...all,
+    runs: [{ id: "r", project, commonDir, spec: "alpha", overseer: "o", runner: "spec-tests", state: "running", workers: 1, babysitters: 1, startedAt: 1 }],
+    workers: all.workers.map((worker) => isSession(worker, next) ? { ...worker, run: "r" } : worker) } })));
+  hub.close();
+  const { said } = typeAs(next, "finish", "alpha");
+  expect(said).toContain("Open: there is uncommitted code on feat/alpha (src/b.ts) — commit it");
+  expect(said.trimEnd()).toEndWith("Close: not yet");
+}, 60_000);

@@ -12,5 +12,6 @@ export async function releaseLeftClaims(root: string, { crews, deps = executionD
   try {
     await lookAfterPeople({ crews, by, workers });
     await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
+    deps.sweepFolders?.(root);
   } catch { /* asked again the next time */ }
 }

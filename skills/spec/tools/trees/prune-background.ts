@@ -27,8 +27,9 @@ export const detachedSpawner: Spawner = (argv, { cwd, logFile, pruneToken, env: 
   } finally { closeSync(log); }
 };
 
-export function backgroundPruneArgv(spec: string): string[] {
-  return [process.execPath, join(import.meta.dir, "..", "spec.ts"), "trees", "prune", "--auto", "--wait", "--spec", spec];
+// Without a spec: the finished folders of all of them.
+export function backgroundPruneArgv(spec?: string): string[] {
+  return [process.execPath, join(import.meta.dir, "..", "spec.ts"), "trees", "prune", "--auto", "--wait", ...spec === undefined ? [] : ["--spec", spec]];
 }
 
 const BUSY = "Pruning merged trees: still running from an earlier handoff";

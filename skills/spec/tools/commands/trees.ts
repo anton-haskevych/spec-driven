@@ -12,13 +12,15 @@ import { placeTree, type PlaceDeps } from "../trees/place";
 import { pruneGuard } from "../trees/prune-guard";
 import { renderPlacement } from "../trees/render-placement";
 import { placeDepsFor } from "../trees/place-system";
-import { applyPrune, findPrunable } from "../trees/prune";
+import { removeTurn } from "../trees/folder-turn";
+import { EVERY_SPEC } from "../trees/sweep";
+import { applyPrune, findPrunable, type PruneScope } from "../trees/prune";
 import { backgroundPruneArgv, beginPruneRun, detachedSpawner, pruneRunRefusal, recordPruneRun, startBackgroundPrune, type Spawner } from "../trees/prune-background";
 import { renderPruneApplied, renderPruneList, renderPruneSummaryLine } from "../trees/prune-render";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { defaultClaudeHome } from "../sessions/live";
 
-export const TREES_USAGE = "trees place <spec> <phase> [--json] | trees prune [--apply | --auto [--wait] --spec <spec>]";
+export const TREES_USAGE = "trees place <spec> <phase> [--json] | trees prune [--apply | --auto [--wait] [--spec <spec>]]";
 
 const JSON_FLAG = "--json";
 const APPLY_FLAG = "--apply";
@@ -46,29 +48,31 @@ export async function treesCommand(projectDir: string, args: readonly string[], 
 }
 
 // The caller and the detached cleanup name the spec the same way.
-function autoPruneSpec([auto, ...rest]: readonly string[]): string | undefined {
+function autoPruneScope([auto, ...rest]: readonly string[]): PruneScope | undefined {
   const [flag, spec, ...more] = rest[0] === WAIT_FLAG ? rest.slice(1) : rest;
-  return auto === AUTO_FLAG && flag === "--spec" && spec && SPEC_NAME.test(spec) && !more.length ? spec : undefined;
+  if (auto !== AUTO_FLAG || more.length) return undefined;
+  if (flag === undefined) return {};
+  return flag === "--spec" && spec && SPEC_NAME.test(spec) ? { spec } : undefined;
 }
 
 async function pruneCommand(projectDir: string, args: readonly string[], deps: TreesDeps): Promise<string> {
   const auto = args.includes(AUTO_FLAG);
-  const spec = autoPruneSpec(args);
-  if (auto ? !spec : args.some(arg => !PRUNE_FLAGS.has(arg))) return `usage: ${TREES_USAGE}`;
-  const runDir = spec ? stateDir(gitAt(projectDir, deps.runner), "prune", spec) : undefined;
+  const scope = autoPruneScope(args);
+  if (auto ? !scope : args.some(arg => !PRUNE_FLAGS.has(arg))) return `usage: ${TREES_USAGE}`;
+  const runDir = scope ? stateDir(gitAt(projectDir, deps.runner), "prune", scope.spec ?? EVERY_SPEC) : undefined;
   if (runDir && !runDir.ok) return `trees: ${runDir.reason}`;
   // The process for the background is Claude's entry, and it would know nothing of who asked.
-  if (runDir && spec && !args.includes(WAIT_FLAG) && !mayMissSessions(ownSessionId(deps.env))) return startBackgroundPrune(projectDir, runDir.value, deps.spawner ?? detachedSpawner, backgroundPruneArgv(spec));
+  if (runDir && scope && !args.includes(WAIT_FLAG) && !mayMissSessions(ownSessionId(deps.env))) return startBackgroundPrune(projectDir, runDir.value, deps.spawner ?? detachedSpawner, backgroundPruneArgv(scope.spec));
   const run = runDir && beginPruneRun(runDir.value, deps.env.SPEC_PRUNE_TOKEN);
   if (run && !run.ok) return run.reason;
   const finish = (line: string) => run ? recordPruneRun(run.value, line) : line;
-  const found = await findPrunable(projectDir, deps, spec);
+  const found = await findPrunable(projectDir, deps, scope);
   if (!found.ok) return finish(`trees: ${found.reason}`);
   const report = found.value;
   if (!auto && !args.includes(APPLY_FLAG)) return renderPruneList(report);
   // Looking took a while, and somebody can have opened one meanwhile.
   const guard = pruneGuard(projectDir, deps, await deps.codexSessions?.());
   const outcomes = applyPrune(gitAt(projectDir, deps.runner), report.candidates, (candidate, action) =>
-    guard(candidate, action) ?? (run && pruneRunRefusal(run.value)));
+    guard(candidate, action) ?? (run && pruneRunRefusal(run.value)), removeTurn);
   return run ? finish(renderPruneSummaryLine(outcomes, report)) : renderPruneApplied(outcomes, report);
 }

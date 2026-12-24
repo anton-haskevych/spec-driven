@@ -78,6 +78,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
     async settle(looked) {
       listed = await removeEndedSessions(looked, workers);
       const released = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
+      deps.sweepFolders?.(root);
       report.done.push(...released.done);
       report.forYou.push(...released.waiting, ...stoppedFor(crews, pass.run, released));
     },

@@ -26,6 +26,8 @@ export interface CrewDeps {
   hosts: WorkerHosts;
   // The plugin this process runs, or what its package lacks. A Codex worker compares its own with it.
   plugin(): Result<{ root: string; revision: string }>;
+  // Starts removing the folders of finished work. Tests start nothing.
+  sweepFolders?(root: string): void;
   // Claude with another folder than this session's own, for a worker that was started from there.
   claudeAt?(home: string): WorkerHost;
 }

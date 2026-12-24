@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { phaseActivity, type PhaseActivity } from "../board/activity";
 import { joinedActivity } from "../board/joined-activity";
@@ -23,6 +24,7 @@ import { workspaceStates } from "../workspaces/views";
 import { specLayout } from "../pr/groups";
 import { pinBranch } from "../publish/snapshot";
 import { addTree } from "./acquire";
+import { keepFolder } from "./folder-turn";
 import { bringForward } from "./freshness";
 import { treeRoot } from "./local-settings";
 import type { TreeName } from "./naming";
@@ -41,6 +43,7 @@ export function placeDepsFor(projectDir: string, deps: PlaceDeps): PlacementDeps
     loadWorld: (spec) => loadPlaceWorld(projectDir, spec, deps),
     addTree: (name, base, world) => addPlacedTree(projectDir, name, base, world, deps),
     hasUncommittedChanges: (path) => hasUncommittedChanges(path, deps.runner),
+    keepFolder: (path) => existsSync(path) ? keepFolder(path) : "it was just removed. Try again in a moment",
     fetchPublished: (branch) => pinBranch(gitAt(projectDir, deps.runner), branch, async (args) => {
       const result = await deps.asyncRunner.run(["git", ...args], { ...NETWORK, cwd: projectDir });
       return result.code === 0 ? { ok: true, value: result.stdout.trim() } : { ok: false, reason: gitFailureReason(result.stderr) || "git " + args[0] + " exit " + result.code };

@@ -39,7 +39,7 @@ function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Parti
     [["git", "update-ref", "--no-deref", "-d", "refs/heads/" + branch, head], {}],
   ] });
   const guard = pruneGuard("/main", { runner, claudeHome: asked.claudeHome ?? tree.root, env: asked.env ?? {} }, asked.codex);
-  return { runner, candidate, guard, apply: () => applyPrune(gitAt("/main", runner), [candidate], guard) };
+  return { runner, candidate, guard, apply: () => applyPrune(gitAt("/main", runner), [candidate], guard, () => ({ ok: true, value: () => {} })) };
 }
 
 describe("prune checks the target again before each change", () => {
@@ -84,7 +84,7 @@ describe("prune checks the target again before each change", () => {
 
   test("a read that ran out of time stops the cleanup and names the folder", () => {
     const { candidate, runner, guard } = fixture(head, undefined, { code: 124, stderr: "timed out after 10000 ms" });
-    const outcomes = applyPrune(gitAt("/main", runner), [candidate, { ...candidate, path: "/next" }], guard);
+    const outcomes = applyPrune(gitAt("/main", runner), [candidate, { ...candidate, path: "/next" }], guard, () => ({ ok: true, value: () => {} }));
     for (const { kept } of outcomes) expect(kept).toBe("prune stopped: Git did not finish reading the index of " + candidate.path);
     expect(runner.calls.filter(argv => argv.includes("ls-files"))).toHaveLength(1);
     expect(runner.calls.some(argv => argv.includes("remove"))).toBeFalse();

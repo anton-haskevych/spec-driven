@@ -1,5 +1,6 @@
 import { phaseFinished } from "../core/spec-state";
 import type { PrDoc } from "../plan/docs/pr-doc";
+import { continuedSpec } from "./naming";
 import { laneOf, type SpecLayout } from "../pr/groups";
 import type { Workspace } from "../workspaces/list";
 
@@ -59,6 +60,23 @@ function laneEvidence(lane: LaneTreeFacts): string | undefined {
   if (!lane.published) return undefined;
   if (lane.mergedPr !== undefined) return `#${lane.mergedPr} merged`;
   return lane.specBranch && !lane.laneOpen ? `lane in origin/${lane.specBranch}` : undefined;
+}
+
+// Which spec's finished work a branch has. By its published group, never by the beginning of its name: a branch can have
+// work for a later phase after its PR was merged. Known without a spec: somebody may still need it.
+export function finishedWork(layouts: ReadonlyMap<string, SpecLayout>, prDocs: (spec: string) => readonly PrDoc[] | undefined): (branch: string) => { isKnown: boolean; spec?: string } {
+  const owners = new Map<string, string | undefined>();
+  for (const [spec, { groups, finalPr }] of layouts) {
+    for (const { branch, phases } of groups.values()) owners.set(branch, !owners.has(branch) && phases.length > 0 && phases.every(phaseFinished) ? spec : undefined);
+    if (finalPr) owners.set(finalPr.head, finalPr.phases.every(phaseFinished) && prDocs(spec)?.some(({ branch, state }) => branch === finalPr.head && state === "merged") ? spec : undefined);
+  }
+  return (branch) => {
+    const spec = owners.get(branch);
+    if (owners.has(branch)) return { isKnown: true, ...(spec !== undefined && { spec }) };
+    // A shared branch that another one replaced. Its PR was merged by then.
+    const earlier = continuedSpec(branch);
+    return earlier !== undefined && layouts.has(earlier) ? { isKnown: true, spec: earlier } : { isKnown: false };
+  };
 }
 
 // Never by ancestry against main alone (squash merges): a lane is found through its spec's layout and documents.

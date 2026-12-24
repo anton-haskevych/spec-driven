@@ -1,4 +1,3 @@
-import { phaseFinished } from "../core/spec-state";
 import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
 import { repoName } from "../board/load";
@@ -26,7 +25,7 @@ import { pinDefault } from "../publish/snapshot";
 import { laneTreeFacts } from "./lane-facts";
 import { recordedTreeRoot } from "./local-settings";
 import { pruneSessions } from "./prune-guard";
-import { laneBranches, pruneCandidates, type LaneInfo, type MergedHead, type PruneCandidate, type TreeFacts } from "./prune-rules";
+import { finishedWork, laneBranches, pruneCandidates, type LaneInfo, type MergedHead, type PruneCandidate, type TreeFacts } from "./prune-rules";
 import { strayFolders } from "./strays";
 import { READ_LIMIT_MS, readIndexForRemoval } from "./uncommitted";
 
@@ -47,7 +46,12 @@ export interface PruneReport {
 const SCAN_CONCURRENCY = 8;
 const MERGED_PR_LIMIT = "200";
 
-export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: string): Promise<Result<PruneReport>> {
+// Only finished work: of one spec, or of all of them.
+export interface PruneScope { spec?: string }
+
+// Without a scope also branches that are no spec's.
+export async function findPrunable(projectDir: string, deps: PruneDeps, scope?: PruneScope): Promise<Result<PruneReport>> {
+  const spec = scope?.spec;
   const git = gitAt(projectDir, deps.runner);
   const branch = defaultBranch(projectDir, deps.runner);
   if (!branch) return { ok: false, reason: "no default branch (origin/HEAD is unset and gh did not answer)" };
@@ -60,29 +64,21 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: s
   const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
   if (base.fetch === "local" || !base.fetch.ok)
     return { ok: false, reason: "cannot verify the published default branch, every tree kept" };
-  if (spec && (duplicates.includes(spec) || !states.get(spec)?.hasProgress
-    || sourceProblem(projectDir, plans, spec)
-    || (settings.board.record && (plans.record.kind !== "read" || !plans.record.live)))) {
-    return { ok: false, reason: "cannot verify current cleanup scope for " + spec + ", every tree kept" };
+  const isSure = (name: string) => !duplicates.includes(name) && states.get(name)?.hasProgress === true && !sourceProblem(projectDir, plans, name);
+  if (scope && ((spec && !isSure(spec)) || (settings.board.record && (plans.record.kind !== "read" || !plans.record.live)))) {
+    return { ok: false, reason: `cannot verify current cleanup scope for ${spec ?? "the finished specs"}, every tree kept` };
   }
-  // Match the published group, not a branch-name prefix. A branch can still
-  // contain work for a later phase even after its previous PR merged.
-  const owners = new Map<string, string | undefined>();
-  for (const [name, layout] of layouts) {
-    for (const { branch, phases } of layout.groups.values()) {
-      const done = phases.length && phases.every(phaseFinished);
-      owners.set(branch, !owners.has(branch) && done ? name : undefined);
-    }
-    if (layout.finalPr) owners.set(layout.finalPr.head, undefined);
-  }
-  const eligible = worktrees.value.filter(t => t.isMain || (spec
-    ? !!t.branch && owners.get(t.branch) === spec
-    : !t.branch || !owners.has(t.branch) || !!owners.get(t.branch)));
-  const merged = mergedHeads(projectDir, deps.asyncRunner);
+  const isFinished = finishedWork(layouts, plans.prs), listed = mergedHeads(projectDir, deps.asyncRunner);
+  const inScope = ({ branch }: Workspace) => {
+    if (!branch) return !scope;
+    const { isKnown, spec: owner } = isFinished(branch);
+    return owner === undefined ? !scope && !isKnown : !scope || (spec ? owner === spec : isSure(owner));
+  };
+  const eligible = worktrees.value.filter((tree) => tree.isMain || inScope(tree));
   const sessions = pruneSessions(deps, await deps.codexSessions?.());
   const facts = await treeFacts(git, eligible, base.sha, projectDir, { sessions, deps });
   const lanes = laneBranches(layouts, plans.prs);
-  const prs = await merged;
+  const prs = await listed;
   const tips = new Map<string, string | undefined>();
   const published = (lane: LaneInfo) => {
     if (lane.mergedPr !== undefined) {
@@ -111,17 +107,27 @@ export interface PruneOutcome {
   // Why its branch is still there after the tree went.
   branchKept?: string;
   protected?: boolean;
+  // Somebody was given the folder a moment ago.
+  isGiven?: true;
   indexKept?: boolean;
 }
 
 // Deleting a big tree takes a while, and a removal stopped halfway leaves a tree that reads as edited.
 const REMOVE_LIMIT_MS = 5 * 60_000;
 
-export function applyPrune(git: Git, candidates: readonly PruneCandidate[], beforeChange: (candidate: PruneCandidate, action: "remove" | "delete-branch") => string | undefined): PruneOutcome[] {
+export function applyPrune(git: Git, candidates: readonly PruneCandidate[], beforeChange: (candidate: PruneCandidate, action: "remove" | "delete-branch") => string | undefined,
+  turnOn: (path: string) => Result<(() => void) | undefined>): PruneOutcome[] {
   let refusal: string | undefined;
   return candidates.map((candidate) => {
+    const turn = refusal ? undefined : turnOn(candidate.path);
+    if (turn && !turn.ok) refusal = "prune stopped: " + turn.reason;
+    if (turn?.ok && !turn.value) return { ...named(candidate), kept: "somebody was just given it", isGiven: true };
+    try { return remove(candidate); } finally { if (turn?.ok) turn.value?.(); }
+  });
+
+  function remove(candidate: PruneCandidate): PruneOutcome {
     const { path, branch } = candidate;
-    const kept = (reason: string): PruneOutcome => ({ path, ...(branch ? { branch } : {}), kept: reason });
+    const kept = (reason: string): PruneOutcome => ({ ...named(candidate), kept: reason });
     const slow = (doing: string) => `prune stopped: Git did not finish ${doing}`;
     const index = refusal ? undefined : readIndexForRemoval(git, path);
     if (index === "timed out") refusal = slow("reading the index of " + path);
@@ -138,8 +144,10 @@ export function applyPrune(git: Git, candidates: readonly PruneCandidate[], befo
     const deleted = git.run(["update-ref", "--no-deref", "-d", "refs/heads/" + branch, candidate.head], { timeoutMs: READ_LIMIT_MS });
     if (ranOutOfTime(deleted)) return { path, branch, branchKept: refusal = slow("deleting branch " + branch), protected: true };
     return deleted.code === 0 ? { path, branch } : { path, branch, branchKept: "git update-ref failed: " + (gitFailureReason(deleted.stderr) || "exit " + deleted.code) };
-  });
+  }
 }
+
+const named = ({ path, branch }: PruneCandidate) => ({ path, ...(branch && { branch }) });
 
 async function treeFacts(git: Git, worktrees: readonly Workspace[], baseSha: string, projectDir: string, around: { sessions: Result<LiveSession[]>; deps: PruneDeps }): Promise<TreeFacts[]> {
   const { sessions, deps } = around;
