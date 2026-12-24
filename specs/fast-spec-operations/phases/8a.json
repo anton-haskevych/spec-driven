@@ -88,7 +88,21 @@
     {
       "id": "8a.5",
       "text": "After the move the unsent changes really leave, also when session register was the first command, and a move that was killed still names the workers on the old version",
-      "done": false
+      "done": true,
+      "evidence": "b90d1cc53519af5d376e83012e2745e03e67ee05 on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-24T00:40:33.954Z",
+      "doneBy": "77060caa-0dbb-4e7b-a43c-224d3796c239",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "77060caa-0dbb-4e7b-a43c-224d3796c239"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "8a.6",
