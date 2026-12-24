@@ -1,0 +1,167 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import "../dispatch";
+import { crewsCommand } from "../commands/crew/crew-commands";
+import { takeTurn } from "../crew/coordinator-turn";
+import type { PersonMessage } from "../runtime/overseer-chat";
+import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { OWN } from "./crew-tick-fast";
+import { liveSession } from "./factories";
+
+const SECOND = "4efef1e3-0f75-4623-beeb-95b1e6509824", THIRD = "c0ffee12-0f75-4623-beeb-95b1e6509824";
+const ALPHA = ["--spec", "alpha"];
+const said = (id: string, text = id, more: Partial<PersonMessage> = {}): PersonMessage => ({ id, text, sender: "person", ...more });
+
+let crew: CrewInHub;
+beforeEach(async () => {
+  crew = await crewInHub();
+  // The turn is taken, so no command starts a process that ticks.
+  takeTurn(crew.crews.hub, "9.9.9", crew.deps.now().getTime());
+});
+afterEach(() => crew.cleanup());
+
+// A crew whose chats the test writes. A session it doesn't name can't be read.
+function overseen() {
+  const chats: Record<string, PersonMessage[]> = { [OWN]: [] };
+  const { deps, root, crews } = crew;
+  deps.chatOf = (session) => ({ messages: async () => chats[session] ? { ok: true, value: chats[session] } : { ok: false, reason: "it is gone" } });
+  let me = OWN;
+  const type = (...args: string[]) => {
+    deps.env = { CLAUDE_CODE_SESSION_ID: me };
+    deps.liveSessions = () => ({ ok: true, value: [liveSession({ sessionId: me, cwd: root, status: "busy" })] });
+    return crewsCommand(root, args, crews, async () => "", deps);
+  };
+  const file = join(crew.hub.root, "note.json");
+  return { chats, type,
+    be(session: string) { me = session; chats[session] ??= []; },
+    note(note: object) { writeFileSync(file, JSON.stringify(note)); return type("note", ...ALPHA, "--file", file); },
+    look: () => type("overseer", ...ALPHA),
+    // A row that every look would change, if it changed any.
+    rows: () => crew.hub.raw((db) => JSON.stringify([db.query("SELECT * FROM run_overseers").all(), db.query("SELECT * FROM run_instructions").all()])),
+  };
+}
+
+const keep = (words: string | undefined, ...saidIn: string[]) => ({ ...(words && { words }), meaning: "as said", forWorkers: true, saidIn });
+
+test("after two takeovers in a row a correction that nobody noted in the first chat is still there, word for word", async () => {
+  const f = overseen();
+  f.chats[OWN]!.push(said("a1", "Keep both reports private"), said("a2", "and use the new format"));
+  expect(await f.note({ keep: [keep(undefined, "a1")], nothingToKeep: ["a2"] })).toBe("Noted: i1");
+  f.chats[OWN]!.push(said("a3", "No: the new format is\nonly for the weekly one", { before: "Both use it now. Right?" }));
+  f.be(SECOND);
+  await f.type("start", ...ALPHA);
+  f.chats[SECOND]!.push(said("b1", "Pause after phase 1"));
+  f.be(THIRD);
+  await f.type("start", ...ALPHA);
+  const before = f.rows(), briefing = await f.look();
+  const order = ["Crew on alpha · running", '"Keep both reports private"', `In the chat of session ${OWN}:`, 'after: "Both use it now. Right?"', "   No: the new format is\n   only for the weekly one", `In the chat of session ${SECOND}:`, "Pause after phase 1", "Overseer: this session"];
+  expect(order.map((text) => briefing.indexOf(text)).every((at, index, all) => at > (all[index - 1] ?? -1))).toBeTrue();
+  expect(briefing).not.toContain("and use the new format");
+  expect(briefing).toEndWith("Overseer: this session");
+  expect(f.rows()).toBe(before);
+  // Saved by the third, it is no longer open anywhere.
+  expect(await f.note({ keep: [{ ...keep("only for the weekly one", "a3"), phase: "2", replaces: ["i1"], why: "the daily one has readers" }], nothingToKeep: ["b1"] })).toBe("Noted: i2");
+  const after = await f.look();
+  expect(after).toContain('i2 · for alpha 2\n   "only for the weekly one"\n   Means: as said\n   Why: the daily one has readers\n   Replaces i1: "Keep both reports private"');
+  expect(after).toContain("Except for alpha 2, see i2");
+  expect(after).not.toContain("Not noted yet");
+});
+
+test("whoever may take the crew over reads the same briefing before it does, and the old overseer's last words", async () => {
+  const f = overseen();
+  f.chats[OWN]!.push(said("a1", "Hold every PR", { sender: "unclear" }));
+  crew.deps.hosts = { ...crew.deps.hosts, claude: { ...crew.deps.hosts.claude, lastWords: async () => "Overseer rotated: type /spec oversee-crew" } };
+  f.be(SECOND);
+  const briefing = await f.look();
+  expect(briefing).toContain("a1 · sender unclear, so it approves nothing\n   Hold every PR");
+  expect(briefing).toContain("Overseer rotated:");
+  expect(briefing).toEndWith(`Overseer: ${OWN} (closed). Next: crew start --spec alpha`);
+});
+
+test("a note that skips a message, or doesn't know of one that just came, saves nothing and prints it", async () => {
+  const f = overseen();
+  f.chats[OWN]!.push(said("a1", "Hold every PR"), said("a2", "What is running?"));
+  const before = f.rows();
+  const refused = await f.note({ keep: [keep(undefined, "a2")] });
+  expect(refused).toContain("a1\n   Hold every PR");
+  expect(refused).toContain("nothing was saved");
+  f.chats[OWN]!.push(said("a3", "Wait"));
+  expect(await f.note({ keep: [keep(undefined, "a1")], nothingToKeep: ["a2"] })).toContain("a3\n   Wait");
+  expect(f.rows()).toBe(before);
+  const whole = { keep: [keep(undefined, "a1")], nothingToKeep: ["a2", "a3"] };
+  expect(await f.note(whole)).toBe("Noted: i1");
+  const saved = f.rows();
+  expect(await f.note(whole)).toBe("Noted: i1");
+  expect(f.rows()).toBe(saved);
+});
+
+test("a note is refused with what is wrong about it", async () => {
+  const f = overseen();
+  f.chats[OWN]!.push(said("a1", "Hold every PR"), said("a2", "x".repeat(2000)));
+  const only = (row: object) => f.note({ keep: [{ ...keep(undefined, "a1"), ...row }], nothingToKeep: ["a2"] });
+  expect(await only({ words: "Hold all the PRs" })).toContain("Copy them exactly");
+  expect(await only({ saidIn: ["a2"] })).toContain("the message is long");
+  expect(await only({ saidIn: ["a9"] })).toContain("no chat of this crew has a message a9");
+  expect(await only({ saidIn: [] })).toContain("saidIn names no message");
+  expect(await only({ spec: "beta" })).toContain("works on alpha only");
+  expect(await only({ replaces: ["i9"] })).toContain("no instruction i9");
+  expect(await only({ becuase: "?" })).toContain("has no field becuase");
+  expect(await f.type("note", ...ALPHA, "--file", "/nowhere.json")).toContain("can't read /nowhere.json");
+  f.be(SECOND);
+  await f.type("start", ...ALPHA);
+  f.be(OWN);
+  expect(await only({})).toBe("crew note: another session took this crew over");
+});
+
+test("a chat that can't be read is named, and stops no note about the others", async () => {
+  const f = overseen();
+  f.chats[OWN]!.push(said("a1", "Hold every PR"));
+  await f.note({ keep: [keep(undefined, "a1")] });
+  f.be(SECOND);
+  await f.type("start", ...ALPHA);
+  delete f.chats[OWN];
+  f.chats[SECOND]!.push(said("b1", "Go on"));
+  expect(await f.look()).toContain(`The chat of session ${OWN} can't be read (it is gone). Noted there through a1`);
+  expect(await f.note({ keep: [{ kind: "promise", words: "I tell you when phase 1 is done" }], nothingToKeep: ["b1"] })).toEndWith("\nNoted: i2");
+  expect(await f.look()).toContain('Promised to the person (1):\ni2 · for the whole crew\n   "I tell you when phase 1 is done"\n');
+  expect(await f.note({ end: ["i2"] })).toEndWith("Noted: i2 ended");
+  expect(await f.look()).not.toContain("Promised");
+});
+
+test("a very long chat is shown in parts, each message whole, and a note deals with the part it was shown", async () => {
+  const f = overseen();
+  f.chats[OWN] = Array.from({ length: 100 }, (_, index) => said(`m${index}.`, "y".repeat(500)));
+  const briefing = await f.look();
+  expect(briefing).toContain("Not noted yet (100)");
+  expect(briefing).toContain("\n68 more. They are shown once these are noted.");
+  expect(await f.note({ nothingToKeep: Array.from({ length: 32 }, (_, index) => `m${index}.`) })).toBe("Noted: nothing to keep");
+  expect(await f.look()).toContain("Not noted yet (68)");
+});
+
+test("a tick counts what nobody noted", async () => {
+  const f = overseen();
+  f.chats[OWN]!.push(said("a1"), said("a2"));
+  const ticked = await crew.tick();
+  expect(ticked).toContain("2 messages from a person are not noted. Next: crew overseer --spec alpha, then crew note");
+  expect(ticked).toContain("0 for you");
+  await f.note({ nothingToKeep: ["a1", "a2"] });
+  expect(await crew.tick()).not.toContain("not noted");
+});
+
+test("a worker reads what counts for its phase, and a crew that starts again under the same name nothing old", async () => {
+  const f = overseen();
+  f.chats[OWN]!.push(said("a1", "Keep it private", { at: 1 }), said("a2", "Ask me before phase 2 ships"));
+  await f.note({ keep: [keep(undefined, "a1"), { ...keep(undefined, "a2"), phase: "2", forWorkers: false }] });
+  expect(await f.type("instructions", "alpha", "1")).toContain('"Keep it private"');
+  expect(await f.type("instructions", "alpha", "phase-2")).not.toContain("Ask me");
+  expect(await f.type("instructions", "alpha")).toContain("Ask me");
+  expect(await f.type("instructions")).toStartWith("Crew on alpha:\nInstructions, in the person's words (2):");
+  expect(await f.type("instructions", "beta")).toBe("crew instructions: no crew works on beta");
+  f.chats[OWN]!.push(said("a3", "One more thing", { at: 2 }));
+  crew.change({ state: "finished", finishedAt: crew.runs()[0]!.startedAt });
+  crew.add({ runs: [{ ...crew.runs()[0]!, id: "again", state: "running", finishedAt: undefined }] });
+  const again = await f.look();
+  for (const old of ["Keep it private", "One more thing", "Not noted"]) expect(again).not.toContain(old);
+  expect(await f.type("instructions", "alpha", "1")).toBe("No instructions.");
+});

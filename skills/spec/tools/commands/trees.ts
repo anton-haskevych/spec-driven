@@ -3,7 +3,7 @@ import { endedWorkers } from "../crew/closed-work";
 import { workerSentTo } from "../crew/at-work";
 import { workersOf } from "../crew/read-workers";
 import { systemCrewDeps } from "../crew/deps";
-import { workerHosts } from "./crew/worker-hosts";
+import { overseerChat, workerHosts } from "./crew/worker-hosts";
 import { mayMissSessions, ownSessionId } from "../sessions/own";
 import { homedir } from "node:os";
 import { gitAt, stateDir } from "../core/git";
@@ -35,7 +35,7 @@ export type TreesDeps = PlaceDeps & { spawner?: Spawner; assigned?: string };
 
 export function systemPlaceDeps(): PlaceDeps {
   return { codexSessions: workerHosts.codex.openSessions, runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), env: process.env, home: homedir(),
-    evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts), commonDir, claims),
+    evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts, overseerChat), commonDir, claims),
     endedWorkers: (commonDir, work, tree) => endedWorkers(workersOf(commonDir), work, tree),
     startingWorker: (commonDir, tree) => workerSentTo(workersOf(commonDir), tree) };
 }

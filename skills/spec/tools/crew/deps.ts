@@ -6,6 +6,7 @@ import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "
 import type { OpenUpkeep } from "../sync/keep-current";
 import type { PlaceFn } from "../launch/place-for-launch";
 import { inspectCandidate } from "../runtime/package/candidate";
+import type { ChatOf } from "../runtime/overseer-chat";
 import type { WorkerHost, WorkerHosts } from "../runtime/worker-host";
 import { defaultClaudeHome, loadLiveSessions, type LiveSession } from "../sessions/live";
 import { ownSessionId } from "../sessions/own";
@@ -24,6 +25,8 @@ export interface CrewDeps {
   liveSessions: () => Result<LiveSession[]>;
   // An entry point supplies both. Which one a worker belongs to comes from its record, never from who asks.
   hosts: WorkerHosts;
+  // The chat of a session that ran a crew, in whichever app.
+  chatOf: ChatOf;
   // The plugin this process runs, or what its package lacks. A Codex worker compares its own with it.
   plugin(): Result<{ root: string; revision: string }>;
   // Starts removing the folders of finished work. Tests start nothing.
@@ -35,10 +38,11 @@ export interface CrewDeps {
 
 let plugin: ReturnType<typeof inspectCandidate> | undefined;
 
-export function systemCrewDeps(hosts: WorkerHosts): CrewDeps {
+export function systemCrewDeps(hosts: WorkerHosts, chatOf: ChatOf): CrewDeps {
   const claudeHome = defaultClaudeHome();
   return {
     hosts,
+    chatOf,
     runner: systemRunner,
     asyncRunner: systemAsyncRunner,
     claudeHome,

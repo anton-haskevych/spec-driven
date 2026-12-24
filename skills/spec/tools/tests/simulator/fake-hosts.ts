@@ -67,7 +67,7 @@ export interface HostWorld {
   cloud(): CloudWorld;
 }
 
-export type SeenHost = Omit<WorkerHost, "stop" | "lastWords" | "conversation">;
+export type SeenHost = Omit<WorkerHost, "stop" | "lastWords">;
 
 export function fakeHosts(world: HostWorld) {
   const sessions: Session[] = [];

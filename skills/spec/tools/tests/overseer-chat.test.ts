@@ -1,0 +1,85 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { claudeChat } from "../runtime/claude/overseer-chat";
+import { codexChat } from "../runtime/codex/overseer-chat";
+import type { PersonMessage } from "../runtime/overseer-chat";
+import { valueOf } from "./hub-fixture";
+import { createTree, type Tree } from "./tree";
+
+let tree: Tree;
+beforeEach(() => { tree = createTree("chat-"); });
+afterEach(() => tree.cleanup());
+
+const SESSION = "48777164-0d07-4950-a27e-f5187ba29739";
+const human = { origin: { kind: "human" } };
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 24, 10, minute)).toISOString();
+let rows = 0;
+const row = (text: unknown, more: object = {}) => ({ type: "user", uuid: `u${++rows}`, sessionId: SESSION, cwd: "/crm", message: { role: "user", content: text }, ...human, promptSource: "typed", ...more });
+const answer = (text: string) => ({ type: "assistant", message: { content: [{ type: "text", text }] } });
+const queue = (operation: string, minute: number, content?: string) => ({ type: "queue-operation", operation, timestamp: at(minute), content });
+
+async function claude(...lines: object[]): Promise<PersonMessage[]> {
+  tree.write(`projects/-crm/${SESSION}.jsonl`, lines.map((line) => JSON.stringify(line)).join("\n") + "\n{\"type\":\"user\",\"origin\":{\"kind\":\"human\"");
+  return valueOf(await claudeChat(tree.root).messages(SESSION));
+}
+const told = (messages: readonly PersonMessage[]) => messages.map(({ text, sender }) => sender === "person" ? text : `? ${text}`);
+
+test("Claude: everything a person typed is found, also while the overseer worked and after it changed its folder", async () => {
+  expect(told(await claude(
+    row("Keep both reports private"),
+    row([{ type: "text", text: "Use the new format" }, { type: "image" }], { promptSource: "suggestion_accepted", cwd: "/crm/other" }),
+    { type: "attachment", uuid: "a1", attachment: { type: "queued_command", prompt: "Only for the weekly one", origin: { kind: "human" } } },
+    row("<command-message>spec</command-message>\n<command-name>/spec</command-name>\n<command-args>oversee-crew reports</command-args>", { promptSource: "queued" }),
+    row([{ type: "image" }]),
+  ))).toEqual(["Keep both reports private", "Use the new format", "Only for the weekly one", "/spec oversee-crew reports", "[an attachment without text]"]);
+});
+
+test("Claude: nothing our tools, other agents or the app sent", async () => {
+  expect(await claude(
+    row("/spec oversee-crew", { promptSource: undefined }),
+    row("a worker is done", { origin: { kind: "peer" } }),
+    row("<task-notification>", { origin: { kind: "task-notification" }, promptSource: "system" }),
+    { type: "attachment", uuid: "a1", attachment: { type: "queued_command", prompt: "wait ended", origin: { kind: "task-notification" } } },
+    row([{ type: "tool_result", content: "ok" }], { origin: undefined, promptSource: undefined }),
+    row("the skill's text", { isMeta: true }), row("a helper's task", { isSidechain: true }), row("a summary", { isCompactSummary: true }),
+  )).toEqual([]);
+});
+
+test("Claude: a sender it doesn't name is unclear, never left out", async () => {
+  expect(told(await claude(row("from the app", { promptSource: "sdk" }), row("from a later version", { promptSource: undefined })))).toEqual(["? from the app", "? from a later version"]);
+});
+
+test("Claude: what still waited in the queue when the session ended is found, and what arrived counts once", async () => {
+  const [first, second, ...more] = await claude(row("Go"), queue("enqueue", 1, "Also the labels"), queue("dequeue", 2), row("Also the labels", { promptSource: "queued" }),
+    queue("enqueue", 3, "<task-notification>x"), queue("enqueue", 4, "Pause after this"));
+  expect(told([first!, second!, ...more])).toEqual(["Go", "Also the labels", "? Pause after this"]);
+  expect(more[0]).toMatchObject({ id: `queued-${Date.parse(at(4))}`, at: Date.parse(at(4)) });
+});
+
+test("Claude: a short reply comes with the end of the answer before it", async () => {
+  const [reply] = await claude(answer(`${"x".repeat(400)} 1. auto or 2. hold?`), { type: "assistant", message: { content: [{ type: "tool_use" }] } }, row("2", { uuid: "id", timestamp: at(5) }));
+  expect(reply).toMatchObject({ id: "id", text: "2", at: Date.parse(at(5)) });
+  expect(reply?.before).toMatch(/^… x+ 1\. auto or 2\. hold\?$/);
+});
+
+test("a chat that isn't there or doesn't answer is a problem, not an empty one", async () => {
+  await claude();
+  expect(await claudeChat(tree.root).messages("4efef1e3-0f75-4623-beeb-95b1e6509824")).toMatchObject({ ok: false });
+  expect(await claudeChat(tree.root + "/none").messages(SESSION)).toMatchObject({ ok: false });
+  expect(await codexChat(async () => ({ ok: false, reason: "offline" })).messages("codex-t")).toEqual({ ok: false, reason: "cannot reach Codex: offline" });
+});
+
+test("Codex: a person's messages, with the first one unclear and what another thread sent left out", async () => {
+  const user = (id: string, text: string) => ({ type: "userMessage", id, content: [{ type: "text", text }, { type: "skill", name: "spec" }] });
+  const thread = { id: "thread-c0ffee12", turns: [
+    { id: "t1", startedAt: 100, items: [user("item-1", "oversee reports"), { type: "agentMessage", text: "Go?" }, user("item-3", "Yes, both private")] },
+    { id: "t2", items: [{ type: "functionCallOutput", id: "item-4", name: "send_message_to_thread", output: "<codex_delegation>hi</codex_delegation>" }, user("item-5", "Pause then")] },
+  ] };
+  let closed = 0;
+  const chat = codexChat(async () => ({ ok: true, value: { close() { closed++; }, request: async () => ({ ok: true, value: { thread } }) } }));
+  expect(await chat.messages("codex-thread-c0ffee12")).toEqual({ ok: true, value: [
+    { id: "item-1@c0ffee12", text: "oversee reports", sender: "unclear", at: 100_000 },
+    { id: "item-3@c0ffee12", text: "Yes, both private", sender: "person", before: "Go?" },
+    { id: "item-5@c0ffee12", text: "Pause then", sender: "person", before: "Go?" },
+  ] });
+  expect(closed).toBe(1);
+});

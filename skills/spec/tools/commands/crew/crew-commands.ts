@@ -12,9 +12,11 @@ import { CHECK_USAGE, checkWorker } from "./check-worker";
 import { ANSWER_USAGE, answerForCrew, ASK_USAGE, askForCrew } from "./crew-questions";
 import { DIRECT_USAGE, directWork } from "./direct-crew";
 import { GIVE_UP_USAGE, giveUpWorker } from "./give-up-worker";
+import { INSTRUCTIONS_USAGE, showInstructions } from "./instructions";
 import { CREW_LAUNCH_USAGE } from "./launch-request";
 import { launchWorker } from "./launch-worker";
 import { MESSAGE_USAGE, messageWorker } from "./message-worker";
+import { NOTE_USAGE, noteForCrew } from "./note";
 import { executionDeps } from "./runtime";
 import { CONTINUE_USAGE, continueShipping, RELEASE_USAGE, releaseFinished } from "./ship-crew";
 import { OVERSEER_USAGE, showCrew } from "./show-crew";
@@ -40,6 +42,8 @@ const STATE_USAGE = "crew pause | resume | handoff [--spec <spec>]";
 // Every `crew` command but `crew board`, which looks at no crew. One that is in the table and not here doesn't compile.
 const COMMANDS: Record<Exclude<CrewAction, "board">, Command> = {
   overseer: { usage: OVERSEER_USAGE, run: ({ root, args, crews, deps }) => showCrew(root, args, crews, deps) },
+  note: { usage: NOTE_USAGE, run: ({ root, args, crews, deps }) => noteForCrew(root, args, crews, deps) },
+  instructions: { usage: INSTRUCTIONS_USAGE, run: ({ root, args, crews, deps }) => showInstructions(root, args, crews, deps) },
   continue: { usage: CONTINUE_USAGE, run: ({ root, args, crews, deps }) => continueShipping(root, args, crews, deps) },
   release: { usage: RELEASE_USAGE, run: ({ root, args, crews, deps }) => releaseFinished(root, args, crews, deps) },
   start: { usage: START_CREW_USAGE, run: async ({ root, args, crews, deps }) => withScheduling(crews, args, deps, await startOrTakeOver(root, args, crews, deps)) },

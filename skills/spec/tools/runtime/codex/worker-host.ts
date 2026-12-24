@@ -2,7 +2,6 @@ import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 import type { LiveSession } from "../../sessions/live";
 import type { HostReading, KnownWorker, SendLookup, SendOutcome, StartLookup, StartOutcome, WorkerHost } from "../worker-host";
-import { codexHistory } from "./controller-history";
 import { connectDaemon } from "./daemon";
 import { spawnParent } from "./decode";
 import { threadOf, threadTurns } from "./worker-history";
@@ -76,7 +75,6 @@ export function codexHost(connect: Connect = connectDaemon): WorkerHost {
     stop: ({ id }) => connected<Result<true>>(rpc => stopThread(rpc, threadOf(id)), reason => ({ ok: false, reason })),
     hint: watchThreads,
     endProof: (worker) => connected<string | undefined>(rpc => endProofOf(rpc, worker), () => undefined),
-    conversation: (session, folder) => connected<string[] | undefined>(rpc => codexHistory(rpc, session, folder), reason => { throw Error(reason); }),
     openSessions: () => connected<Result<LiveSession[]>>(openThreads, reason => ({ ok: false, reason }), READ_MS),
     isHelper: (session) => connected<Result<boolean>>(rpc => isHelper(rpc, threadOf(session)), reason => ({ ok: false, reason }), READ_MS),
     lastWords: ({ id }) => connected<string | undefined>(rpc => threadWords(rpc, threadOf(id)), () => undefined),

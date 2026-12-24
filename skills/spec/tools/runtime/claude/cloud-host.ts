@@ -59,7 +59,6 @@ export const cloudHost = (deps: CloudHostDeps): WorkerHost => ({
   // Nobody could prove it, and a message would wake a session that finished.
   stop: async () => ({ ok: true, value: true }),
   lastWords: async () => undefined,
-  conversation: async () => undefined,
 });
 
 export const cloudLink = (session: string): string => `https://claude.ai/code/${session}`;

@@ -30,13 +30,13 @@ export type CrewDepsOverrides = Partial<FakeCrewDeps> & { sessions?: LiveSession
 
 const silent = { start: async () => ({ kind: "not-started" as const, reason: "no Codex in this test" }), find: async () => ({ kind: "unknown" as const, reason: "no Codex in this test" }),
   send: async () => ({ kind: "not-delivered" as const, reason: "no Codex in this test" }), findSend: async () => ({ kind: "unknown" as const, reason: "no Codex in this test" }),
-  stop: async () => ({ ok: true as const, value: true as const }), lastWords: async () => undefined, conversation: async () => undefined };
+  stop: async () => ({ ok: true as const, value: true as const }), lastWords: async () => undefined };
 export const noCodex: WorkerHost = { ...silent, name: "codex", list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: { unread: "no Codex in this test" } } })) };
 export const stoppedCodex: WorkerHost = { ...noCodex, list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "finished", shutdown: "verified" } })) };
 
 // Nobody asked for the cloud, so whoever calls it breaks the test: a launch, a tick, a wait, a message or a takeover.
 const touched = (): never => { throw Error("Claude's cloud was called, and nobody asked for it"); };
-export const forbiddenCloud: WorkerHost = { name: "claude-cloud", start: touched, find: touched, list: touched, listNow: undefined, send: touched, findSend: touched, stop: touched, lastWords: touched, conversation: touched };
+export const forbiddenCloud: WorkerHost = { name: "claude-cloud", start: touched, find: touched, list: touched, listNow: undefined, send: touched, findSend: touched, stop: touched, lastWords: touched };
 
 // The real Claude adapter over a list the test gives it. Every `claude` command goes to `runner`.
 export function claudeHostOf(listNow: () => HostSnapshot, runner: () => Pick<Runner, "run"> = () => stubRunner([]), more: Partial<ClaudeHostDeps> = {}): WorkerHost {
@@ -60,6 +60,8 @@ export function crewDepsOn(runner: Runner, overrides: CrewDepsOverrides = {}): F
     plugin: () => ({ ok: true, value: { root: "/plugin", revision: "r" } }),
     liveSessions: () => ({ ok: true, value: sessions }),
     agents: () => ({ ok: true, value: [] }),
+    // Never empty by itself, so a test that forgets it reads that the chat can't be read.
+    chatOf: () => ({ messages: async () => ({ ok: false, reason: "no chats in this test" }) }),
     hosts: { claude: claudeIn(() => deps, () => listedBy(deps)), codex: noCodex, "claude-cloud": forbiddenCloud },
     ...rest,
   };

@@ -14,8 +14,10 @@ interface ActionFacts {
 export const CREW_ACTIONS = {
   board: { changes: false, worksBeforeTheMove: true },
   overseer: { changes: false },
+  instructions: { changes: false, needsNoBoard: true },
   check: { changes: false },
   wait: { changes: false, worksBeforeTheMove: true, needsNoBoard: true },
+  note: { changes: true, needsNoBoard: true },
   start: { changes: true, startsWork: true },
   resume: { changes: true, startsWork: true },
   tick: { changes: true, startsWork: true },

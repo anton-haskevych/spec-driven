@@ -27,7 +27,7 @@ export function cloudFor(self: Process, sessions: Session[], { kill, reached, no
   };
   const notHere = async () => { throw Error("only its branch can tell"); };
   return {
-    name: "claude-cloud", find: notHere, list: notHere, findSend: notHere, lastWords: notHere, conversation: notHere, stop: notHere,
+    name: "claude-cloud", find: notHere, list: notHere, findSend: notHere, lastWords: notHere, stop: notHere,
     async start({ title, cwd }, gate) {
       const luck = await asked(`start ${title}`);
       if (luck === "refused") return { kind: "not-started", reason: "Claude's cloud is not there" };

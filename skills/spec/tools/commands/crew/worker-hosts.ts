@@ -4,7 +4,11 @@ import { claudeVersion } from "../../runtime/claude/background";
 import { cloudHost } from "../../runtime/claude/cloud-host";
 import { claudeHost } from "../../runtime/claude/worker-host";
 import { readClaudeWorkers } from "../../runtime/claude/workers";
+import { claudeChat } from "../../runtime/claude/overseer-chat";
+import { codexChat } from "../../runtime/codex/overseer-chat";
 import { codexHost } from "../../runtime/codex/worker-host";
+import { appOf } from "../../runtime/identity";
+import type { ChatOf } from "../../runtime/overseer-chat";
 import { systemTerminal, type TerminalRunner } from "../../core/run-in-terminal";
 import type { WorkerHosts } from "../../runtime/worker-host";
 import { defaultClaudeHome } from "../../sessions/live";
@@ -31,3 +35,11 @@ export const claudeAt = (home: string) => claudeOn(systemRunner, process.env, sy
 export const cloudAt = (home: string) => cloudOn(process.env, systemTerminal, systemAsyncRunner, home);
 
 export const workerHosts: WorkerHosts = { claude: claudeOn(systemRunner, process.env, systemAsyncRunner), codex: codexHost(), "claude-cloud": cloudOn(process.env) };
+
+export const overseerChat: ChatOf = (session, home = defaultClaudeHome(process.env)) => {
+  const app = appOf(session);
+  switch (app) {
+    case "claude": return claudeChat(home);
+    case "codex": return codexChat();
+  }
+};
