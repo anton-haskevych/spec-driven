@@ -4,7 +4,7 @@ code: false
 
 # Phase 6a — The plugin builds its own next phases in the cloud
 
-**Goal:** the plugin is tried on itself: phase 7 first, then two more phases of this repo side by side.
+**Goal:** the plugin is tried on itself: one phase with the released command first, then two more phases of this repo side by side.
 
 **Outcome:** the plugin was tried on itself, one phase and then several at once, so you know that it works and what it costs from your weekly limit before a crew does it by itself.
 
@@ -17,7 +17,7 @@ This is ordinary use, not a test day. Take ready code phases of other specs in t
 every surprise. Each surprise becomes a lesson or a fix. Read the weekly limit right before and after a phase, with nothing else to compare
 it to than the crews that ran meanwhile, and say so.
 
-Phases 3 and 4 were sent to the cloud by hand before the release (`research/phase-3/`). They don't count here: 6a is about the
+Phases 3, 4, 5 and 7 were sent to the cloud by hand (`research/phase-3/`, `phase-4/`, `phase-7/`). They don't count here: 6a is about the
 released commands.
 
 ## Deliverables
