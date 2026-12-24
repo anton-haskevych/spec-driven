@@ -37,8 +37,11 @@ export function questionsOf(hub: Hub, run: string): Result<CrewQuestion[]> {
     .map(({ spec, phase, answer, answeredAt, ...row }) => ({ ...row, ...(spec && { spec }), ...(phase && { phase }), ...(answer && { answer }), ...(answeredAt && { answeredAt }) })));
 }
 
+// The same question again is the one that is open, so whoever died after asking can ask again.
 export function ask(hub: Hub, by: string, run: string, { spec, phase, text }: Pick<CrewQuestion, "spec" | "phase" | "text">, now: number): Result<number> {
   return change(hub, (db) => asOverseer(db, by, run, ({ project }) => {
+    const open = db.query<{ number: number }, [string, string | null, string | null, string]>("SELECT number FROM crew_questions WHERE run = ? AND spec IS ? AND phase IS ? AND text = ? AND answer IS NULL").get(run, spec ?? null, phase ?? null, text);
+    if (open) return { ok: true, value: open.number, events: "bookkeeping" };
     const number = (db.query<{ last: number | null }, [string]>("SELECT max(number) AS last FROM crew_questions WHERE run = ?").get(run)?.last ?? 0) + 1;
     db.run("INSERT INTO crew_questions (run, number, spec, phase, text, asked_at) VALUES (?, ?, ?, ?, ?, ?)", [run, number, spec ?? null, phase ?? null, text, now]);
     return { ok: true, value: number, events: [{ ...about(project, spec, phase), kind: "question-asked", text }] };
