@@ -36,7 +36,21 @@
     {
       "id": "3.3",
       "text": "One function starts a session and settles a lost answer, for workers and overseers, with permissions as a plain value",
-      "done": false
+      "done": true,
+      "evidence": "9dc31932d03f0080006107feadb985b78d991d62 on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T12:55:15.935Z",
+      "doneBy": "cloud-1a47046b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-1a47046b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     },
     {
       "id": "3.4",
