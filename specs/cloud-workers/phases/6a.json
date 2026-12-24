@@ -11,7 +11,21 @@
     {
       "id": "6.2",
       "text": "Two more phases of specs in this repo were sent to the cloud and came home finished, side by side",
-      "done": false
+      "done": true,
+      "evidence": "docs/specs/cloud-workers/research/phase-6a/2026-12-24-three-phases-with-the-command.md: overseer-continuity 2 and 3 side by side, 2026-12-24",
+      "doneAt": "2026-12-24T13:05:29.498Z",
+      "doneBy": "b5c76d9f-4366-4a84-aa4f-b64789c9cbf6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "b5c76d9f-4366-4a84-aa4f-b64789c9cbf6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-driven"
     },
     {
       "id": "6.3",
