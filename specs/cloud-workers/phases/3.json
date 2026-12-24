@@ -29,7 +29,21 @@
     {
       "id": "3.2",
       "text": "The cloud brief carries the phase, its tasks with ids, the lessons that apply, the notes to write and the checks to run",
-      "done": false
+      "done": true,
+      "evidence": "734a841843e15e93ef6c0d4e7c0813591b24563e on origin/feat/cloud-workers-pr-e",
+      "doneAt": "2026-12-24T07:44:31.297Z",
+      "doneBy": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-e"
     },
     {
       "id": "3.3",
