@@ -19,7 +19,7 @@ export interface Phase {
   // Edits a dead session left, whose they are and in which folder. A crew goes on with those of its worker, and a person's
   // wait for a person.
   edits: number;
-  editedBy?: { session: string; cwd: string };
+  editedBy?: { session: string; cwd: string; inPersonsTab: boolean };
 }
 
 const phase = (spec: string, id: string, group: string, ...needs: string[]): Phase => ({ spec, id, group, needs, done: false, asked: false, edits: 0 });
@@ -28,8 +28,9 @@ const phase = (spec: string, id: string, group: string, ...needs: string[]): Pha
 export const newPlan = (): Phase[] => ["alpha", "beta"].flatMap((spec) =>
   [phase(spec, "1", "A"), phase(spec, "2", "B"), phase(spec, "3", "C"), phase(spec, "4", "D"), phase(spec, "5", "E", "1"), phase(spec, "6", "A", "1", "2")]);
 
+// A session that a person opened. A crew's old session is theirs too while it works in a tab they opened (`inPersonsTab`).
 export const isPersons = (session = "") => /^(tab|own)\d/.test(session);
-export const hasPersonsEdits = ({ edits, editedBy }: Phase) => edits > 0 && isPersons(editedBy?.session);
+export const hasPersonsEdits = ({ edits, editedBy }: Phase) => edits > 0 && (isPersons(editedBy?.session) || editedBy?.inPersonsTab === true);
 export const editsIn = (plan: readonly Phase[], cwd: string) => plan.filter(({ editedBy }) => editedBy?.cwd === cwd).reduce((sum, { edits }) => sum + edits, 0);
 
 export const titleOf = ({ spec, id }: Pick<Phase, "spec" | "id">) => `${spec} execute ${id}`;

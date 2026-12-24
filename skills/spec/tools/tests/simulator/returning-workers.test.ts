@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { Worker } from "../../crew/rules/crews";
 import { fateOfMessage } from "../../crew/rules/worker-life";
+import { computer } from "./computer";
+import { apply, type Event } from "./events";
+import { play } from "./play";
 import { ALPHA, BETA, story } from "./story";
 
 describe("a worker that left and runs again", () => {
@@ -62,6 +65,13 @@ describe("a worker that left and runs again", () => {
     expect(it.rows("1")).toEqual(["ended"]);
     await it.tick(BETA);
     expect(it.running("beta")).toHaveLength(3);
+  });
+
+  // CI seed 994470080 of 2.106.0, without the steps that change nothing. `play` finds out when its claim goes to the crew.
+  test("a person resumes it in a tab of their own and leaves edits there: the phase waits for them, and nothing is stuck", async () => {
+    const person: Event[] = [{ what: "by hand", which: 0 }, { what: "open tab", crew: ALPHA }, { what: "session", which: 0, does: "leaves edits" }];
+    await play(computer(), [{ what: "whole tick", crew: ALPHA }, { what: "session", which: 0, does: "dies" }, { what: "pause", crew: ALPHA }, { what: "pause", crew: BETA }, { what: "wait", seconds: 130 }, { what: "whole tick", crew: BETA },
+      ...person, { what: "resume", crew: ALPHA }, { what: "wait", seconds: 130 }, { what: "whole tick", crew: ALPHA }], { apply });
   });
 
   test("its claim is being released: it is not woken until that is done", async () => {

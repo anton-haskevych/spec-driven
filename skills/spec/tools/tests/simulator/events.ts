@@ -106,7 +106,10 @@ export function act(computer: Computer, session: Session, does: Extract<Event, {
   const phase = computer.phaseOf(session.title);
   const settle = (life: Session["life"]) => { Object.assign(session, { life, changedAt: computer.now() }); delete session.byHand; };
   if (does === "dies" || does === "leaves edits") {
-    if (phase && does === "leaves edits" && computer.takeClaim(session)) Object.assign(phase, { edits: 3, editedBy: { session: session.id, cwd: session.cwd } });
+    if (phase && does === "leaves edits" && computer.takeClaim(session)) {
+      const row = store.read().workers.find((worker) => worker.state === "started" && names(worker.session, session.id));
+      Object.assign(phase, { edits: 3, editedBy: { session: session.id, cwd: session.cwd, inPersonsTab: row !== undefined && row.run === undefined } });
+    }
     return settle("died");
   }
   // Nobody here can know yet what a session does that a person just resumed. It may die, it finishes nothing.
