@@ -40,6 +40,7 @@ import { SESSION_USAGE, sessionCommand } from "./commands/session";
 import { SHIP_USAGE, shipCommand } from "./commands/ship";
 import { SPEC_STATUS_USAGE, specStatusCommand } from "./commands/spec-status";
 import { TREES_USAGE, treesCommand, systemPlaceDeps } from "./commands/trees";
+import { runsFromSource } from "./core/from-source";
 import { findSpecs } from "./core/spec-folders";
 import { bringUpToDate } from "./sync/bring-up-to-date";
 
@@ -131,9 +132,19 @@ const printsUsage = ([name, ...args]: readonly string[]) => name === undefined |
 
 type Options = Pick<CommandDeps, "hold"> & Parameters<typeof dispatchForSession>[4];
 
+const OWN_HUB = "These tools run from a source checkout with a hub of their own, so what sessions here do is missing. In a real project they push nothing and remove no folder. The installed plugin has the real hub.";
+
+// Beside the output, which may be parsed. Only a skill reads context, and it throws the rest away.
+async function sayingWhichHub(argv: readonly string[], act: () => Promise<string>): Promise<string> {
+  if (process.env.SPEC_HUB || !runsFromSource()) return act();
+  if (argv[0] === "context") return [OWN_HUB, await act()].join("\n");
+  console.error(OWN_HUB);
+  return act();
+}
+
 // A command as a session types it, in either app.
 export async function runForSession(argv: readonly string[], projectDir: string, deps: CrewDeps = executionDeps(), { hold = false, ...options }: Options = {}): Promise<string> {
   if (printsUsage(argv)) return run(argv, projectDir);
-  const ordinary = () => dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, { ...given, hold }), deps, options);
+  const ordinary = () => sayingWhichHub(argv, () => dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, { ...given, hold }), deps, options));
   return publishedOr(projectDir, argv, () => localProgressOr(projectDir, argv, ordinary, deps), deps);
 }

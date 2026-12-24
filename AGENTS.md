@@ -19,7 +19,7 @@ bun run verify                                              # the gate: types, l
 bun check --incremental                                     # types only
 bun lint                                                    # lint only
 bun run unused                                              # production files, exports and types nothing uses
-bun skills/spec/tools/spec.ts <command>                     # run a tool from this branch
+bun skills/spec/tools/spec.ts <command>                     # try a tool from this branch, it keeps off real work
 bun scripts/version.ts --set <version>                      # set all three version declarations
 ```
 
@@ -80,6 +80,7 @@ A spec's plan is either in files or on the board (*joined*). Code that reads or 
 ## Things that will surprise you
 
 - **`/spec` runs the installed release, not your branch.** When your branch changes a rule you are about to follow, read the branch's file.
+- **Tools that run from a source checkout keep off real work.** They have a hub of their own, and in a project with a remote on a network they push nothing, remove no folder and move no old files, also when `SPEC_HUB` names another hub (`core/off-limits.ts`). To see them do that, use a clone whose `origin` is a folder on this computer.
 - **`spec.ts` exits 0 even when it refuses.** Read the last line. Never chain a dependent step with `&&`.
 - **Installed sessions of different versions share the same state.** A change to a stored format must stay safe for older versions still running.
 - **`findProjectDir` is not the Git root.** Use `gitRoot` for any path handed to Git.

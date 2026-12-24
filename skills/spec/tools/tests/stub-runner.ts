@@ -6,6 +6,11 @@ import type { AsyncRunner, RunResult, Runner } from "../core/run";
 
 export type CannedRuns = ReadonlyArray<readonly [argvPrefix: readonly string[], result: Partial<RunResult>]>;
 
+// Tests run from a checkout, so core/off-limits.ts asks whose project this is. Without remotes it is a throwaway one. That is
+// no step of the code under test, so it isn't recorded. A test about it cans the answer.
+const NO_REMOTES: RunResult = { code: 0, stdout: "", stderr: "" };
+const asksWhoseProject = (argv: readonly string[]) => argv.join(" ") === "git remote -v";
+
 const FAILED: RunResult = { code: 1, stdout: "", stderr: "no canned result" };
 
 export function stubRunner(canned: CannedRuns): Runner & { calls: string[][] } {
@@ -13,8 +18,9 @@ export function stubRunner(canned: CannedRuns): Runner & { calls: string[][] } {
   return {
     calls,
     run(argv) {
-      calls.push([...argv]);
       const match = canned.find(([prefix]) => prefix.every((part, index) => argv[index] === part));
+      if (!match && asksWhoseProject(argv)) return NO_REMOTES;
+      calls.push([...argv]);
       return match ? { code: 0, stdout: "", stderr: "", ...match[1] } : FAILED;
     },
   };
@@ -49,6 +55,7 @@ export function sequencedRunner(replies: Array<[readonly string[], Partial<RunRe
   return {
     calls,
     run(argv) {
+      if (asksWhoseProject(argv)) return NO_REMOTES;
       calls.push([...argv]);
       const entry = replies.find(([prefix]) => prefix.every((part, index) => argv[index] === part));
       const reply = entry && (entry[1].length > 1 ? entry[1].shift() : entry[1][0]);
@@ -79,8 +86,9 @@ export function strictRunner(canned: CannedRuns): Runner & { calls: string[][] }
   return {
     calls,
     run(argv) {
-      calls.push([...argv]);
       const match = canned.find(([known]) => known.length === argv.length && known.every((part, index) => argv[index] === part));
+      if (!match && asksWhoseProject(argv)) return NO_REMOTES;
+      calls.push([...argv]);
       if (!match) throw new Error(`no answer for: ${argv.join(" ")}`);
       return { code: 0, stdout: "", stderr: "", ...match[1] };
     },

@@ -1,5 +1,6 @@
 import type { ReadableStreamDefaultReader } from "node:stream/web";
-import { commonDirOnDisk, gitExecutable, withoutFileMonitor } from "./git-process";
+import { refusedFromSource } from "./off-limits";
+import { commonDirOnDisk, gitCommand, gitExecutable, withoutFileMonitor } from "./git-process";
 
 export interface RunResult {
   code: number;
@@ -44,15 +45,8 @@ export function ranOutOfTime(result: RunResult): boolean {
 
 // Our machine-readable status queries, which get a time limit of their own.
 function statusRead(argv: readonly string[]) {
-  if (argv[0] !== "git" && !argv[0]?.endsWith("/git")) return false;
-  let i = 1;
-  while (i < argv.length) {
-    const arg = argv[i];
-    if (arg === "-C" || arg === "-c") i += 2;
-    else if (arg?.startsWith("--") && arg !== "--") i++;
-    else break;
-  }
-  return argv[i] === "status" && argv[i + 1] === "--porcelain";
+  const [command, option] = gitCommand(argv);
+  return command === "status" && option === "--porcelain";
 }
 
 const STATUS_TIMEOUT_MS = 10_000;
@@ -60,7 +54,7 @@ const STATUS_TIMEOUT_MS = 10_000;
 export const systemRunner: Runner = {
   run(argv, options = {}) {
     try {
-      const known = commonDirOnDisk(argv, options);
+      const known = commonDirOnDisk(argv, options) ?? refusedFromSource(argv, options, systemRunner);
       if (known) return known;
       options = withoutFileMonitor(argv, options);
       argv = gitExecutable(argv, options);
@@ -126,7 +120,7 @@ async function boundedProcess(argv: readonly string[], options: RunOptions, limi
 export const systemAsyncRunner: AsyncRunner = {
   async run(argv, options = {}) {
     try {
-      const known = commonDirOnDisk(argv, options);
+      const known = commonDirOnDisk(argv, options) ?? refusedFromSource(argv, options, systemRunner);
       if (known) return known;
       options = withoutFileMonitor(argv, options);
       argv = gitExecutable(argv, options);

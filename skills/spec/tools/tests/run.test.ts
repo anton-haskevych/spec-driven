@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { localDaemon } from "../runtime/codex/daemon";
 import { createTree } from "./tree";
@@ -22,6 +22,27 @@ describe("systemRunner", () => {
         for (const command of ["--no-optional-locks status --porcelain -z", "add -- status --porcelain"])
           expect((await runner.run([git, ...command.split(" ")], { env: kept })).stdout)
             .toBe(command + " | 2 user.name=a core.fsmonitor=false");
+      }
+    } finally { tree.cleanup(); }
+  });
+
+  test("from a source checkout nothing is pushed and no folder removed in a real project, only in a throwaway one", async () => {
+    const tree = createTree("git-real-");
+    try {
+      const git = join(tree.root, "git"), ran = join(tree.root, "ran");
+      writeFileSync(git, `#!/bin/sh\n[ "$1" = remote ] && printf "origin\\t%s (push)\\n" "$URL" && exit 0\necho "$*" >> ${ran}\n`, { mode: 0o755 });
+      const push = "push --porcelain origin a:refs/heads/a", remove = "-c status.showUntrackedFiles=normal worktree remove /trees/a", look = "status --porcelain";
+      for (const runner of [systemRunner, systemAsyncRunner]) {
+        const seen = async (URL: string) => {
+          writeFileSync(ran, "");
+          for (const command of [push, remove, look]) {
+            const { code, stderr } = await runner.run([git, ...command.split(" ")], { env: { URL } });
+            if (code) expect(stderr).toStartWith("error: ");
+          }
+          return readFileSync(ran, "utf8").trim().split("\n");
+        };
+        for (const real of ["https://github.com/acme/app.git", "git@github.com:acme/app.git", "ssh://git@host/app"]) expect(await seen(real)).toEqual([look]);
+        for (const throwaway of ["/tmp/origin.git", "../origin.git", "file:///tmp/origin.git"]) expect(await seen(throwaway)).toEqual([push, remove, look]);
       }
     } finally { tree.cleanup(); }
   });

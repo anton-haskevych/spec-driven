@@ -6,7 +6,7 @@ Paths start at `skills/spec/tools/` unless noted. Facts come from `research/` (w
 
 ## 1. The hub
 
-**File:** `~/.spec-driven/hub.sqlite`, next to today's `crew/` folder (`crew/machine-index.ts:16`). `SPEC_HUB` names another folder, for tests only.
+**File:** `~/.spec-driven/hub.sqlite`, next to today's `crew/` folder (`crew/machine-index.ts:16`). `SPEC_HUB` names another folder. Tools from a source checkout have one per checkout in the temporary folder (`core/from-source.ts`).
 
 **One module opens it:** `hub/open.ts`. Nothing else imports `bun:sqlite`.
 

@@ -6,17 +6,20 @@ import { specFiles } from "./join-fixtures";
 import { treesCommand } from "../commands/trees";
 import { liveSession } from "./factories";
 import { fetchMain } from "./pin-default";
-import { asyncStubRunner, gitStub } from "./stub-runner";
+import { asyncStubRunner, emptyFolder, gitStub } from "./stub-runner";
 import { withCommits } from "./committed-tree";
 import { createTree, type Tree } from "./tree";
 
 const branch = "feat/parked";
 const head = "a".repeat(40);
 const deletion = ["git", "update-ref", "--no-deref", "-d", "refs/heads/" + branch, head];
+const removal = (path: string) => ["git", "-c", "status.showUntrackedFiles=normal", "worktree", "remove", path];
 const procStart = "Thu Oct  1 22:53:33 2026";
 const older = liveSession({ pid: 20_000_001, parkedJobId: "parked", procStart });
 const newer = liveSession({ pid: 20_000_002, updatedAt: new Date(older.updatedAt.getTime() + 1), procStart });
 const listed = (pids: number[]): RunResult => ({ code: 0, stdout: pids.map((pid) => `${pid} ${procStart}\n`).join(""), stderr: "" });
+// How the check of a folder lists programs. The other calls of ps are about sessions.
+const PROGRAMS = "-axww";
 const failed: RunResult = { code: 2, stdout: "", stderr: "failed to inspect processes" };
 
 describe("prune checks every process of a resumed Claude session", () => {
@@ -43,12 +46,12 @@ describe("prune checks every process of a resumed Claude session", () => {
     git = gitStub({ commonDir: root, answers: [
       [list, { stdout: trees.join("\n") }],
       [[...list, "-z"], { stdout: trees.join("\0") }],
-      [["git", "-C", target, "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], { stdout: "H tracked\0" }],
+      ...emptyFolder(target, join(root, "main")),
       ...fetchMain(head),
       [["git", "log", "-1", "--format=%cI", head], { stdout: "2026-11-01T00:00:00Z" }],
       [["git", "rev-parse", "--show-prefix"], { stdout: "" }],
       [["git", "for-each-ref", "--format=%(refname:short)%09%(upstream:short)", "refs/heads/"], { stdout: `${branch}\torigin/${branch}` }],
-      [["git", "worktree", "remove", target], {}],
+      [removal(target), {}],
       [["git", "for-each-ref", "--format=%(refname)%09%(objectname)%09%(worktreepath)%09%(symref)", "refs/heads/" + branch],
         { stdout: `refs/heads/${branch}\t${head}\t\t\n` }],
       [deletion, {}],
@@ -62,7 +65,7 @@ describe("prune checks every process of a resumed Claude session", () => {
 
   function prune(args: string[], ps: (call: number) => RunResult, caller = "other") {
     let calls = 0;
-    const runner: Runner = { run: (argv, options) => argv[0] === "ps" ? ps(++calls) : published.runner.run(argv, options) };
+    const runner: Runner = { run: (argv, options) => argv[0] === "ps" && argv[1] !== PROGRAMS ? ps(++calls) : published.runner.run(argv, options) };
     return treesCommand(join(home.root, "main"), ["prune", ...args], {
       runner, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }], [["git", "--no-replace-objects", "merge-base"], {}]]),
       home: home.root, claudeHome: home.root, env: { CLAUDE_CODE_SESSION_ID: caller },
@@ -70,12 +73,12 @@ describe("prune checks every process of a resumed Claude session", () => {
   }
 
   function effects() {
-    return git.calls.filter((argv) => argv.includes("remove") || argv.includes("-d"));
+    return git.calls.filter((argv) => argv[0] === "git" && (argv.includes("remove") || argv.includes("-d")));
   }
 
   test("a verified idle tree reaches both effects", async () => {
     await prune(["--apply"], () => listed([newer.pid]));
-    expect(effects()).toEqual([["git", "worktree", "remove", target], deletion]);
+    expect(effects()).toEqual([removal(target), deletion]);
   });
 
   test("preview keeps an older parked process even with the caller's session ID", async () => {
@@ -102,7 +105,7 @@ describe("prune checks every process of a resumed Claude session", () => {
 
   test("failure only at the final branch check preserves the ref", async () => {
     const output = await prune(["--apply"], (call) => call === 3 ? failed : listed([newer.pid]));
-    expect(effects()).toEqual([["git", "worktree", "remove", target]]);
+    expect(effects()).toEqual([removal(target)]);
     expect(output).toContain(`branch ${branch} kept`);
   });
 });
