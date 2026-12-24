@@ -12,7 +12,7 @@ export interface LaunchRequest {
   hold: boolean;
 }
 
-export function launchPrompt({ subCommand, spec, target, hold }: LaunchRequest): string {
+export function launchPrompt({ subCommand, spec, target, hold }: Pick<LaunchRequest, "subCommand"> & Partial<LaunchRequest>): string {
   return ["/spec-driven:spec", subCommand, spec, target, hold ? "hold" : undefined].filter(Boolean).join(" ");
 }
 

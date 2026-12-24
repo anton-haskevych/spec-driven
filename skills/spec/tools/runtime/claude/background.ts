@@ -13,7 +13,7 @@ export function claudeVersion(runner: Runner): string | undefined {
 }
 
 export function startArguments({ title, permissions, brief, prompt }: StartRequest, flags: readonly string[]): string[] {
-  return ["-n", title, ...flags, ...(permissions === "bypass" ? ["--permission-mode", "bypassPermissions"] : []),
+  return ["-n", title, ...flags, ...(permissions === undefined ? [] : ["--permission-mode", permissions]),
     ...(brief === undefined ? [] : ["--append-system-prompt-file", brief]), prompt];
 }
 

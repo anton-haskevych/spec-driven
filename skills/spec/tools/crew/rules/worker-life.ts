@@ -1,7 +1,8 @@
 import type { Result } from "../../core/result";
 import type { Liveness } from "../../runtime/liveness";
-import type { FoundStart, SendLookup, StartLookup } from "../../runtime/worker-host";
+import type { FoundStart, SendLookup } from "../../runtime/worker-host";
 import { claimedBy, clashWith, fullCrew, nameOf, occupies, releasing, withWorker, type Closing, type Crews, type Worker, type WorkerState } from "./crews";
+import { canStillArrive, type StartFate } from "./start-fate";
 import { startRefusal, strangerRefusal } from "./takeover";
 
 // A worker's row from its slot to its end, and what may be concluded from what was seen.
@@ -48,7 +49,7 @@ export function ended(worker: Worker, why: string, closing: Closing, now: number
 
 // Only on the word of a person. A start on its way may still arrive.
 export function givenUp(worker: Worker, seen: Liveness, closing: Closing, now: number): Result<Worker> {
-  const isOnItsWay = worker.state === "starting" || (worker.state === "uncertain" && canStillArrive(worker, now)) || (seen.kind === "unknown" && seen.starting);
+  const isOnItsWay = worker.state === "starting" || (worker.state === "uncertain" && canStillArrive(worker.sentAt, now)) || (seen.kind === "unknown" && seen.starting);
   if (isOnItsWay) return refuse(`the worker on ${nameOf(worker)} is just starting. Look again in a few minutes`);
   return { ok: true, value: ended(worker, "given up, because the user said that it is over", { ...closing, givenUp: true }, now) };
 }
@@ -62,9 +63,6 @@ function told({ message: _, ...rest }: Worker): Worker {
   return rest;
 }
 
-// A host may still act on a request whose sender died. After this long it doesn't.
-const LATEST_ARRIVAL_MS = 2 * 60_000;
-
 // A person may be slow to answer what a new terminal asks.
 const TAB_OPENS_MS = 10 * 60_000;
 
@@ -75,14 +73,12 @@ export function afterTabOpened(tab: Worker, now: number): Worker | undefined {
 
 const NEVER_CAME = "nothing came from the cloud within 15 minutes, so that start is closed";
 
-const canStillArrive = ({ sentAt }: Worker, now: number) => now - (sentAt ?? now) < LATEST_ARRIVAL_MS;
-
 // What a start is, after its host was asked. Undefined: nobody can tell yet, and it keeps its place.
-export function afterStartLookup(worker: Worker, lookup: StartLookup, now: number): Worker | undefined {
-  if (lookup.kind === "found") return arrived(worker, lookup.worker);
+export function afterStart(worker: Worker, fate: StartFate, now: number): Worker | undefined {
+  if (fate.kind === "arrived") return arrived(worker, fate.start);
   // Somebody stopped it meanwhile. Closed as "never came", the crew would start its phase again.
   if (worker.cloud?.leaves) return undefined;
-  return lookup.kind === "absent" && !canStillArrive(worker, now) ? withdrawn(worker, worker.cloud ? NEVER_CAME : "it was sent and never arrived", now) : undefined;
+  return fate.kind === "never" ? withdrawn(worker, worker.cloud ? NEVER_CAME : fate.reason, now) : undefined;
 }
 
 export function arrived(worker: Worker, { id, firstTurn }: FoundStart): Worker {
@@ -97,7 +93,7 @@ export type MessageFate = "arrived" | "never arrived" | "ended without it";
 
 export function fateOfMessage(worker: Worker, seen: { lookup: SendLookup["kind"]; liveness: Liveness }, now: number): MessageFate | undefined {
   if (seen.lookup === "found" || (worker.state === "uncertain" && seen.liveness.kind === "running")) return "arrived";
-  if (canStillArrive(worker, now)) return undefined;
+  if (canStillArrive(worker.sentAt, now)) return undefined;
   if (seen.liveness.kind === "ended") return "ended without it";
   return worker.state === "started" && seen.lookup === "absent" ? "never arrived" : undefined;
 }

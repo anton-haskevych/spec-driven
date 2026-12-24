@@ -29,10 +29,14 @@ export async function openChat(host: Pick<WorkerHost, "start" | "find">, cwd: st
   return { line: `launch: the start of ${title} isn't confirmed. Look at ${chat} before you start it again.` };
 }
 
+// How a Codex chat that a person can open is told what it is for.
+export function chatMessage({ subCommand, spec, target, hold }: Pick<LaunchRequest, "subCommand"> & Partial<LaunchRequest>): string {
+  return `Use ${SKILL} and the native-entry.md beside it. Request: ${[subCommand, spec, target, hold ? "hold" : undefined].filter(Boolean).join(" ")}`;
+}
+
 function firstMessage({ subCommand, spec, target, hold }: LaunchRequest, { prompt, context }: AuthorWords): string {
-  const request = [subCommand, spec, target, hold ? "hold" : undefined].filter(Boolean).join(" ");
   return [
-    `Use ${SKILL} and the native-entry.md beside it. Request: ${request}`,
+    chatMessage({ subCommand, spec, target, hold }),
     ...(subCommand === "review" ? ["You are the independent reviewer. Launch no other review."] : []),
     ...(prompt ? ["User guidance:", ...prompt] : []),
     ...(context ? ["Author context:", ...context] : []),

@@ -9,7 +9,7 @@ const NOW = 1_000_000_000;
 const RUN: CrewRun = { id: "crew-alpha", project: "crm", commonDir: "/crm/.git", spec: "alpha", overseer: "o1", runner: "anton", state: "running", workers: 3, babysitters: 1, startedAt: 0 };
 const ME: Entrant = { id: "mine", project: "crm", host: "claude", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", session: "c0ffee12-full", cwd: "/trees/a" };
 const row = (more: Partial<Worker>): Worker => ({ id: "w1", project: "crm", run: RUN.id, host: "claude", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", madeAt: 0, state: "started", slot: 1, cwd: "/trees/a", ...more });
-const crews = (...workers: Worker[]): Crews => ({ runs: [RUN], workers, claims: [], queue: { places: [] } });
+const crews = (...workers: Worker[]): Crews => ({ runs: [RUN], workers, claims: [], queue: { places: [] }, rotations: [] });
 const entered = (before: Crews, by: Entrant = ME) => {
   const admission = enter(before, by, NOW);
   return admission.kind === "admitted" ? admission.worker : admission.reason;

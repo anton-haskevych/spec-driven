@@ -64,8 +64,8 @@ export interface StartRequest {
   prompt: string;
   // The skill file the prompt refers to, for a host that attaches it.
   skill?: string;
-  // Without it the host's own default applies.
-  permissions?: "bypass";
+  // What it may do without asking, in the words of its own app. Without them the app's default applies.
+  permissions?: string;
   // A file whose text stays with the session for its whole life.
   brief?: string;
 }

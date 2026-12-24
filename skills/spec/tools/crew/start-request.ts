@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { chatMessage } from "../launch/open-chat";
 import { launchPrompt, type LaunchRequest } from "../launch/request";
 import type { StartRequest } from "../runtime/worker-host";
 import type { RuntimeId } from "../runtime/sessions";
@@ -20,8 +21,26 @@ interface CrewStart {
 export function workerStart(start: CrewStart): StartRequest {
   const { runtime, cwd, title, request, brief } = start;
   switch (runtime) {
-    case "claude": return { cwd, title, prompt: launchPrompt(request), permissions: "bypass", brief: brief.file };
+    case "claude": return { cwd, title, prompt: launchPrompt(request), permissions: "bypassPermissions", brief: brief.file };
     case "codex": return codexStart(start);
+  }
+}
+
+interface OverseerStart {
+  runtime: RuntimeId;
+  cwd: string;
+  title: string;
+  spec?: string;
+  // Those of the chat that starts it.
+  permissions: string;
+}
+
+// The ordinary command and nothing in front of it. Claude keeps any other text as something a person typed.
+export function overseerStart({ runtime, cwd, title, spec, permissions }: OverseerStart): StartRequest {
+  const request = { subCommand: "oversee-crew", ...(spec !== undefined && { spec }) };
+  switch (runtime) {
+    case "claude": return { cwd, title, prompt: launchPrompt(request), permissions };
+    case "codex": return { cwd, title, skill: SKILL, prompt: chatMessage(request), permissions };
   }
 }
 

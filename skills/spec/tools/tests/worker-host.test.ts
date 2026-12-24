@@ -10,7 +10,7 @@ import { createTree } from "./tree";
 
 const SESSION = "a1234567-0000-4000-8000-000000000000";
 const NOW = new Date("2026-12-22T10:00:00Z");
-const request: StartRequest = { cwd: "/lane", title: "alpha execute 1", prompt: "/spec-driven:spec execute alpha 1", permissions: "bypass", brief: "/brief.md" };
+const request: StartRequest = { cwd: "/lane", title: "alpha execute 1", prompt: "/spec-driven:spec execute alpha 1", permissions: "bypassPermissions", brief: "/brief.md" };
 const job: ClaudeJob = { sessionId: SESSION, settled: true, name: request.title, cwd: request.cwd, createdAt: "2026-12-22T10:00:01Z", updatedAt: "2026-12-22T10:00:02Z" };
 
 function claude(runs: CannedRuns, ...jobs: [string, ClaudeJob][]) {

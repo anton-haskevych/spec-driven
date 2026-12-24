@@ -26,12 +26,14 @@ export interface Takeover {
   asked: boolean;
   // Of the overseer it has now.
   overseer: Liveness;
+  // That overseer started this session to go on with the crew.
+  isNext?: boolean;
 }
 
 // Its workers, its limits and its pause stay as they are.
-export function takeOver(run: CrewRun, { by, asked, overseer }: Takeover): Result<CrewRun> {
+export function takeOver(run: CrewRun, { by, asked, overseer, isNext }: Takeover): Result<CrewRun> {
   if (run.state === "finished") return refuse("this crew is finished. Nothing is left to take over");
-  if (run.overseer !== undefined && run.overseer !== by && !asked && overseer.kind !== "ended")
+  if (run.overseer !== undefined && run.overseer !== by && !asked && !isNext && overseer.kind !== "ended")
     return refuse(`session ${run.overseer} directs this crew. It moves when the user asks for it`);
   return { ok: true, value: { ...run, overseer: by } };
 }

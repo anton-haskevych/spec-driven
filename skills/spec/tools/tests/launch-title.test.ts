@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { sessionLaunch } from "./session-launch";
-import { launchTitle, parseLaunchTitle, type LaunchTitle } from "../launch/title";
+import { launchTitle, overseerTitle, parseLaunchTitle, type LaunchTitle } from "../launch/title";
 
 describe("launchTitle", () => {
   test("names the session <spec> <sub-command> [<phase>], phase without its word", () => {
@@ -22,6 +22,12 @@ describe("parseLaunchTitle", () => {
       const launch = sessionLaunch("/repo", args);
       expect(launch.ok && parseLaunchTitle(launch.value.title)).toEqual(expected);
     }
+  });
+
+  test("the number of a crew's chat is no phase, and the whole board belongs to no spec", () => {
+    expect(parseLaunchTitle(overseerTitle("reports", 3))).toEqual({ spec: "reports", sub: "oversee-crew" });
+    expect(overseerTitle(undefined, 3)).toBe("oversee-crew 3");
+    expect(parseLaunchTitle("oversee-crew 3")).toBeUndefined();
   });
 
   test("anything else is not a launch title", () => {

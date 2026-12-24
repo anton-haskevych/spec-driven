@@ -184,10 +184,10 @@ export const bookkeeping = {
       return { ok: true, value: undefined };
     });
   },
-  // What a person told a crew leaves some time after the crew finished.
+  // What a person told a crew, and who ran it, leaves some time after the crew finished.
   pruneInstructions(hub: Hub, now: number): Result<void> {
     return write(hub, (db) => {
-      for (const table of ["run_instructions", "run_overseers"])
+      for (const table of ["run_instructions", "run_overseers", "rotations"])
         db.run(`DELETE FROM ${table} WHERE run IN (SELECT id FROM runs WHERE state = 'finished' AND finished_at < ?)`, [now - KEEP_MS]);
       return { ok: true, value: undefined };
     });

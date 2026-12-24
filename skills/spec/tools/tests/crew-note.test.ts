@@ -5,6 +5,7 @@ import "../dispatch";
 import { crewsCommand } from "../commands/crew/crew-commands";
 import { takeTurn } from "../crew/coordinator-turn";
 import type { PersonMessage } from "../runtime/overseer-chat";
+import { unreadableChat } from "./crew-fake-deps";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import { OWN } from "./crew-tick-fast";
 import { liveSession } from "./factories";
@@ -25,7 +26,7 @@ afterEach(() => crew.cleanup());
 function overseen() {
   const chats: Record<string, PersonMessage[]> = { [OWN]: [] };
   const { deps, root, crews } = crew;
-  deps.chatOf = (session) => ({ messages: async () => chats[session] ? { ok: true, value: chats[session] } : { ok: false, reason: "it is gone" } });
+  deps.chatOf = (session) => ({ ...unreadableChat, messages: async () => chats[session] ? { ok: true, value: chats[session] } : { ok: false, reason: "it is gone" } });
   let me = OWN;
   const type = (...args: string[]) => {
     deps.env = { CLAUDE_CODE_SESSION_ID: me };

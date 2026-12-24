@@ -2,23 +2,47 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
+import type { Result } from "../../core/result";
 import { endOfAnswer, queuedId, type OverseerChat, type PersonMessage } from "../overseer-chat";
 
 // `<home>/projects/<folder>/<session>.jsonl`, one row per line. The session can have worked in several folders.
 export function claudeChat(home: string): OverseerChat {
   return {
     async messages(session) {
-      if (!/^[a-z0-9-]+$/i.test(session)) return { ok: false, reason: `${session} is no Claude session` };
-      try {
-        const projects = join(home, "projects");
-        const files = readdirSync(projects).map((folder) => join(projects, folder, `${session}.jsonl`)).filter((file) => existsSync(file));
-        return files.length ? { ok: true, value: personMessages(files.map((file) => readFileSync(file, "utf8")).join("\n")) }
-          : { ok: false, reason: `its transcript is not in ${projects}` };
-      } catch (error) {
-        return { ok: false, reason: error instanceof Error ? error.message : String(error) };
-      }
+      const read = transcript(home, session);
+      return read.ok ? { ok: true, value: personMessages(read.value) } : read;
     },
+    async permissions(session) {
+      const read = transcript(home, session);
+      if (!read.ok) return read;
+      const mode = latestMode(read.value);
+      return mode === undefined ? { ok: false, reason: "its transcript names no permission mode" } : { ok: true, value: mode };
+    },
+    show: (session) => `claude attach ${session.split("-")[0]}`,
   };
+}
+
+function transcript(home: string, session: string): Result<string> {
+  if (!/^[a-z0-9-]+$/i.test(session)) return { ok: false, reason: `${session} is no Claude session` };
+  try {
+    const projects = join(home, "projects");
+    const files = readdirSync(projects).map((folder) => join(projects, folder, `${session}.jsonl`)).filter((file) => existsSync(file));
+    return files.length ? { ok: true, value: files.map((file) => readFileSync(file, "utf8")).join("\n") } : { ok: false, reason: `its transcript is not in ${projects}` };
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+// A person can change it at any time, and one session can have rows in several files.
+function latestMode(jsonl: string): string | undefined {
+  let latest: { mode: string; at: number } | undefined;
+  for (const line of jsonl.split("\n")) {
+    const row = line.includes('"permissionMode"') ? parseJson(line) : undefined;
+    if (!isRecord(row) || row.isSidechain === true || typeof row.permissionMode !== "string" || !/^[a-z]+$/i.test(row.permissionMode)) continue;
+    const at = timeOf(row) ?? latest?.at ?? 0;
+    if (!latest || at >= latest.at) latest = { mode: row.permissionMode, at };
+  }
+  return latest?.mode;
 }
 
 type Row = Record<string, unknown>;

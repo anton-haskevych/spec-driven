@@ -16,6 +16,10 @@ export interface PersonMessage {
 export interface OverseerChat {
   // Everything a person wrote there, oldest first. A chat that can't be read is a problem, never an empty one.
   messages(session: string): Promise<Result<PersonMessage[]>>;
+  // What this chat may do without asking now, for StartRequest.permissions. Never guessed: the next chat gets the same.
+  permissions(session: string): Promise<Result<string>>;
+  // How a person opens it.
+  show(session: string): string;
 }
 
 // Each session has its app, and Claude keeps a chat in the folder it was started from.

@@ -1,9 +1,9 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-// 17 is runs.cloud_workers of the branch feat/cloud-workers-pr-c. Of two branches the one that merges second takes a number
-// above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 18;
+// 17 is runs.cloud_workers of the branch feat/cloud-workers-pr-c, 20 is rotations. Of two branches the one that merges second
+// takes a number above both, or a hub that the first one opened never gets its columns.
+export const SCHEMA = 20;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 3;
 // What a hub asks for from its start. Version 3 only adds that a worker in Claude's cloud is one, and versions before it take
@@ -23,7 +23,7 @@ interface Table {
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "claim_attempts"
   | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "main_folders" | "folders" | "kept_folders" | "main_documents"
-  | "listeners" | "phase_folders" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "moves";
+  | "listeners" | "phase_folders" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "rotations" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
 
@@ -170,6 +170,13 @@ const TABLES: Record<TableName, Table> = {
     comesBackFrom: "the damaged file",
     columns: `id TEXT PRIMARY KEY, run TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('instruction', 'promise')), spec TEXT, phase TEXT, for_workers INTEGER,
       words TEXT NOT NULL, meaning TEXT NOT NULL, why TEXT, replaces TEXT NOT NULL, said_in TEXT NOT NULL, ended_at INTEGER, by_session TEXT NOT NULL, made_at INTEGER NOT NULL`,
+  },
+  // One column per field of Rotation (crew/rules/rotation.ts), saved by crew/crew-store.ts together with the crew.
+  rotations: {
+    comesBackFrom: "the damaged file",
+    columns: `id TEXT PRIMARY KEY, run TEXT NOT NULL, n INTEGER NOT NULL, by_overseer TEXT NOT NULL, title TEXT NOT NULL,
+      stage TEXT NOT NULL CHECK (stage IN ('starting', 'started', 'cancelled', 'done')), sender TEXT NOT NULL, start TEXT, session TEXT, why TEXT, made_at INTEGER NOT NULL`,
+    indexes: { one_open_rotation: "UNIQUE INDEX one_open_rotation ON rotations (run) WHERE stage IN ('starting', 'started')" },
   },
   // Which clone's old files are in the hub, and what nobody there has heard about that yet (crew/move/news.ts). Written
   // together with their rows.

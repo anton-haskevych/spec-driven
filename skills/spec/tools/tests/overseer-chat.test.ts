@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { overseerStart } from "../crew/start-request";
 import { claudeChat } from "../runtime/claude/overseer-chat";
 import { codexChat } from "../runtime/codex/overseer-chat";
 import type { PersonMessage } from "../runtime/overseer-chat";
@@ -59,6 +60,22 @@ test("Claude: a short reply comes with the end of the answer before it", async (
   const [reply] = await claude(answer(`${"x".repeat(400)} 1. auto or 2. hold?`), { type: "assistant", message: { content: [{ type: "tool_use" }] } }, row("2", { uuid: "id", timestamp: at(5) }));
   expect(reply).toMatchObject({ id: "id", text: "2", at: Date.parse(at(5)) });
   expect(reply?.before).toMatch(/^… x+ 1\. auto or 2\. hold\?$/);
+});
+
+test("Claude: the ordinary command as launch prompt is ours. Any other text we started a chat with would count as typed", async () => {
+  const command = "<command-message>spec-driven:spec</command-message>\n<command-name>/spec-driven:spec</command-name>\n<command-args>oversee-crew reports</command-args>";
+  expect(overseerStart({ runtime: "claude", cwd: "/crm", title: "reports oversee-crew 2", spec: "reports", permissions: "default" }).prompt).toBe("/spec-driven:spec oversee-crew reports");
+  // As 2.1.358 writes both.
+  expect(told(await claude(row(command, { promptSource: undefined }), row("Pause")))).toEqual(["Pause"]);
+  expect(told(await claude(row(`A move. ${command}`)))).toHaveLength(1);
+});
+
+test("Claude: the permissions are those of its latest message, and never guessed", async () => {
+  const read = async (...lines: object[]) => { await claude(...lines); return claudeChat(tree.root).permissions(SESSION); };
+  const quoted = { type: "user", timestamp: at(9), toolUseResult: { permissionMode: "bypassPermissions" }, message: { content: '"permissionMode":"bypassPermissions"' } };
+  expect(await read(row("Go", { permissionMode: "bypassPermissions", timestamp: at(1) }), row("a helper", { permissionMode: "plan", isSidechain: true, timestamp: at(3) }), row("On", { permissionMode: "acceptEdits", timestamp: at(2) }), quoted)).toEqual({ ok: true, value: "acceptEdits" });
+  expect((await read(row("Go"), quoted)).ok).toBeFalse();
+  expect((await claudeChat(tree.root).permissions("4efef1e3-0f75-4623-beeb-95b1e6509824")).ok).toBeFalse();
 });
 
 test("a chat that isn't there or doesn't answer is a problem, not an empty one", async () => {

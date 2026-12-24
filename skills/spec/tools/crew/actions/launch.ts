@@ -2,7 +2,8 @@ import type { Action, Answer, Gate } from "../../core/run-action";
 import type { Result } from "../../core/result";
 import type { StartIdentity, StartRequest, WorkerHost } from "../../runtime/worker-host";
 import type { Worker } from "../rules/crews";
-import { afterStartLookup, afterTabOpened, arrived, withdrawn } from "../rules/worker-life";
+import { afterStart, afterTabOpened, arrived, withdrawn } from "../rules/worker-life";
+import { settleStart, startSession } from "./start-session";
 
 export type Place = Required<Pick<Worker, "cwd">> & Pick<Worker, "branch" | "launch" | "claimedAt" | "cloud">;
 
@@ -57,22 +58,21 @@ async function start({ hostOf, request, now }: LaunchPorts, worker: Worker, gate
   const message = await prepared(() => request(worker));
   if (!message.ok) return next(withdrawn(worker, message.reason, now()));
   let sent = worker;
-  const outcome = await hostOf(worker).start(message.value, async ({ thread }, issue) => {
+  const fate = await startSession(hostOf(worker), message.value, ({ thread }, issue) => {
     const row: Worker = { ...worker, state: "uncertain", sentAt: now(), ...(thread && { thread: thread.id, digest: thread.digest }) };
     return gate(row, () => {
       sent = row;
       issue();
     });
   });
-  if (outcome.kind === "started") return next(arrived(sent, outcome.worker));
-  return outcome.kind === "not-started" ? next(withdrawn(sent, outcome.reason, now())) : wait(outcome.reason);
+  if (fate.kind === "arrived") return next(arrived(sent, fate.start));
+  return fate.kind === "never" ? next(withdrawn(sent, fate.reason, now())) : wait(fate.reason);
 }
 
 async function lookUp({ hostOf, isGone, now }: LaunchPorts, worker: Worker): Promise<Answer<Worker>> {
-  const found = await hostOf(worker).find(startOf(worker), worker.sender === undefined || isGone(worker.sender));
-  const after = afterStartLookup(worker, found, now());
-  if (after) return next(after);
-  return wait(found.kind === "unknown" ? found.reason : "it was sent a moment ago and can still arrive");
+  const fate = await settleStart(hostOf(worker), startOf(worker), worker.sender === undefined || isGone(worker.sender), now);
+  const after = afterStart(worker, fate, now());
+  return after ? next(after) : wait(fate.kind === "unknown" ? fate.reason : "somebody stopped it meanwhile");
 }
 
 // What its host needs to find a start again.
