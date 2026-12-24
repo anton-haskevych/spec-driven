@@ -4,7 +4,7 @@ import type { StartIdentity, StartRequest, WorkerHost } from "../../runtime/work
 import type { Worker } from "../rules/crews";
 import { afterStartLookup, afterTabOpened, arrived, withdrawn } from "../rules/worker-life";
 
-export type Place = Required<Pick<Worker, "cwd">> & Pick<Worker, "branch" | "launch">;
+export type Place = Required<Pick<Worker, "cwd">> & Pick<Worker, "branch" | "launch" | "claimedAt" | "cloud">;
 
 export interface LaunchPorts {
   // The process that runs this. It is the sender of what it starts.

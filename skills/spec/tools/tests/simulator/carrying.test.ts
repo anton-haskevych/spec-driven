@@ -29,11 +29,12 @@ test("a process dies before its message is sent: the worker hears once what came
   await it.happens({ what: "tick", crew: ALPHA });
   await (await it.until(/^send in/)).goesOn("dies");
   expect([worker.itself.told, worker.row()!.cloud!.returned]).toEqual([[], [expect.objectContaining({ about: "conflict" })]]);
-  await it.wait(130);
+  // Only a commit could confirm it, so it counts as lost after 45 minutes.
+  await it.wait(46 * 60);
   await it.tick(ALPHA);
   await it.tick(ALPHA);
   await it.tick(ALPHA);
-  expect(worker.itself.told).toEqual([expect.stringContaining("conflict at")]);
+  expect(worker.itself.told).toEqual([expect.stringMatching(/^Message 2\n\n(.|\n)*conflict at/)]);
   expect(it.cloud.asked.size).toBe(0);
   wrong();
   await it.tick(ALPHA);
@@ -79,6 +80,8 @@ const withTwo = () => {
 
 test("whatever happens in whatever order, what cloud workers pushed gets home once and nobody is stuck", async () => {
   const reached = new Set<string>();
-  await holdsInEveryOrder(cloudEvents, (steps: readonly CloudEvent[]) => play(withTwo(), steps, withCloud, reached), 200);
+  // Half of them begin with two at work, and the others with nobody in the cloud.
+  let runs = 0;
+  await holdsInEveryOrder(cloudEvents, (steps: readonly CloudEvent[]) => play(runs++ % 2 ? withTwo() : computer(), steps, withCloud, reached), 300);
   if (sameOrdersEveryTime) expect(CLOUD_MOMENTS.filter((moment) => !reached.has(moment))).toEqual([]);
 }, LONG_SEARCH_MS);

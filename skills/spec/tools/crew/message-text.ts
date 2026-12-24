@@ -37,6 +37,9 @@ export const STARTUP = "Continue startup in your assigned checkout using the ori
 
 export const FROM_OVERSEER = "Your crew overseer sent this message within the existing assignment and approvals.\n";
 
+// A worker in the cloud confirms the number in a commit, and a gap tells it that one got lost.
+export const numbered = (number: number, text: string) => `Message ${number}\n\n${text}`;
+
 // To a worker in Claude's cloud. It can only push, so that is how it answers. The commit makes every such message another
 // one, or the second would count as heard with the first.
 export const cameBackText = (text: string, tip: string) => `${FROM_OVERSEER}What you pushed came back, at ${tip.slice(0, 7)}:\n${text}\nSettle it, run your checks and push. When everything is done, end with a new commit that says Spec-State: done.`;

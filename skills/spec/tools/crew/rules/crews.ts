@@ -93,6 +93,8 @@ export interface CloudRun {
   // Its newest commit that is on the phase's branch, with its tasks ticked.
   carried?: string;
   returned?: readonly Returned[];
+  // Of the last message it was sent. Numbers never start again: it takes one that it knows for something it did already.
+  lastNumber?: number;
   // It left, and its branch was looked at for the last time.
   swept?: true;
   // It is to end, whatever it does. What it pushes until then still counts.

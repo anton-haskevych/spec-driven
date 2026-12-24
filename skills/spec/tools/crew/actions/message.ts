@@ -3,6 +3,7 @@ import { describeLiveness, type Liveness } from "../../runtime/liveness";
 import type { KnownWorker, Message, SendAttempt, WorkerHost } from "../../runtime/worker-host";
 import type { Result } from "../../core/result";
 import { occupies, type Closing, type Crews, type Worker } from "../rules/crews";
+import { numbered } from "../message-text";
 import { wokenUp } from "../rules/slots";
 import { afterLostMessage, afterMessage, ended, fateOfMessage } from "../rules/worker-life";
 
@@ -48,10 +49,12 @@ function inItsPlace({ crews, now }: MessagePorts, worker: Worker): Result<Worker
 async function send(ports: MessagePorts, worker: Worker, { message, also }: { message: Message; also: AlsoSaved }, gate: Gate<Worker>): Promise<Answer<Worker>> {
   const { hostOf, known, me, now } = ports;
   let telling = worker;
-  const outcome = await hostOf(worker).send(known(worker), message, async (attempt, issue) => {
+  const { cloud } = worker, number = cloud && (cloud.lastNumber ?? 0) + 1;
+  const text = number === undefined ? message.text : numbered(number, message.text);
+  const outcome = await hostOf(worker).send(known(worker), { ...message, text }, async (attempt, issue) => {
     const placed = inItsPlace(ports, worker);
     if (!placed.ok) return placed.reason;
-    const row = also({ ...placed.value, message: attempt, sender: me, sentAt: now() }, attempt);
+    const row = also({ ...placed.value, message: { ...attempt, ...(number && { number }) }, ...(cloud && { cloud: { ...cloud, lastNumber: number } }), sender: me, sentAt: now() }, attempt);
     return gate(row, () => {
       telling = row;
       issue();

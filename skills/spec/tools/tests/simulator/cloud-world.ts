@@ -1,5 +1,6 @@
 import type { CloudCommit } from "../../crew/rules/cloud-report";
-import type { Worker } from "../../crew/rules/crews";
+import type { CloudSight } from "../../crew/cloud-observer";
+import { occupies, type Worker } from "../../crew/rules/crews";
 import type { Session } from "./fake-hosts";
 import type { Phase } from "./plan";
 
@@ -12,20 +13,25 @@ export interface Tick { spec: string; phase: string; task: string; sha: string; 
 // What is wrong with a commit until the worker pushes another one.
 export type Wrong = "conflict" | "doctor" | "key";
 
-// `heard`: how much it was told before it last pushed.
-interface Line { commits: CloudCommit[]; heard: number; wrong?: { tip: string; what: Wrong } }
+// `heard`: how much it was told before it last pushed. `at`: when it first did.
+interface Line { at?: number; commits: CloudCommit[]; heard: number; wrong?: { tip: string; what: Wrong } }
 
 export type CloudDoes = "claims" | "finishes" | "asks" | "dies" | "leaves edits" | "gives back" | "one task" | "done too early";
 
 export const tasksOf = ({ id }: Pick<Phase, "id">) => [`${id}.1`, `${id}.2`];
 export const laneOf = ({ spec, group }: Pick<Phase, "spec" | "group">) => `feat/${spec}-${group}`;
 
-export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worker[], violations: string[]) {
+export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worker[], violations: string[], now: () => number) {
   const lines = new Map<string, Line>();
   // Which commits each commit has, itself included.
   const holds = new Map<string, ReadonlySet<string>>([[BASE, new Set([BASE])]]);
   const branches = new Map<string, string>(plan.map((phase) => [laneOf(phase), BASE]));
   let ticks: Tick[] = [], made = 0;
+  // The tips as the last round on this computer saw them.
+  const saved = new Map<string, { tip: string; since: number }>();
+  let readAt = 0;
+  // What was pushed for a launch that was closed already.
+  const late = new Set<string>();
 
   const has = (commit: string, sha: string) => holds.get(commit)?.has(sha) === true;
   const phaseOf = ({ spec, target }: Pick<Worker, "spec" | "target">) => plan.find((phase) => phase.spec === spec && phase.id === target)!;
@@ -44,8 +50,10 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
   }
 
   function push(row: Worker, { subject = "work", body = "", notes = [], merges = [] }: { subject?: string; body?: string; notes?: string[]; merges?: string[] }) {
-    const { commits } = lineOf(row), said = [...commits.length ? [] : ["Spec-Session: session_01Claude"], ...notes];
-    const sha = commit(commits.at(-1)?.sha ?? BASE, ...merges);
+    const line = lineOf(row), { commits } = line, said = [...commits.length ? [] : ["Spec-Session: session_01Claude"], ...notes];
+    const sha = commit(commits.at(-1)?.sha ?? row.cloud!.base!, ...merges);
+    line.at ??= now();
+    if (!occupies(row)) late.add(sha);
     commits.push({ sha, subject, body, notes: said.map((note) => ({ name: note.split(": ")[0]!, value: note.split(": ")[1]! })) });
     branches.set(row.cloud!.branch, sha);
   }
@@ -62,16 +70,43 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     if (does === "dies" || does === "leaves edits") session.life = "died";
     if (!row || session.life === "died" || isAsleep(row, session.told.length)) return;
     const phase = phaseOf(row), tasks = tasksOf(phase), lane = branches.get(laneOf(phase))!;
+    const ack = session.told.slice(lineOf(row).heard).map((text) => `Spec-Ack: ${/^Message (\d+)/.exec(text)![1]}`);
     lineOf(row).heard = session.told.length;
     switch (does) {
-      case "one task": return push(row, { body: "one is done", notes: [`Spec-Task: ${tasks.find((task) => !isDone(phase, task)) ?? tasks[0]}`] });
-      case "done too early": return push(row, { notes: ["Spec-State: done"] });
-      case "finishes": return push(row, { body: "verify: passed", notes: [...tasks.map((task) => `Spec-Task: ${task}`), "Spec-State: done"], merges: [lane] });
-      default: return push(row, { body: "half of it" });
+      case "one task": return push(row, { body: "one is done", notes: [...ack, `Spec-Task: ${tasks.find((task) => !isDone(phase, task)) ?? tasks[0]}`] });
+      case "done too early": return push(row, { notes: [...ack, "Spec-State: done"] });
+      case "finishes": return push(row, { body: "verify: passed", notes: [...ack, ...tasks.map((task) => `Spec-Task: ${task}`), "Spec-State: done"], merges: [lane] });
+      default: return push(row, { body: "half of it", notes: ack });
     }
   }
 
+  const sight: CloudSight = {
+    branch: ({ cloud }) => ({ ok: true, value: { ...saved.get(cloud!.branch), readAt } }),
+    commits(worker, tip) {
+      const { commits } = lineOf(worker);
+      return { ok: true, value: commits.slice(0, commits.findIndex(({ sha }) => sha === tip) + 1) };
+    },
+  };
+
   return {
+    late, sight,
+    rows: () => workers().filter(({ cloud }) => cloud),
+    // A start without an answer never arrived, from now on.
+    losesStarts: false,
+    // Every message that was about to be sent, without its number.
+    attempts: new Set<string>(),
+    pushedAt: (row: Worker) => lineOf(row).at,
+    wrongToStart: ({ id, title, cloud }: Worker) => [
+      ...cloud?.base !== undefined && branches.get(cloud.branch) === cloud.base ? [] : [`${title} (${id}) was started without a branch of its own`],
+    ],
+    // A round of this computer. It keeps the tip of a branch that is gone.
+    round() {
+      readAt = now();
+      for (const { cloud } of workers().filter((worker) => worker.cloud && occupies(worker))) {
+        const tip = branches.get(cloud!.branch);
+        if (tip !== undefined && saved.get(cloud!.branch)?.tip !== tip) saved.set(cloud!.branch, { tip, since: readAt });
+      }
+    },
     plan, branches, violations, asked, has, phaseOf, isDone, lineOf, act,
     // Which process is at a worker, by its turn and in truth.
     turns: new Map<string, string>(),

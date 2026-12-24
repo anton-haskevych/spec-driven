@@ -72,17 +72,19 @@ export function afterTabOpened(tab: Worker, now: number): Worker | undefined {
   return now - tab.madeAt < TAB_OPENS_MS ? undefined : withdrawn(tab, "no session in its tab took the phase", now);
 }
 
+const NEVER_CAME = "nothing came from the cloud within 15 minutes, so that start is closed and the phase goes on here";
+
 const canStillArrive = ({ sentAt }: Worker, now: number) => now - (sentAt ?? now) < LATEST_ARRIVAL_MS;
 
 // What a start is, after its host was asked. Undefined: nobody can tell yet, and it keeps its place.
 export function afterStartLookup(worker: Worker, lookup: StartLookup, now: number): Worker | undefined {
   if (lookup.kind === "found") return arrived(worker, lookup.worker);
-  return lookup.kind === "absent" && !canStillArrive(worker, now) ? withdrawn(worker, "it was sent and never arrived", now) : undefined;
+  return lookup.kind === "absent" && !canStillArrive(worker, now) ? withdrawn(worker, worker.cloud ? NEVER_CAME : "it was sent and never arrived", now) : undefined;
 }
 
 export function arrived(worker: Worker, { id, firstTurn }: FoundStart): Worker {
   // Its claim is taken for the id it has already. With another one it would belong to nobody.
-  if (worker.cloud) return { ...worker, state: "started", cloud: { ...worker.cloud, session: id } };
+  if (worker.cloud) return { ...worker, state: "started", cloud: { ...worker.cloud, ...(id && { session: id }) } };
   return { ...worker, state: "started", session: id, ...(firstTurn && { turn: firstTurn }) };
 }
 

@@ -20,8 +20,8 @@ export async function calmDown(computer: Computer): Promise<string[]> {
     computer.pass(130_000);
     for (const crew of crews) await apply(computer, { what: "whole tick", crew });
   };
-  // Longer than anything that was sent or opened may take.
-  computer.pass(600_000);
+  // Longer than anything that was sent or opened may take, also to a worker in the cloud.
+  computer.pass(50 * 60_000);
   await round();
   await round();
   await round();

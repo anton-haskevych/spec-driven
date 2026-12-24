@@ -6,41 +6,57 @@ import { admit } from "../../crew/rules/slots";
 import { arrived } from "../../crew/rules/worker-life";
 import { BASE, laneOf } from "./cloud-world";
 import type { Computer } from "./computer";
-import type { HostWorld, SeenHost, Session } from "./fake-hosts";
+import type { WorkerHost } from "../../runtime/worker-host";
+import type { HostWorld, Session } from "./fake-hosts";
 import { folderOf, PROJECT, titleOf } from "./plan";
 import type { Process } from "./processes";
 
-// Claude's cloud as this computer sees it. It says nothing about anybody, and nobody may ask it before a story put a worker
-// there.
-export function cloudFor(self: Process, sessions: readonly Session[], { kill, reached }: Pick<HostWorld, "kill" | "reached">): SeenHost {
-  const silent = { kind: "unknown", reason: "nothing was pushed" } as const;
+const bodyOf = (text: string) => text.replace(/^Message \d+\n\n/, "");
+
+// Claude's cloud as this computer sees it: it takes a start or a message and says nothing about anybody. What became of them
+// is read from what they pushed (crew/cloud-observer.ts). Nobody may ask it before somebody wanted a worker there.
+export function cloudFor(self: Process, sessions: Session[], { kill, reached, now, cloud }: Pick<HostWorld, "kill" | "reached" | "now" | "cloud">): WorkerHost {
+  const { rows, violations, attempts } = cloud();
   const asked = async (what: string) => {
-    if (!sessions.some(({ host }) => host === "claude-cloud")) throw Error(`the cloud was asked to ${what}, and nobody works there`);
+    if (!rows().length) throw Error(`the cloud was asked to ${what}, and nobody works there`);
     return self.outside(`${what} in the cloud`);
   };
+  const dies = () => {
+    kill(self.id);
+    return new Promise<void>(() => {});
+  };
+  const notHere = async () => { throw Error("only its branch can tell"); };
   return {
-    name: "claude-cloud",
-    async start() { await asked("start"); return { kind: "not-started", reason: "no story starts one like this" }; },
-    async find() { await asked("find"); return silent; },
-    async list(known) { await asked("list"); return known.map(({ id }) => ({ id, facts: { runtime: "claude-cloud", pushes: { unread: "nothing was pushed" } } })); },
-    async send({ id }, { text, resume }, gate) {
-      const luck = await asked("send"), itself = sessions.find((each) => each.id === id);
+    name: "claude-cloud", find: notHere, list: notHere, findSend: notHere, lastWords: notHere, conversation: notHere, stop: notHere,
+    async start({ title, cwd }, gate) {
+      const luck = await asked(`start ${title}`);
+      if (luck === "refused") return { kind: "not-started", reason: "Claude's cloud is not there" };
+      const sent = await sendThrough(gate, { title, cwd }, () => {
+        if (luck === "dies") return dies();
+        const row = rows().find((worker) => worker.title === title && worker.state === "uncertain")!;
+        violations.push(...cloud().wrongToStart(row));
+        const id = row.session!;
+        if (luck === "good" || !cloud().losesStarts) sessions.push({ id, host: "claude-cloud", title, cwd: row.cwd!, life: "working", told: [], turns: 1, claimedIn: 1, createdAt: now(), changedAt: now() });
+        return Promise.resolve();
+      });
+      if ("refused" in sent) return { kind: "not-started", reason: sent.refused };
+      await sent.reply;
+      return luck === "good" ? { kind: "started", worker: { id: "session_01Claude" } } : { kind: "uncertain", reason: "no answer" };
+    },
+    // It goes by Claude's id, and all of them have the same here. Its title says who is meant.
+    async send({ title }, { text, resume }, gate) {
+      const luck = await asked("send"), itself = sessions.findLast((each) => each.host === "claude-cloud" && each.title === title);
       if (luck === "refused" || !itself) return { kind: "not-delivered", reason: "nobody reads it" };
       const sent = await sendThrough(gate, { resume, turns: "", boundary: "", input: digest(text) }, () => {
-        if (luck !== "dies") itself.told.push(text);
-        if (luck !== "dies") return Promise.resolve();
-        kill(self.id);
-        return new Promise<void>(() => {});
+        if (attempts.has(bodyOf(text))) reached("a message was lost and said again");
+        attempts.add(bodyOf(text));
+        if (luck === "dies") return dies();
+        itself.told.push(text);
+        return Promise.resolve();
       });
       if ("refused" in sent) return { kind: "not-delivered", reason: sent.refused };
       await sent.reply;
-      return luck === "good" ? { kind: "delivered" } : { kind: "uncertain", reason: "no answer" };
-    },
-    async findSend({ id }, { input }) {
-      if (await asked("findSend") !== "good") return silent;
-      if (sessions.find((each) => each.id === id)?.told.some((text) => digest(text) === input)) return { kind: "found" };
-      reached("a message was lost and said again");
-      return { kind: "absent" };
+      return luck === "good" ? { kind: "delivered", turn: "sent" } : { kind: "uncertain", reason: "no answer" };
     },
   };
 }
@@ -57,6 +73,7 @@ export function workerInTheCloud(computer: Omit<Computer, "tick">, crew: string,
     store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((worker) => worker.id === id ? change(worker) : worker) } }));
   const itself: Session = { id: session, host: "claude-cloud", title, cwd, life: until === "started" ? "working" : "died", told: [], turns: 1, createdAt: now(), changedAt: now() };
   hosts.sessions.push(itself);
+  computer.cloud.branches.set(`cloud/${spec}-${target}-${session.slice("cloud-".length)}`, BASE);
   save((worker) => ({ ...worker, cwd, branch: laneOf(plan.find((phase) => phase.spec === spec && phase.id === target)!), cloud: { ...worker.cloud!, base: BASE } }));
   if (!claimFor(itself, plan.find((phase) => phase.spec === spec && phase.id === target)!)) throw Error("not claimed");
   if (until === "started") save((worker) => arrived({ ...worker, state: "uncertain", sentAt: now() }, { id: "session_01Claude" }));
