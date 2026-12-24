@@ -107,7 +107,21 @@
     {
       "id": "1.6",
       "text": "`crew note` saves instructions and names every message it deals with. It refuses when one was skipped or arrived meanwhile",
-      "done": false
+      "done": true,
+      "evidence": "98b0db48e6330cd30488063ffed3646b9f567445 on origin/feat/overseer-continuity-pr-a",
+      "doneAt": "2026-12-24T12:39:34.634Z",
+      "doneBy": "cloud-387f03b7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-387f03b7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-a"
     },
     {
       "id": "1.7",
