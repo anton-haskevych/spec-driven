@@ -2,8 +2,8 @@
   "group": "D",
   "branch": "feat/cloud-workers-pr-d",
   "number": 148,
-  "state": "green",
-  "headRefOid": "63aeb06e2c0adcf8131603a5d72885b7d943e77e",
+  "state": "open",
+  "headRefOid": "8b851519f12fdb1c904f4a81abf772531fbf49a2",
   "delivery": {
     "number": 148,
     "base": "main",
