@@ -4,6 +4,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-what-landed-shows-only-in-the-history.md` — [phase 10, 11] — plan the change on a commit's parent and compare
 - `gotcha-a-held-tick-changes-what-people-see.md` — [phase 8, 9, 10, 11, load-bearing] — direct writes compare with plans.published
 - `gotcha-a-release-can-overtake-its-own-changes.md` — [phase 8, 10, 11, load-bearing] — a claim goes only after its session's changes left
 - `gotcha-one-lease-name-has-one-length.md` — [phase 8+] — a longer one looks like a broken clock and is taken over

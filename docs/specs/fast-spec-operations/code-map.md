@@ -56,6 +56,8 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/assignment.ts`, `context/worker-startup.ts` | What a crew's worker was sent to do, as its first commands need it | 5 |
 | `crew/run-notes.ts` | What a crew remembers from tick to tick, and its questions | 5 |
 | `old-files/` | The second move: claims, unsent changes and publishing files of versions up to 2.101, and the lock those stop at. Goes with `crew/move/` | 8 |
+| `old-files/landed.ts`, `ask-remote.ts` | Whether an old change landed already, proven by the board's commits, and the question to the remote before anything is compared | 8a |
+| `sessions/dropped-changes.ts`, `record/change-words.ts` | Who hears that a saved change was not kept, and what a change was in words | 8a |
 | `runtime/write-guard.ts` | What stops a changing command. Took the place of the writer lease | 8 |
 | `workspaces/process-owner.ts`, `owner-record.ts` | Whether the process that left something is gone, and the record beside a file that has to end with its process | 8 |
 | `crew/move/` | `old-*` read the old files, `settle.ts` decides who keeps a place and which crew goes on, `move-*` are the steps, `older-workers.ts` and `news.ts` are its words. A later release deletes it, together with `spec-board/base` and `record` | 5, 5ba |
