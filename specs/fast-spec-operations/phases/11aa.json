@@ -13,7 +13,21 @@
     {
       "id": "11aa.1",
       "text": "Cleaning up keeps a folder when somebody put a file of their own into an ignored dist, build or node_modules (export.csv, notes.md, dump.sql, server.pem, a repository with edits), or when a commit is only in its reflog. d2-beat-the-rule.zsh passes. Ignored .log files and logs folders no longer keep a finished folder, or nearly every CRM folder stays",
-      "done": false
+      "done": true,
+      "evidence": "09968ac6f3194939838451bf02e076605aaefdb2 on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T05:30:28.829Z",
+      "doneBy": "360c0b17-b557-4c85-92b2-7911c77f1a65",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "360c0b17-b557-4c85-92b2-7911c77f1a65"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     },
     {
       "id": "11aa.2",
