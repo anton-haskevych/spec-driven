@@ -6,15 +6,15 @@
 
 **Files to touch:**
 - skills/spec/tools/commands/crew/start-crew.ts, direct-crew.ts, tick-selection.ts
-- skills/spec/tools/crew/weekly-limit.ts (new)
 - skills/spec/oversee-crew.md
 
 ## Implementation guidance
 
 `crew start --cloud-workers <n>`, zero when absent, changeable while it runs and kept on a takeover. The number comes on top of the
-local workers. Phases that need a deploy, a tunnel or a person's computer stay local.
+local workers. Phases whose file says `cloud: false` stay local, with that reason.
 
-The limit is read as in `technical.md` → *Weekly limit*: shown always, and from 90% nothing new starts in the cloud by itself.
+At most three per computer in all, whatever the crews ask for. The weekly limit is read as in `technical.md` → *Weekly limit*: from 90%
+nothing new starts in the cloud by itself. "No more cloud today" sets the number to zero, and running workers finish.
 
 ## Deliverables
 
