@@ -162,5 +162,22 @@
   ],
   "needsMerged": [
     "fast-spec-operations#11"
+  ],
+  "merges": [
+    {
+      "number": 149,
+      "head": "d23f6b5a632fae8261171ba48564e740001d852e",
+      "mergedSha": "818f087c4dc21d9896872288ae6134c7eedff812",
+      "tasks": [
+        "1.1",
+        "1.2",
+        "1.3",
+        "1.4",
+        "1.5",
+        "1.6",
+        "1.7",
+        "1.8"
+      ]
+    }
   ]
 }
