@@ -12,7 +12,21 @@
     {
       "id": "5.1",
       "text": "`rotationDue` and the overseer's own line after a step, paused crews included. Other sessions keep the 500K and 700K lines",
-      "done": false
+      "done": true,
+      "evidence": "7b964f3ab0f1579f968a8b9ecc2ffa90c4540a8a on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T13:23:04.065Z",
+      "doneBy": "1a92e292-42dc-48ad-ad83-4d356e210d99",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1a92e292-42dc-48ad-ad83-4d356e210d99"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     },
     {
       "id": "5.2",
