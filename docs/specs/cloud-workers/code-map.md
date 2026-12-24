@@ -21,6 +21,15 @@
 | `skills/spec/tools/crew/cloud-standing.ts`, `skills/spec/tools/board/cloud-rows.ts` | what people see | 4 |
 | `skills/spec/tools/runtime/claude/weekly-limit.ts` | reads Claude's own cache of the weekly limit | 4 |
 | `skills/spec/tools/crew/rules/cloud-step.ts` | the next step for a cloud worker, pure | 4a |
+| `skills/spec/tools/crew/rules/cloud-run.ts` | what the row of a cloud worker keeps | 5 |
+| `skills/spec/tools/crew/rules/cloud-question.ts` | question and recommendation, and which gates it is past | 5 |
+| `skills/spec/tools/crew/actions/talk-to-cloud.ts` | asks, answers, nudges, gives back | 5 |
+| `skills/spec/tools/crew/actions/leave-cloud.ts`, `skills/spec/tools/commands/crew/leave-cloud-worker.ts` | stop and bring back | 5 |
+| `skills/spec/tools/commands/crew/other-place.ts` | a launch that names the other place: move, bring back, stay | 5 |
+| `skills/spec/tools/commands/crew/cloud-moves.ts` | starts moved phases there, before anything that needs a slot | 5 |
+| `skills/spec/tools/commands/crew/cloud-board.ts` | what is written on the board for a cloud worker | 5 |
+| `skills/spec/tools/commands/crew/away-summary.ts` | one summary after sleep | 5 |
+| `skills/spec/tools/tests/simulator/cloud-talk.ts` | what cloud workers asked, and what one makes of its messages | 5 |
 | `skills/spec/tools/crew/actions/carry-cloud.ts` | ticks, questions and the phase branch | 4a |
 | `skills/spec/tools/crew/actions/deliver-cloud.ts` | doctor, publish or merge back, after a checked "done" | 4a |
 | `skills/spec/tools/crew/land-cloud.ts` | puts a cloud commit on the phase branch and in its folder, by ancestry | 4a |
