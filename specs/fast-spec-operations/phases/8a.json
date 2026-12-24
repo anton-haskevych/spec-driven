@@ -123,5 +123,20 @@
       },
       "doneIn": "fast-spec-operations-pr-e"
     }
+  ],
+  "merges": [
+    {
+      "number": 145,
+      "head": "df69fa0e33fe7aafcb9d6d3f3d6fd2b66c7cedd9",
+      "mergedSha": "5ea13643160961d9e75858ccf930e2c92104ce27",
+      "tasks": [
+        "8a.1",
+        "8a.2",
+        "8a.3",
+        "8a.4",
+        "8a.5",
+        "8a.6"
+      ]
+    }
   ]
 }
