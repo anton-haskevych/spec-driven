@@ -20,9 +20,9 @@ const REQUIRED = [
   ...[...ALIASES].flatMap(([alias, mode]) => [alias, `skills/spec/${mode}.md`]),
   ...PERSONAS.map(role => `agents/${role}.md`),
   ...["SKILL", "native-entry", "capabilities", "taxonomy", "principles", "archetypes", "crew-brief", "legacy-layout"].map(name => `skills/spec/${name}.md`),
-  ...["spec-support", "phase-preflight", "persona-council", "explore-waves", "code-quality-review", "structural-principles"].map(name => `skills/${name}/SKILL.md`),
+  ...["spec-support", "phase-preflight", "persona-council", "explore-waves", "code-quality-review", "structural-principles", "proof-showcase", "widen-then-cut"].map(name => `skills/${name}/SKILL.md`),
   ...["code", "design", "rank"].map(name => `skills/persona-council/references/${name}.md`),
-  "skills/explore-waves/agents/openai.yaml", "skills/spec/scripts/spec-bump.sh",
+  "skills/proof-showcase/references/page-template.html", "skills/explore-waves/agents/openai.yaml", "skills/spec/scripts/spec-bump.sh",
   "hooks/hooks.json", "codex-hooks/hooks.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json",
 ];
 
