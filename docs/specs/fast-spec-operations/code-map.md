@@ -49,8 +49,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `commands/crew/wait-crew.ts`, `crew/coordinator-turn.ts` | The overseer's wait on rows, and whether a coordinator has its turn | 5 |
 | `crew/coordinate-crews.ts`, `commands/crew/background-ticks.ts` | The coordinator's loop, and its process: who starts it, its ports and one tick of a crew | 5 |
 | `commands/crew/show-crew.ts`, `check-worker.ts`, `direct-crew.ts`, `ship-crew.ts`, `preview-crew.ts`, `crew-questions.ts` | What an overseer calls beside tick, launch, message and wait, on rows | 5 |
-| `commands/crew/arriving-worker.ts` | How every command of a Claude session gets the crews (`dispatchForSession`): place given back, lost start looked up, row entered, assignment handed on, end proof saved | 5, 12 |
-| `runtime/codex/crew-row.ts` | The row a crew sent a Codex worker with, and what its session may do by it | 5 |
+| `commands/crew/arriving-worker.ts` | How every command of a session gets the crews (`dispatchForSession`): place given back, lost start looked up, row entered, assignment handed on, end proof saved | 5, 12 |
 | `commands/crew/tick-world.ts` | The board and GitHub as one tick reads them | 5 |
 | `crew/claim-evidence.ts` | Whether the sessions behind claims still run, for whoever only looks | 5 |
 | `commands/crew/open-crews.ts` | Opens the crews for one command and moves the old files first, unless it only looks. `reachOf` in `arriving-worker.ts` says which | 5, 5b |
@@ -117,7 +116,9 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/wait-scope.ts` | What a waiting spec depends on | |
 | `publish/sync-main.ts`, `publish/save-attempt.ts` | Moves main, second queue for documents | |
 | `runtime/liveness.ts` | The one rule for "is it running?" | |
-| `runtime/caller-context.ts` | What the old Codex commands may do. Goes with them in phase 12 | |
+| `codex.ts`, `runtime/codex/invocation.ts`, `entry.ts` | How a Codex session types a command, who it is, and what it reads that Claude gets while the skill loads | 12 |
+| `commands/published-status.ts`, `origin-status.ts`, `local-progress.ts` | `--published`, `--check-hosts` and `--local`, asked by `runForSession` for both apps | 12 |
+| `launch/open-chat.ts`, `open-terminal.ts` | Where `launch` opens a session: the app of whoever asks | 12 |
 | `sessions/own.ts` | Who runs a command, from its environment, for both apps | `gotcha-codex-identity-can-fail-open.md` |
 | `crew/run-state.ts` | The run file, and the identity its workers are reserved with | `gotcha-a-run-identity-comes-from-its-file.md` |
 | `crew/reservation-transaction.ts` | Lease, lock and compare around every worker change | |
