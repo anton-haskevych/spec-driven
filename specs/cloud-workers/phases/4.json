@@ -146,7 +146,21 @@
     {
       "id": "4.9",
       "text": "The weekly limit is shown with its age at each cloud start",
-      "done": false
+      "done": true,
+      "evidence": "1d3b3ce646a30a579cf1a1a843429b6c54eddaa6 on origin/feat/cloud-workers-pr-b",
+      "doneAt": "2026-12-24T08:19:03.504Z",
+      "doneBy": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-b"
     }
   ],
   "needsMerged": [
