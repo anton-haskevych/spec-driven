@@ -73,7 +73,7 @@ export function afterTabOpened(tab: Worker, now: number): Worker | undefined {
   return now - tab.madeAt < TAB_OPENS_MS ? undefined : withdrawn(tab, "no session in its tab took the phase", now);
 }
 
-const NEVER_CAME = "nothing came from the cloud within 15 minutes, so that start is closed and the phase goes on here";
+const NEVER_CAME = "nothing came from the cloud within 15 minutes, so that start is closed";
 
 const canStillArrive = ({ sentAt }: Worker, now: number) => now - (sentAt ?? now) < LATEST_ARRIVAL_MS;
 

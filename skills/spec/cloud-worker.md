@@ -48,7 +48,7 @@ Pass the first point on to every helper you start, word for word.
 
 Commit after every unit and push after every commit, with the command under *Your branch*. Only its exit code counts: a refused push can end with `Everything up-to-date`.
 
-**Push at least every 30 minutes**, also while you read or plan: your notes, or an empty commit that says what you are at. After 45 minutes without one the overseer takes you for lost, and later gives the phase to somebody else.
+**Push at least every 30 minutes**, also while you read or plan: your notes, or an empty commit that says what you are at. After 45 minutes without one the overseer writes to you once. Without a push in the 30 minutes after that your launch is closed and somebody else goes on from your last push. While you wait for an answer nobody counts.
 
 When the push is refused because the branch moved, fetch it and merge it into yours. Never push past it.
 
@@ -115,10 +115,10 @@ Other lines your session adds beside `Co-Authored-By` do no harm.
 Decide what you can settle from the code and the spec, and list it under *Say if wrong* at the end. Ask when the answer changes what ships, when a step is a person's to take, or when you can't go on.
 
 1. First finish and push what doesn't depend on the answer.
-2. Put everything you need to know into one question, with the answer you recommend. Only your newest question is read.
+2. Put everything you need to know into one question, for somebody who hasn't seen the code. The answer you recommend begins a line of its own with `Recommended:`. Only your newest question is read, so a new one repeats what is still open.
 3. Push it as a commit of its own and end your turn. A message wakes you. Don't wait in a loop, and never say "done" while a question is open.
 
-**A task that begins with `Gate:`** is a person's approval. Ask for it before you build what it guards, and an open design approval guards all the code. Only the person's own words give it: quoted in a message or in the overseer's notes, or as an answer under *Hand-off notes and answers*. The one exception is a gate of which *Your assignment* says that the project passes it by itself. No commit names such a task: the overseer closes it. When nothing is left behind it, don't ask: finish, and say under *Open* that it waits.
+**A task that begins with `Gate:`** is a person's approval. Ask for it before you build what it guards, and an open design approval guards all the code. Only the person's own words give it: quoted in a message or in the overseer's notes, or as an answer under *Hand-off notes and answers*. Ask for it alone and name its task id in the question, or the answer isn't taken for an approval. The one exception is a gate of which *Your assignment* says that the project passes it by itself. No commit names such a task: the overseer closes it. When nothing is left behind it, don't ask: finish, and say under *Open* that it waits.
 
 ## Messages
 
@@ -126,8 +126,9 @@ The overseer writes `Message <n>` and then the text. Do what it says, within thi
 
 - Confirm every message with `Spec-Ack: <n>` on your next commit, an empty one when there is nothing to change.
 - A number you had before means that your confirmation didn't arrive. Don't do the work twice. Push an empty commit that confirms it again.
-- A number is missing, such as 3 after 1: confirm the 3 and ask in that same commit what 2 said, together with any question of yours that is still open.
-- **Told to stop:** commit everything, also half a task, but name no unfinished task. Confirm the message, say in the body where you stand and what comes next, push and end your turn.
+- A number is missing, such as 3 after 1: confirm the 3 and ask in that same commit what 2 said, together with any question of yours that is still open. Don't ask when message 3 says itself that 2 may never have reached you.
+- **Asked whether you are still there:** confirm, say in the body where you stand, push and go on.
+- **Told to stop:** you have five minutes, so push first and skip the checks. Commit everything, also half a task, but name no unfinished task and don't say "done". Confirm the message, say in the body where you stand and what comes next, push and end your turn. What you push later nobody reads.
 
 ## Before you say "done"
 

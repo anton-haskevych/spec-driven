@@ -75,13 +75,14 @@ readReport(commits, { phase, phases, answered? }): CloudReport
 | `session` | launch, or the report | Claude's own id, only for messages and the link |
 | `carried` | carry | the newest commit on the phase branch, so a repeat skips it |
 | `returned` | carry | what came back: `{ about, tip, message? }` each, so nothing is said twice for one tip and the second one is seen |
-| `asked` | carry | the parked commit, its question on the board, its message number, how often the answer was sent |
+| `question` | carry | `{ sha, on: { board: askedAt } \| { crew: number }, answerNumber? }`: the commit it is about, how it is found again, and the message with its answer |
 | `lastNumber` | message | numbers never start again and are never given back, also when Claude refused the send |
-| `nudgedAt` | carry | one nudge per silence |
+| `secondChanceAt` | carry | when it was written to once more after it said nothing. 30 quiet minutes later it is closed |
 | `swept` | carry | its branch was looked at for the last time |
-| `closing` | stop, silence, a start that never came | `{ by, why: "stopped" \| "back" \| "silent" \| "never-came" }`: until when a last push counts, and what follows |
+| `leaves` | stop, bring back, silence | `{ by, why: "stopped" \| "back" \| "silent", notes? }`: until when a last push counts, and what follows. `closing` on the same row is what was found at the end |
 
-And one field for local workers too, `goesOn?: "cloud"`: a person asked to move this phase, so the next worker on it starts there.
+And one column for workers here, `moveToCloud?: { notes }`: a person asked to move this phase, so the next worker on it starts there. Only a launch here clears it. A newer cloud row that was really sent
+uses it up.
 
 **One id.** `Worker.session` is `cloud-<first 8 of the worker id>` from admission to the end. The claim is taken for it, the branch
 ends in it, and people and `crew message` use it. `arrived` (`crew/rules/worker-life.ts:82`) writes the host's id to `cloud.session` and
@@ -175,11 +176,15 @@ First match wins:
 | Row and report | Step |
 |---|---|
 | it left, and its branch wasn't looked at since | sweep, in the same tick: delete the branch with a lease on `carried`, else on `base`. Gone already or moved on: leave it |
-| nothing was pushed | nothing, or hand over once closing is due |
 | a tip that isn't `carried`, or an open task of this phase that the report names, and the tip didn't come back as "moved" or for a key | land |
 | a "done" that holds, and nothing but a note or an earlier "done" came back for this tip | deliver |
-| closing is due | hand over |
+| `leaves` is over | hand over |
+| `leaves` is set | nothing, nobody writes to it |
+| its last chance passed without a push | hand over, as "silent" |
+| an answer that it did not confirm, and none is on its way | answer |
+| parked at a commit that is not asked yet, or that the board did not keep | ask |
 | problems, or a "done" that doesn't hold, not said yet for this tip | turn back |
+| quiet | nudge |
 
 **Everything is written as the worker, from its folder.** The board's changes, the push gate and `settle-ended.ts` go by the session. Ticks of the
 overseer would let the claim go before they are on origin, and the phase would start again. Only `commands/crew/in-its-name.ts` may name the
@@ -220,22 +225,32 @@ No script runs a project's gates. A red gate shows as a "done" that doesn't hold
 
 ## Messages
 
-`Worker.message` is the one slot, with `tell` and `settleMessage` as today, so a replaced overseer can't send. `SendAttempt` gains the
-number. An answer that no commit confirmed is sent once more with the same number, from the question on the board, so no text is kept
-twice. After that the silence clock starts, also for a parked worker. An ordinary message that got lost is told to the overseer, as
-today. Closing doesn't wait for an open message.
+`Worker.message` is the one slot, with `tell` and `settleMessage` as today, so a replaced overseer can't send. `crew/actions/talk-to-cloud.ts` has every word to a cloud worker.
+
+- **Ask.** The row is saved first, with a time. Then the question goes on the board in the worker's name (`fromCloud` in `questions/plans.ts`), and it is found again by who asked and when: its id can still
+  change before it is sent. The board didn't keep it: it is asked again. It approves a gate only when it names the gate's task. An open question of the same worker gets the new text. After the last
+  task the board takes none, so the crew's own question does. Its answer (`crew answer`) goes out like any other.
+- **Answer.** One that no commit confirmed goes out once more under its own number, in the words of the question's document. While it is out nobody else writes to the worker, `crew message` included.
+- **A gap in the numbers** (a send that Claude refused, a message that got lost) is explained by the next message, so the worker doesn't park for it.
+- **What a background tick finds for one time only** (`Report.once`) is kept in `run_notes.told` until the overseer's own tick says it. An end in the cloud wakes the overseer too.
+- **An answer that came after the carrying of a tick** makes the crew look again soon: that look has saved the board with the answer in it, so nothing else would.
 
 ## Silence, stop, bring back, move
 
 | | Then | Who starts the phase again |
 |---|---|---|
-| **Silence** (never while parked) | the overseer looks once and sends one nudge. Quiet for 30 more minutes: `closing`, at once | the crew, on this computer |
-| **Stop** | "push and stop" goes out if it can, and `closing` ends five minutes later, whatever the session does | nobody. `closing.stoodDown`, as in `dead-workers-never-block` |
-| **Bring back** | as a stop | the crew, on this computer |
-| **Move to the cloud** | `crew launch … --cloud` on a phase with a worker here saves `goesOn` on its row and says to have it save, push and hand off | the tick that sees it end, in the cloud |
+| **Silence** (never while it waits for us) | 45 minutes after the last push or message: one second chance. That is a nudge, the answer once more, or what came back said again. 30 minutes after it without a push: closed | the crew, on this computer |
+| **Stop** (`crew give-up`) | `leaves` is saved, "stop now" goes out if it can, and five minutes later any tick hands over, whatever the session does | nobody. `closing.stoodDown`, as in `dead-workers-never-block` |
+| **Bring back** (`crew launch` without `--cloud`) | as a stop. The notes go to the next worker | the crew, on this computer |
+| **Move to the cloud** | `crew launch … --cloud` on a phase with a worker here saves `moveToCloud` and has it save, push and hand off | the tick that sees it end, in the cloud |
 
-Without `goesOn` and `stoodDown` the crew would start each of these on this computer by itself, first in line (`crew/closed-work.ts:56`).
-While the weekly limit is known to be used up, nobody is nudged or closed.
+- Silence is judged by the last round that read the branch, and only when origin still has the same commit. While the weekly limit is known to be used up nobody is nudged or closed, and a nudge from before
+  doesn't count.
+- A crew without an overseer has no tick. There a stop brings home what was pushed and closes at once.
+- **After a move nobody starts the phase here by itself.** What is refused before the start (unsaved edits, no setup) is tried again and told. A start that was sent and came to nothing holds the phase until a
+  person decides, because each new one can cost a session.
+- `movesToCloud` and `stoodDown` in `crew/closed-work.ts` are asked by the picker for every crew. `commands/crew/cloud-moves.ts` offers moved phases first, because they need no slot.
+- **After sleep** the overseer's own tick begins with one summary (`commands/crew/away-summary.ts`) when it did not look for more than 45 minutes.
 
 ## Brief
 
@@ -272,7 +287,7 @@ only by the first cloud launch on a computer. With the release it would stop old
 places need care: `stopOlderPlugins` has one caller, the move out of old files, which keeps asking for 2 (`FIRST_WRITER`), and a new hub file starts with that number too.
 The launch calls `stopPluginsWithoutCloud`. It leaves `min_writer_since` alone, because the move names workers by it. A hub made new after damage goes to 3 when a cloud row came along. A stopped session can't open the hub at all, reads included, until it restarts.
 
-The new table raises `SCHEMA` (15). Take the next number on `main` right before merging: two branches that both write 12 merge without a
+The new table raises `SCHEMA` to 15 and `move_to_cloud` to 16. Take the next number on `main` right before merging: two branches that both write 12 merge without a
 conflict, and a hub at 12 never gets the second one.
 
 ## Tests

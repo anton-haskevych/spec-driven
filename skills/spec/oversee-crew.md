@@ -19,7 +19,7 @@ One request covers the crew within its original scope. Fill slots and recover en
 - **A phase runs in Claude's cloud only when the user asks for the cloud** (§8). Never offer it, also not when every slot is taken or the computer is slow.
 - **On compaction it rotates** (§6). Rules like these must never live only in a summary.
 
-**Extra instructions from the user.** Pass what matters to a worker in its brief: `--note` on a targeted launch, word for word. To one that is already at work: `crew message <id> "<text>" [--spec <spec>]`, once. It reaches a Codex worker. For a Claude worker that still has its session it prints the SendMessage line to use. `--resume` wakes a Codex worker that ended, in its own thread and folder, and a Claude worker only until a tick has closed it. After that launch the phase again with a `--note`. A preference grants no permission.
+**Extra instructions from the user.** Pass what matters to a worker in its brief: `--note` on a targeted launch, word for word. To one that is already at work: `crew message <id> "<text>" [--spec <spec>]`, once. It reaches a Codex worker. For a Claude worker that still has its session it prints the SendMessage line to use. `--resume` wakes a Codex worker that ended, in its own thread and folder, and a Claude worker only until a tick has closed it. After that launch the phase again with a `--note`. A cloud worker is written to as §8 says. A preference grants no permission.
 
 An instruction that has to outlive this conversation goes to the crew: `crew ask "<their words>"`, then `crew answer <number> "standing"`. A successor sees it in `crew overseer`.
 
@@ -95,7 +95,7 @@ After every start, wake, answer or handover: `crew tick`, act on its lines, then
 
 The wait ends when a worker ended, asks or stopped its turn, when a slot, claim or review changed, or when something is left for you. While routine scheduling is on, only the last of these ends it. When the last worker has ended and nothing new starts, that is left for you too: the wait says `Nobody is at work …` and what holds the work, once for each time. It works with no worker at all, for a crew that waits for a review, a merge or a slot. Whatever it says, tick next. `Crew changed: another session took this crew over` means stop. `Crew changed: this crew is finished` means that routine scheduling ended a one-spec crew: read its PR with `pr status`, report the `Finished` line of §7 and stop. Don't start it again. On `heartbeat` (30 minutes) and on a changed review also read `crew board --for me --json` (§4, *After review*). An unreachable remote doesn't end it: the heartbeat says since when.
 
-**When a worker has ended.** Its process is gone, its Codex turn finished, or it sits idle after it let go of its phase. What it said last doesn't matter, and no missing note or report keeps it open. One that waits on a prompt, runs a background command or still holds its claim is at work. The tick closes the ended ones, frees slot, folder and claim, and removes the session. There is no repair command and none is needed.
+**When a worker has ended.** Its process is gone, its Codex turn finished, or it sits idle after it let go of its phase. What it said last doesn't matter, and no missing note or report keeps it open. One that waits on a prompt, runs a background command or still holds its claim is at work. The tick closes the ended ones, frees slot, folder and claim, and removes the session. A cloud worker is closed on our side only (§8). There is no repair command and none is needed.
 
 **Unfinished work starts again by itself**, in the same folder, with or without a note. Edits nobody committed stay there, and the new worker's brief names them. So:
 
@@ -109,9 +109,16 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, claim 
 | Line | Do |
 |---|---|
 | `Settled: <title> · …` | Nothing. Report its `Last words:` in one line, a babysitter's always (§4 step 6). `told to stop …` means that a person stopped it before it began: launch it when they want it |
+| `Stopped: <spec> <phase> · …` | A cloud worker that the user stopped. Say it. Nobody starts the phase again until they say so |
+| `Back from the cloud: …`, `… went quiet in the cloud, so …` | Tell the user where the phase goes on. `it isn't started here by itself` means two tries without progress: read the last words first |
+| `Needs you: <spec> <phase> runs nowhere …`, `Needs you: … was moved to the cloud and can't start there: <reason> …` | *Needs you*, with the reason and both commands. The ticks try the second one again by themselves |
+| `Needs you: The cloud worker on … · When they answered: crew answer …` | *Needs you*, once. Their answer goes in with that command, and the next tick sends it |
+| `<title> · nothing was pushed for 45 minutes, so it was asked whether it is still there` | Nothing. Repeat a message only when the line says that one was never confirmed and it still matters |
+| `<title> · Say if wrong: … self-approved …` | List it under *Say if wrong* |
+| `Nobody looked for <time>. In the cloud since then: …` | It comes first, after the computer slept. Tick again while a line says that another worker is delivered by the next tick, then give the user one message with all of it |
 | `Ready again: <title> · …` | Nothing |
 | `<title> came to nothing: <reason>` | Nothing was sent and the slot is free. The tick tries again by itself. Repeat a targeted launch that carried a note. The same reason three times: look into it, and when only a person can fix it, `crew pause` and *Needs you* |
-| `<title> came to nothing: nothing came from the cloud …` | Tell the user: that start is closed, and the phase goes on here. Launch it with `--cloud` again only when they say so |
+| `<title> came to nothing: nothing came from the cloud …` | Tell the user: that start is closed, and the phase goes on here, unless a line says that it runs nowhere. Launch it with `--cloud` again only when they say so |
 | `Waiting: <title> · <reason> …` | Nothing the first time. When the same reason stays for several ticks, look into what it names. For a start nobody can confirm, look for a session with that title |
 | `Needs you: <title> · <id> waits on <what> → claude attach <id>` | *Needs you* (§5) plus a push notification |
 | `Needs you: … was resumed after it ended, and its place was taken …` | *Needs you*: that session has to be closed |
@@ -133,7 +140,8 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, claim 
 | `N workers of the older version still run …`, `… can't be moved to the hub yet: <reason>` | Nobody new starts until those workers end. For one that `stopped and still has its phase`: answer it or send `Hand off now` yourself, or ask the user to close it there. Then `crew wait`, and tick when it ends |
 | `These workers run the older version and can't save anything any more: …` | Printed once. *Needs you*: ask the user to close them. Their work stays in its folders, and the next ticks start the phases again |
 | `Paused by the update …` | Printed once. Tell the user which crews. One goes on only when they say so, with the commands the line names |
-| `Nobody can tell whether the worker on … still runs …`, or the same `Waiting: … cannot be judged` for several ticks | *Needs you*, once: is that session over? `crew give-up …` only on their yes to exactly that. It frees the slot, the folder and the phase |
+| `Waiting: … cannot be judged … The ticks settle it` | A cloud worker. Nothing, however often it comes |
+| `Nobody can tell whether the worker on … still runs …`, or the same `Waiting: … cannot be judged … crew give-up …` for several ticks | *Needs you*, once: is that session over? `crew give-up …` only on their yes to exactly that. It frees the slot, the folder and the phase |
 | `The finished folder … stays: …`, `N finished folders stay: …` | Printed once. Tell the user which folders and what is in them. Delete one only when they say so (SKILL.md → *Trees*) |
 | `This crew is paused …` | §6. Also a crew that worked before the update can come in paused |
 
@@ -192,7 +200,7 @@ What is on no board is saved with the crew, so a successor sees it: `crew ask [-
 
 **An answer.** In their words, as said, then a normal tick:
 
-- **On the board**: `crew direct [--spec <spec>] question answer <spec> <q-id> "<their words>" --if-version <v>`. It is refused when somebody answered first or the question changed. The next worker's pack shows the answer.
+- **On the board**: `crew direct [--spec <spec>] question answer <spec> <q-id> "<their words>" --if-version <v>`. It is refused when somebody answered first or the question changed. The next worker's pack shows the answer, and a cloud worker that waits for it gets it with the next tick.
 - **A spec in files**: save the park's question once, word for word, when you ask it: `crew ask "<question>" --about <spec> --phase <phase>`. When they answer: `crew answer <number> "<their words>"` for that same question, then `crew launch execute <spec> <phase> --note "<name> answered <question> at <time>: \"<their words>\""`. The worker records it with `phase unpark` first. Never write in a worker's tree yourself.
 - **A ship mode**: §4 step 3.
 
@@ -312,9 +320,9 @@ A cloud worker builds one phase on a machine of its own. It takes none of the si
 |---|---|
 | "run 9.2 in the cloud" | `crew launch execute <spec> <phase> --cloud [--note <text>]…` |
 | "put two in the cloud" | Take the first two ready code phases that can go there, launch each, and name them |
-| "my Mac is struggling, move this to the cloud" | The same command for the phase that runs here. Its worker saves and hands off first, then it goes on there. When "this" could be several, ask which |
-| "bring it back here" | `crew launch execute <spec> <phase>` without `--cloud`. It goes on here from what was pushed, once a slot is free |
-| "stop it" | `crew give-up execute <spec> <phase>`. It gets five minutes for a last push. What it pushed stays, and nobody starts the phase again until the user says so |
+| "my Mac is struggling, move this to the cloud" | The same command for the phase that runs here. When it prints a `SendMessage` line, send that text word for word. That worker saves and hands off, and a tick starts the phase there, never here. When "this" could be several, ask which |
+| "bring it back here" | `crew launch execute <spec> <phase>` without `--cloud`. It has five minutes for a last push, then the phase goes on here from everything that was pushed, once a slot is free. Only when they say so: the same command would call back any phase that runs there |
+| "stop it" | `crew give-up execute <spec> <phase>`. It gets five minutes for a last push, then a tick closes it. In a crew without an overseer it is closed at once. What it pushed stays, and nobody starts the phase again until the user says so |
 | "no more cloud today" | Launch none there. Those that run finish |
 | "how is it doing?" | `crew overseer`: the lines with ☁, with tasks done and the last push |
 
@@ -322,7 +330,8 @@ A cloud worker builds one phase on a machine of its own. It takes none of the si
 - **`Open sessions here with an older plugin have to restart …`** comes once, with the first cloud start on a computer. Tell the user.
 - **`… nobody knows yet whether … started in the cloud …`:** don't launch it again. Its first push shows that it runs. Without one the ticks close that start after 15 minutes.
 - **Refused:** say the reason in one line. The project gets its setup with `cloud: { ready: <file> }` in its settings, once a machine there can build it. `This project has no cloud setup yet, so nothing was started there. Start it here instead?` is their choice. Never start it here by yourself.
-- **Its question** is on the board like any other: §5. Record the answer there, and the tick sends it. An approval has to quote the person.
-- **A word to it:** `crew message <id> "<text>"`, once. SendMessage, `claude attach` and `Hand off now` don't reach it.
-- **It went quiet:** the ticks write to it once, then close it, and the phase goes on here. Tell the user when that happens. While its question is open it isn't quiet.
-- **A stop can't be proven.** Say that later pushes stay on its own branch, not that it has ended.
+- **Its question** is on the board like any other: §5. Record the answer there, wherever they gave it, and the tick sends it. Never answer through `crew message`: the question would stay open. An approval has to quote the person. What it asks after its last task comes as a question of the crew, answered with `crew answer`.
+- **A word to it:** `crew message <id> "<text>"`, once. `not sent` means that an earlier message is still open: try again after a later tick. SendMessage, `claude attach` and `Hand off now` don't reach it.
+- **It went quiet:** after 45 minutes without a push the ticks write to it once, and 30 minutes later they close it and the phase goes on here. Tell the user when that happens. While its question is open it isn't quiet, and while the weekly limit is known to be used up nobody is closed.
+- **A moved phase whose cloud start came to nothing** starts nowhere by itself. Ask the user: there again, or here.
+- **A stop can't be proven.** Say that its launch is closed and that later pushes stay on its own branch, not that it has ended.

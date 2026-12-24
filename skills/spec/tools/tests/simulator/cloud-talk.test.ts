@@ -108,6 +108,10 @@ test("a night asleep is no silence, and neither is a week whose limit is used up
   it.cloud.act(it.worker.itself, "claims");
   await it.tick(ALPHA);
   expect(it.told()).toEqual([]);
+  // This time nothing came. Only a look at origin can say so.
+  await it.wait(9 * 60 * MINUTE);
+  await it.tick(ALPHA);
+  expect(it.told()).toEqual([]);
   it.cloud.limitIsUsedUp = true;
   await it.wait(24 * 60 * MINUTE);
   await it.look();
@@ -117,6 +121,32 @@ test("a night asleep is no silence, and neither is a week whose limit is used up
   it.cloud.limitIsUsedUp = false;
   await it.look();
   expect([it.told(), it.rows("1")]).toEqual([["Message 1"], ["started"]]);
+});
+
+test("one that died with a question and a branch that moved: it is told twice, its answer still goes out, and it is closed", async () => {
+  const it = withWorker();
+  it.cloud.act(it.worker.itself, "one task");
+  it.cloud.laneMoves(it.worker.row()!);
+  it.cloud.act(it.worker.itself, "asks");
+  it.worker.itself.life = "died";
+  for (let looks = 0; looks < 12 && it.worker.row()?.state === "started"; looks++) { await it.look(); it.answer(); await it.wait(31 * MINUTE); }
+  expect([it.worker.row()?.leftWhy, it.worker.itself.told.filter((text) => text.includes("Merge") || text.includes("moved")).length, it.worker.itself.told.some((text) => text.includes("anton:"))]).toEqual(["went quiet in the cloud", 2, true]);
+});
+
+test("two launches of one phase left commits that did not fit: the note names both branches", async () => {
+  const it = withWorker(), leaves = async (id: string) => {
+    it.cloud.laneMoves(it.store.read().workers.find((row) => row.id === id)!);
+    const session = it.hosts.sessions.findLast(({ host }) => host === "claude-cloud")!;
+    it.cloud.act(session, "claims");
+    it.cloud.laneMoves(it.store.read().workers.find((row) => row.id === id)!);
+    await it.jobs.finish((await it.leaveCloud(id, "stopped")).id);
+    await it.wait(6 * MINUTE);
+    await it.tick(ALPHA);
+  };
+  await leaves(it.worker.id);
+  await it.jobs.finish((await it.launchNamed(ALPHA, "1", true)).id);
+  await leaves(it.store.read().workers.findLast(({ cloud }) => cloud)!.id);
+  expect(it.cloud.notes.get("alpha 1")?.match(/origin\/cloud\/alpha-1-\w+/g)).toHaveLength(2);
 });
 
 test("a stop: its last push within five minutes counts, later ones don't, and only a person starts the phase again", async () => {
@@ -145,9 +175,8 @@ test("a stop while nobody knows whether it started holds as well, and a crew wit
   const row = it.store.read().workers.find(({ cloud }) => cloud)!;
   await it.jobs.finish((await it.leaveCloud(row.id, "stopped")).id);
   await it.wait(20 * MINUTE);
-  await it.tick(BETA);
-  await it.tick(ALPHA);
-  await it.tick(ALPHA);
+  // The other crew looks twice first: nothing came within 15 minutes, and that is not why it ends.
+  for (const crew of [BETA, BETA, ALPHA, ALPHA] as const) await it.tick(crew);
   expect(it.rows("1")).toEqual(["ended"]);
 
   const other = withWorker();
