@@ -37,6 +37,7 @@ export type Progress = "open" | "finished" | "on main" | "deployed";
 export interface Now {
   heard: Heard;
   waitsFor: readonly NeededWork[];
+  // `at`: "at 09:10", with its day when that isn't today.
   holder?: { session: string; person: string; at: string };
   // The words behind a digest.
   words(spec: string, id: string): { text: string; by?: string } | undefined;
@@ -77,9 +78,16 @@ function isOwn({ who }: Comparison, spec: string, phase?: string): boolean {
   return !!authors?.self && !authors.others.length;
 }
 
-function holderNews({ self, listener: { spec, phase }, heard, now: { holder } }: Comparison): string[] {
+const FREE_AGAIN = "Take it again before you go on with it.";
+
+// The other claim can have come and gone while this computer slept. Then the board says who went on.
+function holderNews({ self, listener: { spec, phase }, heard, now, who }: Comparison): string[] {
+  const { holder } = now;
   if (phase === undefined || holder?.session === heard.holder || holder?.session === self) return [];
-  return [holder ? `${holder.person} took phase ${phase} of ${spec} at ${holder.at}. The phase is theirs now.` : `Nobody holds phase ${phase} of ${spec} any more.`];
+  if (holder) return [`${holder.person} took phase ${phase} of ${spec} ${holder.at}. The phase is theirs now. What is in your folder stays there.`];
+  const others = who(spec, phase)?.others ?? [], is = now.heard.specs[spec]?.phases[phase];
+  if (!others.length) return [`Nobody holds phase ${phase} of ${spec} any more. ${FREE_AGAIN}`];
+  return [`${listed(others)} went on with phase ${phase} of ${spec} and gave it back${is ? `. It is ${is.progress === "open" ? "not finished" : howFar(is)}` : ""}. What is in your folder stays there. ${FREE_AGAIN}`];
 }
 
 function statusNews(compared: Comparison, was: SpecHeard, is: SpecHeard): string[] {

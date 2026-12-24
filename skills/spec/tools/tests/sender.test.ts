@@ -23,6 +23,7 @@ function sender(hub: Hub, answer: (at: number) => Sent, during: (at: number) => 
   return { sentAt, run: (turn: NonNullable<ReturnType<typeof save>>) => sendUntilNothingIsLeft({
     hub, project: PROJECT, pid: process.pid, now: () => now,
     async send() { sentAt.push(now); return answer(now); },
+    sendWork: async () => ({ kind: "nothing" }),
     settleClaims: () => undefined,
     async pause(ms) { now += ms; during(now); },
   }, turn) };

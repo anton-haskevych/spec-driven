@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionRef } from "../sessions";
-import { normalizePhaseHint } from "../../context/request";
+import { CONTINUE, normalizePhaseHint } from "../../context/request";
 import { samePhase } from "../../core/phase-title";
 import { checkoutPaths, gitAt, type Git } from "../../core/git";
 import { ownershipCheck } from "../../crew/ownership-check";
@@ -60,7 +60,7 @@ function handoffArgs({ mode, positionals }: OrdinaryRequest, hint?: string) {
 function scoped(input: OrdinaryRequest, spec: string) {
   const { mode, positionals: args, words } = input;
   const [cmd, action, name, phase] = args;
-  const target = words.length > 1 ? normalizePhaseHint(words.slice(1).join(" ")) : undefined;
+  const asked = words.length > 1 ? normalizePhaseHint(words.slice(1).join(" ")) : undefined, target = asked === CONTINUE ? "next" : asked;
   const key = mode === "babysit" ? "pr-" + words[1] : target;
   if (!args.length) return true;
   switch (cmd) {
@@ -72,7 +72,8 @@ function scoped(input: OrdinaryRequest, spec: string) {
     case "lessons": return true;
     case "claim": return action === "list" || (mode === "handoff" && action === "release" && name === spec && !key && args.length === 3) ||
       (mode !== "review" && name === spec && !!phase &&
-      (action === "take" || action === "release") && (!key || key === "next" || phase === key) && args.length === 4);
+      (action === "take" || action === "release") && (!key || key === "next" || phase === key) && (args.length === 4 || (action === "take" && args.length === 5 && args[4] === "--continue")));
+    case "edits": return action === "restore" && mode !== "review" && name === spec && !!phase && args.length === 4;
     case "phase": return name === spec && mode !== "babysit" && (!target || target === "next" || target === phase) &&
       (mode !== "execute" || ["note", "tick", "unpark", "park"].includes(action ?? ""));
     case "trees": return (action === "prune" && name === "--auto" && phase === "--spec" && args[4] === spec && args.length === 5
@@ -164,7 +165,7 @@ function phaseGuard(git: Git, cwd: string, own: SessionRef, spec: string, hint: 
   const target = normalizePhaseHint(hint.join(" "));
   return (name: string, phase: string | undefined) => {
     const id = phase && normalizePhaseHint(phase);
-    if (name !== spec || (target && target !== "next" && (!id || !samePhase(target, id)))) throw Error(invalid);
+    if (name !== spec || (target && target !== "next" && target !== CONTINUE && (!id || !samePhase(target, id)))) throw Error(invalid);
     if (!id) return;
     const claims = claimDocumentsHere(git, CLAUDE_CODE_SOURCE);
     if (!claims.ok) throw Error(claims.reason);

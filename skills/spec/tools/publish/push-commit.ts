@@ -3,7 +3,9 @@ import { gitFailureReason } from "../core/git";
 import { NETWORK, pushDeclined, pushOutcome } from "../core/remote-push";
 import type { PushGate } from "./push";
 
-export type CommitPush = { kind: "pushed" } | { kind: "offline" | "gone" | "waits"; reason: string };
+export type CommitPush = { kind: "pushed" } | { kind: "offline" | "waits"; reason: string }
+  // `isBehind`: the branch on the remote has commits that this one lacks.
+  | { kind: "gone"; reason: string; isBehind?: true };
 
 // Sends the commit a session ticked a task with. The branch can have gone on since: with the commit, then nothing is left
 // to do, or without it, then the session has to look at its work again.
@@ -32,7 +34,8 @@ export function pushCommit(git: Git, sha: string, branch: string, gate: PushGate
   const rule = pushDeclined(result, ref);
   if (rule !== undefined) return { kind: "gone", reason: `the remote turned ${name} down (${rule})` };
   if (pushOutcome(result, ref).kind === "offline") return { kind: "offline", reason: gitFailureReason(result.stderr) || `exit ${result.code}` };
-  return stillOn();
+  const now = stillOn();
+  return now.kind === "gone" ? { ...now, isBehind: true } : now;
 }
 
 const NO_REMOTE_REF = /couldn't find remote ref/i;

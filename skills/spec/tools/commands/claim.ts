@@ -14,11 +14,10 @@ import { executionDeps } from "./crew/runtime";
 import { releaseCommand } from "./release-claim";
 import { takeCommand } from "./take-claim";
 
-const TAKE_OVER_FLAG = "--take-over";
-// A crew goes on with an unfinished phase anyway. An older hand-off still asks for it.
-const CONTINUE_FLAG = "--continue";
+// What a person said. An older hand-off still passes the first one to `release`, where it means nothing.
+const WORDS: Record<string, "continue" | "take it over"> = { "--continue": "continue", "--take-over": "take it over" };
 
-export const CLAIM_USAGE = "claim take <spec> <phase> [--take-over] | claim release <spec> [<phase>] | claim list";
+export const CLAIM_USAGE = "claim take <spec> <phase> [--continue | --take-over] | claim release <spec> [<phase>] | claim list";
 
 export interface ClaimDeps extends BoardDeps, Seamed {
   host: string;
@@ -33,10 +32,10 @@ export function systemClaimDeps(root: string, { crews, deps = executionDeps() }:
 }
 
 export async function claimCommand(projectDir: string, args: readonly string[], deps: ClaimDeps = systemClaimDeps(projectDir)): Promise<string> {
-  const takeOver = args.includes(TAKE_OVER_FLAG);
-  const [action, spec, phase, ...extra] = args.filter((arg) => arg !== TAKE_OVER_FLAG && arg !== CONTINUE_FLAG);
+  const said = args.flatMap((arg) => WORDS[arg] ?? []), word = said.find((each) => each === "take it over") ?? said[0];
+  const [action, spec, phase, ...extra] = args.filter((arg) => !WORDS[arg]);
   const list = action === "list" && !spec;
-  const valid = spec && !extra.length && ((action === "take" && phase) || (action === "release" && !takeOver));
+  const valid = spec && !extra.length && ((action === "take" && phase) || (action === "release" && word !== "take it over"));
   if (!action || (!list && !valid)) return `usage: ${CLAIM_USAGE}`;
   const refused = action === "take" ? "claim refused: " : "claim: ";
   const hub = openHub();
@@ -47,7 +46,7 @@ export async function claimCommand(projectDir: string, args: readonly string[], 
     const world = loaded.value;
     if (!spec) return listClaims(world, deps);
     const session = ownSessionId(deps.env);
-    return action === "take" && phase ? await takeCommand(projectDir, world, { spec, phase, session, takeOver }, deps)
+    return action === "take" && phase ? await takeCommand(projectDir, world, { spec, phase, session, ...(word && { word }) }, deps)
       : await releaseCommand(world, { spec, phase, session }, deps);
   } finally {
     hub.value.close();

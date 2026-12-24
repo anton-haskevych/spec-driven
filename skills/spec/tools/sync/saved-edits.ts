@@ -8,7 +8,7 @@ import { pushDeclined, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RunOptions } from "../core/run";
 import { HELD_COMMITS } from "../publish/held-commits";
-import { savedMessage, savedRef, type During, type LeftOut, type Place, type SavedCopy } from "../sessions/saved-copy";
+import { savedMessage, savedRef, type Copy, type During, type LeftOut, type Place, type SavedCopy } from "../sessions/saved-copy";
 import { ADDED_LINES, secretsAdded, type Secret } from "./added-lines";
 
 // Copies the unsaved work of a folder to a ref of its own. The folder, its index and its branch are only read.
@@ -68,7 +68,6 @@ function underWay(git: Git): { what: During; other?: string } | undefined {
   return { what, ...(other && other.ok && other.value && { other: other.value }) };
 }
 
-export interface Copy { sha: string; tree: string; parents: string; leftOut: readonly LeftOut[] }
 export type CopyOutcome =
   | { kind: "saved" | "same"; copy: Copy }
   | { kind: "nothing" }
@@ -103,7 +102,7 @@ export function saveCopy(git: Git, { spec, phase, by, last }: Copying): CopyOutc
 
 export const forgetCopy = (git: Git, ref: string, sha: string) => pushOver(git, ref, sha, "");
 
-type Pushed = { kind: "pushed" } | { kind: "offline" | "declined"; reason: string };
+export type Pushed = { kind: "pushed" } | { kind: "offline" | "declined"; reason: string };
 
 // The ref belongs to this folder alone. So when it isn't where it was left, this computer has forgotten what it sent.
 function pushOver(git: Git, ref: string, last: string | undefined, sha: string): Pushed {

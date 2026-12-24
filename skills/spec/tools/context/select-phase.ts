@@ -1,10 +1,11 @@
+import { rowKey } from "../core/row-key";
 import { samePhase } from "../core/phase-title";
 import type { Result } from "../core/result";
 import type { PhaseState } from "../core/spec-state";
 import { renderReadySet } from "../ready/render";
 import { firstUnheld } from "./held-phases";
 import type { PackInput } from "./packs";
-import { normalizePhaseHint } from "./request";
+import { CONTINUE, normalizePhaseHint } from "./request";
 
 type SelectionInput = Pick<PackInput, "state" | "ready" | "held">;
 
@@ -22,6 +23,7 @@ export function exactPhase(phases: readonly PhaseState[], id: string): PhaseStat
 
 export function selectExecutePhase(input: SelectionInput, hint?: string): Result<{ phase: PhaseState; note: string }> {
   const id = hint ? normalizePhaseHint(hint) : undefined;
+  if (id?.toLowerCase() === CONTINUE) return leftPhase(input);
   if (id !== undefined && id.toLowerCase() !== "next") {
     const match = uniquePhase(input.state.phases, id);
     if (!match.ok) return { ok: false, reason: `Stop: ${match.reason} in ${input.state.spec.name}. Check the requested phase.` };
@@ -34,6 +36,16 @@ export function selectExecutePhase(input: SelectionInput, hint?: string): Result
   const others = input.ready.ready.length - unheld.skipped.length > 1 ? "first ready phase; others are ready too" : "first ready phase";
   const note = unheld.skipped.length > 0 ? `${others}; skipped ${unheld.skipped.join(", ")}` : others;
   return { ok: true, value: { phase, note } };
+}
+
+// Where somebody stopped: a phase that is held, else one that is begun. Several of them are the reader's choice.
+function leftPhase(input: SelectionInput): Result<{ phase: PhaseState; note: string }> {
+  const { state, held } = input, open = state.phases.filter(({ done }) => !done), holderOf = ({ id }: PhaseState) => held.get(rowKey({ spec: state.spec.name, phase: id }));
+  const theirs = open.filter(holderOf), begun = theirs.length ? theirs : open.filter(({ summary }) => summary && summary.deliverables.checked > 0);
+  const [phase, ...others] = begun;
+  if (!phase) return selectExecutePhase(input);
+  if (others.length) return { ok: false, reason: `Several phases were left: ${begun.map((each) => `${each.id} — ${each.name}${holderOf(each) ? ` (${holderOf(each)})` : ""}`).join(", ")}. Ask which one to continue.` };
+  return { ok: true, value: { phase, note: "from \"continue\": it was left there" } };
 }
 
 // The phase a pack is about: the one it picks for work, else the one it suggests.

@@ -7,6 +7,9 @@ import { closedBySameSession, closedLine, findTask, tickPlan, type TickIntent, t
 import type { PhaseOutcome } from "./phase-writer";
 import { NO_ORIGIN, saveRecordChange, storeRefusal, type RecordWorld, type RecordWrite } from "./record-send";
 import type { JoinedPlan } from "./state-source";
+import { crewId } from "../runtime/identity";
+import { lostPhaseOf } from "../sessions/phase-folders";
+import { fromHub } from "../workspaces/clone-hub";
 import { pushGateOn } from "./push-hold";
 import { approvalEvidence, approvalOf } from "../questions/gate";
 import { answererOf } from "../questions/who";
@@ -19,6 +22,8 @@ const SHA = /^([0-9a-f]{7})[0-9a-f]{33}\b/;
 // carries the evidence it was given instead.
 export async function recordTick(world: RecordWorld, spec: string, joined: JoinedPlan, request: TickRequest): Promise<PhaseOutcome> {
   if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
+  const { actor } = world, lost = actor && fromHub(world.git, (hub, project) => lostPhaseOf(hub, project, crewId(actor.ref), { spec, phase: request.phase }));
+  if (lost) return { kind: "refused", reason: `${lost}.` };
   const found = findTask(joined, request.phase, request.selector);
   if (!found) return { kind: "invalid", reason: unknownTask(spec, joined, request) };
   const { phase, task } = found;
