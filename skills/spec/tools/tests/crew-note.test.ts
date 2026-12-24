@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import "../dispatch";
 import { crewsCommand } from "../commands/crew/crew-commands";
@@ -280,8 +280,11 @@ test("a Codex worker is told at once and only once", async () => {
 test("what a note that died left untold is sent by the next tick, and a message that never arrived is sent again", async () => {
   const f = overseen(), codex = codexWorker();
   const { hub } = crew.crews;
+  await crew.tick();
   const saved = saveNote(hub, OWN, crew.runs()[0]!.id, { keep: [{ kind: "instruction", words: OLD, meaning: OLD, forWorkers: true, replaces: [], saidIn: ["a1"] }], end: [], marks: [] }, crew.now());
   expect(saved.ok).toBeTrue();
+  mkdirSync(join(crew.common, "spec-board"), { recursive: true });
+  expect(await crew.wait()).toContain("instructions changed");
   codex.fate.lookup = { kind: "absent" };
   await crew.pass();
   expect([codex.sent.length, codex.row().knownInstructions, codex.row().message?.instructions]).toEqual([1, [], ["i1"]]);
