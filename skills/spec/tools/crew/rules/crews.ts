@@ -70,12 +70,33 @@ export interface Closing {
   takenOver?: true;
 }
 
+// Why something of a cloud worker came back to it. "moved": others pushed meanwhile. "notes": nobody can read what it wrote.
+// "done": it said so too early. "key": a commit holds what looks like one.
+export type ReturnReason = "moved" | "notes" | "done" | "conflict" | "key" | "doctor";
+
+export interface Returned {
+  about: ReturnReason;
+  // The newest commit of its branch at that time.
+  tip: string;
+  // The digest of the message that says so. Without one, a person was asked or nobody was told.
+  message?: string;
+}
+
 // What only a worker in Claude's cloud has.
 export interface CloudRun {
   // Its own branch, the only place it can push to. It names the launch.
   branch: string;
   // Claude's id for it, for messages and the link. Everybody else goes by Worker.session.
   session?: string;
+  // The commit its branch was cut from.
+  base?: string;
+  // Its newest commit that is on the phase's branch, with its tasks ticked.
+  carried?: string;
+  returned?: readonly Returned[];
+  // It left, and its branch was looked at for the last time.
+  swept?: true;
+  // It is to end, whatever it does. What it pushes until then still counts.
+  closing?: { by: number };
 }
 
 // One launch, or an ordinary session that took a phase. One field per column.

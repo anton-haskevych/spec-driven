@@ -21,3 +21,10 @@ export function holderOf(crews: Crews, claim: ClaimRow, holder: Worker, seen: Li
     crewGoesOn: givenUp || crews.runs.some(({ id, state }) => id === holder.run && state !== "finished"),
   };
 }
+
+// A claim that goes before its session's own changes would show its phase as free and undone. One that is `held` waits for
+// something on the board, which can take days.
+export function waitsForBoard<Change extends { held: boolean }>(unsent: readonly Change[], isOwn: (change: Change) => boolean): string | undefined {
+  const own = unsent.filter((change) => !change.held && isOwn(change)).length;
+  return own ? `${own} of its changes ${own === 1 ? "is" : "are"} not on the board yet` : undefined;
+}

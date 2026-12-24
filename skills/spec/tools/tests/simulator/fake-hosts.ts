@@ -109,7 +109,7 @@ export function fakeHosts(world: HostWorld) {
 
   // What one process sees of a host.
   function hostFor(self: Process, name: HostKey): SeenHost {
-    if (name === "claude-cloud") return cloudFor(self, sessions);
+    if (name === "claude-cloud") return cloudFor(self, sessions, world);
     return {
       name,
       async start({ title, cwd }, gate) {
@@ -200,7 +200,7 @@ export function fakeHosts(world: HostWorld) {
     arriveAfter(ms: number) { arrivesWithin = ms; },
     restart() {
       onItsWay = [];
-      for (const session of sessions) if (alive(session)) session.life = "died";
+      for (const session of sessions) if (alive(session) && session.host !== "claude-cloud") session.life = "died";
     },
     // Whatever has been on its way for long arrives, whether anybody waits for it or not.
     arriveOverdue() {

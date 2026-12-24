@@ -20,9 +20,7 @@
   ],
   // Giving a claim back as an action was to start with phase 8 of fast-spec-operations.
   "ignore": [
-    "skills/spec/tools/claims/{release,release-rules}.ts",
-    // Phase 4a of cloud-workers calls these two.
-    "skills/spec/tools/crew/{read-cloud-branch,rules/cloud-report}.ts"
+    "skills/spec/tools/claims/{release,release-rules}.ts"
   ],
   // A name its own file still uses is live. Tests may import it.
   "ignoreExportsUsedInFile": true,

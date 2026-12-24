@@ -1,4 +1,4 @@
-import type { Worker } from "./rules/crews";
+import { nameOf, type Worker } from "./rules/crews";
 
 // What a worker reads when its overseer writes to it.
 
@@ -36,3 +36,10 @@ function commandsFor(sitter: Sitter, plugin: Plugin): string[] {
 export const STARTUP = "Continue startup in your assigned checkout using the original skill, request and revision. Preserve the existing merge. Refresh context, resolve the failed checks and take the normal phase claim before implementation. Stop on competing ownership.";
 
 export const FROM_OVERSEER = "Your crew overseer sent this message within the existing assignment and approvals.\n";
+
+// To a worker in Claude's cloud. It can only push, so that is how it answers. The commit makes every such message another
+// one, or the second would count as heard with the first.
+export const cameBackText = (text: string, tip: string) => `${FROM_OVERSEER}What you pushed came back, at ${tip.slice(0, 7)}:\n${text}\nSettle it, run your checks and push. When everything is done, end with a new commit that says Spec-State: done.`;
+
+// To a person, about the same thing again.
+export const askAgain = (worker: Worker, text: string) => `The cloud worker on ${nameOf(worker)} was told once, and it came back for the same reason. What should happen?\n${text}`;

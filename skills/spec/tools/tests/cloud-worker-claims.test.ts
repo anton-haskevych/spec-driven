@@ -41,6 +41,12 @@ test.each(["its row", "only its claim"])("a silent cloud worker known by %s keep
   expect(f.onPhase().at(-1)).toMatchObject({ state: "started", session: "dead0001" });
 });
 
+test("a tick brings its work home first, says what is in the way, and is due again soon", async () => {
+  const f = await withCloudWorker();
+  expect(await f.tick()).toContain("Waiting: alpha execute 1 · its branch could not be read (nobody knows where it began)");
+  expect(f.heard()?.retry).toBeTrue();
+});
+
 test("a cloud launch whose process died after the claim gives it back, and the phase starts again", async () => {
   const f = await withCloudWorker({ state: "starting", sentAt: undefined, sender: "text nobody can read", cloud: { branch: "cloud/alpha-1-1a2b3c4d" } });
   expect(await f.tick()).toContain("1 launched");

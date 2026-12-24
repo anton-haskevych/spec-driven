@@ -15,7 +15,7 @@ import { claimantOf } from "./claimant";
 import { holdForRelease } from "./crew-store";
 import { traitsOf } from "./host-traits";
 import type { ProjectCrews } from "./project-crews";
-import { hasItsPlace, holderOf } from "./rules/claim-holder";
+import { hasItsPlace, holderOf, waitsForBoard } from "./rules/claim-holder";
 import { occupies } from "./rules/crews";
 import { leaveFolder } from "../sessions/phase-folders";
 import { waitingLine } from "./tick-step";
@@ -76,12 +76,9 @@ export async function releaseEndedClaims({ crews, root, runner, by, workers }: S
   return result;
 }
 
-// A claim that goes before its session's own changes would show its phase as free and undone.
 function notOnBoard({ hub, project }: ProjectCrews, { session, spec }: ClaimRow): string | undefined {
   const changes = unsentChanges(hub, project);
-  if (!changes.ok) return changes.reason;
-  const own = changes.value.filter(madeBy(session, spec)).filter(({ held }) => !held);
-  return own.length ? `${own.length} of its changes ${own.length === 1 ? "is" : "are"} not on the board yet` : undefined;
+  return changes.ok ? waitsForBoard(changes.value, madeBy(session, spec)) : changes.reason;
 }
 
 // Finds out which sessions of people ended. Those of crews are looked after by their crews.
