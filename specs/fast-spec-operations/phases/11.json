@@ -68,5 +68,20 @@
       "text": "When a file an older version left can't be read, claim release and handoff say which file it is and what to do, not that origin has to answer. Changes from another clone don't wait for it. Steps: f-forever.zsh in .git/evidence/fast-spec-operations/move-rehearsal/release-4/third-look of the main checkout",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-23T19:04:22-08:00",
+    "by": "bd6cd9bb-c923-43fb-b010-bd61208aac4e",
+    "note": "# In-flight state\n\n**11.5 is done, nothing is half built.** The other eight tasks are open. Recon, preflight and council are finished: build from `research/phase-11/2026-12-23-11.1-council-plan.md` (*Adopted* is the plan, it overrules the preflight where they differ) and `technical.md` §6. Don't run them again.\n\n## Pick up here, in this order\n\n1. **11.3 deleted documents.** `pendingSpecDocs` (`publish/snapshot.ts`): a deletion is pending while main still has the file. `buildSnapshot` returns \"nothing\" too early for a branch that only deletes. `snapshotCommit`: `commitOnto` removes a path given as `0 <40 zeros>\\t<path>\\0`. `resolvedMerge` (`publish/resolve-docs-sides.ts`) demands one entry per path on main and has to accept a missing one. Then `publish/render.ts` says \"deleted\" instead of \"not published\", and close-check counts them. Test in `publish.git.test.ts`, also with main changing the deleted file (a conflict, nothing lost). Update `docs/specs/_ledger/gotcha-publish-docs-skips-deleted-files.md`.\n2. **11.9 a file that can't be read.** `moveClone` (`old-files/claims-and-changes.ts`) reads all files with `readFileSync`, so one EACCES stops all. Name the file and say what to do: make it readable, or move it away when nothing in it matters. That reason goes into the row (`TOO_EARLY` in `record/next-group.ts`, through `bringOlder`), and `commands/release-claim.ts` says \"once origin answers\" only when origin is the reason. In `nextGroup` a too early change must not add to `heldPaths` or `withWaiting`, only to `heldSpecs`, so another clone's changes go and those that need it wait. Tests: `unsent-changes.test.ts`, `old-files/claims-and-changes.test.ts`.\n3. **11.1 the verdict** as a list, with a table of `keepsWork` and `settledBy` by code. New facts are required fields. Offline is one point. Journals: `isSpecDocPath` covers `docs/journals/`, and those naming the spec belong to the session like `--also`. Move `closeScope` to `close/`.\n4. **11.2, 11.6, 11.8 `finish`**, starting with the 11.8 test: the real command, killed after each effect, run again, same end. `releaseCommand` and `end` in `commands/session.ts` need typed results. `reconcile` in `publish/save-send.ts` throws \"Do not resend\" also when the push never arrived, and the key in `publish/save-scope.ts` contains the session, so another one can't go on. Save the Codex end proof from the end step (`saveEndProof`). Ask for ownership again before each changing step. New command: `dispatch.ts` and the table in `docs/specs/codex-runtime-support/workflow-parity.md`.\n5. **11.4 folders**, see `ledger/decision-prune-alone-decides-which-folder-goes.md`.\n6. **11.7 the prose.** `update.md` → *Close the phase* runs handoff's *Commit* in the middle of a session. It must not reach `finish`. Replace the order test in `skill-close-wiring.test.ts` by the step rules' own.\n\n## Known\n\n- `bun run verify` passes (9.7 s of tests). `publish-merge-back`, `trees-uncommitted` and `tree-work` `.git.test.ts` ran too.\n- A moved file now counts as two edited files in the numbers people see, as the board already did.\n- Left as they are on purpose: readers that look only at given paths (`plan/tidy-holders.ts`, `plan/join-copies.ts`, `context/infer-spec.ts`), and prune's own list of 200 merged PRs.\n- Never run this branch's tools in a real project.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "bd6cd9bb-c923-43fb-b010-bd61208aac4e"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
