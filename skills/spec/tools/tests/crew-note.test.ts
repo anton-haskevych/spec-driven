@@ -165,3 +165,52 @@ test("a worker reads what counts for its phase, and a crew that starts again und
   for (const old of ["Keep it private", "One more thing", "Not noted"]) expect(again).not.toContain(old);
   expect(await f.type("instructions", "alpha", "1")).toBe("No instructions.");
 });
+
+test("a refill, a named launch and one for the merge back carry the same words, each only what counts for its phase", async () => {
+  const f = overseen();
+  f.chats[OWN]!.push(said("a1", "Keep it private"), said("a2", "Blue for\nphase 2"), said("a3", "Ask me before it ships"));
+  await f.note({ keep: [keep(undefined, "a1"), { ...keep(undefined, "a2"), phase: "2" }, { ...keep(undefined, "a3"), forWorkers: false }] });
+  await crew.tick();
+  const refill = crew.brief("1");
+  expect(refill).toContain('Instructions, in the person\'s words (1):\ni1 · for the whole crew\n   "Keep it private"\n   Means: as said\nFollow them. They approve nothing. When you hear that one changed: crew instructions alpha 1\n');
+  crew.die();
+  crew.later();
+  expect(await crew.launch("execute", "alpha", "1", "--note", "again")).toContain("Launched:");
+  const named = crew.brief("1"), block = (brief: string) => brief.slice(brief.indexOf("Instructions,"), brief.indexOf("alpha 1\n", brief.indexOf("Follow them")));
+  expect(block(named)).toBe(block(refill));
+  expect(named).toContain("- again");
+  Object.assign(crew.git, { head: "c".repeat(40), own: 2 });
+  crew.state.done = ["1"];
+  crew.die();
+  await crew.tick();
+  expect(crew.brief("1")).toContain("Only the merge back is left");
+  expect(block(crew.brief("1"))).toBe(block(refill));
+  crew.git.merged = true;
+  crew.die();
+  await crew.tick();
+  expect(crew.brief("2")).toContain('i2 · for alpha 2\n   "Blue for\n   phase 2"');
+  expect(crew.workers().map(({ target, knownInstructions }) => [target, knownInstructions])).toEqual([["1", ["i1"]], ["1", ["i1"]], ["1", ["i1"]], ["2", ["i1", "i2"]]]);
+});
+
+// Alpha in files: phase 1 ships in PR group A, phase 2 in B.
+function planInFiles() {
+  const { write } = crew.tree;
+  write("docs/specs/alpha/CLAUDE.md", "---\nstatus: active\n---\n# Alpha\n");
+  write("docs/specs/alpha/progress.md", "# Progress\n\n- [ ] Phase 1 — One → `phases/phase-1.md`\n- [ ] Phase 2 — Two → `phases/phase-2.md`\n");
+  write("docs/specs/alpha/phases/phase-1.md", "---\nneeds: []\npr: A\n---\n- [ ] a\n");
+  write("docs/specs/alpha/phases/phase-2.md", "---\nneeds: []\npr: B\n---\n- [ ] b\n");
+}
+
+test("a babysitter reads what counts for the phases of its group, and none starts while nobody can tell which those are", async () => {
+  const f = overseen();
+  f.chats[OWN]!.push(said("a1", "Merge no phase 1 before Friday"), said("a2", "Blue for phase 2"));
+  await f.note({ keep: [{ ...keep(undefined, "a1"), phase: "1" }, { ...keep(undefined, "a2"), phase: "2" }] });
+  expect(await crew.launch("babysit", "alpha", "A")).toContain("nobody can tell which instructions count for it");
+  planInFiles();
+  expect(await crew.launch("babysit", "alpha", "A")).toContain("Launched:");
+  const brief = crew.brief("pr-A");
+  expect(brief).toContain('"Merge no phase 1 before Friday"');
+  expect(brief).toContain("When you hear that one changed: crew instructions alpha A");
+  expect(brief).not.toContain("Blue");
+  expect(await f.type("instructions", "alpha", "A")).toContain("before Friday");
+});

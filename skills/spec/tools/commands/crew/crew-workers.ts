@@ -9,6 +9,7 @@ import { unseenInCloud } from "../../crew/left-work";
 import { doneTaskIds } from "../../crew/finished-work";
 import type { CrewDeps } from "../../crew/deps";
 import { launchPorts, type LaunchWorld, type PlacementsOf } from "../../crew/launch-ports";
+import { forWorker } from "../../crew/overseer/worker-instructions";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { clashWith, type Worker } from "../../crew/rules/crews";
 import type { CrewStore } from "../../crew/actions/worker-row";
@@ -34,7 +35,8 @@ export function crewWorkers(crews: ProjectCrews, root: string, deps: CrewDeps, l
   const inCloud = cloudLaunch(cloudSteps({ crews, root, deps, folder: folderForCloud(starts, deps, store), ...launches }), asked.now);
   return Object.assign(asked, starts, {
     place: (worker: Worker) => (worker.cloud ? inCloud : starts).place(worker),
-    request: (worker: Worker) => (worker.cloud ? inCloud : starts).request(worker),
+    request: (worker: Worker, instructions: readonly string[]) => (worker.cloud ? inCloud : starts).request(worker, instructions),
+    instructionsFor: (worker: Worker) => forWorker(crews.hub, root, deps, worker),
   });
 }
 

@@ -1,14 +1,12 @@
-import { resolveSpec } from "../../core/spec-folders";
 import type { Result } from "../../core/result";
 import { isPhaseId, normalizePhaseHint } from "../../context/request";
 import type { CrewDeps } from "../../crew/deps";
 import { instructionLines } from "../../crew/overseer/briefing";
 import { instructionsOf } from "../../crew/overseer/instruction-store";
+import { phasesOfGroup } from "../../crew/overseer/worker-instructions";
 import type { ProjectCrews } from "../../crew/project-crews";
 import type { CrewRun } from "../../crew/rules/crews";
 import { SPEC_NAME } from "../../launch/title";
-import { readPlansAt } from "../../plan/read-plans";
-import { pickGroup, specLayout } from "../../pr/groups";
 
 // `crew instructions`: what counts now, for a worker about its phase and for a person who asks what the crew is held to.
 
@@ -38,11 +36,5 @@ function rowsOf({ hub }: ProjectCrews, { id }: CrewRun) {
 
 function phasesOf(root: string, spec: string, part: string, deps: CrewDeps): Result<string[]> {
   if (isPhaseId(part)) return { ok: true, value: [normalizePhaseHint(part)] };
-  const folder = resolveSpec(root, spec);
-  if (typeof folder !== "string") {
-    const plans = readPlansAt(root, deps, deps.now()), state = plans.state(folder);
-    const group = pickGroup(state, part, specLayout(state, plans.joined(spec)?.spec.specBranch));
-    return group.ok ? { ok: true, value: group.value.phases.map(({ id }) => id) } : group;
-  }
-  return { ok: false, reason: folder };
+  return phasesOfGroup(root, deps, spec, part);
 }
