@@ -12,7 +12,21 @@
     {
       "id": "7.1",
       "text": "A crew takes a number of cloud workers, zero unless given, and fills them beside the local ones",
-      "done": false
+      "done": true,
+      "evidence": "a5d159430fc1f73e9d21f39c8da3238eb105f860 on origin/feat/cloud-workers-pr-c",
+      "doneAt": "2026-12-24T09:55:53.079Z",
+      "doneBy": "ed814321-f3d7-4d34-a09b-2353d65bcd83",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "ed814321-f3d7-4d34-a09b-2353d65bcd83"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-c"
     },
     {
       "id": "7.2",
