@@ -29,12 +29,13 @@ import { ownSessionId } from "../../sessions/own";
 import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { hearKept } from "../../workspaces/kept-folders";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
-import { isLimitNear } from "./cloud-filling";
+import { isCloudHeld } from "./cloud-filling";
 import { heldLine } from "./cloud-moves";
 import { awayLine } from "./away-summary";
-import { limitLine, startedInCloud } from "./launch-in-cloud";
+import { startedInCloud } from "./launch-in-cloud";
 import { carryCloudWork, type BroughtHome } from "./cloud-ports";
 import { crewWorkers, workerWorld, type CrewWorkers } from "./crew-workers";
+import { limitLine } from "./known-limit";
 import { leaderlessLines } from "./leaderless-crews";
 import { standstillLine } from "./standstill-line";
 import type { Report } from "./tick-world";
@@ -73,7 +74,7 @@ export async function tickCrew(root: string, args: readonly string[], crews: Pro
   const result = await crewPass(pass);
   // Last, because saying it once uses it up.
   if (result.kind === "scheduled") result.report.forYou.push(...hearKept(gitAt(root, deps.runner)));
-  return renderTick(result);
+  return renderTick(result, spec);
 }
 
 // One pass for one crew.
@@ -178,7 +179,7 @@ function remembered({ crews, deps, by, background, run }: CrewPass, { before, de
   const seen = workersOfRun(facts.crews, facts.run).flatMap((worker) => { const answer = workers.seen.get(worker.id); return occupies(worker) && worker.session && answer ? [watchedWorker(worker, answer)] : []; });
   const last = lookIn(facts.notes.seen);
   const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, workers: seen, world, scope, at, before: last }), tips: new Map([...last?.tips ?? [], ...tips]),
-    ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }), ...(facts.run.cloudWorkers && isLimitNear(deps) && { limitNear: true as const }) };
+    ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }), ...((decided.cloudHeld || isCloudHeld(deps)(factsOf(crews, run))) && { cloudHeld: true as const }) };
   const reviews = [...look.reviews].sort();
   const retry = capacity || unanswered || crews.heldUp !== undefined;
   const { heard, fresh, reviewsChanged } = hear(before, { by, background, retry, now: deps.now().getTime(), left: left.map(leftMark), open: [...questions.map(questionKey), ...open.map(digest)], standstill, ...(reviews.length && { reviews: digest(reviews) }) });

@@ -116,14 +116,28 @@ test("a check says what the next tick would say about a worker, and changes noth
 test("only its overseer changes work of a crew, and before the start only the plan can be corrected", async () => {
   const f = await started();
   const answer = ["question", "answer", "alpha", "q1", "yes"];
-  expect(await f.direct([...ALPHA, ...answer])).toBe("ran question answer alpha q1 yes");
+  expect(await f.direct([...ALPHA, ...answer])).toBe("ran question answer alpha q1 yes --as-overseer");
+  expect(await f.direct([...ALPHA, ...answer, "--their-words"])).toBe("ran question answer alpha q1 yes");
+  expect(await f.direct([...ALPHA, "phase", "unpark", "alpha", "1", "yes"])).toBe("ran phase unpark alpha 1 yes --as-overseer");
   // What an overseer from before the hub still says.
-  expect(await f.direct([...ALPHA, "a".repeat(16), ...answer])).toBe("ran question answer alpha q1 yes");
+  expect(await f.direct([...ALPHA, "a".repeat(16), ...answer])).toBe("ran question answer alpha q1 yes --as-overseer");
   expect(await f.direct([...ALPHA, ...answer], f.as(OTHER))).toBe("crew direct: another session took this crew over");
   expect(await f.direct([...ALPHA, "ship", "beta", "auto"])).toStartWith("usage");
   expect(await f.direct([...ALPHA, "claim", "take", "alpha", "1"])).toStartWith("usage");
   expect(await f.direct(["--spec", "beta", "plan", "show", "beta"], f.as(OTHER))).toBe("ran plan show beta");
   expect(await f.direct(["--spec", "beta", "ship", "beta", "auto"])).toContain("before the crew starts only plan show and plan revise run");
+});
+
+test("a chat that works in another folder hears where to go: its own when that is of the same clone, else where the crew is", async () => {
+  const f = await started(), chatIn = (cwd: string) => { f.deps.env = { CLAUDE_CODE_SESSION_ID: OWN }; f.deps.liveSessions = () => ({ ok: true, value: [liveSession({ sessionId: OWN, cwd, status: "busy" })] }); };
+  const said = () => crewsCommand(f.root, ["pause", ...ALPHA], f.crews, async () => "", f.deps);
+  chatIn(f.lane);
+  expect(await said()).toBe(`crew: this chat works in ${f.lane}, and this command was run in ${f.root}. Run it in ${f.lane}`);
+  const { run } = f.deps.runner;
+  f.deps.runner.run = (argv, options) => options?.cwd === "/another/project" ? { code: 0, stdout: "/another/project/.git\n", stderr: "" } : run(argv, options);
+  chatIn("/another/project");
+  expect(await said()).toBe(`crew: this chat works in /another/project, and this command was run in ${f.root}. Start this session in ${f.root}`);
+  expect(f.runs()[0]?.state).toBe("running");
 });
 
 test("the board's crew leaves a spec alone that has a crew of its own", async () => {

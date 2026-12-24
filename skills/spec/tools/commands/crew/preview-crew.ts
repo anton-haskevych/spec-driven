@@ -23,7 +23,7 @@ import { neighborsOf } from "../../ready/neighbors";
 import { ownSessionId } from "../../sessions/own";
 import { inspectionOf } from "./asking-crew";
 import { branchProblem, firstConflict } from "./before-start";
-import { isLimitNear, LIMIT_LINE, roomInCloud, stayLine, whyHere } from "./cloud-filling";
+import { roomInCloud, stayLine, whyHere } from "./cloud-filling";
 import { seenNow } from "./crew-workers";
 import { selectionWorld } from "./tick-ports";
 import { selectWork } from "./tick-selection";
@@ -110,7 +110,7 @@ async function describe({ root, spec, crews, deps, facts, world, inputs }: Previ
   const ahead = facts.crews.queue.places.filter(({ demand }) => demand.crew !== run.id).length;
   const slots = Math.min(room, Math.max(0, freeSlots(facts.crews).length - ahead));
   const notRead = uninspected(inspectionOf(facts), world, spec);
-  const cloud = roomInCloud(workers, run, deps), places = run.cloudWorkers ? placing({ here: room, cloud }, whyHere(world, others.closed, workers)) : undefined;
+  const cloud = roomInCloud(workers, run, deps), places = run.cloudWorkers ? placing({ here: room, cloud: cloud.free }, whyHere(world, others.closed, workers)) : undefined;
   const result = selectWork({ ...(places && { places }), world, run: termsOf(facts), unread: notRead, projectDir: root, deps, scope: { spec }, paused: false, source: inputs.plans.published,
     holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: room, closed: others.closed });
   const named = (place: Place) => result.picks.filter((pick) => (places?.placeOf(pick) ?? "here") === place).map((pick) => pick.phase + ("relaunch" in pick ? " (resume)" : ""));
@@ -121,7 +121,7 @@ async function describe({ root, spec, crews, deps, facts, world, inputs }: Previ
   return [`Crew picks ${eligible.slice(0, slots).join(", ") || "none"}`, inCloud.length && `in the cloud ${inCloud.join(", ")}`, run.runner, slotsLine(facts),
     eligible.length > slots && `waiting for a slot · eligible ${eligible.slice(slots).join(", ")}`,
     held.size && `assigned ${[...held].join(", ")} until close-out`,
-    stays, run.cloudWorkers && isLimitNear(deps) && LIMIT_LINE,
+    stays, cloud.held,
     result.reasons[0] ?? firstConflict(world, spec) ?? (!room && "crew capacity reached"),
     unread.length && `read before they start · ${unread.map(({ phase, changed }) => `${phase}: ${changed.join("; ")}`).join(" · ")}`,
     question && `${question.kind === "gate" ? "approval" : "decision"} ${question.about}`,

@@ -79,7 +79,9 @@ test("the weekly limit is shown with its age, and is not known when it is old, o
   const week = { utilization: 70, utilization_precise: 69.8, resets_at: "2026-12-23T13:00:00+00:00" };
   expect(said(NOW - 28 * MINUTE, week)).toBe("Weekly Claude limit: 70% used, as of 28 min ago");
   expect(said(NOW - 190 * MINUTE, { utilization: 12, resets_at: null })).toBe("Weekly Claude limit: 12% used, as of 3 h ago");
-  for (const [at, value] of [[NOW - 25 * 60 * MINUTE, week], [NOW - MINUTE, { ...week, resets_at: "2026-12-23T09:00:00+00:00" }], [NOW - MINUTE, null], ["then", week], [NOW - MINUTE, { utilization: "70" }]])
+  // Within its week it only grows, so an old value still says something.
+  expect(said(NOW - 25 * 60 * MINUTE, week)).toBe("Weekly Claude limit: 70% used, as of 25 h ago");
+  for (const [at, value] of [[NOW - 25 * 60 * MINUTE, { utilization: 12, resets_at: null }], [NOW - MINUTE, { ...week, resets_at: "2026-12-23T09:00:00+00:00" }], [NOW - MINUTE, null], ["then", week], [NOW - MINUTE, { utilization: "70" }]])
     expect(said(at, value)).toBe("Weekly Claude limit: not known");
   tree.write(".claude.json", "{ half");
   expect(weeklyLimit(tree.root, NOW)).toBeUndefined();

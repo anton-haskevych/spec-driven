@@ -1,3 +1,4 @@
+import { gitAt, gitCommonDir } from "../../core/git";
 import { isCoordinated } from "../../crew/coordinator-turn";
 import type { CrewDeps } from "../../crew/deps";
 import { crewOn, type NotMoved, type ProjectCrews } from "../../crew/project-crews";
@@ -36,7 +37,8 @@ export async function crewsCommand(root: string, args: readonly string[], crews:
   if (CHANGES.includes(name) && (own === undefined || isJudgedByClaudesList(own))) {
     const sessions = deps.liveSessions();
     const actor = sessions.ok && sessions.value.find(({ sessionId }) => sessionId === own);
-    if (!actor || actor.status !== "busy" || actor.parkedJobId || actor.cwd !== root) return "crew: active root in the selected checkout required";
+    if (!actor || actor.status !== "busy" || actor.parkedJobId) return "crew: active root in the selected checkout required";
+    if (actor.cwd !== root) return `crew: ${wrongFolder(actor.cwd, root, crews, deps)}`;
   }
   if (crews.notMoved && [...LOOKS, ...CHANGES].includes(name)) return `crew ${name}: ${crews.notMoved.why}${nextStep(name, rest, crews.notMoved)}`;
   switch (name) {
@@ -57,6 +59,12 @@ export async function crewsCommand(root: string, args: readonly string[], crews:
     case "answer": return answerForCrew(rest, crews, deps);
     default: return `usage: ${CREW_USAGE}`;
   }
+}
+
+// A crew belongs to its clone, so any folder of that one will do.
+function wrongFolder(own: string, root: string, { commonDir }: ProjectCrews, { runner }: CrewDeps): string {
+  const theirs = gitCommonDir(gitAt(own, runner)), isSameClone = theirs.ok && theirs.value === commonDir;
+  return `this chat works in ${own}, and this command was run in ${root}. ${isSameClone ? `Run it in ${own}` : `Start this session in ${root}`}`;
 }
 
 // The rows of this clone are empty until its old files are moved, so no command can answer from them.

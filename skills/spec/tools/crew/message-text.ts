@@ -49,10 +49,13 @@ export function numbered(number: number, text: string, confirmed = number - 1): 
 // one, or the second would count as heard with the first.
 export const cameBackText = (text: string, tip: string) => `${FROM_OVERSEER}What you pushed came back, at ${tip.slice(0, 7)}:\n${text}\nSettle it, run your checks and push. When everything is done, end with a new commit that says Spec-State: done.`;
 
-// The answer to what it asked. Only a person's own words pass a gate, so they are quoted with their name.
-export const answerText = ({ question, words, by }: { question: string; words: string; by: string }) => `${FROM_OVERSEER}The answer to your question "${question}":\n${by}: "${words}"\nGo on with your phase.`;
+// The answer to what it asked. Only a person's own words pass a gate, so they are quoted with their name, and no others.
+export const answerText = ({ question, words, by }: { question: string; words: string; by?: string }) =>
+  `${FROM_OVERSEER}The answer to your question "${question}":\n${by === undefined ? `Your overseer: "${words}"\nThis approves no gate.` : `${by}: "${words}"`}\nGo on with your phase.`;
 
 export const STILL_THERE = `${FROM_OVERSEER}Nothing came from you for 45 minutes. Confirm this message with a commit, push it, say in its body where you stand, and go on. Without a push in the next 30 minutes this launch is closed, and somebody else goes on from your last one.`;
+
+export const BEGIN_NOW = `${FROM_OVERSEER}Nothing came from you since you were started, so something may have failed in the setup of your machine. Begin now with your first message: get your branch and push the first commit, which also confirms this message. If something doesn't work on the machine, say in its body what and what it printed. Without a push in the next 15 minutes this launch is closed, and somebody else builds the phase.`;
 
 export const LEAVE_NOW = `${FROM_OVERSEER}Stop now. Commit everything, also half a task, but name no task that isn't finished. Skip the checks. Say in the body where you stand and what comes next, confirm this message, push and end your turn. You have five minutes. Nobody reads what you push after that.`;
 

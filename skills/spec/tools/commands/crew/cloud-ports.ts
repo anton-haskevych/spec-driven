@@ -160,8 +160,8 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
   };
 }
 
-// Its answer is the person's who runs the crew.
+// Nobody saved who answered: the person who runs the crew, or its overseer.
 function questionOfCrew(hub: Hub, { run = "" }: Worker, number: number): QuestionNow {
   const asked = questionsOf(hub, run), found = asked.ok ? asked.value.find((each) => each.number === number) : undefined;
-  return found?.answer === undefined ? { kind: "open" } : { kind: "answered", question: found.text, words: found.answer, by: "the person who runs this crew" };
+  return found?.answer === undefined ? { kind: "open" } : { kind: "answered", question: found.text, words: found.answer };
 }

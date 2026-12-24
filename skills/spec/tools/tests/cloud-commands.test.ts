@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { showCrew } from "../commands/crew/show-crew";
 import { giveUpWorker } from "../commands/crew/give-up-worker";
 import type { CloudRun } from "../crew/rules/cloud-run";
 import type { Worker } from "../crew/rules/crews";
@@ -115,6 +116,24 @@ test("quiet for 45 minutes: one nudge, which the overseer reads, and 30 minutes 
   await f.pass();
   expect(f.heard()?.news).toBeTrue();
   expect(await f.tick()).toContain("alpha 1 went quiet in the cloud, so it goes on here (0 of 2 tasks done).");
+  expect(f.onPhase().map(({ state }) => state)).toEqual(["ended", "started"]);
+});
+
+test("its machine never came up: told to begin after 15 minutes, closed after 15 more, and the phase goes on here", async () => {
+  const f = await inCloud({}, "");
+  f.origin.tip = "c0";
+  const { carried: _, ...cloud } = f.row().cloud!;
+  valueOf(f.crews.store.change((all) => ({ ok: true, value: { ...all, workers: all.workers.map((worker) => worker.cloud ? { ...worker, cloud, madeAt: f.now() } : worker) } })));
+  f.later(1);
+  f.round();
+  expect(await showCrew(f.root, ["--spec", "alpha"], f.crews, f.deps)).toMatch(/not at work yet · .*nothing pushed since it was started/);
+  f.later(15);
+  f.round();
+  expect(await f.tick()).toContain("alpha execute 1 · nothing was pushed since it was started, so it was told to begin.");
+  expect(f.told).toEqual([expect.stringContaining("Begin now with your first message")]);
+  f.later(16);
+  f.round();
+  expect(await f.tick()).toContain("alpha 1 never began in the cloud, so it goes on here (0 of 2 tasks done).");
   expect(f.onPhase().map(({ state }) => state)).toEqual(["ended", "started"]);
 });
 

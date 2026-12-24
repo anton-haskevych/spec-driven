@@ -1,6 +1,6 @@
 import type { Result } from "../core/result";
 
-export const OLD_PLUGIN = "This session runs an older plugin. Restart it to continue.";
+export const OLD_PLUGIN = "This session runs an older plugin. Restart it, then load /spec again: until then a resumed chat goes on with the old plugin.";
 export const REPLACED = "The hub was replaced. Run this again.";
 
 // Thrown inside the hub, so an open transaction is undone. Callers get its text as a reason.

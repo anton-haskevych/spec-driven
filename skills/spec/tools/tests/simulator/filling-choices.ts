@@ -2,6 +2,7 @@ import type { Choice } from "../../crew/actions/tick";
 import type { CrewStore } from "../../crew/actions/worker-row";
 import { closedWork } from "../../crew/closed-work";
 import { firstPicks, type Pick as Work } from "../../crew/pick";
+import { doubtAboutCloud } from "../../crew/rules/cloud-arrivals";
 import { placing, startOrder, stayAfter, type Room } from "../../crew/rules/cloud-places";
 import { ofCrewInCloud, phasesOnSlots, type Crews, type CrewRun } from "../../crew/rules/crews";
 import type { CloudWorld } from "./cloud-world";
@@ -15,19 +16,21 @@ interface Filling {
   crews: Crews;
   run: CrewRun;
   moves: readonly Choice[];
+  now(): number;
   hostHere(): Choice["host"];
 }
 
 // What a crew with a number of cloud workers starts, by the real rules, as commands/crew/crew-board.ts asks them. What a
 // person stopped is on nobody's list, and what they moved starts before.
-export function* fillingChoices({ plan, store, cloud, crews, run, moves, hostHere }: Filling): Generator<Choice> {
+export function* fillingChoices({ plan, store, cloud, crews, run, moves, now: clock, hostHere }: Filling): Generator<Choice> {
   const spec = run.spec!, { stoodDown, movesToCloud } = closedWork({ ok: true, value: crews.workers }, []);
   const isTheirs = (work: Work) => stoodDown(work) !== undefined || movesToCloud(work) !== undefined;
   const stayOf = ({ phase }: Pick<Work, "phase">) => plan.find((each) => each.spec === spec && each.id === phase)?.offCloud ? { why: "its file says cloud: false" }
     : stayAfter(crews.workers.filter((worker) => worker.kind === "execute" && worker.spec === spec && worker.target === phase));
   const room = (now: Crews): Room => {
     const own = now.runs.find(({ id }) => id === run.id)!;
-    return { here: Math.max(0, own.workers - phasesOnSlots(now, own)), cloud: cloud.isLimitNear ? 0 : Math.max(0, (own.cloudWorkers ?? 0) - ofCrewInCloud(now, own)) };
+    const most = doubtAboutCloud(now.workers, clock())?.room ?? Infinity;
+    return { here: Math.max(0, own.workers - phasesOnSlots(now, own)), cloud: cloud.isLimitNear ? 0 : Math.min(most, Math.max(0, (own.cloudWorkers ?? 0) - ofCrewInCloud(now, own))) };
   };
   const first = room(crews), places = placing({ ...first, cloud: Math.max(0, first.cloud - moves.length) }, stayOf);
   const queue = queueOf(plan, crews, run, { ...places, fits: (work) => !isTheirs(work) && places.fits(work) });

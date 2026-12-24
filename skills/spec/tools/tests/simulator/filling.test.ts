@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Worker } from "../../crew/rules/crews";
 import { act, apply, events, type Event } from "./events";
-import { crewsThatFill, FILLING_MOMENTS, fillingEvents, unfilled, withFilling, type FillingEvent } from "./filling";
+import { crewsThatFill, FILLING_MOMENTS, fillingEvents, unfilled, withFilling, withMorePhases, type FillingEvent } from "./filling";
 import { computer } from "./computer";
 import { play } from "./play";
 import { holdsInEveryOrder, LONG_SEARCH_MS, sameOrdersEveryTime } from "./random-orders";
@@ -91,9 +91,38 @@ test("two ticks at once that chose different phases keep to the number", async (
   expect(world.store.read().workers.filter(({ cloud }) => cloud).map(({ target, state }) => `${target} ${state}`)).toEqual(["2 started"]);
 });
 
+test("no machine there comes up: two die, nobody follows for an hour, then one is tried, and once one begins the number counts again", async () => {
+  const world = withMorePhases(crewsThatFill({ alpha: 2 })), passes = async (minutes: number) => { await apply(world, { what: "wait", seconds: minutes * 60 }); await looks(); };
+  // A tick reads the branches that the round before it saw.
+  const looks = async () => { for (const _ of ["round", "tick"]) await tick(world); };
+  const there = () => world.store.read().workers.filter(({ cloud }) => cloud).map(({ target, state }) => `${target} ${state}`);
+  // Nobody works here, so nothing hides that the cloud stands still.
+  world.editRun(ALPHA, (run) => ({ ok: true, value: { ...run, workers: 0 } }));
+  world.cloud.machines.setupFails = true;
+  await tick(world);
+  const first = there();
+  expect(first).toHaveLength(2);
+  await passes(16);
+  await passes(16);
+  expect(there()).toEqual(first.map((each) => each.replace("started", "ended")));
+  await passes(50);
+  expect(there()).toHaveLength(2);
+  await passes(11);
+  expect(there()).toHaveLength(3);
+  // It works again, and nobody tells the crew.
+  world.cloud.machines.setupFails = false;
+  for (const minutes of [16, 16, 61]) await passes(minutes);
+  expect(there()).toHaveLength(4);
+  const session = world.hosts.sessions.findLast(({ host }) => host === "claude-cloud")!;
+  world.cloud.act(session, "claims");
+  await tick(world);
+  expect(there().filter((each) => each.endsWith("started"))).toHaveLength(2);
+  expect(world.violations).toEqual([]);
+});
+
 test("whatever happens in whatever order, no crew sends more than its number, no phase goes there twice by itself, and everything gets done", async () => {
   const reached = new Set<string>();
-  await holdsInEveryOrder(fillingEvents, (steps: readonly FillingEvent[]) => play(crewsThatFill(), steps, withFilling, reached), 60);
+  await holdsInEveryOrder(fillingEvents, (steps: readonly FillingEvent[]) => play(withMorePhases(crewsThatFill()), steps, withFilling, reached), 60);
   if (sameOrdersEveryTime) expect(FILLING_MOMENTS.filter((moment) => !reached.has(moment))).toEqual([]);
 }, LONG_SEARCH_MS);
 

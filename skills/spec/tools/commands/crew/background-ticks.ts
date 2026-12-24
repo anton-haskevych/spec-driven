@@ -14,10 +14,10 @@ import { openHub, read, type Hub } from "../../hub/open";
 import { pluginVersion } from "../../page/process";
 import { systemClock } from "../../pr/babysit/poll";
 import { codexThread } from "../../runtime/identity";
-import { defaultClaudeHome } from "../../sessions/live";
+import { claudeHomeEnv } from "../../sessions/live";
 import { withCrews } from "./open-crews";
 import { executionDeps } from "./runtime";
-import { isLimitNear } from "./cloud-filling";
+import { isCloudHeld } from "./cloud-filling";
 import { crewBoards, crewPass } from "./tick-crew";
 
 // The coordinator as a process of its own: who starts it, what it asks, and the ticks it starts.
@@ -40,8 +40,7 @@ export function startCoordinator(hub: Hub, now = Date.now(), spawn: Spawn = inBa
 
 function coordinatorEnv(home?: string): Record<string, string | undefined> {
   const env = backgroundEnv();
-  // Naming the usual folder isn't the same to Claude as naming none.
-  return home === undefined ? env : { ...env, CLAUDE_CONFIG_DIR: home === defaultClaudeHome({}) ? undefined : home };
+  return home === undefined ? env : { ...env, ...claudeHomeEnv(home) };
 }
 
 const atWork = (hub: Hub): CrewAtWork[] => {
@@ -67,7 +66,7 @@ export function coordinatorPorts(hub: Hub, turn: Lease, { tick, clock, deps }: M
       const crews = projectCrews(hub, crew.mainDir, deps.runner, clock.now);
       if (!crews.ok) throw Error(crews.reason);
       const upkeep = (deps.upkeep ?? openUpkeep)(crew.mainDir, deps.runner, deps.asyncRunner, () => deps.now().getTime());
-      return { watch: watchCrew(crews.value, crew.id, deps, upkeep, () => isLimitNear(deps)), close() { if (upkeep.ok) upkeep.value.close(); } };
+      return { watch: watchCrew(crews.value, crew.id, deps, upkeep, isCloudHeld({ ...deps, claudeHome: crew.home ?? deps.claudeHome })), close() { if (upkeep.ok) upkeep.value.close(); } };
     },
     wantsRetry: (crew) => heardIn(told(crew))?.retry === true,
     callOverseer: (crew) => void remember(hub, crew.overseer, crew.id, { told: withNews(told(crew), crew.overseer) }),

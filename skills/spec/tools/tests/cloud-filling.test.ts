@@ -55,9 +55,9 @@ async function withNumber(cloudWorkers: number, usedPercent: number) {
 
 test("from 90% of the week there is no room in the cloud, below it there is", async () => {
   const f = await withNumber(3, 89), room = () => roomInCloud(f.workers(), f.runs()[0]!, f.deps);
-  expect(room()).toBe(3);
+  expect(room()).toEqual({ free: 3 });
   f.uses(90);
-  expect(room()).toBe(0);
+  expect(room()).toMatchObject({ free: 0 });
 });
 
 test("near the limit the work starts here, the overseer reads why, and the wait ends when there is room again", async () => {
@@ -65,10 +65,10 @@ test("near the limit the work starts here, the overseer reads why, and the wait 
   const said = await f.tick();
   expect(said).toContain("90% or more of the weekly Claude limit is used, so nothing new starts in the cloud by itself");
   expect(f.workers()).toMatchObject([{ target: "1", state: "started", slot: 1 }]);
-  expect(lookIn(valueOf(notesOf(f.crews.hub, f.runs()[0]!.id)).seen)?.limitNear).toBeTrue();
+  expect(lookIn(valueOf(notesOf(f.crews.hub, f.runs()[0]!.id)).seen)?.cloudHeld).toBeTrue();
   mkdirSync(join(f.common, "spec-board"), { recursive: true });
   f.uses(20);
-  expect(await f.wait()).toContain("The weekly limit leaves room in the cloud again");
+  expect(await f.wait()).toContain("New workers can go to the cloud again");
 });
 
 test("what can't go to the cloud starts here with the next tick, and stops nobody with an older plugin", async () => {

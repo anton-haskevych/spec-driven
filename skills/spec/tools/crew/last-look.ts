@@ -33,8 +33,8 @@ export interface LastLook {
   slotsFree?: number;
   // Nobody knew what came of a start.
   unanswered?: true;
-  // So much of the week was used up that it sent nobody to the cloud.
-  limitNear?: true;
+  // Something kept it from sending anybody to the cloud by itself.
+  cloudHeld?: true;
 }
 
 interface Look {
@@ -104,13 +104,13 @@ export function lookText({ specs, excluded, producers, ...look }: LastLook): str
 export function lookIn(text: string | undefined): LastLook | undefined {
   const saved = text === undefined ? undefined : parseJson(text);
   if (!isRecord(saved) || typeof saved.at !== "number") return undefined;
-  const { at, slotsFree, unanswered, limitNear } = saved;
+  const { at, slotsFree, unanswered, cloudHeld } = saved;
   const names = (value: unknown) => new Set(Array.isArray(value) ? value.filter((each) => typeof each === "string") : []);
   const facts = (value: unknown): Facts => new Map(isRecord(value) ? Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string") : []);
   return { at, specs: names(saved.specs), excluded: names(saved.excluded),
     producers: new Map(isRecord(saved.producers) ? Object.entries(saved.producers).map(([spec, phases]) => [spec, names(phases)]) : []),
     needs: facts(saved.needs), here: facts(saved.here), board: facts(saved.board), claims: facts(saved.claims), reviews: facts(saved.reviews), tips: facts(saved.tips), awaited: awaitedIn(saved.awaited),
-    ...(typeof slotsFree === "number" && { slotsFree }), ...(unanswered === true && { unanswered }), ...(limitNear === true && { limitNear }) };
+    ...(typeof slotsFree === "number" && { slotsFree }), ...(unanswered === true && { unanswered }), ...(cloudHeld === true && { cloudHeld }) };
 }
 
 function awaitedIn(saved: unknown): AwaitedPulls {

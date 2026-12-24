@@ -9,9 +9,9 @@ import { admit, type Start } from "../../crew/rules/slots";
 import { releaseEndedClaims } from "../../crew/settle-ended";
 import { bookkeeping } from "../../hub/change";
 import { cloudLink } from "../../runtime/claude/cloud-host";
-import { weeklyLimit, weeklyLimitLine } from "../../runtime/claude/weekly-limit";
 import { RESTART_THEM } from "./cloud-steps";
 import type { CrewWorkers } from "./crew-workers";
+import { limitLine, renewLimit } from "./known-limit";
 
 // `crew launch execute … --cloud`, once nothing speaks against it any more.
 
@@ -41,12 +41,8 @@ async function startThere({ root, crews, deps, by, start, workers }: Launching):
   const ran = await runAction(workerRow(store, by, admission.worker.id), launch(workers));
   // One that came to nothing gives its claim back at once, so the phase can start here.
   if (ran.kind === "finished" && ran.row?.state === "withdrawn") await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
+  await renewLimit(crews.hub, deps);
   return outcome(ran, start, deps);
-}
-
-export function limitLine({ claudeHome, now }: Pick<CrewDeps, "claudeHome" | "now">): string {
-  const at = now().getTime();
-  return weeklyLimitLine(weeklyLimit(claudeHome, at), at);
 }
 
 export const startedInCloud = ({ spec, target, cloud }: Worker): string =>

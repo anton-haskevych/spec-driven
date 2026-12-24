@@ -3,9 +3,11 @@ import { existsSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { claimsOf } from "../claims/claim-store";
+import { RESTART_THEM } from "../commands/crew/cloud-steps";
 import { launchWorker } from "../commands/crew/launch-worker";
 import { tickCrew } from "../commands/crew/tick-crew";
 import { cloudOn } from "../commands/crew/worker-hosts";
+import type { AsyncRunner } from "../core/run";
 import type { TerminalRunner } from "../core/run-in-terminal";
 import { projectCrews, type ProjectCrews } from "../crew/project-crews";
 import { MOVE_NOW } from "../crew/message-text";
@@ -27,7 +29,7 @@ const SAID = "Created cloud session: alpha\nView: https://claude.ai/code/session
 const SETTINGS = (more: string) => `---\ndocs: main\nboard:\n  record: on\n${more}---\n`;
 
 describe("a phase goes to Claude's cloud (real git)", () => {
-  let repo: TestRepo, folder: WorkingCopy, crews: ProjectCrews, deps: FakeCrewDeps, root: string, home: ReturnType<typeof hubFolder>;
+  let repo: TestRepo, folder: WorkingCopy, crews: ProjectCrews, deps: FakeCrewDeps, root: string, seat: string, home: ReturnType<typeof hubFolder>;
   const saved = process.env.SPEC_HUB, started: { argv: readonly string[]; cwd?: string }[] = [];
   let terminal: TerminalRunner["run"] = async () => ({ text: SAID, end: "enough" });
 
@@ -38,10 +40,14 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     repo = joinedRepo("spec-cloud-launch-", [second]);
     folder = repo.addWorktree("lane", LANE);
     root = realpathSync(repo.dir);
+    seat = realpathSync(repo.addWorktree("overseer", "overseers-own").dir);
     const path = realpathSync(folder.dir), claudeHome = join(repo.root, "claude");
     mkdirSync(join(claudeHome, "sessions"), { recursive: true });
     const cloud = cloudOn({}, { run: (argv, options) => { started.push({ argv, cwd: options.cwd }); return terminal(argv, options); } }, { run: async () => { throw Error("nobody is written to here"); } });
-    deps = { ...crewDepsOn(isolatedRunner, { claudeHome, now: () => new Date(), env: { CLAUDE_CODE_SESSION_ID: "s-overseer" }, asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]),
+    const gh = cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]);
+    // It is asked for the weekly limit, and here it doesn't know.
+    const noClaude: AsyncRunner = { run: async (argv, options) => argv[0] === "claude" ? { code: 1, stdout: "", stderr: "not logged in" } : gh.run(argv, options) };
+    deps = { ...crewDepsOn(isolatedRunner, { claudeHome, now: () => new Date(), env: { CLAUDE_CODE_SESSION_ID: "s-overseer" }, asyncRunner: noClaude,
       place: async () => ({ ok: true, value: { kind: "found", path, branch: LANE } }) }), seams: sendsHere(isolatedRunner) } as FakeCrewDeps;
     deps.hosts = { ...deps.hosts, "claude-cloud": cloud };
     crews = valueOf(projectCrews(valueOf(openHub()), root, isolatedRunner, () => Date.now()));
@@ -93,7 +99,7 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     expect(writer()).toBe("2");
     const said = await tickCrew(root, ["--spec", "alpha"], crews, deps);
     expect(said).toContain("alpha 2 did not start in the cloud: claude --cloud ended without a session: Error: not logged in");
-    expect(said).toContain("Open sessions here with an older plugin have to restart before they can use the board again.");
+    expect(said).toContain(RESTART_THEM);
     expect([cloudRows().map(({ state, cloud }) => [state, cloud?.filled]), writer(), started.length]).toEqual([[["withdrawn", true]], "3", 1]);
     // The next test begins as if nobody had asked.
     number(0);
@@ -104,7 +110,7 @@ describe("a phase goes to Claude's cloud (real git)", () => {
 
   test("a refused start gives the phase and its claim back at once", async () => {
     terminal = async () => ({ text: "Error: not logged in\n", end: { exit: 1 } });
-    expect(await launch("execute", "alpha", "2", "--cloud")).toBe("Open sessions here with an older plugin have to restart before they can use the board again.\ncrew launch: claude --cloud ended without a session: Error: not logged in");
+    expect(await launch("execute", "alpha", "2", "--cloud")).toBe(`${RESTART_THEM}\ncrew launch: claude --cloud ended without a session: Error: not logged in`);
     expect(taken()).toMatchObject({ rows: 1, claims: 0, writer: "3" });
     expect(onOrigin("refs/spec-claims")).toBe("");
   }, REAL_GIT_MS);
@@ -114,7 +120,8 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     folder.write("src/begun.ts", "begun\n");
     folder.commitAll("begun here");
     const base = folder.git("rev-parse", "HEAD");
-    expect(await launch("execute", "alpha", "2", "--cloud", "--note", "Look in src/b.ts")).toBe("In the cloud: alpha 2 · https://claude.ai/code/session_01AbC\nWeekly Claude limit: not known");
+    repo.git("-C", seat, "reset", "-q", "--hard", "main");
+    expect(await launchWorker(seat, ["execute", "alpha", "2", "--cloud", "--note", "Look in src/b.ts"], crews, deps)).toBe("In the cloud: alpha 2 · https://claude.ai/code/session_01AbC\nWeekly Claude limit: not known");
     const row = cloudRows().at(-1)!, branch = row.cloud!.branch;
     expect(row).toMatchObject({ state: "started", host: "claude", cwd: realpathSync(folder.dir), branch: LANE, cloud: { base, session: "session_01AbC" } });
     expect(row.slot).toBeUndefined();
@@ -122,6 +129,8 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     expect([onOrigin(`refs/heads/${branch}`), onOrigin(`refs/heads/${LANE}`)]).toEqual([`refs/heads/${branch} ${base}`, `refs/heads/${LANE} ${base}`]);
     const { argv, cwd } = started.at(-1)!;
     expect([argv.slice(0, 2), cwd]).toEqual([["claude", "--cloud"], root]);
+    // The overseer sat in a folder of its own, where Git brings nobody's settings.
+    expect(seat).not.toBe(root);
     for (const part of [`git push origin HEAD:refs/heads/${branch}`, "- Look in src/b.ts", "2.3", "git merge --no-ff origin/main"]) expect(argv[2]).toContain(part);
     expect(await launch("execute", "alpha", "2", "--cloud")).toContain("alpha 2 held · claimed by");
     expect(started).toHaveLength(2);

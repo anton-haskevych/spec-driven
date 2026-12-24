@@ -130,7 +130,7 @@ function wrong(world: Computer): string[] {
     ...cloud.ticks().filter(({ spec, phase, sha }) => !cloud.has(cloud.branches.get(laneOf(cloud.phaseOf({ spec, target: phase })))!, sha)).map(({ task, sha }) => `${task} is ticked with ${sha}, which is not on its branch`),
     ...rows.filter((row) => row.leftWhy === "finished its phase" && !cloud.phaseOf(row).done).map(({ title }) => `${title} ended as finished, and the board shows a task as open`),
     ...rows.flatMap((row) => [...cloud.lineOf(row).mind.answers].filter(([, times]) => times > 1).map(([question]) => `${row.title} acted twice on the answer to "${question}"`)),
-    ...rows.filter((row) => row.leftWhy === QUIET && row.leftAt! - (cloud.lastPushAt(row) ?? row.claimedAt ?? 0) < 75 * 60_000).map(({ title }) => `${title} was closed as quiet, and it had pushed lately`),
+    ...rows.filter((row) => row.leftWhy === QUIET && row.leftAt! - (cloud.lastPushAt(row) ?? row.claimedAt ?? 0) < (cloud.lastPushAt(row) === undefined ? 30 : 75) * 60_000).map(({ title }) => `${title} was closed as quiet, and it had pushed lately`),
     ...rows.filter((row) => row.leftWhy === QUIET && isParked(world, row) && cloud.questions.open().some(({ by }) => by === row.session)).map(({ title }) => `${title} was closed as quiet with its question open`),
     ...startedUnasked(world),
     ...[...cloud.branches].filter(([branch, tip]) => branch.startsWith("feat/") && [...cloud.late].some((sha) => cloud.has(tip, sha))).map(([branch]) => `${branch} has what was pushed for a closed launch`),

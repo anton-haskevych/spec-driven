@@ -37,6 +37,7 @@ export function cloudFor(self: Process, sessions: Session[], { kill, reached, no
         violations.push(...cloud().wrongToStart(row), ...cloud().wrongToFill(row, runs()));
         if (row.cloud?.filled) reached("a crew sent a phase to the cloud by itself");
         const id = row.session!;
+        if (cloud().machines.setupFails) cloud().stuck.add(id);
         if (luck === "good" || !cloud().losesStarts) sessions.push({ id, host: "claude-cloud", title, cwd: row.cwd!, life: "working", told: [], turns: 1, claimedIn: 1, createdAt: now(), changedAt: now() });
         return Promise.resolve();
       });
