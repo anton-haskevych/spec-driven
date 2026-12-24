@@ -112,7 +112,21 @@
     {
       "id": "3.7",
       "text": "`oversee-crew.md` describes one way to rotate, for a person's request and after a summary",
-      "done": false
+      "done": true,
+      "evidence": "3b5ae2eae3017e6b954edc7e4ca48314bb952f15 on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T12:59:26.995Z",
+      "doneBy": "cloud-1a47046b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-1a47046b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     }
   ]
 }
