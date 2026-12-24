@@ -26,7 +26,21 @@
     {
       "id": "4a.3",
       "text": "Merging back and the doctor answer with typed results that their commands and the crew share",
-      "done": false
+      "done": true,
+      "evidence": "0fd5a6d55e13c982da1ea4fa6f593f1e3fc37cd5 on origin/feat/cloud-workers-pr-f",
+      "doneAt": "2026-12-24T07:11:17.300Z",
+      "doneBy": "e6ed53a2-861f-46d6-b5be-91e05f85e267",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e6ed53a2-861f-46d6-b5be-91e05f85e267"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-f"
     },
     {
       "id": "4a.4",
