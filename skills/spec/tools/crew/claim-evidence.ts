@@ -3,6 +3,7 @@ import { openHub } from "../hub/open";
 import { isJudgedByClaudesList } from "../runtime/identity";
 import type { Liveness } from "../runtime/liveness";
 import { mayMissSessions, ownSessionId } from "../sessions/own";
+import { cloudSight } from "./cloud-sight";
 import { claimantOf } from "./claimant";
 import type { CrewDeps } from "./deps";
 import { projectCrews, type ProjectCrews } from "./project-crews";
@@ -23,7 +24,7 @@ export async function claimEvidence(deps: CrewDeps, commonDir: string, claims: r
     const crews = projectCrews(hub.value, commonDir, deps.runner, () => deps.now().getTime());
     if (!crews.ok) return new Map();
     const { store } = crews.value;
-    const { liveness } = workerPorts({ deps, store, folderOf: () => undefined, doneTasks: () => undefined });
+    const { liveness } = workerPorts({ deps, store, sight: cloudSight(hub.value, deps.runner), folderOf: () => undefined, doneTasks: () => undefined });
     return await judgeClaims(crews.value, asked, liveness);
   } finally {
     hub.value.close();

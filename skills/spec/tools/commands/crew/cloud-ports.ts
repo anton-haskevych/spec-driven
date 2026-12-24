@@ -5,13 +5,12 @@ import type { Seamed } from "../../core/git-seams";
 import { processGone, processHolder } from "../../core/pid-file";
 import { leasePush, NETWORK } from "../../core/remote-push";
 import type { Result } from "../../core/result";
-import { defaultBranch } from "../../core/run";
 import { isoTimestamp } from "../../core/schedule";
 import { carryAll, cloudWorkersFor, type Carried, type CarryPorts } from "../../crew/actions/carry-cloud";
 import type { MessagePorts } from "../../crew/actions/message";
 import { deliverPhase } from "../../crew/deliver-lane";
 import type { CrewDeps } from "../../crew/deps";
-import { landOnPhaseBranch, type PhaseBranch } from "../../crew/land-cloud";
+import { landOnPhaseBranch } from "../../crew/land-cloud";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { readCloudBranch } from "../../crew/read-cloud-branch";
 import { occupies, type Worker } from "../../crew/rules/crews";
@@ -19,16 +18,14 @@ import { ask } from "../../crew/run-notes";
 import { waitingLine } from "../../crew/tick-step";
 import { bookkeeping } from "../../hub/change";
 import type { PhaseDeps, PhaseOutcome, PhaseWriter } from "../../plan/phase-writer";
-import { pushGate } from "../../plan/push-gate";
 import { readLocalPlans } from "../../plan/read-plans";
 import { madeBy, sendFirst } from "../../plan/send-first";
-import { seenPulls } from "../../pr/seen-pulls";
-import { pullOf, whyCommitsStay } from "../../publish/branch-rules";
 import { approvalOf } from "../../questions/gate";
 import { openQuestionOn } from "../../questions/on-phase";
 import { guardedWrite } from "../../runtime/write-guard";
 import { workerWorld } from "./crew-workers";
 import { phaseContext } from "../phase/context";
+import { inItsName, phaseBranchOf } from "./in-its-name";
 import type { Report } from "./tick-world";
 
 // What a crew does for its workers in Claude's cloud, with this computer's Git, board and hub.
@@ -61,10 +58,8 @@ function whatWaits({ worker, ran }: Carried): string[] {
 }
 
 export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessagePorts, report: Report): CarryPorts {
-  const { hub, project } = crews, { folderOf } = workerWorld(crews, deps);
-  // Whoever changes the board or pushes is known by its session. A claim waits for what its own session saved, so what is
-  // done for a worker is done in its name.
-  const as = ({ session }: Worker): PhaseDeps & CrewDeps => ({ ...deps, env: { ...deps.env, CLAUDE_CODE_SESSION_ID: session, CODEX_THREAD_ID: undefined } });
+  const { hub } = crews, { folderOf } = workerWorld(crews, deps);
+  const as = (worker: Worker): PhaseDeps & CrewDeps => inItsName(deps, worker);
   const folder = ({ cwd, title }: Worker): string => {
     if (cwd === undefined || !existsSync(cwd)) throw Error(`the folder of ${title} is gone`);
     return cwd;
@@ -75,15 +70,7 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     if (typeof writer === "string") throw Error(writer);
     return writer;
   };
-  function phaseBranch(worker: Worker): PhaseBranch {
-    const cwd = folder(worker), main = defaultBranch(cwd, deps.runner), { branch } = worker;
-    if (!main || !branch) throw Error(main ? "its phase's branch is not known" : "nobody can tell the default branch");
-    return { branch, main, gate: pushGate(cwd, as(worker)), closed: () => {
-      const pulls = seenPulls(hub, project), pull = pulls.ok ? pullOf(pulls.value, branch) : undefined;
-      const why = pulls.ok ? whyCommitsStay({ branch, main, isYours: true, ...(pull && { pull }) }) : { reason: pulls.reason };
-      return why === "quiet" ? `${branch} takes no commits` : why && pull ? `PR #${pull.number} of ${branch} is ${pull.state === "OPEN" ? "in review" : "merged"}` : why?.reason;
-    } };
-  }
+  const phaseBranch = (worker: Worker) => phaseBranchOf(crews, deps, worker, folder(worker));
   return {
     ...workers,
     takeTurn({ id }) {

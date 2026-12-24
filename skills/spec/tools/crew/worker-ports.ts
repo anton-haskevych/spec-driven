@@ -22,7 +22,7 @@ import { livenessOfWorker } from "./worker-liveness";
 // decided elsewhere.
 
 export interface WorkerWorld {
-  deps: Pick<CrewDeps, "hosts" | "runner" | "env" | "now" | "claudeHome" | "claudeAt">;
+  deps: Pick<CrewDeps, "hosts" | "runner" | "env" | "now" | "claudeHome" | "claudeAt" | "cloudAt">;
   store: Pick<CrewStore, "read">;
   // The main folder of the clone this worker belongs to. None when it is gone.
   folderOf(worker: Worker): string | undefined;
@@ -93,11 +93,13 @@ function seenThrough({ deps, sight }: WorkerWorld, worker: Worker): WorkerHost {
 }
 
 // A person can have several Claude folders. Asked in the wrong one, every worker would look ended.
-export function hostIn({ hosts, claudeHome, claudeAt }: Pick<CrewDeps, "hosts" | "claudeHome" | "claudeAt">, worker: Worker): WorkerHost {
+export function hostIn({ hosts, claudeHome, claudeAt, cloudAt }: Pick<CrewDeps, "hosts" | "claudeHome" | "claudeAt" | "cloudAt">, worker: Worker): WorkerHost {
   const key = hostKey(worker), home = worker.launch?.home;
+  const inAnother = (at?: (home: string) => WorkerHost) => home !== undefined && home !== claudeHome ? at?.(home) : undefined;
   switch (key) {
-    case "claude": return home !== undefined && home !== claudeHome && claudeAt ? claudeAt(home) : hosts.claude;
-    case "codex": case "claude-cloud": return hosts[key];
+    case "claude": return inAnother(claudeAt) ?? hosts.claude;
+    case "codex": return hosts.codex;
+    case "claude-cloud": return inAnother(cloudAt) ?? hosts[key];
   }
 }
 

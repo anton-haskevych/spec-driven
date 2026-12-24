@@ -22,6 +22,8 @@ import { crewWorkers, type CrewWorkers } from "./crew-workers";
 import { parseLaunch, type CrewLaunchRequest } from "./launch-request";
 import { secondLook } from "./second-look";
 import { startCheck, type Selection } from "./start-check";
+import { cloudObjection, noCloudSetup } from "./cloud-objection";
+import { launchInCloud } from "./launch-in-cloud";
 import type { ObserveBoard } from "./tick-world";
 import { crewBoards } from "./tick-crew";
 import { finalPrReview, unfinishedFinal } from "./unfinished-final";
@@ -42,6 +44,8 @@ export async function launchWorker(root: string, args: readonly string[], crews:
   if (crews.heldUp !== undefined) return `crew launch: ${crews.heldUp}`;
   const valid = launchRequest([request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])]);
   if (!valid.ok) return `crew launch: ${valid.reason}`;
+  const notReady = request.cloud && noCloudSetup(root, deps);
+  if (notReady) return `crew launch: ${notReady}`;
   return unfinishedFinal(root, request, deps) ?? launchNamed({ root, crews, deps, observe, by, run, request });
 }
 
@@ -73,13 +77,17 @@ async function launchNamed(named: Named): Promise<string> {
   if (kind === "execute") {
     const first = await firstLook(named, check, workers);
     if (typeof first === "string") return `crew launch: ${first}`;
+    const against = request.cloud && cloudObjection({ root, crews, deps, request, selection: first });
+    if (against) return `crew launch: ${against}`;
     told = { ...told, ...(first.mergeBack && { mergeBack: true }), ...(first.review && { review: first.review }) };
   } else {
     const review = finalPrReview(root, request, deps);
     if (review) told = { ...told, review };
   }
-  const choice: Choice = { project, host: appOf(by), kind, spec, target, title: launchTitle(spec, kind, target) };
-  const admission = take(store, (now) => admit(now, by, { ...choice, id: crypto.randomUUID(), run: run.id, sender: workers.me, previous: lastOn(seen, choice) }, workers.now()));
+  const choice: Choice = { project, host: request.cloud ? "claude" : appOf(by), kind, spec, target, title: launchTitle(spec, kind, target), ...(request.cloud && { cloud: true }) };
+  const start = { ...choice, id: crypto.randomUUID(), run: run.id, sender: workers.me, previous: lastOn(seen, choice) };
+  if (request.cloud) return launchInCloud({ root, crews, deps, by, start, workers });
+  const admission = take(store, (now) => admit(now, by, start, workers.now()));
   if (admission.kind !== "admitted") return `crew launch: ${admission.reason}`;
   const ran = await runAction(workerRow(store, by, admission.worker.id), launch(workers));
   if (ran.kind === "refused") return `crew launch: ${ran.reason}`;

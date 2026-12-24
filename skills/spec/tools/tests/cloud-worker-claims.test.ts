@@ -19,14 +19,18 @@ afterEach(() => { crew?.cleanup(); crew = undefined; });
 
 async function withCloudWorker(row: Partial<Worker> | "no row" = {}) {
   const f = crew = await crewInHub();
-  f.deps.hosts["claude-cloud"] = cloudHost;
+  const told: string[] = [];
+  f.deps.hosts["claude-cloud"] = cloudHost({ terminal: async () => { throw Error("nobody is started here"); }, async run(argv) {
+    told.push(argv.slice(2).join(" | "));
+    return { code: 0, stdout: "Sent to cloud session.", stderr: "" };
+  } });
   const { id: run, project } = f.runs()[0]!;
   const worker: Worker = { id: "1a2b3c4d-0000-4000-8000-000000000000", project, run, host: "claude", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", madeAt: 1, sentAt: 1,
     state: "started", session: CLOUD, cwd: f.lane, branch: "feat/alpha-pr-a", cloud: { branch: "cloud/alpha-1-1a2b3c4d", session: "session_01Claude" } };
   if (row !== "no row") f.add({ workers: [{ ...worker, ...row }] });
   putClaim(f.crews.hub, project, claim({ spec: "alpha", phase: "1", sessionId: CLOUD, workspace: f.lane }));
   const onPhase = () => f.workers().filter(({ target }) => target === "1");
-  return { ...f, onPhase, isClaimed: () => f.crews.store.read().claims.some(({ session }) => session === CLOUD), giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
+  return { ...f, told, onPhase, isClaimed: () => f.crews.store.read().claims.some(({ session }) => session === CLOUD), giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
 }
 
 test.each(["its row", "only its claim"])("a silent cloud worker known by %s keeps its phase through every tick, until the user says that it is over", async (known) => {
@@ -56,7 +60,10 @@ test("a cloud launch whose process died after the claim gives it back, and the p
 
 test("it goes by its own id where people name it, and is written to while it works", async () => {
   const f = await withCloudWorker();
-  expect(await f.message(CLOUD)).toContain("can't reach Claude's cloud");
+  expect(await f.message(CLOUD)).toStartWith(`Accepted by ${CLOUD}`);
+  expect(f.told).toEqual([expect.stringMatching(/^Message 1\n\n(.|\n)*Fix the type error too \| --cloud \| session_01Claude$/)]);
+  // Until a commit confirms it, nobody writes a second one.
+  expect(await f.message(CLOUD)).toContain("nobody knows yet whether the last message to cloud-1a2b3c4d arrived");
   expect(await f.message("cloud")).toBe("crew message: cloud is no worker of this crew");
 });
 

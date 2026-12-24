@@ -30,6 +30,7 @@ export interface CrewDeps {
   sweepFolders?(root: string): void;
   // Claude with another folder than this session's own, for a worker that was started from there.
   claudeAt?(home: string): WorkerHost;
+  cloudAt?(home: string): WorkerHost;
 }
 
 let plugin: ReturnType<typeof inspectCandidate> | undefined;

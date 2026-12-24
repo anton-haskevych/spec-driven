@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { stateDirIn } from "../../core/git";
 import { read } from "../../hub/open";
 import type { LookAfterPorts } from "../../crew/actions/look-after";
+import { cloudLaunch } from "../../crew/actions/launch-cloud";
+import { cloudSight } from "../../crew/cloud-sight";
+import { unseenInCloud } from "../../crew/left-work";
 import { doneTaskIds } from "../../crew/finished-work";
 import type { CrewDeps } from "../../crew/deps";
 import { launchPorts, type LaunchWorld, type PlacementsOf } from "../../crew/launch-ports";
@@ -15,6 +18,7 @@ import { guardedWrite } from "../../runtime/write-guard";
 import { placeTree } from "../../trees/place";
 import { placeDepsFor } from "../../trees/place-system";
 import { systemPlaceDeps } from "../trees";
+import { cloudSteps } from "./cloud-steps";
 
 // Everything a crew's command may do about workers, with this computer's hosts, folders and Git.
 
@@ -26,8 +30,18 @@ export function crewWorkers(crews: ProjectCrews, root: string, deps: CrewDeps, l
   const { store, commonDir } = crews;
   const asked = workerPorts(workerWorld(crews, deps));
   const starts = launchPorts({ deps, store, ...launches, placeTree: guardedPlace(root, deps), briefs: join(stateDirIn(commonDir, "crew"), "briefs") });
-  return Object.assign(asked, starts);
+  const inCloud = cloudLaunch(cloudSteps({ crews, root, deps, folder: folderForCloud(starts, deps), ...launches }), asked.now);
+  return Object.assign(asked, starts, {
+    place: (worker: Worker) => (worker.cloud ? inCloud : starts).place(worker),
+    request: (worker: Worker) => (worker.cloud ? inCloud : starts).request(worker),
+  });
 }
+
+// Somebody can have edited something there since the launch was asked for.
+const folderForCloud = ({ folder }: PlacementsOf, { runner }: CrewDeps): PlacementsOf["folder"] => async (worker) => {
+  const placed = await folder(worker), unseen = placed.ok ? unseenInCloud(placed.value.cwd, runner) : undefined;
+  return unseen === undefined ? placed : { ok: false, reason: unseen };
+};
 
 // What the hosts say about these workers, for whoever only looks.
 export async function seenNow(crews: ProjectCrews, root: string, deps: CrewDeps, workers: readonly Worker[]): Promise<CrewWorkers["seen"]> {
@@ -36,7 +50,7 @@ export async function seenNow(crews: ProjectCrews, root: string, deps: CrewDeps,
   return ports.seen;
 }
 
-export const workerWorld = (crews: ProjectCrews, deps: CrewDeps): WorkerWorld => ({ deps, store: crews.store, folderOf: folderFinder(crews),
+export const workerWorld = (crews: ProjectCrews, deps: CrewDeps): WorkerWorld => ({ deps, store: crews.store, sight: cloudSight(crews.hub, deps.runner), folderOf: folderFinder(crews),
   doneTasks: ({ kind, spec, target }, folder) => doneTaskIds(readLocalPlans(folder, deps, deps.now()), folder, { kind, spec, target }) });
 
 // The main folder of a worker's own clone. A person's session belongs to no crew, so any clone of its project will do.

@@ -1,6 +1,7 @@
 import type { Result } from "../core/result";
 import { newestEvent } from "../hub/events";
 import type { Upkeep } from "../sync/keep-current";
+import { cloudSight } from "./cloud-sight";
 import { factsOf, type CrewFacts } from "./crew-facts";
 import type { CrewDeps } from "./deps";
 import { filesStamp } from "./file-stamps";
@@ -70,13 +71,13 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
 const atWork = ({ run, crews }: CrewFacts) => crews.workers.filter((worker) => worker.run === run.id && occupies(worker) && worker.session !== undefined);
 
 // A host with a list is read every time. The others answer slowly, so their answers are kept until `renew` asks for new ones.
-function workerReader({ store }: ProjectCrews, deps: CrewDeps) {
+function workerReader({ store, hub }: ProjectCrews, deps: CrewDeps) {
   const kept = new Map<string, Seen>();
   return {
     renew: () => kept.clear(),
     async read(workers: readonly Worker[]): Promise<WatchedWorker[]> {
       // It only looks, so nobody asks what a worker made.
-      const ports = workerPorts({ deps, store, folderOf: () => undefined, doneTasks: () => undefined });
+      const ports = workerPorts({ deps, store, sight: cloudSight(hub, deps.runner), folderOf: () => undefined, doneTasks: () => undefined });
       return Promise.all(workers.map(async (worker) => {
         if (!kept.has(worker.id)) await ports.liveness(worker);
         const seen = kept.get(worker.id) ?? ports.seen.get(worker.id)!;
