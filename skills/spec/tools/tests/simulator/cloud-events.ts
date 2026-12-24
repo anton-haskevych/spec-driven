@@ -5,6 +5,7 @@ import type { Calm } from "./calm";
 import { laneOf, type CloudDoes, type Wrong } from "./cloud-world";
 import type { Computer } from "./computer";
 import { apply, kinds, pick, type Event } from "./events";
+import { isPersons } from "./plan";
 import type { Playing } from "./play";
 import type { Luck, Process } from "./processes";
 
@@ -121,7 +122,8 @@ function wrong(world: Computer): string[] {
   if (cloud.late.size) reached.add("a closed launch pushed");
   if (rows.some(({ leftWhy }) => leftWhy?.startsWith("nothing came from the cloud"))) reached.add("a cloud start never arrived");
   return [
-    ...rows.filter((row) => row.state === "started" && !hasClaim(row.session)).map(({ title }) => `${title} is in the cloud and lost its claim`),
+    // A person can take the phase over from it.
+    ...rows.filter((row) => row.state === "started" && !hasClaim(row.session) && !claims.some(({ spec, phase, session }) => spec === row.spec && phase === row.target && isPersons(session))).map(({ title }) => `${title} is in the cloud and lost its claim`),
     ...cloud.unsent().filter(({ by }) => !hasClaim(by)).map(({ task }) => `the claim went before the tick of ${task} was on the board`),
     ...cloud.ticks().filter(({ spec, phase, sha }) => !cloud.has(cloud.branches.get(laneOf(cloud.phaseOf({ spec, target: phase })))!, sha)).map(({ task, sha }) => `${task} is ticked with ${sha}, which is not on its branch`),
     ...rows.filter((row) => row.leftWhy === "finished its phase" && !cloud.phaseOf(row).done).map(({ title }) => `${title} ended as finished, and the board shows a task as open`),
