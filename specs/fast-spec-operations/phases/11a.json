@@ -69,7 +69,21 @@
     {
       "id": "11a.4",
       "text": "A folder that is kept for this is named once with what is in it, and the same rule holds for every command that removes folders",
-      "done": false
+      "done": true,
+      "evidence": "8b1434244d0408ef520d5ed064d07d6cb12c3bc0 on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T04:59:11.531Z",
+      "doneBy": "1e9179f9-b8e1-4d0e-bd63-95a838be43c9",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1e9179f9-b8e1-4d0e-bd63-95a838be43c9"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     }
   ]
 }
