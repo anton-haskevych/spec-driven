@@ -10,6 +10,8 @@
 
 ## Implementation guidance
 
+Built while 6a runs. PR C waits for 7a, so nothing here ships before the trial is over.
+
 `crew start --cloud-workers <n>`, zero when absent, changeable while it runs and kept on a takeover. The number comes on top of the
 local workers. Phases whose file says `cloud: false` stay local, with that reason.
 

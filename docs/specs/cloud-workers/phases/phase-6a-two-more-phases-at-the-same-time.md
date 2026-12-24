@@ -5,16 +5,16 @@ code: false
 
 # Phase 6a — Two more phases, at the same time
 
-**Goal:** <one-sentence phase goal>
+**Goal:** two more CRM phases go through the cloud side by side.
 
-**Outcome:** <plain words: what changes for the user · cost · risk>
+**Outcome:** you know it works on your real work, and what it costs from your weekly limit, before a crew does it by itself.
 
 **Files to touch:**
-- <path/to/file>
+- none; results go to `research/phase-6a/`
 
 ## Implementation guidance
 
-<how to approach this phase>
+As phase 6: the next two phases Anton sends. Each surprise becomes a lesson or a fix. Phase 7 is built meanwhile and ships after this.
 
 ## Deliverables
 
