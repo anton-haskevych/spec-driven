@@ -56,6 +56,8 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-the-end-proof-hangs-on-session-end.md` — [phase 11, load-bearing] — `finish` has to ask for a Codex worker's proof too
 - `gotcha-codex-identity-can-fail-open.md` — [phase 12, load-bearing] — no known session means no ownership check
 - `docs/specs/_ledger/gotcha-bun-swallows-a-leading-double-dash.md` — [general] — bun file.ts -- x: the script never sees the --
+- `gotcha-head-is-not-the-remote.md` — [phase 10, 11, load-bearing] — compare with the remote before anything leaves by itself
+- `gotcha-what-git-does-to-a-copied-folder.md` — [phase 10] — staged secrets, silent overwrites, unfinished merges, tags
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
@@ -81,5 +83,6 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-old-crews-stop-starting-before-they-move.md` — [phase 5, 8] — the manifest moves first, so waiting ends
 - `decision-the-coordinator-needs-only-a-lease.md` — [phase 5, 8, 9] — no socket, supervisor or grant any more
 - `decision-codex-has-no-permission-lists.md` — [phase 11, 12, load-bearing] — a rule sits beside its action, for both apps
+- `decision-the-loser-knows-that-a-phase-is-lost.md` — [phase 10, 11, load-bearing] — a row here, never the winner's claim
 
 ## Workarounds

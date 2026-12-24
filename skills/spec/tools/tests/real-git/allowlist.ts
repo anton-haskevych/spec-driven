@@ -53,6 +53,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "release-resumed.git.test.ts": "what starts after a requested PR merged: a pause, waits, a replaced head and a manual continuation, on real branches",
   "release-hold.git.test.ts": "a claim racing a release request between two clones, lost replies, and every push at a closed branch",
   "runtime-legacy-readers.git.test.ts": "frozen 2.51.0 readers against a real workspace (no seams to fake)",
+  "saved-edits.git.test.ts": "a private index beside the real one, what a pushed copy leads to, and an unfinished merge",
   "session-command.git.test.ts": "registration against main, host identity and publication replay",
   "session-facts.git.test.ts": "sessionFactsOf: the tree, its branch and what no remote holds, from git",
   "session-stamp-command.git.test.ts": "late writer replacement, branch activity and independent host receipts",
@@ -71,7 +72,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 70;
+export const REAL_GIT_CAP = 71;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
