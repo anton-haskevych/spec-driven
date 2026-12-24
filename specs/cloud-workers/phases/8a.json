@@ -14,7 +14,21 @@
     {
       "id": "8.2",
       "text": "Anton's personal copies are gone after his yes, and both skills still answer in another project",
-      "done": false
+      "done": true,
+      "evidence": "Anton said yes on 2026-12-23. The overseer's session moved both personal copies to the Trash; in a separate project a fresh session on 2.105.0 then listed and loaded only spec-driven:proof-showcase and spec-driven:widen-then-cut",
+      "doneAt": "2026-12-24T07:00:04.879Z",
+      "doneBy": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "0a0b0965-1c80-4e75-9e6b-984cf4a9e011"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-driven"
     }
   ]
 }
