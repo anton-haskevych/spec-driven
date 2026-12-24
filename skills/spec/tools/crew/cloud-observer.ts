@@ -27,7 +27,7 @@ export function observedCloud(host: WorkerHost, worker: Worker, sight: CloudSigh
     findSend: async (_, attempt) => foundMessage(worker, attempt, pushed()),
     lastWords: async () => { const seen = pushed(); return seen.ok ? seen.value.report?.lastBody : undefined; },
     async send({ title }, message, gate) {
-      const session = worker.cloud?.session;
+      const session = worker.cloud?.session ?? nameSaid(pushed());
       return session === undefined ? { kind: "not-delivered", reason: "nobody knows how Claude calls its session" } : host.send({ id: session, title }, message, gate);
     },
   };
@@ -44,6 +44,9 @@ export function readPushed(worker: Worker, { branch, commits }: CloudSight): Res
 
 // Its machine names the session in another way than the commands take it.
 const asCommandsNameIt = (session = "") => session.replace(/^cse_/, "session_");
+
+// Its first commit can say what nobody heard at its start.
+const nameSaid = (seen: Result<Pushed>) => seen.ok && seen.value.report?.session ? asCommandsNameIt(seen.value.report.session) : undefined;
 
 function foundStart(worker: Worker, seen: Result<Pushed>): StartLookup {
   if (!seen.ok) return unknown(seen.reason);

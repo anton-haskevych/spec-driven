@@ -29,7 +29,7 @@ export function crewWithCloudWorkers(dir: string, at: { branch: string; now: Dat
     told,
     // As its launch leaves it. `launch`: the first part of its id.
     add(launch: string, target: string, base: string, more: Partial<CloudRun> = {}) {
-      const id = `${launch}-0000`, cloud: CloudRun = { branch: `cloud/alpha-${target}-${launch}`, base, ...more };
+      const id = `${launch}-0000`, cloud: CloudRun = { branch: `cloud/alpha-${target}-${launch}`, session: "session_01", base, ...more };
       change((workers) => [...workers, { id, project: crews.project, run: run.id, host: "claude", kind: "execute", spec: "alpha", target, title: `alpha execute ${target}`, madeAt: workers.length, state: "started",
         session: `cloud-${launch}`, cwd: root, branch: at.branch, cloud }]);
       return {
