@@ -45,7 +45,21 @@
     {
       "id": "1.8",
       "text": "The simulator's order from CI seed 616752778 (run 51522654776, 'beta execute 1 was started twice') is kept as a fixed test and passes: a phase somebody claims while the crew starts a worker for it is never built by both",
-      "done": false
+      "done": true,
+      "evidence": "3b29bd9781d0cf23f89c87fbb5a7982936b206b4 on origin/feat/cloud-workers-pr-a",
+      "doneAt": "2026-12-24T06:11:02.754Z",
+      "doneBy": "d3ba979f-a1a4-4861-9981-deb508db0341",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d3ba979f-a1a4-4861-9981-deb508db0341"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-a"
     }
   ],
   "needsMerged": [
