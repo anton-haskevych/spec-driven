@@ -7,7 +7,7 @@ import { phaseState } from "./factories";
 describe("renderBrief", () => {
   test("a worker's brief: overseer, phase, tree, ship mode, the rules pointer and the notes", () => {
     const brief = renderBrief({ overseer: "4877", spec: "checkout", target: { phase: "3" }, tree: "/trees/checkout-pr-a",
-      ship: { mode: "hold-for-review", from: "spec" }, notes: ["Fresh tree: work through gate fresh-tree"] });
+      ship: { mode: "hold-for-review", from: "spec" }, notes: ["Fresh tree: work through gate fresh-tree"], instructions: [] });
     expect(brief).toContain("overseer session 4877");
     expect(brief).toContain("Spec checkout · phase 3 · tree /trees/checkout-pr-a");
     expect(brief).toContain("hold-for-review");
@@ -19,19 +19,19 @@ describe("renderBrief", () => {
   });
 
   test("a babysitter names its PR group; no notes, no Notes section; no ship mode says so", () => {
-    const brief = renderBrief({ overseer: "4877", spec: "checkout", target: { group: "B" }, tree: "/t", notes: [] });
+    const brief = renderBrief({ overseer: "4877", spec: "checkout", target: { group: "B" }, tree: "/t", notes: [], instructions: [] });
     expect(brief).toContain("Spec checkout · PR group B · tree /t");
     expect(brief).toContain("Ship mode for this spec: not set (the overseer asks at the PR moment).");
     expect(brief).not.toContain("Notes from the overseer:");
   });
 
   test("a ship mode from settings says where it came from", () => {
-    const brief = renderBrief({ overseer: "4877", spec: "checkout", target: { phase: "3" }, tree: "/t", ship: { mode: "auto", from: "settings" }, notes: [] });
+    const brief = renderBrief({ overseer: "4877", spec: "checkout", target: { phase: "3" }, tree: "/t", ship: { mode: "auto", from: "settings" }, notes: [], instructions: [] });
     expect(brief).toContain("Ship mode for this spec: auto (settings pr.ship). The overseer handles the PR.");
   });
 
   test("a lane worker's brief names the spec branch, its merge-back steps and the no-other-branches rule", () => {
-    const brief = renderBrief({ overseer: "4877", spec: "checkout", target: { phase: "3" }, tree: "/t", ship: { mode: "auto", from: "spec" }, specBranch: "feat/checkout", notes: [] });
+    const brief = renderBrief({ overseer: "4877", spec: "checkout", target: { phase: "3" }, tree: "/t", ship: { mode: "auto", from: "spec" }, specBranch: "feat/checkout", notes: [], instructions: [] });
     expect(brief.split("\n").slice(1, 3)).toEqual([
       "Spec checkout · phase 3 · tree /t",
       "Spec branch: feat/checkout. Before coding: merge-back checkout. At handoff: merge-back checkout, the gates it names, then finish checkout. Never create or push other branches.",
@@ -39,9 +39,9 @@ describe("renderBrief", () => {
   });
 
   test("a lane with no ship mode set says the final PR holds for review; outside the mode there is no spec-branch line", () => {
-    const lane = renderBrief({ overseer: "4877", spec: "checkout", target: { phase: "3" }, tree: "/t", specBranch: "feat/checkout", notes: [] });
+    const lane = renderBrief({ overseer: "4877", spec: "checkout", target: { phase: "3" }, tree: "/t", specBranch: "feat/checkout", notes: [], instructions: [] });
     expect(lane).toContain("Ship mode for this spec: hold-for-review (nothing set: the final PR holds for review). The overseer handles the PR.");
-    expect(renderBrief({ overseer: "4877", spec: "checkout", target: { phase: "3" }, tree: "/t", notes: [] })).not.toContain("Spec branch:");
+    expect(renderBrief({ overseer: "4877", spec: "checkout", target: { phase: "3" }, tree: "/t", notes: [], instructions: [] })).not.toContain("Spec branch:");
   });
 });
 

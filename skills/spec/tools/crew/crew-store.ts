@@ -24,14 +24,14 @@ const WORKER: Record<keyof Worker, string> = {
   id: "id", project: "project", run: "run", host: "host", kind: "kind", spec: "spec", target: "target", title: "title", madeAt: "made_at",
   state: "state", slot: "slot", cwd: "cwd", branch: "branch", launch: "launch", sender: "sender", sentAt: "sent_at", thread: "thread",
   digest: "digest", session: "session", turn: "turn", enteredAt: "entered_at", claimedAt: "claimed_at", message: "message",
-  shutdown: "shutdown", leftAt: "left_at", leftWhy: "left_why", closing: "closing", astray: "astray", cloud: "cloud", moveToCloud: "move_to_cloud",
+  shutdown: "shutdown", leftAt: "left_at", leftWhy: "left_why", closing: "closing", astray: "astray", cloud: "cloud", moveToCloud: "move_to_cloud", knownInstructions: "known_instructions",
 };
 
 const ROTATION: Record<keyof Rotation, string> = {
   id: "id", run: "run", n: "n", byOverseer: "by_overseer", title: "title", stage: "stage", sender: "sender", start: "start", session: "session", why: "why", madeAt: "made_at",
 };
 
-const KEPT_AS_TEXT = new Set(["launch", "message", "closing", "cloud", "moveToCloud", "start"]);
+const KEPT_AS_TEXT = new Set(["launch", "message", "closing", "cloud", "moveToCloud", "knownInstructions", "start"]);
 
 export function crewStore(hub: Hub, now: () => number = Date.now): CrewStore {
   return {

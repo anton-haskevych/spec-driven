@@ -11,6 +11,7 @@ import { FROM_OVERSEER, sitterGoesOn, STARTUP, type Plugin } from "../../crew/me
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
 import { isSession, occupies, type Worker } from "../../crew/rules/crews";
 import { startRefusal, strangerRefusal } from "../../crew/rules/takeover";
+import { whyNotToCloud } from "../../crew/rules/writing-to-cloud";
 import { knownWorker } from "../../crew/worker-ports";
 import { SPEC_NAME } from "../../launch/title";
 import { describeLiveness } from "../../runtime/liveness";
@@ -69,15 +70,6 @@ async function send({ root, crews, deps, by, worker: { id, title }, resume, text
   if (message?.accepted && message.number !== undefined) return `Sent to ${name} as message ${message.number}. It hears it between its turns and confirms it with a commit, and the ticks watch for that`;
   if (message?.accepted) return `Accepted by ${name} · ${resume ? "resumed" : "steered"} turn ${message.accepted}`;
   return message ? `crew message: nobody knows whether ${name} got it (${ran.reason}). The next tick checks it. Don't send it again` : `crew message: ${ran.reason}`;
-}
-
-// One message is on its way at a time. A higher number would hide that an answer got lost.
-function whyNotToCloud({ title, cloud, message, ...worker }: Worker, name: string, confirmed: number): string | undefined {
-  const answer = cloud?.question?.answerNumber;
-  if (!occupies(worker)) return `${title} is closed for good. Launch its phase again instead`;
-  if (cloud?.leaves) return `${title} was told to stop, and nobody writes to it any more`;
-  if (message) return `not sent. ${name} has not confirmed message ${message.number ?? ""} yet. Say it again once a tick shows that it did`;
-  return answer !== undefined && answer > confirmed ? `not sent. The answer to its question got lost and goes out again with the next tick. Say it after that` : undefined;
 }
 
 function whyNot(worker: Worker, resume: boolean, deps: CrewDeps): string | undefined {

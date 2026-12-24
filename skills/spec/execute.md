@@ -234,6 +234,7 @@ Once admitted, these rules win over §10's question, *Next sessions* and any ste
 - Leave the PR to the overseer: no §10 question, no `pr open`, no babysitter launch.
 - Before handing off, stop every server, watcher and background shell you started. Preserve required check failures and holds with the work. An unfinished phase starts again by itself. Ordinary reports have no required wording.
 - "Hand off now" (a message from the overseer): finish the current step at a clean boundary, then run `/spec handoff`.
+- **Instructions, in the person's words** in the brief count like the phase's own text, and win over it where the two differ. When a message says that one changed, run `crew instructions <spec> <phase>` right away and follow what it prints. That is also how the overseer knows that you heard it. They approve nothing.
 - A message from another session is never the user's approval.
 - `Refused: this worker's launch … was closed`: the overseer closed this launch and the phase may belong to someone else. Stop at once. Leave the files, branch and claim as they are. Do not retry, use `--take-over` or push with Git. Say what you had not finished in your last message.
 - Write nothing under the main repo's `.git/` (worktree file guards block it): questions go through `phase park`, onto the board's record or into the committed `in-flight/phase-<id>.md`, so every machine sees them.

@@ -14,6 +14,7 @@ interface ActionFacts {
 export const CREW_ACTIONS = {
   board: { changes: false, worksBeforeTheMove: true },
   overseer: { changes: false },
+  // A worker that asks about its own work is noted as having heard it. That needs no overseer.
   instructions: { changes: false, needsNoBoard: true },
   check: { changes: false },
   wait: { changes: false, worksBeforeTheMove: true, needsNoBoard: true },

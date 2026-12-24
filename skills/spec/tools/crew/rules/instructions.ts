@@ -47,6 +47,19 @@ export function currentInstructions(rows: readonly Instruction[], reader: Reader
   });
 }
 
+export interface InstructionChange {
+  // What it doesn't know yet, and what it still goes by although it counts no longer.
+  added: string[];
+  ended: string[];
+}
+
+// What one worker has to be told: what counts for it now against what it knows. One that knows undefined was given none.
+export function instructionChanges(rows: readonly Instruction[], reader: Reader, known: readonly string[] = []): InstructionChange | undefined {
+  const now = currentInstructions(rows, reader).map(({ row }) => row.id);
+  const added = now.filter((id) => !known.includes(id)), ended = known.filter((id) => !now.includes(id));
+  return added.length || ended.length ? { added, ended } : undefined;
+}
+
 function isReadBy({ kind, forWorkers }: Instruction, reader: Reader): boolean {
   return reader === "overseer" || (kind === "instruction" && forWorkers === true);
 }

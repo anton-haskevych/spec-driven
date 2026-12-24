@@ -1,8 +1,8 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-// 17 is runs.cloud_workers of the branch feat/cloud-workers-pr-c, 20 is rotations. Of two branches the one that merges second
-// takes a number above both, or a hub that the first one opened never gets its columns.
+// 20 is rotations, 19 workers.known_instructions, and 17 is runs.cloud_workers of the branch feat/cloud-workers-pr-c. Of two
+// branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
 export const SCHEMA = 20;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 3;
@@ -150,7 +150,7 @@ const TABLES: Record<TableName, Table> = {
       title TEXT NOT NULL, made_at INTEGER NOT NULL,
       state TEXT NOT NULL CHECK (state IN ('starting', 'uncertain', 'started', 'ended', 'released', 'withdrawn')),
       slot INTEGER CHECK (slot BETWEEN 1 AND 6), cwd TEXT, branch TEXT, launch TEXT, sender TEXT, sent_at INTEGER, thread TEXT, digest TEXT,
-      session TEXT, turn TEXT, entered_at INTEGER, claimed_at INTEGER, message TEXT, shutdown TEXT, left_at INTEGER, left_why TEXT, closing TEXT, astray INTEGER, cloud TEXT, move_to_cloud TEXT`,
+      session TEXT, turn TEXT, entered_at INTEGER, claimed_at INTEGER, message TEXT, shutdown TEXT, left_at INTEGER, left_why TEXT, closing TEXT, astray INTEGER, cloud TEXT, move_to_cloud TEXT, known_instructions TEXT`,
     indexes: {
       one_worker_per_target: `UNIQUE INDEX one_worker_per_target ON workers (project, spec, kind, target) WHERE ${LIVE}`,
       one_worker_per_folder: `UNIQUE INDEX one_worker_per_folder ON workers (cwd) WHERE ${LIVE} AND cwd IS NOT NULL`,

@@ -13,6 +13,7 @@ One row per lesson with its `[applies-to]` scope. Use the shared spec ledger for
 ## Decisions
 - `decision-starts-after-fast-spec-operations.md` — [general, load-bearing] — all of this waits for all of that spec
 - `decision-the-database-notes-every-overseer.md` — [phase 1+] — triggers on runs, also for older versions
+- `decision-a-worker-knows-ids.md` — [phase 2+] — who has to be told is worked out, and a printed line proves nothing
 - `decision-a-rotation-is-not-a-worker.md` — [phase 3+] — own table, shared start and recovery
 - `decision-a-late-chat-stays-refused.md` — [phase 3+] — cancelled chats never take over, any other chat can
 

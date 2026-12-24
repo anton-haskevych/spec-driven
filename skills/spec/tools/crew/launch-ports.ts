@@ -12,7 +12,7 @@ import { workerStart } from "./start-request";
 // How a new worker gets its folder and its first message. Only the process that took the slot knows what it is told, so
 // this lives as long as that process and is never saved.
 
-export interface Told extends Omit<Assignment, "overseer"> {
+export interface Told extends Omit<Assignment, "overseer" | "instructions"> {
   // The PR's changes request it is sent for, as its marker.
   review?: string;
 }
@@ -59,7 +59,7 @@ export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection 
     folder,
     placementOf: ({ id }) => folders.get(id)?.placement,
     place: async (worker) => worker.cloud ? refuse("a worker in the cloud isn't started like one on this computer") : folder(worker),
-    async request(worker): Promise<Result<ReturnType<typeof workerStart>>> {
+    async request(worker, instructions): Promise<Result<ReturnType<typeof workerStart>>> {
       const folder = folders.get(worker.id), overseer = crewOf(worker)?.overseer;
       if (!folder || overseer === undefined) return refuse("nobody knows any more what it should be told");
       const { host, kind, spec, target, title } = worker;
@@ -70,7 +70,7 @@ export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection 
       if (!plugin.ok) return plugin;
       const against = await objection(worker);
       if (against !== undefined) return refuse(against);
-      const brief = writeBrief(deps, briefs, worker, folder, { ...told, overseer });
+      const brief = writeBrief(deps, briefs, worker, folder, { ...told, overseer, instructions });
       return { ok: true, value: workerStart({ runtime: host, cwd: folder.tree, title, request: words.value, brief, revision: plugin.value.revision }) };
     },
   };

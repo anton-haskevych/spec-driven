@@ -104,7 +104,10 @@ export interface Worker {
   enteredAt?: number;
   claimedAt?: number;
   // A message on its way, as what finds it again.
-  message?: SendAttempt;
+  message?: SendAttempt & { instructions?: readonly string[] };
+  // The ids of the person's instructions it was given or heard of. None at all: an older version started it. A message on its
+  // way has those that it knows once that arrived.
+  knownInstructions?: readonly string[];
   // What proves that a Codex worker ended by itself.
   shutdown?: string;
   leftAt?: number;

@@ -16,7 +16,7 @@ export interface CloudSteps {
   claim(worker: Worker): Promise<Result<void>>;
   // Brings the phase's branch to origin. Answers with its commit, where the worker begins.
   publish(worker: Worker): Promise<Result<string>>;
-  brief(worker: Worker): Promise<Result<StartRequest>>;
+  brief(worker: Worker, instructions: readonly string[]): Promise<Result<StartRequest>>;
   // Makes the worker's own branch at that commit. A second time changes nothing.
   cut(worker: Worker, run: CloudRun & { base: string }): Promise<Result<void>>;
 }
@@ -36,10 +36,10 @@ export function cloudLaunch({ folder, objection, claim, publish, brief, cut }: C
       const base = await publish(there);
       return base.ok ? { ok: true, value: { ...placed.value, claimedAt: now(), cloud: { ...worker.cloud, base: base.value } } } : base;
     },
-    async request(worker) {
+    async request(worker, instructions) {
       const { cloud } = worker;
       if (cloud?.base === undefined) return refuse("nobody knows where it begins");
-      const request = await brief(worker);
+      const request = await brief(worker, instructions);
       if (!request.ok) return request;
       const made = await cut(worker, { ...cloud, base: cloud.base });
       return made.ok ? request : made;

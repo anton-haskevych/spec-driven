@@ -50,7 +50,7 @@ Open the exact *Assigned skill* path from your first message, even if discovery 
 bun <plugin-root>/skills/spec/tools/codex.ts --revision <revision> --skill <assigned SKILL.md> --request "<request>"
 ```
 
-Then work as [execute.md](execute.md) → *Crew worker* says, with `codex.ts <command>`. A refusal that says your start isn't confirmed yet means run it again in a moment. Before you hand off, wait for every helper and terminal you started. A message that resumes you is a new instruction and no new approval: keep the thread, folder, request and hold.
+Then work as [execute.md](execute.md) → *Crew worker* says, with `codex.ts <command>`. A refusal that says your start isn't confirmed yet means run it again in a moment. Before you hand off, wait for every helper and terminal you started. A message that resumes or steers you is a new instruction and no new approval: keep the thread, folder, request and hold.
 
 ## Native tool binding
 

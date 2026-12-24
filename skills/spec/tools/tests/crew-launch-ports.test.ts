@@ -33,7 +33,7 @@ function starting({ kind = "execute", target = "1", told = {}, ...world }: Parti
   store.change((crews) => ({ ok: true, value: { ...crews, workers: [{ ...row, sender: asked.me }] } }));
   const ports = launchPorts({ deps, store, briefs, placeTree: async () => ({ ok: true, value: added }),
     toldTo: () => ({ hold: false, notes: ["Merge main first"], ...told }), objection: async () => undefined, ...world });
-  const start = () => runAction(workerRow(store, "o1", "w1"), launch(Object.assign(asked, ports)));
+  const start = () => runAction(workerRow(store, "o1", "w1"), launch(Object.assign(asked, ports, { instructionsFor: () => ({ ok: true as const, value: { ids: [], lines: [] } }) })));
   const sent = () => deps.runner.calls.find(([command, flag]) => command === "claude" && flag === "--bg");
   return { start, sent, ports, tree, briefs, saved: () => store.read().workers[0]! };
 }

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Result } from "../../core/result";
+import { lookAfterOne } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
 import { messageLines } from "../../crew/overseer/briefing";
 import { saveNote, type NewInstruction } from "../../crew/overseer/instruction-store";
@@ -14,6 +15,8 @@ import { strangerRefusal } from "../../crew/rules/takeover";
 import { SPEC_NAME } from "../../launch/title";
 import type { PersonMessage } from "../../runtime/overseer-chat";
 import { ownSessionId } from "../../sessions/own";
+import { crewWorkers } from "./crew-workers";
+import { noteAnswer, notUpToDate, tellWorkers, type Telling, type Told } from "./tell-workers";
 
 // `crew note`: what a person said that still counts, and which messages were dealt with. The words come in a file, because a
 // command line is kept in logs.
@@ -37,7 +40,15 @@ export async function noteForCrew(root: string, args: readonly string[], crews: 
   const saved = saveNote(crews.hub, by, run.id, { keep: keep.value, end: note.value.end, marks: after.marks }, deps.now().getTime());
   if (!saved.ok) return `crew note: ${saved.reason}. Nothing was saved`;
   const unread = chats.unread.map(({ session, reason }) => `The chat of session ${session} can't be read (${reason}), so nothing there counts as noted.`);
-  return [...unread, `Noted: ${[...saved.value, ...note.value.end.map((id) => `${id} ended`)].join(", ") || "nothing to keep"}`].join("\n");
+  const noted = `Noted: ${[...saved.value, ...note.value.end.map((id) => `${id} ended`)].join(", ") || "nothing to keep"}`;
+  return [...unread, ...noteAnswer(noted, await tellNow({ crews, deps, by, run, workers: crewWorkers(crews, root, deps) }))].join("\n");
+}
+
+// It is saved, so whatever goes wrong here is left to the next tick. An end nobody saved yet is saved first.
+async function tellNow(telling: Telling): Promise<Told[]> {
+  const { crews: { store }, by, workers } = telling;
+  for (const worker of notUpToDate(telling)) await lookAfterOne({ store, by, workers }, worker);
+  return tellWorkers(telling);
 }
 
 function noteIn(file: string): Result<Note> {
