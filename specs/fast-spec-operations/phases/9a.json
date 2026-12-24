@@ -31,7 +31,21 @@
     {
       "id": "9a.2",
       "text": "A finished phase whose work goes on by itself still wakes nobody",
-      "done": false
+      "done": true,
+      "evidence": "a510ee5d71be0491e3005f89db5429d1dd2882a0 on origin/feat/fast-spec-operations-pr-f",
+      "doneAt": "2026-12-24T02:07:05.572Z",
+      "doneBy": "02eec698-d76d-424b-9cde-1ab8ca048cfb",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "02eec698-d76d-424b-9cde-1ab8ca048cfb"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-f"
     }
   ],
   "handoff": {
