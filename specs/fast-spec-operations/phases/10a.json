@@ -95,6 +95,11 @@
       "id": "10a.6",
       "text": "An unsaved file with a line that sets a password, token or secret stays on the computer and is named, also when the value has no known format, for example password: abc in application-prod.yml, wp-config.php or .npmrc. For commits the known formats stay the rule, so that daily work isn't held up. A placeholder or a variable is not a password",
       "done": false
+    },
+    {
+      "id": "10a.7",
+      "text": "finish, handoff and every other push of a branch hold a commit with a key back too, name it, and don't say that closing is fine. Only a person's own word sends it. Reproduce with n2-finish-and-back.zsh in .git/evidence/fast-spec-operations/move-rehearsal/release-5 of the main checkout",
+      "done": false
     }
   ],
   "handoff": {
