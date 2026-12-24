@@ -8,7 +8,9 @@ import { assignmentOf, startsOn, type Assignment } from "../../crew/assignment";
 import type { CrewDeps } from "../../crew/deps";
 import { ownEndInTheWay, ownershipCheck } from "../../crew/ownership-check";
 import type { ProjectCrews } from "../../crew/project-crews";
-import { isSession, occupies, type Worker } from "../../crew/rules/crews";
+import { isSession, nameOf as workOf, occupies, type Worker } from "../../crew/rules/crews";
+import { workerRow } from "../../crew/actions/worker-row";
+import { knownWorker } from "../../crew/worker-ports";
 import { isTheirs } from "../../crew/rules/entering";
 import { openHub } from "../../hub/open";
 import { leftInFiles } from "../../old-files/claims-and-changes";
@@ -92,13 +94,38 @@ export async function dispatchWithCrews(crews: ProjectCrews, cwd: string, args: 
   const reads = { runner: deps.runner, workers: () => ({ ok: true, value: store.read().workers.filter((worker) => worker.project === project) } as const) };
   const givenUp = ownEndInTheWay(cwd, args, own, reads)(realpathSync.native(crews.commonDir)) ?? (session && leftHere(store.read().workers, session, cwd, args));
   if (session && givenUp) await lookAfterOne({ store, by: session, workers: crewWorkers(crews, cwd, deps) }, givenUp);
+  const unknown = session && await turnUnknown(crews, session, cwd, deps);
+  if (unknown) throw Error(`writer protection: ${args.slice(0, 2).join(" ")} · ${unknown}`);
   const arrival = arrivingWorker(crews, cwd, args, deps);
   const refuses = ownershipCheck(cwd, args, own, reads);
   return dispatchGuarded(cwd, args, deps.runner, async () => {
     const entered = await arrival?.enter();
     if (entered && !entered.ok) throw Error(`writer protection: ${args.slice(0, 2).join(" ")} · ${entered.reason}`);
-    return act(arrival?.assignment);
+    const said = await act(arrival?.assignment);
+    if (session && args[0] === "session" && args[1] === "end") await saveEndProof(crews, session, deps);
+    return said;
   }, { refusal: (stateDir) => refuses(stateDir) ?? (arrival && !arrival.current() ? "the crew gave this work to somebody else" : undefined) });
+}
+
+// The answer to its own start got lost. Codex knows a worker by the turn its first message started, so its thread is asked
+// for that turn before anything else, and again with the next command when it doesn't answer.
+async function turnUnknown(crews: ProjectCrews, session: string, cwd: string, deps: CrewDeps): Promise<string | undefined> {
+  const { store, project } = crews;
+  const mine = () => store.read().workers.find((worker) => worker.project === project && worker.host === "codex" && worker.state === "uncertain" && isTheirs(worker, { session, cwd, host: appOf(session) }));
+  const worker = mine();
+  if (!worker) return undefined;
+  const { ran } = await lookAfterOne({ store, by: session, workers: crewWorkers(crews, cwd, deps) }, worker);
+  if (!mine()) return undefined;
+  return `the start of the worker on ${workOf(worker)} isn't confirmed yet${"reason" in ran ? ` (${ran.reason})` : ""}. Nothing was changed. Run this again in a moment`;
+}
+
+// Its hand-off ends the session, and later nobody may be able to see that its helpers stopped too.
+export async function saveEndProof({ store, project }: ProjectCrews, session: string, { hosts }: CrewDeps): Promise<void> {
+  const worker = store.read().workers.find((each) => each.project === project && each.run !== undefined && occupies(each) && isSession(each, session));
+  const shutdown = worker && await hosts[worker.host].endProof?.(knownWorker(worker)).catch(() => undefined);
+  if (!worker || shutdown === undefined) return;
+  const row = workerRow(store, session, worker.id), now = row.read();
+  if (now) row.save(now, { ...now, shutdown });
 }
 
 // A start that was given up knows no session. Its host says whether it is this one.

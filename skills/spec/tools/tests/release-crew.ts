@@ -46,7 +46,7 @@ export function codexRoute(request: string, ...command: string[]): string[] {
 export const CODEX = { env: { CODEX_THREAD_ID: SESSION }, sessions: [liveSession({ sessionId: `codex-${SESSION}`, status: "busy" })] };
 const codexHost: CallerContext = {
   own: { source: LOCAL_CODEX, id: SESSION }, sessions: CODEX.sessions, revision: PACKAGE,
-  crew: true, refresh: async () => {},
+  refresh: async () => {},
 };
 
 // A crew of this clone that runs, in place of the one it had.

@@ -11,7 +11,6 @@ import { claimed, enter, givesBack, isTheirs, type Entrant } from "../../crew/ru
 import { openTab, withoutClaim, type Admission } from "../../crew/rules/slots";
 import { giveUpStep, withdrawn } from "../../crew/rules/worker-life";
 import { launchTitle } from "../../launch/title";
-import { callerContext } from "../../runtime/caller-context";
 import { appOf } from "../../runtime/identity";
 import { describeLiveness } from "../../runtime/liveness";
 import { ownSessionId } from "../../sessions/own";
@@ -118,5 +117,5 @@ function entrantOf({ spec, phase, session, name, turn, cwd, branch }: Entering, 
   const work = claimedWork(project, { spec, phase });
   const host = appOf(session);
   return { id: crypto.randomUUID(), ...work, host, title: launchTitle(spec, work.kind, work.target), session, cwd, claimIsFree: true,
-    ...(branch && { branch }), ...(name && { listedAs: name }), ...(turn && { turn }), ...(host === "claude" && { launch: { home: claudeHome } }), ...(callerContext()?.crew && { ofCrew: true }) };
+    ...(branch && { branch }), ...(name && { listedAs: name }), ...(turn && { turn }), ...(host === "claude" && { launch: { home: claudeHome } }) };
 }

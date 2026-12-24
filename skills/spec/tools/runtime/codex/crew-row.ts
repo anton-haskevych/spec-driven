@@ -1,16 +1,12 @@
 import type { Git } from "../../core/git";
-import { captureShutdown } from "./worker-shutdown";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { prClaimId } from "../../claims/pr-claim";
 import { isSession, occupies, type Worker } from "../../crew/rules/crews";
 import { isTheirs } from "../../crew/rules/entering";
-import { workerRow } from "../../crew/actions/worker-row";
 import type { Workspace } from "../../workspaces/list";
 import { crewId } from "../identity";
 import type { SessionRef } from "../sessions";
 import type { crewRequest } from "./crew-request";
-import type { Turn } from "./ordinary-history";
-import type { ProbeRpc } from "./probe-rpc";
 
 // The row a crew sent a Codex worker with, and what its session may do by it.
 
@@ -55,13 +51,4 @@ export function claimsOn({ store, project }: Pick<ProjectCrews, "store" | "proje
     isHeld: claims.some((claim) => isOnIt(claim) && claim.cwd === cwd && isSession({ session }, claim.session)),
     isFree: !claims.some((claim) => isOnIt(claim) || claim.cwd === cwd),
   };
-}
-
-// Its hand-off ends the session. What its helpers look like now proves later that nothing of it still runs.
-export async function saveShutdown({ store }: Pick<ProjectCrews, "store">, own: SessionRef, { id, cwd }: Placed, { id: turn }: Pick<Turn, "id">, rpc: ProbeRpc): Promise<void> {
-  // An interrupted hand-off still has its whole last turn to look at.
-  const shutdown = await captureShutdown({ worker: { id: own.id, cwd, turn, launchKey: id }, signal: AbortSignal.timeout(10_000),
-    read: ({ method, ...params }) => rpc.request(method, params) }).catch(() => undefined);
-  const row = workerRow(store, crewId(own), id), now = row.read();
-  if (shutdown && now) row.save(now, { ...now, shutdown });
 }

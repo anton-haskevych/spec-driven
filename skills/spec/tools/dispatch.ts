@@ -49,6 +49,8 @@ export interface Command {
 export interface CommandDeps extends CrewsAtHand {
   // What the crew sent this session here for. Only its first commands have it.
   assignment?: Assignment;
+  // The request it works on said that a person reviews the PR first.
+  hold?: boolean;
 }
 
 const always = () => true;
@@ -73,7 +75,7 @@ export const COMMANDS: Record<string, Command> = {
   playbooks: { usage: "playbooks <spec-name>", run: (dir, args) => playbooksReport(dir, args[0]) },
   phase: { board: always, usage: PHASE_USAGE, run: (dir, args) => phaseCommand(dir, args) },
   settings: { usage: "settings", run: (dir) => settingsReport(dir) },
-  pr: { board: always, usage: PR_USAGE, run: (dir, args) => prCommand(dir, args) },
+  pr: { board: always, usage: PR_USAGE, run: (dir, args, given) => prCommand(dir, args, given) },
   push: { usage: PUSH_USAGE, run: (dir, args) => pushCommand(dir, args) },
   "publish-docs": { usage: PUBLISH_DOCS_USAGE, run: (dir, args) => publishDocsReport(dir, args) },
   "resolve-docs": { usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
