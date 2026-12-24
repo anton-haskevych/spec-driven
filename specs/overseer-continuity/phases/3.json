@@ -93,7 +93,21 @@
     {
       "id": "3.6",
       "text": "The simulator types, notes, rotates and takes over with a crash between any two steps, and replays the lost pause",
-      "done": false
+      "done": true,
+      "evidence": "d1eac24a8a793bc0293016b793706a75a1cf889a on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T12:58:31.633Z",
+      "doneBy": "cloud-1a47046b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-1a47046b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     },
     {
       "id": "3.7",
