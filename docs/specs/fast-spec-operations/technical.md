@@ -277,11 +277,18 @@ Decided in full on December 23 (`research/phase-10/2026-12-23-10.1-council-plan.
 3. Spec documents are committed and on main, deleted ones too. Journals that name this spec in `specs:` are committed and published.
 4. Documents and board agree (the doctor has no errors).
 5. Commits are on the remote, and nothing of this spec is unsent, except commits that wait for a release and are saved on their own ref (section 3).
-6. The claim is released, the session is closed, and finished folders and branches are removed. The session's own folder is removed by the sync once the session is gone.
+6. The claim is released, then the session is closed, then finished folders and branches are removed. A claim that can't be released ends nothing.
 
-The order and what each step needs is a plain function, `close/step-rules.ts`. Every step can run twice, so a `finish` that died is simply run again.
+The order and what each step needs is a plain function, `close/step-rules.ts`. `finish` keeps no progress of its own. Every step can run twice, so one that died is simply run again.
 
-It prints every open point at once, then the one sentence. The sentence states only what was checked. The session's own folder still exists at that moment, so the sentence says it will be removed, not that it is gone.
+- **Releasing the claim is the point of no return.** A run after it only ends the session and cleans up. It knows its phase from the hub's `claim-released` event. When another session is in the folder by then, nothing there is touched.
+- **Each open point says two things:** whether it keeps the work here (`keepsWork`), and who settles it: `finish`, the agent, a person, or nobody now because the remote is away. A PR that isn't open is a person's decision and keeps nothing. Then the sentence says that the session can close, and names the PR beside it.
+- **`finish` sends only when something isn't sent.** In a lane it runs only the push half of `merge-back`. When the shared branch moved, the point names `merge-back` and its gates.
+- **`done` is set only when nothing finished waits for a PR,** because a crew drops a finished spec. In files the agent sets it.
+- **A push that never arrived is sent again** when origin still has the commit from before, with the same lease. Another session may go on with a save whose process is gone.
+- **Folders:** prune alone decides (`ledger/decision-prune-alone-decides-which-folder-goes.md`). The session's own folder goes after it is gone, by the next sweep.
+
+It prints every open point at once, or the one sentence. The sentence states only what was checked. The session's own folder still exists at that moment, so the sentence says it will be removed, not that it is gone. A crew worker gets no sentence. Decided in full on December 23 (`research/phase-11/2026-12-23-11.1-council-plan.md`).
 
 ## 7. Rules, actions and the simulator
 

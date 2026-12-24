@@ -64,7 +64,7 @@ The facts about who works on what live in many files, and the copies disagree. W
 | A phase with work left behind | `Phase 4 is stopped, with 3 edited files on this machine. Say "continue" to pick it up.` |
 | A crew can't be taken over yet | `This crew belongs to a Codex session and phase 4 is still running. Pause it there, or wait for phase 4, then ask again.` |
 | Main folder can't move | `Main is 12 commits behind. Your edit in SKILL.md is in the way. It was left alone.` |
-| Safe to close | `Yes, you can close. Phase 4 is handed off, everything is on GitHub, and this folder is removed after you close.` |
+| Safe to close | `Yes, you can close. Phase 4 is handed off with 5 of 8 tasks done, and this session's work is on the remote.` For a finished group also `This folder is removed after you close.` |
 | Not yet | `Not yet: phase 4 has no hand-off note.` |
 | An old session after an update | `This session runs an older plugin. Restart it to continue.` |
 | Codex sandbox | `Can't write to ~/.spec-driven. In Codex, allow that folder in its permissions, then try again.` |
