@@ -50,7 +50,21 @@
     {
       "id": "8a.3",
       "text": "Commands that start together during the move print no false alarm",
-      "done": false
+      "done": true,
+      "evidence": "fb4528a3e649b73426e2f66302689b82672ef995 on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-24T00:27:19.688Z",
+      "doneBy": "77060caa-0dbb-4e7b-a43c-224d3796c239",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "77060caa-0dbb-4e7b-a43c-224d3796c239"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "8a.4",
