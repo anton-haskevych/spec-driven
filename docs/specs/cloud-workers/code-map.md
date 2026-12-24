@@ -10,9 +10,15 @@
 | `skills/spec/tools/crew/rules/cloud-report.ts` | commits to tasks, state and problems, pure | 2 |
 | `skills/spec/tools/crew/read-cloud-branch.ts` | runs git for the reader | 2 |
 | `skills/spec/tools/crew/cloud-brief.ts` | what a cloud worker is told | 3 |
-| `skills/spec/tools/runtime/claude/cloud-host.ts` | starts a cloud session and writes to one, nothing else. A stand-in since phase 1 | 4 |
+| `skills/spec/tools/runtime/claude/cloud-host.ts` | starts a cloud session and writes to one, nothing else | 4 |
+| `skills/spec/tools/core/run-in-terminal.ts` | runs a program that wants a terminal | 4 |
 | `skills/spec/tools/crew/cloud-observer.ts` | the other half of the host: answers from the report | 4 |
-| `skills/spec/tools/crew/actions/launch-cloud.ts` | folder, claim, branch, start | 4 |
+| `skills/spec/tools/crew/rules/cloud-times.ts` | 15 and 45 minutes, and what is news for the wait | 4 |
+| `skills/spec/tools/crew/cloud-sight.ts`, `skills/spec/tools/sync/cloud-tips.ts` | what this computer saw of a cloud branch | 4 |
+| `skills/spec/tools/crew/actions/launch-cloud.ts` | the order: folder, board, claim, branches, brief | 4 |
+| `skills/spec/tools/crew/claim-for-worker.ts` | the claim, taken in the worker's name | 4 |
+| `skills/spec/tools/commands/crew/cloud-objection.ts`, `launch-in-cloud.ts`, `cloud-steps.ts`, `in-its-name.ts` | refusals, the command's cloud half, its Git, and who writes | 4 |
+| `skills/spec/tools/crew/cloud-standing.ts`, `skills/spec/tools/board/cloud-rows.ts` | what people see | 4 |
 | `skills/spec/tools/runtime/claude/weekly-limit.ts` | reads Claude's own cache of the weekly limit | 4 |
 | `skills/spec/tools/crew/rules/cloud-step.ts` | the next step for a cloud worker, pure | 4a |
 | `skills/spec/tools/crew/actions/carry-cloud.ts` | ticks, questions and the phase branch | 4a |
@@ -42,8 +48,8 @@
 | `skills/spec/tools/crew/actions/tick.ts` | looks after workers, settles, then chooses: carrying comes first | |
 | `skills/spec/tools/crew/actions/close.ts` | `watchLeft` brings a worker back that runs again | `decision-only-we-end-a-cloud-worker.md` |
 | `skills/spec/tools/crew/worker-ports.ts` | picks the host; treats "not Claude" as Codex today | |
-| `skills/spec/tools/crew/wait-shared.ts` | a push wakes nobody today | |
-| `skills/spec/tools/sync/keep-current.ts` | reads only checked-out branches today | |
+| `skills/spec/tools/crew/wait-shared.ts` | compares claims, board and reviews. Pushes of cloud workers are compared in `watch-crew.ts` | |
+| `skills/spec/tools/sync/keep-current.ts` | a round reads the checked-out branches and those of cloud workers | |
 | `skills/spec/tools/runtime/worker-host.ts` | the interface the hosts fill | |
 | `skills/spec/tools/runtime/liveness.ts` | silence must be unknown, never ended | |
 | `skills/spec/tools/context/phase-block.ts`, `skills/spec/tools/context/ledger-block.ts` | the parts of the cloud brief | |
