@@ -29,7 +29,21 @@
     {
       "id": "2.2",
       "text": "Done counts only at the tip with every open task named, approvals aside, and parked ends when the answer is confirmed, also by a merge",
-      "done": false
+      "done": true,
+      "evidence": "d85eda96fec6b2ec1309ff43c1e4da477e0551dd on origin/feat/cloud-workers-pr-b",
+      "doneAt": "2026-12-24T03:42:56.348Z",
+      "doneBy": "cff76e62-0e44-47b8-8468-8aad9756b42b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cff76e62-0e44-47b8-8468-8aad9756b42b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-workers-pr-b"
     },
     {
       "id": "2.3",
