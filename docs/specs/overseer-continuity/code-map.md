@@ -19,6 +19,11 @@ Record the files future maintainers need as each phase lands.
 | `crew/actions/tell-instructions.ts` | Tells a worker that hears its overseer at work, once | 2 |
 | `crew/rules/writing-to-cloud.ts` | Why nobody writes to a cloud worker now | 2 |
 | `commands/crew/tell-workers.ts` | Tells everybody a change concerns, and says who was told | 2 |
+| `crew/rules/rotation.ts` | Every step of a rotation, who may take over, and the one way a crew changes its overseer | 3 |
+| `crew/rules/start-fate.ts`, `crew/actions/start-session.ts` | Starting a session and settling a lost answer, for workers and overseers | 3 |
+| `crew/actions/rotate.ts`, `crew/overseer/rotation-store.ts`, `commands/crew/rotate.ts` | `crew rotate` | 3 |
+| `crew/actions/started-chat.ts`, `commands/crew/started-chat.ts` | Whether the calling chat was started to run the crew, and what one that came too late reads | 3 |
+| `tests/simulator/moving-crews.ts` | Crews that move while everything else goes on | 3 |
 
 Paths start at `skills/spec/tools/`.
 
@@ -26,7 +31,9 @@ Paths start at `skills/spec/tools/`.
 
 | File | Why we care | Ledger |
 | --- | --- | --- |
-| `hub/schema.ts` | Triggers on `runs` write `run_overseers`. 19 adds `workers.known_instructions` | `decision-the-database-notes-every-overseer.md` |
+| `crew/crew-store.ts` | Saves rotations together with runs and workers | |
+| `launch/title.ts` | The number of an overseer's chat is no phase | |
+| `hub/schema.ts` | Triggers on `runs` write `run_overseers`. 19 adds `workers.known_instructions`, 20 `rotations` | `decision-the-database-notes-every-overseer.md` |
 | `commands/crew/show-crew.ts` | `crew overseer` prints the briefing | |
 | `commands/crew/saved-work.ts` | The board work of a crew, was `transfer-context.ts` | |
 | `commands/crew/worker-hosts.ts` | Chooses the chat reader by the app of the session | |
