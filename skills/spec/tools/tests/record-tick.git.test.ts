@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { phaseCommand } from "../commands/phase";
 import { recordCommand } from "../commands/record";
 import { gitAt } from "../core/git";
@@ -160,5 +162,26 @@ describe("a cloud worker's commits close its tasks (real git)", () => {
     expect(onOrigin("refs/spec-board/record")).toBe(after);
     expect(onOrigin(`refs/heads/${LANE}`)).toBe(last);
     expect(here.copy.git("rev-parse", "HEAD")).toBe(base);
+  }, REAL_GIT_MS);
+
+  test("the example commits of cloud-worker.md say what they are there for", () => {
+    const rules = readFileSync(join(import.meta.dir, "../../cloud-worker.md"), "utf8");
+    const [start = "", finished = "", parked = "", confirmed = "", done = "", ...others] = [...rules.matchAll(/```text\n(.*?)```/gs)].map(([, message = ""]) =>
+      message.replace("<session id>", "cse_01").replace("<task id>", "2.3").replaceAll("<phase>", "2"));
+    expect(others).toEqual([]);
+    worker.git("checkout", "-q", "-B", "cloud/alpha-2-examples", base);
+    const phases = [phaseDoc({ id: "2", tasks: [task({ id: "2.3" }), task({ id: "2.4", text: "Gate: design agreed with Anton", gate: true })] })];
+    const after = (message: string, answered?: { sha: string; number: number }) => {
+      const sha = says(message);
+      const commits = readCloudBranch(gitAt(worker.dir, isolatedRunner), { base, tip: sha });
+      if (!commits.ok) throw new Error(commits.reason);
+      return { sha, report: readReport(commits.value, { phase: "2", phases, answered }) };
+    };
+    expect(after(start).report).toMatchObject({ session: "cse_01", state: { kind: "working" }, problems: [] });
+    expect(after(finished).report).toMatchObject({ tasks: [{ id: "2.3" }], problems: [] });
+    const asked = after(parked);
+    expect(asked.report).toMatchObject({ state: { kind: "parked", question: expect.stringContaining("Recommended: yes") }, problems: [] });
+    expect(after(confirmed, { sha: asked.sha, number: 1 }).report).toMatchObject({ state: { kind: "working" }, acknowledged: 1, problems: [] });
+    expect(after(done, { sha: asked.sha, number: 1 }).report).toMatchObject({ state: { kind: "done", checks: expect.stringContaining("312 tests pass") }, problems: [] });
   }, REAL_GIT_MS);
 });

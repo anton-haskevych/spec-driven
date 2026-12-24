@@ -18,7 +18,7 @@ const REQUIRED = [
   ].map(name => `skills/spec/tools/${name}.ts`),
   ...[...ALIASES].flatMap(([alias, mode]) => [alias, `skills/spec/${mode}.md`]),
   ...PERSONAS.map(role => `agents/${role}.md`),
-  ...["SKILL", "native-entry", "capabilities", "taxonomy", "principles", "archetypes", "crew-brief", "legacy-layout"].map(name => `skills/spec/${name}.md`),
+  ...["SKILL", "native-entry", "capabilities", "taxonomy", "principles", "archetypes", "crew-brief", "cloud-worker", "legacy-layout"].map(name => `skills/spec/${name}.md`),
   ...["spec-support", "phase-preflight", "persona-council", "explore-waves", "code-quality-review", "structural-principles", "proof-showcase", "widen-then-cut"].map(name => `skills/${name}/SKILL.md`),
   ...["code", "design", "rank"].map(name => `skills/persona-council/references/${name}.md`),
   "skills/proof-showcase/references/page-template.html", "skills/explore-waves/agents/openai.yaml", "skills/spec/scripts/spec-bump.sh",

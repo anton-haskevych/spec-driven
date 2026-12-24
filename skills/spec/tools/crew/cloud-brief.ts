@@ -1,0 +1,105 @@
+import { readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { wholeNotes, workerNotes } from "../context/in-flight";
+import { ledgerBlock } from "../context/ledger-block";
+import { phaseBlock } from "../context/phase-block";
+import { projectLessonsBlock } from "../context/project-lessons";
+import { loadPackReferences } from "../context/references";
+import type { Result } from "../core/result";
+import { docsOf } from "../core/spec-docs";
+import type { SpecFolder } from "../core/spec-folders";
+import type { PhaseState, SpecState } from "../core/spec-state";
+import { loadProjectLessons } from "../lessons/project-ledger";
+import { GATES_FILE, loadGates } from "../playbook/gates";
+import { loadSettings, type ProjectSettings } from "../playbook/settings";
+
+// The one text a cloud worker gets. Its machine may lack the plugin, so the rules travel whole and nothing here names a
+// file outside the project's checkout.
+
+export interface CloudAssignment {
+  // The launch's own branch, and the phase's, which gets the work.
+  branch: string;
+  phaseBranch: string;
+  // What the phase's work is merged with before it is done: the spec's branch, else the default one.
+  sharedBranch: string;
+  notes: readonly string[];
+}
+
+interface CloudWork {
+  state: SpecState<SpecFolder>;
+  phase: PhaseState;
+  assignment: CloudAssignment;
+}
+
+const ownFile = (name: string) => readFileSync(join(import.meta.dir, "../..", name), "utf8").trim();
+const READ_FIRST = ["CLAUDE.md", "product-brief.md", "design.md", "technical.md", "code-map.md"];
+
+export function cloudBrief(tree: string, { state, phase, assignment }: CloudWork): Result<string> {
+  const spec = state.spec.name, refusal = cannotTell(spec, phase);
+  if (refusal) return { ok: false, reason: refusal };
+  const settings = loadSettings(tree), docs = docsOf(state.spec), folder = relative(tree, state.spec.dir);
+  return { ok: true, value: [
+    `You are a cloud worker. Build phase ${phase.id} (${phase.name}) of the spec ${spec} by the rules below.`,
+    ownFile("cloud-worker.md"),
+    "# Your assignment",
+    ...(assignment.notes.length ? ["## Notes from the overseer\n\n" + assignment.notes.map((note) => `- ${note}`).join("\n")] : []),
+    branchBlock(assignment),
+    `## Read first\n\nThe spec is in \`${folder}/\`. Paths below that begin with \`phases/\` or \`ledger/\` are in there.\n\n${READ_FIRST.filter(docs.has).map((name) => `- ${folder}/${name}`).join("\n")}`,
+    phaseBlock(phase, true),
+    ...(phase.gate && settings.crew.selfApprove.includes(phase.gate) ? [`This project passes ${phase.gate} gates by itself (crew.self-approve in its settings). Go on past the open \`Gate:\` task without asking, and list it under *Say if wrong*.`] : []),
+    `### Hand-off notes and answers\n${wholeNotes(workerNotes(state, phase).selected) || "(none)"}`,
+    ledgerBlock(loadPackReferences(docs.read).ledgerIndex, phase.id),
+    projectLessonsBlock(loadProjectLessons(tree), phase.entry, "read those that fit before you change a matching file", "look through that folder"),
+    checksBlock(settings.gates, loadGates(tree)),
+    ownFile("principles.md"),
+  ].join("\n\n") + "\n" };
+}
+
+// Its commits name tasks by their ids on the board, and it can't go and get what is missing here.
+function cannotTell(spec: string, { id, done, liveTasks }: PhaseState): string | undefined {
+  if (!liveTasks) return `${spec} is not on the board, so its tasks have no ids a cloud worker could name`;
+  if (!liveTasks.lines?.length || liveTasks.prose === undefined) return `the text or the tasks of phase ${id} can't be read here`;
+  return done ? `phase ${id} has nothing left to build` : undefined;
+}
+
+function branchBlock({ branch, phaseBranch, sharedBranch }: CloudAssignment): string {
+  return `## Your branch
+
+\`${branch}\`, which exists on origin. The clone starts with a part of the history, and without the rest a merge can be refused.
+
+\`\`\`bash
+git fetch --unshallow origin || git fetch origin
+git switch -c ${branch} --track origin/${branch}
+\`\`\`
+
+Push, whatever branch your session was set up with:
+
+\`\`\`bash
+git push origin HEAD:refs/heads/${branch}
+\`\`\`
+
+Merge the shared branch before you say "done":
+
+\`\`\`bash
+git fetch origin
+git merge --no-ff origin/${sharedBranch}
+\`\`\`
+
+Merge the phase's branch only when a message says that it moved:
+
+\`\`\`bash
+git fetch origin
+git merge --no-ff origin/${phaseBranch}
+\`\`\``;
+}
+
+function checksBlock(gates: ProjectSettings["gates"], defined: ReturnType<typeof loadGates>): string {
+  const linesOf = (names: readonly (string | undefined)[]) => [...new Set(names)].flatMap((name) => name === undefined ? []
+    : (defined?.get(name.toLowerCase()) ?? [`${name}: not defined in ${GATES_FILE}`]).map((check) => `- ${check}`));
+  const list = (title: string, lines: readonly string[], otherwise: string) => `**${title}**\n${lines.join("\n") || `- ${otherwise}`}`;
+  return ["## Checks",
+    list("Before you build", linesOf([defined?.has("session-start") ? "session-start" : undefined, gates.bootstrap]), "nothing beyond the project's own instructions"),
+    list("For each commit", linesOf([gates.perCommit]), "the tests your change affects"),
+    list("After a merge that brought in work", linesOf([gates.afterMergeMain]), "the check for each commit"),
+  ].join("\n\n");
+}

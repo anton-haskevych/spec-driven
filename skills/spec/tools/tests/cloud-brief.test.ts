@@ -1,0 +1,77 @@
+import { afterEach, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { SpecFolder } from "../core/spec-folders";
+import type { PhaseState } from "../core/spec-state";
+import { cloudBrief, type CloudAssignment } from "../crew/cloud-brief";
+import { ON_BOARD } from "../phases/template";
+import { phaseState } from "./factories";
+import { createTree, type Tree } from "./tree";
+
+const skillFile = (name: string) => readFileSync(join(import.meta.dir, "../..", name), "utf8");
+
+let tree: Tree | undefined;
+afterEach(() => tree?.cleanup());
+
+const GATES = `## quick\n- [ ] Run the quick tests\n\n## after-main\n- [ ] Renumber the migrations\n\n## setup\n- [ ] Install the packages\n\n## nightly\n- [ ] Run everything\n`;
+const SETTINGS = "---\ngates:\n  per-commit: quick\n  after-merge-main: after-main\n  bootstrap: setup\n---\n";
+const INDEX = `## Gotchas\n- \`gotcha-slots.md\` — [phase 2] — slots start at one\n- \`gotcha-mail.md\` — [phase 5] — mail is queued\n`;
+const LESSON = "---\nkind: gotcha\npaths: [src/**]\n---\n\n# Dates are strings here\n";
+const prose = `**Goal:** hosts can be away.\n\n- \`src/slots.ts\`\n\n${ON_BOARD}\n`;
+const phase = phaseState({ id: "2", name: "Host slots", pointer: "phases/phase-2.md", entry: prose, gate: "design",
+  liveTasks: { record: "specs/tags/phases/2.json", prose, lines: ["- [x] 2.1 Gate: design agreed", "- [ ] 2.2 Skip days away", "- [ ] 2.3 Show the reason"] } });
+const assignment: CloudAssignment = { branch: "cloud/tags-2-1a2b3c4d", phaseBranch: "feat/tags-pr-a", sharedBranch: "feat/tags", notes: ["Anton: keep the old colours"] };
+
+function briefFor(chosen: PhaseState = phase, settings = SETTINGS) {
+  tree?.cleanup();
+  tree = createTree("cloud-brief-");
+  tree.write("docs/specs/_playbook/gates.md", GATES);
+  tree.write("docs/specs/_playbook/settings.md", settings);
+  tree.write("docs/specs/_ledger/gotcha-dates.md", LESSON);
+  const spec: SpecFolder = tree.spec("tags", { "ledger/INDEX.md": INDEX, "design.md": "# Design\n" });
+  const inFlight = [{ file: "in-flight/phase-2.md", text: 'Asked "Show closed days?" Anton answered: "Yes, greyed out."' }];
+  return cloudBrief(tree.root, { state: { spec, hasProgress: true, phases: [chosen], inFlight }, phase: chosen, assignment });
+}
+
+function textFor(...args: Parameters<typeof briefFor>): string {
+  const brief = briefFor(...args);
+  if (!brief.ok) throw new Error(brief.reason);
+  return brief.value;
+}
+
+test("the brief holds everything a worker needs that only reads its checkout", () => {
+  const brief = textFor();
+  for (const part of [
+    "git switch -c cloud/tags-2-1a2b3c4d --track origin/cloud/tags-2-1a2b3c4d", "git push origin HEAD:refs/heads/cloud/tags-2-1a2b3c4d",
+    "git merge --no-ff origin/feat/tags\n", "git merge --no-ff origin/feat/tags-pr-a\n",
+    "- [ ] 2.2 Skip days away", "- [ ] 2.3 Show the reason", "hosts can be away",
+    "Yes, greyed out.", "keep the old colours", "slots start at one", "Dates are strings here",
+    "Install the packages", "Run the quick tests", "Renumber the migrations", "docs/specs/tags/design.md",
+    skillFile("cloud-worker.md").trim(), skillFile("principles.md").trim(),
+  ]) expect(brief).toContain(part);
+  for (const foreign of ["mail is queued", "Run everything", "docs/specs/tags/technical.md", tree?.root ?? "", "lessons recall"]) expect(brief).not.toContain(foreign);
+});
+
+test("the rules point at nothing the machine may lack", () => {
+  expect(skillFile("cloud-worker.md")).not.toMatch(/§|\]\(|CLAUDE_SKILL_DIR|execute\.md|handoff\.md|SKILL\.md/);
+});
+
+test("only a gate kind that the project passes by itself lets a worker go on without asking", () => {
+  const passed = "This project passes design gates by itself";
+  expect(textFor()).not.toContain(passed);
+  expect(textFor(phase, "---\ncrew:\n  self-approve: [outward]\n---\n")).not.toContain(passed);
+  expect(textFor(phase, "---\ncrew:\n  self-approve: [design]\n---\n")).toContain(passed);
+});
+
+test("without a gate for commits the worker runs the tests its change affects", () => {
+  expect(textFor(phase, "---\npr:\n  draft: false\n---\n")).toContain("the tests your change affects");
+});
+
+test.each<[string, PhaseState, string]>([
+  ["a plan in files, whose tasks have no ids", { ...phase, liveTasks: undefined }, "is not on the board"],
+  ["a phase whose text is missing", { ...phase, liveTasks: { record: "r", lines: ["- [ ] 2.2 Skip days away"] } }, "can't be read"],
+  ["a phase without tasks", { ...phase, liveTasks: { record: "r", prose, lines: [] } }, "can't be read"],
+  ["a phase that is done", { ...phase, done: true }, "nothing left to build"],
+])("%s gets no brief", (_, chosen, reason) => {
+  expect(briefFor(chosen)).toEqual({ ok: false, reason: expect.stringContaining(reason) });
+});
