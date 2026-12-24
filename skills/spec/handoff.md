@@ -117,7 +117,7 @@ Handoff **must not**:
 
 Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts doctor <spec-name>`. Fix every `error` line and any `warning` this session caused, like a ledger entry with no INDEX row. Leave older warnings alone and name them in the completion signal.
 
-Commit all changes, spec files and code, naming the files you mean:
+Commit all changes, spec files and code, naming the files you mean. Leave `docs/journals/` out: journals stay on this computer. When the person asks to publish one, commit it on a branch, and it goes to main with the PR.
 
 ```
 [handoff] <spec-name>: <1-line summary of session work>
@@ -136,6 +136,7 @@ Next: <what the next agent should pick up>
 It prints what it did, an `Open:` line for each thing that is still open, and the close sentence as its last line.
 
 - **An `Open:` line that is yours** (a commit, the note, a doctor error, `merge-back` and its gates) → do all of them, then run `finish` again. It can run any number of times.
+- **A commit holds what looks like a key** → take it out of the commit, and tell the person when it was a real one. Only on their own word that it may leave: `spec.ts push --cleared <commit>`. A crew worker parks the phase instead.
 - **The send was refused** → its line says why. Go on as SKILL.md → *Send to origin* says, `resolve-docs` included, then run `finish` again.
 - **Origin or the board didn't answer** → run it again in a moment. If that doesn't help, stop there: the phase stays yours, and the sentence says so.
 - **`One thing for you: …`** is a decision for the person. The work is safe and the phase is free.

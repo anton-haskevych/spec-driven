@@ -28,7 +28,9 @@ export function secretsAdded(patch: string, reading: Reading): LeftOut[] {
 }
 
 function secretOf({ path, blob, isNew, added }: Changed, reading: Reading): Omit<LeftOut, "path"> | undefined {
-  if (secretName(path)) return { why: "looks like a secret by its name" };
+  const inName = secretIn(path);
+  if (inName) return keyOf(inName);
+  if (secretName(path, reading.isCommitted)) return { why: "looks like a secret by its name" };
   const text = added.join("\n"), whole = () => reading.blob(blob), kind = secretIn(text) ?? (!isNew && isPrivateKey(text, whole) ? "a private key" : undefined);
   if (kind) return keyOf(kind);
   const guessed = reading.isCommitted ? undefined : setsPassword(path, text, () => whole() ?? text);

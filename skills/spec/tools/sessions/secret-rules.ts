@@ -8,14 +8,17 @@ const NAMES = [
   /^kubeconfig$|^credentials(?:\.(?:json|csv|ya?ml|ini))?$|^(?:client_)?secrets?\.(?:json|ya?ml|toml)$/i,
 ];
 const PLACES = /(?:^|\/)\.(?:kube\/config|docker\/config\.json)$/i;
-// These are kept in Git on purpose, so only what is in them counts.
-const TEMPLATE = /[._-](?:example|sample|template|dist|defaults|test|development)$/i;
+// These are made for Git, so only what is in them counts.
+const TEMPLATE = /[._-](?:example|sample|template|dist|defaults)$/i;
+// So are some of these, but only their commit says so.
+const STAGE = /[._-](?:test|testing|development|dev|staging|production|prod)$/i;
 // What editors, people and the Finder call another copy of the same file.
 const ANOTHER_COPY = /(?:~|[._ -](?:bak|backup|old|orig|saved?|copy|tmp|\d+))+$/i;
 
-export function secretName(path: string): boolean {
+export function secretName(path: string, isCommitted: boolean): boolean {
   const original = path.replace(ANOTHER_COPY, ""), name = original.slice(original.lastIndexOf("/") + 1);
-  return !TEMPLATE.test(name) && (NAMES.some((pattern) => pattern.test(name)) || PLACES.test(original));
+  if (TEMPLATE.test(name) || (isCommitted && /[._-](?:test|development)$/i.test(name))) return false;
+  return [name, ...isCommitted ? [] : [name.replace(STAGE, "")]].some((each) => NAMES.some((pattern) => pattern.test(each))) || PLACES.test(original);
 }
 
 const PRIVATE_KEY = /-----BEGIN[ A-Z0-9_-]{0,60}PRIVATE KEY(?: BLOCK)?-----[\s\S]{0,300}?[A-Za-z0-9+/]{40}/;

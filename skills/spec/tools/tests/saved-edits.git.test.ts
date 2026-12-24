@@ -331,3 +331,25 @@ test("a server that turns the copy down is an answer, a missing one is not", () 
   expect(save()).toMatchObject({ kind: "offline" });
   repo.git("remote", "set-url", "origin", repo.origin);
 });
+
+test("a journal, a password, a key in a name and the settings of a stage stay here, and the message says nothing of a journal or a key", () => {
+  repo.write("docs/journals/old.md", "known\n");
+  repo.commitAll("a journal somebody published");
+  repo.git("push", "-q", "origin", "HEAD:main");
+  repo.write("docs/journals/old.md", "known, and what a customer said\n");
+  repo.write("docs/journals/new.md", "what a customer said\n");
+  add("docs/journals/new.md");
+  expect([save().kind, repo.git("ls-remote", "origin", "refs/spec-saved/*")], "a journal alone is nothing to copy").toEqual(["nothing", ""]);
+  expect(valueOf(lookAtFolder(git()))).toMatchObject({ edited: [], journals: ["docs/journals/new.md", "docs/journals/old.md"] });
+
+  repo.write("src/edited.ts", "edited, changed\n");
+  repo.write("config/application-prod.yml", "password: abc\n");
+  repo.write(".env.test", "A=1\n");
+  repo.write(`${KEY}/a.txt`, "fine\n");
+  const copy = saved();
+  expect(repo.git("diff-tree", "-r", "--name-only", "HEAD", copy.sha)).toBe("src/edited.ts");
+  expect(copy.at("docs/journals/old.md").stdout).toBe("known\n");
+  expect(copy.leftOut.map(({ path }) => path).sort()).toEqual([".env.test", `${KEY}/a.txt`, "config/application-prod.yml"]);
+  for (const word of [KEY, "journals"]) expect(repo.git("log", "-1", "--format=%B", copy.sha)).not.toContain(word);
+  expect(reachable(copy.sha)).not.toMatch(/customer|password: abc/);
+});

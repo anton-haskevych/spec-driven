@@ -100,6 +100,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `graph/needed-work.ts` | What a spec waits for, for the news and for `crew wait` | 9 |
 | `sync/saved-edits.ts`, `added-lines.ts` | The copy of a folder's unsaved work: private index, what is left out, its ref | 10 |
 | `sessions/saved-copy.ts`, `secret-rules.ts` | What a copy says about itself and its ref's name, and how a key looks | 10 |
+| `sessions/set-passwords.ts` | Guesses whether a line sets a password without a known format. Only for unsaved edits | 10a |
 | `sync/send-work.ts`, `sessions/phase-folders.ts`, `saved-edits-rules.ts` | When commits and copies leave, the row of each folder and whether its phase was lost, what is told | 10 |
 | `publish/branch-rules.ts` | When a branch may move without anybody asking | 10 |
 | `sync/turn-ended.ts` | What every end-of-turn hook calls | 10 |

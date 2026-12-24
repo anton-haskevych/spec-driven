@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { CloseFacts, PrFact, RemoteFacts } from "../close/facts";
 import { keepsWork, settledBy, type PointCode } from "../close/open-point";
+import { alsoHere } from "../close/also-here";
 import { closeLine, closeSentence, folderGoes, openLines } from "../close/sentence";
 import { closeVerdict, type CloseVerdict } from "../close/verdict";
 import { failed, ok, onBranch, OPEN_PR, worked } from "./close-facts";
@@ -44,6 +45,13 @@ describe("closeVerdict: nothing open", () => {
     expect(codes(onMain({}, { board: ok({ n: 2, state: "waits" }) }))).toEqual([]);
   });
 
+  test("a journal is named and keeps nobody, uncommitted or in a commit on the default branch", () => {
+    const here = onBranch({ uncommitted: ok(["docs/journals/", "web/docs/journals/a.md"]) }), waits = onMain({}, { unpushed: ok({ commits: 0, code: [], journals: ["docs/journals/b.md"] }) });
+    expect([here, waits].map(codes)).toEqual([[], []]);
+    expect(alsoHere(here).join()).toContain("docs/journals/, web/docs/journals/a.md stays on this computer");
+    expect(alsoHere(waits).join()).toContain("docs/journals/b.md stays on this computer");
+  });
+
   test("a finished phase, a PR and a phase that was given back need no note", () => {
     const none = { hasNote: false };
     expect(codes(remote({ worked: ok([worked({ ...none, isDone: true }), worked({ ...none, id: "pr-A", isPr: true }), worked({ ...none, id: "3", isHeld: false })]) }))).toEqual([]);
@@ -58,7 +66,6 @@ const ALONE: [PointCode, boolean, string, CloseFacts][] = [
   ["dirty-docs", true, "agent", onBranch({ uncommitted: ok(["docs/specs/x/design.md"]) })],
   ["dirty-docs", true, "agent", onBranch({ uncommitted: ok(["docs/specs/x/research/phase-2/"]) })],
   ["dirty-docs", true, "agent", onBranch({ uncommitted: ok(["docs/"]) })],
-  ["dirty-docs", true, "agent", onBranch({ also: ["docs/journals/a.md"], uncommitted: ok(["docs/journals/a.md"]) })],
   ["dirty-code", true, "agent", onBranch({ uncommitted: ok(["src/x.ts"]) })],
   ["unfinished-save", true, "finish", onBranch({ unfinishedSave: ok(true) })],
   ["offline", true, "later", onBranch({ remote: { kind: "offline", reason: "could not resolve host" } })],

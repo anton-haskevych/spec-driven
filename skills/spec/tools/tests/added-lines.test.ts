@@ -27,6 +27,10 @@ test("a password without a known format is only guessed at before somebody commi
   expect(found(changed, "", true)).toEqual([]);
 });
 
+test("a key in the name of a file or a folder is found, in a commit as well", () => {
+  expect(found(patchOf(file(`${KEY}/notes.md`, ["fine"])), "", true)).toEqual([[`${KEY}/notes.md`, "an AWS key"]]);
+});
+
 test("what isn't plain text is held, and a picture only passes when it is in a commit", () => {
   const changed = patchOf(file("logo.png", ["\0\uFFFD"])), png = "\uFFFDPNG\r\n\u001a\n\0";
   expect([found(changed, png, true), found(changed, png), found(changed, "SQLite format 3\0", true)].map(([each]) => each?.[0])).toEqual([undefined, "logo.png", "logo.png"]);

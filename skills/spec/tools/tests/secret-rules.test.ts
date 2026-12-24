@@ -50,9 +50,12 @@ test.each([
 test("a file is told by its name, templates and public halves are not", () => {
   const secret = [".env", "web/.env.local", "prod.env", ".envrc", ".dev.vars", "certs/server.key", "a.pem", "push.p8", "old/id_ed25519", ".netrc", ".aws/credentials", "gcp/credentials.json", "terraform.tfstate.backup", "prod.tfvars",
     ".env~", ".env-prod", ".env_prod", "prod.env.bak", ".pgpass", "id_rsa.bak", "id_rsa copy 2", "config/.ENV", "server.key.old", ".kube/config", "infra/secrets.yml"];
-  const plain = [".env.example", ".env.sample", "web/.env.template", "id_ed25519.pub", "src/secrets.ts", "V12__keys.sql", "environment.ts", "keys/index.ts", ".env.test", ".env.development", "id_rsa.pub.bak", "config", "copy.ts"];
-  expect(secret.filter((path) => !secretName(path))).toEqual([]);
-  expect(plain.filter(secretName)).toEqual([]);
+  const plain = [".env.example", ".env.sample", "web/.env.template", "id_ed25519.pub", "server.key.example", "src/secrets.ts", "V12__keys.sql", "environment.ts", "keys/index.ts", "key.test.ts", "id_rsa.pub.bak", "config", "copy.ts"];
+  expect(secret.filter((path) => !secretName(path, true))).toEqual([]);
+  expect(plain.filter((path) => secretName(path, false))).toEqual([]);
+  // Some projects keep these in Git, and then somebody decided it.
+  const shared = [".env.test", ".env.development", "server.key.test", "config.env.test"];
+  expect([shared.filter((path) => !secretName(path, false)), shared.filter((path) => secretName(path, true))]).toEqual([[], []]);
 });
 
 // As a process hands it over: what is no UTF-8 is a replacement character.

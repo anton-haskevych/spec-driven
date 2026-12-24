@@ -20,9 +20,10 @@ const TOP_SPEC_ROOT = "docs/specs";
 const NESTED_SPEC_ROOT = "*/docs/specs";
 export const SPEC_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const SPEC_FILE_PATTERN = /^(.*\/docs\/specs\/)([^/]+)\/(.+)$/;
-// Same two roots as scanSpecs, for repo-relative paths as git prints them. Journals are written beside the specs they are
-// about and go to main the same way.
-const SPEC_DOC_PATH = /^(?:[^/]+\/)?docs\/(?:specs|journals)\/./;
+// Same two roots as scanSpecs, for repo-relative paths as git prints them.
+const SPEC_DOC_PATH = /^(?:[^/]+\/)?docs\/specs\/./;
+// Git prints a folder that is new as a whole without what is in it.
+const JOURNAL_PATH = /^(?:[^/]+\/)?docs\/journals\//;
 const RESERVED_PREFIX = "_";
 // A folder without it is no spec.
 export const SPEC_ROOT_FILE = "CLAUDE.md";
@@ -106,4 +107,10 @@ export function locateSpecFile(filePath: string): SpecFileLocation | undefined {
 
 export function isSpecDocPath(repoRelative: string): boolean {
   return SPEC_DOC_PATH.test(repoRelative);
+}
+
+// What somebody noted while working. It can be about anybody and the repository can be public, so nothing sends one or asks
+// for its commit. A person who wants it published has it committed on a branch, and it goes the way of that branch.
+export function isJournalPath(repoRelative: string): boolean {
+  return JOURNAL_PATH.test(repoRelative);
 }

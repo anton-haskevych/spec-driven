@@ -7,6 +7,7 @@ import { parsePorcelainZ } from "../core/git-status";
 import { NOTHING_ELSE, pushDeclined, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RunOptions } from "../core/run";
+import { isJournalPath } from "../core/spec-folders";
 import { savedMessage, savedRef, type Copy, type During, type LeftOut, type OwnCopy, type Place, type SavedCopy } from "../sessions/saved-copy";
 import { ADDED_LINES, secretsAdded } from "./added-lines";
 import { changedBetween } from "./left-copies";
@@ -22,7 +23,9 @@ const PUSH: Omit<RunOptions, "cwd"> = { timeoutMs: 60_000, env: { GIT_TERMINAL_P
 export interface FolderLook {
   head: string;
   branch?: string;
+  // Without the journals, which stay here.
   edited: string[];
+  journals?: string[];
   // Commits that origin doesn't have.
   ahead: number;
   during?: During;
@@ -37,9 +40,10 @@ export function lookAtFolder(git: Git): Result<FolderLook> {
   if (status.code !== 0) return { ok: false, reason: `git status failed: ${gitFailureReason(status.stderr) || `exit ${status.code}`}` };
   const branch = git.out(["symbolic-ref", "--short", "-q", "HEAD"]), ahead = commitsToSend(git, head.value);
   if (!ahead.ok) return ahead;
+  const paths = parsePorcelainZ(status.stdout), journals = paths.filter(isJournalPath);
   const secret = ahead.value === 0 ? { ok: true as const, value: undefined } : secretCommit(git, [head.value]), during = underWay(git);
   if (!secret.ok) return secret;
-  return { ok: true, value: { head: head.value, edited: parsePorcelainZ(status.stdout), ahead: ahead.value, ...(branch.ok && branch.value && { branch: branch.value }),
+  return { ok: true, value: { head: head.value, edited: paths.filter((path) => !isJournalPath(path)), ahead: ahead.value, ...(journals.length && { journals }), ...(branch.ok && branch.value && { branch: branch.value }),
     ...(during && { during: during.what }), ...(secret.value && { secret: heldWords(secret.value) }) } };
 }
 
@@ -153,9 +157,9 @@ function addAll(git: Git, cwd: string, index: string, edited: readonly string[])
   const added = git.run(["add", "-A", "--ignore-errors", "--pathspec-from-file=-", "--pathspec-file-nul"], { env, stdin: [".", ...leftOut.map(({ path }) => `:(exclude,top,literal)${path.replace(/\/$/, "")}`)].join("\0") });
   if (added.code === 0) return { ok: true, value: leftOut };
   const missing = git.run(["--no-optional-locks", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"], { env });
-  const unread = missing.code === 0 ? missing.stdout.split("\0").filter((entry) => entry.length > 3 && entry[1] !== " ").map((entry) => entry.slice(3)) : [];
+  const unread = missing.code === 0 ? missing.stdout.split("\0").filter((entry) => entry.length > 3 && entry[1] !== " ").map((entry) => entry.slice(3)) : [], missed = unread.filter((path) => !isJournalPath(path) && !leftOut.some((each) => each.path === path));
   if (added.code !== 1 || !unread.length) return { ok: false, reason: `git add failed: ${gitFailureReason(added.stderr) || `exit ${added.code}`}` };
-  return { ok: true, value: [...leftOut, ...unread.filter((path) => !leftOut.some((each) => each.path === path)).map((path) => ({ path, why: "can't be read" }))] };
+  return { ok: true, value: [...leftOut, ...missed.map((path) => ({ path, why: "can't be read" }))] };
 }
 
 const TOO_LARGE = "is over 20 MB";
@@ -185,12 +189,13 @@ function withoutSecrets(git: Git, index: string, base: string): Result<{ tree: s
     if (filters[at * 3 + 2] === "lfs") note(path, "is kept by Git LFS");
     if (Number(sizes[at]) > LARGEST_FILE) note(path, TOO_LARGE);
   }
-  const back = entries.filter(({ path }) => why.has(path)), known = new Set(entries.map(({ path }) => path));
+  // A journal goes without a word, because everybody can read the message.
+  const back = entries.filter(({ path }) => why.has(path) || isJournalPath(path)), known = new Set(entries.map(({ path }) => path));
   // A name that can't be matched is no reason to send its content.
   const unknown = [...why.keys()].find((path) => !known.has(path));
   if (unknown !== undefined) return { ok: false, reason: `${JSON.stringify(unknown)} has a name that can't be checked` };
   if (!back.length) return { ok: true, value: { tree: whole.value, leftOut: [] } };
   const reset = git.out(["update-index", "-z", "--index-info"], { env, stdin: back.map(({ path, was }) => `${was}\t${path}\0`).join("") });
   const tree = reset.ok ? git.out(["write-tree"], { env }) : reset;
-  return tree.ok ? { ok: true, value: { tree: tree.value, leftOut: back.map(({ path }) => why.get(path)!) } } : tree;
+  return tree.ok ? { ok: true, value: { tree: tree.value, leftOut: back.flatMap(({ path }) => isJournalPath(path) ? [] : why.get(path) ?? []) } } : tree;
 }

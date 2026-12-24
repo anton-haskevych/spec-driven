@@ -3,7 +3,7 @@ import { gitCommonDir, gitFailureReason, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { NETWORK } from "../core/remote-push";
 import { ranOutOfTime } from "../core/run";
-import { isSpecDocPath } from "../core/spec-folders";
+import { isJournalPath, isSpecDocPath } from "../core/spec-folders";
 import { prLookup, type GhClient } from "../pr/gh";
 import { laneOf, laneSpecBranch, phasesOnBranch } from "../pr/groups";
 import { HELD_COMMITS } from "../publish/held-commits";
@@ -123,7 +123,9 @@ function unpushed(git: Git, place: CloseFacts["place"], excluded: string[]): Rem
   const head = git.out(["rev-parse", "HEAD"]), held = head.ok ? whyItStays(git, head.value) : head.reason;
   if (held !== undefined || place !== "main") return { ok: true, value: { commits: commits.value, code: [], ...(held !== undefined && { held }) } };
   const paths = ownCommitPaths(git, "HEAD", excluded);
-  return paths.ok ? { ok: true, value: { commits: commits.value, code: paths.value.filter((path) => !isSpecDocPath(path)) } } : paths;
+  if (!paths.ok) return paths;
+  if (paths.value.length > 0 && paths.value.every(isJournalPath)) return { ok: true, value: { commits: 0, code: [], journals: paths.value } };
+  return { ok: true, value: { commits: commits.value, code: paths.value.filter((path) => !isSpecDocPath(path)) } };
 }
 
 function pendingDocs(git: Git, defaultBranch: string): Result<string[]> {

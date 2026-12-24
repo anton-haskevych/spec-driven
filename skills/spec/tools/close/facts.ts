@@ -22,7 +22,7 @@ export interface WorkedPhase {
 export interface CloseFacts {
   spec: string;
   specDir: string;
-  // More documents that are this session's: what it named, and the journals about this spec.
+  // More documents that are this session's, as it named them.
   also: readonly string[];
   branch: string;
   defaultBranch: string;
@@ -40,8 +40,8 @@ export interface Away { kind: "slow" | "offline" | "unreadable"; reason: string 
 export interface RemoteFacts {
   kind: "read";
   board: Result<PendingBoardChange | undefined>;
-  // `held`: which of them holds a key, in words.
-  unpushed: Result<{ commits: number; code: string[]; held?: string }>;
+  // `held`: which of them holds a key, in words. `journals`: on the default branch only these wait, and they may stay.
+  unpushed: Result<{ commits: number; code: string[]; held?: string; journals?: string[] }>;
   // Not for the main folder, and not when documents stay on their branch.
   pendingDocs?: Result<string[]>;
   // `isMergedUp`: it has everything its shared branch has.

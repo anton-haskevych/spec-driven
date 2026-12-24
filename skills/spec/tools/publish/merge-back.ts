@@ -1,5 +1,6 @@
 import { uncommitted } from "../workspaces/changes";
 import type { Git } from "../core/git";
+import { isJournalPath } from "../core/spec-folders";
 import { conflictedPaths } from "../core/git-status";
 import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -111,7 +112,7 @@ function notReady(git: Git): string | undefined {
   if (git.run(["rev-parse", "-q", "--verify", "MERGE_HEAD"]).code === 0) return "a merge is in progress here; resolve it and commit first";
   const edits = uncommitted(git);
   if (!edits.ok) return edits.reason;
-  return edits.value.tracked.length ? "uncommitted changes here; commit them first" : undefined;
+  return edits.value.tracked.some((path) => !isJournalPath(path)) ? "uncommitted changes here; commit them first" : undefined;
 }
 
 function count(git: Git, range: string): number {

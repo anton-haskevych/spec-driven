@@ -102,7 +102,7 @@ function prProblem({ pr }: RemoteFacts, { defaultBranch }: CloseFacts) {
   if (pr.base !== defaultBranch) return point("pr-base", `${name} targets ${pr.base}, not ${defaultBranch}`, "say if that's where it should land");
   if (pr.state !== "merged") return undefined;
   if (!pr.codeAfterMerge.ok) return unreadable(pr.codeAfterMerge, `what ${pr.branch} has after ${name} merged`);
-  return pr.codeAfterMerge.value ? point("code-after-merge", `${pr.branch} has code commits after ${name} merged`, "say if they should get a new PR") : undefined;
+  return pr.codeAfterMerge.value ? point("code-after-merge", `${pr.branch} has commits outside the documents after ${name} merged`, "say if they should get a new PR") : undefined;
 }
 
 function noPr({ pr }: RemoteFacts, { spec }: CloseFacts) {

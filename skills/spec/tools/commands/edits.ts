@@ -67,7 +67,7 @@ function discarded(git: Git, row: PhaseFolder, rows: readonly PhaseFolder[], { s
   if (gone.kind === "offline" || gone.kind === "declined") return `edits: not discarded: ${gone.reason}. Run it again later`;
   if (gone.kind === "elsewhere" && gone.sha) return "edits: not discarded: its folder sent newer work meanwhile";
   fromHub(git, (hub) => own === each.copy ? forgetFolder(hub, each) : forgetAside(hub, each, sha));
-  return `edits: discarded ${name}`;
+  return `edits: discarded ${name}. If a key or a password was in it, replace that: the remote can still give the commit out by its number`;
 }
 
 const ownIn = ({ folder, copy, aside }: PhaseFolder, sha: string): OwnCopy | undefined =>

@@ -41,7 +41,7 @@ The facts about who works on what live in many files, and the copies disagree. W
 | **"What is happening?"** | The board answers from the hub in about a second, and says how old the remote part is. |
 | **A new spec from a call** | The main folder is current. A local edit that equals main's version no longer blocks it. |
 | **Everything closed at once** | The hub knows what was running. Each worker shows as ended, with its folder and phase, ready to resume. |
-| **Closing a session** | One step hands off, updates status, checks that documents, journals and board agree, releases the claim and cleans up. It ends with one sentence. |
+| **Closing a session** | One step hands off, updates status, checks that documents and board agree, releases the claim and cleans up. It ends with one sentence. |
 
 ## What people see
 

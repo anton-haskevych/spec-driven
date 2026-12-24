@@ -140,17 +140,17 @@ describe("gatherCloseFacts", () => {
     checkReadFailures(runner, script, { plan: planOf({ layout, lane }) });
   });
 
-  test("the main checkout names code commits it won't push", () => {
+  test.each([["src/app.ts\0docs/specs/x/design.md\0", "code-on-main"], ["docs/journals/a.md\0docs/specs/x/design.md\0", "code-on-main"], ["docs/journals/a.md\0", undefined]])("the main checkout names what it won't push, and journals alone keep nobody: %j", (paths, open) => {
     const runner = scripted((command) => {
       if (command === fetchCommand("main")) return {};
       if (command === COMMON_DIR) return { stdout: "/repo/.git\n" };
       if (command.startsWith("git --no-optional-locks status")) return { stdout: "" };
       if (command.startsWith("git rev-list --count HEAD --not refs/remotes/origin/main")) return { stdout: "1" };
       if (command === "git rev-parse HEAD" || command.startsWith(PATCHES)) return { stdout: "" };
-      if (command.startsWith("git log --no-merges")) return { stdout: "src/app.ts\0docs/specs/x/design.md\0" };
+      if (command.startsWith("git log --no-merges")) return { stdout: paths };
       return undefined;
     });
-    expect(verdictOf(runner, { branch: "main" })).toMatchObject({ kind: "blocked", open: ["code-on-main"] });
+    expect<unknown>(verdictOf(runner, { branch: "main" })).toEqual(open === undefined ? { kind: "main" } : { kind: "blocked", open: [open] });
   });
 });
 

@@ -15,7 +15,6 @@ import { ownSessionId } from "../sessions/own";
 import { isPlacedTree } from "../trees/prune";
 import { laneBranches, type LaneInfo } from "../trees/prune-rules";
 import type { CloseFacts, RemoteFacts } from "./facts";
-import { journalsAbout } from "./paths";
 import { readClosePlan, type ClosePlan } from "./plan";
 import { statusDue, workedPhases, type SessionClaims } from "./plan-facts";
 import { readSessionClaims } from "./session-claims";
@@ -60,7 +59,7 @@ export function closeScope(projectDir: string, request: ScopeRequest, deps: Scop
     spec: folder.name,
     specDir: `${relative(root, realpathSync(folder.dir))}/`,
     // Not realpath: an --also path may be a deleted backlog file.
-    also: [...request.also.map((path) => relative(root, resolve(realpathSync(projectDir), path))), ...journalsAbout(root, folder.name)],
+    also: request.also.map((path) => relative(root, resolve(realpathSync(projectDir), path))),
     branch,
     defaultBranch: main,
     docs: settings.docs,
