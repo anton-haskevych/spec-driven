@@ -1,5 +1,85 @@
 {
   "group": "default",
   "branch": "feat/cloud-workers",
-  "state": "not-opened"
+  "state": "open",
+  "number": 150,
+  "headRefOid": "e63ed538e5aaaeb160f9f26811fec0ce0e55c5b4",
+  "delivery": {
+    "number": 150,
+    "base": "main",
+    "head": "e63ed538e5aaaeb160f9f26811fec0ce0e55c5b4",
+    "phases": [
+      {
+        "id": "2",
+        "tasks": [
+          "2.1",
+          "2.2",
+          "2.3",
+          "2.4"
+        ],
+        "commits": [
+          "d85eda96fec6b2ec1309ff43c1e4da477e0551dd",
+          "0d7f51fa43a35b3c6123e6a6f15cf6e5c250a8fb"
+        ]
+      },
+      {
+        "id": "3",
+        "tasks": [
+          "3.1",
+          "3.2",
+          "3.3",
+          "3.4"
+        ],
+        "commits": [
+          "734a841843e15e93ef6c0d4e7c0813591b24563e",
+          "21b34a2c27b09d68dadfab458aeb7dd157d9393e"
+        ]
+      },
+      {
+        "id": "4",
+        "tasks": [
+          "4.1",
+          "4.2",
+          "4.3",
+          "4.5",
+          "4.6",
+          "4.7",
+          "4.8",
+          "4.9"
+        ],
+        "commits": [
+          "1d3b3ce646a30a579cf1a1a843429b6c54eddaa6"
+        ]
+      },
+      {
+        "id": "4a",
+        "tasks": [
+          "4a.1",
+          "4a.2",
+          "4.4",
+          "4a.3",
+          "4a.4"
+        ],
+        "commits": [
+          "e476e022c512d2e0280d34ccee8fa87158d29e0f",
+          "0fd5a6d55e13c982da1ea4fa6f593f1e3fc37cd5"
+        ]
+      },
+      {
+        "id": "5",
+        "tasks": [
+          "5.1",
+          "5.2",
+          "5.3",
+          "5.4",
+          "5.5",
+          "5.6",
+          "5.7"
+        ],
+        "commits": [
+          "076853e781e50721a5290838c258797aa684c8dd"
+        ]
+      }
+    ]
+  }
 }
