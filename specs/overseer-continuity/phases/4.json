@@ -12,7 +12,21 @@
     {
       "id": "4.1",
       "text": "The Codex row *Must be tried for real* in `technical.md` §7 is tried and written down. If something fails, stop and say so",
-      "done": false
+      "done": true,
+      "evidence": "f05d9a8941e3ebb60842413bbe33427906f76d3d on origin/feat/overseer-continuity-pr-b",
+      "doneAt": "2026-12-24T14:24:03.148Z",
+      "doneBy": "223fd39a-ae38-457c-b56c-349dcc54e096",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "223fd39a-ae38-457c-b56c-349dcc54e096"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-b"
     },
     {
       "id": "4.2",

@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "223fd39a-ae38-457c-b56c-349dcc54e096"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "overseer-continuity-pr-b",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-24T06:24:03-08:00",
+  "spec": "overseer-continuity",
+  "branch": "feat/overseer-continuity-pr-b",
+  "planVersion": 3,
+  "ahead": 1,
+  "edited": 0
+}
