@@ -22,7 +22,7 @@
     },
     {
       "id": "4.3",
-      "text": "crew launch execute --cloud claims, branches and starts, and takes none of the six slots. It is refused before anything is taken without cloud setup, for a babysitter, for a phase without code, with unsaved edits in the folder or above three",
+      "text": "crew launch execute --cloud claims, branches and starts, and takes none of the six slots. Any number can run at once. It is refused before anything is taken without cloud setup, for a babysitter, for a phase without code and with unsaved edits in the folder",
       "done": false
     },
     {
