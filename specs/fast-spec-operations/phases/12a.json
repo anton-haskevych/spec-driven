@@ -13,7 +13,21 @@
     {
       "id": "12a.1",
       "text": "release-hold.git.test.ts, 'between a merge on github.com and the next branch nothing starts', fails with 'this session works for a crew, and phase 2 of gap is not what it was sent for'. Find out whether the rule from phase 12 or the test is wrong, and fix that one",
-      "done": false
+      "done": true,
+      "evidence": "b7c8a0cc042083bec547bb7eb19339d93e890ce1 on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T03:09:23.394Z",
+      "doneBy": "639045a0-f2f6-4bbe-b5f3-e73f29b6978c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "639045a0-f2f6-4bbe-b5f3-e73f29b6978c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     },
     {
       "id": "12a.2",
