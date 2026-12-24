@@ -1,6 +1,4 @@
 ---
-needs: [10a, 11a]
-pr: F
 ---
 
 # Phase 11aa — The last faults of the rehearsal

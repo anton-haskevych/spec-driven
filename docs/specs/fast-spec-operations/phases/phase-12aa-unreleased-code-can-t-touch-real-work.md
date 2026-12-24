@@ -1,6 +1,4 @@
 ---
-needs: [10a, 11a]
-pr: G
 ---
 
 # Phase 12aa — Unreleased code can't touch real work
