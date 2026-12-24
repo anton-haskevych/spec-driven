@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "b5c76d9f-4366-4a84-aa4f-b64789c9cbf6"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-24T03:45:13-08:00",
+  "spec": "overseer-continuity",
+  "branch": "main",
+  "planVersion": 3,
+  "ahead": 0,
+  "edited": 0
+}

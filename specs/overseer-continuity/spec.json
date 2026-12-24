@@ -22,5 +22,10 @@
       "3"
     ]
   ],
-  "lastRevision": "d31df4bfa9f24cf75ce8e131274e2f662bcc87e7988c8d10288be8b714be3c34"
+  "lastRevision": "d31df4bfa9f24cf75ce8e131274e2f662bcc87e7988c8d10288be8b714be3c34",
+  "specBranch": {
+    "cutFrom": "25b59d06c6403775a7ddc57c4818fe4f3a7bbd6b",
+    "cutAt": "2026-12-24T11:45:13.167Z",
+    "shipAlone": []
+  }
 }
