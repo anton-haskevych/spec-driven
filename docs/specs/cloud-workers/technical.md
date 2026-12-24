@@ -23,16 +23,17 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 
 - **The branch names the launch**, so no commit has to.
 - **Range:** `git log --reverse --first-parent <base>..<tip>`. A commit without notes is never a problem: merges usually have none.
-- **Merging** is always `--no-ff`. A fast-forward would put other people's commits, with their notes, into this worker's own line.
+- **Merging** is always `--no-ff`, and always into the worker's own branch. A fast-forward would put other people's commits, with their notes, into this worker's own line.
 - **All notes stand in the last paragraph**, together with `Co-Authored-By`. Git reads no other (tried: a blank line between them hides
   the notes without a word). A line that starts with `Spec-` elsewhere is a problem the worker is told about.
-- **Format** as in `record/git-history.ts:21`: one `%(trailers:key=…,valueonly,separator=%x1f)` per note, records end with `%x1e`.
+- **Format:** one `%(trailers:key=…,key=…,unfold,separator=%x1f)` for all four, with their names, which Git reads in any case. Records begin
+  with `%x1e`, as in `record/git-history.ts:21`.
 
 ## `crew/rules/cloud-report.ts` (pure)
 
 ```ts
 interface CloudReport {
-  // In the order they were pushed. Each task keeps the commit that names it.
+  // In the order they were pushed, each with the first commit that names it.
   tasks: { id: string; sha: string }[];
   state: { kind: "working" } | { kind: "parked"; question: string; sha: string } | { kind: "done"; checks: string; sha: string };
   session?: string;
@@ -41,13 +42,20 @@ interface CloudReport {
   lastBody?: string;
   problems: string[];
 }
-readReport(commits: readonly CloudCommit[], phaseTasks: readonly TaskRef[]): CloudReport
+readReport(commits, { phase, phases, answered? }): CloudReport
 ```
 
-`done` counts only at the tip, with every open task named. `Gate:` tasks are left out of that check and asked as their own question. A
-parked state ends at the first newer commit that confirms the answer. An unknown task id is a problem, never a tick; one that moved to
-another phase is followed as `findTask` does. `crew/read-cloud-branch.ts` runs git for it, and brings a commit this clone lacks first
-(`core/bring-commit.ts`). A read that failed is "not read", never silence.
+- **Done** counts only at the tip, with every open task named and the results of the checks in its message. `Gate:` tasks are left out of that
+  check and asked as their own question. A done that holds also ends a park.
+- **Parked** ends when the answer is confirmed. The commits can't tell the answer's number from any other message's, so the caller passes it
+  from the row (`asked`) as `answered: { sha, number }`. Without it a park stays.
+- **Tasks:** an unknown id or an approval is a problem, never a tick. `phases` are all phases of the spec: a task of this phase that moved
+  away is followed, one that always belonged to another phase is a problem.
+- **Problems** are for the worker to hear and change nothing else. A misplaced note stops being one once a later commit says it properly. A
+  branch that doesn't begin with `Spec-Session` is one too: merging it into another branch hides its commits.
+
+`crew/read-cloud-branch.ts` runs git for it, and brings a commit this clone lacks first (`core/bring-commit.ts`). A read that failed is
+"not read", never silence.
 
 ## The worker row
 
@@ -146,8 +154,10 @@ crew that owns the worker, because they send work. A worker whose crew has no ov
 
 **`crew/actions/carry-cloud.ts`**
 
-1. A commit that names tasks: `recordTick` with that commit and the phase branch, instead of reading HEAD. Its sender pushes the commit
-   to the phase branch and asks the gate for branches in review first (`publish/push.ts:33`). Then `fastForward` moves the folder.
+1. The tip that was read goes to the phase branch first, never forced, after asking the gate for branches in review (`publish/push.ts:33`).
+   `fastForward` moves the folder. Then `recordTick` with `commit` for each open task the report names. It refuses a commit that isn't on the
+   phase branch yet. In this order because the commit that names a task can't be pushed by itself once the phase branch moved
+   (`ledger/decision-land-the-tip-then-tick.md`).
 2. It doesn't fit: the phase branch moved → a message to merge it. The folder has edits → the overseer hears it, origin goes on. Origin
    doesn't answer → wait.
 3. Parked: ask through the plan writer behind `phase park`, once. Answered, by whoever and wherever: send it.

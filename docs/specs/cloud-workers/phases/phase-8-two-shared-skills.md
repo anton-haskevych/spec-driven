@@ -7,12 +7,13 @@
 **Files to touch:**
 - skills/proof-showcase/ (new), skills/widen-then-cut/ (new)
 - README.md
+- skills/spec/tools/runtime/codex/candidate.ts, docs/specs/codex-runtime-support/workflow-parity.md: both list every skill
 
 ## Implementation guidance
 
 Copy them from `~/.claude/skills`. They hold no personal paths. `widen-then-cut` calls `persona-council` by its bare name: use the
-plugin's. `proof-showcase` needs a browser tool and must say so when there is none. After the release Anton's personal copies go,
-so there is one of each: ask him first.
+plugin's. `proof-showcase` needs a browser tool and must say so when there is none. Leave Anton's
+personal copies alone: phase 8a removes them after the release.
 
 ## Deliverables
 
@@ -20,4 +21,8 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
-None yet.
+- Not a plain copy: neutral examples, a "Not proven" verdict, a reply that stands alone when no page can be published, and
+  `widen-then-cut` stays out of a running `/spec` mode. Why: `research/phase-8/2026-12-23-two-shared-skills-council-plan.md`.
+- Checked by loading the branch as a plugin: Claude (`claude -p --plugin-dir`) and Codex (a throwaway `CODEX_HOME`, `skills/list`)
+  both list the two skills. Two unattended Claude runs did the right thing: no browser, and a plain one-line fix.
+- Codex also reads `~/.claude/skills`, so it shows Anton's copy beside the plugin's until phase 8a.
