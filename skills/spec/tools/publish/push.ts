@@ -28,7 +28,8 @@ export interface PushHold {
   lost?: true;
 }
 
-export type PushGate = (branch: string) => PushHold | undefined;
+// `leaving`: the commit that is about to go there. Undefined: nothing new leaves, or its content is on origin already.
+export type PushGate = (branch: string, leaving: string | undefined) => PushHold | undefined;
 
 export interface PushOptions {
   // Required: a push that forgot to ask could restart the checks of a PR in review.
@@ -75,11 +76,14 @@ export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: Pu
   const ref = `refs/heads/${branch.value}`;
   const refusal = options.beforePush?.();
   if (refusal) return { kind: "refused", reason: refusal };
-  const hold = options.gate(branch.value);
+  // What was checked is what is pushed, whatever is committed here meanwhile.
+  const head = options.commit === undefined ? git.out(["rev-parse", "HEAD"]) : { ok: true as const, value: options.commit };
+  if (!head.ok) return { kind: "refused", reason: head.reason };
+  const hold = options.gate(branch.value, head.value);
   if (hold) return hold.unread ? { kind: "offline", branch: branch.value, reason: hold.reason } : { kind: "refused", reason: hold.reason };
-  const result = git.run(["push", "--porcelain", ...flags, "origin", `${options.commit ?? "HEAD"}:${ref}`], options.network ?? PUSH_WITH_HOOKS);
+  const result = git.run(["push", "--porcelain", ...flags, "origin", `${head.value}:${ref}`], options.network ?? PUSH_WITH_HOOKS);
   // Git only sets it for a branch that is pushed by its name.
-  if (result.code === 0 && setUpstream && options.commit) git.run(["branch", "-q", `--set-upstream-to=origin/${branch.value}`]);
+  if (result.code === 0 && setUpstream) git.run(["branch", "-q", `--set-upstream-to=origin/${branch.value}`]);
   if (result.code === 0) return { kind: "pushed", branch: branch.value, commits, behind: countCommits(git, [`HEAD..${remoteBase}`]) };
   const reason = `git push failed: ${gitFailureReason(result.stderr) || `exit ${result.code}`}`;
   return { kind: answeredNo(result, ref) ? "rejected" : "offline", branch: branch.value, reason };

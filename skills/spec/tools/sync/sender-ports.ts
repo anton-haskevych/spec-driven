@@ -21,6 +21,7 @@ import { stampOps } from "../sessions/stamp";
 import type { Upkeep } from "./keep-current";
 import { folderId } from "../workspaces/folder-id";
 import { whereaboutsOf } from "./left-copies";
+import { WAY_OUT } from "../sessions/saved-edits-rules";
 import { whyItStays } from "./outgoing-commits";
 import { forgetCopy, lookAtFolder, saveCopy } from "./saved-edits";
 import type { SendPorts } from "./send";
@@ -98,7 +99,7 @@ function bringTicked({ command, args, commonDir, actor }: UnsentChange, view: Re
   const lost = actor && lostPhaseOf(hub, project, crewId(actor.ref), tick);
   if (lost) return { kind: "gone", reason: lost };
   const git = gitAt(commonDir, runner), stays = whyItStays(git, commit.sha);
-  if (stays) return { kind: "gone", reason: `${stays}, and it did not leave this computer. Take it out of the commit, or run spec.ts push when it is none. Then tick it again` };
+  if (stays) return { kind: "gone", reason: `${stays}, and it did not leave this computer. ${WAY_OUT}. Then tick it again` };
   const pushed = pushCommit(git, commit.sha, commit.branch, pushGateOn(view));
   if (pushed.kind === "gone") return { kind: "gone", reason: `${pushed.reason}. Tick it again on the new commit` };
   if (pushed.kind === "pushed") letGoOfHeldCommits(git, tick.spec, commit.sha);

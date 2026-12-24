@@ -56,6 +56,7 @@ function branchRepo(pr: Reply, branchFetch: Reply = {}): Script {
     if (command === COMMON_DIR) return { stdout: "/repo/.git\n" };
     if (command.startsWith("git --no-optional-locks status")) return { stdout: "" };
     if (command.startsWith("git rev-list --count HEAD --not")) return { stdout: argv.includes("refs/remotes/origin/feat/x-pr-a") || argv.includes("h1") ? "0" : "2" };
+    if (command === "git rev-parse HEAD" || command.startsWith(PATCHES)) return { stdout: "" };
     if (command.startsWith("git cat-file -e h1")) return {};
     if (command.startsWith("git log --no-merges") && argv.includes("refs/remotes/origin/main")) return { stdout: "" };
     if (command === "git rev-parse --verify --quiet refs/remotes/origin/main^{commit}") return { stdout: "m1\n" };
@@ -66,6 +67,8 @@ function branchRepo(pr: Reply, branchFetch: Reply = {}): Script {
   };
 }
 
+// What is checked for keys before anything leaves.
+const PATCHES = "git -c core.quotePath=false -c log.showRoot=true log";
 const COMMON_DIR = "git rev-parse --path-format=absolute --git-common-dir";
 const NO_PR: Reply = { code: 1, stderr: 'no pull requests found for branch "feat/x-pr-a"' };
 const OPEN_PR: Reply = { stdout: ghPrViewJson({ number: 12, state: "OPEN", headRefName: "feat/x-pr-a", headRefOid: "h1" }) };
@@ -143,6 +146,7 @@ describe("gatherCloseFacts", () => {
       if (command === COMMON_DIR) return { stdout: "/repo/.git\n" };
       if (command.startsWith("git --no-optional-locks status")) return { stdout: "" };
       if (command.startsWith("git rev-list --count HEAD --not refs/remotes/origin/main")) return { stdout: "1" };
+      if (command === "git rev-parse HEAD" || command.startsWith(PATCHES)) return { stdout: "" };
       if (command.startsWith("git log --no-merges")) return { stdout: "src/app.ts\0docs/specs/x/design.md\0" };
       return undefined;
     });

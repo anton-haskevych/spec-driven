@@ -1,6 +1,7 @@
 import { prClaimGroup } from "../claims/pr-claim";
 import { previewPaths } from "../core/preview-paths";
 import type { Result } from "../core/result";
+import { WAY_OUT } from "../sessions/saved-edits-rules";
 import type { Away, CloseFacts, RemoteFacts } from "./facts";
 import type { OpenPoint, PointCode } from "./open-point";
 import { splitUncommitted } from "./paths";
@@ -74,7 +75,8 @@ function pendingBoard({ board }: RemoteFacts, { spec }: CloseFacts) {
 
 function notPushed({ unpushed }: RemoteFacts, facts: CloseFacts) {
   if (!unpushed.ok || unpushed.value.commits === 0) return undefined;
-  const { commits, code } = unpushed.value;
+  const { commits, code, held } = unpushed.value;
+  if (held !== undefined) return point("holds-key", held, WAY_OUT);
   if (facts.place === "main" && code.length > 0)
     return point("code-on-main", `${facts.defaultBranch} has commits outside the documents that I won't push (${previewPaths(code)})`, "say if they should go on a branch");
   return point("unpushed", `${commits} ${commits === 1 ? "commit" : "commits"} on ${facts.branch} ${commits === 1 ? "isn't" : "aren't"} on the remote`, sendCommand(facts));

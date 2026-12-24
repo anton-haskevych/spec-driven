@@ -9,6 +9,7 @@ import { laneOf, laneSpecBranch, phasesOnBranch } from "../pr/groups";
 import { HELD_COMMITS } from "../publish/held-commits";
 import { isUnfinished } from "../publish/publications";
 import { originTip, pendingSpecDocs } from "../publish/snapshot";
+import { whyItStays } from "../sync/outgoing-commits";
 import { laneTreeFacts } from "../trees/lane-facts";
 import type { LaneInfo } from "../trees/prune-rules";
 import { commitsNotOn, ownCommitPaths, uncommitted } from "../workspaces/changes";
@@ -118,7 +119,9 @@ function excludedRefs(scope: CloseScope, on: { onOrigin: boolean; specBranch: st
 function unpushed(git: Git, place: CloseFacts["place"], excluded: string[]): RemoteFacts["unpushed"] {
   const commits = commitsNotOn(git, excluded);
   if (!commits.ok) return commits;
-  if (place !== "main" || commits.value === 0) return { ok: true, value: { commits: commits.value, code: [] } };
+  if (commits.value === 0) return { ok: true, value: { commits: 0, code: [] } };
+  const head = git.out(["rev-parse", "HEAD"]), held = head.ok ? whyItStays(git, head.value) : head.reason;
+  if (held !== undefined || place !== "main") return { ok: true, value: { commits: commits.value, code: [], ...(held !== undefined && { held }) } };
   const paths = ownCommitPaths(git, "HEAD", excluded);
   return paths.ok ? { ok: true, value: { commits: commits.value, code: paths.value.filter((path) => !isSpecDocPath(path)) } } : paths;
 }

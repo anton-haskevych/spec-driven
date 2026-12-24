@@ -1,4 +1,5 @@
 import type { PullRead } from "../pr/seen-pulls";
+import { WAY_OUT } from "../sessions/saved-edits-rules";
 
 // When commits may go to their branch without anybody asking for it.
 
@@ -21,7 +22,7 @@ export const SAFE = "Until then they are safe on origin, in the copy of your uns
 export function whyCommitsStay({ branch, main, isYours, pull, secret }: BranchSeen): Stays | undefined {
   if (!branch || branch === main || !isYours) return {};
   if (pull?.state === "MERGED") return { reason: `PR #${pull.number} of ${branch} is merged, so new commits don't go there. Bring them to the branch the work goes on at. ${SAFE}` };
-  if (secret) return { reason: `${secret}. So ${branch} isn't pushed by itself. Take it out of the commit, or run spec.ts push when it is none. The copy of your unsaved work has everything else.` };
+  if (secret) return { reason: `${secret}. So ${branch} isn't pushed by itself. ${WAY_OUT}. The copy of your unsaved work has everything else.` };
   if (pull?.state === "OPEN" && !pull.draft) return { reason: `PR #${pull.number} is in review, and each push would start its checks again. So your commits don't go there by themselves. Run spec.ts push once when the work is finished. ${SAFE}` };
   return undefined;
 }

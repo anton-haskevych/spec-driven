@@ -66,6 +66,20 @@ test("a finish that is killed with each of its pushes ends with everything sent 
   expect(existsSync(tree.dir)).toBe(true);
 }, 120_000);
 
+test("a commit with a key keeps the session, and nothing of it leaves", () => {
+  const next = "ef56ab12-0000-4000-8000-000000000000", before = onOrigin("rev-parse", "feat/alpha");
+  expect(typeAs(next, "claim", "take", "alpha", "2").said).toContain("claim: took alpha phase 2");
+  tree.write("deploy.txt", ["AK", "IA", "Q3EGRZ7LMNOPWXYZ"].join(""));
+  tree.commitAll("deploy");
+  const { said } = typeAs(next, "finish", "alpha");
+  expect(said.trimEnd()).toEndWith("has deploy.txt, which holds what looks like an AWS key.");
+  expect(said).toContain("Not yet:");
+  expect(typeAs(next, "publish-docs", "alpha").said).toContain("deploy.txt");
+  expect(onOrigin("rev-parse", "feat/alpha")).toBe(before);
+  tree.git("reset", "-q", "--hard", "HEAD^");
+  expect(typeAs(next, "claim", "release", "alpha").said).toContain("claim: released");
+}, 60_000);
+
 test("the next one's work in the folder is nobody else's to judge, and a crew's worker gets no sentence", () => {
   const next = "cd34ab12-0000-4000-8000-000000000000";
   expect(typeAs(next, "claim", "take", "alpha", "2").said).toContain("claim: took alpha phase 2");

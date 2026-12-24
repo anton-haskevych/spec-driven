@@ -47,7 +47,7 @@ const FORMATS: readonly [kind: string, pattern: RegExp][] = [
 ];
 
 const TOKEN = /\beyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]{20}/g;
-const ADDRESS = /\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@"'`<>${}]*:((?!\$)[^\s/"'`<>{}]{3,})@([^\s/:@"'`?]+)/gi;
+const ADDRESS = /\b[a-z][a-z0-9+.-]{0,30}:\/\/[^\s:/@"'`<>${}]*:((?!\$)[^\s/"'`<>{}]{3,})@([^\s/:@"'`?]+)/gi;
 const PLACEHOLDER = /^(?:pass(?:w(?:or)?d)?|pwd|secret|changeme|x+|\*+|\.+)$/i;
 const NOWHERE = /^(?:127\.|0\.0\.0\.0|10\.|192\.168\.)|(?:^|\.)(?:example\.(?:com|org|net)|local|localhost|internal|test|invalid)$/i;
 

@@ -149,5 +149,5 @@ test("a new worker hears about edits left in its folder, and may work on a done 
   expect(pack).toContain("Unsaved edits from an earlier worker: 1 file (src/a.ts)");
   expect(pack).toContain("All tasks of phase 1 are done. Do only what your brief asks for");
   expect(pack).not.toContain("Stop execution");
-  expect(await read(status({ code: 128, stderr: "fatal: index" }))).toMatch(/^Stop: .* cannot be read/m);
+  expect(await read(status({ code: 128, stderr: "fatal: index" }))).toMatch(/^Stop: .*fatal: index/m);
 });

@@ -72,6 +72,7 @@ const ALONE: [PointCode, boolean, string, CloseFacts][] = [
   ["code-on-main", true, "person", onMain({}, { unpushed: ok({ commits: 1, code: ["src/app.ts"] }) })],
   ["unpushed", true, "finish", onMain({}, { unpushed: ok({ commits: 2, code: [] }) })],
   ["unpushed", true, "finish", remote({ unpushed: ok({ commits: 1, code: [] }) })],
+  ["holds-key", true, "agent", remote({ unpushed: ok({ commits: 2, code: [], held: "abc1234 has deploy.txt, which holds what looks like an AWS key" }) })],
   ["unreadable", true, "agent", remote({ pendingDocs: read })],
   ["pending-docs", true, "finish", remote({ pendingDocs: ok(["docs/specs/x/design.md"]) })],
   ["pending-board", true, "later", remote({ board: ok({ n: 1, state: "unsent" }) })],
@@ -140,7 +141,7 @@ describe("what a person reads", () => {
 
   test("the folder is said to go only by who starts that", () => {
     const safe: CloseVerdict = closeVerdict(remote(none));
-    expect(closeSentence(safe, { folderGoes: true })).toEndWith("headed to main. This folder is removed after you close.");
+    expect(closeSentence(safe, { folderGoes: true })).toEndWith("headed to main. This folder is removed after you close, unless something in it is nowhere else.");
     const done = { isFolderDone: true };
     expect(folderGoes(remote(done))).toBe(true);
     expect(folderGoes(onBranch({ uncommitted: ok(["docs/specs/y/a.md"]) }, done)), "Git keeps a folder with edits").toBe(false);

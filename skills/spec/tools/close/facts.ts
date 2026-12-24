@@ -40,7 +40,8 @@ export interface Away { kind: "slow" | "offline" | "unreadable"; reason: string 
 export interface RemoteFacts {
   kind: "read";
   board: Result<PendingBoardChange | undefined>;
-  unpushed: Result<{ commits: number; code: string[] }>;
+  // `held`: which of them holds a key, in words.
+  unpushed: Result<{ commits: number; code: string[]; held?: string }>;
   // Not for the main folder, and not when documents stay on their branch.
   pendingDocs?: Result<string[]>;
   // `isMergedUp`: it has everything its shared branch has.

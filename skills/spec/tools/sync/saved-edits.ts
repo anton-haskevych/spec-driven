@@ -172,7 +172,7 @@ function withoutSecrets(git: Git, index: string, base: string): Result<{ tree: s
     const [was = "", now = "", old = "", sha = "", status = ""] = fields[at]!.slice(1).split(" ");
     entries.push({ path: fields[at + 1]!, was: `${was} ${old}`, now, sha, isNew: status === "A" });
   }
-  const paths = entries.map(({ path }) => path).join("\0"), why = new Map<string, LeftOut>(secretsAdded(patch.stdout, { blob: blobReader(git), picturesPass: false }).map((each) => [each.path, each]));
+  const paths = entries.map(({ path }) => path).join("\0"), why = new Map<string, LeftOut>(secretsAdded(patch.stdout, { blob: blobReader(git), isCommitted: false }).map((each) => [each.path, each]));
   const note = (path: string, reason: string) => { if (!why.has(path)) why.set(path, { path, why: reason }); };
   const asked = [git.run(["ls-files", "-z", "--cached", "--ignored", "--exclude-standard"], { env }), git.run(["check-attr", "-z", "--stdin", "filter"], { stdin: paths }),
     git.run(["cat-file", "--batch-check=%(objectsize)"], { stdin: entries.map(({ sha }) => `${sha}\n`).join("") })] as const;

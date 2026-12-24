@@ -137,7 +137,7 @@ the two sides want behaviour the code, spec and tests can't reconcile, and name 
    - Re-ran: Backend Tests once (runner lost)
    - On merge: main deploys the staff app
    Next: phase 14 is ready in tree …-pr-c3.
-   Yes, you can close. This session's work is on main. This folder is removed after you close.
+   Yes, you can close. This session's work is on main. This folder is removed after you close, unless something in it is nowhere else.
    ```
    Leave out lines with nothing to say; `On merge:` only when the project's docs say what merging
    triggers. A babysitter an overseer launched ends the same way; the overseer reads that message and

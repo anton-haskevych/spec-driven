@@ -5,6 +5,7 @@ import { pushGate } from "../plan/push-gate";
 import { seenPulls } from "../pr/seen-pulls";
 import { pullOf } from "../publish/branch-rules";
 import { pushBranch, SAVE } from "../publish/push";
+import { WAY_OUT } from "../sessions/saved-edits-rules";
 import { whyItStays } from "../sync/outgoing-commits";
 
 // The branch is on origin from the start. Later commits go there by themselves (sync/send-work.ts), by the same rule: a PR
@@ -18,10 +19,10 @@ export function pushAfterTake(projectDir: string, runner: Runner, line: string, 
   if (pull?.state === "MERGED") return `${line}\nclaim: PR #${pull.number} of ${branch.value} is merged. Don't commit here: place the phase again, or tell the user when it has no other branch`;
   if (pull?.state === "OPEN" && !pull.draft) return `${line}\nclaim: PR #${pull.number} of ${branch.value} is in review, so commits don't go there by themselves. Run spec.ts push once, when the work is finished`;
   const gate = pushGate(projectDir, { runner });
-  const hold = gate(branch.value);
+  const hold = gate(branch.value, undefined);
   if (hold && !hold.unread && !hold.movedTo) return [line, ...strayCommits(git, branch.value)].join("\n");
   const head = git.out(["rev-parse", "HEAD"]), stays = head.ok ? whyItStays(git, head.value) : head.reason;
-  if (!head.ok || stays) return `${line}\nclaim: ${branch.value} was not pushed: ${stays}. Take it out of the commit, or run spec.ts push when it is none`;
+  if (!head.ok || stays) return `${line}\nclaim: ${branch.value} was not pushed: ${stays}. ${WAY_OUT}`;
   const pushed = pushBranch(git, { defaultBranch: base }, { ...SAVE, gate: () => hold, commit: head.value });
   return pushed.kind === "pushed" ? line : line + "\nclaim: " + branch.value + " is not on origin yet (" + pushed.reason + ")";
 }
