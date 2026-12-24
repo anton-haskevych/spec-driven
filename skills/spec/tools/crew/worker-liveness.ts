@@ -4,12 +4,21 @@ import type { HostReading } from "../runtime/worker-host";
 import { isSession, occupies, type Worker } from "./rules/crews";
 
 const JUST_SENT_MS = 2 * 60_000;
+const isJustSent = (sentAt: number | undefined, now: number) => sentAt !== undefined && now - sentAt < JUST_SENT_MS;
+
+// A session that a crew started and that is no worker. It has no claim.
+export function livenessOfStarted({ facts }: HostReading, sentAt: number | undefined, now: number): Liveness {
+  switch (facts.runtime) {
+    case "claude": return livenessOf({ ...facts, justSent: facts.justSent || isJustSent(sentAt, now) });
+    case "codex": case "claude-cloud": return livenessOf(facts);
+  }
+}
 
 // Whether a worker runs, from its row, one look at its host and the claims. Hosts know nothing of rows.
 export function livenessOfWorker(worker: Worker, { facts, changedAt }: HostReading, claims: readonly ClaimRow[], now: number): Liveness {
   if (worker.session === undefined) return livenessOf({ runtime: "not-started" });
   const { sentAt, state } = worker;
-  const justSent = sentAt !== undefined && now - sentAt < JUST_SENT_MS;
+  const justSent = isJustSent(sentAt, now);
   switch (facts.runtime) {
     case "codex": return livenessOf(facts);
     case "claude-cloud": {
@@ -18,7 +27,7 @@ export function livenessOfWorker(worker: Worker, { facts, changedAt }: HostReadi
     }
     case "claude": {
       // A message woke it, and its job file is still the one from before.
-      const outdated = justSent && changedAt !== undefined && Date.parse(changedAt) <= sentAt;
+      const outdated = justSent && sentAt !== undefined && changedAt !== undefined && Date.parse(changedAt) <= sentAt;
       return livenessOf({ ...facts, ...(outdated && { job: "none" as const }), justSent: facts.justSent || justSent, claim: claimOf(worker, claims) });
     }
   }

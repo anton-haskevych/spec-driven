@@ -18,6 +18,7 @@ export const CREW_ACTIONS = {
   check: { changes: false },
   wait: { changes: false, worksBeforeTheMove: true, needsNoBoard: true },
   note: { changes: true, needsNoBoard: true },
+  rotate: { changes: true, needsNoBoard: true },
   start: { changes: true, startsWork: true },
   resume: { changes: true, startsWork: true },
   tick: { changes: true, startsWork: true },

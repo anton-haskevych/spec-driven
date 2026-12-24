@@ -1,0 +1,142 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import "../dispatch";
+import { crewsCommand } from "../commands/crew/crew-commands";
+import { rotateCrew } from "../commands/crew/rotate";
+import { takeTurn } from "../crew/coordinator-turn";
+import { claudeHostOf, unreadableChat } from "./crew-fake-deps";
+import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { OWN } from "./crew-tick-fast";
+import { liveSession } from "./factories";
+
+const ALPHA = ["--spec", "alpha"], NEXT = "dead0001-1234-4567-8912-123456789abc", OTHER = "4efef1e3-0f75-4623-beeb-95b1e6509824";
+const TITLE = "alpha oversee-crew 2";
+
+let crew: CrewInHub;
+beforeEach(async () => {
+  crew = await crewInHub();
+  // The turn is taken, so no command starts a process that ticks.
+  takeTurn(crew.crews.hub, "9.9.9", crew.deps.now().getTime());
+  crew.deps.chatOf = () => ({ ...unreadableChat, permissions: async () => ({ ok: true, value: "acceptEdits" }), show: (id) => `claude attach ${id.split("-")[0]}` });
+});
+afterEach(() => crew.cleanup());
+
+const rows = () => crew.crews.store.read().rotations;
+const bg = () => crew.deps.runner.calls.filter((argv) => argv[1] === "--bg");
+
+// A command as that session types it.
+function as(session: string, name = "a talk") {
+  const { deps, root, crews } = crew;
+  const own = { ...deps, env: { CLAUDE_CODE_SESSION_ID: session }, liveSessions: () => ({ ok: true as const, value: [liveSession({ sessionId: session, name, cwd: root, status: "busy" }), ...session === OWN ? [] : [liveSession({ sessionId: OWN, cwd: root, status: "idle" })]] }) };
+  return { deps: own, type: (...args: string[]) => crewsCommand(root, [...args, ...ALPHA], crews, async () => "", own) };
+}
+
+// `crew rotate` in the old chat. Between two looks happens what the test says, once per look.
+function rotating(...between: (() => unknown)[]) {
+  const clock = { now: crew.now, sleep: async (ms: number) => { crew.later(ms / 60_000); await between.shift()?.(); } };
+  return rotateCrew(crew.root, ALPHA, crew.crews, as(OWN).deps, clock);
+}
+
+// The new chat does what it is told, and nobody else is there to ask.
+async function nextChat(session = NEXT) {
+  const { type } = as(session, TITLE);
+  const step = (await type("overseer")).split("Next: crew ").at(-1)!;
+  return type(...step.split(" ").slice(0, 1));
+}
+
+test("one command moves the crew: the next chat gets the ordinary command and the old permissions, and is told what to type", async () => {
+  await crew.tick();
+  crew.change({ state: "paused" });
+  const said = await rotating(() => nextChat(NEXT.replace("dead0001", "dead0002")));
+  const [argv] = bg().slice(-1);
+  expect(argv).toEqual(["claude", "--bg", "-n", TITLE, "--permission-mode", "acceptEdits", "/spec-driven:spec oversee-crew alpha"]);
+  expect(said).toContain(`Alpha crew: moved to a new chat, "${TITLE}". 1 worker running. Open it: claude attach dead0002`);
+  expect(said).toEndWith("You no longer run this crew. Tell the user the line above and stop");
+  expect(crew.runs()).toMatchObject([{ state: "paused", overseer: expect.stringContaining("dead0002") }]);
+  // Asked again after a crash it says the same and starts nobody.
+  const count = bg().length;
+  expect(await rotating()).toBe(said);
+  expect(bg()).toHaveLength(count);
+});
+
+test("the next overseer stays an ordinary one: it can start again, and nobody calls it late", async () => {
+  await rotating(() => nextChat());
+  const { type } = as(NEXT, TITLE);
+  expect(await type("start", "--workers", "4")).toContain("already yours");
+  expect(crew.runs()[0]).toMatchObject({ overseer: NEXT, workers: 4 });
+  expect(await type("overseer")).toEndWith("Overseer: this session");
+  expect(rows()).toMatchObject([{ stage: "done", session: NEXT }]);
+});
+
+test("the answer to its start gets lost: the new chat still finds out that it is the one", async () => {
+  crew.state.lost = true;
+  const said = await rotating(async () => {
+    expect(rows()).toMatchObject([{ stage: "starting", start: { title: TITLE } }]);
+    crew.jobs.set("dead0001", { sessionId: NEXT, settled: false, createdAt: crew.deps.now().toISOString(), name: TITLE, cwd: crew.root });
+    crew.processes.push({ sessionId: NEXT, jobId: "dead0001", state: "live", name: TITLE, cwd: crew.root });
+    // One that only has the same name is not it.
+    expect(await as(OTHER, TITLE).type("start")).toContain("directs this crew");
+    expect(await nextChat()).toContain("taken over from " + OWN);
+  });
+  expect(said).toContain("moved to a new chat");
+});
+
+test("it never takes over: it is stopped after ten minutes, is refused from then on, and the old one goes on and can try again", async () => {
+  const said = await rotating();
+  expect(said).toContain("I'm still running the alpha crew");
+  expect(said).toContain("within 10 minutes");
+  expect(crew.removed).toContain("stop dead0001");
+  expect(crew.runs()[0]).toMatchObject({ overseer: OWN, state: "running" });
+  const late = as(NEXT, TITLE);
+  for (const typed of [["overseer"], ["start"], ["start", "--replace", OWN]]) {
+    const answer = await late.type(...typed);
+    expect(answer).toContain("came too late. Start nothing here and stop");
+    expect(answer).not.toContain("Next:");
+  }
+  crew.change({ state: "finished", finishedAt: 1 });
+  expect(await late.type("start")).toContain("came too late");
+  expect(crew.runs()).toHaveLength(1);
+  crew.change({ state: "running", finishedAt: undefined });
+  await rotating();
+  expect(rows().map(({ title }) => title)).toEqual([TITLE, "alpha oversee-crew 3"]);
+});
+
+test("a process that died half way: the next command joins what runs, and clears away what is too old", async () => {
+  const dies = () => { throw Error("died"); };
+  await expect(rotating(dies)).rejects.toThrow("died");
+  await expect(rotating(dies)).rejects.toThrow("died");
+  expect(bg()).toHaveLength(1);
+  crew.later(11);
+  await expect(rotating(dies)).rejects.toThrow("died");
+  expect(rows().map(({ stage }) => stage)).toEqual(["cancelled", "started"]);
+  expect(crew.removed).toContain("stop dead0001");
+});
+
+test("nothing starts when the old chat's permissions can't be read, or for somebody who doesn't run the crew", async () => {
+  crew.deps.chatOf = () => unreadableChat;
+  expect(await rotating()).toContain("I'm still running the alpha crew");
+  expect(await rotateCrew(crew.root, ALPHA, crew.crews, as(OTHER).deps)).toBe("crew rotate: another session took this crew over");
+  expect([rows(), bg()]).toEqual([[], []]);
+});
+
+test("Claude refuses to start it: the reason is printed and the crew stays", async () => {
+  crew.deps.hosts = { ...crew.deps.hosts, claude: { ...claudeHostOf(() => ({ of: (id) => ({ id, facts: { runtime: "claude", job: "none", process: "none", justSent: false } }), listed: [] })), start: async () => ({ kind: "not-started", reason: "unknown permission mode" }) } };
+  expect(await rotating()).toBe(`The new chat "${TITLE}" didn't start: unknown permission mode. I'm still running the alpha crew. Next: go on as before. Nothing changed for its workers`);
+  expect(rows()).toMatchObject([{ stage: "cancelled" }]);
+});
+
+test("the user gives the crew to somebody else meanwhile: that one has it, and the started chat stops", async () => {
+  const said = await rotating(() => as(OTHER).type("start", "--replace", OWN));
+  expect(said).toContain("another session took this crew over");
+  expect(crew.runs()[0]?.overseer).toBe(OTHER);
+  expect(await as(NEXT, TITLE).type("overseer")).toContain("came too late");
+});
+
+test("the started chat needs no list of sessions, and is sent back when it names no crew", async () => {
+  await rotating(async () => {
+    const { deps } = as(NEXT, TITLE), blind = { ...deps, liveSessions: () => ({ ok: false as const, reason: "no list" }) };
+    const { startOrTakeOver } = await import("../commands/crew/start-crew");
+    expect(await startOrTakeOver(crew.root, [], crew.crews, blind)).toContain("Name that one with --spec");
+    expect(await startOrTakeOver(crew.root, ALPHA, crew.crews, blind)).toContain("taken over from " + OWN);
+  });
+  expect(crew.runs()).toHaveLength(1);
+});
