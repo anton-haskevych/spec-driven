@@ -105,7 +105,7 @@ describe("ticks made while origin is unreachable (real git)", () => {
     tree.git("push", "-q", "origin", BRANCH);
 
     await send();
-    expect(await status()).toContain(`Your tick on alpha 2.5 was not kept: ${dropped.slice(0, 7)} is no longer on ${BRANCH}. Tick it again on the new commit.`);
+    expect(await status()).toContain(`Your tick on alpha 2.5 (text five) was not kept: ${dropped.slice(0, 7)} is no longer on ${BRANCH}. Tick it again on the new commit.`);
     expect(JSON.parse(close()).verdict.kind).toBe("pr");
     expect(recordPhase(repo, "2").tasks[2]?.done).toBe(false);
   }, REAL_GIT_MS);

@@ -82,7 +82,7 @@ describe("a tick whose commit the branch can't take (real git)", () => {
     mine.work("mine");
     await roundFor(mine.copy.dir, new Date());
     await mine.tick("2", "2.3");
-    expect(await recordCommand(mine.copy.dir, ["status"], recordDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "sm" } }))).toMatch(/Your tick on alpha 2\.3 was not kept: [0-9a-f]{7} is no longer on feat\/alpha-pr-a/);
+    expect(await recordCommand(mine.copy.dir, ["status"], recordDeps({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "sm" } }))).toMatch(/Your tick on alpha 2\.3 \(text three\) was not kept: [0-9a-f]{7} is no longer on feat\/alpha-pr-a/);
     expect(recordPhase(repo, "2").tasks[0]?.done).toBe(false);
   }, REAL_GIT_MS);
 });
