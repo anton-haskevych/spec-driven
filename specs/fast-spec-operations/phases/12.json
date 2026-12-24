@@ -14,7 +14,21 @@
     {
       "id": "12.1",
       "text": "A list of what is left in `runtime/codex/`, sorted into adapter, entry and copies",
-      "done": false
+      "done": true,
+      "evidence": "1cc489d9585db80931f5a8b1c6e35e60c174d7bc on origin/feat/fast-spec-operations-pr-g",
+      "doneAt": "2026-12-24T02:06:25.348Z",
+      "doneBy": "388116b7-4343-404f-9dc0-f5d31d4f1079",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "388116b7-4343-404f-9dc0-f5d31d4f1079"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-g"
     },
     {
       "id": "12.2",
