@@ -88,7 +88,21 @@
     {
       "id": "1.5",
       "text": "`messages` on both apps finds everything a person typed, also while the overseer worked, and nothing our tools or other agents sent",
-      "done": false
+      "done": true,
+      "evidence": "98b0db48e6330cd30488063ffed3646b9f567445 on origin/feat/overseer-continuity-pr-a",
+      "doneAt": "2026-12-24T12:39:34.465Z",
+      "doneBy": "cloud-387f03b7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-387f03b7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-continuity-pr-a"
     },
     {
       "id": "1.6",
