@@ -4,27 +4,25 @@ Paths start at `skills/spec/tools/`.
 
 ## 1. What this builds on
 
-This starts after [fast-spec-operations](../fast-spec-operations/technical.md) is finished. The names below come from its plan. **Check each one against the code before phase 1**, and correct this table when something landed differently.
+This starts after [fast-spec-operations](../fast-spec-operations/technical.md) is finished. The table was checked against its code on December 24, before phase 1.
 
-| We use | It gives us | Its section |
+| We use | It gives us | Where |
 | --- | --- | --- |
-| `runs` in the hub, `change` in `hub/change.ts` | One transaction for a state, its event and its check | 1 |
-| Takeover as one change to `runs.overseer` | The old overseer's next write fails. Workers stay | phase 5 |
-| `WorkerHost.start` with its gate, `find`, `stop` | Starting a session on either app, saved before anything is sent, and looked up when the answer was lost | 2 |
-| `core/run-action.ts` | An action that continues from any row a crash left | 7 |
-| `livenessOf` | The only proof that a session ended | 2 |
-| `messages`, `crew/tell-worker.ts` | Telling a worker once, working or idle | 2 |
-| `hooks/after-step.ts`, the prompt hook, events with `to_session` | Reaching a working or returning session on both apps | 4 |
-| `crew/rules/`, `tests/simulator/` | Plain rules, tried in random orders with crashes | 7 |
+| `runs` in the hub, `change` in `hub/change.ts` | One transaction for a state, its event and its check. `runs.id` is new for every start, `finished_at` says when it ended | `hub/schema.ts`, `crew/crew-store.ts` |
+| Takeover as one change to `runs.overseer` | The old overseer's next write fails. Workers and a pause stay. Every change of a run is saved by `saveCrews` | `crew/rules/takeover.ts`, `commands/crew/start-crew.ts` |
+| `WorkerHost.start` with its gate, `find`, `stop` | Starting a session on either app, saved before anything is sent, and looked up when the answer was lost. `find` says unknown while the process that launches may still run | `runtime/worker-host.ts` |
+| `StartRequest` | Title, prompt, folder, permissions and an optional brief as plain values | the same file |
+| `core/run-action.ts` | An action that continues from any row a crash left | |
+| `livenessOf` | The only proof that a session ended | `runtime/liveness.ts` |
+| `tell` and `workers.message` | Telling a worker once, working or idle. **One message per worker can be on its way.** There is no `messages` table and no `crew/tell-worker.ts` | `crew/actions/message.ts` |
+| `hooks/after-step.ts`, the prompt hook, events with `to_session` | Reaching a working or returning session on both apps. Only `sync/` writes `to_session` so far | `hooks/hub-news.ts` |
+| `crew/rules/`, `tests/simulator/` | Plain rules, tried in random orders with crashes | |
 
-**What this spec needs from it,** cheap while it is being built:
+**What it left to us:** a chat's history was read through `WorkerHost.conversation`, by the takeover text alone. Phase 1 replaces that with `OverseerChat` (§7).
 
-- `runs.id` is new for every start, also under the same name. `runs` has the time it finished.
-- `StartRequest` carries title, prompt, folder, permissions and an optional brief as plain values. `crew/actions/launch.ts` fills in what a worker gets. Today `launch/background.ts:37` always bypasses permissions and always adds a brief.
-- `find` says unknown, never absent, while the process that launches may still be running.
-- Reading a chat's history has a home after `CrewHost.history` goes.
+**Files with another name than the phases say:** `commands/crew/overseer.ts` is `show-crew.ts`, `commands/crew/tick.ts` is `tick-crew.ts`, `commands/crew.ts` hands every command but `crew board` to `commands/crew/crew-commands.ts`. `commands/crew/tick-refill.ts` is gone: chosen launches and refills both go through `crew/actions/launch.ts`.
 
-The research in this folder describes 2.97.23. Its failure cases still hold. Its file map does not: nine files it names are gone, and more go with that spec.
+The research in this folder describes 2.97.23. Its failure cases still hold. Its file map does not.
 
 ## 2. Words
 
@@ -40,14 +38,15 @@ The research in this folder describes 2.97.23. Its failure cases still hold. Its
 ## 3. Instructions
 
 ```sql
-run_overseers    (run TEXT, n INTEGER, session TEXT, host TEXT, from_at INTEGER, until_at INTEGER,
+run_overseers    (run TEXT, n INTEGER, session TEXT, home TEXT, from_at INTEGER, until_at INTEGER,
                   noted_through TEXT, PRIMARY KEY (run, n))          -- the last message in that chat that was dealt with
 run_instructions (id TEXT PRIMARY KEY, run TEXT, kind TEXT CHECK (kind IN ('instruction','promise')),
                   spec TEXT, phase TEXT, for_workers INTEGER, words TEXT, meaning TEXT, why TEXT,
                   replaces TEXT, said_in TEXT, ended_at INTEGER, by_session TEXT, made_at INTEGER)
 ```
 
-- **`run_overseers`** gets its row in the same change as every takeover, the first start included. It says which chats still hold messages nobody noted, which session used to run a crew, and which number the next title gets. When an older version took over without writing a row, the next command that looks adds it.
+- **`run_overseers`** gets its row in the same change as every takeover, the first start included. It says which chats still hold messages nobody noted, which session used to run a crew, and which number the next title gets. Triggers on `runs` write it, so a takeover by an older version is there too and no look has to repair anything. A crew that ran before the table gets its row when the hub is brought up to date. `home` is the Claude folder of that chat. The app is in the session id.
+- **A chat has one mark.** A session that takes the crew back, or starts the next one, goes on from it. In a crew that starts again under the same name, what was said in that chat before the earlier crew finished doesn't count.
 - `words` is what Anton said, copied and never edited. `meaning` is the overseer's one-line reading of it. `said_in` names the messages. An answer to a board question stays on the board and is not copied.
 - `spec` and `phase` say what it is about. Both empty means the whole crew. `for_workers` says whether workers read it too.
 - `replaces` is a JSON list of ids.
@@ -56,7 +55,8 @@ run_instructions (id TEXT PRIMARY KEY, run TEXT, kind TEXT CHECK (kind IN ('inst
 **What applies to whom** is decided in `crew/rules/instructions.ts` only.
 
 - A reader is a spec with a set of phases. A worker has one phase, a babysitter all phases of its PR group, the overseer everything. An instruction about phase 3 also counts for 3a.
-- `currentInstructions(rows, reader)`: the rows about this reader, without the ended ones and without those that another row about this reader replaced. So "for the weekly report only" replaces the format there and nowhere else.
+- `currentInstructions(rows, reader)`: the rows about this reader, without the ended ones and without those that were replaced for this reader. So "for the weekly report only" replaces the format there and nowhere else. The overseer and a babysitter with more phases keep the wide row, and get the narrower ones that count instead of it (`except`).
+- A replacement at least as wide as the old row replaces it for good. A narrower one is an exception: when it ends, the wide row counts there again.
 - `instructionChanges(before, after, workers)`: per running worker, what is new and what no longer counts. It compares two answers of the function above.
 
 **Commands.** Agents run them.
@@ -68,22 +68,24 @@ run_instructions (id TEXT PRIMARY KEY, run TEXT, kind TEXT CHECK (kind IN ('inst
 | `crew instructions [<spec> [<phase or group>]]` | Prints what applies there now. For workers, and for "what are you holding me to?" | Nothing |
 | `crew rotate [--spec <spec>]` | Starts the next overseer, or finishes or cancels a rotation that was interrupted | Hub, current overseer only |
 
-Which commands need the active session, take a spec, only read, or are allowed before owning the crew is one data-only table, `crew/crew-actions.ts`. Today at least five lists hold this by hand: `commands/crew.ts:41`, `runtime/codex/crew-request.ts:31`, `runtime/codex/ordinary-crew.ts:168`, `runtime/legacy-writer.ts:101` and `:114`. Every one that still exists reads the table. `commands/crew.ts` maps the names to functions, and the compiler refuses a missing one.
+Which commands change something, may start somebody, work before the move out of old files or need no board is one data-only table, `crew/crew-actions.ts`. `runtime/write-guard.ts`, `commands/crew/arriving-worker.ts` and `dispatch.ts` read it. `commands/crew/crew-commands.ts` maps the names to functions, and the compiler refuses a missing one.
 
-**Messages nobody noted.** A chat's history is on disk and survives a crash, so messages are not copied. `messages(session, after)` returns what a person typed in one chat, with ids.
+**Messages nobody noted.** A chat's history is on disk and survives a crash, so messages are not copied. `messages(session)` returns what a person typed in one chat, with ids, and `crew/rules/noting.ts` says what comes after the mark. Each message carries the end of the answer before it, because "yes, 2" means nothing alone.
 
-- **Claude, checked on 2.1.357.** A person's message has `origin.kind` `human` and a `promptSource` (`typed`, `queued`, `suggestion_accepted`). Typed while the overseer works, it is an `attachment` row of type `queued_command` with origin `human`. Our own `claude --bg` prompt is `human` too, but has no `promptSource`. Other agents are `peer`, notifications `task-notification`. Rows count wherever the session's folder was at that moment.
-- **Codex.** `desktopDelivery` (`runtime/codex/worker-observe.ts:55`) already recognises a message another thread sent. Whether a thread's first prompt looks the same is settled with a real thread in phase 1. A message whose sender is unclear is shown as such and approves nothing.
-- **A note names every message it deals with,** as the source of an instruction or as nothing to keep. If it skips one that came before, or a new one arrived meanwhile, it is refused and prints that message. Running the same note twice changes nothing.
+- **Claude, checked on 2.1.357.** A person's message has `origin.kind` `human` and a `promptSource` (`typed`, `queued`, `suggestion_accepted`). Typed while the overseer works, it is an `attachment` row of type `queued_command` with origin `human`. Our own `claude --bg` prompt is `human` too, but has no `promptSource`. Other agents are `peer`, notifications `task-notification`. Rows count wherever the session's folder was at that moment. A `human` row with another source is unclear (2.1.358 writes `sdk` in a cloud session). One without a source is left out only as the first of its chat, where our launch prompt stands. A message that still waited in the queue when the session ended is a `queue-operation` row without a sender, so it is unclear too.
+- **Codex.** `desktopDelivery` (`runtime/codex/worker-observe.ts:55`) already recognises a message another thread sent. A thread's first message may be our own launch, so it is unclear. **Not tried with a real thread yet:** whether `thread/read` shows the message of the turn that is running. A message whose sender is unclear is shown as such and approves nothing.
+- **A note names every message it deals with,** as the source of an instruction or as nothing to keep. If it skips one that came before, or a new one arrived meanwhile, it is refused and prints that message. Running the same note twice changes nothing. The words are checked against the message, so nobody writes them from memory.
+- **Long chats.** The apps cut long output, so messages are shown in parts of 16,000 characters, each message whole. A note has to name the part it was shown.
+- `crew tick` says how many there are. A background tick doesn't ask.
 - The briefing and `crew tick` look at every chat of the run after its own mark. So a message typed during a rotation, or later in an old chat, is found by whoever runs the crew.
 - An unreadable history is named with the last message that was noted.
 
-**The briefing,** in this order: paused or running, current instructions and promises, messages nobody noted in full, open questions and holds, then the live facts it prints today. It replaces the last 30 excerpts. Instructions are never cut.
+**The briefing,** in this order: paused or running, current instructions and promises, messages nobody noted in full, open questions and holds, then the live facts it prints today. It replaces the last 30 excerpts. Instructions are never cut. Whoever may take the crew over also reads the old overseer's last words, where `Overseer rotated:` stands.
 
 ## 4. Workers
 
-- `crew/actions/launch.ts` adds the current instructions to every brief: chosen launch, refill, babysitter, merge-back only. Today a refill passes none (`commands/crew/tick-refill.ts:145`).
-- `crew note` saves the instruction and one `messages` row per affected worker in one change. Sending comes after, by `crew/tell-worker.ts`, and the next tick sends what a crash left.
+- `crew/actions/launch.ts` adds the current instructions to every brief: chosen launch, refill, babysitter, merge-back only. Today a refill passes none.
+- `crew note` saves the instruction and who still has to be told in one change. Sending comes after, by `tell` in `crew/actions/message.ts`, and the next tick sends what a crash left. A worker has one message on its way at a time (`workers.message`), so what waits needs a place of its own.
 - What a working worker gets is one plain fact: `Anton changed an instruction for phase 4 (i12). "crew instructions reports 4" prints what counts now.` The news prints five lines at most, and an order in there can be ignored.
 - `crew note` prints who was told, who the overseer has to message itself, who reads it at the start, and who still follows an older one.
 - Whether the work follows an instruction is the overseer's check before it accepts the work. `oversee-crew.md` says so. Anything Anton said goes through `crew note`. `--note` on a launch is for facts about that one launch.
@@ -143,7 +145,7 @@ What differs is one small interface, `runtime/overseer-chat.ts`, with one implem
 
 ```ts
 export interface OverseerChat {
-  messages(session: string, after?: string): Promise<Result<PersonMessage[]>>;   // each with id, text and sender: person or unclear
+  messages(session: string): Promise<Result<PersonMessage[]>>;                   // each with id, text and sender: person or unclear
   size(session: string): Promise<{ tokens?: number; window?: number }>;
   permissions(session: string): Promise<Result<Permissions>>;
   show(session: string, title: string): Promise<string>;                         // what the person reads
@@ -188,6 +190,7 @@ The simulator gets four steps (note, rotate, take over, a person types in any ch
 | Every reason to allow or refuse a takeover | `tests/crew-takeover.test.ts`, table |
 | The table in section 6, paused and handed-off crews | `tests/crew-rotation-due.test.ts` |
 | Typed, queued mid-turn, accepted suggestion, our own launch prompt, other agent, notification, after a `cd`, unreadable | `tests/overseer-chat.test.ts`, fixtures per app |
+| Rows of every start and takeover, one mark per chat, two weeks, damage | `tests/instruction-store.test.ts` |
 | Permissions carry over, unreadable ones refuse | the same file |
 | A refill and a chosen launch carry the same instructions | the launch test that exists then |
 | Overseer, paused overseer, former overseer and worker get different lines | the after-step and prompt hook tests |

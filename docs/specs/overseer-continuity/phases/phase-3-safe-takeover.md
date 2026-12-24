@@ -7,7 +7,7 @@
 **Files to touch** (under `skills/spec/tools/`)
 
 - `crew/rules/rotation.ts`, `crew/rules/takeover.ts`, `crew/actions/rotate.ts`, `crew/overseer/rotation-store.ts`, `commands/crew/rotate.ts` (new)
-- `hub/schema.ts`, `crew/crew-actions.ts`, `commands/crew.ts`, `commands/crew/overseer.ts`
+- `hub/schema.ts`, `crew/crew-actions.ts`, `commands/crew/crew-commands.ts`, `commands/crew/show-crew.ts`
 - `runtime/overseer-chat.ts` (`permissions`), `launch/title.ts`, `launch/request.ts`, `crew/actions/launch.ts` for the shared start
 - `tests/simulator/`
 - `skills/spec/oversee-crew.md`
@@ -18,7 +18,7 @@ Follow [technical.md §5](../technical.md#5-the-rotation). Write the rule and it
 
 Try the Claude row *Must be tried for real* in [§7](../technical.md#7-the-two-apps) first. Overseers already run in the background today, when a tab was sent there, so taking over and waiting should work. The long idle time is the open part. If something fails, stop and say so.
 
-`commands/crew/overseer.ts` looks, starts and takes over in one file. Take the takeover out into `crew/rules/takeover.ts` before adding to it, if that hasn't happened by then.
+The takeover is a rule of its own already, in `crew/rules/takeover.ts`. `commands/crew/start-crew.ts` calls it.
 
 ## Deliverables
 
