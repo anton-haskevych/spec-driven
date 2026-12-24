@@ -98,14 +98,13 @@ The first line does three things: a launch that stops after its claim gives the 
 (`crew/actions/close.ts:41`), and nothing writes to a session that is finished. `wokenUp` refuses a cloud worker that left.
 
 **Counting.** The machine's slots (`freeSlots`, `slots.ts:98`) and a crew's worker limit (`fullCrew`, `crews.ts:171`) leave cloud
-workers out; babysitters count as before. `commands/crew/crew-board.ts:112` and `preview-crew.ts:107` count by themselves today and use
-the same rule. `fullCloud` allows three per computer (`MACHINE_CLOUD_WORKERS`), and its refusal names the crews that hold them.
+workers out; babysitters count as before. All ask `takesSlot` (`crews.ts`), also the crew board and the preview. `fullCloud` allows three per computer (`MACHINE_CLOUD_WORKERS`), and its refusal names the crews that hold them.
 
 ## Hosts
 
 `hostKey(worker): "claude" | "codex" | "claude-cloud"`, and `WorkerHosts` is a record over those keys. A two-way comparison such as
 `host === "claude" ? … : …` still compiles with a third key and makes it Codex. So every decision by host in `crew/` and
-`commands/crew/` is a record over the keys, a host method or a switch the compiler checks, and `runtime-boundaries.test.ts` refuses the
+`commands/crew/` is a record over the keys, a host method or a switch the compiler checks, and `host-decisions.test.ts` refuses the
 rest, also `hosts[worker.host]` and a `switch` with a `default`. `crew/move/` reads files from before the hub and is left out. `RuntimeId` stays `claude | codex`.
 
 The cloud host is a full `WorkerHost` in two halves, joined where the crew wires its hosts:
@@ -234,9 +233,9 @@ conflict, and a hub at 12 never gets the second column.
 
 - **Rules:** `readReport` (order, merges with and without notes, a note outside the last paragraph, empty commits, done too early, open
   approvals, parked then answered); `cloud-step`; the liveness table; counting; who starts a phase again.
-- **Simulator.** What decides whether a claim is released sits inside a function that needs the hub, Git and origin
-  (`crew/settle-ended.ts:40`), and the simulator has a loop of its own that skips unknown sessions (`tests/simulator/computer.ts:121`). First
-  the decision becomes a pure rule both use. Then cloud workers join, with pushes and a second computer.
+- **Simulator.** What decided whether a claim is released sat inside a function that needs the hub, Git and origin
+  (`crew/settle-ended.ts:40`), and the simulator had a loop of its own that skipped unknown sessions (`tests/simulator/computer.ts:121`). Since
+  phase 1 both ask `crew/rules/claim-holder.ts`, through the real `claimantOf`. In phase 4 cloud workers join, with pushes and a second computer.
   - It must hold: a running cloud worker has its claim. No claim outlives its worker. No commit of a closed launch reaches the phase
     branch. Every ticked commit is on it. A stopped phase starts only when asked. A closed session may still run beside its successor.
   - It must reach: a process that dies after the claim, a lost start, a push after closing, a death between tick and publish, an answer
