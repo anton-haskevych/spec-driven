@@ -19,7 +19,7 @@ one, for a full audit or when Anton asks.
 
 ## bootstrap
 
-- [ ] `bun --version` says 1.5.0. On a cloud machine with another version run `curl -fsSL https://bun.sh/install | bash -s "bun-v1.5.0"` and put `~/.bun/bin` first on `PATH`.
+- [ ] `bun --version` says 1.5.0. On a cloud machine with another version run `npm install -g bun@1.5.0`: `bun.sh` is blocked there.
 - [ ] Run `bun install` once.
 
 ## per-commit
