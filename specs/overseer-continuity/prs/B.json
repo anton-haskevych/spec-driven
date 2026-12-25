@@ -1,5 +1,9 @@
 {
   "group": "B",
   "branch": "feat/overseer-continuity-pr-b",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 152,
+  "mergedAt": "2026-12-24",
+  "mergedSha": "c18475055e044fba151cdb445187f13b2ef84425",
+  "method": "squash"
 }

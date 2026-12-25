@@ -2,7 +2,7 @@
   "group": "default",
   "branch": "feat/overseer-continuity",
   "number": 152,
-  "state": "green",
+  "state": "merged",
   "headRefOid": "e1ec1ae4080471b15cb3631539618fc2b52ee135",
   "delivery": {
     "number": 152,
@@ -93,5 +93,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-24",
+  "mergedSha": "c18475055e044fba151cdb445187f13b2ef84425",
+  "method": "squash"
 }
