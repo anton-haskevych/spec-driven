@@ -11,7 +11,7 @@ import { instructionsOf } from "../../crew/overseer/instruction-store";
 import { readChats } from "../../crew/overseer/read-chats";
 import { whoDirects } from "../../crew/who-directs";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
-import { inTheCloud, occupies, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { inTheCloud, limitsText, occupies, ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { freeSlots } from "../../crew/rules/slots";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import { knownWorker, type Seen } from "../../crew/worker-ports";
@@ -42,7 +42,7 @@ export async function showCrew(root: string, args: readonly string[], crews: Pro
   if (stop) return `Overseer: ${stop}`;
   if (!run || run.state === "finished") return `Overseer: none. ${spec ? `The crew on ${spec}` : "The crew of the whole board"} ${run ? "is finished" : "was never started"}. Next: ${start}`;
   const facts = factsOf(crews, run.id, rows);
-  const lines = [headLine(run), ...await heldTo(crews, run, deps), ...questionLines(facts),
+  const lines = [headLine(facts), ...await heldTo(crews, run, deps), ...questionLines(facts),
     ...workerLines(facts, await seenNow(crews, root, deps, workersOfRun(rows, run)), cloudLines(root, crews, deps))];
   const now = standing(crews, facts, deps.now().getTime());
   if (run.overseer !== undefined && run.overseer === own) return [...lines, now, "Overseer: this session"].join("\n");
@@ -75,8 +75,8 @@ function directedBy({ overseer }: CrewRun, start: string, verdict: ReturnType<ty
 
 const LAST_LEFT = 10;
 
-const headLine = ({ spec, state, runner, startedAt, workers, babysitters }: CrewRun) =>
-  `Crew on ${spec ?? "the whole board"} · ${state} · for ${runner} · started ${at(startedAt)} · ${workers} workers, ${babysitters} babysitters`;
+const headLine = ({ run, crews }: CrewFacts) =>
+  `Crew on ${run.spec ?? "the whole board"} · ${run.state} · for ${run.runner} · started ${at(run.startedAt)} · ${limitsText(run, ofCrewInCloud(crews, run))}`;
 
 // The open ones first.
 const questionLines = ({ questions }: CrewFacts): string[] => [...questions].sort((a, b) => Number(a.answer !== undefined) - Number(b.answer !== undefined))

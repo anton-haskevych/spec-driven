@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { chmodSync, readdirSync } from "node:fs";
-import { openHub, read } from "../hub/open";
+import { openHub, read, type Hub } from "../hub/open";
 import { sqliteProblem } from "../hub/problems";
 import { change } from "../hub/change";
 import { event, hubFolder, say, valueOf } from "./hub-fixture";
 
-const OLD_PLUGIN = { ok: false as const, reason: "This session runs an older plugin. Restart it to continue." };
+const OLD_PLUGIN = { ok: false as const, reason: expect.stringMatching(/older plugin.*[Rr]estart.*\/spec again/) as string };
 
 test("a hub is durable, shared by every opener, and writable only through its two ways", () => {
   using home = hubFolder({ asReleased: true });
@@ -46,6 +46,25 @@ test("a hub from before a column was added gets it and keeps its rows", () => {
   expect(hub.db.query("SELECT number, state, answer FROM pulls").all()).toEqual([{ number: 7, state: "OPEN", answer: null }]);
   expect(hub.db.query("SELECT prs_tried_at FROM synced").all()).toEqual([]);
   expect(hub.db.query("SELECT text FROM events").all()).toEqual([{ text: "kept" }]);
+});
+
+// 17 is what 2.107 leaves on every computer.
+test("a hub at 17 gets all that a new one has, and its crew keeps its number of cloud workers", () => {
+  using home = hubFolder();
+  using fresh = hubFolder();
+  const shape = ({ db }: Hub) => db.query(`SELECT name, type, (SELECT group_concat(name) FROM (SELECT name FROM pragma_table_info(m.name) ORDER BY name)) AS columns
+    FROM sqlite_master m WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name`).all();
+  home.open();
+  home.raw((db) => {
+    for (const trigger of ["overseer_began", "overseer_changed"]) db.run(`DROP TRIGGER ${trigger}`);
+    for (const table of ["run_overseers", "run_instructions", "rotations"]) db.run(`DROP TABLE ${table}`);
+    db.run("ALTER TABLE workers DROP COLUMN known_instructions");
+    db.run("INSERT INTO runs (id, project, common_dir, overseer, runner, state, workers, babysitters, started_at, cloud_workers) VALUES ('r1', 'p', '/p/.git', 'a', 'anton', 'running', 2, 1, 5, 4)");
+    db.run("PRAGMA user_version = 17");
+  });
+  const hub = home.open();
+  expect(shape(hub)).toEqual(shape(fresh.open()));
+  expect(hub.db.query("SELECT r.cloud_workers, o.session, o.from_at FROM runs r JOIN run_overseers o ON o.run = r.id").all()).toEqual([{ cloud_workers: 4, session: "a", from_at: 5 }]);
 });
 
 test("a full disk says so, keeps what was there and starts no replacement", () => {

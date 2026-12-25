@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { CloudReport } from "../crew/rules/cloud-report";
-import { silenceOf } from "../crew/rules/cloud-times";
+import { cloudNews, silenceOf } from "../crew/rules/cloud-times";
 import { nextCloudStep, whoHears, type CloudSeen } from "../crew/rules/cloud-step";
 import type { CloudRun } from "../crew/rules/cloud-run";
 import type { Worker } from "../crew/rules/crews";
@@ -54,6 +54,17 @@ test("45 quiet minutes give one second chance and 30 more close the launch, by t
   expect([silent(nudged, { since: 10, sentAt: 55, readAt: 84 }), silent(nudged, { since: 10, sentAt: 55, readAt: 85 })]).toEqual([undefined, "close"]);
   // It pushed after that, so its silence begins again.
   expect([silent(nudged, { since: 60, sentAt: 55, readAt: 104 }), silent(nudged, { since: 60, sentAt: 55, readAt: 105 })]).toEqual([undefined, "nudge"]);
+});
+
+test("one that never pushed gets 15 minutes and 15 more, and the wait ends at the same minute", () => {
+  const at = (cloud: Partial<CloudRun>, readAt: number) => {
+    // Its branch was seen for the first time long after it was made, and that is no push.
+    const worker = { ...row(cloud), sentAt: 0 }, branch = { tip: "b", since: 14 * MINUTE, readAt: readAt * MINUTE };
+    return [silenceOf(worker, branch), cloudNews(worker, branch, { at: 1, now: readAt * MINUTE })];
+  };
+  expect([at({}, 14)[0], at({}, 15)[0]]).toEqual([undefined, "nudge"]);
+  const told = { secondChanceAt: 15 * MINUTE };
+  expect([at(told, 29), at(told, 30)]).toEqual([[undefined, undefined], ["close", "alpha execute 2 stayed quiet in the cloud"]]);
 });
 
 test("whoever waits for us is never silent: with a question, or after a done nobody said anything about", () => {

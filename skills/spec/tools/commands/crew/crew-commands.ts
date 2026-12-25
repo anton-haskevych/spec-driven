@@ -1,3 +1,4 @@
+import { gitAt, gitCommonDir } from "../../core/git";
 import { isCoordinated } from "../../crew/coordinator-turn";
 import { crewAction, type CrewAction } from "../../crew/crew-actions";
 import type { CrewDeps } from "../../crew/deps";
@@ -70,18 +71,26 @@ export async function crewsCommand(root: string, args: readonly string[], crews:
   const action = crewAction(given);
   if (!action || action.name === "board") return `usage: ${CREW_USAGE}`;
   const { name, facts } = action;
-  if (facts.changes && !isActiveHere(root, deps)) return "crew: active root in the selected checkout required";
+  const inactive = facts.changes ? notActiveHere(root, crews, deps) : undefined;
+  if (inactive) return `crew: ${inactive}`;
   if (crews.notMoved && !facts.worksBeforeTheMove) return `crew ${name}: ${crews.notMoved.why}${nextStep(facts.changes, rest, crews.notMoved)}`;
   return COMMANDS[name].run({ root, args: rest, crews, deps, execute });
 }
 
 // Codex's own entry has seen that its thread is no helper. Claude is asked here.
-function isActiveHere(root: string, deps: CrewDeps): boolean {
+function notActiveHere(root: string, crews: ProjectCrews, deps: CrewDeps): string | undefined {
   const own = ownSessionId(deps.env);
-  if (own !== undefined && !isJudgedByClaudesList(own)) return true;
+  if (own !== undefined && !isJudgedByClaudesList(own)) return undefined;
   const sessions = deps.liveSessions();
   const actor = sessions.ok && sessions.value.find(({ sessionId }) => sessionId === own);
-  return actor !== false && actor !== undefined && actor.status === "busy" && !actor.parkedJobId && actor.cwd === root;
+  if (!actor || actor.status !== "busy" || actor.parkedJobId) return "active root in the selected checkout required";
+  return actor.cwd === root ? undefined : wrongFolder(actor.cwd, root, crews, deps);
+}
+
+// A crew belongs to its clone, so any folder of that one will do.
+function wrongFolder(own: string, root: string, { commonDir }: ProjectCrews, { runner }: CrewDeps): string {
+  const theirs = gitCommonDir(gitAt(own, runner)), isSameClone = theirs.ok && theirs.value === commonDir;
+  return `this chat works in ${own}, and this command was run in ${root}. ${isSameClone ? `Run it in ${own}` : `Start this session in ${root}`}`;
 }
 
 // The rows of this clone are empty until its old files are moved, so no command can answer from them.

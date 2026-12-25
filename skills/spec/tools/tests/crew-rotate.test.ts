@@ -176,6 +176,28 @@ test("nobody else starts when the old chat's rights can't be passed on. It count
   expect(rows()).toMatchObject([{ stage: "cancelled", byOverseer: OWN }]);
 });
 
+test("the number of cloud workers and a doubt about the cloud move with the crew, also when somebody takes it over later", async () => {
+  const now = crew.now(), { id: run, project } = crew.runs()[0]!;
+  // Nobody says how much of the week is used.
+  const { asyncRunner } = crew.deps;
+  crew.deps.asyncRunner = { run: async (argv, options) => argv[1] === "-p" ? { code: 1, stdout: "", stderr: "not here" } : asyncRunner.run(argv, options) };
+  crew.change({ cloudWorkers: 2, workers: 0 });
+  crew.add({ workers: [{ id: "w9", project, run, host: "claude", kind: "execute", spec: "alpha", target: "9", title: "alpha execute 9", madeAt: now - 30 * 60_000, sentAt: now - 30 * 60_000, state: "ended", leftAt: now,
+    cloud: { branch: "cloud/9", base: "b", session: "session_01X", swept: true, leaves: { by: 0, why: "silent" } } }] });
+  const doubted = async (session: string) => {
+    expect(crew.runs()).toMatchObject([{ overseer: session, workers: 0, cloudWorkers: 2 }]);
+    expect(await as(session).type("overseer")).toContain("0 workers, 1 babysitters, 0 of 2 cloud workers");
+    Object.assign(crew.deps, as(session).deps);
+    expect(await crew.tick()).toContain("alpha 9 never began in the cloud (https://claude.ai/code/session_01X), so its machine may not come up. Nothing else goes there by itself for an hour");
+    expect(crew.workers()).toHaveLength(1);
+  };
+  await doubted(OWN);
+  expect(await rotating(() => nextChat())).toContain("moved to a new chat");
+  await doubted(NEXT);
+  expect(await as(OTHER).type("start", "--replace", NEXT)).toContain("2 cloud workers");
+  await doubted(OTHER);
+});
+
 test("somebody who doesn't run the crew starts nothing", async () => {
   expect(await rotateCrew(crew.root, ALPHA, crew.crews, as(OTHER).deps)).toBe("crew rotate: another session took this crew over");
   expect([rows(), bg()]).toEqual([[], []]);

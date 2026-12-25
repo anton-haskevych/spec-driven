@@ -16,13 +16,14 @@ import { gitAt } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
 import type { Uninspected } from "../../crew/plan-inspection";
 import { releaseFollowUps, releaseLoopLines } from "../../crew/release-check";
-import { eligiblePicks, firstPicks, workKey, type AwaitedWork, type PassedOver, type Pick } from "../../crew/pick";
+import { eligiblePicks, firstPicks, placedPicks, workKey, type AwaitedWork, type PassedOver, type Pick } from "../../crew/pick";
 import { executePicks, type Hold } from "../../crew/holds";
 import { describePassedOver, whyNotOffered } from "./not-offered";
 import { mayStart } from "../../crew/rules/release-hold";
 import { startOf } from "../../plan/release-request";
 import { boardSpecOffered, inScope, isRunOpen, type CrewScope, type CrewTerms } from "../../crew/scope";
 import type { CrewDeps } from "../../crew/deps";
+import type { Placing } from "../../crew/rules/cloud-places";
 import type { TickWorld } from "./tick-world";
 
 const NO_RUNNER = "crew tick: can't tell who runs this crew; run crew start again. Launching nothing";
@@ -46,6 +47,8 @@ interface Selection {
   holds: readonly Hold[];
   awaited: readonly AwaitedWork[];
   slots: number;
+  // Only for a crew that keeps some at work in the cloud. It says who goes where, and `slots` counts for nothing then.
+  places?: Placing;
   target?: Pick;
   exceptional?: boolean;
   placed?: string;
@@ -56,7 +59,7 @@ interface Selection {
   lastWords?(worker: Worker): string | undefined;
 }
 
-export function selectWork({ world, run, unread, projectDir, deps, scope, paused, holds, awaited, slots, source, target, exceptional, placed, closed, noted, lastWords }: Selection) {
+export function selectWork({ world, run, unread, projectDir, deps, scope, paused, holds, awaited, slots, places, source, target, exceptional, placed, closed, noted, lastWords }: Selection) {
   const reasons: string[] = [];
   const loops = "spec" in scope ? releaseLoopLines(world, scope.spec, holds) : [];
   const followUps = "spec" in scope ? releaseFollowUps(world, scope.spec, run.runner) : [];
@@ -108,11 +111,12 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
   if (held === "no runner") reasons.push(NO_RUNNER);
   if (held && !(paused && run.state === "running")) reasons.push(...relaunches.map(r => `Relaunch held (${held}): ${r.spec} ${r.phase}`));
   const busy = new Set(executePicks(holds).map(work => workKey(work, world.states, world.layouts)));
-  const queue = held || runner === undefined ? undefined : eligiblePicks({ ...eligible, busy, awaited,
-    continuations: relaunches, accept: available, ...(target && { passedOver }), unanswered: run.unanswered, slots, me: runner });
-  const selection = queue ? firstPicks(queue, slots) : [];
+  const offers = held || runner === undefined ? undefined : { ...eligible, busy, awaited,
+    continuations: relaunches, accept: available, ...(target && { passedOver }), unanswered: run.unanswered, slots, me: runner };
+  const queue = offers && (places ? placedPicks(offers, places) : eligiblePicks(offers));
+  const selection = queue ? firstPicks(queue, places ? places.hasRoom : slots) : [];
   if (target && !selection.length && !reasons.length) why(target, loops.find(({ phases }) => phases.has(target.phase))?.line ?? whyNotOffered(world, run, target));
-  if (!held && !target && slots > selection.length) {
+  if (!held && !target && (places ? places.hasRoom() : slots > selection.length)) {
     for (const row of world.ready) {
       if (!inScope(row.spec, scope) || !row.phase || !row.coordination) continue;
       const work = { spec: row.spec, phase: row.phase };

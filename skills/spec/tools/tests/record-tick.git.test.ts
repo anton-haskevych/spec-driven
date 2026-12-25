@@ -187,7 +187,7 @@ describe("a cloud worker's commits come home (real git)", () => {
     expect(crew.told).toHaveLength(told);
 
     // From another computer.
-    await answerById(here.copy.dir, "alpha", "q1", "No, hide them", { runner: isolatedRunner, env: {}, now: () => NOW, seams: sendsHere(isolatedRunner) });
+    await answerById(here.copy.dir, { spec: "alpha", id: "q1", text: "No, hide them", asOverseer: false, ifVersion: undefined }, { runner: isolatedRunner, env: {}, now: () => NOW, seams: sendsHere(isolatedRunner) });
     for (const _ of ["answered", "still not confirmed"]) await crew.carry();
     expect(crew.told.slice(told)).toEqual([expect.stringMatching(/^Message 1\n\n(.|\n)*"Should a closed day show\?":\n.*: "No, hide them"/)]);
     says("Hide closed days", `Spec-Ack: 1\n${SIGNED}`);

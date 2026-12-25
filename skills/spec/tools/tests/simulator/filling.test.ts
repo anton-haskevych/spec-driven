@@ -1,0 +1,141 @@
+import { expect, test } from "bun:test";
+import type { Worker } from "../../crew/rules/crews";
+import { act, apply, events, type Event } from "./events";
+import { crewsThatFill, FILLING_MOMENTS, fillingEvents, unfilled, withFilling, withMorePhases, type FillingEvent } from "./filling";
+import { computer } from "./computer";
+import { play } from "./play";
+import { holdsInEveryOrder, LONG_SEARCH_MS, sameOrdersEveryTime } from "./random-orders";
+import { ALPHA } from "./story";
+
+// A crew keeps the number of cloud workers busy that a person gave it, and one without a number is what it was.
+
+const tick = (world: ReturnType<typeof computer>) => apply(world, { what: "whole tick", crew: ALPHA });
+const running = (world: ReturnType<typeof computer>) => world.store.read().workers.filter(({ state }) => state === "started").map(({ target, cloud }) => `${target} ${cloud ? "there" : "here"}`).sort();
+
+test("two in the cloud come on top of the workers here, and what says cloud: false stays here", async () => {
+  const world = crewsThatFill({ alpha: 2 });
+  await tick(world);
+  expect(running(world)).toEqual(["1 there", "2 there", "3 here", "4 here"]);
+  expect(world.violations).toEqual([]);
+});
+
+test("no more cloud today: those there finish, the next phase starts here", async () => {
+  const world = crewsThatFill({ alpha: 1 });
+  await tick(world);
+  world.editRun(ALPHA, (run) => ({ ok: true, value: { ...run, cloudWorkers: 0 } }));
+  world.cloud.act(world.hosts.sessions.find(({ host }) => host === "claude-cloud")!, "finishes");
+  await tick(world);
+  await tick(world);
+  expect(world.store.read().workers.filter(({ cloud }) => cloud).map(({ target, state }) => `${target} ${state}`)).toEqual(["1 ended"]);
+  expect(running(world)).toContain("5 here");
+});
+
+test.each([/^read the board again/, /^start .* in the cloud$/])("no more cloud today, said while a start is prepared (%s): nobody is sent", async (until) => {
+  const world = crewsThatFill({ alpha: 1 }), job = await world.tick(ALPHA);
+  while (job.state === "waiting" && !until.test(job.call)) await world.jobs.advance(job.id);
+  world.editRun(ALPHA, (run) => ({ ok: true, value: { ...run, cloudWorkers: 0 } }));
+  await world.jobs.finish(job.id);
+  expect(world.store.read().workers.filter(({ cloud }) => cloud)).toMatchObject([{ state: "withdrawn", leftWhy: "this crew keeps 0 workers in the cloud by itself" }]);
+  expect(world.hosts.sessions.filter(({ host }) => host === "claude-cloud")).toEqual([]);
+});
+
+test("near the weekly limit nothing goes there by itself, and the work starts here", async () => {
+  const world = crewsThatFill({ alpha: 2 });
+  world.cloud.isLimitNear = true;
+  await tick(world);
+  expect(running(world)).toEqual(["1 here", "2 here", "3 here", "4 here"]);
+});
+
+test("a cloud that refuses every start holds nothing up: each phase starts here as soon as there is a place", async () => {
+  const world = crewsThatFill({ alpha: 3 });
+  world.cloud.refusesStarts = true;
+  for (let rounds = 0; rounds < 12; rounds++) {
+    await tick(world);
+    for (const session of world.hosts.sessions.filter(world.hosts.alive)) act(world, session, "finishes");
+    await apply(world, { what: "wait", seconds: 130 });
+  }
+  expect(world.plan.filter(({ spec, done }) => spec === "alpha" && !done)).toEqual([]);
+  expect(world.store.read().claims.filter(({ spec }) => spec === "alpha")).toEqual([]);
+});
+
+test("with every slot of the computer taken by others, the cloud still fills", async () => {
+  const world = crewsThatFill({ alpha: 1 });
+  world.store.change((crews) => ({ ok: true, value: { ...crews, workers: [1, 2, 3, 4, 5, 6].map((slot): Worker => ({ id: `x${slot}`, project: "elsewhere", host: "claude", kind: "execute", spec: "other", target: String(slot), title: `other ${slot}`, madeAt: world.now(), sentAt: world.now(), state: "started", slot })) } }));
+  await tick(world);
+  expect(world.store.read().workers.filter(({ cloud, state }) => cloud && state === "started").map(({ target }) => target)).toEqual(["1"]);
+});
+
+test("a start that never came isn't sent again by itself, also when no place here is free", async () => {
+  const world = crewsThatFill({ alpha: 1 }), job = await world.tick(ALPHA);
+  while (job.state === "waiting" && !/^start .* in the cloud$/.test(job.call)) await world.jobs.advance(job.id);
+  world.cloud.losesStarts = true;
+  await world.jobs.advance(job.id, "answer lost");
+  await world.jobs.finish(job.id);
+  world.editRun(ALPHA, (run) => ({ ok: true, value: { ...run, workers: 1 } }));
+  for (let rounds = 0; rounds < 4; rounds++) {
+    await apply(world, { what: "wait", seconds: 16 * 60 });
+    await tick(world);
+  }
+  const there = world.store.read().workers.filter(({ cloud }) => cloud);
+  expect(there.map(({ target }) => target).filter((target) => target === "1")).toHaveLength(1);
+  expect(there[0]).toMatchObject({ state: "withdrawn", leftWhy: expect.stringContaining("nothing came from the cloud") });
+});
+
+test("two ticks at once that chose different phases keep to the number", async () => {
+  const world = crewsThatFill({ alpha: 1 }), first = await world.tick(ALPHA);
+  while (first.state === "waiting" && first.call !== "look at the folders") await world.jobs.advance(first.id);
+  world.plan.find(({ spec, id }) => spec === "alpha" && id === "1")!.asked = true;
+  await tick(world);
+  world.plan.find(({ spec, id }) => spec === "alpha" && id === "1")!.asked = false;
+  await world.jobs.finish(first.id);
+  expect(world.store.read().workers.filter(({ cloud }) => cloud).map(({ target, state }) => `${target} ${state}`)).toEqual(["2 started"]);
+});
+
+test("no machine there comes up: two die, nobody follows for an hour, then one is tried, and once one begins the number counts again", async () => {
+  const world = withMorePhases(crewsThatFill({ alpha: 2 })), passes = async (minutes: number) => { await apply(world, { what: "wait", seconds: minutes * 60 }); await looks(); };
+  // A tick reads the branches that the round before it saw.
+  const looks = async () => { for (const _ of ["round", "tick"]) await tick(world); };
+  const there = () => world.store.read().workers.filter(({ cloud }) => cloud).map(({ target, state }) => `${target} ${state}`);
+  // Nobody works here, so nothing hides that the cloud stands still.
+  world.editRun(ALPHA, (run) => ({ ok: true, value: { ...run, workers: 0 } }));
+  world.cloud.machines.setupFails = true;
+  await tick(world);
+  const first = there();
+  expect(first).toHaveLength(2);
+  await passes(16);
+  await passes(16);
+  expect(there()).toEqual(first.map((each) => each.replace("started", "ended")));
+  await passes(50);
+  expect(there()).toHaveLength(2);
+  await passes(11);
+  expect(there()).toHaveLength(3);
+  // It works again, and nobody tells the crew.
+  world.cloud.machines.setupFails = false;
+  for (const minutes of [16, 16, 61]) await passes(minutes);
+  expect(there()).toHaveLength(4);
+  const session = world.hosts.sessions.findLast(({ host }) => host === "claude-cloud")!;
+  world.cloud.act(session, "claims");
+  await tick(world);
+  expect(there().filter((each) => each.endsWith("started"))).toHaveLength(2);
+  expect(world.violations).toEqual([]);
+});
+
+test("whatever happens in whatever order, no crew sends more than its number, no phase goes there twice by itself, and everything gets done", async () => {
+  const reached = new Set<string>();
+  await holdsInEveryOrder(fillingEvents, (steps: readonly FillingEvent[]) => play(withMorePhases(crewsThatFill()), steps, withFilling, reached), 60);
+  if (sameOrdersEveryTime) expect(FILLING_MOMENTS.filter((moment) => !reached.has(moment))).toEqual([]);
+}, LONG_SEARCH_MS);
+
+test("without a number a crew does step by step what one does that was told zero, and never asks the cloud", async () => {
+  await holdsInEveryOrder(events, async (steps: readonly Event[]) => {
+    const [never, zero] = [computer(), computer()];
+    zero.editRun(ALPHA, (run) => ({ ok: true, value: { ...run, cloudWorkers: 0 } }));
+    for (const step of steps) {
+      for (const world of [never, zero]) await apply(world, step);
+      expect(zero.describe()).toBe(never.describe());
+      expect(zero.jobs.waiting().map(({ call }) => call)).toEqual(never.jobs.waiting().map(({ call }) => call));
+      expect(never.store.read().workers.filter(({ cloud }) => cloud)).toEqual([]);
+      expect(unfilled(never, ALPHA)).toEqual([]);
+    }
+  }, 60);
+}, LONG_SEARCH_MS);

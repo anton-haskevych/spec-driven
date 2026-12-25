@@ -2,7 +2,8 @@
 // never due: a broken reading would open a new chat every few minutes.
 
 const AT_TOKENS = 650_000;
-// More than any single step was seen to add.
+// Most steps add far less, but one was seen to add 40,471 (Codex). In a small window such a step can pass this mark and the
+// end at once. Then the app summarizes the chat first, and the hooks move the crew after that.
 const BEFORE_THE_END = 32_000;
 
 export interface ChatSize { tokens?: number; window?: number }

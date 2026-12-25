@@ -5,6 +5,7 @@ import { openPark, withAnswer, withPark } from "../core/park";
 import type { SpecFolder } from "../core/spec-folders";
 import { diskReader } from "../core/spec-docs";
 import { loadSpecStateFromFiles } from "../core/spec-state";
+import { overseersWords } from "../questions/who";
 import { findPhase } from "./find-phase";
 
 export interface ParkRequest {
@@ -20,6 +21,8 @@ export interface UnparkRequest {
   phase: string;
   answer: string;
   at: string;
+  // An overseer decided it, no person.
+  asOverseer?: boolean;
 }
 
 export interface Park {
@@ -42,7 +45,7 @@ export function planPark(spec: SpecFolder, request: ParkRequest): Park {
 export function planUnpark(spec: SpecFolder, request: UnparkRequest): Park {
   const found = located(spec, request.phase);
   if (found.kind === "invalid") return { plan: found };
-  const answered = found.text === undefined ? undefined : withAnswer(found.text, oneLine(request.answer), request.at);
+  const answered = found.text === undefined ? undefined : withAnswer(found.text, oneLine(request.asOverseer ? overseersWords(request.answer) : request.answer), request.at);
   if (answered === undefined) return invalidPlan(`Phase ${found.phase.id} is not parked`);
   return planWrite(spec, found.phase.id, answered);
 }

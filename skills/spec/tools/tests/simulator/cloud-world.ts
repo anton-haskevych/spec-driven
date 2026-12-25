@@ -1,6 +1,6 @@
 import type { CloudCommit } from "../../crew/rules/cloud-report";
 import type { CloudSight } from "../../crew/cloud-observer";
-import { occupies, type Worker } from "../../crew/rules/crews";
+import { occupies, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { askedQuestions, hears, type Mind } from "./cloud-talk";
 import type { Session } from "./fake-hosts";
 import type { Phase } from "./plan";
@@ -8,6 +8,7 @@ import type { Phase } from "./plan";
 // What cloud workers pushed, the phases' branches on origin and what the board says of their tasks, as it really is.
 
 export const BASE = "c0ffee";
+const LIVE = ["starting", "uncertain", "started"];
 
 export interface Tick { spec: string; phase: string; task: string; sha: string; by: string; at: "here" | "origin" }
 
@@ -33,6 +34,9 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
   let readAt = 0;
   // What was pushed for a launch that was closed already.
   const late = new Set<string>();
+  // Sessions whose machine failed in its setup. Claude says that they started. A message wakes one, if its setup works by then.
+  const stuck = new Set<string>(), woken = new Set<string>();
+  const machines = { setupFails: false };
 
   const has = (commit: string, sha: string) => holds.get(commit)?.has(sha) === true;
   const phaseOf = ({ spec, target }: Pick<Worker, "spec" | "target">) => plan.find((phase) => phase.spec === spec && phase.id === target)!;
@@ -71,6 +75,11 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     const row = workers().find((worker) => worker.session === session.id && worker.cloud);
     if (does === "dies" || does === "leaves edits") session.life = "died";
     if (!row || session.life === "died" || isAsleep(row, session.told.length)) return;
+    if (stuck.has(session.id)) {
+      if (machines.setupFails || !session.told.length) return;
+      stuck.delete(session.id);
+      woken.add(session.id);
+    }
     const phase = phaseOf(row), tasks = tasksOf(phase), lane = branches.get(laneOf(phase))!;
     const unread = session.told.slice(lineOf(row).heard), ack = unread.map((text) => `Spec-Ack: ${/^Message (\d+)/.exec(text)![1]}`);
     for (const text of unread) violations.push(...hears(lineOf(row).mind, `${row.title} (${row.id})`, text));
@@ -85,6 +94,16 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     }
   }
 
+  // The newest worker whose machine really never came up, as of then, unless one that was made after it did. `tried`: who
+  // was sent since and shows nothing yet.
+  function trouble(at: number) {
+    const there = workers().filter(({ cloud, madeAt, sentAt }) => cloud && sentAt !== undefined && madeAt <= at), hasPushed = (row: Worker) => { const { at: first } = lineOf(row); return first !== undefined && first <= (row.leftAt ?? Infinity); };
+    const isDead = (row: Worker) => (row.leftAt ?? Infinity) <= at && !hasPushed(row) && (row.state === "withdrawn" || row.cloud?.leaves?.why === "silent");
+    const dead = there.filter(isDead).toSorted((a, b) => a.madeAt - b.madeAt).at(-1), later = there.filter(({ madeAt }) => dead && madeAt > dead.madeAt);
+    if (!dead || later.some(hasPushed)) return { dead: undefined, isPaused: false, tried: [] };
+    return { dead, isPaused: at - dead.leftAt! < 60 * 60_000, tried: later.filter((row) => occupies(row) && at - row.madeAt < 60 * 60_000) };
+  }
+
   const sight: CloudSight = {
     branch: ({ cloud }) => ({ ok: true, value: { ...saved.get(cloud!.branch), readAt } }),
     commits(worker, tip) {
@@ -94,13 +113,17 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
   };
 
   return {
-    late, sight,
+    late, sight, stuck, woken, machines,
     rows: () => workers().filter(({ cloud }) => cloud),
     // A start without an answer never arrived, from now on.
     losesStarts: false,
     // The next message never arrives, whatever Claude says.
     losesNext: false,
     limitIsUsedUp: false,
+    // From 90% on.
+    isLimitNear: false,
+    // It answers every start with a refusal.
+    refusesStarts: false,
     // Its pull request is in review, so the phase's branch takes no commits.
     isInReview: false,
     // Every message that was about to be sent, without its number.
@@ -108,9 +131,22 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     pushedAt: (row: Worker) => lineOf(row).at,
     lastPushAt: (row: Worker) => lineOf(row).last,
     lastRound: ({ cloud }: Worker) => ({ ...saved.get(cloud!.branch), readAt }),
+    trouble,
     wrongToStart: ({ id, title, cloud }: Worker) => [
       ...cloud?.base !== undefined && branches.get(cloud.branch) === cloud.base ? [] : [`${title} (${id}) was started without a branch of its own`],
     ],
+    // One that a crew chose by itself.
+    wrongToFill(row: Worker, runs: readonly CrewRun[]): string[] {
+      if (!row.cloud?.filled) return [];
+      const own = workers().filter(({ cloud, run, state }) => cloud && run === row.run && LIVE.includes(state)).length, most = runs.find(({ id }) => id === row.run)?.cloudWorkers ?? 0;
+      const { dead, isPaused, tried } = trouble(row.madeAt), before = workers().filter(({ id, spec, target, kind }) => id !== row.id && kind === "execute" && spec === row.spec && target === row.target);
+      return [
+        ...own > most ? [`${row.title} is number ${own} in the cloud, and a person said ${most}`] : [],
+        ...dead && (isPaused || tried.some(({ id }) => id !== row.id)) ? [`${row.title} was sent to the cloud by itself, and ${dead.title} never began there`] : [],
+        ...phaseOf(row).offCloud ? [`${row.title} went to the cloud, and its file says cloud: false`] : [],
+        ...before.some(({ cloud, leftWhy, sentAt, state }) => cloud && ((state === "withdrawn" && sentAt !== undefined) || leftWhy === "went quiet in the cloud" || leftWhy === "was brought back to this computer")) ? [`${row.title} was sent to the cloud again by itself`] : [],
+      ];
+    },
     // A round of this computer. It keeps the tip of a branch that is gone.
     round() {
       readAt = now();

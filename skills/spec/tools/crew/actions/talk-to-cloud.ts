@@ -1,7 +1,8 @@
 import { isoTimestamp } from "../../core/schedule";
 import type { Answer, Gate, Step } from "../../core/run-action";
 import type { Result } from "../../core/result";
-import { answerText, askAgain, cameBackText, STILL_THERE } from "../message-text";
+import { answerText, askAgain, BEGIN_NOW, cameBackText, STILL_THERE } from "../message-text";
+import { hasArrived } from "../rules/cloud-arrivals";
 import { questionIn } from "../rules/cloud-question";
 import { withReturned, type CloudRun, type OpenQuestion, type Returned } from "../rules/cloud-run";
 import { whoHears } from "../rules/cloud-step";
@@ -13,8 +14,8 @@ import { tell, type MessagePorts, type Telling } from "./message";
 
 export interface AskedOnBoard { question: string; recommend?: string; at: string }
 
-// What became of its question. "gone": the board did not keep it.
-export type QuestionNow = { kind: "open" } | { kind: "gone" } | { kind: "answered"; question: string; words: string; by: string };
+// What became of its question. "gone": the board did not keep it. `by`: the person who said it.
+export type QuestionNow = { kind: "open" } | { kind: "gone" } | { kind: "answered"; question: string; words: string; by?: string };
 
 export interface TalkPorts extends MessagePorts, Pick<EndPorts, "passGates"> {
   questionNow(worker: Worker, question: OpenQuestion): QuestionNow;
@@ -87,8 +88,8 @@ export async function passOnAnswer(talking: Talking, text: string): Promise<Answ
 export async function nudge(talking: Talking): Promise<Answer<Worker>> {
   const { ports, worker, confirmed } = talking, isLast = (row: Worker) => asLastChance(row, ports.now());
   const lost = !worker.message && confirmed < (worker.cloud?.lastNumber ?? 0) ? ` It never confirmed message ${worker.cloud!.lastNumber}. Say that again if it still matters.` : "";
-  const said = await send(talking, STILL_THERE, { also: isLast, tried: isLast });
-  if (!worker.message) ports.report(worker, `nothing was pushed for 45 minutes, so it was asked whether it is still there.${lost}`);
+  const said = await send(talking, hasArrived(worker) ? STILL_THERE : BEGIN_NOW, { also: isLast, tried: isLast });
+  if (!worker.message) ports.report(worker, hasArrived(worker) ? `nothing was pushed for 45 minutes, so it was asked whether it is still there.${lost}` : "nothing was pushed since it was started, so it was told to begin. Without a push in 15 minutes its launch is closed.");
   return said;
 }
 

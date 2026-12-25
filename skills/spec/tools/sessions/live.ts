@@ -34,6 +34,9 @@ export function defaultClaudeHome(env: Readonly<Record<string, string | undefine
   return env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
 }
 
+// What Claude needs to be told to use that folder. Naming the usual one isn't the same to it as naming none.
+export const claudeHomeEnv = (home: string) => ({ CLAUDE_CONFIG_DIR: home === defaultClaudeHome({}) ? undefined : home });
+
 // Each pid's start time in every form this platform records it in.
 export type ProcStarts = ((pids: readonly number[]) => ReadonlyMap<number, string | readonly string[]>) & { verify?: ProcessCheck };
 export type StartDirs = (pids: readonly number[]) => ReadonlyMap<number, string>;

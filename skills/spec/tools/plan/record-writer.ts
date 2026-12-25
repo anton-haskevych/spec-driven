@@ -7,7 +7,7 @@ import { isCalendarDay } from "../core/schedule";
 import type { SpecFolder } from "../core/spec-folders";
 import type { UnparkRequest } from "../phases/park";
 import { openQuestionOn } from "../questions/on-phase";
-import { answererOf, askerOf } from "../questions/who";
+import { answererOf, askerOf, overseersWords } from "../questions/who";
 import { diskReader } from "../core/spec-docs";
 import { findPhaseDoc } from "./ops/change";
 import { openRecordPark } from "./ops/phase-state";
@@ -34,7 +34,7 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
     noticed((world) => recordPlanCommand(world, spec, joined, { command, args, plan }));
   // A park left on the phase document before questions moved to their own documents.
   const sendUnpark = (request: UnparkRequest) => {
-    const intent = { spec: name, phase: request.phase, answer: request.answer, at: request.at };
+    const intent = { spec: name, phase: request.phase, answer: request.asOverseer ? overseersWords(request.answer) : request.answer, at: request.at };
     return send("unpark", intent, (see) => PLAN_INTENTS.unpark.plan(intent, see));
   };
   return {
@@ -85,7 +85,7 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
       }
       const version = question && view?.version(questionDocPath(name, question.id));
       const target = question && version ? { id: question.id, ifVersion: version } : { phase: request.phase };
-      const intent = { spec: name, ...target, text: request.answer, at: request.at, by: answererOf(gitAt(projectDir, deps.runner)) };
+      const intent = { spec: name, ...target, text: request.answer, at: request.at, by: answererOf(gitAt(projectDir, deps.runner), request.asOverseer) };
       return send("answer", intent, (see) => PLAN_INTENTS.answer.plan(intent, see));
     },
   };

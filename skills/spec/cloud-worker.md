@@ -49,6 +49,8 @@ Pass the first two points on to every helper you start, word for word.
 
 Commit after every unit and push after every commit, with the command under *Your branch*. Only its exit code counts: a refused push can end with `Everything up-to-date`.
 
+**Push your first commit within 15 minutes of your start**, or the overseer takes the machine for dead, writes to you once and closes this launch 15 minutes later.
+
 **Push at least every 30 minutes**, also while you read or plan: your notes, or an empty commit that says what you are at. After 45 minutes without one the overseer writes to you once. Without a push in the 30 minutes after that your launch is closed and somebody else goes on from your last push. While you wait for an answer nobody counts.
 
 When the push is refused because the branch moved, fetch it and merge it into yours. Never push past it.
@@ -119,7 +121,7 @@ Decide what you can settle from the code and the spec, and list it under *Say if
 2. Put everything you need to know into one question, for somebody who hasn't seen the code. The answer you recommend begins a line of its own with `Recommended:`. Only your newest question is read, so a new one repeats what is still open.
 3. Push it as a commit of its own and end your turn. A message wakes you. Don't wait in a loop, and never say "done" while a question is open.
 
-**A task that begins with `Gate:`** is a person's approval. Ask for it before you build what it guards, and an open design approval guards all the code. Only the person's own words give it: quoted in a message or in the overseer's notes, or as an answer under *Hand-off notes and answers*. Ask for it alone and name its task id in the question, or the answer isn't taken for an approval. The one exception is a gate of which *Your assignment* says that the project passes it by itself. No commit names such a task: the overseer closes it. When nothing is left behind it, don't ask: finish, and say under *Open* that it waits.
+**A task that begins with `Gate:`** is a person's approval. Ask for it before you build what it guards, and an open design approval guards all the code. Only the person's own words give it: quoted in a message or in the overseer's notes, or as an answer under *Hand-off notes and answers*. An answer that your overseer gave or decided is a decision you build on, never an approval. Ask for it alone and name its task id in the question, or the answer isn't taken for an approval. The one exception is a gate of which *Your assignment* says that the project passes it by itself. No commit names such a task: the overseer closes it. When nothing is left behind it, don't ask: finish, and say under *Open* that it waits.
 
 ## Messages
 

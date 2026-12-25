@@ -13,8 +13,8 @@ export interface Start extends Pick<Worker, "id" | "project" | "host" | "kind" |
   run: string;
   // Who was on it last when it was chosen. Somebody since then may have finished it or asked something.
   previous: string | undefined;
-  // It is to run in Claude's cloud.
-  cloud?: true;
+  // It is to run in Claude's cloud, because a person asked for that or to fill the crew's number there.
+  cloud?: true | "filled";
 }
 
 export function lastOn({ workers }: Pick<Crews, "workers">, work: Work): string | undefined {
@@ -32,7 +32,7 @@ const EVERY_SLOT = "every slot is taken or promised to a crew that asked first";
 export function admit(crews: Crews, by: string, { previous, cloud, ...start }: Start, now: number): Admission {
   const run = crews.runs.find(({ id }) => id === start.run);
   const session = cloudId(start.id);
-  const worker: Worker = { ...start, state: "starting", madeAt: now, ...(cloud && { session, cloud: cloudRun(start, session) }) };
+  const worker: Worker = { ...start, state: "starting", madeAt: now, ...(cloud && { session, cloud: cloudRun(start, session, cloud === "filled") }) };
   const refused = startRefusal(run, by) ?? clashWith(crews, worker) ?? claimedBy(crews, start)
     ?? (lastOn(crews, start) !== previous ? `another worker was on ${nameOf(start)} since it was chosen` : undefined) ?? (run && fullCrew(crews, run, worker));
   if (refused) return { kind: "refused", reason: refused };

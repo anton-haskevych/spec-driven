@@ -31,9 +31,9 @@ const never = () => { throw Error("this command starts nobody"); };
 
 export function crewWorkers(crews: ProjectCrews, root: string, deps: CrewDeps, launches: Pick<LaunchWorld, "toldTo" | "objection"> = { toldTo: never, objection: never }): CrewWorkers {
   const { store, commonDir } = crews;
-  const asked = workerPorts(workerWorld(crews, deps));
+  const world = workerWorld(crews, deps), asked = workerPorts(world);
   const starts = launchPorts({ deps, store, ...launches, placeTree: guardedPlace(root, deps), briefs: join(stateDirIn(commonDir, "crew"), "briefs") });
-  const inCloud = cloudLaunch(cloudSteps({ crews, root, deps, folder: folderForCloud(starts, deps, store), ...launches }), asked.now);
+  const inCloud = cloudLaunch(cloudSteps({ crews, root, mainFolder: world.folderOf, deps, folder: folderForCloud(starts, deps, store), ...launches }), asked.now);
   return Object.assign(asked, starts, {
     place: (worker: Worker) => (worker.cloud ? inCloud : starts).place(worker),
     request: (worker: Worker, instructions: readonly string[]) => (worker.cloud ? inCloud : starts).request(worker, instructions),

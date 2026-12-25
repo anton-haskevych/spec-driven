@@ -17,6 +17,7 @@ import { openUpkeep } from "../../sync/keep-current";
 import type { PollClock } from "../../pr/babysit/poll";
 import { SPEC_NAME } from "../../launch/title";
 import { ownSessionId } from "../../sessions/own";
+import { isCloudHeld } from "./cloud-filling";
 
 // `crew wait`: ends when the overseer has something to do.
 
@@ -34,7 +35,7 @@ export async function waitForCrew(root: string, args: readonly string[], crews: 
   if (!run.ok) return `crew wait: ${run.reason}`;
   const upkeep = (deps.upkeep ?? openUpkeep)(root, deps.runner, deps.asyncRunner, () => deps.now().getTime());
   try {
-    const watch = forOverseer(watchCrew(crews, run.value.id, deps, upkeep), { crews, run: run.value.id, by, deps });
+    const watch = forOverseer(watchCrew(crews, run.value.id, deps, upkeep, isCloudHeld(deps)), { crews, run: run.value.id, by, deps });
     return await onlyOneWait(crews.commonDir, by, () => waitLoop(request.value, deps.clock, watch, watch));
   } catch (error) {
     return "crew wait: " + (error instanceof Error ? error.message : String(error));

@@ -1,0 +1,76 @@
+import { afterEach, expect, test } from "bun:test";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { roomInCloud } from "../commands/crew/cloud-filling";
+import { renewLimit } from "../commands/crew/known-limit";
+import { closedWork } from "../crew/closed-work";
+import { doubtAboutCloud } from "../crew/rules/cloud-arrivals";
+import type { CloudRun } from "../crew/rules/cloud-run";
+import type { Worker } from "../crew/rules/crews";
+import { crewInHub, type CrewInHub } from "./crew-in-hub";
+
+// A crew that fills the cloud by itself, when the machines there don't come up or nobody knows the week's limit.
+
+const MINUTE = 60_000, NOW = 600 * MINUTE;
+let crew: CrewInHub | undefined;
+afterEach(() => { crew?.cleanup(); crew = undefined; });
+
+const there = (target: string, madeAt: number, cloud: Partial<CloudRun>, more: Partial<Worker> = {}): Worker =>
+  ({ id: `w${target}`, project: "p", host: "claude", kind: "execute", spec: "alpha", target, title: `alpha execute ${target}`, madeAt: madeAt * MINUTE, sentAt: madeAt * MINUTE, state: "started", cloud: { branch: `cloud/${target}`, base: "b", ...cloud }, ...more });
+const silent = { leaves: { by: 0, why: "silent" as const } };
+const dead = (target: string, madeAt: number, leftAt: number) => there(target, madeAt, silent, { state: "ended", leftAt: leftAt * MINUTE });
+
+test("after one that never arrived nobody goes for an hour, then one at a time, until one that was started later arrives", () => {
+  const room = (...rows: Worker[]) => doubtAboutCloud(rows, NOW)?.room;
+  const lately = dead("1", 550, 580), before = dead("1", 480, 530);
+  expect([room(), room(there("2", 590, {})), room(lately), room(before)]).toEqual([undefined, undefined, 0, 1]);
+  // One from before that still works says nothing about new machines. One that came after it does.
+  expect([room(there("2", 100, { carried: "c" }), lately), room(lately, there("2", 551, { carried: "c" }))]).toEqual([0, undefined]);
+  // Somebody is tried already. One that nobody ever closed holds nothing up.
+  expect([room(before, there("2", 590, {})), room(before, there("2", 531, {}))]).toEqual([0, 1]);
+  // Claude refused the start itself. One that a person stopped, and one that went quiet later, say nothing about machines.
+  expect(room(there("1", 590, {}, { state: "withdrawn", leftAt: 590 * MINUTE }))).toBe(0);
+  expect([{ leaves: { by: 0, why: "stopped" as const } }, { ...silent, carried: "c" }].map((cloud) => room(there("1", 550, cloud, { state: "ended", leftAt: 580 * MINUTE })))).toEqual([undefined, undefined]);
+});
+
+test("a machine that never came up is no failed try of its phase", () => {
+  const ended = (cloud: Partial<CloudRun>) => ["a", "b"].map((id) => ({ ...there("1", 1, { ...silent, ...cloud }, { state: "ended" as const, leftAt: 2, closing: { ownCommits: 0 } }), id }));
+  const isStopped = (rows: Worker[]) => closedWork({ ok: true, value: rows }, []).stopped({ spec: "alpha", phase: "1" });
+  expect([isStopped(ended({})), isStopped(ended({ carried: "c" }))]).toEqual([false, true]);
+});
+
+test("the overseer reads who never began, always in the same words, and the wait ends with the hour", async () => {
+  const f = crew = await crewInHub(), now = f.now(), row = { ...dead("9", 0, 0), project: f.crews.project, run: f.runs()[0]!.id, madeAt: now - 30 * MINUTE, leftAt: now };
+  f.deps.asyncRunner = { run: async () => ({ code: 1, stdout: "", stderr: "not here" }) };
+  f.change({ cloudWorkers: 2, workers: 0 });
+  f.add({ workers: [{ ...row, cloud: { ...row.cloud!, session: "session_01X", swept: true } }] });
+  mkdirSync(join(f.common, "spec-board"), { recursive: true });
+  const line = (said: string) => said.split("\n").filter((each) => each.includes("never began in the cloud (")).join();
+  const said = line(await f.tick());
+  expect(said).toStartWith("alpha 9 never began in the cloud (https://claude.ai/code/session_01X), so its machine may not come up. Nothing else goes there by itself for an hour");
+  f.later(20);
+  expect(line(await f.tick())).toBe(said);
+  expect(await f.wait("--timeout", "10m")).toBe("heartbeat");
+  expect(await f.wait("--timeout", "40m")).toBe("New workers can go to the cloud again");
+});
+
+test("an unknown or old limit is asked for once, and what comes back counts at once", async () => {
+  const f = crew = await crewInHub(), home = f.deps.claudeHome = join(f.root, "claude"), asked: (readonly string[])[] = [];
+  mkdirSync(home, { recursive: true });
+  const uses = (utilization: number, ago: number) => f.tree.write("claude/.claude.json", JSON.stringify({ cachedUsageUtilization: { fetchedAtMs: f.now() - ago * MINUTE, utilization: { seven_day: { utilization } } } }));
+  const started = f.deps.asyncRunner;
+  f.deps.asyncRunner = { async run(argv, options) { if (argv[1] !== "-p") return started.run(argv, options); asked.push([...argv, options?.env?.CLAUDE_CONFIG_DIR ?? "none"]); uses(95, 0); return { code: 0, stdout: "", stderr: "" }; } };
+  f.change({ cloudWorkers: 2 });
+  uses(50, 59);
+  await renewLimit(f.crews.hub, f.deps);
+  expect(asked).toEqual([]);
+  uses(50, 61);
+  // Its real tick asks before it chooses.
+  expect(await f.tick()).toContain("90% or more of the weekly Claude limit is used");
+  expect(asked).toEqual([["claude", "-p", "/usage", "--no-session-persistence", "--safe-mode", home]]);
+  uses(50, 61);
+  await renewLimit(f.crews.hub, f.deps);
+  expect(asked).toHaveLength(1);
+  // Nobody answered: the crew goes on, as its workers here do.
+  expect(roomInCloud(f.workers(), f.runs()[0]!, f.deps)).toEqual({ free: 2 });
+});

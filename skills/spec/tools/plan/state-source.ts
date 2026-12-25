@@ -3,7 +3,7 @@ import { onDemand } from "../core/on-demand";
 import { allTasksDone, countTasks, summarizePhaseEntry, type PhaseEntrySummary } from "../core/phase-entry";
 import type { Spec } from "../core/spec-folders";
 import { docsOf, type AnySpec, type ReadSpecFile } from "../core/spec-docs";
-import { loadSpecStateFromFiles, type PhaseState, type SpecState } from "../core/spec-state";
+import { loadSpecStateFromFiles, staysOffCloud, type PhaseState, type SpecState } from "../core/spec-state";
 import type { PhaseMark } from "../graph/nodes";
 import { supportsSpecLayout } from "../record/layout";
 import type { RecordView } from "../record/view";
@@ -87,7 +87,8 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
   const count = countTasks(doc.tasks);
   const prose = read(doc.file);
   const lines = doc.tasks.map(taskLine);
-  const composed = prose === undefined ? undefined : composePhase(bodyOf(prose), lines);
+  const parsed = prose === undefined ? undefined : parseFrontmatter(prose);
+  const composed = prose === undefined || !parsed ? undefined : composePhase(parsed.kind === "invalid" ? prose : parsed.body, lines);
   const entry = composed?.entry;
   const fromProse = onDemand((): Partial<PhaseEntrySummary> => entry === undefined ? {} : summarizePhaseEntry(entry));
   return {
@@ -111,6 +112,7 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
     code: doc.code,
     playbook: doc.playbook,
     ...(doc.gate ? { gate: doc.gate } : {}),
+    ...staysOffCloud(parsed?.kind === "ok" ? parsed.data : undefined),
   };
 }
 
@@ -138,9 +140,4 @@ function firstOpenRun(tasks: readonly Task[]): string[] {
   if (start === -1) return [];
   const end = tasks.findIndex((task, index) => index > start && task.done);
   return tasks.slice(start, end === -1 ? undefined : end).slice(0, RUN_LIMIT).map((task) => `${task.id} ${task.text}`);
-}
-
-function bodyOf(prose: string): string {
-  const parsed = parseFrontmatter(prose);
-  return parsed.kind === "invalid" ? prose : parsed.body;
 }

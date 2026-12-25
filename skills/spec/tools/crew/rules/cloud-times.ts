@@ -18,9 +18,16 @@ const MINUTE_MS = 60_000;
 const ARRIVES_WITHIN_MS = 15 * MINUTE_MS;
 // Its rules ask for a push every 30 minutes.
 const QUIET_AFTER_MS = 45 * MINUTE_MS;
-const CLOSED_AFTER_MS = 30 * MINUTE_MS;
+
+// How long it may say nothing, and how long after its second chance. A machine that comes up pushes within a minute or two.
+const AT_WORK = { quietMs: QUIET_AFTER_MS, lastMs: 30 * MINUTE_MS }, NOT_THERE_YET = { quietMs: ARRIVES_WITHIN_MS, lastMs: ARRIVES_WITHIN_MS };
 
 export const hasPushed = ({ cloud }: Pick<Worker, "cloud">, { tip }: PushedBranch): boolean => tip !== undefined && tip !== cloud?.base;
+
+// The commit its branch was cut from is no push, whenever it was first seen.
+const lastPush = (worker: Pick<Worker, "cloud">, branch: PushedBranch): number => hasPushed(worker, branch) ? branch.since ?? 0 : 0;
+
+const patience = (worker: Pick<Worker, "cloud">, branch: PushedBranch) => hasPushed(worker, branch) ? AT_WORK : NOT_THERE_YET;
 
 type Sent = Pick<Worker, "state" | "message" | "sentAt">;
 
@@ -32,7 +39,8 @@ function answersBy({ state, message, sentAt = 0 }: Sent): number | undefined {
 
 export const isTooLate = (worker: Sent, { readAt }: PushedBranch): boolean => readAt >= (answersBy(worker) ?? Infinity);
 
-export const isQuiet = ({ sentAt = 0 }: Pick<Worker, "sentAt">, { since = 0, readAt }: PushedBranch): boolean => readAt - Math.max(since, sentAt) >= QUIET_AFTER_MS;
+export const isQuiet = (worker: Pick<Worker, "sentAt" | "cloud">, branch: PushedBranch): boolean =>
+  branch.readAt - Math.max(lastPush(worker, branch), worker.sentAt ?? 0) >= patience(worker, branch).quietMs;
 
 type Said = Pick<CloudReport, "state" | "doneTooEarly">;
 
@@ -44,18 +52,21 @@ export function waitsForUs({ returned = [], question }: CloudRun, tip: string, {
   return (state.kind === "done" || doneTooEarly === true) && !isAnswered(tip) && !returned.some((each) => each.tip === tip && each.message !== undefined);
 }
 
-export const hadSecondChance = ({ cloud }: Pick<Worker, "cloud">, { since = 0 }: PushedBranch): boolean => (cloud?.secondChanceAt ?? -1) > since;
+export const hadSecondChance = (worker: Pick<Worker, "cloud">, branch: PushedBranch): boolean => (worker.cloud?.secondChanceAt ?? -1) > lastPush(worker, branch);
+
+const isOver = (worker: Pick<Worker, "cloud">, branch: PushedBranch): boolean =>
+  hadSecondChance(worker, branch) && branch.readAt - worker.cloud!.secondChanceAt! >= patience(worker, branch).lastMs;
 
 // Its last message got no confirmation and no push since, and nobody waits for one any more.
-export const isUnheard = ({ cloud, message, sentAt = 0 }: Pick<Worker, "cloud" | "message" | "sentAt">, { since = 0 }: PushedBranch, { acknowledged }: Pick<CloudReport, "acknowledged">): boolean =>
-  message === undefined && acknowledged < (cloud?.lastNumber ?? 0) && since <= sentAt;
+export const isUnheard = (worker: Pick<Worker, "cloud" | "message" | "sentAt">, branch: PushedBranch, { acknowledged }: Pick<CloudReport, "acknowledged">): boolean =>
+  worker.message === undefined && acknowledged < (worker.cloud?.lastNumber ?? 0) && lastPush(worker, branch) <= (worker.sentAt ?? 0);
 
 // What its silence asks for: to write to it once more, and then to close it.
 export function silenceOf(worker: Worker, branch: PushedBranch, said?: Said): "nudge" | "close" | undefined {
   const { cloud } = worker;
   if (!cloud || (branch.tip !== undefined && said && waitsForUs(cloud, branch.tip, said))) return undefined;
   if (!hadSecondChance(worker, branch)) return isQuiet(worker, branch) ? "nudge" : undefined;
-  return branch.readAt - cloud.secondChanceAt! >= CLOSED_AFTER_MS ? "close" : undefined;
+  return isOver(worker, branch) ? "close" : undefined;
 }
 
 // What a crew's last look knew: when it was, and which commit it brought home or found that it can't.
@@ -69,6 +80,6 @@ export function cloudNews(worker: Worker, branch: PushedBranch, { at, tip = work
   if (cloud.leaves && at < cloud.leaves.by && now >= cloud.leaves.by) return `${worker.title} had its five minutes`;
   if (branch.readAt <= at) return undefined;
   if (hasPushed(worker, branch) && branch.tip !== tip) return `${worker.title} pushed in the cloud`;
-  if (hadSecondChance(worker, branch) && branch.readAt - cloud.secondChanceAt! >= CLOSED_AFTER_MS) return `${worker.title} stayed quiet in the cloud`;
+  if (isOver(worker, branch)) return `${worker.title} stayed quiet in the cloud`;
   return isTooLate(worker, branch) ? `${worker.title} gave no answer in the cloud` : undefined;
 }

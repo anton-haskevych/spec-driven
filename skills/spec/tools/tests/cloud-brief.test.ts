@@ -2,10 +2,12 @@ import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SpecFolder } from "../core/spec-folders";
-import type { PhaseState } from "../core/spec-state";
+import { specStateFrom, type PhaseState } from "../core/spec-state";
 import { cloudBrief, type CloudAssignment } from "../crew/cloud-brief";
 import { ON_BOARD } from "../phases/template";
+import { joinedSpecState } from "../plan/state-source";
 import { phaseState } from "./factories";
+import { phaseDoc, specDoc } from "./record-factories";
 import { createTree, type Tree } from "./tree";
 
 const skillFile = (name: string) => readFileSync(join(import.meta.dir, "../..", name), "utf8");
@@ -77,4 +79,12 @@ test.each<[string, PhaseState, string]>([
   ["a phase that is done", { ...phase, done: true }, "nothing left to build"],
 ])("%s gets no brief", (_, chosen, reason) => {
   expect(briefFor(chosen)).toEqual({ ok: false, reason: expect.stringContaining(reason) });
+});
+
+test("a phase whose file says cloud: false gets no brief, whether its plan is in files or on the board", () => {
+  const files: Record<string, string> = { "progress.md": "- [ ] Phase 2 — Go live → `phases/phase-2.md`\n", "phases/phase-2.md": `---\ncloud: false\n---\n\n${prose}` };
+  const read = (path: string) => files[path], spec = { name: "tags", dir: "/tags" };
+  const inFiles = specStateFrom(spec, read).phases[0], onBoard = joinedSpecState(spec, read, { spec: specDoc({ name: "tags" }), phases: [phaseDoc({ id: "2", file: "phases/phase-2.md" })] }).phases[0]!;
+  expect([inFiles?.cloud, onBoard.cloud, phase.cloud]).toEqual([false, false, undefined]);
+  expect(briefFor(onBoard)).toEqual({ ok: false, reason: "its file says cloud: false" });
 });

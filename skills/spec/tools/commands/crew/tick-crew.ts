@@ -5,7 +5,7 @@ import { tick, type Looked, type Tried } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
 import { endLine } from "../../crew/ended-work";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
-import { nameOf, occupies, takesSlot, type Worker } from "../../crew/rules/crews";
+import { nameOf, occupies, startsAtOnce, takesSlot, type Worker } from "../../crew/rules/crews";
 import { lookIn, lookOf, lookText, type LastLook } from "../../crew/last-look";
 import { readChats, unnotedLine } from "../../crew/overseer/read-chats";
 import { heardIn } from "../../crew/heard-note";
@@ -30,11 +30,13 @@ import { ownSessionId } from "../../sessions/own";
 import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { hearKept } from "../../workspaces/kept-folders";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
+import { isCloudHeld } from "./cloud-filling";
 import { heldLine } from "./cloud-moves";
 import { awayLine } from "./away-summary";
 import { startedInCloud } from "./launch-in-cloud";
 import { carryCloudWork, type BroughtHome } from "./cloud-ports";
 import { crewWorkers, workerWorld, type CrewWorkers } from "./crew-workers";
+import { limitLine } from "./known-limit";
 import { leaderlessLines } from "./leaderless-crews";
 import { standstillLine } from "./standstill-line";
 import { tellWorkers, tickAnswer } from "./tell-workers";
@@ -78,7 +80,7 @@ export async function tickCrew(root: string, args: readonly string[], crews: Pro
     const unnoted = unnotedLine(await readChats(crews.hub, run.id, deps.chatOf), spec);
     if (unnoted) result.report.done.push(unnoted);
   }
-  return renderTick(result);
+  return renderTick(result, spec);
 }
 
 // One pass for one crew.
@@ -92,7 +94,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   let listed = new Map<string, string>();
   let home: BroughtHome = { waits: false, tips: new Map(), answersWait: () => false };
   const { looked, tried } = await tick({
-    by, store, workers, async carry() { home = await carryCloudWork(pass, workers, report); }, newId: () => crypto.randomUUID(), atOnce: factsOf(crews, pass.run).run.workers,
+    by, store, workers, async carry() { home = await carryCloudWork(pass, workers, report); }, newId: () => crypto.randomUUID(), atOnce: startsAtOnce(factsOf(crews, pass.run).run),
     async settle(looked) {
       listed = await removeEndedSessions(looked, workers);
       const released = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
@@ -117,7 +119,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   // A start that came to nothing again and again is one line.
   const lastOf = new Map(left.map((worker) => [worker.title, worker]));
   const ends = left.filter((worker) => !before?.left.includes(leftMark(worker))
-    && !(worker.state === "withdrawn" && !worker.cloud && (justTried.has(worker.title) || lastOf.get(worker.title) !== worker)));
+    && !(worker.state === "withdrawn" && (!worker.cloud || worker.cloud.filled) && (justTried.has(worker.title) || lastOf.get(worker.title) !== worker)));
   const now = deps.now().getTime(), lines = new Map<string, string>();
   for (const worker of ends) {
     const words = await wordsOf(worker), still = listed.get(worker.id);
@@ -129,6 +131,8 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   report.done.push(...ends.filter(({ cloud }) => !away || !cloud).flatMap(({ id }) => lines.get(id) ?? []));
   report.forYou.push(...own.flatMap((worker) => needsOf(worker, looked, workers)));
   if (run.spec === undefined && decided.world.sessions.ok) report.forYou.push(...leaderlessLines(facts.crews, specCrewsBeside(facts.crews, run), decided.world.sessions.value, by));
+  const stays = decided.stays();
+  if (stays) (run.workers > 0 ? report.done : report.forYou).push(stays);
   const starts = startReport(tried, own, deps);
   report.done.push(...starts.done);
   report.forYou.push(...starts.forYou, ...decided.waits());
@@ -184,7 +188,7 @@ function remembered({ crews, deps, by, background, run }: CrewPass, { before, de
   const seen = workersOfRun(facts.crews, facts.run).flatMap((worker) => { const answer = workers.seen.get(worker.id); return occupies(worker) && worker.session && answer ? [watchedWorker(worker, answer)] : []; });
   const last = lookIn(facts.notes.seen);
   const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, workers: seen, world, scope, at, before: last }), tips: new Map([...last?.tips ?? [], ...tips]),
-    ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }) };
+    ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }), ...((decided.cloudHeld || isCloudHeld(deps)(factsOf(crews, run))) && { cloudHeld: true as const }) };
   const reviews = [...look.reviews].sort();
   const retry = capacity || unanswered || crews.heldUp !== undefined;
   const { heard, fresh, reviewsChanged } = hear(before, { by, background, retry, now: deps.now().getTime(), left: left.map(leftMark), open: [...questions.map(questionKey), ...open.map(digest)], standstill, ...(reviews.length && { reviews: digest(reviews) }) });
@@ -221,10 +225,12 @@ function startReport(tried: readonly Tried[], own: readonly Worker[], deps: Crew
     if (row?.state === "started") {
       const { id } = knownWorker(row);
       result.started.push({ id, title });
-      result.done.push(...row.cloud ? startedInCloud(row, deps) : [launchedLine(id, title)]);
+      result.done.push(row.cloud ? startedInCloud(row) : launchedLine(id, title));
     } else if (ran.kind === "waits") {
       result.capacity = true;
       result.done.push(`${spec} ${target} waits for a slot: ${ran.reason}`);
+    } else if (row?.state === "withdrawn" && row.cloud?.filled) {
+      result.forYou.push(`${spec} ${target} did not start in the cloud: ${row.leftWhy}. The crew goes on by itself, ${row.sentAt === undefined ? "here when it has a place" : "with this phase here"}`);
     } else if (row?.state === "withdrawn" && row.cloud) {
       const command = `crew launch execute ${spec} ${target}`;
       result.forYou.push(row.sentAt === undefined ? `Needs you: ${spec} ${target} was moved to the cloud and can't start there: ${row.leftWhy}. The ticks try again. To go on here instead: ${command}` : `${heldLine({ spec, phase: target })}. The reason: ${row.leftWhy}`);
@@ -235,5 +241,6 @@ function startReport(tried: readonly Tried[], own: readonly Worker[], deps: Crew
       result.forYou.push(waitingLine({ title }, `nobody knows yet whether its start arrived (${ran.reason}). Its slot is kept`));
     } else if ("reason" in ran && !own.some((worker) => occupies(worker) && worker.title === title)) result.done.push(`${spec} ${target} not launched: ${ran.reason}`);
   }
+  if (tried.some(({ ran }) => "row" in ran && ran.row?.cloud && ran.row.state === "started")) result.done.push(limitLine(deps));
   return result;
 }
