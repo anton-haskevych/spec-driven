@@ -9,11 +9,11 @@
   "who": "anton-haskevych",
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
-  "mode": "prep",
-  "lastWriteAt": "2026-12-24T20:11:34-08:00",
+  "mode": "create",
+  "lastWriteAt": "2026-12-24T20:23:39-08:00",
   "spec": "workers-never-wait-on-prompts",
   "branch": "main",
-  "title": "prep workers-never-wait-on-prompts",
+  "title": "create workers-never-wait-on-prompts",
   "ahead": 0,
-  "edited": 1
+  "edited": 0
 }
