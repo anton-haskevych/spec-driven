@@ -14,6 +14,8 @@ Anton wants every idea, card, spec, phase and task to say what kind of work is l
 - **"What's left" is answered by kind,** with code first. A finished build never looks unfinished because a message or a check is open.
 - **Agents keep coding.** Open setup, checks and messages don't hold up code; an agreed design does. If code truly needs a person's answer, that wait is shown with the reason, and agents take other code meanwhile.
 
+- **No watch-and-wait work.** "Monitor it for a week" is never a phase (Anton, 2026-12-25: "It's just extra overhead that I don't really want"). A check exists only when it can be done in one go and its answer decides what is built next.
+
 ## The real change
 The kind of work becomes a fact the plugin knows and acts on, instead of something each agent guesses from the wording.
 
