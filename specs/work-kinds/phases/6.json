@@ -1,0 +1,41 @@
+{
+  "id": "6",
+  "title": "Plans are written with one kind per phase",
+  "outcome": "New plans keep building, setting up and asking apart, without \"watch it for a week\" phases. Review corrects a wrong kind without asking you.",
+  "file": "phases/phase-6-written-right-the-first-time.md",
+  "needs": [
+    "1"
+  ],
+  "sameFilesAs": [
+    "2"
+  ],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6.1",
+      "text": "SKILL.md and create.md define the five kinds once and drop \"task phase\" as a catch-all; the other files point there",
+      "done": false
+    },
+    {
+      "id": "6.2",
+      "text": "The rule for checks: one look that decides what is built next, never waiting for time to pass",
+      "done": false
+    },
+    {
+      "id": "6.3",
+      "text": "Approvals sit in design or setup phases; the doctor warns about a `Gate:` box in a new code phase",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "Create and update: every wait on setup, a check or a question says what the code takes from it",
+      "done": false
+    },
+    {
+      "id": "6.5",
+      "text": "Review asks the three questions of every phase, sorts old \"no code\" phases it meets, splits mixed ones and retires watch-and-wait ones",
+      "done": false
+    }
+  ]
+}

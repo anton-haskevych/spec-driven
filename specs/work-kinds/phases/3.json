@@ -1,0 +1,51 @@
+{
+  "id": "3",
+  "title": "Finished work marks itself live",
+  "outcome": "Work shows as live by itself once its release went through, waits for a deploy end on their own, and finished specs close. The main risk is saying live too early; what is released by hand is never guessed.",
+  "file": "phases/phase-3-live-by-itself.md",
+  "needs": [],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "The live decision for one commit: going, succeeded, failed then succeeded later, failed, no runs, released by hand",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Candidates from the record: finished, merged, not marked, in an open spec, over several PRs",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "The sync round asks GitHub, remembers settled commits in the hub and saves `deployed`, once across sessions",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "`deploy.paths` without a gate means released by hand; an existing `paths` and `gate` pair works as before",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "The same round closes a spec with nothing left, and `finish` uses the same rule",
+      "done": false
+    },
+    {
+      "id": "3.6",
+      "text": "A check ticked after the merge no longer keeps `needs-merged` waiting",
+      "done": false
+    },
+    {
+      "id": "3.7",
+      "text": "Without GitHub, or from a source checkout, nothing is marked and the phase says merged",
+      "done": false
+    },
+    {
+      "id": "3.8",
+      "text": "The mode files say that live marks itself and when a person still marks it",
+      "done": false
+    }
+  ]
+}

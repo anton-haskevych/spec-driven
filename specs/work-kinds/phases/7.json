@@ -1,0 +1,25 @@
+{
+  "id": "7",
+  "title": "CRM names what it releases by hand",
+  "outcome": "CRM's finished phases turn live by themselves, except the iPhone app and anything else you release by hand.",
+  "file": "phases/phase-7-crm-names-what-is-released-by-hand.md",
+  "needs": [
+    "3"
+  ],
+  "needsMerged": [
+    "3"
+  ],
+  "code": false,
+  "tasks": [
+    {
+      "id": "7.1",
+      "text": "`deploy.paths` in CRM's settings lists what is released by hand, on CRM's main",
+      "done": false
+    },
+    {
+      "id": "7.2",
+      "text": "The CRM phases that waited only for a deploy mark have moved; the evidence lists them",
+      "done": false
+    }
+  ]
+}

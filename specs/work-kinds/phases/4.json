@@ -1,0 +1,51 @@
+{
+  "id": "4",
+  "title": "Agents take code first and wait only for what it needs",
+  "outcome": "Agents go on coding while setup and questions are open, and a finished build counts as finished. When code does wait for someone, you see why.",
+  "file": "phases/phase-4-code-waits-only-for-what-it-needs.md",
+  "needs": [
+    "1"
+  ],
+  "needsMerged": [
+    "1"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "`holdsSpecOpen`: design, code, setup and unsorted phases hold; a question never; a check only while something waits for it",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Finished specs, whole-spec waits, closing, crew completion and card proposals all use it",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "The ready set puts design and code first, and an undeclared order doesn't wait for setup, checks or questions",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "`execute` without a phase takes design or code, and lists the rest when nothing else is ready",
+      "done": false
+    },
+    {
+      "id": "4.5",
+      "text": "A wait shows its reason wherever it is shown today",
+      "done": false
+    },
+    {
+      "id": "4.6",
+      "text": "The crew simulator plays phases of every kind",
+      "done": false
+    },
+    {
+      "id": "4.7",
+      "text": "`execute.md` and `oversee-crew.md` match: what is done per kind, and what a crew reports as left",
+      "done": false
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "2",
+  "title": "Cards and ideas say their kind",
+  "outcome": "You can tell from a card whether it needs building, designing or only setting up. The \"No coding\" tag is no longer needed.",
+  "file": "phases/phase-2-cards-say-their-kind.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "`card add` and `card update` take `--work design|code|setup`, stored as one reserved tag; `check` and `ask` are refused with the reason",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "A card without a kind takes the kinds of its open covering phases",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "`card list` shows the kind and never groups by the reserved tags; `--json` carries it",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Backlog files take `work:`, and importing one keeps it",
+      "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "`idea.md` asks for the kind when an idea is captured and infers it when it is clear",
+      "done": false
+    }
+  ]
+}

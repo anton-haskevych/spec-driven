@@ -1,0 +1,46 @@
+{
+  "id": "1",
+  "title": "Every phase says its kind",
+  "outcome": "Every new phase says whether it is design, code, setup, a check or a question for someone, and a wrong one can be corrected. Low risk: older plugin versions ignore the new field.",
+  "file": "phases/phase-1-phases-say-their-kind.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "`WorkKind` in `core/`, read from phase files and record documents; an unknown value leaves the phase readable and `code` decides",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "`work` and `why` survive join, export, split, set, move, revision and an older writer's patch; `split` keeps `gate`",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "`plan apply`, `phase add --work` and `plan revise` refuse a phase without a kind; `code` is written beside it",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "`phase set --work` and `setPhase` change the kind, refused on a phase with shipped code, under a command name older senders leave alone",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "`why` on a wait: required when new code or design work waits for setup, a check or a question; the doctor warns on old ones",
+      "done": false
+    },
+    {
+      "id": "1.6",
+      "text": "`plan apply` refuses a check that nothing waits for; the doctor warns about one in an existing plan",
+      "done": false
+    },
+    {
+      "id": "1.7",
+      "text": "SKILL.md and create.md show the new field, commands and draft shape",
+      "done": false
+    }
+  ]
+}

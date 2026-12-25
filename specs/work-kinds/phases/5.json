@@ -1,0 +1,49 @@
+{
+  "id": "5",
+  "title": "What is left is shown by kind",
+  "outcome": "One look at the board, a list or a spec's status tells you what still needs building and what only needs a switch or an answer.",
+  "file": "phases/phase-5-left-by-kind.md",
+  "needs": [
+    "2",
+    "3",
+    "4"
+  ],
+  "needsMerged": [
+    "2",
+    "3"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "One stage function says merged, live or done; the two copies of \"finished\" on the board and the page are gone",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "One \"left\" line by kind, used by the status table, resume, list and the board's focus rows",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "The board gets the no-code lane, and ready rows name their kind",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "The page: green only for live, merged in its own shade, bars split into code and no code",
+      "done": false
+    },
+    {
+      "id": "5.5",
+      "text": "The card row stops asking what the customer was told",
+      "done": false
+    },
+    {
+      "id": "5.6",
+      "text": "`status.md`, `list.md`, `resume.md` and handoff's `Left:` line match",
+      "done": false
+    }
+  ]
+}
