@@ -85,5 +85,18 @@
       },
       "doneIn": "overseer-continuity-pr-b"
     }
+  ],
+  "merges": [
+    {
+      "number": 152,
+      "head": "e1ec1ae4080471b15cb3631539618fc2b52ee135",
+      "mergedSha": "c18475055e044fba151cdb445187f13b2ef84425",
+      "tasks": [
+        "4.1",
+        "4.2",
+        "4.3",
+        "4.4"
+      ]
+    }
   ]
 }
