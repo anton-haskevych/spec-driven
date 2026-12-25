@@ -1,5 +1,5 @@
 {
-  "description": "spec-driven: tell a session that follows a spec what happened to it, and say when spec docs it wrote are only on this machine",
+  "description": "spec-driven: tell a session that follows a spec what happened to it, answer for a worker that would wait for a person, and say when spec docs it wrote are only on this machine",
   "hooks": {
     "SessionStart": [
       {
@@ -20,6 +20,18 @@
             "type": "command",
             "command": "command -v bun >/dev/null 2>&1 && [ -n \"${CLAUDE_PLUGIN_ROOT}\" ] && bun \"${CLAUDE_PLUGIN_ROOT}/skills/spec/tools/hooks/hub-news.ts\" || true",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v bun >/dev/null 2>&1 && [ -n \"${CLAUDE_PLUGIN_ROOT}\" ] && bun \"${CLAUDE_PLUGIN_ROOT}/skills/spec/tools/hooks/say-yes.ts\" || true",
+            "timeout": 5
           }
         ]
       }

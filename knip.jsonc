@@ -3,7 +3,7 @@
   "entry": [
     "skills/spec/tools/{spec,codex}.ts!",
     // The hooks the manifests and skills/spec/SKILL.md register.
-    "skills/spec/tools/hooks/{spec-writes,unsaved-work,codex,lesson-recall,spec-file-check,after-step,hub-news}.ts!",
+    "skills/spec/tools/hooks/{say-yes,spec-writes,unsaved-work,codex,lesson-recall,spec-file-check,after-step,hub-news}.ts!",
     // commands/crew/background-ticks.ts starts this file by path.
     "skills/spec/tools/commands/crew/coordinator-main.ts!",
     // sync/start-sender.ts starts this file by path.
