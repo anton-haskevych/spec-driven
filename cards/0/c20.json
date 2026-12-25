@@ -1,0 +1,12 @@
+{
+  "id": "c20",
+  "title": "The plugin works fully in Claude's cloud: Auto mode, messages, published status, the worker's own steps",
+  "status": "open",
+  "commitment": "asked",
+  "priority": "p1",
+  "tags": [],
+  "coveredBy": [
+    "cloud-workers"
+  ],
+  "createdAt": "2026-12-24T18:30:58-08:00"
+}

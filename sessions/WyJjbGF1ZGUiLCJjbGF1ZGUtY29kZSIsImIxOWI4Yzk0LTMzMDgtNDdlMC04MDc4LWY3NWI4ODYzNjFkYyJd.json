@@ -1,0 +1,17 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "b19b8c94-3308-47e0-8078-f75b886361dc"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "cloud-worker-fixes",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-24T18:30:58-08:00",
+  "branch": "fix/cloud-worker-auto-and-status",
+  "ahead": 0,
+  "edited": 0
+}
