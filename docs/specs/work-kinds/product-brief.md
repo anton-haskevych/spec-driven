@@ -9,10 +9,10 @@ Anton wants every idea, card, spec, phase and task to say what kind of work is l
 - Coding, checking and asking someone "are fundamentally different things, and I don't want agents to be blocked on those." (2026-12-25)
 
 ## What we'll build
-- **Four kinds of work, never mixed in one phase:** code · set up (no code) · check · ask or tell someone.
-- **Live is a status, not a kind:** people can use it today. Merged is not enough.
+- **Five kinds of work, never mixed in one phase:** design (something to agree on first) · code · set up (no code) · check · ask or tell someone.
+- **One finished status, "live", instead of deployed, done and live** (Anton, 2026-12-25: they "all say the same thing"). It sets itself once the work is released, so nobody has to remember the mark. A switch still to be turned on is open set-up work.
 - **"What's left" is answered by kind,** with code first. A finished build never looks unfinished because a message or a check is open.
-- **Agents keep coding.** Open setup, checks and messages don't hold up code. If code truly needs a person's answer, that wait is shown with the reason, and agents take other code meanwhile.
+- **Agents keep coding.** Open setup, checks and messages don't hold up code; an agreed design does. If code truly needs a person's answer, that wait is shown with the reason, and agents take other code meanwhile.
 
 ## The real change
 The kind of work becomes a fact the plugin knows and acts on, instead of something each agent guesses from the wording.
