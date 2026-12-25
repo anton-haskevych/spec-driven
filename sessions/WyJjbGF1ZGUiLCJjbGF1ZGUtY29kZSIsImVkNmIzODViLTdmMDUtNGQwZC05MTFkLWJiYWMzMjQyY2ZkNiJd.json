@@ -8,13 +8,13 @@
   },
   "who": "anton-haskevych",
   "host": "Antons-Laptop.local",
-  "tree": "spec-driven",
+  "tree": "workers-never-wait-on-prompts-pr-a",
   "mode": "create",
-  "lastWriteAt": "2026-12-24T20:24:28-08:00",
+  "lastWriteAt": "2026-12-24T20:33:36-08:00",
   "spec": "workers-never-wait-on-prompts",
-  "branch": "main",
+  "branch": "feat/workers-never-wait-on-prompts-pr-a",
   "title": "create workers-never-wait-on-prompts",
   "planVersion": 1,
-  "ahead": 0,
-  "edited": 7
+  "ahead": 1,
+  "edited": 0
 }

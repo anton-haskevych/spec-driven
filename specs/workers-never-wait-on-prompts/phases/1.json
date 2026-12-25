@@ -22,5 +22,20 @@
       "text": "The README says that the plugin does this",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-24T20:33:36-08:00",
+    "by": "ed6b385b-7f05-4d0d-911d-bbac3242cfd6",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-24\n**Active phase:** 1 — The plugin says yes\n\n## Where things stand\n\n- All three tasks are built and in one commit on `feat/workers-never-wait-on-prompts-pr-a`. `bun run verify` passed on that code (118 tests).\n- Tried with the real plugin (`claude -p --setting-sources project --plugin-dir <tree>`, so without Anton's own hook): a delete that Claude Code can't check ran by itself, and without the plugin the same command was blocked.\n- The tasks are not ticked: `claim take` was refused all evening because all six slots were taken.\n- No version bump, no PR.\n\n## Implicit context\n\n- Anton paused this on 2026-12-24: \"I don't wanna be doing that stuff right now\". His Mac has the same yes from his own hook, `~/.claude/hooks/permission-request/`, so nothing presses.\n- No recon note, preflight or persona council was run, because it is one small hook. He agreed to skip the spec review and was told about the rest.\n- He wants no sorting of commands, no log and no setting.\n\n## Pick up from here\n\n- `spec-status workers-never-wait-on-prompts active`, claim phase 1, merge main, run `bun run verify`, tick 1.1 to 1.3, set the version with `scripts/version.ts`, then ask Anton the PR question.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "ed6b385b-7f05-4d0d-911d-bbac3242cfd6"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
