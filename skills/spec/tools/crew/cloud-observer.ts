@@ -72,5 +72,5 @@ function factsOf(worker: Worker, pushed: () => Result<Pushed>): HostFacts {
   const { branch, report } = seen.value;
   if (!branch.readAt) return unread("origin was not asked about its branch yet");
   if (!isQuiet(worker, branch) || (report && worker.cloud && waitsForUs(worker.cloud, branch.tip!, report))) return { runtime: "claude-cloud", pushes: "recent" };
-  return unread("nothing was pushed for 45 minutes");
+  return unread(report ? "nothing was pushed for 45 minutes" : "nothing was pushed since it was started");
 }

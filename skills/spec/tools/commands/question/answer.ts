@@ -11,8 +11,10 @@ import { recordViewOf } from "../../record/read";
 import { OLDER_PLUGIN } from "../../record/write";
 import { answererOf } from "../../questions/who";
 
+interface Given { spec: string; id: string; text: string; asOverseer: boolean; ifVersion: string | undefined }
+
 // An answer by id names the version it was read at: a question someone changed since is a conflict.
-export async function answerById(projectDir: string, specName: string, id: string, text: string, deps: PhaseDeps, ifVersion?: string): Promise<string> {
+export async function answerById(projectDir: string, { spec: specName, id, text, asOverseer, ifVersion }: Given, deps: PhaseDeps): Promise<string> {
   const plans = readPlansAt(projectDir, deps, deps.now());
   if (plans.record.kind === "newer") return `question answer: ${OLDER_PLUGIN}`;
   const spec = resolveSpec(projectDir, specName);
@@ -22,7 +24,7 @@ export async function answerById(projectDir: string, specName: string, id: strin
   const question = joined.questions?.find(doc => doc.id === id);
   if (!question) return `question answer: no question ${id} in ${spec.name}`;
   const version = ifVersion ?? recordViewOf(plans.record)?.version(questionDocPath(spec.name, id));
-  const intent = { spec: spec.name, id, text, by: answererOf(gitAt(projectDir, deps.runner)), at: isoTimestamp(deps.now()), ...(version ? { ifVersion: version } : {}) };
+  const intent = { spec: spec.name, id, text, by: answererOf(gitAt(projectDir, deps.runner), asOverseer), at: isoTimestamp(deps.now()), ...(version ? { ifVersion: version } : {}) };
   const outcome = await withWriteNotice(projectDir, joined, deps, (world) =>
     recordPlanCommand(world, spec, joined, { command: "answer", args: intent, plan: (see) => PLAN_INTENTS.answer.plan(intent, see) }),
   );

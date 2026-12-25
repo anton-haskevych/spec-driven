@@ -11,7 +11,8 @@ import type { LaunchWorld } from "../../crew/launch-ports";
 import type { Pick as Work } from "../../crew/pick";
 import { inspectionLine, recordInspection, uninspected } from "../../crew/plan-inspection";
 import { workersOfRun, type ProjectCrews } from "../../crew/project-crews";
-import { fullCrew, occupies, phasesOnSlots, type Crews, type Worker } from "../../crew/rules/crews";
+import { placing, startOrder, type Placing, type Room } from "../../crew/rules/cloud-places";
+import { fullCloud, fullCrew, occupies, ofCrewInCloud, phasesOnSlots, type Crews, type Worker } from "../../crew/rules/crews";
 import { changeRun } from "../../crew/rules/starting";
 import { finish } from "../../crew/rules/takeover";
 import { remember } from "../../crew/run-notes";
@@ -22,8 +23,10 @@ import type { QuestionRow } from "../../questions/list";
 import { appOf } from "../../runtime/identity";
 import { guardedWrite } from "../../runtime/write-guard";
 import { inspectionOf } from "./asking-crew";
-import { missingSetup } from "./cloud-objection";
+import { roomInCloud, stayLine, whyHere } from "./cloud-filling";
+import { blockedThere, missingSetup } from "./cloud-objection";
 import { movesNow } from "./cloud-moves";
+import { renewLimit } from "./known-limit";
 import { deliveryNotices } from "./delivery";
 import { releasingCrew } from "./releasing-crew";
 import { secondLook } from "./second-look";
@@ -49,7 +52,8 @@ export interface CrewPass {
   inspected?: string;
 }
 
-type Picked = Work & { toCloud?: true };
+// `toCloud`: a person moved it there. `filled`: the crew sends it there by itself.
+type Picked = Work & { toCloud?: true; filled?: boolean };
 
 const TRY_AGAIN_MS = 5 * 60_000;
 
@@ -67,8 +71,12 @@ export interface Decided {
   others: AtWork;
   finished: boolean;
   questions: readonly QuestionRow[];
+  // It sent nobody to the cloud by itself, whatever its number says.
+  cloudHeld: boolean;
   // Why work waits. It can still grow while other work is tried in place of what could not start.
   waits(): string[];
+  // What could only start here, and found no place. It waits for no person, except in a crew without workers here.
+  stays(): string | undefined;
 }
 
 export function crewBoard(pass: CrewPass, report: Report) {
@@ -116,26 +124,38 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const paused = pass.noLaunch || crews.heldUp !== undefined || run.state !== "running" || finished;
     const asked = { world, run: terms, unread, projectDir: root, deps, scope, paused, holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, closed: others.closed, lastWords: (worker: Worker) => words.get(worker) };
     const moves = paused ? { picks: [], waits: [] } : movesNow(others.closed, ({ spec }) => inScope(spec, scope), (target) => selectWork({ ...asked, target, exceptional: true, slots: 1 }));
-    const result = selectWork({ ...asked, slots: Math.max(0, run.workers - phasesOnSlots(rows, run)) });
-    decided = { facts, at, world, scope, others, finished, questions: result.questions, waits: () => [...moves.waits, ...result.notices, ...toRead ? [toRead] : [], ...result.reasons] };
-    return choicesOf(result, moves.picks, background ? failedLately(workers) : new Set());
+    const here = Math.max(0, run.workers - phasesOnSlots(rows, run));
+    if (!paused && world.ready.length && ofCrewInCloud(rows, run) < (run.cloudWorkers ?? 0)) await renewLimit(crews.hub, deps);
+    const cloud = roomInCloud(rows.workers, run, deps);
+    // Those a person moved start before, and count.
+    const places = run.cloudWorkers ? placing({ here, cloud: Math.max(0, cloud.free - moves.picks.length) }, whyHere(world, others.closed, workers)) : undefined;
+    const result = selectWork({ ...asked, slots: here, ...(places && { places }) });
+    decided = { cloudHeld: cloud.held !== undefined, facts, at, world, scope, others, finished, questions: result.questions, waits: () => [...moves.waits, ...result.notices, ...toRead ? [toRead] : [], ...result.reasons, ...!paused && cloud.held ? [cloud.held] : []],
+      stays: () => places && stayLine(places.waiting(), run) };
+    return choicesOf(result, places, moves.picks, background ? failedLately(workers) : () => false);
   }
 
-  function* choicesOf({ picks: first, fallback }: ReturnType<typeof selectWork>, moves: readonly Work[], skipped: ReadonlySet<string>): Generator<Choice> {
-    for (const pick of moves) if (!skipped.has(rowKey(pick))) yield choiceOf({ ...pick, toCloud: true });
-    for (const pick of first) if (!skipped.has(rowKey(pick))) yield choiceOf(pick);
-    while (fallback && !isFull()) {
-      const next = fallback.next();
+  function* choicesOf(result: ReturnType<typeof selectWork>, places: Placing | undefined, moves: readonly Work[], isSkipped: (pick: Picked) => boolean): Generator<Choice> {
+    for (const pick of moves) if (!isSkipped({ ...pick, toCloud: true })) yield choiceOf({ ...pick, toCloud: true });
+    for (const pick of places ? filling(result, places) : result.picks) if (!isSkipped(pick)) yield choiceOf(pick);
+    while (!places && result.fallback && !isFull()) {
+      const next = result.fallback.next();
       if (next.done) return;
-      if (!skipped.has(rowKey(next.value))) yield choiceOf(next.value);
+      if (!isSkipped(next.value)) yield choiceOf(next.value);
     }
   }
 
+  function* filling({ picks: first, fallback }: ReturnType<typeof selectWork>, places: Placing): Generator<Picked> {
+    if (fallback) for (const { work, place } of startOrder<Work>(first, fallback, places, roomNow)) yield { ...work, filled: place === "cloud" };
+  }
+
   // A start that came to nothing is tried again at once by the overseer, and only after a while by itself.
-  function failedLately(workers: readonly Worker[]): Set<string> {
+  // One that could not be sent to the cloud can start here right away.
+  function failedLately(workers: readonly Worker[]): (pick: Picked) => boolean {
     const now = deps.now().getTime();
     const last = new Map(workers.map((worker) => [rowKey({ spec: worker.spec, phase: worker.target }), worker]));
-    return new Set([...last].filter(([, { state, leftAt = 0 }]) => state === "withdrawn" && now - leftAt < TRY_AGAIN_MS).map(([key]) => key));
+    const failed = new Map([...last].filter(([, { state, leftAt = 0 }]) => state === "withdrawn" && now - leftAt < TRY_AGAIN_MS));
+    return (pick) => { const worker = failed.get(rowKey(pick)); return worker !== undefined && (!worker.cloud?.filled || pick.filled === true); };
   }
 
   function isFull(): boolean {
@@ -144,10 +164,15 @@ export function crewBoard(pass: CrewPass, report: Report) {
     return !run || fullCrew(now, run, { kind: "execute" }) !== undefined;
   }
 
+  function roomNow(): Room {
+    const { runs, workers } = crews.store.read(), run = runs.find(({ id }) => id === pass.run);
+    return { here: isFull() ? 0 : 1, cloud: run ? roomInCloud(workers, run, deps).free : 0 };
+  }
+
   function choiceOf(pick: Picked): Choice {
-    const { spec, phase } = pick;
+    const { spec, phase } = pick, cloud = pick.toCloud ?? (pick.filled ? "filled" as const : undefined);
     picks.set(rowKey(pick), pick);
-    return { project: crews.project, host: pick.toCloud ? "claude" : appOf(by), kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase), ...(pick.toCloud && { cloud: true as const }) };
+    return { project: crews.project, host: cloud ? "claude" : appOf(by), kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase), ...(cloud && { cloud }) };
   }
 
   function finishIfDone({ run, questions }: CrewFacts, world: TickWorld, { unlanded }: AtWork): boolean {
@@ -182,11 +207,19 @@ export function crewBoard(pass: CrewPass, report: Report) {
       const pick = pickOf(worker);
       if (!pick || !decided) return "nobody chose it";
       const { world, at } = decided, missing = pick.toCloud && missingSetup(root, deps);
-      if (missing) return missing;
+      const against = pick.filled ? againstFilling(worker) : missing;
+      if (against) return against;
       return secondLook({ root, crews, deps, since: at, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
         picked: { edges: world.states.get(pick.spec)?.phases.find(({ id }) => id === pick.phase)?.edges, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }), ...(pick.toCloud && { toCloud: true }) } } }) }, worker);
     },
   };
+  // Its folder took a while. The number can be lower by now, the week's limit near, or somebody never arrived.
+  function againstFilling(worker: Worker): string | undefined {
+    const now = crews.store.read(), run = now.runs.find(({ id }) => id === pass.run);
+    if (!run) return "its crew is gone";
+    const before = now.workers.filter(({ id, madeAt }) => id !== worker.id && madeAt <= worker.madeAt);
+    return roomInCloud(before, run, deps).held ?? fullCloud(now, run, 0) ?? missingSetup(root, deps) ?? blockedThere(root, crews, deps, worker, []);
+  }
   // What the user said when it was moved or brought back.
   function notesFor(pick: Picked | undefined): readonly string[] {
     const closed = decided?.others.closed;

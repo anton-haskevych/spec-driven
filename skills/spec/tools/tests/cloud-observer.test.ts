@@ -30,6 +30,9 @@ test("nobody heard its id at the start: its first commit has it, as Claude's com
 test("it is quiet 45 minutes after its last push, by the last look at origin and not by the clock", async () => {
   const pushed = (readAt: number) => ({ tip: "c1", since: 10 * MINUTE, readAt });
   expect([await isRunning(pushed(54 * MINUTE)), await isRunning(pushed(55 * MINUTE))]).toEqual([true, false]);
+  // Nothing but the commit it was cut from: its machine may not have come up.
+  const base = (readAt: number) => ({ tip: "c0", since: 10 * MINUTE, readAt });
+  expect([await isRunning(base(14 * MINUTE)), await isRunning(base(15 * MINUTE))]).toEqual([true, false]);
   // A message it was sent since then gives it time again.
   expect(await isRunning(pushed(55 * MINUTE), [START], { sentAt: 20 * MINUTE })).toBeTrue();
 });

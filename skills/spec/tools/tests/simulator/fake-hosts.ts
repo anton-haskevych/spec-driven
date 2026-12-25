@@ -1,5 +1,6 @@
 import { startedJob } from "../../runtime/claude/worker-host";
 import { sendThrough } from "../../runtime/gated-send";
+import type { CrewRun } from "../../crew/rules/crews";
 import { momentsAgo, type ClaudeFacts, type CodexFacts } from "../../runtime/liveness";
 import type { RuntimeId } from "../../runtime/sessions";
 import type { HostKey, HostReading, StartIdentity, WorkerHost } from "../../runtime/worker-host";
@@ -65,6 +66,7 @@ export interface HostWorld {
   accepted(by: Process, sent: Sent): void;
   reached(moment: string): void;
   cloud(): CloudWorld;
+  runs(): readonly CrewRun[];
 }
 
 export type SeenHost = Omit<WorkerHost, "stop" | "lastWords" | "conversation">;

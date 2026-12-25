@@ -51,7 +51,9 @@ export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
   const folders = [...placed, ...crews.workers.filter(({ astray }) => astray)].map(({ cwd }) => cwd);
   // A person stopped it or moved it to the cloud.
   const isTheirs = (phase: Phase) => { const last = crews.workers.findLast(({ kind, spec, target, state }) => kind === "execute" && spec === phase.spec && target === phase.id && state !== "withdrawn"); return last?.closing?.stoodDown || last?.moveToCloud; };
-  const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked && !isTheirs(phase)
+  // The crew has just tried it in the cloud. The next tick starts it here.
+  const wasRefused = (phase: Phase) => { const last = crews.workers.findLast(({ spec, target }) => spec === phase.spec && target === phase.id); return last?.state === "withdrawn" && last.cloud?.filled; };
+  const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked && !isTheirs(phase) && !wasRefused(phase)
     && phase.needs.every((need) => plan.some(({ spec, id, done }) => spec === phase.spec && id === need && done))
     && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)
     && !folders.includes(`/trees/${phase.spec}-${phase.group}`)

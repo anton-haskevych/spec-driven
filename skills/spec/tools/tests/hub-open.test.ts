@@ -5,7 +5,7 @@ import { sqliteProblem } from "../hub/problems";
 import { change } from "../hub/change";
 import { event, hubFolder, say, valueOf } from "./hub-fixture";
 
-const OLD_PLUGIN = { ok: false as const, reason: "This session runs an older plugin. Restart it to continue." };
+const OLD_PLUGIN = { ok: false as const, reason: expect.stringMatching(/older plugin.*[Rr]estart.*\/spec again/) as string };
 
 test("a hub is durable, shared by every opener, and writable only through its two ways", () => {
   using home = hubFolder({ asReleased: true });

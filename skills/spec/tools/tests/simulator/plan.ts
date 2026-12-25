@@ -1,4 +1,5 @@
-import { eligiblePicks, firstPicks, workKey } from "../../crew/pick";
+import { eligiblePicks, firstPicks, placedPicks, workKey, type Pick as Work } from "../../crew/pick";
+import type { Placing } from "../../crew/rules/cloud-places";
 import { occupies, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { phasesHeldByQuestions } from "../../crew/rules/held-by-questions";
 import { specLayout } from "../../pr/groups";
@@ -19,6 +20,8 @@ export interface Phase {
   // Edits a dead session left, whose they are and in which folder. A crew goes on with those of its worker, and a person's
   // wait for a person.
   edits: number;
+  // Its file says cloud: false.
+  offCloud?: true;
   editedBy?: { session: string; cwd: string; inPersonsTab: boolean };
 }
 
@@ -39,7 +42,9 @@ export const folderOf = (plan: readonly Phase[], { spec, kind, target }: Pick<Wo
   `/trees/${spec}-${kind === "babysit" ? "final" : plan.find((each) => each.spec === spec && each.id === target)?.group}`;
 
 // What this crew would start next, asked the way the tick asks today.
-export function wanted(plan: readonly Phase[], { workers }: Crews, run: CrewRun): string[] {
+export const wanted = (plan: readonly Phase[], crews: Crews, run: CrewRun): string[] => firstPicks(queueOf(plan, crews, run), 6).map(({ phase }) => phase);
+
+export function queueOf(plan: readonly Phase[], { workers }: Crews, run: CrewRun, places?: Placing): Iterator<Work, void> {
   const specs = new Map(["alpha", "beta"].map((spec) => [spec, specFixture(spec, { phases: plan.filter((each) => each.spec === spec).map(({ id, group, needs, done }) =>
     phaseState({ id, done, edges: phaseEdges({ declared: true, pr: group, needs }) })) })]));
   const states = new Map([...specs].map(([spec, { state }]) => [spec, state]));
@@ -49,5 +54,6 @@ export function wanted(plan: readonly Phase[], { workers }: Crews, run: CrewRun)
   const spec = run.spec ?? "";
   const ready = readySet(states.get(spec)!, nodes).ready.filter(({ id }) => !held.has(`${spec}#${id}`)).map(({ id }) => readyRow({ spec, phase: id }));
   const busy = new Set(workers.filter((worker) => occupies(worker) && worker.kind === "execute").map((worker) => workKey({ spec: worker.spec, phase: worker.target }, states, layouts)));
-  return firstPicks(eligiblePicks({ ready, states, layouts, busy, awaited: [], unanswered: [], slots: 6, me: "anton" }), 6).map(({ phase }) => phase);
+  const offers = { ready, states, layouts, busy, awaited: [], unanswered: [], slots: 6, me: "anton" };
+  return places ? placedPicks(offers, places) : eligiblePicks(offers);
 }

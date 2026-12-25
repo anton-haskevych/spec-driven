@@ -22,7 +22,7 @@ import { readLocalPlans } from "../../plan/read-plans";
 import { madeBy, sendFirst } from "../../plan/send-first";
 import { guardedWrite } from "../../runtime/write-guard";
 import { pushedBranch } from "../../sync/cloud-tips";
-import { weeklyLimit } from "../../runtime/claude/weekly-limit";
+import { isLimitUsed } from "../../runtime/claude/weekly-limit";
 import type { QuestionNow } from "../../crew/actions/talk-to-cloud";
 import { cloudBoard, questionOnBoard } from "./cloud-board";
 import { confirmedBy } from "./confirmed-by";
@@ -124,7 +124,7 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
       const round = cloud && pushedBranch(hub, project, cloud.branch);
       return round?.ok ? round.value : undefined;
     },
-    isResting: ({ launch }) => (weeklyLimit(launch?.home ?? deps.claudeHome, deps.now().getTime())?.usedPercent ?? 0) >= 100,
+    isResting: ({ launch }) => isLimitUsed(100, launch?.home ?? deps.claudeHome, deps.now().getTime()),
     questionNow: (worker, { on }) => "board" in on ? questionOnBoard(planOf(worker), worker, on.board) : questionOfCrew(hub, worker, on.crew),
     async land(worker, tip) {
       const landed = landOnPhaseBranch(gitAt(folder(worker), deps.runner), tip, phaseBranch(worker));
@@ -160,8 +160,8 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
   };
 }
 
-// Its answer is the person's who runs the crew.
+// Nobody saved who answered: the person who runs the crew, or its overseer.
 function questionOfCrew(hub: Hub, { run = "" }: Worker, number: number): QuestionNow {
   const asked = questionsOf(hub, run), found = asked.ok ? asked.value.find((each) => each.number === number) : undefined;
-  return found?.answer === undefined ? { kind: "open" } : { kind: "answered", question: found.text, words: found.answer, by: "the person who runs this crew" };
+  return found?.answer === undefined ? { kind: "open" } : { kind: "answered", question: found.text, words: found.answer };
 }

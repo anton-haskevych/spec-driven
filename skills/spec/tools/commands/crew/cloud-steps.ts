@@ -8,6 +8,8 @@ import { claimForWorker } from "../../crew/claim-for-worker";
 import { cloudBrief } from "../../crew/cloud-brief";
 import type { CrewDeps } from "../../crew/deps";
 import { push } from "../../crew/land-cloud";
+import { keepUnsaid } from "../../crew/run-notes";
+import { bookkeeping } from "../../hub/change";
 import type { LaunchWorld } from "../../crew/launch-ports";
 import type { ProjectCrews } from "../../crew/project-crews";
 import type { Worker } from "../../crew/rules/crews";
@@ -20,19 +22,30 @@ import { phaseBranchOf } from "./in-its-name";
 
 interface Launching extends Pick<LaunchWorld, "toldTo" | "objection"> {
   crews: ProjectCrews;
-  // The main folder. Claude is started from there: it was asked whether to trust that one long ago.
+  // Where the overseer sits, which can be any folder of the clone.
   root: string;
+  // Claude is started from the clone's main folder. It was asked long ago whether to trust that one, and there a person names
+  // their environment for all folders: Git ignores that file, so a new folder has none.
+  mainFolder(worker: Worker): string | undefined;
   deps: CrewDeps;
   folder: CloudSteps["folder"];
 }
 
+export const RESTART_THEM = "Open sessions here with an older plugin can't use the board any more. Each has to be restarted and then load /spec again, because a resumed chat goes on with the old plugin until it does.";
+
 const refuse = (reason: string) => ({ ok: false, reason } as const);
 
-export function cloudSteps({ crews, root, deps, folder, toldTo, objection }: Launching): CloudSteps {
+export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, objection }: Launching): CloudSteps {
   const { hub } = crews;
   return {
     folder, objection,
-    claim: async (worker) => claimForWorker({ hub, root, deps }, worker),
+    async claim(worker) {
+      // Asked as late as this: from here on an older plugin would take it for a worker that is gone.
+      const stopped = bookkeeping.stopPluginsWithoutCloud(hub);
+      if (!stopped.ok) return stopped;
+      if (stopped.value && worker.run !== undefined) keepUnsaid(hub, worker.run, RESTART_THEM);
+      return claimForWorker({ hub, root, deps }, worker);
+    },
     async publish(worker) {
       const { cwd = root } = worker, git = gitAt(cwd, deps.runner), head = git.out(["rev-parse", "HEAD"]);
       if (!head.ok) return head;
@@ -42,7 +55,7 @@ export function cloudSteps({ crews, root, deps, folder, toldTo, objection }: Lau
     },
     async brief(worker) {
       const { cwd = root, title } = worker, text = briefFor(cwd, deps, worker, toldTo(worker).notes);
-      return text.ok ? { ok: true, value: { cwd: root, title, prompt: text.value } } : text;
+      return text.ok ? { ok: true, value: { cwd: mainFolder(worker) ?? root, title, prompt: text.value } } : text;
     },
     async cut({ cwd = root }, { branch, base }) {
       const ref = `refs/heads/${branch}`, made = leasePush(gitAt(cwd, deps.runner), ref, "", `${base}:${ref}`);

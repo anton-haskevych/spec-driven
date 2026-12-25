@@ -28,7 +28,7 @@ export interface CrewWatch extends Watch, Workers {
   isNew(): boolean;
 }
 
-export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkeep: Result<Upkeep>): CrewWatch {
+export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkeep: Result<Upkeep>, isCloudHeld: (facts: CrewFacts) => boolean): CrewWatch {
   const { hub, store } = crews;
   const reader = workerReader(crews, deps);
   let text: string | undefined;
@@ -71,6 +71,7 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
       const { look } = last;
       if (look.slotsFree !== undefined && freeSlots(store.read()).length > look.slotsFree) return "A slot is free again";
       if (look.unanswered && deps.now().getTime() - look.at > ANSWERED_BY_MS) return "A start without an answer can be settled now";
+      if (look.cloudHeld && !isCloudHeld(facts)) return "New workers can go to the cloud again";
       return changeReason(look.here, here) ?? shared.change() ?? pushedSince(facts, look);
     },
     remote: () => current(now()).shared.sync(),

@@ -3,6 +3,7 @@ import { rowKey } from "../core/row-key";
 import { attemptsWithoutProgress, TRIES } from "./attempts";
 import type { UnlandedPhase } from "./landed-work";
 import type { Pick } from "./pick";
+import { neverArrived } from "./rules/cloud-arrivals";
 import { isSession, occupies, sameWork, type Worker } from "./rules/crews";
 
 // What the ended workers of a project say about starting a phase again. Every caller of the picker asks here.
@@ -67,7 +68,8 @@ export function closedWork(workers: Result<readonly Worker[]>, unlanded: readonl
     ...(!workers.ok && { problem: "the ended workers can't be read: " + workers.reason }),
     last: (work) => on(work)[0],
     lastIn: (cwd) => ended.find((worker) => worker.cwd === cwd),
-    stopped: (work) => attemptsWithoutProgress(on(work).map(({ closing }) => closing ?? {})) >= TRIES,
+    // A machine that never came up says nothing about the phase.
+    stopped: (work) => attemptsWithoutProgress(on(work).filter((worker) => !neverArrived(worker)).map(({ closing }) => closing ?? {})) >= TRIES,
     mergeBacks: unlanded.filter((work) => awaitsMergeBack(unlanded, work) && on(work).length > 0).map(({ spec, phase }) => ({ spec, phase, mergeBack: true as const })),
     again: latest.filter(({ state, run, closing }) => state === "ended" && run !== undefined && !closing?.stoodDown).map(({ spec, target }) => ({ spec, phase: target })),
     movesToCloud: (work) => moving(workers.ok ? workers.value : [], latest.find((worker) => workedOn(worker, work))),

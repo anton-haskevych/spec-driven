@@ -15,7 +15,7 @@ const bodyOf = (text: string) => text.replace(/^Message \d+\n\n(Message [\d, ]+ 
 
 // Claude's cloud as this computer sees it: it takes a start or a message and says nothing about anybody. What became of them
 // is read from what they pushed (crew/cloud-observer.ts). Nobody may ask it before somebody wanted a worker there.
-export function cloudFor(self: Process, sessions: Session[], { kill, reached, now, cloud }: Pick<HostWorld, "kill" | "reached" | "now" | "cloud">): WorkerHost {
+export function cloudFor(self: Process, sessions: Session[], { kill, reached, now, cloud, runs }: Pick<HostWorld, "kill" | "reached" | "now" | "cloud" | "runs">): WorkerHost {
   const { rows, violations, attempts } = cloud();
   const asked = async (what: string) => {
     if (!rows().length) throw Error(`the cloud was asked to ${what}, and nobody works there`);
@@ -30,12 +30,14 @@ export function cloudFor(self: Process, sessions: Session[], { kill, reached, no
     name: "claude-cloud", find: notHere, list: notHere, findSend: notHere, lastWords: notHere, conversation: notHere, stop: notHere,
     async start({ title, cwd }, gate) {
       const luck = await asked(`start ${title}`);
-      if (luck === "refused") return { kind: "not-started", reason: "Claude's cloud is not there" };
+      if (luck === "refused" || cloud().refusesStarts) return { kind: "not-started", reason: "Claude's cloud is not there" };
       const sent = await sendThrough(gate, { title, cwd }, () => {
         if (luck === "dies") return dies();
         const row = rows().find((worker) => worker.title === title && worker.state === "uncertain")!;
-        violations.push(...cloud().wrongToStart(row));
+        violations.push(...cloud().wrongToStart(row), ...cloud().wrongToFill(row, runs()));
+        if (row.cloud?.filled) reached("a crew sent a phase to the cloud by itself");
         const id = row.session!;
+        if (cloud().machines.setupFails) cloud().stuck.add(id);
         if (luck === "good" || !cloud().losesStarts) sessions.push({ id, host: "claude-cloud", title, cwd: row.cwd!, life: "working", told: [], turns: 1, claimedIn: 1, createdAt: now(), changedAt: now() });
         return Promise.resolve();
       });

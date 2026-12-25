@@ -3,7 +3,7 @@ import { gitAt, runnerName } from "../../core/git";
 import type { Result } from "../../core/result";
 import type { CrewDeps } from "../../crew/deps";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
-import type { CrewRun } from "../../crew/rules/crews";
+import { limitsText, type CrewRun } from "../../crew/rules/crews";
 import { changeRun, onTheBoardsCrew, startCrew } from "../../crew/rules/starting";
 import { handOff, pause, resumeCrew, resumeStep, takeOver } from "../../crew/rules/takeover";
 import { whoDirects } from "../../crew/who-directs";
@@ -13,23 +13,26 @@ import type { LiveSession } from "../../sessions/live";
 import { loadSettings } from "../../playbook/settings";
 import { listenHere } from "../../sessions/listen";
 import { ownSessionId } from "../../sessions/own";
+import { missingSetup } from "./cloud-objection";
 import { systemSpecBranchStarter, type SpecBranchStarter } from "./spec-branch";
 
 // Who directs a crew, and whether it starts new work: start, take over, pause, resume and hand off.
 
-export const START_CREW_USAGE = "crew start [--spec <spec> [--ship-alone <group,…>]] [--replace <overseer>] [--workers <n>] [--babysitters <n>]";
+export const START_CREW_USAGE = "crew start [--spec <spec> [--ship-alone <group,…>]] [--replace <overseer>] [--workers <n>] [--babysitters <n>] [--cloud-workers <n>]";
 
 interface Wanted {
   spec?: string;
   shipAlone: string[];
   // The overseer it is taken from because the user asked for that.
   replace?: string;
-  limits: Partial<Pick<CrewRun, "workers" | "babysitters">>;
+  limits: Partial<Pick<CrewRun, "workers" | "babysitters" | "cloudWorkers">>;
 }
 
 export async function startOrTakeOver(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, cutBranch: SpecBranchStarter = systemSpecBranchStarter(deps)): Promise<string> {
   const wanted = parseStart(args);
   if (!wanted) return "usage: " + START_CREW_USAGE;
+  const missing = wanted.limits.cloudWorkers ? missingSetup(root, deps) : undefined;
+  if (missing) return `crew start: ${missing}, so nothing was changed. Without --cloud-workers the crew works on this computer`;
   const own = ownSessionId(deps.env);
   if (!own) return "crew start: cannot identify the calling overseer";
   const open = crewOn(crews.store.read(), crews, wanted.spec);
@@ -78,8 +81,8 @@ function overseerLiveness(recorded: string, sessions: readonly LiveSession[], ow
   return verdict.kind === "other" && verdict.problem ? { kind: "unknown", reason: verdict.problem } : { kind: "running" };
 }
 
-const describe = (what: string, { runner, overseer, workers, babysitters, state, spec }: CrewRun) =>
-  `Crew: ${what} for ${runner} · overseer ${overseer} · ${workers} workers, ${babysitters} babysitters${state === "paused" ? ` · paused. ${resumeStep({ spec })}` : ""}`;
+const describe = (what: string, run: CrewRun) =>
+  `Crew: ${what} for ${run.runner} · overseer ${run.overseer} · ${limitsText(run)}${run.state === "paused" ? ` · paused. ${resumeStep(run)}` : ""}`;
 
 const STEPS = {
   pause: { change: (run: CrewRun) => pause(run), said: "paused. Its workers finish, nothing new starts" },
@@ -99,14 +102,14 @@ export function changeCrew(step: keyof typeof STEPS, args: readonly string[], cr
 }
 
 function parseStart(args: readonly string[]): Wanted | undefined {
-  const flags = parsed(args, { from: { type: "string" }, replace: { type: "string" }, workers: { type: "string" }, babysitters: { type: "string" }, "ship-alone": { type: "string" } });
+  const flags = parsed(args, { from: { type: "string" }, replace: { type: "string" }, workers: { type: "string" }, babysitters: { type: "string" }, "cloud-workers": { type: "string" }, "ship-alone": { type: "string" } });
   if (!flags) return undefined;
-  const { spec, values: { replace, workers, babysitters, "ship-alone": alone } } = flags;
+  const { spec, values: { replace, workers, babysitters, "cloud-workers": cloudWorkers, "ship-alone": alone } } = flags;
   // Groups ship alone from the branch of a spec, so without one they mean nothing.
   const shipAlone = alone?.split(",").map((group) => group.trim()).filter(Boolean) ?? [];
   if (alone !== undefined && (spec === undefined || !shipAlone.length)) return undefined;
-  if ([workers, babysitters].some((given) => given !== undefined && !/^\d+$/.test(given))) return undefined;
-  return { shipAlone, limits: { ...(workers && { workers: Number(workers) }), ...(babysitters && { babysitters: Number(babysitters) }) }, ...(spec && { spec }), ...(replace !== undefined && { replace }) };
+  if ([workers, babysitters, cloudWorkers].some((given) => given !== undefined && !/^\d+$/.test(given))) return undefined;
+  return { shipAlone, limits: { ...(workers && { workers: Number(workers) }), ...(babysitters && { babysitters: Number(babysitters) }), ...(cloudWorkers && { cloudWorkers: Number(cloudWorkers) }) }, ...(spec && { spec }), ...(replace !== undefined && { replace }) };
 }
 
 // `--controller` is what an overseer was known by before the hub. One that was resumed may still say it.

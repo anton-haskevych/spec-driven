@@ -33,6 +33,8 @@ export interface LastLook {
   slotsFree?: number;
   // Nobody knew what came of a start.
   unanswered?: true;
+  // Something kept it from sending anybody to the cloud by itself.
+  cloudHeld?: true;
 }
 
 interface Look {
@@ -74,7 +76,7 @@ const workerKey = ({ title }: Pick<Worker, "title">) => title + " worker";
 
 // What this computer knows of the specs a crew watches, without asking anybody.
 export function factsHere({ run, crews, questions }: CrewFacts, specs: ReadonlySet<string>): Facts {
-  const facts: Facts = new Map([["crew", digest([run.state, run.overseer, run.workers, run.babysitters])]]);
+  const facts: Facts = new Map([["crew", digest([run.state, run.overseer, run.workers, run.babysitters, ...run.cloudWorkers === undefined ? [] : [run.cloudWorkers]])]]);
   for (const { number, answer } of questions) facts.set(`question ${number}`, digest([answer]));
   const workers = crews.workers.filter((worker) => worker.project === run.project && (occupies(worker) || worker.astray));
   for (const worker of workers) if (worker.run === run.id || specs.has(worker.spec)) facts.set(workerKey(worker), digest([worker.id, !!worker.astray]));
@@ -102,13 +104,13 @@ export function lookText({ specs, excluded, producers, ...look }: LastLook): str
 export function lookIn(text: string | undefined): LastLook | undefined {
   const saved = text === undefined ? undefined : parseJson(text);
   if (!isRecord(saved) || typeof saved.at !== "number") return undefined;
-  const { at, slotsFree, unanswered } = saved;
+  const { at, slotsFree, unanswered, cloudHeld } = saved;
   const names = (value: unknown) => new Set(Array.isArray(value) ? value.filter((each) => typeof each === "string") : []);
   const facts = (value: unknown): Facts => new Map(isRecord(value) ? Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string") : []);
   return { at, specs: names(saved.specs), excluded: names(saved.excluded),
     producers: new Map(isRecord(saved.producers) ? Object.entries(saved.producers).map(([spec, phases]) => [spec, names(phases)]) : []),
     needs: facts(saved.needs), here: facts(saved.here), board: facts(saved.board), claims: facts(saved.claims), reviews: facts(saved.reviews), tips: facts(saved.tips), awaited: awaitedIn(saved.awaited),
-    ...(typeof slotsFree === "number" && { slotsFree }), ...(unanswered === true && { unanswered }) };
+    ...(typeof slotsFree === "number" && { slotsFree }), ...(unanswered === true && { unanswered }), ...(cloudHeld === true && { cloudHeld }) };
 }
 
 function awaitedIn(saved: unknown): AwaitedPulls {

@@ -27,6 +27,7 @@ import { cloudWorld } from "./cloud-world";
 import { crewsInMemory } from "./crews-in-memory";
 import { fakeHosts, names, type Session } from "./fake-hosts";
 import { editsIn, folderOf, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
+import { fillingChoices } from "./filling-choices";
 import { processes, type Luck, type Process } from "./processes";
 import { wrongToSend } from "./wrong-to-send";
 
@@ -52,7 +53,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   const named = new Set<string>();
   let made = 0;
 
-  const hosts = fakeHosts({ now: () => now, cloud: () => cloud, kill: jobs.kill, reached: (moment) => reached.add(moment), accepted: ({ by }, sent) => violations.push(...wrongToSend({ store, hosts, plan, now }, by, sent)) });
+  const hosts = fakeHosts({ now: () => now, cloud: () => cloud, runs: () => store.read().runs, kill: jobs.kill, reached: (moment) => reached.add(moment), accepted: ({ by }, sent) => violations.push(...wrongToSend({ store, hosts, plan, now }, by, sent)) });
   const phaseOf = (title: string) => plan.find((phase) => titleOf(phase) === title);
   const runOf = (spec: string) => store.read().runs.find((run) => run.spec === spec)!;
 
@@ -131,7 +132,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   const take = (ask: (crews: Crews) => Admission) => takePlace(store, ask);
 
   // What this crew would start, with the board as it is after it was read.
-  async function choose(self: Process, runId: string, crews: Crews): Promise<Choice[]> {
+  async function choose(self: Process, runId: string, crews: Crews): Promise<Iterable<Choice>> {
     const { stoodDown, movesToCloud } = closedWork({ ok: true, value: crews.workers }, []);
     if (await self.outside("read the board") === "good" && !origin.offline) cloud.round();
     const run = crews.runs.find(({ id }) => id === runId)!;
@@ -144,7 +145,8 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     await self.outside("look at the folders");
     // Those need no slot, so they come first.
     const inCloud = (work: object) => "cloud" in work;
-    return works.toSorted((a, b) => Number(inCloud(b)) - Number(inCloud(a))).map((work) => ({ project: PROJECT, spec, host: made++ % 2 && !inCloud(work) ? "codex" : "claude", ...work }));
+    const choices = works.toSorted((a, b) => Number(inCloud(b)) - Number(inCloud(a))).map((work) => ({ project: PROJECT, spec, host: made++ % 2 && !inCloud(work) ? "codex" as const : "claude" as const, ...work }));
+    return run.cloudWorkers && !finished ? fillingChoices({ plan, store, cloud, crews, run, now: () => now, moves: choices.filter(inCloud), hostHere: () => made++ % 2 ? "codex" : "claude" }) : choices;
   }
 
   const tick = (runId: string, by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody") => jobs.start(by, async (self) => {
