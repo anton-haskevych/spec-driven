@@ -6,6 +6,7 @@ area: [tools, skills, docs]
 domain: [spec-lifecycle, board]
 scope: [feature, improvement]
 related:
+  - one-board: removes idea files, so only cards need a kind here
   - goal-paths: will show the reason for a wait and rank by goal, and reuses the reason stored here
   - dead-workers-never-block: also changes which phase a crew picks
   - overseer-delivery: also changes the board's lanes

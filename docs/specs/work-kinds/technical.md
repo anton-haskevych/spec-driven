@@ -35,7 +35,7 @@ export const isCode = (kind: WorkKind): boolean => kind === "code";
 Reserved tags `Work: design`, `Work: code`, `Work: setup`. `cards/work-tag.ts` reads and writes them. `card add|update --work <kind>`; at most one per card. `check` and `ask` are refused with a pointer to idea.md's *What is a card*.
 - A card without one takes the kinds of its open covering phases; else it says none.
 - `card list` and the page show the kind apart and never group by these tags.
-- Backlog files get `work:`; `cards/backlog-card.ts` carries it over.
+- Backlog files get no kind: `one-board` turns them into cards.
 
 ## Live
 
