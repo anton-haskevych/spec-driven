@@ -50,7 +50,7 @@ Every message and chat title names the crew. Titles count up: `reports oversee-c
 | Decision | Chosen | Strongest alternative | Why |
 | --- | --- | --- | --- |
 | When this is built | After `fast-spec-operations` is finished | Alongside it, on today's run files | Anton, December 22. That spec replaces the run files, the takeover and the worker adapter this would otherwise be built on |
-| When the crew moves | 650,000 tokens, or 32,000 before the end of a smaller window | The app's own summary | Anton chose 650K. The largest jump we measured between two readings was 18,748 tokens |
+| When the crew moves | 650,000 tokens, or 32,000 before the end of a smaller window | The app's own summary | Anton chose 650K. The largest jump between two readings was 18,748 tokens when this was chosen. The [Codex trial](research/phase-4/2026-12-24-trial.md) saw one of 40,471, so in a small window a single step can pass the mark and the end. Then the app summarizes first, and the crew moves after that |
 | No reading of the size | Stay in the chat. Move once the app has summarized it | Move after every decision | A broken reading would open a new chat every few minutes |
 | What is remembered | Each instruction in his words, noted when he gives it | A summary written at the end, or the last 30 messages | A crash prevents a last summary, and early corrections fall out of the last 30 |
 | Where it is kept | In the hub on this machine | The shared board, or a private folder of its own | Private words stay off GitHub, and the hub already has the safe writes, the owner and the recovery |
