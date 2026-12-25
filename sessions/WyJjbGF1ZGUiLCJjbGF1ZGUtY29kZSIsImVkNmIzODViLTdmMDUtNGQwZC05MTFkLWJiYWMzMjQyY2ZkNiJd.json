@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "ed6b385b-7f05-4d0d-911d-bbac3242cfd6"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "workers-never-wait-on-prompts-pr-a",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-24T20:33:58-08:00",
+  "spec": "workers-never-wait-on-prompts",
+  "branch": "feat/workers-never-wait-on-prompts-pr-a",
+  "planVersion": 1,
+  "ahead": 0,
+  "edited": 0
+}
