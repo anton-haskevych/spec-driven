@@ -9,12 +9,11 @@
   "who": "anton-haskevych",
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
-  "mode": "create",
-  "lastWriteAt": "2026-12-25T15:30:55-08:00",
-  "spec": "work-kinds",
+  "mode": "prep",
+  "lastWriteAt": "2026-12-25T15:34:32-08:00",
+  "spec": "one-board",
   "branch": "main",
-  "title": "create work-kinds",
-  "planVersion": 3,
+  "title": "prep one-board + pipeline-review",
   "ahead": 0,
-  "edited": 4
+  "edited": 0
 }
