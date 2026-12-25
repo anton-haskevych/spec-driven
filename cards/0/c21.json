@@ -1,0 +1,11 @@
+{
+  "id": "c21",
+  "title": "Workers never wait for a person to approve a command",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [],
+  "coveredBy": [
+    "workers-never-wait-on-prompts"
+  ],
+  "createdAt": "2026-12-24T20:11:34-08:00"
+}
