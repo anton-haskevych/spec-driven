@@ -25,11 +25,6 @@
       "done": false
     },
     {
-      "id": "2.4",
-      "text": "Backlog files take `work:`, and importing one keeps it",
-      "done": false
-    },
-    {
       "id": "2.5",
       "text": "`idea.md` asks for the kind when an idea is captured and infers it when it is clear",
       "done": false
