@@ -128,10 +128,10 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     expect(valueOf(claimsOf(crews.hub, crews.project))).toMatchObject([{ spec: "alpha", phase: "2", session: row.session, cwd: row.cwd }]);
     expect([onOrigin(`refs/heads/${branch}`), onOrigin(`refs/heads/${LANE}`)]).toEqual([`refs/heads/${branch} ${base}`, `refs/heads/${LANE} ${base}`]);
     const { argv, cwd } = started.at(-1)!;
-    expect([argv.slice(0, 2), cwd]).toEqual([["claude", "--cloud"], root]);
+    expect([argv[0], argv.at(-2), cwd]).toEqual(["claude", "--cloud", root]);
     // The overseer sat in a folder of its own, where Git brings nobody's settings.
     expect(seat).not.toBe(root);
-    for (const part of [`git push origin HEAD:refs/heads/${branch}`, "- Look in src/b.ts", "2.3", "git merge --no-ff origin/main"]) expect(argv[2]).toContain(part);
+    for (const part of [`git push origin HEAD:refs/heads/${branch}`, "- Look in src/b.ts", "2.3", "git merge --no-ff origin/main"]) expect(argv.at(-1)).toContain(part);
     expect(await launch("execute", "alpha", "2", "--cloud")).toContain("alpha 2 held · claimed by");
     expect(started).toHaveLength(2);
   }, REAL_GIT_MS);
@@ -154,7 +154,7 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     folder.git("clean", "-fdq");
     expect(await tick()).toContain("In the cloud: alpha 2 · https://claude.ai/code/session_01AbC\nWeekly Claude limit: not known");
     expect(started).toHaveLength(before + 1);
-    expect(started.at(-1)!.argv[2]).toContain("- Mind src/begun.ts");
+    expect(started.at(-1)!.argv.at(-1)).toContain("- Mind src/begun.ts");
     expect(cloudRows().at(-1)).toMatchObject({ state: "started", target: "2" });
   }, REAL_GIT_MS);
 

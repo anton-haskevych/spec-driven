@@ -17,8 +17,9 @@ const STARTED = /(?:View:\s+https:\/\/claude\.ai\/code\/|Resume with:\s+claude -
 const lastLine = (text: string) => text.trim().split("\n").at(-1)?.trim() || "it said nothing";
 
 // Claude only starts one in a terminal, and shows its conversation there after that. The session goes on when that ends.
+// In Auto, because any other mode waits for approvals that nobody gives there.
 async function start({ terminal }: CloudHostDeps, { cwd, title, prompt }: StartRequest, gate: SendGate<StartIdentity>): Promise<StartOutcome> {
-  const sent = await sendThrough(gate, { title, cwd }, async () => terminal(["claude", "--cloud", prompt], { cwd, timeoutMs: ANSWERS_WITHIN_MS, isEnough: (text) => STARTED.test(text) }));
+  const sent = await sendThrough(gate, { title, cwd }, async () => terminal(["claude", "--permission-mode", "auto", "--cloud", prompt], { cwd, timeoutMs: ANSWERS_WITHIN_MS, isEnough: (text) => STARTED.test(text) }));
   if ("refused" in sent) return { kind: "not-started", reason: sent.refused };
   try {
     return outcomeOf(await sent.reply);

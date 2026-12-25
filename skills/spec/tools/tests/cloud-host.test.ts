@@ -20,10 +20,10 @@ const startsWith = (result: TerminalResult | Error, gate = open) => {
   return { asked, outcome: host.start(request, gate) };
 };
 
-test("a start is known by the id that Claude prints, and by nothing less than the whole id", async () => {
+test("a start asks for Auto mode, since nobody is there to approve, and is known by the whole id that Claude prints", async () => {
   const { asked, outcome } = startsWith({ text: SAID, end: "enough" });
   expect(await outcome).toEqual({ kind: "started", worker: { id: "session_01AbC" } });
-  expect(asked[0]).toMatchObject({ argv: ["claude", "--cloud", request.prompt], options: { cwd: "/repo" } });
+  expect(asked[0]).toMatchObject({ argv: ["claude", "--permission-mode", "auto", "--cloud", request.prompt], options: { cwd: "/repo" } });
   const { isEnough } = asked[0]!.options;
   expect([isEnough("View: https://claude.ai/code/session_01A"), isEnough(SAID)]).toEqual([false, true]);
 });

@@ -44,7 +44,7 @@ function runner(branch = "main", head = main, advertised = head + "\trefs/heads/
   git = withCommits(gitStub({ commonDir: join(cwd, ".git"), branch, head, answers: [
     [["git", "remote", "get-url", "--all", "origin"], url],
     [["git", "remote", "get-url", "--push", "--all", "origin"], url],
-    [["git", "config", "--name-only", "--get-regexp", "^url\\..*\\.(insteadof|pushinsteadof)$"], { code: 1 }],
+    [["git", "config", "--get-all", "remote.origin.url"], url],
     [["git", "rev-parse", "--show-prefix"], {}],
     [["git", "symbolic-ref", "-q", "HEAD"], { stdout: "refs/heads/" + branch }],
     [["git", "ls-remote", "--refs", "origin", "refs/heads/" + branch], { stdout: advertised }],

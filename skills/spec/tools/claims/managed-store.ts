@@ -66,8 +66,10 @@ export function claimOrigin(git: Git): Result<Origin | undefined> {
     || remotes.includes(url) || fetch.stdout !== push.stdout) {
     return { ok: false, reason: "one matching origin URL required for reads and writes" };
   }
-  const redirects = git.run(["config", "--name-only", "--get-regexp", "^url\\..*\\.(insteadof|pushinsteadof)$"]);
-  if (redirects.code !== 1 || redirects.stdout || redirects.stderr) return { ok: false, reason: "cannot verify origin without URL rewrites" };
+  // get-url answers with the rewrite rules applied. One that leaves this address alone does no harm: Claude's cloud sets
+  // such rules on every machine.
+  const configured = git.run(["config", "--get-all", "remote.origin.url"]);
+  if (configured.code !== 0 || configured.stdout.replace(/\n$/, "") !== url) return { ok: false, reason: "cannot verify origin without URL rewrites" };
   const resolved = resolveOrigin(git, url);
   return resolved.ok && remotes.includes(resolved.value.destination) ? uncertain : resolved;
 }
