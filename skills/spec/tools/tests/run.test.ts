@@ -166,8 +166,8 @@ describe("defaultBranch", () => {
     expect(defaultBranch("/repo", runner)).toBe("trunk");
   });
 
-  test("falls back to gh when origin/HEAD is unset", () => {
-    const runner = stubRunner([[["gh", "repo", "view"], { stdout: "main\n" }]]);
+  test("asks the REST API of GitHub when origin/HEAD is unset", () => {
+    const runner = stubRunner([[["gh", "api", "repos/{owner}/{repo}"], { stdout: "main\n" }]]);
     expect(defaultBranch("/repo", runner)).toBe("main");
   });
 

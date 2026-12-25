@@ -72,7 +72,7 @@ describe("what the shared branch would ship (real git)", () => {
     const everything = () => [repo.git("ls-remote", "origin"), crews.store.read()];
     const before = everything();
     // `gh pr create` has no answer here: calling it fails the test.
-    const gh = routeGh(sequencedRunner([[["gh", "repo", "view"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ code: 1, stderr: "no pull requests found for branch" }]]]), isolatedRunner);
+    const gh = routeGh(sequencedRunner([[["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ code: 1, stderr: "no pull requests found for branch" }]]]), isolatedRunner);
     const opened = await prOpen(tree.dir, ["no-ticks"], { ...beta.deps, runner: gh, clock: fakeClock() });
     expect(opened).toContain("nothing pushed or opened");
     expect(opened).toContain("phase 2: it is unfinished");
@@ -88,7 +88,7 @@ describe("what the shared branch would ship (real git)", () => {
     const tree = gamma.shared();
     const none = { code: 1, stderr: "no pull requests found for branch" };
     const closed = { stdout: ghPrViewJson({ number: 7, state: "CLOSED", headRefName: gamma.branch }) };
-    const open = (seen: typeof none | typeof closed = none) => prOpen(tree.dir, ["early"], { ...gamma.deps, clock: fakeClock(), runner: routeGh(sequencedRunner([[["gh", "repo", "view"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [seen]]]), isolatedRunner) });
+    const open = (seen: typeof none | typeof closed = none) => prOpen(tree.dir, ["early"], { ...gamma.deps, clock: fakeClock(), runner: routeGh(sequencedRunner([[["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [seen]]]), isolatedRunner) });
     expect(await open(closed)).toContain("reconcile CLOSED PR #7");
     await gamma.write([{ op: "create", path: prDocPath("early", "pr7"), doc: { group: "pr7", branch: "feat/early-pr-pr7", number: 7, state: "closed" } }]);
     expect(await open(closed)).toContain("Finished and ready to ship: 1 (");
@@ -250,7 +250,7 @@ describe("what the shared branch would ship (real git)", () => {
         if (how.includes("--squash")) repo.commitAll(`release ${number}`);
         repo.git("push", "-q", "origin", "main");
         return routeGh(sequencedRunner([
-          [["gh", "repo", "view"], [{ stdout: "main\n" }]],
+          [["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]],
           [["gh", "pr", "view"], [{ stdout: ghPrViewJson({ number, state: "MERGED", headRefName: branch, headRefOid, mergeCommit: repo.git("rev-parse", "HEAD"), closedAt: "2026-12-30T10:00:00Z" }) }]],
         ]), isolatedRunner);
       },

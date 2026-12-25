@@ -48,7 +48,7 @@ describe("pr merge", () => {
 
   function gh(view: Partial<PrView>, extra: Reply[] = [], runs: object[] = []) {
     const stub = sequencedRunner([
-      [["gh", "repo", "view"], [{ stdout: "main\n" }]],
+      [["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]],
       [["gh", "run", "list", "--commit", HEAD], [{ stdout: JSON.stringify(runs) }]],
       [["gh", "pr", "view"], [{ stdout: ghPrViewJson({ number: 921, headRefOid: HEAD, headRefName: BRANCH, ...view }) }]],
       ...extra,
@@ -156,7 +156,7 @@ describe("pr merge on a joined spec (real git)", () => {
     const tree = repo.addWorktree("tree", "feat/alpha");
     const before = Number(repo.git("--git-dir", repo.origin, "rev-list", "--count", "main"));
     const stub = sequencedRunner([
-      [["gh", "repo", "view"], [{ stdout: "main\n" }]],
+      [["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]],
       [["gh", "run", "list", "--commit", HEAD], [{ stdout: "[]" }]],
       [["gh", "pr", "view"], [{ stdout: ghPrViewJson({ number: 31, headRefOid: HEAD, headRefName: "feat/alpha", checks: [check({ name: "Backend Tests" })] }) }]],
       [["gh", "api", "-X", "PUT"], [{ stdout: fixture("gh-merge-200.json") }]],
@@ -180,7 +180,7 @@ describe("pr merge on a joined spec (real git)", () => {
     await writeRecord(port, () => ({ ops: [{ op: "replace", path: phaseDocPath("alpha", "2"), doc: finished }] }), { validate: validateRecordDoc });
     const env = { now: () => new Date("2026-11-12T00:01:00"), env: {} };
     const opening = sequencedRunner([
-      [["gh", "repo", "view"], [{ stdout: "main\n" }]],
+      [["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]],
       [["gh", "pr", "view", "feat/alpha"], [{ code: 1, stderr: 'no pull requests found for branch "feat/alpha"' }]],
       [["gh", "pr", "create"], [{ stdout: "https://github.com/acme/app/pull/33\n" }]],
     ]);
@@ -200,7 +200,7 @@ describe("pr merge on a joined spec (real git)", () => {
     repo.git("clone", "-q", `file://${repo.origin}`, other);
     expect(() => repo.git("-C", other, "cat-file", "-e", head)).toThrow();
     const view = ghPrViewJson({ number: 33, state: "MERGED", headRefOid: head, headRefName: "feat/alpha", mergeCommit: merged });
-    const seen = sequencedRunner([[["gh", "repo", "view"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ stdout: view }]]]);
+    const seen = sequencedRunner([[["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ stdout: view }]]]);
     await prMerge(other, ["alpha", "--method", "squash"], { runner: routeGh(seen, isolatedRunner), ...env });
     expect(onRecord(phaseDocPath("alpha", "2")).merges).toEqual([{ number: 33, head, mergedSha: merged, tasks: ["2.3", "2.4", "2.5"] }]);
     for (const { id } of rest) expect(onRecord(phaseDocPath("alpha", id)).merges).toBeUndefined();
@@ -223,14 +223,14 @@ describe("pr merge on a joined spec (real git)", () => {
     const env = { now: () => new Date("2026-11-13T00:01:00"), env: {} };
     const head = work("src/one.ts");
     await finish(0, head, "2026-11-12T08:00:00Z");
-    const none = sequencedRunner([[["gh", "repo", "view"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ code: 1, stderr: 'no pull requests found for branch "feat/alpha"' }]], [["gh", "pr", "create"], [{ stdout: "https://github.com/acme/app/pull/33\n" }]]]);
+    const none = sequencedRunner([[["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ code: 1, stderr: 'no pull requests found for branch "feat/alpha"' }]], [["gh", "pr", "create"], [{ stdout: "https://github.com/acme/app/pull/33\n" }]]]);
     await prOpen(tree.dir, ["alpha"], { runner: routeGh(none, isolatedRunner), clock: fakeClock(), ...env });
     repo.git("merge", "-q", "--squash", "feat/alpha");
     repo.commitAll("alpha (#33)");
     repo.git("push", "-q", "origin", "main", `${head}:refs/pull/33/head`);
     const view = ghPrViewJson({ number: 33, state: "MERGED", headRefOid: head, headRefName: "feat/alpha", mergeCommit: repo.git("rev-parse", "HEAD"), closedAt: "2026-11-12T10:00:00Z" });
     const open = async () => {
-      const stub = sequencedRunner([[["gh", "repo", "view"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ stdout: view }]], [["gh", "pr", "create"], [{ stdout: "https://github.com/acme/app/pull/34\n" }]]]);
+      const stub = sequencedRunner([[["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ stdout: view }]], [["gh", "pr", "create"], [{ stdout: "https://github.com/acme/app/pull/34\n" }]]]);
       const line = await prOpen(tree.dir, ["alpha"], { runner: routeGh(stub, isolatedRunner), clock: fakeClock(), ...env });
       return { line, body: stub.calls.find((call) => call[2] === "create")?.at(-1) };
     };

@@ -180,7 +180,7 @@ async function createPr(projectDir: string, git: Git, branch: string, spec: Spec
   const current = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
   if (current.ok && current.value !== branch) return { ok: false, reason: `this tree is on ${current.value}, not ${branch} — run it in that branch's tree` };
   const base = defaultBranch(projectDir, runner);
-  if (!base) return { ok: false, reason: "no default branch (origin/HEAD unset and gh repo view failed)" };
+  if (!base) return { ok: false, reason: "no default branch (origin/HEAD unset and gh did not answer)" };
   const beforePush = () => publicationRefusal(projectDir, runner);
   if (!release) {
     const pushed = pushResult(pushBranch(git, { defaultBranch: base }, { gate, beforePush }));

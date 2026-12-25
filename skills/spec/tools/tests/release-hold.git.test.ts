@@ -154,7 +154,7 @@ describe("a release holds its spec (real git)", () => {
     expect(localClaim(lane, "lost", "1")).toBeFalse();
   }, LONG);
 
-  const gh = (view: object) => routeGh(sequencedRunner([[["gh", "repo", "view"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [view]]]), runner);
+  const gh = (view: object) => routeGh(sequencedRunner([[["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [view]]]), runner);
   // The opener itself: `pr open` refuses a spec with open phases before it gets here, until 4a lets a release through.
   const open = (tree: WorkingCopy, spec: string, view: object) => openPr(tree.dir, { spec, draft: false }, { runner: gh(view), now: () => new Date(), clock: fakeClock(), gate: pushGate(tree.dir, { runner }) });
   // Every command that can move the branch checked out in `tree`.

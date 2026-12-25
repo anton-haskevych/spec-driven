@@ -19,7 +19,7 @@ test("origin keys preserve network transports and refuse ambiguous local URLs wi
     [["git", "remote"], { stdout: "origin" }],
     [["git", "remote", "get-url", "--all", "origin"], { stdout: url }],
     [["git", "remote", "get-url", "--push", "--all", "origin"], { stdout: url }],
-    [["git", "config", "--name-only", "--get-regexp", "^url\\..*\\.(insteadof|pushinsteadof)$"], { code: 1 }],
+    [["git", "config", "--get-all", "remote.origin.url"], { stdout: url }],
   ])));
   for (const url of ["https://example.org/project.git", "git@example.org:project.git", "ssh://git@example.org/project.git"]) {
     expect(key(url)).toMatchObject({ ok: true, value: expect.stringMatching(/^[a-f0-9]{64}$/) });
@@ -30,4 +30,16 @@ test("origin keys preserve network transports and refuse ambiguous local URLs wi
     expect(result.ok).toBeFalse();
     expect(JSON.stringify(result)).not.toContain("secret");
   }
+});
+
+// Every machine of Claude's cloud has such a rule for the SSH form, beside an HTTPS origin.
+test("only a rewrite rule that changes this origin's own address is refused", () => {
+  const read = (configured: string) => claimOriginKey(gitAt("/repo", strictRunner([
+    [["git", "remote"], { stdout: "origin" }],
+    [["git", "remote", "get-url", "--all", "origin"], { stdout: "https://example.org/project.git\n" }],
+    [["git", "remote", "get-url", "--push", "--all", "origin"], { stdout: "https://example.org/project.git\n" }],
+    [["git", "config", "--get-all", "remote.origin.url"], { stdout: configured + "\n" }],
+  ])));
+  expect(read("https://example.org/project.git").ok).toBeTrue();
+  expect(read("git@example.org:project.git")).toEqual({ ok: false, reason: "cannot verify origin without URL rewrites" });
 });
