@@ -1,0 +1,26 @@
+{
+  "id": "1",
+  "title": "The plugin says yes",
+  "outcome": "Workers no longer stop to ask whether a command may run. Nothing to set up. Risk: a dangerous command isn't questioned either, which is what Anton asked for.",
+  "file": "phases/phase-1-say-yes.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "The hook says yes to a shell command when permission questions are off or the session runs in the cloud, and stays silent otherwise",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "hooks/hooks.json runs it on PermissionRequest, and the wiring test runs that command line",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "The README says that the plugin does this",
+      "done": false
+    }
+  ]
+}

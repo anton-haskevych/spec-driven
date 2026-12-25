@@ -1,0 +1,30 @@
+{
+  "id": "2",
+  "title": "Seen working after the release",
+  "outcome": "We have seen it work on CRM Dance's cloud machine, and only the plugin does this job. No risk.",
+  "file": "phases/phase-2-cloud-proof.md",
+  "needs": [
+    "1"
+  ],
+  "needsMerged": [
+    "1"
+  ],
+  "code": false,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "A background worker on Anton's Mac is answered by the released plugin with his own hook switched off",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "A cloud session of CRM Dance shows the released plugin's hook answering yes",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Anton's own copy of the fix is removed from ~/.claude",
+      "done": false
+    }
+  ]
+}
