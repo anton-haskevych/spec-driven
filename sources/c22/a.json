@@ -1,0 +1,9 @@
+{
+  "card": "c22",
+  "role": "origin",
+  "app": "claude-code",
+  "person": "Anton",
+  "occurredAt": "2026-12-25",
+  "quote": "I want to make sure that we never mix up the phase that does coding with the ones that do verification, or with the ones that let someone know or ask someone about it. Those are fundamentally different things, and I don't want agents to be blocked on those.",
+  "ref": "session 476d6471-a5ec-4dd9-9501-ff3b92465292"
+}
