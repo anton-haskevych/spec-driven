@@ -5,8 +5,8 @@ status: prep
 area: [tools, skills, docs]
 domain: [board, spec-lifecycle]
 scope: [refactor, improvement]
+needs: [work-kinds]
 related:
-  - work-kinds: gives cards their kind; this spec removes the idea files it would otherwise have to support
   - pipeline-review: sorts the cards this spec brings together
 ---
 
