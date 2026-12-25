@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readClosePlan } from "../close/plan";
 import { gitAt } from "../core/git";
-import type { RunResult } from "../core/run";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import type { NoteIntent } from "../plan/ops/phase-state";
-import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
+import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { fakeRecord, fakeRecordReadPort, seedRecord, type FakeRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, specDoc } from "./record-factories";
 import { gitStub } from "./stub-runner";
@@ -23,11 +22,9 @@ beforeEach(() => {
 });
 afterEach(() => { clearUnsent(gitAt(tree.root, gitStub({ commonDir: tree.root }))); tree.cleanup(); });
 
-function observe(fetch = true, listing: Partial<RunResult> = { stdout: record.tip ? `${record.tip}\t${RECORD_REF}\n` : "" }) {
-  const runner = gitStub({
-    commonDir: tree.root,
-    answers: [[["git", "ls-remote", "--refs", "origin", RECORD_REF], listing]],
-  });
+// Git here answers no question about the remote.
+function observe(fetch = true) {
+  const runner = gitStub({ commonDir: tree.root });
   return readClosePlan(gitAt(tree.root, runner), { projectDir: tree.root, spec, fetch, now, read: fakeRecordReadPort(record) });
 }
 
@@ -64,22 +61,20 @@ test("disabled board reads never fetch or certify a cached joined plan", () => {
   expect(record.fetches).toBe(0);
 });
 
-test("file plans work with the board off or an absent board confirmed on origin", () => {
+test("file plans work with the board off or an a board that origin was seen not to have", () => {
   tree.spec(spec, { "progress.md": "# Alpha\n" });
   for (const fetch of [false, true]) {
     const result = observe(fetch);
     if (!result.ok) throw new Error(result.reason);
     expect(result.value.readBoard()).toEqual({ ok: true, value: undefined });
   }
-  expect(record.fetches).toBe(1);
+  expect(record.fetches).toBe(0);
 });
 
-test("failed, missing, wrong or ambiguous final origin listings cannot confirm the plan", () => {
-  const tip = seedRecord(record, joinedDocs(spec, [phaseDoc()]));
-  const line = `${tip}\t${RECORD_REF}\n`;
-  for (const listing of [{ code: 1, stdout: line }, { stdout: "" }, { stdout: `${tip}\trefs/heads/other\n` }, { stdout: line + line }]) {
-    const result = observe(true, listing);
-    if (!result.ok) throw new Error(result.reason);
-    expect(result.value.readBoard().ok).toBe(false);
-  }
+test("while origin is away the plan is the one that was last seen", () => {
+  seedRecord(record, joinedDocs(spec, [phaseDoc()], { layout: RECORD_LAYOUT }));
+  expect(observe().ok).toBe(true);
+  record.offline = true;
+  const seen = observe();
+  expect(seen.ok && [seen.value.plans.joined(spec)?.phases.length, seen.value.readBoard()]).toEqual([1, { ok: true, value: undefined }]);
 });

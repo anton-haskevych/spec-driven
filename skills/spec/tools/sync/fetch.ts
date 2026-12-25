@@ -31,6 +31,8 @@ export interface RemoteState {
   claims: Result<RemoteClaims>;
   main?: NewestCommit;
   branches: readonly NewestCommit[];
+  // Which of the branches that are open in a folder it has.
+  has?: ReadonlyMap<string, boolean>;
   // Of the workers in Claude's cloud, moved or not.
   cloud?: readonly CloudTip[];
 }
@@ -82,6 +84,7 @@ export async function readRemote(clone: FetchingClone, { folders, cloud }: Watch
     claims: readClaims(git, claims, unread),
     ...(main && moved.has(main.name) && { main: moved.get(main.name) }),
     branches: branches.flatMap(({ name }) => (name === main?.name ? [] : moved.get(name) ?? [])),
+    has: new Map(folders.filter((name) => name !== main?.name && !inCloud.has(name)).map((name) => [name, branches.some((branch) => branch.name === name)])),
     cloud: seen.value.branches.flatMap(({ name, tip }) => (inCloud.has(name) ? [{ branch: name, tip }] : [])),
   } };
 }

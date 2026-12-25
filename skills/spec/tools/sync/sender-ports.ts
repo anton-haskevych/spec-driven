@@ -21,7 +21,12 @@ import { stampOps } from "../sessions/stamp";
 import type { Upkeep } from "./keep-current";
 import { folderId } from "../workspaces/folder-id";
 import { whereaboutsOf } from "./left-copies";
-import { whyItStays } from "./outgoing-commits";
+import { processHolder } from "../core/pid-file";
+import { sessionRefOf } from "../sessions/own";
+import { endPlan } from "../sessions/stamp";
+import { writeRecord } from "../record/write";
+import type { GiveBackPorts } from "./give-back";
+import { commitsToSend, whyItStays } from "./outgoing-commits";
 import { forgetCopy, lookAtFolder, saveCopy } from "./saved-edits";
 import type { SendPorts } from "./send";
 import type { WorkPorts } from "./send-work";
@@ -80,6 +85,19 @@ export function workPorts(upkeep: Upkeep, commonDir: string, runner: Runner, now
 export function claimPorts({ hub, project }: Upkeep, commonDir: string, runner: Runner, now: () => number): SettlePorts | undefined {
   const remote = gitRemotePort(gitAt(commonDir, runner));
   return remote && { hub, project, remote, now, mayKeep: ({ claim: { claim } }) => startHold(existsSync(claim.workspace) ? claim.workspace : commonDir, { runner }, { spec: claim.spec, phase: claim.phase, claim: claim.takenFrom ? "take-over" : "new" }) ?? "yes" };
+}
+
+// The document of a session that wrote again since is a newer one, and stays.
+export function giveBackPorts({ hub, project }: Upkeep, commonDir: string, runner: Runner, now: () => number): GiveBackPorts | undefined {
+  const git = gitAt(commonDir, runner), remote = gitRemotePort(git), record = gitRecordPort(git);
+  return remote && record && {
+    hub, project, now, remote, by: processHolder(process.pid),
+    isOnOrigin(clone, sha) { const left = existsSync(clone) ? commitsToSend(gitAt(clone, runner), sha) : undefined; return left?.ok === true && left.value === 0; },
+    async endSession({ session, person, host, askedAt }) {
+      const ended = await writeRecord(record, endPlan({ ref: sessionRefOf(session), host, who: person }, new Date(askedAt)), { validate: validateRecordDoc });
+      return ended.kind === "offline" || ended.kind === "failed" ? ended.reason : undefined;
+    },
+  };
 }
 
 // On the board a task says that its commit is still missing only until it is sent.

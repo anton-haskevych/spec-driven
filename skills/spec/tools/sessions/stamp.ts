@@ -36,6 +36,19 @@ export function canStamp(view: RecordView, facts: SessionActor & { who: string }
   return !!earlier && sameActor(earlier, facts) && earlier.who === facts.who && Date.parse(earlier.lastWriteAt) <= now.getTime();
 }
 
+// Takes the session's document off the board, unless it is somebody else's or was written again.
+export function endPlan(facts: SessionActor & { who: string }, now: Date): RecordPlan {
+  const path = sessionDocPath(facts.ref);
+  let version: string | undefined;
+  return (view) => {
+    const current = view.version(path);
+    if (current === undefined) return { unchanged: true };
+    if (!canStamp(view, facts, now) || (version && version !== current)) return { refused: STAMP_CONFLICT };
+    version = current;
+    return { ops: [{ op: "delete", path, ifVersion: current }], message: "record: session ended" };
+  };
+}
+
 function preserveExtensions(raw: unknown, earlier: SessionDoc | undefined, doc: SessionDoc): unknown {
   if (!earlier || !isPlainObject(raw)) return doc;
   const extra = Object.entries(raw).filter(([key]) => !Object.hasOwn(earlier, key));

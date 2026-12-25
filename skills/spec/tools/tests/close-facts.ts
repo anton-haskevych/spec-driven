@@ -18,7 +18,7 @@ export function onBranch(here: Partial<CloseFacts> = {}, there: Partial<RemoteFa
     docs: "main",
     uncommitted: ok([]),
     unfinishedSave: ok(false),
-    remote: { kind: "read", board: ok(undefined), unpushed: ok({ commits: 0, code: [] }), pendingDocs: ok([]), pr: OPEN_PR, worked: ok([worked()]), elsewhere: [], doctor: [], isFolderDone: false, isJoined: true, ...there },
+    remote: { kind: "read", readAt: Date.now(), board: ok(undefined), unpushed: ok({ commits: 0, code: [] }), pendingDocs: ok([]), pr: OPEN_PR, worked: ok([worked()]), elsewhere: [], doctor: [], isFolderDone: false, isJoined: true, ...there },
     ...here,
   };
 }

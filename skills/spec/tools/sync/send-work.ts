@@ -3,8 +3,6 @@ import type { Result } from "../core/result";
 import type { NewEvent } from "../hub/event-kinds";
 import { read, type Hub } from "../hub/open";
 import { phaseDocDone, readJoinedPlan } from "../plan/state-source";
-import { seenPulls } from "../pr/seen-pulls";
-import { pullOf, whyCommitsStay } from "../publish/branch-rules";
 import type { CommitPush } from "../publish/push-commit";
 import { confirmedIn } from "../record/confirmed";
 import type { RecordView } from "../record/view";
@@ -14,7 +12,7 @@ import { lostWords, mustStay, SAFE, whatToTell, type InTheWay, type Looked } fro
 import type { Whereabouts } from "./left-copies";
 import type { CopyOutcome, Copying, FolderLook, Pushed } from "./saved-edits";
 import type { Sent } from "./send";
-import { storedMain } from "./tips";
+import { whyCommitsWait } from "./why-commits-wait";
 
 // Brings what is only in a folder to the remote: its commits to their branch when that may move, and the rest to a copy.
 
@@ -118,13 +116,10 @@ function lostOf(folder: FolderPorts, copy: Copy, { edited, during }: FolderLook)
 async function moveBranch(ports: WorkPorts, row: PhaseFolder, folder: FolderPorts, { head, branch, held }: FolderLook): Promise<Moved | { offline: string }> {
   const { hub, project } = ports, problem = await ports.refresh();
   if (problem !== undefined) return { offline: problem };
-  const pulls = seenPulls(hub, project), main = storedMain(hub, project);
-  const now = read(hub, (db) => ({ board: confirmedIn(db, project), holder: claimsIn(db, project).find(({ spec, phase }) => spec === row.spec && phase === row.phase)?.session }));
-  if (!pulls.ok || !main.ok || !now.ok) return { count: 0 };
-  const { board, holder } = now.value, pull = pullOf(pulls.value, branch);
-  const why = whyCommitsStay({ isYours: holder === row.session || (row.isReleased && holder === undefined), ...(branch && { branch }), ...(main.value && { main: main.value.name }), ...(pull && { pull }), ...(held && { held }) });
+  const board = read(hub, (db) => confirmedIn(db, project)), why = whyCommitsWait(hub, project, row, { ...(branch && { branch }), ...(held && { held }) });
+  if (!board.ok) return { count: 0 };
   if (why || !branch) return { count: 0, ...(why && why !== "quiet" && { stays: why }) };
-  const pushed = folder.push(head, branch, board);
+  const pushed = folder.push(head, branch, board.value);
   if (pushed.kind === "pushed") return { count: 1 };
   if (pushed.kind === "offline") return { offline: pushed.reason };
   if (pushed.kind === "gone" && pushed.isBehind) return { count: 0, stays: { reason: `${branch} has commits on origin that this folder lacks, so yours can't go there. Merge origin/${branch} here.`, ifCopied: SAFE } };

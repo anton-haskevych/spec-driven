@@ -1,6 +1,5 @@
 import { claimsHere } from "../claims/on-this-computer";
 import { alsoHere } from "../close/also-here";
-import { affectsSpec } from "../close/board";
 import type { CloseFacts } from "../close/facts";
 import { finishWork } from "../close/finish";
 import { sendArgs } from "../close/points";
@@ -15,14 +14,18 @@ import { isSession } from "../crew/rules/crews";
 import { firstWriteOf } from "../crew/write-command";
 import { lostWorkHere } from "../plan/push-gate";
 import type { PhaseDeps } from "../plan/phase-writer";
-import { sendFirst } from "../plan/send-first";
+import type { Spawner } from "../trees/prune-background";
+import { bringUpToDate } from "../sync/bring-up-to-date";
 import { ownSession, ownSessionId } from "../sessions/own";
+import { read } from "../hub/open";
+import { fromHub } from "../workspaces/clone-hub";
+import { askOriginOnce } from "../core/ask-origin-once";
 import { canonicalPath } from "../workspaces/list";
 import { claimCommand, systemClaimDeps } from "./claim";
 import { closeRequest, readCloseFacts } from "./close-check";
 import type { Dispatched } from "./crew/arriving-worker";
 import type { CrewsAtHand } from "./crew/open-crews";
-import { joinTidy } from "./join-tidy";
+import { tidyLater } from "../plan/tidy-later";
 import { mergeBackReport } from "./merge-back";
 import { systemPhaseDeps } from "./phase/context";
 import { publishDocsReport } from "./publish-docs";
@@ -34,19 +37,26 @@ import { systemPlaceDeps, treesCommand } from "./trees";
 export const FINISH_USAGE = "finish <spec-name> [--also <path>]…";
 
 type Given = CrewsAtHand & Dispatched;
-export interface FinishDeps extends PhaseDeps { asyncRunner: AsyncRunner }
+export interface FinishDeps extends PhaseDeps {
+  asyncRunner: AsyncRunner;
+  // Starts the cleanup in a process of its own. Absent: for real.
+  spawner?: Spawner;
+}
 
 const systemFinishDeps = (): FinishDeps => ({ ...systemPhaseDeps(), asyncRunner: systemAsyncRunner });
 
 // Ends a session's work on a spec: does what is left to do, gives the phase back and says whether the session can close.
+// Nobody waits for the remote here. What is saved leaves by itself, and the phase goes back after it (sync/give-back.ts).
 // What only the agent can do, like the note and the commits, is named, and nothing is begun before it is there.
-export async function finishCommand(projectDir: string, args: readonly string[], given: Given = {}, deps: FinishDeps = systemFinishDeps()): Promise<string> {
+export async function finishCommand(projectDir: string, args: readonly string[], given: Given = {}, asked: FinishDeps = systemFinishDeps()): Promise<string> {
   const request = closeRequest(args, FINISH_USAGE);
   if (typeof request === "string") return request;
+  const deps = { ...asked, runner: askOriginOnce(asked.runner) };
   const git = gitAt(projectDir, deps.runner), { spec } = request, env = deps.env ?? process.env, session = ownSessionId(env);
+  // Only where nobody has looked at origin yet, there is nothing to judge by without asking it.
+  if (!wasRead(git)) await bringUpToDate(projectDir, deps);
   const finished = await finishWork({
     async look() {
-      await sendFirst(git, deps, (change) => affectsSpec(change, spec) !== false);
       return readCloseFacts(projectDir, request, { runner: deps.runner, now: deps.now(), env });
     },
     passedOn: (facts) => passedOn(projectDir, git, facts, { ...deps, env }),
@@ -62,6 +72,11 @@ export async function finishCommand(projectDir: string, args: readonly string[],
     ...isCrewWorker(git, session) ? [] : [closeSentence(verdict, { folderGoes: folderGoes(facts) })]].join("\n");
 }
 
+const wasRead = (git: Git): boolean => fromHub(git, (hub, project) => {
+  const seen = read(hub, (db) => db.query("SELECT 1 FROM synced WHERE project = ? AND record_at > 0 AND claims_at > 0 AND main_at > 0 AND prs_at > 0").get(project) !== null);
+  return seen.ok && seen.value;
+}) ?? false;
+
 interface Running { projectDir: string; given: Given; deps: FinishDeps }
 
 async function runStep(step: Step, facts: CloseFacts, { projectDir, given, deps }: Running): Promise<string> {
@@ -73,14 +88,14 @@ async function runStep(step: Step, facts: CloseFacts, { projectDir, given, deps 
       if (command === "merge-back") return mergeBackReport(projectDir, rest, deps);
       return command === "publish-docs" ? publishDocsReport(projectDir, rest, runner) : pushCommand(projectDir, rest, deps);
     }
-    case "tidy": return joinTidy(projectDir, spec, deps);
-    case "give-back": return claimCommand(projectDir, ["release", spec], { ...systemClaimDeps(projectDir, given), ...deps, env, now: deps.now() });
+    case "tidy": return tidyLater(projectDir, spec, runner);
+    case "give-back": return claimCommand(projectDir, ["release", spec], { ...systemClaimDeps(projectDir, given), ...deps, env, now: deps.now(), later: remote.kind === "read" && remote.unpushed.ok && remote.unpushed.value.leaves !== undefined ? { head: remote.unpushed.value.leaves } : {} });
     case "end-session": {
-      const line = await endSession(projectDir, deps);
+      const line = await endSession(projectDir, deps, { later: true });
       await given.ended?.();
       return line;
     }
-    case "clean-up": return treesCommand(projectDir, ["prune", "--auto", "--spec", spec], { ...systemPlaceDeps(), runner, asyncRunner: deps.asyncRunner, env, ...(given.assignment && { assigned: given.assignment.cwd }) });
+    case "clean-up": return treesCommand(projectDir, ["prune", "--auto", "--spec", spec], { ...systemPlaceDeps(), runner, asyncRunner: deps.asyncRunner, env, ...(deps.spawner && { spawner: deps.spawner }), ...(given.assignment && { assigned: given.assignment.cwd }) });
   }
 }
 

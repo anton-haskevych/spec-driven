@@ -13,6 +13,7 @@ export interface PendingBoardChange {
   n: number;
   // `waits`: for something on the board, for example a release. It is saved here and leaves by itself after that, and its
   // commit is on the remote. Otherwise it leaves as soon as the remote answers.
+  // `reason`: why it couldn't when somebody last tried.
   state: "unsent" | "waits";
   reason?: string;
 }
@@ -28,7 +29,7 @@ export function pendingFor(unsent: readonly UnsentChange[], spec: string, view?:
     const applies = affectsSpec(change, spec, view);
     if (applies === undefined) return { ok: false, reason: `can't identify the spec for board change #${change.id}` };
     if (!applies) continue;
-    if (!change.held) return { ok: true, value: { n: change.id, state: "unsent" } };
+    if (!change.held) return { ok: true, value: { n: change.id, state: "unsent", ...(change.problem !== undefined && { reason: change.problem }) } };
     // Named only when nothing else is pending: it says nothing about the plan.
     waiting ??= { n: change.id, state: "waits", ...(change.problem !== undefined && { reason: change.problem }) };
   }

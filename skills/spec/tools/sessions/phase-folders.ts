@@ -72,8 +72,9 @@ const ASK = `UPDATE phase_folders SET late_since = CASE WHEN ${ASKED} THEN late_
 // A turn of this session ended, or a long one goes on and the last time is `every` ago. Answers with the projects that have
 // something to look after.
 export function turnEnded(db: Database, session: string, host: string, now: number, every = 0): string[] {
-  const claims = db.query<Work, [string]>("SELECT project, spec, phase, session, person, machine AS host, cwd AS folder FROM claims WHERE session = ? AND cwd <> ''").all(session).filter((claim) => sameHost(claim.host, host));
-  // A claim that an older version took has no row yet.
+  const claims = db.query<Work, [string]>(`SELECT project, spec, phase, session, person, machine AS host, cwd AS folder FROM claims WHERE session = ?1 AND cwd <> ''
+    AND NOT EXISTS (SELECT 1 FROM closings WHERE closings.project = claims.project AND closings.spec = claims.spec AND closings.phase = claims.phase AND closings.session = ?1)`).all(session).filter((claim) => sameHost(claim.host, host));
+  // A claim that an older version took has no row yet. One that is on its way back stays given back.
   for (const claim of claims) putWork(db, claim);
   const due = "session = ?2 AND NOT released AND (asked_at IS NULL OR asked_at <= ?3)";
   const asked = db.query<{ project: string }, [number, string, number]>(`${ASK} WHERE ${due} RETURNING project`).all(now, session, now - every);
@@ -81,9 +82,11 @@ export function turnEnded(db: Database, session: string, host: string, now: numb
 }
 
 // It gave the phase back. What it left is looked after once more, and with nothing left the row goes.
-export const leaveFolder = (hub: Hub, { project, spec, phase, session }: Omit<Work, "person" | "host" | "folder">, now: number): Result<void> => quietly(hub, (db) => {
-  db.run(`${ASK}, released = 1 WHERE project = ?2 AND spec = ?3 AND phase = ?4 AND session = ?5`, [now, project, spec, phase, session]);
-});
+export const leaveFolder = (hub: Hub, work: Leaving, now: number): Result<void> => quietly(hub, (db) => leaveFolderIn(db, work, now));
+
+type Leaving = Omit<Work, "person" | "host" | "folder">;
+export const leaveFolderIn = (db: Database, { project, spec, phase, session }: Leaving, now: number): void =>
+  void db.run(`${ASK}, released = 1 WHERE project = ?2 AND spec = ?3 AND phase = ?4 AND session = ?5`, [now, project, spec, phase, session]);
 
 export interface Settled { copy: Copy | undefined; told: Told; news?: NewEvent[] }
 

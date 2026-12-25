@@ -5,12 +5,14 @@ import { giveBack, handOn, holding, take, type Lease } from "../hub/lease";
 import type { Hub } from "../hub/open";
 import { isLeftToSend } from "./unsent";
 import { attemptsIn } from "../claims/claim-attempts";
+import { isClosing } from "../sessions/closings";
 import { isWorkAsked } from "../sessions/phase-folders";
 
 // One process at a time sends a project's changes. Whoever saves one looks here in the same transaction, so a change never
 // falls between a sender that just left and one that starts.
 
-export interface SenderStart { project: string; commonDir: string; turn: Lease }
+// Without a turn it waits until nobody else sends (sync/wait-for-turn.ts).
+export interface SenderStart { project: string; commonDir: string; turn?: Lease }
 
 const nameOf = (project: string) => `send ${project}`;
 
@@ -27,9 +29,9 @@ export function takeSending(db: Database, project: string, now: number): Lease |
   return take(db, nameOf(project), "starting", now, STARTING_MS);
 }
 
-// Changes to send, claims whose push got no answer, or work that is only in a folder.
+// Changes to send, claims whose push got no answer, work that is only in a folder, or what a closed session gives back.
 export const isSomethingLeft = (db: Database, project: string, now: number): boolean =>
-  isLeftToSend(db, project) || isWorkAsked(db, project) || attemptsIn(db, project, now).some(({ isLeft }) => isLeft);
+  isLeftToSend(db, project) || isWorkAsked(db, project) || isClosing(db, project) || attemptsIn(db, project, now).some(({ isLeft }) => isLeft);
 
 // For whoever only looks: a sender can have died with changes left.
 export function takeSendingWhenLeft(hub: Hub, project: string, now: number): Lease | undefined {

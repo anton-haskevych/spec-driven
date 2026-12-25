@@ -39,6 +39,7 @@ export async function planCommand(projectDir: string, args: readonly string[], d
     if (!also) return refused("Invalid scope");
     const draft = readDraft(isAbsolute(file) ? file : join(projectDir, file));
     if (!draft.ok) return refused(draft.reason);
+    // Waits: the revision is checked against the plan on origin, and a change that comes after it could undo part of it.
     const left = await sendFirst(gitAt(projectDir, deps.runner), deps);
     if (left) return refused(left);
     try {

@@ -24,7 +24,6 @@ const REMOTE: readonly RemoteRule[] = [
   ({ doctor }, { spec }) => doctor.length ? point("doctor", `${spec}'s documents don't agree (${doctor[0]})`, `fix ${doctor.length === 1 ? "it" : `all ${doctor.length} errors that spec.ts doctor ${spec} lists`}`) : undefined,
   ({ statusDue }, { spec }) => statusDue && point("status", `${spec} should be ${statusDue} by now`, `spec.ts spec-status ${spec} ${statusDue}`),
   ({ board }) => unreadable(board, "the board or its pending changes"),
-  pendingBoard,
   (_, facts) => facts.unfinishedSave.ok && facts.unfinishedSave.value ? point("unfinished-save", "sending the documents was not finished", sendCommand(facts)) : undefined,
   ({ unpushed }) => unreadable(unpushed, "which commits are on the remote"),
   notPushed,
@@ -47,8 +46,7 @@ const unreadable = (fact: Result<unknown> | undefined, what: string) =>
 
 function away({ kind, reason }: Away): OpenPoint {
   if (kind === "unreadable") return point(kind, `I can't read the plan (${reason})`, "look into it, the work may be here only");
-  return kind === "offline" ? point(kind, `origin can't be reached (${reason})`, "run this again when it is back")
-    : point(kind, `origin didn't answer in time (${reason})`, "run this again in a moment");
+  return point(kind, `origin can't be reached (${reason})`, "run this again when it is back");
 }
 
 function dirtyDocs({ uncommitted, specDir, also, spec }: CloseFacts) {
@@ -67,14 +65,8 @@ function noNote({ worked }: RemoteFacts, { spec }: CloseFacts) {
   return open.map(({ id }) => point("no-note", `phase ${id} has no hand-off note`, `spec.ts phase note ${spec} ${id} --file <note.md>`));
 }
 
-function pendingBoard({ board }: RemoteFacts, { spec }: CloseFacts) {
-  if (!board.ok || board.value?.state !== "unsent") return undefined;
-  const { n, reason } = board.value;
-  return point("pending-board", `${spec}'s board change #${n} isn't sent yet${reason === undefined ? "" : ` (${reason})`}`, "it leaves by itself, run this again in a moment");
-}
-
 function notPushed({ unpushed }: RemoteFacts, facts: CloseFacts) {
-  if (!unpushed.ok || unpushed.value.commits === 0) return undefined;
+  if (!unpushed.ok || unpushed.value.commits === 0 || unpushed.value.leaves !== undefined) return undefined;
   const { commits, code, held } = unpushed.value;
   if (held !== undefined) return point("holds-key", held, WAY_OUT);
   if (facts.place === "main" && code.length > 0)

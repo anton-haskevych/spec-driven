@@ -44,8 +44,13 @@ const typeAs = (session: string, ...command: string[]) => {
 };
 const type = (...command: string[]) => typeAs(SESSION, ...command);
 const onOrigin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
+// A process in the background gives the phase back and takes the session off the board.
+async function givenBack() {
+  for (const until = Date.now() + 40_000; onOrigin("for-each-ref", "refs/spec-claims") || onOrigin("ls-tree", "-r", "--name-only", "refs/spec-board/record").includes("sessions/"); await Bun.sleep(100))
+    if (Date.now() > until) throw Error("nobody gave the phase back");
+}
 
-test("a finish that is killed with each of its pushes ends with everything sent and the phase free", () => {
+test("a finish that is killed with each of its pushes ends with everything sent and the phase free", async () => {
   expect(type("claim", "take", "alpha", "2").said).toContain("claim: took alpha phase 2");
   tree.write("src/a.ts", "export {};\n");
   tree.write("docs/specs/alpha/design.md", "# Design\n");
@@ -58,11 +63,10 @@ test("a finish that is killed with each of its pushes ends with everything sent 
   }
   expect(deaths).toBeGreaterThan(3);
   expect(last.said).toContain("Yes, you can close. Phase 2 is handed off with 1 of 2 tasks done, and this session's work is on the remote on feat/alpha, whose PR opens when phase 2 is done.");
-  expect(onOrigin("for-each-ref", "refs/spec-claims")).toBe("");
+  await givenBack();
   expect(onOrigin("show", "main:docs/specs/alpha/design.md")).toBe("# Design");
   expect(onOrigin("show", "feat/alpha:src/a.ts")).toBe("export {};");
   expect((JSON.parse(onOrigin("show", "refs/spec-board/record:specs/alpha/spec.json")) as SpecDoc).status).toBe("active");
-  expect(onOrigin("ls-tree", "-r", "--name-only", "refs/spec-board/record")).not.toContain("sessions/");
   expect(existsSync(tree.dir)).toBe(true);
 }, 120_000);
 

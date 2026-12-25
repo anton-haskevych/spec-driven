@@ -9,6 +9,7 @@ import { LEASE_LOST } from "../hub/lease";
 import { openHub, read, type Hub } from "../hub/open";
 import { fetchPrLists } from "../pr/gh-lists";
 import { observePrs } from "../pr/observe";
+import { sharedBranches } from "../plan/shared-branches";
 import { recordSeenPrs } from "../plan/record-seen-prs";
 import { toPrRows } from "../pr/checks/rollup";
 import { storedLists } from "../pr/seen-pulls";
@@ -110,9 +111,10 @@ function gitPorts(hub: Hub, project: string, clone: Clone, now: () => number): U
   const git = gitAt(cwd, runner);
   const port = gitRecordPort(git);
   if (!port) throw Error("no origin");
+  // Those that lanes are merged into may be open in no folder.
   const branches = () => {
-    const trees = loadWorkspaces(git);
-    return trees.ok ? trees.value.flatMap(({ branch, isMain }) => (branch && !isMain ? [branch] : [])) : [];
+    const trees = loadWorkspaces(git), record = confirmedRecord(hub, project);
+    return [...new Set([...trees.ok ? trees.value.flatMap(({ branch }) => branch ?? []) : [], ...record.ok ? sharedBranches(record.value) : []])];
   };
   return {
     now,

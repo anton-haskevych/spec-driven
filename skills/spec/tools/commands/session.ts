@@ -1,5 +1,5 @@
-import { authorName, gitAt } from "../core/git";
-import { recordPortsOf } from "../core/git-seams";
+import { authorName, gitAt, type Git } from "../core/git";
+import { recordPortsOf, seamsOf } from "../core/git-seams";
 import { NO_DEFAULT_BRANCH, defaultBranch } from "../core/run";
 import { boardBase } from "../plan/board-base";
 import { validateRecordDoc } from "../plan/kinds";
@@ -7,12 +7,15 @@ import { bringMainFolder } from "../publish/bring-main-folder";
 import type { PhaseDeps } from "../plan/phase-writer";
 import { writeRecord, type RecordPlan } from "../record/write";
 import { sessionFactsOf, treeFolder } from "../sessions/facts";
-import { sendFirst } from "../plan/send-first";
+import { inHub } from "../hub/open";
+import { takeSendingWhenLeft } from "../record/sending-turn";
+import { endLater } from "../sessions/closings";
+import { cloneHere } from "../workspaces/clone-hub";
 import { crewId, sameSession } from "../runtime/identity";
 import { listenHere } from "../sessions/listen";
 import { boardWriter } from "../sessions/facts";
-import { sessionDocPath, SESSION_MODES, type SessionMode } from "../sessions/session-doc";
-import { canStamp, STAMP_CONFLICT, stampSession, type SessionChange } from "../sessions/stamp";
+import { SESSION_MODES, type SessionActor, type SessionMode } from "../sessions/session-doc";
+import { endPlan, STAMP_CONFLICT, stampSession, type SessionChange } from "../sessions/stamp";
 import { hostname } from "node:os";
 import { parseFlags } from "../phases/args";
 import { systemPhaseDeps } from "./phase/context";
@@ -66,28 +69,36 @@ async function register(projectDir: string, deps: PhaseDeps, change: Required<Pi
 }
 
 // A finished session leaves nothing behind: its last stamp would keep claiming work the hand-off has saved.
-export async function endSession(projectDir: string, deps: PhaseDeps): Promise<string> {
+// `later`: nobody waits for the remote.
+export async function endSession(projectDir: string, deps: PhaseDeps, { later = false } = {}): Promise<string> {
   const { ref, problem } = boardWriter(deps);
   if (problem) return `session: not ended. ${problem}`;
   if (!ref) return "session: nothing to end; this session has no id";
   const git = gitAt(projectDir, deps.runner);
-  const port = recordPortsOf(git, deps)?.port;
+  const ports = recordPortsOf(git, deps), port = ports?.port;
   if (!port) return "session: nothing to end; this repo has no origin";
-  // Each of its changes would bring the document back.
-  await sendFirst(git, deps, ({ actor }) => !!actor && sameSession(actor.ref, ref));
-  const path = sessionDocPath(ref);
   const facts = { ref, host: hostname(), who: authorName(git) ?? "unknown" };
-  const now = deps.now();
-  let version: string | undefined;
-  const plan: RecordPlan = (view) => {
-    const current = view.version(path);
-    if (current === undefined) return { unchanged: true };
-    if (!canStamp(view, facts, now) || (version && version !== current)) return { refused: STAMP_CONFLICT };
-    version = current;
-    return { ops: [{ op: "delete", path, ifVersion: current }], message: "record: session ended" };
-  };
-  const written = await writeRecord(port, plan, { validate: validateRecordDoc });
+  // Each of its changes would bring the document back, so whoever sends them takes it away after them.
+  const waiting = ports.changes?.waiting();
+  if (later || (waiting && (!waiting.ok || waiting.value.some(({ actor, held }) => !held && !!actor && sameSession(actor.ref, ref))))) {
+    const noted = await noteEnd(git, facts, deps);
+    return noted === undefined ? `session: ${ref.id} ends by itself once what it saved is on origin` : `session: ${ref.id} not ended. ${noted}`;
+  }
+  const written = await writeRecord(port, endPlan(facts, deps.now()), { validate: validateRecordDoc });
   if (written.kind === "landed") return `session: ${ref.id} ended; its document is removed`;
   if (written.kind === "unchanged") return `session: ${ref.id} has no document to remove`;
   return `session: ${ref.id} not ended. ${written.kind === "offline" ? `Can't reach origin (${written.reason}).` : written.kind === "refused" || written.kind === "failed" ? written.reason : written.kind}`;
+}
+
+async function noteEnd(git: Git, { ref, host, who }: SessionActor & { who: string }, deps: PhaseDeps): Promise<string | undefined> {
+  const here = cloneHere(git);
+  if (!here.ok) return here.reason;
+  const { project, commonDir } = here.value, now = deps.now().getTime();
+  const turn = inHub((hub) => {
+    const noted = endLater(hub, { project, commonDir, session: crewId(ref), person: who, host }, now);
+    return noted.ok ? { ok: true, value: takeSendingWhenLeft(hub, project, Date.now()) } : noted;
+  });
+  if (!turn.ok) return turn.reason;
+  if (turn.value) await seamsOf(deps).startSender({ project, commonDir, turn: turn.value });
+  return undefined;
 }

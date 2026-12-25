@@ -54,7 +54,7 @@ export function storeRound(hub: Hub, begun: Begun, state: RemoteState, history: 
   const { project, lease, at, event } = begun;
   const record = storeRecord(hub, begun, state.record, history);
   const claims = state.claims.ok ? storeClaims(hub, project, state.claims.value, event, lease) : state.claims;
-  const tips = storeTips(hub, project, state.main, state.branches, lease);
+  const tips = storeTips(hub, project, state, at, lease);
   const cloud = storeCloudTips(hub, project, state.cloud ?? [], at, lease);
   // A part that was skipped keeps its old time, so nobody takes it for current.
   const marked = bookkeeping.markRead(hub, project, { ...(record.ok && record.value && { record: at }), ...(claims.ok && { claims: at }), ...(tips.ok && cloud.ok && { main: at }) }, lease);

@@ -42,6 +42,8 @@ export function twoPeople(hubs: readonly [Hub, Hub], folder: string, project: st
     newsBefore: new Map(hubs.map((hub) => [hub, valueOf(newestEvent(hub))])),
     // The one of the branch that two people share.
     openPr(state: "draft" | "in review" | "merged" | undefined) {
+      // One that is merged stays merged.
+      if (origin.pulls.some((pull) => pull.state === "MERGED")) return;
       origin.pulls = state ? [{ number: 7, headRefName: "feat/alpha", state: state === "merged" ? "MERGED" : "OPEN", isDraft: state === "draft" }] : [];
     },
     async take(who: Session, phase: Phase, takeOver: boolean) {
@@ -49,6 +51,11 @@ export function twoPeople(hubs: readonly [Hub, Hub], folder: string, project: st
     },
     async release(who: Session, phase: Phase) {
       if (!isBusy(who)) await computers[who.on].release(who.id, phase, told.releases(who.id, phase));
+    },
+    async close(who: Session, phase: Phase) {
+      if (isBusy(who)) return;
+      const { folders } = computers[who.on], open = folders.leaving(who.id, phase);
+      await computers[who.on].close(who.id, phase, open.at(-1), told.releases(who.id, phase, open));
     },
     save(who: Session, { spec, phase }: Phase, what: What) {
       const by = computers[who.on], actor = { ref: legacyClaudeRef(who.id), host: by.host }, n = saved.length + 1, text = `change ${n}`, commit = n.toString(16).padStart(40, "c");

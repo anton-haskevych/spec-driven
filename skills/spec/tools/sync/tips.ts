@@ -3,7 +3,7 @@ import { change } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import { isHeld, LEASE_LOST, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
-import type { NewestCommit } from "./fetch";
+import type { NewestCommit, RemoteState } from "./fetch";
 
 export function storedMain(hub: Hub, project: string): Result<{ name: string; tip: string } | undefined> {
   return read(hub, (db) => {
@@ -23,7 +23,8 @@ export function storedTips(hub: Hub, project: string): Result<Map<string, string
 }
 
 // Main and the branches people work on, as far as they moved. Only rounds write these, one at a time, so a tip never goes back.
-export function storeTips(hub: Hub, project: string, main: NewestCommit | undefined, branches: readonly NewestCommit[], lease: Lease): Result<void> {
+// One that is gone keeps its tip: the commits were there, and that explains them.
+export function storeTips(hub: Hub, project: string, { main, branches, has = new Map() }: Pick<RemoteState, "main" | "branches" | "has">, at: number, lease: Lease): Result<void> {
   return change(hub, (db) => {
     if (!isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };
     const events: NewEvent[] = [];
@@ -40,7 +41,8 @@ export function storeTips(hub: Hub, project: string, main: NewestCommit | undefi
         ON CONFLICT (project, name) DO UPDATE SET tip = excluded.tip WHERE tip <> excluded.tip`, [project, branch.name, branch.tip]);
       if (changes > 0) events.push(tipEvent(project, "branch-moved", branch));
     }
-    return { ok: true, value: undefined, events };
+    for (const [name, isThere] of has) db.run("UPDATE branches SET gone = ?3 WHERE project = ?1 AND name = ?2 AND (gone IS NULL) = (?3 IS NOT NULL)", [project, name, isThere ? null : at]);
+    return { ok: true, value: undefined, events: events.length ? events : "bookkeeping" };
   });
 }
 

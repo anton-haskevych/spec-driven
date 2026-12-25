@@ -7,13 +7,18 @@ import { prClaimGroup } from "../claims/pr-claim";
 import { isHere } from "../claims/on-this-computer";
 import { releaseClaim } from "../claims/release";
 import type { ClaimWorld } from "../claims/world";
-import { recordPortsOf } from "../core/git-seams";
 import { madeBy } from "../plan/send-first";
+import { seamsOf } from "../core/git-seams";
+import { takeSendingWhenLeft } from "../record/sending-turn";
+import { unsentChanges } from "../record/unsent";
+import { givePhasesBack } from "../sessions/closings";
 import { leavePhase } from "../sessions/listeners";
 import { leaveFolder, workHere } from "../sessions/phase-folders";
+import { cloneHere } from "../workspaces/clone-hub";
 import type { ClaimDeps } from "./claim";
 import { settleLater, STILL_IN_PLACE } from "./take-claim";
 
+type About = (claim: { spec: string; phase: string }) => boolean;
 interface Releasing { spec: string; phase: string | undefined; session: string | undefined }
 
 export async function releaseCommand(world: ClaimWorld, { spec, phase, session }: Releasing, deps: ClaimDeps): Promise<string> {
@@ -22,8 +27,7 @@ export async function releaseCommand(world: ClaimWorld, { spec, phase, session }
   const about = (claim: { spec: string; phase: string }) => claim.spec === spec && (phase === undefined || claim.phase === phase);
   const own = world.claims.filter((claim) => about(claim) && claim.session === session && isHere(claim, deps.host));
   if (places && !(phase && prClaimGroup(phase)) && own.some(({ cwd }) => cwd !== world.currentPath)) return "claim refused: use the original checkout";
-  const waits = own.length ? await ownChangesLeft(world, spec, session, deps) : undefined;
-  if (waits) return `claim refused: ${spec} phase ${own.map((claim) => claim.phase).join(", ")} stays yours, because ${waits}. Others would see it free and undone. Run claim release again once they are sent.`;
+  if (own.length && world.remote && (deps.later || hasOwnChangesLeft(world, spec, session))) return giveBackLater(world, own, about, session, deps);
 
   const released: string[] = [], refused: string[] = [];
   for (const claim of own) {
@@ -53,16 +57,31 @@ export async function releaseCommand(world: ClaimWorld, { spec, phase, session }
   return free ? line : `${line}\n${STILL_IN_PLACE}`;
 }
 
-// A claim that goes before its session's own changes would show its phase as free and undone. What waits for the board is
-// no reason to stay, because that hold keeps others out as well.
-async function ownChangesLeft({ git }: ClaimWorld, spec: string, session: string, deps: ClaimDeps): Promise<string | undefined> {
-  const left = await recordPortsOf(git, deps)?.changes?.letLeave(madeBy(session, spec)) ?? [];
-  const unsent = left.filter(({ held }) => !held), [first] = unsent;
-  return first && `${unsent.length} of your changes ${unsent.length === 1 ? "is" : "are"} not on the board yet (#${first.id} ${first.command}${first.problem === undefined ? "" : `: ${first.problem}`})`;
+// A claim that goes before its session's own changes would show its phase as free and undone. So whoever sends them gives it
+// back after them, and nobody waits here.
+async function giveBackLater(world: ClaimWorld, own: readonly ClaimRow[], about: About, session: string, deps: ClaimDeps): Promise<string> {
+  const { hub, project, git } = world, here = cloneHere(git), [{ spec }] = own as [ClaimRow], phases = own.map(({ phase }) => phase);
+  const stays = (reason: string) => `claim refused: ${spec} phase ${phases.join(", ")} stays yours, because this computer could not note that you give it back (${reason}). Run claim release again.`;
+  if (!here.ok) return stays(here.reason);
+  const { commonDir } = here.value, noted = givePhasesBack(hub, { project, session, commonDir, person: world.holder.user, host: deps.host }, own, deps.later?.head, deps.now.getTime());
+  if (!noted.ok) return stays(noted.reason);
+  for (const phase of phases) leavePhase(hub, session, spec, phase);
+  await giveUpAttempts(world, about, session, deps);
+  // Whoever sends now can be an older version, which leaves this. So without a turn the new process waits for one.
+  const turn = takeSendingWhenLeft(hub, project, Date.now());
+  await seamsOf(deps).startSender({ project, commonDir, ...(turn && { turn }) });
+  const line = `claim: ${spec} phase ${phases.join(", ")} goes back by itself, once what this session saved is on origin`;
+  return !deps.places || await deps.places.leave(session, spec, phases) ? line : `${line}\n${STILL_IN_PLACE}`;
+}
+
+// What waits for the board is no reason to wait, because that hold keeps others out as well.
+function hasOwnChangesLeft({ hub, project }: ClaimWorld, spec: string, session: string): boolean {
+  const unsent = unsentChanges(hub, project), isOwn = madeBy(session, spec);
+  return !unsent.ok || unsent.value.some((change) => !change.held && isOwn(change));
 }
 
 // Nobody knew yet whether these were taken. Now nobody wants them.
-async function giveUpAttempts(world: ClaimWorld, about: (claim: { spec: string; phase: string }) => boolean, session: string, deps: ClaimDeps) {
+async function giveUpAttempts(world: ClaimWorld, about: About, session: string, deps: ClaimDeps) {
   const attempts = attemptsOf(world.hub, world.project, deps.now.getTime());
   const own = attempts.ok ? attempts.value.filter(({ claim: { claim } }) => about(claim) && claim.sessionId === session) : [];
   for (const { claim } of own) leaveAttempt(world.hub, world.project, claim.sha, false);

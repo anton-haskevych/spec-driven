@@ -1,10 +1,7 @@
 import { phaseFinished } from "../core/spec-state";
 import { gitCommonDir, gitFailureReason, type Git } from "../core/git";
 import type { Result } from "../core/result";
-import { NETWORK } from "../core/remote-push";
-import { ranOutOfTime } from "../core/run";
 import { isJournalPath, isSpecDocPath } from "../core/spec-folders";
-import { prLookup, type GhClient } from "../pr/gh";
 import { laneOf, laneSpecBranch, phasesOnBranch } from "../pr/groups";
 import { HELD_COMMITS } from "../publish/held-commits";
 import { isUnfinished } from "../publish/publications";
@@ -13,42 +10,42 @@ import { whyItStays } from "../sync/outgoing-commits";
 import { laneTreeFacts } from "../trees/lane-facts";
 import type { LaneInfo } from "../trees/prune-rules";
 import { commitsNotOn, ownCommitPaths, uncommitted } from "../workspaces/changes";
-import type { Away, CloseFacts, PrFact, RemoteFacts } from "./facts";
+import type { CloseFacts, PrFact, RemoteFacts } from "./facts";
+import type { OriginSeen } from "./origin-seen";
 import type { CloseScope, ScopePlan } from "./scope";
-
-export const CLOSE_FETCH_TIMEOUT_MS = 5_000;
-const NO_REMOTE_REF = /couldn't find remote ref/i;
 
 export interface CloseDeps {
   git: Git;
-  gh: GhClient;
+  origin: Result<OriginSeen>;
 }
 
 export function gatherCloseFacts(deps: CloseDeps, scope: CloseScope): CloseFacts {
-  const { spec, specDir, also, branch, defaultBranch, docs, plan } = scope, { git } = deps;
+  const { spec, specDir, also, branch, defaultBranch, docs, plan } = scope, { git, origin } = deps;
   const lane = plan.ok ? laneOf(plan.value.layout, branch) : undefined;
-  const place = branch === defaultBranch ? "main" : lane === undefined ? "branch" : "lane", origin = fetchOrigin(git, defaultBranch);
-  const remote = origin.kind !== "fresh" ? origin : !plan.ok ? { kind: "unreadable", reason: plan.reason } as const : remoteFacts(deps, scope, plan.value, place);
-  // Last, because asking the remote takes a while and somebody can write here meanwhile.
+  const place = branch === defaultBranch ? "main" : lane === undefined ? "branch" : "lane";
+  const remote = !origin.ok ? { kind: "offline", reason: origin.reason } as const : !plan.ok ? { kind: "unreadable", reason: plan.reason } as const : remoteFacts(git, origin.value, scope, plan.value, place);
+  // Last, because the rest takes a while and somebody can write here meanwhile.
   return { spec, specDir, also, branch, defaultBranch, docs, place, remote, uncommitted: uncommittedHere(git), unfinishedSave: unfinishedSave(git, branch) };
 }
 
-function remoteFacts({ git, gh }: CloseDeps, scope: CloseScope, plan: ScopePlan, place: CloseFacts["place"]): RemoteFacts {
+function remoteFacts(git: Git, origin: OriginSeen, scope: CloseScope, plan: ScopePlan, place: CloseFacts["place"]): RemoteFacts {
   const { branch, defaultBranch } = scope;
-  const onOrigin = place !== "main" && fetchOrigin(git, branch).kind === "fresh";
+  const onOrigin = place === "main" ? [] : origin.tipsOf(branch);
   const specBranch = place === "lane" ? laneSpecBranch(plan.layout, branch) : undefined;
-  const fetchedSpec = specBranch && fetchOrigin(git, specBranch).kind === "fresh" ? specBranch : undefined;
-  const pr = place === "main" ? undefined : prFact(git, gh, specBranch ?? branch, { defaultBranch, plan });
-  const lane = place === "lane" ? laneFact(git, branch, plan.lane, onOrigin, fetchedSpec) : undefined;
+  const pr = place === "main" ? undefined : prFact(git, origin, specBranch ?? branch, { defaultBranch, plan });
+  const shared = specBranch === undefined ? [] : origin.tipsOf(specBranch);
+  const lane = place === "lane" ? laneFact(git, branch, plan.lane, onOrigin.length > 0, shared.at(-1)) : undefined;
   const phases = phasesOnBranch(plan.layout, branch), isDone = scope.isPlaced && phases.length > 0 && phases.every(phaseFinished);
   return {
     kind: "read",
+    readAt: origin.readAt,
     ...plan.readWork(),
-    board: plan.readBoard(),
-    unpushed: unpushed(git, place, excludedRefs(scope, { onOrigin, specBranch: fetchedSpec, pr })),
+    unpushed: unpushed(git, scope, place, { origin, excluded: excludedRefs(scope, [...onOrigin, ...shared], pr) }),
     ...(pr ? { pr: pr.fact } : {}),
     ...(place !== "main" && scope.docs === "main" ? { pendingDocs: pendingDocs(git, defaultBranch) } : {}),
     ...(lane && { lane }),
+    // Late, so that a change that was saved meanwhile is seen.
+    board: plan.readBoard(),
     isFolderDone: isDone && (lane ? lane.ok && lane.value.mergedBack : pr?.mergedHead !== undefined && isIn(git, "HEAD", pr.mergedHead)),
   };
 }
@@ -65,33 +62,26 @@ function uncommittedHere(git: Git): CloseFacts["uncommitted"] {
   return edits.ok ? { ok: true, value: edits.value.paths } : edits;
 }
 
-// A deleted branch leaves its tracking ref behind. Even a successful fetch by short name can
-// leave it stale in a single-branch clone, so refresh exactly the tracking ref we will inspect.
-function fetchOrigin(git: Git, branch: string): { kind: "fresh" } | Away {
-  const ref = `+refs/heads/${branch}:refs/remotes/origin/${branch}`;
-  const fetched = git.run(["fetch", "-q", "--no-tags", "origin", ref], { ...NETWORK, timeoutMs: CLOSE_FETCH_TIMEOUT_MS });
-  if (fetched.code === 0 && !NO_REMOTE_REF.test(fetched.stderr)) return { kind: "fresh" };
-  const reason = fetched.stderr.trim().split("\n")[0] || `git fetch exited ${fetched.code}`;
-  return { kind: ranOutOfTime(fetched) ? "slow" : "offline", reason };
-}
+const trackingRef = (branch: string) => `refs/remotes/origin/${branch}`;
 
 interface ReadPr {
   fact: PrFact;
   mergedHead?: string;
 }
 
-function prFact(git: Git, gh: GhClient, branch: string, { defaultBranch, plan: { layout, shipped } }: { defaultBranch: string; plan: ScopePlan }): ReadPr {
-  const lookup = prLookup(gh, branch);
-  if (lookup.kind === "failed") return { fact: { kind: "failed", reason: lookup.reason } };
-  if (lookup.kind === "none") {
+function prFact(git: Git, origin: OriginSeen, branch: string, { defaultBranch, plan: { layout, shipped } }: { defaultBranch: string; plan: ScopePlan }): ReadPr {
+  const seen = origin.prOf(branch);
+  if (!seen.ok) return { fact: { kind: "failed", reason: seen.reason } };
+  const { value: pull } = seen;
+  if (!pull) {
     const phases = phasesOnBranch(layout, branch);
     return { fact: { kind: "none", branch, ...(phases.length > 0 ? { group: { openPhases: phases.filter((p) => !phaseFinished(p)).map((p) => p.id), ...(phases.every((p) => shipped?.has(p.id)) ? { shipped: true } : {}) } } : {}) } };
   }
-  const { view } = lookup;
-  const state = view.state === "MERGED" ? "merged" : view.state === "CLOSED" ? "closed" : "open";
-  const codeAfterMerge = state === "merged" ? codeBeyond(git, view.headRefOid, defaultBranch) : { ok: true as const, value: false };
-  const fact: PrFact = { kind: "found", branch, number: view.number, state, base: view.baseRefName, codeAfterMerge };
-  return state === "merged" && hasCommit(git, view.headRefOid) ? { fact, mergedHead: view.headRefOid } : { fact };
+  const { headRefOid: head = "", base = defaultBranch } = pull;
+  const state = pull.state === "MERGED" ? "merged" : pull.state === "CLOSED" ? "closed" : "open";
+  const codeAfterMerge = state === "merged" ? codeBeyond(git, head, defaultBranch) : { ok: true as const, value: false };
+  const fact: PrFact = { kind: "found", branch, number: pull.number, state, base, codeAfterMerge };
+  return state === "merged" && hasCommit(git, head) ? { fact, mergedHead: head } : { fact };
 }
 
 function codeBeyond(git: Git, head: string, defaultBranch: string): Result<boolean> {
@@ -106,22 +96,26 @@ function hasCommit(git: Git, sha: string): boolean {
 }
 
 // A squash merge leaves the branch's commits off main: the merged head is what says they landed.
-function excludedRefs(scope: CloseScope, on: { onOrigin: boolean; specBranch: string | undefined; pr: ReadPr | undefined }): string[] {
+function excludedRefs(scope: CloseScope, onOrigin: readonly string[], pr: ReadPr | undefined): string[] {
   return [
-    `refs/remotes/origin/${scope.defaultBranch}`,
-    ...(on.onOrigin ? [`refs/remotes/origin/${scope.branch}`] : []),
-    ...(on.specBranch ? [`refs/remotes/origin/${on.specBranch}`] : []),
-    ...(on.pr?.mergedHead ? [on.pr.mergedHead] : []),
+    trackingRef(scope.defaultBranch),
+    ...onOrigin,
+    ...(pr?.mergedHead ? [pr.mergedHead] : []),
     HELD_COMMITS,
   ];
 }
 
-function unpushed(git: Git, place: CloseFacts["place"], excluded: string[]): RemoteFacts["unpushed"] {
+function unpushed(git: Git, { branch }: CloseScope, place: CloseFacts["place"], { origin, excluded }: { origin: OriginSeen; excluded: string[] }): RemoteFacts["unpushed"] {
   const commits = commitsNotOn(git, excluded);
   if (!commits.ok) return commits;
   if (commits.value === 0) return { ok: true, value: { commits: 0, code: [] } };
   const head = git.out(["rev-parse", "HEAD"]), held = head.ok ? whyItStays(git, head.value, { runsHooks: true })?.what : head.reason;
-  if (held !== undefined || place !== "main") return { ok: true, value: { commits: commits.value, code: [], ...(held !== undefined && { held }) } };
+  if (held !== undefined) return { ok: true, value: { commits: commits.value, code: [], held } };
+  if (place !== "main") {
+    // The sender runs no hooks of the project, so it leaves more to a person than a push that somebody asks for.
+    const stays = head.ok ? whyItStays(git, head.value) : undefined;
+    return { ok: true, value: { commits: commits.value, code: [], ...(head.ok && origin.leavesByItself({ branch, ...(stays && { held: stays }) }) && { leaves: head.value }) } };
+  }
   const paths = ownCommitPaths(git, "HEAD", excluded);
   if (!paths.ok) return paths;
   if (paths.value.length > 0 && paths.value.every(isJournalPath)) return { ok: true, value: { commits: 0, code: [], journals: paths.value } };
@@ -135,12 +129,12 @@ function pendingDocs(git: Git, defaultBranch: string): Result<string[]> {
   return pending.ok ? { ok: true, value: [...pending.value.publish, ...pending.value.deleted] } : pending;
 }
 
-function laneFact(git: Git, branch: string, lane: LaneInfo | undefined, onOrigin: boolean, fetchedSpec?: string): NonNullable<RemoteFacts["lane"]> {
+// `shared`: the newest commit that is known to be on the shared branch.
+function laneFact(git: Git, branch: string, lane: LaneInfo | undefined, onOrigin: boolean, shared?: string): NonNullable<RemoteFacts["lane"]> {
   if (!lane?.specBranch) return { ok: false, reason: `the board has no lane entry for ${branch}` };
-  if (!onOrigin || fetchedSpec !== lane.specBranch) return { ok: false, reason: `couldn't verify origin/${!onOrigin ? branch : lane.specBranch}` };
+  if (!onOrigin || shared === undefined) return { ok: false, reason: `couldn't verify origin/${!onOrigin ? branch : lane.specBranch}` };
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return head;
-  const shared = "refs/remotes/origin/" + lane.specBranch;
   const { published } = laneTreeFacts(git, { branch, head: head.value }, lane, shared);
   if (published) return { ok: true, value: { specBranch: lane.specBranch, mergedBack: true, isMergedUp: true } };
   const { code, stderr } = git.run(["merge-base", "--is-ancestor", shared, "HEAD"]);

@@ -10,7 +10,7 @@ export function closeSentence(verdict: CloseVerdict, { folderGoes: goes = false 
     const inTheWay = verdict.open.find(keepsWork) ?? first;
     return `Not yet: ${inTheWay ? asked(inTheWay) : "I couldn't check everything"}.`;
   }
-  const words = [...verdict.worked.flatMap(phaseWords), verdict.kind === "passed-on" ? verdict.why : `this session's work is ${whereWords(verdict.where)}`];
+  const words = [...verdict.worked.flatMap(phaseWords), verdict.kind === "passed-on" ? verdict.why : `this session's work is ${verdict.isLeaving ? leavingWords(verdict.where) : whereWords(verdict.where)}`];
   const all = words.length > 1 ? `${words.slice(0, -1).join(", ")}, and ${words.at(-1)}` : words.join("");
   return ["Yes, you can close.", `${all[0]?.toUpperCase()}${all.slice(1)}.`, ...goes ? ["This folder is removed after you close, unless something in it is nowhere else."] : [], ...first ? [`One thing for you: ${asked(first)}.`] : []].join(" ");
 }
@@ -23,7 +23,8 @@ export const folderGoes = ({ uncommitted, remote }: CloseFacts): boolean =>
 export function closeLine(verdict: CloseVerdict): string {
   if (verdict.kind === "blocked") return "Close: not yet";
   if (verdict.kind === "passed-on") return `Close: ${verdict.why}`;
-  const { where } = verdict;
+  const { where, isLeaving } = verdict;
+  if (isLeaving) return `Close: safe · saved here, being sent${where.kind === "main" ? "" : ` · ${where.branch}`}`;
   switch (where.kind) {
     case "main": return "Close: safe · on main";
     case "pr": return `Close: safe · PR #${where.pr} (${where.branch})`;
@@ -45,9 +46,21 @@ function whereWords(where: Where): string {
   switch (where.kind) {
     case "main": return "on main";
     case "pr": return `on the remote in PR #${where.pr} (${where.branch}), headed to main`;
-    case "unopened": return `on the remote on ${where.branch}, whose PR opens when ${phaseList(where.opensAfter)} ${where.opensAfter.length > 1 ? "are" : "is"} done`;
+    case "unopened": return `on the remote on ${where.branch}, whose PR opens when ${phasesDone(where.opensAfter)}`;
     case "branch": return `on the remote on ${where.branch}`;
   }
 }
 
+// Never as if it were there already.
+function leavingWords(where: Where): string {
+  const saved = "saved on this computer and being sent to the remote";
+  switch (where.kind) {
+    case "main": return saved;
+    case "pr": return `${saved} for PR #${where.pr} (${where.branch})`;
+    case "unopened": return `${saved} on ${where.branch}, whose PR opens when ${phasesDone(where.opensAfter)}`;
+    case "branch": return `${saved} on ${where.branch}`;
+  }
+}
+
+const phasesDone = (ids: readonly string[]): string => `${phaseList(ids)} ${ids.length > 1 ? "are" : "is"} done`;
 const phaseList = (ids: readonly string[]): string => ids.length <= 1 ? `phase ${ids[0] ?? "?"}` : `phases ${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}`;

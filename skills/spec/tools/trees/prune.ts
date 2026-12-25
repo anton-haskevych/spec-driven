@@ -56,6 +56,7 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, scope?: 
   if (!branch) return { ok: false, reason: "no default branch (origin/HEAD is unset and gh did not answer)" };
   const worktrees = loadWorkspaces(git);
   if (!worktrees.ok) return worktrees;
+  // Waits: a folder is deleted by what origin says is finished. Closing runs this in a process of its own.
   if (spec) await sendFirst(git, {}, aboutSpec(spec));
   const main = await loadMainline(git, branch, { from: "origin", timeoutMs: PLACE_FETCH_TIMEOUT_MS, now: new Date() });
   if (!main.ok) return main;
