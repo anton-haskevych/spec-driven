@@ -85,5 +85,18 @@
       },
       "doneIn": "cloud-workers-pr-c"
     }
+  ],
+  "merges": [
+    {
+      "number": 151,
+      "head": "75b5d33a58b0fa6fc67ad97f0691827a2037cc3d",
+      "mergedSha": "19da20a3c4fedf8c536fcf7bc2f7f4933b06c110",
+      "tasks": [
+        "7.1",
+        "7.2",
+        "7.3",
+        "7.4"
+      ]
+    }
   ]
 }
