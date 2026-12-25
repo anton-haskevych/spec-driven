@@ -5,7 +5,7 @@ status: prep
 area: [skills, tools, docs]
 domain: [spec-lifecycle, board]
 scope: [feature]
-needs: [work-kinds]
+needs: [work-kinds, one-board]
 ---
 
 # Pipeline Review Spec — prep stage
