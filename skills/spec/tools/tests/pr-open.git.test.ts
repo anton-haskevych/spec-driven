@@ -59,7 +59,7 @@ describe("pr open", () => {
   }
 
   function gh(replies: Reply[]) {
-    const stub = sequencedRunner([[["gh", "repo", "view"], [{ stdout: "main\n" }]], ...replies]);
+    const stub = sequencedRunner([[["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]], ...replies]);
     return { stub, runner: routeGh(stub, isolatedRunner) };
   }
   type Reply = [readonly string[], Partial<RunResult>[]];
@@ -214,7 +214,7 @@ describe("pr open on a joined spec (real git)", () => {
     tree.write("src/alpha.ts", "export {};\n");
     tree.commitAll("alpha");
     const stub = sequencedRunner([
-      [["gh", "repo", "view"], [{ stdout: "main\n" }]],
+      [["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]],
       [["gh", "pr", "view", "feat/alpha"], [{ code: 1, stderr: 'no pull requests found for branch "feat/alpha"' }]],
       [["gh", "pr", "create"], [{ stdout: "https://github.com/acme/app/pull/33\n" }]],
     ]);

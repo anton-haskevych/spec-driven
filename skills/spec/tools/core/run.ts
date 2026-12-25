@@ -177,6 +177,7 @@ export function defaultBranch(cwd: string, runner: Runner): string | undefined {
   const originHead = runner.run(["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], { cwd });
   if (originHead.code === 0 && originHead.stdout.trim()) return originHead.stdout.trim().replace(/^origin\//, "");
 
-  const github = runner.run(["gh", "repo", "view", "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name"], { cwd });
+  // A clone in Claude's cloud has no origin/HEAD, and GitHub answers only its REST API there.
+  const github = runner.run(["gh", "api", "repos/{owner}/{repo}", "--jq", ".default_branch"], { cwd });
   return github.code === 0 && github.stdout.trim() ? github.stdout.trim() : undefined;
 }
