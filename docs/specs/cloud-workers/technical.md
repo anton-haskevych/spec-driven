@@ -129,7 +129,7 @@ The cloud host is a full `WorkerHost` in two halves. `crew/worker-ports.ts` join
 | `stop` | does nothing: nobody can prove it, and a message would wake a finished session |
 | `lastWords` | the observer: body of the last commit |
 
-`start` runs `claude --cloud <brief>` in a terminal (`core/run-in-terminal.ts`, on `Bun.Terminal`), from the clone's main folder, where a person can name their environment (`remote.defaultEnvironmentId` in `.claude/settings.local.json`, which Git ignores), through a runner that is passed in and through the send gate like the other hosts.
+`start` runs `claude --permission-mode auto --cloud <brief>` in a terminal (`core/run-in-terminal.ts`, on `Bun.Terminal`), from the clone's main folder, where a person can name their environment (`remote.defaultEnvironmentId` in `.claude/settings.local.json`, which Git ignores), through a runner that is passed in and through the send gate like the other hosts.
 It ends the program once the whole id was printed. An answer that takes longer than a minute is uncertain.
 A `Bun.spawn` of its own would go around the fakes, and a test could start a paid session. `send` is
 `claude -p "<text>" --cloud <id>`, which was tried without a JSON format. Both use the Claude folder the worker belongs to.
