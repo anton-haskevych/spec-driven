@@ -1,15 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { closeCheckReport } from "../commands/close-check";
+import { closeAfterLook } from "./close-after-look";
 import type { Runner } from "../core/run";
 import { publishDocsReport } from "../commands/publish-docs";
 import { pushReport } from "../commands/push";
 import { saveRecovery } from "./save-recovery";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
-import { ghPrViewJson } from "./pr-factories";
 import { saveUnsent } from "./unsent-fixture";
 import { gitAt } from "../core/git";
-import { routeGh, stubRunner } from "./stub-runner";
 
 const SETTINGS = "docs/specs/_playbook/settings.md";
 
@@ -37,57 +35,55 @@ describe("push and publish-docs commands (real git)", () => {
     expect(pushReport(repo.dir, [], isolatedRunner)).toBe("Remote: pushed feat (+1)");
   });
 
-  test.each(["main", "branch"])("a failed file handoff needs a successful retry under docs %s", (docs) => {
+  test.each(["main", "branch"])("a failed file handoff needs a successful retry under docs %s", async (docs) => {
     const note = "docs/specs/a/in-flight/phase-1.md";
     repo.write(SETTINGS, `---\ndocs: ${docs}\n---\n`);
     repo.write("docs/specs/a/CLAUDE.md", "# A\n");
     repo.write(note, "Pick up here.\n");
     repo.commitAll("handoff");
     const headRefOid = repo.git("rev-parse", "HEAD");
-    const gh = stubRunner([[["gh", "pr", "view", "feat"], { stdout: ghPrViewJson({ headRefName: "feat", headRefOid }) }]]);
-    const close = () => JSON.parse(closeCheckReport(repo.dir, ["a", "--json"], routeGh(gh, isolatedRunner))).verdict;
+    const close = () => closeAfterLook(repo.dir, "a", { git: isolatedRunner, pulls: [{ headRefName: "feat", headRefOid }] });
     repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
     expect(pushReport(repo.dir, [], isolatedRunner)).not.toContain("Remote: pushed");
     repo.git("remote", "set-url", "origin", repo.origin);
-    expect(close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "unpushed" })]) });
+    expect(await close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "unpushed" })]) });
     expect(pushReport(repo.dir, [], isolatedRunner)).toContain("Remote: pushed feat");
     if (docs === "main") {
-      expect(close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "pending-docs" })]) });
+      expect(await close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "pending-docs" })]) });
       expect(publishDocsReport(repo.dir, ["a"], isolatedRunner)).toContain("docs → main");
     }
-    expect(close()).toMatchObject({ where: { kind: "pr" } });
+    expect(await close()).toMatchObject({ where: { kind: "pr" } });
     expect(repo.git("--git-dir", repo.origin, "show", `${docs === "main" ? "main" : "feat"}:${note}`)).toBe("Pick up here.");
   }, 30_000);
 
-  test("a local branch and tag named like remote refs cannot hide an unsent commit", () => {
+  test("a local branch and tag named like remote refs cannot hide an unsent commit", async () => {
     repo.write("docs/specs/a/CLAUDE.md", "# A\n");
     repo.commitAll("a");
     repo.git("push", "-q", "origin", "feat", "feat:refs/heads/main");
     const headRefOid = repo.git("rev-parse", "HEAD");
-    const gh = stubRunner([[["gh", "pr", "view", "feat"], { stdout: ghPrViewJson({ headRefName: "feat", headRefOid }) }]]);
-    const close = () => JSON.parse(closeCheckReport(repo.dir, ["a", "--json"], routeGh(gh, isolatedRunner))).verdict;
+    const close = () => closeAfterLook(repo.dir, "a", { git: isolatedRunner, pulls: [{ headRefName: "feat", headRefOid }] });
     repo.write("src/a.ts", "only local\n");
     repo.commitAll("code");
     repo.git("branch", "origin/feat");
     repo.git("tag", "origin/main");
     expect(repo.git("rev-parse", "refs/remotes/origin/feat")).toBe(headRefOid);
-    expect(close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "unpushed" })]) });
+    expect(await close()).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "unpushed" })]) });
     repo.git("push", "-q", "origin", "feat");
-    expect(close()).toMatchObject({ where: { kind: "pr" } });
+    expect(await close()).toMatchObject({ where: { kind: "pr" } });
   });
 
-  test("a board change saved during a remote check prevents a safe close", () => {
+  test("a board change saved while the rest is judged is never taken for sent", async () => {
     repo.git("checkout", "-q", "main");
     repo.write("docs/specs/a/CLAUDE.md", "# A\n");
     repo.commitAll("a");
     repo.git("push", "-q", "origin", "main");
     const runner: Runner = {
       run(argv, options) {
-        if (argv[1] === "fetch") saveUnsent(gitAt(repo.dir, isolatedRunner), { command: "field", args: { spec: "a", key: "status", value: "active" } });
+        if (argv[1] === "rev-list") saveUnsent(gitAt(repo.dir, isolatedRunner), { command: "field", args: { spec: "a", key: "status", value: "active" } });
         return isolatedRunner.run(argv, options);
       },
     };
-    expect(JSON.parse(closeCheckReport(repo.dir, ["a", "--json"], runner)).verdict).toMatchObject({ kind: "blocked", open: expect.arrayContaining([expect.objectContaining({ code: "pending-board" })]) });
+    expect(await closeAfterLook(repo.dir, "a", { git: isolatedRunner, runner })).toMatchObject({ kind: "safe", isLeaving: true });
   });
 
   test("publish-docs pushes the branch, publishes, pushes the merge-back, and prints one Remote line", () => {

@@ -24,4 +24,8 @@ export function claimOfRow({ spec, phase, session, sessionName, cwd, branch, tak
   return { spec, phase, sessionId: session, ...(sessionName !== undefined && { sessionName }), workspace: cwd, ...(branch !== undefined && { branch }), claimedAt: takenAt, ...(takenFrom !== undefined && { takenFrom }) };
 }
 
+// The lease of whoever deletes its ref, and how long: longer than origin takes to answer, or to fail.
+export const RELEASE_MS = 45_000;
+export const releaseOf = ({ project, spec, phase }: Pick<ClaimRow, "project" | "spec" | "phase">) => `release ${project} ${spec} ${phase}`;
+
 export const holderOfRow = ({ person, machine }: ClaimRow): Holder => ({ user: person, host: machine });

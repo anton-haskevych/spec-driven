@@ -50,6 +50,11 @@ export function twoPeople(hubs: readonly [Hub, Hub], folder: string, project: st
     async release(who: Session, phase: Phase) {
       if (!isBusy(who)) await computers[who.on].release(who.id, phase, told.releases(who.id, phase));
     },
+    async close(who: Session, phase: Phase) {
+      if (isBusy(who)) return;
+      const { folders } = computers[who.on], open = folders.leaving(who.id, phase);
+      await computers[who.on].close(who.id, phase, open.at(-1), told.releases(who.id, phase, open));
+    },
     save(who: Session, { spec, phase }: Phase, what: What) {
       const by = computers[who.on], actor = { ref: legacyClaudeRef(who.id), host: by.host }, n = saved.length + 1, text = `change ${n}`, commit = n.toString(16).padStart(40, "c");
       const about = what === "adds a task" ? { command: "task", args: { spec, phase, action: "add", texts: [text] } }

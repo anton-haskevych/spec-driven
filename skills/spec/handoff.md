@@ -131,7 +131,7 @@ Next: <what the next agent should pick up>
 
 ## 3b. Finish
 
-`bun ${CLAUDE_SKILL_DIR}/tools/spec.ts finish <spec-name>` (`--also <path>` for a backlog file or project lesson this session wrote) does the rest, in this order: the spec's status, the send, the leftovers of a frozen `progress.md`, then giving the phase back, ending the session and removing finished folders. It checks before each of them, and gives the phase back only when nothing is left here. Never run those steps yourself.
+`bun ${CLAUDE_SKILL_DIR}/tools/spec.ts finish <spec-name>` (`--also <path>` for a backlog file or project lesson this session wrote) does the rest, in this order: the spec's status, the send, the leftovers of a frozen `progress.md`, then giving the phase back, ending the session and removing finished folders. It checks before each of them, and gives the phase back only when nothing is left that needs this session. What is saved here leaves by itself afterwards, so never wait for it or check on it: `goes back by itself` and `being sent` are final answers. Never run those steps yourself.
 
 It prints what it did, an `Open:` line for each thing that is still open, and the close sentence as its last line.
 
@@ -139,7 +139,7 @@ It prints what it did, an `Open:` line for each thing that is still open, and th
 - **A commit holds what looks like a key** → take it out of the commit, and tell the person when it was a real one. Only on their own word that it may leave: `spec.ts push --cleared <commit>`. A crew worker parks the phase instead.
 - **A commit has a file `which is kept by Git LFS`** → run `spec.ts push`, on a lane too. It runs the project's hooks, and they bring the file.
 - **The send was refused** → its line says why. Go on as SKILL.md → *Send to origin* says, `resolve-docs` included, then run `finish` again.
-- **Origin or the board didn't answer** → run it again in a moment. If that doesn't help, stop there: the phase stays yours, and the sentence says so.
+- **Origin didn't answer a send that it had to do itself** (documents for main) → run it again in a moment. If that doesn't help, stop there: the phase stays yours, and the sentence says so.
 - **`One thing for you: …`** is a decision for the person. The work is safe and the phase is free.
 - **`… no longer has phase <id> …`**: another session has the phase now. Print the line as it is, because the user needs to know who goes on with that work.
 - `writer protection:` → stop, as SKILL.md → *Writer protection* says.

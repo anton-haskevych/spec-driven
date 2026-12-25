@@ -17,6 +17,7 @@ import { startHold } from "../plan/release-request";
 import { isRecent, lastSignOf } from "../context/last-sign";
 import { readPlansAt } from "../plan/read-plans";
 import { takeSendingWhenLeft } from "../record/sending-turn";
+import { closingsOf, keepPhase } from "../sessions/closings";
 import { listen } from "../sessions/listen";
 import { workHere } from "../sessions/phase-folders";
 import { cloneHere } from "../workspaces/clone-hub";
@@ -48,6 +49,9 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
   const refusal = phaseRefusal(world, spec, phase, word !== undefined) ?? (had && !isOwn ? await holderRefusal(projectDir, world, had, word, deps) : undefined);
   if (refusal) return refusal;
   if (!session) return "claim: no session id; not claimed";
+
+  const kept = keepPhase(world.hub, { project: world.project, session, spec, phase }, Date.now());
+  if (!kept.ok) return `claim refused: ${spec} phase ${phase}: ${kept.reason}. Nothing was taken.`;
 
   const replaces = had !== undefined && !isOwn;
   // Asked before anything moves, or a refused take-over would cost the other session its claim.
@@ -147,7 +151,7 @@ function phaseRefusal(world: ClaimWorld, spec: string, phase: string, takeOver: 
 
 // A session on this computer can be judged. One elsewhere keeps its claim until a person says otherwise, and "continue" is
 // enough when nobody showed life there for an hour.
-async function holderRefusal(projectDir: string, { git, previous, context, now }: ClaimWorld, had: ClaimRow, word: Taking["word"], deps: ClaimDeps): Promise<string | undefined> {
+async function holderRefusal(projectDir: string, { git, hub, project, previous, context, now }: ClaimWorld, had: ClaimRow, word: Taking["word"], deps: ClaimDeps): Promise<string | undefined> {
   const local = previous.find(({ spec, phase }) => spec === had.spec && phase === had.phase);
   const held = { claim: claimOfRow(had), holder: holderOfRow(had) };
   if (!local && word === "continue") {
@@ -155,6 +159,10 @@ async function holderRefusal(projectDir: string, { git, previous, context, now }
     return isRecent(sign, now) ? askFirst(held, sign, now) : undefined;
   }
   if (!local) return word ? undefined : elsewhereRefusal(held, now);
+  // It gave the phase back, and the rest of its work is still on its way. This computer shows that work already, so whoever
+  // goes on here takes the claim as it is, and others never see the phase free. Its commits go first.
+  const closings = closingsOf(hub, project, had.session), going = closings.ok ? closings.value.find(({ phase }) => phase?.spec === had.spec && phase.phase === had.phase) : undefined;
+  if (going) return going.head === undefined ? undefined : `claim refused: ${had.spec} phase ${had.phase} was just given back, and its last commits are still being sent. Try again in a moment`;
   const status = claimStatus(local, context);
   return status !== "unknown" && (word === "take it over" || isStale(status)) ? undefined : refusedBy(local, context);
 }

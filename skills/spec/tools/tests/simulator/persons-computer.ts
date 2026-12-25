@@ -23,6 +23,7 @@ import { sendGroup } from "../../sync/send";
 import { sendWork } from "../../sync/send-work";
 import { sendUntilNothingIsLeft } from "../../sync/sender";
 import { sendPlanning } from "../../sync/sender-ports";
+import { giveBack } from "../../sync/give-back";
 import { settleAttempts, type SettlePorts } from "../../sync/settle-attempts";
 import { sendWhatIsLeft } from "../../sync/start-sender";
 import { askToSend } from "../../sync/turn-ended";
@@ -86,6 +87,8 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
 
   // As sync/sender-main.ts does it.
   function startSender({ turn }: SenderStart) {
+    // Every sender here is of this version, and none leaves before everything is given back.
+    if (!turn) return;
     line.needsLook = false;
     void run("sender", async (self) => {
       await wait(self, 100);
@@ -94,6 +97,7 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
       await sendUntilNothingIsLeft({ hub, project, pid: process.pid, now, pause: (ms) => wait(self, ms),
         send: () => sendGroup({ ...sendPlanning, hub, project, record: board, now, history: () => history, bring, bringOlder: async () => new Map(), refresh }),
         sendWork: (goesOn) => sendWork({ hub, project, now, refresh, ...folders.ports }, goesOn),
+        giveBack: (goesOn) => giveBack({ hub, project, remote, now, by: self.id, isOnOrigin: (_, sha) => folders.all.some(({ pushed }) => pushed.has(sha)), endSession: async () => undefined }, goesOn),
         settleClaims: () => settleAttempts({ hub, project, remote, now, mayKeep }) }, turn);
     }, (died) => {
       // It also gives up after half an hour without origin.
@@ -147,6 +151,9 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
       claimCommand(session, (self) => takeCommand(folder, claimWorld(session), { ...phase, session, ...(takeOver && { word: "take it over" as const }) }, deps(self)), told),
     release: (session: string, phase: Phase, told: (line: string) => void) =>
       claimCommand(session, (self) => releaseCommand(claimWorld(session), { ...phase, session }, deps(self)), told),
+    // As `finish` gives it back: nobody waits, and commits that leave by themselves are on their way.
+    close: (session: string, phase: Phase, head: string | undefined, told: (line: string) => void) =>
+      claimCommand(session, (self) => releaseCommand(claimWorld(session), { ...phase, session }, { ...deps(self), later: head === undefined ? {} : { head } }), told),
     // As after a damaged file: what waited is still there, and the board has to be read again.
     forgetBoard() {
       line.needsLook = true;

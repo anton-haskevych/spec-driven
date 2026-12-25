@@ -6,6 +6,8 @@ import { sessionCommand } from "../commands/session";
 import { tickPlan } from "../plan/ops/tick";
 import { recordWorld, saveChangeOf, saveRecordChange } from "../plan/record-send";
 import { legacyClaudeRef } from "../sessions/own";
+import type { SenderStart } from "../record/sending-turn";
+import { endPlan } from "../sessions/stamp";
 import { sessionDocPath } from "../sessions/session-doc";
 import { fakeCheckout, phaseDeps } from "./command-deps";
 import { docOf, seedRecord, viewOf } from "./fake-record";
@@ -51,15 +53,22 @@ test("a session that can't be verified changes nothing", async () => {
   expect(world.changes?.waiting()).toEqual({ ok: true, value: [] });
 });
 
-test("a session that ended isn't brought back by its own last change", async () => {
-  const checkout = fakeCheckout({ commonDir: dir });
+test("while its last change is still here, a session is noted and ends after it, so nobody brings it back", async () => {
+  const checkout = fakeCheckout({ commonDir: dir }), started: SenderStart[] = [];
   seedRecord(checkout.record, docs);
-  const deps = phaseDeps({ ...checkout, now: () => new Date(), env: { CLAUDE_CODE_SESSION_ID: ref.id } });
-  const world = recordWorld(dir, deps);
-  seedRecord(checkout.record, { [sessionDocPath(ref)]: sessionDoc({ ref, host, who: "spec-tests", lastWriteAt: "2026-12-11T12:00:00Z" }) });
+  const deps = phaseDeps({ ...checkout, seams: { ...checkout.seams, startSender: (start) => void started.push(start) }, now: () => now, env: { CLAUDE_CODE_SESSION_ID: ref.id } });
+  const world = recordWorld(dir, deps), path = sessionDocPath(ref), doc = sessionDoc({ ref, host, who: "spec-tests", lastWriteAt: "2026-12-11T12:00:00Z" });
+  seedRecord(checkout.record, { [path]: doc });
   expect(saveChangeOf(world, "tick", { ...tick, actor }, tickPlan({ ...tick, actor }))?.kind).toBe("saved");
-  expect(await sessionCommand(dir, ["end"], deps)).toContain("is removed");
-  expect(docOf(checkout.record, sessionDocPath(ref))).toBeUndefined();
+  expect(await sessionCommand(dir, ["end"], deps)).toBe("session: s1 ends by itself once what it saved is on origin");
+  expect([docOf(checkout.record, path), started.length]).toEqual([doc, 1]);
+});
+
+test("a session that wrote again after it ended keeps its document", () => {
+  const written = (lastWriteAt: string) => viewOf({ [sessionDocPath(ref)]: sessionDoc({ ref, host, who: "spec-tests", lastWriteAt }) });
+  const plan = () => endPlan({ ref, host, who: "spec-tests" }, now);
+  expect(plan()(written("2026-12-11T11:59:00Z"))).toHaveProperty("ops");
+  expect(plan()(written("2026-12-11T12:01:00Z"))).toHaveProperty("refused");
 });
 
 test("a qualified completion is idempotent only on the original source and machine", () => {

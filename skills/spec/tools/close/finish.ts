@@ -33,8 +33,7 @@ export async function finishWork(closing: Closing): Promise<Finished | string> {
 
   let facts = await closing.look();
   for (let round = 1; typeof facts !== "string"; round++) {
-    const { kind, open } = closeVerdict(facts), needed = round <= ROUNDS ? stepsBefore(open) : [], goesOn = needed.length > 0 || kind === "safe";
-    const steps = [...needed, ...round === 1 && goesOn ? tidies(facts) : []];
+    const steps = round <= ROUNDS ? stepsBefore(closeVerdict(facts).open) : [];
     for (const step of steps) if (closing.passedOn(facts) === undefined) said.push(await closing.run(step, facts));
     const why = closing.passedOn(facts);
     if (why !== undefined) return leave(facts, { kind: "passed-on", why, worked: handedOff(facts), open: [] });
@@ -48,5 +47,6 @@ export async function finishWork(closing: Closing): Promise<Finished | string> {
   said.push(await closing.run("give-back", facts));
   const held = closing.stillHeld();
   if (!held.ok || held.value.length > 0) return { facts, said, verdict: { kind: "blocked", open: [stillClaimed(held, facts), ...verdict.open] } };
+  for (const step of tidies(facts)) said.push(await closing.run(step, facts));
   return leave(facts, { ...verdict, worked: handedOff(facts) });
 }

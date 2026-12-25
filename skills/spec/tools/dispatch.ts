@@ -32,7 +32,7 @@ import { publishedOr } from "./commands/published-status";
 import { PUSH_USAGE, pushCommand } from "./commands/push";
 import { MERGE_BACK_USAGE, mergeBackReport } from "./commands/merge-back";
 import { RESOLVE_DOCS_USAGE, resolveDocsReport } from "./commands/resolve-docs";
-import { CLOSE_CHECK_USAGE, closeCheckCommand } from "./commands/close-check";
+import { CLOSE_CHECK_USAGE, closeCheckReport } from "./commands/close-check";
 import { READY_USAGE, readyCommand } from "./commands/ready";
 import { PLAN_USAGE, planCommand } from "./commands/plan";
 import { RECORD_USAGE, recordCommand } from "./commands/record";
@@ -87,13 +87,14 @@ export const COMMANDS: Record<string, Command> = {
   "publish-docs": { board: always, usage: PUBLISH_DOCS_USAGE, run: (dir, args) => publishDocsReport(dir, args) },
   "resolve-docs": { board: (args) => args.includes("--push"), usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
   "merge-back": { board: (args) => args.includes("--push"), usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
-  "close-check": { usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckCommand(dir, args) },
+  "close-check": { board: always, usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckReport(dir, args) },
   claim: { board: always, usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment !== undefined }) },
   edits: { usage: EDITS_USAGE, run: (dir, args) => editsCommand(dir, args) },
   crew: { board: ([action]) => !crewAction(action)?.facts.needsNoBoard, usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
   focus: { board: always, usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },
   ship: { board: always, usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
-  finish: { board: always, usage: FINISH_USAGE, run: (dir, args, given) => finishCommand(dir, args, given) },
+  // It asks nobody, because a person waits for it.
+  finish: { usage: FINISH_USAGE, run: (dir, args, given) => finishCommand(dir, args, given) },
   session: {
     usage: SESSION_USAGE,
     async run(dir, args, given) {

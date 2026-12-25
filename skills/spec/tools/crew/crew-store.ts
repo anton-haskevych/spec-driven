@@ -1,7 +1,7 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
-import type { ClaimRow } from "../claims/claim-row";
+import { RELEASE_MS, releaseOf, type ClaimRow } from "../claims/claim-row";
 import { claimsIn } from "../claims/claim-store";
 import type { Result } from "../core/result";
 import { change } from "../hub/change";
@@ -49,11 +49,6 @@ export function crewStore(hub: Hub, now: () => number = Date.now): CrewStore {
     },
   };
 }
-
-const releaseOf = ({ project, spec, phase }: ClaimRow) => `release ${project} ${spec} ${phase}`;
-
-// Longer than origin takes to answer, or to fail.
-const RELEASE_MS = 45_000;
 
 // Says that the claim of an ended session is about to go. Its worker can't come back meanwhile, and nothing is said when
 // it has already: both are decided in the same change, whoever is first. Nobody can hold this for good.

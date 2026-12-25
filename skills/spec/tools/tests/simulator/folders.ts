@@ -4,6 +4,7 @@ import { pushGateOn } from "../../plan/push-hold";
 import { phaseFolders } from "../../sessions/phase-folders";
 import { savedRef, type OwnCopy } from "../../sessions/saved-copy";
 import type { Held } from "../../sessions/saved-edits-rules";
+import { whyCommitsWait } from "../../sync/why-commits-wait";
 import type { Pushed } from "../../sync/saved-edits";
 import type { FolderPorts, WorkPorts } from "../../sync/send-work";
 import { valueOf } from "../hub-fixture";
@@ -110,6 +111,12 @@ export function foldersOf(origin: SharedOrigin, line: { offline: boolean }, { hu
     all, wrong, dropped, contents, changedIn, of: find,
     ports: { folder: (path) => { const found = all.find((each) => each.path === path); return found && !found.isDeleted ? portsOf(found) : undefined; },
       forget: ({ ref, sha }: OwnCopy) => swap(ref, sha, () => origin.copies.delete(ref)) } satisfies Pick<WorkPorts, "folder" | "forget">,
+    // The commits that go to their branch without being asked, as whoever closes judges it.
+    leaving(session: string, at: { spec: string; phase: string }) {
+      const folder = find(session), open = aheadOf(folder), row = valueOf(phaseFolders(hub, project)).find((each) => each.session === session && each.spec === at.spec && each.phase === at.phase);
+      const isFree = row && !open.some((sha) => sha.includes("key")) && whyCommitsWait(hub, project, row, { branch: folder.branch }) === undefined;
+      return isFree ? open : [];
+    },
     edit(session: string, file: File = "a") {
       const folder = find(session), row = valueOf(phaseFolders(hub, project)).filter((each) => each.folder === folder.path);
       folder.edits[file] = ++made;

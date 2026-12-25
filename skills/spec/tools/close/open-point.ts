@@ -14,7 +14,7 @@ const DECISION: About = { keepsWork: false, settledBy: "person" };
 const ABOUT = {
   "dirty-docs": AGENT, "dirty-code": AGENT, "no-note": AGENT, doctor: AGENT, "not-merged-up": AGENT, "still-claimed": AGENT, "holds-key": AGENT, unreadable: AGENT,
   status: FINISH, "unfinished-save": FINISH, unpushed: FINISH, "pending-docs": FINISH, "not-merged-back": FINISH,
-  offline: LATER, slow: LATER, "pending-board": LATER,
+  offline: LATER,
   "code-on-main": { keepsWork: true, settledBy: "person" },
   "pr-closed": DECISION, "pr-base": DECISION, "code-after-merge": DECISION, "pr-not-opened": DECISION, "no-pr-group": DECISION,
 } as const satisfies Record<string, About>;

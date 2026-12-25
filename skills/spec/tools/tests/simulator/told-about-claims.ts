@@ -5,10 +5,12 @@ import type { SharedOrigin } from "./shared-origin";
 export const keyOf = ({ spec, phase }: { spec: string; phase: string }) => `${spec}/${phase}`;
 type At = { spec: string; phase: string };
 type Heard = "theirs" | "not theirs" | "given back"
+  // It goes by itself once their work is on origin.
+  | "going"
   // Nothing yet, or that nobody knows.
   | "open";
 
-const STAYS_FOR_CHANGES = "not on the board yet";
+const GOES_BY_ITSELF = "goes back by itself";
 
 interface Around {
   origin: SharedOrigin;
@@ -28,6 +30,9 @@ export function toldAboutClaims({ origin, wrong, isOwnHere, unsent, savedSoFar }
   const heard = new Map<string, Heard>();
   // How much was saved when a session last asked to give a phase back.
   const askedAt = new Map<string, number>();
+  // The commits that were on their way then.
+  const leaving = new Map<string, readonly string[]>();
+  const isSafe = (sha: string) => [...origin.branches.values(), ...[...origin.copies.values()].map(({ commits }) => commits)].some((commits) => commits.includes(sha));
 
   // Claims whose delete got no answer. It can still arrive, also when their session takes the phase again meanwhile.
   const maybeGone = new Set<string>();
@@ -45,7 +50,8 @@ export function toldAboutClaims({ origin, wrong, isOwnHere, unsent, savedSoFar }
   origin.freed = ({ claim }) => {
     const { sessionId, takenFrom, spec } = claim, name = `${keyOf(claim)}/${sessionId}`, last = heard.get(name);
     if (takenFrom && takenFrom !== sessionId && last === "not theirs") wrong.push(`${takenFrom} lost ${keyOf(claim)} to a claim that nobody wanted`);
-    if (last === "theirs" && !(spec === "alpha" && origin.isHeld()) && unsent(sessionId, spec, askedAt.get(name)).some(({ marker }) => !origin.has(marker))) wrong.push(`${keyOf(claim)} is free, and a change of ${sessionId} is not on the board`);
+    if (last === "going") wrong.push(...(leaving.get(name) ?? []).filter((sha) => !isSafe(sha)).map((sha) => `${keyOf(claim)} is free, and ${sha} is not on origin`));
+    if ((last === "theirs" || last === "going") && !(spec === "alpha" && origin.isHeld()) && unsent(sessionId, spec, askedAt.get(name)).some(({ marker }) => !origin.has(marker))) wrong.push(`${keyOf(claim)} is free, and a change of ${sessionId} is not on the board`);
   };
 
   return {
@@ -69,21 +75,24 @@ export function toldAboutClaims({ origin, wrong, isOwnHere, unsent, savedSoFar }
         else if (had && isOpen && there?.sha === had.sha) theirs.set(key, had);
       };
     },
-    releases(session: string, at: At): (line: string) => void {
+    releases(session: string, at: At, commits: readonly string[] = []): (line: string) => void {
       const key = keyOf(at), had = setAside(session, at);
+      // Asked twice, the first ones still have to go.
+      leaving.set(`${key}/${session}`, [...heard.get(`${key}/${session}`) === "going" ? leaving.get(`${key}/${session}`) ?? [] : [], ...commits]);
       askedAt.set(`${key}/${session}`, savedSoFar());
       return (line) => {
-        const isDone = line.startsWith("claim: "), there = origin.holderOf(at), isThere = had !== undefined && there?.sha === had.sha, waits = line.includes(STAYS_FOR_CHANGES);
+        const goes = line.includes(GOES_BY_ITSELF), isDone = line.startsWith("claim: ") && !goes, there = origin.holderOf(at), isThere = had !== undefined && there?.sha === had.sha;
+        if (goes) heard.set(`${key}/${session}`, "going");
         if (isDone) heard.set(`${key}/${session}`, "given back");
         if (isDone && isThere) wrong.push(`${session} was told that ${key} is free, and origin still has the claim`);
-        if (waits && !unsent(session, at.spec).length) wrong.push(`${session} can't give ${key} back, and only the release holds its changes`);
-        if (waits && isThere) theirs.set(key, had);
         // Origin was asked. The session is told to release it again.
-        else if (there?.claim.sessionId === session) maybeGone.add(there.sha);
+        if (!goes && there?.claim.sessionId === session) maybeGone.add(there.sha);
       };
     },
     problems: (): string[] => [...theirs].filter(([key, { sha }]) => origin.claims.refs.get(key)?.sha !== sha).map(([key, { session }]) => `${session} was told that ${key} is theirs, and the claim is gone`),
     // Once everything has come to rest.
-    leftBehind: (): string[] => [...origin.claims.refs].filter(([key, { claim }]) => ["not theirs", "given back"].includes(heard.get(`${key}/${claim.sessionId}`) ?? "")).map(([key, { claim }]) => `${claim.sessionId} has ${key} and was told that it has not`),
+    leftBehind: (): string[] => [...origin.claims.refs].filter(([key, { claim }]) => ["not theirs", "given back", "going"].includes(heard.get(`${key}/${claim.sessionId}`) ?? "")
+      // Its folder was deleted before they left. The phase stays taken, so nobody builds on what isn't there.
+      && (leaving.get(`${key}/${claim.sessionId}`) ?? []).every(isSafe)).map(([key, { claim }]) => `${claim.sessionId} has ${key} and was told that it has not`),
   };
 }

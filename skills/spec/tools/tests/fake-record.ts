@@ -104,7 +104,7 @@ export function fakeChanges(record: FakeRecord, commonDir = "/fake/.git"): Chang
       await sendGroup({ hub, project, record, history: () => historyOf(record), ...planning, now: Date.now, bringOlder: async () => new Map(), bring: () => ({ kind: record.offline ? "offline" : "pushed", reason: "origin unreachable" }),
         stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
         refresh: async () => record.offline ? "origin unreachable" : void read(hub) });
-      change(hub, (db) => (giveBack(db, turn), { ok: true, value: undefined, events: "bookkeeping" }));
+      if (turn) change(hub, (db) => (giveBack(db, turn), { ok: true, value: undefined, events: "bookkeeping" }));
     } finally { hub.close(); }
   };
   const changes = changesAt({ project, commonDir, on, start, pause: async () => {} });

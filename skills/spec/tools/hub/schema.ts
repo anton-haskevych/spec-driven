@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 20;
+export const SCHEMA = 21;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 3;
 // What a hub asks for from its start. Version 3 only adds that a worker in Claude's cloud is one, and versions before it take
@@ -22,7 +22,7 @@ interface Table {
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "claim_attempts"
   | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "main_folders" | "folders" | "kept_folders" | "main_documents"
-  | "listeners" | "phase_folders" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "rotations" | "moves";
+  | "listeners" | "phase_folders" | "closings" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "rotations" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
 
@@ -86,7 +86,8 @@ const TABLES: Record<TableName, Table> = {
     columns: `project TEXT, number INTEGER, branch TEXT, head TEXT, state TEXT, draft INTEGER, review TEXT, review_ids TEXT, held INTEGER,
       seen_at INTEGER, answer TEXT, PRIMARY KEY (project, number)`,
   },
-  branches: { comesBackFrom: "the remote", columns: "project TEXT, name TEXT, tip TEXT NOT NULL, PRIMARY KEY (project, name)" },
+  // `gone`: origin had it once and doesn't any more.
+  branches: { comesBackFrom: "the remote", columns: "project TEXT, name TEXT, tip TEXT NOT NULL, gone INTEGER, PRIMARY KEY (project, name)" },
   // The branches of workers in Claude's cloud, saved by sync/cloud-tips.ts. `seen_at` is when that tip was first seen.
   cloud_tips: { comesBackFrom: "the remote", columns: "project TEXT, branch TEXT, tip TEXT NOT NULL, seen_at INTEGER NOT NULL, PRIMARY KEY (project, branch)" },
   // What keeps a clone's main folder behind, and for which commits that was worked out.
@@ -122,6 +123,13 @@ const TABLES: Record<TableName, Table> = {
     columns: `project TEXT, spec TEXT, phase TEXT, folder TEXT, session TEXT NOT NULL, person TEXT NOT NULL, host TEXT NOT NULL, released INTEGER NOT NULL,
       asked_at INTEGER, late_since INTEGER, done_at INTEGER, copy TEXT, told TEXT, aside TEXT, restored TEXT, lost TEXT, PRIMARY KEY (project, spec, phase, folder)`,
     indexes: { folders_of_session: "INDEX folders_of_session ON phase_folders (session)" },
+  },
+  // What sessions that closed still have on the remote, saved by sessions/closings.ts: a phase each, and without a phase their
+  // document on the board. `head` is the newest commit that has to be there first.
+  closings: {
+    comesBackFrom: "the damaged file",
+    columns: `project TEXT, session TEXT, spec TEXT, phase TEXT, common_dir TEXT NOT NULL, person TEXT NOT NULL, host TEXT NOT NULL, head TEXT,
+      asked_at INTEGER NOT NULL, PRIMARY KEY (project, session, spec, phase)`,
   },
   // Every session that ran a crew, in order, written by the triggers of `runs`. `noted_through` is the last message of that chat
   // that was dealt with, saved by crew/overseer/instruction-store.ts. It stands before `runs`, so after damage it is copied first.

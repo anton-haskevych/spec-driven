@@ -187,9 +187,9 @@ One round:
 - **A tick's commit goes first,** pushed from the clone in its row. When that folder is gone, the tick is handed back.
 - **What a server rule turns down** is no lost race. The rows stay, and the reason is kept.
 
-**A read takes the board and what waits in one look** (`sharedRecord`), so a change that was just sent is never shown twice or as undone. **Whoever judges or changes the remote's board directly lets the saved changes go first** (`plan/send-first.ts`): plan revise, unjoin, session end, prune.
+**A read takes the board and what waits in one look** (`sharedRecord`), so a change that was just sent is never shown twice or as undone. **Whoever judges or changes the remote's board directly lets the saved changes go first** (`plan/send-first.ts`): plan revise, unjoin, prune.
 
-**A claim is released only after its session's own changes left,** by `claim release` and for ended sessions alike. Otherwise the other person sees a free phase with undone tasks. If they can't leave, the claim stays and says why. Rows that wait for a release hold don't count.
+**A claim is released only after its session's own changes left,** by `claim release` and for ended sessions alike. Otherwise the other person sees a free phase with undone tasks. If they can't leave, the claim stays. Rows that wait for a release hold don't count. Since 2.108.2 nobody waits for that: `closings` keeps what a closed session gives back, and the sender does it after the changes and commits (`sync/give-back.ts`). The next session on the same computer may take such a phase at once, because it sees the work already.
 
 Three guards make a slow or sleeping round harmless. Each is checked inside the apply transaction.
 
@@ -283,11 +283,13 @@ Decided in full on December 23 (`research/phase-10/2026-12-23-10.1-council-plan.
 3. Spec documents are committed and on main, deleted ones too. Journals are not documents: nothing publishes one or asks for its commit. `finish` names what is new in them and closes all the same. One in a commit on a branch goes the way of that branch, because a commit is a decision.
 4. Documents and board agree (the doctor has no errors).
 5. Commits are on the remote, and nothing of this spec is unsent, except commits that wait for a release and are saved on their own ref (section 3).
-6. The claim is released, then the session is closed, then finished folders and branches are removed. A claim that can't be released ends nothing.
+6. It is noted that the claim goes back and the session ends, then finished folders and branches are removed. The sender does the first two, in this order and after everything from point 5 that leaves by itself.
 
 The order and what each step needs is a plain function, `close/step-rules.ts`. `finish` keeps no progress of its own. Every step can run twice, so one that died is simply run again.
 
-- **Releasing the claim is the point of no return.** A run after it only ends the session and cleans up. It knows its phase from the hub's `claim-released` event. When another session is in the folder by then, nothing there is touched.
+- **Closing waits for nobody** (Anton, December 24: "even if it was like 10 seconds, it would still be long"). `finish` judges by what the hub last saw of origin (`close/origin-seen.ts`) and asks origin only where nobody has looked yet. Unsent board changes and commits that the sender takes along don't block, and the sentence says "saved on this computer and being sent". Documents for main are still sent by `finish` itself, because a conflict there needs the agent. `close-check` begins with one look at origin, or none when the last one is fresh.
+- **A tracking ref alone proves nothing.** It stays when its branch is deleted. So rounds note which branches are gone (`branches.gone`), and a ref counts only when it moved after the last look.
+- **Noting that the claim goes back is the point of no return.** A run after it only ends the session and cleans up. It knows its phase from the hub's `claim-released` event. When another session is in the folder by then, nothing there is touched.
 - **Each open point says two things:** whether it keeps the work here (`keepsWork`), and who settles it: `finish`, the agent, a person, or nobody now because the remote is away. A PR that isn't open is a person's decision and keeps nothing. Then the sentence says that the session can close, and names the PR beside it.
 - **`finish` sends only when something isn't sent.** In a lane it runs only the push half of `merge-back`. When the shared branch moved, the point names `merge-back` and its gates.
 - **`done` is set only when nothing finished waits for a PR,** because a crew drops a finished spec. In files the agent sets it.

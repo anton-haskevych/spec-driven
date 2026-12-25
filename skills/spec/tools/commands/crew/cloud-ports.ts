@@ -132,6 +132,7 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
       return landed;
     },
     deliver: async (worker, tip) => deliverPhase(folder(worker), worker.spec, tip, phaseBranch(worker), as(worker)),
+    // Waits: next its claim goes, and its branch is deleted. No person waits for a crew's tick.
     sendSaved: (worker) => sendFirst(gitAt(folder(worker), deps.runner), as(worker), madeBy(worker.session ?? "", worker.spec)),
     ask({ spec, target }, text) {
       const asked = ask(hub, by, run, { spec, phase: target, text }, deps.now().getTime());

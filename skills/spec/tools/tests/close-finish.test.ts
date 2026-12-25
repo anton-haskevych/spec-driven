@@ -57,7 +57,7 @@ const sentenceOf = async (closing: Closing) => {
 
 test("a finish that died anywhere ends the same when it runs again", async () => {
   const whole = world(), sentence = await sentenceOf(whole.closing), effects = whole.count();
-  expect(whole.steps).toEqual(["set-status", "send", "tidy", "give-back", "end-session", "clean-up"]);
+  expect(whole.steps).toEqual(["set-status", "send", "give-back", "tidy", "end-session", "clean-up"]);
   expect(whole.now).toEqual({ statusDue: false, commits: 0, docs: false, isStarted: false, held: [], hasSession: false, isTidy: true, pruned: 1 });
   expect(sentence).toStartWith("Yes, you can close. Phase 4 is handed off with 2 of 5 tasks done");
   for (let at = 0; at < effects; at++) for (const done of [false, true]) {
@@ -69,7 +69,7 @@ test("a finish that died anywhere ends the same when it runs again", async () =>
 });
 
 test("what the agent or the remote still owes is told at once, and nothing is begun", async () => {
-  for (const there of [{ doctor: ["CLAUDE.md: no status"] }, { board: ok({ n: 3, state: "unsent" as const }) }]) {
+  for (const there of [{ doctor: ["CLAUDE.md: no status"] }, { board: failed("the hub is locked") }]) {
     const w = world({ there });
     const finished = await finishWork(w.closing);
     expect(w.steps).toEqual([]);

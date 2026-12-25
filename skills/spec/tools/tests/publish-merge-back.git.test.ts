@@ -3,12 +3,10 @@ import { gitAt, type Git } from "../core/git";
 import { gatherCloseFacts } from "../close/gather";
 import type { CloseScope } from "../close/scope";
 import { closeVerdict } from "../close/verdict";
-import { ghClient } from "../pr/gh";
 import { specLayout } from "../pr/groups";
 import { mergeLane, pushLane, type LaneRef } from "../publish/merge-back";
 import { phaseEdges, phaseState } from "./factories";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
-import { stubRunner } from "./stub-runner";
 
 const open = () => undefined;
 
@@ -102,8 +100,14 @@ describe("merge-back (real git)", () => {
       plan: { ok: true, value: { layout, lane: { spec: lane.spec, specBranch: lane.specBranch, laneOpen: true },
         readBoard: () => ({ ok: true, value: undefined }), readWork: () => ({ worked: { ok: true, value: [] }, elsewhere: [], doctor: [], isJoined: true }) } },
     };
-    const gh = ghClient(repo.dir, stubRunner([[["gh", "pr", "view", lane.specBranch], { code: 1, stderr: "no pull requests found" }]]));
-    const close = () => closeVerdict(gatherCloseFacts({ git: git(), gh }, scope));
+    // As right after a look at origin.
+    const tipsOf = (branch: string) => {
+      const [tip] = repo.git("ls-remote", "origin", `refs/heads/${branch}`).split("\t");
+      if (tip) repo.git("fetch", "-q", "origin", tip);
+      return tip ? [tip] : [];
+    };
+    const origin = { ok: true as const, value: { readAt: Date.now(), tipsOf, prOf: () => ({ ok: true as const, value: undefined }), leavesByItself: () => false } };
+    const close = () => closeVerdict(gatherCloseFacts({ git: git(), origin }, scope));
     repo.write("retry/a.txt", "lane\n");
     repo.commitAll("lane work");
     expect(pushLane(git(), lane, open).kind).toBe("pushed");

@@ -1,4 +1,4 @@
-import type { CloseFacts, WorkedPhase } from "./facts";
+import type { CloseFacts, RemoteFacts, WorkedPhase } from "./facts";
 import { keepsWork, type OpenPoint } from "./open-point";
 import { openPoints } from "./points";
 
@@ -12,15 +12,18 @@ export type Where =
 // `open` of a session that can close are decisions about work that is safe.
 export type CloseVerdict =
   | { kind: "blocked"; open: OpenPoint[] }
-  | { kind: "safe"; where: Where; worked: WorkedPhase[]; open: OpenPoint[] }
+  // `isLeaving`: some of the work is only here yet, and the sender brings it there.
+  | { kind: "safe"; where: Where; isLeaving: boolean; worked: WorkedPhase[]; open: OpenPoint[] }
   // What is in the folder is somebody else's now, so nothing about it is judged.
   | { kind: "passed-on"; why: string; worked: WorkedPhase[]; open: [] };
 
 export function closeVerdict(facts: CloseFacts): CloseVerdict {
   const open = openPoints(facts), { remote } = facts;
   if (open.some(keepsWork) || remote.kind !== "read" || !remote.worked.ok) return { kind: "blocked", open };
-  return { kind: "safe", where: whereOf(facts), worked: remote.worked.value, open };
+  return { kind: "safe", where: whereOf(facts), isLeaving: isLeaving(remote), worked: remote.worked.value, open };
 }
+
+const isLeaving = ({ board, unpushed }: RemoteFacts): boolean => (board.ok && board.value?.state === "unsent") || (unpushed.ok && unpushed.value.leaves !== undefined);
 
 // What this session worked on, once it has nothing of the spec any more.
 export const handedOff = ({ remote }: CloseFacts): WorkedPhase[] =>

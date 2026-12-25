@@ -17,7 +17,7 @@ const step = fc.oneof(
   { weight: 5, arbitrary: fc.record({ does: fc.constant("ticks" as const), who, at, task: fc.constantFrom(...TASKS), lane: fc.boolean() }) },
   { weight: 3, arbitrary: fc.record({ does: fc.constant("adds" as const), who, at }) },
   { weight: 4, arbitrary: fc.record({ does: fc.constant("takes" as const), who, at, over: fc.boolean() }) },
-  { weight: 3, arbitrary: fc.record({ does: fc.constant("releases" as const), who, at }) },
+  { weight: 4, arbitrary: fc.record({ does: fc.constantFrom("releases" as const, "closes" as const), who, at }) },
   { weight: 3, arbitrary: fc.record({ does: fc.constant("looks" as const), who }) },
   { weight: 14, arbitrary: fc.record({ does: fc.constant("goes on" as const), which: fc.nat(5) }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constant("all go on" as const) }) },
@@ -41,6 +41,7 @@ async function play(world: TwoPeople, step: Step) {
     case "adds": return void world.save(step.who, step.at, "adds a task");
     case "takes": return world.take(step.who, step.at, step.over);
     case "releases": return world.release(step.who, step.at);
+    case "closes": return world.close(step.who, step.at);
     case "looks": return void await world.computers[step.who.on].look();
     case "goes on": return world.jobs.advance(world.jobs.waiting()[step.which % Math.max(1, world.jobs.waiting().length)]?.id ?? "");
     case "all go on": return world.letRun();
@@ -148,6 +149,34 @@ test("a phase is given back only once the board has what its session did", async
   expect(world.origin.holderOf(BETA), "its tick has still to go").toBeDefined();
   await world.letRun();
   expect([world.origin.holderOf(BETA), world.origin.markers().length, wrongNow(world)]).toEqual([undefined, 1, []]);
+});
+
+test("closing waits for nothing: offline the phase stays, and once origin is back it goes after the change and the commit", async () => {
+  const world = await started(), { origin, computers: [mac] } = world;
+  await world.take(ANTON, BETA, false);
+  await world.letRun();
+  mac.line.offline = true;
+  mac.folders.commit(ANTON.id, false);
+  world.save(ANTON, BETA, { task: "1", branch: "feat/beta" });
+  await world.close(ANTON, BETA);
+  await world.letRun();
+  expect([origin.holderOf(BETA)?.claim.sessionId, origin.markers()]).toEqual([ANTON.id, []]);
+  mac.line.offline = false;
+  await look(world);
+  expect([origin.holderOf(BETA), origin.markers().length, origin.branches.get("feat/alpha")?.length, wrongNow(world)]).toEqual([undefined, 1, 1, []]);
+  expect(await calmDown(world)).toEqual([]);
+});
+
+test("the next session on this computer goes on with a phase that is still on its way back, and nobody else sees it free", async () => {
+  const world = await started(), { origin } = world, freed: string[] = [], was = origin.freed;
+  origin.freed = (claim) => { freed.push(claim.claim.sessionId); was(claim); };
+  await world.take(ANTON, BETA, false);
+  world.save(ANTON, BETA, { task: "1", branch: "feat/beta" });
+  await world.close(ANTON, BETA);
+  await world.take(other, BETA, false);
+  await world.letRun();
+  expect([origin.holderOf(BETA)?.claim.sessionId, freed, wrongNow(world)]).toEqual([other.id, [], []]);
+  expect(await calmDown(world)).toEqual([]);
 });
 
 test("when origin doesn't answer a release, the phase stays, and what is in its folder leaves once origin is back", async () => {

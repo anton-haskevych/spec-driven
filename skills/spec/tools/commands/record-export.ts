@@ -21,6 +21,7 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
   const folder = resolveSpec(projectDir, spec);
   if (typeof folder === "string") return `export: ${folder}`;
   const git = gitAt(projectDir, deps.runner);
+  // Waits: after it the plan is only in files, and a change that comes later would have no board to go to.
   const left = unjoin ? await sendFirst(git, deps, aboutSpec(spec)) : undefined;
   if (left) return `export: refused, nothing written. ${left}.`;
   const plans = readPlansWith(git, deps, { from: "origin", now: deps.now() });

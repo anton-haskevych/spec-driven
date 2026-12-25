@@ -3,6 +3,10 @@ import { change } from "../hub/change";
 import type { Hub } from "../hub/open";
 import { keepsSending, takeSending, takeSendingWhenLeft } from "../record/sending-turn";
 import type { Sent } from "../sync/send";
+import { waitForTurn } from "../sync/wait-for-turn";
+import { processHolder } from "../core/pid-file";
+import { endLater } from "../sessions/closings";
+import { giveBack } from "../hub/lease";
 import { sendUntilNothingIsLeft } from "../sync/sender";
 import { event, hubFolder, valueOf } from "./hub-fixture";
 
@@ -24,6 +28,7 @@ function sender(hub: Hub, answer: (at: number) => Sent, during: (at: number) => 
     hub, project: PROJECT, pid: process.pid, now: () => now,
     async send() { sentAt.push(now); return answer(now); },
     sendWork: async () => ({ kind: "nothing" }),
+    giveBack: async () => ({ kind: "nothing" }),
     settleClaims: () => undefined,
     async pause(ms) { now += ms; during(now); },
   }, turn) };
@@ -69,4 +74,18 @@ test("a sender that was killed holds nobody up, and one that lost its turn sends
   expect(sentAt).toEqual([]);
   await run(next!);
   expect(takeSendingWhenLeft(hub, PROJECT, 2), "nothing is left").toBeUndefined();
+});
+
+test("behind a sender of an older version, which leaves what closed sessions give back, one process waits for its turn", async () => {
+  using home = hubFolder();
+  const hub = home.open(), older = save(hub, "a")!;
+  let now = 0;
+  const waits = (during: () => void) => waitForTurn({ hub, project: PROJECT, holder: processHolder(process.pid), now: () => now, async pause(ms) { now += ms; during(); } });
+  valueOf(endLater(hub, { project: PROJECT, session: "s", commonDir: "/p/.git", person: "anton", host: "mac" }, 0));
+  let second: unknown = "not asked";
+  const turn = await waits(() => {
+    if (now === 2_000) void waits(() => { throw Error("two of them wait"); }).then((answer) => { second = answer; });
+    if (now === 6_000) valueOf(change(hub, (db) => (db.run("DELETE FROM unsent"), giveBack(db, older), { ok: true, value: undefined, events: "bookkeeping" })));
+  });
+  expect([turn !== undefined, now, second]).toEqual([true, 6_000, undefined]);
 });
