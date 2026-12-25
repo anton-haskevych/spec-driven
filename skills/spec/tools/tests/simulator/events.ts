@@ -126,7 +126,7 @@ export function act(computer: Computer, session: Session, does: Extract<Event, {
   }
   if (phase && does === "finishes") Object.assign(phase, { done: true, edits: 0 });
   if (phase && does === "asks") Object.assign(phase, { asked: !phase.done, edits: 0 });
-  if (!phase && does === "finishes") store.change((crews) => ({ ok: true, value: { ...crews, runs: crews.runs.map((run) => session.title.startsWith(run.spec ?? "-") ? { ...run, state: "finished" } : run) } }));
+  if (/ babysit /.test(session.title) && does === "finishes") store.change((crews) => ({ ok: true, value: { ...crews, runs: crews.runs.map((run) => session.title.startsWith(run.spec ?? "-") ? { ...run, state: "finished" } : run) } }));
   computer.giveClaimBack(session);
   settle("settled");
 }

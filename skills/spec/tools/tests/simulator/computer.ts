@@ -85,7 +85,8 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
         if (worker.cloud) return inCloud.place(worker);
         return await self.outside(`place ${worker.title}`) === "good" ? { ok: true, value: { cwd: folderOf(plan, worker), branch: "feat/" + worker.spec, launch: { head: "c0ffee" } } } : { ok: false, reason: "its folder can't be made" };
       },
-      request: async (worker) => worker.cloud ? inCloud.request(worker) : { ok: true, value: { title: worker.title, cwd: worker.cwd ?? "", prompt: worker.title } },
+      instructionsFor: () => ({ ok: true, value: { ids: [], lines: [] } }),
+      request: async (worker) => worker.cloud ? inCloud.request(worker, []) : { ok: true, value: { title: worker.title, cwd: worker.cwd ?? "", prompt: worker.title } },
       async lateSession(worker) {
         const { title, cwd, sentAt, thread, digest } = worker;
         if (sentAt === undefined) return undefined;

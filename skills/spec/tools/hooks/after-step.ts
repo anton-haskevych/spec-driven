@@ -5,11 +5,12 @@ import { LONG_TURN_MS, noteTurnEnd } from "../sync/turn-ended";
 import { budgetLine, sessionBudgetMemory } from "./context-budget";
 import { contextOutput } from "./context-output";
 import { newsAtHook, printAndMark } from "./hub-news";
+import { crewsHere } from "./overseer-lines";
 
 // A transcript that can't be read keeps no news back.
 function budgetOf(payload: unknown): string | undefined {
   try {
-    return budgetLine(payload, (id) => sessionBudgetMemory(id), (transcript) => lastContextTokens(fileTail(transcript)));
+    return budgetLine(payload, (id) => sessionBudgetMemory(id), (transcript) => lastContextTokens(fileTail(transcript)), crewsHere);
   } catch {
     return undefined;
   }

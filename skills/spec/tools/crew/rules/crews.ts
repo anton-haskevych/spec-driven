@@ -3,6 +3,7 @@ import type { ClaimRow } from "../../claims/claim-row";
 import type { RuntimeId } from "../../runtime/sessions";
 import type { HostKey, SendAttempt } from "../../runtime/worker-host";
 import type { CloudRun } from "./cloud-run";
+import type { Rotation } from "./rotation";
 import type { SlotQueue } from "./slot-queue";
 
 // The crews of one computer, as the hub keeps them. The rules beside this file say how they may change.
@@ -105,7 +106,10 @@ export interface Worker {
   enteredAt?: number;
   claimedAt?: number;
   // A message on its way, as what finds it again.
-  message?: SendAttempt;
+  message?: SendAttempt & { instructions?: readonly string[] };
+  // The ids of the person's instructions it was given or heard of. None at all: an older version started it. A message on its
+  // way has those that it knows once that arrived.
+  knownInstructions?: readonly string[];
   // What proves that a Codex worker ended by itself.
   shutdown?: string;
   leftAt?: number;
@@ -137,6 +141,7 @@ export interface Crews {
   workers: readonly Worker[];
   claims: readonly ClaimRow[];
   queue: SlotQueue<Waiting>;
+  rotations: readonly Rotation[];
 }
 
 export type Work = Pick<Worker, "project" | "kind" | "spec" | "target">;
@@ -160,7 +165,7 @@ export function nameOf({ kind, spec, target }: Work): string {
 
 const SHORT_ID = /^[\da-f]{8}$/;
 
-export function isSession({ session }: Pick<Worker, "session">, id: string): boolean {
+export function isSession({ session }: { session?: string }, id: string): boolean {
   return session === id || (session !== undefined && SHORT_ID.test(session) && id.startsWith(session + "-"));
 }
 

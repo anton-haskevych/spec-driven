@@ -10,18 +10,25 @@ export interface TerminalPlan {
   argv: string[];
 }
 
+// A command line in a folder, in a tab or window of its own.
+export type Tab = Pick<SessionLaunch, "title" | "projectDir" | "command" | "shellLine">;
+
 export function terminalPlan(launch: SessionLaunch, env: Env): Result<TerminalPlan> {
+  if (pickTerminal(env) !== "orca") return tabPlan(launch, env);
+  if (launch.effort && !launch.model) return { ok: false, reason: "orca: --effort needs --model: set SPEC_LAUNCH_MODEL too" };
+  if (!terminalWord(env.ORCA_CLI_COMMAND ?? "")) return INVALID;
+  return { ok: true, value: { terminal: "orca", argv: launchArgv("orca", launch, env) } };
+}
+
+export function tabPlan(tab: Tab, env: Env): Result<TerminalPlan> {
   const terminal = pickTerminal(env);
   if (!terminal) return { ok: false, reason: "no supported terminal" };
-  if (terminal === "orca" && launch.effort && !launch.model) {
-    return { ok: false, reason: "orca: --effort needs --model: set SPEC_LAUNCH_MODEL too" };
-  }
-  if ((terminal === "orca" && !terminalWord(env.ORCA_CLI_COMMAND ?? ""))
-    || (terminal === "kitty" && [env.KITTY_WINDOW_ID, env.KITTY_LISTEN_ON, env.SHELL].some((word) => word && !terminalWord(word)))) {
-    return { ok: false, reason: "invalid terminal arguments" };
-  }
-  return { ok: true, value: { terminal, argv: launchArgv(terminal, launch, env) } };
+  if (terminal === "orca") return { ok: false, reason: "Orca only starts new chats" };
+  if (terminal === "kitty" && [env.KITTY_WINDOW_ID, env.KITTY_LISTEN_ON, env.SHELL].some((word) => word && !terminalWord(word))) return INVALID;
+  return { ok: true, value: { terminal, argv: tabArgv(terminal, tab, env) } };
 }
+
+const INVALID = { ok: false, reason: "invalid terminal arguments" } as const;
 
 // Orca first: a session it hosts can inherit TMUX or KITTY_* from the shell that started Orca,
 // but Orca is where the user is looking. Orca exports its CLI shim to every session it starts.
@@ -31,21 +38,25 @@ export function pickTerminal(env: Env): Terminal | undefined {
   if (env.TERM_PROGRAM === "iTerm.app") return "iTerm";
   if (env.TERM_PROGRAM === "Apple_Terminal") return "Terminal";
   if (env.KITTY_WINDOW_ID) return "kitty";
+  // All that a background chat of Claude knows of the terminal it was started from.
+  if (env.TERM_PROGRAM === undefined && env.ITERM_PROFILE) return "iTerm";
   return undefined;
 }
 
 export function launchArgv(terminal: Terminal, launch: SessionLaunch, env: Env = {}): string[] {
+  return terminal === "orca" ? orcaArgv(launch, env) : tabArgv(terminal, launch, env);
+}
+
+function tabArgv(terminal: Exclude<Terminal, "orca">, tab: Tab, env: Env): string[] {
   switch (terminal) {
     case "tmux":
-      return ["tmux", "new-window", "-d", "-n", launch.title, "-c", launch.projectDir, launch.command];
+      return ["tmux", "new-window", "-d", "-n", tab.title, "-c", tab.projectDir, tab.command];
     case "iTerm":
-      return ["osascript", "-e", iTermScript(launch.shellLine)];
+      return ["osascript", "-e", iTermScript(tab.shellLine)];
     case "Terminal":
-      return ["osascript", "-e", terminalScript(launch.shellLine)];
+      return ["osascript", "-e", terminalScript(tab.shellLine)];
     case "kitty":
-      return kittyArgv(launch, env);
-    case "orca":
-      return orcaArgv(launch, env);
+      return kittyArgv(tab, env);
   }
 }
 
@@ -62,7 +73,7 @@ function orcaArgv(launch: SessionLaunch, env: Env): string[] {
 // environment) the session opens as a split in the tab of the window that ran launch, placed by
 // that tab's layout, and your window keeps the focus; without it, as a new kitty window. The
 // command runs in an interactive shell of the user's, so `claude` resolves from their PATH.
-function kittyArgv(launch: SessionLaunch, env: Env): string[] {
+function kittyArgv(launch: Tab, env: Env): string[] {
   const run = [env.SHELL || "/bin/sh", "-ic", launch.command];
   if (env.KITTY_LISTEN_ON) {
     const here = env.KITTY_WINDOW_ID ? ["--match", `window_id:${env.KITTY_WINDOW_ID}`] : [];
@@ -74,8 +85,10 @@ function kittyArgv(launch: SessionLaunch, env: Env): string[] {
 // Writes into the session the script created, never `current session`: whatever is in front at that
 // instant may be another launch's tab or the one the user just clicked. iTerm 3.6 can't read a tab's
 // `index` (-1728), so the tab number is found by session id. `claude -n` titles the tab itself.
+// Whoever closed iTerm doesn't want it to come up in front of what they do now.
 function iTermScript(shellLine: string): string {
   return [
+    `if application "iTerm" is not running then error "iTerm doesn't run"`,
     `tell application "iTerm"`,
     `  if (count of windows) = 0 then`,
     `    set newWindow to (create window with default profile)`,

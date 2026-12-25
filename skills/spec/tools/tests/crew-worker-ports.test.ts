@@ -28,7 +28,7 @@ function crewWith(row: Worker, agents: Agent[], more: CrewDepsOverrides = {}) {
   const store = crewsInMemory({ runs: [run], workers: [row] }, () => []);
   const ports = workerPorts({ deps, store, folderOf: () => "/crm", doneTasks: () => ["1.1"] });
   const unused = () => { throw Error("nothing is started here"); };
-  const workers: LookAfterPorts = Object.assign(ports, { place: unused, request: unused });
+  const workers: LookAfterPorts = Object.assign(ports, { place: unused, request: unused, instructionsFor: unused });
   return { store, ports: workers, look: () => lookAfterAll({ store, by: "nobody", workers }), saved: () => store.read().workers[0]! };
 }
 

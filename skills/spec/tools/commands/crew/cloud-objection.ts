@@ -34,7 +34,7 @@ export function blockedThere(root: string, { hub, project }: ProjectCrews, deps:
   if (!gitAt(root, deps.runner).out(["remote", "get-url", "origin"]).ok || !main) return "this project has no origin that a cloud worker could push to";
   const closed = closedBranch(hub, project, branch, main);
   if (closed) return closed;
-  const brief = briefFor(root, deps, going, notes);
+  const brief = briefFor(root, deps, going, { notes, instructions: [] });
   return brief.ok ? undefined : brief.reason;
 }
 

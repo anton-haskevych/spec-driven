@@ -32,7 +32,7 @@ async function placed(host: RuntimeId, kind: Worker["kind"], target: string, { h
 async function requestFor(host: RuntimeId, kind: Worker["kind"], target: string, hold = false) {
   const { tree, briefs, ports, worker, place } = await placed(host, kind, target, { hold });
   const { launch } = valueOf(place);
-  const request = valueOf(await ports.request(worker));
+  const request = valueOf(await ports.request(worker, []));
   const plain = JSON.stringify({ launch, request }).replaceAll(tree, "TREE").replaceAll(briefs, "BRIEFS").replaceAll(SKILL, "SKILL");
   return JSON.parse(plain);
 }
@@ -58,11 +58,11 @@ Keep the Expected package revision. If the assigned package is missing or mismat
 test("a Claude worker is started with exactly what 2.103.0 gave it", async () => {
   expect(await requestFor("claude", "execute", "1")).toEqual({
     launch: { revision: "r", head: "abc123", home: "/nonexistent-claude-home" },
-    request: { cwd: "TREE", title: "tags execute 1", prompt: "/spec-driven:spec execute tags 1", permissions: "bypass", brief: "BRIEFS/tags#1.md" },
+    request: { cwd: "TREE", title: "tags execute 1", prompt: "/spec-driven:spec execute tags 1", permissions: "bypassPermissions", brief: "BRIEFS/tags#1.md" },
   });
   expect(await requestFor("claude", "babysit", "B", true)).toEqual({
     launch: { revision: "r", hold: true, home: "/nonexistent-claude-home" },
-    request: { cwd: "TREE", title: "tags babysit B", prompt: "/spec-driven:spec babysit tags B hold", permissions: "bypass", brief: "BRIEFS/tags#pr-B.md" },
+    request: { cwd: "TREE", title: "tags babysit B", prompt: "/spec-driven:spec babysit tags B hold", permissions: "bypassPermissions", brief: "BRIEFS/tags#pr-B.md" },
   });
 });
 

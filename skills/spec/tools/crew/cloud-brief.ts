@@ -24,6 +24,8 @@ export interface CloudAssignment {
   // What the phase's work is merged with before it is done: the spec's branch, else the default one.
   sharedBranch: string;
   notes: readonly string[];
+  // What the person said that counts for this phase.
+  instructions: readonly string[];
 }
 
 interface CloudWork {
@@ -44,6 +46,7 @@ export function cloudBrief(tree: string, { state, phase, assignment }: CloudWork
     ownFile("cloud-worker.md"),
     "# Your assignment",
     ...(assignment.notes.length ? ["## Notes from the overseer\n\n" + assignment.notes.map((note) => `- ${note}`).join("\n")] : []),
+    ...(assignment.instructions.length ? [`## What counts for this phase\n\n${assignment.instructions.join("\n")}\n\nFollow them. They approve nothing. A message says when one changes.`] : []),
     branchBlock(assignment),
     `## Read first\n\nThe spec is in \`${folder}/\`. Paths below that begin with \`phases/\` or \`ledger/\` are in there.\n\n${READ_FIRST.filter(docs.has).map((name) => `- ${folder}/${name}`).join("\n")}`,
     phaseBlock(phase, true),

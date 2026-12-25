@@ -22,7 +22,7 @@ const LESSON = "---\nkind: gotcha\npaths: [src/**]\n---\n\n# Dates are strings h
 const prose = `**Goal:** hosts can be away.\n\n- \`src/slots.ts\`\n\n${ON_BOARD}\n`;
 const phase = phaseState({ id: "2", name: "Host slots", pointer: "phases/phase-2.md", entry: prose, gate: "design",
   liveTasks: { record: "specs/tags/phases/2.json", prose, lines: ["- [x] 2.1 Gate: design agreed", "- [ ] 2.2 Skip days away", "- [ ] 2.3 Show the reason"] } });
-const assignment: CloudAssignment = { branch: "cloud/tags-2-1a2b3c4d", phaseBranch: "feat/tags-pr-a", sharedBranch: "feat/tags", notes: ["Anton: keep the old colours"] };
+const assignment: CloudAssignment = { branch: "cloud/tags-2-1a2b3c4d", phaseBranch: "feat/tags-pr-a", sharedBranch: "feat/tags", notes: ["Anton: keep the old colours"], instructions: ["i7 · for tags 2", "   \"no weekends\""] };
 
 function briefFor(chosen: PhaseState = phase, settings = SETTINGS) {
   tree?.cleanup();
@@ -47,7 +47,7 @@ test("the brief holds everything a worker needs that only reads its checkout", (
     "git switch -c cloud/tags-2-1a2b3c4d --track origin/cloud/tags-2-1a2b3c4d", "git push origin HEAD:refs/heads/cloud/tags-2-1a2b3c4d",
     "git merge --no-ff origin/feat/tags\n", "git merge --no-ff origin/feat/tags-pr-a\n",
     "- [ ] 2.2 Skip days away", "- [ ] 2.3 Show the reason", "hosts can be away",
-    "Yes, greyed out.", "keep the old colours", "slots start at one", "Dates are strings here",
+    "Yes, greyed out.", "keep the old colours", "## What counts for this phase\n\ni7 · for tags 2\n   \"no weekends\"\n\nFollow them.", "slots start at one", "Dates are strings here",
     "Install the packages", "Run the quick tests", "Renumber the migrations", "docs/specs/tags/design.md", "Conditions are in `docs/specs/_playbook/gates.md`",
     skillFile("cloud-worker.md").trim(), skillFile("principles.md").trim(),
   ]) expect(brief).toContain(part);

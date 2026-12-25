@@ -10,6 +10,7 @@ import { take, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import type { CrewStore } from "./actions/worker-row";
 import { isSession, nameOf, occupies, type Crews, type CrewRun, type Waiting, type Worker } from "./rules/crews";
+import type { Rotation } from "./rules/rotation";
 import type { SlotQueue } from "./rules/slot-queue";
 
 // The crews of this computer in the hub. It reads, lets a rule decide and saves the difference. It decides nothing itself.
@@ -23,10 +24,14 @@ const WORKER: Record<keyof Worker, string> = {
   id: "id", project: "project", run: "run", host: "host", kind: "kind", spec: "spec", target: "target", title: "title", madeAt: "made_at",
   state: "state", slot: "slot", cwd: "cwd", branch: "branch", launch: "launch", sender: "sender", sentAt: "sent_at", thread: "thread",
   digest: "digest", session: "session", turn: "turn", enteredAt: "entered_at", claimedAt: "claimed_at", message: "message",
-  shutdown: "shutdown", leftAt: "left_at", leftWhy: "left_why", closing: "closing", astray: "astray", cloud: "cloud", moveToCloud: "move_to_cloud",
+  shutdown: "shutdown", leftAt: "left_at", leftWhy: "left_why", closing: "closing", astray: "astray", cloud: "cloud", moveToCloud: "move_to_cloud", knownInstructions: "known_instructions",
 };
 
-const KEPT_AS_TEXT = new Set(["launch", "message", "closing", "cloud", "moveToCloud"]);
+const ROTATION: Record<keyof Rotation, string> = {
+  id: "id", run: "run", n: "n", byOverseer: "by_overseer", title: "title", stage: "stage", sender: "sender", start: "start", session: "session", why: "why", madeAt: "made_at",
+};
+
+const KEPT_AS_TEXT = new Set(["launch", "message", "closing", "cloud", "moveToCloud", "knownInstructions", "start"]);
 
 export function crewStore(hub: Hub, now: () => number = Date.now): CrewStore {
   return {
@@ -67,7 +72,8 @@ export function readCrews(db: Database, now: number): Crews {
   const runs = db.query<CrewRun, []>(`SELECT ${columns(RUN)} FROM runs ORDER BY started_at, rowid`).all().map(asRow);
   const leases = new Set(db.query<{ name: string }, [number]>("SELECT name FROM leases WHERE until > ? AND name LIKE 'release %'").all(now).map(({ name }) => name));
   const held = claimsIn(db).map((claim) => leases.has(releaseOf(claim)) ? { ...claim, releasing: true as const } : claim);
-  return { runs, workers, claims: held, queue: readQueue(db) };
+  const rotations = db.query<Rotation, []>(`SELECT ${columns(ROTATION)} FROM rotations ORDER BY made_at, rowid`).all().map(asRow);
+  return { runs, workers, claims: held, queue: readQueue(db), rotations };
 }
 
 // The branches of the workers that have their place in Claude's cloud, for whoever reads the remote.
@@ -116,6 +122,7 @@ export function saveCrews(db: Database, before: Crews, after: Crews): NewEvent[]
   if (after.claims !== before.claims) throw Error("the crews' store doesn't save claims");
   saveRows(db, "runs", RUN, before.runs, after.runs);
   saveRows(db, "workers", WORKER, before.workers, after.workers);
+  saveRows(db, "rotations", ROTATION, before.rotations, after.rotations);
   if (!isDeepStrictEqual(before.queue.places, after.queue.places)) saveQueue(db, after.queue);
   const events = [
     ...after.runs.flatMap((run) => runEvent(before.runs.find(({ id }) => id === run.id), run)),

@@ -4,11 +4,16 @@ import { isRecord } from "../core/frontmatter";
 import { gitAt } from "../core/git";
 import { parseJson } from "../core/json";
 import { systemRunner, type Runner } from "../core/run";
+import { chatSize } from "../runtime/codex/chat-log";
+import { isPersonsPrompt } from "../runtime/codex/prompt-sender";
 import { crewId } from "../runtime/identity";
 import { LOCAL_CODEX } from "../runtime/sessions";
+import { fileTail } from "../sessions/usage";
 import { LONG_TURN_MS, noteTurnEnd } from "../sync/turn-ended";
+import { moveLine, sessionBudgetMemory } from "./context-budget";
 import { contextOutput } from "./context-output";
 import { newsAtHook, printAndMark } from "./hub-news";
+import { CODEX_WORDS, crewsHere } from "./overseer-lines";
 import { patchPaths, type PatchPaths } from "./codex-patch";
 import { clearHookState, ensurePrivateDir, hookDir } from "./codex-state";
 import { readSpecWrites, recordSpecWrite } from "./spec-writes";
@@ -77,6 +82,14 @@ function newsFor({ session_id: id, hook_event_name: event }: HookInput) {
   return typeof id === "string" && typeof event === "string" && TELLING.has(event) ? newsAtHook(crewId({ source: LOCAL_CODEX, id }), { isReopened: event === "SessionStart", isPrompt: event === "UserPromptSubmit" }) : undefined;
 }
 
+// What a chat that runs a crew, or ran one, has to hear. Every step of every thread asks, so the rest is loaded only for those.
+async function crewLine({ session_id: id, hook_event_name: event, prompt, ...payload }: HookInput): Promise<string | undefined> {
+  if (typeof id !== "string" || (event !== "PostToolUse" && event !== "UserPromptSubmit")) return undefined;
+  const session = crewId({ source: LOCAL_CODEX, id }), crews = crewsHere(session);
+  if (crews?.directs.length) return moveLine({ ...payload, session_id: session }, crews.directs, (each) => sessionBudgetMemory(each), (transcript) => chatSize(fileTail(transcript)), CODEX_WORDS);
+  return event === "UserPromptSubmit" && crews?.left.length && isPersonsPrompt(prompt) ? (await import("./old-chat")).personTyped(crews.left, { tool: "send_message_to_thread" }) : undefined;
+}
+
 // Before anything can end the hook. A turn can last for hours, so its steps count as well.
 function noteTurn(input: unknown): void {
   if (!isRecord(input) || input.agent_id != null || typeof input.session_id !== "string" || !["Stop", "PostToolUse"].includes(String(input.hook_event_name))) return;
@@ -93,8 +106,11 @@ if (import.meta.main) {
     const input = parseJson(await Bun.stdin.text());
     noteTurn(input);
     const own = codexHookResponse(input, { runner });
-    const telling = own === undefined && isRecord(input) && input.agent_id == null ? await newsFor(input) : undefined;
-    await printAndMark(own ?? contextOutput(String(isRecord(input) && input.hook_event_name), [telling?.text]), telling);
+    const asks = own === undefined && isRecord(input) && input.agent_id == null ? input : undefined;
+    // Neither may keep the other one back.
+    const crew = asks && await crewLine(asks).catch(() => undefined);
+    const telling = asks && await newsFor(asks)?.catch(() => undefined);
+    await printAndMark(own ?? contextOutput(String(isRecord(input) && input.hook_event_name), [crew, telling?.text]), telling);
     process.exit(0);
   } catch {
     console.error("Spec hook unavailable. Run the explicit checks.");

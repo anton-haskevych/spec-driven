@@ -5,6 +5,7 @@ import { gitAt, gitCommonDir } from "../../core/git";
 import type { Result } from "../../core/result";
 import { lookAfterOne } from "../../crew/actions/tick";
 import { assignmentOf, startsOn, type Assignment } from "../../crew/assignment";
+import { crewAction } from "../../crew/crew-actions";
 import type { CrewDeps } from "../../crew/deps";
 import { ownEndInTheWay, ownershipCheck } from "../../crew/ownership-check";
 import type { ProjectCrews } from "../../crew/project-crews";
@@ -62,14 +63,14 @@ function nameOf(session: string, { liveSessions }: CrewDeps): string | undefined
 }
 
 // Whoever starts somebody shares the six slots with every clone.
-const STARTS = [["crew", "start"], ["crew", "resume"], ["crew", "tick"], ["crew", "launch"], ["launch", "execute"], ["claim", "take"]];
+const STARTS = [["launch", "execute"], ["claim", "take"]];
 
 // They write to the clone, but what they need from its crews they can do without.
 const READS = ["context", "lessons"];
 
 export function reachOf(args: readonly string[]): Reach {
   const [command = "", action] = args;
-  if (STARTS.some(([starts, by]) => command === starts && action === by)) return "every clone";
+  if ((command === "crew" && crewAction(action)?.facts.startsWork) || STARTS.some(([starts, by]) => command === starts && action === by)) return "every clone";
   const looks = onlyLooks(args) || (READS.includes(command) && !startsOn(args)) || (command === "crew" && action === undefined);
   return looks ? "nothing" : "own clone";
 }

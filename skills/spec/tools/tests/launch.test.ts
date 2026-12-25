@@ -71,6 +71,12 @@ describe("pickTerminal", () => {
     expect(pickTerminal({})).toBeUndefined();
   });
 
+  test("a background chat of Claude only has iTerm's profile left. Under another terminal that says nothing", () => {
+    expect(pickTerminal({ ITERM_PROFILE: "Default" })).toBe("iTerm");
+    expect(pickTerminal({ ITERM_PROFILE: "Default", TERM_PROGRAM: "vscode" })).toBeUndefined();
+    expect(pickTerminal({ ITERM_PROFILE: "Default", KITTY_WINDOW_ID: "3" })).toBe("kitty");
+  });
+
   test("Orca before everything, even with tmux or kitty variables inherited from the shell that started it", () => {
     const orca = { ORCA_CLI_COMMAND: "/home/u/.config/orca/linux-orca-cli-shim/orca" };
     expect(pickTerminal(orca)).toBe("orca");

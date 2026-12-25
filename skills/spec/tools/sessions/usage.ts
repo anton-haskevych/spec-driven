@@ -11,15 +11,21 @@ export type TailReader = (bytes: number) => TailChunk;
 
 // A 700K session's transcript is ~6 MB, and one screenshot result line can pass 256 KB.
 const TAIL_STEPS = [256 * 1024, 1024 * 1024, 4 * 1024 * 1024];
+// For something that is certainly in there and may be far back.
+export const WHOLE_FILE = [...TAIL_STEPS, 64 * 1024 * 1024, Infinity];
 
-export function lastContextTokens(read: TailReader): number | undefined {
-  for (const bytes of TAIL_STEPS) {
+// The last row that says it, read from the end in growing steps.
+export function lastInTail<T>(read: TailReader, valueOf: (line: string) => T | undefined, steps: readonly number[] = TAIL_STEPS): T | undefined {
+  for (const bytes of steps) {
     const chunk = read(bytes);
-    const tokens = lastUsageIn(chunk.whole ? chunk.text : withoutCutLine(chunk.text));
-    if (tokens !== undefined || chunk.whole) return tokens;
+    const found = lastLine(chunk.whole ? chunk.text : withoutCutLine(chunk.text), valueOf);
+    if (found !== undefined || chunk.whole) return found;
   }
   return undefined;
 }
+
+// One API message repeats its usage on every content-block line, so the last line is the count: never a sum.
+export const lastContextTokens = (read: TailReader): number | undefined => lastInTail(read, contextTokensOf);
 
 export function fileTail(path: string): TailReader {
   return (bytes) => {
@@ -41,12 +47,11 @@ function withoutCutLine(text: string): string {
   return newline < 0 ? "" : text.slice(newline + 1);
 }
 
-// One API message repeats its usage on every content-block line, so the last line is the count: never a sum.
-function lastUsageIn(text: string): number | undefined {
+function lastLine<T>(text: string, valueOf: (line: string) => T | undefined): T | undefined {
   const lines = text.split("\n");
   for (let index = lines.length - 1; index >= 0; index--) {
-    const tokens = contextTokensOf(lines[index] ?? "");
-    if (tokens !== undefined) return tokens;
+    const value = valueOf(lines[index] ?? "");
+    if (value !== undefined) return value;
   }
   return undefined;
 }

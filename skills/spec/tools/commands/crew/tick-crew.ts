@@ -7,6 +7,7 @@ import { endLine } from "../../crew/ended-work";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
 import { nameOf, occupies, startsAtOnce, takesSlot, type Worker } from "../../crew/rules/crews";
 import { lookIn, lookOf, lookText, type LastLook } from "../../crew/last-look";
+import { readChats, unnotedLine } from "../../crew/overseer/read-chats";
 import { heardIn } from "../../crew/heard-note";
 import { hear, leftMark, type Findings, type Heard } from "../../crew/rules/heard";
 import { freeSlots } from "../../crew/rules/slots";
@@ -38,6 +39,7 @@ import { crewWorkers, workerWorld, type CrewWorkers } from "./crew-workers";
 import { limitLine } from "./known-limit";
 import { leaderlessLines } from "./leaderless-crews";
 import { standstillLine } from "./standstill-line";
+import { tellWorkers, tickAnswer } from "./tell-workers";
 import type { Report } from "./tick-world";
 import { systemBoards } from "./tick-ports";
 import { renderTick, unavailable, type SchedulingResult } from "./tick-result";
@@ -73,7 +75,11 @@ export async function tickCrew(root: string, args: readonly string[], crews: Pro
   const pass: CrewPass = { root, crews, deps, run: run.id, by, background: false, noLaunch, boards: { ...crewBoards(root, deps), ...boards }, ...(inspected !== undefined && { inspected }) };
   const result = await crewPass(pass);
   // Last, because saying it once uses it up.
-  if (result.kind === "scheduled") result.report.forYou.push(...hearKept(gitAt(root, deps.runner)));
+  if (result.kind === "scheduled") {
+    result.report.forYou.push(...hearKept(gitAt(root, deps.runner)));
+    const unnoted = unnotedLine(await readChats(crews.hub, run.id, deps.chatOf), spec);
+    if (unnoted) result.report.done.push(unnoted);
+  }
   return renderTick(result, spec);
 }
 
@@ -98,6 +104,9 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
     },
     choose: (rows) => board.choose(rows, { seen: workers.seen, wordsOf }),
   }, pass.run);
+  const about = tickAnswer(await tellWorkers({ crews, deps, by, run: factsOf(crews, pass.run).run, workers }), deps.now().getTime());
+  report.done.push(...about.done);
+  report.forYou.push(...about.forYou);
   const decided = board.decided();
   // What ended is told by the next tick then.
   if (!decided) return unavailable([...report.done, `crew tick: ${board.problem() ?? "the board can't be read"}`].join("\n"));
@@ -139,7 +148,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const { capacity, uncertain, started } = starts;
   const mark = standstillMark({ state: run.state, before: workersOfRun(decided.facts.crews, run), now: own, waits: capacity || noLaunch || crews.heldUp !== undefined });
   const standstill = mark === undefined ? undefined : { mark, line: standstillLine(decided, report.forYou.length > 0) };
-  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: [...report.forYou, ...background ? unsaid : [], ...background ? ends.filter(({ cloud }) => cloud).map((worker) => `left the cloud ${leftMark(worker)}`) : []], standstill, capacity, tips: home.tips, unanswered: home.waits || home.answersWait() || own.some(waitsForAnswer), tried, workers });
+  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: [...report.forYou, ...background ? unsaid : [], ...background ? ends.filter(({ cloud }) => cloud).map((worker) => `left the cloud ${leftMark(worker)}`) : []], standstill, capacity, tips: home.tips, unanswered: about.waits || home.waits || home.answersWait() || own.some(waitsForAnswer), tried, workers });
   if (reviewsChanged && !background) report.forYou.push("Held PR review changed. Check the current head and review before acting.");
   if (standstill) report.forYou.push(standstill.line);
   if (saved) report.forYou.push(`What was told could not be saved: ${saved}`);

@@ -5,7 +5,8 @@ import type { CrewDeps } from "../../crew/deps";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
 import { limitsText, type CrewRun } from "../../crew/rules/crews";
 import { changeRun, onTheBoardsCrew, startCrew } from "../../crew/rules/starting";
-import { handOff, pause, resumeCrew, resumeStep, takeOver } from "../../crew/rules/takeover";
+import { takeOverCrew } from "../../crew/rules/rotation";
+import { handOff, pause, resumeCrew, resumeStep } from "../../crew/rules/takeover";
 import { whoDirects } from "../../crew/who-directs";
 import { SPEC_NAME } from "../../launch/title";
 import type { Liveness } from "../../runtime/liveness";
@@ -14,6 +15,7 @@ import { loadSettings } from "../../playbook/settings";
 import { listenHere } from "../../sessions/listen";
 import { ownSessionId } from "../../sessions/own";
 import { missingSetup } from "./cloud-objection";
+import { chatStartedFor, notForThisChat } from "./started-chat";
 import { systemSpecBranchStarter, type SpecBranchStarter } from "./spec-branch";
 
 // Who directs a crew, and whether it starts new work: start, take over, pause, resume and hand off.
@@ -25,6 +27,8 @@ interface Wanted {
   shipAlone: string[];
   // The overseer it is taken from because the user asked for that.
   replace?: string;
+  // The rotation that this chat was started for.
+  rotation?: string;
   limits: Partial<Pick<CrewRun, "workers" | "babysitters" | "cloudWorkers">>;
 }
 
@@ -36,7 +40,10 @@ export async function startOrTakeOver(root: string, args: readonly string[], cre
   const own = ownSessionId(deps.env);
   if (!own) return "crew start: cannot identify the calling overseer";
   const open = crewOn(crews.store.read(), crews, wanted.spec);
-  const started = open && open.state !== "finished" ? lead(crews, open, own, wanted, deps) : await startNew(root, crews, own, wanted, deps, cutBranch);
+  const chat = await chatStartedFor(crews, own, deps);
+  const refused = notForThisChat(chat, open);
+  if (refused) return "crew start: " + refused;
+  const started = open && open.state !== "finished" ? lead(crews, open, own, { ...wanted, ...(chat?.kind === "next" && { rotation: chat.rotation.id }) }, deps) : await startNew(root, crews, own, wanted, deps, cutBranch);
   if (started.ok && wanted.spec !== undefined) listenHere(gitAt(root, deps.runner), own, { spec: wanted.spec });
   return started.ok ? started.value : "crew start: " + started.reason;
 }
@@ -58,17 +65,15 @@ async function startNew(root: string, { store, project, commonDir }: ProjectCrew
   return saved.ok ? { ok: true, value: [...branch.lines, describe("started", run)].join("\n") } : saved;
 }
 
-function lead({ store }: ProjectCrews, run: CrewRun, own: string, { replace, limits }: Wanted, deps: CrewDeps): Result<string> {
+function lead({ store }: ProjectCrews, run: CrewRun, own: string, { replace, rotation, limits }: Wanted, deps: CrewDeps): Result<string> {
   const sessions = deps.liveSessions();
-  if (!sessions.ok) return { ok: false, reason: `can't read sessions (${sessions.reason}); not taking over` };
+  // Whoever was started for this crew needs no word about its old overseer.
+  if (!sessions.ok && rotation === undefined) return { ok: false, reason: `can't read sessions (${sessions.reason}); not taking over` };
   const before = run.overseer;
   if (replace !== undefined && before !== undefined && replace !== before) return { ok: false, reason: `session ${before} directs this crew now. Look again with crew overseer` };
-  const overseer = before === undefined ? { kind: "ended", proof: "not-running" } as const : overseerLiveness(before, sessions.value, own);
-  const saved = store.change((crews) => changeRun(crews, run.id, (now) => {
-    if (now.overseer !== before) return { ok: false, reason: "somebody else took this crew over meanwhile" };
-    const taken = takeOver(now, { by: own, asked: replace !== undefined, overseer });
-    return taken.ok ? { ok: true, value: { ...taken.value, home: deps.claudeHome, ...limits } } : taken;
-  }));
+  const overseer = before === undefined ? { kind: "ended", proof: "not-running" } as const : sessions.ok ? overseerLiveness(before, sessions.value, own) : { kind: "unknown", reason: sessions.reason } as const;
+  const saved = store.change((crews) => crews.runs.find(({ id }) => id === run.id)?.overseer !== before ? { ok: false, reason: "somebody else took this crew over meanwhile" }
+    : takeOverCrew(crews, run.id, { by: own, asked: replace !== undefined, overseer, ...(rotation !== undefined && { next: rotation }) }, { home: deps.claudeHome, ...limits }));
   if (!saved.ok) return saved;
   const now = saved.value.runs.find(({ id }) => id === run.id) ?? run;
   return { ok: true, value: describe(before === own ? "already yours" : before === undefined ? "taken over" : "taken over from " + before, now) };

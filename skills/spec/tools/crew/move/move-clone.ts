@@ -141,7 +141,7 @@ interface Import {
   more?(): void;
 }
 
-const NOBODY: Crews = { runs: [], workers: [], claims: [], queue: { places: [] } };
+const NOBODY: Crews = { runs: [], workers: [], claims: [], queue: { places: [] }, rotations: [] };
 
 // Answers which ones broke a limit of their table. Nobody could go on here if one of them stopped the others.
 function oneByOne(db: Database, imports: readonly Import[]): Import[] {

@@ -69,7 +69,7 @@ export interface HostWorld {
   runs(): readonly CrewRun[];
 }
 
-export type SeenHost = Omit<WorkerHost, "stop" | "lastWords" | "conversation">;
+export type SeenHost = Omit<WorkerHost, "stop" | "lastWords">;
 
 export function fakeHosts(world: HostWorld) {
   const sessions: Session[] = [];

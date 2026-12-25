@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { showCrew } from "../commands/crew/show-crew";
 import { giveUpWorker } from "../commands/crew/give-up-worker";
+import { saveNote } from "../crew/overseer/instruction-store";
 import type { CloudRun } from "../crew/rules/cloud-run";
 import type { Worker } from "../crew/rules/crews";
 import { bookkeeping } from "../hub/change";
@@ -11,6 +12,7 @@ import { storeCloudTips } from "../sync/cloud-tips";
 import { putClaim } from "./claims-in-hub";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import { claim } from "./factories";
+import { OWN } from "./crew-tick-fast";
 import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
 import { valueOf } from "./hub-fixture";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
@@ -155,4 +157,26 @@ test("after hours without a look the overseer's tick begins with one summary, an
   const said = await f.tick("--no-launch");
   expect(said).toStartWith(`Nobody looked for 7 hours. In the cloud since then:\n  alpha 1 · asks: "Which one? Recommended: the first" · 0 of 2 tasks done\nTell the user all of it in one message.`);
   expect(await f.tick("--no-launch")).not.toContain("Nobody looked");
+});
+
+const noted = (f: Awaited<ReturnType<typeof inCloud>>, words: string) => valueOf(saveNote(f.crews.hub, OWN, f.runs()[0]!.id, { keep: [{ kind: "instruction", words, meaning: words, forWorkers: true, replaces: [], saidIn: [words] }], end: [], marks: [] }, f.now()));
+
+test("a worker there gets the words of an instruction, and has them once it confirmed the message", async () => {
+  const f = await inCloud();
+  noted(f, "No weekends");
+  await f.tick("--no-launch");
+  expect(f.told).toEqual([expect.stringMatching(/^Message 1\n\n(.|\n)*\(i1 is new\)(.|\n)*"No weekends"/)]);
+  await f.tick("--no-launch");
+  expect([f.told.length, f.row().knownInstructions]).toEqual([1, undefined]);
+  Object.assign(f.origin, { tip: "c2", log: `\x1ec2\x1fOk\x1f\x1fSpec-Ack: 1${f.origin.log}` });
+  f.round();
+  await f.tick("--no-launch");
+  expect([f.told.length, f.row().knownInstructions]).toEqual([1, ["i1"]]);
+});
+
+test("an instruction never hides an answer that got lost", async () => {
+  const f = await inCloud({ lastNumber: 3, question: { sha: "c1", on: { crew: 1 }, answerNumber: 3 } });
+  noted(f, "No weekends");
+  expect(await f.tick("--no-launch")).toContain("alpha execute 1 still follows the older instructions: not sent. The answer to its question got lost");
+  expect(f.told.filter((text) => text.includes("No weekends"))).toEqual([]);
 });

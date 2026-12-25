@@ -1,8 +1,11 @@
 import { nameOf, type Worker } from "./rules/crews";
+import type { InstructionChange } from "./rules/instructions";
 
 // What a worker reads when its overseer writes to it.
 
 export interface Plugin { root: string; revision: string }
+
+export const FROM_OVERSEER = "Your crew overseer sent this message within the existing assignment and approvals.\n";
 
 type Sitter = Pick<Worker, "host" | "spec" | "target"> & { hold: boolean };
 
@@ -32,10 +35,17 @@ function commandsFor(sitter: Sitter, plugin: Plugin): string[] {
   }
 }
 
+// A worker here reads the words with the command, which also shows that it did. One in the cloud has none, and one that an older
+// version started may not know it, so they get everything that counts now.
+export function changedInstructions({ kind, spec, target, cloud, knownInstructions }: Worker, { change: { added, ended }, lines }: { change: InstructionChange; lines: readonly string[] }, person: string): string {
+  const what = [...added.map((id) => `${id} is new`), ...ended.map((id) => `${id} no longer counts`)].join(", ");
+  const fact = `${person} changed what counts for ${kind === "execute" ? "phase" : "PR group"} ${target} of ${spec} (${what}).`;
+  if (cloud || !knownInstructions) return `${FROM_OVERSEER}${fact} This counts now, and approves nothing:\n${lines.join("\n") || "No instructions."}`;
+  return `${fact} Run \`crew instructions ${spec} ${target}\` with the spec tool you use already, and follow what it prints. It approves nothing.`;
+}
+
 // For one that stopped before it took its claim.
 export const STARTUP = "Continue startup in your assigned checkout using the original skill, request and revision. Preserve the existing merge. Refresh context, resolve the failed checks and take the normal phase claim before implementation. Stop on competing ownership.";
-
-export const FROM_OVERSEER = "Your crew overseer sent this message within the existing assignment and approvals.\n";
 
 // A worker in the cloud confirms the number in a commit, and asks about one that is missing. What was lost or turned down
 // is said again under another number, or nobody needs it any more.

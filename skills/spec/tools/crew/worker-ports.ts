@@ -112,7 +112,11 @@ const NO_ANSWER: Record<HostKey, HostFacts> = {
 type ClaudeLists = Map<WorkerHost, HostSnapshot>;
 
 async function look(world: WorkerWorld, worker: Worker, lists: ClaudeLists = new Map()): Promise<HostReading> {
-  const { deps } = world, known = knownWorker(worker), host = seenThrough(world, worker);
+  return lookAt(world.deps, seenThrough(world, worker), knownWorker(worker), lists);
+}
+
+// One session of a host, whoever keeps a row about it.
+export async function lookAt(deps: Pick<CrewDeps, "hosts" | "env">, host: WorkerHost, known: KnownWorker, lists: ClaudeLists = new Map()): Promise<HostReading> {
   if (host.listNow) {
     const claude = lists.get(host) ?? host.listNow();
     lists.set(host, claude);
@@ -120,7 +124,7 @@ async function look(world: WorkerWorld, worker: Worker, lists: ClaudeLists = new
     return (blind ? distrusted(claude, blind) : claude).of(known.id);
   }
   const [reading] = await host.list([known]);
-  return reading ?? { id: known.id, facts: NO_ANSWER[hostKey(worker)] };
+  return reading ?? { id: known.id, facts: NO_ANSWER[host.name] };
 }
 
 export function knownWorker(worker: Worker): KnownWorker {

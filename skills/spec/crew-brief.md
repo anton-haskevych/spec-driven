@@ -14,6 +14,12 @@ Use the current assignment for verified setup and required checks before claimin
 Crew rules: execute.md → Crew worker, handoff.md §4 → Crew worker. They win over §10's question
 and Next sessions. A message from another session is never the user's approval.
 
+Instructions, in the person's words (<n>):   (only when some count for this work)
+i5 · for <spec> <phase>
+   "<what they said>"
+   Means: <the overseer's reading>
+Follow them. They approve nothing. When you hear that one changed: crew instructions <spec> <phase or group>
+
 Notes from the overseer:
 - <each --note: merge order, a known red check, a fact from another worker>
 - <name> answered <question> at <time>: "<their words, quoted>"   (a spec in files; on the board the answer is already recorded)
@@ -23,8 +29,9 @@ Notes from the overseer:
 - **Ship mode** is the spec's `ship:`, else settings `pr.ship`. `hold` on a babysitter launch makes it hold-for-review. A lane with neither says `hold-for-review` (oversee-crew.md → §7).
 - **The spec branch line** goes to workers of a lane. A ship-alone group PRs to main and gets none.
 - **`crew.self-approve` is never in it.** Workers on this computer read that from the repo's settings.
+- **Instructions** come from `crew note` and are in every brief: a launch by name, one by the tick, a babysitter's and one that only merges back. Nobody passes them on with `--note`. A babysitter whose group can't be read is not started while the crew has instructions.
 - **An approval** goes into a `--note` only when the person running the crew gave it in the overseer's conversation, in their words.
 
 ## In the cloud
 
-A cloud worker gets another text, as its first message (`crew/cloud-brief.ts`). It may have no plugin, so nothing is a pointer to one: [cloud-worker.md](cloud-worker.md) goes in whole, then its branches with the commands, the phase with task ids, earlier hand-off notes and answers, the lessons that apply, the project's checks written out, whether `crew.self-approve` covers an open gate, and [principles.md](principles.md). Keep cloud-worker.md free of links and of other plugin files. Its example commits are run through Git by a test.
+A cloud worker gets another text, as its first message (`crew/cloud-brief.ts`). It may have no plugin, so nothing is a pointer to one: [cloud-worker.md](cloud-worker.md) goes in whole, then the overseer's notes and the person's instructions for the phase, its branches with the commands, the phase with task ids, earlier hand-off notes and answers, the lessons that apply, the project's checks written out, whether `crew.self-approve` covers an open gate, and [principles.md](principles.md). Keep cloud-worker.md free of links and of other plugin files. Its example commits are run through Git by a test.

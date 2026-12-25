@@ -64,8 +64,8 @@ export interface StartRequest {
   prompt: string;
   // The skill file the prompt refers to, for a host that attaches it.
   skill?: string;
-  // Without it the host's own default applies.
-  permissions?: "bypass";
+  // What it may do without asking, in the words of its own app. Without them the app's default applies.
+  permissions?: string;
   // A file whose text stays with the session for its whole life.
   brief?: string;
 }
@@ -98,6 +98,7 @@ export type StartOutcome =
   | { kind: "uncertain"; reason: string };
 export type StartLookup =
   | { kind: "found"; worker: FoundStart }
+  // It isn't there and can't start any more. The host may have to take back what still waits for that.
   | { kind: "absent" }
   | { kind: "unknown"; reason: string };
 
@@ -151,8 +152,6 @@ export interface WorkerHost {
   // Whether another session of this app started this one to help it, for an app where a helper runs commands as itself.
   isHelper?(session: string): Promise<Result<boolean>>;
   lastWords(worker: KnownWorker): Promise<string | undefined>;
-  // What was said in a session that worked in this folder, for the one that takes its crew over.
-  conversation(session: string, folder: string): Promise<string[] | undefined>;
   // Taken while the worker ends its own session, for a host that can't show later that nothing of it still runs. The
   // assignment brings it back as `shutdown`.
   endProof?(worker: KnownWorker): Promise<string | undefined>;

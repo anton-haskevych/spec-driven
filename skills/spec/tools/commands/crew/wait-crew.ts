@@ -1,9 +1,5 @@
 import { parseArgs } from "node:util";
-import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../../claims/atomic-file";
-import { digest } from "../../core/digest";
 import { durationMs } from "../../core/duration";
-import { stateDirIn } from "../../core/git";
-import { probeProcess } from "../../core/pid-file";
 import type { Result } from "../../core/result";
 import { isCoordinated } from "../../crew/coordinator-turn";
 import { factsOf } from "../../crew/crew-facts";
@@ -12,6 +8,8 @@ import type { NotMoved, ProjectCrews } from "../../crew/project-crews";
 import type { CrewRun } from "../../crew/rules/crews";
 import { heardIn } from "../../crew/heard-note";
 import { strangerRefusal } from "../../crew/rules/takeover";
+import { wroteFor } from "../../crew/overseer/wrote-elsewhere";
+import { onlyOneWait } from "../../crew/wait-file";
 import { HEARTBEAT, waitLoop, type WaitRequest } from "../../crew/wait-loop";
 import { watchCrew, type CrewWatch } from "../../crew/watch-crew";
 import type { CrewDeps } from "../../crew/deps";
@@ -38,7 +36,7 @@ export async function waitForCrew(root: string, args: readonly string[], crews: 
   const upkeep = (deps.upkeep ?? openUpkeep)(root, deps.runner, deps.asyncRunner, () => deps.now().getTime());
   try {
     const watch = forOverseer(watchCrew(crews, run.value.id, deps, upkeep, isCloudHeld(deps)), { crews, run: run.value.id, by, deps });
-    return await onlyOne(crews.commonDir, by, () => waitLoop(request.value, deps.clock, watch, watch));
+    return await onlyOneWait(crews.commonDir, by, () => waitLoop(request.value, deps.clock, watch, watch));
   } catch (error) {
     return "crew wait: " + (error instanceof Error ? error.message : String(error));
   } finally { if (upkeep.ok) upkeep.value.close(); }
@@ -74,12 +72,14 @@ function forOverseer(watch: CrewWatch, { crews, run, by, deps }: { crews: Projec
     get handled() { return watch.handled; },
     isNew: watch.isNew,
     renew: watch.renew,
-    stamp: watch.stamp,
+    stamp: () => [watch.stamp(), wroteFor(crews.hub, by)].join("\n"),
     read: async () => isLookedAfter() ? [] : watch.read(),
     local(workers) {
       const facts = factsOf(crews, run);
       const refused = strangerRefusal(facts.run, by);
       if (refused) return `Crew changed: ${refused}`;
+      const wrote = wroteFor(crews.hub, by);
+      if (wrote) return wrote;
       const heard = heardIn(facts.notes.told);
       // Only a tick notes that the overseer heard it.
       if (heard?.news) return `${heard.standstill ?? "Something waits for you."} Run crew tick`;
@@ -87,13 +87,6 @@ function forOverseer(watch: CrewWatch, { crews, run, by, deps }: { crews: Projec
     },
     remote: () => isLookedAfter() ? undefined : watch.remote(),
   };
-}
-
-async function onlyOne(commonDir: string, by: string, wait: () => Promise<string>): Promise<string> {
-  const path = stateDirIn(commonDir, "wait-" + digest(by));
-  const prior = readIfPresent(path), own = String(process.pid);
-  if ((prior && probeProcess(Number(prior)) !== "gone") || !changeIfUnchanged(path, prior, own)) return "crew wait: already waiting for this overseer";
-  try { return await wait(); } finally { removeIfUnchanged(path, own); }
 }
 
 // Worker ids and `--controller` are what an overseer from before the hub may still pass. Every worker of its crew counts.

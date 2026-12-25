@@ -4,6 +4,7 @@ import { claimsHere } from "../claims/on-this-computer";
 import { gitAt, stateDir } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
+import { crewAction } from "../crew/crew-actions";
 import { gitRoot } from "../core/spec-folders";
 import { olderThanHub } from "../hub/open";
 
@@ -35,7 +36,7 @@ export function onlyLooks(args: readonly string[]): boolean {
   if (name === "question" && action === "list") return true;
   if (name === "claim" && action === "list") return true;
   if (name === "crew" && action === "direct") return args[2] === "--spec" && args[5] === "plan" && onlyLooks(args.slice(5));
-  if (name === "crew" && ["wait", "board", "check", "overseer"].includes(action ?? "")) return true;
+  if (name === "crew") return crewAction(action)?.facts.changes === false;
   return name === "record" && action === "status";
 }
 

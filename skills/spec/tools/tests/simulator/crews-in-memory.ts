@@ -6,7 +6,7 @@ import type { Crews, CrewRun, Worker } from "../../crew/rules/crews";
 // out here, as it would be by SQLite.
 export function crewsInMemory(initial: { runs: readonly CrewRun[]; workers?: readonly Worker[] }, claims: () => readonly ClaimRow[]): CrewStore {
   const throughText = ({ claims: _, ...crews }: Crews): Omit<Crews, "claims"> => JSON.parse(JSON.stringify(crews));
-  let saved = throughText({ workers: [], claims: [], queue: { places: [] }, ...initial });
+  let saved = throughText({ workers: [], claims: [], queue: { places: [] }, rotations: [], ...initial });
   const read = () => ({ ...saved, claims: claims() });
   return {
     read,
@@ -26,7 +26,7 @@ export function crewsInMemory(initial: { runs: readonly CrewRun[]; workers?: rea
 
 const LIVE = ["starting", "uncertain", "started"];
 
-function brokenIndex({ workers, runs }: Omit<Crews, "claims">): string | undefined {
+function brokenIndex({ workers, runs, rotations }: Omit<Crews, "claims">): string | undefined {
   const live = workers.filter(({ state }) => LIVE.includes(state));
   const twice = (keys: readonly (string | number | undefined)[]) => {
     const given = keys.filter((key) => key !== undefined);
@@ -37,6 +37,7 @@ function brokenIndex({ workers, runs }: Omit<Crews, "claims">): string | undefin
     one_worker_per_target: live.map(target),
     one_worker_per_folder: live.map(({ cwd }) => cwd),
     one_worker_per_slot: live.map(({ slot }) => slot),
+    one_open_rotation: rotations.filter(({ stage }) => stage === "starting" || stage === "started").map(({ run }) => run),
     workers: workers.map(({ id }) => id),
     runs: runs.map(({ id }) => id),
     one_open_run: runs.filter(({ state }) => state !== "finished").map(({ commonDir, spec }) => [commonDir, spec].join("/")),

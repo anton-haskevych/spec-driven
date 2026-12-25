@@ -1,5 +1,6 @@
 import { questionCommand, QUESTION_USAGE } from "./commands/question";
 import { CARD_USAGE, cardCommand } from "./commands/card";
+import { crewAction } from "./crew/crew-actions";
 import type { CrewDeps } from "./crew/deps";
 import { CONTINUING_MODES, contextPack, systemContextDeps } from "./commands/context";
 import { parseContextRequest } from "./context/request";
@@ -89,8 +90,7 @@ export const COMMANDS: Record<string, Command> = {
   "close-check": { usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckCommand(dir, args) },
   claim: { board: always, usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment !== undefined }) },
   edits: { usage: EDITS_USAGE, run: (dir, args) => editsCommand(dir, args) },
-  // A wait reads the remote by itself.
-  crew: { board: ([action]) => action !== "wait", usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
+  crew: { board: ([action]) => !crewAction(action)?.facts.needsNoBoard, usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
   focus: { board: always, usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },
   ship: { board: always, usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
   finish: { board: always, usage: FINISH_USAGE, run: (dir, args, given) => finishCommand(dir, args, given) },

@@ -60,17 +60,19 @@ export interface Assignment {
   // Every task is done and only its commits are missing on the shared branch.
   mergeBack?: true;
   notes: readonly string[];
+  // What the person said that counts for this work.
+  instructions: readonly string[];
 }
 
 // In a file too, because Claude reads its brief from one.
 export function writeBrief(deps: Deps, folder: string, { kind, spec, target }: Work, { tree, branch, notes }: PlacedWorker, assignment: Assignment): { text: string; file: string } {
-  const { overseer, hold, mergeBack } = assignment;
+  const { overseer, hold, mergeBack, instructions } = assignment;
   const plans = existsSync(tree) ? readPlansAt(tree, deps, deps.now()) : undefined;
   const ship: BriefRequest["ship"] = hold ? { mode: "hold-for-review", from: "spec" } : plans && shipOf(tree, spec, plans);
   const layout = kind === "execute" && plans ? layoutIn(plans, tree, spec) : undefined;
   const specBranch = layout && laneSpecBranch(layout, branch);
   const text = renderBrief({ overseer, spec, target: kind === "execute" ? { phase: target } : { group: target }, tree, ...(ship && { ship }), ...(specBranch && { specBranch }),
-    ...(mergeBack && { mergeBack }), notes: [...assignment.notes, ...notes] });
+    ...(mergeBack && { mergeBack }), notes: [...assignment.notes, ...notes], instructions });
   mkdirSync(folder, { recursive: true });
   const file = join(folder, `${spec}#${kind === "execute" ? target : prClaimId(target)}.md`);
   writeFileSync(file, text);

@@ -1,7 +1,8 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 17;
+// Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
+export const SCHEMA = 20;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 3;
 // What a hub asks for from its start. Version 3 only adds that a worker in Claude's cloud is one, and versions before it take
@@ -13,15 +14,24 @@ interface Table {
   columns: string;
   // Limits across rows, by name.
   indexes?: Record<string, string>;
+  // What is saved together with a change of this table, also by an older version that doesn't know of it.
+  triggers?: Record<string, string>;
   // Where the rows come from after the file was damaged.
   comesBackFrom: "a new hub" | "the remote" | "the sessions" | "the folders" | "the damaged file";
 }
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "claim_attempts"
   | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "main_folders" | "folders" | "kept_folders" | "main_documents"
-  | "listeners" | "phase_folders" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
+  | "listeners" | "phase_folders" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "rotations" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
+
+const NOW_MS = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
+
+// A chat has one mark, whichever crew it runs. So a crew that starts again in the same chat doesn't hear again what was dealt with.
+const nextOverseer = (run: "NEW" | "runs", at: string) => `INSERT INTO run_overseers (run, n, session, home, from_at, noted_through)
+  SELECT ${run}.id, (SELECT coalesce(max(n), 0) + 1 FROM run_overseers WHERE run = ${run}.id), ${run}.overseer, ${run}.home, ${at},
+    (SELECT noted_through FROM run_overseers WHERE session = ${run}.overseer AND noted_through IS NOT NULL ORDER BY rowid DESC LIMIT 1)`;
 
 const TABLES: Record<TableName, Table> = {
   meta: { comesBackFrom: "a new hub", columns: "key TEXT PRIMARY KEY, value TEXT NOT NULL" },
@@ -113,6 +123,12 @@ const TABLES: Record<TableName, Table> = {
       asked_at INTEGER, late_since INTEGER, done_at INTEGER, copy TEXT, told TEXT, aside TEXT, restored TEXT, lost TEXT, PRIMARY KEY (project, spec, phase, folder)`,
     indexes: { folders_of_session: "INDEX folders_of_session ON phase_folders (session)" },
   },
+  // Every session that ran a crew, in order, written by the triggers of `runs`. `noted_through` is the last message of that chat
+  // that was dealt with, saved by crew/overseer/instruction-store.ts. It stands before `runs`, so after damage it is copied first.
+  run_overseers: {
+    comesBackFrom: "the damaged file",
+    columns: "run TEXT, n INTEGER, session TEXT NOT NULL, home TEXT, from_at INTEGER NOT NULL, until_at INTEGER, noted_through TEXT, PRIMARY KEY (run, n)",
+  },
   // One column per field of CrewRun and Worker (crew/rules/crews.ts), saved by crew/crew-store.ts.
   runs: {
     comesBackFrom: "the damaged file",
@@ -120,6 +136,12 @@ const TABLES: Record<TableName, Table> = {
       state TEXT NOT NULL CHECK (state IN ('running', 'paused', 'finished')), workers INTEGER NOT NULL, babysitters INTEGER NOT NULL,
       started_at INTEGER NOT NULL, finished_at INTEGER, cloud_workers INTEGER`,
     indexes: { one_open_run: "UNIQUE INDEX one_open_run ON runs (common_dir, coalesce(spec, '')) WHERE state <> 'finished'" },
+    triggers: {
+      overseer_began: `AFTER INSERT ON runs WHEN NEW.overseer IS NOT NULL AND NEW.state <> 'finished' AND NOT EXISTS (SELECT 1 FROM run_overseers WHERE run = NEW.id)
+        BEGIN ${nextOverseer("NEW", NOW_MS)}; END`,
+      overseer_changed: `AFTER UPDATE OF overseer ON runs WHEN OLD.overseer IS NOT NEW.overseer
+        BEGIN UPDATE run_overseers SET until_at = ${NOW_MS} WHERE run = NEW.id AND until_at IS NULL; ${nextOverseer("NEW", NOW_MS)} WHERE NEW.overseer IS NOT NULL; END`,
+    },
   },
   workers: {
     comesBackFrom: "the damaged file",
@@ -127,7 +149,7 @@ const TABLES: Record<TableName, Table> = {
       title TEXT NOT NULL, made_at INTEGER NOT NULL,
       state TEXT NOT NULL CHECK (state IN ('starting', 'uncertain', 'started', 'ended', 'released', 'withdrawn')),
       slot INTEGER CHECK (slot BETWEEN 1 AND 6), cwd TEXT, branch TEXT, launch TEXT, sender TEXT, sent_at INTEGER, thread TEXT, digest TEXT,
-      session TEXT, turn TEXT, entered_at INTEGER, claimed_at INTEGER, message TEXT, shutdown TEXT, left_at INTEGER, left_why TEXT, closing TEXT, astray INTEGER, cloud TEXT, move_to_cloud TEXT`,
+      session TEXT, turn TEXT, entered_at INTEGER, claimed_at INTEGER, message TEXT, shutdown TEXT, left_at INTEGER, left_why TEXT, closing TEXT, astray INTEGER, cloud TEXT, move_to_cloud TEXT, known_instructions TEXT`,
     indexes: {
       one_worker_per_target: `UNIQUE INDEX one_worker_per_target ON workers (project, spec, kind, target) WHERE ${LIVE}`,
       one_worker_per_folder: `UNIQUE INDEX one_worker_per_folder ON workers (cwd) WHERE ${LIVE} AND cwd IS NOT NULL`,
@@ -142,6 +164,19 @@ const TABLES: Record<TableName, Table> = {
     columns: `run TEXT, number INTEGER, spec TEXT, phase TEXT, text TEXT NOT NULL, asked_at INTEGER NOT NULL, answer TEXT, answered_at INTEGER,
       PRIMARY KEY (run, number)`,
   },
+  // One column per field of Instruction (crew/rules/instructions.ts), saved by crew/overseer/instruction-store.ts. Lists are JSON.
+  run_instructions: {
+    comesBackFrom: "the damaged file",
+    columns: `id TEXT PRIMARY KEY, run TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('instruction', 'promise')), spec TEXT, phase TEXT, for_workers INTEGER,
+      words TEXT NOT NULL, meaning TEXT NOT NULL, why TEXT, replaces TEXT NOT NULL, said_in TEXT NOT NULL, ended_at INTEGER, by_session TEXT NOT NULL, made_at INTEGER NOT NULL`,
+  },
+  // One column per field of Rotation (crew/rules/rotation.ts), saved by crew/crew-store.ts together with the crew.
+  rotations: {
+    comesBackFrom: "the damaged file",
+    columns: `id TEXT PRIMARY KEY, run TEXT NOT NULL, n INTEGER NOT NULL, by_overseer TEXT NOT NULL, title TEXT NOT NULL,
+      stage TEXT NOT NULL CHECK (stage IN ('starting', 'started', 'cancelled', 'done')), sender TEXT NOT NULL, start TEXT, session TEXT, why TEXT, made_at INTEGER NOT NULL`,
+    indexes: { one_open_rotation: "UNIQUE INDEX one_open_rotation ON rotations (run) WHERE stage IN ('starting', 'started')" },
+  },
   // Which clone's old files are in the hub, and what nobody there has heard about that yet (crew/move/news.ts). Written
   // together with their rows.
   moves: { comesBackFrom: "the damaged file", columns: "common_dir TEXT, move TEXT, at INTEGER NOT NULL, news TEXT, PRIMARY KEY (common_dir, move)" },
@@ -154,11 +189,14 @@ export function schemaOf(db: Database): number {
 }
 
 export function addWhatIsMissing(db: Database): void {
-  for (const [name, { columns, indexes }] of Object.entries(TABLES)) {
+  for (const [name, { columns, indexes, triggers }] of Object.entries(TABLES)) {
     db.run(`CREATE TABLE IF NOT EXISTS ${name} (${columns})`);
     addMissingColumns(db, name, columns);
     for (const index of Object.values(indexes ?? {})) db.run(`CREATE ${index.replace("INDEX", "INDEX IF NOT EXISTS")}`);
+    for (const [trigger, does] of Object.entries(triggers ?? {})) db.run(`CREATE TRIGGER IF NOT EXISTS ${trigger} ${does}`);
   }
+  // Crews that were started before anybody wrote this down.
+  db.run(`${nextOverseer("runs", "runs.started_at")} FROM runs WHERE overseer IS NOT NULL AND state <> 'finished' AND id NOT IN (SELECT run FROM run_overseers)`);
   db.run(`PRAGMA user_version = ${SCHEMA}`);
 }
 

@@ -170,7 +170,7 @@ test("hook assignments preserve the host, scope, event, matcher and packaged com
       PostToolBatch: [{ hooks: [skill("after-step")] }],
     },
     claude: {
-      SessionStart: [{ matcher: "resume", hooks: [plugin("hub-news", 10)] }],
+      SessionStart: [{ matcher: "resume|compact", hooks: [plugin("hub-news", 10)] }],
       UserPromptSubmit: [{ hooks: [plugin("hub-news", 10)] }],
       PostToolUse: [{ matcher: matcher + "|NotebookEdit", hooks: [plugin("spec-writes")] }],
       Stop: [{ hooks: [plugin("unsaved-work")] }],
