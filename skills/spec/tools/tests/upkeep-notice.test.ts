@@ -39,6 +39,16 @@ test("delayed confirmation without a running mover is delivered once, one count 
   expect(takeUpkeep(hub, "p")).toBeUndefined();
 });
 
+test("a late sync after the mover already reported the same landing stays quiet", () => {
+  using home = hubFolder();
+  const hub = home.open();
+  rememberUpkeep(hub, "p", { moved: ["a"], finished: [], stayed: [], pending: [] });
+  expect(takeUpkeep(hub, "p")).toContain("1 spec");
+  const events = recordEvents("p", { subject: "record: moved file plans to the board", person: "Pat", paths: ["specs/a/spec.json"] });
+  valueOf(storeStep(hub, "p", { from: undefined, tip: "new", documents: { all: true, changes: [] }, events, landed: [] }));
+  expect(takeUpkeep(hub, "p")).toBeUndefined();
+});
+
 test("only a human list consumes a report, after a restart", async () => {
   using home = hubFolder();
   const old = process.env.SPEC_HUB;

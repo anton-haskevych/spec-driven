@@ -3,6 +3,7 @@ import type { Runner } from "../core/run";
 import type { Env } from "../core/env";
 import { crewStore } from "../crew/crew-store";
 import { isSession } from "../crew/rules/crews";
+import { freshEvents } from "../record/confirmed";
 import { ownSessionId } from "../sessions/own";
 import { fromHub } from "../workspaces/clone-hub";
 import { change } from "../hub/change";
@@ -29,11 +30,8 @@ function fileReport({ stayed, pending, finished }: UpkeepReport) {
 // First load has no incremental events. Keep its confirmed moves too.
 export function rememberUpkeep(hub: Hub, project: string, report: UpkeepReport) {
   return change(hub, db => {
-    const events: NewEvent[] = [];
-    const moved = db.query("SELECT 1 FROM events WHERE project = ? AND kind = 'plan-moved' AND spec = ? LIMIT 1");
-    for (const spec of report.moved) {
-      if (!moved.get(project, spec)) events.push({ project, kind: "plan-moved", spec, text: "Moved to the board" });
-    }
+    const events = freshEvents(db, report.moved.map((spec): NewEvent =>
+      ({ project, kind: "plan-moved", spec, text: "Moved to the board" })));
     const text = fileReport(report);
     const last = db.query<{ text: string }, [string]>(
       "SELECT text FROM events WHERE project = ? AND kind = 'upkeep-result' ORDER BY seq DESC LIMIT 1").get(project);
