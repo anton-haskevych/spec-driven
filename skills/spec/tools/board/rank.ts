@@ -45,20 +45,21 @@ export function markSafe(rows: readonly ReadyRow[], inFlight: readonly FlightRow
   const flyingSpecs = new Set(inFlight.map((row) => row.spec));
   const flights = new Map(inFlight.map(row => [rowKey(row), row]));
   return rows.map((row) => {
-    if (!row.safe) return row;
+    if (verifyLanes && !row.safe) return row;
     const overlaps = inFlightOverlaps(nodes, row.spec, flyingSpecs);
-    const sibling = hasSameFilesSiblingInFlight(row, states.get(row.spec), flights, nodes.get(row.spec), verifyLanes);
+    const sibling = conflictingSibling(row, states.get(row.spec), flights, nodes.get(row.spec), verifyLanes);
     if (!overlaps.length && !sibling) return row;
     return { ...row, safe: false, ...(overlaps.length && { sharesWith: overlaps.map(o => o.other) }),
-      ...(verifyLanes && !sibling && { coordination: overlaps }) };
+      ...(!verifyLanes && overlaps.length && { overlaps }), ...(!verifyLanes && sibling && { sharesWithPhase: sibling }),
+      ...(verifyLanes && row.safe && !sibling && { coordination: overlaps }) };
   });
 }
 
-function hasSameFilesSiblingInFlight(row: ReadyRow, state: SpecState | undefined, flights: ReadonlyMap<string, FlightRow>,
-  node: SpecNode | undefined, verifyLanes?: BoardInputs["joinedActivity"]): boolean {
+function conflictingSibling(row: ReadyRow, state: SpecState | undefined, flights: ReadonlyMap<string, FlightRow>,
+  node: SpecNode | undefined, verifyLanes?: BoardInputs["joinedActivity"]): string | undefined {
   const phase = state?.phases.find((candidate) => candidate.id === row.phase);
-  if (!state || !phase) return false;
-  return state.phases.some(other => {
+  if (!state || !phase) return;
+  return state.phases.find(other => {
     if (!shareFiles(phase, other)) return false;
     const key = rowKey({ spec: row.spec, phase: other.id });
     const flight = flights.get(key);
@@ -71,5 +72,5 @@ function hasSameFilesSiblingInFlight(row: ReadyRow, state: SpecState | undefined
     if (group === row.prGroup) return !row.target || !("workspace" in row.target) || row.target.workspace !== flight.workspace;
     // Only crew selection can prove remote integration before dispatch.
     return !isLaneGroup(node?.specBranch, group) || verifyLanes?.get(key)?.built?.prGroup !== group;
-  });
+  })?.id;
 }

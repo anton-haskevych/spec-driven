@@ -35,7 +35,7 @@ export function renderBoard(board: Board, options: { lane?: Lane; who?: string; 
   const body = options.lane ? [sections[options.lane]] : [...shown.map((name) => sections[name]), footer(board)];
   const unknown = board.who?.unknown ? ["Can't tell who you are (no git user.name): showing everyone's work, owners marked."] : [];
   const people = options.lane ? [] : (board.people ?? []).map((work) => personSection(work, now));
-  const warnings = [...(board.footer.observation ?? []), ...(options.readOnly && options.lane ? sourceWarnings(board) : [])];
+  const warnings = [...(board.footer.observation ?? []), ...(options.lane ? sourceWarnings(board) : [])];
   return [header(board, now), ...warnings, ...unknown, ...people, ...body].join("\n\n");
 }
 
@@ -91,6 +91,10 @@ function readyCells(board: Board, readOnly = false): string[][] {
 
 function readyNote(row: ReadyRow, board: Board): string {
   const parts = [ownerMark(row.owner), row.focusBand, row.stale ? `⚠ stale: ${row.stale}` : undefined, placementNote(row, board)];
+  const shared = row.overlaps?.map(o => o.other + " (" + o.shared.join(", ") + ")") ?? row.sharesWith;
+  if (shared?.length) parts.push("shares files with " + shared.join(", "));
+  if (row.sharesWithPhase) parts.push("shares files with phase " + row.sharesWithPhase);
+  if (!shared?.length && !row.sharesWithPhase && board.footer.sessions) parts.push("no known file overlap");
   return parts.filter(Boolean).join(" · ");
 }
 
@@ -103,7 +107,6 @@ function placementNote(row: ReadyRow, board: Board): string {
   if (row.treeBusy) return row.treeBusy;
   if (row.readyIn) return `in ${workspaceName(row.readyIn.workspace, board)} (needs ${row.readyIn.needs.join(", ")}, ticked there)`;
   if (row.onlyOn) return `only on ${row.onlyOn}`;
-  if (row.sharesWith) return `shares files with ${row.sharesWith.join(", ")}`;
   return row.unblocks > 0 ? `unblocks ${row.unblocks}` : "";
 }
 
