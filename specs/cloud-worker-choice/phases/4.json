@@ -85,7 +85,21 @@
     {
       "id": "4.5",
       "text": "Keep gated lane delivery as the sole route back to the shared branch. Test the launch and return using an isolated Git origin and injected providers, document recovery and bump the plugin version for the standalone PR.",
-      "done": false
+      "done": true,
+      "evidence": "2eee2dc8325ab4a84be2a5ad4291bf1dd9ac7792 on origin/feat/cloud-worker-choice-pr-c",
+      "doneAt": "2026-12-26T07:04:31.909Z",
+      "doneBy": "01a2b119-1288-7b02-b40a-e2f6c093ab8a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b119-1288-7b02-b40a-e2f6c093ab8a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-c"
     }
   ],
   "pr": "C"
