@@ -9,7 +9,7 @@ const DAY = 24 * 60 * 60_000, OPEN = new Set(["me", "open"]);
 
 function computer() {
   const home = hubFolder(), hub = home.open();
-  const changes = changesAt({ project: "crm", commonDir: "/crm/.git", on: (work) => work(hub), start() {}, pause: async () => {} });
+  const changes = changesAt({ project: "crm", commonDir: "/crm/.git", on: (work) => work(hub), start() {}, pause: async () => {}, isThere: () => false });
   return {
     hub, changes,
     drop: (toSession: string | undefined, text: string, age = 0) => {

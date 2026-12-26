@@ -2,13 +2,16 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 21;
+export const SCHEMA = 22;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
-export const WRITER = 3;
+export const WRITER = 4;
 // What a hub asks for from its start. Version 3 only adds that a worker in Claude's cloud is one, and versions before it take
 // such a worker for one that is gone. So they are stopped by the first cloud launch on a computer, not by the release.
 export const FIRST_WRITER = 2;
 export const CLOUD_WRITER = 3;
+// Version 4 reads board changes that say what they were made on. Versions before it would drop them, so the first such change
+// that is saved on a computer stops them (`unsent.needs_writer`).
+export const BASED_ON_WRITER = 4;
 
 interface Table {
   columns: string;
@@ -20,7 +23,7 @@ interface Table {
   comesBackFrom: "a new hub" | "the remote" | "the sessions" | "the folders" | "the damaged file";
 }
 
-type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "claim_attempts"
+type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "displaced_changes" | "claim_attempts"
   | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "main_folders" | "folders" | "kept_folders" | "main_documents"
   | "listeners" | "phase_folders" | "closings" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "rotations" | "moves";
 
@@ -44,11 +47,18 @@ const TABLES: Record<TableName, Table> = {
     indexes: { untold: "INDEX untold ON events (to_session) WHERE to_session IS NOT NULL AND told_at IS NULL" },
   },
   // Changes of the board that aren't on the remote yet, saved by record/unsent.ts. `marker` finds the change in the record's
-  // history. `judged_tip` is the board for which it had to wait, and `last_error` says why.
+  // history. `judged_tip` is the board for which it had to wait, and `last_error` says why. Versions before `needs_writer` can't read it.
   unsent: {
     comesBackFrom: "the damaged file",
     columns: `id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, common_dir TEXT NOT NULL, kind TEXT NOT NULL,
-      args TEXT NOT NULL, actor TEXT NOT NULL, made_at INTEGER NOT NULL, marker TEXT, judged_tip TEXT, last_error TEXT`,
+      args TEXT NOT NULL, actor TEXT NOT NULL, made_at INTEGER NOT NULL, marker TEXT, judged_tip TEXT, last_error TEXT, needs_writer INTEGER`,
+  },
+  // Changes whose text must not get lost though the board has no place for them any more, saved by record/displaced.ts as they
+  // were. `shown_to` are the sessions that read the whole text, as JSON. The change with the marker `settled_by` deals with it.
+  displaced_changes: {
+    comesBackFrom: "the damaged file",
+    columns: `id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, common_dir TEXT NOT NULL, kind TEXT NOT NULL, args TEXT NOT NULL,
+      actor TEXT NOT NULL, made_at INTEGER NOT NULL, marker TEXT, reason TEXT NOT NULL, displaced_at INTEGER NOT NULL, shown_to TEXT NOT NULL, settled_by TEXT`,
   },
   // How far publishing the documents of a branch got, saved by publish/publications.ts. `sender` is the process that is at it,
   // `at` when it last wrote. Without `progress` nothing is unfinished.

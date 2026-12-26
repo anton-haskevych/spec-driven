@@ -5,6 +5,7 @@ import { phaseInFlightFile } from "../core/in-flight";
 import type { SpecFolder } from "../core/spec-folders";
 import { diskReader } from "../core/spec-docs";
 import { loadSpecStateFromFiles } from "../core/spec-state";
+import type { BasedOn } from "../plan/ops/note-baseline";
 import { findPhase } from "./find-phase";
 
 // `note` absent clears the phase's note.
@@ -12,6 +13,8 @@ export interface NoteRequest {
   phase: string;
   note?: string;
   at: string;
+  // Which note it was written on, when that was read before this command. Only a spec on the board uses it.
+  basedOn?: BasedOn;
 }
 
 export interface Note {

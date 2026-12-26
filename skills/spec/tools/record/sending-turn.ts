@@ -33,6 +33,13 @@ export function takeSending(db: Database, project: string, now: number): Lease |
 export const isSomethingLeft = (db: Database, project: string, now: number): boolean =>
   isLeftToSend(db, project) || isWorkAsked(db, project) || isClosing(db, project) || attemptsIn(db, project, now).some(({ isLeft }) => isLeft);
 
+// Every project with something left, for whoever stops the senders of older versions. Those end now, and nobody else may come.
+export function leftToSend(db: Database, now: number): { project: string; commonDirs: string[] }[] {
+  const clones = db.query<{ project: string; commonDir: string }, []>("SELECT project, common_dir AS commonDir FROM clones ORDER BY project, common_dir").all();
+  return [...Map.groupBy(clones, ({ project }) => project)].filter(([project]) => isSomethingLeft(db, project, now))
+    .map(([project, all]) => ({ project, commonDirs: all.map(({ commonDir }) => commonDir) }));
+}
+
 // For whoever only looks: a sender can have died with changes left.
 export function takeSendingWhenLeft(hub: Hub, project: string, now: number): Lease | undefined {
   const taken = change(hub, (db) => ({ ok: true, value: isSomethingLeft(db, project, now) ? takeSending(db, project, now) : undefined, events: "bookkeeping" }));

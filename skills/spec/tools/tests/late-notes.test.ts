@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { phaseCommand } from "../commands/phase";
+import { recordCommand } from "../commands/record";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { phaseDocPath } from "../plan/kinds";
 import type { RecordHistory } from "../record/confirmed";
 import { serializeDoc } from "../record/document";
 import type { UnsentChange } from "../record/unsent";
 import { noteStands } from "../sync/note-stands";
-import { joinedCheckout, phaseDeps, type FakeCheckout } from "./command-deps";
+import { joinedCheckout, phaseDeps, recordDeps, type FakeCheckout } from "./command-deps";
 import { commitLog, docOf, fakeChanges } from "./fake-record";
 import { phaseDoc, task } from "./record-factories";
 import { createTree, type Tree } from "./tree";
@@ -105,4 +106,53 @@ test("an edit of another session here that was saved in between counts like one 
   const mine = { ...row, id: 3, marker: "mine", args: { ...args, basedOn: { note: "none", tip: "t1", after: "own" } } };
   const stands = (unsent: UnsentChange[]) => noteStands(mine, { tip: "t1", unsent, history: () => { throw Error("the board didn't move"); } })?.kind;
   expect([stands([own, mine]), stands([own, other, mine])]).toEqual([undefined, "gone"]);
+});
+
+const LONG = `Start with the parser. ${"All of this matters. ".repeat(20)}The end.`;
+const status = (by: string) => recordCommand(tree.root, ["status"], recordDeps({ ...checkout, env: { CLAUDE_CODE_SESSION_ID: by }, now: () => new Date(SECOND) }));
+const kept = async () => { const open = fakeChanges(checkout.record).displaced(); return open.ok ? open.value.length : open.reason; };
+async function displace(text: string | undefined, left = theirs("Mine now")) {
+  checkout.record.fetchTip();
+  checkout.record.offline = true;
+  await note(text);
+  checkout.record.offline = false;
+  elsewhere({ handoff: left });
+  await send();
+}
+
+for (const at of ["2026-12-11T12:05:00Z", "2026-12-11T12:06:00Z"]) test(`a draft that lost to a note of ${at} is kept whole for whoever comes next, until somebody who read it wrote the next one`, async () => {
+  await displace(LONG, { ...theirs("Mine now"), at });
+  expect([phase().handoff?.note, waiting(), await kept()]).toEqual(["Mine now", 0, 1]);
+  // A routine note by somebody who never read it.
+  expect(await note("Routine", { by: "unaware", ms: 90_000 })).toContain("record status");
+  expect([phase().handoff?.note, await kept()]).toEqual(["Routine", 1]);
+
+  for (const reader of ["successor", "successor", "another"]) expect(await status(reader)).toContain(LONG);
+  expect(await status("successor")).not.toContain("everything is sent");
+  await note("Both together", { by: "successor", ms: 120_000 });
+  expect([phase().handoff?.note, await kept()]).toEqual(["Both together", 0]);
+});
+
+test("a correction that is displaced itself settles nothing", async () => {
+  await displace("First draft");
+  await status("me");
+  await displace("Second draft", theirs("Mine again"));
+  expect(await kept()).toBe(2);
+});
+
+test("a clear that lost is told, and a session that heard of it can leave the phase empty", async () => {
+  await displace(undefined);
+  elsewhere({});
+  await note(undefined, { by: "successor" });
+  expect(await kept()).toBe(1);
+  await status("successor");
+  await note(undefined, { by: "successor" });
+  expect(await kept()).toBe(0);
+});
+
+test("a second clear without a network queues nothing and says that the first one still waits", async () => {
+  checkout.record.offline = true;
+  await note(undefined);
+  expect(await note(undefined)).toContain("not sent yet");
+  expect(waiting()).toBe(1);
 });

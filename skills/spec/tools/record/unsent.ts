@@ -3,6 +3,7 @@ import type { Result } from "../core/result";
 import { change } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import { read, type Hub } from "../hub/open";
+import { displace, settledBy } from "./displaced";
 import type { SessionActor } from "../sessions/session-doc";
 import type { SessionFacts } from "../sessions/stamp";
 
@@ -39,6 +40,14 @@ export function unsentIn(db: Database, project: string): UnsentChange[] {
 
 export const unsentChanges = (hub: Hub, project: string): Result<UnsentChange[]> => read(hub, (db) => unsentIn(db, project));
 
+// What only this computer has to know about a change that is saved.
+export interface Saving {
+  // The first version that can read it.
+  needsWriter?: number;
+  // The displaced changes that it deals with.
+  settles?: readonly number[];
+}
+
 export type MarkedChange = SavedChange & Pick<UnsentChange, "marker" | "madeAt">;
 
 // Changes that an older version saved elsewhere. They go before everything that waits already, because that was made after
@@ -58,6 +67,7 @@ export function isLeftToSend(db: Database, project: string): boolean {
 
 // True when it waited here.
 export function stopWaiting(db: Database, project: string, marker: string): boolean {
+  settledBy(db, project, marker);
   return db.run("DELETE FROM unsent WHERE project = ? AND marker = ?", [project, marker]).changes > 0;
 }
 
@@ -71,9 +81,10 @@ export function noteWaiting(hub: Hub, waiting: readonly Waiting[], tip?: string)
   });
 }
 
-// Changes that will never be sent. One without news was on the board already.
-export function giveUp(hub: Hub, given: readonly { id: number; news?: NewEvent }[]): Result<void> {
+// Changes that will never be sent. One without news was on the board already. `keptBecause`: all of it stays here.
+export function giveUp(hub: Hub, given: readonly { id: number; news?: NewEvent; keptBecause?: string }[]): Result<void> {
   return change(hub, (db) => {
+    for (const { id, keptBecause } of given) if (keptBecause !== undefined) displace(db, id, keptBecause, Date.now());
     const gone = given.filter(({ id }) => db.run("DELETE FROM unsent WHERE id = ?", [id]).changes > 0);
     const events = gone.flatMap(({ news }) => news ?? []);
     return { ok: true, value: undefined, events: events.length ? events : "bookkeeping" };

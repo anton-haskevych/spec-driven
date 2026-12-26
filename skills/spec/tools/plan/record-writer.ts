@@ -11,10 +11,10 @@ import { openQuestionOn } from "../questions/on-phase";
 import { answererOf, askerOf, overseersWords } from "../questions/who";
 import { diskReader } from "../core/spec-docs";
 import { findPhaseDoc } from "./ops/change";
-import { basedOn } from "./ops/note-baseline";
 import { openRecordPark } from "./ops/phase-state";
 import { PLAN_INTENTS } from "./plan-intents";
 import type { PhaseDeps, PhaseOutcome, PhaseWriter } from "./phase-writer";
+import { recordNote } from "./record-note";
 import { recordPlanCommand, type PlannedIntent } from "./record-plan";
 import type { RecordWorld } from "./record-send";
 import { recordTick } from "./record-tick";
@@ -74,15 +74,7 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
       const intent = { spec: name, phase: request.phase, question: request.question, ...(request.recommend ? { recommend: request.recommend } : {}), at: request.at, by: askerOf(deps.env, projectDir), ...(request.fromCloud && { fromCloud: true }) };
       return send("ask", intent, (see) => PLAN_INTENTS.ask.plan(intent, see));
     },
-    note(request) {
-      return noticed((world) => {
-        const by = world.actor?.ref.id ?? askerOf(deps.env, projectDir);
-        const found = findPhaseDoc(joined, request.phase), phase = typeof found === "string" ? request.phase : found.id;
-        const base = view && typeof found !== "string" ? basedOn(found.handoff, { spec: name, phase }, view, unsent) : undefined;
-        const intent = { spec: name, phase, ...(request.note === undefined ? {} : { note: request.note }), at: request.at, by, ...(base && { basedOn: base }) };
-        return recordPlanCommand(world, spec, joined, { command: "note", args: intent, plan: (see) => PLAN_INTENTS.note.plan(intent, see, world.actor) });
-      });
-    },
+    note: (request) => noticed((world) => recordNote(world, spec, { joined, view, unsent }, request, askerOf(deps.env, projectDir))),
     unpark(request): PhaseOutcome | Promise<PhaseOutcome> {
       const phase = findPhaseDoc(joined, request.phase);
       const question = typeof phase !== "string" ? openQuestionOn(joined, phase.id) : undefined;

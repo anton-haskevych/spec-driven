@@ -4,6 +4,9 @@ import type { OpenSessions } from "./open-sessions";
 
 // Saved changes that no longer fitted when they were sent, and who hears of each.
 
+// The end of the news about a change that is kept whole (record/displaced.ts).
+export const ALL_OF_IT_IS_HERE = "All of it is kept on this computer: `record status` shows it.";
+
 export interface Dropped { seq: number; text: string }
 interface Untold extends Dropped { at: number; session: string | null }
 
@@ -30,6 +33,6 @@ export function droppedOfClosed(db: Database, project: string, reader: string | 
     const isJudged = running && session !== null && isJudgedByClaudesList(session);
     if (isJudged ? running.has(session) : session !== null && now - at <= UNJUDGED_MS) return [];
     const maker = session === null ? "Nobody knows which session made it." : isJudged ? `Session ${session} made it and is closed.` : `Session ${session} made it and did not ask for a day.`;
-    return [{ seq, text: `The ${text} ${maker} Make it again if it still matters.` }];
+    return [{ seq, text: `The ${text} ${maker}${text.endsWith(ALL_OF_IT_IS_HERE) ? "" : " Make it again if it still matters."}` }];
   });
 }

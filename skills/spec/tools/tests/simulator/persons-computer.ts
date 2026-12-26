@@ -119,7 +119,7 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
     return { kind: "pushed" };
   }
 
-  const changes = (pause: (ms: number) => Promise<void> = async () => {}) => changesAt({ project, commonDir, on: (work) => work(hub), start: startSender, pause });
+  const changes = (pause: (ms: number) => Promise<void> = async () => {}) => changesAt({ project, commonDir, on: (work) => work(hub), start: startSender, pause, isThere: () => false });
   function deps(self?: Process): ClaimDeps {
     const read = { ...fakeRecordReadPort(origin.record), fetchTip: board.fetchTip, shared: () => undefined, unsent: () => [] };
     return { runner, asyncRunner: { run: async (argv) => runner.run(argv) }, claudeHome: "/none", env: {}, now: new Date(now()), host,

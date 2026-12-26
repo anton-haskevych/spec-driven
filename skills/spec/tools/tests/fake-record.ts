@@ -112,7 +112,7 @@ export function fakeChanges(record: FakeRecord, commonDir = "/fake/.git"): Chang
       if (turn) change(hub, (db) => (giveBack(db, turn), { ok: true, value: undefined, events: "bookkeeping" }));
     } finally { hub.close(); }
   };
-  const changes = changesAt({ project, commonDir, on, start, pause: async () => {} });
+  const changes = changesAt({ project, commonDir, on, start, pause: async () => {}, isThere: () => false });
   return { ...changes, save: (...asked) => (on((hub) => ({ ok: true, value: read(hub) })), changes.save(...asked)),
     letLeave: async (these) => (on((hub) => ({ ok: true, value: read(hub) })), await start({ project, commonDir, turn: { name: "", holder: "", epoch: 0 } }), valueOf(changes.waiting()).filter(these)) };
 }

@@ -4,6 +4,7 @@ import { recordPortsOf } from "../core/git-seams";
 import { defaultBranch } from "../core/run";
 import type { ChangesHere, SavedHere } from "../record/changes-here";
 import type { RecordPort } from "../record/ref";
+import type { Saving } from "../record/unsent";
 import type { RecordPlan } from "../record/write";
 import { once, sessionFactsOf, treeFolder } from "../sessions/facts";
 import { boardWriter } from "../sessions/facts";
@@ -50,17 +51,17 @@ export function recordWorld(projectDir: string, deps: PhaseDeps): RecordWorld {
 }
 
 // What a command changes on the board. It is saved here at once and sent by itself.
-export async function saveRecordChange(world: RecordWorld, command: string, args: unknown, plan: RecordPlan): Promise<RecordWrite | undefined> {
-  const written = saveChangeOf(world, command, args, plan);
+export async function saveRecordChange(world: RecordWorld, command: string, args: unknown, plan: RecordPlan, saving?: Saving): Promise<RecordWrite | undefined> {
+  const written = saveChangeOf(world, command, args, plan, saving);
   if (written?.kind === "saved") await written.send?.();
   return written;
 }
 
 // Undefined: this repository has no origin.
-export function saveChangeOf(world: RecordWorld, command: string, args: unknown, plan: RecordPlan): RecordWrite | undefined {
+export function saveChangeOf(world: RecordWorld, command: string, args: unknown, plan: RecordPlan, saving?: Saving): RecordWrite | undefined {
   if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
   const { actor } = world, facts = world.changes && world.sessionFacts();
-  return world.changes?.save({ command, args, ...(actor && { actor }), ...(facts && { facts }) }, plan, planning);
+  return world.changes?.save({ command, args, ...(actor && { actor }), ...(facts && { facts }) }, plan, planning, saving);
 }
 
 export const NOT_SENT = "saved here, not sent yet";
