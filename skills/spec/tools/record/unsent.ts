@@ -5,6 +5,7 @@ import type { NewEvent } from "../hub/event-kinds";
 import { read, type Hub } from "../hub/open";
 import { displace, settledBy } from "./displaced";
 import { readAuthor, type SavedAuthor } from "./saved-author";
+import { UNKNOWN_COMMAND } from "./next-group";
 import { parseDoc } from "./document";
 
 // The board changes of this computer that the remote doesn't have yet.
@@ -59,7 +60,8 @@ export function bringIn(db: Database, { project, commonDir }: { project: string;
 // Whether somebody has to try. One that waits for something on the board is tried again when the board moved.
 export function isLeftToSend(db: Database, project: string): boolean {
   return db.query(`SELECT 1 FROM unsent WHERE project = ?1
-    AND (judged_tip IS NULL OR judged_tip IS NOT (SELECT record_tip FROM synced WHERE project = ?1))`).get(project) !== null;
+    AND (kind IN ('confirm-release', 'explicit-status') AND last_error = ?2
+      OR judged_tip IS NULL OR judged_tip IS NOT (SELECT record_tip FROM synced WHERE project = ?1))`).get(project, UNKNOWN_COMMAND) !== null;
 }
 
 // True when it waited here.

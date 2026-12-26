@@ -11,6 +11,9 @@ import { issuesIntroducedBy } from "./validate";
 export interface DeployedRequest {
   phase: string;
   day: string;
+  gate?: string;
+  pr?: string;
+  merge?: string;
 }
 
 export interface Deployed {

@@ -8,6 +8,7 @@ const SAMPLES: Record<PlanCommand, object> = {
   move: { spec: "s", tasks: ["3.1"], to: "4", from: "3" },
   task: { spec: "s", phase: "3", action: "edit", task: "3.1", text: "x" },
   set: { spec: "s", phase: "3", fields: { needs: [], needsDeployed: ["1"], sameFilesAs: [], pr: null, gate: "design", title: "T", outcome: "" } },
+  "confirm-release": { spec: "s", phase: "1", day: "2026-11-12", coverage: "v1" },
   deployed: { spec: "s", phase: "1", day: "2026-11-12" },
   park: { spec: "s", phase: "1", question: "Q?", recommend: "no", at: "T1" },
   unpark: { spec: "s", phase: "1", answer: "A", at: "T2" },
