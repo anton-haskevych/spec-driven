@@ -106,19 +106,22 @@ function readDraft(draft: unknown, spec: string, first: ReturnType<typeof readIn
   return { changes: Array.isArray(draft.changes) ? draft.changes : [], order: draft.preferredOrder };
 }
 
+function setOrder(target: JoinedPlan, order: unknown) {
+  if (order !== undefined) {
+    if (!Array.isArray(order)) throw Error("Expected order groups");
+    const problems: string[] = [];
+    target.spec.preferredOrder = preferredGroups(order.map(group => group?.phases), target.phases.filter(p => !p.retired).map(p => p.id), problems);
+    if (problems.length) throw Error(problems.join("; "));
+  }
+}
+
 export function prepareRevision(root: string, spec: string, draft: unknown, deps: PlanReadDeps, also: string[] = [], plans = readPlansAt(root, deps, new Date())) {
   const inputs = [spec, ...also].map(name => readInput(root, plans, name));
   if (new Set([spec, ...also]).size !== inputs.length) throw Error("Duplicate revision scope");
   const { changes, order } = readDraft(draft, spec, inputs[0]!);
   const before = new Map(inputs.map(i => [i.folder.name, i.plan]));
   const after = revise(before, spec, changes);
-  if (order !== undefined) {
-    if (!Array.isArray(order)) throw Error("Expected order groups");
-    const problems: string[] = [];
-    const target = after.get(spec)!;
-    target.spec.preferredOrder = preferredGroups(order.map(group => group?.phases), target.phases.filter(p => !p.retired).map(p => p.id), problems);
-    if (problems.length) throw Error(problems.join("; "));
-  }
+  setOrder(after.get(spec)!, order);
   const nodes = loadNodes(root, plans);
   const effects = inputs.map(({ plan, folder }) => {
     const next = after.get(folder.name)!;

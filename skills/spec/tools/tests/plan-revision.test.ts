@@ -5,10 +5,9 @@ import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { planCommand } from "../commands/plan";
 import { phaseCommand } from "../commands/phase";
-import { phaseDeps } from "./command-deps";
 import { questionDocPath } from "../plan/kinds";
 import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
-import { fakeCheckout, joinDeps } from "./command-deps";
+import { fakeCheckout, joinDeps, phaseDeps } from "./command-deps";
 import { storeTaken } from "../claims/claim-store";
 import { bookkeeping } from "../hub/change";
 import { claim } from "./factories";
@@ -22,10 +21,7 @@ import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree(); });
-afterEach(() => {
-  forgetClaims(gitAt(tree.root, fixture().runner));
-  tree.cleanup();
-});
+afterEach(() => { forgetClaims(gitAt(tree.root, fixture().runner)); tree.cleanup(); });
 
 function fixture() {
   withSettings(tree);

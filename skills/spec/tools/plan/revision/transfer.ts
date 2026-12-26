@@ -104,7 +104,7 @@ function redirect(plans: Plans, plan: JoinedPlan, phase: PhaseDoc, key: "needs" 
   });
 }
 
-function finish(plans: Plans, plan: JoinedPlan) {
+function finish(plans: Plans, plan: JoinedPlan, original: JoinedPlan) {
   const open = new Set<string>();
   for (const q of plan.questions ?? []) {
     if (q.answer) continue;
@@ -126,7 +126,7 @@ function finish(plans: Plans, plan: JoinedPlan) {
         return replacements;
       }))];
     }
-    reconcileReasons(plans, plan.spec.name, p, redirects);
+    reconcileReasons(plans, plan.spec.name, p, redirects, original.phases.find(old => old.id === p.id)?.why);
   }
 }
 
@@ -174,6 +174,6 @@ export function revise(plans: Plans, spec: string, changes: unknown[]) {
     }
   }
   checkDisposition(plans, next);
-  for (const plan of next.values()) finish(next, plan);
+  for (const plan of next.values()) finish(next, plan, within(plans, plan.spec.name));
   return next;
 }
