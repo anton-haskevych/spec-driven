@@ -29,7 +29,21 @@
     {
       "id": "1.2",
       "text": "Compose Claude through one shared cloud observer. Keep native operations, identity conversion, links, quota readings and provider instructions in the adapter. Preserve the current Claude launch and reply behavior.",
-      "done": false
+      "done": true,
+      "evidence": "87548d766469a44d5994f5f619c4ecfdd87ad412 on origin/feat/cloud-worker-choice-pr-a",
+      "doneAt": "2026-12-26T07:48:57.822Z",
+      "doneBy": "01a2b14b-6d4b-7c30-9ba9-e15417fc7ef3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b14b-6d4b-7c30-9ba9-e15417fc7ef3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-a"
     },
     {
       "id": "1.6",
