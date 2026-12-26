@@ -1,8 +1,8 @@
 {
   "group": "E",
   "branch": "feat/workflow-context-pr-e",
-  "state": "open",
   "number": 167,
+  "state": "merged",
   "headRefOid": "e2e70b452c2c70fc9b941549864a6de8217cd4c4",
   "delivery": {
     "number": 167,
@@ -23,5 +23,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-26",
+  "mergedSha": "6eb3f687c5982ea9059151de91efa8028aafb6cf",
+  "method": "squash"
 }
