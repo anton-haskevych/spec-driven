@@ -1,8 +1,8 @@
 {
   "group": "A",
   "branch": "feat/one-board-pr-a",
-  "state": "open",
   "number": 171,
+  "state": "merged",
   "headRefOid": "e9a92af58628aea03f120574c9e1961fec557360",
   "delivery": {
     "number": 171,
@@ -28,5 +28,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-26",
+  "mergedSha": "459aa21fafc881481bd0c0211f94962b9cfd1086",
+  "method": "squash"
 }
