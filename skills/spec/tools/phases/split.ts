@@ -1,6 +1,7 @@
 import { phaseNeeds } from "../ready/ready-set";
 import { DESIGN_MOVE, pendingDesign } from "../core/gate";
 import { entryTasks } from "../plan/entry-tasks";
+import type { SpecSource } from "../plan/state-source";
 import { join } from "node:path";
 import type { EditPlan, FileEdit } from "../core/apply-edits";
 import { allTasksDone, entryTaskCount } from "../core/phase-entry";
@@ -33,7 +34,7 @@ export type Split =
 
 const FOLDER_PLAN = /\/plan\.md$/;
 
-export function planSplit(spec: SpecFolder, request: SplitRequest, nodes: ReadonlyMap<string, SpecNode>): Split {
+export function planSplit(spec: SpecFolder, request: SplitRequest, nodes: ReadonlyMap<string, SpecNode>, source?: SpecSource): Split {
   const state = loadSpecStateFromFiles(spec);
   const phase = findPhase(state, request.id);
   if (typeof phase === "string") return invalid(phase);
@@ -69,7 +70,7 @@ export function planSplit(spec: SpecFolder, request: SplitRequest, nodes: Readon
     })),
     { file: join(spec.dir, "progress.md"), text: progress },
   ];
-  const introduced = issuesIntroducedBy(spec, edits, nodes);
+  const introduced = issuesIntroducedBy(spec, edits, nodes, source);
   if (introduced.length > 0) return invalid(introduced.map((issue) => issue.problem).join("; "));
   return { kind: "ok", plan: { kind: "ok", edits }, original: phase, parts };
 }

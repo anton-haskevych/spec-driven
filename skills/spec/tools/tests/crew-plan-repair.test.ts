@@ -209,3 +209,14 @@ test("phase add sends the kind and the reason for a setup wait together", async 
   expect(await phaseCommand(root, args, phaseDeps({ runner, seams, env: {} }))).toContain("saved here");
   expect(phase("2")).toMatchObject({ code: true, work: "code", needs: ["1"], why: { "1": "CSV headers" } });
 });
+
+test("a file phase validates release waits against current joined work", async () => {
+  const { runner, seams, root } = crew([phaseDoc({ work: "setup", code: false }), phaseDoc({ id: "2" })], {});
+  tree.spec("beta", {
+    "progress.md": "- [ ] Phase 1 — Build → `phases/phase-1.md`\n",
+    "phases/phase-1.md": "---\nwork: code\nneeds: []\n---\n- [ ] Build\n",
+  });
+  const set = (ref: string) => phaseCommand(root, ["set", "beta", "1", "--needs-merged", ref], phaseDeps({ runner, seams, env: {} }));
+  expect(await set("alpha#1")).toContain("use needs");
+  expect(await set("alpha#2")).toContain("needs alpha#2 merged");
+});

@@ -2,6 +2,7 @@ import { keptReasons, type WaitReasons } from "../core/wait-reasons";
 import { isCode, type WorkKind } from "../core/work-kind";
 import { entryTasks } from "../plan/entry-tasks";
 import { conversionProblem } from "../plan/docs/work-proof";
+import type { SpecSource } from "../plan/state-source";
 import { join } from "node:path";
 import type { EditPlan, FileEdit } from "../core/apply-edits";
 import { removeFrontmatterLine, setFrontmatterLine, type FrontmatterPatch } from "../core/frontmatter-patch";
@@ -54,7 +55,7 @@ const OUTCOME = /^\*\*Outcome:\*\*.*(?:\n.+)*/m;
 const LINE_TITLE = /^(\s*[-*+]\s+\[.\]\s+Phase\s+\S+\s+—\s+)(.*?)(\s+→.*)$/;
 
 // Frontmatter for the edges, the heading and progress line for the title, the **Outcome:** line.
-export function planSet(spec: SpecFolder, request: SetRequest, nodes: ReadonlyMap<string, SpecNode> = new Map()): PhaseSet {
+export function planSet(spec: SpecFolder, request: SetRequest, nodes: ReadonlyMap<string, SpecNode> = new Map(), source?: SpecSource): PhaseSet {
   const phase = findPhase(loadSpecStateFromFiles(spec), request.phase);
   if (typeof phase === "string") return { kind: "invalid", reason: phase };
   if (phase.entry === undefined) return { kind: "invalid", reason: `Phase ${phase.id} points at ${phase.pointer}, which does not exist` };
@@ -75,7 +76,7 @@ export function planSet(spec: SpecFolder, request: SetRequest, nodes: ReadonlyMa
     const titled = replaceInPhaseLine(progress, phase.pointer, (line) => line.replace(LINE_TITLE, `$1${request.fields.title}$3`));
     if (titled !== progress) edits.push({ file: join(spec.dir, "progress.md"), text: titled });
   }
-  const introduced = issuesIntroducedBy(spec, edits, nodes);
+  const introduced = issuesIntroducedBy(spec, edits, nodes, source);
   if (introduced.length > 0) return { kind: "invalid", reason: introduced.map((issue) => issue.problem).join("; ") };
   return { kind: "ok", plan: { kind: "ok", edits }, phaseId: phase.id, said };
 }

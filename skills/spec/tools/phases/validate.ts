@@ -1,5 +1,6 @@
 import { projectWaits } from "../plan/wait-graph";
 import { changedWaits, fileWaits } from "../ready/work-waits";
+import type { SpecSource } from "../plan/state-source";
 import { join } from "node:path";
 import type { FileEdit } from "../core/apply-edits";
 import { parsePhaseLines } from "../core/progress";
@@ -14,7 +15,7 @@ import { taskContentIssues } from "../doctor/task-phases";
 
 type Nodes = ReadonlyMap<string, SpecNode>;
 
-export function issuesIntroducedBy(spec: AnySpec, edits: readonly FileEdit[], nodes: Nodes = new Map()): Issue[] {
+export function issuesIntroducedBy(spec: AnySpec, edits: readonly FileEdit[], nodes: Nodes = new Map(), source?: SpecSource): Issue[] {
   const { path, read } = docsOf(spec);
   const planned = new Map(edits.map((edit) => [edit.file, edit.text]));
   const folder = { name: spec.name, dir: path };
@@ -23,7 +24,7 @@ export function issuesIntroducedBy(spec: AnySpec, edits: readonly FileEdit[], no
   const was = fileWaits(specStateFrom(folder, read));
   const now = fileWaits(specStateFrom(folder, next));
   if (JSON.stringify(was) !== JSON.stringify(now)) {
-    const before = projectWaits(nodes);
+    const before = projectWaits(nodes, source);
     before.set(spec.name, was);
     const problems = changedWaits(before, new Map([[spec.name, now]]));
     for (const problem of problems) introduced.push({ file: path, severity: "error", problem });
