@@ -50,6 +50,15 @@ function crew(phases: PhaseDoc[] = PHASES, spec: object = { specBranch: { cutFro
   return { ...checkout, root, crews, started, direct, revise, apply, phase: (id: string) => docOf(checkout.record, phaseDocPath("alpha", id)) as PhaseDoc };
 }
 
+test("review can distinguish unsorted no-code work and see live tasks beyond the first phase", async () => {
+  const later = phaseDoc({ ...PHASES[1], tasks: [task({ id: "11a.1", text: "Activate the pilot" })] });
+  const { direct } = crew([PHASES[0]!, later, PHASES[2]!], {});
+  const show = (...args: string[]) => direct("plan", "show", "alpha", ...args, "--json");
+  expect(JSON.parse(await show()).phases).toMatchObject([{ code: true }, { code: false }, { code: true }]);
+  const selected = JSON.parse(await show("--phase", "11a"));
+  expect(selected.phases).toMatchObject([{ id: "11a", code: false, edges: { needsDeployed: ["11"] }, tasks: [{ text: "Activate the pilot" }] }]);
+});
+
 test("the current overseer moves a deployed check out of the release it blocks, whole and in one write", async () => {
   const { started, revise, apply, phase, record } = crew();
   const before = record.tip;

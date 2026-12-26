@@ -107,7 +107,7 @@ function planView(root: string, folder: SpecFolder, plans: PlanSource, nodes: No
     });
     incoming.push(...whole);
     return {
-      id: phase.id, title: phase.name, work: phase.work, why: phase.why, done: phase.done, gate: phase.gate, edges: phase.edges,
+      id: phase.id, title: phase.name, work: phase.work, code: phase.code, why: phase.why, done: phase.done, gate: phase.gate, edges: phase.edges,
       blockers: waiting.find(w => w.phase === phase)?.reasons ?? [], incoming,
       assignments: assignmentLabels(rows.filter(r => r.spec === name && r.phase === phase.id)),
       question: parkOf(state.inFlight ?? [], phase.id)?.question,

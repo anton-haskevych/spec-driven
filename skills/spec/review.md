@@ -51,6 +51,8 @@ Keep that base question. Append any extra user guidance verbatim to each intende
 
 When the council is back: verify each point against the code, then apply the verified changes to the spec as §6 says (left uncommitted; the review commit carries them). A call that changes the approach or the scope goes to the user now, before the reviewers spend anything, and their answer is applied too. Keep the council's points: they go into the review file's findings, credited to the council. Refresh any inputs from §1 affected by corrections before sending specialist prompts, including the live phase table, readiness and graph when the plan changed.
 
+For the integration architect, read `plan show <name> --json` and `plan show <name> --phase <id> --json` for each phase after council corrections. Supply the live tasks, kind, `code` fallback, edges, `why`, incoming waits, approvals and questions at the same plan version. The overview alone omits task text. Without Bun use every file entry or the [board record](references/plan-changes.md). Flag incomplete coverage when a source is missing.
+
 ## 3. Launch 5 review agents in parallel, on the updated spec
 
 In Claude, send a **single message with 5 Agent tool calls**. In Codex, use all available native slots and launch the remaining roles as slots free up. Keep all five independent. A busy slot delays a launch. Wait for outstanding reports and fill each freed slot. Apply the same capacity rule within the council. Finish the council before starting any specialist. Each agent gets the spec path, the applicable guidance and context from §2, and reads the files itself.

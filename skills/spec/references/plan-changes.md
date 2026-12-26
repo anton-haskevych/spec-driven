@@ -27,7 +27,7 @@ For an approved reorganization use [revision](#revise-existing-work-together). F
 
 For an agreed reorganization, use the agent's ordinary update workflow. During discussion only read or preview. Preserve every approval requirement. Leave individual phase commands for a single independent change. Never recreate an existing plan with `plan apply`.
 
-1. Read `plan show <spec> [--phase <id>] [--json]`. Request task wording only for affected phases. Look at incoming waits, claims, conflicting ticks and open questions. Use `planVersion` from this view.
+1. Read `plan show <spec> --json`. Select `--phase <id>` for live task wording in each phase under review. Look at incoming waits, claims, conflicting ticks and open questions. Use `planVersion` from this view.
 2. Put the agreed changes in one JSON file outside the package. Use `plan revise <spec> --file <changes.json>`. For each other plan the user authorized, append `--also <name>`. Keep single-spec reviews within their own spec.
 3. Save the exact JSON output to a separate preview file. Check its summary, resolved tasks, source and destination, required guidance and approvals. Explain the impact in plain words. Stop for a material unresolved choice. A pending local change needs reconciliation before apply.
 4. When authorized, use `plan revise <spec> --file <preview.json> [--also <name> …] --apply`. Use the normal protected entry on each host. Keep that file until publication is confirmed. A competing edit requires a fresh view and a new preview. A lost response or pending checkout uses the same preview and scope for reconciliation. Never recreate the transfer to recover. Read the affected plans again and report outstanding approvals.
