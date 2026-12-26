@@ -10,7 +10,21 @@
     {
       "id": "8.1",
       "text": "Release only the sender recovery from work-kinds phase 1 commit 203fcc5a7a7773c08dba6bb239fe4b735d9811a2 and its simulator notice coverage edccdc7b789517200505400b0c5f983b3c5664f5, from origin/cloud/work-kinds-1-fa9ef07e. Use only these clean patches on this lane, never merge that cloud history. Preserve all evidence and attribution. No conversions or writer changes. Verify delayed ticks, competing closure, related simulator and the project gate. Follow AGENTS.md engineering judgment and focused behavioral test guidance, Codex only.",
-      "done": false
+      "done": true,
+      "evidence": "d9217c37984911bde992c6bf89caa6b825876650 on origin/feat/work-kinds-pr-r",
+      "doneAt": "2026-12-26T13:42:16.448Z",
+      "doneBy": "cloud-e9739b38",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-e9739b38"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-r"
     }
   ]
 }

@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "cloud-e9739b38"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "work-kinds-pr-r",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-26T05:42:17-08:00",
+  "spec": "work-kinds",
+  "branch": "feat/work-kinds-pr-r",
+  "planVersion": 6,
+  "ahead": 0,
+  "edited": 0
+}
