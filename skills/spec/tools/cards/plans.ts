@@ -81,7 +81,7 @@ export function findCard(view: RecordView, id: string): CardDoc | string {
   return readCardDoc(view.doc(cardDocPath(id))).doc ?? `no card ${id} on the board`;
 }
 
-export function addCardEdit(view: RecordView, intent: AddCardIntent): CardEdit {
+export function addCardEdit(view: RecordView, intent: AddCardIntent) {
   const { problem } = workOf(intent.tags);
   if (problem) return { refused: problem };
   const id = nextCardId(view);
@@ -91,7 +91,7 @@ export function addCardEdit(view: RecordView, intent: AddCardIntent): CardEdit {
     { op: "create", path: cardDocPath(id), doc: card },
     { op: "create", path: sourceDocPath(id, "a"), doc: { card: id, role: "origin", ...origin } },
   ];
-  return { ops, line: `card: ${id} added (${cardSummary(card)})`, message: `record: card add ${id}` };
+  return { id, ops, line: `card: ${id} added (${cardSummary(card)})`, message: `record: card add ${id}` };
 }
 
 export function cardSummary(card: Pick<CardDoc, "commitment" | "priority" | "tags">): string {

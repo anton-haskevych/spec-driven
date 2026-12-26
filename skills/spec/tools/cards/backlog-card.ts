@@ -5,7 +5,10 @@ import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
 import { addCardEdit, cardPlan, type AddCardIntent, type See } from "./plans";
 import type { SourceDoc } from "./source-doc";
-import { originOf, readCards } from "./read";
+import { isPlainObject } from "../record/document";
+import { cardDocPath, sourceDocPath, SOURCES_FOLDER } from "./paths";
+import { readSourceDoc } from "./source-doc";
+import { readCards } from "./read";
 
 export const BACKLOG_APP = "backlog";
 
@@ -27,20 +30,48 @@ export function backlogCardIntent(item: BacklogItem, ref: string, at: string, co
 }
 
 // Planned at the tip: of two sessions importing the same file, the second finds the first's card.
-export function importCardPlan(intent: AddCardIntent, see?: See): RecordPlan {
+export function importCardPlan(intent: AddCardIntent, see?: See, version?: string): RecordPlan {
   return cardPlan((view) => {
-    const card = backlogOrigins(view).get(intent.origin.ref)?.card;
-    return card ? { refused: `${intent.origin.ref} is already card ${card}` } : addCardEdit(view, intent);
+    const { origins, uncertain } = backlogIndex(view);
+    const ref = intent.origin.ref;
+    if (uncertain.has(ref)) return { refused: ref + " has an uncertain backlog origin" };
+    const card = origins.get(ref)?.card;
+    if (card) return { refused: ref + " is already card " + card };
+    const edit = addCardEdit(view, intent);
+    if (!edit.id || !version) return edit;
+    return { ...edit, message: withImportEvidence(edit.message, [{ id: edit.id, version }]) };
   }, see);
 }
 
-export function backlogOrigins(view: RecordView, cards = readCards(view)): Map<string, SourceDoc> {
+export function withImportEvidence(subject: string, imports: readonly { id: string; version: string }[]) {
+  const lines = imports.map(({ id, version }) => "Backlog-Blob: " + id + " " + version);
+  return lines.length ? subject + "\n\n" + lines.join("\n") : subject;
+}
+
+export function backlogIndex(view: RecordView, cards = readCards(view)) {
+  const ids = new Set(cards.map(card => card.id));
   const origins = new Map<string, SourceDoc>();
-  for (const card of cards) {
-    const source = originOf(view, card.id);
-    if (source?.app === BACKLOG_APP && !origins.has(source.ref)) origins.set(source.ref, source);
+  const uncertain = new Set<string>();
+  const seen = new Set<string>(), multiple = new Set<string>();
+  for (const path of view.paths()) {
+    if (!path.startsWith(SOURCES_FOLDER)) continue;
+    const raw = view.doc(path);
+    if (!isPlainObject(raw) || raw.role !== "origin") continue;
+    const id = path.split("/")[1]!;
+    if (seen.has(id)) multiple.add(id);
+    seen.add(id);
+    if (raw.app !== BACKLOG_APP || typeof raw.ref !== "string") continue;
+    const source = readSourceDoc(raw).doc;
+    if (!source || !ids.has(id) || source.card !== id || path !== sourceDocPath(id, "a") ||
+        !view.version(cardDocPath(id)) || origins.has(raw.ref)) uncertain.add(raw.ref);
+    if (source) origins.set(source.ref, source);
   }
-  return origins;
+  for (const [ref, source] of origins) if (multiple.has(source.card)) uncertain.add(ref);
+  return { origins, uncertain };
+}
+
+export function backlogOrigins(view: RecordView, cards = readCards(view)) {
+  return backlogIndex(view, cards).origins;
 }
 
 export function remainingFiles(items: readonly BacklogItem[], origins: ReadonlyMap<string, SourceDoc>, projectDir: string, warnings: string[] = []): BacklogItem[] {

@@ -7,7 +7,7 @@ import { contactDetailsIn } from "./contact";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
 import { hasFinishedStatus } from "../graph/nodes";
-import { addCardEdit, nextCardId } from "./plans";
+import { addCardEdit } from "./plans";
 import type { CardDoc } from "./card-doc";
 import { readCards } from "./read";
 
@@ -67,9 +67,9 @@ function generateCard(view: RecordView, spec: string, seed: SpecCardSeed, at: st
     origin: { app: SPEC_APP, occurredAt: seed.createdAt ?? at, quote: seed.quote ?? seed.title, ref: `${SPEC_APP}:${spec}` },
   });
   const refused = `Cannot make a valid card and origin for ${spec}. Check its title, schedule and creation date.`;
-  if (!("ops" in edit)) return { refused };
+  if (!edit.id) return { refused };
   const readable = edit.ops.every((op) => op.op !== "create" || validateRecordDoc(op.path, op.doc).length === 0);
-  return readable ? { id: nextCardId(view), ops: edit.ops } : { refused };
+  return readable ? { id: edit.id, ops: edit.ops } : { refused };
 }
 
 // A spec's priority and due date as its open covering cards give them: the best priority, the earliest day.

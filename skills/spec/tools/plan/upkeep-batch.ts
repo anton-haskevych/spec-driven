@@ -1,3 +1,6 @@
+import { backlogEntries } from "../backlog/items";
+import { backlogCardIntent, backlogIndex, withImportEvidence } from "../cards/backlog-card";
+import { addCardEdit } from "../cards/plans";
 import { missingSpecCards } from "../cards/spec-card";
 import { UPKEEP_SUBJECT } from "../record/event-rules";
 import { planWrites, type RecordOp } from "../record/plan-writes";
@@ -39,8 +42,21 @@ export function upkeepBatch(view: RecordView, { joins, docs, at, stayed }: Choic
     const card = publishedCard(view, docs, spec, at);
     if (card) include(spec, card);
   }
-  const message = joined.length ? UPKEEP_SUBJECT : "record: restore missing spec cards";
-  return { ops, joined, stayed: [...reasons].map(([spec, reason]) => ({ spec, reason })), message };
+  const imports: { id: string; version: string; name: string }[] = [];
+  const entries = backlogEntries(docs);
+  const index = entries.length ? backlogIndex(view) : undefined;
+  for (const { name, item } of entries) {
+    if (!item || item.importProblem) reasons.set(name, item?.importProblem ?? "unreadable backlog file");
+    else if (index?.uncertain.has(item.file)) reasons.set(name, "uncertain backlog origin");
+    else if (!index?.origins.has(item.file)) {
+      const edit = addCardEdit(view, backlogCardIntent(item, item.file, at, []));
+      if (!edit.id) reasons.set(name, "invalid work tags");
+      else if (include(name, edit)) imports.push({ id: edit.id, version: item.version, name });
+    }
+  }
+  const subject = joined.length ? UPKEEP_SUBJECT : imports.length ? "record: import backlog files" : "record: restore missing spec cards";
+  const message = withImportEvidence(subject, imports);
+  return { ops, joined, imports, stayed: [...reasons].map(([spec, reason]) => ({ spec, reason })), message };
 }
 
 function checkedItem(view: RecordView, edit: Item, used: number, limit: number) {

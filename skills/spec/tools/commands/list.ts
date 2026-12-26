@@ -121,5 +121,6 @@ function tableFilter(args: readonly string[]) {
 }
 
 function itemForAgents(item: BacklogItem, projectDir: string, today: string) {
-  return { ...item, file: item.card ? "" : relative(projectDir, item.file), overdue: isOverdue(item.due, today) };
+  const { version: _version, importProblem: _problem, ...fields } = item;
+  return { ...fields, file: item.card ? "" : relative(projectDir, item.file), overdue: isOverdue(item.due, today) };
 }
