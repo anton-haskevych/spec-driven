@@ -110,3 +110,10 @@ describe("readTickIntent", () => {
     expect(readTickIntent("tick")).toBeUndefined();
   });
 });
+
+test("moved setup proof cannot satisfy a commit or a stale gate", () => {
+  expect(tickPlan(intent({ task: "3.1", evidence: "account ready" }))(record())).toMatchObject({ refused: expect.stringContaining("commit") });
+  const gate = record([task({ id: "2.3", text: "Gate: Publish", gate: true })]);
+  expect(tickPlan(intent({ evidence: "ready" }))(gate)).toHaveProperty("refused");
+  expect(tickPlan(intent({ phase: "3", approval: { by: "A", at: AT, text: "yes" }, evidence: "yes" }))(gate)).toHaveProperty("refused");
+});

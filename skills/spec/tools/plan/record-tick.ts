@@ -1,5 +1,5 @@
 import { uncommitted } from "../workspaces/changes";
-import { isGateItem } from "../core/gate";
+import { approvalTask } from "../core/gate";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import { isJournalPath } from "../core/spec-folders";
@@ -34,7 +34,7 @@ export async function recordTick(world: RecordWorld, spec: string, joined: Joine
   const { phase, task } = found;
   const base: TickBase = { spec, phase: phase.id, task: task.id, text: task.text, at: world.now.toISOString(), tree: world.tree, ...tickAuthor(actor) };
   if (task.done) return doneAlready(task, base, request.commit);
-  if (task.gate || isGateItem(task.text)) return tickGate(world, joined, base, task, request.evidence);
+  if (approvalTask(task)) return tickGate(world, joined, base, task, request.evidence);
   if (!phase.code) {
     const problem = checkEvidence({ id: phase.id, code: phase.code }, task.text, request.evidence);
     if (problem !== undefined || request.evidence === undefined) return { kind: "invalid", reason: problem ?? `${task.id} needs --evidence` };
