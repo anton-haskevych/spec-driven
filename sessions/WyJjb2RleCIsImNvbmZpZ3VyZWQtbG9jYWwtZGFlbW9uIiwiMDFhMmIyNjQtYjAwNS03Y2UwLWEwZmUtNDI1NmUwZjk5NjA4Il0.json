@@ -8,12 +8,12 @@
   },
   "who": "anton-haskevych",
   "host": "Antons-Laptop.local",
-  "tree": "followup-docs",
+  "tree": "spec-driven",
   "mode": "overseer",
-  "lastWriteAt": "2026-12-26T09:25:45-08:00",
+  "lastWriteAt": "2026-12-26T09:27:06-08:00",
   "spec": "work-kinds",
   "branch": "main",
   "planVersion": 9,
   "ahead": 0,
-  "edited": 0
+  "edited": 12
 }
