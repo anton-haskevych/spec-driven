@@ -20,6 +20,7 @@ export function keepLinearWaits(phases: PhaseDoc[]) {
 }
 
 export function filePlanProblem(state: SpecState, phases: readonly PhaseDoc[]): string | undefined {
+  if (state.unreadableHistory) return "Unreadable file history in revision.json";
   const progress = state.fileProgress ?? "";
   const boxes = outlineMarkdown(progress).tasks;
   const unmatched = boxes.find(box => box.depth || !PHASE_POINTER.test(box.text));
