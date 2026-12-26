@@ -11,7 +11,21 @@
     {
       "id": "9.1",
       "text": "Correct the delayed takeover in tests/simulator/computer.ts and add a focused regression for the #176 nine-step counterexample. Match the real observed claim and worker across retries. Verify seed 503005978 and both safety invariants with no changes to production, timeouts or test coverage.",
-      "done": false
+      "done": true,
+      "evidence": "b00bc72a450ce364df27dc3ecb40719f865ed340 on origin/feat/work-kinds-pr-d",
+      "doneAt": "2026-12-26T17:07:04.268Z",
+      "doneBy": "cloud-c685f5bf",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-c685f5bf"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-d"
     }
   ]
 }
