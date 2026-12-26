@@ -10,6 +10,11 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/cards/delivery.ts` | Evaluate affected specs on the sending view | 2 |
 | `skills/spec/tools/cards/confirmed.ts` | Match confirmed changes to immutable origins | 2 |
 | `skills/spec/tools/sync/published-specs.ts` | Supply publication and deletion evidence to the sender | 2 |
+| `skills/spec/tools/plan/file-obligations.ts` | Match checklists against board tasks and dependencies | 3 |
+| `skills/spec/tools/plan/join-snapshot.ts` | Verify removals against the original plan and confirmed record | 3 |
+| `skills/spec/tools/plan/new-spec.ts` | Plan creation for join, crew, plan apply and upkeep | 3 |
+| `skills/spec/tools/plan/upkeep-soon.ts` | Start upkeep after a project change under a project lease | 3 |
+| `skills/spec/tools/plan/upkeep-notice.ts` | Deliver confirmed moves and remaining work once | 3 |
 | `skills/spec/tools/plan/board-upkeep.ts` | Coordinate moves using the shared planners | 3, 1, 5 |
 
 ## Existing files touched
@@ -19,7 +24,7 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/playbook/settings.ts` | Resolve defaults in both readers | |
 | `skills/spec/tools/plan/board-base.ts` | Published switch before writing | |
 | `skills/spec/tools/plan/join.ts` | Build the plan from all copies | |
-| `skills/spec/tools/commands/join.ts` | Shared creation logic starts here | |
+| `skills/spec/tools/commands/join.ts` | Read the copies for manual join and crew enrollment | |
 | `skills/spec/tools/commands/join-tidy.ts` | Check actual board tasks before cleanup | |
 | `skills/spec/tools/plan/tidy.ts` | Progress and phase edits | |
 | `skills/spec/tools/record/next-group.ts` | Replay against current remote state | |

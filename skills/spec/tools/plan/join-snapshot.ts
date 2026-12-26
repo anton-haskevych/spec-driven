@@ -57,9 +57,7 @@ export function snapshotProblem(original: SpecDocs | undefined, folder: SpecDocs
       if (missing) return phase.file + ": unmatched revised task " + missing.id;
     }
     if (phase.retired) continue;
-    const edges = ["needs", "needsMerged", "needsDeployed", "sameFilesAs"] as const;
-    if (doc.gate !== phase.gate || doc.pr !== phase.pr || edges.some(key => phase[key]?.some(ref => !doc[key]?.includes(ref))))
-      return phase.file + ": unmatched dependencies, approval or PR group";
+    if (phase.needs.some(ref => !doc.needs.includes(ref))) return phase.file + ": unmatched phase order";
     const text = folder.read(doc.file);
     if (text === undefined) return doc.file + ": missing file";
     const before = original.read(doc.file)!;

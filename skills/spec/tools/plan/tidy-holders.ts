@@ -4,8 +4,7 @@ import { gitFailureReason, type Git } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
 import type { Result } from "../core/result";
 import { runAll, type AsyncRunner, type RunJob } from "../core/run";
-import { loadWorkspaces } from "../workspaces/list";
-import { SCAN_CONCURRENCY, scanListedWorkspaces, type WorkspaceScan } from "../workspaces/scan";
+import { SCAN_CONCURRENCY, scanWorkspaces, type WorkspaceScan } from "../workspaces/scan";
 
 export type TidyHolders = ReadonlyMap<string, readonly string[]>;
 
@@ -34,10 +33,8 @@ export async function tidyHolders(git: Git, asyncRunner: AsyncRunner, baseSha: s
 }
 
 export async function allTreeChanges(git: Git, asyncRunner: AsyncRunner, baseSha: string): Promise<Result<WorkspaceScan[]>> {
-  const workspaces = loadWorkspaces(git);
-  if (!workspaces.ok) return { ok: false, reason: `can't list the worktrees: ${workspaces.reason}` };
   // A tree with no commits off base still holds its uncommitted edits.
-  const scanned = await scanListedWorkspaces(asyncRunner, baseSha, new Set(workspaces.value.map(workspace => workspace.path)), workspaces.value);
+  const scanned = await scanWorkspaces(git, asyncRunner, baseSha, "all");
   if (!scanned.ok) return { ok: false, reason: `can't read the worktrees: ${scanned.reason}` };
   const { unreadable, unknownBase } = scanned.value.counts;
   if (unreadable + unknownBase > 0) return { ok: false, reason: `${unreadable + unknownBase} worktrees couldn't be read, so their changes are unknown` };
