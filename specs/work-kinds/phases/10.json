@@ -27,5 +27,15 @@
       },
       "doneIn": "work-kinds-pr-e"
     }
+  ],
+  "merges": [
+    {
+      "number": 178,
+      "head": "fc1c58c993997a699a8a9fa277ed65ecc55e9d9c",
+      "mergedSha": "e9afbf78584deeb155b5d1c98202bd0310cc88d2",
+      "tasks": [
+        "10.1"
+      ]
+    }
   ]
 }
