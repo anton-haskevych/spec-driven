@@ -35,7 +35,21 @@
     {
       "id": "4.2",
       "text": "Finished specs, whole-spec waits, closing, crew completion and card proposals all use it",
-      "done": false
+      "done": true,
+      "evidence": "3da9d126dd5643669cbeb56de79de1cda578d1f8 on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T15:26:19.693Z",
+      "doneBy": "cloud-257efb87",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-257efb87"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     },
     {
       "id": "4.3",
