@@ -33,7 +33,7 @@ A PR can wait for a check that itself waits for that PR to merge. Nobody can fin
 
 1. **Read the open tasks, not just the edges.** For each check ask what has to exist before it can pass. Local Playwright or a sandbox that runs the branch stays in its phase. "Verify on production after the PR merges" can't.
 2. **Unsure about one chain?** Give a fresh read-only agent the phases, their tasks and acceptance criteria. Ask what each check needs before it can pass. Don't suggest an answer.
-3. **Repair it yourself in one revision**: `crew direct --spec <spec> plan show <spec>`, then `plan revise <spec> --file <changes.json>` the same way, then the saved preview with `--apply` (SKILL.md → *Revise existing work together*). Move only the outstanding check to a `code: false` follow-up that `needs-merged` or `needs-deployed` the phase, with its pending approval, and point the phases that relied on it at the follow-up. Done tasks, tests and acceptance criteria stay. An assigned phase is handed off first. An answered approval never moves: ask. Run `session register overseer <spec>` before the preview: it brings this checkout up to origin, and `crew start` itself moves the default branch. For phase 3 with the check in task 3.2 and phase 4 behind it (`planVersion` comes from `plan show --json`):
+3. **Repair it yourself in one revision**: `crew direct --spec <spec> plan show <spec>`, then `plan revise <spec> --file <changes.json>` the same way, then the saved preview with `--apply` ([Revise existing work together](../plan-changes.md#revise-existing-work-together)). Move only the outstanding check to a `code: false` follow-up that `needs-merged` or `needs-deployed` the phase, with its pending approval, and point the phases that relied on it at the follow-up. Done tasks, tests and acceptance criteria stay. An assigned phase is handed off first. An answered approval never moves: ask. Run `session register overseer <spec>` before the preview: it brings this checkout up to origin, and `crew start` itself moves the default branch. For phase 3 with the check in task 3.2 and phase 4 behind it (`planVersion` comes from `plan show --json`):
    ```json
    { "planVersion": 7, "changes": [
      { "addPhase": { "title": "Read the live page", "after": "3", "tasks": [], "edges": { "code": false, "needs": ["3"], "needsMerged": ["3"] } } },
@@ -74,7 +74,7 @@ Running workers keep their assignments. Tell them the new branch, which their me
 
 ### Ship mode never waits
 
-For final, requested and ship-alone PRs use the effective spec `ship:` from live `context status <spec>` (the upgraded board owns even a cleared field), else settings `pr.ship`, else `hold-for-review`: babysit the final PR to green and hold it. Never ask it in *Needs you*, and never merge to main on a default. Only the person running the crew makes a spec merge itself, by saying so: `crew direct --spec <spec> ship <spec> auto`.
+For final, requested and ship-alone PRs read **Standing ship mode** from live `context status <spec>`. It resolves `ship:` (the upgraded board owns even a cleared field), then `pr.ship`. Only if unset use `hold-for-review` and babysit the final PR to green and hold it. Never ask it in *Needs you*, and never merge to main on a default. Only the person running the crew makes a spec merge itself, by saying so: `crew direct --spec <spec> ship <spec> auto`.
 
 An approved current head gets a fresh launch without `hold`. Never lift a delivered hold. After a push check approval again.
 

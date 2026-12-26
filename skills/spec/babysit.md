@@ -14,7 +14,7 @@ Apply these rules in order, including after a restart.
 
 1. An explicit `hold` in the request or verified launch always wins. On green label and stop (§3b), even after approval.
 2. Otherwise an approved PR can proceed on green for the approved head. Check the overseer's approval evidence or `gh pr view <n> --json reviewDecision` for `APPROVED`. Recheck after a push.
-3. Otherwise use **Standing ship mode** in the pack. An upgraded board owns `ship:` even when cleared. Only the file owner reads the file. Then project `pr.ship` applies. Respect the assigned mode and any stricter hold. With neither setting the final PR and requested releases default to hold-for-review, ordinary babysitting to auto (§3). Never infer an unset value from an unavailable plan. Without Bun use [the authoritative plan](SKILL.md#plan-changes) and settings.
+3. Otherwise use **Standing ship mode** in the pack. An upgraded board owns `ship:` even when cleared. Only the file owner reads the file. Then project `pr.ship` applies. Respect the assigned mode and any stricter hold. With neither setting the final PR and requested releases default to hold-for-review, ordinary babysitting to auto (§3). Never infer an unset value from an unavailable plan. Without Bun use [the authoritative plan](references/plan-changes.md) and settings.
 
 Every command below is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …`; `<n>` is the PR number `pr open`
 printed, pinned for the whole babysit (a spec with two groups has two PRs).

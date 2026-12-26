@@ -1,0 +1,49 @@
+# Plan changes
+
+For an approved reorganization use [revision](#revise-existing-work-together). For individual changes use `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase …` ([Spec-file writers](tools/plans.md#spec-file-writers)). Each command finds where the spec lives, its files or the board's record once it has joined ([Join](tools/plans.md#join)), and writes there. Mode files never ask which: they run the command.
+
+| Change | Command |
+|---|---|
+| Tick a task | `phase tick <spec> <phase> "<prefix>"\|#N\|<task-id> [--evidence …]` |
+| A phase is deployed | `phase deployed <spec> <phase> [--date YYYY-MM-DD]` |
+| A new phase | `phase add <spec> "<title>" [--after <id>] [--needs …] [--pr X] [--code false] [--task "<text>"]…` |
+| A phase with two jobs | `phase split <spec> <id> "<title>"… [--items "b:1,2"]` |
+| Tasks to another phase | `phase move <spec> <task>… --to <phase> [--from <phase>]` |
+| Edges, PR group, gate, title, Outcome | `phase set <spec> <phase> [--needs …] [--needs-merged …] [--needs-deployed …] [--same-files-as …] [--pr X] [--gate …] [--title …] [--outcome …]` |
+| Add, reword or drop a task | `phase task <spec> <phase> --add "<text>"… \| --edit <task> "<text>" \| --drop <task>` |
+| Park, answer | `phase park` / `phase unpark` (or `question answer <spec> <q-id>`) |
+| Hand-off note | `phase note <spec> <phase> --file <note.md> \| --clear` |
+
+- **Join first.** Execute, review, update and handoff run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` before their first plan change. When the default branch's settings say `board.record: on`, it puts the spec on the board; pass its `join:` line on in one line. `already on the board` and `The board is off here` mean there is nothing to do. An unresolved refusal stops the operation. Never treat a frozen file as a fallback.
+- **Read it the same way.** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <spec>` (the phase table) and `context execute <spec> <phase>` (one phase with its tasks, ids and evidence) read either home. A joined spec's files hold no boxes, so never read its progress from them.
+- **Name a task as the pack shows it**: by its id (`2.3`) on the board, by its text or `#N` in files (`#N` counts open tasks only: `#1` is the first one not yet ticked).
+- **Report what the command printed.** Its line is the report line (plan version, ids, what moved); don't re-derive it from files, which a joined spec no longer updates.
+- **Prose stays in files.** Goal, guidance, notes, files to touch, `design.md`, `technical.md`: edit them as always. The spec's status goes through `spec.ts spec-status <spec> <status>` (both homes; on the board a hand edit of `status:` changes nothing).
+- **Without Bun** (no `bun`, a cloud session) make the same change by hand in the files: the box in the phase file, the `progress.md` line, the frontmatter edge. A joined spec isn't changed by hand: its `progress.md` says it is on the board. Read it there and leave the change to a session with Bun.
+- **Reading a joined spec without Bun:** `git fetch origin refs/spec-board/record`, then `git show FETCH_HEAD:specs/<spec>/spec.json` (the phases in order) and `git show FETCH_HEAD:specs/<spec>/phases/<id>.json` (one phase: edges, tasks with their ids and evidence).
+
+## Revise existing work together
+
+For an agreed reorganization, use the agent's ordinary update workflow. During discussion only read or preview. Preserve every approval requirement. Leave individual phase commands for a single independent change. Never recreate an existing plan with `plan apply`.
+
+1. Read `plan show <spec> [--phase <id>] [--json]`. Request task wording only for affected phases. Look at incoming waits, claims, conflicting ticks and open questions. Use `planVersion` from this view.
+2. Put the agreed changes in one JSON file outside the package. Use `plan revise <spec> --file <changes.json>`. For each other plan the user authorized, append `--also <name>`. Keep single-spec reviews within their own spec.
+3. Save the exact JSON output to a separate preview file. Check its summary, resolved tasks, source and destination, required guidance and approvals. Explain the impact in plain words. Stop for a material unresolved choice. A pending local change needs reconciliation before apply.
+4. When authorized, use `plan revise <spec> --file <preview.json> [--also <name> …] --apply`. Use the normal protected entry on each host. Keep that file until publication is confirmed. A competing edit requires a fresh view and a new preview. A lost response or pending checkout uses the same preview and scope for reconciliation. Never recreate the transfer to recover. Read the affected plans again and report outstanding approvals.
+
+```json
+{
+  "planVersion": 21,
+  "changes": [
+    { "moveRemainingTasks": { "fromPhase": "2b", "toPhase": "4a" } },
+    { "retirePhase": { "phase": "2b", "replacedBy": "4a", "reason": "Calendar now owns publication" } }
+  ],
+  "preferredOrder": [{ "phases": ["1a"] }, { "phases": ["2a", "4a"] }]
+}
+```
+
+An earlier group wins among eligible phases. A group can tie several items. Omit the order to keep it, or pass an empty list to clear it. Do not invent dependencies for priority.
+
+Each change has one operation. Use `fromSpec` for another authorized plan, `toSpec` for transfers and `spec#phase` for a successor in another plan. The source and destination of `moveTasks` take the same fields as `moveRemainingTasks` plus a list of `tasks` by exact ID. Other operations are `addPhase` (title, tasks, optional after and edges), `setPhase` (phase and fields), `splitPhase` (id, titles and matching items lists of open positions starting at 1) and `changeTask` (phase, action and texts for add, or task, ifText and replacement text for edit, or task and ifText for drop). Include the reviewed wording for corrections.
+
+File plans retain identity and retirement history in `revision.json`. Keep it with the plan. A revision with file changes prepares a scoped commit on the current published branch and sends the documents and board together. Use the project's publication checkout. A refusal leaves the original scope in place. Never copy a pending plan into frozen files.

@@ -12,25 +12,23 @@ Authors follow [Sending a review](SKILL.md#sending-a-review) even if delivery fa
 
 **The flow is autonomous except at forks.** No "which findings should I address?", no slug confirmation, no "shall I apply this?". Mechanism-level choices you resolve yourself and state. But when reviewers genuinely contradict each other on a design decision, or a finding would reorder scope across specs, or the panel says the approach itself is wrong — **pause and put the fork to the user with your recommendation before applying.** Those are their calls, and they'd rather answer three questions than unwind a spec rewritten on a reviewer's authority.
 
-See `SKILL.md` for layout rules and the extraction-step discipline.
-
 ## 0. Preconditions
 
 For ordinary plan review, include the readiness line from `plan show <name>` in the panel’s context. Check a reported overlap against the actual edits and a release wait against the group that must ship first. Use the revised prediction when applying a checked correction. Preserve ownership and approvals.
 
-**[Register the session](references/tools/sessions.md#sessions)** once you know which spec it is (§1), and before you read it, so the sessions executing it hear that a review is about to change its plan: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `main folder:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
+**[Register the session](references/tools/sessions.md#sessions)** once you know which spec it is (§1), and before you read it, so the sessions executing it hear that a review is about to change its plan: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as [*Send to origin*](references/send.md) step 3 says, then go on. Any other `main folder:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
 
 Then run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `legacy-layout.md` → `create`, `prep`, `review`, `handoff` (offer to create the ledger before writing entries).
 
 ## 1. Identify the spec
 
-For several authorized corrections to the same plan, follow [the revision flow](SKILL.md#revise-existing-work-together) after synthesis. Preserve the exact original task wording in `ifText`. A new preview cannot authorize overwriting a concurrent correction. Leave cross-spec transfers to the explicitly scoped update.
+For several authorized corrections to the same plan, follow [the revision flow](references/plan-changes.md#revise-existing-work-together) after synthesis. Preserve the exact original task wording in `ifText`. A new preview cannot authorize overwriting a concurrent correction. Leave cross-spec transfers to the explicitly scoped update.
 
 Determine which spec to review from conversation context. If ambiguous, ask the user to confirm. Complete §0 once for that spec. The other sessions' packs list this one as `Session: review by …`. Read in parallel:
 
 - `design.md` — problem, decisions, UX flows
 - `technical.md` — API contracts, data models, architecture
-- The phase table: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <name>` — what's done vs. planned, wherever the spec lives (SKILL.md → *Plan changes*); without Bun, `progress.md`. Paste it into every reviewer's prompt as `[phase-table]`: a spec on the board keeps only a stub `progress.md`.
+- The phase table: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <name>` — what's done vs. planned, wherever the spec lives ([Plan changes](references/plan-changes.md)); without Bun, `progress.md`. Paste it into every reviewer's prompt as `[phase-table]`: a spec on the board keeps only a stub `progress.md`.
 - `ledger/INDEX.md` (if it exists) — existing learnings already captured
 - `code-map.md` (if it exists) — load-bearing files this spec touches
 - The current phase entry (the first open phase in that table — either `phases/phase-<N>-<slug>.md` or `phases/phase-<N>-<slug>/plan.md`)
@@ -119,6 +117,8 @@ Only after the forks are answered do you proceed to §5.
 
 Save the full synthesis before applying the specialist findings. Include the council corrections already made in §2.
 
+Follow [review naming and extraction](references/writing.md#reviews-and-research-semantics).
+
 ### Create the folder if missing
 
 ```bash
@@ -187,9 +187,9 @@ For a task edit or drop, pass `--if-text` with the exact original wording you re
 
 Concrete changes to `design.md`, `technical.md`, a phase entry's prose, or `code-map.md`: apply them. Wrong endpoint shapes, missing files in a phase's touch list, incorrect claims about existing code, decisions-table rows the review invalidated — edit the file.
 
-Changes to the plan itself go through the commands (SKILL.md → *Plan changes*), after `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` (pass on its line when it joins): a deliverable reworded, dropped or added is `phase task`; an edge, PR group, gate, title or Outcome is `phase set`; a new phase is `phase add`, a phase with two jobs `phase split`, tasks that belong elsewhere `phase move`. Report each command's line.
+Changes to the plan itself go through the commands ([Plan changes](references/plan-changes.md)), after `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` (pass on its line when it joins): a deliverable reworded, dropped or added is `phase task`; an edge, PR group, gate, title or Outcome is `phase set`; a new phase is `phase add`, a phase with two jobs `phase split`, tasks that belong elsewhere `phase move`. Report each command's line.
 
-A task phase (`code: false`) that only checks our own work — QA, verification, opening a PR — is a spec correction too, unless it has `needs-merged` or `needs-deployed`: a check only the release makes possible is a real phase, so keep it, its criteria and its waits (SKILL.md → *Per-phase entry rules*). The reverse is a correction as well: a deliverable that needs this phase merged, published or deployed moves to such a follow-up in one `plan revise`, with its approval and the phases that relied on it. Otherwise move its content into `pr-opening.md` and delete the phase. On the board no command removes a phase yet: drop its open tasks with `phase task --drop` and retitle it with `phase set --title "Dropped: <why>"`.
+A task phase (`code: false`) that only checks our own work — QA, verification, opening a PR — is a spec correction too, unless it has `needs-merged` or `needs-deployed`: a check only the release makes possible is a real phase, so keep it, its criteria and its waits ([Per-phase entry rules](references/layout.md#per-phase-entry-rules)). The reverse is a correction as well: a deliverable that needs this phase merged, published or deployed moves to such a follow-up in one `plan revise`, with its approval and the phases that relied on it. Otherwise move its content into `pr-opening.md` and delete the phase. On the board no command removes a phase yet: drop its open tasks with `phase task --drop` and retitle it with `phase set --title "Dropped: <why>"`.
 
 Respect supersession annotations: when a substitution finding replaces or deletes a component, apply the substitution and skip the mitigation findings marked `superseded-if-accepted` for that component (they stay preserved in the review file).
 
@@ -202,7 +202,7 @@ Promote the actionable cross-phase findings (typically 3–7; skip purely inform
 - Standing rules that emerged ("all new handlers must use the audit port") → `principle` kind
 - Domain facts that weren't previously documented ("the `user_id` on invoices actually refers to the studio, not the customer") → `domain` kind
 
-Write each per SKILL.md → *Ledger entry format* and *Write discipline* (narrowest correct `applies-to`, `created:` from `spec-bump.sh --now`, update a near-duplicate in place, add the INDEX row).
+Write each per [Ledger entry format](references/ledger.md#ledger-entry-format) and [Write discipline](references/ledger.md#write-discipline) (narrowest correct `applies-to`, `created:` from `spec-bump.sh --now`, update a near-duplicate in place, add the INDEX row).
 
 ### Answered forks → apply the user's answer, ledger the decision
 
@@ -237,7 +237,7 @@ bun ${CLAUDE_SKILL_DIR}/tools/spec.ts publish-docs <spec-name>   # docs: main �
 bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push                       # docs: branch
 ```
 
-Follow SKILL.md → *Send to origin*, including its retry for a refusal that names a command. Keep its lines for §8. A refusal still standing after it means the review is committed here and **not on origin**; §8 leads with it.
+Follow [*Send to origin*](references/send.md), including its retry for a refusal that names a command. Keep its lines for §8. A refusal still standing after it means the review is committed here and **not on origin**; §8 leads with it.
 
 ## 8. Report and stop
 

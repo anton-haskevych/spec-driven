@@ -2,12 +2,12 @@
 
 For [execute §10](../execute.md#10-the-pr-gate-not-a-phase) and [handoff §4](../handoff.md#4-signal-completion). A crew worker stops at its handoff. Reuse completed checks and decisions for the current group and head. Never repeat finish or a launch that already ran.
 
-When every code phase of a PR group is done, opening its PR is gated by `pr-opening.md`. It is **not** a phase:
+When every code phase of a PR group is done, opening its PR is gated by [pr-opening.md](writing.md#pr-openingmd-semantics). It is **not** a phase:
 
 1. Run the **pre-PR checks** in `pr-opening.md`, scoped to the subprojects this PR touches. Reuse a pass from this phase when the code hasn't changed since. Run nothing the checks don't name: the project's gate decides how much testing is enough. Lines like `gate: landing` point at named blocks in `docs/specs/_playbook/gates.md`; `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates <spec-name>` expands the ones this spec references (`gates --name <gate…>` expands any named section). Without Bun, read those sections in `gates.md`.
 2. Tick each check only when it actually passes; paste the failing output instead if it doesn't.
 3. Leave the phases done / left out of **Spec state**; status and the board show them. When this session opens the PR (Draft or Merge now, or `gh pr create`), add one line `PR #<n> · <branch>` under Spec state, once: `pr status <spec>`, the board's FOCUS `merging` state and babysit's fallback read it. A joined spec needs no line: `pr open` records the PR on its PR document.
-4. Use the current live `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <spec>` result. Read **Standing ship mode**. It takes the spec's `ship:` from the upgraded board even if cleared, or from the file while it owns the field, then falls back to project `pr.ship`. Stop on unavailable status or uncertain ownership. Without Bun check [the authoritative plan](../SKILL.md#plan-changes) and project settings before deciding.
+4. Use the current live `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <spec>` result. Read **Standing ship mode**. It takes the spec's `ship:` from the upgraded board even if cleared, or from the file while it owns the field, then falls back to project `pr.ship`. Stop on unavailable status or uncertain ownership. Without Bun check [the authoritative plan](plan-changes.md) and project settings before deciding.
 5. `auto` selects **Babysit it**, `hold-for-review` selects **Hold for review**. Start with `Ship mode <mode> (spec):` or `Ship mode <mode> (settings):`. Only when unset ask once in place of Next sessions. If `pr.merge` is unset, ask for the method in the same message before any merge.
 
 ## Ask and interpret the reply

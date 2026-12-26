@@ -20,8 +20,8 @@ const REQUIRED = [
   ...PERSONAS.map(role => `agents/${role}.md`),
   ...["SKILL", "native-entry", "capabilities", "taxonomy", "principles", "archetypes", "crew-brief", "cloud-worker", "legacy-layout"].map(name => `skills/spec/${name}.md`),
   ...["crew/start", "crew/succession", "crew/rotation", "crew/one-spec", "crew/cloud"].map(name => `skills/spec/references/${name}.md`),
-  ...["worker", "pr-gate"].map(name => `skills/spec/references/${name}.md`),
-  ...["specialists"].map(name => `skills/spec/references/${name}.md`),
+  ...["worker", "pr-gate", "specialists", "layout", "ledger", "writing", "templates", "send", "plan-changes"]
+    .map(name => `skills/spec/references/${name}.md`),
   ...["board", "checks", "crew", "plans", "publication", "sessions", "worktrees"].map(name => `skills/spec/references/tools/${name}.md`),
   ...["spec-support", "phase-preflight", "persona-council", "explore-waves", "code-quality-review", "structural-principles", "proof-showcase", "widen-then-cut"].map(name => `skills/${name}/SKILL.md`),
   ...["code", "design", "rank"].map(name => `skills/persona-council/references/${name}.md`),

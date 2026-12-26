@@ -2,7 +2,7 @@
 
 Recurring phase shapes, taken from how real specs ended up being built. `create` offers them while splitting work into phases, and a phase names the one it follows in its frontmatter (`shape: <name>`). They are offers, not requirements; a phase that fits none is fine. A project can add its own in `docs/specs/_playbook/archetypes.md`.
 
-Each shape lists when it fits, how its edges usually look (SKILL.md → *Phase edges*), and the traps that specs following it kept rediscovering.
+Each shape lists when it fits, how its edges usually look ([Phase edges](references/layout.md#phase-edges)), and the traps that specs following it kept rediscovering.
 
 ## harness-first
 
@@ -19,7 +19,7 @@ Each shape lists when it fits, how its edges usually look (SKILL.md → *Phase e
 ## guardrail-alone
 
 **When:** a rule must become impossible to break: a lint or ArchUnit rule, a CI check, a required field, removing an escape hatch.
-**Shape:** its own phase and its own `pr:` group, landing after the code it enforces is already compliant (`needs:` those phases). Often the graduation of a project lesson (SKILL.md → *Graduation*); set the lesson's `enforced-by:` when it lands.
+**Shape:** its own phase and its own `pr:` group, landing after the code it enforces is already compliant (`needs:` those phases). Often the graduation of a project lesson ([Graduation](references/ledger.md#graduation)); set the lesson's `enforced-by:` when it lands.
 **Traps:** riding a feature PR hides the enforcement diff inside feature noise. A rename belongs in its own PR for the same reason.
 
 ## expand-bake-contract

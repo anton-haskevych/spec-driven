@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import GithubSlugger from "github-slugger";
-import { instructionFiles } from "./instructions";
+import { instructionFiles, linkedProcedure } from "./instructions";
 import { PHASE_USAGE } from "../commands/phase";
 import { hasEvidence } from "../core/checkbox";
 import { ON_BOARD, phaseFileText } from "../phases/template";
@@ -117,7 +117,8 @@ test("stale specs prompt review, which can clear the flag", () => {
   }
   expect(read("review.md")).toContain("delete the `stale:` line");
   expect(read("list.md")).toMatch(/`stale`.*`stale:`/);
-  for (const note of ["`stale:", "`dropped:"]) expect(skill).toContain(note);
+  const layout = linkedProcedure(skill, /Spec layout and writing/);
+  for (const note of ["`stale:", "`dropped:"]) expect(layout).toContain(note);
 });
 
 describe("next sessions wiring", () => {
@@ -195,28 +196,38 @@ describe("reports wiring", () => {
   });
 });
 
+test("ordinary entry leaves templates, revisions, research naming and publication recovery to their callers", () => {
+  for (const example of ["## File tree", "## Ledger entry format", "moveRemainingTasks", "YYYY-MM-DD-<chunk>", "resolve-docs <name> --push"]) {
+    expect(skill, example).not.toContain(example);
+  }
+  expect(read("execute.md")).toContain("references/writing.md#reviews-and-research-semantics");
+  expect(read("handoff.md")).toContain("references/writing.md#in-flight-semantics");
+  expect(read("update.md")).toContain("references/plan-changes.md#revise-existing-work-together");
+});
+
 describe("plan changes wiring", () => {
   test("the plan instructions list every phase action", () => {
-    const planChanges = section("Plan changes");
+    const planChanges = linkedProcedure(skill, /^## Plan changes$/m);
     for (const [, action] of PHASE_USAGE.matchAll(/(?:^|\| )phase ([a-z]+) /g)) expect(planChanges).toContain(`\`phase ${action}`);
   });
 
   test("plan edits join and create applies the plan on the board", () => {
     for (const file of ["execute.md", "review.md", "update.md"]) expect(read(file)).toContain("tools/spec.ts join <spec>`");
-    expect(read("create.md")).toContain("tools/spec.ts plan apply <name> --file <draft.json>`");
+    expect(linkedProcedure(read("create.md"), /^### 6\. Write$/m)).toContain("tools/spec.ts plan apply <name> --file <draft.json>`");
   });
 
   test("create uses phase add's Goal and Outcome lines and join's board marker", () => {
     const generated = phaseFileText({ id: "1", title: "Any", edges: {} }).split("\n");
     const label = (name: string) => generated.find((line) => line.startsWith(`**${name}:**`)) ?? "missing";
-    const create = read("create.md");
+    const create = linkedProcedure(read("create.md"), /^### 6\. Write$/m);
     expect(create).toContain(`${label("Goal")}\n\n${label("Outcome")}\n`);
     expect(create).toContain(`\`\`${ON_BOARD}\`\``);
   });
 
   test("the manual read matches the progress stub's fetch and show commands", () => {
     const [fetch, show] = [...manualReadLine("<spec>").matchAll(/`([^`]+)`/g)].map((match) => match[1]);
-    expect(skill).toContain(`\`${fetch}\`, then \`git show FETCH_HEAD:specs/<spec>/spec.json\``);
-    expect(skill).toContain(`\`${show}\``);
+    const manual = linkedProcedure(skill, /^## Plan changes$/m);
+    expect(manual).toContain(`\`${fetch}\`, then \`git show FETCH_HEAD:specs/<spec>/spec.json\``);
+    expect(manual).toContain(`\`${show}\``);
   });
 });

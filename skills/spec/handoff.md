@@ -18,7 +18,7 @@ A handoff covers the note, its commit, the send and giving the phase back. Ask o
 
 If there is any implementation work to record (commits since last session, unchecked items that are now done, uncommitted changes):
 
-- Read the [update overview](update.md#overview) and follow `update.md` from *Load current state* through *Report and nudge* fully: load state, cross-reference git, tick and change tasks through the commands (SKILL.md → *Plan changes*), capture durable learnings into the ledger, update `code-map.md`.
+- Read the [update overview](update.md#overview) and follow `update.md` from *Load current state* through *Report and nudge* fully: load state, cross-reference git, tick and change tasks through the commands ([Plan changes](references/plan-changes.md)), capture durable learnings into the ledger, update `code-map.md`.
 - Leave `pr-opening.md` alone: phases done / left live in the phase state, status and the board. Do **not** tick the pre-PR checkboxes here; those are ticked only when the PR is about to open.
 
 If there is NO implementation work (e.g., you only added spec details, did research, or had a design conversation):
@@ -51,13 +51,13 @@ For each item that came out of the reflection, write it to the right place. **No
 
 If the item is cross-phase, a standing rule, a domain fact, or a decision that future sessions need to know:
 
-- Write `docs/specs/<name>/ledger/<kind>-<slug>.md` per SKILL.md → *Ledger entry format* and *Write discipline*: narrowest correct `applies-to`, `load-bearing` only for must-always-surface knowledge, update a near-duplicate in place, add the INDEX row. In the body, capture the reasoning, not just the conclusion.
+- Write `docs/specs/<name>/ledger/<kind>-<slug>.md` per [Ledger entry format](references/ledger.md#ledger-entry-format) and [Write discipline](references/ledger.md#write-discipline): narrowest correct `applies-to`, `load-bearing` only for must-always-surface knowledge, update a near-duplicate in place, add the INDEX row. In the body, capture the reasoning, not just the conclusion.
 
 #### Ephemeral pending state → the phase's hand-off note
 
 If the item is half-built code, session-specific "pick up from here" instructions, open questions, or environment state that only matters until the pending work is resumed:
 
-- Write the note to a scratch file in the shape below, then run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase note <spec> <phase> --file <that file>`. It writes the note where the next session's pack reads it: `in-flight/phase-<id>.md` for a spec in files (overwriting the file but keeping its `## Needs you`), the phase's record document for a spec on the board. Pass its `note:` line on. A question for the user is never part of the note: `phase park` asks it (one open question per phase) and `phase unpark` records the answer, and the board reads them from where `phase park` put them. One note per phase is what keeps two sessions on one spec from colliding. The note holds only the current pending state.
+- Follow [in-flight semantics](references/writing.md#in-flight-semantics). Write the note to a scratch file in the shape below, then run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase note <spec> <phase> --file <that file>`. It writes the note where the next session's pack reads it: `in-flight/phase-<id>.md` for a spec in files (overwriting the file but keeping its `## Needs you`), the phase's record document for a spec on the board. Pass its `note:` line on. A question for the user is never part of the note: `phase park` asks it (one open question per phase) and `phase unpark` records the answer, and the board reads them from where `phase park` put them. One note per phase is what keeps two sessions on one spec from colliding. The note holds only the current pending state.
 - A session with no phase (the PR gate) writes `in-flight/pr-<group>.md` by hand, and commits it.
 - A legacy `docs/specs/<name>/in-flight.md` from before the split: move the part about this phase into its note and leave the rest; delete the legacy file once nothing pending is left in it.
 
@@ -106,8 +106,8 @@ Before the commit, fix the facts this session changed, so the next session reads
 
 - **A decision made or changed** → its row in `design.md`'s decisions table: add it, or change the row it replaces.
 - **A contract that changed** (a command's output, a file format, a function the spec names) → `technical.md`.
-- **A phase whose plan no longer matches the code** → its prose (goal, guidance, files to touch), edited by hand; its deliverables and edges through `spec.ts phase task` and `spec.ts phase set` (SKILL.md → *Plan changes*).
-- **A ledger entry the work contradicted** → set its `superseded-by:` to the new entry and end its INDEX row with `[superseded → <new>]`, as SKILL.md → *Write discipline* says. An entry in another spec: edit it the same way, run `spec.ts doctor <that-spec>`, commit its ledger with yours, and pass its paths to `finish` with `--also`.
+- **A phase whose plan no longer matches the code** → its prose (goal, guidance, files to touch), edited by hand; its deliverables and edges through `spec.ts phase task` and `spec.ts phase set` ([Plan changes](references/plan-changes.md)).
+- **A ledger entry the work contradicted** → set its `superseded-by:` to the new entry and end its INDEX row with `[superseded → <new>]`, as [*Write discipline*](references/ledger.md#write-discipline) says. An entry in another spec: edit it the same way, run `spec.ts doctor <that-spec>`, commit its ledger with yours, and pass its paths to `finish` with `--also`.
 
 Edit only the line or row that says the opposite; nothing contradicts → move on. Drift this session didn't touch is review's job. review.md §6 is the model for editing spec files directly.
 
@@ -116,7 +116,7 @@ Edit only the line or row that says the opposite; nothing contradicts → move o
 Handoff **must not**:
 
 - **Append anything to `progress.md`.** No handoff blocks, no session logs, no "Implementation Notes" entries.
-- **Tick, edit or add a plan line by hand.** Ticks and plan changes found while reflecting go through `spec.ts phase …` (SKILL.md → *Plan changes*); §1's update flow runs them.
+- **Tick, edit or add a plan line by hand.** Ticks and plan changes found while reflecting go through `spec.ts phase …` ([Plan changes](references/plan-changes.md)); §1's update flow runs them.
 - **Prepare the next phase.** Don't read its context or decide which ledger entries matter for it. `resume.md` does that at pickup, with the ledger filtered by the phase.
 
 ## 3. Commit
@@ -146,7 +146,7 @@ It prints what it did, an `Open:` line for each thing that is still open, and th
 - **An `Open:` line that is yours** (a commit, the note, a doctor error, `merge-back` and its gates) → do all of them, then run `finish` again. It can run any number of times.
 - **A commit holds what looks like a key** → take it out of the commit, and tell the person when it was a real one. Only on their own word that it may leave: `spec.ts push --cleared <commit>`. A crew worker parks the phase instead.
 - **A commit has a file `which is kept by Git LFS`** → run `spec.ts push`, on a lane too. It runs the project's hooks, and they bring the file.
-- **The send was refused** → its line says why. Go on as SKILL.md → *Send to origin* says, `resolve-docs` included, then run `finish` again.
+- **The send was refused** → its line says why. Go on as [*Send to origin*](references/send.md) says, `resolve-docs` included, then run `finish` again.
 - **Origin didn't answer a send that it had to do itself** (documents for main) → run it again in a moment. If that doesn't help, stop there: the phase stays yours, and the sentence says so.
 - **`One thing for you: …`** is a decision for the person. The work is safe and the phase is free.
 - **`… no longer has phase <id> …`**: another session has the phase now. Print the line as it is, because the user needs to know who goes on with that work.
