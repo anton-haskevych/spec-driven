@@ -1,3 +1,4 @@
+import { takingPhase } from "../claims/request";
 import { normalizePhaseHint, parseContextRequest } from "../context/request";
 import { endedWorkers } from "./closed-work";
 import type { Crews, Worker } from "./rules/crews";
@@ -39,7 +40,6 @@ export function startsOn(args: readonly string[]): { spec: string; phase?: strin
     return mode === "execute" && name && hint ? { spec: name, phase: normalizePhaseHint(hint) } : undefined;
   }
   if (args.length === 2 && command === "join" && action) return { spec: action };
-  const isTaking = command === "claim" && action === "take", isPlacing = isTaking || (command === "trees" && action === "place");
-  // Also when it says how, which a worker may not.
-  return (isTaking ? args.filter((arg) => !arg.startsWith("--")) : args).length === 4 && isPlacing && spec && phase ? { spec, phase } : undefined;
+  if (command === "claim") return takingPhase(args);
+  return args.length === 4 && command === "trees" && action === "place" && spec && phase ? { spec, phase } : undefined;
 }
