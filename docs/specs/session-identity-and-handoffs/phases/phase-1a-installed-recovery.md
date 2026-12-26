@@ -15,7 +15,7 @@ cloud: false
 
 ## Implementation guidance
 
-Start after confirmed deployment of phase 1. Establish the selected package and revision in the actual Codex session. Exercise the ordinary installed workflow in a disposable joined project with a local origin, including successor readback and an empty clear. A branch-only test cannot establish installation.
+Start after PR A merges. Once the separately authorized release is installed, establish the selected package and revision in the actual Codex session. Exercise the ordinary installed workflow in a disposable joined project with a local origin, including successor readback and an empty clear. A branch-only test cannot establish installation.
 
 Ask the original `workflow-context` phase 2 owner for current evidence. Check the claim, work, PR and babysitter before acting. If already complete, record the existing evidence without repeating anything. Otherwise only that owner continues its authorized clean-boundary clear, finish and outstanding approved handoff. Respect pending questions and any new note. Confirm work survived, the intended claim went back after delivery and the intended follow-up started once. Record the result without publishing private conversations.
 
@@ -27,4 +27,4 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
-The crew skips this task. It has no PR. The downstream dependency ends at deployment of phase 1.
+The crew skips this task. It has no PR. Once both the installed release and the original handoff recovery are verified and deployment is confirmed, the release owner [marks phase 1 deployed and checks the board](phase-1-handoff-notes.md#release-follow-through). If either check is unresolved, leave that marker unset. Phase 1a carries the evidence only.

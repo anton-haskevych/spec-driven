@@ -6,7 +6,7 @@ Five code phases and one task phase. **PR A is the first release and contains ph
 
 A owns only note attribution, safe save/update/clear, repeat clear, protection on retry and required compatibility. Use a supported worker capable of finishing on the current installation. A branch build cannot change the plugin its own worker runs. Never waive a refused handoff.
 
-After authorized publication, the release owner verifies the installed version and records deployment on **1** with confirmation. **1a** records recovery on the installed version outside all PRs. The cloud dependency ends at deployed **1**.
+**After PR A merges**, the release owner follows [1a](phases/phase-1a-installed-recovery.md) outside the PR. Verify the authorized installed release and normal Codex handoff recovery with the original owner. Only after both checks pass and deployment is confirmed, mark **phase 1** deployed on the board and read it back. Keep it unmarked while either result is uncertain. Cloud work waits solely for deployed **1**.
 
 Refresh later work from A on main. In a named crew, B (2 then 3), C (4) and D (5) feed the remaining spec branch and its final PR. With separate PRs, land B before C and use the integrated phase 2 changes. D can ship separately after A. One version bump per shipping PR. Keep PR and merge evidence on the board.
 

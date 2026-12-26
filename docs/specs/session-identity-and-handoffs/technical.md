@@ -35,7 +35,7 @@ Old saved notes lack a baseline. Preserve their original evidence and check for 
 
 ## 1a. Installed recovery
 
-An authorized release owner confirms A is actually selected by Codex. Record deployment against phase 1 only with the required confirmation. The board's `needsDeployed` checks completion plus deployment. It does not infer deployment from a merged PR. The release owner records evidence for 1a after installation. A live recovery needs the original worker's authority and actual checkout. The release owner observes, never substitutes a new writer or spends another session's approval. See [the recovery procedure](phases/phase-1a-installed-recovery.md).
+Phase 1a waits for the merge of 1. It has no PR and cannot wait on the deployment marker it helps establish. The release owner verifies the authorized installed package and records normal Codex recovery with the original worker in its own checkout. Only after both are verified and deployment is confirmed does the release owner mark **1** deployed. Check the marker on the shared board. Completion of 1a alone cannot satisfy the downstream `needsDeployed` edge on 1. See [the recovery procedure](phases/phase-1a-installed-recovery.md).
 
 ## 2. Compare the right holder
 

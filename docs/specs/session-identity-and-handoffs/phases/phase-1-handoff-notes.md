@@ -29,4 +29,10 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
-Cut A from main. Use a supported worker that can complete handoff on the current installation. No general tick changes, discovery, takeover policy, live recovery or dependency on later work in A.
+Cut A from main. Use a supported worker that can complete handoff on the current installation. Keep general tick changes, discovery and takeover policy outside A.
+
+## Release follow-through
+
+For a one-spec crew, select `--ship-alone A` at first start. Confirm phase 1 is the only member of PR A and targets main. Merge and release require their own authority.
+
+After merge, the release owner follows [1a](phase-1a-installed-recovery.md). Verify the authorized installed release and normal Codex handoff recovery with the original worker. **Only after both checks pass and deployment is confirmed**, record `phase deployed session-identity-and-handoffs 1` through the installed entry and read back the deployment date. Leave phase 1 unmarked if either check is unresolved. The downstream owner waits only on deployment of `session-identity-and-handoffs#1`.

@@ -1,6 +1,6 @@
 ---
 created: 2026-12-25T22:00:48-08:00
-updated: 2026-12-25T22:19:23-08:00
+updated: 2026-12-25T22:22:05-08:00
 status: draft
 area: [codex, tools]
 domain: [spec-workflow, runtime-integration]
@@ -22,7 +22,7 @@ related:
 
 **First release is [phase 1](phases/phase-1-handoff-notes.md) alone, PR A.** It restores safe handoff in the installed workflow. Before the first named crew start, select `--ship-alone A` and verify A targets main. Do not wait for any other phase. Review comes before implementation.
 
-After A is installed, the release owner records the confirmed deployment of **1** and coordinates [1a](phases/phase-1a-installed-recovery.md) with the original worker. The downstream release dependency is exactly `session-identity-and-handoffs#1`. Its owner changes the downstream plan. Recovery, later identity work and session discovery are independent of that dependency.
+After A merges, the release owner uses [1a](phases/phase-1a-installed-recovery.md) to verify the authorized installed release and normal Codex handoff recovery with the original worker. Only then, with deployment confirmed, the release owner marks **1** deployed on the board and checks the result. The sole downstream wait is deployment of `session-identity-and-handoffs#1`. The cloud owner manages that edge.
 
 ## Work order
 
