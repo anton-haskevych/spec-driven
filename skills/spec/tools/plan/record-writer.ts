@@ -71,10 +71,11 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
       return send("ask", intent, (see) => PLAN_INTENTS.ask.plan(intent, see));
     },
     note(request) {
-      const intent = { spec: name, phase: request.phase, ...(request.note === undefined ? {} : { note: request.note }), at: request.at, by: askerOf(deps.env, projectDir) };
-      return noticed((world) => recordPlanCommand(world, spec, joined, {
-        command: "note", args: intent, plan: (see) => PLAN_INTENTS.note.plan(intent, see, world.actor),
-      }));
+      return noticed((world) => {
+        const by = world.actor?.ref.id ?? askerOf(deps.env, projectDir);
+        const intent = { spec: name, phase: request.phase, ...(request.note === undefined ? {} : { note: request.note }), at: request.at, by };
+        return recordPlanCommand(world, spec, joined, { command: "note", args: intent, plan: (see) => PLAN_INTENTS.note.plan(intent, see, world.actor) });
+      });
     },
     unpark(request): PhaseOutcome | Promise<PhaseOutcome> {
       const phase = findPhaseDoc(joined, request.phase);
