@@ -1,10 +1,14 @@
 # Execute Mode
 
-The inner loop the agent runs once a chunk is locked in. This file owns the work cycle — load the principles, recon the seam, preflight the plan, council the plan, decompose, TDD per unit, commit per logical change, mini-progress-update per chunk, full `/spec handoff` when the stopping rule fires. Nothing in §5 onward starts until §3 has run.
+## Overview
+
+Verify the target and authority in Stage B. Stop on a refusal or unresolved blocker. Keep the confirmed phase. A verified merge-back-only worker may recover edits, claim, merge back, run gates and hand off even with all tasks done. Start no implementation on that brief. For task phases, do only authorized work, refer human actions to the user or park them as a worker and record evidence for every tick.
+
+For code work, verify checkout and claim ownership. Run recon, preflight and the code council in order, resolving forks as they arise. Start each behavior change with a failing test. Implement it, pass the required checks, commit and record progress. Hand off at the stopping rule. Workers leave PR decisions to the overseer.
 
 ## 0. Entry
 
-Direct `/spec execute` confirms the requested work. Skip Stage A and run §0.1–§0.3. Confirmed resume uses the same Stage B and enters §1 only for authorized work. Apply [workflow capabilities](capabilities.md) throughout.
+Direct `/spec execute` confirms the requested work. Skip Stage A and run §0.1–§0.3. A verified worker first applies [its assignment limits](#crew-worker), including the completed-task exception for merge-back. Confirmed resume uses the same Stage B and enters §1 only for authorized work. Apply [workflow capabilities](capabilities.md) throughout.
 
 ### 0.1. Preconditions
 
@@ -14,7 +18,7 @@ Run SKILL.md → *Preconditions*. A prep-stage spec has nothing to execute — i
 
 Take the supplied execute pack to §0.3, including when it reports a stop. Never replace an explicit or confirmed target. Keep the chosen phase through claim, edit feedback and handoff. Choosing work grants no sync, takeover or publication rights. Without a pack on a host that permits manual loading, use the named phase or SKILL.md → *Next-chunk rule* for an automatic pick.
 
-- **No spec named, and the pack says nothing in this tree points at one** (and the conversation names none) → run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts board ready --for me --json --local` and take its top row: it holds only your specs and unowned ones. Focus specs rank first, so this is the team's focus work before anything else. Say so in one line under `Say if wrong:` (`<next> <spec> [<phase>] — <title>`), then run that row's sub-command here: for `execute`, §0 again for that spec and phase; for `prep`, `create` or `review`, that mode for that spec. Without Bun, ask which spec instead.
+- **No spec named, and the pack says nothing in this tree points at one** (and the conversation names none) → run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts board ready --for me --json --local` and take its top row: it holds only your specs and unowned ones. Focus specs rank first, so this is the team's focus work before anything else. Say so in one line under `Say if wrong:` (`<next> <spec> [<phase>] — <title>`), then follow [Changing modes in this chat](SKILL.md#changing-modes-in-this-chat) for that row. For execute, obtain the pack for its spec and phase and continue at §0. An automatic review row goes to the independent lead here unless you authored the plan. Without Bun, ask which spec instead.
 - **Nothing ready** → print the waiting phases with their reasons and stop.
 - **No unchecked phase left** → print `All phases complete — see pr-opening.md for the PR gate.` and stop.
 
@@ -47,7 +51,7 @@ At every change of checkout or plan (including placement, joining, takeover and 
 - Any other `trees:` refusal (no origin, no default branch): work where the session is, and say so in one line.
 - Without Bun, skip this step.
 
-**[Join the board](references/tools/plans.md#join)**, before the claim, so every write this session makes lands where the others read: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` (SKILL.md → *Plan changes*). A `join:` line that put the spec on the board: pass it on in one line. `already on the board` or `The board is off here`: nothing to say. Any other refusal: the spec stays in files this session; say so in one line. Without Bun, skip this step.
+**[Join the board](references/tools/plans.md#join)**, before the claim, so every write this session makes lands where the others read: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` ([Plan changes](references/plan-changes.md)). A `join:` line that put the spec on the board: pass it on in one line. `already on the board` or `The board is off here`: nothing to say. Any other refusal: the spec stays in files this session; say so in one line. Without Bun, skip this step.
 
 **Before claiming**, resolve project startup requirements in project order. Use the checks already supplied. Honor the launch's fresh tree and setup warnings. Check the project’s session-start rules, including any conditions in the gate prose. For a configured `gates.bootstrap` missing from the result, use `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates --name <name>` or the named section in `docs/specs/_playbook/gates.md` without Bun. Run applicable steps once. Stop on an unresolved prerequisite. Refresh affected inputs after a change.
 
@@ -92,7 +96,7 @@ Before planning or coding, invoke `spec-driven:explore-waves` with the `phase-ex
 
 **Self-scaling.** One wave suffices when the seam is clear. Always include the testing estimate.
 
-**Persist it.** Write the recon synthesis as an immutable note at `docs/specs/<name>/research/phase-<N>/YYYY-MM-DD-<chunk>-recon.md` (layout: SKILL.md → *reviews/ and research/ semantics*). It survives compaction and feeds both the decomposition below and any downstream plan review.
+**Persist it.** Write the recon synthesis as an immutable note at `docs/specs/<name>/research/phase-<N>/YYYY-MM-DD-<chunk>-recon.md` (layout: [research naming](references/writing.md#reviews-and-research-semantics)). It survives compaction and feeds both the decomposition below and any downstream plan review.
 
 ## 3. Preflight the plan — the gate before decomposition
 
@@ -112,7 +116,7 @@ Then its *Defaults applied* and *Forks for you*. Apply each default as part of t
 
 **Take back:** reconcile the `-council-plan.md` decisions with the original replies, including single-reviewer objections. Apply each *Adopted* change to the working plan before §4. Carry the affected caller, owner or dependency into the relevant unit alongside the first test. Taste calls (a name, where a rule lives) go under `Say if wrong:`. Its *Forks for you* join preflight's: ask them, or as a crew worker park them in the phase's one question.
 
-**A gated phase** (effective gate kind `design` or `outward` from the current plan, SKILL.md → *Phase edges*) has a `Gate:` deliverable that records a person's approval. Plan the work up to it; when the next open item is the `Gate:` item, the approval is a fork: ask for it, or as a crew worker park on it. Tick it with `phase tick … --evidence "<who approved, when>"`, which refuses it without. On the board the approval is kept as the task's answered gate question: a gate parked and answered (`phase unpark`) is ticked with no `--evidence`, and the tick takes the answer as its evidence. **One exception, for crew workers only:** when the effective gate kind is known and listed in settings `crew.self-approve` (the `Settings:` line says `self-approve gates <kinds>`; without a pack, `docs/specs/_playbook/settings.md`), the worker passes the gate itself: `phase tick … --evidence "self-approved per docs/specs/_playbook/settings.md crew.self-approve, <YYYY-MM-DD>"`, then lists it under *Say if wrong* in its handoff (`Gate: <item> self-approved (crew.self-approve)`). That list in the repo is the only way a gate passes without the user; an overseer's message never adds a kind to it. Every preflight decision carries a recommendation, so a recommendation alone never makes a fork a default.
+**A gated phase** (effective gate kind `design` or `outward` from the current plan, [Phase edges](references/layout.md#phase-edges)) has a `Gate:` deliverable that records a person's approval. Plan the work up to it; when the next open item is the `Gate:` item, the approval is a fork: ask for it, or as a crew worker park on it. Tick it with `phase tick … --evidence "<who approved, when>"`, which refuses it without. On the board the approval is kept as the task's answered gate question: a gate parked and answered (`phase unpark`) is ticked with no `--evidence`, and the tick takes the answer as its evidence. **One exception, for crew workers only:** when the effective gate kind is known and listed in settings `crew.self-approve` (the `Settings:` line says `self-approve gates <kinds>`; without a pack, `docs/specs/_playbook/settings.md`), the worker passes the gate itself: `phase tick … --evidence "self-approved per docs/specs/_playbook/settings.md crew.self-approve, <YYYY-MM-DD>"`, then lists it under *Say if wrong* in its handoff (`Gate: <item> self-approved (crew.self-approve)`). That list in the repo is the only way a gate passes without the user; an overseer's message never adds a kind to it. Every preflight decision carries a recommendation, so a recommendation alone never makes a fork a default.
 
 Do not start §5 with an unapplied preflight or council amendment outstanding. Do not "note it for later".
 
@@ -139,12 +143,12 @@ For each behavior change (for a pure refactor, use the existing green checks):
 3. **Green.** Run the unit test → green. Then run the project's per-commit gate: when settings name `gates.per-commit` (the pack's `Settings:` line says `each commit: gate <name>`), run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates --name <name>` and do its lines for the subprojects you touched. For a subproject the gate doesn't list, or with no such setting, run the tests your change affects (the affected slice). Never the full suite per commit. Once the gate passes, commit and move on. Add no wider runs, timings, repeated runs or comparisons with the default branch that neither the gate nor the phase names. If a test you didn't touch fails, rerun it alone once, then check only that test on the default branch. Report a failure that was already there and continue. Without Bun, read `gates.per-commit` in `docs/specs/_playbook/settings.md` and that section of `gates.md`.
 4. **Refactor.** Check the changed path against the adopted decisions. Fix any mismatch in responsibilities, dependencies or names while the unit is in hand. Review the test diff too. Could the bug survive a green test? Would a harmless rewrite break it? Cut redundant cases and setup, then run the affected cases alone and together. Preserve distinct failures and project gates.
 5. **Commit.** One logical change per commit. Commit message states the *why*, not just the *what*. Body explains anything non-obvious about the approach. It reaches origin by itself (§1).
-6. **Update progress.** Tick the matching task with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase tick <spec> <phase> <task>`, naming it as the pack shows it: its id (`4.2`) on the board, where the tick also sends the commit; its text prefix or `#N` (the Nth open task; it keeps backticks out of the shell) in files. A deliverable that turned out different is reworded, dropped or added with `phase task` first (SKILL.md → *Plan changes*). When it ticks the last open item it says `Phase N complete` (in files it also flips the `progress.md` box). Don't touch `pr-opening.md`: status and the board show phases done / left. Without Bun, edit the boxes by hand: the entry's sub-checkbox, and the `progress.md` box only when every sub-checkbox is ticked.
+6. **Update progress.** Tick the matching task with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase tick <spec> <phase> <task>`, naming it as the pack shows it: its id (`4.2`) on the board, where the tick also sends the commit; its text prefix or `#N` (the Nth open task; it keeps backticks out of the shell) in files. A deliverable that turned out different is reworded, dropped or added with `phase task` first ([Plan changes](references/plan-changes.md)). When it ticks the last open item it says `Phase N complete` (in files it also flips the `progress.md` box). Don't touch `pr-opening.md`: status and the board show phases done / left. Without Bun, edit the boxes by hand: the entry's sub-checkbox, and the `progress.md` box only when every sub-checkbox is ticked.
    Where managed progress is available, record the completed task during the active work turn. Use the held phase and current evidence. Do not ask for a second update decision. If publication is uncertain, keep the claim and follow [update §4](update.md#4-apply-progress-changes).
 
 ## 7. Capture durable learnings as you go
 
-If, during a unit, you discover something durable — a non-obvious gotcha, a domain fact, a decision you had to make, a workaround for a constraint — write a ledger entry immediately. Use the narrowest correct `applies-to:` scope. Don't batch this; the learning is freshest now. A lesson about the codebase rather than this feature goes to the project ledger (SKILL.md → *Project ledger → Write path*), so the next spec sees it too.
+If, during a unit, you discover something durable — a non-obvious gotcha, a domain fact, a decision you had to make, a workaround for a constraint — write a [ledger entry](references/ledger.md) immediately. Use the narrowest correct `applies-to:` scope. Don't batch this; the learning is freshest now. A lesson about the codebase rather than this feature goes to the project ledger ([Project ledger write path](references/ledger.md#write-path)), so the next spec sees it too.
 
 Skip if the finding is just "this was tedious" or "I found the file." Ledger is for forward-propagating knowledge, not session log.
 
@@ -177,69 +181,11 @@ If the chunk completes a phase, run `update.md` → *Close the phase* — it cap
 
 ## 10. The PR gate (not a phase)
 
-When every code phase of a PR group is done, opening its PR is gated by `pr-opening.md`. It is **not** a phase:
-
-1. Run the **pre-PR checks** in `pr-opening.md`, scoped to the subprojects this PR touches. Reuse a pass from this phase when the code hasn't changed since. Run nothing the checks don't name: the project's gate decides how much testing is enough. Lines like `gate: landing` point at named blocks in `docs/specs/_playbook/gates.md`; `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates <spec-name>` expands the ones this spec references (`gates --name <gate…>` expands any named section). Without Bun, read those sections in `gates.md`.
-2. Tick each check only when it actually passes; paste the failing output instead if it doesn't.
-3. Leave the phases done / left out of **Spec state**; status and the board show them. When this session opens the PR (answer 2 or 3 below, or `gh pr create`), add one line `PR #<n> · <branch>` under Spec state, once: `pr status <spec>`, the board's FOCUS `merging` state and babysit's fallback read it. A joined spec needs no line: `pr open` records the PR on its PR document.
-4. **Read the ship mode first**: `ship:` in the spec's `CLAUDE.md` frontmatter (`spec.ts ship` writes it on the user's word), else the project's `pr.ship` in settings (the `Settings:` line says `ship <mode>`). `ship: auto` → act as answer 1 without asking; `ship: hold-for-review` → act as answer 4 without asking; `pr.ship` the same. Start the reply with `Ship mode <mode> (spec):` or `Ship mode <mode> (settings):`. Only with neither:
-5. **Ask the one question**, once per PR group, in place of the *Next sessions* block, so the message has one numbered list. `pr.draft: false` (`PRs ready`) lists babysit first; otherwise draft comes first. When `pr.merge` is unset, ask for the method on the same message.
-
-```
-PR <group> is ready: phases <ids> (<spec>), <N> commits, pre-PR checks green.
-
-  1. Babysit it   open it ready, wait for CI, fix what breaks, merge when green (<pr.merge method>)
-  2. Draft        open it as a draft for now; CI won't run until it leaves draft
-  3. Merge now    open and merge without waiting for CI. Risk: merging deploys; CI hasn't run
-  4. Hold for review   open it ready, get CI green, label it hold-for-review, then wait for your review
-```
-
-The answer is the user's explicit instruction, so it is the only way this session opens or merges a PR:
-
-- **1 — Babysit.** Run `/spec handoff` in full first (commit, then `finish`); its last act is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch babysit <spec> <group>`. Never launch first: a docs push from this tree after CI starts would cancel or skip the babysat run. Reply: `Babysitting PR <group> in <terminal and tab from the Launched: line>. You'll hear back once: merged, or what it needs from you.` A `launch: run this in a new terminal:` line goes to the user as is. The babysit session follows [babysit.md](babysit.md).
-- **4 — Hold for review.** As 1, but handoff's last act is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch babysit <spec> <group> hold`. Reply: `Holding PR <group> for your review in <terminal and tab>. You'll hear back once: green and labelled, or what it needs from you.`
-- **2 — Draft.** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts pr open <spec> <group> --draft`. Reply with its `PR:` line. Asking again later (handoff, or the user) marks it ready via babysit.
-- **3 — Merge now.** `pr open <spec> <group>`, then `pr merge <n> --now`. Reply: `Merged #<n> without CI · <method> · <sha>`.
-
-Without Bun, open the PR off the feature branch with `gh pr create` (draft unless settings say `pr.draft: false`), never to `main`, its body opening with each phase's **Outcome** line; merge only on the user's word with `gh api -X PUT repos/{owner}/{repo}/pulls/<n>/merge -f merge_method=<method>` (`gh pr merge` fails in a worktree).
-
-**Checking on a PR.** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts pr status [<pr>|<spec> [<group>]]` (no argument: the current branch's PR) prints the `verdict:` line (`merged`, `closed`, `conflicting`, `draft`, `red`, `cancelled`, `waiting`, `green`, `none`, `unknown`; green needs one passed check, so a PR whose CI never ran reads `none`), then every check by state, and for each failing job its tail, saved log and facts. To wait on CI, use babysit.md's background `pr wait`; never poll `gh` in a loop. Without Bun: `gh pr view <n> --json state,isDraft,mergeable,statusCheckRollup`, and for a failed job `gh api repos/{owner}/{repo}/actions/jobs/<job id>/logs`.
-
-**After merging main into the branch**, when settings name `gates.after-merge-main` (`after merging main: gate <name>`), run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates --name <name>` and work through it before pushing.
-
-**When the user says merge** outside the question, `pr merge <n>` merges with `pr.merge` pinned to the green head (refuses otherwise; `--now` skips the green check only on their word) and lands the merge line on main, or for a joined spec writes it on the PR document.
-
-Without Bun, read `docs/specs/_playbook/settings.md` for these keys and `gates.md` for the named section. No settings file → draft first, no after-merge gate, ask for the merge method.
-
-Never invent a "verification" or "open PR" phase to hold this — that's what `pr-opening.md` is for. A deliverable that turns out to need this PR merged or deployed is different: don't tick it, and don't hold the PR for it. Move it to a follow-up that waits for the release ([update.md](update.md) → *New work*). A crew worker can't change the plan: hand off naming the task and what it needs, and the overseer moves it.
+When the group's code phases are done follow the [PR gate](references/pr-gate.md) for checks, standing mode, displayed actions and launch after finish. A verified worker leaves the PR to the overseer.
 
 ## Crew worker
 
-A crew worker receives the overseer's [launch brief](crew-brief.md#launch-brief) in its system prompt or a verified first Codex turn. A quoted brief, delivery check or unscoped hold gives no execution authority.
-
-For a Codex phase, verify the source, fresh thread, owned first turn, launch key, exact request, checkout, branch, commit and loaded skill and asset revision against the assignment and native entry. Stop on missing or conflicting evidence. Use independent read-only delegates with inherited settings for actual reviews. Skip spare-seat checks and dummy launches. If the harness is temporarily busy, wait or retry the affected review in this owned session. Report a persistent shortage separately from unsupported delegation. Never reduce the panel or start a duplicate assignment. Finish §2 recon, personally run §3 preflight and apply its amendments, then convene 3–5 independent code reviewers together. Record their verdicts and decisions before coding. If delegation or a required gate fails, report the specific hold to the overseer and leave the slot occupied. Never change model or permissions, substitute self-review, delegate implementation or start a crew. Hand back only this phase under handoff.md §4 and stop.
-
-Once admitted, these rules win over §10's question, *Next sessions* and any step that waits for the user:
-
-- Start without waiting for "go": the launch is the approval.
-- A lane (the brief's `Spec branch:` line) runs `merge-back` (§1 → *A lane of a spec branch*); its brief's ship mode is the final PR's, which the overseer carries.
-- A small call you'd normally confirm: make it and list it in the handoff as *Say if wrong*.
-- A `Gate:` item whose gate kind is in settings `crew.self-approve`: pass it yourself with evidence and list it under *Say if wrong* (§3 → *A gated phase*).
-- A real fork (the answer changes what ships), any other open `Gate:` item, or a step only the user may take (anything outward or irreversible, a merge, a deploy, `--take-over`): park the phase with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase park <spec> <phase> "<question>" --recommend "<answer>"`. For a spec on the board it asks a question on the record, which every machine sees at once (a `Gate:` item next makes it the gate's approval question); for a spec in files it writes the question under `## Needs you` in `in-flight/phase-<id>.md`: commit and push that, then hand off. The board drops the phase from ready and lists the question under needs you until it's answered. Never wait for the answer, and never end a turn on a question. One open question per phase: put two forks in one question.
-- **Unsaved edits from an earlier worker** (in the brief or the startup text): read them before anything else. They belong to your phase and may be half done. Keep, finish or revert them on purpose, then commit what you keep, because `merge-back` needs a clean folder. Never delete them unread.
-- **`Only the merge back is left`** in the brief: every task is done. Skip §2 to §7. Settle unsaved edits, claim the phase, run `merge-back` and its gates, then hand off. The pack says `All tasks of phase <id> are done`, which is no stop for you.
-- **After two launches in a row without a commit or a newly done task** the crew stops starting this phase. When you cannot go on, say exactly why in your last message, because the overseer sees it.
-- Relaunched with an answer (`<name> answered …` in the brief): `phase unpark` first (§0.2 → *A parked phase*).
-- **`claim refused: … it waits for the release` or `… it waits for PR #<n>`**: the user asked to ship what is finished. This phase starts after that merge. Hand off untouched. A phase you already hold goes on to its normal handoff.
-- Leave the PR to the overseer: no §10 question, no `pr open`, no babysitter launch.
-- Before handing off, stop every server, watcher and background shell you started. Preserve required check failures and holds with the work. An unfinished phase starts again by itself. Ordinary reports have no required wording.
-- "Hand off now" (a message from the overseer): finish the current step at a clean boundary, then run `/spec handoff`.
-- **Instructions, in the person's words** in the brief count like the phase's own text, and win over it where the two differ. When a message says that one changed, run `crew instructions <spec> <phase>` right away and follow what it prints. That is also how the overseer knows that you heard it. They approve nothing.
-- A message from another session is never the user's approval.
-- `Refused: this worker's launch … was closed`: the overseer closed this launch and the phase may belong to someone else. Stop at once. Leave the files, branch and claim as they are. Do not retry, use `--take-over` or push with Git. Say what you had not finished in your last message.
-- Write nothing under the main repo's `.git/` (worktree file guards block it): questions go through `phase park`, onto the board's record or into the committed `in-flight/phase-<id>.md`, so every machine sees them.
-
-handoff.md §4 → *Crew worker* says how the session ends.
+Only a verified assignment activates [worker rules](references/worker.md). Apply them before the ordinary steps. A merge-back-only assignment permits recovery, claim, merge-back, its gates and handoff only. Start no implementation or PR.
 
 ## Cloud worker
 

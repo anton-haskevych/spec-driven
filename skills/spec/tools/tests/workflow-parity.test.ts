@@ -1,5 +1,5 @@
 import { table } from "./parity-table";
-import { instructionFiles } from "./instructions";
+import { instructionFiles, linkedProcedure } from "./instructions";
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -57,7 +57,9 @@ test("mode assignments cover the parser, skill hint, dispatch table and packaged
   expect(dispatch.map(([mode]) => mode).sort()).toEqual(modes);
   for (const [mode, action] of dispatch) {
     expect(action).toContain("](" + mode + ".md)");
-    expect(read("skills/spec/" + mode + ".md").trim()).not.toBeEmpty();
+    const guide = Bun.markdown.html(read("skills/spec/" + mode + ".md"));
+    expect(guide, mode).toMatch(/^<h1>[^<]+<\/h1>\s*<h2>Overview<\/h2>\s*(<p>[^<]+<\/p>\s*){1,2}<h[1-6]>/);
+    expect(guide.match(/<h2>Overview<\/h2>/g), mode).toHaveLength(1);
   }
 });
 
@@ -121,8 +123,24 @@ test("a valid invocation cannot mask a stale script path in the same instruction
 });
 
 test("shared review prompts and native reviewer bindings name the same five specialists", () => {
+  const review = read("skills/spec/review.md");
+  const guide = linkedProcedure(review, /^## 3\. Launch 5 /m);
+  expect(review).not.toContain("## Output contract");
+  expect(guide).toContain("verbatim");
+  expect(guide).toContain("verdict: sound | fix-then-proceed | rethink");
+  const duties = {
+    "principal-engineer": /reversibility/i,
+    "integration-architect": /all callers/i,
+    "adversarial-tester": /lifecycle.*filter/is,
+    "code-quality-reviewer": /actual files/i,
+    "prior-art-reviewer": /lessons recall.*exemplars.*file:line/is,
+  };
+  for (const role of REVIEWERS) {
+    const prompt = guide.split(": " + role + "\n")[1]?.split(/^### /m)[0];
+    expect(prompt, role).toMatch(duties[role]);
+  }
   const prompts: string[] = [];
-  Bun.markdown.render(read("skills/spec/review.md"), {
+  Bun.markdown.render(guide, {
     heading: (text, { level }) => {
       const role = /^Agent \d+: (.+)$/.exec(text)?.[1];
       if (level === 3 && role) prompts.push(role);

@@ -1,0 +1,120 @@
+import { expect, test } from "bun:test";
+import { phaseCommand } from "../commands/phase";
+import { recordCommand } from "../commands/record";
+import { crewId } from "../runtime/identity";
+import { planning } from "../plan/intents";
+import { tickPlan } from "../plan/ops/tick";
+import { changesAt } from "../record/changes-here";
+import { stepTo, storedTip, storeStep } from "../record/confirmed";
+import { sessionDocPath } from "../sessions/session-doc";
+import { sendGroup, type SendPorts } from "../sync/send";
+import { sendPlanning } from "../sync/sender-ports";
+import { joinedCheckout, phaseDeps, recordDeps } from "./command-deps";
+import { commitLog, docOf, fakeRecordReadPort, historyOf, recordPhaseOf } from "./fake-record";
+import { hubFolder, valueOf } from "./hub-fixture";
+import { phaseDoc, task } from "./record-factories";
+import { claimant, otherCodexSource } from "./runtime-claim-factories";
+import { createTree } from "./tree";
+
+const actor = { ref: claimant, host: "Mac" };
+const facts = { ...actor, who: "anton", host: "MAC", tree: "alpha" };
+const tick = (id: string) => ({ spec: "alpha", phase: "1", task: id, at: "2026-12-25T10:00:00Z", actor, session: claimant.id,
+  tree: "alpha", unpushed: true, evidence: "a".repeat(40) + " on origin/feat/alpha" });
+const other = { ...actor, ref: { ...claimant, source: otherCodexSource } };
+
+function computer() {
+  const home = hubFolder(), hub = home.open(), project = "crm", tree = createTree();
+  const checkout = joinedCheckout(tree, [phaseDoc({ tasks: ["1.1", "1.2", "1.3"].map((id) => task({ id })) }), phaseDoc({ id: "2" })]);
+  const { record } = checkout, history = () => historyOf(record);
+  const changes = changesAt({ project, commonDir: "/author", on: (work) => work(hub), isThere: () => false, pause: async () => {}, start: () => {} });
+  const waiting = () => valueOf(changes.waiting());
+  const refresh = () => {
+    const step = valueOf(stepTo(history(), project, valueOf(storedTip(hub, project)), record.tip!, true, new Set(waiting().map(({ marker }) => marker))));
+    if (typeof step !== "string") valueOf(storeStep(hub, project, step));
+  };
+  refresh();
+  const brought: string[] = [], stamps: string[] = [];
+  const ports: SendPorts = { ...sendPlanning, hub, project, record, history, now: Date.now, refresh: async () => void refresh(), bringOlder: async () => new Map(),
+    bring(change) {
+      brought.push(change.marker);
+      return change.marker === "hold" ? { kind: "waits", reason: "release" } : { kind: "pushed" };
+    },
+    stamp(change, view, ops) { stamps.push(change.marker); return sendPlanning.stamp!(change, view, ops); } };
+  return { checkout, tree, hub, record, waiting, changes, brought, stamps, send: () => sendGroup(ports),
+    queue(marker: string, args: object, author = JSON.stringify({ actor, facts })) {
+      home.raw((db) => db.run("INSERT INTO unsent (project,common_dir,kind,args,actor,made_at,marker) VALUES (?, '/author', 'tick', ?, ?, ?, ?)",
+        [project, JSON.stringify(args), author, Date.now(), marker]));
+    },
+    [Symbol.dispose]() { tree.cleanup(); home[Symbol.dispose](); } };
+}
+
+test("a watched plan cannot admit contradictory saved evidence", () => {
+  using mac = computer();
+  const args = tick("1.1");
+  for (const wrong of [{ actor: other, facts: { ...facts, ...other } }, { actor, facts: { ...facts, host: "away" } },
+    { actor, facts, args: { ...args, session: "wrong" } }, { actor, facts, args: { ...args, extra: 1 } }]) {
+    expect(mac.changes.save({ command: "tick", args, ...wrong }, tickPlan(args), planning).kind).toBe("refused");
+  }
+  expect(mac.waiting()).toEqual([]);
+});
+
+test("neither a waiting path nor a fresh send can bring or stamp a conflicting tick", async () => {
+  using mac = computer();
+  mac.queue("hold", tick("1.1"));
+  mac.queue("waiting", { ...tick("1.2"), actor: other });
+  mac.queue("extension", { ...tick("1.3"), extra: true });
+  mac.queue("wrong-stamp", { ...tick("2.1"), phase: "2" }, JSON.stringify({ actor, facts: { ...facts, host: "away" } }));
+  mac.queue("missing-commit", { ...tick("2.1"), phase: "2", evidence: "oops" });
+  const before = mac.record.tip;
+  await mac.send();
+  expect([mac.brought, mac.stamps, mac.record.tip]).toEqual([["hold"], ["hold"], before]);
+  expect(mac.waiting().map(({ marker, held }) => [marker, held])).toEqual([["hold", true]]);
+  expect(valueOf(mac.changes.displaced())).toHaveLength(4);
+});
+
+test("a damaged author cannot redirect a drop to the next row or replace its marker", async () => {
+  using mac = computer();
+  const raw = JSON.stringify({ actor, facts, id: 2, marker: "neighbor", command: "tick", args: {}, commonDir: "/other" });
+  mac.queue("original", tick("1.1"), raw);
+  mac.queue("neighbor", tick("1.2"));
+  mac.queue("broken", tick("1.3"), "{");
+  await mac.send();
+  expect([mac.brought, mac.stamps]).toEqual([["neighbor"], ["neighbor"]]);
+  expect(mac.waiting()).toEqual([]);
+  expect(valueOf(mac.changes.displaced())).toMatchObject([{ marker: "original", author: raw }, { marker: "broken", author: "{" }]);
+  expect(recordPhaseOf(mac.record, "alpha", "1")).toMatchObject({ tasks: [{ done: false }, { done: true, doneBy: claimant.id, doneBySession: actor }, { done: false }] });
+  expect(docOf(mac.record, sessionDocPath(claimant))).toMatchObject({ ref: claimant, who: "anton", host: "MAC" });
+  expect(commitLog(mac.record)[0]).toContain("Spec-Change: neighbor");
+});
+
+test("a successor reads two conflicts and corrects one task, even when the reply is lost", async () => {
+  using mac = computer();
+  const { record, changes, tree } = mac;
+  const evidence = tick("1.1").evidence + " · " + "details ".repeat(40) + "last word";
+  mac.queue("first", { ...tick("1.1"), evidence, actor: other });
+  mac.queue("second", { ...tick("1.2"), session: "somebody" });
+  await mac.send();
+  const news = () => changes.notKept(crewId(claimant), () => new Set(), true);
+  expect(news()).toEqual([expect.stringContaining("record status"), expect.stringContaining("record status")]);
+  expect(news()).toEqual([]);
+  const id = crypto.randomUUID();
+  const deps = { runner: mac.checkout.runner, env: { CODEX_THREAD_ID: id },
+    seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes }) } };
+  const status = () => recordCommand(tree.root, ["status"], recordDeps(deps));
+  const text = await status();
+  expect(text).toContain(evidence);
+  expect(text).toContain("1.2");
+  expect(text).not.toContain("hand-off note");
+  const correct = () => phaseCommand(tree.root, ["tick", "alpha", "1", "1.1"], phaseDeps(deps));
+  expect(await correct()).toContain("saved here");
+  const marker = mac.waiting()[0]!.marker;
+  record.nextPush = "lost";
+  expect((await mac.send()).kind).toBe("problem");
+  expect(valueOf(changes.displaced())).toHaveLength(2);
+  await mac.send();
+  expect(await correct()).toContain("already done");
+  expect(mac.brought).toEqual([marker]);
+  expect(commitLog(record).filter((line) => line.includes("Spec-Change: " + marker))).toHaveLength(1);
+  expect(recordPhaseOf(record, "alpha", "1")).toMatchObject({ tasks: [{ doneBy: id }, { done: false }, { done: false }] });
+  expect(valueOf(changes.displaced()).map(({ args }) => JSON.parse(args).task)).toEqual(["1.2"]);
+});

@@ -46,3 +46,8 @@ export function specFieldsFrom(text: string, fromRecord?: RecordFields): SpecFie
 function recordMeta({ focus: _focus, owner: _owner, ownerInvalid: _invalid, ship: _ship, ...rest }: SpecMeta, record: RecordFields): SpecMeta {
   return { ...rest, ...(record.focus ? { focus: record.focus } : {}), ...(record.owner ? { owner: record.owner } : {}), ...(record.ship ? { ship: record.ship } : {}) };
 }
+
+export function standingShip(own: ShipMode | undefined, fallback: ShipMode | undefined): { mode: ShipMode; from: "spec" | "settings" } | undefined {
+  if (own) return { mode: own, from: "spec" };
+  return fallback && { mode: fallback, from: "settings" };
+}

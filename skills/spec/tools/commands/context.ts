@@ -1,4 +1,4 @@
-import { displacedLines } from "../plan/displaced-notes";
+import { displacedLines } from "../plan/displaced-changes";
 import { planProblem } from "../plan/progress";
 import type { Assignment } from "../crew/assignment";
 import { workerStartup } from "../context/worker-startup";
@@ -18,6 +18,8 @@ import { specLayout } from "../pr/groups";
 import { executePack, resumePack, unpickedPack, type PackInput } from "../context/packs";
 import { pickUp, savedWork, systemOriginReads, type OriginReads, type PickedUp } from "../context/pick-up";
 import { neighborhoodReport } from "./graph";
+import { standingShip } from "../graph/spec-fields";
+import type { SpecMeta } from "../core/spec-meta";
 import { hasFinishedStatus, loadNodes } from "../graph/nodes";
 import { readySet } from "../ready/ready-set";
 import { loadProjectLessons } from "../lessons/project-ledger";
@@ -47,7 +49,7 @@ import { boardWriter } from "../sessions/facts";
 import { crewId } from "../runtime/identity";
 import { gitAt } from "../core/git";
 import { recordPortsOf } from "../core/git-seams";
-import type { SessionRef } from "../runtime/sessions";
+import type { SessionActor } from "../sessions/session-doc";
 import { recordViewOf } from "../record/read";
 
 const DOCTOR_LINES = 6;
@@ -120,9 +122,9 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   // Before the plan is read, so a change in between is told.
   listen({ spec: specs[0].name });
   const plans = readPlansAt(projectDir, deps, deps.now?.() ?? new Date());
-  if (request.mode === "status") {
+  if (request.mode === "status" || request.mode === "babysit") {
     const problem = planProblem(plans, specs);
-    if (problem) return "Status unavailable: " + problem;
+    if (problem) return (request.mode === "status" ? "Status unavailable: " : "Stop: ") + problem;
   }
   const found = plans.state(specs[0]);
   const hasLedger = existsSync(join(found.spec.dir, "ledger", "INDEX.md"));
@@ -134,22 +136,22 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const mode = request.mode === "route" ? "resume" : request.mode;
   const history = request.name ? { dir: projectDir, runner: deps.runner } : undefined;
   const block = (body: string) => packBlock(found.spec.name, mode, inferredFrom, withBoardLines(plans, found.spec, body, deps, history));
+  const node = nodes.get(found.spec.name);
+  const settings = settingsLine(projectDir, mode === "status" || mode === "babysit" ? node?.meta : undefined);
   if (mode === "babysit") {
     const plan = plans.joined(found.spec.name);
-    return block(babysitPack({ state: found, doctor, settings: settingsLine(projectDir), layout: specLayout(found, plan?.spec.specBranch), plan, prs: plans.prs(found.spec.name) }, request.hint));
+    return block(babysitPack({ state: found, doctor, settings, layout: specLayout(found, plan?.spec.specBranch), plan, prs: plans.prs(found.spec.name) }, request.hint));
   }
   const heldHere = await deps.readHeld(projectDir);
   if ("ok" in heldHere) return `context: ${heldHere.reason}`;
   // An assigned worker's folder was brought up to date at launch, and its phase is its own.
   const origin = CONTINUING_MODES.has(request.mode) && !deps.worker ? deps.origin : undefined;
-  const before = { projectDir, runner: deps.runner, plans, state: found, held: heldHere, ownSession: ownRef(deps)?.id, now: deps.now?.() ?? new Date() };
+  const before = { projectDir, runner: deps.runner, plans, state: found, held: heldHere, observer: observerOf(deps), now: deps.now?.() ?? new Date() };
   const picked: PickedUp = !CONTINUING_MODES.has(request.mode) ? { state: found, held: heldHere, lines: [], elsewhere: [] }
     : await pickUp(before, (state, held) => phaseInView({ state, held, ready: readySet(state, nodes) }, mode === "execute" ? request.hint : undefined), origin);
   const { state, held } = picked;
   const relations = neighborhoodReport(nodes, name, projectDir, specsInFlight(held, name));
   const ready = readySet(state, nodes);
-  const settings = settingsLine(projectDir);
-  const node = nodes.get(state.spec.name);
   const lifecycle = node?.status ? { status: node.status, stopped: node.status === "paused" || hasFinishedStatus(node) } : undefined;
   const common = { state, doctor, relations, ready, held, settings, lifecycle, stale: node?.meta.stale, pickedUp: picked.lines };
   let body: string;
@@ -203,13 +205,13 @@ function sessionLinesFor(plans: PlanSource, spec: string, deps: BoardLineDeps): 
   const view = recordViewOf(plans.record);
   if (!view) return [];
   const now = deps.now?.() ?? new Date();
-  const own = ownRef(deps);
   const planVersion = plans.joined(spec)?.spec.planVersion;
-  return sessionsOnSpec(view, spec, own && { ref: own, host: hostname() }, now).map((doc) => sessionLine(doc, now, planVersion));
+  return sessionsOnSpec(view, spec, observerOf(deps), now).map((doc) => sessionLine(doc, now, planVersion));
 }
 
-function ownRef({ env }: Pick<ContextDeps, "env">): SessionRef | undefined {
-  return env && ownSession(env);
+function observerOf({ env }: Pick<ContextDeps, "env">): SessionActor | undefined {
+  const ref = env && ownSession(env);
+  return ref && { ref, host: hostname() };
 }
 
 function packBlock(spec: string, mode: string, inferredFrom: string | undefined, body: string): string {
@@ -224,7 +226,11 @@ function executeBody(projectDir: string, input: Omit<PackInput, "playbooks">, { 
   return executePack({ ...input, ...selection }, phase, note, references);
 }
 
-function settingsLine(projectDir: string): string | undefined {
+function settingsLine(projectDir: string, spec?: SpecMeta): string | undefined {
   const settings = loadSettings(projectDir);
-  return settings.file ? `Settings: ${describeSettings(settings)}` : undefined;
+  const line = settings.file ? `Settings: ${describeSettings(settings)}` : undefined;
+  if (!spec) return line;
+  const ship = standingShip(spec.ship, settings.pr.ship);
+  const mode = ship ? `${ship.mode} (${ship.from})` : "unset";
+  return [line, "Standing ship mode: " + mode].filter(Boolean).join("\n");
 }

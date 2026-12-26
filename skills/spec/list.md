@@ -1,12 +1,14 @@
 # List Mode
 
-Keep `--local` on boards, lanes, filters and tables, including JSON. Show the local result with its warnings and stop. If unavailable, report that and stop without any live retry or manual reconstruction.
+## Overview
 
-Answers "what can I start next, what waits on what, and what's open": a board of every open phase across every spec, or the table of open specs and backlog ideas. No briefing and no questions. Print the result and stop.
+Show the requested board, lane, table or backlog. Preserve the scope, filters and format, including JSON. Open the board page only on explicit request. Use a supplied result without running the query again.
+
+Keep local requests local, including all warnings. Report the result or its unavailability and stop. Never retry a local read live or reconstruct it manually. Listing work starts no sessions.
 
 ## 1. Run the tool
 
-For filters, see [List](references/tools/board.md#list) and [Board](references/tools/board.md#board). For a requested live view, see [Page](references/tools/board.md#page).
+Keep `--local` on every local query. For filters, see [List](references/tools/board.md#list) and [Board](references/tools/board.md#board). For a requested live view, see [Page](references/tools/board.md#page).
 
 | The user asked for | Run |
 |---|---|

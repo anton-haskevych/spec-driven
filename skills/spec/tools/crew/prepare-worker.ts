@@ -4,7 +4,7 @@ import { prClaimId } from "../claims/pr-claim";
 import { gitAt } from "../core/git";
 import type { Result } from "../core/result";
 import { findSpecs } from "../core/spec-folders";
-import { readSpecFields } from "../graph/spec-fields";
+import { readSpecFields, standingShip } from "../graph/spec-fields";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../launch/place-for-launch";
 import { readPlansAt, type PlanSource } from "../plan/read-plans";
 import { loadSettings } from "../playbook/settings";
@@ -79,12 +79,8 @@ export function writeBrief(deps: Deps, folder: string, { kind, spec, target }: W
   return { text, file };
 }
 
-// From the placed folder: a new one is cut from origin's default branch, where `spec.ts ship` lands. The spec's own mode
-// wins over the project's. For a spec on the board it is on the record.
 function shipOf(tree: string, spec: string, plans: PlanSource): BriefRequest["ship"] {
   const [folder] = findSpecs(tree, spec);
   const own = folder ? readSpecFields(folder.dir, plans.fields(spec)).meta.ship : undefined;
-  if (own) return { mode: own, from: "spec" };
-  const fallback = loadSettings(tree).pr.ship;
-  return fallback ? { mode: fallback, from: "settings" } : undefined;
+  return standingShip(own, loadSettings(tree).pr.ship);
 }

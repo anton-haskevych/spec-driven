@@ -1,3 +1,4 @@
+import { linkedProcedure } from "./instructions";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -61,8 +62,8 @@ test("handoff reconciles changed facts after the note and before committing", ()
 });
 
 test("resume skips superseded ledger rows while superseded-by: none stays live", () => {
-  const skill = read("SKILL.md");
-  expect(skill).toContain("[superseded → <new>]");
-  expect(skill).toContain("`superseded-by: none`");
+  const ledger = linkedProcedure(read("SKILL.md"), /Before writing a lesson/);
+  expect(ledger).toContain("[superseded → <new>]");
+  expect(ledger).toContain("`superseded-by: none`");
   expect(read("resume.md")).toContain("Skip superseded rows");
 });

@@ -8,7 +8,7 @@ import { branchToPush, pathsOutsideSpecDocs } from "../publish/push";
 import type { PhaseDoc, Task } from "./docs/phase-doc";
 import { waitsForRelease } from "./docs/release-checks";
 import { taskCommit } from "./docs/task-evidence";
-import { closedBySameSession, closedLine, findTask, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
+import { closedBySameSession, closedLine, findTask, tickAuthor, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
 import type { PhaseOutcome } from "./phase-writer";
 import { NO_ORIGIN, saveRecordChange, storeRefusal, type RecordWorld, type RecordWrite } from "./record-send";
 import type { JoinedPlan } from "./state-source";
@@ -32,8 +32,7 @@ export async function recordTick(world: RecordWorld, spec: string, joined: Joine
   const found = findTask(joined, request.phase, request.selector);
   if (!found) return { kind: "invalid", reason: unknownTask(spec, joined, request) };
   const { phase, task } = found;
-  const by = world.actor ? { session: world.actor.ref.id, actor: world.actor } : {};
-  const base: TickBase = { spec, phase: phase.id, task: task.id, text: task.text, at: world.now.toISOString(), tree: world.tree, ...by };
+  const base: TickBase = { spec, phase: phase.id, task: task.id, text: task.text, at: world.now.toISOString(), tree: world.tree, ...tickAuthor(actor) };
   if (task.done) return doneAlready(task, base, request.commit);
   if (task.gate || isGateItem(task.text)) return tickGate(world, joined, base, task, request.evidence);
   if (!phase.code) {

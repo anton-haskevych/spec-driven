@@ -1,6 +1,10 @@
 # Idea Mode
 
-An idea is work that doesn't deserve a spec yet: "organizer accounts for the competition directory". It either grows into a spec, gets done without one, or gets dropped. No questions unless the text is genuinely unclear.
+## Overview
+
+Answer a question without saving anything. For a clear request to capture work, check that it belongs in the backlog and look for duplicates. Preserve the user's words and omit contact details. Use an idea card when the board is on and a backlog file otherwise. Report the result and stop. A refusal leaves the idea unsaved. Editing, closing or promoting it needs its own request.
+
+## Where ideas live
 
 Where it lives depends on the board (`spec.ts settings` prints `board.record`; a pack's `Settings:` line says `board record on`):
 
@@ -49,7 +53,7 @@ A clear request authorizes one capture in the configured store. Preserve the exa
 
    Aim for under 120 words. Preserve a longer quote intact. Leave out `priority` and `due` unless the user gave them; never invent urgency (the same goes for the card's flags). Ideas carry no `owner:`: owners are set on specs, on someone's word, with `spec.ts owner`.
 3. **Confirm in one line**: `Added idea <slug>` (or `<c-number>`) plus its priority or due if set.
-4. **Board off, send the file** like any spec doc: `git add <file>` and `git commit -m "[idea] <slug>" -- <file>`, never a bare `git commit` (the checkout may hold other work), then send it as SKILL.md → *Send to origin* step 2 says (on the default branch, `spec.ts push`). In a session working a spec, end with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name> --also <file>`'s sentence; a session on no spec ends with the send's `Remote:` line, since close-check judges one spec. Board on, the card is already on the record: nothing to send.
+4. **Board off, send the file** like any spec doc: `git add <file>` and `git commit -m "[idea] <slug>" -- <file>`, never a bare `git commit` (the checkout may hold other work), then send it as [*Send to origin*](references/send.md) step 2 says (on the default branch, `spec.ts push`). In a session working a spec, end with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name> --also <file>`'s sentence; a session on no spec ends with the send's `Remote:` line, since close-check judges one spec. Board on, the card is already on the record: nothing to send.
 
 ## Close or drop a card
 

@@ -24,7 +24,7 @@ With the board on, work the team (`board.people`) will build, fix or run is a ca
 
 ## Ship
 
-`bun ${CLAUDE_SKILL_DIR}/tools/spec.ts ship <spec> <auto|hold-for-review>` writes the spec's standing ship mode as `ship:` in its `CLAUDE.md` on `origin/<default>`, the way `focus` writes its band (`ship: <spec> is <mode> (<sha>)`). The PR moment reads it, else the project's `pr.ship`, instead of asking: `auto` babysits to merge, `hold-for-review` babysits to green and holds ([babysit.md](../../babysit.md)). A spec only on a branch is refused. It changes main, so it only runs on the user's word. A tool command, not a `/spec` sub-command.
+`bun ${CLAUDE_SKILL_DIR}/tools/spec.ts ship <spec> <auto|hold-for-review>` writes the spec's standing ship mode to the [board when it owns the field](plans.md#spec-fields-on-the-board), otherwise to `CLAUDE.md` on the default branch. An upgraded board owns even a cleared field. The PR moment reads the effective value, else the project's `pr.ship`, instead of asking: `auto` babysits to merge, `hold-for-review` babysits to green and holds ([babysit.md](../../babysit.md)). A spec only on a branch is refused. Change ship mode only on the user's word. A tool command, not a `/spec` sub-command.
 
 ## Owner
 

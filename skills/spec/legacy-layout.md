@@ -1,6 +1,6 @@
 # Legacy Layout — Reference
 
-Read this only when a spec folder does not match the layout described in `SKILL.md`. The one signal that matters: **`docs/specs/<name>/ledger/INDEX.md` is absent.** Everything else about a legacy spec follows from that.
+Read this only when a spec folder does not match the [current layout](references/layout.md). The one signal that matters: **`docs/specs/<name>/ledger/INDEX.md` is absent.** Everything else about a legacy spec follows from that.
 
 Do not load this file for new-layout specs. Nothing here applies to them.
 

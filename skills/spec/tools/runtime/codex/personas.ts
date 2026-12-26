@@ -24,7 +24,7 @@ export function selectedPersona(project: string, root: string, role: string, hos
 
 export function personaBindings(project: string, root: string, review: boolean): Result<string> {
   const rows = ["### Native delegates", "Use independent read-only agents. Load only the named persona body or TOML developer_instructions. Inherit model and permissions."];
-  if (review) rows.push("Lead the review here. Follow review.md for the council, then delegate to these five specialists as slots free up.");
+  if (review) rows.push("Follow review.md for your role. Authors only send the review. Independent leads run the council before delegating to these five specialists as slots free up.");
   for (const role of review ? REVIEWERS : PERSONAS) {
     try {
       rows.push(`- ${role} → ${selectedPersona(project, root, role).file}`);

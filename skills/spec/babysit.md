@@ -1,17 +1,20 @@
 # Babysit Mode
 
-You own one PR group, whether launched by execute or assigned by an overseer. Follow the mode below.
-On green, hold and label the PR under §3b or merge under §3 when authorized. Execute launches with
-`spec.ts launch babysit <spec> <group>` after the asking session has handed off, so it opens in the
-PR's tree with nothing left to push but fixes. `rest` is `<spec> <group> [hold]`. The pack lists the
-group's phases; if it says a phase is open, the PR isn't ready: tell the user and stop.
+## Overview
 
-**Mode**: `hold` in `rest` → hold-for-review (green, then §3b: label it and stop). Otherwise an approved
-PR is auto, even on a `ship: hold-for-review` spec: the review it waited for is done (the overseer's
-brief says so; else `gh pr view <n> --json reviewDecision` reads `APPROVED`). Otherwise the spec's
-`ship: auto` or `ship: hold-for-review`, else the project's `pr.ship` (the `Settings:` line's
-`ship <mode>`); with neither, auto (merge on green, §3). An overseer's
-launch brief names the mode too; the prompt's word wins.
+Verify the assigned PR group and stop if any phase is open. A status-only request stays read-only. If assigned an existing PR, verify its checkout and follow only that PR. Otherwise open the authorized group once. Keep the same claim and clock across an interrupted wait.
+
+A delivered hold survives fixes and approvals. Wait for current checks, fix failures in scope and recheck each new head. On green under a hold, label the PR and stop. Merge only with authority and verified checks and approvals for that head. Reconcile an uncertain merge before acting again. Report the outcome and outstanding work.
+
+## Assignment and mode
+
+Execute launches with `spec.ts launch babysit <spec> <group>` after handoff. `rest` is `<spec> <group> [hold]`. The pack lists the group's phases.
+
+Apply these rules in order, including after a restart.
+
+1. An explicit `hold` in the request or verified launch always wins. On green label and stop (§3b), even after approval.
+2. Otherwise an approved PR can proceed on green for the approved head. Check the overseer's approval evidence or `gh pr view <n> --json reviewDecision` for `APPROVED`. Recheck after a push.
+3. Otherwise use **Standing ship mode** in the pack. An upgraded board owns `ship:` even when cleared. Only the file owner reads the file. Then project `pr.ship` applies. Respect the assigned mode and any stricter hold. With neither setting the final PR and requested releases default to hold-for-review, ordinary babysitting to auto (§3). Never infer an unset value from an unavailable plan. Without Bun use [the authoritative plan](references/plan-changes.md) and settings.
 
 Every command below is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …`; `<n>` is the PR number `pr open`
 printed, pinned for the whole babysit (a spec with two groups has two PRs).
@@ -183,7 +186,7 @@ Everything above applies, with these differences:
 
 - **Its tree is on `feat/<spec>`.** `launch babysit <spec> default` cuts or takes over that tree (the only babysit
   that may), and `pr open <spec> default` opens the PR from it: head `feat/<spec>`, base the default branch.
-- **Mode.** The spec's `ship:`, else `pr.ship`, else hold-for-review: a final PR is never merged on a default.
+- **Mode.** Follow [assignment and mode](#assignment-and-mode). The final PR defaults to hold-for-review.
 - **Main.** Behind main → merge `origin/<default>` here, as in *Conflict*. Once every lane is done this tree is the
   only writer of main into `feat/<spec>`.
 - **A lane pushed meanwhile** (a phase added late): your push is refused as a non-fast-forward. `git fetch origin`,

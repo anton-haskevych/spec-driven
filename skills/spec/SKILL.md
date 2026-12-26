@@ -73,14 +73,14 @@ Before treating `$ARGUMENTS` as a feature name, check for an explicit sub-comman
 
 If `feature` is empty after extraction, resolve it as in the no-spec rule above. **Exceptions:** for `list`, `rest` is an optional filter; do not infer from context. For `idea`, everything after the token is the idea's text, not a feature name. `oversee-crew` takes an optional spec, only when named: never infer one.
 
-**Dispatch:**
+**Dispatch:** Start with the selected guide's Overview and follow the applicable procedure. A completed report, refusal or stop ends the request first. An overview grants no authority.
 
 | Token | Action |
 |-------|--------|
 | `prep` | Read [prep.md](prep.md) and follow it. Pre-spec reconnaissance: align on the real change, scaffold the folder + `product-brief.md`, then fan out recon waves into `research/`. Hands off to `create`. |
 | `create` | If `docs/specs/<feature>/` already exists **as a full spec** (has `progress.md`), refuse with: `Spec '<feature>' already exists at docs/specs/<feature>/. Use /spec <feature> to resume, or remove the folder first.` If it exists in **prep stage** (only `product-brief.md`/`research/`, no `progress.md`), proceed — read [create.md](create.md); it consumes the prep output. Otherwise (fresh) read [create.md](create.md) and follow it. |
 | `resume` | Read [resume.md](resume.md) and follow it. |
-| `execute` | Read [execute.md](execute.md) and follow it, starting at its *Entry* section (direct entry) — it runs *Preconditions*, picks the chunk (honouring any chunk hint), loads Stage B context itself, then runs the work loop (principles → recon → preflight → council → decompose → TDD). Skips Stage A's halt: typing `execute` **is** the confirmation. |
+| `execute` | Read [execute.md](execute.md). Direct entry confirms the requested work and skips Stage A. Respect the limits of a verified assignment. |
 | `review` | Read [review.md](review.md) and follow it. |
 | `update` | Read [update.md](update.md) and follow it. |
 | `handoff` | Read [handoff.md](handoff.md) and follow it. |
@@ -94,6 +94,12 @@ If `feature` is empty after extraction, resolve it as in the no-spec rule above.
 
 After dispatching, **stop**. Do not also evaluate the routing section below.
 
+## Changing modes in this chat
+
+Read the destination's Overview and continue at the requested step in that guide. Keep the original arguments, user decisions, role and limits. Reuse current inputs, including when prep continues into create or handoff calls update. Never repeat the source request, registration or claim just to change guides.
+
+For review, check authorship first. An author follows [Sending a review](#sending-a-review) and stops. An independent lead needs validated review instructions before registration or delegation. On Codex obtain [missing inputs](native-entry.md#changing-modes) once for the resolved job. Claude uses the loaded taxonomy and the destination's project overrides.
+
 ## Session lifecycle
 
 One session works one spec, and usually one chunk:
@@ -104,7 +110,7 @@ One session works one spec, and usually one chunk:
 
 **A session that handed off may stay open** as the user's own tab: it answers questions, reads the board and launches the next phase, even into its own tree (an idle session with no claim doesn't hold it). Before it writes in a tree again (commit, merge main, push, edit a file), it runs `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts claim list`. If another live session holds a claim on that tree, it doesn't write: it tells the user which session holds it and offers to ask that session through `SendMessage`.
 
-**The overseer** (`/spec oversee-crew [<spec>]`, [oversee-crew.md](oversee-crew.md)) is the one long-lived session (one for the board, plus one per overseen spec): it writes no code, launches background workers and babysitters, and keeps its state outside the conversation (the hub, claims, workers' hand-off notes). It never hands off. When its chat gets long, after a summary, or when the user wants a fresh chat, it rotates by itself: `crew rotate` starts the next overseer, which takes the crew over, and its workers keep running.
+**The overseer** ([oversee-crew.md](oversee-crew.md)) supervises the board or one named spec. It delegates code and PRs and skips ordinary phase handoff. Follow [pause, resume and rotation](oversee-crew.md#6-pause-resume-rotate) for a fresh chat, a context warning, a summary or an explicit crew handoff.
 
 **Prep and create are one session.** The session that preps a spec writes it too (prep.md → *Lock and hand off*), however large its context: never launch, offer or suggest that spec's `create` in another session. Split them only when the user asks for it in so many words, and even then ask once first: *"Do you want me to really do the create separately from this session's context?"*
 
@@ -138,70 +144,17 @@ Use the board for joined plans. Keep contact details out of cards and quotes. Us
 
 ## Send to origin
 
-Every mode that ends with work in the tree sends it this way; mode files point here by name.
-
-1. **Commit this spec's folder only:** `git add docs/specs/<name>/` and `git commit -- docs/specs/<name>/` (plus any backlog file the mode wrote). Other specs' files, code and journals (`docs/journals/`) in the tree are not this mode's to send.
-2. **Send:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts publish-docs <name>` with `docs: main`, `spec.ts push` with `docs: branch`, and in a lane `spec.ts merge-back <name> --push` (handoff.md §3). In the main checkout both sync with origin first (`Synced: …`). Keep the lines for the report.
-   **Interrupted author save.** If the reply is missing or publication is unconfirmed, use the same command in the same checkout and session to check the recorded attempt. Keep the original spec, resolution tree and ownership. The command verifies the original commit before continuing any remaining step. Report newer edits separately from earlier acceptance. If the result stays uncertain, stop and preserve the attempt. Never repeat plan application, create a new resolution, or push by hand to recover a missing reply. A failed local merge or catch-up still needs reconciliation even when main accepted the docs.
-3. **A refusal that names a command** (`… — run spec.ts resolve-docs`, or a lane's `run spec.ts merge-back <name>`): run it, in this session. `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts resolve-docs <name>` prints the conflicted files by their path in its own tree, with the round: edit them there, never in this checkout (keep both sides' changes; for a single value, take the newer), commit with the `git -C <tree> commit` it prints, then `spec.ts resolve-docs <name> --push`. `Resolved: docs on main (…)` ends it. A lost lease comes back as the next round; at most 3 rounds, then it says to stop: report `Blocked:` with its files.
-4. **A refusal that names no command** (origin unreachable, a push origin turned down, code on the default branch): print it as is and report it as `Blocked:`. Never retry blind, force, `--no-verify` or work around it.
-5. **Then the verdict:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <name>` reads what this spec and this branch still hold that isn't on its way to main, and prints the close sentence the report ends with (*Reports*).
-
-Without Bun, run `git push -u origin "HEAD:refs/heads/$(git branch --show-current)"` and say the docs were not published; the next publish covers everything since the last snapshot.
+Before sending or resolving a conflict, follow [publication and recovery](references/send.md) at the step the mode names. Commit only the files in scope. Keep journals local. Never force, bypass checks, repeat a plan application or retry an uncertain send blindly. Preserve the original attempt. Stop on refusal under [capabilities](capabilities.md).
 
 ## Plan changes
 
-### Revise existing work together
+Before a plan edit or manual board read, open [plan changes and sources](references/plan-changes.md). Use [revision](references/plan-changes.md#revise-existing-work-together) for agreed reorganizations. A preview never grants approval. Never recreate an existing plan with `plan apply`.
 
-For an agreed reorganization, use the agent's ordinary update workflow. During discussion only read or preview. Preserve every approval requirement. Leave individual phase commands for a single independent change. Never recreate an existing plan with `plan apply`.
-
-1. Read `plan show <spec> [--phase <id>] [--json]`. Request task wording only for affected phases. Look at incoming waits, claims, conflicting ticks and open questions. Use `planVersion` from this view.
-2. Put the agreed changes in one JSON file outside the package. Use `plan revise <spec> --file <changes.json>`. For each other plan the user authorized, append `--also <name>`. Keep single-spec reviews within their own spec.
-3. Save the exact JSON output to a separate preview file. Check its summary, resolved tasks, source and destination, required guidance and approvals. Explain the impact in plain words. Stop for a material unresolved choice. A pending local change needs reconciliation before apply.
-4. When authorized, use `plan revise <spec> --file <preview.json> [--also <name> …] --apply`. Use the normal protected entry on each host. Keep that file until publication is confirmed. A competing edit requires a fresh view and a new preview. A lost response or pending checkout uses the same preview and scope for reconciliation. Never recreate the transfer to recover. Read the affected plans again and report outstanding approvals.
-
-```json
-{
-  "planVersion": 21,
-  "changes": [
-    { "moveRemainingTasks": { "fromPhase": "2b", "toPhase": "4a" } },
-    { "retirePhase": { "phase": "2b", "replacedBy": "4a", "reason": "Calendar now owns publication" } }
-  ],
-  "preferredOrder": [{ "phases": ["1a"] }, { "phases": ["2a", "4a"] }]
-}
-```
-
-An earlier group wins among eligible phases. A group can tie several items. Omit the order to keep it, or pass an empty list to clear it. Do not invent dependencies for priority.
-
-Each change has one operation. Use `fromSpec` for another authorized plan, `toSpec` for transfers and `spec#phase` for a successor in another plan. The source and destination of `moveTasks` take the same fields as `moveRemainingTasks` plus a list of `tasks` by exact ID. Other operations are `addPhase` (title, tasks, optional after and edges), `setPhase` (phase and fields), `splitPhase` (id, titles and matching items lists of open positions starting at 1) and `changeTask` (phase, action and texts for add, or task, ifText and replacement text for edit, or task and ifText for drop). Include the reviewed wording for corrections.
-
-File plans retain identity and retirement history in `revision.json`. Keep it with the plan. A revision with file changes prepares a scoped commit on the current published branch and sends the documents and board together. Use the project's publication checkout. A refusal leaves the original scope in place. Never copy a pending plan into frozen files.
-
-A spec's plan and progress change only through `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase …` ([Spec-file writers](references/tools/plans.md#spec-file-writers)). Each command finds where the spec lives, its files or the board's record once it has joined ([Join](references/tools/plans.md#join)), and writes there. Mode files never ask which: they run the command.
-
-| Change | Command |
-|---|---|
-| Tick a task | `phase tick <spec> <phase> "<prefix>"\|#N\|<task-id> [--evidence …]` |
-| A phase is deployed | `phase deployed <spec> <phase> [--date YYYY-MM-DD]` |
-| A new phase | `phase add <spec> "<title>" [--after <id>] [--needs …] [--pr X] [--code false] [--task "<text>"]…` |
-| A phase with two jobs | `phase split <spec> <id> "<title>"… [--items "b:1,2"]` |
-| Tasks to another phase | `phase move <spec> <task>… --to <phase> [--from <phase>]` |
-| Edges, PR group, gate, title, Outcome | `phase set <spec> <phase> [--needs …] [--needs-merged …] [--needs-deployed …] [--same-files-as …] [--pr X] [--gate …] [--title …] [--outcome …]` |
-| Add, reword or drop a task | `phase task <spec> <phase> --add "<text>"… \| --edit <task> "<text>" \| --drop <task>` |
-| Park, answer | `phase park` / `phase unpark` (or `question answer <spec> <q-id>`) |
-| Hand-off note | `phase note <spec> <phase> --file <note.md> \| --clear` |
-
-- **Join first.** Execute, review, update and handoff run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` before their first plan change. When the default branch's settings say `board.record: on`, it puts the spec on the board; pass its `join:` line on in one line. `already on the board` and `The board is off here` mean there is nothing to do. Any other refusal (origin unreachable) leaves the spec in files for this session; say so in one line.
-- **Read it the same way.** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <spec>` (the phase table) and `context execute <spec> <phase>` (one phase with its tasks, ids and evidence) read either home. A joined spec's files hold no boxes, so never read its progress from them.
-- **Name a task as the pack shows it**: by its id (`2.3`) on the board, by its text or `#N` in files (`#N` counts open tasks only: `#1` is the first one not yet ticked).
-- **Report what the command printed.** Its line is the report line (plan version, ids, what moved); don't re-derive it from files, which a joined spec no longer updates.
-- **Prose stays in files.** Goal, guidance, notes, files to touch, `design.md`, `technical.md`: edit them as always. The spec's status goes through `spec.ts spec-status <spec> <status>` (both homes; on the board a hand edit of `status:` changes nothing).
-- **Without Bun** (no `bun`, a cloud session) make the same change by hand in the files: the box in the phase file, the `progress.md` line, the frontmatter edge. A joined spec isn't changed by hand: its `progress.md` says it is on the board. Read it there and leave the change to a session with Bun.
-- **Reading a joined spec without Bun:** `git fetch origin refs/spec-board/record`, then `git show FETCH_HEAD:specs/<spec>/spec.json` (the phases in order) and `git show FETCH_HEAD:specs/<spec>/phases/<id>.json` (one phase: edges, tasks with their ids and evidence).
+Join before individual phase changes in execute, review, update or handoff. Revisions preserve each plan’s original home. Read live progress with `context status <spec>` or `context execute <spec> <phase>`. Keep joined progress, questions and handoffs on the board, even when origin is unavailable. Use the phase writers and report their actual result. Preserve all gate and evidence requirements. Only a file plan can be changed by hand without Bun.
 
 ## Routing
 
-(Reached only when no sub-command token was matched above.)
+For a bare name, use the conversation and folder to choose the mode, then follow [Changing modes in this chat](#changing-modes-in-this-chat). A provisional resume pack cannot decide intent.
 
 Check if a spec folder exists at `docs/specs/$ARGUMENTS/`.
 
@@ -228,7 +181,7 @@ Check prep stage **before** legacy: a prep-stage folder also lacks `ledger/INDEX
 
 | Mode | Prep-stage action |
 |---|---|
-| `resume`, `execute` | Read [prep.md](prep.md) instead — it resumes reconnaissance where it left off. |
+| `resume`, `execute` | Follow [Changing modes in this chat](#changing-modes-in-this-chat) into [prep.md](prep.md) — it resumes reconnaissance where it left off. |
 | `status` | Print `Spec '<name>' is in prep — no phases yet. See product-brief.md. Run /spec prep <name> to continue recon, or /spec create <name> to write the spec.` |
 | `update`, `handoff`, `review`, `babysit` | Print `Spec '<name>' is in prep — nothing to <update \| hand off \| review \| babysit> yet. Run /spec prep <name> to continue recon, or /spec create <name> to write the spec.` |
 
@@ -236,7 +189,7 @@ Check prep stage **before** legacy: a prep-stage folder also lacks `ledger/INDEX
 
 Deterministic. Used by `resume` (to suggest) and `execute` (to pick when no chunk hint is given). The packs and `spec.ts ready <name>` compute it; without Bun, apply it by hand.
 
-1. **Ready set** = every open phase whose edges are satisfied (*Phase edges* below): each `needs` phase is ticked, each `needs-merged` phase is proven merged on the default branch, each `needs-deployed` phase is ticked and marked deployed, and no `same-files-as` sibling is in progress or ahead of it in `progress.md` order. A phase already in progress (some sub-items ticked) comes first. When no phase file declares edges, the ready set is just the first unchecked phase, as before.
+1. **Ready set** = every open phase whose edges are satisfied ([Phase edges](references/layout.md#phase-edges)): each `needs` phase is ticked, each `needs-merged` phase is proven merged on the default branch, each `needs-deployed` phase is ticked and marked deployed, and no `same-files-as` sibling is in progress or ahead of it in `progress.md` order. A phase already in progress (some sub-items ticked) comes first. When no phase file declares edges, the ready set is just the first unchecked phase, as before.
 2. **Active phase** = the first phase in the ready set that no other live session on this machine, and nobody on another machine, has claimed ([Claims](references/tools/worktrees.md#claims)); the packs name the claimed phases they skip. The rest of the set are phases that can run in parallel, for example in another worktree and session.
 3. **Next chunk** = the first contiguous run of `- [ ]` lines under the same heading in that phase's entry, capped at 5 items. If the unchecked items span sub-headings or are split by checked items, take the first contiguous run.
 4. **Nothing ready but phases still open** → the spec is blocked. Say what blocks it (the waiting reasons) and stop.
@@ -248,7 +201,7 @@ Apply [workflow capabilities](capabilities.md) first. A direct execute launch or
 
 Handoff, review and create end with this block, and so does any answer to "what's next". The user never types a `/spec` line. The PR question (execute.md §10) and these rows never share a message: when a handoff asks it, the rows wait until the answer is handled.
 
-1. **Read the board:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts board ready --for me --keep <this session's spec> --json` (handoff runs it after *Commit*, so its fetch never races the push). Its ready lane holds only your specs, unowned ones and this session's own spec (*Priority, due dates and owners*); `who.unknown` means git has no user.name and the lane is everyone's. Don't re-derive lanes. Each ready row carries `spec`, `phase` (execute rows only), `title`, `next` (`prep`, `create`, `review` or `execute`), `target` (`{ workspace }` or `{ newWorktree }`), and `treeBusy` when another session works in its tree.
+1. **Read the board:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts board ready --for me --keep <this session's spec> --json` (handoff runs it after *Commit*, so its fetch never races the push). Its ready lane holds only your specs, unowned ones and this session's own spec ([Priority, due dates and owners](references/layout.md#priority-due-dates-and-owners)); `who.unknown` means git has no user.name and the lane is everyone's. Don't re-derive lanes. Each ready row carries `spec`, `phase` (execute rows only), `title`, `next` (`prep`, `create`, `review` or `execute`), `target` (`{ workspace }` or `{ newWorktree }`), and `treeBusy` when another session works in its tree.
 2. **Print up to 3 numbered rows** from the ready lane, then the board's `Needs you:` items, one line each, then the reply line:
    ```
    Next sessions:
@@ -264,7 +217,7 @@ Without Bun, skip the block.
 
 ### Sending a review
 
-A picked review row or a direct request to the plan's author authorizes one independent review. The sender stays out of the panel, including when delivery fails. A launch receipt establishes only that the chat opened.
+A review row chosen from Next sessions or a direct request to the plan's author authorizes one independent review. The sender stays out of the panel, including when delivery fails. A launch receipt establishes only that the chat opened.
 
 - **Codex** follows [the native sender instructions](native-entry.md#sending-a-review). Relay the lead's actual result, including missing reports, board discrepancies and publication status. Leave unobserved work unconfirmed.
 - **Claude Code** runs `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch review <spec>` without forwarding flags. Pass on the actual launch line and stop there for that row. Never claim guidance was forwarded. Inspect the original tab on uncertain delivery.
@@ -297,366 +250,14 @@ One rule for every mode: when to decide and when to ask.
 
 Always asked, whatever the recommendation: the prep brief stop, review's forks, claim take-over, opening a PR (execute.md §10's question, unless the spec's `ship:` or settings `pr.ship` answers it) and the merge method when `pr.merge` is unset, merging, deploy confirmation, create's phasing gate, task-phase items only a person can do, and preflight's and the persona council's *Forks for you*. A crew worker parks the phase on them instead of asking (`phase park`, execute.md → *Crew worker*).
 
-# Spec layout reference (layout v1)
+## Spec layout and writing
 
-All sub-modes follow the rules below. This reference is embedded in SKILL.md (not injected via `!cat`) so it always loads with the skill.
+Read only the section for the work at hand. Resolve references from the loaded package.
 
-## File tree
-
-```
-docs/specs/<name>/
-├── CLAUDE.md                                   # metadata + routing
-├── seed.md                                     # origin record when spun off from another session (prep.md → Spin-off)
-├── product-brief.md                            # stable reference — business intent (≤30 lines, no code); by prep
-├── design.md                                   # stable reference — problem, UX, decisions
-├── technical.md                                # stable reference — contracts, architecture
-├── progress.md                                 # thin index: phase list + top-level checkboxes + pointers
-├── pr-opening.md                               # PR-readiness gate: spec state + pre-PR checks (not a phase)
-├── code-map.md                                 # load-bearing files inventory (scaffolded empty)
-├── in-flight/                                  # ephemeral pending work, one file per phase (on-demand; by handoff)
-│   ├── phase-<id>.md                           #   one session's notes for its phase
-│   └── pr-<group>.md                           #   a session with no phase (PR gate)
-├── phases/                                     # parent folder for all per-phase content
-│   ├── phase-1-<slug>.md                       #   flat file — default shape for small phases
-│   ├── phase-2-<slug>.md
-│   └── phase-N-<slug>/                         #   folder — complex phase with supplementary files
-│       ├── plan.md                             #     main phase plan (mirrors the flat-file role)
-│       └── <descriptive-name>.md               #     supplementary files added as needed
-├── reviews/                                    # on-demand; dated YYYY-MM-DD-<slug>.md; immutable
-├── research/                                   # on-demand; immutable
-│   ├── YYYY-MM-DD-<slug>.md                    #   prep recon waves + deep research (root)
-│   └── phase-<N>/                              #   per-chunk execute notes for phase N
-│       ├── YYYY-MM-DD-<chunk>-recon.md
-│       ├── YYYY-MM-DD-<chunk>-preflight.md
-│       └── YYYY-MM-DD-<chunk>-council-plan.md
-└── ledger/                                     # forward-propagating learnings
-    ├── INDEX.md                                # warm cache: one row per entry with [applies-to] tag
-    └── <kind>-<slug>.md                        # free-form kinds: gotcha, principle, domain, decision, workaround, …
-```
-
-## Artifact purposes
-
-| Artifact | Kind | Purpose |
-|---|---|---|
-| `CLAUDE.md` | stable | Metadata frontmatter + file index + relationship to code |
-| `product-brief.md` | stable | Business intent — who/what/why, the real change, out of scope. ≤30 lines, no code. Written by prep; the contract recon agents work against |
-| `seed.md` | stable | Handover from the session that spun this spec off: the user's words, decisions, what the parent needs, evidence. Read by prep; then kept as the origin record |
-| `design.md` | stable | Problem, decisions table, UX flows, wireframes |
-| `technical.md` | stable | API contracts, data models, architecture |
-| `progress.md` | small | Thin index of phases; top-level checkboxes; pointers into `phases/` |
-| `pr-opening.md` | small | PR-readiness gate — spec state (<20 lines) + pre-PR checks scoped to touched subprojects. Not a phase |
-| `code-map.md` | small | Load-bearing files this spec depends on or introduces |
-| `in-flight/phase-<id>.md` | ephemeral | One phase's pending state; overwritten by that phase's handoff, deleted at a clean boundary |
-| `phases/phase-*.md` (flat) | small-to-medium | Per-phase plan + sub-checkboxes + guidance |
-| `phases/phase-*/plan.md` (folder) | small-to-medium | Same as flat, for phases with supplementary files |
-| `phases/phase-*/<supplementary>.md` | on-demand | Tier sub-plans, wireframes, fixture notes, scratch |
-| `reviews/*.md` | on-demand, immutable | Collegium review snapshots; never edited |
-| `research/*.md` | on-demand, immutable | Deep-research and prep recon-wave snapshots; never edited |
-| `research/phase-<N>/*.md` | on-demand, immutable | Per-chunk execute recon, preflight and council notes for phase N; never edited |
-| `ledger/INDEX.md` | warm cache | One row per ledger entry with `[applies-to]` tag + one-line summary |
-| `ledger/<kind>-*.md` | forward-propagating | Durable learnings tagged by phase scope |
-
-## progress.md rules
-
-- **Thin index only.** Phase list, top-level checkbox per phase, short pointer to each phase entry inside `phases/`.
-- **Pointer format reflects phase shape:**
-  - Flat-file phase: `phases/phase-1-canonical-schema.md`
-  - Folder-shape phase: `phases/phase-8-csv-import/plan.md` (always points at `plan.md` inside the folder)
-- **Sample shape:**
-  ```
-  ## Phases
-  - [ ] Phase 1 — Canonical schema → `phases/phase-1-canonical-schema.md`
-  - [x] Phase 2 — Migration runner → `phases/phase-2-migration-runner.md`
-  - [ ] Phase 8 — CSV import → `phases/phase-8-csv-import/plan.md`
-  ```
-- **Forbidden content in progress.md:**
-  - Session logs
-  - Handoff brain-dump blocks
-  - Gotchas / dead ends / open questions
-  - Decision tables
-  - Detailed sub-checkboxes
-  - Implementation guidance prose
-- If any of the above would otherwise be written here, redirect:
-  - Durable learnings (cross-phase) → `ledger/<kind>-<slug>.md`
-  - Phase-local guidance + sub-checkboxes → the phase entry inside `phases/`
-  - Ephemeral mid-session state → `in-flight/phase-<id>.md`
-- A phase top-level box flips to `[x]` only when all sub-checkboxes in its phase entry are checked.
-- **On the board** (a joined spec), the phase list and its boxes live in the record. `progress.md` stays as a stub: the title, the `On the board since` banner and the manual read line (*Plan changes*). Routing and *Preconditions* still tell a spec from a prep folder by that file, so it never goes away. `plan apply` writes it for a new spec and `join --tidy` cuts a joined spec's list down to it.
-
-## Per-phase entry rules
-
-- **Every phase has its own entry from birth.** Scaffolded at create time, one per planned phase, inside `phases/`.
-- **Default shape: flat file** — `phases/phase-<N>-<slug>.md`. Holds phase goal, dependencies, files to touch, implementation guidance, sub-checkboxes, and any phase-local notes that don't forward-propagate.
-- **Folder shape** — `phases/phase-<N>-<slug>/` with `plan.md` inside — for phases that need supplementary files (tier breakdowns, sub-plans, ASCII diagrams, fixture notes). Can be chosen at birth when complexity is known, or promoted from flat file later.
-- **Promotion path (flat → folder):** when a flat phase file outgrows its scale, offer promotion. Move the flat file's content into `phases/phase-<N>-<slug>/plan.md` and delete the old flat file. Update the pointer in `progress.md`. User confirms before promotion.
-- **No reverse demotion.** Folder-shape phases stay folders. A rare manual revert is possible but not automated.
-- **Supplementary files inside a phase folder are NOT read by default.** Only `plan.md` is the entry point. If a supplementary file holds critical context, `plan.md` must explicitly link to it so resume picks it up.
-- **Slugs must be unique across phases.** Agent proposes slugs and asks the user when two are similar.
-- **Ids never change or disappear.** New phases come from `spec.ts phase add` (next integer, or `--after 7` → `7a`); `phase split` keeps the original id and adds lettered parts. Phase lines in `progress.md` are top-level only: a nested `- [ ] Phase …` line is invisible to the tools, and the doctor warns about it.
-- **Every phase ships something.** A **code phase** (the default) is a change set that leaves the tree functional + tested at its end; its sub-checkboxes are each sized to one TDD commit (red → change → green → commit). A **task phase** (`code: false` in its frontmatter) delivers something real outside the repo — a published page, a recorded video, sent emails, a signed agreement — and each sub-checkbox is ticked with its evidence (a link, date or file). One spec can mix both, joined by `needs` edges.
-- **Never** a "Verification", "Manual QA", or "Open PR" phase, code or task, for checks the branch can already run. They stay in the phase that builds the thing, or in `pr-opening.md`. The doctor warns about task phases named like one.
-- **A check only the release makes possible is its own task phase.** Ask of every check: *what has to exist before this can pass?*
-  - The branch is enough (tests, local Playwright, a remote sandbox or preview that runs the branch): it stays in the implementation phase. "Remote" or "browser" alone moves nothing.
-  - It needs this very change merged, published or deployed (the installed package holds the fix, the live service works under its real role): it can't sit in the phase that ships the change, because the PR would wait for a check that waits for the PR. Give it a follow-up (`11a`, `code: false`, no `pr`) with `needs-merged: [11]` or `needs-deployed: [11]`, the original acceptance criteria and the name of who records the result. Phases that relied on the check now need `11a`. An approval for that check moves with it.
-  - Code the check turns up is a new code phase. Never a follow-up just to wait, open a PR or repeat tests.
-- **Record ordering edges** in the phase file's frontmatter (*Phase edges* below). Never hand-write "parallelizable with"; it is computed.
-- **On the board**, a phase's tasks, edges, PR group and deployed day live in its record document; the phase file keeps the goal, Outcome, guidance, files to touch and notes, with one sentence where the Deliverables were. Task ids are `<phase>.<n>` and stay with a task that moves.
-
-## Phase edges
-
-Each phase file starts with frontmatter that holds only hard constraints:
-
-```yaml
----
-needs: [2, 3, competitions-content-publishing-safety#2]  # must be ticked first; local ids, spec#phase or a whole spec
-needs-merged: [2]           # its work must be proven merged on the default branch, not just ticked
-needs-deployed: [2]         # must be ticked and deployed (blue/green, bake time), not just merged
-same-files-as: [5]          # no logical dependency, but edits the same files: lands after 5, not alongside
-pr: B                       # PR group; pr-opening.md's split comes from these (code phases only)
-due: 2026-10-15             # optional; only for a real date
-code: false                 # optional; marks a task phase (default: code)
-playbook: growth            # optional; adds a project playbook to this phase's execute pack
-cloud: false                # optional; needs a deploy, a tunnel or a person's computer, so no cloud worker gets it
-gate: design                # optional; a person approves before it goes on: design | outward
----
-```
-
-- **Keep the kinds separate.** A logic dependency is `needs`. "Wait for the merge" is `needs-merged`: a green, held or closed PR does not end it, and the board records the proof itself when the PR merges. "Wait for the deploy" is `needs-deployed`. "Both touch `UserController.java`" is `same-files-as`, which is not a dependency. Soft preferences ("nicer if 5 lands first") stay as prose in the body.
-- **Write `needs: []` for a phase with no dependencies.** A phase without frontmatter, in a spec where other phases declare edges, is treated as needing every earlier phase.
-- **Deployed** is a marker right after the pointer on the ticked phase line in `progress.md`: ``- [x] Phase 2 — Aggregate → `phases/…` · deployed 2026-09-20``. `update` adds it with `spec.ts phase deployed` once the user confirms the deploy.
-- **Parallelism is computed.** `spec.ts ready <name>` prints the ready set, the waiting phases with reasons, and the PR groups. `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts ready <name> --order` prints the build order instead, read-only: batches that run side by side, the longest chain, the lanes (PR groups, ship-alone ones marked), `Ships alone?` suggestions, phases with no lane, same-files pairs and what waits on other specs.
-- **A whole spec** (`needs: [gift-cards]`) works even before that spec has phases, e.g. a spec still in prep: the phase waits until the spec is finished (status `done`, `good-enough` or `abandoned`, or every phase ticked). Once its phases exist, narrow the ref to `<spec>#<phase>` when only part of it is needed.
-- **Gates.** `gate: design` (the design is agreed before building) or `gate: outward` (it publishes, sends or deploys on a person's word) marks a phase that needs a person's approval. It is metadata like `code`, not an edge. Record the approval as a deliverable starting `Gate:`, e.g. `- [ ] Gate: design agreed with Anton`; `phase tick` refuses a `Gate:` item without `--evidence "<who approved, when>"`, except on the board when its gate question holds the answer. A crew worker that reaches an open `Gate:` item parks the phase (execute.md → *Crew worker*); an interactive session asks.
-- **On the board** the edges are fields of the phase's record document (`needs` always written out, even when empty), set with `phase set`; the deployed marker is its `deployed` day, set with `phase deployed`. The frontmatter keeps `gate`, `code`, `cloud`, `due`, `playbook` and `shape`. `cloud: false` is only read there, from the default branch for a crew.
-- **Checks.** The doctor and the spec-file check flag references that don't resolve, `needs` cycles, an unknown `gate:` kind (error) and a gated phase with no `Gate:` item (warning).
-
-## Ledger entry format
-
-Every ledger entry lives at `ledger/<kind>-<slug>.md` with required frontmatter:
-
-```markdown
----
-kind: gotcha | principle | domain | decision | workaround | <free>
-applies-to: [general] | [phase 5+] | [phase 6, 7] | [general, load-bearing]
-created: <spec-bump.sh --now>
-superseded-by: <filename>   # optional — marks this entry as deprecated
----
-
-# <Title>
-
-<body — short, usually 5-30 lines>
-```
-
-### `applies-to` grammar
-
-The bracketed value is a comma-separated list of free-form scope tokens. Resume uses it to filter the INDEX and decide which entries apply to the current phase.
-
-- `[general]` — applies to all phases.
-- `[phase N]` — exactly one phase.
-- `[phase N, M, P]` — enumeration of specific phases.
-- `[phase N+]` — phase N and all later phases (forward-open).
-- `load-bearing` — composable modifier. When present, the entry is always surfaced regardless of phase filter. Example: `[general, load-bearing]`, `[phase 5+, load-bearing]`.
-
-Pick the **narrowest correct scope** at write time. Use `[general]` only when the learning truly applies to every phase. Use `load-bearing` sparingly — it's for mission-critical knowledge that an agent must see regardless of which phase they're working on.
-
-### INDEX row format
-
-`ledger/INDEX.md` is the warm cache. One row per entry, grouped by kind via section headings:
-
-```markdown
-# Ledger Index (layout v1)
-
-## Gotchas
-- `gotcha-money-parsing.md` — [general] — parseFloat drops centavos; use strict regex
-
-## Principles
-- `principle-no-schema-without-fixtures.md` — [general] — observe real source data before writing transforms
-
-## Domain
-- `domain-invoice-line-mapping.md` — [phase 6, 7] — Momence line_item → ticket_type vs class_pass
-
-## Decisions
-- `decision-csv-pivot.md` — [phase 8+] — API path abandoned; CSV authoritative
-
-## Workarounds
-- `workaround-momence-rate-limit.md` — [phase 6, 7] — sleep 1s between pages until v2 API lands
-```
-
-Keep each one-line summary under 80 characters.
-
-### Write discipline
-
-- **Update in place when a near-duplicate exists.** Before creating a new entry, scan INDEX for overlapping scope + kind and edit the existing entry if one fits.
-- **Lessons about the codebase go to the project ledger.** Before writing a `[general]` entry, decide whether it is about this feature or about the code any spec might touch: a tool, a framework trap, a CI or deploy behaviour, a test helper. The second kind follows *Project ledger → Write path* instead.
-- **Timestamp** `created:` with `spec-bump.sh --now` — never by hand.
-- **Never delete entries.** A replaced entry gets `superseded-by: <new>`, and its INDEX row ends with `[superseded → <new>]` (``- `decision-a.md` — [phase 3] — old call [superseded → decision-b.md]``). Packs hide a row by that text, never by the field, and the doctor warns when the two disagree. `superseded-by: none` (or `null`, `-`) means live.
-- **Append to INDEX whenever a new ledger file is created.** Keep the row format consistent.
-
-## Priority, due dates and owners
-
-A spec's `CLAUDE.md` may carry `priority: p0 | p1 | p2 | p3` (`p0` is the most urgent; cards and tags use the same scale) and `due: YYYY-MM-DD`; a phase file may carry `due:`. All optional, and only set when someone actually decided them. With the board on, a spec's priority and due date come from the open cards that cover it (the best priority, the earliest day; `card update` changes them), and `CLAUDE.md`'s only count while no card covers the spec or it is joined but not yet upgraded to record layout 4. The list view sorts by them, the status table shows an open phase's due day, and the doctor warns when a date has passed on unfinished work. A spec's `CLAUDE.md` may carry `owner: <name>`, set only on someone's word ("that's mine", "assign this to Taras") through `spec.ts owner`, never by hand and never to the spec's creator: a spec ships with no owner, and no owner means anyone may take it. Phases and backlog ideas carry no owner. The board marks an owned ready row `(<owner>)` and a malformed owner `(owner?)`. A spec's `CLAUDE.md` may also carry `focus: must | should | could`, its band in the team's focus set ([list.md](list.md) → *Focus*); `spec.ts focus` writes it, never a hand edit. A 2.37.0 number reads as `should`, and the doctor warns.
-
-## Backlog
-
-`docs/specs/_backlog/<slug>.md` holds ideas that don't deserve a spec yet: `title`, optional `tags`, `priority`, `due`, and under 120 words of body. [idea.md](idea.md) captures, closes and drops them; `prep` promotes one into a spec. Ended ideas move to `_backlog/_closed/` with a `resolution:` line. The spec-file check validates both folders.
-
-With the board on, a new idea is a card with `commitment: idea` instead ([Cards](references/tools/board.md#cards)). Existing files stay and are listed beside the cards; each becomes a card (`card import`) the next time it is touched, and the list hides a file a card came from.
-
-## Relations between specs
-
-Specs form a graph. The spec that depends on, belongs to, or replaces another one declares the link in its `CLAUDE.md` frontmatter. The other side never writes it: needed-by, children and superseded-by are computed.
-
-```yaml
-part-of: directory-accounts                          # parent or umbrella spec (at most one)
-needs: [competitions-content-publishing-safety#1-2]  # must land first; whole spec or phases
-supersedes: [directory-front-doors#4-5]              # this spec replaces that work
-related:                                             # anything else, with a one-line why
-  - organizer-profile-redesign: owns the brand page visuals
-```
-
-- **References** are `<spec>` or `<spec>#<phase>`. `<phase>` is an exact phase id (`2b-pre`) or a numeric range (`4-5`, which includes `4a`). A bare `<spec>` may name a spec with no phases yet; it stays open until that spec is finished.
-- **Four types only.** Prose may still explain a relation, but the frontmatter entry is what counts.
-- **An umbrella** is a spec whose children declare `part-of` it. Nesting needs nothing more.
-- **When the other side's work moves** (a phase dissolved, split or renamed), update the declaring spec's reference. The doctor flags references that no longer resolve.
-
-**Lifecycle.** `status:` says where a spec is in life (taxonomy → *status*). Two optional one-line notes say the rest:
-
-- **How a spec ended.** `done` shipped; `good-enough` shipped its main part, leftovers went to the backlog; `abandoned` didn't ship. When another spec took the work, that spec declares `supersedes: [x]` and x reads "superseded by" it; otherwise x carries `dropped: "<one-line why>"`. The doctor warns on an abandoned spec with neither, and on `dropped:` anywhere else.
-- **`stale: "<what is out of date>"`** flags an open spec whose text no longer matches the code or decisions while work remains. It is health, not a status: the board offers its review in place of its phases, the packs print a `Stale:` line, and the review that re-plans it deletes the line. The doctor warns on `stale:` on a finished spec.
-
-Claude reads the graph through `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts graph …`. The user never calls it.
-
-- `graph <name>`: links in both directions, which `needs` are still open ("Blocked by"), and undeclared overlaps (open specs whose `code-map.md` lists the same files).
-- `graph files <path…>`: which specs' code-maps list these files. Prep uses it to find neighbors.
-- `graph suggest <name>`: specs this spec mentions in prose without declaring a relation.
-
-The graph appears in the resume and execute packs. Review uses it to load neighbors, and the doctor and spec-file check validate it.
-
-## Project ledger
-
-`docs/specs/_ledger/` holds lessons about the codebase that any spec can hit. It is shared by every spec in the repo, including `*/docs/specs/` roots. Names starting with `_` are never specs.
-
-```markdown
----
-kind: gotcha | principle | decision | workaround | <free>
-paths: [backend/**/db/migration/**]        # globs, relative to the repo root; what the lesson is about
-seen-in: [ach-direct-debit, lead-follow-up] # specs that hit it
-created: <spec-bump.sh --now>
-enforced-by: <path to a check>             # optional; once set, recall stops showing it
----
-
-# <Title: the rule, stated plainly>
-
-<first paragraph: the rule and the fix in 1–3 sentences; recall shows this paragraph>
-<then why it bites, with evidence>
-```
-
-There is no project `INDEX.md`. Every branch would append to it, and GitHub's PR check ignores `merge=union`, so it conflicted on every spec PR. The lesson files are the index: `grep '^paths:' docs/specs/_ledger/*.md` lists each one with its globs, and `lessons recall <file…>` gives the lessons for given files.
-
-### Write path
-
-1. Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts lessons similar <slug or title words>`.
-2. **A listed lesson says the same thing** → `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts lessons add <that entry.md> <spec-name>`. Edit the lesson's body only if you learned something it lacks.
-3. **Nothing matches** → write the lesson with the Write tool at `docs/specs/_ledger/<kind>-<slug>.md` (`kind`, the narrowest `paths` you can defend, title, first paragraph), then run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts lessons add <entry.md> <spec-name>`. Pass `--summary "<under 80 chars>"` when the title is longer (it shortens the pointer row).
-
-`lessons add` does the bookkeeping in one validated write: `created:` when missing, the spec in `seen-in`, and the spec ledger's pointer row (``- `docs/specs/_ledger/<entry>.md` — [general] — <summary>``) under the kind's section. It lists close matches without refusing; if one says the same thing, fold the new lesson into it, remove the new file and its pointer row, and run step 2. Don't copy the lesson into the spec ledger.
-
-Without Bun, list `docs/specs/_ledger/` for step 1 (file names are descriptive slugs), then do the bookkeeping by hand: `created:` from `spec-bump.sh --now`, `seen-in`, the pointer row.
-
-### Graduation
-
-A lesson that recurs belongs in code, not prose. Once a project lesson's `seen-in` reaches 3 specs and it has no `enforced-by`, it becomes a graduation candidate (`spec.ts lessons candidates [<spec> | <file…>]`). Create offers a guardrail phase for candidates the new spec touches, and review raises them as a fork. When the guard lands, set `enforced-by:` to its path. The doctor checks that path exists, and recall stops showing the lesson, so the ledger shrinks as the codebase learns.
-
-### Recall
-
-Lessons reach a session in three ways. None of them needs anyone to ask.
-
-- **Before an edit (hook).** Registered by this skill's frontmatter. When Claude is about to Write or Edit a file outside `docs/specs/`, the hook matches the path against every lesson's `paths` and adds up to 3 matching lessons as context. Each lesson is shown once per session. The hook is silent when nothing matches and never blocks an edit.
-- **Execute pack.** Lists the lessons that match the files the picked phase names.
-- **Prep and review.** Recon agents grep `^paths:` in `docs/specs/_ledger/`; the prior-art reviewer gets `lessons recall` output for the spec's code-map files.
-
-## in-flight semantics
-
-- **One file per phase:** `in-flight/phase-<id>.md`; a session with no phase (PR gate) writes `in-flight/pr-<group>.md`. A session writes only its own file, so two sessions on one spec never touch the same lines. Sections in one shared file conflicted in a git merge test.
-- **Ephemeral pending state only.** Half-wired code, open session questions, "pick up from here" notes, environment state.
-- **Overwritten on each handoff.** Not appended to.
-- **Deleted at clean boundaries.** Clean boundary = all current-phase sub-checkboxes done AND no staged-but-uncommitted spec changes AND no open questions flagged this session. No file means nothing pending. A note that outlives its phase (a deploy still to do) keeps the file; the doctor warns only once every phase is done.
-- **Readers.** The execute pack shows the picked phase's file, its PR group's and a legacy one, and names other phases' files by path; resume shows them all; the doctor checks every one. A pack never cuts a note: one too large to show is named by path, to be read in full before acting.
-- **Legacy `in-flight.md`** (one file for the whole spec, from before the split) stays readable everywhere. A handoff moves its own phase's part into its file and deletes the legacy file once nothing pending is left in it.
-- **Git is the archive.** Past contents are recoverable from `git log -p -- in-flight/`.
-- **On the board** (from record layout 3), a phase's note is its record document's `handoff`, written by `phase note`, and its questions are question documents: every tree's pack reads them there, whatever an in-flight file in that tree says. A spec joined earlier gets its default branch's notes and parks copied over by the next command that writes it. PR-group and legacy notes stay files.
-
-## pr-opening.md semantics
-
-- **The PR-readiness gate — not a phase.** Verification the branch can run, QA, and PR-opening never appear as phases (see Per-phase entry rules); their content lives here.
-- **Two sections only:**
-  - **Spec state** (< 20 lines) — the suggested PR split (from the phases' `pr:` fields, listed by `spec.ts ready <name>`), one `PR #<n> · <branch>` line per PR, added once by the session that opens it (execute.md §10), and pr-babysit's merge records. A joined spec has neither line: its PR documents hold them ([Spec fields on the board](references/tools/plans.md#spec-fields-on-the-board)). Phases done / left are not hand-written here: `progress.md`, status and the board show them, and a per-session refresh collided between parallel sessions.
-  - **Pre-PR checks** — checkboxes scoped to the subprojects the spec touches (derive from `code-map.md`). Ticked before the PR opens: a draft unless project settings say `pr.draft: false`. Never straight to `main`.
-- **Project-scoped checks.** The concrete checks depend on which build targets the spec touches. If the project defines canonical checks (a `.claude/` convention, a CI manifest), use those; otherwise default, per touched module, to: tests pass · lint + typecheck/compile · any feature-specific e2e.
-- **Scaffolded by create; written at the PR moment.** Not immutable — it's a live gate, edited in place when a PR opens or merges and when pre-PR checks are ticked. A spec whose phases are all task phases opens no PR and has no `pr-opening.md`.
-
-## reviews/ and research/ semantics
-
-- **On-demand folders.** Created on first review/research write. Not scaffolded at spec birth.
-- **Grouped by phase.** Execute-mode notes live in `research/phase-<N>/` — `YYYY-MM-DD-<chunk>-recon.md`, `YYYY-MM-DD-<chunk>-preflight.md` and `YYYY-MM-DD-<chunk>-council-plan.md`, where `<chunk>` is the chunk's first sub-item id or a short slug. The folder is the index: no INDEX file to keep in sync. Prep and deep-research snapshots stay at the `research/` root. Specs with older flat execute notes keep them where they are — new writes only.
-- **Filenames:** `YYYY-MM-DD-<slug>.md`. Slug derived from the dominant theme (e.g., `phase-5-readiness`, `integration-boundaries`). Review slugs are always auto-derived (fallback: `phase-<N>-collegium`); research slugs may be confirmed with the user if ambiguous.
-- **Fixed research names**, so every spec's research reads the same:
-
-  | What | Where and name |
-  |---|---|
-  | Prep implementation wave | `research/YYYY-MM-DD-wave-<N>-<slug>.md` |
-  | Prep craft wave (naming, fixtures, extraction) | `research/YYYY-MM-DD-craft-<slug>.md` |
-  | Addendum to an earlier wave | `research/YYYY-MM-DD-wave-<N><letter>-<slug>.md` (e.g. `wave-5b`) |
-  | Execute recon for a chunk | `research/phase-<N>/YYYY-MM-DD-<chunk>-recon.md` |
-  | Execute preflight for a chunk | `research/phase-<N>/YYYY-MM-DD-<chunk>-preflight.md` |
-  | Execute persona council for a chunk | `research/phase-<N>/YYYY-MM-DD-<chunk>-council-plan.md` |
-
-  Prep's overlap check is a `## Neighbors` section inside the wave snapshot, not a file of its own.
-- **Written once, immutable, never deleted.** The file is the source of record. Do not edit after writing.
-- **Extraction step:** after writing a review/research file, distilled actionable findings are copied into the ledger as separate entries; the report itself stays untouched. Review extraction is autonomous — findings are applied to the spec + ledger and committed without prompts (see review.md); research extraction may be offered interactively.
-
-## Handoff brain-dump redirection
-
-Handoff reflection is preserved but redirected. Reflection content goes to:
-
-- **Ledger entries** for anything durable:
-  - Business decisions / pivots → `ledger/decision-<slug>.md`
-  - Hard-won gotchas → `ledger/gotcha-<slug>.md`
-  - Standing rules that emerged → `ledger/principle-<slug>.md`
-  - Newly understood domain facts → `ledger/domain-<slug>.md`
-- **`in-flight/phase-<id>.md`** for ephemeral state only: half-built code, "pick up from here" instructions, open session questions.
-
-Handoff **must not**:
-- Append anything to `progress.md` (no handoff blocks, no session logs)
-- Forward-cite ledger entries for phase N+1 (that's resume's job at pickup time)
-- Read or prepare the next phase's context
-
-## On-demand creation rules
-
-| Artifact | Scaffolded at spec birth? |
-|---|---|
-| `CLAUDE.md` | yes |
-| `design.md` | yes |
-| `technical.md` | yes |
-| `progress.md` | yes |
-| `pr-opening.md` | yes — by `create` (scaffolded with the pre-PR checks) |
-| `code-map.md` | yes (empty table with header) |
-| `phases/` | yes |
-| `phases/phase-<N>-<slug>.md` or `phases/phase-<N>-<slug>/plan.md` | yes — one per planned phase |
-| `ledger/` | yes |
-| `ledger/INDEX.md` | yes (header only) |
-| `seed.md` | no — written by another spec's session when it spins this one off |
-| `product-brief.md` | no — created by `prep` before the spec body exists |
-| `in-flight/phase-<id>.md` | no — created by handoff when its phase has pending state |
-| `reviews/` | no — created on first review write |
-| `research/` | no — created on first research/recon write (deep research, `prep` waves, or `execute` phase recon) |
-| `research/phase-<N>/` | no — created by the first `execute` recon or preflight note for phase N |
-| Phase folder supplementary files | no — added during execution when needed |
-| Individual `ledger/*.md` entries | no — created during update/handoff when a learning emerges |
-
-## When the folder doesn't match this layout
-
-If `docs/specs/<name>/ledger/INDEX.md` is absent, the spec predates this layout. Do not improvise — read [legacy-layout.md](legacy-layout.md) for the detection rule, the no-migration policy, and the per-mode fallbacks. Nothing in that file applies to specs that have a ledger.
+- Before scaffolding a spec or changing its structure, check [layout and phase rules](references/layout.md), [edges and approvals](references/layout.md#phase-edges) or [relations and lifecycle](references/layout.md#relations-between-specs). Use [templates](references/templates.md) only at create's writing step.
+- Before writing a lesson, use [ledger formats and scope](references/ledger.md) or [project lessons](references/ledger.md#write-path). Supersede outdated entries and keep their history.
+- For pending work, follow [handoff notes](references/writing.md#in-flight-semantics). Keep progress a thin index. Put checks in [PR opening](references/writing.md#pr-openingmd-semantics).
+- For [reviews and research](references/writing.md#reviews-and-research-semantics), write immutable dated snapshots. Never edit or delete one.
 
 ## Shared conventions
 

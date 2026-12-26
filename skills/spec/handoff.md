@@ -1,12 +1,10 @@
 # Handoff Mode
 
-The session is ending. A fresh agent will start from zero context — the spec is the only bridge. Whatever isn't written down is lost.
+## Overview
 
-This mode runs when the session is actually ending: explicitly (`/spec handoff`) or from execute mode's stopping rule. A phase completing does **not** trigger it — that is `update.md` → *Close the phase*, which reuses this file's *Reflect and redirect* and *Commit* but keeps the session going.
+Check the spec and run update here for any implementation work, without a second report. Save pending work in the phase note. Keep parked questions in their own records. Clear the note only at a clean boundary. Reconcile the documents, check and commit this session's work, then run finish. Report what was sent, any blockers and the actual close result.
 
-**Key rule:** the handoff brain dump is not removed — it is **redirected**. The same reflection that used to produce a `### Handoff — YYYY-MM-DD` block in `progress.md` now routes its output into focused artifacts: durable learnings become ledger entries, ephemeral state becomes this phase's hand-off note (`phase note`). Handoff never edits `progress.md` by hand; for a spec on the board, `finish` cuts it to its stub.
-
-See `SKILL.md` for the full layout and the brain-dump redirection rules.
+If update only needs to close a phase, use reflection and commit here and return to update before finish. A crew worker hands back only its assignment and stops.
 
 ## 0. Preconditions
 
@@ -20,7 +18,7 @@ A handoff covers the note, its commit, the send and giving the phase back. Ask o
 
 If there is any implementation work to record (commits since last session, unchecked items that are now done, uncommitted changes):
 
-- Follow `update.md` from *Load current state* through *Report and nudge* fully: load state, cross-reference git, tick and change tasks through the commands (SKILL.md → *Plan changes*), capture durable learnings into the ledger, update `code-map.md`.
+- Read the [update overview](update.md#overview) and follow `update.md` from *Load current state* through *Report and nudge* fully: load state, cross-reference git, tick and change tasks through the commands ([Plan changes](references/plan-changes.md)), capture durable learnings into the ledger, update `code-map.md`.
 - Leave `pr-opening.md` alone: phases done / left live in the phase state, status and the board. Do **not** tick the pre-PR checkboxes here; those are ticked only when the PR is about to open.
 
 If there is NO implementation work (e.g., you only added spec details, did research, or had a design conversation):
@@ -53,13 +51,13 @@ For each item that came out of the reflection, write it to the right place. **No
 
 If the item is cross-phase, a standing rule, a domain fact, or a decision that future sessions need to know:
 
-- Write `docs/specs/<name>/ledger/<kind>-<slug>.md` per SKILL.md → *Ledger entry format* and *Write discipline*: narrowest correct `applies-to`, `load-bearing` only for must-always-surface knowledge, update a near-duplicate in place, add the INDEX row. In the body, capture the reasoning, not just the conclusion.
+- Write `docs/specs/<name>/ledger/<kind>-<slug>.md` per [Ledger entry format](references/ledger.md#ledger-entry-format) and [Write discipline](references/ledger.md#write-discipline): narrowest correct `applies-to`, `load-bearing` only for must-always-surface knowledge, update a near-duplicate in place, add the INDEX row. In the body, capture the reasoning, not just the conclusion.
 
 #### Ephemeral pending state → the phase's hand-off note
 
 If the item is half-built code, session-specific "pick up from here" instructions, open questions, or environment state that only matters until the pending work is resumed:
 
-- Write the note to a scratch file in the shape below, then run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase note <spec> <phase> --file <that file>`. It writes the note where the next session's pack reads it: `in-flight/phase-<id>.md` for a spec in files (overwriting the file but keeping its `## Needs you`), the phase's record document for a spec on the board. Pass its `note:` line on. A question for the user is never part of the note: `phase park` asks it (one open question per phase) and `phase unpark` records the answer, and the board reads them from where `phase park` put them. One note per phase is what keeps two sessions on one spec from colliding. The note holds only the current pending state.
+- Follow [in-flight semantics](references/writing.md#in-flight-semantics). Write the note to a scratch file in the shape below, then run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase note <spec> <phase> --file <that file>`. It writes the note where the next session's pack reads it: `in-flight/phase-<id>.md` for a spec in files (overwriting the file but keeping its `## Needs you`), the phase's record document for a spec on the board. Pass its `note:` line on. A question for the user is never part of the note: `phase park` asks it (one open question per phase) and `phase unpark` records the answer, and the board reads them from where `phase park` put them. One note per phase is what keeps two sessions on one spec from colliding. The note holds only the current pending state.
 - A session with no phase (the PR gate) writes `in-flight/pr-<group>.md` by hand, and commits it.
 - A legacy `docs/specs/<name>/in-flight.md` from before the split: move the part about this phase into its note and leave the rest; delete the legacy file once nothing pending is left in it.
 
@@ -108,8 +106,8 @@ Before the commit, fix the facts this session changed, so the next session reads
 
 - **A decision made or changed** → its row in `design.md`'s decisions table: add it, or change the row it replaces.
 - **A contract that changed** (a command's output, a file format, a function the spec names) → `technical.md`.
-- **A phase whose plan no longer matches the code** → its prose (goal, guidance, files to touch), edited by hand; its deliverables and edges through `spec.ts phase task` and `spec.ts phase set` (SKILL.md → *Plan changes*).
-- **A ledger entry the work contradicted** → set its `superseded-by:` to the new entry and end its INDEX row with `[superseded → <new>]`, as SKILL.md → *Write discipline* says. An entry in another spec: edit it the same way, run `spec.ts doctor <that-spec>`, commit its ledger with yours, and pass its paths to `finish` with `--also`.
+- **A phase whose plan no longer matches the code** → its prose (goal, guidance, files to touch), edited by hand; its deliverables and edges through `spec.ts phase task` and `spec.ts phase set` ([Plan changes](references/plan-changes.md)).
+- **A ledger entry the work contradicted** → set its `superseded-by:` to the new entry and end its INDEX row with `[superseded → <new>]`, as [*Write discipline*](references/ledger.md#write-discipline) says. An entry in another spec: edit it the same way, run `spec.ts doctor <that-spec>`, commit its ledger with yours, and pass its paths to `finish` with `--also`.
 
 Edit only the line or row that says the opposite; nothing contradicts → move on. Drift this session didn't touch is review's job. review.md §6 is the model for editing spec files directly.
 
@@ -118,7 +116,7 @@ Edit only the line or row that says the opposite; nothing contradicts → move o
 Handoff **must not**:
 
 - **Append anything to `progress.md`.** No handoff blocks, no session logs, no "Implementation Notes" entries.
-- **Tick, edit or add a plan line by hand.** Ticks and plan changes found while reflecting go through `spec.ts phase …` (SKILL.md → *Plan changes*); §1's update flow runs them.
+- **Tick, edit or add a plan line by hand.** Ticks and plan changes found while reflecting go through `spec.ts phase …` ([Plan changes](references/plan-changes.md)); §1's update flow runs them.
 - **Prepare the next phase.** Don't read its context or decide which ledger entries matter for it. `resume.md` does that at pickup, with the ledger filtered by the phase.
 
 ## 3. Commit
@@ -148,7 +146,7 @@ It prints what it did, an `Open:` line for each thing that is still open, and th
 - **An `Open:` line that is yours** (a commit, the note, a doctor error, `merge-back` and its gates) → do all of them, then run `finish` again. It can run any number of times.
 - **A commit holds what looks like a key** → take it out of the commit, and tell the person when it was a real one. Only on their own word that it may leave: `spec.ts push --cleared <commit>`. A crew worker parks the phase instead.
 - **A commit has a file `which is kept by Git LFS`** → run `spec.ts push`, on a lane too. It runs the project's hooks, and they bring the file.
-- **The send was refused** → its line says why. Go on as SKILL.md → *Send to origin* says, `resolve-docs` included, then run `finish` again.
+- **The send was refused** → its line says why. Go on as [*Send to origin*](references/send.md) says, `resolve-docs` included, then run `finish` again.
 - **Origin didn't answer a send that it had to do itself** (documents for main) → run it again in a moment. If that doesn't help, stop there: the phase stays yours, and the sentence says so.
 - **`One thing for you: …`** is a decision for the person. The work is safe and the phase is free.
 - **`… no longer has phase <id> …`**: another session has the phase now. Print the line as it is, because the user needs to know who goes on with that work.
@@ -178,8 +176,8 @@ Unblocked: <specs whose needs point at phases finished this session, from `spec.
 Then, in this order:
 
 - **Crew worker** follows the [verified assignment](execute.md#crew-worker) and ends here. Stop every server, watcher and background shell started for the assignment. Say in your own words what is done, which checks failed, what is undecided or left, and your *Say if wrong* choices. `finish` prints no close sentence for a crew worker. Skip the PR question and Next sessions.
-- **This handoff answers "Babysit it"** or **"Hold for review"** (execute.md §10): run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch babysit <spec-name> <group>` (with `hold` for "Hold for review") as the very last act, after `finish`, and reply with §10's line for that answer. No *Next sessions* block.
-- **A PR group is ready and nobody asked**: every code phase of the group is ticked, its pre-PR checks are ticked, no answer was given in this conversation, and `pr status <spec-name> <group>` shows no ready PR (none yet, or a draft). The spec's `ship:`, else the project's `pr.ship`, answers for the user (execute.md §10 step 4): `ship: auto` acts as "Babysit it", `ship: hold-for-review` as "Hold for review", with no question. With neither, ask execute.md §10's question in place of *Next sessions* and act on the answer as §10 says; [babysit.md](babysit.md) is what the babysit session follows.
+- **A PR decision was made** → carry out only the selected [action](references/pr-gate.md#actions) if still pending. Launch at most once, after `finish`. Draft ends without a babysitter. Skip Next sessions.
+- **A PR group is ready and nobody asked** → follow the [PR gate](references/pr-gate.md) from the standing mode decision when its code phases and checks are ticked and there is no ready PR. Check `pr status <spec-name> <group>`. Verdict `none` can mean a PR without CI. If unclear, verify existence and draft state with `gh pr view <branch> --json state,isDraft`. Never open a second PR. Use the PR question instead of Next sessions.
 - **Otherwise** print SKILL.md → *Next sessions*, with this spec's next ready phase at 1 when it has one.
 
-Do not ask other follow-up questions or suggest work outside that block. A reply with rows follows SKILL.md → *Next sessions* step 3; otherwise the session is ending.
+Do not ask other follow-up questions or suggest work outside that block. Interpret a reply against the last question shown. Only a Next sessions menu uses SKILL.md → *Next sessions* step 3.

@@ -5,6 +5,7 @@ import { encodeRemotePayload, type RemoteClaim } from "../claims/remote-payload"
 import { remoteHolderName } from "../claims/holder";
 import type { Entering } from "../claims/phase-places";
 import type { Claim } from "../claims/claim";
+import { WORKER_CHOICE_REFUSAL, type ClaimChoice } from "../claims/request";
 import { isHere } from "../claims/on-this-computer";
 import { releaseClaim, releaseOnRemote } from "../claims/release";
 import { claimStatus, isStale, takeRefusal } from "../claims/rules";
@@ -19,7 +20,7 @@ import { readPlansAt } from "../plan/read-plans";
 import { takeSendingWhenLeft } from "../record/sending-turn";
 import { closingsOf, keepPhase } from "../sessions/closings";
 import { listen } from "../sessions/listen";
-import { workHere } from "../sessions/phase-folders";
+import { lostPhaseOf, workHere } from "../sessions/phase-folders";
 import { cloneHere } from "../workspaces/clone-hub";
 import type { ClaimDeps } from "./claim";
 import { askFirst, describeTake, elsewhereRefusal, refusedBy, TAKE_OVER_HINT } from "./claim-answers";
@@ -28,7 +29,7 @@ import { pushAfterTake } from "./claim-push";
 export const STILL_IN_PLACE = "Its place on this computer is still held. Check the original checkout before you go on.";
 
 // `word`: what a person said about somebody else's phase.
-export interface Taking { spec: string; phase: string; session: string | undefined; word?: "continue" | "take it over" }
+export interface Taking { spec: string; phase: string; session: string | undefined; word?: ClaimChoice }
 
 // What `take` got, before anybody asked whether it may stay.
 interface Taken {
@@ -42,10 +43,13 @@ interface Taken {
 
 export async function takeCommand(projectDir: string, world: ClaimWorld, taking: Taking, deps: ClaimDeps): Promise<string> {
   const { spec, phase, session, word } = taking, { places } = deps;
-  if (word && deps.assigned) return "claim refused: only a person gives a phase to somebody else. A crew's worker parks its phase and asks.";
+  if (word && deps.assigned) return WORKER_CHOICE_REFUSAL;
   const isIt = (claim: { spec: string; phase: string }) => claim.spec === spec && claim.phase === phase;
   if (places) world.context.evidence = await places.judge(world.previous.filter((claim) => isIt(claim) && claim.sessionId !== session));
   const had = world.claims.find(isIt), isOwn = had !== undefined && had.session === session && isHere(had, deps.host);
+  if (had && !isOwn && session && word === "continue" && lostPhaseOf(world.hub, world.project, session, taking)) {
+    return `claim refused: ${had.person} now holds phase ${phase} of ${spec} on ${had.machine}. Ask first, or ${TAKE_OVER_HINT}.`;
+  }
   const refusal = phaseRefusal(world, spec, phase, word !== undefined) ?? (had && !isOwn ? await holderRefusal(projectDir, world, had, word, deps) : undefined);
   if (refusal) return refusal;
   if (!session) return "claim: no session id; not claimed";
@@ -80,8 +84,9 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
   // Nobody could tell, and the work may already be under way.
   if (held) return `claim refused: ${spec} phase ${phase}: ${held.reason}. Your claim stays. Don't start or go on until it answers.`;
   // Only an admitted claim is noted.
-  listen(world.hub, world.project, session, { spec, phase });
-  workHere(world.hub, { project: world.project, spec, phase, session, folder: world.currentPath, person: world.holder.user, host: world.holder.host });
+  listen(world.hub, world.project, session, { spec, phase }, deps.now.getTime(), deps.host);
+  const owner = pushed?.claim.holder ?? (isOwn ? holderOfRow(had) : world.holder);
+  workHere(world.hub, { project: world.project, spec, phase, session, folder: world.currentPath, person: owner.user, host: owner.host });
   const noted = places?.claimed(who);
   const notes = noted && !noted.ok ? [`claim: this computer could not note that you have it (${noted.reason}). Run claim take again`] : [];
   return pushAfterTake(projectDir, deps.runner, [line, ...notes].join("\n"), world);
@@ -155,7 +160,7 @@ async function holderRefusal(projectDir: string, { git, hub, project, previous, 
   const local = previous.find(({ spec, phase }) => spec === had.spec && phase === had.phase);
   const held = { claim: claimOfRow(had), holder: holderOfRow(had) };
   if (!local && word === "continue") {
-    const sign = await lastSignOf({ git, cwd: projectDir, plans: readPlansAt(projectDir, deps, now), asyncRunner: deps.asyncRunner }, held);
+    const sign = await lastSignOf({ git, cwd: projectDir, plans: readPlansAt(projectDir, deps, now), runner: deps.runner, asyncRunner: deps.asyncRunner }, held);
     return isRecent(sign, now) ? askFirst(held, sign, now) : undefined;
   }
   if (!local) return word ? undefined : elsewhereRefusal(held, now);

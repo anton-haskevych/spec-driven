@@ -21,7 +21,12 @@ test("a held phase is never called stopped, and says how to take it", () => {
     .toBe('Taras still holds phase 4 on tmac, last sign 6h ago: 5 of 8 tasks. Next: 4.6 the import test. Say "continue" to go on where it stopped.');
   expect(line({ holder, sign: { who: "Taras", at: hoursAgo(0.5) } })).toStartWith("Taras holds phase 4 on tmac and may still be working, last sign 30m ago:");
   expect(line({ holder, sign: { who: "Taras", at: hoursAgo(0.5) } })).toEndWith('Ask first, or say "take it over" to take it anyway.');
-  expect(line({ holder: { who: "tags execute 4" } })).toStartWith("tags execute 4 still holds phase 4: 5 of 8 tasks.");
+  const local = line({ holder: { who: "tags execute 4" } });
+  expect(local).toStartWith("tags execute 4 still holds phase 4: 5 of 8 tasks.");
+  expect(local).not.toContain('Say "continue"');
+  const lost = line({ holder: { ...holder, displaced: true }, sign: { who: "Taras", at: hoursAgo(6) } });
+  expect(lost).toContain("Taras still holds phase 4");
+  expect(lost).not.toContain('Say "continue"');
 });
 
 test("work that never left the other machine is named, and a phase nobody touched says nothing", () => {

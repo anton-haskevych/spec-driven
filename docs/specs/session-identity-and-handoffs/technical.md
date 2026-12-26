@@ -83,6 +83,8 @@ At the command boundary use the actor for tick and tree-import authors. Keep que
 
 Reject contradictions before a new save. For an existing contradictory row, preserve its full original payload, marker and reason outside the active send set, with no branch send, stamp or visible overlay for that change. Use the existing hub transaction, record status and notice delivery. A truncated notice alone loses the work. Avoid a permanent retry with no way out. The next ordinary correction must allow recovery without replaying the rejected row. Independent changes proceed. Keep valid board holds, remote retries, marker reconciliation, release ordering and quick close intact.
 
+Local `record status` shows the original task evidence, writer data, reason and marker of a retained tick. After a session reads it, a new tick for the same spec, phase and task links that recovery to the correction's marker. Confirmation retires the matching recovery even after a lost reply. An unrelated tick or a correction that fails leaves the original available.
+
 Old import checks historical landing before inferring a missing legacy actor. Retain the moved files. A malformed supplied actor is different from an omitted one. Keep valid session-only Claude ticks and older tree-only records readable. Use `crewId` when comparing current unsent writers to worker rows during migration. Do not infer that a worker must restart from the token's spelling.
 
 ## 4. Pickup and deliberate continuation
@@ -92,6 +94,10 @@ Use qualified actor plus local host for self-exclusion. Match a remote claim to 
 Use one phase-activity decision in `context/last-sign.ts` for the pack and the claim command. Use the newest relevant claim time, holder's branch commit, phase tick, phase note or saved-copy turn end. A session stamp alone is display evidence. Test the strict less-than-one-hour boundary. The person's explicit takeover bypasses that recency question. Keep local unknowns protected, check release holds and preserve the displaced-session meaning of “continue”. Align the operand parsing in `crew/assignment.ts` and `commands/claim.ts` for both supported flag positions. Preserve the distinction between a person, assigned worker and oversight of a crew.
 
 Select matching holder evidence **before** taking the newest time. For joined ticks and notes prefer the original qualified actor and `doneAt` or `handoff.at`. A later writer cannot hide an earlier holder action. A delivery commit's author and time alone cannot establish fresh work by that holder. For a clear or legacy record, use only attributable evidence in the existing bounded history, preserving uncertainty when absent. For file phases use the phase's actual note path and the same branch evidence in pickup and claim. Keep copy offers independent of summary filtering.
+
+Pickup pins each claimed branch once. Its commit can supply evidence even when the documents are unchanged. File notes use the spec directory on that branch. Joined history reads up to 50 changes to the phase and loads the relevant document versions in one local batch. A clear can be attributed from its co-written registration. A missing registration leaves the clear's author unknown. A registration by itself never starts the hour.
+
+The dispatch and claim command share `claims/request.ts`. Assigned workers cannot use either personal choice to recover a slot. A displaced session sees the successor and needs an explicit takeover. A local session label alone gives no advice about continuing.
 
 ## 5. Show evidence without changing permission
 

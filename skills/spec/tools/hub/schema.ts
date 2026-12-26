@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 22;
+export const SCHEMA = 23;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 5;
 export const DESTINATION_WRITER = 5;
@@ -44,7 +44,7 @@ const TABLES: Record<TableName, Table> = {
   events: {
     comesBackFrom: "a new hub",
     columns: `seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, project TEXT NOT NULL, spec TEXT, phase TEXT,
-      kind TEXT NOT NULL, person TEXT, by_session TEXT, to_session TEXT, text TEXT NOT NULL, told_at INTEGER`,
+      kind TEXT NOT NULL, person TEXT, by_session TEXT, to_session TEXT, text TEXT NOT NULL, told_at INTEGER, machine TEXT`,
     indexes: { untold: "INDEX untold ON events (to_session) WHERE to_session IS NOT NULL AND told_at IS NULL" },
   },
   // Changes of the board that aren't on the remote yet, saved by record/unsent.ts. `marker` finds the change in the record's

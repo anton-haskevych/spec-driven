@@ -6,11 +6,13 @@
 
 **Files to touch:**
 - skills/spec/tools/cards/work-tag.ts (new)
-- skills/spec/tools/cards/{plans,list,intents}.ts
+- skills/spec/tools/cards/{plans,list,intents,tags,load}.ts and commands/card/{add,edit,tag,list}.ts
 - skills/spec/idea.md
 
 ## Implementation guidance
 
-Reserved tags, not a card field: an unknown field makes the card vanish for older versions and `cards/spec-card.ts` may then make a second one. A card without its own kind takes those of its open covering phases. A question, a message or a check stays no card, as `idea.md` says today; the refusal points there. Idea files get no kind: `one-board` turns them into cards. Don't touch CRM's existing "No coding" tags: the review spec sorts those cards.
+Exercise ordinary tags, import, mixed edits and delayed sends. Preserve unrelated tag edits and version conflicts. Read back work-only and conflicting cards via the actual text and JSON list. Reuse the tag planner where it represents the whole edit.
+
+Use reserved tags because an unknown field makes the card vanish for older versions and `cards/spec-card.ts` may then make a second one. A card without its own kind takes those of its open covering phases. A question, a message or a check stays no card, as `idea.md` says today; the refusal points there. Idea files get no kind: `one-board` turns them into cards. Don't touch CRM's existing "No coding" tags: the review spec sorts those cards.
 
 The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.

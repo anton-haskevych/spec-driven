@@ -5,7 +5,7 @@ import type { Worker } from "../../crew/rules/crews";
 import type { EndPorts } from "../../crew/actions/deliver-cloud";
 import type { CarryPorts } from "../../crew/actions/carry-cloud";
 import type { QuestionNow } from "../../crew/actions/talk-to-cloud";
-import { displacedNotes, madeIn, SETTLES_IT } from "../../plan/displaced-notes";
+import { displacedNotes, madeIn, SETTLES_IT } from "../../plan/displaced-changes";
 import { basedOn } from "../../plan/ops/note-baseline";
 import type { BoardSeen } from "../../plan/record-note";
 import type { ChangesHere } from "../../record/changes-here";

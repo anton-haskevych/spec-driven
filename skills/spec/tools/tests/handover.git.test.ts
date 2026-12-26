@@ -60,7 +60,7 @@ function person(name: string, host: string) {
     }),
     tick: here((task: string) => phaseCommand(copy.dir, ["tick", "alpha", "2", task], deps)),
     push: here(() => pushCommand(copy.dir, [], deps)),
-    pack: here((now: number, hint: string) => contextPack(copy.dir, { mode: "execute", name: "alpha", hint }, { ...systemContextDeps(), runner, env, origin: systemOriginReads(runner, asyncRunner), now: () => new Date(now), readHeld: () => new Map() })),
+    pack: here((now: number, hint: string, observer: string = session) => contextPack(copy.dir, { mode: "execute", name: "alpha", hint }, { ...systemContextDeps(), runner, env: { CLAUDE_CODE_SESSION_ID: observer }, origin: systemOriginReads(runner, asyncRunner), now: () => new Date(now), readHeld: () => new Map() })),
     edits: here((action: "restore" | "discard", phase: string = "2") => editsCommand(copy.dir, [action, "alpha", phase], { runner, asyncRunner, env, host })),
     endTurn: here((now: number) => noteTurnEnd(session, { now, host, start: () => {} })),
     look: here(() => lookHere(copy.dir, runner)),
@@ -98,8 +98,10 @@ test("Anton goes on where Taras stopped, and nothing that Taras did is lost or l
 
   await anton.look();
   expect(await anton.claim(start, "take", "alpha", "2", "--continue")).toContain("Taras@tmac showed life on phase 2");
-  const later = start + 3 * HOUR, pack = await anton.pack(later, "continue");
+  const later = start + 3 * HOUR, pack = await anton.pack(later, "continue", taras.session);
   expect(pack).toContain("Picked: Phase 2");
+  expect(pack).toContain("Taras still holds phase 2 on tmac");
+  expect(pack.match(/Ask once whether to restore/g)).toHaveLength(1);
   expect(pack).toContain('Say "continue" to go on where it stopped.');
   expect(pack).toMatch(/Taras's unsaved work on phase 2 from .+ on tmac, as of .+: 1 edited file\. Not in it: \.env \(looks like a secret by its name\)\./);
   expect(await anton.claim(later, "take", "alpha", "2", "--continue")).toContain(`claim: their work is on ${BRANCH} (on origin)`);

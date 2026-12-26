@@ -31,7 +31,8 @@ export function refusedBy(holder: Claim, context: ClaimContext): string {
 }
 
 export function elsewhereRefusal({ claim, holder }: { claim: Claim; holder: Holder }, now: Date): string {
-  return `claim refused: ${claim.spec} phase ${claim.phase} is claimed by ${remoteHolderName({ claim, holder })} ${ago(new Date(claim.claimedAt), now)} ago; ${isRecent({ at: claim.claimedAt }, now) ? TAKE_OVER_HINT : 'say "continue" to go on where they stopped'}`;
+  const advice = isRecent({ at: claim.claimedAt }, now) ? TAKE_OVER_HINT : 'check recent work on the phase before continuing';
+  return `claim refused: ${claim.spec} phase ${claim.phase} is claimed by ${remoteHolderName({ claim, holder })} ${ago(new Date(claim.claimedAt), now)} ago; ${advice}`;
 }
 
 // Somebody said "continue", and whoever has it may still sit there.

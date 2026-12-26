@@ -52,6 +52,7 @@ Show the verified session link or the native thread ID alongside a running worke
 | Branch unreadable | “Phase 2 · Claude Cloud · progress unknown. I couldn't read its branch.” Keep the last confirmed work and check again. |
 | Impossible confirmation | “Phase 2 hasn’t confirmed your answer yet.” Keep the pending answer and its original number. |
 | Busy while answering | “Phase 2 is still working. I’ll deliver your answer when it can take it.” Keep the answer through the next tick. |
+| Worker quiet for about 20 minutes | “Phase 3 has been quiet for 20 minutes. It may need you.” Give the link to its chat. Keep its claim and start nothing else on that phase. |
 | Provider needs interactive approval | “Codex Cloud is waiting for approval in its session.” Give the verified reference. Preserve the work and distinguish this from a project question the crew can answer. |
 | Stop requested | “I asked the Codex Cloud worker to stop and save its work.” If tracking ends without proof, say “The crew stopped tracking phase 2. I can’t confirm the remote session stopped.” |
 | First release, Codex refill requested | “I can send individual phases to Codex Cloud. Automatic refills there aren’t available yet.” Leave the existing policy unchanged and describe any active policy. |
@@ -68,6 +69,6 @@ Show the verified session link or the native thread ID alongside a running worke
 | Missing or failed destination | Explain and keep that assignment from switching automatically | Reuse local fallback after failed dispatch | A local retry can spend the very account the user avoided. Independent local capacity is still useful. |
 | Environment | Use a matching saved environment when bound, otherwise the provider's normal project selection | Require a new project configuration for every cloud | Most requests need only the provider. An explicit choice must never be silently substituted. |
 | Launch evidence | Retain partial identity, then use turn and branch evidence | Treat the first printed ID as success | Codex prints an ID before submitting work. |
-| Client lifetime | Keep selection disabled until approval changes remain visible after disconnect | Enable on the first successful round trip | [The trial](research/phase-1a/2026-12-26-1.3-trial.md) proved that remote work continued, but did not encounter an approval. |
+| Client lifetime | Enable named launches. Report a quiet worker with its link and never replace it on silence | Keep selection off until approval waits are visible after disconnect | [Anton's decision](ledger/decision-quiet-codex-worker-asks-the-person.md). [The trial](research/phase-1a/2026-12-26-1.3-trial.md) proved that remote work continued and met no approval. |
 | Communication | Reuse numbered messages, branch acknowledgments and ticks | Introduce separate polling and retries per cloud | One sequence lets both providers reject invalid confirmations and recover lost replies consistently. |
 | Delivery | One phase first, refills second | Wait for all scheduling changes before first use | An explicit request becomes useful earlier without silently routing an unsupported refill. |

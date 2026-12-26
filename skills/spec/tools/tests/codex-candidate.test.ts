@@ -85,7 +85,7 @@ test("the installed workflow requires its instructions, agents, handlers and pla
   const handlers = ["spec-writes", "unsaved-work", "lesson-recall", "spec-file-check", "after-step", "hub-news", "codex"];
   const files = [
     ...new Bun.Glob("skills/*/SKILL.md").scanSync({ cwd: source }),
-    ...new Bun.Glob("skills/spec/references/tools/*.md").scanSync({ cwd: source }),
+    ...new Bun.Glob("skills/spec/references/**/*.md").scanSync({ cwd: source }),
     ...[...SUB_COMMANDS].map(mode => `skills/spec/${mode}.md`),
     ...PERSONAS.map(role => `agents/${role}.md`),
     ...handlers.map(name => `skills/spec/tools/hooks/${name}.ts`),

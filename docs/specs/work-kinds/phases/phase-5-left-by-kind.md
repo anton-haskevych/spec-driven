@@ -12,8 +12,11 @@
 - skills/spec/tools/page/{phases,plan-rows,marks,render-card}.ts
 - skills/spec/tools/ready/render.ts
 - skills/spec/{status,list,resume,handoff}.md
+- skills/spec/tools/board/{focus,card-rows}.ts
 
 ## Implementation guidance
+
+Read a fresh board after closure and complete a remaining ask by name. Keep it discoverable outside the active-spec filter without suggesting another build or including abandoned work. Test the same outstanding items in text and JSON.
 
 Exact texts are in `design.md` → *What people see*. One function makes the "left" line; every view calls it. `status.md` spells out the table for agents without Bun and forbids extra text in it, and `resume.md` prints it as is: change them together. A lane filter with `--json` returns the whole board, so the new lane belongs in `Board` itself. Any text added to the execute pack needs room: it is near its limit.
 

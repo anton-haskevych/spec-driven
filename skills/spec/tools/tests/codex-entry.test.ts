@@ -2,6 +2,9 @@ import { afterEach, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { runCodexCommand } from "../codex";
+import { contextPack } from "../commands/context";
+import { parseContextRequest } from "../context/request";
+import { contextDeps } from "./context-fixture";
 import { dispatchForSession } from "../commands/crew/arriving-worker";
 import type { CrewDeps } from "../crew/deps";
 import type { Worker } from "../crew/rules/crews";
@@ -95,6 +98,34 @@ test("a babysitter that was told to hold can't merge, whatever its command says"
   const merge = (request: string) => runCodexCommand(["spec", request, "--", "pr", "merge", "7"], f.root, deps, (...given) => runForSession(given[0], given[1], given[2], { ...given[3], tell: () => {} }));
   expect(await merge("babysit alpha A hold")).toContain("started with hold");
   expect(await merge("babysit alpha A")).not.toContain("started with hold");
+});
+
+test("switching to review validates project roles even after prep supplied delegates", async () => {
+  const tree = createTree();
+  try {
+    const project = realpathSync(tree.root);
+    const runner = stubRunner([[["git", "rev-parse", "--show-toplevel"], { stdout: project }]]);
+    const deps = crewDepsOn(runner, { env: { CODEX_THREAD_ID: THREAD } });
+    const enter = (request: string) => runCodexCommand(["spec", request], project, deps, async ([command, ...args]) => {
+      expect(command).toBe("context");
+      return contextPack(project, parseContextRequest(args), contextDeps({ runner }));
+    });
+    const role = ".codex/agents/principal-engineer.toml";
+    tree.write(".claude/taxonomy.md", "Project vocabulary");
+    tree.spec("alpha", { "product-brief.md": "Offer checkout" });
+    tree.write(role, 'developer_instructions = "Read the plan."');
+    expect(await enter("alpha")).toContain("Routing");
+    expect(await enter("prep alpha")).toContain(join(project, role));
+    tree.spec("alpha", { "progress.md": "# Checkout", "ledger/INDEX.md": "# Ledger" });
+    expect(await enter("alpha")).toContain('mode="resume"');
+    expect(await enter("execute")).toContain("take its top row");
+    const review = await enter("review alpha");
+    expect(review).toContain(join(project, role));
+    expect(review).toContain("Project vocabulary");
+    tree.write(role, "invalid toml");
+    expect(await enter("prep alpha")).toContain("Cannot verify principal-engineer");
+    await expect(enter("review alpha")).rejects.toThrow("Cannot verify principal-engineer");
+  } finally { tree.cleanup(); }
 });
 
 test("a bare request answers like Claude's skill, with the instructions Claude has loaded", async () => {

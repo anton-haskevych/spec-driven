@@ -7,8 +7,9 @@
 **Files to touch:**
 - skills/spec/SKILL.md and skills/spec/tools/{spec,codex}.ts
 - skills/spec/tools/context/overview.ts (new) and skills/spec/tools/runtime/codex/{entry,personas}.ts
-- skills/spec/tools/{dispatch,commands/context,commands/crew/show-crew,context/worker-startup,context/packs,context/babysit-pack}.ts as needed for initial result selection
-- skills/spec/tools/tests/{codex-entry,codex-review,skill-hook-wiring,context-startup,context-command,workflow-parity}.test.ts
+- skills/spec/tools/{dispatch,commands/context,commands/crew,commands/crew/crew-commands,commands/crew/show-crew}.ts for initial result selection
+- skills/spec/tools/context/{worker-startup,packs,babysit-pack,phase-block,in-flight}.ts and skills/spec/tools/runtime/package/candidate.ts
+- skills/spec/tools/tests/{codex-entry,codex-candidate,skill-hook-wiring,context-startup,context-in-flight,workflow-parity}.test.ts
 
 ## Implementation guidance
 

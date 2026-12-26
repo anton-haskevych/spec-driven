@@ -1,32 +1,34 @@
 # Review Mode
 
-**If you prepped or created this spec**, follow [Sending a review](SKILL.md#sending-a-review) once and stop after the sender's duties. Otherwise you lead the review here. Register first, then finish the whole-spec council and its verified corrections before delegating to all five specialists. A request for review only includes plan corrections and excludes implementation unless the user specifies otherwise.
+## Overview
 
-Launch a collegium review panel to evaluate the spec from five independent lenses, **synthesize the findings yourself in this thread**, write the full synthesis to `reviews/`, apply the findings to the spec and ledger, and record everything as a single review commit.
+If you prepped or created this spec, launch the independent review once, stay out of the panel and stop after reporting what you can verify. Otherwise lead here. Register once before reading the plan. Run the whole-spec council, verify its findings, resolve consequential forks with the user, apply corrections and refresh affected inputs before delegating to all five independent specialists.
 
-**Synthesis is your job, not an agent's.** There is no synthesizer agent. You read every report, verify the load-bearing claims against real code, deduplicate, weigh, and write the verdict as your own reading — not a merge of theirs. A hand-off loses findings to output-budget compression and loses the reasoning to a context you can't see.
+Verify and synthesize the reports yourself. If reports are missing, name them and mark the review incomplete. Save the review, apply verified findings to the plan and ledger, make one review commit and report publication separately. Review includes plan corrections and excludes implementation unless the user changes the scope.
+
+## Who reviews
+
+Authors follow [Sending a review](SKILL.md#sending-a-review) even if delivery fails. Only the independent lead continues below.
 
 **The flow is autonomous except at forks.** No "which findings should I address?", no slug confirmation, no "shall I apply this?". Mechanism-level choices you resolve yourself and state. But when reviewers genuinely contradict each other on a design decision, or a finding would reorder scope across specs, or the panel says the approach itself is wrong — **pause and put the fork to the user with your recommendation before applying.** Those are their calls, and they'd rather answer three questions than unwind a spec rewritten on a reviewer's authority.
-
-See `SKILL.md` for layout rules and the extraction-step discipline.
 
 ## 0. Preconditions
 
 For ordinary plan review, include the readiness line from `plan show <name>` in the panel’s context. Check a reported overlap against the actual edits and a release wait against the group that must ship first. Use the revised prediction when applying a checked correction. Preserve ownership and approvals.
 
-**[Register the session](references/tools/sessions.md#sessions)** once you know which spec it is (§1), and before you read it, so the sessions executing it hear that a review is about to change its plan: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `main folder:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
+**[Register the session](references/tools/sessions.md#sessions)** once you know which spec it is (§1), and before you read it, so the sessions executing it hear that a review is about to change its plan: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as [*Send to origin*](references/send.md) step 3 says, then go on. Any other `main folder:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
 
 Then run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `legacy-layout.md` → `create`, `prep`, `review`, `handoff` (offer to create the ledger before writing entries).
 
 ## 1. Identify the spec
 
-For several authorized corrections to the same plan, follow [the revision flow](SKILL.md#revise-existing-work-together) after synthesis. Preserve the exact original task wording in `ifText`. A new preview cannot authorize overwriting a concurrent correction. Leave cross-spec transfers to the explicitly scoped update.
+For several authorized corrections to the same plan, follow [the revision flow](references/plan-changes.md#revise-existing-work-together) after synthesis. Preserve the exact original task wording in `ifText`. A new preview cannot authorize overwriting a concurrent correction. Leave cross-spec transfers to the explicitly scoped update.
 
-Determine which spec to review from conversation context. If ambiguous, ask the user to confirm. Register it (§0). The other sessions' packs list this one as `Session: review by …`. Read in parallel:
+Determine which spec to review from conversation context. If ambiguous, ask the user to confirm. Complete §0 once for that spec. The other sessions' packs list this one as `Session: review by …`. Read in parallel:
 
 - `design.md` — problem, decisions, UX flows
 - `technical.md` — API contracts, data models, architecture
-- The phase table: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <name>` — what's done vs. planned, wherever the spec lives (SKILL.md → *Plan changes*); without Bun, `progress.md`. Paste it into every reviewer's prompt as `[phase-table]`: a spec on the board keeps only a stub `progress.md`.
+- The phase table: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <name>` — what's done vs. planned, wherever the spec lives ([Plan changes](references/plan-changes.md)); without Bun, `progress.md`. Paste it into every reviewer's prompt as `[phase-table]`: a spec on the board keeps only a stub `progress.md`.
 - `ledger/INDEX.md` (if it exists) — existing learnings already captured
 - `code-map.md` (if it exists) — load-bearing files this spec touches
 - The current phase entry (the first open phase in that table — either `phases/phase-<N>-<slug>.md` or `phases/phase-<N>-<slug>/plan.md`)
@@ -53,7 +55,7 @@ When the council is back: verify each point against the code, then apply the ver
 
 In Claude, send a **single message with 5 Agent tool calls**. In Codex, use all available native slots and launch the remaining roles as slots free up. Keep all five independent. A busy slot delays a launch. Wait for outstanding reports and fill each freed slot. Apply the same capacity rule within the council. Finish the council before starting any specialist. Each agent gets the spec path, the applicable guidance and context from §2, and reads the files itself.
 
-The read set for each agent now includes the ledger and the active phase entry so they have full context, not just design/technical/progress.
+At delegation open [specialist prompts and output contract](references/specialists.md). Give each of the five independent reviewers the shared inputs, its named prompt and the verbatim contract. Use its selected persona, including project overrides. Collect all five reports before calling the review complete.
 
 The following tool and mailbox rules apply to Claude. Pass `run_in_background: false`. **Each agent's tool result IS its report** — it arrives inline, in this message's results. There is nothing to retrieve, poll, or collect afterward.
 
@@ -65,135 +67,6 @@ The following tool and mailbox rules apply to Claude. Pass `run_in_background: f
 - Do **not** read an agent's `.output` file. For local agents it symlinks the full JSONL conversation transcript and will overflow context.
 
 **On both hosts**, inspect the original attempt after an interruption. Recover within this review where possible. If a delegate ends without a report or cannot run, preserve the other findings and name the missing role and reason. Continue synthesis once all attempts are accounted for. An explicit clean verdict counts as a report. Silence never does. Never poll a finished attempt or open another top-level review.
-
-### Reviewer output contract
-
-Append this block **verbatim** to every one of the five prompts below. It is the single definition of what a reviewer returns — the persona files add their own per-finding requirements on top, never a different shape.
-
-```
-## Output contract
-
-Return markdown only, under 6000 tokens, front-loading the most severe findings.
-
-For each finding:
-
-### F<n> — <title>
-- severity: critical | high | medium | low
-- claim: <what is wrong, one or two sentences>
-- evidence: <file:line in the codebase or spec that proves it>
-- failure scenario: <concrete inputs/state → what goes wrong>
-- recommendation: <the change to make to the spec>
-- confidence: read-in-code | inferred
-
-Then, once:
-
-## Overall assessment
-- verdict: sound | fix-then-proceed | rethink
-- <at most 3 sentences>
-
-No findings? Say so and give the overall assessment. Never pad.
-```
-
-### Agent 1: principal-engineer
-
-```
-Review the spec at [spec-path]. The phase table ([phase-table]) is pasted at the end. Read:
-- design.md — problem, decisions, UX
-- technical.md — contracts, architecture
-- The phase table below — phase index
-- The current phase entry (the first open phase in that table)
-- ledger/INDEX.md if it exists; open any ledger entries relevant to the active phase
-- code-map.md if it exists
-
-Your central question: "Is this the fundamentally right solution?"
-
-Evaluate: dependency inversion, swappability, layer boundaries, single responsibility,
-open/closed principle, reversibility, YAGNI. Use Read/Grep/Glob to verify claims
-against the actual codebase.
-
-Return findings in the reviewer output contract appended below.
-```
-
-### Agent 2: integration-architect
-
-```
-Review the spec at [spec-path]. The phase table ([phase-table]) is pasted at the end. Read:
-- design.md, technical.md, the phase table below
-- The current phase entry
-- ledger/INDEX.md and relevant ledger entries
-- code-map.md
-
-Your central question: "How does this fit with everything else?"
-
-Read the project's CLAUDE.md files for architecture context. Trace data flows.
-Check blast radius — Grep for all callers of methods the spec modifies.
-Verify integration accuracy — do the endpoints, handlers, and tables referenced
-in the spec actually exist?
-
-Return findings in the reviewer output contract appended below.
-```
-
-### Agent 3: adversarial-tester
-
-```
-Review the spec at [spec-path]. The phase table ([phase-table]) is pasted at the end. Read:
-- design.md, technical.md, the phase table below
-- The current phase entry
-- ledger/INDEX.md and relevant ledger entries (especially gotchas and workarounds)
-- code-map.md
-
-Your central question: "What will break?"
-
-Enumerate entity lifecycle states from the codebase. For every query the spec proposes,
-ask: does it filter by lifecycle state? Check for null guards, concurrency issues,
-untested assumptions, incomplete error handling, and test gaps.
-
-Return findings in the reviewer output contract appended below.
-```
-
-### Agent 4: code-quality-reviewer
-
-```
-Review the spec at [spec-path] and the existing code it proposes to modify.
-Read:
-- technical.md — proposed changes
-- The current phase entry — implementation guidance
-- code-map.md — load-bearing files already tracked
-- ledger/INDEX.md — existing principles/decisions
-- The actual files listed in the spec
-
-Your central question: "How does this affect code quality?"
-
-Evaluate: will the proposed changes improve or degrade cohesion, understandability,
-editability, testability? Are new files/modules properly sized? Does the proposed
-structure follow existing patterns?
-
-Return findings in the reviewer output contract appended below.
-```
-
-### Agent 5: prior-art-reviewer
-
-```
-Review the spec at [spec-path]. The phase table ([phase-table]) is pasted at the end. Read:
-- design.md, technical.md, the phase table below
-- The current phase entry
-- ledger/INDEX.md and relevant ledger entries
-- code-map.md
-- The project lessons below (from `lessons recall`); open any that bear on a mechanism you review
-
-Your central question: "Does this system already know how to do this?"
-
-Inventory every mechanism-level choice in the spec (data access, scheduling,
-notification, metrics, serialization, retry, caching, config, class placement) —
-including choices inherited from code the spec extends or extracts. For each,
-Grep/Glob broadly for how the codebase solves that concern elsewhere; find 2-3
-exemplars. Construct the simplest version that reuses those mechanisms and diff
-the spec against it. "Extraction" / "behavior-preserving" framing is provenance,
-not justification — inherited choices must re-justify themselves. Flag mechanism
-choices with no rejected alternative recorded in the decisions table or ledger.
-
-Return findings in the reviewer output contract appended below (each citing prior-art file:line).
-```
 
 ## 4. Synthesize — in this thread, yourself
 
@@ -243,6 +116,8 @@ Only after the forks are answered do you proceed to §5.
 ## 5. Write the review to `reviews/`
 
 Save the full synthesis before applying the specialist findings. Include the council corrections already made in §2.
+
+Follow [review naming and extraction](references/writing.md#reviews-and-research-semantics).
 
 ### Create the folder if missing
 
@@ -312,9 +187,9 @@ For a task edit or drop, pass `--if-text` with the exact original wording you re
 
 Concrete changes to `design.md`, `technical.md`, a phase entry's prose, or `code-map.md`: apply them. Wrong endpoint shapes, missing files in a phase's touch list, incorrect claims about existing code, decisions-table rows the review invalidated — edit the file.
 
-Changes to the plan itself go through the commands (SKILL.md → *Plan changes*), after `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` (pass on its line when it joins): a deliverable reworded, dropped or added is `phase task`; an edge, PR group, gate, title or Outcome is `phase set`; a new phase is `phase add`, a phase with two jobs `phase split`, tasks that belong elsewhere `phase move`. Report each command's line.
+Changes to the plan itself go through the commands ([Plan changes](references/plan-changes.md)), after `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` (pass on its line when it joins): a deliverable reworded, dropped or added is `phase task`; an edge, PR group, gate, title or Outcome is `phase set`; a new phase is `phase add`, a phase with two jobs `phase split`, tasks that belong elsewhere `phase move`. Report each command's line.
 
-A task phase (`code: false`) that only checks our own work — QA, verification, opening a PR — is a spec correction too, unless it has `needs-merged` or `needs-deployed`: a check only the release makes possible is a real phase, so keep it, its criteria and its waits (SKILL.md → *Per-phase entry rules*). The reverse is a correction as well: a deliverable that needs this phase merged, published or deployed moves to such a follow-up in one `plan revise`, with its approval and the phases that relied on it. Otherwise move its content into `pr-opening.md` and delete the phase. On the board no command removes a phase yet: drop its open tasks with `phase task --drop` and retitle it with `phase set --title "Dropped: <why>"`.
+A task phase (`code: false`) that only checks our own work — QA, verification, opening a PR — is a spec correction too, unless it has `needs-merged` or `needs-deployed`: a check only the release makes possible is a real phase, so keep it, its criteria and its waits ([Per-phase entry rules](references/layout.md#per-phase-entry-rules)). The reverse is a correction as well: a deliverable that needs this phase merged, published or deployed moves to such a follow-up in one `plan revise`, with its approval and the phases that relied on it. Otherwise move its content into `pr-opening.md` and delete the phase. On the board no command removes a phase yet: drop its open tasks with `phase task --drop` and retitle it with `phase set --title "Dropped: <why>"`.
 
 Respect supersession annotations: when a substitution finding replaces or deletes a component, apply the substitution and skip the mitigation findings marked `superseded-if-accepted` for that component (they stay preserved in the review file).
 
@@ -327,7 +202,7 @@ Promote the actionable cross-phase findings (typically 3–7; skip purely inform
 - Standing rules that emerged ("all new handlers must use the audit port") → `principle` kind
 - Domain facts that weren't previously documented ("the `user_id` on invoices actually refers to the studio, not the customer") → `domain` kind
 
-Write each per SKILL.md → *Ledger entry format* and *Write discipline* (narrowest correct `applies-to`, `created:` from `spec-bump.sh --now`, update a near-duplicate in place, add the INDEX row).
+Write each per [Ledger entry format](references/ledger.md#ledger-entry-format) and [Write discipline](references/ledger.md#write-discipline) (narrowest correct `applies-to`, `created:` from `spec-bump.sh --now`, update a near-duplicate in place, add the INDEX row).
 
 ### Answered forks → apply the user's answer, ledger the decision
 
@@ -362,7 +237,7 @@ bun ${CLAUDE_SKILL_DIR}/tools/spec.ts publish-docs <spec-name>   # docs: main �
 bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push                       # docs: branch
 ```
 
-Follow SKILL.md → *Send to origin*, including its retry for a refusal that names a command. Keep its lines for §8. A refusal still standing after it means the review is committed here and **not on origin**; §8 leads with it.
+Follow [*Send to origin*](references/send.md), including its retry for a refusal that names a command. Keep its lines for §8. A refusal still standing after it means the review is committed here and **not on origin**; §8 leads with it.
 
 ## 8. Report and stop
 

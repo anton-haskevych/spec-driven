@@ -69,8 +69,11 @@ test("commits leave by themselves only from the folder of the session's own phas
   look(true);
   const leaves = (held?: { what: string; wayOut: string }) => valueOf(seen()).leavesByItself({ branch: BRANCH, ...(held && { held }) });
   expect(leaves()).toBe(false);
-  putClaim(hub, project, claim({ spec: "x", phase: "1", sessionId: "s1", workspace: PROJECT_DIR }));
+  const holder = claim({ spec: "x", phase: "1", sessionId: "s1", workspace: PROJECT_DIR });
+  putClaim(hub, project, holder, { user: "anton", host: "another" });
   valueOf(workHere(hub, { project, spec: "x", phase: "1", session: "s1", folder: PROJECT_DIR, person: "anton", host: "mac" }));
+  expect(leaves()).toBe(false);
+  putClaim(hub, project, holder, { user: "anton", host: "MAC" });
   expect(leaves()).toBe(true);
   expect(leaves({ what: "a key", wayOut: "take it out" })).toBe(false);
   valueOf(change(hub, (db) => (db.run("INSERT INTO pulls (project, number, branch, state, draft, seen_at) VALUES (?, 7, ?, 'OPEN', 0, 1)", [project, BRANCH]), { ok: true, value: undefined, events: "bookkeeping" })));

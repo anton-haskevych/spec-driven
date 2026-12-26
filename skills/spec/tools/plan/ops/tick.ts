@@ -31,6 +31,10 @@ export interface TickIntent {
 
 export type TickSeen = { kind: "ticked"; phase: string; task: string; phaseComplete: boolean } | { kind: "already"; phase: string; task: Task };
 
+export function tickAuthor(actor: SessionActor | undefined): Pick<TickIntent, "session" | "actor"> {
+  return actor ? { session: actor.ref.id, actor } : {};
+}
+
 const PUSHED_COMMIT = /^([0-9a-f]{40}) on origin\/(\S+)/;
 
 export function pushedCommit(evidence: string): { sha: string; branch: string } | undefined {
@@ -121,7 +125,7 @@ export function readTickIntent(args: unknown): TickIntent | undefined {
   const { session, unpushed } = args;
   const actor = readActor(args.actor);
   if (args.actor !== undefined && (!actor || actor.ref.id !== session)) return undefined;
-  if ((session !== undefined && typeof session !== "string") || (unpushed !== undefined && typeof unpushed !== "boolean")) return undefined;
+  if ((session !== undefined && (typeof session !== "string" || !session || session.trim() !== session)) || (unpushed !== undefined && typeof unpushed !== "boolean")) return undefined;
   const approval = readApproval(args.approval);
   if (approval === null) return undefined;
   const wording = text("text");

@@ -2,10 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import GithubSlugger from "github-slugger";
-import { instructionFiles } from "./instructions";
+import { instructionFiles, linkedProcedure } from "./instructions";
 import { PHASE_USAGE } from "../commands/phase";
 import { hasEvidence } from "../core/checkbox";
-import { SHIP_MODES } from "../core/spec-meta";
 import { ON_BOARD, phaseFileText } from "../phases/template";
 import { manualReadLine } from "../plan/banner";
 import { COMMANDS } from "../spec";
@@ -15,6 +14,27 @@ const read = (file: string) => packaged("skills/spec/" + file);
 const skill = read("SKILL.md");
 const execute = read("execute.md");
 const section = (heading: string) => skill.split(`\n## ${heading}\n`)[1]?.split("\n## ")[0] ?? "";
+
+function overview(mode: string) {
+  const text = read(mode + ".md").split(/^## Overview$/m)[1]?.split(/^#{1,6} /m)[0];
+  if (!text) throw Error(mode + " is missing its opening Overview");
+  return text.trim().replace(/\s+/g, " ");
+}
+
+test("the review opening separates the sender from the lead and orders both rounds", () => {
+  const review = overview("review");
+  expect(review).toMatch(/prepped or created.*launch.*once.*stop.*register/i);
+  expect(review).toMatch(/register.*council.*verif.*fork.*appl.*refresh.*five (independent )?specialists/i);
+  expect(review).toMatch(/specialists.*synthesi.*commit.*publication/i);
+  expect(review).toMatch(/missing.*incomplete|incomplete.*missing/i);
+});
+
+test("planning openings keep the brief and phase decisions separate", () => {
+  expect(overview("idea")).toMatch(/question.*without saving.*card.*board.*file/i);
+  expect(overview("prep")).toMatch(/confirm.*brief.*investigate.*create.*same (chat|session)/i);
+  expect(overview("create")).toMatch(/existing plan.*revis.*approv.*phases.*writ.*independent review/i);
+  expect(overview("update")).toMatch(/evidence.*revision.*ledger.*handoff/i);
+});
 
 function navigation(markdown: string) {
   const slugger = new GithubSlugger();
@@ -35,6 +55,17 @@ function navigation(markdown: string) {
   });
   return { anchors, links, topics };
 }
+
+test("crew and PR openings keep ownership and holds through interruptions", () => {
+  const crew = overview("oversee-crew");
+  expect(crew).toMatch(/briefing.*successor.*pause/i);
+  expect(crew).toMatch(/rotation.*until.*transfer.*fail.*hand[ -]?off.*without.*successor/i);
+  expect(overview("babysit")).toMatch(/hold.*head.*green.*label.*stop/i);
+});
+
+test.each(["status", "list"])("%s keeps a local request local through the last line", mode => {
+  expect(overview(mode)).toMatch(/local.*warnings.*stop.*(live|fetch)/i);
+});
 
 test("guide links and heading fragments resolve from the file containing the link", () => {
   const guides = new Map(instructionFiles().map(file => [file, navigation(packaged(file))]));
@@ -80,18 +111,14 @@ test("a supplied status ends at its table and prep and create keep the batch che
   for (const file of ["prep.md", "create.md"]) expect(navigation(read(file)).links).toContain("references/tools/checks.md#check-edited-files-together");
 });
 
-test.each(["execute.md", "handoff.md", "babysit.md"])("%s reads both spec and project ship modes at the PR decision", (file) => {
-  const decision = read(file).split("PR <group> is ready")[0]?.split(/\n\s*\n/).find(block => block.includes("`pr.ship`"));
-  for (const mode of SHIP_MODES) expect(decision).toContain(`\`ship: ${mode}\``);
-});
-
 test("stale specs prompt review, which can clear the flag", () => {
   for (const file of ["execute.md", "resume.md"]) {
     expect(read(file)).toMatch(/`Stale: <text>`.*`\/spec review <spec>`/);
   }
   expect(read("review.md")).toContain("delete the `stale:` line");
   expect(read("list.md")).toMatch(/`stale`.*`stale:`/);
-  for (const note of ["`stale:", "`dropped:"]) expect(skill).toContain(note);
+  const layout = linkedProcedure(skill, /Spec layout and writing/);
+  for (const note of ["`stale:", "`dropped:"]) expect(layout).toContain(note);
 });
 
 describe("next sessions wiring", () => {
@@ -169,28 +196,38 @@ describe("reports wiring", () => {
   });
 });
 
+test("ordinary entry leaves templates, revisions, research naming and publication recovery to their callers", () => {
+  for (const example of ["## File tree", "## Ledger entry format", "moveRemainingTasks", "YYYY-MM-DD-<chunk>", "resolve-docs <name> --push"]) {
+    expect(skill, example).not.toContain(example);
+  }
+  expect(read("execute.md")).toContain("references/writing.md#reviews-and-research-semantics");
+  expect(read("handoff.md")).toContain("references/writing.md#in-flight-semantics");
+  expect(read("update.md")).toContain("references/plan-changes.md#revise-existing-work-together");
+});
+
 describe("plan changes wiring", () => {
   test("the plan instructions list every phase action", () => {
-    const planChanges = section("Plan changes");
+    const planChanges = linkedProcedure(skill, /^## Plan changes$/m);
     for (const [, action] of PHASE_USAGE.matchAll(/(?:^|\| )phase ([a-z]+) /g)) expect(planChanges).toContain(`\`phase ${action}`);
   });
 
   test("plan edits join and create applies the plan on the board", () => {
     for (const file of ["execute.md", "review.md", "update.md"]) expect(read(file)).toContain("tools/spec.ts join <spec>`");
-    expect(read("create.md")).toContain("tools/spec.ts plan apply <name> --file <draft.json>`");
+    expect(linkedProcedure(read("create.md"), /^### 6\. Write$/m)).toContain("tools/spec.ts plan apply <name> --file <draft.json>`");
   });
 
   test("create uses phase add's Goal and Outcome lines and join's board marker", () => {
     const generated = phaseFileText({ id: "1", title: "Any", edges: {} }).split("\n");
     const label = (name: string) => generated.find((line) => line.startsWith(`**${name}:**`)) ?? "missing";
-    const create = read("create.md");
+    const create = linkedProcedure(read("create.md"), /^### 6\. Write$/m);
     expect(create).toContain(`${label("Goal")}\n\n${label("Outcome")}\n`);
     expect(create).toContain(`\`\`${ON_BOARD}\`\``);
   });
 
   test("the manual read matches the progress stub's fetch and show commands", () => {
     const [fetch, show] = [...manualReadLine("<spec>").matchAll(/`([^`]+)`/g)].map((match) => match[1]);
-    expect(skill).toContain(`\`${fetch}\`, then \`git show FETCH_HEAD:specs/<spec>/spec.json\``);
-    expect(skill).toContain(`\`${show}\``);
+    const manual = linkedProcedure(skill, /^## Plan changes$/m);
+    expect(manual).toContain(`\`${fetch}\`, then \`git show FETCH_HEAD:specs/<spec>/spec.json\``);
+    expect(manual).toContain(`\`${show}\``);
   });
 });

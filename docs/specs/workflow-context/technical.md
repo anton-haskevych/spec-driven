@@ -103,7 +103,68 @@ Four council reports came in with three helper slots. Before specialist launch, 
 
 **Publication.** The clean fixture HEAD and the bare origin's main both ended at `63cb7fd`. One review commit changed eight files under `docs/specs/cart-discount/`, including the review, decision ledger and phase guidance. Its single board task was unchanged. This run exercised a prose correction, not a board task revision. The lead read the spec metadata before registration, then registered before loading the plan and convening the panel. This observation covers the candidate, not an installed release.
 
-### Later groups
+### Phase 3 measurements and evidence
+
+Using the same files and full-guide accounting as phase 1, candidate `d2be5d09` has a 71,325-byte main skill. These totals include the new openings. Automatic delivery belongs to phase 5.
+
+| Job | Claude Code bytes | Codex bytes |
+| --- | ---: | ---: |
+| Completed status | 81,791 | 79,485 |
+| Review registration | 104,192 | 111,533 |
+| Placement | 133,935 | 139,328 |
+| Crew briefing | 131,364 | 136,757 |
+
+All twelve parser modes have a title, a single Overview with one or two plain paragraphs, and a following procedure. The check caught a horizontal rule left in resume. The review opening distinguishes the sender, registration, council decisions, corrections and refreshed inputs before the five specialists. Existing checks still follow the alias, command, link and specialist routes.
+
+The Codex entry fixture used the real context parser, pack and instruction assembly with simulated Git and a temporary project. A bare name led to routing for a brief and provisional resume context for a plan. Empty execute pointed to the top ready row. Explicit destination calls selected the project reviewer and taxonomy. Broken TOML produced a prep warning and a review refusal. The guide checks cover the choice of destination, confirmed resume versus context-only and limited worker duties. These checks do not establish compliance by a live agent. No new live panel was launched.
+
+### Phase 4 measurements and evidence
+
+The main skill fell from 71,325 bytes at `a2d1c014` to 32,058 in candidate 2.110.7. The table uses phase 1's full-file accounting, including shared guides and host-specific inputs. The first four rows use the same paths as before. The final two also charge the full succession procedure and, when named, the one-spec guide.
+
+| Job | Claude Code before | After | Codex before | After |
+|---|---:|---:|---:|---:|
+| Completed status | 81,791 | 42,579 | 79,485 | 40,218 |
+| Review through registration | 104,192 | 60,516 | 111,533 | 67,857 |
+| Execution through placement | 133,935 | 84,558 | 139,328 | 89,892 |
+| Local crew through briefing | 131,364 | 65,617 | 136,757 | 70,951 |
+| Local board successor through takeover | 131,364 | 67,967 | 136,757 | 73,301 |
+| Local named successor through takeover | 131,364 | 80,093 | 136,757 | 85,427 |
+
+A local successor without cloud work skips board startup, rotation, cloud setup and every authoring reference. An inherited cloud event opens recovery without authorizing launches. The generated rotation and cloud messages still reach §§6 and 8. Worker briefs and handoff still use the Crew worker heading. The five role prompts load after council corrections. The output contract stayed byte-identical.
+
+**PR choice.** Ordinary live named status and babysit now expose `Standing ship mode: <mode> (spec)`, `(settings)` or `unset`. Execute and handoff use live status at the PR decision. Local and published status retain their own paths. Graph nodes and worker briefs use plan-backed fields, then the same project fallback. A cleared board field ignores file auto. A missing frozen plan stops the decision. An explicit launch hold remains separate from a standing setting, including after approval.
+
+**Coverage.** Fake records exercised the source change, stale file, clear and project fallback. Tests followed both displayed orders to the named actions and parsed the launch arguments. A stubbed host captured held and approved launches. These are checks of instructions and callers. They do not measure runtime tokens or prove compliance in a live crew or review.
+
+### Phase 5 measurements and evidence
+
+Candidate 2.110.8 at `5fb9d7f9` keeps the main skill at 32,058 bytes. The phase 4 file totals still apply. Both hosts now receive an additional copy of the opening before reading the full guide. These UTF-8 totals include that copy, excluding generated paths, formatting, persona bindings and project data as before.
+
+| Job | Added opening | Claude Code | Codex |
+| --- | ---: | ---: | ---: |
+| Completed status | 0 | 42,579 | 40,218 |
+| Review through registration | 723 | 61,239 | 68,580 |
+| Execution through placement | 732 | 85,290 | 90,624 |
+| Local crew through briefing | 615 | 66,232 | 71,566 |
+| Local board successor through takeover | 615 | 68,582 | 73,916 |
+| Local named successor through takeover | 615 | 80,708 | 86,042 |
+
+The common files are SKILL and capabilities, plus native-entry in Codex and taxonomy in Claude Code. Review adds review and references/tools/sessions, plus taxonomy on Codex. Execution adds execute, resume and references/tools/worktrees. Oversight adds oversee-crew and references/tools/crew, then references/crew/succession and one-spec as applicable. Claude Code also reads status for its completed status path.
+
+**Entry checks.** The selected producer signals the workflow during the original dispatch. Only a bare Codex invocation or the Claude stdin interpolation uses the signal. The actual Claude shell blocks ran in document order with the candidate script and isolated Git. The two review paragraphs preceded both taxonomy blocks. Explicit context stayed empty. The sh and zsh probes preserved multiline quoting and the no-Bun fallback. This checks the Claude entry without launching a live Claude review.
+
+Codex checks covered the ordinary and alias review, provisional routing, failed project overrides, local reports, warnings, the paused successor and late refusal, waiting and paused execution, brief-only completion and a held PR group. A worker with a missing startup gate retained the stop. Restoring a missing document returned the overview even with a quoted stop in the handoff. The private assignment prefix matched its byte count and the appendix remained recoverable.
+
+**Numbered review on Codex.** A separate author used a fresh source package in `workflow-context-e.rwRrXcW7/candidate`, with its own hub. Its version and package fingerprint matched the branch. The shop's only remote was a local folder. The author published `basket-credit` at `0e111c5`. Fixture commit `18d7042` then moved the source and test into `pricing/` and extracted the subtotal.
+
+Replying only `1` to the actual menu opened one independent lead in the shop. Its skill attachment and returned guide path pointed to the same candidate. The first message preserved “For review, please pay attention to empty baskets.” separately from the author context. Both review paragraphs arrived ahead of the source warning and taxonomy. The lead registered at `f78643f` on the local board before loading the plan.
+
+All four council reports returned. The lead corrected the paths and test command, required reuse of the existing subtotal and added a full-price order immediately after a credited empty basket. The revised phase already contained these changes when the lead refreshed the board for the specialists.
+
+Five separate specialists returned sound verdicts using three concurrent slots. The principal engineer, integration architect, adversarial tester, code quality reviewer and prior art reviewer all appear in `reviews/2026-12-26-empty-basket-credit.md`. The review, lead and author agreed on participation and four corrections. The sole review commit `a5cc9a6` changed nine files under `docs/specs/basket-credit/`, including the review, decision ledger and phase guidance. The live task stayed open and unchanged. The shop was clean and its HEAD matched the local origin's main. This proves the candidate workflow on Codex, with no implementation or installed release involved.
+
+### Combined candidate checks
 
 Compare the main skill and the text actually needed before the first action for review, ordinary execution and crew succession. Record bytes and files, separately from workflow outcomes. A smaller main file with an equally large mandatory preload fails the purpose. Keep the earlier 10–20 KB suggestion aspirational. Avoid a size threshold that encourages dropping instructions.
 

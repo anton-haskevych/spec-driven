@@ -27,7 +27,7 @@ function closed({ head, ends = false }: { head?: string; ends?: boolean } = {}) 
   const held = claim({ ...ON, sessionId: SESSION, workspace: "/trees/a" });
   const pushed = pushTo(origin, { claim: held, holder: { user: "anton", host: HOST } }, { kind: "absent" });
   if (pushed.kind !== "pushed") throw Error(pushed.kind);
-  putClaim(hub, project, held, { sha: pushed.sha, host: HOST });
+  putClaim(hub, project, held, { sha: pushed.sha, host: HOST, user: "anton" });
   valueOf(workHere(hub, { project, ...ON, session: SESSION, folder: "/trees/a", person: "anton", host: HOST }));
   const who = { project, session: SESSION, commonDir, person: "anton", host: HOST };
   const saveChange = (marker = "m") => valueOf(change(hub, () => ({ ok: true, value: undefined, events: [event("saved", { project })],
@@ -44,7 +44,7 @@ function closed({ head, ends = false }: { head?: string; ends?: boolean } = {}) 
     commitsArrive() { commitsAre = "on origin"; },
     folderIsSent() { for (const row of valueOf(phaseFolders(hub, project))) valueOf(settleFolder(hub, row, { copy: undefined, told: {} })); },
     close() {
-      valueOf(givePhasesBack(hub, who, [ON], head, now));
+      valueOf(givePhasesBack(hub, commonDir, valueOf(claimsOf(hub, project)), head, now));
       if (ends) valueOf(endLater(hub, who, now));
     },
     step: () => giveBack(ports, () => true),
@@ -66,6 +66,41 @@ function closed({ head, ends = false }: { head?: string; ends?: boolean } = {}) 
     turn: () => takeSendingWhenLeft(hub, project, now += 600_000),
   };
 }
+
+for (const [user, host, sessionId] of [["anton", "other", SESSION], ["taras", "other", SESSION], ["taras", HOST, SESSION], ["anton", HOST, "next"]] as const) {
+  test(`a delayed return leaves ${user}@${host}'s refreshed claim (${sessionId}) intact`, async () => {
+    const f = closed();
+    using _ = f.home;
+    f.close();
+    const prior = f.origin.refs.get("alpha/1")!;
+    const next = valueOf(f.origin.prepare({ claim: { ...prior.claim, sessionId }, holder: { user, host } }));
+    expect(f.origin.push(next, { kind: "at", sha: prior.sha }).kind).toBe("pushed");
+    putClaim(f.hub, f.project, next.claim, { sha: next.sha, host, user });
+    f.folderIsSent();
+    await f.step();
+    expect([f.origin.refs.get("alpha/1")?.sha, valueOf(claimsOf(f.hub, f.project))[0]?.sha, f.left()]).toEqual([next.sha, next.sha, 0]);
+  });
+}
+
+test("the ref moves after selection and the sender loses the reply", async () => {
+  const f = closed();
+  using _ = f.home;
+  f.close();
+  f.folderIsSent();
+  const prior = f.origin.refs.get("alpha/1")!;
+  const next = valueOf(f.origin.prepare({ claim: prior.claim, holder: { user: "anton", host: "other" } }));
+  f.ports.remote.remove = (spec, phase, sha) => {
+    f.origin.push(next, { kind: "at", sha: prior.sha });
+    f.origin.offline = true;
+    return f.origin.remove(spec, phase, sha);
+  };
+  expect((await f.step()).kind).toBe("problem");
+  expect(f.left()).toBe(1);
+  f.origin.offline = false;
+  f.ports.remote.remove = f.origin.remove;
+  await f.step();
+  expect([f.origin.refs.get("alpha/1")?.sha, f.left()]).toEqual([next.sha, 0]);
+});
 
 test("the changes and commits of a session reach origin before its phase goes, and its document goes last", async () => {
   const f = closed({ head: HEAD, ends: true });
