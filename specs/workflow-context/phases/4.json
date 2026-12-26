@@ -29,7 +29,21 @@
     {
       "id": "4.2",
       "text": "Extract worker and PR-gate detail behind stable entry links. Check generated briefs, merge-back-only work, displayed reply order, ship settings and holds.",
-      "done": false
+      "done": true,
+      "evidence": "580f22b656e717d3379acd7c02bcd22bb431d3b0 on origin/feat/workflow-context-pr-d",
+      "doneAt": "2026-12-26T08:39:29.215Z",
+      "doneBy": "01a2b177-669d-7810-b4d0-84a0d39d0a9a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b177-669d-7810-b4d0-84a0d39d0a9a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-d"
     },
     {
       "id": "4.3",
