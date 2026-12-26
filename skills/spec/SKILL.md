@@ -173,13 +173,12 @@ For an existing spec resolve `docs/specs/<name>/` and check in order. Prep folde
 
 ## Next-chunk rule
 
-Deterministic. Used by `resume` (to suggest) and `execute` (to pick when no chunk hint is given). The packs and `spec.ts ready <name>` compute it; without Bun, apply it by hand.
-
-1. **Ready set** = every open phase whose edges are satisfied ([Phase edges](references/layout.md#phase-edges)): each `needs` phase is ticked, each `needs-merged` phase is proven merged on the default branch, each `needs-deployed` phase is ticked and marked deployed, and no `same-files-as` sibling is in progress or ahead of it in `progress.md` order. A phase already in progress (some sub-items ticked) comes first. For undeclared edges use the implicit predecessors in the linked rules.
+For automatic `resume` suggestions and `execute` picks, use the pack. Without Bun apply the same rule by hand.
+1. **Ready set** = every open phase whose edges are satisfied ([Phase edges](references/layout.md#phase-edges)): each `needs` phase is ticked, each `needs-merged` phase is proven merged on the default branch, each `needs-deployed` phase is ticked and marked deployed, and no `same-files-as` sibling is in progress or ahead of it in `progress.md` order. Rank design and code first. Within each group put work already begun first. For undeclared edges use the implicit predecessors in the linked rules.
    Writable board refresh marks finished code live after every merge’s release is proven and closes eligible finished specs. A matching deploy gate proves one PR. Manual paths wait for a person ([update](update.md)).
-2. **Active phase** = the first phase in the ready set that no other live session on this machine, and nobody on another machine, has claimed ([Claims](references/tools/worktrees.md#claims)); the packs name the claimed phases they skip. The rest of the set are phases that can run in parallel, for example in another worktree and session.
+2. **Active phase** = the first ready design or code phase that nobody else has claimed here or elsewhere ([Claims](references/tools/worktrees.md#claims)). The packs name the claimed phases they skip. The rest of the set are phases that can run in parallel, for example in another worktree and session.
 3. **Next chunk** = the first contiguous run of `- [ ]` lines under the same heading in that phase's entry, capped at 5 items. If the unchecked items span sub-headings or are split by checked items, take the first contiguous run.
-4. **Nothing ready but phases still open** → the spec is blocked. Say what blocks it (the waiting reasons) and stop.
+4. **No available design or code** → list other ready phases and what each waiting phase needs, including the reason. Stop. Any kind can be requested by name.
 5. **No unchecked phase left** → there is no chunk; the next step is the PR gate in `pr-opening.md`.
 
 ## Next sessions

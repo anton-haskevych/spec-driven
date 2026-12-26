@@ -18,8 +18,8 @@ Run SKILL.md → *Preconditions*. A prep-stage spec has nothing to execute — i
 
 Take the supplied execute pack to §0.3, including when it reports a stop. Never replace an explicit or confirmed target. Keep the chosen phase through claim, edit feedback and handoff. Choosing work grants no sync, takeover or publication rights. Without a pack on a host that permits manual loading, use the named phase or SKILL.md → *Next-chunk rule* for an automatic pick.
 
-- **No spec named, and the pack says nothing in this tree points at one** (and the conversation names none) → run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts board ready --for me --json --local` and take its top row: it holds only your specs and unowned ones. Focus specs rank first, so this is the team's focus work before anything else. Say so in one line under `Say if wrong:` (`<next> <spec> [<phase>] — <title>`), then follow [Changing modes in this chat](SKILL.md#changing-modes-in-this-chat) for that row. For execute, obtain the pack for its spec and phase and continue at §0. An automatic review row goes to the independent lead here unless you authored the plan. Without Bun, ask which spec instead.
-- **Nothing ready** → print the waiting phases with their reasons and stop.
+- **No spec named, and the pack says nothing in this tree points at one** (and the conversation names none) → run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts board ready --for me --json --local` and take its top row: it holds only your specs and unowned ones. Focus specs rank first, so this is the team's focus work before anything else. Say so in one line under `Say if wrong:` (`<next> <spec> [<phase>] — <title>`), then follow [Changing modes in this chat](SKILL.md#changing-modes-in-this-chat) for that row. For execute, obtain the pack for its spec **without a phase hint**. Skip specs with no available design or code and continue at §0 for the first eligible pick. An automatic review row goes to the independent lead here unless you authored the plan. Without Bun, ask which spec instead.
+- **No phase named** → take the first unclaimed ready design or code phase. If none is available, list the other ready work, claims and waits with their reasons and stop. An explicit phase can be of any kind. Keep the ordinary claim, wait and approval rules.
 - **No unchecked phase left** → print `All phases complete — see pr-opening.md for the PR gate.` and stop.
 
 For both routes honor these stops within Stage B. Follow only permitted operations with authorization for work.
@@ -207,7 +207,17 @@ Only for a session whose first message begins with `You are a cloud worker`. Its
 
 ## Work without code
 
-Follow the selected [work kind](references/layout.md#work-kinds). Use the deliverables for legacy no-code work. Skip recon, preflight, TDD and production commits.
+Follow the selected [work kind](references/layout.md#work-kinds). Skip recon, preflight, TDD and production commits.
+
+| Kind | Evidence to record before calling it done |
+|---|---|
+| Design | Link the draft and record the agreement the plan requires. A draft alone cannot satisfy an approval. |
+| Setup | Verify the account, data, switch or manual release. Record what changed and when. |
+| Check | Look once, record the observation and say what to build next. |
+| Ask | Record the answer or confirmation the message reached its recipient. |
+| Legacy no code | Verify the listed deliverables. The phase still holds the spec open. |
+
+For comparison, code is built when its tested changes are pushed and tasks ticked. On the board, call it merged only with merge evidence and live only with release evidence. Setup holds the spec open. An ask or a check nobody needs can remain after closure. Name it explicitly to finish it when the pack permits.
 
 1. **Load what the spec points at.** The phase entry, plus any skill or playbook the spec's `CLAUDE.md` or the phase names for this kind of work. Follow its rules.
 2. **Split the open items by who can do them.**

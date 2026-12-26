@@ -107,7 +107,7 @@ Use a targeted launch only for work the tick doesn't start by itself: an answere
 
 After every start, wake, answer or handover: `crew tick`, act on its lines, then `crew wait` in background Bash. `--no-launch` makes one tick that starts nothing, for a look right after a takeover.
 
-The wait ends when a worker ended, asks or stopped its turn, when a slot, claim or review changed, or when something is left for you. While routine scheduling is on, only the last of these ends it. When the last worker has ended and nothing new starts, that is left for you too: the wait says `Nobody is at work …` and what holds the work, once for each time. It works with no worker at all, for a crew that waits for a review, a merge or a slot. Whatever it says, tick next. `Crew changed: another session took this crew over` means stop. `Crew changed: this crew is finished` means that routine scheduling ended a one-spec crew: read its PR with `pr status`, report the `Finished` line of §7 and stop. Don't start it again. On `heartbeat` (30 minutes) and on a changed review also read `crew board --for me --json` (§4, *After review*). An unreachable remote doesn't end it: the heartbeat says since when.
+The wait ends when a worker ended, asks or stopped its turn, when a slot, claim or review changed, or when something is left for you. While routine scheduling is on, only the last of these ends it. When the last worker has ended and nothing new starts, that is left for you too: the wait says `Nobody is at work …` and what holds the work, once for each time. It works with no worker at all, for a crew that waits for a review, a merge or a slot. Whatever it says, tick next. `Crew changed: another session took this crew over` means stop. `Crew changed: this crew is finished` means that routine scheduling ended a one-spec crew: read its PR with `pr status` and remaining phases with `context status <spec>`, report the `Finished` line of §7 and stop. Don't start it again. On `heartbeat` (30 minutes) and on a changed review also read `crew board --for me --json` (§4, *After review*). An unreachable remote doesn't end it: the heartbeat says since when.
 
 **When a worker has ended.** Its process is gone, its Codex turn finished, or it sits idle after it let go of its phase. What it said last doesn't matter, and no missing note or report keeps it open. One that waits on a prompt, runs a background command or still holds its claim is at work. The tick closes the ended ones, frees slot, folder and claim, and removes the session. A cloud worker is closed on our side only (§8). There is no repair command and none is needed.
 
@@ -222,6 +222,10 @@ Follow [pause, resume, handoff and rotation](references/crew/rotation.md) on tho
 ## 7. One spec
 
 For a named crew read [one-spec operations](references/crew/one-spec.md) before the first scoped command. Add `--spec <spec>` except on `crew launch` and `crew check`. The final PR defaults to hold for review.
+
+Launch code only. Leave design for an interactive session. Report a wait with the reason the consumer needs that input. A check still needed by open work, an unanswered approval or a parked question keeps the crew open. A planned ask alone can remain.
+
+Report delivery only after the crew confirms ownership, publication and PR checks. Give the PR outcome and the full `Left:` list, including setup, asks, unused checks and releases still pending. Setup keeps the spec open even after delivery. Call merged work live only with release evidence.
 
 ## 8. In the cloud, when the user asks
 
