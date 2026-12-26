@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { joinCommand, type JoinDeps } from "../commands/join";
 import type { Runner } from "../core/run";
 import { gitAt } from "../core/git";
+import { boardUpkeep } from "../plan/board-upkeep";
+import { gitRecordPort } from "../record/ref";
 import { heldPlans } from "../plan/upkeep-holders";
 import { RECORD_REF } from "../record/layout";
 import { bannerLine } from "../plan/banner";
@@ -80,6 +82,31 @@ describe("spec.ts join (real git)", () => {
     const held = await heldPlans(gitAt(repo.dir, isolatedRunner), isolatedAsyncRunner, repo.git("rev-parse", "HEAD"));
     if (!held.ok) throw Error(held.reason);
     expect([...held.value.keys()].sort()).toEqual(["other", SPEC].sort());
+  });
+
+  const upkeep = (runner = isolatedRunner) => {
+    const git = gitAt(repo.dir, runner);
+    return boardUpkeep({ git, port: gitRecordPort(git)!, branch: "main", asyncRunner: isolatedAsyncRunner,
+      now: () => NOW, authorized: () => true });
+  };
+
+  test("whole plans and their banners land in two commits without touching the index", async () => {
+    const other = "nested/docs/specs/zeta";
+    repo.write(other + "/CLAUDE.md", "---\nstatus: draft\n---\n# Zeta");
+    for (const [path, text] of specFiles(PHASES)) repo.write(other + "/" + path, text);
+    repo.commitAll("zeta");
+    repo.git("push", "-q", "origin", "main");
+    repo.write("local.txt", "unpublished");
+    repo.git("add", "local.txt");
+    const index = repo.git("write-tree");
+    const result = await upkeep();
+    expect(result.moved).toEqual([SPEC, "zeta"]);
+    expect(recordLog()).toHaveLength(1);
+    expect(onRecord("cards/0/c2.json").coveredBy).toEqual(["zeta"]);
+    const changed = repo.git("--git-dir", repo.origin, "diff", "--name-only", "main~", "main");
+    expect(changed.split("\n")).toEqual([SPEC_DIR + "/progress.md", other + "/progress.md"]);
+    expect(progressOnMain()).toContain(bannerLine("2026-11-11"));
+    expect(repo.git("write-tree")).toBe(index);
   });
 
   test("writes the spec and its phases in one record commit, then lands the banner on main", async () => {
