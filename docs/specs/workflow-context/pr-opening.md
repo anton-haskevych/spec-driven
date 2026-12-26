@@ -16,4 +16,6 @@ Refresh each group against main before landing, including the version declaratio
 
 ## Pre-PR checks
 
-- [ ] gate: pre-pr
+- [x] gate: pre-pr
+
+Group A passed `bun run verify` on 2.108.3 with 172 tests in 27 files. Each later group runs the gate for its own candidate.

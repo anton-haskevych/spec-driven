@@ -63,6 +63,25 @@ For rotation, the outgoing owner keeps supervising until confirmed transfer and 
 
 ## Evidence
 
+### Phase 1 measurements
+
+The main skill went from 105,465 to 69,875 bytes between 98b82565 and ac39e124. The Tools index links all 30 topics in seven files. The following counts charge the full UTF-8 size of each guide even when only one section is needed. They measure packaged instructions through the first action. Dynamic project data, pack output, delegate paths and package fingerprint I/O are excluded.
+
+| Job and additional guides | Claude Code before | After | Codex before | After |
+|---|---:|---:|---:|---:|
+| Completed status, status.md on Claude only | 115,469 | 80,005 | 111,536 | 75,946 |
+| Independent review through registration, review.md and sessions.md | 134,117 | 102,333 | 139,666 | 107,882 |
+| Named execution through placement, execute.md, resume.md and worktrees.md | 160,442 | 131,198 | 164,043 | 134,799 |
+| Local crew succession through briefing, oversee-crew.md and crew.md | 160,787 | 128,572 | 164,388 | 132,173 |
+
+Both columns include SKILL.md and capabilities.md. Claude adds taxonomy.md. Codex adds native-entry.md and, for review, taxonomy.md. The references under references/tools/ count only after extraction. The author launching a review stops before registration. A completed status uses no tool reference. The lead needs only Sessions at registration. The other six files stay out of that path.
+
+The Codex entry unit exercised local status and ordinary review. A direct check of withInstructions preserved the supplied status and returned the review path, taxonomy and delegate bindings without catalog text. Claude coverage comes from the interpolation tests and guide inspection. These measurements establish instruction size and routing only. A live launch and panel remain separate evidence.
+
+During development a temporary nested guide with a broken anchor, missing script, quoted unknown command and invalid second phase action failed each corresponding check. Removing publication.md from a copy originally passed inspection. Candidate 2.108.3 rejects each missing reference. The focused selector covers an absent guide alone and alongside an edited test.
+
+### Later groups
+
 Compare the main skill and the text actually needed before the first action for review, ordinary execution and crew succession. Record bytes and files, separately from workflow outcomes. A smaller main file with an equally large mandatory preload fails the purpose. Keep the earlier 10–20 KB suggestion aspirational. Avoid a size threshold that encourages dropping instructions.
 
 In B and E use a disposable project with a local origin, isolated state, a correctable plan and a separate author. Verify the candidate path and version on both sides. A cached release can otherwise answer for the branch. Select **1** on the actual Next sessions menu with ordinary guidance and no coaching. Observe one receiving chat, registration, council and its corrections before five distinct specialist reports, verified synthesis, the saved review, ledger and plan changes, one scoped commit and publication to the local origin. Use a fresh fixture for E. Record the host, package, route and any missing evidence. A captured prompt proves delivery only. Never use the active CRM review as a fixture.
