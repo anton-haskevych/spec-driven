@@ -1,7 +1,7 @@
 ---
 created: 2026-11-13T15:05:10-08:00
 updated: 2026-12-15T20:40:46-08:00
-status: active
+status: done
 area: [tools, tests]
 domain: [spec-workflow]
 scope: [improvement, refactor]
