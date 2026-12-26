@@ -130,7 +130,21 @@
     {
       "id": "4.7",
       "text": "`execute.md` and `oversee-crew.md` match: what is done per kind, and what a crew reports as left",
-      "done": false
+      "done": true,
+      "evidence": "b14862b4da0739b26b7d3951a7e8319a2cb1450a on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T15:40:21.425Z",
+      "doneBy": "cloud-257efb87",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-257efb87"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     }
   ]
 }
