@@ -18,4 +18,4 @@ Refresh each group against main before landing, including the version declaratio
 
 - [x] gate: pre-pr
 
-Group A passed `bun run verify` on 2.108.3 with 172 tests in 27 files. Each later group runs the gate for its own candidate.
+Group A passed `bun run verify` on 2.108.3 with 172 tests in 27 files. Group B passed on 2.108.4 at `c16e5b9a` with 199 tests in 31 files. See [phase 2 evidence](technical.md#phase-2-measurements-and-evidence) for the independent review run. Each later group runs the gate for its own candidate.
