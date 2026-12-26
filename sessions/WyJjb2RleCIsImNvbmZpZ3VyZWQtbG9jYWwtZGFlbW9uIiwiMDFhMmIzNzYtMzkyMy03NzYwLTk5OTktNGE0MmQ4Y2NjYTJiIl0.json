@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a2b376-3923-7760-9999-4a42d8ccca2b"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "work-kinds-3",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-26T09:48:07-08:00",
+  "spec": "work-kinds",
+  "branch": "crew/work-kinds-0268247debc0",
+  "planVersion": 9,
+  "ahead": 1,
+  "edited": 0
+}
