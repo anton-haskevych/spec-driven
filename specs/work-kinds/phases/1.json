@@ -56,5 +56,20 @@
       "text": "Update phase layout, plan commands and draft templates at their current references. Keep SKILL.md and create.md pointers accurate",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-26T05:35:23-08:00",
+    "by": "cloud-fa9ef07e",
+    "note": "For task 1.4, should we release sender recovery first and hold conversions until older senders with outstanding work have upgraded or drained their queues? An unchanged sender can delete the only copy of a refused tick on another computer. The converted task stays open, its gate question stays intact and other specs remain writable.\nRecommended: yes. Ship the recovery change from 203fcc5a with the simulator notice coverage from edccdc7b first. Enable conversions after that rollout. A uses per-spec writer layout 7 for newly required commit proof. Give B the next distinct layout. Board defaults and deploy settings are unchanged.\n\nThe pinned 93c3d22c sender lost the evidence with a fake origin and independent hubs. Repeating with only the sender fix passed all 12 assertions. See research/phase-1/2026-12-26-old-sender.md. Tasks 1.1–1.3 and 1.5–1.7 are pushed. No merge conflicts with main through 3b2c929b. The generated fake-board database committed in 9040c46f was removed in 70a26cfc without rewriting history.\n\nChecks: bun run verify passed types, lint, unused code, startup and 364 tests across 48 files. Tests took 15.17s with simulator/carrying.test.ts slowest. The startup failure reproduced on main and cleared with the local Bun executable alias. All five news tests passed with seed 20261223.\n\nIts last commits did not fit on the phase's branch. They are on origin/cloud/work-kinds-1-fa9ef07e, up to e836a93.",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "cloud-fa9ef07e"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
