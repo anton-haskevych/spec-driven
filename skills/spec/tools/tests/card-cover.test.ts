@@ -45,7 +45,7 @@ describe("coveringCards", () => {
       "cards/0/c11.json": cardDoc({ id: "c11", status: "done", closed: { at: "2026-11-13", by: "Anton", why: "shipped" }, coveredBy: ["checkout"] }),
       "cards/0/c12.json": cardDoc({ id: "c12", coveredBy: ["checkouts"] }),
     });
-    const rows = coveringCards(view, "checkout");
+    const rows = coveringCards(view, "checkout", "2026-11-13");
     expect(rows.map((row) => row.card.id)).toEqual(["c9", "c10"]);
     expect(coverLines(rows, "checkout")).toEqual([
       "Card c9 (p0 · asked) covers phases 1-2: Featured row keeps events visible",

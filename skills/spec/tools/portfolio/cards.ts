@@ -10,13 +10,14 @@ import { matchesItem, orderBacklog } from "./order";
 
 interface CardSelection {
   projectDir: string;
+  today: string;
   files: readonly BacklogItem[];
   view?: RecordView;
   filter?: string;
   expanded?: boolean;
 }
 
-export function selectCards({ projectDir, files, view, filter, expanded }: CardSelection) {
+export function selectCards({ projectDir, today, files, view, filter, expanded }: CardSelection) {
   const warnings: string[] = [];
   const unranked: string[] = [];
   const cards = view ? readCards(view) : [];
@@ -37,5 +38,5 @@ export function selectCards({ projectDir, files, view, filter, expanded }: CardS
     const item = withoutUndefined({ file: "", card: card.id, slug: card.id, title: card.title, body: card.note ?? "", tags: card.tags, priority: card.priority, due: card.due });
     if (!filter || bySlug.has(card.id) || matchesItem(item, filter)) items.push(item);
   }
-  return { backlog: orderBacklog(items), unranked, warnings };
+  return { backlog: orderBacklog(items, today), unranked, warnings };
 }

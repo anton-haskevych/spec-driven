@@ -74,3 +74,34 @@ test("one collapsed pile links to complete sheets even for a card with multiple 
   expect([...fold.matchAll(/href="#(c\d+)"/g)].map(match => match[1])).toEqual(["c1", "c2"]);
   expect(html).toContain('id="c1" data-view="card"');
 });
+
+test("only overdue cards without priority join p1, without acquiring a stored priority", async () => {
+  const tree = createTree();
+  try {
+    withSettings(tree);
+    const checkout = fakeCheckout({ commonDir: tree.root });
+    const cards = {
+      [META_PATH]: { layout: BOARD_LAYOUT },
+      "cards/0/c1.json": cardDoc({ id: "c1", due: "2026-11-12" }),
+      "cards/0/c2.json": cardDoc({ id: "c2", priority: "p2" }),
+      "cards/0/c3.json": cardDoc({ id: "c3", priority: "p1", due: "2026-11-11" }),
+      "cards/0/c4.json": cardDoc({ id: "c4", priority: "p0" }),
+      "cards/0/c5.json": cardDoc({ id: "c5", due: "2026-11-13" }),
+      "cards/0/c6.json": cardDoc({ id: "c6", priority: "p3", due: "2026-11-01" }),
+      "cards/0/c7.json": cardDoc({ id: "c7", priority: "p1" }),
+    };
+    const tip = seedRecord(checkout.record, cards);
+    const deps = phaseDeps({ ...checkout, now: () => new Date("2026-11-13T12:00:00Z") });
+    const expected = ["c4", "c3", "c1", "c7", "c2", "c6", "c5"];
+    const list = JSON.parse(await cardCommand(tree.root, ["list", "--json"], deps));
+    expect(list.cards.map((row: { card: { id: string } }) => row.card.id)).toEqual(expected);
+    expect(list.cards[2].card).not.toHaveProperty("priority");
+    expect(checkout.record.tip).toBe(tip);
+    const table = JSON.parse(portfolioTable(tree.root, ["--json"], "2026-11-13", undefined, viewOf(cards)));
+    expect(table.backlog.map((row: { slug: string }) => row.slug)).toEqual(expected);
+    expect(table.backlog[2]).not.toHaveProperty("priority");
+    const model = pageModel(pageInputs(cards));
+    expect(model.board.cards?.open.map(row => row.slug)).toEqual(expected);
+    expect(model.plan[0]?.open).toEqual(expected);
+  } finally { tree.cleanup(); }
+});

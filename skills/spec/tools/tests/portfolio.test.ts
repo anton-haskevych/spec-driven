@@ -77,7 +77,7 @@ describe("filters", () => {
 
   test("ideas sort by priority, then due day, then slug", () => {
     const items = [backlogItem({ slug: "b" }), backlogItem({ slug: "a" }), backlogItem({ slug: "c", due: "2026-10-01" }), backlogItem({ slug: "d", priority: "p3" })];
-    expect(orderBacklog(items).map((item) => item.slug)).toEqual(["d", "c", "a", "b"]);
+    expect(orderBacklog(items, TODAY).map((item) => item.slug)).toEqual(["d", "c", "a", "b"]);
   });
 });
 

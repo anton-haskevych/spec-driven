@@ -76,7 +76,7 @@ export function buildBoard(inputs: BoardView, now: Date, me?: string): Board {
     here: inputs.currentPath,
     ...(me ? { me } : {}),
     ...mainCheckout(inputs.workspaces),
-    ...boardCards(inputs),
+    ...boardCards(inputs, isoDay(now)),
     base: baseHeader(inputs.base),
     lanes: { focus: focus.rows, inFlight, ready, blocked, needsYou: needsYou(active, inputs, now, inFlight, parked.values()) },
     footer: {

@@ -23,9 +23,10 @@ describe("rankReady", () => {
       readyRow({ spec: "due", due: "2026-10-14" }),
       readyRow({ spec: "p2", priority: "p2" }),
       readyRow({ spec: "p1", priority: "p1" }),
-      readyRow({ spec: "late-p3", priority: "p3", overdue: true }),
+      readyRow({ spec: "late-unranked", due: "2026-09-01", overdue: true }),
+      readyRow({ spec: "late-p3", priority: "p3", due: "2026-09-02", overdue: true }),
     ];
-    expect(rankReady(rows).map((row) => row.spec)).toEqual(["late-p3", "p1", "p2", "due", "unblocks", "recent", "by-name-a", "by-name-b"]);
+    expect(rankReady(rows).map((row) => row.spec)).toEqual(["late-p3", "late-unranked", "p1", "p2", "due", "unblocks", "recent", "by-name-a", "by-name-b"]);
   });
 
   test("focus rows come before every other row, by focus position; the rest keep today's order", () => {

@@ -36,8 +36,8 @@ export function coverPlan(intent: CoverIntent, see?: See): RecordPlan {
   }, see);
 }
 
-export function coveringCards(view: RecordView, spec: string): CardRow[] {
-  return cardRows(view).filter((row) => refsTo(row.card.coveredBy, spec).length > 0);
+export function coveringCards(view: RecordView, spec: string, today: string): CardRow[] {
+  return cardRows(view, today).filter((row) => refsTo(row.card.coveredBy, spec).length > 0);
 }
 
 // What a pack shows: each open card that covers the spec, with the customer's words (a spec's own card

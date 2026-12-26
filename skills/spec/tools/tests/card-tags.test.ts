@@ -54,7 +54,7 @@ describe("groupByTag", () => {
       "cards/0/c3.json": cardDoc({ id: "c3" }),
       "tags/academy-ballroom.json": tagDoc({ name: "Academy Ballroom", kind: "customer", priority: "p0" }),
     });
-    const groups = groupByTag(cardRows(view), view);
+    const groups = groupByTag(cardRows(view, "2026-11-13"), view);
     expect(groups.map((group) => [group.heading, group.rows.map((row) => row.card.id)])).toEqual([
       ["Academy Ballroom · customer · p0", ["c1"]],
       ["Pricing", ["c2"]],

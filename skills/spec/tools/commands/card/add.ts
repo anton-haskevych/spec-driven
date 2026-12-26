@@ -30,7 +30,7 @@ export async function addCard(projectDir: string, args: readonly string[], deps:
   return landNewCard(projectDir, deps, "add", (people, at) => addIntent(title, flags, origin, people, at),
     (intent, see) => view => {
       if (prep && !missingSpecCards(view, new Map([[prep, {}]])).length) {
-        see(`card: ${coveringCards(view, prep)[0]!.card.id} already covers ${prep}`);
+        see(`card: ${coveringCards(view, prep, intent.at.slice(0, 10))[0]!.card.id} already covers ${prep}`);
         return { unchanged: true };
       }
       const support = isSupportCase(origin.ref) && (origin.app === "codex" || origin.app === "claude-code");

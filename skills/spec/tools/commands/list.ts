@@ -64,7 +64,7 @@ export function checkedTable(dir: string, args: string[], today: string, plans: 
       const filter = tableFilter(args);
       const files = loadBacklog(dir).filter(item => !filter || matchesItem(item, filter));
       if (files.length && !isSpecOnlyFilter(filter)) {
-        const table = renderPortfolio({ today, showFinished: false, hiddenFinished: 0, notShown: 0, specs: [], backlog: orderBacklog(files) });
+        const table = renderPortfolio({ today, showFinished: false, hiddenFinished: 0, notShown: 0, specs: [], backlog: orderBacklog(files, today) });
         return { ok: true, value: `Table unavailable: ${problem}\nBoard coverage unknown. Showing local files only.\n\n${table}` };
       }
     }
@@ -96,7 +96,7 @@ export function portfolioTable(projectDir: string, args: readonly string[], toda
   const matching = rows.filter((row) => !filter || matchesSpec(row, filter));
   const specs = orderSpecs(matching.filter((row) => showFinished || !row.finished));
   const selected = isSpecOnlyFilter(filter) ? { backlog: [], warnings: [], unranked: [] }
-    : selectCards({ projectDir, files: loadBacklog(projectDir), view: cards, filter, expanded: args.includes(JSON_FLAG) || showFinished });
+    : selectCards({ projectDir, today, files: loadBacklog(projectDir), view: cards, filter, expanded: args.includes(JSON_FLAG) || showFinished });
   const { backlog, unranked } = selected;
   const notices = [...warnings, ...selected.warnings];
 

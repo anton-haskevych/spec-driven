@@ -1,4 +1,5 @@
 import { isUnranked, pileLine } from "../../cards/ranking";
+import { isoDay } from "../../core/schedule";
 import { gitAt } from "../../core/git";
 import { recordPortsOf } from "../../core/git-seams";
 import { openCoverWork } from "../../cards/coverage";
@@ -18,11 +19,12 @@ const NO_RECORD = "card: no board record here; with the board off, cards are fil
 export function listCards(projectDir: string, args: readonly string[], deps: PhaseDeps, usage: string): string {
   const parsed = parseFlags(args, { all: { type: "boolean" }, unranked: { type: "boolean" }, tag: { type: "string" }, json: { type: "boolean" } });
   if (!parsed || parsed.positionals.length > 0) return `usage: ${usage}`;
-  const plans = readPlansAt(projectDir, deps, deps.now());
+  const now = deps.now();
+  const plans = readPlansAt(projectDir, deps, now);
   if (plans.record.kind === "newer") return `card list: ${OLDER_PLUGIN}`;
   const view = recordViewOf(plans.record);
   const all = parsed.values.all === true;
-  const selected = view ? cardRows(view, { all, inherit: openCoverWork(projectDir, plans), ...(parsed.values.tag ? { tag: parsed.values.tag } : {}) }) : [];
+  const selected = view ? cardRows(view, isoDay(now), { all, inherit: openCoverWork(projectDir, plans), ...(parsed.values.tag ? { tag: parsed.values.tag } : {}) }) : [];
   const rows = parsed.values.unranked ? selected.filter(row => isUnranked(row.card)) : selected;
   if (parsed.values.json) return JSON.stringify({
     cards: rows.map(row => ({ ...row, version: view?.version(cardDocPath(row.card.id)) })),
