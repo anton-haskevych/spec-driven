@@ -36,7 +36,9 @@ A clear request authorizes one capture in the configured store. Preserve the exa
 1. **Check it isn't already there.** Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <two or three key words>`. If an open spec or idea already covers it, say which and add to that one instead (a line in the idea's body, or a note for the spec's next session). Without Bun, list `docs/specs/_backlog/` and skim the titles.
 2. **Write it down.**
 
-   **Board on:** run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card add "<title>" --quote "<the user's words, verbatim>" --app <host> --commitment idea [--priority p0-p3] [--due YYYY-MM-DD] [--tag <word>]…`. Use `codex` in Codex and `claude-code` in Claude Code. Print its `card: c<n> added …` line; that number is the idea's name from now on. It refuses offline (a new card is never queued): say so and write nothing; never fall back to a file. Never put contact details in the title or quote.
+   **Board on:** Infer the kind from the requested result when it is clear. Use `design` for a draft or mockup to agree on, `code` for a change to the repository, and `setup` for configuration, data or account work without code. If unclear, ask “Does this need a design, a code change or just setup?” before saving.
+
+   Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card add "<title>" --quote "<the user's words, verbatim>" --app <host> --commitment idea --work <kind> [--priority p0-p3] [--due YYYY-MM-DD] [--tag <word>]…`. Use `codex` in Codex and `claude-code` in Claude Code. Print its `card: c<n> added …` line; that number is the idea's name from now on. It refuses offline (a new card is never queued): say so and write nothing; never fall back to a file. Never put contact details in the title or quote.
 
    **Board off:** write the file `docs/specs/_backlog/<kebab-slug>.md`:
 
