@@ -99,7 +99,8 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
   function trouble(at: number) {
     const there = workers().filter(({ cloud, madeAt, sentAt }) => cloud && sentAt !== undefined && madeAt <= at), hasPushed = (row: Worker) => { const { at: first } = lineOf(row); return first !== undefined && first <= (row.leftAt ?? Infinity); };
     const isDead = (row: Worker) => (row.leftAt ?? Infinity) <= at && !hasPushed(row) && (row.state === "withdrawn" || row.cloud?.leaves?.why === "silent");
-    const dead = there.filter(isDead).toSorted((a, b) => a.madeAt - b.madeAt).at(-1), later = there.filter(({ madeAt }) => dead && madeAt > dead.madeAt);
+    // For starts at the same time, the first in stored order sets the hour.
+    const dead = there.filter(isDead).toSorted((a, b) => b.madeAt - a.madeAt)[0], later = there.filter(({ madeAt }) => dead && madeAt > dead.madeAt);
     if (!dead || later.some(hasPushed)) return { dead: undefined, isPaused: false, tried: [] };
     return { dead, isPaused: at - dead.leftAt! < 60 * 60_000, tried: later.filter((row) => occupies(row) && at - row.madeAt < 60 * 60_000) };
   }

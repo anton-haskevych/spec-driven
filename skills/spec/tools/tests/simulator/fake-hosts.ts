@@ -1,7 +1,7 @@
 import { startedJob } from "../../runtime/claude/worker-host";
 import { sendThrough } from "../../runtime/gated-send";
 import type { CrewRun, Worker } from "../../crew/rules/crews";
-import type { Entrant } from "../../crew/rules/entering";
+import type { Phase } from "./plan";
 import { momentsAgo, type ClaudeFacts, type CodexFacts } from "../../runtime/liveness";
 import type { RuntimeId } from "../../runtime/sessions";
 import type { HostKey, HostReading, StartIdentity, WorkerHost } from "../../runtime/worker-host";
@@ -30,7 +30,7 @@ export interface Session {
   // It gave its phase back and goes on with something else.
   gaveBack?: true;
   // It took the claim of somebody who runs, and the rows don't know yet.
-  halfWay?: { from: Worker; by: Entrant; sha: string };
+  pendingPhase?: Phase;
   // The turn in which it took the claim that it still has. Whoever wakes later has to look for it again.
   claimedIn?: number;
   thread?: string;
@@ -199,14 +199,14 @@ export function fakeHosts(world: HostWorld) {
 
   return {
     sessions, alive, hostFor, arrive,
-    tookPhase(session: Session, takeover: NonNullable<Session["halfWay"]>) {
-      const losing = takeover.from.session && find(takeover.from.session);
+    readingOf,
+    lostPlace(worker: Worker) {
+      const losing = worker.session && find(worker.session);
       if (losing) {
+        losing.gaveBack = true;
         losing.title = "a talk about what it lost";
         delete losing.claimedIn;
       }
-      session.title = takeover.by.title;
-      session.halfWay = takeover;
     },
     cloudHost: (self: Process) => cloudFor(self, sessions, world),
     onItsWay: () => onItsWay,

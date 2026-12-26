@@ -30,10 +30,10 @@ export function wrongNow({ store, plan, hosts, jobs, violations }: Computer): st
     ...hosts.sessions.filter((session) => hosts.alive(session) && !isClosed(crews, session) && session.claimedIn === session.turns && !crews.claims.some((claim) => claim.session === session.id)).map(({ title }) => `${title} runs and its claim was given away`),
     ...twice(ours.map(({ title }) => title)).map((title) => `two sessions work on ${title}`),
     ...twice(ours.map(({ cwd }) => cwd)).map((cwd) => `two sessions work in ${cwd}`),
-    ...(ours.filter(({ title, halfWay, host }) => !halfWay && host !== "claude-cloud" && title.includes(" execute ")).length > SLOTS ? ["more sessions than slots"] : []),
+    ...(ours.filter(({ title, host }) => host !== "claude-cloud" && title.includes(" execute ")).length > SLOTS ? ["more sessions than slots"] : []),
     ...hosts.sessions.filter(({ id, gaveBack }) => gaveBack && placed.some((worker) => names(worker.session, id))).map(({ id }) => `${id} gave its phase back and still has its place`),
     ...crews.workers.filter(({ state, closing }) => (state === "ended") !== (closing !== undefined)).map(({ id, state }) => `${id} is ${state}, and what was found at its end says otherwise`),
-    ...ours.filter(({ id, title, halfWay }) => !halfWay && !placed.some((worker) => names(worker.session, id) || (worker.session === undefined && worker.title === title)))
+    ...ours.filter(({ id, title }) => !placed.some((worker) => names(worker.session, id) || (worker.session === undefined && worker.title === title)))
       .map(({ title }) => `${title} runs and its place was given away`),
   ];
 }

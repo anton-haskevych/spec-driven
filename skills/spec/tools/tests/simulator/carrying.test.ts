@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { workerInTheCloud } from "./cloud";
 import { tasksOf } from "./cloud-world";
 import { CLOUD_MOMENTS, cloudEvents, withCloud, type CloudEvent } from "./cloud-events";
+import { wrongNow } from "./checks";
 import { computer } from "./computer";
 import { play } from "./play";
 import { holdsInEveryOrder, LONG_SEARCH_MS, sameOrdersEveryTime } from "./random-orders";
@@ -103,7 +104,7 @@ test("a delayed takeover leaves the replacement cloud worker its claim and hando
   await play(world, [], withCloud);
 });
 
-async function interruptedTakeover() {
+async function takeoverBeforePlacement() {
   const world = computer();
   await withCloud.apply(world, { what: "whole tick", crew: ALPHA });
   await withCloud.apply(world, { what: "take away", crew: ALPHA });
@@ -111,7 +112,6 @@ async function interruptedTakeover() {
   await world.jobs.advance(taking.id);
   await world.jobs.advance(taking.id);
   expect(taking.call).toBe("change the rows");
-  world.jobs.kill(taking.id);
   const person = world.hosts.sessions.find(session => session.id === taking.by)!;
   const claim = world.origin.refs.get("alpha/1")!;
   expect(claim.claim.sessionId).toBe(person.id);
@@ -119,18 +119,59 @@ async function interruptedTakeover() {
     await withCloud.apply(world, { what: "session", which: 0, does: "dies" });
     await withCloud.apply(world, { what: "wait", seconds: 1900 });
   }
-  return { world, person, claim, originalStops };
+  return { world, person, claim, originalStops, taking };
 }
 
-test("a takeover retry leaves a changed worker alone and recovers once it ends", async () => {
-  const { world, person, claim, originalStops } = await interruptedTakeover();
+test("the original worker cannot reclaim the phase while its replacement is being placed", async () => {
+  const { world, taking, claim } = await takeoverBeforePlacement();
+  const original = world.hosts.sessions[0]!;
+  const before = world.store.read().workers;
+  expect(world.takeClaim(original)).toBeFalse();
+  expect(world.store.read().workers).toEqual(before);
+  expect(wrongNow(world)).toEqual([]);
+
+  await world.jobs.finish(taking.id);
+  expect(world.store.read().workers.filter(row => row.target === "1")).toMatchObject([
+    { state: "ended", closing: { takenOver: true } },
+    { session: taking.by, state: "started", claimedAt: world.now() },
+  ]);
+  expect(world.origin.refs.get("alpha/1")).toEqual(claim);
+  expect(wrongNow(world)).toEqual([]);
+});
+
+test("a later claim by the same session can only be placed by a fresh command", async () => {
+  const { world, person, taking, claim } = await takeoverBeforePlacement();
+  world.giveClaimBack(person);
+  expect(world.claimFor(person, world.plan[0]!)).toBeTrue();
+  const current = world.origin.refs.get("alpha/1")!;
+  expect(current.sha).not.toBe(claim.sha);
+  const before = world.store.read();
+  await world.jobs.finish(taking.id);
+  expect(world.store.read()).toEqual(before);
+  expect(world.takeClaim(person)).toBeTrue();
+  expect(world.origin.refs.get("alpha/1")).toEqual(current);
+  expect(wrongNow(world)).toEqual([]);
+});
+
+test("only a fresh claim can take over the running worker after its row changes", async () => {
+  const { world, person, claim, taking } = await takeoverBeforePlacement();
   await withCloud.apply(world, { what: "move", which: 0 });
   const changed = world.store.read().workers.find(row => row.moveToCloud)!;
   expect(changed).toMatchObject({ target: "1", state: "started" });
-  expect(world.takeClaim(person)).toBeFalse();
+  await world.jobs.finish(taking.id);
   expect(world.store.read().workers).toContainEqual(changed);
   expect(world.origin.refs.get("alpha/1")).toEqual(claim);
 
+  expect(world.takeClaim(person)).toBeTrue();
+  const rows = world.store.read().workers;
+  expect(rows.find(row => row.id === changed.id)).toMatchObject({ state: "ended", moveToCloud: changed.moveToCloud, closing: { takenOver: true } });
+  expect(rows.filter(row => row.target === "1" && row.state === "started")).toMatchObject([{ session: person.id }]);
+  expect(world.origin.refs.get("alpha/1")).toEqual(claim);
+});
+
+test("a fresh claim recovers after the takeover process and original worker die", async () => {
+  const { world, person, claim, originalStops, taking } = await takeoverBeforePlacement();
+  world.jobs.kill(taking.id);
   await originalStops();
   await withCloud.apply(world, { what: "whole tick", crew: ALPHA });
   expect(world.takeClaim(person)).toBeTrue();
@@ -139,7 +180,8 @@ test("a takeover retry leaves a changed worker alone and recovers once it ends",
 });
 
 test("a takeover retry cannot displace a replacement that has yet to claim", async () => {
-  const { world, person, originalStops } = await interruptedTakeover();
+  const { world, person, originalStops, taking } = await takeoverBeforePlacement();
+  world.jobs.kill(taking.id);
   world.giveClaimBack(person);
   await originalStops();
   await world.jobs.finish((await world.launchNamed(ALPHA, "1", false)).id);
