@@ -31,6 +31,8 @@ export interface PlanIntents {
   add: PlanIntent<AddIntent>;
   addWork: PlanIntent<AddIntent>;
   split: PlanIntent<SplitIntent>;
+  splitWork: PlanIntent<SplitIntent<string>>;
+  moveWork: PlanIntent<MoveIntent>;
   move: PlanIntent<MoveIntent>;
   set: PlanIntent<SetIntent>;
   setWork: PlanIntent<SetIntent>;
@@ -45,6 +47,11 @@ export interface PlanIntents {
 }
 
 export type PlanCommand = keyof PlanIntents;
+
+const moveTasks: PlanIntent<MoveIntent> = {
+  read: a => withSpec(a, { tasks: texts(a.tasks), to: text(a.to), from: optional(a.from, text) }),
+  plan: (i, see) => planChangePlan(i.spec, "move", moveEdit(i), see),
+};
 
 const setPhase: PlanIntent<SetIntent> = {
   read: a => withSpec(a, { phase: text(a.phase), fields: fieldsOf(a.fields) }),
@@ -64,10 +71,12 @@ export const PLAN_INTENTS: PlanIntents = {
     read: (a) => withSpec(a, { id: text(a.id), titles: texts(a.titles), items: positionLists(a.items) }),
     plan: (i, see) => planChangePlan(i.spec, "split", splitEdit(i), see),
   },
-  move: {
-    read: (a) => withSpec(a, { tasks: texts(a.tasks), to: text(a.to), from: optional(a.from, text) }),
-    plan: (i, see) => planChangePlan(i.spec, "move", moveEdit(i), see),
+  splitWork: {
+    read: a => withSpec(a, { id: text(a.id), titles: texts(a.titles), items: taskLists(a.items) }),
+    plan: (i, see) => planChangePlan(i.spec, "split", splitEdit(i), see),
   },
+  move: moveTasks,
+  moveWork: moveTasks,
   set: setPhase,
   setWork: setPhase,
   task: {
@@ -148,6 +157,10 @@ function pusher(value: unknown): Read<BranchPushIntent["by"]> {
 
 function texts(value: unknown): Read<string[]> {
   return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : MISSING;
+}
+
+function taskLists(value: unknown): Read<string[][]> {
+  return Array.isArray(value) && value.every(list => texts(list) !== MISSING) ? value : MISSING;
 }
 
 function positionLists(value: unknown): Read<number[][]> {

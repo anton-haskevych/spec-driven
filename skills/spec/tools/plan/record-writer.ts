@@ -8,6 +8,7 @@ import type { UnparkRequest } from "../phases/park";
 import { openQuestionOn } from "../questions/on-phase";
 import { answererOf, askerOf, overseersWords } from "../questions/who";
 import { diskReader } from "../core/spec-docs";
+import { takeTasks } from "./ops/split";
 import { findPhaseDoc } from "./ops/change";
 import { openRecordPark } from "./ops/phase-state";
 import { PLAN_INTENTS } from "./plan-intents";
@@ -35,26 +36,7 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
   };
   return {
     tick: (request) => noticed((world) => recordTick(world, name, joined, request)),
-    add(request) {
-      const intent = { spec: name, title: request.title, ...(request.after ? { after: request.after } : {}), edges: request.edges, tasks: [...(request.tasks ?? [])] };
-      return send("addWork", intent, (see) => PLAN_INTENTS.addWork.plan(intent, see));
-    },
-    split(request) {
-      const intent = { spec: name, id: request.id, titles: [...request.titles], items: request.titles.map((_, index) => [...(request.items.get(index) ?? [])]) };
-      return send("split", intent, (see) => PLAN_INTENTS.split.plan(intent, see));
-    },
-    move(request) {
-      const intent = { spec: name, tasks: [...request.tasks], to: request.to, ...(request.from ? { from: request.from } : {}) };
-      return send("move", intent, (see) => PLAN_INTENTS.move.plan(intent, see));
-    },
-    set(request) {
-      const intent = { spec: name, phase: request.phase, fields: request.fields };
-      return send(request.fields.work || request.fields.why ? "setWork" : "set", intent, (see) => PLAN_INTENTS.set.plan(intent, see));
-    },
-    task(request) {
-      const intent = { spec: name, ...request };
-      return send("task", intent, (see) => PLAN_INTENTS.task.plan(intent, see));
-    },
+    ...planEdits(name, joined, send),
     deployed(request) {
       if (!isCalendarDay(request.day)) return { kind: "invalid", reason: `--date "${request.day}" is not a date; use YYYY-MM-DD` };
       const intent = { spec: name, phase: request.phase, day: request.day };
@@ -78,6 +60,37 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
       const target = question && version ? { id: question.id, ifVersion: version } : { phase: request.phase };
       const intent = { spec: name, ...target, text: request.answer, at: request.at, by: answererOf(gitAt(projectDir, deps.runner), request.asOverseer) };
       return send("answer", intent, (see) => PLAN_INTENTS.answer.plan(intent, see));
+    },
+  };
+}
+
+type SendEdit = (command: PlannedIntent["command"], args: object, plan: PlannedIntent["plan"]) => Promise<PhaseOutcome>;
+
+function planEdits(name: string, joined: JoinedPlan, send: SendEdit): Pick<PhaseWriter, "add" | "split" | "move" | "set" | "task"> {
+  return {
+    add(request) {
+      const intent = { spec: name, title: request.title, ...(request.after ? { after: request.after } : {}), edges: request.edges, tasks: [...(request.tasks ?? [])] };
+      return send("addWork", intent, (see) => PLAN_INTENTS.addWork.plan(intent, see));
+    },
+    split(request) {
+      const phase = findPhaseDoc(joined, request.id);
+      if (typeof phase === "string") return { kind: "invalid", reason: phase };
+      const selected = takeTasks(phase, request.titles.map((_, i) => [...request.items.get(i) ?? []]));
+      if (typeof selected === "string") return { kind: "invalid", reason: selected };
+      const intent = { spec: name, id: phase.id, titles: [...request.titles], items: selected.map(part => part.map(task => task.id)) };
+      return send("splitWork", intent, (see) => PLAN_INTENTS.splitWork.plan(intent, see));
+    },
+    move(request) {
+      const intent = { spec: name, tasks: [...request.tasks], to: request.to, ...(request.from ? { from: request.from } : {}) };
+      return send("moveWork", intent, (see) => PLAN_INTENTS.moveWork.plan(intent, see));
+    },
+    set(request) {
+      const intent = { spec: name, phase: request.phase, fields: request.fields };
+      return send("setWork", intent, (see) => PLAN_INTENTS.setWork.plan(intent, see));
+    },
+    task(request) {
+      const intent = { spec: name, ...request };
+      return send("task", intent, (see) => PLAN_INTENTS.task.plan(intent, see));
     },
   };
 }

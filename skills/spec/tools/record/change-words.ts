@@ -27,6 +27,8 @@ function contentOf(name: string, value: unknown): string[] {
 export function phaseCommandName(command: string) {
   if (command === "tickWork") return "tick";
   if (command === "setWork") return "set";
+  if (command === "splitWork") return "split";
+  if (command === "moveWork") return "move";
   if (command === "addWork") return "add";
   return command;
 }

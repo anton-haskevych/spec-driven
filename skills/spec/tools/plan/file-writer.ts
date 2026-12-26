@@ -46,6 +46,31 @@ export function fileWriter(projectDir: string, spec: SpecFolder, plans: PlanSour
       applyEdits(result.plan);
       return landed(`Phase ${result.phaseId} marked deployed ${request.day}`);
     },
+    ...fileEdits(projectDir, spec, plans),
+    note(request) {
+      const result = planNote(spec, request);
+      if (result.plan.kind === "invalid") return { kind: "invalid", reason: result.plan.reason };
+      if (result.plan.kind === "unchanged") return { kind: "unchanged", line: result.plan.reason };
+      applyEdits(result.plan);
+      const removed = (result.plan.removes ?? []).length > 0;
+      return landed(`note: phase ${result.phaseId} · ${result.file} ${removed ? "removed" : "written"}${removed ? "" : "; commit it with the hand-off"}`);
+    },
+  };
+}
+
+function landed(line: string): PhaseOutcome {
+  return { kind: "landed", line };
+}
+
+function splitLine(result: Exclude<Split, { kind: "invalid" }>, refs: readonly string[]): string {
+  const kept = result.original.id;
+  const added = result.parts.map((part) => `${part.id} — ${part.title} → ${part.pointer}`).join(", ");
+  const review = refs.length === 0 ? "" : `\nThese still point at Phase ${kept}; keep them, or retarget to a new part:\n${refs.map((ref) => `- ${ref}`).join("\n")}`;
+  return `split Phase ${kept}: kept ${kept}, added ${added}${review}`;
+}
+
+function fileEdits(projectDir: string, spec: SpecFolder, plans: PlanSource): Pick<PhaseWriter, "add" | "split" | "move" | "set" | "task"> {
+  return {
     add(request) {
       const result = planAdd(spec, request, loadNodes(projectDir, plans), plans.state);
       if (result.plan.kind !== "ok") return { kind: "invalid", reason: result.plan.reason };
@@ -79,24 +104,5 @@ export function fileWriter(projectDir: string, spec: SpecFolder, plans: PlanSour
       applyEdits(result.plan);
       return landed(result.line);
     },
-    note(request) {
-      const result = planNote(spec, request);
-      if (result.plan.kind === "invalid") return { kind: "invalid", reason: result.plan.reason };
-      if (result.plan.kind === "unchanged") return { kind: "unchanged", line: result.plan.reason };
-      applyEdits(result.plan);
-      const removed = (result.plan.removes ?? []).length > 0;
-      return landed(`note: phase ${result.phaseId} · ${result.file} ${removed ? "removed" : "written"}${removed ? "" : "; commit it with the hand-off"}`);
-    },
   };
-}
-
-function landed(line: string): PhaseOutcome {
-  return { kind: "landed", line };
-}
-
-function splitLine(result: Exclude<Split, { kind: "invalid" }>, refs: readonly string[]): string {
-  const kept = result.original.id;
-  const added = result.parts.map((part) => `${part.id} — ${part.title} → ${part.pointer}`).join(", ");
-  const review = refs.length === 0 ? "" : `\nThese still point at Phase ${kept}; keep them, or retarget to a new part:\n${refs.map((ref) => `- ${ref}`).join("\n")}`;
-  return `split Phase ${kept}: kept ${kept}, added ${added}${review}`;
 }

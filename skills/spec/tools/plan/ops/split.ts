@@ -6,16 +6,16 @@ import { findPhaseDoc, insertAfter, type Edit, type PlanChange } from "./change"
 import { newPhase } from "./add";
 import { listIds } from "./id-list";
 
-// `items[i]` are the open-task positions (1-based, as `#N` in tick) part i takes.
-export interface SplitIntent {
+// Drafts and legacy changes use open positions. New queued changes bind those positions to task IDs.
+export interface SplitIntent<T extends number | string = number> {
   spec: string;
   id: string;
   titles: string[];
-  items: number[][];
+  items: T[][];
 }
 
 // The phase keeps its id; the parts get the next free letters and the tasks, ids and all.
-export function splitEdit(intent: SplitIntent): (plan: JoinedPlan) => Edit<PlanChange> {
+export function splitEdit(intent: SplitIntent<number | string>): (plan: JoinedPlan) => Edit<PlanChange> {
   return (plan) => {
     const phase = findPhaseDoc(plan, intent.id);
     if (typeof phase === "string") return { refused: phase };
@@ -37,11 +37,12 @@ export function splitEdit(intent: SplitIntent): (plan: JoinedPlan) => Edit<PlanC
   };
 }
 
-function takeTasks(phase: PhaseDoc, items: readonly number[][]): Task[][] | string {
+export function takeTasks(phase: PhaseDoc, items: readonly (number | string)[][]): Task[][] | string {
   const open = phase.tasks.filter((task) => !task.done);
-  const missing = items.flat().find((position) => open[position - 1] === undefined);
+  const selected = (item: number | string) => typeof item === "number" ? open[item - 1] : open.find(t => t.id === item);
+  const missing = items.flat().find(item => !selected(item));
   if (missing !== undefined) return `no open task #${missing} in phase ${phase.id}; open tasks: ${open.map((task, index) => `#${index + 1} ${task.id}`).join(", ") || "none"}`;
-  return items.map((positions) => positions.flatMap((position) => open[position - 1] ?? []));
+  return items.map(part => part.map(item => selected(item)!));
 }
 
 function partOf(phase: PhaseDoc, id: string, title: string, tasks: Task[]): PhaseDoc {

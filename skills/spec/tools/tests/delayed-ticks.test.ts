@@ -14,7 +14,7 @@ import { sendPlanning } from "../sync/sender-ports";
 import { joinedCheckout, phaseDeps, recordDeps } from "./command-deps";
 import { seedRecord, commitLog, docOf, fakeRecordReadPort, historyOf, recordPhaseOf } from "./fake-record";
 import { hubFolder, valueOf } from "./hub-fixture";
-import { questionDocPath } from "../plan/kinds";
+import { questionDocPath, specDocPath } from "../plan/kinds";
 import { joinedDocs, phaseDoc, task, questionDoc } from "./record-factories";
 import { claimant, otherCodexSource } from "./runtime-claim-factories";
 import { createTree } from "./tree";
@@ -43,7 +43,11 @@ function computer() {
       return change.marker === "hold" ? { kind: "waits", reason: "release" } : { kind: "pushed" };
     },
     stamp(change, view, ops) { stamps.push(change.marker); return sendPlanning.stamp!(change, view, ops); } };
-  return { checkout, tree, hub, record, waiting, changes, brought, stamps, ports, send: () => sendGroup(ports),
+  const remote = fakeRecordReadPort(record);
+  const source = { ...remote, shared: () => ({ ...remote.shared()!, unsent: waiting() }), unsent: waiting };
+  const deps = phaseDeps({ runner: checkout.runner, env: {}, seams: { recordPorts: () => ({ port: record, read: source, changes }) } });
+  const edit = (...args: string[]) => phaseCommand(tree.root, args, deps);
+  return { checkout, tree, hub, record, waiting, changes, brought, stamps, ports, edit, send: () => sendGroup(ports),
     queue(marker: string, args: object, author = JSON.stringify({ actor, facts })) {
       home.raw((db) => db.run("INSERT INTO unsent (project,common_dir,kind,args,actor,made_at,marker) VALUES (?, '/author', 'tick', ?, ?, ?, ?)",
         [project, JSON.stringify(args), author, Date.now(), marker]));
@@ -162,14 +166,11 @@ test("a second sender keeps old proof for recovery when another computer changes
 
 test("an older sender on the same hub leaves a kind change and dependent evidence together", async () => {
   using mac = computer();
-  const { record, changes, checkout, tree, ports } = mac;
-  const remote = fakeRecordReadPort(record);
-  const source = { ...remote, shared: () => ({ ...remote.shared()!, unsent: mac.waiting() }), unsent: mac.waiting };
-  const deps = phaseDeps({ runner: checkout.runner, env: {}, seams: { recordPorts: () => ({ port: record, read: source, changes }) } });
-  expect(await phaseCommand(tree.root, ["set", "alpha", "1", "--work", "setup"], deps)).toContain("saved here");
+  const { record, edit, ports } = mac;
+  expect(await edit("set", "alpha", "1", "--work", "setup")).toContain("saved here");
   const before = record.tip;
   const evidence = "Configured 2026-12-25";
-  expect(await phaseCommand(tree.root, ["tick", "alpha", "1", "1.1", "--evidence", evidence], deps)).toContain("saved here");
+  expect(await edit("tick", "alpha", "1", "1.1", "--evidence", evidence)).toContain("saved here");
   expect(mac.waiting().map(change => change.command)).toEqual(["setWork", "tickWork"]);
   const { setWork: _set, tickWork: _tick, ...planners } = ports.planners;
   await sendGroup({ ...ports, planners });
@@ -193,4 +194,30 @@ test("an intervening answer keeps a contradictory queued gate tick off the board
   expect(docOf(mac.record, path)).toEqual(question);
   expect(mac.record.tip).toBe(before);
   expect(valueOf(mac.changes.displaced())[0]?.args).toContain(evidence);
+});
+
+test("an old sender cannot split before a kind edit or move evidence into code without protection", async () => {
+  using mac = computer();
+  const { ports, record, edit } = mac;
+  const before = record.tip;
+  expect(await edit("set", "alpha", "1", "--work", "setup")).toContain("saved here");
+  expect(await edit("split", "alpha", "1", "Other account", "--items", "b:2")).toContain("saved here");
+  expect(await edit("move", "alpha", "1.3", "--to", "2")).toContain("saved here");
+  const { setWork: _set, splitWork: _split, moveWork: _move, ...planners } = ports.planners;
+  await sendGroup({ ...ports, planners });
+  expect(record.tip).toBe(before);
+  expect(mac.waiting()).toHaveLength(3);
+  await mac.send();
+  expect(recordPhaseOf(record, "alpha", "1a")).toMatchObject({ work: "setup", code: false, tasks: [{ id: "1.2" }] });
+  expect(docOf(record, specDocPath("alpha"))).toMatchObject({ layout: 7 });
+  expect(mac.waiting()).toEqual([]);
+});
+
+test("a concurrent tick cannot change the item selected for an offline split", async () => {
+  using mac = computer();
+  expect(await mac.edit("split", "alpha", "1", "Part", "--items", "b:2")).toContain("saved here");
+  const tasks = [task({ done: true, evidence: tick("1.1").evidence }), task({ id: "1.2" }), task({ id: "1.3" })];
+  seedRecord(mac.record, joinedDocs("alpha", [phaseDoc({ tasks }), phaseDoc({ id: "2" })], { layout: 4 }));
+  await mac.send();
+  expect(recordPhaseOf(mac.record, "alpha", "1a")).toMatchObject({ tasks: [{ id: "1.2" }] });
 });

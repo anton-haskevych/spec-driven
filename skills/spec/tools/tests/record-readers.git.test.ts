@@ -14,7 +14,7 @@ import type { Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
 import { isFinished, loadNodes } from "../graph/nodes";
 import { issuesForWrittenFile } from "../hooks/spec-file-check";
-import { readLocalPlans, specStatesAt } from "../plan/read-plans";
+import { readLocalPlans, plansOnDemandAt } from "../plan/read-plans";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { serializeDoc } from "../record/document";
@@ -192,7 +192,7 @@ describe("one-spec readers of a joined spec (real git)", () => {
   test("a lazy spec source opens the board on the first spec asked for, once and never before", () => {
     let calls = 0;
     const runner: Runner = { run: (argv, options) => { calls++; return isolatedRunner.run(argv, options); } };
-    const states = specStatesAt(repo.dir, { runner }, NOW);
+    const states = plansOnDemandAt(repo.dir, { runner }, NOW).state;
     expect(calls).toBe(0);
     const alpha = resolveSpec(repo.dir, "alpha");
     if (typeof alpha === "string") throw new Error(alpha);

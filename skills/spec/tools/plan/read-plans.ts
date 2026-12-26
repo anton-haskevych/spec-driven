@@ -161,10 +161,6 @@ export function plansOnDemandAt(projectDir: string, deps: PlanReadDeps, now: Dat
   return { state: (spec) => open().state(spec), prs: (spec) => open().prs(spec), joined: (spec) => open().joined(spec) };
 }
 
-export function specStatesAt(projectDir: string, deps: PlanReadDeps, now: Date): SpecSource {
-  return plansOnDemandAt(projectDir, deps, now).state;
-}
-
 // Hooks and the doctor never fetch: they read what the last fetch left.
 export function readLocalPlans(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
   return readPlansWith(gitAt(projectDir, deps.runner), deps, { from: "clone", now });

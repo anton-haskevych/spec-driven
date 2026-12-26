@@ -61,7 +61,7 @@ export function bringIn(db: Database, { project, commonDir }: { project: string;
 export function isLeftToSend(db: Database, project: string): boolean {
   return db.query(`SELECT 1 FROM unsent WHERE project = ?1
     AND (judged_tip IS NULL OR judged_tip IS NOT (SELECT record_tip FROM synced WHERE project = ?1)
-      OR (last_error = ?2 AND kind IN ('addWork', 'setWork', 'tickWork')))`).get(project, UNKNOWN_COMMAND) !== null;
+      OR (last_error = ?2 AND kind IN ('addWork', 'setWork', 'tickWork', 'splitWork', 'moveWork')))`).get(project, UNKNOWN_COMMAND) !== null;
 }
 
 // True when it waited here.
