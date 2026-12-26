@@ -6,6 +6,7 @@ Record the files a new contributor needs to navigate this change as each phase l
 
 | File | Role | Phase |
 |---|---|---|
+| `skills/spec/tools/commands/crew/worker-needs.ts` | Builds current quiet notices and identifies each quiet period for foreground delivery. | phase 2 |
 | `skills/spec/tools/crew/rules/cloud-destination.ts` | Resolves a cloud request and checks failed assignments and cancelled moves. | phase 2 |
 | `skills/spec/tools/commands/crew/cloud-profile.ts` | Keeps the requested profile across retries and reports unavailable hosts. | phase 2 |
 | `skills/spec/tools/tests/cloud-destination.test.ts` | Drives both request paths, competing requests, holds and takeover. | phase 2 |
@@ -21,7 +22,9 @@ Record the files a new contributor needs to navigate this change as each phase l
 
 | File | Why we care | Ledger |
 |---|---|---|
-| `skills/spec/tools/commands/crew/worker-hosts.ts` | Registers the hosts and keeps live Codex selection unavailable pending approval recovery. | `ledger/decision-codex-cloud-turns.md` |
+| `skills/spec/tools/commands/crew/worker-hosts.ts` | Registers both cloud hosts for named launches and moves. | `ledger/decision-codex-cloud-turns.md` |
+| `skills/spec/tools/crew/rules/cloud-times.ts` | Distinguishes Claude timeouts from a Codex worker that needs a notice and keeps its claim. | `ledger/decision-quiet-codex-worker-asks-the-person.md` |
+| `skills/spec/tools/commands/crew/tick-crew.ts` | Saves pending quiet notices across background passes and displays them once in the foreground. | `ledger/decision-quiet-codex-worker-asks-the-person.md` |
 | `skills/spec/tools/commands/crew/cloud-moves.ts` | Prioritizes explicit moves in preview and dispatch. | `ledger/decision-cloud-destination.md` |
 | `skills/spec/tools/crew/crew-store.ts` | Persists bindings, raises the writer minimum and projects provider evidence for the board. | `ledger/decision-cloud-destination.md` |
 | `skills/spec/tools/crew/actions/launch.ts` | Saves the native receipt before acceptance. | `ledger/decision-codex-cloud-turns.md` |
