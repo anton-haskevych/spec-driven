@@ -1,7 +1,7 @@
 {
   "id": "c28",
   "title": "Fix cloud launches from stale worker branches, including withdrawn retries",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "priority": "p0",
   "tags": [],
@@ -9,5 +9,10 @@
     "cloud-worker-choice#4"
   ],
   "note": "Highest priority in cloud-worker-choice. Phase 4 ships first as standalone PR C, ahead of provider work. Use the same verified branch for instructions and code on new and reused workers.",
-  "createdAt": "2026-12-25T22:43:29-08:00"
+  "createdAt": "2026-12-25T22:43:29-08:00",
+  "closed": {
+    "at": "2026-12-26T01:02:13-08:00",
+    "by": "anton-haskevych",
+    "why": "Standalone PR #156 (b54fc5b7) shipped verified branch preparation for new, reused and recreated lanes. Phase 4 completed, including the withdrawn retry with one claim and a lost reply in cloud-launch.git.test.ts."
+  }
 }
