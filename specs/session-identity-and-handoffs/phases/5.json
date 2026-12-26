@@ -13,7 +13,21 @@
     {
       "id": "5.1",
       "text": "Compose trusted source readers for ordinary board and list through the host adapter. Keep partial results and distinguish empty daemon, unobserved Desktop, unknown sources, other computers and local-only reads.",
-      "done": false
+      "done": true,
+      "evidence": "331f209b02460e5e0e4fbf4185c05d14a145fee8 on origin/feat/session-identity-and-handoffs-pr-d",
+      "doneAt": "2026-12-26T07:49:15.028Z",
+      "doneBy": "01a2b14d-ea98-7020-b841-c4f756abc128",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b14d-ea98-7020-b841-c4f756abc128"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-d"
     },
     {
       "id": "5.2",
