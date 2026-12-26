@@ -1,6 +1,6 @@
 # Review Mode
 
-**A session that prepped or created this spec doesn't review it.** The panel's verdict is synthesized in this thread, and a thread that wrote the spec reads it through its own reasoning. Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch review <spec>` instead (in Codex with [the user's words](native-entry.md#ordinary-daily-work)), pass on its last line and stop. The review request, or a picked review row, is the go-ahead: don't ask again. If launch fails, report the result and stop. Never run the panel here as a fallback. A session that did neither continues below.
+**If you prepped or created this spec**, follow [Sending a review](SKILL.md#sending-a-review) once and stop after the sender's duties. Otherwise you lead the review here. Register first, then finish the whole-spec council and its verified corrections before delegating to all five specialists. A request for review only includes plan corrections and excludes implementation unless the user specifies otherwise.
 
 Launch a collegium review panel to evaluate the spec from five independent lenses, **synthesize the findings yourself in this thread**, write the full synthesis to `reviews/`, apply the findings to the spec and ledger, and record everything as a single review commit.
 
@@ -47,11 +47,11 @@ Before any reviewer, settle the big picture: the five reviewers lock in low-leve
 
 Keep that base question. Append any extra user guidance verbatim to each intended council and specialist prompt, including preferences, recommendations and focus areas. Apply general guidance to everyone. Keep role-specific guidance with its intended reviewers. Label additional context from the author or coordinator separately and pass along relevant facts, references and open questions. Let each reviewer assess recommendations independently. The seats read the spec themselves. No suggested verdict or invented options.
 
-When the council is back: verify each point against the code, then apply the verified changes to the spec as §6 says (left uncommitted; the review commit carries them). A call that changes the approach or the scope goes to the user now, before the reviewers spend anything, and their answer is applied too. Keep the council's points: they go into the review file's findings, credited to the council.
+When the council is back: verify each point against the code, then apply the verified changes to the spec as §6 says (left uncommitted; the review commit carries them). A call that changes the approach or the scope goes to the user now, before the reviewers spend anything, and their answer is applied too. Keep the council's points: they go into the review file's findings, credited to the council. Refresh any inputs from §1 affected by corrections before sending specialist prompts, including the live phase table, readiness and graph when the plan changed.
 
 ## 3. Launch 5 review agents in parallel, on the updated spec
 
-In Claude, send a **single message with 5 Agent tool calls**. In Codex, use all available native slots and launch the remaining roles as slots free up. Keep all five independent and wait for their reports. Apply the same capacity rule within the council. Finish the council before starting any specialist. Each agent gets the spec path, the applicable guidance and context from §2, and reads the files itself.
+In Claude, send a **single message with 5 Agent tool calls**. In Codex, use all available native slots and launch the remaining roles as slots free up. Keep all five independent. A busy slot delays a launch. Wait for outstanding reports and fill each freed slot. Apply the same capacity rule within the council. Finish the council before starting any specialist. Each agent gets the spec path, the applicable guidance and context from §2, and reads the files itself.
 
 The read set for each agent now includes the ledger and the active phase entry so they have full context, not just design/technical/progress.
 
@@ -64,7 +64,7 @@ The following tool and mailbox rules apply to Claude. Pass `run_in_background: f
 - Do **not** treat `{"type":"idle_notification","idleReason":"available"}` as a failure. It is a mailbox event with **no payload** and it is not the completion signal. Reports arrive as tool results (foreground) or `<task-notification>` (background) — never as idle notifications.
 - Do **not** read an agent's `.output` file. For local agents it symlinks the full JSONL conversation transcript and will overflow context.
 
-If a reviewer genuinely returns nothing, proceed with the reviewers that did return and note the gap in the final report. Never block the flow polling for a missing one.
+**On both hosts**, inspect the original attempt after an interruption. Recover within this review where possible. If a delegate ends without a report or cannot run, preserve the other findings and name the missing role and reason. Continue synthesis once all attempts are accounted for. An explicit clean verdict counts as a report. Silence never does. Never poll a finished attempt or open another top-level review.
 
 ### Reviewer output contract
 
@@ -201,7 +201,7 @@ Do **not** spawn a synthesizer agent. You do the synthesis.
 
 ### Don't go silent
 
-Synthesis over five reports plus code verification takes a while. Post a short note before you start verifying ("all five in — verifying the three claims that assert live bugs before I write anything up") and again when the verdict is ready. If the reports arrive one at a time, note each landing: what came in, what's still out, anything severe or new, and any seam between reviewers the moment you see it forming ("both reject X but propose different replacements — that's a mechanism choice, not a conflict, I'll decide it"). Hold the consolidated write-up until the last reviewer lands.
+As each report lands, relay its gist, what remains and any conflict. Give a short update before verification and when the verdict is ready. State the actual number received and any gaps.
 
 ### Verify before you believe
 
@@ -242,7 +242,7 @@ Only after the forks are answered do you proceed to §5.
 
 ## 5. Write the review to `reviews/`
 
-Persist the full synthesis as an immutable review file **before applying anything** — if application is interrupted, the review file preserves every finding.
+Save the full synthesis before applying the specialist findings. Include the council corrections already made in §2.
 
 ### Create the folder if missing
 
@@ -269,7 +269,7 @@ Create `docs/specs/<spec-name>/reviews/YYYY-MM-DD-<slug>.md` with your full synt
 ---
 date: <YYYY-MM-DD>
 spec-phase-at-review: <phase number and name at review time>
-agents: [principal-engineer, integration-architect, adversarial-tester, code-quality-reviewer, prior-art-reviewer]
+agents: []  # Fill with only the specialist role names that returned reports.
 slug: <slug>
 ---
 
@@ -279,7 +279,7 @@ slug: <slug>
 
 ## Summary
 
-<your verdict in your own words — the spine of the spec, what's wrong, where it clusters>
+<Give the verdict and council participation. Name reporting specialists and any missing roles or capacity limits. Mark the review incomplete if any required report is missing.>
 
 ## Forks put to the user
 
@@ -350,7 +350,7 @@ One commit containing everything the review produced — review file, ledger ent
 ```bash
 git add docs/specs/<spec-name>/
 git status  # verify ONLY the spec folder is staged
-git commit -m "[review] <spec-name>: <slug> — <N> findings (<X> spec edits, <Y> ledger entries)"
+git commit -m "[review] <spec-name>: <slug> — <N> findings (<X> spec edits, <Y> ledger entries)" -- docs/specs/<spec-name>/
 ```
 
 Never sweep unrelated working-tree changes into the review commit — stage only the spec folder.
@@ -370,10 +370,13 @@ A refusal from §7 or §0's registration comes first, alone on its line: `⚠ No
 
 ```
 Review: reviews/YYYY-MM-DD-<slug>.md (immutable)
+Panel: <council and specialist reports received by role, any limits and missing roles>
 Committed: <hash> — [review] <spec-name>: <slug> — …
 Remote: <the Remote: / published … line from §7>
 Findings: <N> total — <X> applied to spec, <Y> ledgered, <Z> review-file only, <W> unverified
 Forks: <K> answered by you (ledger slugs), <J> resolved by me, <L> left open
 ```
+
+If any report is missing, say **Review incomplete** and identify the gap even if publication succeeded. When the board offers execution despite a gap, flag the discrepancy beside the menu. Leave board readiness unchanged.
 
 Follow with 2–5 bullet highlights of the most consequential changes applied, then the close sentence from `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>` (SKILL.md → *Reports*; after a `⚠ Not on origin` it says `Not yet:`), then SKILL.md → *Next sessions*, with this spec's first ready phase at 1. Then stop: do not ask whether to address findings or propose anything outside that block.

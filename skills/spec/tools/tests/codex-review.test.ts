@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { personaBindings } from "../runtime/codex/personas";
-import { PERSONAS, REVIEWERS } from "../runtime/package/contents";
+import { PERSONAS } from "../runtime/package/contents";
 import { createTree, type Tree } from "./tree";
 
 const root = realpathSync(join(import.meta.dir, "../../../.."));
@@ -15,16 +15,16 @@ beforeEach(() => {
 });
 afterEach(() => tree.cleanup());
 
-test("seven canonical personas, five ordered review lenses and explicit gaps", () => {
+test("review binds the five specialist files and directs the lead to the shared procedure", () => {
   const all = personaBindings(project, root, false);
   const panel = personaBindings(project, root, true);
   if (!all.ok || !panel.ok) throw Error("missing canonical asset");
   expect(PERSONAS.length).toBe(7);
   for (const role of PERSONAS) expect(all.value).toContain(join(root, "agents", role + ".md"));
-  expect(REVIEWERS.length).toBe(5);
-  for (const role of REVIEWERS) expect(panel.value.indexOf(role)).toBeGreaterThan(panel.value.indexOf("council first"));
-  expect(panel.value).toContain("missing result");
-  expect(panel.value).not.toContain("debugger");
+  const roles = ["principal-engineer", "integration-architect", "adversarial-tester", "code-quality-reviewer", "prior-art-reviewer"];
+  expect(panel.value.split("\n").filter(line => line.startsWith("- "))).toEqual(
+    roles.map(role => `- ${role} → ${join(root, "agents", role + ".md")}`));
+  expect(panel.value).toContain("review.md");
 });
 
 test("project instructions precede bundled Markdown without applying model or permission overrides", () => {

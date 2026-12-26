@@ -24,7 +24,7 @@ export function selectedPersona(project: string, root: string, role: string, hos
 
 export function personaBindings(project: string, root: string, review: boolean): Result<string> {
   const rows = ["### Native delegates", "Use independent read-only agents. Load only the named persona body or TOML developer_instructions. Inherit model and permissions."];
-  if (review) rows.push("Run the whole-spec persona council first. Verify, resolve forks and apply its changes before launching the following five independent reviewers. Use available slots in parallel and fill each freed slot until all five have reported. Pass applicable user guidance and relevant context to each.");
+  if (review) rows.push("Lead the review here. Follow review.md for the council, then delegate to these five specialists as slots free up.");
   for (const role of review ? REVIEWERS : PERSONAS) {
     try {
       rows.push(`- ${role} → ${selectedPersona(project, root, role).file}`);
@@ -34,6 +34,6 @@ export function personaBindings(project: string, root: string, review: boolean):
       rows.push(`- ${reason}`);
     }
   }
-  if (review) rows.push("Report each missing result or concurrency limit. Never infer a clean verdict from silence.");
+  if (review) rows.push("Credit only returned reports. Name missing roles and capacity limits in the saved review and reply.");
   return { ok: true, value: rows.join("\n") };
 }

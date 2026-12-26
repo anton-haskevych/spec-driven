@@ -258,9 +258,16 @@ Handoff, review and create end with this block, and so does any answer to "what'
    Reply with row numbers to launch.
    ```
    On `who.unknown`, print `Can't tell who you are (no git user.name): showing everyone's work, owners marked.` above the rows. The rows this session itself recommends come first: create puts its own spec's `review` row at 1, a review of spec X puts X's first ready phase at 1, and a handoff puts its own spec's next ready phase at 1. A prep session never lists its own spec's `create` row: create runs here. A spec with phases that nobody has reviewed or started comes as one `review` row; its execute rows come first only when the user says to skip the review. Mark a row whose tree is busy with its `treeBusy` text, not as startable.
-3. **The reply.** Row numbers (`1`, `1 3`), `start 1 and 2`, `go` or `yes` (= row 1), or a pasted row launch those rows: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch <row.next> <spec> [<phase>]` each, with the phase only for `execute` (launch places the tree first, *Tools* → Trees). A number answers the most recent numbered list this session printed, and it launches only when that list is *Next sessions*: after the PR question, "1" means babysit. With no *Next sessions* block in view, print it again and wait; never launch straight from the board. Rows that share a tree launch once; the others wait and come back in that session's handoff. Report a refusal (busy tree, held claim) as is; don't retry it. Pass on each `Launched:` line, and a `launch: run this in a new terminal:` line unchanged.
+3. **The reply.** Row numbers (`1`, `1 3`), `start 1 and 2`, `go` or `yes` (= row 1), or a pasted row launch those rows. For a review follow [Sending a review](#sending-a-review) once. For each other row run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch <row.next> <spec> [<phase>]` with the phase only for `execute` (launch places the tree first, *Tools* → Trees). A number answers the most recent numbered list this session printed, and it launches only when that list is *Next sessions*: for a PR question use the action shown at that number. With no *Next sessions* block in view, print it again and wait; never launch straight from the board. Rows that share a tree launch once; the others wait and come back in that session's handoff. Report a refusal (busy tree, held claim) as is; don't retry it. Pass on each `Launched:` line, and a `launch: run this in a new terminal:` line unchanged.
 
 Without Bun, skip the block.
+
+### Sending a review
+
+A picked review row or a direct request to the plan's author authorizes one independent review. The sender stays out of the panel, including when delivery fails. A launch receipt establishes only that the chat opened.
+
+- **Codex** follows [the native sender instructions](native-entry.md#sending-a-review). Relay the lead's actual result, including missing reports, board discrepancies and publication status. Leave unobserved work unconfirmed.
+- **Claude Code** runs `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch review <spec>` without forwarding flags. Pass on the actual launch line and stop there for that row. Never claim guidance was forwarded. Inspect the original tab on uncertain delivery.
 
 ## Reports
 
