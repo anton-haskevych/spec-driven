@@ -15,7 +15,9 @@ Use one version bump per PR. Keep PR and merge records on the board. Installatio
 
 ## Pre-PR checks
 
-- [ ] gate: pre-pr
+- [x] gate: pre-pr
 - [ ] For C, check the new and reused branch cases through `tests/cloud-launch.git.test.ts` with a local origin and injected providers. A withdrawn launch must retry once from the verified tip. Credit the phase run.
-- [ ] For A and again for D, run `bun test ./skills/spec/tools/tests/cloud-launch.git.test.ts` once for claim ownership and branch recovery. Credit the phase run.
-- [ ] For D, trace one parked question through the same observer, numbered reply and handoff for each host. Check that the phase 1a trial record distinguishes actual provider results from fixture coverage.
+- [x] For A and again for D, run `bun test ./skills/spec/tools/tests/cloud-launch.git.test.ts` once for claim ownership and branch recovery. Credit the phase run.
+- [x] For D, trace one parked question through the same observer, numbered reply and handoff for each host. Check that the phase 1a trial record distinguishes actual provider results from fixture coverage.
+
+PR D passed the gate on 2.111.0 with 282 tests and all 16 named Git cases. Both hosts use `observedCloud`, `passOnAnswer` and `carryAll` through delivery in `cloud-contract.test.ts`. The [phase 1a client trial](research/phase-1a/2026-12-26-1.3-trial.md) and [phase 2 crew trial](research/phase-2/2026-12-26-2.7-trial.md) distinguish live and injected evidence. Recheck the gate for B on its own candidate.
