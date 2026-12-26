@@ -1,0 +1,42 @@
+{
+  "id": "4",
+  "title": "Only cards, and one pile for unranked ones",
+  "outcome": "There is one word for a piece of work: a card. Cards nobody has ranked wait in one folded pile instead of filling the board.",
+  "file": "phases/phase-4-only-cards.md",
+  "needs": [
+    "2",
+    "work-kinds#2"
+  ],
+  "needsMerged": [
+    "2"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "`idea` is shown nowhere, stored as `asked` when new, and still read",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "`/spec card` captures a card; `/spec idea` does the same",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "The unranked pile on the page, in the list and as `card list --unranked`",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "An overdue card without a priority is not sorted last",
+      "done": false
+    },
+    {
+      "id": "4.5",
+      "text": "`card.md` replaces `idea.md`, and the other files speak of cards only",
+      "done": false
+    }
+  ]
+}

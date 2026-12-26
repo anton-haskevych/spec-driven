@@ -1,0 +1,31 @@
+{
+  "id": "2",
+  "title": "Every open spec has an open card",
+  "outcome": "Everything being worked on can be found on the board as a card. Closing a card too early no longer hides the work.",
+  "file": "phases/phase-2-a-card-for-every-spec.md",
+  "needs": [],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Only an open or moving card counts as standing for a spec",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Closing, dropping or unlinking the last one adds a new one in the same step and says so",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "The doctor names an open spec without a card",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "`missingSpecCards` lists every open spec without one, prep included",
+      "done": false
+    }
+  ]
+}

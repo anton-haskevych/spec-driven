@@ -1,0 +1,42 @@
+{
+  "id": "5",
+  "title": "Old idea files become cards",
+  "outcome": "CRM's 237 old ideas and everyone else's show up as cards, without anyone moving them. Most of them land in the unranked pile.",
+  "file": "phases/phase-5-old-ideas-become-cards.md",
+  "needs": [
+    "3",
+    "4"
+  ],
+  "needsMerged": [
+    "3"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Files on the default branch become cards in one batch, found again by their source",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "A title with a colon is read, and a long number is masked instead of refused",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Moved files go to `_closed/` with their card's number, also when the name is taken",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "Files imported earlier are archived and add no card",
+      "done": false
+    },
+    {
+      "id": "5.5",
+      "text": "Projects without a board keep their files",
+      "done": false
+    }
+  ]
+}

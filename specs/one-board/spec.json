@@ -1,0 +1,15 @@
+{
+  "name": "one-board",
+  "planVersion": 1,
+  "phases": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5"
+  ],
+  "joinedAt": "2026-12-25T18:44:17-08:00",
+  "joinedFrom": "8e38eeed4e0c830bf9bba582edcaa4db6d3aa36c",
+  "layout": 5,
+  "status": "draft"
+}

@@ -1,0 +1,41 @@
+{
+  "id": "3",
+  "title": "Old specs move to the board without losing a plan",
+  "outcome": "Old specs show up on the board with their progress, and an old plan can't be wiped by moving it any more. In CRM that protects at least 6 open specs.",
+  "file": "phases/phase-3-no-plan-is-lost.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "`join` refuses, and `tidy` never cuts, a plan whose boxes the board wouldn't hold",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "The upkeep picks the open specs that can move, and leaves claimed, live or differently pushed ones",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Many specs go in one batch and one commit on the default branch",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Interrupted or run on two computers, it finishes without doubles",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "It starts with the first change in a project and reports once what moved and what stayed",
+      "done": false
+    },
+    {
+      "id": "3.6",
+      "text": "SKILL.md and legacy-layout.md say what happens to an old spec",
+      "done": false
+    }
+  ]
+}

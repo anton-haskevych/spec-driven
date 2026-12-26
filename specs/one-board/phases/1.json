@@ -1,0 +1,36 @@
+{
+  "id": "1",
+  "title": "The board is on by default",
+  "outcome": "Every project has the board from the first day, and adding a setting no longer switches it off. Older plugin versions still treat it as off until they update.",
+  "file": "phases/phase-1-board-on-by-default.md",
+  "needs": [
+    "3"
+  ],
+  "needsMerged": [
+    "3"
+  ],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "A missing `board.record` means on with a remote, also with a settings file or plans in files",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "An explicit `off` or `docs: branch` keeps the board off, and the doctor says what that means",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "The checkout and the published settings give the same answer",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "SKILL.md describes the new default",
+      "done": false
+    }
+  ]
+}
