@@ -12,7 +12,21 @@
     {
       "id": "3.1",
       "text": "Derive live tick and tree-import authors from the verified actor. Keep direct joins, anonymous records, human answers and cloud questions distinct.",
-      "done": false
+      "done": true,
+      "evidence": "0f09716aaf96b767700288a7bceb130c919fe39b on origin/feat/session-identity-and-handoffs-pr-b",
+      "doneAt": "2026-12-26T08:03:56.020Z",
+      "doneBy": "01a2b15a-f785-7d22-80f2-bc06f30c673a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b15a-f785-7d22-80f2-bc06f30c673a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-b"
     },
     {
       "id": "3.2",
