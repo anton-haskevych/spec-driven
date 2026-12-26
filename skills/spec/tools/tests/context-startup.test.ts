@@ -95,6 +95,39 @@ test("a status-only record edit overrides the active guide even at the same plan
   expect(after).toContain("Stop execution: spec is paused");
 });
 
+test("the PR decision and sitter see the same standing mode after a board override and clear", async () => {
+  fixture.write("CLAUDE.md", "---\nship: auto\n---\n# Checkout\n");
+  const settings = "---\ndocs: main\nboard:\n  record: on\n";
+  fixture.write("../_playbook/settings.md", settings + "---\n");
+  const record = fakeRecord();
+  const deps = contextDeps({ seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } });
+  const check = async (expected: string) => {
+    for (const mode of ["status", "babysit"] as const) {
+      const pack = await contextPack(fixture.project, { mode, name, ...(mode === "babysit" && { hint: "A" }) }, deps);
+      expect(pack.split("\n").filter(line => line.startsWith("Standing ship mode:"))).toEqual(["Standing ship mode: " + expected]);
+    }
+  };
+  const spec = specDoc({ layout: FIELDS_LAYOUT });
+  seedRecord(record, {
+    [specDocPath(name)]: specDoc(),
+    [phaseDocPath(name, "1")]: phaseDoc({ pr: "A", tasks: [task({ done: true })] }),
+  });
+  await check("auto (spec)");
+  seedRecord(record, { [specDocPath(name)]: { ...spec, ship: "hold-for-review" } });
+  await check("hold-for-review (spec)");
+  seedRecord(record, { [specDocPath(name)]: spec });
+  await check("unset");
+  fixture.write("../_playbook/settings.md", settings + "pr:\n  ship: hold-for-review\n---\n");
+  await check("hold-for-review (settings)");
+});
+
+test("a missing frozen board cannot grant a sitter stale file auto", async () => {
+  fixture.write("progress.md", "> On the board since yesterday.\n" + first);
+  fixture.write("CLAUDE.md", "---\nship: auto\n---\n");
+  const result = await contextPack(fixture.project, { mode: "babysit", name, hint: "A" }, contextDeps());
+  expect(result).toMatch(/^Stop: .*board snapshot unavailable/);
+});
+
 const sentOn = (phase: string): Assignment => ({ spec: name, phase, cwd: fixture.project, person: "anton", ofSpecCrew: false, hasClaimed: false, ended: () => false });
 
 test("one worker result survives a middle cut and refreshes changed sources without changing the plan", async () => {

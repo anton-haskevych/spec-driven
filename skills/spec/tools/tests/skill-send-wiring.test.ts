@@ -1,10 +1,11 @@
+import { linkedProcedure } from "./instructions";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RESOLVE_DOCS_STEP } from "../publish/render";
 
 const read = (file: string) => readFileSync(join(import.meta.dir, "../..", file), "utf8");
-const send = read("SKILL.md").split("## Send to origin")[1]?.split("\n## ")[0] ?? "";
+const send = linkedProcedure(read("SKILL.md"), /^## Send to origin$/m);
 
 test("send scopes the commit, handles each publication route and closes after resolution", () => {
   expect(send).toContain("git commit -- docs/specs/<name>/");
@@ -21,13 +22,13 @@ test("send follows the named recovery step for up to three rounds and blocks on 
   expect(send).toMatch(/no command.*`Blocked:`/);
 });
 
-test.each(["handoff.md", "review.md", "prep.md"])("%s uses the shared send rule", file => {
-  expect(read(file)).toContain("SKILL.md → *Send to origin*");
+test.each(["handoff.md", "review.md", "prep.md", "create.md", "idea.md", "update.md"])("%s uses the shared send rule", file => {
+  expect(read(file)).toContain("(references/send.md)");
 });
 
 test.each(["review.md", "prep.md", "create.md"])("%s handles sync conflicts using the published recovery step", file => {
   const sync = read(file).split(/\n\s*\n/).find(block => block.includes("spec.ts session register "));
   expect(sync).toContain("`main folder:`");
   expect(sync).toContain(`— ${RESOLVE_DOCS_STEP}`);
-  expect(sync).toContain("*Send to origin*");
+  expect(sync).toContain("(references/send.md)");
 });

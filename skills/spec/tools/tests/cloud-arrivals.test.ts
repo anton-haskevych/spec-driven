@@ -1,5 +1,6 @@
+import { linkedProcedure } from "./instructions";
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { roomInCloud } from "../commands/crew/cloud-filling";
 import { renewLimit } from "../commands/crew/known-limit";
@@ -48,6 +49,11 @@ test("the overseer reads who never began, always in the same words, and the wait
   const line = (said: string) => said.split("\n").filter((each) => each.includes("never began in the cloud (")).join();
   const said = line(await f.tick());
   expect(said).toStartWith("alpha 9 never began in the cloud (https://claude.ai/code/session_01X), so its machine may not come up. Nothing else goes there by itself for an hour");
+  const route = /What to look at: (.+\.md) §8/.exec(said)?.[1];
+  if (!route) throw Error(said);
+  const cloud = linkedProcedure(readFileSync(join(import.meta.dir, "../..", route), "utf8"), /^## 8\. /m);
+  expect(cloud).toMatch(/never began in the cloud .*open that session.*Which environment/);
+  expect(cloud).toContain("defaultEnvironmentId");
   f.later(20);
   expect(line(await f.tick())).toBe(said);
   expect(await f.wait("--timeout", "10m")).toBe("heartbeat");

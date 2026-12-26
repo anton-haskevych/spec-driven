@@ -22,7 +22,7 @@ Offer to create the spec in this same chat. If the user wants to read the resear
 
 **Spin-off check first.** If this session already works another spec (a `/spec` command for a different name ran here, or you have been executing, reviewing or creating another spec), do not prep inline: follow *Spin-off* below. Prep here only when the user explicitly asks for it in this session.
 
-**Register the session** before you read any spec, so the sessions executing or reviewing this spec see a prep is under way: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register prep <name> --title "prep <name>"` ([session details](references/tools/sessions.md#sessions)). Settle the name first if it is still open. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and ledger and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `main folder:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it. A spin-off's fresh session registers the same way.
+**Register the session** before you read any spec, so the sessions executing or reviewing this spec see a prep is under way: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register prep <name> --title "prep <name>"` ([session details](references/tools/sessions.md#sessions)). Settle the name first if it is still open. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and ledger and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as [*Send to origin*](references/send.md) step 3 says, then go on. Any other `main folder:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it. A spin-off's fresh session registers the same way.
 
 Before saving each set of edits, [check the changed files together](references/tools/checks.md#check-edited-files-together).
 
@@ -142,7 +142,7 @@ Template:
 
 Show the saved brief and ask whether it is right. Apply any corrections and ask about the revision. Honor a request to stop after research.
 
-Send the folder first, so a session closed while the user reads the brief loses nothing: commit this spec's folder only (`git add docs/specs/<name>/`, then `git commit -m "[prep] <name>: product brief" -- docs/specs/<name>/`, plus the backlog file 2.1 moved), never a bare `git commit`, since the main checkout often holds another spec's docs or what the user staged. Then send it as SKILL.md → *Send to origin* says and run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`.
+Send the folder first, so a session closed while the user reads the brief loses nothing: commit this spec's folder only (`git add docs/specs/<name>/`, then `git commit -m "[prep] <name>: product brief" -- docs/specs/<name>/`, plus the backlog file 2.1 moved), never a bare `git commit`, since the main checkout often holds another spec's docs or what the user staged. Then send it as [*Send to origin*](references/send.md) says and run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`.
 
 Print the brief path, one line, `Folder created (v0.0) and product-brief.md written — review it before I start recon.`, and close-check's sentence (SKILL.md → *Reports*). **Then stop and wait.**
 
@@ -232,7 +232,7 @@ brief: product-brief.md
 <the critical unknowns that remain — these aim the next wave>
 ```
 
-These snapshots are immutable (same discipline as `reviews/` — see `SKILL.md`). One file per wave; never edit after writing.
+These snapshots are immutable (see [research naming and extraction](references/writing.md#reviews-and-research-semantics)). One file per wave; never edit after writing.
 
 ### 4.2 Implementation lock check
 
@@ -279,7 +279,7 @@ Craft is **locked** when: every new file is named + placed against an exemplar, 
 
 ## Stage 6 — Lock and hand off
 
-Send the recon first, as at the brief stop: `git add docs/specs/<name>/`, `git commit -m "[prep] <name>: recon locked" -- docs/specs/<name>/`, then SKILL.md → *Send to origin* and `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`. Print its sentence after the offer below only when the session stops here; when create follows in this session, create's *After writing* prints it instead.
+Send the recon first, as at the brief stop: `git add docs/specs/<name>/`, `git commit -m "[prep] <name>: recon locked" -- docs/specs/<name>/`, then [*Send to origin*](references/send.md) and `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`. Print its sentence after the offer below only when the session stops here; when create follows in this session, create's *After writing* prints it instead.
 
 Present the locked picture — both lenses:
 
@@ -305,8 +305,8 @@ A session works one spec (SKILL.md → *Session lifecycle*). When it needs a new
 2. **Stub.** `mkdir -p docs/specs/<B>` and write the Stage 2.1 stub `CLAUDE.md`, with the body line `Seeded from <A>: see seed.md. /spec prep <B> continues.` and a `related:` entry `- <A>: <what A needs from it>`. Carry `priority`; add `due:` only when A's date really binds B.
 3. **Seed.** Write `docs/specs/<B>/seed.md` from the template below, at most 60 lines. It carries what a fresh session can't recover: quote the user, don't paraphrase; name rejected options; point at files, not memories.
 4. **Wave 0.** If this session's agents already ran recon that bears on B, write it as `research/<YYYY-MM-DD>-wave-0-<slug>.md`: the Stage 4.1 format with `wave: 0`, `lens: inherited`, `from: <A>`, keeping `file:line` refs and noting what you spot-checked or corrected. Findings only, never the transcript.
-5. **Link.** When A waits on B, declare it on A, not in prose: the waiting phase gets the edge with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase set <A> <phase> --needs <its needs>,<B>` (a whole spec resolves before it has phases; SKILL.md → *Plan changes*; without Bun, `needs: [<B>]` in its frontmatter), or A's `CLAUDE.md` gets `needs: [<B>]` when all of A waits. Narrow to `<B>#<N>` once B's phases exist.
-6. **Commit** B's folder and A's edge (`[seed] <B>: from <A>`), then send it as SKILL.md → *Send to origin* says (for B), so B's prep session, in a fresh tree or on main, reads the seed. A refusal still standing after it goes to the user as is.
+5. **Link.** When A waits on B, declare it on A, not in prose: the waiting phase gets the edge with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase set <A> <phase> --needs <its needs>,<B>` (a whole spec resolves before it has phases; [Plan changes](references/plan-changes.md); without Bun, `needs: [<B>]` in its frontmatter), or A's `CLAUDE.md` gets `needs: [<B>]` when all of A waits. Narrow to `<B>#<N>` once B's phases exist.
+6. **Commit** B's folder and A's edge (`[seed] <B>: from <A>`), then send it as [*Send to origin*](references/send.md) says (for B), so B's prep session, in a fresh tree or on main, reads the seed. A refusal still standing after it goes to the user as is.
 7. **Launch** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch prep <B>`, one per spec; several run side by side. On `launch: run this in a new terminal: …`, or without Bun, give the user the line (`claude -n "<B> prep" "/spec-driven:spec prep <B>"` from the project directory).
 8. Tell the user one line per spec (`Seeded <B> — prep running in a new tab`), then return to A's work.
 

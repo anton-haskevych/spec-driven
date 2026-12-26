@@ -1,3 +1,8 @@
+import type { Seamed } from "../core/git-seams";
+import { phaseDocPath, specDocPath } from "../plan/kinds";
+import { FIELDS_LAYOUT } from "../record/layout";
+import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
+import { phaseDoc, specDoc } from "./record-factories";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -35,7 +40,7 @@ function starting({ kind = "execute", target = "1", told = {}, ...world }: Parti
     toldTo: () => ({ hold: false, notes: ["Merge main first"], ...told }), objection: async () => undefined, ...world });
   const start = () => runAction(workerRow(store, "o1", "w1"), launch(Object.assign(asked, ports, { instructionsFor: () => ({ ok: true as const, value: { ids: [], lines: [] } }) })));
   const sent = () => deps.runner.calls.find(([command, flag]) => command === "claude" && flag === "--bg");
-  return { start, sent, ports, tree, briefs, saved: () => store.read().workers[0]! };
+  return { start, sent, ports, tree, briefs, deps, saved: () => store.read().workers[0]! };
 }
 
 test("a worker starts in its folder and is told its work, its notes and what is new there", async () => {
@@ -71,6 +76,22 @@ test("a new sitter after approval can receive the configured default without a l
   expect(brief).toContain("hold-for-review (settings pr.ship)");
   expect(brief).toContain("Reviewer approved #12");
   expect(brief).toContain("babysit.md");
+});
+
+test.each([true, false])("board hold present: %s, clearing uses settings despite file auto", async held => {
+  const at = starting();
+  const record = fakeRecord();
+  Object.assign(at.deps, { seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } } satisfies Seamed);
+  seedRecord(record, {
+    [specDocPath("tags")]: specDoc({ name: "tags", layout: FIELDS_LAYOUT, ...(held && { ship: "hold-for-review" }) }),
+    [phaseDocPath("tags", "1")]: phaseDoc(),
+  });
+  folder!.write("tree/docs/specs/_playbook/settings.md", "---\ndocs: main\nboard:\n  record: on\npr:\n  ship: hold-for-review\n---\n");
+  folder!.write("tree/docs/specs/tags/CLAUDE.md", "---\nship: auto\n---\n# Tags\n");
+  folder!.write("tree/docs/specs/tags/progress.md", "# Progress\n");
+  await at.start();
+  const brief = readFileSync(join(at.briefs, "tags#1.md"), "utf8");
+  expect(brief).toContain(held ? "hold-for-review. The overseer" : "hold-for-review (settings pr.ship)");
 });
 
 test("the brief has the spec's ship mode, else the project's, and the folder is asked for in the name of the crew's person", async () => {

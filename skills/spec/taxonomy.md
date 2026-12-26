@@ -2,7 +2,7 @@
 
 ## status (single value)
 
-Lifecycle order: `prep` → `draft` → `active` ⇄ `paused` → `done` / `good-enough` / `abandoned`. How a spec ended and the `stale:` health flag: SKILL.md → *Relations between specs* → *Lifecycle*.
+Lifecycle order: `prep` → `draft` → `active` ⇄ `paused` → `done` / `good-enough` / `abandoned`. How a spec ended and the `stale:` health flag: [Relations between specs](references/layout.md#relations-between-specs) under Lifecycle.
 
 - `prep` — Reconnaissance stage: folder + `product-brief.md` + `research/` (a spun-off spec starts with `seed.md`); spec body not yet written
 - `draft` — Spec written, not yet under implementation (may be in review)
@@ -36,4 +36,4 @@ Otherwise, use free-form descriptive values that name the business domain or sub
 
 ---
 
-For spec file layout rules (file tree, phase entry rules, ledger format, in-flight semantics), see the layout sections in `SKILL.md`.
+For spec file layout rules (file tree, phase entry rules, ledger format, in-flight semantics), see [Spec layout and writing](SKILL.md#spec-layout-and-writing).

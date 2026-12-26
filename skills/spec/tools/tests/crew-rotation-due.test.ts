@@ -1,5 +1,6 @@
+import { linkedProcedure } from "./instructions";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import "../dispatch";
@@ -44,6 +45,12 @@ describe("the hooks as Claude starts them", () => {
     expect(said).toMatch(/bun ".*\/tools\/spec\.ts" crew rotate --spec alpha/);
     expect(said).not.toContain("run /spec handoff");
     expect(said).not.toContain("500K");
+    const path = /\((.+?oversee-crew\.md) §6\)/.exec(said)?.[1];
+    if (!path) throw Error(said);
+    const rotation = linkedProcedure(readFileSync(path, "utf8"), /^## 6\. Pause, resume, rotate$/m);
+    expect(rotation).toMatch(/Until it ends you run the crew.*moved to a new chat.*stop/s);
+    expect(rotation).toMatch(/I'm still running.*you go on/);
+    expect(rotation).toContain("A pause ends only on the user's word");
   });
 
   test("on a small window it comes at the first step and every eighth, also for a paused crew", () => {

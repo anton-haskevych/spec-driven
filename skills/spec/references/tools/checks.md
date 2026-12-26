@@ -18,7 +18,7 @@ The plugin records spec documents edited with Write, Edit, MultiEdit and Noteboo
 
 ## Lesson recall (hook) and `lessons` commands
 
-See [Project ledger](../../SKILL.md#project-ledger). The hook adds matching codebase lessons before code edits. `lessons similar|add|recall` back the project-ledger write path.
+See [Project ledger](../ledger.md#project-ledger). The hook adds matching codebase lessons before code edits. `lessons similar|add|recall` back the project-ledger write path.
 
 ## Doctor
 

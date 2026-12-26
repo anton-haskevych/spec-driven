@@ -8,7 +8,7 @@ Put durable lessons in the ledger, phase details in the phase and important path
 
 ## Scope
 
-Apply the entry's [workflow capabilities](capabilities.md). See `SKILL.md` for layout rules.
+Apply the entry's [workflow capabilities](capabilities.md). When changing structure, check the [layout rules](references/layout.md).
 
 ## 1. Preconditions
 
@@ -18,11 +18,11 @@ Run SKILL.md → *Preconditions*. A legacy spec follows `legacy-layout.md` → `
 
 Read the readiness field alongside the proposed changes. Explain which choice would change and the first remaining obstacle. Keep the exact preview for apply. Capacity can change and launch checks it again.
 
-For a requested reorganization, follow [Revise existing work together](SKILL.md#revise-existing-work-together) before individual progress edits. Use the existing source for each plan. A mixed transfer keeps its original file and board homes. Skip automatic joining for that revision. Continue ordinary progress updates separately.
+For a requested reorganization, follow [Revise existing work together](references/plan-changes.md#revise-existing-work-together) before individual progress edits. Use the existing source for each plan. A mixed transfer keeps its original file and board homes. Skip automatic joining for that revision. Continue ordinary progress updates separately.
 
 Read in parallel:
 
-- The phase state: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <name>`, and for the current phase `context execute <name> <phase>` (its tasks with their ids). They read the spec wherever it lives (SKILL.md → *Plan changes*). Without Bun, `progress.md`.
+- The phase state: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <name>`, and for the current phase `context execute <name> <phase>` (its tasks with their ids). They read the spec wherever it lives ([Plan changes](references/plan-changes.md)). Without Bun, `progress.md`.
 - `CLAUDE.md` — frontmatter (status, area, domain, scope)
 - `technical.md` — skim for planned approach (needed for divergence detection)
 - `code-map.md`
@@ -46,7 +46,7 @@ Compare recent commits against unchecked sub-items in the current phase entry. F
 
 ## 4. Apply progress changes
 
-Every change below is one `spec.ts phase …` command (SKILL.md → *Plan changes*, [Spec-file writers](references/tools/plans.md#spec-file-writers)). Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` before the first one and pass on its line when it joins the spec. Report each command's own line.
+Every change below is one `spec.ts phase …` command ([Plan changes](references/plan-changes.md), [Spec-file writers](references/tools/plans.md#spec-file-writers)). Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` before the first one and pass on its line when it joins the spec. Report each command's own line.
 
 An explicit update or a worker recording its own completed task covers the supported tick. Verify the current owner, version, task and evidence and read back the result. Preserve actual gate decisions. In files, prefer exact task text when recording multiple completions in one turn because the open-item numbers change.
 
@@ -63,7 +63,7 @@ When a managed tick reports a pending receipt, keep the claim and use the offere
 
 - `phase tick` flips the top-level box itself when it ticks the last open sub-item. Without Bun: flip it to `[x]` only when **all** sub-checkboxes in that phase's entry are checked.
 - Do not partially mark a phase as done at the top level.
-- When the user confirms a ticked phase has been deployed, run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase deployed <spec> <phase> [--date YYYY-MM-DD]` (SKILL.md → *Phase edges*). This is what releases phases that declare `needs-deployed` on it. Never infer a deploy from a merge. Work found after the deploy goes in a new phase (`phase add --after <phase>`), never into the deployed one. The one exception is babysit's infra deploy gate: its last check proves the deploy, and it marks the phases with `phase deployed --land` ([babysit.md](babysit.md)). Without Bun, insert ` · deployed <YYYY-MM-DD>` directly after the pointer (after its closing backtick), before any trailing note; the reader doesn't see it anywhere else.
+- When the user confirms a ticked phase has been deployed, run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase deployed <spec> <phase> [--date YYYY-MM-DD]` ([Phase edges](references/layout.md#phase-edges)). This is what releases phases that declare `needs-deployed` on it. Never infer a deploy from a merge. Work found after the deploy goes in a new phase (`phase add --after <phase>`), never into the deployed one. The one exception is babysit's infra deploy gate: its last check proves the deploy, and it marks the phases with `phase deployed --land` ([babysit.md](babysit.md)). Without Bun, insert ` · deployed <YYYY-MM-DD>` directly after the pointer (after its closing backtick), before any trailing note; the reader doesn't see it anywhere else.
 
 ### New work → add or split a phase
 
@@ -72,7 +72,7 @@ Phase ids never change or disappear: `spec#7` refs, `[phase 7]` ledger scopes an
 - **Work that deserves its own phase:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase add <spec> "<title>" [--after <id>] [--needs a,b] [--pr X] [--code false] [--task "<deliverable>"]…`. It takes the next integer, or with `--after 7` the next free letter (`7a`), writes the phase file from the template and the phase line. Give its deliverables as `--task`; then fill in its Goal, Outcome and files in the phase file.
 - **Work that is its own spec** (a dependency with its own phases, a system other specs will use, another owner): spin it off (prep.md → *Spin-off*) and give the waiting phase the edge with `phase set <spec> <phase> --needs <its needs>,<new spec>`.
 - **An edge, PR group or gate that changed:** `phase set <spec> <phase> --needs … | --needs-merged … | --needs-deployed … | --same-files-as … | --pr X | --gate …` (`none` clears).
-- **A check that turns out to need the release** (this phase merged, published or deployed): it can't stay in the phase that ships the change. Move it, its pending approval and the waits of the phases that relied on it together with one `plan revise` (SKILL.md → *Revise existing work together*), into a `code: false` follow-up with `needs-merged` or `needs-deployed`. Single commands refuse a move that would strand an open question.
+- **A check that turns out to need the release** (this phase merged, published or deployed): it can't stay in the phase that ships the change. Move it, its pending approval and the waits of the phases that relied on it together with one `plan revise` ([Revise existing work together](references/plan-changes.md#revise-existing-work-together)), into a `code: false` follow-up with `needs-merged` or `needs-deployed`. Single commands refuse a move that would strand an open question.
 - **A phase that grew two jobs:** `phase split <spec> <id> "<title>"… [--items "b:1,2 c:3"]`. The original keeps its id, file and ticked items; each title becomes a lettered part (`b` = first title) and takes the open items listed by `#N`. The output lists every ref that still points at the original: keep each one or retarget it to a part.
 - **Without Bun:** do the same by hand, following the same id rules. Copy the flat template from `create.md`, and put the `progress.md` line after the last line of that id's family. Never write a nested `- [ ] Phase …` line: the tools can't see it, and the doctor warns.
 
@@ -103,7 +103,7 @@ Learnings that will matter after this phase is done, or apply across multiple ph
 - **Workarounds** — temporary fixes that will need revisiting. Kind: `workaround`.
 - **Dead ends** — approaches that were tried and failed, with the reason (prevents future agents from re-trying them). Kind: `gotcha` (typically) or free-form.
 
-For each, write `ledger/<kind>-<slug>.md` per SKILL.md → *Ledger entry format* (frontmatter, `applies-to` grammar — pick the narrowest correct scope; a `[phase N]`-only learning usually belongs in the phase entry instead) and *Write discipline* (update a near-duplicate in place; add the INDEX row). Body: 5–30 lines, the rule/fact + why it matters.
+For each, write `ledger/<kind>-<slug>.md` per [Ledger entry format](references/ledger.md#ledger-entry-format) (frontmatter, `applies-to` grammar — pick the narrowest correct scope; a `[phase N]`-only learning usually belongs in the phase entry instead) and [Write discipline](references/ledger.md#write-discipline) (update a near-duplicate in place; add the INDEX row). Body: 5–30 lines, the rule/fact + why it matters.
 
 ### Phase-local → write into the phase entry
 
@@ -188,7 +188,7 @@ You have uncommitted changes — consider committing the implementation + spec u
 If `phase tick` just said `Phase <N> complete` (all its tasks are done), **do not just report it** — close the phase so the spec is resumable at the boundary and phase N's durable learnings reach the ledger:
 
 1. Read [handoff.md](handoff.md) and run its *Reflect and redirect* and *Commit* sections, and stop there. Never `finish`: it gives the phase back and ends the session.
-2. Send it as SKILL.md → *Send to origin* says.
+2. Send it as [*Send to origin*](references/send.md) says.
 3. Print the `Remote:` line, then `Phase <N> complete — Phase <N+1> ready.` (or `All phases complete — see pr-opening.md for the PR gate.`), then the last line of `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>` (SKILL.md → *Reports*; a crew worker skips it), and go on with whatever the session was doing.
 
 Ending the session is a separate decision: `/spec handoff`, or execute mode's stopping rule.

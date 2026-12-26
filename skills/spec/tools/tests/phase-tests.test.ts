@@ -23,6 +23,11 @@ test("a guide missing from the import index still selects its checks alongside e
   const deleted = "skills/spec/references/tools/deleted.md";
   expect(phaseTests([deleted], index)).toEqual(assets);
   expect(phaseTests([deleted, ...files("save", "commands-table")], index)).toEqual([...assets, ...files("save")].sort());
+  for (const path of ["oversee-crew.md", "references/crew/rotation.md", "references/worker.md"]) {
+    expect(phaseTests(["skills/spec/" + path, ...files("save")], index)).toContain(files("crew-one-spec-wiring")[0]!);
+  }
+  expect(phaseTests(["skills/spec/references/send.md"], index)).toContain(files("skill-send-wiring")[0]!);
+  expect(phaseTests(["skills/spec/references/ledger.md"], index)).toContain(files("skill-close-wiring")[0]!);
   expect(phaseTests(["skills/spec/prep.md"], index)).toEqual(files(...checks, "skill-send-wiring", "skill-close-wiring"));
   expect(phaseTests(["skills/spec/tools/tests/fixtures/runtime-2.51.0/README.md"], index)).toEqual([]);
 });

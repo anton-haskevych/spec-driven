@@ -27,7 +27,7 @@ Notes from the overseer:
 - <Fresh tree: / Setup failed: lines, a folder that was made again, unsaved edits of an earlier worker>
 ```
 
-- **Ship mode** is the spec's `ship:`, else settings `pr.ship`. `hold` on a babysitter launch makes it hold-for-review. A lane with neither says `hold-for-review` (oversee-crew.md → §7).
+- **Ship mode** uses the [effective spec field](references/tools/plans.md#spec-fields-on-the-board), even when the upgraded board clears `ship:`, then settings `pr.ship`. `hold` on a babysitter launch makes it hold-for-review. A lane with neither says `hold-for-review` (oversee-crew.md → §7).
 - **The spec branch line** goes to workers of a lane. A ship-alone group PRs to main and gets none.
 - **`crew.self-approve` is never in it.** Workers on this computer read that from the repo's settings.
 - **Instructions** come from `crew note` and are in every brief: a launch by name, one by the tick, a babysitter's and one that only merges back. Nobody passes them on with `--note`. A babysitter whose group can't be read is not started while the crew has instructions.
