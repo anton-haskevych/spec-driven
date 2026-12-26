@@ -18,6 +18,8 @@ import { loadSettings, type ProjectSettings } from "../playbook/settings";
 // file outside the project's checkout.
 
 export interface CloudAssignment {
+  base?: string;
+  preparedLane?: true;
   // The launch's own branch, and the phase's, which gets the work.
   branch: string;
   phaseBranch: string;
@@ -71,7 +73,9 @@ export function cloudPhaseObjection(spec: string, { id, done, liveTasks, cloud }
   return done ? `phase ${id} has nothing left to build` : undefined;
 }
 
-function branchBlock({ branch, phaseBranch, sharedBranch }: CloudAssignment): string {
+function branchBlock({ branch, phaseBranch, sharedBranch, base, preparedLane }: CloudAssignment): string {
+  const check = base ? `\nBefore the arrival push, confirm that \`git rev-parse HEAD\` gives \`${base}\`. If it differs, stop without pushing.\n` : "";
+  const merge = preparedLane ? "Run the merge checks on this prepared lane after setup, even on a retry where there is nothing left to merge.\n" : "";
   return `## Your branch
 
 \`${branch}\`, which exists on origin. The clone starts with a part of the history, and without the rest a merge can be refused.
@@ -81,7 +85,7 @@ git fetch --unshallow origin || git fetch origin
 git fetch origin +refs/heads/${branch}:refs/remotes/origin/${branch}
 git switch -c ${branch} --track origin/${branch}
 \`\`\`
-
+${check}${merge}
 Push, whatever branch your session was set up with:
 
 \`\`\`bash

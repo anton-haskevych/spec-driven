@@ -360,6 +360,8 @@ Skip this section until the user speaks of the cloud themselves. Their word coun
 
 A cloud worker builds one phase on a machine of its own. It takes none of the six slots and doesn't count for the crew's limit, and nothing limits how many run but the number the user gave. Name the place with every count: `4 of 6 slots busy · 9 in the cloud`. It can only push its own branch. Each tick reads that, ticks its tasks, frees the phase at the end and prints what needs you.
 
+For a lane, the launch brings in its published work, the shared branch and the default branch before writing the assignment. Only a finished lane that passes delivery checks updates the shared branch. If the launch withdrew before sending, keep the lane and its history. Resolve any reported conflict in that lane or have its owner settle local edits. Retry the same phase through the usual launch or fill. If a start is uncertain, let the ticks look for its first push. Never launch a second copy to check.
+
 | They say | Do |
 |---|---|
 | "run 9.2 in the cloud" | `crew launch execute <spec> <phase> --cloud [--note <text>]…` |

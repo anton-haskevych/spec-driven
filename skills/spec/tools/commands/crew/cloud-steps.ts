@@ -108,7 +108,9 @@ export function briefFor(tree: string, deps: CrewDeps, { spec, target, branch = 
   if (text && (!text.ok || !text.value)) return refuse(`the text of phase ${target} can't be read at ${base}`);
   const state = plans.state(folder, text ? path => path === file ? text.value : docsOf(folder).read(path) : undefined);
   const phase = state.phases.find(({ id }) => id === target), layout = layoutIn(plans, tree, spec);
-  const sharedBranch = (layout && laneSpecBranch(layout, branch)) ?? defaultBranch(tree, deps.runner);
+  const lane = layout && laneSpecBranch(layout, branch);
+  const sharedBranch = lane ?? defaultBranch(tree, deps.runner);
   if (!phase || !sharedBranch) return refuse(phase ? "nobody can tell the default branch" : `phase ${target} is not in ${spec}`);
-  return cloudBrief(tree, { state, phase, assignment: { branch: cloud?.branch ?? "", phaseBranch: branch, sharedBranch, ...said } });
+  return cloudBrief(tree, { state, phase, assignment: { branch: cloud?.branch ?? "", phaseBranch: branch, sharedBranch,
+    ...(base && { base }), ...(lane && { preparedLane: true }), ...said } });
 }

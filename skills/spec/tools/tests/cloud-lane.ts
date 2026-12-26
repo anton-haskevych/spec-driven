@@ -17,7 +17,7 @@ import { isolatedAsyncRunner, isolatedRunner, workingCopy } from "./git-repo";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { joinedRepo } from "./joined-repo";
 import { phaseDoc } from "./record-factories";
-import { lookHere, sendsHere } from "./send-here";
+import { lookHere, sendHere, sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
 
 export const integration = "feat/alpha", lane = "feat/alpha-pr-c";
@@ -81,6 +81,26 @@ export function changeAtCut(it: ReturnType<typeof cloudLane>, change: "owner" | 
   } };
 }
 
+export function arrival(it: ReturnType<typeof cloudLane>, branch: string) {
+  const worker = it.repo.clone("worker");
+  worker.git("checkout", "-q", branch);
+  worker.commitAll("Arrive\n\nSpec-Session: session_Lane");
+  worker.git("push", "-q", "origin", "HEAD");
+  return async () => {
+    worker.write("finished", "work");
+    worker.commitAll("Finish\n\nChecks passed\n\nSpec-Task: 2.1\nSpec-State: done");
+    worker.git("push", "-q", "origin", "HEAD");
+    const task = worker.git("rev-parse", "HEAD");
+    await it.tick();
+    const held = it.remote(integration);
+    worker.write("docs/specs/alpha/ledger/decision-lane.md", "---\nkind: decision\napplies-to: [general]\ncreated: 2026-12-25T12:00:00Z\n---\n# Integration guidance\n");
+    worker.commitAll("Restore missing ledger entry\n\nChecks passed after repair\n\nSpec-Ack: 1\nSpec-State: done");
+    worker.git("push", "-q", "origin", "HEAD");
+    const result = await it.tick();
+    return { task, held, tip: worker.git("rev-parse", "HEAD"), result };
+  };
+}
+
 export function cloudLane(lostReply = false) {
   const { repo, shared } = staleIntegration();
   const home = hubFolder(), saved = process.env.SPEC_HUB;
@@ -97,11 +117,15 @@ export function cloudLane(lostReply = false) {
   const claims = () => valueOf(claimsOf(hub, crews.project));
   const remote = (branch: string) => repo.git("--git-dir", repo.origin, "rev-parse", "refs/heads/" + branch);
   const sent: { prompt: string; phase: string; cloud: string; shared: string; owner?: string }[] = [];
+  const messages: string[] = [];
   const cloud = cloudOn({}, { run: async argv => {
     const worker = rows().at(-1)!;
     sent.push({ prompt: argv.at(-1)!, phase: remote(lane), cloud: remote(worker.cloud!.branch), shared: remote(integration), owner: claims()[0]?.session });
     return lostReply ? { text: "", end: "too long" } : { text: "View: https://claude.ai/code/session_Lane\n", end: "enough" };
-  } }, { run: async () => { throw Error("unexpected message"); } });
+  } }, { run: async args => {
+    messages.push(args[2]!);
+    return { code: 0, stdout: "Sent to cloud session", stderr: "" };
+  } });
   const runner: Runner = { run: (args, options) => args[0] === "claude" ? { code: 1, stdout: "", stderr: "offline" } : isolatedRunner.run(args, options) };
   const git = cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]);
   const asyncRunner: AsyncRunner = { run: async (args, options) => args[0] === "claude" ? runner.run(args, options) : git.run(args, options) };
@@ -109,11 +133,12 @@ export function cloudLane(lostReply = false) {
   const deps = Object.assign(crewDepsOn(runner, { ...world, now: () => new Date(), env: { CLAUDE_CODE_SESSION_ID: run.overseer },
     place: (spec, target, options) => placeTree({ spec, phase: target, ...options }, placeDepsFor(root, { ...world, env: {}, home: repo.root })) }), { seams: sendsHere(runner) });
   deps.hosts = { ...deps.hosts, "claude-cloud": cloud };
-  return { repo, shared, rows, claims, remote, sent, deps, crews,
+  return { repo, shared, rows, claims, remote, sent, deps, messages,
     launch: () => launchWorker(root, ["execute", "alpha", "2", "--cloud"], crews, deps),
     fill: () => valueOf(crews.store.change(all => ({ ok: true, value: { ...all, runs: all.runs.map(r => ({ ...r, cloudWorkers: 1 })) } }))),
     async tick(from = root) {
       await lookHere(from, runner);
+      await sendHere(crews, runner);
       return tickCrew(from, ["--spec", "alpha"], crews, deps);
     },
     [Symbol.dispose]() { home[Symbol.dispose](); process.env.SPEC_HUB = saved; repo.cleanup(); } };

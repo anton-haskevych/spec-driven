@@ -18,12 +18,10 @@ import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { crewDepsOn, type FakeCrewDeps } from "./crew-fake-deps";
 import { isolatedAsyncRunner, isolatedRunner, type TestRepo, type WorkingCopy } from "./git-repo";
 import { hubFolder, valueOf } from "./hub-fixture";
-import { ALPHA_PHASES, joinedRepo } from "./joined-repo";
+import { ALPHA_PHASES, joinedRepo, recordPhase } from "./joined-repo";
 import { sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
-import { changeAtCut, cloudLane, existingLane, integration, lane, phase } from "./cloud-lane";
-
-// `crew launch execute … --cloud` as the overseer types it, up to the terminal that Claude is started in.
+import { arrival, changeAtCut, cloudLane, existingLane, integration, lane, phase } from "./cloud-lane";
 
 const REAL_GIT_MS = 30_000, LANE = "feat/alpha";
 const SAID = "Created cloud session: alpha\nView: https://claude.ai/code/session_01AbC?from=cli&m=0\n";
@@ -97,14 +95,18 @@ test("automatic retry after withdrawal keeps one claim and reconciles a lost rep
   expect(it.sent).toMatchObject([{ phase: base, cloud: base, owner: retry.session, shared: it.remote(integration) }]);
   expect(it.claims()).toMatchObject([{ session: retry.session }]);
   expect(await it.launch()).toContain("held");
-  const worker = it.repo.clone("worker");
-  worker.git("checkout", "-q", retry.cloud!.branch);
-  worker.commitAll("Arrive\n\nSpec-Session: session_Lane");
-  worker.git("push", "-q", "origin", "HEAD");
+  const finish = arrival(it, retry.cloud!.branch);
   const settled = await it.tick();
   expect(it.rows().map(w => w.state), settled).toEqual(["withdrawn", "started"]);
   expect(it.rows()[1]?.cloud).toMatchObject({ base, filled: true, session: "session_Lane" });
-  expect(it.sent).toHaveLength(1);
+  expect(it.remote(integration)).toBe(it.sent[0]!.shared);
+  const done = await finish();
+  expect(it.rows()[1]?.state, done.result).toBe("ended");
+  expect([done.held, it.messages]).toEqual([it.sent[0]!.shared, [expect.stringContaining("decision-lane.md")]]);
+  expect(recordPhase(it.repo, "2").tasks).toMatchObject([{ done: true, evidence: done.task + " on origin/" + lane }]);
+  expect([it.repo.git("merge-base", it.remote(integration), done.tip), it.sent.length]).toEqual([done.tip, 1]);
+  expect(it.sent[0]!.prompt).toContain("Run the merge checks on this prepared lane");
+  expect(it.sent[0]!.prompt).toContain(base);
 }, 60_000);
 
 describe("a phase goes to Claude's cloud (real git)", () => {
