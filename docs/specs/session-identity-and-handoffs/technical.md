@@ -71,6 +71,10 @@ Carry enough holder evidence through `sessions/board-now.ts`, `listeners.ts` and
 
 Check delayed code ticks at the branch callback even when the original folder was released or removed. A missing active loss row cannot prove permission. Compare the saved writer and available closing evidence to the refreshed claim. Keep a valid local continuation distinct from a foreign takeover. On folder reassignment update session, person and host together. Keep the previous copies' authors, references and outstanding work intact.
 
+Hub schema 23 adds nullable `events.machine` for claim events. A release counts for a session only on a matching machine. Legacy rows remain readable and supply no machine evidence. Listener JSON keeps the string `holder` and adds `holderMachine`. Only a confirmed local retake resets that phase's baseline before a notice. The remote claim format and minimum writer stay unchanged.
+
+The Git sender and simulator share `sync/tick-commit.ts` before either can move a branch. A closing retains the person and machine of each selected claim even if Git identity changes. A different person taking the same folder gets a separate saved ref. Pickup can still read the previous copy with its original author.
+
 ## 3. Save once and replay as the original writer
 
 At the queue boundary preserve the database row's identity. Read the author column as actor and facts only. Never spread it over the row. A malformed envelope naming an adjacent ID, command, arguments or marker must leave that neighbor untouched. Preserve original bytes for recovery before any lossy decoding.
@@ -101,3 +105,9 @@ Inject configured readers into ordinary display, crew board, page JSON and serve
 - Combine qualified observations with recent registrations and current claims. Show app, person, phase when held, machine and freshness. The claim outranks a stale title. Label registration-only activity as last reported. Keep unobserved local Codex sessions unknown when a Claude list is empty. Preserve remote-only reports and deduplicate only exact matches. Apply to focus, person, crew display, page chips and revision assignment summaries. Keep page input limited to answers.
 - Keep the existing conservative `safe` decision. Compute display reasons even when a row already lacks a star. Carry known overlaps in `sharesWith` and expose sibling or tree reasons alongside the existing coverage warning. Preserve them in ordinary single-lane text and filtered JSON. Do not set crew `coordination` merely to explain an overlap. Compare `selectionWorld`, preview and launch outcomes with the same inputs. Keep local-only reads free of connections and preserve published status's separate claim judge.
 - Use [the board examples](design.md#board) for the normal surface. A complete roster of Desktop chats, new background services, new prompts, cloud selection and scheduling changes are outside this work.
+
+### Display fields
+
+Board version 3 keeps `sharesWith` and adds `overlaps` with the shared paths and `sharesWithPhase` for a sibling conflict. A missing star alone says nothing about the files. The crew still receives `coordination` only when overlap is the sole obstacle. Session rows include the app. An unobserved report has unknown status and its last write time.
+
+Page sessions carry `activity` and `since`. The age refers to the observed state, report or claim as labelled. Only a report supplies `lastWriteAt`. The writing indicator requires a busy observation and, for a phase-specific card, a matching phase. Unclaimed reviews remain visible on the board.
