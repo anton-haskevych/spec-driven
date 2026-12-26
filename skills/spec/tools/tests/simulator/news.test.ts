@@ -158,3 +158,14 @@ test("when the events are gone that say who it was, a change of somebody else is
   await looks(world);
   expect(await hears(world)).toEqual([expect.stringContaining("1.1 reworded")]);
 });
+
+test("a competing close tells the author where their refused tick was kept", async () => {
+  using world = await started();
+  world.changes("taras", "alpha", "1", "finishes");
+  await world.look("well");
+  world.saves(ME, "1", "ticks", "1");
+  world.answers("taras", "1", "q11");
+  await calm(world);
+  expect(world.told.lines).toContainEqual(expect.stringMatching(/^Your tick on alpha 1\.1 is not on the board: .*record status/));
+  expect(world.wrongAtTheEnd()).toEqual([]);
+});
