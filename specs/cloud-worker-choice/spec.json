@@ -1,6 +1,6 @@
 {
   "name": "cloud-worker-choice",
-  "planVersion": 6,
+  "planVersion": 7,
   "phases": [
     "1",
     "1a",
