@@ -5,6 +5,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 
 ## Gotchas
 - `gotcha-unjoin-before-banner.md` — [phase 1, 3, 5] — Respect unjoins even before a banner lands
+- `gotcha-file-reopen.md` — [phase 1, 2, 3] — Recheck file status across the record push
 - `gotcha-archive-identity.md` — [phase 5] — Verify source bytes and archive names
 
 ## Principles
