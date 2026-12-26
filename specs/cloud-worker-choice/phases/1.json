@@ -67,7 +67,21 @@
     {
       "id": "1.7",
       "text": "Separate a busy worker from manual delivery. Keep a pending answer under one number, and distinguish a stop request, confirmed remote end and local handover when a stop message fails.",
-      "done": false
+      "done": true,
+      "evidence": "83098e37a39257f5501ecbdba558ceff0fa18e65 on origin/feat/cloud-worker-choice-pr-a",
+      "doneAt": "2026-12-26T07:54:38.758Z",
+      "doneBy": "01a2b14b-6d4b-7c30-9ba9-e15417fc7ef3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b14b-6d4b-7c30-9ba9-e15417fc7ef3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-a"
     },
     {
       "id": "1.8",
