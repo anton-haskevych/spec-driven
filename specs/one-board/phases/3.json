@@ -105,7 +105,21 @@
     {
       "id": "3.6",
       "text": "SKILL.md and legacy-layout.md say what happens to an old spec",
-      "done": false
+      "done": true,
+      "evidence": "9272e294938eec35a3c4aa803213c15bab8e0718 on origin/feat/one-board-pr-a",
+      "doneAt": "2026-12-26T13:30:08.520Z",
+      "doneBy": "cloud-de56f0fc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-de56f0fc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-a"
     }
   ]
 }
