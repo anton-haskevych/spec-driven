@@ -50,9 +50,11 @@ function obligationProblem(plan: JoinedPlan, phase: PhaseDoc, task: Task, tick: 
   if (tick.text !== undefined && tick.text !== task.text) return `${task.id} now reads "${task.text}"; check the work against that, then tick it again`;
   if (approvalTask(task)) {
     if (tick.phase !== phase.id) return `approval ${task.id} moved to phase ${phase.id}; confirm it there`;
-    if (tick.approval && tick.approval.text === tick.evidence) return;
     const approved = approvalOf(plan, phase.id, task.id);
-    if (!approved || approvalEvidence(approved) !== tick.evidence) return `${task.id} requires its own approval`;
+    if (approved && tick.approval && approved.answer?.text !== tick.evidence)
+      return `${task.id} has a different recorded answer; review it before ticking again`;
+    const expected = tick.approval?.text ?? (approved && approvalEvidence(approved));
+    if (!expected || expected !== tick.evidence) return `${task.id} requires its own approval`;
   } else if (tick.approval) return `${task.id} is not an approval`;
   else if (phase.code && !pushedCommit(tick.evidence)) return `${task.id} in phase ${phase.id} now requires a pushed commit`;
   return undefined;

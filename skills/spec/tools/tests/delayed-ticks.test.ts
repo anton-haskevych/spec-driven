@@ -179,3 +179,18 @@ test("an older sender on the same hub leaves a kind change and dependent evidenc
   await mac.send();
   expect(recordPhaseOf(record, "alpha", "1")).toMatchObject({ work: "setup", tasks: [{ done: true, evidence }, { done: false }, { done: false }] });
 });
+
+test("an intervening answer keeps a contradictory queued gate tick off the board", async () => {
+  using mac = computer();
+  const path = questionDocPath("alpha", "q1");
+  const gate = task({ text: "Gate: Publish", gate: true });
+  const question = questionDoc({ about: "alpha#1:1.1", kind: "gate", answer: { by: "Owner", at: "now", text: "Hold" } });
+  const { unpushed: _, ...proof } = tick("1.1");
+  const evidence = "Approved on Dec 24";
+  mac.queue("before", { ...proof, evidence, approval: { by: "Owner", at: proof.at, text: evidence } });
+  const before = seedRecord(mac.record, { ...joinedDocs("alpha", [phaseDoc({ tasks: [gate] })], { layout: 4 }), [path]: question });
+  await mac.send();
+  expect(docOf(mac.record, path)).toEqual(question);
+  expect(mac.record.tip).toBe(before);
+  expect(valueOf(mac.changes.displaced())[0]?.args).toContain(evidence);
+});
