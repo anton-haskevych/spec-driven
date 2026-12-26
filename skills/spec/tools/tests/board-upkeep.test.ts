@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { gitAt } from "../core/git";
+import { allTreeChanges } from "../plan/tidy-holders";
+import { asyncStubRunner, stubRunner } from "./stub-runner";
 import { committedDocs } from "../core/spec-docs";
 import { bannerLine, EXPORTED } from "../plan/banner";
 import { upkeepChoices } from "../plan/upkeep-choices";
@@ -42,4 +45,10 @@ test("unreadable session evidence cannot authorize enrollment", () => {
   const result = upkeepChoices(docs, viewOf({ "sessions/bad.json": {} }), new Map(), now);
   expect(result.joins).toEqual([]);
   expect(result.stayed[0]?.reason).toContain("session");
+});
+
+test.each([1, 128])("unknown or unreadable worktree base (%i) defers the move", async code => {
+  const runner = stubRunner([[["git", "--no-optional-locks", "worktree"], { stdout: "worktree /scratch\nHEAD abc\n\n" }]]);
+  const scanned = await allTreeChanges(gitAt("/scratch", runner), asyncStubRunner([[["git", "merge-base"], { code }]]), "abc");
+  expect(scanned.ok).toBeFalse();
 });

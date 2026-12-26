@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { joinCommand, type JoinDeps } from "../commands/join";
 import type { Runner } from "../core/run";
+import { gitAt } from "../core/git";
+import { heldPlans } from "../plan/upkeep-holders";
 import { RECORD_REF } from "../record/layout";
 import { bannerLine } from "../plan/banner";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
@@ -65,6 +67,19 @@ describe("spec.ts join (real git)", () => {
     expect(await joinCommand(repo.dir, [SPEC, "--tidy"], deps())).toContain("tidied");
     expect(await joinIn(repo)).toBe("join: " + SPEC + " is already on the board");
     expect(recordLog()).toHaveLength(1);
+  });
+
+  test("upkeep sees dirty trees at main and a pushed plan on an unrelated branch", async () => {
+    const tree = repo.addWorktree("dirty", "scratch");
+    tree.write(SPEC_DIR + "/revision.json", "unfinished");
+    const other = repo.clone("other");
+    other.git("switch", "-c", "misc");
+    other.write("nested/docs/specs/other/progress.md", "- [ ] Late");
+    other.commitAll("other plan");
+    other.git("push", "-q", "origin", "misc");
+    const held = await heldPlans(gitAt(repo.dir, isolatedRunner), isolatedAsyncRunner, repo.git("rev-parse", "HEAD"));
+    if (!held.ok) throw Error(held.reason);
+    expect([...held.value.keys()].sort()).toEqual(["other", SPEC].sort());
   });
 
   test("writes the spec and its phases in one record commit, then lands the banner on main", async () => {

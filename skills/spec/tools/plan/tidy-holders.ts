@@ -5,7 +5,7 @@ import { parsePorcelainZ } from "../core/git-status";
 import type { Result } from "../core/result";
 import { runAll, type AsyncRunner, type RunJob } from "../core/run";
 import { loadWorkspaces } from "../workspaces/list";
-import { SCAN_CONCURRENCY, scanWorkspaces } from "../workspaces/scan";
+import { SCAN_CONCURRENCY, scanListedWorkspaces, type WorkspaceScan } from "../workspaces/scan";
 
 export type TidyHolders = ReadonlyMap<string, readonly string[]>;
 
@@ -33,15 +33,21 @@ export async function tidyHolders(git: Git, asyncRunner: AsyncRunner, baseSha: s
   return { ok: true, value: byPath };
 }
 
-async function treeHolders(git: Git, asyncRunner: AsyncRunner, baseSha: string, spec: string, specDir: string): Promise<Result<Holder[]>> {
+export async function allTreeChanges(git: Git, asyncRunner: AsyncRunner, baseSha: string): Promise<Result<WorkspaceScan[]>> {
   const workspaces = loadWorkspaces(git);
   if (!workspaces.ok) return { ok: false, reason: `can't list the worktrees: ${workspaces.reason}` };
   // A tree with no commits off base still holds its uncommitted edits.
-  const scanned = await scanWorkspaces(git, asyncRunner, baseSha, new Set(workspaces.value.map((workspace) => workspace.path)));
+  const scanned = await scanListedWorkspaces(asyncRunner, baseSha, new Set(workspaces.value.map(workspace => workspace.path)), workspaces.value);
   if (!scanned.ok) return { ok: false, reason: `can't read the worktrees: ${scanned.reason}` };
   const { unreadable, unknownBase } = scanned.value.counts;
   if (unreadable + unknownBase > 0) return { ok: false, reason: `${unreadable + unknownBase} worktrees couldn't be read, so their changes are unknown` };
-  const trees = scanned.value.scans.filter(({ specs }) => specs.includes(spec)).map(({ workspace }) => workspace);
+  return { ok: true, value: scanned.value.scans };
+}
+
+async function treeHolders(git: Git, asyncRunner: AsyncRunner, baseSha: string, spec: string, specDir: string): Promise<Result<Holder[]>> {
+  const scanned = await allTreeChanges(git, asyncRunner, baseSha);
+  if (!scanned.ok) return scanned;
+  const trees = scanned.value.filter(({ specs }) => specs.includes(spec)).map(({ workspace }) => workspace);
   const queries = trees.map((tree) => treeQueries(tree.path, baseSha, specDir));
   const results = await runAll(asyncRunner, queries.flat().map((query) => query.job), SCAN_CONCURRENCY);
   const failed = results.find((result) => result.code !== 0);
@@ -51,10 +57,10 @@ async function treeHolders(git: Git, asyncRunner: AsyncRunner, baseSha: string, 
 }
 
 function treeQueries(treeDir: string, baseSha: string, specDir: string): Query[] {
-  const job = (args: string[]): RunJob => ({ argv: ["git", "--no-optional-locks", ...args, "--", specDir], options: { cwd: treeDir } });
+  const job = (args: string[]): RunJob => ({ argv: ["git", "--no-optional-locks", ...args, "--", ":(top,literal)" + specDir], options: { cwd: treeDir } });
   return [
-    { job: job(["diff", "--name-only", "-z", `${baseSha}...HEAD`]), paths: splitZ },
-    { job: job(["status", "--porcelain", "-z", "--untracked-files=all"]), paths: parsePorcelainZ },
+    { job: job(["diff", "--name-only", "--no-renames", "-z", `${baseSha}...HEAD`]), paths: splitZ },
+    { job: job(["status", "--porcelain", "--no-renames", "-z", "--untracked-files=all"]), paths: parsePorcelainZ },
   ];
 }
 
@@ -66,7 +72,7 @@ function branchHolders(git: Git, baseSha: string, spec: string, specDir: string)
   if (!listed.ok) return listed;
   const holders: Holder[] = [];
   for (const branch of listed.value.split("\n").filter(Boolean)) {
-    const changed = git.out(["diff", "--name-only", "-z", `${baseSha}...${branch}`, "--", specDir]);
+    const changed = git.out(["diff", "--name-only", "--no-renames", "-z", `${baseSha}...${branch}`, "--", ":(top,literal)" + specDir]);
     if (!changed.ok) return { ok: false, reason: `can't diff ${branch}: ${changed.reason}` };
     holders.push({ name: `branch ${branch}`, paths: splitZ(changed.value) });
   }

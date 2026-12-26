@@ -4,15 +4,15 @@ import type { Result } from "../core/result";
 import type { AsyncRunner } from "../core/run";
 import { findSpecs } from "../core/spec-folders";
 import { loadSpecStateFromFiles } from "../core/spec-state";
-import { scanWorkspaces } from "../workspaces/scan";
+import { allTreeChanges } from "./tidy-holders";
 import type { JoinCopy } from "./join";
 
 // Each live worktree of this clone whose copy of the spec differs from the default branch's.
 export async function readTreeCopies(git: Git, asyncRunner: AsyncRunner, baseSha: string, spec: string, landed?: (head: string) => boolean): Promise<Result<JoinCopy[]>> {
-  const scanned = await scanWorkspaces(git, asyncRunner, baseSha, new Set());
+  const scanned = await allTreeChanges(git, asyncRunner, baseSha);
   if (!scanned.ok) return { ok: false, reason: `can't read the worktrees: ${scanned.reason}` };
   const copies: JoinCopy[] = [];
-  for (const { workspace, specs } of scanned.value.scans) {
+  for (const { workspace, specs } of scanned.value) {
     if (!specs.includes(spec)) continue;
     const folder = findSpecs(workspace.path, spec)[0];
     if (!folder) continue;
