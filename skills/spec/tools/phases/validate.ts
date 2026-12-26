@@ -1,3 +1,5 @@
+import { projectWaits } from "../plan/wait-graph";
+import { changedWaits, fileWaits } from "../ready/work-waits";
 import { join } from "node:path";
 import type { FileEdit } from "../core/apply-edits";
 import { parsePhaseLines } from "../core/progress";
@@ -16,7 +18,17 @@ export function issuesIntroducedBy(spec: AnySpec, edits: readonly FileEdit[], no
   const { path, read } = docsOf(spec);
   const planned = new Map(edits.map((edit) => [edit.file, edit.text]));
   const folder = { name: spec.name, dir: path };
-  return newIssues(phaseIssues(folder, read, nodes), phaseIssues(folder, (each) => planned.get(join(path, each)) ?? read(each), nodes));
+  const next = (each: string) => planned.get(join(path, each)) ?? read(each);
+  const introduced = newIssues(phaseIssues(folder, read, nodes), phaseIssues(folder, next, nodes));
+  const was = fileWaits(specStateFrom(folder, read));
+  const now = fileWaits(specStateFrom(folder, next));
+  if (JSON.stringify(was) !== JSON.stringify(now)) {
+    const before = projectWaits(nodes);
+    before.set(spec.name, was);
+    const problems = changedWaits(before, new Map([[spec.name, now]]));
+    for (const problem of problems) introduced.push({ file: path, severity: "error", problem });
+  }
+  return introduced;
 }
 
 function phaseIssues(spec: SpecFolder, read: ReadSpecFile, nodes: Nodes): Issue[] {

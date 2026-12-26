@@ -169,3 +169,18 @@ test("a pending design approval moves before implementation with its bound quest
   expect(await phaseCommand(root, ["move", "alpha", "11.3", "--to", "11"], phaseDeps({ runner, seams, env: {} }))).toContain("answered");
   expect(record.tip).toBe(answered);
 });
+
+test("a producer kind edit rechecks incoming cross-spec ranges on the final graph", async () => {
+  const { runner, seams, root, record, phase } = crew([phaseDoc(), phaseDoc({ id: "2" })], {});
+  const edit = (...args: string[]) => phaseCommand(root, args, phaseDeps({ runner, seams, env: {} }));
+  const consumer = phaseDoc({ needsMerged: ["alpha#1-2"] });
+  const before = seedRecord(record, joinedDocs("beta", [consumer], { layout: 4 }));
+  expect(await edit("set", "alpha", "2", "--work", "setup")).toContain("alpha#1-2");
+  expect(record.tip).toBe(before);
+  expect(phase("2").code).toBe(true);
+  seedRecord(record, joinedDocs("beta", [phaseDoc({ work: "ask", code: false })], { layout: 4 }));
+  expect(await edit("set", "alpha", "2", "--needs", "beta#1")).toContain("why");
+  expect(await edit("set", "alpha", "2", "--needs", "beta#1", "--why", "beta#1=recipient")).toContain("saved here");
+  expect(phase("2").why).toEqual({ "beta#1": "recipient" });
+  expect(await edit("set", "alpha", "2", "--needs", "missing#1")).toContain("unresolved");
+});

@@ -113,3 +113,12 @@ test("file edits keep one reason per reference until the last wait goes", () => 
   phase(["set", "checkout", "5", "--needs-merged", "none"]);
   expect(why()).toEqual({ "4": "totals" });
 });
+
+test("a file wait on setup needs a reason and cannot demand a merge", () => {
+  const spec = checkout();
+  phase(["set", "checkout", "5", "--work", "setup", "--needs", "none"]);
+  expect(phase(["set", "checkout", "3", "--needs", "5"])).toContain("why");
+  expect(phase(["set", "checkout", "3", "--needs-merged", "5"])).toContain("use needs");
+  expect(read(spec.dir, "phases/phase-3-sync.md")).toBe(SYNC);
+  expect(phase(["set", "checkout", "3", "--needs", "5", "--why", "5=account"])).toContain("set: phase 3");
+});

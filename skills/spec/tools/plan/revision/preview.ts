@@ -1,3 +1,5 @@
+import { boardWaits, projectWaits } from "../wait-graph";
+import { changedWaits } from "../../ready/work-waits";
 import { proofProblems } from "../docs/work-proof";
 import { isDeepStrictEqual } from "node:util";
 import { gitAt } from "../../core/git";
@@ -132,6 +134,12 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
     }
     return effect;
   });
+  const view = recordViewOf(plans.record);
+  const fileGraph = projectWaits(nodes, plans.state);
+  const initial = view ? boardWaits(view, fileGraph) : fileGraph;
+  for (const [name, plan] of before) initial.set(name, plan.phases);
+  const waitProblems = changedWaits(initial, new Map([...after].map(([name, plan]) => [name, plan.phases])));
+  if (waitProblems.length) throw Error(waitProblems.join("; "));
   const affected = effects.flatMap(e => e.affected);
   const { rows, warnings } = readAssignments(gitAt(root, deps.runner), "origin");
   const assignments = rows.filter(r => before.has(r.spec));

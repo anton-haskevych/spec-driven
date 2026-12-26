@@ -1,7 +1,7 @@
 import type { WaitsUntil } from "../core/phase-edges";
 import type { SpecState } from "../core/spec-state";
 import { hasFinishedStatus, isFinished, type SpecNode } from "../graph/nodes";
-import { parseRef, phasesInRef } from "../core/phase-ref";
+import { normalizedRef, parseRef, phasesInRef } from "../core/phase-ref";
 
 export interface ResolvedPhase {
   label: string;
@@ -31,10 +31,8 @@ function credited(label: string, { done, deployed, merged = false, unshipped, op
 
 export type Resolution = { kind: "ok"; phases: ResolvedPhase[] } | { kind: "unknown"; reason: string };
 
-const PHASE_WORD = /^phase\s+/i;
-
 export function resolvePhaseRef(rawRef: string, state: SpecState, nodes: ReadonlyMap<string, SpecNode>): Resolution {
-  const ref = rawRef.replace(PHASE_WORD, "").trim();
+  const ref = normalizedRef(rawRef);
   if (!ref.includes("#") && !nodes.has(ref)) return resolveLocal(ref, state);
   const { target, phases } = parseRef(ref);
   const node = nodes.get(target);

@@ -34,3 +34,15 @@ test("a new draft says its kind before any legacy code default", () => {
   }
   expect(planApply("alpha", { phases: [phase({ work: "setup" })] }, AT)).toMatchObject({ phases: [{ work: "setup", code: false }] });
 });
+
+test("builders explain setup waits and cannot wait for its release, including ranges", () => {
+  const build = (edges: object, work = "code") => planApply("alpha", { phases: [
+    phase({ work: "setup" }), phase({ id: "2" }), phase({ id: "3", work, ...edges }),
+  ] }, AT);
+  expect(build({ needs: ["1"] })).toEqual({ problems: [expect.stringContaining("say what the code takes")] });
+  expect(build({ needs: ["1"], why: { "1": "   " } }, "design")).toHaveProperty("problems");
+  expect(build({ needs: ["1-2"], why: { "1-2": "endpoint" } }, "design")).toHaveProperty("spec");
+  expect(build({ needsMerged: ["1-2"] })).toEqual({ problems: [expect.stringContaining("use needs")] });
+  expect(build({ needsDeployed: ["1"] })).toEqual({ problems: [expect.stringContaining("use needs")] });
+  expect(build({ needs: ["1"] }, "ask")).toHaveProperty("spec");
+});

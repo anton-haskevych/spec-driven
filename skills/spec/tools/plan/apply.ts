@@ -1,3 +1,5 @@
+import { changedWaits, type WaitGraph } from "../ready/work-waits";
+import { validReasons } from "../core/wait-reasons";
 import { newWorkProblem, readWork } from "../core/work-kind";
 import { isGateItem } from "../core/gate";
 import { RECORD_LAYOUT } from "../record/layout";
@@ -15,7 +17,7 @@ export type AppliedPlan = { spec: SpecDoc; phases: PhaseDoc[] } | { problems: st
 
 // A draft phase is a phase document whose tasks are plain texts: the tool gives them ids, so a draft
 // can't reuse or collide one.
-export function planApply(spec: string, draft: unknown, stamp: ApplyStamp): AppliedPlan {
+export function planApply(spec: string, draft: unknown, stamp: ApplyStamp, outside: WaitGraph | "on-write" = new Map()): AppliedPlan {
   const drafted = draftPhases(draft);
   if ("problems" in drafted) return drafted;
   const read = drafted.phases.map(phaseFromDraft);
@@ -26,6 +28,7 @@ export function planApply(spec: string, draft: unknown, stamp: ApplyStamp): Appl
   if (problems.length > 0) return { problems };
   const specDoc = guardedSpec({ name: spec, planVersion: 1, phases: ids, ...stamp, layout: RECORD_LAYOUT }, phases);
   const planProblems = specPlanProblems(specDoc, phases);
+  if (outside !== "on-write") planProblems.push(...changedWaits(outside, new Map([[spec, phases]])));
   return planProblems.length > 0 ? { problems: planProblems } : { spec: specDoc, phases };
 }
 
@@ -40,6 +43,7 @@ function phaseFromDraft(value: unknown, index: number): { doc?: PhaseDoc; proble
   const id = typeof fields.id === "string" && fields.id !== "" ? fields.id : `#${index + 1}`;
   const problem = newWorkProblem(id, fields);
   if (problem) return { problems: [problem] };
+  if (fields.why !== undefined && !validReasons(fields.why)) return { problems: [`phase ${id}: why must map each wait to one line`] };
   const texts = fields.tasks ?? [];
   if (!Array.isArray(texts) || texts.some((text) => typeof text !== "string")) return { problems: [`phase ${id}: tasks must be a list of task texts`] };
   const tasks = texts.map((text: string, at): Task => ({ id: `${id}.${at + 1}`, text, done: false, ...(isGateItem(text) ? { gate: true } : {}) }));

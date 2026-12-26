@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { newSpecPlan } from "../commands/join";
 import { prDocPath } from "../plan/kinds";
 import { viewOf } from "./fake-record";
-import { cardDoc, phaseDoc, prDoc, specDoc } from "./record-factories";
+import { joinedDocs, cardDoc, phaseDoc, prDoc, specDoc } from "./record-factories";
 
 describe("newSpecPlan", () => {
   test("a joining spec gets one not-opened PR document per code group, in the same batch", () => {
@@ -25,4 +25,13 @@ describe("newSpecPlan", () => {
     if (!("ops" in covered)) throw new Error("expected ops");
     expect(covered.ops.some((op) => op.path.startsWith("cards/"))).toBe(false);
   });
+});
+
+test("fresh drafts validate current external release targets without blocking legacy joins", () => {
+  const draft = { spec: specDoc(), phases: [phaseDoc({ needsDeployed: ["other#1-2"] })] };
+  const plan = newSpecPlan(draft, "plan", () => {});
+  expect(plan(viewOf({}))).toMatchObject({ refused: expect.stringContaining("unresolved") });
+  const external = viewOf(joinedDocs("other", [phaseDoc(), phaseDoc({ id: "2", code: false, work: "setup" })]));
+  expect(plan(external)).toMatchObject({ refused: expect.stringContaining("other#1-2 (setup)") });
+  expect(newSpecPlan(draft, "join", () => {})(external)).toHaveProperty("ops");
 });

@@ -1,3 +1,4 @@
+import { normalizedRef, phasesInRef } from "../../core/phase-ref";
 import { needsCycle } from "../../core/phase-edges";
 import type { PhaseDoc } from "./phase-doc";
 import { specBranchProblems } from "./spec-branch-rules";
@@ -25,7 +26,8 @@ export function specPlanProblems(spec: SpecDoc, phases: readonly PhaseDoc[]): st
 
 // One line per loop, named from the first phase on it in plan order.
 function needsCycles(phases: readonly PhaseDoc[]): string[] {
-  const byId = new Map(phases.map((phase) => [phase.id, phase.needs]));
+  const ids = phases.map(p => p.id);
+  const byId = new Map(phases.map(phase => [phase.id, phase.needs.flatMap(ref => phasesInRef(normalizedRef(ref), ids))]));
   const reported = new Set<string>();
   return phases.flatMap((phase) => {
     if (reported.has(phase.id)) return [];
@@ -44,7 +46,7 @@ function unresolvedEdges(phase: PhaseDoc, listed: ReadonlySet<string>, spec: str
     ["same-files-as", phase.sameFilesAs ?? []],
   ];
   return edges.flatMap(([kind, refs]) =>
-    refs.filter((ref) => LOCAL_PHASE_REF.test(ref) && !listed.has(ref)).map((ref) => `phase ${phase.id} ${kind} ${ref}, which is not a phase of ${spec}`),
+    refs.filter((ref) => LOCAL_PHASE_REF.test(normalizedRef(ref)) && !phasesInRef(normalizedRef(ref), [...listed]).length).map((ref) => `phase ${phase.id} ${kind} ${ref}, which is not a phase of ${spec}`),
   );
 }
 
