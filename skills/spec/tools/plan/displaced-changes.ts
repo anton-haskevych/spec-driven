@@ -30,7 +30,7 @@ export function corrections(changes: ChangesHere, command: string, args: unknown
     if (earlier.command !== command || !earlier.shownTo.includes(reader)) return [];
     const saved = parseJson(earlier.args);
     if (!isPlainObject(saved) || !isPlainObject(args)) return [];
-    if (command === "tick") return saved.spec === args.spec && saved.phase === args.phase && saved.task === args.task ? [earlier.id] : [];
+    if (command === "tick") return saved.spec === args.spec && saved.task === args.task ? [earlier.id] : [];
     const { at: _then, ...original } = saved, { at: _now, ...current } = args;
     return isDeepStrictEqual(original, current) ? [earlier.id] : [];
   });

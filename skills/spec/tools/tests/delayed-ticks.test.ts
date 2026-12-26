@@ -10,9 +10,9 @@ import { sessionDocPath } from "../sessions/session-doc";
 import { sendGroup, type SendPorts } from "../sync/send";
 import { sendPlanning } from "../sync/sender-ports";
 import { joinedCheckout, phaseDeps, recordDeps } from "./command-deps";
-import { commitLog, docOf, fakeRecordReadPort, historyOf, recordPhaseOf } from "./fake-record";
+import { seedRecord, commitLog, docOf, fakeRecordReadPort, historyOf, recordPhaseOf } from "./fake-record";
 import { hubFolder, valueOf } from "./hub-fixture";
-import { phaseDoc, task } from "./record-factories";
+import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { claimant, otherCodexSource } from "./runtime-claim-factories";
 import { createTree } from "./tree";
 
@@ -117,4 +117,17 @@ test("a successor reads two conflicts and corrects one task, even when the reply
   expect(commitLog(record).filter((line) => line.includes("Spec-Change: " + marker))).toHaveLength(1);
   expect(recordPhaseOf(record, "alpha", "1")).toMatchObject({ tasks: [{ doneBy: id }, { done: false }, { done: false }] });
   expect(valueOf(changes.displaced()).map(({ args }) => JSON.parse(args).task)).toEqual(["1.2"]);
+});
+
+test("a sender that cannot write the new spec retains the refused tick and sends unrelated work", async () => {
+  using mac = computer();
+  const { unpushed: _, ...proof } = tick("1.1");
+  const evidence = "Account connected on Dec 25";
+  mac.queue("before", { ...proof, evidence });
+  mac.queue("other", { ...tick("1.1"), spec: "beta" });
+  seedRecord(mac.record, { ...joinedDocs("alpha", [phaseDoc()], { layout: 99 }), ...joinedDocs("beta", [phaseDoc()], { layout: 4 }) });
+  await mac.send();
+  expect(recordPhaseOf(mac.record, "beta", "1")).toMatchObject({ tasks: [{ done: true }] });
+  expect(recordPhaseOf(mac.record, "alpha", "1")).toMatchObject({ tasks: [{ done: false }] });
+  expect(valueOf(mac.changes.displaced())[0]?.args).toContain(evidence);
 });
