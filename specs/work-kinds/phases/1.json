@@ -29,7 +29,21 @@
     {
       "id": "1.2",
       "text": "Preserve `work`, `why` and gate obligations through every rewrite. Join uses kind-aware implicit waits and imports only compatible evidence",
-      "done": false
+      "done": true,
+      "evidence": "80f3bcb81005286d8b5fc9673fafeabdfd74a4c4 on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T13:52:58.295Z",
+      "doneBy": "cloud-e9ae38d1",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-e9ae38d1"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     },
     {
       "id": "1.3",
