@@ -9,6 +9,7 @@ import { read, type Hub } from "../hub/open";
 
 export interface DisplacedChange {
   id: number;
+  marker: string | null;
   command: string;
   // Both exactly as they were saved. Nobody is sure that they can be read.
   args: string;
@@ -24,7 +25,7 @@ export function displace(db: Database, id: number, reason: string, now: number):
 }
 
 export function displacedChanges(hub: Hub, project: string): Result<DisplacedChange[]> {
-  return read(hub, (db) => db.query<Omit<DisplacedChange, "shownTo"> & { shownTo: string }, [string]>(`SELECT id, kind AS command, args, actor AS author, made_at AS madeAt, reason, shown_to AS shownTo
+  return read(hub, (db) => db.query<Omit<DisplacedChange, "shownTo"> & { shownTo: string }, [string]>(`SELECT id, marker, kind AS command, args, actor AS author, made_at AS madeAt, reason, shown_to AS shownTo
     FROM displaced_changes WHERE project = ? ORDER BY id`).all(project).map((row) => ({ ...row, shownTo: sessionsIn(row.shownTo) })));
 }
 

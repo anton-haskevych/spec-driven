@@ -5,18 +5,15 @@ import type { AsyncRunner, Runner } from "../core/run";
 import { askRemote } from "../old-files/ask-remote";
 import { bringOlder } from "../old-files/claims-and-changes";
 import { validateRecordDoc } from "../plan/kinds";
-import { pushedCommit, readTickIntent } from "../plan/ops/tick";
 import { pushGateOn } from "../plan/push-hold";
-import { changePlanners } from "../plan/intents";
+import { changePlanners, deliveredTick } from "../plan/intents";
 import { keepHeldCommit, letGoOfHeldCommits } from "../publish/held-commits";
 import { pushCommit } from "../publish/push-commit";
 import { gitHistory } from "../record/git-history";
 import type { Brought } from "../record/next-group";
 import { gitRecordPort } from "../record/ref";
-import type { UnsentChange } from "../record/unsent";
 import type { RecordView } from "../record/view";
-import { crewId } from "../runtime/identity";
-import { lostPhaseOf } from "../sessions/phase-folders";
+import { bringTickCommit, type PendingCommit } from "./tick-commit";
 import { stampOps } from "../sessions/stamp";
 import type { Upkeep } from "./keep-current";
 import { folderId } from "../workspaces/folder-id";
@@ -40,7 +37,7 @@ const PATIENCE_MS = 30_000;
 // How a saved change becomes a commit.
 export const sendPlanning: Pick<SendPorts, "planners" | "validate" | "stamp"> = {
   validate: validateRecordDoc,
-  planners: { ...changePlanners, tick: (args, actor) => changePlanners.tick?.(withoutWait(args), actor) },
+  planners: { ...changePlanners, tick: deliveredTick },
   stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
 };
 
@@ -56,7 +53,7 @@ export function senderPorts(upkeep: Upkeep, commonDir: string, { runner, asyncRu
       // Another clone can have read the board last.
       commit: (base, changes, message) => base.kind === "at" && !bringCommit(git, base.sha) ? { ok: false, reason: "the board's newest version can't be read" } : record.commit(base, changes, message),
     },
-    bring: (change, view) => bringTicked(change, view, upkeep, runner),
+    bring: (change, view) => bringTickCommit(upkeep.hub, upkeep.project, change, (commit) => bringTicked(change.commonDir, commit, view, runner)),
     bringOlder: (commonDirs) => bringOlder({ hub: upkeep.hub, runner, ask: askRemote(runner, asyncRunner), planning: sendPlanning }, upkeep.project, commonDirs),
     refresh: () => refreshNow(upkeep, now),
   };
@@ -100,26 +97,14 @@ export function giveBackPorts({ hub, project }: Upkeep, commonDir: string, runne
   };
 }
 
-// On the board a task says that its commit is still missing only until it is sent.
-function withoutWait(args: unknown): unknown {
-  const tick = readTickIntent(args);
-  if (!tick) return args;
-  const { unpushed: _waited, ...sent } = tick;
-  return sent;
-}
-
 // The commit of a tick goes first, from the clone that made it. One that waits for a release is safe on the remote meanwhile.
-function bringTicked({ command, args, commonDir, actor }: UnsentChange, view: RecordView, { hub, project }: Upkeep, runner: Runner): Brought {
-  const tick = command === "tick" ? readTickIntent(args) : undefined, commit = tick?.unpushed ? pushedCommit(tick.evidence) : undefined;
-  if (!tick || !commit) return { kind: "pushed" };
+function bringTicked(commonDir: string, commit: PendingCommit, view: RecordView, runner: Runner): Brought {
   if (!existsSync(commonDir)) return { kind: "gone", reason: `the clone with ${commit.sha.slice(0, 7)} is gone` };
-  const lost = actor && lostPhaseOf(hub, project, crewId(actor.ref), tick);
-  if (lost) return { kind: "gone", reason: lost };
   const git = gitAt(commonDir, runner), stays = whyItStays(git, commit.sha);
   if (stays) return { kind: "gone", reason: `${stays.what}, and it did not leave this computer. ${stays.wayOut}. Then tick it again` };
   const pushed = pushCommit(git, commit.sha, commit.branch, pushGateOn(view));
   if (pushed.kind === "gone") return { kind: "gone", reason: `${pushed.reason}. Tick it again on the new commit` };
-  if (pushed.kind === "pushed") letGoOfHeldCommits(git, tick.spec, commit.sha);
-  const kept = pushed.kind === "waits" ? keepHeldCommit(git, tick.spec, commit.sha) : undefined;
+  if (pushed.kind === "pushed") letGoOfHeldCommits(git, commit.spec, commit.sha);
+  const kept = pushed.kind === "waits" ? keepHeldCommit(git, commit.spec, commit.sha) : undefined;
   return kept && !kept.ok ? { kind: "offline", reason: kept.reason } : pushed;
 }

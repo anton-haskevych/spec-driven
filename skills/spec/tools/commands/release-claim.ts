@@ -41,7 +41,7 @@ export async function releaseCommand(world: ClaimWorld, { spec, phase, session }
     workHere(world.hub, { ...claim, host: claim.machine, folder: claim.cwd });
     refused.push(`claim refused: phase ${claim.phase} stays yours, because ${outcome.reason}. Run claim release again once origin answers.`);
   }
-  const held = new Set(own.map((claim) => claim.phase)), before = releasedBy(world.hub, world.project, session);
+  const held = new Set(own.map((claim) => claim.phase)), before = releasedBy(world.hub, world.project, session, deps.host);
   // Also what a release that died in the middle gave back.
   const gone = [...released, ...before.ok ? before.value.filter((claim) => about(claim) && !held.has(claim.phase)).map((claim) => claim.phase) : []];
   for (const each of gone) leavePhase(world.hub, session, spec, each);
@@ -63,7 +63,7 @@ async function giveBackLater(world: ClaimWorld, own: readonly ClaimRow[], about:
   const { hub, project, git } = world, here = cloneHere(git), [{ spec }] = own as [ClaimRow], phases = own.map(({ phase }) => phase);
   const stays = (reason: string) => `claim refused: ${spec} phase ${phases.join(", ")} stays yours, because this computer could not note that you give it back (${reason}). Run claim release again.`;
   if (!here.ok) return stays(here.reason);
-  const { commonDir } = here.value, noted = givePhasesBack(hub, { project, session, commonDir, person: world.holder.user, host: deps.host }, own, deps.later?.head, deps.now.getTime());
+  const { commonDir } = here.value, noted = givePhasesBack(hub, commonDir, own, deps.later?.head, deps.now.getTime());
   if (!noted.ok) return stays(noted.reason);
   for (const phase of phases) leavePhase(hub, session, spec, phase);
   await giveUpAttempts(world, about, session, deps);

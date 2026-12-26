@@ -2,6 +2,7 @@ import type { WaitsUntil } from "../core/phase-edges";
 import { phasesInRef } from "../core/phase-ref";
 import type { NeededWork } from "../graph/needed-work";
 import { planChanges, type PlanChange } from "../plan/plan-diff";
+import { sameHost } from "./same-host";
 
 // What concerns a session, decided from what it last heard and what the remote has confirmed since. Where a change happened
 // says what is told. Who made it only gives the names.
@@ -12,6 +13,7 @@ export interface Heard {
   specs: Record<string, SpecHeard>;
   // The session that holds its phase.
   holder?: string;
+  holderMachine?: string;
 }
 
 export interface SpecHeard {
@@ -38,7 +40,7 @@ export interface Now {
   heard: Heard;
   waitsFor: readonly NeededWork[];
   // `at`: "at 09:10", with its day when that isn't today.
-  holder?: { session: string; person: string; at: string };
+  holder?: { session: string; machine: string; person: string; at: string };
   // The words behind a digest.
   words(spec: string, id: string): { text: string; by?: string } | undefined;
 }
@@ -47,7 +49,7 @@ export interface Now {
 export interface Authors { others: readonly string[]; self: boolean }
 export type Who = (spec: string, phase?: string) => Authors | undefined;
 
-export interface Comparison { self: string; listener: Listener; heard: Heard; now: Now; who: Who }
+export interface Comparison { self: string; host: string; listener: Listener; heard: Heard; now: Now; who: Who }
 
 const STEPS: readonly Progress[] = ["open", "finished", "on main", "deployed"];
 const ENOUGH: Record<WaitsUntil, Progress> = { completed: "finished", merged: "on main", deployed: "deployed" };
@@ -79,9 +81,11 @@ function isOwn({ who }: Comparison, spec: string, phase?: string): boolean {
 }
 
 // The other claim can have come and gone while this computer slept. Then the board says who went on.
-function holderNews({ self, listener: { spec, phase }, heard, now, who }: Comparison): string[] {
+function holderNews({ self, host, listener: { spec, phase }, heard, now, who }: Comparison): string[] {
   const { holder } = now;
-  if (phase === undefined || holder?.session === heard.holder || holder?.session === self) return [];
+  if (phase === undefined || (!holder && !heard.holder)) return [];
+  if (holder && holder.session === self && sameHost(holder.machine, host)) return [];
+  if (holder && holder.session === heard.holder && heard.holderMachine && sameHost(holder.machine, heard.holderMachine)) return [];
   if (holder) return [`${holder.person} took phase ${phase} of ${spec} ${holder.at}. The phase is theirs now. What is in your folder stays there.`];
   const others = who(spec, phase)?.others ?? [], is = now.heard.specs[spec]?.phases[phase];
   const went = others.length ? ` ${listed(others)} worked on it meanwhile${is ? `, and it is ${is.progress === "open" ? "not finished" : howFar(is)}` : ""}.` : "";

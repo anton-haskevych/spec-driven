@@ -28,6 +28,7 @@ interface EventRow {
   kind: string;
   person: string | null;
   by_session: string | null;
+  machine: string | null;
   to_session: string | null;
   text: string;
 }
@@ -49,15 +50,15 @@ export function newestEvent(hub: Hub, project?: string): Result<number> {
 
 function rowsAfter(db: Database, seq: number): EventRow[] {
   return db.query<EventRow, [number]>(
-    "SELECT seq, at, project, spec, phase, kind, person, by_session, to_session, text FROM events WHERE seq > ? ORDER BY seq").all(seq);
+    "SELECT seq, at, project, spec, phase, kind, person, by_session, to_session, text, machine FROM events WHERE seq > ? ORDER BY seq").all(seq);
 }
 
 function isKnown(kind: string): kind is EventKind {
   return EVENT_KINDS.some((known) => known === kind);
 }
 
-function knownEvent({ kind, spec, phase, person, by_session, to_session, ...row }: EventRow): HubEvent[] {
+function knownEvent({ kind, spec, phase, person, by_session, to_session, machine, ...row }: EventRow): HubEvent[] {
   if (!isKnown(kind)) return [];
   return [{ ...row, kind, ...(spec && { spec }), ...(phase && { phase }), ...(person && { person }),
-    ...(by_session && { bySession: by_session }), ...(to_session && { toSession: to_session }) }];
+    ...(by_session && { bySession: by_session }), ...(machine && { machine }), ...(to_session && { toSession: to_session }) }];
 }

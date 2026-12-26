@@ -4,6 +4,8 @@ import { changePlanners } from "../plan/intents";
 import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { readJoinedPlan } from "../plan/state-source";
 import { withUnsent } from "../record/with-unsent";
+import { legacyClaudeRef } from "../sessions/own";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { viewOf } from "./fake-record";
 import { phaseDoc, specDoc, task } from "./record-factories";
 
@@ -17,6 +19,14 @@ const tick = (taskId: string) => ({
 });
 
 describe("withUnsent", () => {
+  test("a stamp from another app cannot close a task under the same native id", () => {
+    const actor = { ref: legacyClaudeRef("s1"), host: "here" };
+    const facts = { ref: { source: LOCAL_CODEX, id: "s1" }, host: "here", tree: "x", who: "anton" };
+    const wrong = { command: "tick", actor, facts, args: { ...tick("2.3").args, actor } };
+    const shown = withUnsent(view, [wrong, tick("2.4")], changePlanners, validateRecordDoc);
+    expect(readJoinedPlan(shown, "checkout")?.phases[0]?.tasks.map(({ done }) => done)).toEqual([false, true]);
+  });
+
   test("lays saved ticks over the record in order, so reads show them done", () => {
     const tasks = readJoinedPlan(withUnsent(view, [tick("2.3"), tick("2.4")], changePlanners, validateRecordDoc), "checkout")?.phases[0]?.tasks;
     expect(tasks?.map((each) => [each.id, each.done, each.unpushed])).toEqual([["2.3", true, true], ["2.4", true, true]]);

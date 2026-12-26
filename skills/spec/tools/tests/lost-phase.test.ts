@@ -1,4 +1,10 @@
 import { expect, test } from "bun:test";
+import { realpathSync } from "node:fs";
+import { hostname } from "node:os";
+import { phaseCommand } from "../commands/phase";
+import { joinedCheckout, phaseDeps } from "./command-deps";
+import { phaseDoc } from "./record-factories";
+import { createTree } from "./tree";
 import { claimsOf, storeReleased } from "../claims/claim-store";
 import { bookkeeping } from "../hub/change";
 import { openHub } from "../hub/open";
@@ -20,7 +26,7 @@ function phaseIn(folder = FOLDER) {
   return {
     home, hub, project,
     takes(session: string, where = folder) {
-      putClaim(hub, project, claim({ ...ON, sessionId: session, workspace: where }));
+      putClaim(hub, project, claim({ ...ON, sessionId: session, workspace: where }), { user: "anton", host: "mac" });
       valueOf(workHere(hub, { project, ...ON, session, folder: where, person: "anton", host: "mac" }));
     },
     givesBack(session: string) {
@@ -51,11 +57,32 @@ test("whatever pushes asks whether the session still has its phase, and main sti
   const hub = valueOf(openHub()), project = valueOf(bookkeeping.rememberClone(hub, { commonDir: "/crm/.git", mainDir: "/crm", origin: STUB_ORIGIN }));
   bookkeeping.markRead(hub, project, { claims: 1 });
   for (const session of ["old", "new"]) {
-    putClaim(hub, project, claim({ ...ON, sessionId: session, workspace: `/trees/${session}` }));
+    putClaim(hub, project, claim({ ...ON, sessionId: session, workspace: `/trees/${session}` }), { user: "anton", host: "mac" });
     valueOf(workHere(hub, { project, ...ON, session, folder: `/trees/${session}`, person: "anton", host: "mac" }));
   }
   hub.close();
   const gate = (session: string) => pushGate(`/trees/${session}`, { runner: gitStub({ commonDir: "/crm/.git", toplevel: `/trees/${session}` }), env: { CLAUDE_CODE_SESSION_ID: session } });
   expect(gate("old")("feat/alpha-pr-a", undefined)?.reason).toContain("this session no longer has phase 1 of alpha");
   expect([gate("old")("main", undefined), gate("new")("feat/alpha-pr-a", undefined)]).toEqual([undefined, undefined]);
+});
+
+test("a Codex thread on another computer cannot take the old folder's tick or push with it", async () => {
+  const tree = createTree(), checkout = joinedCheckout(tree, [phaseDoc()]), id = crypto.randomUUID();
+  const env = { CODEX_THREAD_ID: id }, session = `codex-${id}`, branch = "feat/alpha-pr-a";
+  const hub = valueOf(openHub()), project = valueOf(bookkeeping.rememberClone(hub, { commonDir: tree.root + "/.git", mainDir: tree.root, origin: STUB_ORIGIN }));
+  const gate = pushGate(tree.root, { runner: checkout.runner, env });
+  const held = claim({ ...ON, sessionId: session, workspace: tree.root });
+  try {
+    bookkeeping.markRead(hub, project, { claims: 1 });
+    valueOf(workHere(hub, { project, ...ON, session, folder: realpathSync(tree.root), person: "anton", host: hostname() }));
+    const before = checkout.record.tip;
+    for (const user of ["anton", "taras"]) {
+      putClaim(hub, project, held, { user, host: "other" });
+      expect(gate(branch, undefined)?.lost).toBe(true);
+      expect(await phaseCommand(tree.root, ["tick", "alpha", "1", "1.1"], phaseDeps({ ...checkout, env }))).toContain("no longer has phase");
+      expect(checkout.record.tip).toBe(before);
+    }
+    putClaim(hub, project, held, { user: "anton", host: hostname().toUpperCase() });
+    expect(gate(branch, undefined)).toBeUndefined();
+  } finally { hub.close(); tree.cleanup(); }
 });

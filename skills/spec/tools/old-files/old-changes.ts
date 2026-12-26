@@ -1,4 +1,5 @@
 import { hostname } from "node:os";
+import { isDeepStrictEqual } from "node:util";
 import { isPlainObject, parseDoc } from "../record/document";
 import { digest } from "../core/digest";
 import { changeWords } from "../record/change-words";
@@ -6,7 +7,8 @@ import type { ChangePlanners } from "../record/next-group";
 import type { MarkedChange, SavedChange } from "../record/unsent";
 import { OLDER_PLUGIN } from "../record/write";
 import { legacyClaudeRef } from "../sessions/own";
-import { readActor } from "../sessions/session-doc";
+import { readActor, sameHost } from "../sessions/session-doc";
+import { replay } from "../record/replay";
 
 // A change of the board that a version up to 2.101 kept in `outbox/<n>.json` until the remote answered.
 
@@ -14,6 +16,8 @@ export type OldChange = { change: MarkedChange } | { hasLanded: true } | { about
 
 interface OldFile { name: string; text: string }
 interface ReadFile extends SavedChange { text: string; madeAt: number; refused?: string; waits: boolean; session?: string }
+
+const OLD_FIELDS = new Set(["n", "queuedAt", "refused", "waits", "session", "actor", "command", "args", "attempt"]);
 
 // `landed`: which of them the board has already.
 export function oldChanges(files: readonly OldFile[], commonDir: string, planners: ChangePlanners, landed: (changes: readonly ReadFile[]) => ReadonlySet<SavedChange>): OldChange[] {
@@ -25,7 +29,8 @@ export function oldChanges(files: readonly OldFile[], commonDir: string, planner
     if (onBoard.has(each)) return { hasLanded: true };
     if (refused !== undefined && !waits && !isRefusedForItsVersion(refused)) return { about, why: `it was refused: ${refused}` };
     const actor = each.actor ?? (session === undefined ? undefined : { ref: legacyClaudeRef(session), host: hostname() });
-    if (!planners[command]?.(args, actor)) return { about, why: "it can't be read" };
+    const checked = replay({ ...each, ...(actor && { actor }) }, planners);
+    if (checked.kind !== "ready") return { about, why: checked.kind === "recover" ? checked.reason : "it can't be read" };
     return { change: { command, args, ...(actor && { actor }), madeAt, marker: digest([commonDir, name, text]) } };
   });
 }
@@ -34,7 +39,11 @@ function readFile({ text }: OldFile): ReadFile | undefined {
   const saved = parseDoc(text);
   if (!isPlainObject(saved) || typeof saved.command !== "string") return undefined;
   const { command, args, refused, session } = saved, queuedAt = Date.parse(String(saved.queuedAt)), actor = readActor(saved.actor);
+  const invalid = Object.keys(saved).some((key) => !OLD_FIELDS.has(key))
+    || (session !== undefined && (typeof session !== "string" || !session || session.trim() !== session))
+    || (saved.actor !== undefined && (!actor || !isDeepStrictEqual(actor, saved.actor) || actor.ref.id !== session || !sameHost(actor.host, hostname())));
   return { text, command, args, madeAt: Number.isFinite(queuedAt) ? queuedAt : 0, waits: saved.waits === true,
+    ...(invalid && { authorProblem: "conflicting or unreadable writer details" }),
     ...(actor && { actor }), ...(typeof refused === "string" && { refused }), ...(typeof session === "string" && { session }) };
 }
 

@@ -18,6 +18,7 @@ import { bookkeeping, change } from "../hub/change";
 import { read, type Hub } from "../hub/open";
 import { plannersOfOldVersions } from "../plan/intents";
 import { bringIn, unsentIn } from "../record/unsent";
+import { crewId } from "../runtime/identity";
 import type { AskRemote } from "./ask-remote";
 import { landedAmong, type BoardHistory, type Planning } from "./landed";
 import { changeNews, claimNews, notAsked, publishingNews, workerNews } from "./moved-news";
@@ -145,7 +146,8 @@ async function moveClone({ hub, planning, runner, self, ask }: RestPorts, clone:
     // By one that this one waited for.
     if (isMovedIn(db, commonDir, MOVE)) return { ok: true, value: undefined, events: "bookkeeping" };
     // What a session here saved in the hub it saved with this version.
-    const upToDate = [self, ...unsentIn(db, project).filter((each) => each.commonDir === commonDir).map(({ actor }) => actor?.ref.id)].filter((session) => session !== undefined);
+    const upToDate = [self, ...unsentIn(db, project).flatMap((each) =>
+      each.commonDir === commonDir && each.actor && !each.authorProblem ? [crewId(each.actor.ref)] : [])].filter((session) => session !== undefined);
     bringIn(db, clone, changes.flatMap((each) => "change" in each ? [each.change] : []));
     if (holder) for (const claim of claims) putIfFree(db, project, { claim, holder });
     const workers = workersThere(db, commonDir).filter((worker) => worker.madeAt < stoppedAt && !upToDate.some((session) => isSession(worker, session)));

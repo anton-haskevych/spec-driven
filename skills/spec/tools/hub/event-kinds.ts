@@ -22,6 +22,7 @@ export interface NewEvent {
   phase?: string;
   person?: string;
   bySession?: string;
+  machine?: string;
   toSession?: string;
 }
 
