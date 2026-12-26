@@ -3,23 +3,18 @@
   "title": "Load special procedures only when needed",
   "outcome": "Local crews, authors and individual workers can skip unrelated instructions while retaining their own recovery paths.",
   "file": "phases/phase-4-conditional.md",
-  "needs": [
-    "3"
-  ],
-  "sameFilesAs": [
-    "1"
-  ],
+  "needs": [],
   "pr": "D",
   "code": true,
   "tasks": [
     {
       "id": "4.1",
-      "text": "Separate overseer startup, succession, rotation and conditional one-spec and cloud procedures while preserving authority and ordinary operations.",
+      "text": "Separate overseer startup, succession, rotation, one-spec and cloud procedures. Preserve authority and ordinary operations. Follow generated recovery pointers to their destinations.",
       "done": false
     },
     {
       "id": "4.2",
-      "text": "Move worker-specific and PR-gate detail to its triggering step and prove an assigned worker and a held PR still receive the right rules.",
+      "text": "Extract worker and PR-gate detail behind stable entry links. Check generated briefs, merge-back-only work, displayed reply order, ship settings and holds.",
       "done": false
     },
     {
@@ -29,8 +24,12 @@
     },
     {
       "id": "4.4",
-      "text": "Extract shared conditional reference detail with its callers, update package and link coverage, and record which material ordinary sessions now skip.",
+      "text": "Move layout, writing and conditional publication details to the steps that need them. Keep universal rules visible, verify packaged references and measure what ordinary sessions skip.",
       "done": false
     }
+  ],
+  "needsMerged": [
+    "1",
+    "3"
   ]
 }

@@ -9,22 +9,22 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "Reproduce the ambiguous review launch with ordinary author guidance, fix the first message and preserve verbatim forwarding and non-review requests.",
+      "text": "Reproduce the ambiguous launch and repair the review lead’s first message. Verify literal multiline guidance, including leading bullets, and preserve non-review requests.",
       "done": false
     },
     {
       "id": "2.2",
-      "text": "Align author and lead instructions on ownership, council order, missing reports and recovery in the original chat.",
+      "text": "Align create, Next sessions and author exceptions with each host’s handoff. Preserve council order and recovery. Credit actual reports and name gaps in the saved review and reply.",
       "done": false
     },
     {
       "id": "2.3",
-      "text": "Check real worker, babysitter and successor launch requests, resolving any conflicting role instructions while retaining assignments, holds and authority.",
+      "text": "Route phase workers and PR babysitters to their own rules on both hosts. Preserve assignment, holds and authority on resume, rotation, failed transfer, explicit handoff and late arrival.",
       "done": false
     },
     {
       "id": "2.4",
-      "text": "Exercise the numbered review handoff against a disposable candidate and record observed panel participation, corrections and publication separately from prompt coverage.",
+      "text": "Exercise the uncoached numbered handoff in a disposable candidate. Identify the package on each side and record actual panel participation, verified corrections and publication separately from prompt coverage.",
       "done": false
     }
   ]

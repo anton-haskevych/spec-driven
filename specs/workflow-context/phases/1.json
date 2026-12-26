@@ -19,7 +19,7 @@
     },
     {
       "id": "1.3",
-      "text": "Extend package and workflow checks to cover missing reference files and commands in nested Markdown. Record actual startup savings.",
+      "text": "Check nested reference links, anchors, entry scripts, commands and phase actions. Prove missing assets fail and guide-only edits select the relevant checks. Record startup savings.",
       "done": false
     }
   ]

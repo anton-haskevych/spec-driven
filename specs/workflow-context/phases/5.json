@@ -3,23 +3,18 @@
   "title": "Supply the selected overview automatically",
   "outcome": "Both apps show the right workflow essentials before background material without another user instruction.",
   "file": "phases/phase-5-delivery.md",
-  "needs": [
-    "3"
-  ],
-  "sameFilesAs": [
-    "4"
-  ],
+  "needs": [],
   "pr": "E",
   "code": true,
   "tasks": [
     {
       "id": "5.1",
-      "text": "Read the recognized mode's single opening section from the active package, preserving Markdown boundaries and fallback when the overview alone is absent.",
+      "text": "Extract only the selected guide’s opening paragraphs with ordered Markdown boundaries. Reject malformed assets in package checks and preserve the guide fallback.",
       "done": false
     },
     {
       "id": "5.2",
-      "text": "Supply that section once in Codex before background material for bare and alias workflows while preserving crew briefing, reports, refusals and raw commands.",
+      "text": "Supply the overview once on eligible Codex entries. Reuse the live crew briefing, retain overrides, and preserve unresolved routes, reports, refusals and raw command results.",
       "done": false
     },
     {
@@ -29,8 +24,11 @@
     },
     {
       "id": "5.4",
-      "text": "Verify both startup paths, transitions and actual numbered review delivery with isolated fixtures, reporting observed workflow outcomes separately.",
+      "text": "Test both entries with actual guides, stopped versus eligible packs, brief-only work, quoted decoys and transitions. Repeat the uncoached numbered review with the extracted procedures and report outcomes by host.",
       "done": false
     }
+  ],
+  "needsMerged": [
+    "4"
   ]
 }

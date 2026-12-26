@@ -3,9 +3,7 @@
   "title": "Put the job first in every mode",
   "outcome": "An agent can see its job, required order and stopping point before reading the detailed procedure.",
   "file": "phases/phase-3-overviews.md",
-  "needs": [
-    "2"
-  ],
+  "needs": [],
   "sameFilesAs": [
     "1"
   ],
@@ -19,7 +17,7 @@
     },
     {
       "id": "3.2",
-      "text": "Cover resume, execute, update and handoff including explicit targets, context-only stops and pending work.",
+      "text": "Cover resume, execute, update and handoff, including tasks and brief-only work. Preserve targets, context-only stops and pending work. Check destination overrides on same-chat transitions.",
       "done": false
     },
     {
@@ -32,5 +30,8 @@
       "text": "Check overview coverage against the existing mode set and keep detailed workflow and alias checks meaningful.",
       "done": false
     }
+  ],
+  "needsMerged": [
+    "2"
   ]
 }

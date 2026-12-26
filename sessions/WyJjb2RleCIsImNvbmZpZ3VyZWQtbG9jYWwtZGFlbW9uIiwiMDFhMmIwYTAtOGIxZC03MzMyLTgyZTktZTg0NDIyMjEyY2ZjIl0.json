@@ -10,11 +10,11 @@
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
   "mode": "review",
-  "lastWriteAt": "2026-12-25T20:34:33-08:00",
+  "lastWriteAt": "2026-12-25T20:46:22-08:00",
   "spec": "workflow-context",
   "branch": "main",
   "title": "review workflow-context",
-  "planVersion": 1,
+  "planVersion": 2,
   "ahead": 0,
-  "edited": 1
+  "edited": 10
 }
