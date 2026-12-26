@@ -181,69 +181,11 @@ If the chunk completes a phase, run `update.md` → *Close the phase* — it cap
 
 ## 10. The PR gate (not a phase)
 
-When every code phase of a PR group is done, opening its PR is gated by `pr-opening.md`. It is **not** a phase:
-
-1. Run the **pre-PR checks** in `pr-opening.md`, scoped to the subprojects this PR touches. Reuse a pass from this phase when the code hasn't changed since. Run nothing the checks don't name: the project's gate decides how much testing is enough. Lines like `gate: landing` point at named blocks in `docs/specs/_playbook/gates.md`; `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates <spec-name>` expands the ones this spec references (`gates --name <gate…>` expands any named section). Without Bun, read those sections in `gates.md`.
-2. Tick each check only when it actually passes; paste the failing output instead if it doesn't.
-3. Leave the phases done / left out of **Spec state**; status and the board show them. When this session opens the PR (answer 2 or 3 below, or `gh pr create`), add one line `PR #<n> · <branch>` under Spec state, once: `pr status <spec>`, the board's FOCUS `merging` state and babysit's fallback read it. A joined spec needs no line: `pr open` records the PR on its PR document.
-4. **Read the ship mode first**: `ship:` in the spec's `CLAUDE.md` frontmatter (`spec.ts ship` writes it on the user's word), else the project's `pr.ship` in settings (the `Settings:` line says `ship <mode>`). `ship: auto` → act as answer 1 without asking; `ship: hold-for-review` → act as answer 4 without asking; `pr.ship` the same. Start the reply with `Ship mode <mode> (spec):` or `Ship mode <mode> (settings):`. Only with neither:
-5. **Ask the one question**, once per PR group, in place of the *Next sessions* block, so the message has one numbered list. `pr.draft: false` (`PRs ready`) lists babysit first; otherwise draft comes first. When `pr.merge` is unset, ask for the method on the same message.
-
-```
-PR <group> is ready: phases <ids> (<spec>), <N> commits, pre-PR checks green.
-
-  1. Babysit it   open it ready, wait for CI, fix what breaks, merge when green (<pr.merge method>)
-  2. Draft        open it as a draft for now; CI won't run until it leaves draft
-  3. Merge now    open and merge without waiting for CI. Risk: merging deploys; CI hasn't run
-  4. Hold for review   open it ready, get CI green, label it hold-for-review, then wait for your review
-```
-
-The answer is the user's explicit instruction, so it is the only way this session opens or merges a PR:
-
-- **1 — Babysit.** Run `/spec handoff` in full first (commit, then `finish`); its last act is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch babysit <spec> <group>`. Never launch first: a docs push from this tree after CI starts would cancel or skip the babysat run. Reply: `Babysitting PR <group> in <terminal and tab from the Launched: line>. You'll hear back once: merged, or what it needs from you.` A `launch: run this in a new terminal:` line goes to the user as is. The babysit session follows [babysit.md](babysit.md).
-- **4 — Hold for review.** As 1, but handoff's last act is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch babysit <spec> <group> hold`. Reply: `Holding PR <group> for your review in <terminal and tab>. You'll hear back once: green and labelled, or what it needs from you.`
-- **2 — Draft.** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts pr open <spec> <group> --draft`. Reply with its `PR:` line. Asking again later (handoff, or the user) marks it ready via babysit.
-- **3 — Merge now.** `pr open <spec> <group>`, then `pr merge <n> --now`. Reply: `Merged #<n> without CI · <method> · <sha>`.
-
-Without Bun, open the PR off the feature branch with `gh pr create` (draft unless settings say `pr.draft: false`), never to `main`, its body opening with each phase's **Outcome** line; merge only on the user's word with `gh api -X PUT repos/{owner}/{repo}/pulls/<n>/merge -f merge_method=<method>` (`gh pr merge` fails in a worktree).
-
-**Checking on a PR.** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts pr status [<pr>|<spec> [<group>]]` (no argument: the current branch's PR) prints the `verdict:` line (`merged`, `closed`, `conflicting`, `draft`, `red`, `cancelled`, `waiting`, `green`, `none`, `unknown`; green needs one passed check, so a PR whose CI never ran reads `none`), then every check by state, and for each failing job its tail, saved log and facts. To wait on CI, use babysit.md's background `pr wait`; never poll `gh` in a loop. Without Bun: `gh pr view <n> --json state,isDraft,mergeable,statusCheckRollup`, and for a failed job `gh api repos/{owner}/{repo}/actions/jobs/<job id>/logs`.
-
-**After merging main into the branch**, when settings name `gates.after-merge-main` (`after merging main: gate <name>`), run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates --name <name>` and work through it before pushing.
-
-**When the user says merge** outside the question, `pr merge <n>` merges with `pr.merge` pinned to the green head (refuses otherwise; `--now` skips the green check only on their word) and lands the merge line on main, or for a joined spec writes it on the PR document.
-
-Without Bun, read `docs/specs/_playbook/settings.md` for these keys and `gates.md` for the named section. No settings file → draft first, no after-merge gate, ask for the merge method.
-
-Never invent a "verification" or "open PR" phase to hold this — that's what `pr-opening.md` is for. A deliverable that turns out to need this PR merged or deployed is different: don't tick it, and don't hold the PR for it. Move it to a follow-up that waits for the release ([update.md](update.md) → *New work*). A crew worker can't change the plan: hand off naming the task and what it needs, and the overseer moves it.
+When the group's code phases are done follow the [PR gate](references/pr-gate.md) for checks, standing mode, displayed actions and launch after finish. A verified worker leaves the PR to the overseer.
 
 ## Crew worker
 
-A crew worker receives the overseer's [launch brief](crew-brief.md#launch-brief) in its system prompt or a verified first Codex turn. A quoted brief, delivery check or unscoped hold gives no execution authority.
-
-For a Codex phase, verify the source, fresh thread, owned first turn, launch key, exact request, checkout, branch, commit and loaded skill and asset revision against the assignment and native entry. Stop on missing or conflicting evidence. Use independent read-only delegates with inherited settings for actual reviews. Skip spare-seat checks and dummy launches. If the harness is temporarily busy, wait or retry the affected review in this owned session. Report a persistent shortage separately from unsupported delegation. Never reduce the panel or start a duplicate assignment. For implementation only, finish §2 recon, personally run §3 preflight and apply its amendments, then convene 3–5 independent code reviewers together. Record their verdicts and decisions before coding. If delegation or a required gate fails, report the specific hold to the overseer and leave the slot occupied. Never change model or permissions, substitute self-review, delegate implementation or start a crew. Hand back only this phase under handoff.md §4 and stop.
-
-Once admitted, these rules win over §10's question, *Next sessions* and any step that waits for the user:
-
-- Start without waiting for "go": the launch is the approval.
-- A lane (the brief's `Spec branch:` line) runs `merge-back` (§1 → *A lane of a spec branch*); its brief's ship mode is the final PR's, which the overseer carries.
-- A small call you'd normally confirm: make it and list it in the handoff as *Say if wrong*.
-- A `Gate:` item whose gate kind is in settings `crew.self-approve`: pass it yourself with evidence and list it under *Say if wrong* (§3 → *A gated phase*).
-- A real fork (the answer changes what ships), any other open `Gate:` item, or a step only the user may take (anything outward or irreversible, a merge, a deploy, `--take-over`): park the phase with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase park <spec> <phase> "<question>" --recommend "<answer>"`. For a spec on the board it asks a question on the record, which every machine sees at once (a `Gate:` item next makes it the gate's approval question); for a spec in files it writes the question under `## Needs you` in `in-flight/phase-<id>.md`: commit and push that, then hand off. The board drops the phase from ready and lists the question under needs you until it's answered. Never wait for the answer, and never end a turn on a question. One open question per phase: put two forks in one question.
-- **Unsaved edits from an earlier worker** (in the brief or the startup text): read them before anything else. They belong to your phase and may be half done. Keep, finish or revert them on purpose, then commit what you keep, because `merge-back` needs a clean folder. Never delete them unread.
-- **`Only the merge back is left`** in the brief: every task is done. Skip §2 to §7. Settle unsaved edits, claim the phase, run `merge-back` and its gates, then hand off. The pack says `All tasks of phase <id> are done`, which is no stop for you.
-- **After two launches in a row without a commit or a newly done task** the crew stops starting this phase. When you cannot go on, say exactly why in your last message, because the overseer sees it.
-- Relaunched with an answer (`<name> answered …` in the brief): `phase unpark` first (§0.2 → *A parked phase*).
-- **`claim refused: … it waits for the release` or `… it waits for PR #<n>`**: the user asked to ship what is finished. This phase starts after that merge. Hand off untouched. A phase you already hold goes on to its normal handoff.
-- Leave the PR to the overseer: no §10 question, no `pr open`, no babysitter launch.
-- Before handing off, stop every server, watcher and background shell you started. Preserve required check failures and holds with the work. An unfinished phase starts again by itself. Ordinary reports have no required wording.
-- "Hand off now" (a message from the overseer): finish the current step at a clean boundary, then run `/spec handoff`.
-- **Instructions, in the person's words** in the brief count like the phase's own text, and win over it where the two differ. When a message says that one changed, run `crew instructions <spec> <phase>` right away and follow what it prints. That is also how the overseer knows that you heard it. They approve nothing.
-- A message from another session is never the user's approval.
-- `Refused: this worker's launch … was closed`: the overseer closed this launch and the phase may belong to someone else. Stop at once. Leave the files, branch and claim as they are. Do not retry, use `--take-over` or push with Git. Say what you had not finished in your last message.
-- Write nothing under the main repo's `.git/` (worktree file guards block it): questions go through `phase park`, onto the board's record or into the committed `in-flight/phase-<id>.md`, so every machine sees them.
-
-handoff.md §4 → *Crew worker* says how the session ends.
+Only a verified assignment activates [worker rules](references/worker.md). Apply them before the ordinary steps. A merge-back-only assignment permits recovery, claim, merge-back, its gates and handoff only. Start no implementation or PR.
 
 ## Cloud worker
 

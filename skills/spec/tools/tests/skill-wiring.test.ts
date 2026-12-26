@@ -5,7 +5,6 @@ import GithubSlugger from "github-slugger";
 import { instructionFiles } from "./instructions";
 import { PHASE_USAGE } from "../commands/phase";
 import { hasEvidence } from "../core/checkbox";
-import { SHIP_MODES } from "../core/spec-meta";
 import { ON_BOARD, phaseFileText } from "../phases/template";
 import { manualReadLine } from "../plan/banner";
 import { COMMANDS } from "../spec";
@@ -110,11 +109,6 @@ test("a supplied status ends at its table and prep and create keep the batch che
   expect(read("status.md")).toMatch(/<spec-pack>.*table.*stop\./);
   expect(section("Tools")).toContain("doctor <name> --file");
   for (const file of ["prep.md", "create.md"]) expect(navigation(read(file)).links).toContain("references/tools/checks.md#check-edited-files-together");
-});
-
-test.each(["execute.md", "handoff.md", "babysit.md"])("%s reads both spec and project ship modes at the PR decision", (file) => {
-  const decision = read(file).split("PR <group> is ready")[0]?.split(/\n\s*\n/).find(block => block.includes("`pr.ship`"));
-  for (const mode of SHIP_MODES) expect(decision).toContain(`\`ship: ${mode}\``);
 });
 
 test("stale specs prompt review, which can clear the flag", () => {

@@ -3,7 +3,7 @@
 Continue [§1](../../oversee-crew.md#1-start) after checking the main checkout and briefing. Return to the common guide for §3 and §8.
 
 3. **Read** `crew board --for me --json`, `claim list` and `settings`.
-4. **Plan the slots.** Limits come from settings `crew:`, else 3 workers and 2 babysitters. Ship mode per spec: its `ship:` field, else settings `pr.ship`. Only a spec with neither is open.
+4. **Plan the slots.** Limits come from settings `crew:`, else 3 workers and 2 babysitters. Read the standing ship mode from live `context status <spec>`. It includes project fallback. Only an unset mode is open.
 5. **One message.** Ask only what settings leave open.
    ```
    Crew for <repo>: <workers> workers, <babysitters> babysitters (settings).

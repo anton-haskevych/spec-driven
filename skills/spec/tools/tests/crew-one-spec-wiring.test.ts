@@ -1,3 +1,6 @@
+import { table } from "./parity-table";
+import { renderBrief } from "../crew/brief";
+import { launchRequest } from "../launch/request";
 import { linkedProcedure } from "./instructions";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -38,4 +41,39 @@ test("lane workers merge before execution and finish after merging again", () =>
   const handoff = read("handoff.md");
   expect(handoff.indexOf("tools/spec.ts finish <spec-name>`")).toBeGreaterThan(handoff.indexOf("tools/spec.ts merge-back <spec-name>`"));
   expect(read("babysit.md")).toContain("pre-PR checks");
+});
+
+test("a completed lane reaches only merge-back and handoff through both worker routes", () => {
+  const brief = renderBrief({ overseer: "own", spec: "shop", target: { phase: "3" }, tree: "/work", specBranch: "feat/shop", mergeBack: true, notes: [], instructions: [] });
+  expect(brief).toContain("Only the merge back is left");
+  expect(brief).toContain("execute.md → Crew worker");
+  expect(read("handoff.md")).toContain("(execute.md#crew-worker)");
+  const worker = linkedProcedure(read("execute.md"), /^## Crew worker$/m);
+  expect(worker).toMatch(/Only the merge back is left.*Skip §2 to §7.*claim.*merge-back.*hand off/);
+  expect(worker).toMatch(/no .*pr open.*no babysitter launch/);
+});
+
+test("both PR callers use the displayed order and send only the chosen launch", () => {
+  const gate = linkedProcedure(read("execute.md"), /^## 10\. /m);
+  expect(linkedProcedure(read("handoff.md"), /A PR group is ready/)).toBe(gate);
+  expect(gate).toMatch(/context status <spec>.*Standing ship mode/s);
+  expect(gate).toMatch(/auto.*Babysit it.*hold-for-review.*Hold for review/);
+  const actions = new Map([...gate.matchAll(/^- \*\*(.+?)\*\* (.+)$/gm)].map(([, name, action]) => [name, action!]));
+  for (const [setting, first, second] of [["PRs ready", "Babysit it", "Draft"], ["PRs draft", "Draft", "Babysit it"]] as const) {
+    const row = table(gate, "Ask and interpret the reply").find(([mode]) => mode === setting);
+    expect(row?.slice(1)).toEqual([first, second, "Merge now", "Hold for review"]);
+    for (const name of row!.slice(1)) {
+      const command = actions.get(name) ?? "";
+      if (name === "Merge now") expect(command).toContain("pr merge <n> --now");
+      else if (name === "Draft") {
+        expect(command).toContain("pr open <spec> <group> --draft");
+        expect(command).not.toContain("launch babysit");
+      } else {
+        const args = /spec\.ts launch ([^`]+)/.exec(command)?.[1]?.replace("<spec>", "shop").replace("<group>", "D");
+        expect(launchRequest(args?.split(" ") ?? [])).toMatchObject({ ok: true, value: { spec: "shop", target: "D", subCommand: "babysit", hold: name === "Hold for review" } });
+      }
+    }
+  }
+  const mode = read("babysit.md").split("## Assignment and mode")[1]?.split("### Verified")[0];
+  expect(mode).toMatch(/explicit .*hold.*always wins.*approved.*Standing ship mode.*final PR.*hold-for-review/is);
 });
