@@ -1,30 +1,26 @@
----
-cloud: false
----
+# Phase 1 · Refactor Claude Cloud behind the shared worker interface
 
-# Phase 1 · One worker interface for both clouds
+**Goal:** Make Claude Cloud the first working implementation of the common cloud behavior. Finish this phase before introducing Codex Cloud code, registration or a real trial.
 
-**Goal:** Build one host contract for the cloud and prove the smallest real Codex round trip before exposing a new destination.
-
-**Outcome:** A disposable Codex worker demonstrates what the crew can rely on. It uses cloud time and a temporary branch. Normal crew launches stay unchanged.
+**Outcome:** Claude workers keep the same workflow. The crew reports unreadable progress and unconfirmed stops honestly, and a bad acknowledgment cannot hide a question.
 
 **Files to touch:**
 
-Relative to `skills/spec/tools/`.
+Relative to `skills/spec/tools/`. Follow actual callers and keep edits to the portions that own these decisions.
 
-- runtime/worker-host.ts, runtime/gated-send.ts, runtime/claude/cloud-host.ts, runtime/codex/cloud-host.ts (new), runtime/codex/cloud-turn.ts if needed
-- commands/crew/worker-hosts.ts, crew/{host-traits,worker-ports,worker-liveness}.ts, runtime/liveness.ts, crew/rules/crews.ts
-- crew/cloud-observer.ts, crew/cloud-brief.ts, crew/actions/launch.ts, commands/crew/known-limit.ts, ../cloud-worker.md
-- tests/cloud-host.test.ts, tests/codex-cloud-host.test.ts (new), tests/cloud-observer.test.ts, tests/cloud-brief.test.ts, tests/crew-fake-deps.ts
-- runtime/package/candidate.ts and repository knip.jsonc only for new assets or standalone entries
+- runtime/{worker-host,claude/cloud-host}.ts, crew/{cloud-observer,worker-ports,host-traits,cloud-brief,cloud-standing}.ts, ../cloud-worker.md
+- crew/rules/{cloud-report,cloud-step,writing-to-cloud}.ts, crew/actions/{carry-cloud,message,talk-to-cloud,leave-cloud,tick}.ts
+- commands/crew/{worker-hosts,launch-worker,launch-in-cloud,known-limit,confirmed-by,show-crew,cloud-filling,message-worker,tell-workers,give-up-worker}.ts
+- tests/{cloud-host,cloud-observer,cloud-report,cloud-commands,cloud-brief,cloud-filling}.test.ts, tests/crew-fake-deps.ts, tests/simulator/cloud-talk.test.ts
 
 ## Implementation guidance
 
-Use [the host boundary](../technical.md#the-boundary) and [CLI evidence](../research/2026-12-25-wave-2-codex-turns-and-recovery.md). Run this phase locally because it needs the user's cloud client. Start from Claude's working behavior and write a shared contract test that each host runs. Register the fourth key and update the exhaustive consumers together. The normal picker still selects only its existing destinations. Use the registered implementation for the trial.
+Use [the shared contract](../technical.md#shared-behavior-before-codex) and [the review evidence](../ledger/decision-one-cloud-lifecycle.md). Start with the installed workflow's existing Claude behavior reproduced through the repository's real composition and injected provider I/O. Preserve the launch command, account home, session reference, message numbering, claim and branch ownership. Keep clients out of automated tests.
 
-Before committing to a long-lived process, use one isolated Codex Cloud thread in a prepared environment for this plugin repository. Use only the trial's unique branch, a harmless change, one parked question and a numbered answer. Establish a known base, fetch the expected branch, push arrival and question, and verify the answer reaches that same thread and gets acknowledged. Confirm the final change can be carried locally. Exercise disconnect and a targeted interrupt on a disposable turn in the same thread. Record whether the remote turn continued, which credentials the provider supplied by capability only, and whether a session reference survives losing the client.
-
-Record the redacted observations in phase research. Keep IDs or receipts needed for cleanup private. Remove only the trial's unchanged remote tip after preserving its evidence, end the trial, and independently check for leftover activity. If a push, permission or stop fails, record the exact boundary and hold dependent work that needs it. No live CRM phases or real crew claims. A failed test against the provider is a finding, never a reason to build a second scheduler.
+1. Make Claude exercise the full contract. Move native session conversion, launch and send formats, usage facts and provider instructions to the Claude side. The common observer supplies branch-based operations once. Delete methods made redundant by composition.
+2. Fix the shared acknowledgment, busy, stop and status cases. Prove the [reported failures](../technical.md#regressions-to-reproduce) through their actual callers before and after each correction. Retain valid cumulative confirmations and late pushes.
+3. Share the narrow admission and launch operation where it repeats. Keep eligibility, ownership checks, the older-writer check, claim cleanup and queue order intact. A concurrent refusal must issue nothing.
+4. Hand phase 1a a working Claude path and reusable cases that exercise a composed host. Show that local Claude and Codex still behave as before. Do not change destination defaults here.
 
 ## Deliverables
 
@@ -32,4 +28,4 @@ The tasks are on the board: `phase tick cloud-worker-choice 1 <task-id>` closes 
 
 ## Phase-local notes
 
-Use the existing simulator for the common lifecycle. A real provider trial is separate from the automated gate. Do not introduce a background service just to parse a stream.
+The earlier research placed a real trial first. The revised order moves that trial to phase 1a. Phase 1 requires no real cloud account. Use the existing simulator mutation check when changing its rules.

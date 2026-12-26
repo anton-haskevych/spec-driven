@@ -19,6 +19,8 @@ Use [the storage contract](../technical.md#storage-and-recovery) and [the exampl
 
 Exercise both real picker paths with injected providers. Start two Codex Cloud workers from Claude Code, finish one, pause and resume with another overseer, and watch the next fill use Codex. Reverse the providers. Change provider between selection and send. Assert a stale attempt cannot be issued and an issued one cannot be redirected. Simulate a failed targeted assignment with local space available and an unrelated local phase. Keep the first protected while the second proceeds. Check the background environment under a nondefault home.
 
+Count both clouds toward one standing limit. Simulate a failed start on one provider while the other succeeds. Its success must neither clear the first provider’s cooldown nor inherit it. Prove a Codex-only refill makes zero Claude usage calls.
+
 Use the existing simulator mutation check for changed rules. Verify normal launch, wait and takeover on a local-only crew never contact either cloud. Show the provider on the current crew and on individual rows when they differ. Remove the temporary refusal only when the stored choice is used end to end.
 
 ## Deliverables

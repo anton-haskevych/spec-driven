@@ -2,6 +2,10 @@
 
 Anton asked for four cloud workers in Codex. All four spent Claude capacity. The [approved brief](product-brief.md) makes the destination predictable for anyone directing a crew. The [incident analysis](research/2026-12-25-wave-1-where-cloud-means-claude.md) found the choice being made repeatedly, even after a worker had been selected.
 
+## What improves for existing Claude users
+
+Start with the current Claude integration. A missing branch reading gives “Progress unknown” with a reason. A malformed acknowledgment leaves the real answer pending. When the crew stops tracking a worker, it says whether the remote turn actually stopped. Codex then inherits those same rules.
+
 ## Ordinary conversation
 
 | I say | From Codex | From Claude Code |
@@ -45,6 +49,8 @@ Show the verified session link or the native thread ID alongside a running worke
 |---|---|
 | Selected environment unavailable | “Phase 2 couldn't start in Codex Cloud. The saved environment is unavailable. I haven't sent it elsewhere.” Give the actual reason and a useful next action. |
 | Confirmation lost | “Codex Cloud returned a thread for phase 2. I’m checking whether it started.” Keep its claim and check the original attempt. |
+| Branch unreadable | “Phase 2 · Claude Cloud · progress unknown. I couldn't read its branch.” Keep the last confirmed work and check again. |
+| Impossible confirmation | “Phase 2 hasn’t confirmed your answer yet.” Keep the pending answer and its original number. |
 | Busy while answering | “Phase 2 is still working. I’ll deliver your answer when it can take it.” Keep the answer through the next tick. |
 | Provider needs interactive approval | “Codex Cloud is waiting for approval in its session.” Give the verified reference. Preserve the work and distinguish this from a project question the crew can answer. |
 | Stop requested | “I asked the Codex Cloud worker to stop and save its work.” If tracking ends without proof, say “The crew stopped tracking phase 2. I can’t confirm the remote session stopped.” |
@@ -54,11 +60,12 @@ Show the verified session link or the native thread ID alongside a running worke
 
 | Decision | Chosen | Alternative considered | Reason |
 |---|---|---|---|
+| Order | Prove the shared contract with Claude first, then implement Codex | Develop the two paths together | A working Claude path gives us a baseline and exposes assumptions before another provider depends on them. |
 | One crew | Use the existing WorkerHost contract and shared observer | Copy Claude's crew flow into a Codex integration | The same branch, question and claim must have one owner and one interpretation. |
 | Selection | Resolve once at a new request and persist the result | Reuse the current tick's app | A background process or replacement overseer can differ from the requester. |
 | Storage | Extend the existing run and move records, use the worker's host | A provider registry in a second store | The existing transaction already decides who may start. |
 | Missing or failed destination | Explain and keep that assignment from switching automatically | Reuse local fallback after failed dispatch | A local retry can spend the very account the user avoided. Independent local capacity is still useful. |
 | Environment | Use a matching saved environment when bound, otherwise the provider's normal project selection | Require a new project configuration for every cloud | Most requests need only the provider. An explicit choice must never be silently substituted. |
 | Launch evidence | Retain partial identity, then use turn and branch evidence | Treat the first printed ID as success | Codex prints an ID before submitting work. |
-| Communication | Reuse numbered messages, branch acknowledgments and ticks | Introduce separate polling and retries per cloud | The existing sequence already handles lost replies and duplicate delivery. |
+| Communication | Reuse numbered messages, branch acknowledgments and ticks | Introduce separate polling and retries per cloud | One sequence lets both providers reject invalid confirmations and recover lost replies consistently. |
 | Delivery | One phase first, refills second | Wait for all scheduling changes before first use | An explicit request becomes useful earlier without silently routing an unsupported refill. |

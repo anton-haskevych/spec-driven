@@ -4,7 +4,7 @@ updated: 2026-12-25T21:13:47-08:00
 status: draft
 area: [tools, sub-commands, tests]
 domain: [spec-workflow, runtime-integration]
-scope: [feature, bugfix]
+scope: [feature, refactor, bugfix]
 related:
   - cloud-workers: supplies branch reports, local ownership and the existing Claude Cloud integration
   - dead-workers-never-block: shares the rules for uncertain launches and ending work
@@ -20,12 +20,21 @@ Ask for cloud workers in either app. Name the other provider only when you want 
 Start with the [approved brief](product-brief.md), [examples and decisions](design.md) and [host contract](technical.md).
 Read the [ledger](ledger/INDEX.md) before changing anything.
 
+## Build order
+
+1. Refactor Claude Cloud using the existing `WorkerHost`. Prove the shared behavior through the current Claude path.
+2. Only then implement Codex Cloud against that interface and run the disposable trial.
+3. Enable the user's choice for one phase, then for standing requests.
+
+The board enforces **1 → 1a → 2 → 3**. The [architecture decision](ledger/decision-one-cloud-lifecycle.md) explains which code belongs to both clouds.
+
 ## Files
 
 | File | Purpose |
 |---|---|
 | [Progress](progress.md) | Board plan and task ownership |
-| [1 · Hosts](phases/phase-1-cloud-hosts.md) | Shared interface and disposable Codex assignment |
+| [1 · Claude first](phases/phase-1-cloud-hosts.md) | Shared behavior, recovery fixes and contract tests |
+| [1a · Codex](phases/phase-1a-implement-codex-cloud-against-the-shared-host.md) | Second implementation of the same contract and disposable trial |
 | [2 · One phase](phases/phase-2-one-phase.md) | First release with targeted launches, moves and handoff |
 | [3 · Refills](phases/phase-3-keep-workers-busy.md) | Standing requests, recovery and takeover |
 | [PR opening](pr-opening.md) | Release order and checks |

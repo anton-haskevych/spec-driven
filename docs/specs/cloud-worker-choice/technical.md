@@ -10,9 +10,9 @@ overseer request
   -> targeted launch or automatic picker -> same admission and send gate
   -> worker-ports selects one registered WorkerHost
        local                           cloud
-       existing local host             observedCloud over the selected host
-                                       | Claude CLI or Codex CLI
-                                       | one branch observer and report parser
+       existing local host             one composed cloud host
+                                       | shared observer and report parser
+                                       | selected native operations (Claude or Codex)
   -> existing tick -> carry commits -> credit tasks -> answer or finish
 ```
 
@@ -28,6 +28,32 @@ overseer request
 | Display and quota | Existing crew renderers and capacity rules | Verified link or ID, human name and available quota facts |
 
 Keep native commands and format parsing under `runtime/{claude,codex}/`. Route through `commands/crew/worker-hosts.ts`. Reuse the host trait table for static facts. Expose native facts via the existing host when it needs I/O. Do not create another host hierarchy, dispatch loop, persistent queue or board. Shared code must have no Claude-only strings, commands, ID coercion or quota assumptions for a generic cloud request. Keep the existing local host behavior intact.
+
+## Shared behavior before Codex
+
+**Phase 1 owns the common behavior.** Use the existing Claude implementation as the first consumer. Run the same contract cases against Codex in phase 1a. Expose that choice in phase 2. The dependency is on working code, with no separate deployment between these phases.
+
+### Compose once
+
+- `runtime/claude/cloud-host.ts` currently supplies placeholder lookup methods. `crew/cloud-observer.ts` replaces them. Assemble a complete `WorkerHost` once using the existing observer and a narrow set of native operations, following the `Pick<WorkerHost, ...>` pattern in `crew/actions/launch.ts` and `message.ts`. The crew sees one interface. Providers never implement methods a wrapper will discard. Keep one registry and the existing local hosts.
+- The observer supplies branch-based `find`, `list`, `findSend` and `lastWords` for both clouds. A provider decodes native evidence. Separate “a push proves activity” from “this session can be contacted.” Use one verified native address for messages and targeted interruptions. `knownWorker` can return a synthetic cloud claim ID. Never hand that ID to a provider as a native session.
+- Factor only the repeated `take → admit → runAction(workerRow, launch)` operation in `commands/crew/{launch-worker,launch-in-cloud}.ts` and `crew/actions/tick.ts`. Preserve the named precheck before raising the writer minimum, the transactional admission recheck, local slot queue, automatic picker iteration and immediate release of failed named claims. Reuse `crewWorkers` and `cloudLaunch` for placement, claims and cutting branches.
+- Keep the existing `runAction`, `workerRow` and `sendThrough` boundaries. Carry a post-issue receipt through `StartOutcome → startSession → StartFate → launch` to the original uncertain row. Save as soon as observed, before waiting for acceptance. Use the existing conditional row save for the same attempt, with no second issue. Preserve rotation's use of `startSession`. No provider process holds the hub transaction open.
+- Read the selected provider's quota facts at the host boundary. Keep admission thresholds and silence decisions in shared rules. One session reference formatter feeds launch, status and failed-start messages. The app and location resolve to one registered key. Storing another independent provider on the same worker risks contradictory routing.
+
+### Regressions to reproduce
+
+These observations used injected inputs at `2764c935`. Each test should drive a real caller with controlled I/O. Keep only coverage that exercises a distinct failure.
+
+| Input and observed behavior | Required result and owner |
+|---|---|
+| Only message 1 was issued. A parked question followed by `Spec-Ack: 9` made lookup return found, changed the state to working and suppressed the answer. | In `crew/rules/cloud-report.ts`, validate a positive safe integer against what this attempt could have received. Ignore and report impossible evidence. Never clamp 9 to 1. Both `readPushed` and `carry-cloud.ts` must use the same validated result. An old invalid 9 cannot become valid when 9 is eventually issued. Test against the original pre-send evidence, including an unreadable boundary, a valid earlier confirmation, a same-number retry and a later genuine acknowledgment. |
+| The cloud client refused a stop message as busy. Repeating the request sent nothing more and the five-minute deadline handed work back without a native stop. | In `askToLeave` preserve the deadline and saved wish. Distinguish temporary busy from manual-only delivery in `tell-workers.ts` and `message-worker.ts`. Never route a busy cloud thread to local Claude SendMessage. Keep the answer pending through `tell` and `passOnAnswer`. Report whether the remote turn actually ended, protect late pushes and avoid duplicate dispatch. |
+| A status line read the branch three times and its commits twice. A failed read produced both “working” and “nothing pushed.” | In `crew/cloud-standing.ts` derive the whole line from one observation and show unknown with the reason on failure. Do not turn an unreadable confirmation into zero. Tie the send decision to the same observation, refreshing evidence after a wait or a changed row. Preserve fresh reads before consequential actions. |
+| A synthetic uncertain start with a partial receipt lost it in `startSession`. | In phase 1a simulate loss after the ID and before turn acceptance. Reconcile the original launch once. A stale client must never overwrite another attempt. |
+| A stored Codex worker with cloud metadata selected Claude. The existing structural test allows this conditional. | In phase 2 drive named launches and moves through the actual command, then both refill paths in phase 3. Assert actual provider calls, zero wrong-provider I/O and unchanged local behavior using throwing fakes in synchronous, asynchronous and streaming boundaries. |
+
+For acknowledgments, inspect `SendAttempt.boundary` and the worker's existing branch evidence before adding state. Preserve the original boundary across retries. If history cannot establish delivery, keep the answer pending. Keep acknowledgment validation separate from deciding whether a task can be credited.
 
 ## Request contract
 
