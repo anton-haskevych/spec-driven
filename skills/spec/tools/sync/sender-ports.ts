@@ -37,7 +37,7 @@ const PATIENCE_MS = 30_000;
 // How a saved change becomes a commit.
 export const sendPlanning: Pick<SendPorts, "planners" | "validate" | "stamp"> = {
   validate: validateRecordDoc,
-  planners: { ...changePlanners, tick: deliveredTick },
+  planners: { ...changePlanners, tick: deliveredTick, tickWork: deliveredTick },
   stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
 };
 

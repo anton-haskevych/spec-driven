@@ -4,7 +4,7 @@ import { storeWrite } from "../record/confirm-write";
 import { confirmedIn, type RecordHistory } from "../record/confirmed";
 import { ALL_OF_IT_IS_HERE } from "../sessions/dropped-changes";
 import { withMarker } from "../record/event-rules";
-import { changeWords } from "../record/change-words";
+import { changeWords, phaseCommandName } from "../record/change-words";
 import { nextGroup, type Group, type GroupPorts } from "../record/next-group";
 import type { RecordPort } from "../record/ref";
 import { giveUp, noteWaiting, unsentChanges, unsentIn, type UnsentChange } from "../record/unsent";
@@ -93,7 +93,7 @@ function commitAll({ commit }: SendPorts["record"], board: RecordView, { send }:
 // Writes down what doesn't go now, before anything is sent. Answers with why that failed.
 function settle({ hub, project }: SendPorts, { wait, drop }: Group, tip: string): string | undefined {
   const dropped = drop.map(({ change, reason, recover }) => {
-    const keep = recover || change.command === "note" || change.command === "tick";
+    const keep = recover || change.command === "note" || phaseCommandName(change.command) === "tick";
     return { id: change.id, ...(reason !== undefined && { news: droppedNews(project, change, reason, keep), ...(keep && { keptBecause: reason }) }) };
   });
   const steps = [
