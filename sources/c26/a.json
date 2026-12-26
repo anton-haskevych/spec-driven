@@ -1,0 +1,8 @@
+{
+  "card": "c26",
+  "role": "origin",
+  "app": "codex",
+  "occurredAt": "2026-12-25T20:50:31-08:00",
+  "quote": "I want that to work easily \n\nI want to be able: for example let's say if I specify to run specific cloud environments, of course I want to have the specific cloud environments to run (let's say, let's go, Codex or Claude Code). On the other hand if I don't specify, for example, if I work in Claude, I want Claude to launch by default. If I work in Codex I want Codex to work by default, launching their own cloud environments themselves.",
+  "ref": "session codex-01a2b0ad-85e8-7891-be02-b0e8cd1f398a"
+}
