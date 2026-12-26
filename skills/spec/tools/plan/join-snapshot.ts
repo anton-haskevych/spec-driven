@@ -45,9 +45,8 @@ export function snapshotProblem(original: SpecDocs | undefined, folder: SpecDocs
     const doc = plan.phases.find(p => p.id === phase.id);
     if (!doc || phase.file !== doc.file) return phase.file + ": missing board phase";
     if (phase.retired) continue;
-    if (doc.gate !== phase.gate || doc.pr !== phase.pr ||
-      ![phase.needs, phase.needsMerged, phase.needsDeployed, phase.sameFilesAs].every((refs, i) =>
-        (refs ?? []).every(ref => [doc.needs, doc.needsMerged, doc.needsDeployed, doc.sameFilesAs][i]?.includes(ref))))
+    const edges = ["needs", "needsMerged", "needsDeployed", "sameFilesAs"] as const;
+    if (doc.gate !== phase.gate || doc.pr !== phase.pr || edges.some(key => phase[key]?.some(ref => !doc[key]?.includes(ref))))
       return phase.file + ": unmatched dependencies, approval or PR group";
     const text = folder.read(doc.file);
     if (text === undefined) return doc.file + ": missing file";

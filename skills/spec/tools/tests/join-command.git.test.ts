@@ -52,6 +52,21 @@ describe("spec.ts join (real git)", () => {
     expect(output).toContain("Collect approval");
   });
 
+  test("a frozen checklist cannot recreate a missing record", async () => {
+    repo.write(SPEC_DIR + "/progress.md", bannerLine("2026-10-02") + "\n\n" + progressOnMain());
+    repo.commitAll("frozen elsewhere");
+    repo.git("push", "-q", "origin", "main");
+    expect(await joinIn(repo)).toContain("unavailable");
+    expect(repo.git("ls-remote", "origin", RECORD_REF)).toBe("");
+  });
+
+  test("a complete joined plan remains readable after tidy", async () => {
+    await joinIn(repo);
+    expect(await joinCommand(repo.dir, [SPEC, "--tidy"], deps())).toContain("tidied");
+    expect(await joinIn(repo)).toBe("join: " + SPEC + " is already on the board");
+    expect(recordLog()).toHaveLength(1);
+  });
+
   test("writes the spec and its phases in one record commit, then lands the banner on main", async () => {
     const head = repo.git("rev-parse", "HEAD");
     const output = await joinIn(repo);
