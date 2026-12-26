@@ -10,10 +10,10 @@
   "host": "Antons-Laptop.local",
   "tree": "workflow-context-pr-a",
   "mode": "execute",
-  "lastWriteAt": "2026-12-25T21:00:32-08:00",
+  "lastWriteAt": "2026-12-25T21:02:37-08:00",
   "spec": "workflow-context",
   "branch": "feat/workflow-context-pr-a",
   "planVersion": 2,
-  "ahead": 2,
+  "ahead": 1,
   "edited": 3
 }
