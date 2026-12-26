@@ -1,6 +1,6 @@
 ---
 created: 2026-12-25T20:50:13-08:00
-updated: 2026-12-25T21:45:28-08:00
+updated: 2026-12-25T22:44:25-08:00
 status: draft
 area: [tools, sub-commands, tests]
 domain: [spec-workflow, runtime-integration]
@@ -22,19 +22,24 @@ Read the [ledger](ledger/INDEX.md) before changing anything.
 
 ## Build order
 
-**Only external prerequisite:** our phase 1 waits for the [Codex handoff fix](../session-identity-and-handoffs/product-brief.md) in `session-identity-and-handoffs#1`. The board uses `needs-deployed` so the installed fix is available when a worker hands off. The remaining identity work, including board discovery, can continue in parallel.
+**P0 · Fix stale cloud worker branches first.** [Phase 4](phases/phase-4-prepare-the-cloud-worker-branch-before-building-its-assignment.md) owns card c28 and ships alone as PR C. It has no prerequisites. The number is its stable board ID. Start here before any provider changes.
+
+Phase 1 waits for phase 4 to merge and for the [Codex handoff fix](../session-identity-and-handoffs/product-brief.md) in `session-identity-and-handoffs#1` to be deployed. That external wait applies only to phase 1. The rest of the identity work can continue independently.
+
+Then continue with the provider work.
 
 1. Refactor Claude Cloud using the existing `WorkerHost`. Prove the shared behavior through the current Claude path.
 2. Only then implement Codex Cloud against that interface and run the disposable trial.
 3. Enable the user's choice for one phase, then for standing requests.
 
-The board enforces **1 → 1a → 2 → 3**. The [architecture decision](ledger/decision-one-cloud-lifecycle.md) explains which code belongs to both clouds.
+The board order is **4 → 1 → 1a → 2 → 3**. The [architecture decision](ledger/decision-one-cloud-lifecycle.md) explains which code belongs to both clouds.
 
 ## Files
 
 | File | Purpose |
 |---|---|
 | [Progress](progress.md) | Board plan and task ownership |
+| [4 · P0 branch preparation](phases/phase-4-prepare-the-cloud-worker-branch-before-building-its-assignment.md) | First release, including retry of a withdrawn launch |
 | [1 · Claude first](phases/phase-1-cloud-hosts.md) | Shared behavior, recovery fixes and contract tests |
 | [1a · Codex](phases/phase-1a-implement-codex-cloud-against-the-shared-host.md) | Second implementation of the same contract and disposable trial |
 | [2 · One phase](phases/phase-2-one-phase.md) | First release with targeted launches, moves and handoff |
