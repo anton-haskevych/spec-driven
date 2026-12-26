@@ -45,3 +45,10 @@ test("a moved task waiting for publication does not satisfy a downstream phase",
   });
   expect(readySet(state, new Map()).ready.map(p => p.id)).not.toContain("3");
 });
+
+test("a revision adds only explicitly classified work", () => {
+  const plans = new Map([["checkout", { spec: specDoc(), phases: [phaseDoc()] }]]);
+  const insert = (edges: object) => revise(plans, "checkout", [{ addPhase: { title: "Mockup", edges } }]);
+  expect(() => insert({ code: false })).toThrow("say what kind");
+  expect(insert({ work: "design" }).get("checkout")?.phases.at(-1)).toMatchObject({ work: "design", code: false });
+});

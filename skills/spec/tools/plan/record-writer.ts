@@ -37,7 +37,7 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
     tick: (request) => noticed((world) => recordTick(world, name, joined, request)),
     add(request) {
       const intent = { spec: name, title: request.title, ...(request.after ? { after: request.after } : {}), edges: request.edges, tasks: [...(request.tasks ?? [])] };
-      return send("add", intent, (see) => PLAN_INTENTS.add.plan(intent, see));
+      return send("addWork", intent, (see) => PLAN_INTENTS.addWork.plan(intent, see));
     },
     split(request) {
       const intent = { spec: name, id: request.id, titles: [...request.titles], items: request.titles.map((_, index) => [...(request.items.get(index) ?? [])]) };

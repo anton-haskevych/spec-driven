@@ -90,7 +90,7 @@ describe("phase set --needs-deployed / --same-files-as on a spec in files", () =
 describe("phase add --task on a spec in files", () => {
   test("writes each task as a deliverable", () => {
     const spec = checkout();
-    phase(["add", "checkout", "Polish", "--task", "copy", "--task", "icons"]);
+    phase(["add", "checkout", "Polish", "--work", "code", "--task", "copy", "--task", "icons"]);
     expect(read(spec.dir, "phases/phase-6-polish.md")).toContain("## Deliverables\n\n- [ ] copy\n- [ ] icons\n");
   });
 });

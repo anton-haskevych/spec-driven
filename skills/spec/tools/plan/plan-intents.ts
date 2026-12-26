@@ -1,3 +1,4 @@
+import { isWorkKind } from "../core/work-kind";
 import { isDeepStrictEqual } from "node:util";
 import type { ChangePlanners } from "../record/next-group";
 import type { SessionActor } from "../sessions/session-doc";
@@ -27,6 +28,7 @@ interface PlanIntent<T> {
 
 export interface PlanIntents {
   add: PlanIntent<AddIntent>;
+  addWork: PlanIntent<AddIntent>;
   split: PlanIntent<SplitIntent>;
   move: PlanIntent<MoveIntent>;
   set: PlanIntent<SetIntent>;
@@ -44,7 +46,11 @@ export type PlanCommand = keyof PlanIntents;
 
 export const PLAN_INTENTS: PlanIntents = {
   add: {
-    read: (a) => withSpec(a, { title: text(a.title), after: optional(a.after, text), edges: edgesOf(a.edges), tasks: texts(a.tasks) }),
+    read: readAdd,
+    plan: (i, see) => planChangePlan(i.spec, "add", addEdit(i, "legacy"), see),
+  },
+  addWork: {
+    read: readAdd,
     plan: (i, see) => planChangePlan(i.spec, "add", addEdit(i), see),
   },
   split: {
@@ -144,13 +150,20 @@ function positionLists(value: unknown): Read<number[][]> {
   return ok ? (value as number[][]) : MISSING;
 }
 
+function readAdd(a: Fields) {
+  return withSpec<Omit<AddIntent, "spec">>(a, { title: text(a.title), after: optional(a.after, text), edges: edgesOf(a.edges), tasks: texts(a.tasks) });
+}
+
 function edgesOf(value: unknown): Read<AddIntent["edges"]> {
   if (!isPlainObject(value)) return MISSING;
   const lists = ["needs", "needsMerged", "needsDeployed", "sameFilesAs"].map((key) => [key, optional(value[key], texts)] as const);
   const pr = optional(value.pr, text);
+  const work = value.work;
+  if (work !== undefined && !isWorkKind(work)) return MISSING;
+  if (value.gate !== undefined && !isGateKind(value.gate)) return MISSING;
   const code = value.code === undefined || typeof value.code === "boolean" ? value.code : MISSING;
   if (pr === MISSING || code === MISSING || lists.some(([, list]) => list === MISSING)) return MISSING;
-  return Object.fromEntries([...lists, ["pr", pr], ["code", code]].filter(([, field]) => field !== undefined));
+  return Object.fromEntries([...lists, ["pr", pr], ["code", code], ["work", work], ["gate", value.gate]].filter(([, field]) => field !== undefined));
 }
 
 function fieldsOf(value: unknown): Read<PhaseFields> {
