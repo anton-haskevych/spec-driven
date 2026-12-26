@@ -6,6 +6,9 @@ Record the files a new contributor needs to navigate this change as each phase l
 
 | File | Role | Phase |
 |---|---|---|
+| `skills/spec/tools/crew/rules/cloud-destination.ts` | Resolves a cloud request and checks failed assignments and cancelled moves. | phase 2 |
+| `skills/spec/tools/commands/crew/cloud-profile.ts` | Keeps the requested profile across retries and reports unavailable hosts. | phase 2 |
+| `skills/spec/tools/tests/cloud-destination.test.ts` | Drives both request paths, competing requests, holds and takeover. | phase 2 |
 | `skills/spec/tools/runtime/codex/cloud-host.ts` | Starts and resumes the verified thread and targets an attached turn. | phase 1a |
 | `skills/spec/tools/runtime/codex/cloud-turn.ts` | Decodes streamed evidence from one owned CLI process. | phase 1a |
 | `skills/spec/tools/tests/cloud-contract.test.ts` | Runs the same recovery, answer and delivery case for both providers. | phase 1a |
@@ -18,6 +21,9 @@ Record the files a new contributor needs to navigate this change as each phase l
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `skills/spec/tools/commands/crew/worker-hosts.ts` | Registers the hosts and keeps live Codex selection unavailable pending approval recovery. | `ledger/decision-codex-cloud-turns.md` |
+| `skills/spec/tools/commands/crew/cloud-moves.ts` | Prioritizes explicit moves in preview and dispatch. | `ledger/decision-cloud-destination.md` |
+| `skills/spec/tools/crew/crew-store.ts` | Persists bindings, raises the writer minimum and projects provider evidence for the board. | `ledger/decision-cloud-destination.md` |
 | `skills/spec/tools/crew/actions/launch.ts` | Saves the native receipt before acceptance. | `ledger/decision-codex-cloud-turns.md` |
 | `skills/spec/tools/crew/cloud-observer.ts` | Binds evidence to the current attempt and reads the worker branch. | `ledger/decision-codex-cloud-turns.md` |
 | `skills/spec/tools/commands/crew/cloud-steps.ts` | Both launch paths publish, read phase text and verify the worker branch here. | `ledger/decision-cloud-launch-base.md` |

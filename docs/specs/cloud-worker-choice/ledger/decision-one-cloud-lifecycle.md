@@ -6,7 +6,7 @@ created: 2026-12-25T21:26:32-08:00
 
 # One cloud lifecycle, proven with Claude first
 
-Anton requested “refactor the existing Claude integration first and then implement Codex against the same interface.” Phase 1 must stand on its own before phase 1a begins. Both ship with targeted choice in release A.
+Anton requested “refactor the existing Claude integration first and then implement Codex against the same interface.” Phase 1 must stand on its own before phase 1a begins. Phase 1 shipped in PR A. Phase 1a and targeted choice share PR D.
 
 The review at `2764c935` found that `observedCloud` replaces methods supplied by the current Claude host. Implementing those methods again in Codex would hide code behind the same wrapper. Compose the branch observer once and supply native operations to it. Preserve `WorkerHost` for all crew callers.
 
