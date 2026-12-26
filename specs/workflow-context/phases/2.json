@@ -67,7 +67,21 @@
     {
       "id": "2.4",
       "text": "Exercise the uncoached numbered handoff in a disposable candidate. Identify the package on each side and record actual panel participation, verified corrections and publication separately from prompt coverage.",
-      "done": false
+      "done": true,
+      "evidence": "fada4573d85c5dcb37aaabf293dc49852c216d1a on origin/feat/workflow-context-pr-b",
+      "doneAt": "2026-12-26T05:34:44.282Z",
+      "doneBy": "01a2b0c5-bd7e-77f3-8e33-6109a32e0dc7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b0c5-bd7e-77f3-8e33-6109a32e0dc7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-b"
     }
   ]
 }

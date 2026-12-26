@@ -10,7 +10,7 @@
   "host": "Antons-Laptop.local",
   "tree": "workflow-context-pr-b",
   "mode": "execute",
-  "lastWriteAt": "2026-12-25T21:25:31-08:00",
+  "lastWriteAt": "2026-12-25T21:34:44-08:00",
   "spec": "workflow-context",
   "branch": "feat/workflow-context-pr-b",
   "planVersion": 2,
