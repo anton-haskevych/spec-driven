@@ -70,7 +70,21 @@
     {
       "id": "5.4",
       "text": "Carry the same evidence into crew display and page rendering. Verify unchanged crew picks, targeted launch eligibility, published status judgment and assignment protection with shared fixtures.",
-      "done": false
+      "done": true,
+      "evidence": "03187aa2f5799eef7f29113978d0832c0c4f6b6e on origin/feat/session-identity-and-handoffs-pr-d",
+      "doneAt": "2026-12-26T07:58:28.346Z",
+      "doneBy": "01a2b14d-ea98-7020-b841-c4f756abc128",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b14d-ea98-7020-b841-c4f756abc128"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-d"
     }
   ]
 }
