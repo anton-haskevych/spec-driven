@@ -111,3 +111,16 @@ test("a deploy waiter alone gets proof for a ticked producer without saved deliv
   expect(owed("2026-12-19T00:00:00Z")).toEqual([]);
   expect(owed("2026-12-21T00:00:00Z")).toMatchObject([{ spec: "checkout", number: 7, phases: ["1"] }]);
 });
+
+test("a reviewed follow-up check leaves its producer merged, a bare late code tick still waits", () => {
+  const [built] = prove([producer()], [landed(submitted())]);
+  const checked = done("1.3", { text: "Check installed version", doneAt: "2026-12-23T00:00:00Z", evidence: "installed" });
+  const followUp = phaseDoc({ id: "2", code: false, needsMerged: ["1"], tasks: [checked] });
+  expect(phaseMerged(built!)).toBeTrue();
+  expect(phaseMerged(followUp)).toBeTrue();
+  expect(phaseMerged({ ...built!, tasks: [...built!.tasks, checked] })).toBeFalse();
+  expect(phaseMerged({ ...built!, tasks: [...built!.tasks, { ...checked, gate: true }] })).toBeTrue();
+  const changed = producer([done("1.1"), done("1.2", { evidence: "installed" })]);
+  const [stale] = prove([changed], [landed(submitted())]);
+  expect(phaseMerged(stale!)).toBeFalse();
+});
