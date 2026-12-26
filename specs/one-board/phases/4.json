@@ -91,7 +91,21 @@
     {
       "id": "4.5",
       "text": "`card.md` replaces `idea.md`, and the other files speak of cards only",
-      "done": false
+      "done": true,
+      "evidence": "1dbd037fb837aea9ffb6e48a5129b5198a6bbc96 on origin/feat/one-board-pr-c",
+      "doneAt": "2026-12-26T15:22:57.482Z",
+      "doneBy": "cloud-5d767a80",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-5d767a80"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-c"
     }
   ]
 }
