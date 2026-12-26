@@ -10,7 +10,21 @@
     {
       "id": "3.1",
       "text": "The live decision for one commit: going, succeeded, failed then succeeded later, failed, no runs, released by hand",
-      "done": false
+      "done": true,
+      "evidence": "9eb33f788c1b1aec220a969f637cbc3f0795fa91 on origin/feat/work-kinds-pr-b",
+      "doneAt": "2026-12-26T12:58:30.873Z",
+      "doneBy": "cloud-5a97ad6a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-5a97ad6a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-b"
     },
     {
       "id": "3.2",
