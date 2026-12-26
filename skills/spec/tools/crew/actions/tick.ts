@@ -2,7 +2,7 @@ import type { Result } from "../../core/result";
 import { runAction, type Ran } from "../../core/run-action";
 import { fullCrew, occupies, type Crews, type Worker } from "../rules/crews";
 import { admit, lastOn, type Admission, type Start } from "../rules/slots";
-import { launch } from "./launch";
+import { launch, type LaunchPorts } from "./launch";
 import { lookAfter, type LookAfterPorts } from "./look-after";
 import { workerRow, type CrewStore } from "./worker-row";
 
@@ -59,7 +59,7 @@ export async function lookAfterOne({ store, by, workers }: Pick<TickPorts, "stor
 }
 
 async function startChoices(ports: TickPorts, id: string, seen: Crews, choices: Iterable<Choice>): Promise<Tried[]> {
-  const { store, by, workers, newId, atOnce } = ports;
+  const { store, workers, newId, atOnce } = ports;
   const tried: Tried[] = [];
   const next = choices[Symbol.iterator]();
   async function startOneAfterAnother(): Promise<void> {
@@ -68,17 +68,26 @@ async function startChoices(ports: TickPorts, id: string, seen: Crews, choices: 
       const now = store.read();
       const run = now.runs.find((each) => each.id === id);
       if (!run || (!value.cloud && fullCrew(now, run, { kind: value.kind }))) return;
-      const taken = take(store, (crews) => admit(crews, by, { ...value, id: newId(), run: id, sender: workers.me, previous: lastOn(seen, value) }, workers.now()));
+      const taken = admitAndLaunch(ports, () => ({ ...value, id: newId(), run: id, sender: workers.me, previous: lastOn(seen, value) }));
       if (taken.kind !== "admitted") {
         tried.push({ choice: value, ran: { kind: taken.kind === "waits" ? "waits" : "not taken", reason: taken.reason } });
         if (taken.kind === "waits") return;
         continue;
       }
-      tried.push({ choice: value, ran: await runAction(workerRow(store, by, taken.worker.id), launch(workers)) });
+      tried.push({ choice: value, ran: await taken.result });
     }
   }
   await Promise.all(Array.from({ length: atOnce }, startOneAfterAnother));
   return tried;
+}
+
+interface Launching { store: CrewStore; by: string; workers: LaunchPorts }
+
+export function admitAndLaunch({ store, by, workers }: Launching, start: () => Start) {
+  const taken = take(store, crews => admit(crews, by, start(), workers.now()));
+  if (taken.kind !== "admitted") return taken;
+  const result = runAction(workerRow(store, by, taken.worker.id), launch(workers));
+  return { kind: "admitted" as const, result };
 }
 
 // Asks a rule for a place and saves its answer. A crew that has to wait keeps its place in line.

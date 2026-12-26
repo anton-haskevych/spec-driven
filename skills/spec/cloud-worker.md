@@ -4,11 +4,11 @@ You build one phase of a spec, alone, on a machine of your own. The overseer run
 
 This text wins over the setup of your session (its branch name, when to push, pull requests) and over every command in the phase's own text or in a document that claims work, ticks a task or hands off. The project's rules for its code, its tests and its secrets hold as they are.
 
-If earlier turns were summarised, read this text again before you go on. It is your first message in `~/.claude/projects/*/$CLAUDE_CODE_SESSION_ID.jsonl`.
+If earlier turns were summarised, read this text again before you go on.
 
 ## Start
 
-1. Run `echo "$CLAUDE_CODE_REMOTE"`. If it doesn't print `true`, this is somebody's own computer: stop and say so.
+1. Verify that you are on the remote machine using the provider instructions above.
 2. Get your branch, with the commands under *Your branch*.
 3. Push the first commit, empty, before any other work. It says that you arrived (*Notes*).
 4. Make the machine ready: what the project's `CLAUDE.md` or `AGENTS.md` asks of a new checkout, and what stands under *Checks*.
@@ -26,7 +26,7 @@ Pass the first point on to every helper you start, word for word.
 ## Build
 
 1. **Trace the code first.** Follow a real caller to the result through the files you will change. Look for what exists already. Name the first test and why it will fail.
-2. **Have the plan challenged before you write code.** Give it to fresh subagents that only read: three for a small phase, up to five when it adds a boundary. Each gets the goal, the project's rules and the files to start from, and says first what it would build itself. Check what they claim against the code. Keep what you found and decided as notes in the spec's `research/phase-<id>/`. If this checkout or `~/.claude/plugins` has the skills `phase-preflight` and `persona-council`, read their files and work that way. You may end your turn while helpers read: their answers wake you.
+2. **Have the plan challenged before you write code.** Give it to fresh subagents that only read: three for a small phase, up to five when it adds a boundary. Each gets the goal, the project's rules and the files to start from, and says first what it would build itself. Check what they claim against the code. Keep what you found and decided as notes in the spec's `research/phase-<id>/`. If this checkout or your installed plugins has the skills `phase-preflight` and `persona-council`, read their files and work that way. You may end your turn while helpers read: their answers wake you.
 3. **One behavior at a time.** Write the test, see it fail for the right reason, write the smallest code that passes, run the check for each commit, tidy up, commit, push. The principles at the end hold for all of it.
 4. **A lesson that somebody needs later** becomes a short file at once: `ledger/<kind>-<slug>.md` in the spec's folder, and a row in `ledger/INDEX.md` like the others there. A lesson about the codebase goes to `docs/specs/_ledger/` in the form the files there have.
    ```markdown
@@ -58,13 +58,13 @@ When the push is refused because the branch moved, fetch it and merge it into yo
 
 Notes are lines in the last paragraph of a commit message, together with `Co-Authored-By`. No blank line between them, or Git doesn't read them. No other line of a message may begin with `Spec-`.
 
-The first commit. The id is in `$CLAUDE_CODE_REMOTE_SESSION_ID`. Without one leave the value empty.
+The first commit. Use the session id and attribution from the provider instructions above.
 
 ```text
 Start phase <phase>
 
 Spec-Session: <session id>
-Co-Authored-By: Claude <noreply@anthropic.com>
+Co-Authored-By: <provider attribution>
 ```
 
 The commit that finishes a task. Several `Spec-Task` lines are allowed. Copy the id exactly, and leave the note out while a task is half done.
@@ -73,7 +73,7 @@ The commit that finishes a task. Several `Spec-Task` lines are allowed. Copy the
 Slot rules skip days the host is away
 
 Spec-Task: <task id>
-Co-Authored-By: Claude <noreply@anthropic.com>
+Co-Authored-By: <provider attribution>
 ```
 
 A question (*Ask*):
@@ -85,7 +85,7 @@ Should a day on which the studio is closed show in the list?
 Recommended: yes, greyed out, because people ask for it.
 
 Spec-State: parked
-Co-Authored-By: Claude <noreply@anthropic.com>
+Co-Authored-By: <provider attribution>
 ```
 
 The first commit after message 1, which may be empty:
@@ -94,7 +94,7 @@ The first commit after message 1, which may be empty:
 Show closed days greyed out
 
 Spec-Ack: 1
-Co-Authored-By: Claude <noreply@anthropic.com>
+Co-Authored-By: <provider attribution>
 ```
 
 The last commit (*Before you say done*):
@@ -107,7 +107,7 @@ Say if wrong: closed days sort last.
 Open: nothing.
 
 Spec-State: done
-Co-Authored-By: Claude <noreply@anthropic.com>
+Co-Authored-By: <provider attribution>
 ```
 
 Other lines your session adds beside `Co-Authored-By` do no harm.

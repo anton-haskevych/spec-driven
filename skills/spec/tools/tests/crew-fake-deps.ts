@@ -2,6 +2,7 @@ import { join } from "node:path";
 import type { Runner } from "../core/run";
 import type { CrewDeps } from "../crew/deps";
 import type { Result } from "../core/result";
+import { cloudHost } from "../runtime/claude/cloud-host";
 import { claudeHost, type ClaudeHostDeps } from "../runtime/claude/worker-host";
 import { snapshotOf } from "../runtime/claude/snapshot";
 import type { OverseerChat } from "../runtime/overseer-chat";
@@ -40,7 +41,7 @@ export const stoppedCodex: WorkerHost = { ...noCodex, list: async known => known
 
 // Nobody asked for the cloud, so whoever calls it breaks the test: a launch, a tick, a wait, a message or a takeover.
 const touched = (): never => { throw Error("Claude's cloud was called, and nobody asked for it"); };
-export const forbiddenCloud: WorkerHost = { name: "claude-cloud", start: touched, find: touched, list: touched, listNow: undefined, send: touched, findSend: touched, stop: touched, lastWords: touched };
+export const forbiddenCloud = { ...cloudHost({ terminal: touched, run: touched }), start: touched, send: touched, stop: touched };
 
 // The real Claude adapter over a list the test gives it. Every `claude` command goes to `runner`.
 export function claudeHostOf(listNow: () => HostSnapshot, runner: () => Pick<Runner, "run"> = () => stubRunner([]), more: Partial<ClaudeHostDeps> = {}): WorkerHost {

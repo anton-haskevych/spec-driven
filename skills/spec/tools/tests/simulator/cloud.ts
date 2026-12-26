@@ -6,7 +6,8 @@ import { admit } from "../../crew/rules/slots";
 import { arrived } from "../../crew/rules/worker-life";
 import { BASE, laneOf } from "./cloud-world";
 import type { Computer } from "./computer";
-import type { WorkerHost } from "../../runtime/worker-host";
+import { forbiddenCloud } from "../crew-fake-deps";
+import type { CloudNative } from "../../runtime/worker-host";
 import type { HostWorld, Session } from "./fake-hosts";
 import { folderOf, PROJECT, titleOf } from "./plan";
 import type { Process } from "./processes";
@@ -15,7 +16,7 @@ const bodyOf = (text: string) => text.replace(/^Message \d+\n\n(Message [\d, ]+ 
 
 // Claude's cloud as this computer sees it: it takes a start or a message and says nothing about anybody. What became of them
 // is read from what they pushed (crew/cloud-observer.ts). Nobody may ask it before somebody wanted a worker there.
-export function cloudFor(self: Process, sessions: Session[], { kill, reached, now, cloud, runs }: Pick<HostWorld, "kill" | "reached" | "now" | "cloud" | "runs">): WorkerHost {
+export function cloudFor(self: Process, sessions: Session[], { kill, reached, now, cloud, runs }: Pick<HostWorld, "kill" | "reached" | "now" | "cloud" | "runs">): CloudNative {
   const { rows, violations, attempts } = cloud();
   const asked = async (what: string) => {
     if (!rows().length) throw Error(`the cloud was asked to ${what}, and nobody works there`);
@@ -25,9 +26,8 @@ export function cloudFor(self: Process, sessions: Session[], { kill, reached, no
     kill(self.id);
     return new Promise<void>(() => {});
   };
-  const notHere = async () => { throw Error("only its branch can tell"); };
   return {
-    name: "claude-cloud", find: notHere, list: notHere, findSend: notHere, lastWords: notHere, stop: notHere,
+    ...forbiddenCloud,
     async start({ title, cwd }, gate) {
       const luck = await asked(`start ${title}`);
       if (luck === "refused" || cloud().refusesStarts) return { kind: "not-started", reason: "Claude's cloud is not there" };

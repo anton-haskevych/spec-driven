@@ -28,11 +28,15 @@ export async function calmDown(computer: Computer, { eachRound = async () => {},
   computer.pass(50 * 60_000);
   for (let count = 0; count < rounds; count++) await round();
   const { workers, claims, runs } = store.read();
+  // A parked turn cannot be resumed to hear an answer while its crew is paused.
+  // Its worker and claim must still settle after resume, checked by finishEverything and cloud-events.
+  const held = new Set(workers.filter(row => row.run && paused.includes(row.run) && row.state === "started" &&
+    row.cloud?.question && !row.cloud.leaves && !row.message && computer.cloud.questions.now(row, row.cloud.question).kind === "answered").map(row => row.session));
   const problems = [
     ...wrongNow(computer),
     ...workers.filter(({ state }) => state === "starting" || state === "uncertain").map(({ id }) => `nobody ever finds out what became of ${id}`),
-    ...workers.filter((worker) => worker.state === "started" && !hosts.sessions.some((session) => names(worker.session, session.id) && hosts.alive(session))).map(({ id }) => `${id} keeps its place although its session ended`),
-    ...claims.filter((claim) => !hosts.sessions.some((session) => session.id === claim.session && hosts.alive(session)) && !(isPersons(claim.session) && editsIn(plan, claim.cwd) > 0) && !plan.some((phase) => hasPersonsEdits(phase) && phase.editedBy?.session === claim.session)).map(({ spec, phase }) => `the claim on ${spec} ${phase} is kept for no reason`),
+    ...workers.filter((worker) => worker.state === "started" && !held.has(worker.session) && !hosts.sessions.some((session) => names(worker.session, session.id) && hosts.alive(session))).map(({ id }) => `${id} keeps its place although its session ended`),
+    ...claims.filter((claim) => !held.has(claim.session) && !hosts.sessions.some((session) => session.id === claim.session && hosts.alive(session)) && !(isPersons(claim.session) && editsIn(plan, claim.cwd) > 0) && !plan.some((phase) => hasPersonsEdits(phase) && phase.editedBy?.session === claim.session)).map(({ spec, phase }) => `the claim on ${spec} ${phase} is kept for no reason`),
     ...[...origin.refs.values()].filter(({ claim: { sessionId } }) => !claims.some(({ session }) => session === sessionId)).map(({ claim: { spec, phase } }) => `origin keeps the claim on ${spec} ${phase} for nobody`),
     ...runs.filter(({ id, state }) => paused.includes(id) && state !== "paused").map(({ id }) => `the pause of ${id} got lost`),
     ...(before !== undefined && started() > before ? ["a paused crew started something"] : []),

@@ -10,7 +10,7 @@ import { offerAgain, unlandedReason, type LandedWork } from "./landed-work";
 import { files } from "./left-work";
 import { phaseLanded, type LandedWorld } from "./read-landed-work";
 import { hasArrived } from "./rules/cloud-arrivals";
-import type { Leaving } from "./rules/cloud-run";
+import { stopStatus, type Leaving } from "./rules/cloud-run";
 import type { Worker } from "./rules/crews";
 
 // What became of the work of a worker that ended, and the line its overseer reads about it.
@@ -61,9 +61,10 @@ export function endLine(worker: Worker, { world, root, runner, closed, words, li
 // Somebody closed its launch, though it may still run. So nothing here says that it ended.
 function leftCloud(worker: Worker, why: Leaving["why"], progress: string, again: boolean): string {
   const title = `${worker.spec} ${worker.target}`, here = again ? `it goes on here (${progress})` : `it isn't started here by itself (${progress})`;
+  const status = stopStatus(worker.cloud!.leaves!);
   switch (why) {
-    case "stopped": return `Stopped: ${title} · ${progress}. What it pushed is kept, and anything it pushes later stays on its own branch. To go on: crew launch execute ${title}.`;
-    case "back": return `Back from the cloud: ${title}, and ${here}.`;
+    case "stopped": return `Stopped tracking ${title} · ${status} · ${progress}. What it pushed is kept, and anything it pushes later stays on its own branch. To go on: crew launch execute ${title}.`;
+    case "back": return `Back from the cloud: ${title}, and ${here}. ${status}.`;
     case "silent": return hasArrived(worker) ? `${title} went quiet in the cloud, so ${here}.` : `${title} never began in the cloud, so ${here}.`;
   }
 }

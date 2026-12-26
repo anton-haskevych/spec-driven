@@ -4,6 +4,8 @@ import { heldClaimsFromSnapshot } from "../claims/snapshot-status";
 import { giveUpWorker } from "../commands/crew/give-up-worker";
 import type { RunResult } from "../core/run";
 import { lookIn } from "../crew/last-look";
+import { changeWorker } from "../crew/rules/worker-life";
+import { OWN } from "./crew-tick-fast";
 import { notesOf } from "../crew/run-notes";
 import { claimEvidence } from "../crew/claim-evidence";
 import type { Worker } from "../crew/rules/crews";
@@ -33,9 +35,15 @@ async function withCloudWorker(row: Partial<Worker> | "no row" = {}) {
   } });
   const { id: run, project } = f.runs()[0]!;
   const worker: Worker = { id: "1a2b3c4d-0000-4000-8000-000000000000", project, run, host: "claude", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", madeAt: 1, sentAt: 1,
-    state: "started", session: CLOUD, cwd: f.lane, branch: "feat/alpha-pr-a", cloud: { branch: "cloud/alpha-1-1a2b3c4d", session: "session_01Claude" } };
+    state: "started", session: CLOUD, cwd: f.lane, branch: "feat/alpha-pr-a", cloud: { branch: "cloud/alpha-1-1a2b3c4d", session: "session_01Claude", base: "c0" } };
   if (row !== "no row") f.add({ workers: [{ ...worker, ...row }] });
   putClaim(f.crews.hub, project, claim({ spec: "alpha", phase: "1", sessionId: CLOUD, workspace: f.lane }));
+  if (row !== "no row" && !row.cloud) {
+    const { hub } = f.crews;
+    const lease = valueOf(bookkeeping.takeLease(hub, "sync", "t", f.now(), 1000))!;
+    valueOf(storeCloudTips(hub, project, [{ branch: worker.cloud!.branch, tip: "c0" }], f.now(), lease));
+    valueOf(bookkeeping.markRead(hub, project, { main: f.now() }));
+  }
   const onPhase = () => f.workers().filter(({ target }) => target === "1");
   return { ...f, told, answers, onPhase, isClaimed: () => f.crews.store.read().claims.some(({ session }) => session === CLOUD), giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
 }
@@ -53,7 +61,7 @@ test("a cloud worker whose row is gone keeps its phase through every tick, until
 });
 
 test("a tick brings its work home first, says what is in the way, and is due again soon", async () => {
-  const f = await withCloudWorker();
+  const f = await withCloudWorker({ cloud: { branch: "cloud/alpha-1-1a2b3c4d" } });
   expect(await f.tick()).toContain("Waiting: alpha execute 1 · its branch could not be read (nobody knows where it began)");
   expect(f.heard()?.retry).toBeTrue();
 });
@@ -93,14 +101,15 @@ test("a Claude session asks the crew about it, because its own list says nothing
 test("without a cloud worker nobody calls the cloud: every fixture of the crew has a host that throws", async () => {
   const f = crew = await crewInHub();
   expect(f.deps.hosts["claude-cloud"]).toBe(forbiddenCloud);
-  expect(() => forbiddenCloud.list([])).toThrow("nobody asked for it");
+  expect(() => forbiddenCloud.start()).toThrow("nobody asked for it");
 });
 
 test("the overseer sees its step, its last push and its link, and it is counted apart from the slots here", async () => {
   const f = await withCloudWorker({ cloud: { branch: "cloud/alpha-1-1a2b3c4d", session: "session_01Claude", base: "c0" } }), { hub, project } = f.crews;
   const { run: git } = f.deps.runner;
+  let reads = 0;
   let log = "\x1ec1\x1fStart\x1f\x1fSpec-Session: cse_01Claude";
-  f.deps.runner.run = (argv, options) => argv[1] === "cat-file" ? { code: 0, stdout: "", stderr: "" } : argv[1] === "log" && argv.at(-2) === "c0..c1" ? { code: 0, stdout: log, stderr: "" } : git(argv, options);
+  f.deps.runner.run = (argv, options) => argv[1] === "cat-file" ? { code: 0, stdout: "", stderr: "" } : argv[1] === "log" && argv.at(-2) === "c0..c1" ? ++reads === 1 ? { code: 0, stdout: log, stderr: "" } : { code: 1, stdout: "", stderr: "history unavailable" } : git(argv, options);
   const pushedAt = f.now(), lease = valueOf(bookkeeping.takeLease(hub, "sync", "t", pushedAt, 1000))!;
   valueOf(storeCloudTips(hub, project, [{ branch: "cloud/alpha-1-1a2b3c4d", tip: "c1" }], pushedAt, lease));
   valueOf(bookkeeping.markRead(hub, project, { main: pushedAt }));
@@ -109,8 +118,46 @@ test("the overseer sees its step, its last push and its link, and it is counted 
   const said = await shown();
   expect(said).toContain("\n☁ alpha execute 1 · cloud-1a2b3c4d · working · last push seen 6 min ago · https://claude.ai/code/session_01Claude\n");
   expect(said).toContain("0 of 6 slots busy · 1 in the cloud");
+  expect(reads).toBe(1);
+  const unread = await shown();
+  expect(unread).toMatch(/progress unknown.*history unavailable/i);
+  expect(unread).not.toMatch(/working|nothing pushed/);
+  expect(await f.message(CLOUD)).toContain("history unavailable");
+  expect(f.told).toEqual([]);
+  reads = 0;
   log += "\x1ec1\x1fAsk\x1fKeep the old template?\nRecommended: yes\n\nSpec-State: parked\x1fSpec-State: parked";
   expect(await shown()).toContain('asks: "Keep the old template? Recommended: yes"');
+});
+
+test("a provider can confirm an ended turn without sending a stop or restarting it", async () => {
+  const f = await withCloudWorker();
+  f.deps.hosts["claude-cloud"].send = async (_, message) => {
+    expect(message).toMatchObject({ resume: false, stop: true });
+    return { kind: "ended", reason: "owned turn finished" };
+  };
+  expect(await f.giveUp()).toContain("remote turn ended");
+  expect(f.told).toEqual([]);
+});
+
+test("no cloud continuation can pass a change of owner, pause, stop or release at issue", async () => {
+  const f = await withCloudWorker();
+  const { store } = f.crews, row = f.onPhase()[0]!, run = f.runs()[0]!;
+  const resume = { resume: true, input: "answer", turns: "", boundary: "c0", number: 1 };
+  const change = (worker: Worker, by = OWN) => changeWorker(store.read(), by, worker, { ...worker, message: resume }).ok;
+  expect(change(row)).toBeTrue();
+  expect(change(row, "other")).toBeFalse();
+  expect(change({ ...row, state: "released" })).toBeFalse();
+  expect(change({ ...row, cloud: { ...row.cloud!, leaves: { by: f.now(), why: "back" } } })).toBeFalse();
+  f.change({ state: "paused" });
+  expect(change(row)).toBeFalse();
+  expect(changeWorker(store.read(), run.overseer!, row, { ...row, message: { ...resume, resume: false } }).ok).toBeTrue();
+});
+
+test("before the first round, the cloud worker has no progress reading", async () => {
+  const f = await withCloudWorker({ cloud: { branch: "cloud/alpha-1-1a2b3c4d", base: "c0" } });
+  const said = await showCrew(f.root, ["--spec", "alpha"], f.crews, f.deps);
+  expect(said).toMatch(/progress unknown.*not asked/i);
+  expect(said).not.toContain("nothing pushed");
 });
 
 test("without one the overseer reads nothing about the cloud", async () => {
