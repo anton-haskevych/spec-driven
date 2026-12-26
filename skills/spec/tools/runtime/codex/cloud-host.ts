@@ -13,13 +13,14 @@ export function codexCloudHost(open: OpenCloud = openCloud, environment?: string
   const turns = cloudTurns(open);
   const interrupt = ({ id, cloudTurn }: KnownWorker) => threadId(id) && turns.interrupt(id, cloudTurn)
     ? "interrupt requested, remote stop unconfirmed" : "no attached Codex Cloud turn, remote stop unconfirmed";
-  return {
+  const bound = (home?: string): CloudNative => ({
+    forHome: bound,
     name: "codex-cloud", session: threadId, reference: id => "Codex Cloud " + id, instructions,
     usage: { label: "Codex Cloud", read: () => undefined, line: () => "Codex Cloud usage unknown" },
     async start({ title, cwd, prompt }, gate, receipt, approval) {
       const key = crypto.randomUUID();
       const argv = ["codex", "exec", "--cloud", "--json", ...(environment !== undefined ? ["--env", environment] : []), "-"];
-      const sent = await sendThrough(gate, { title, cwd, cloudTurn: key }, () => turns.submit({ key, receipt, approval }, argv, prompt, cwd));
+      const sent = await sendThrough(gate, { title, cwd, cloudTurn: key }, () => turns.submit({ key, receipt, approval, home }, argv, prompt, cwd));
       if ("refused" in sent) return { kind: "not-started", reason: sent.refused };
       const result = await sent.reply;
       if (result.kind === "accepted") return { kind: "started", worker: { id: result.id } };
@@ -36,12 +37,13 @@ export function codexCloudHost(open: OpenCloud = openCloud, environment?: string
       if (!resume) return { kind: "not-delivered", reason: "Codex Cloud requires an authorized continuation" };
       const key = crypto.randomUUID();
       const argv = ["codex", "exec", "resume", "--cloud", "--json", expected, "-"];
-      const sent = await sendThrough(gate, { ...attempt, cloudTurn: key }, () => turns.submit({ key, expected, approval }, argv, text));
+      const sent = await sendThrough(gate, { ...attempt, cloudTurn: key }, () => turns.submit({ key, expected, approval, home }, argv, text));
       if ("refused" in sent) return { kind: "not-delivered", reason: sent.refused };
       const result = await sent.reply;
       if (result.kind === "accepted") return { kind: "delivered", turn: key };
       return { kind: result.kind === "refused" ? "not-delivered" : result.kind, reason: result.reason };
     },
     stop: async worker => ({ ok: false, reason: interrupt(worker) }),
-  };
+  });
+  return bound();
 }

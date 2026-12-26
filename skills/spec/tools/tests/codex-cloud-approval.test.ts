@@ -13,7 +13,7 @@ let cleanup: (() => void) | undefined;
 afterEach(() => cleanup?.());
 
 async function answering() {
-  const f = await inCloud({ session: id, question: { sha: "c1", on: { crew: 1 } } },
+  const f = await inCloud({ session: id, profile: { home: import.meta.dir }, question: { sha: "c1", on: { crew: 1 } } },
     "\x1ec1\x1fWhich?\x1f\x1fSpec-Session: trial\nSpec-State: parked");
   cleanup = f.cleanup;
   mkdirSync(join(f.common, "spec-board"), { recursive: true });
@@ -25,7 +25,9 @@ async function answering() {
   const out = stdout.writable.getWriter(), err = stderr.writable.getWriter(), bytes = (s: string) => new TextEncoder().encode(s + "\n");
   const messages: string[] = [];
   let interrupts = 0;
-  f.deps.hosts["codex-cloud"] = codexCloudHost((argv, text) => {
+  f.deps.env = { ...f.deps.env, CODEX_HOME: "/new" };
+  f.deps.hosts["codex-cloud"] = codexCloudHost((argv, text, _cwd, home) => {
+    expect(home).toBe(import.meta.dir);
     messages.push(text);
     expect(argv).toEqual(["codex", "exec", "resume", "--cloud", "--json", id, "-"]);
     return { stdout: stdout.readable, stderr: stderr.readable, exited: Promise.resolve(0), interrupt() { interrupts++; }, disconnect() {} };

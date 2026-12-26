@@ -88,12 +88,15 @@ export function workerPorts(world: WorkerWorld): WorkerPorts {
 
 // A person can have several Claude folders. Asked in the wrong one, every worker would look ended.
 export function hostIn({ hosts, claudeHome, claudeAt, cloudAt }: Pick<CrewDeps, "hosts" | "claudeHome" | "claudeAt" | "cloudAt">, worker: Worker, sight?: CloudSight, change?: CrewStore["change"], now?: () => number): WorkerHost {
-  const key = hostKey(worker), home = worker.launch?.home;
+  const key = hostKey(worker), home = worker.cloud?.profile?.home ?? worker.launch?.home;
   const inAnother = <T>(at?: (home: string) => T) => home !== undefined && home !== claudeHome ? at?.(home) : undefined;
   switch (key) {
     case "claude": return inAnother(claudeAt) ?? hosts.claude;
     case "codex": return hosts.codex;
-    case "codex-cloud": return observedCloud(hosts[key], worker, sight, change, now);
+    case "codex-cloud": {
+      const native = hosts[key];
+      return observedCloud(home && native.forHome ? native.forHome(home) : native, worker, sight, change, now);
+    }
     case "claude-cloud": return observedCloud(inAnother(cloudAt) ?? hosts[key], worker, sight);
   }
 }

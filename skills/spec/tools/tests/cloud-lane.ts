@@ -146,11 +146,12 @@ export function cloudLane(lostReply = false, codex = false) {
 }
 
 export function captureCodex({ deps }: ReturnType<typeof cloudLane>) {
+  const bound = deps.env.CODEX_HOME;
   const thread = "0194b080-915a-7d57-a528-98717d2de633", calls: string[] = [];
   const wrong = (): never => { calls.push("claude"); throw Error("unrequested Claude operation"); };
   deps.hosts["claude-cloud"] = { ...forbiddenCloud, start: wrong, usage: { label: "Claude", read: wrong, refresh: wrong, line: wrong } };
-  deps.hosts["codex-cloud"] = codexCloudHost((args) => {
-    calls.push(args.join(" "));
+  deps.hosts["codex-cloud"] = codexCloudHost((args, _text, _cwd, home) => {
+    calls.push(home === bound ? args.join(" ") : "wrong profile");
     const events = JSON.stringify({ type: "thread.started", thread_id: thread }) + '\n{"type":"turn.started"}\n';
     return { stdout: new Blob([events]).stream(), stderr: new Blob([]).stream(),
       exited: Promise.resolve(0), interrupt() {}, disconnect() {} };

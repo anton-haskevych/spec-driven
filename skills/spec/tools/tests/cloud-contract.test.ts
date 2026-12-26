@@ -19,7 +19,7 @@ function pendingLaunch(host: "claude" | "codex") {
   const world = story(), { store, cloud, jobs } = world, by = world.run().overseer!;
   const { itself, row: read } = workerInTheCloud(world, ALPHA, "1"), row = () => read()!;
   const session = host === "codex" ? thread : "session_01Claude";
-  store.change(all => ({ ok: true, value: { ...all, workers: [{ ...row(), state: "uncertain", host, cloud: { ...row().cloud!, session } }] } }));
+  store.change(all => ({ ok: true, value: { ...all, workers: [{ ...row(), state: "uncertain", host, cloud: { ...row().cloud!, session, profile: { home: import.meta.dir } } }] } }));
   const attempts: string[] = [];
   const accept = (text: string) => {
     attempts.push(text);
@@ -27,7 +27,7 @@ function pendingLaunch(host: "claude" | "codex") {
     itself.told.push(text);
     return true;
   };
-  const deps = fastCrewDeps("/repo", { now: () => new Date(world.now()) });
+  const deps = fastCrewDeps("/repo", { env: { CODEX_HOME: "/replacement" }, now: () => new Date(world.now()) });
   if (host === "claude") deps.hosts["claude-cloud"] = cloudHost({
     terminal: async () => { throw Error("duplicate launch"); },
     async run(argv) {
@@ -35,7 +35,8 @@ function pendingLaunch(host: "claude" | "codex") {
       return accept(argv[2]!) ? { code: 0, stdout: "Sent to cloud session", stderr: "" } : { code: 1, stdout: "", stderr: "Session is busy" };
     },
   });
-  else deps.hosts["codex-cloud"] = codexCloudHost((argv, text) => {
+  else deps.hosts["codex-cloud"] = codexCloudHost((argv, text, _cwd, home) => {
+    expect(home).toBe(import.meta.dir);
     expect(argv).toEqual(["codex", "exec", "resume", "--cloud", "--json", session, "-"]);
     const ok = accept(text);
     const events = JSON.stringify({ type: "thread.started", thread_id: session }) + '\n{"type":"turn.started"}\n';

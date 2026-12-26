@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { backgroundEnv } from "../../core/background-env";
 import { isRecord } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
@@ -11,10 +12,11 @@ interface Client {
   disconnect(): void;
 }
 
-export type OpenCloud = (argv: string[], input: string, cwd?: string) => Client;
+export type OpenCloud = (argv: string[], input: string, cwd?: string, home?: string) => Client;
 
-export const openCloud: OpenCloud = (argv, input, cwd) => {
-  const child = Bun.spawn(argv, { cwd, env: { ...backgroundEnv(), CODEX_HOME: process.env.CODEX_HOME },
+export const openCloud: OpenCloud = (argv, input, cwd, home) => {
+  if (home !== undefined && !existsSync(home)) throw Error("Codex home unavailable");
+  const child = Bun.spawn(argv, { cwd, env: { ...backgroundEnv(), CODEX_HOME: home ?? process.env.CODEX_HOME },
     stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
   return { stdout: child.stdout, stderr: child.stderr, exited: child.exited,
     interrupt: () => child.kill("SIGINT"), disconnect: () => child.kill("SIGTERM") };
@@ -38,6 +40,7 @@ async function lines(bytes: AsyncIterable<Uint8Array>, read: (line: string) => v
 }
 
 interface Turn {
+  home?: string;
   key: string;
   expected?: string;
   receipt?: Receipt;
@@ -59,7 +62,7 @@ export function cloudTurns(open: OpenCloud) {
   }
   function submit(turn: Turn, argv: string[], text: string, cwd?: string): Promise<Submission> {
     let client: Client;
-    try { client = open(argv, text, cwd); }
+    try { client = open(argv, text, cwd, turn.home); }
     catch { return Promise.resolve({ kind: "refused", reason: "Codex Cloud client could not start" }); }
     const answer = Promise.withResolvers<Submission>();
     const timer = setTimeout(() => {
