@@ -155,5 +155,21 @@
       },
       "host": "Antons-Laptop.local"
     }
-  }
+  },
+  "merges": [
+    {
+      "number": 173,
+      "head": "0fe284ffcd4fa7997c2e907b09414a810b811262",
+      "mergedSha": "09faa5088804bfe4823991594adc14ca9df48200",
+      "tasks": [
+        "1.1",
+        "1.2",
+        "1.3",
+        "1.4",
+        "1.5",
+        "1.6",
+        "1.7"
+      ]
+    }
+  ]
 }

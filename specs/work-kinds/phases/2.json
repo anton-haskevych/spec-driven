@@ -85,5 +85,18 @@
       },
       "doneIn": "work-kinds-pr-a"
     }
+  ],
+  "merges": [
+    {
+      "number": 173,
+      "head": "0fe284ffcd4fa7997c2e907b09414a810b811262",
+      "mergedSha": "09faa5088804bfe4823991594adc14ca9df48200",
+      "tasks": [
+        "2.1",
+        "2.2",
+        "2.3",
+        "2.5"
+      ]
+    }
   ]
 }
