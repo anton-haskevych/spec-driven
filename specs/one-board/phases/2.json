@@ -9,12 +9,12 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "Only an open or moving card counts as standing for a spec",
+      "text": "Only an open or doing card counts as coverage. Avoid suggesting repeated closure of a generated last card.",
       "done": false
     },
     {
       "id": "2.2",
-      "text": "Closing, dropping or unlinking the last one adds a new one in the same step and says so",
+      "text": "Close, drop and unlink preserve queued edits. Replace lost coverage in the same confirmed change and report only confirmed numbers.",
       "done": false
     },
     {
@@ -24,7 +24,7 @@
     },
     {
       "id": "2.4",
-      "text": "`missingSpecCards` lists every open spec without one, prep included",
+      "text": "`missingSpecCards` covers every open spec including prep and reopened work. Recheck actual coverage on replay and after file publication.",
       "done": false
     }
   ]

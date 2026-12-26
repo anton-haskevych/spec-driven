@@ -10,11 +10,11 @@
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
   "mode": "review",
-  "lastWriteAt": "2026-12-26T01:12:57-08:00",
+  "lastWriteAt": "2026-12-26T01:23:24-08:00",
   "spec": "one-board",
   "branch": "main",
   "title": "review one-board",
-  "planVersion": 2,
+  "planVersion": 3,
   "ahead": 0,
-  "edited": 4
+  "edited": 13
 }

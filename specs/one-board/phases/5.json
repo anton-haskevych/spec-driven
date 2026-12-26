@@ -15,7 +15,7 @@
   "tasks": [
     {
       "id": "5.1",
-      "text": "Files on the default branch become cards in one batch, found again by their source",
+      "text": "Batch eligible open files at the default branch tip. Verify source and contents on retries and keep unmatched work visible.",
       "done": false
     },
     {
@@ -25,12 +25,12 @@
     },
     {
       "id": "5.3",
-      "text": "Moved files go to `_closed/` with their card's number, also when the name is taken",
+      "text": "Archive unchanged sources under `_closed/` with the confirmed card number and preserve every occupied destination on retry.",
       "done": false
     },
     {
       "id": "5.4",
-      "text": "Files imported earlier are archived and add no card",
+      "text": "Archive proven prior imports without creating another card. Keep uncertain or changed sources visible and report why.",
       "done": false
     },
     {
@@ -38,5 +38,8 @@
       "text": "Projects without a board keep their files",
       "done": false
     }
+  ],
+  "sameFilesAs": [
+    "1"
   ]
 }

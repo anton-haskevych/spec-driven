@@ -9,17 +9,17 @@
   "tasks": [
     {
       "id": "3.1",
-      "text": "`join` refuses, and `tidy` never cuts, a plan whose boxes the board wouldn't hold",
+      "text": "Join and tidy preserve tasks, evidence, dependencies and PR groups, including mixed plans. Leave unmatched work intact.",
       "done": false
     },
     {
       "id": "3.2",
-      "text": "The upkeep picks the open specs that can move, and leaves claimed, live or differently pushed ones",
+      "text": "Upkeep moves eligible open plans and skips claims, live work, divergent or unreadable copies, frozen plans without records and deliberate exports.",
       "done": false
     },
     {
       "id": "3.3",
-      "text": "Many specs go in one batch and one commit on the default branch",
+      "text": "Batch whole plans up to the operation limit, then land their banners together on the default branch.",
       "done": false
     },
     {

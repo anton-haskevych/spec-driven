@@ -14,7 +14,7 @@
   "tasks": [
     {
       "id": "4.1",
-      "text": "`idea` is shown nowhere, stored as `asked` when new, and still read",
+      "text": "Hide the legacy `idea` label in human views, read it in existing data and write `asked` for new captures.",
       "done": false
     },
     {
@@ -24,12 +24,12 @@
     },
     {
       "id": "4.3",
-      "text": "The unranked pile on the page, in the list and as `card list --unranked`",
+      "text": "Fold the same unranked cards on the board, list and page. `card list --unranked` returns them. Preserve search, prep and JSON.",
       "done": false
     },
     {
       "id": "4.4",
-      "text": "An overdue card without a priority is not sorted last",
+      "text": "An overdue card with no priority sorts alongside p1 in card views without changing stored ranks or crew order.",
       "done": false
     },
     {
