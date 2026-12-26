@@ -52,3 +52,17 @@ test("invalid, resolved and nested files stay intact without leaking content or 
   expect(batch.stayed.map(item => item.spec).sort()).toEqual(["contact.md", "invalid.md", "missing.md", "old.md", "tags.md"]);
   expect(JSON.stringify(batch.stayed)).not.toContain("private");
 });
+
+test("a duplicate or unreadable backlog origin blocks a second import and archive", () => {
+  const docs = committedDocs("a".repeat(40), new Map([[dir + "a.md", text], [dir + "b.md", text]]));
+  const view = viewOf({
+    "cards/0/c1.json": cardDoc({ id: "c1" }), "cards/0/c2.json": cardDoc({ id: "c2" }),
+    "sources/c1/a.json": sourceDoc({ card: "c1", app: "backlog", ref: dir + "a.md" }),
+    "sources/c2/a.json": sourceDoc({ card: "c2", app: "backlog", ref: dir + "a.md" }),
+    "sources/c3/a.json": { card: "c3", role: "origin", app: "backlog", ref: dir + "b.md" },
+  });
+  const batch = upkeepBatch(view, upkeepChoices(docs, view, new Map(), now));
+  expect(batch.ops).toEqual([]);
+  expect(batch.prior).toEqual([]);
+  expect(batch.stayed.map(row => row.spec)).toEqual(["a.md", "b.md"]);
+});

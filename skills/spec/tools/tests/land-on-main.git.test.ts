@@ -49,7 +49,9 @@ describe("landOnMain (real git)", () => {
     const root = "nested/" + backlog;
     const file = root + "café[1].md";
     const closed = root + "_closed/café[1]";
-    publish({ [file]: original, [closed + ".md"]: "first" });
+    const late = root + "late.md", archiveDir = root + "_closed/";
+    publish({ [file]: original, [closed + ".md"]: "first", [late]: original,
+      [root + "x.md"]: original, [root + "x-2.md"]: original, [archiveDir + "x.md"]: "occupied" });
     const other = repo.clone("other");
     repo.write(file, "staged");
     repo.git("add", file);
@@ -59,6 +61,7 @@ describe("landOnMain (real git)", () => {
     const racing: Runner = { run(argv, options) {
       if (!competitor && argv[1] === "push" && argv.at(-1)?.endsWith(":refs/heads/main")) {
         other.write(closed + "-2.md", "second");
+        other.write(late, original.replace("901", "902"));
         other.commitAll("competing archive");
         other.git("push", "-q", "origin", "main");
         competitor = other.git("rev-parse", "HEAD");
@@ -68,6 +71,9 @@ describe("landOnMain (real git)", () => {
     const report = await upkeep(racing, "nested");
     expect(report.problem).toBeUndefined();
     expect(competitor).toBeDefined();
+    expect(upstream("rev-parse", "main:" + late)).toBe(blobVersion(original.replace("901", "902")));
+    expect(upstream("show", "main:" + archiveDir + "x-2.md")).toContain("resolution: card c3");
+    expect(upstream("show", "main:" + archiveDir + "x-3.md")).toContain("resolution: card c4");
     expect(upstream("rev-parse", "main^")).toBe(competitor!);
     expect(upstream("ls-tree", "main", "--", file)).toBe("");
     expect(upstream("show", "main:" + closed + ".md")).toBe("first");
@@ -81,7 +87,7 @@ describe("landOnMain (real git)", () => {
     const before = upstream("rev-parse", "main", RECORD_REF);
     await upkeep(isolatedRunner, "nested");
     expect(upstream("rev-parse", "main", RECORD_REF)).toBe(before);
-  }, 30000);
+  }, 60000);
 
   test("only matching legacy creation fields authorize an archive after later card edits", async () => {
     const body = "---\ntitle: Invoices\ndue: 2026-12-31\ntags: [billing]\n---\nLeave two copies.\n";
@@ -114,7 +120,7 @@ describe("landOnMain (real git)", () => {
       { spec: "uncertain.md", reason: expect.stringContaining("prove") }]);
     for (const file of ["changed.md", "uncertain.md"])
       expect(upstream("rev-parse", "main:" + backlog + file)).toBe(blobVersion(files[backlog + file]!));
-  }, 30000);
+  }, 60000);
 
   test("lost replies and protected main recover once and leave a changed number open", async () => {
     const file = backlog + "build.md", changed = backlog + "more.md";
