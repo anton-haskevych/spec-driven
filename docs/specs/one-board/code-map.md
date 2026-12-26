@@ -7,6 +7,9 @@ needs to know exist to navigate the code — not every file that's touched.
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/tools/cards/delivery.ts` | Evaluate affected specs on the sending view | 2 |
+| `skills/spec/tools/cards/confirmed.ts` | Match confirmed changes to immutable origins | 2 |
+| `skills/spec/tools/sync/published-specs.ts` | Supply publication and deletion evidence to the sender | 2 |
 | `skills/spec/tools/plan/board-upkeep.ts` | Coordinate moves using the shared planners | 3, 1, 5 |
 
 ## Existing files touched
@@ -21,7 +24,7 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/plan/tidy.ts` | Progress and phase edits | |
 | `skills/spec/tools/record/next-group.ts` | Replay against current remote state | |
 | `skills/spec/tools/cards/spec-card.ts` | Coverage and seed | |
-| `skills/spec/tools/cards/intents.ts` | Close and unlink replay | |
+| `skills/spec/tools/cards/intents.ts` | Local card replay and edits requiring handover | |
 | `skills/spec/tools/cards/backlog-card.ts` | Source identity and remaining files | |
 | `skills/spec/tools/core/land-on-main.ts` | Land archive and removal together | |
 | `skills/spec/tools/commands/list.ts` | Board, table, filter and JSON paths | |
