@@ -1,0 +1,16 @@
+{
+  "id": "8",
+  "title": "Keep refused task evidence on older senders before kind conversions",
+  "outcome": "",
+  "file": "phases/phase-8-keep-refused-task-evidence-on-older-senders-before-kind-conversions.md",
+  "needs": [],
+  "pr": "R",
+  "code": true,
+  "tasks": [
+    {
+      "id": "8.1",
+      "text": "Release only the sender recovery from work-kinds phase 1 commit 203fcc5a7a7773c08dba6bb239fe4b735d9811a2 and its simulator notice coverage edccdc7b789517200505400b0c5f983b3c5664f5, from origin/cloud/work-kinds-1-fa9ef07e. Use only these clean patches on this lane, never merge that cloud history. Preserve all evidence and attribution. No conversions or writer changes. Verify delayed ticks, competing closure, related simulator and the project gate. Follow AGENTS.md engineering judgment and focused behavioral test guidance, Codex only.",
+      "done": false
+    }
+  ]
+}
