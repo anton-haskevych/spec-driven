@@ -11,6 +11,8 @@ import { docOf, fakeRecordReadPort, historyOf, seedRecord } from "./fake-record"
 import { hubFolder, valueOf } from "./hub-fixture";
 import { cardDoc, sourceDoc } from "./record-factories";
 import { createTree } from "./tree";
+import { endCard } from "../commands/card/close";
+import { coverCard } from "../commands/card/edit";
 
 const close = { action: "close", id: "c1", status: "done", by: "Anton", at: "2026-12-26", why: "delivered" } as const;
 
@@ -116,4 +118,29 @@ test("a rejected origin keeps the entire close queued until main alone fixes it"
   mac.ports.complete = coverageDelivery(() => ({ claude: "# Prep" }));
   expect((await mac.send()).kind).toBe("sent");
   expect(mac.waiting()).toBeEmpty();
+});
+
+
+test("the first coverage edit hands over an older sender with a queued close", async () => {
+  using mac = computer();
+  seedRecord(mac.record, { "cards/0/c2.json": cardDoc({ id: "c2", coveredBy: ["alpha"] }) });
+  mac.refresh();
+  expect(mac.save(close).kind).toBe("saved");
+  const writer = () => mac.hub.db.query("SELECT value FROM meta WHERE key='min_writer'").get();
+  expect(writer()).toEqual({ value: "2" });
+  const line = await coverCard(mac.tree.root, ["c2", "--remove", "alpha"], mac.deps, "");
+  expect(line).toContain("Replacement pending confirmation.");
+  expect(writer()).toEqual({ value: "7" });
+  expect(mac.starts).toEqual(["crm"]);
+  expect((await mac.send()).kind).toBe("sent");
+  expect(docOf(mac.record, "cards/0/c1.json")).toMatchObject({ status: "done" });
+  expect(docOf(mac.record, "cards/0/c3.json")).toMatchObject({ coveredBy: ["alpha"] });
+});
+
+test("close saved locally quotes no replacement number", async () => {
+  using mac = computer();
+  const answer = await endCard(mac.tree.root, "done", ["c1", "delivered"], mac.deps, "");
+  expect(answer).toContain("Close saved here. Replacement pending confirmation.");
+  expect(answer).not.toContain("c2");
+  expect(mac.waiting()).toHaveLength(1);
 });

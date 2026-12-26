@@ -12,7 +12,7 @@ import { FIELDS_LAYOUT, supportsSpecLayout } from "../record/layout";
 import type { GroupPorts } from "../record/next-group";
 import { planWrites } from "../record/plan-writes";
 import { viewWith } from "../record/view";
-import { CARD_COMMAND, readCardIntent } from "./intents";
+import { CARD_COMMAND, canRemoveCoverage, readCardIntent } from "./intents";
 import { findCard } from "./plans";
 import { missingSpecCards, openTargets, specCard, specCardSeed } from "./spec-card";
 
@@ -28,7 +28,7 @@ export function cardDependency(change: UnsentChange): string | undefined {
 export function coverageDelivery(published: PublishedSpecs): NonNullable<GroupPorts["complete"]> {
   return (change, before, after) => {
     const intent = change.command === CARD_COMMAND && readCardIntent(change.args);
-    if (!intent || !(intent.action === "close" || (intent.action === "cover" && intent.remove.length))) return;
+    if (!intent || !canRemoveCoverage(intent)) return;
     const original = findCard(before, intent.id);
     if (typeof original === "string") return;
     const affected = intent.action === "close" ? openTargets(original) : intent.remove.map(ref => parseRef(ref).target);

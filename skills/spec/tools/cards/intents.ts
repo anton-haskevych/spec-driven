@@ -14,6 +14,10 @@ export type CardIntent = ({ action: "update" } & UpdateCardIntent) | { action: "
   | ({ action: "tag" } & TagCardIntent)
   | ({ action: "tag-set" } & SetTagIntent);
 
+export function canRemoveCoverage(intent: CardIntent): intent is Extract<CardIntent, { action: "close" | "cover" }> {
+  return intent.action === "close" || (intent.action === "cover" && intent.remove.length > 0);
+}
+
 export function cardIntentPlan(intent: CardIntent, see?: See): RecordPlan {
   if (intent.action === "update") return updateCardPlan(intent, see);
   if (intent.action === "cover") return coverPlan(intent, see);
