@@ -165,7 +165,9 @@ describe("portfolioTable", () => {
     expect(output).toContain("## Cards (2)");
     expect(output.indexOf("| c7 | p0 | — | growth | Loose idea |")).toBeLessThan(output.indexOf("| organizer-accounts |"));
     expect(portfolioTable(project, ["Already"], TODAY, undefined, cards)).toContain("| c8 |");
-    expect(portfolioTable(project, ["Already"], TODAY, undefined, cards)).not.toContain("| imported |");
+    const unproven = portfolioTable(project, ["Already"], TODAY, undefined, cards);
+    expect(unproven).toContain("| imported |");
+    expect(unproven).toContain("cannot prove original import c8");
     expect(portfolioTable(project, ["Already"], TODAY)).toContain("| imported |");
     const [card] = JSON.parse(portfolioTable(project, ["growth", "--json"], TODAY, undefined, cards)).backlog;
     expect(card).toEqual({ file: "", card: "c7", slug: "c7", title: "Loose idea", body: "", tags: ["growth"], priority: "p0", overdue: false });

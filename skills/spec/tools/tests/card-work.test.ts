@@ -1,3 +1,4 @@
+import { blobVersion } from "../record/document";
 import { specFiles } from "./join-fixtures";
 import { joinedDocs, phaseDoc, task, cardDoc, sourceDoc } from "./record-factories";
 import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
@@ -27,8 +28,17 @@ function board() {
   const checkout = fakeCheckout({ commonDir: join(tree.root, ".git"), answers: [...fetchMain(tip), [["git", "rev-parse", "--show-prefix"], {}]] });
   const { runner: committed, write } = withCommits(checkout.runner);
   // The committed files helper hides origin. This checkout reads the shared board.
-  const runner = { run: (...args: Parameters<typeof committed.run>) =>
-    args[0][1] === "remote" ? checkout.runner.run(args[0]) : committed.run(...args) };
+  const runner = { run(...args: Parameters<typeof committed.run>) {
+    if (args[0][1] === "log" && args[0].includes("--diff-filter=A")) {
+      const added = [...checkout.record.commits.values()].find(c => c.message.startsWith("record: card add c1"));
+      if (added) {
+        const trailer = added.message.split("Backlog-Blob: ")[1] ?? "";
+        const rows = [...added.files].map(([file, text]) => ":000000 100644 " + "0".repeat(40) + " " + blobVersion(text) + " A\0" + file + "\0");
+        return { code: 0, stdout: "\x1erecord: card add c1\x1f" + trailer + "\0\n" + rows.join(""), stderr: "" };
+      }
+    }
+    return args[0][1] === "remote" ? checkout.runner.run(args[0]) : committed.run(...args);
+  } };
   write(tip, SETTINGS_FILE, "---\ndocs: main\nboard: { record: on }\n---\n");
   const deps = phaseDeps({ ...checkout, runner, env: {} });
   const table = (...args: string[]) => checkedTable(tree.root, args, "2026-12-26", readPlansAt(tree.root, deps, deps.now()), runner);
@@ -208,6 +218,8 @@ test("prep links an imported card once and can still find it by its old filename
   };
   expect(table()).toMatchObject({ value: expect.stringContaining("Not ranked (1)") });
   expect(find("invoices")).toEqual(["c1"]);
+  tree.write("docs/specs/_backlog/invoices.md", "---\ntitle: Receipts\ndue: 2026-12-31\n---\nPrint two copies\n");
+  expect(find("invoices").sort()).toEqual(["c1", "invoices"]);
   tree.write("docs/specs/_backlog/invoices.md", "---\ntitle: New wording\n---\nPrint three copies\n");
   expect(table("invoices")).toMatchObject({ value: expect.stringContaining("differs from c1") });
   expect(find("invoices").sort()).toEqual(["c1", "invoices"]);

@@ -9,7 +9,7 @@ import type { BoardInputs } from "./inputs";
 
 export function boardCards({ plans, cardFiles }: Pick<BoardInputs, "plans" | "cardFiles">, today: string) {
   const view = cardFiles?.boardOn === false ? undefined : recordViewOf(plans.record);
-  const { backlog, unranked, warnings } = selectCards({ view, today, files: cardFiles?.files ?? [], projectDir: cardFiles?.projectDir ?? "" });
+  const { backlog, unranked, warnings } = selectCards({ view, today, evidence: cardFiles?.evidence, files: cardFiles?.files ?? [], projectDir: cardFiles?.projectDir ?? "" });
   if (!backlog.length && !unranked.length) return {};
   if (!view && cardFiles?.boardOn) warnings.push("Board coverage unknown. Showing local files only.");
   const open = backlog.map(({ slug, title, priority, due }) => ({ slug, title, priority, due }));

@@ -17,7 +17,7 @@ import { supersededBy } from "../graph/lifecycle";
 import { FINISHED_STATUSES, matchesItem, matchesSpec, orderBacklog, orderSpecs, STALE_FILTER } from "../portfolio/order";
 import { renderPortfolio } from "../portfolio/render";
 import { specRow } from "../portfolio/rows";
-import { selectCards } from "../portfolio/cards";
+import { fileEvidence, selectCards } from "../portfolio/cards";
 import { loadSettings } from "../playbook/settings";
 import { recordViewOf } from "../record/read";
 import type { RecordView } from "../record/view";
@@ -70,7 +70,7 @@ export function checkedTable(dir: string, args: string[], today: string, plans: 
     }
     return { ok: false, reason: problem };
   }
-  return { ok: true, value: portfolioTable(dir, args, today, plans, boardCards(dir, plans, runner), planWarnings(dir, plans, runner)) };
+  return { ok: true, value: portfolioTable(dir, args, today, plans, boardCards(dir, plans, runner), planWarnings(dir, plans, runner), runner) };
 }
 
 // With the board off, cards stay files exactly as before, whatever record exists.
@@ -86,7 +86,7 @@ export function listRoute(args: readonly string[]): ListRoute | string {
   return tableArgs.length === 0 ? { kind: "board", local } : { kind: "table", args: tableArgs, local };
 }
 
-export function portfolioTable(projectDir: string, args: readonly string[], today: string, joined?: JoinedReads, cards?: RecordView, warnings: readonly string[] = []): string {
+export function portfolioTable(projectDir: string, args: readonly string[], today: string, joined?: JoinedReads, cards?: RecordView, warnings: readonly string[] = [], runner?: Runner): string {
   const filter = tableFilter(args);
   // A finished status is a lifecycle filter: `list abandoned` shows abandoned specs without `all`.
   const showFinished = args.includes(ALL) || FINISHED_STATUSES.has(filter.toLowerCase());
@@ -95,8 +95,10 @@ export function portfolioTable(projectDir: string, args: readonly string[], toda
   const rows = [...nodes.values()].map((node) => specRow(node, projectDir, today, supersededBy(nodes, node.spec.name)));
   const matching = rows.filter((row) => !filter || matchesSpec(row, filter));
   const specs = orderSpecs(matching.filter((row) => showFinished || !row.finished));
+  const files = isSpecOnlyFilter(filter) ? [] : loadBacklog(projectDir);
+  const evidence = runner && fileEvidence(gitAt(projectDir, runner), cards, files, projectDir);
   const selected = isSpecOnlyFilter(filter) ? { backlog: [], warnings: [], unranked: [] }
-    : selectCards({ projectDir, today, files: loadBacklog(projectDir), view: cards, filter, expanded: args.includes(JSON_FLAG) || showFinished });
+    : selectCards({ projectDir, today, files, evidence, view: cards, filter, expanded: args.includes(JSON_FLAG) || showFinished });
   const { backlog, unranked } = selected;
   const notices = [...warnings, ...selected.warnings];
 

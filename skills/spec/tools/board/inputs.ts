@@ -1,3 +1,4 @@
+import type { ImportEvidence } from "../record/import-history";
 import type { BacklogItem } from "../backlog/items";
 import type { ClaimRow } from "../claims/claim-row";
 import type { OwedMerge } from "../plan/merge-proof";
@@ -56,7 +57,7 @@ export interface BoardInputs {
   worktreePaths: readonly string[];
   counts: { merged: number; unknownBase: number; unreadable: number; duplicates: string[] };
   backlogCount: number;
-  cardFiles?: { files: BacklogItem[]; boardOn: boolean; projectDir: string };
+  cardFiles?: { files: BacklogItem[]; evidence?: ReadonlyMap<string, ImportEvidence>; boardOn: boolean; projectDir: string };
   // "local": --local skipped the source.
   sessions: Result<LiveSession[]> | "local";
   claims: readonly HeldClaim[];

@@ -1,7 +1,7 @@
 import { parseBacklogItem } from "../backlog/items";
 import { describe, expect, test } from "bun:test";
 import type { BacklogItem } from "../backlog/items";
-import { backlogCardIntent, backlogOrigins, importCardPlan, remainingFiles } from "../cards/backlog-card";
+import { backlogCardIntent, backlogIndex, importCardPlan, remainingFiles } from "../cards/backlog-card";
 import type { RecordPlan } from "../record/write";
 import { viewOf } from "./fake-record";
 import { cardDoc, sourceDoc } from "./record-factories";
@@ -61,10 +61,12 @@ describe("importCardPlan", () => {
 });
 
 describe("the card table", () => {
-  test("a file some card came from is no longer listed", () => {
-    const view = viewOf({ "cards/0/c4.json": cardDoc({ id: "c4" }), "sources/c4/a.json": sourceDoc({ card: "c4", app: "backlog", ref: REF, quote: ITEM.body }) });
-    const other = { ...ITEM, slug: "other", file: "/repo/docs/specs/_backlog/other.md" };
-    expect(remainingFiles([ITEM, other], backlogOrigins(view), "/repo").map((item) => item.slug)).toEqual(["other"]);
+  test("only a proven source blob disappears, even when two numbers mask alike", () => {
+    const view = viewOf({ "cards/0/c4.json": cardDoc({ id: "c4" }), "sources/c4/a.json": sourceDoc({ card: "c4", app: "backlog", ref: REF, quote: "Run [number]" }) });
+    const first = { ...ITEM, body: "Run 12345678901", version: "original" };
+    const other = { ...first, body: "Run 12345678902", version: "different" };
+    const evidence = new Map([["c4", { version: "original" }]]);
+    expect(remainingFiles([first, other], backlogIndex(view), "/repo", [], evidence)).toEqual([other]);
   });
 });
 
@@ -78,7 +80,7 @@ test("a mention with a file path neither hides the file nor blocks import", () =
     "cards/0/c4.json": cardDoc({ id: "c4" }),
     "sources/c4/a.json": sourceDoc({ card: "c4", role: "mention", app: "backlog", ref: REF, quote: ITEM.body }),
   });
-  expect(remainingFiles([ITEM], backlogOrigins(view), "/repo")).toEqual([ITEM]);
+  expect(remainingFiles([ITEM], backlogIndex(view), "/repo")).toEqual([ITEM]);
   expect(importCardPlan(backlogCardIntent(ITEM, REF, AT, []))(view)).toMatchObject({ ops: [{ path: "cards/0/c5.json" }, { path: "sources/c5/a.json" }] });
 });
 

@@ -83,17 +83,21 @@ export function importProblem(item: BacklogItem, source: SourceDoc, evidence?: I
       source.occurredAt !== (item.created ?? card.createdAt)) return changed;
 }
 
-export function backlogOrigins(view: RecordView, cards = readCards(view)) {
-  return backlogIndex(view, cards).origins;
+export function backlogRef(item: BacklogItem, projectDir: string) {
+  return isAbsolute(item.file) ? relative(projectDir, item.file) : item.file;
 }
 
-export function remainingFiles(items: readonly BacklogItem[], origins: ReadonlyMap<string, SourceDoc>, projectDir: string, warnings: string[] = []): BacklogItem[] {
+export function remainingFiles(items: readonly BacklogItem[], index: ReturnType<typeof backlogIndex>, projectDir: string,
+  warnings: string[] = [], evidence: ReadonlyMap<string, ImportEvidence> = new Map()): BacklogItem[] {
   return items.filter(item => {
-    const ref = isAbsolute(item.file) ? relative(projectDir, item.file) : item.file;
-    const origin = origins.get(ref);
-    if (!origin) return true;
-    if (origin.quote === (item.body || item.title)) return false;
-    warnings.push(`${ref} differs from ${origin.card}. The file is still open.`);
+    const ref = backlogRef(item, projectDir);
+    const origin = index.origins.get(ref);
+    if (!origin && !index.uncertain.has(ref)) return true;
+    const problem = !origin || index.uncertain.has(ref) ? "uncertain backlog origin" : importProblem(item, origin, evidence.get(origin.card));
+    if (!problem) return false;
+    const reason = origin && (problem.startsWith("source changed") || origin.quote !== cardText(item.body || item.title))
+      ? "differs from " + origin.card : problem;
+    warnings.push(ref + " " + reason + ". The file is still open.");
     return true;
   });
 }
