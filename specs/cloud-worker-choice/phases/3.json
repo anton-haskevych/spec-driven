@@ -12,7 +12,21 @@
     {
       "id": "3.1",
       "text": "Save the provider, profile and refill policy together. A crew cloud request defaults to uncapped. Keep explicit caps, zero for off, omitted settings on continuation, legacy limits, writer protection and damaged-hub recovery before the first worker.",
-      "done": false
+      "done": true,
+      "evidence": "7ae4f20bba59081de7335cef39753c621100198d on origin/feat/cloud-worker-choice-pr-b",
+      "doneAt": "2026-12-26T10:13:51.758Z",
+      "doneBy": "01a2b1cb-6550-7d13-9195-290e9f912f7c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b1cb-6550-7d13-9195-290e9f912f7c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-b"
     },
     {
       "id": "3.2",
