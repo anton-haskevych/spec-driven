@@ -31,6 +31,10 @@ export interface TickIntent {
 
 export type TickSeen = { kind: "ticked"; phase: string; task: string; phaseComplete: boolean } | { kind: "already"; phase: string; task: Task };
 
+export function tickAuthor(actor: SessionActor | undefined): Pick<TickIntent, "session" | "actor"> {
+  return actor ? { session: actor.ref.id, actor } : {};
+}
+
 const PUSHED_COMMIT = /^([0-9a-f]{40}) on origin\/(\S+)/;
 
 export function pushedCommit(evidence: string): { sha: string; branch: string } | undefined {
