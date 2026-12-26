@@ -1,3 +1,4 @@
+import type { PhaseStage } from "../plan/phase-stage";
 import { holdsSpecOpen } from "../core/spec-completion";
 import type { WorkKind } from "../core/work-kind";
 import { parseRef, phasesInRef } from "../core/phase-ref";
@@ -8,7 +9,7 @@ export interface CoveredPhase {
   required?: boolean;
   retired?: true;
   id: string;
-  stage: string;
+  stage: PhaseStage;
   finished: boolean;
 }
 
@@ -31,7 +32,7 @@ export function cardAttention(cards: readonly CardDoc[], phasesOf: (spec: string
     }
     if (card.status !== "done") return [];
     // A whole-spec cover says where the work lives, not that all of it was promised (Academy's done cards).
-    const named = [...new Set(card.coveredBy.filter((ref) => parseRef(ref).phases).flatMap((ref) => coveredPhases(ref, phasesOf)).filter(({ phase }) => !phase.finished).map(({ spec, phase }) => `${spec}#${phase.id} is ${phase.stage}`))];
+    const named = [...new Set(card.coveredBy.filter((ref) => parseRef(ref).phases).flatMap((ref) => coveredPhases(ref, phasesOf)).filter(({ phase }) => !phase.finished).map(({ spec, phase }) => `${spec}#${phase.id} is ${phase.stage === "todo" ? "open" : phase.stage}`))];
     return named.length > 0 ? [{ kind: "card-open", card: card.id, title: card.title, open: named }] : [];
   });
 }

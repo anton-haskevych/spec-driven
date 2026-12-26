@@ -1,3 +1,4 @@
+import { phaseStage, phaseWork } from "../plan/phase-stage";
 import { completePlan } from "../plan/state-source";
 import { cardAttention, type CardAttention, type CoveredPhase } from "../cards/attention";
 import { readCards } from "../cards/read";
@@ -15,10 +16,10 @@ export function coveredPhasesOf(inputs: Pick<BoardInputs, "plans" | "prDocs" | "
   const joined = inputs.plans.joined(spec);
   const marks = inputs.nodes.get(spec)?.phases;
   if (marks?.some(p => p.incomplete)) return;
-  if (!joined) return marks?.map(({ id, done, work, required }) => ({
-    id, work, required, stage: !done ? "open" : work && work !== "code" ? "done" : "merged", finished: done,
+  if (!joined) return marks?.map(mark => ({
+    id: mark.id, work: phaseWork(mark), required: mark.required, stage: phaseStage(mark), finished: mark.done,
   }));
   if (!completePlan(joined, spec)) return;
-  const docs = inputs.prDocs.get(spec);
+  const docs = inputs.prDocs.get(spec) ?? inputs.plans.prs(spec);
   return joined.phases.map(phase => ({ ...joinedCoverage(phase, docs), required: marks?.find(p => p.id === phase.id)?.required }));
 }

@@ -12,6 +12,7 @@ import type { Relation } from "./relations";
 import { specFieldsFrom, type RecordFields } from "./spec-fields";
 
 export interface PhaseMark {
+  code?: boolean;
   work?: WorkKind;
   waits?: string[];
   required?: boolean;
@@ -97,7 +98,7 @@ export function stateMarks(state: Pick<SpecState, "phases" | "fileProgress" | "u
   return state.phases.map(phase => {
     const waits = waitsOf(state, phase);
     return { id: phase.id, done: phase.done, deployed: phase.deployed,
-      ...(phase.work && { work: phase.work }), ...(waits.length && { waits }), ...(incomplete && { incomplete: true }) };
+      ...(!phase.code && { code: false }), ...(phase.work && { work: phase.work }), ...(waits.length && { waits }), ...(incomplete && { incomplete: true }) };
   });
 }
 

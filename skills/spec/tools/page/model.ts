@@ -19,17 +19,18 @@ import { planRows } from "./plan-rows";
 import { pageQuestions } from "./questions";
 import { pageSessions } from "./sessions";
 
-export const PAGE_VERSION = 1;
+import type { PhaseStage } from "../plan/phase-stage";
 
-// One phase square: hollow orange to do, half blue doing, full blue built, green live (merged, deployed, done).
-export type Square = "todo" | "doing" | "built" | "live";
+export const PAGE_VERSION = 2;
+
+export type Square = PhaseStage;
 export type CardStage = "todo" | "moving" | "done";
 
 export interface PagePhase {
   spec: string;
   id: string;
   title?: string;
-  stage: string;
+  stage: PhaseStage;
   square: Square;
 }
 

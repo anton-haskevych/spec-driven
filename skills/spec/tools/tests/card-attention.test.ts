@@ -17,8 +17,8 @@ const phasesOf = (spec: string) => PHASES[spec];
 
 describe("cardAttention", () => {
   test("a whole cover skips optional work but still needs actual coverage and every named obligation", () => {
-    const ask = { id: "2", work: "ask" as const, stage: "todo", finished: false };
-    const live = { id: "1", stage: "deployed", finished: true };
+    const ask: CoveredPhase = { id: "2", work: "ask" as const, stage: "todo", finished: false };
+    const live: CoveredPhase = { id: "1", stage: "live", finished: true };
     const propose = (coveredBy: string[], phases: CoveredPhase[]) =>
       cardAttention([cardDoc({ coveredBy })], name => name === "a" ? phases : undefined);
     expect(propose(["a"], [live, ask])[0]?.kind).toBe("card-close");
@@ -57,7 +57,7 @@ describe("cardAttention", () => {
   });
 
   test("an open card covering a whole spec still proposes a close once every phase shipped", () => {
-    const shipped = (spec: string) => (spec === "done-spec" ? [{ id: "1", stage: "merged", finished: true }] : undefined);
+    const shipped = (spec: string): CoveredPhase[] | undefined => (spec === "done-spec" ? [{ id: "1", stage: "merged", finished: true }] : undefined);
     expect(cardAttention([cardDoc({ id: "c5", title: "E", coveredBy: ["done-spec"] })], shipped)).toEqual([{ kind: "card-close", card: "c5", title: "E", covers: ["done-spec"] }]);
   });
 });

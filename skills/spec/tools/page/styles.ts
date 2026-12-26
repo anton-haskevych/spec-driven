@@ -40,6 +40,8 @@ button:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px soli
 .sq { position: relative; flex: none; display: inline-block; width: 18px; height: 18px; border-radius: 5px; box-sizing: border-box; border: 2px solid var(--todo); background: var(--todo-bg); }
 .sq.doing { border-color: var(--move); background: linear-gradient(90deg, var(--move) 50%, var(--move-bg) 50%); }
 .sq.built { border-color: var(--move); background: var(--move); }
+.sq.merged { border-color: var(--hue0); background: var(--hue0); }
+.sq.done { border-color: var(--muted); background: var(--muted); }
 .sq.live { border-color: var(--done); background: var(--done); }
 .sq.live::after { content: ""; position: absolute; left: 4.5px; top: 1px; width: 4px; height: 8px; border: solid var(--on-solid); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); box-sizing: content-box; }
 /* deadline chips: never wrap */
@@ -180,6 +182,7 @@ blockquote footer { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14
 .phase { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 12px; align-items: center; font-size: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
 .phase:first-child { border-top: 0; }
 .st { font: 600 14px var(--sans); color: var(--todo-ink); white-space: nowrap; }
+.st.merged { color: var(--hue0); }
 .st.doing, .st.built { color: var(--move-ink); } .st.live { color: var(--done-ink); }
 .last { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; color: var(--muted); font-size: 15.5px; }
 .copy { align-self: flex-start; font: 700 16.5px var(--display); min-height: 46px; padding: 0 22px; background: var(--p0-bg); color: var(--p0-fg); border: 0; border-radius: 10px; cursor: pointer; }

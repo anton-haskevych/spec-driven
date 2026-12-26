@@ -7,7 +7,8 @@ import { dueWord } from "../page/due";
 import { boardInputs } from "./board-factories";
 import { cardDocPath } from "../cards/paths";
 import { PAGE_NOW, pageDocs, pageInputs, pageModel } from "./page-fixture";
-import { cardDoc } from "./record-factories";
+import { phaseDocPath } from "../plan/kinds";
+import { cardDoc, phaseDoc, task } from "./record-factories";
 
 describe("the page model", () => {
   const model = pageModel();
@@ -30,10 +31,25 @@ describe("the page model", () => {
   });
 
   test("a deployed phase is live, a done card is done and finished today, a dropped card counts nowhere", () => {
-    expect(card("c92")).toMatchObject({ stage: "done", phases: [{ id: "1", stage: "deployed", square: "live" }] });
+    expect(card("c92")).toMatchObject({ stage: "done", phases: [{ id: "1", stage: "live", square: "live" }] });
     expect(model.finishedToday).toEqual(["c92"]);
     expect(model.moving).toEqual(["c90"]);
     expect(model.totals).toEqual({ done: 1, all: 4 });
+  });
+
+  test("merged code and completed setup have distinct squares and only release permits closing", () => {
+    const tasks = [task({ done: true })];
+    const docs = { ...pageDocs(),
+      [phaseDocPath("schedule-fixes", "1")]: phaseDoc({ id: "1", pr: "A", tasks }),
+      [phaseDocPath("schedule-fixes", "2")]: phaseDoc({ id: "2", work: "setup", code: false, tasks }),
+      [cardDocPath("c95")]: cardDoc({ id: "c95", coveredBy: ["schedule-fixes#1-2"] }),
+    };
+    const page = pageModel(pageInputs(docs));
+    expect(page.cards.find(c => c.id === "c95")?.phases).toMatchObject([
+      { stage: "merged", square: "merged" }, { stage: "done", square: "done" },
+    ]);
+    expect(page.needs.rows.some(row => row.card === "c95")).toBeFalse();
+    expect(page.needs.rows.find(row => row.card === "c92")?.kind).toBe("card-open");
   });
 
   test("a card covering a whole spec says so; a spec it also names by phase is still whole", () => {

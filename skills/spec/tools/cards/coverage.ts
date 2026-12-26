@@ -3,15 +3,11 @@ import { optionalSpec } from "../core/spec-folders";
 import type { WorkKind } from "../core/work-kind";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { PrDoc } from "../plan/docs/pr-doc";
-import { phaseStage } from "../plan/phase-stage";
+import { phaseStage, phaseWork } from "../plan/phase-stage";
 import type { PlanSource } from "../plan/read-plans";
 import { coveredPhases, type CoveredPhase } from "./attention";
 
 import { phaseComplete } from "../plan/state-source";
-
-function phaseWork(phase: { work?: WorkKind; code: boolean }): WorkKind | undefined {
-  return phase.work ?? (phase.code ? "code" : undefined);
-}
 
 export function joinedCoverage(phase: PhaseDoc, docs: readonly PrDoc[] | undefined): CoveredPhase {
   const stage = phaseStage(phase, docs, false);
@@ -29,7 +25,7 @@ function coverageOf(projectDir: string, plans: PlanSource, name: string): Covere
   const state = plans.state(spec);
   if (hasBoardBanner(state.fileProgress ?? "")) return [];
   return state.phases.map(phase => ({
-    id: phase.id, stage: phase.done ? "merged" : "open", finished: phase.done,
+    id: phase.id, stage: phaseStage(phase), finished: phase.done,
     work: phase.entry === undefined ? undefined : phaseWork(phase),
   }));
 }

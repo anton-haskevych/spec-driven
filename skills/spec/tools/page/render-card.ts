@@ -3,7 +3,7 @@ import { due, esc, pri, sessionChip, since, specBar, waits } from "./marks";
 import type { PageCard, PageModel, PagePhase } from "./model";
 import { answerForm } from "./render-now";
 
-const STAGE_WORDS: Record<string, string> = { todo: "to do", open: "to do", doing: "doing", built: "built", merged: "live", deployed: "live", done: "done" };
+const STAGE_WORDS = { todo: "to do", doing: "doing", built: "built", merged: "merged · awaiting release", live: "live", done: "done" };
 
 export function cardSheet(model: PageModel, card: PageCard, now: Date, snapshot = false): string {
   const dueChip = card.due.kind === "none" && card.closed ? "" : due(card.due);
@@ -58,7 +58,7 @@ function coveredBy(card: PageCard): string[] {
 function phaseLine(card: PageCard, phase: PagePhase): string {
   const square = `<i class="sq${phase.square === "todo" ? "" : ` ${phase.square}`}"></i>`;
   const waiting = card.question && card.question.spec === phase.spec && card.question.phase === phase.id;
-  const status = waiting ? waits(`waits on ${card.question?.id}`) : `<span class="st ${phase.square}">${esc(STAGE_WORDS[phase.stage] ?? phase.stage)}</span>`;
+  const status = waiting ? waits(`waits on ${card.question?.id}`) : `<span class="st ${phase.square}">${esc(STAGE_WORDS[phase.square])}</span>`;
   return `<div class="phase">${square}<span>${esc(`${phase.id}${phase.title ? ` · ${phase.title}` : ""}`)}</span>${status}</div>`;
 }
 

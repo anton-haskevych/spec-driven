@@ -37,7 +37,7 @@ export function specBar(spec: string, phases: readonly PagePhase[]): string {
 
 function phaseCounts(phases: readonly PagePhase[]): { done: number; moving: number; todo: number } {
   const count = (kinds: readonly Square[]) => phases.filter((phase) => kinds.includes(phase.square)).length;
-  return { done: count(["live"]), moving: count(["doing", "built"]), todo: count(["todo"]) };
+  return { done: count(["live", "done"]), moving: count(["doing", "built", "merged"]), todo: count(["todo"]) };
 }
 
 function squares(phases: readonly PagePhase[]): string {
