@@ -48,7 +48,21 @@
     {
       "id": "1.3",
       "text": "Protect the first incompatible local note atomically against older readers and a sender already in progress. Preserve old data, wake recovery without a tip change and avoid restarts for no-ops.",
-      "done": false
+      "done": true,
+      "evidence": "bd018897a8e4e6a561a9f312cd5405c0462f0dc7 on origin/feat/session-identity-and-handoffs-pr-a",
+      "doneAt": "2026-12-26T07:15:48.823Z",
+      "doneBy": "1c048dc7-6c24-4615-a90e-2aea5dd7bede",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1c048dc7-6c24-4615-a90e-2aea5dd7bede"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-a"
     },
     {
       "id": "1.4",
