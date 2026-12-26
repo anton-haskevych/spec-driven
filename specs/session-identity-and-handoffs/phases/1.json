@@ -10,7 +10,21 @@
     {
       "id": "1.1",
       "text": "Drive joined phaseCommand with Codex and Claude. Build the note author from the verified actor once, preserve tree fallback, cloud proxy and refusal on conflicting identity.",
-      "done": false
+      "done": true,
+      "evidence": "89170a1a4ed17514c152a40a19d25357df10a440 on origin/feat/session-identity-and-handoffs-pr-a",
+      "doneAt": "2026-12-26T07:06:50.506Z",
+      "doneBy": "1c048dc7-6c24-4615-a90e-2aea5dd7bede",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1c048dc7-6c24-4615-a90e-2aea5dd7bede"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-a"
     },
     {
       "id": "1.2",

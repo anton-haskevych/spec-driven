@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "1c048dc7-6c24-4615-a90e-2aea5dd7bede"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "session-identity-and-handoffs-pr-a",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-25T23:06:50-08:00",
+  "spec": "session-identity-and-handoffs",
+  "branch": "feat/session-identity-and-handoffs-pr-a",
+  "planVersion": 2,
+  "ahead": 2,
+  "edited": 0
+}
