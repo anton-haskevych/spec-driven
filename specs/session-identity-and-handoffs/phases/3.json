@@ -69,7 +69,21 @@
     {
       "id": "3.4",
       "text": "Distinguish omitted legacy identity from malformed evidence during import. Match current workers by crew key for restart notices and preserve historical landing detection.",
-      "done": false
+      "done": true,
+      "evidence": "f11ad70ee65e89ba53c91eda1053166a6ceba168 on origin/feat/session-identity-and-handoffs-pr-b",
+      "doneAt": "2026-12-26T08:10:49.068Z",
+      "doneBy": "01a2b15a-f785-7d22-80f2-bc06f30c673a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b15a-f785-7d22-80f2-bc06f30c673a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-b"
     }
   ]
 }
