@@ -16,6 +16,25 @@ const skill = read("SKILL.md");
 const execute = read("execute.md");
 const section = (heading: string) => skill.split(`\n## ${heading}\n`)[1]?.split("\n## ")[0] ?? "";
 
+function overview(mode: string) {
+  const text = read(mode + ".md").split(/^## Overview$/m)[1]?.split(/^#{1,6} /m)[0];
+  if (!text) throw Error(mode + " is missing its opening Overview");
+  return text.trim().replace(/\s+/g, " ");
+}
+
+test("the review opening separates the sender from the lead and orders both rounds", () => {
+  const review = overview("review");
+  expect(review).toMatch(/prepped or created.*launch.*once.*stop.*register/i);
+  expect(review).toMatch(/register.*council.*verif.*fork.*appl.*refresh.*five (independent )?specialists/i);
+  expect(review).toMatch(/specialists.*synthesi.*commit.*publication/i);
+  expect(review).toMatch(/missing.*incomplete|incomplete.*missing/i);
+});
+
+test("planning openings keep the brief and phase decisions separate", () => {
+  expect(overview("prep")).toMatch(/confirm.*brief.*investigate.*create.*same (chat|session)/i);
+  expect(overview("create")).toMatch(/existing plan.*revis.*approv.*phases.*writ.*independent review/i);
+});
+
 function navigation(markdown: string) {
   const slugger = new GithubSlugger();
   const topics: string[] = [];

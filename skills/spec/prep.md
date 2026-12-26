@@ -1,20 +1,10 @@
 # Prep Mode
 
-Prep is the reconnaissance stage that runs **before** a spec is written. It turns a customer ask into the two things a correct spec is built on:
+## Overview
 
-1. a frozen **product brief** — business truth, no code, ≤30 lines, the contract the recon agents work against;
-2. **locked recon findings** — verified, file-referenced codebase ground truth, written to `research/`.
+Register the spec and check for an existing plan. Align on the change using the user's words, prior decisions and any saved work. Have the user confirm the exact product brief before research. Then investigate implementation and craft in order, filling gaps in existing research and saving verified findings.
 
-Recon locks the spec along **two lenses**, in order:
-
-- **Lens A — implementation lock:** where the change lives, what to reuse vs build, blast radius, existing tests, safety. *Is this contained and correct?*
-- **Lens B — craft lock:** naming and file placement, which test fixtures to reuse vs create, and extraction-for-reuse opportunities. *Will this read like the codebase wrote it, not just work?*
-
-`create.md` then writes the spec from all of it instead of guessing. The point of prep is that no assumption — about correctness *or* craft — ever reaches `technical.md` or a phase plan.
-
-The whole mode has **exactly one hard stop** — right after the product brief is written. Everything before it is conversation; everything after it is reconnaissance that runs to the lock and hands off, no per-wave permission asked.
-
-See `SKILL.md` for layout rules, `product-brief.md` / `research/` semantics, and timestamp discipline.
+Offer to create the spec in this same chat. If the user wants to read the research first, stop. Brief approval leaves the design and phases open for their own decision.
 
 ## The shape
 
