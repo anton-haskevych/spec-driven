@@ -1,7 +1,8 @@
 import { ago } from "../board/cells";
 import type { Priority } from "../core/schedule";
 import type { DueWord } from "./due";
-import type { PageCard, PagePhase, PageSession, Square, Who } from "./model";
+import { parts, phaseCounts, type ProgressCounts } from "./progress";
+import type { PageCard, PagePhase, PageSession, Who } from "./model";
 import { personOf, type PagePerson } from "./people";
 import { HUES } from "./styles";
 
@@ -31,17 +32,12 @@ export function coverStrip(card: Pick<PageCard, "phases" | "whole">): string {
 
 export function specBar(spec: string, phases: readonly PagePhase[]): string {
   const counts = phaseCounts(phases);
-  const words = [`${counts.done} done`, `${counts.moving} moving`, `${counts.todo} to do`].filter((word) => !word.startsWith("0 "));
-  return `<span class="spec-bar" title="${esc(`${spec}: ${words.join(", ")}`)}">${pbar(counts)}<span class="n">${counts.done}/${phases.length}</span></span>`;
-}
-
-function phaseCounts(phases: readonly PagePhase[]): { done: number; moving: number; todo: number } {
-  const count = (kinds: readonly Square[]) => phases.filter((phase) => kinds.includes(phase.square)).length;
-  return { done: count(["live", "done"]), moving: count(["doing", "built", "merged"]), todo: count(["todo"]) };
+  const words = parts(counts).map(part => part.text);
+  return `<span class="spec-bar" title="${esc(`${spec}: ${words.join(", ")}`)}">${pbar(counts)}<span class="n">${counts.done + counts.live}/${phases.length}</span></span>`;
 }
 
 function squares(phases: readonly PagePhase[]): string {
-  return phases.map((phase) => `<i class="sq${phase.square === "todo" ? "" : ` ${phase.square}`}" title="${esc(`${phase.id}${phase.title ? ` · ${phase.title}` : ""}: ${phase.stage}`)}"></i>`).join("");
+  return phases.map((phase) => `<i class="sq${phase.square === "todo" ? "" : ` ${phase.square}`}" title="${esc(`${phase.id}${phase.title ? ` · ${phase.title}` : ""}: ${phase.square}`)}"></i>`).join("");
 }
 
 export function due(word: DueWord, small = false): string {
@@ -53,16 +49,14 @@ export function waits(text: string): string {
   return `<span class="waits">${esc(text)}</span>`;
 }
 
-export function pbar(counts: { done: number; moving: number; todo: number }): string {
-  const parts = [["d", counts.done], ["m", counts.moving], ["t", counts.todo]] as const;
-  const shown = parts.filter(([, count]) => count > 0);
+export function pbar(counts: ProgressCounts): string {
+  const shown = parts(counts);
   if (shown.length === 0) return `<span class="pbar empty"></span>`;
-  return `<span class="pbar">${shown.map(([kind, count]) => `<i class="${kind}" style="flex:${count}"></i>`).join("")}</span>`;
+  return `<span class="pbar">${shown.map(({ kind, count }) => `<i class="${kind}" style="flex:${count}"></i>`).join("")}</span>`;
 }
 
-export function pcount(counts: { done: number; moving: number; todo: number }): string {
-  const parts = [["d", counts.done, "done"], ["m", counts.moving, "moving"], ["t", counts.todo, "to do"]] as const;
-  const shown = parts.filter(([, count]) => count > 0).map(([kind, count, word]) => `<span class="${kind}">${count} ${word}</span>`);
+export function pcount(counts: ProgressCounts): string {
+  const shown = parts(counts).map(({ kind, text }) => `<span class="${kind}">${text}</span>`);
   return `<span class="pcount">${shown.length > 0 ? shown.join("") : `<span class="z">no cards yet</span>`}</span>`;
 }
 

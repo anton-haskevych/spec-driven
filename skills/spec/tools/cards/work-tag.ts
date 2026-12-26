@@ -1,5 +1,17 @@
 import { isWorkKind, type WorkKind } from "../core/work-kind";
 
+export interface WorkInfo {
+  work?: WorkKind[];
+  workProblem?: string;
+}
+
+export function cardWork(tags: readonly string[], inherit: () => WorkKind[] | undefined): WorkInfo {
+  const { work, problem } = workOf(tags);
+  if (problem) return { workProblem: problem };
+  const kinds = work ? [work] : inherit();
+  return kinds?.length ? { work: kinds } : {};
+}
+
 export type CardWork = Exclude<WorkKind, "check" | "ask">;
 
 export function isCardWork(value: unknown): value is CardWork {

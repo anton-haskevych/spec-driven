@@ -57,7 +57,13 @@ button:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px soli
 /* progress bar */
 .pbar { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; background: var(--soft); }
 .pbar i { display: block; min-width: 5px; }
-.pbar .d { background: var(--done); } .pbar .m { background: var(--move); } .pbar .t { background: var(--todo); }
+.pbar .live { background: var(--done); }
+.pbar .done, .pcount .done::before { background: var(--muted); }
+.pbar .merged { background: var(--hue0); }
+.pbar .moving, .pcount .moving::before { background: var(--move); }
+.pbar .code, .pcount .code::before { background: var(--todo); }
+.pbar .noCode, .pcount .noCode::before { background: var(--hue2); }
+.pbar .unknown, .pcount .unknown::before { background: var(--faint); }
 .spec-bar { display: inline-flex; align-items: center; gap: 6px; min-width: 96px; flex: 1 1 96px; font: 600 13px/1 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
 .spec-bar .pbar { flex: 1; min-width: 48px; height: 10px; } .fold .spec-bar { flex: 0 0 140px; } .fold { white-space: nowrap; }
 .pbar.empty { background: none; border: 1.5px dashed var(--faint); box-sizing: border-box; }
@@ -119,7 +125,6 @@ details.p0 .pn b { font-size: 21px; font-weight: 800; }
 .pcount { display: flex; flex-wrap: wrap; gap: 3px 12px; font: 500 13.5px/1.2 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
 .pcount span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .pcount span::before { content: ""; width: 9px; height: 9px; border-radius: 3px; }
-.pcount .d::before { background: var(--done); } .pcount .m::before { background: var(--move); } .pcount .t::before { background: var(--todo); }
 .pcount .z::before { display: none; }
 .whos { display: inline-flex; gap: 4px; justify-content: center; }
 .pdue { display: flex; justify-content: flex-end; }

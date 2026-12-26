@@ -5,10 +5,10 @@ import { runtimeInputs } from "./board-runtime-factories";
 import { buildPageModel } from "../page/model";
 import { dueWord } from "../page/due";
 import { boardInputs } from "./board-factories";
-import { cardDocPath } from "../cards/paths";
+import { cardDocPath, tagDocPath } from "../cards/paths";
 import { PAGE_NOW, pageDocs, pageInputs, pageModel } from "./page-fixture";
 import { phaseDocPath } from "../plan/kinds";
-import { cardDoc, phaseDoc, task } from "./record-factories";
+import { cardDoc, phaseDoc, tagDoc, task } from "./record-factories";
 
 describe("the page model", () => {
   const model = pageModel();
@@ -27,7 +27,7 @@ describe("the page model", () => {
       who: [{ person: "Anton", writing: true }],
     });
     expect(card("c90")?.question?.version).toMatch(/^[0-9a-f]{40}$/);
-    expect(card("c90")?.copy).toBe('Card c90 "Filters say what they hide" (Schedule fixes, p0), open, covered by schedule-fixes#2-3, waits on question q12 (schedule-fixes). Tell me where it stands and what is next.');
+    expect(card("c90")?.copy).toBe('Card c90 "Filters say what they hide" (Schedule fixes, p0, code), open, covered by schedule-fixes#2-3, waits on question q12 (schedule-fixes). Tell me where it stands and what is next.');
   });
 
   test("a deployed phase is live, a done card is done and finished today, a dropped card counts nowhere", () => {
@@ -48,6 +48,7 @@ describe("the page model", () => {
     expect(page.cards.find(c => c.id === "c95")?.phases).toMatchObject([
       { stage: "merged", square: "merged" }, { stage: "done", square: "done" },
     ]);
+    expect(renderPage(page)).toContain('<span class="st merged">merged · awaiting release</span>');
     expect(page.needs.rows.some(row => row.card === "c95")).toBeFalse();
     expect(page.needs.rows.find(row => row.card === "c92")?.kind).toBe("card-open");
   });
@@ -93,12 +94,36 @@ describe("the page model", () => {
     expect(model.people.map((person) => [person.name, person.hue])).toEqual([["Anton", 0], ["Taras", 1]]);
   });
 
+  test("reserved tags give cards their own kind without creating projects or losing unranked cards", () => {
+    const docs = { ...pageDocs(),
+      [tagDocPath("Work: setup")]: tagDoc({ name: "Work: setup", priority: "p0" }),
+      [cardDocPath("c95")]: cardDoc({ id: "c95", tags: ["WORK: setup"] }),
+      [cardDocPath("c96")]: cardDoc({ id: "c96", tags: ["Area", "Work: design", "Work: code"] }),
+      [cardDocPath("c97")]: cardDoc({ id: "c97", tags: ["Area", "Work: setup"], coveredBy: ["schedule-fixes#2"] }),
+      [cardDocPath("c98")]: cardDoc({ id: "c98", tags: ["Work: code"] }),
+    };
+    const model = pageModel(pageInputs(docs));
+    const card = (id: string) => model.cards.find(c => c.id === id);
+    expect(model.plan.map(r => r.tag)).toEqual(["Schedule fixes", "Area", "No tag"]);
+    expect(model.plan.at(-1)).toMatchObject({ open: ["c93", "c95", "c98"], counts: { code: 1, noCode: 1, unknown: 1 } });
+    expect(card("c95")?.work).toEqual(["setup"]);
+    expect(card("c96")?.workProblem).toContain("Choose only one");
+    expect(card("c97")?.work).toEqual(["setup"]);
+    expect(card("c90")?.work).toEqual(["code"]);
+    expect(card("c92")?.work).toBeUndefined();
+    const html = renderPage(model);
+    expect(html).not.toMatch(/data-(filter|id)="(?:tag:)?work:/i);
+    expect(html).toContain(">1 code</span>");
+    expect(html).toContain(">1 no code</span>");
+    expect(html).toContain(">set up</span>");
+  });
+
   test("Plan: a row per tag, P0 first, with its reason, counts, panels per covering spec, Open and Done", () => {
     expect(model.plan.map((row) => row.tag)).toEqual(["Schedule fixes", "No tag"]);
     expect(model.plan[0]).toMatchObject({
       priority: "p0",
       reason: "Students can't find their classes",
-      counts: { done: 1, moving: 1, todo: 1 },
+      counts: { done: 1, moving: 1, unknown: 1 },
       due: { kind: "late", text: "overdue Nov 12" },
       waits: 1,
       unfolded: true,

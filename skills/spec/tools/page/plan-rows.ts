@@ -1,3 +1,5 @@
+import { reserved } from "../cards/work-tag";
+import { cardCounts } from "./progress";
 import type { TagDoc } from "../cards/tag-doc";
 import { priorityRank } from "../core/schedule";
 import { parseRef } from "../core/phase-ref";
@@ -13,9 +15,10 @@ const NO_TAG = "No tag";
 // The Academy board's By scope: a row per tag, P0 first; a card with two tags is in both rows. Closed rows
 // (nothing left open) and untagged cards come last. A tag no open or done card carries has no row.
 export function planRows(cards: readonly PageCard[], tags: readonly TagDoc[], context: PlanContext): PlanRow[] {
+  const groups = tags.filter(tag => !reserved(tag.name));
   const names = new Map<string, string>();
-  for (const name of [...tags.map((tag) => tag.name), ...cards.flatMap((card) => card.tags)]) if (!names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
-  const details = new Map(tags.map((tag) => [tag.name.toLowerCase(), tag]));
+  for (const name of [...groups.map((tag) => tag.name), ...cards.flatMap((card) => card.tags)]) if (!names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+  const details = new Map(groups.map((tag) => [tag.name.toLowerCase(), tag]));
   const rows = [...names].flatMap(([key, name]) => {
     const tagged = cards.filter((card) => card.tags.some((tag) => tag.toLowerCase() === key));
     return tagged.length > 0 ? [planRow(name, details.get(key), tagged, context)] : [];
@@ -33,7 +36,7 @@ function planRow(name: string, tag: TagDoc | undefined, cards: readonly PageCard
     tag: name,
     ...(tag?.priority ? { priority: tag.priority } : {}),
     ...(tag?.summary ? { reason: tag.summary } : {}),
-    counts: { done: cards.length - open.length, moving: open.filter((card) => card.stage === "moving").length, todo: open.filter((card) => card.stage === "todo").length },
+    counts: cardCounts(cards),
     who: whoOn(open),
     due,
     waits,

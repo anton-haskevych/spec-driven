@@ -8,9 +8,10 @@ import type { PagePhase, Square } from "./model";
 export function phasesOf(inputs: Pick<BoardInputs, "plans" | "prDocs" | "nodes" | "states">, board: Pick<Board, "lanes">): (ref: string) => PagePhase[] {
   const inFlight = new Set(board.lanes.inFlight.map((row) => `${row.spec}#${row.phase}`));
   return (ref) =>
-    coveredPhases(ref, (spec) => coveredPhasesOf(inputs, spec)).map(({ spec, phase }) => {
+    coveredPhases(ref, (spec) => coveredPhasesOf(inputs, spec)).filter(({ phase }) => !phase.retired).map(({ spec, phase }) => {
       const title = titleOf(inputs, spec, phase.id);
-      return { spec, id: phase.id, ...(title ? { title } : {}), stage: phase.stage, square: squareOf(phase.stage, inFlight.has(`${spec}#${phase.id}`)) };
+      return { spec, id: phase.id, ...(title ? { title } : {}), work: phase.work, finished: phase.finished,
+        stage: phase.stage, square: squareOf(phase.stage, inFlight.has(`${spec}#${phase.id}`)) };
     });
 }
 

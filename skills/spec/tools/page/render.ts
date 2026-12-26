@@ -1,4 +1,5 @@
-import { esc } from "./marks";
+import { cardCounts, parts } from "./progress";
+import { esc, pbar } from "./marks";
 import type { PageModel } from "./model";
 import { cardSheet } from "./render-card";
 import { nowView } from "./render-now";
@@ -39,7 +40,9 @@ export function pageTitle(model: PageModel): string {
 
 function bar(model: PageModel): string {
   const { done, all } = model.totals;
-  const total = all > 0 ? `<span class="total"><span class="pbar"><i class="d" style="flex:${done}"></i><i style="flex:${all - done}"></i></span>${done} of ${all} done</span>` : "";
+  const counts = cardCounts(model.cards.filter(card => card.status !== "dropped"));
+  const title = parts(counts).map(part => part.text).join(", ");
+  const total = all > 0 ? `<span class="total" title="${title}">${pbar(counts)}${done} of ${all} done</span>` : "";
   const nav = `<a class="nav" href="#now" data-nav="now">Now<i>${model.needs.mine}</i></a><a class="nav" href="#plan" data-nav="plan">Plan</a><span class="cid" id="cid" hidden></span>`;
   const beat = `<span class="beat" id="beat-wrap"><i></i><span id="beat">live</span></span>`;
   return `<div class="bar"><span class="name">Live board · ${esc(model.repo)}</span>${nav}${total}${beat}</div><div class="deadline" id="deadline">No update for 15 s. This board may be wrong.</div>`;

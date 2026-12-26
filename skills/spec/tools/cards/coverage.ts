@@ -30,6 +30,11 @@ function coverageOf(projectDir: string, plans: PlanSource, name: string): Covere
   }));
 }
 
+export function openWork(phases: readonly Pick<CoveredPhase, "work" | "finished">[]): WorkKind[] {
+  const kinds = new Set(phases.flatMap(phase => !phase.finished && phase.work ? [phase.work] : []));
+  return [...kinds].sort((a, b) => Number(b === "code") - Number(a === "code"));
+}
+
 export function openCoverWork(projectDir: string, plans: PlanSource) {
   const cache = new Map<string, CoveredPhase[]>();
   const phasesOf = (name: string) => {
@@ -39,6 +44,6 @@ export function openCoverWork(projectDir: string, plans: PlanSource) {
   };
   return (refs: readonly string[]): WorkKind[] => {
     const covered = refs.flatMap(ref => coveredPhases(ref, phasesOf));
-    return [...new Set(covered.flatMap(({ phase }) => !phase.finished && phase.work ? [phase.work] : []))];
+    return openWork(covered.map(({ phase }) => phase));
   };
 }
