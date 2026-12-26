@@ -4,9 +4,6 @@
   "outcome": "The original worker can finish once with its work and prior approval intact.",
   "file": "phases/phase-1a-installed-recovery.md",
   "needs": [],
-  "needsDeployed": [
-    "1"
-  ],
   "code": false,
   "tasks": [
     {
@@ -19,5 +16,8 @@
       "text": "With the original workflow-context phase 2 owner, record the actual handoff outcome, preserved work and approval, eventual return of the right claim and exactly one intended babysitter transition. Reconcile any prior completion first.",
       "done": false
     }
+  ],
+  "needsMerged": [
+    "1"
   ]
 }
