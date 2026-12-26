@@ -1,5 +1,29 @@
 {
   "group": "B",
   "branch": "feat/workflow-context-pr-b",
-  "state": "not-opened"
+  "state": "open",
+  "number": 158,
+  "headRefOid": "31152bb1048287d9e92261e277eabefc2245fa0c",
+  "delivery": {
+    "number": 158,
+    "base": "main",
+    "head": "31152bb1048287d9e92261e277eabefc2245fa0c",
+    "phases": [
+      {
+        "id": "2",
+        "tasks": [
+          "2.1",
+          "2.2",
+          "2.3",
+          "2.4"
+        ],
+        "commits": [
+          "3906cc31f186a91863f4014d6f43c7e2853b82dd",
+          "fadfc63be242c138d9979cc7d6c61bf21534c133",
+          "c16e5b9a1e61b4d2e3cf8625f36b04fb59305d6e",
+          "fada4573d85c5dcb37aaabf293dc49852c216d1a"
+        ]
+      }
+    ]
+  }
 }
