@@ -3,6 +3,28 @@ import { knownWorker } from "../crew/worker-ports";
 import type { Worker } from "../crew/rules/crews";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { assignedWorker, codexOn, nativeFixture, ok, worker } from "./crew-native-fixture";
+import { crewInHub } from "./crew-in-hub";
+import { sitterGoesOn } from "../crew/message-text";
+
+test("a held sitter resumes under the same hold and checks where its CI wait stopped", async () => {
+  const f = await crewInHub();
+  try {
+    expect(await f.launch("babysit", "alpha", "A", "hold")).toContain("Launched");
+    f.later();
+    f.jobs.get("dead0001")!.settled = true;
+    f.die();
+    expect(await f.message("dead0001", "--resume")).toContain("works again");
+    expect(f.woken).toHaveLength(1);
+    expect(f.woken[0]).toContain("Never merge this PR");
+    expect(f.woken[0]).toContain("pr log");
+    expect(f.woken[0]).not.toContain("codex.ts");
+  } finally { f.cleanup(); }
+});
+
+test("Codex continuation binds the waking package to the original held request", () => {
+  const text = sitterGoesOn({ host: "codex", spec: "alpha", target: "A", hold: true }, { root: "/new plugin", revision: "r" });
+  expect(text).toContain('bun "/new plugin/skills/spec/tools/codex.ts" spec "babysit alpha A hold" r --');
+});
 
 const sender = (rpc: ProbeRpc, handle: Worker, text: string) => (resume: boolean) =>
   codexOn(rpc).send(knownWorker(handle), { text, resume }, async (_, issue) => void issue());

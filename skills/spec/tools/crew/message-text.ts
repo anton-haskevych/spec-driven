@@ -14,10 +14,10 @@ export function babysitterPrefix({ spec, target, hold }: Omit<Sitter, "host">, {
   return 'bun "' + root + '/skills/spec/tools/codex.ts" spec "' + request + '" ' + revision + " --";
 }
 
-// A sitter that was woken goes on with the plugin that wakes it.
 export function sitterGoesOn(sitter: Sitter, plugin: Plugin) {
   return [
-    "Resume your existing PR assignment and claim in the same checkout. Preserve all local work and the original CI timeline.",
+    "Resume your existing PR assignment in the same checkout. Preserve local work and the shipping mode.",
+    "Check pr log and claim ownership. Keep the existing claim and CI timeline for an interrupted wait. After an explicit release follow babysit.md §4.",
     ...commandsFor(sitter, plugin),
     ...(sitter.hold ? ["Hold for review remains mandatory. Never merge this PR."] : []),
   ].join("\n");

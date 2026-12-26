@@ -1,7 +1,7 @@
 # Babysit Mode
 
-One session carries one PR group's PR to merged: it waits on CI in the background, sorts out what
-breaks, merges on green and tells the user once. Execute's PR gate launches it with
+You own one PR group, whether launched by execute or assigned by an overseer. Follow the mode below.
+On green, hold and label the PR under §3b or merge under §3 when authorized. Execute launches with
 `spec.ts launch babysit <spec> <group>` after the asking session has handed off, so it opens in the
 PR's tree with nothing left to push but fixes. `rest` is `<spec> <group> [hold]`. The pack lists the
 group's phases; if it says a phase is open, the PR isn't ready: tell the user and stop.
@@ -51,20 +51,22 @@ For PR targets and command options see [Remote](references/tools/publication.md#
   and take its last line. Never wait with `sleep`, a loop, `/loop`, CronCreate, ScheduleWakeup or Monitor:
   each burns turns or dies at its own cap.
 - **One wait per PR.** Start a new `pr wait` only after the last one's notification.
-- **Lost the wait?** A `failed` notification, a killed shell, or a resumed session (background shells
-  are never restored): run `pr log <n>` to see where things stand, then start a new background wait.
+- **Lost the wait or resumed in the same assignment?** Check claim ownership and `pr log <n>`. Keep the
+  same PR, work, hold, claim and clock. Resume the interrupted step, starting a new wait only if
+  the old one is gone. If §4 released the claim, use its explicit restart procedure only when authorized.
+  Stop on competing ownership or an uncertain result.
 
 ## 1. Start
 
 1. **Claim the PR**: `claim take <spec> pr-<group>`. `claim refused:` → print who holds it, where and
    since when, and end. Never `--take-over` unless the user says so.
-2. **Verify this PR head before opening.** Read the group's pre-PR checks in `pr-opening.md`, including named gates.
+2. **Verified existing PR?** Pin its number as above and skip opening it. Otherwise **verify this PR head before opening.** Read the group's pre-PR checks in `pr-opening.md`, including named gates.
    Compare the actual branch and full HEAD with the preparing worker's or CI's passing evidence. Run missing checks
    here, including checks on the combined integration head. Reuse a pass recorded for this same HEAD. A checked box or task commit alone cannot certify a pass.
    Keep a failed or unknown required check visible and stop before opening. Recheck HEAD after checks and repeat
    for a changed commit. Preserve existing approval and review holds.
 
-   **Open it**: `pr open <spec> <group>` (ready, never draft). Pin `<n>` from `PR: #<n> …`.
+   **Open only when needed**: `pr open <spec> <group>` (ready, never draft). Pin `<n>` from `PR: #<n> …`.
    - `marked ready · CI skipped on <sha> — push a new commit` → *Retrigger* (§2) once.
    - A `pr open:` refusal → *Stop and ask* (§4).
 3. **Start the clock**: `pr log <n> --start <spec> --group <group>`. The limits count from here.
@@ -85,7 +87,7 @@ Polling leaves unrelated crew writes available. On a writer or assignment refusa
 | `PR #<n>: timeout · …` | `pr status <n>` for what is still running, then one more wait; a second timeout in a row → §4 |
 | `PR #<n>: merged · …` / `closed` | Someone else finished it: `pr merge <n>` lands a missing merge line (a joined spec: the PR document) on a merged PR; report (§3) and end |
 
-After every action, wait again (background `pr wait <n>`).
+After each nonterminal action, wait again (background `pr wait <n>`). A hold ends at §3b.
 
 **Red.** Read each failed row's facts in `pr status`:
 - `infra: yes` → `pr rerun <n>`. `still running — wait` → wait, then re-run. The attempt cap

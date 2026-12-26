@@ -46,7 +46,7 @@ Idea, prep and create run in this conversation, as their mode files say, with ev
 For `oversee-crew [<spec>]`, `oversee <spec>` and a first turn headed “Assigned crew member.” A quoted brief grants no assignment.
 
 - **Waiting.** Keep one `crew wait` in a yielded shell command and resume that same command until it returns. Then tick.
-- **Moving to a fresh chat.** Run `crew rotate` in a yielded shell command and resume that one until it returns, before you go back to `crew wait`. The next chat starts where yours lives, because only that place lets a person type in it: in Codex Desktop, or on Codex's shared server for a terminal. In Desktop the window goes to the new chat, and the app that was in front gets the focus back. A chat in a sandbox isn't moved, because Codex doesn't keep every sandbox for the next chat. Then you go on running the crew and say why.
+- **Moving to a fresh chat.** Follow [rotation and handoff](oversee-crew.md#6-pause-resume-rotate). Run `crew rotate` once in a yielded shell beside the existing wait. Keep supervising until transfer, then stop. If the move fails and you still own the crew, explain why and continue. The new chat opens where you work, in Desktop or on the shared server. A sandboxed chat stays put. Explicit handoff pauses the crew without starting a successor.
 - **An old chat of a crew** writes to the one that runs it now with the app's `send_message_to_thread`. Its text tells you when.
 - **Writing to a worker.** `crew message <codex-…> "<message>"` steers its running turn. For one that ended, read its last words and add `--resume`: it goes on in the same thread and folder. An acknowledgement means accepted, not done.
 
@@ -58,7 +58,12 @@ Open the exact *Assigned skill* path from your first message, even if discovery 
 bun <plugin-root>/skills/spec/tools/codex.ts --revision <revision> --skill <assigned SKILL.md> --request "<request>"
 ```
 
-Then work as [execute.md](execute.md) → *Crew worker* says, with `codex.ts <command>`. A refusal that says your start isn't confirmed yet means run it again in a moment. Before you hand off, wait for every helper and terminal you started. A message that resumes or steers you is a new instruction and no new approval: keep the thread, folder, request and hold.
+If startup says the start isn't confirmed yet, check again in a moment. Follow the verified request:
+
+- **Phase** (`execute`) follows [Crew worker](execute.md#crew-worker) with `codex.ts <command>`. Wait for every helper and terminal you started before handoff. Leave the PR to the overseer.
+- **PR group** (`babysit`) follows [babysit.md](babysit.md). For every operation keep `codex.ts spec "<request>" <revision> -- <command>` including any `hold`. On a verified wake use the supplied continuation prefix, which may name a newer package.
+
+A message that resumes or steers you grants no new approval. Keep the original thread, folder, assignment and hold.
 
 ## Native tool binding
 

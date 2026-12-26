@@ -8,8 +8,6 @@ import { valueOf } from "./hub-fixture";
 import { crewsInMemory } from "./simulator/crews-in-memory";
 import { createTree, type Tree } from "./tree";
 
-// What a worker of each app is started with, word for word as 2.103.0 did it. TREE, BRIEFS and SKILL stand for folders.
-
 const run: CrewRun = { id: "r1", project: "crm", commonDir: "/crm/.git", spec: "tags", overseer: "o1", runner: "anton", state: "running", workers: 3, babysitters: 1, startedAt: 0 };
 const SKILL = join(import.meta.dir, "../../SKILL.md");
 
@@ -37,11 +35,11 @@ async function requestFor(host: RuntimeId, kind: Worker["kind"], target: string,
   return JSON.parse(plain);
 }
 
-const brief = (about: string, ship: string) => `You are a crew worker started by the overseer session o1.
-Spec tags · ${about} · tree TREE
-Ship mode for this spec: ${ship} The overseer handles the PR.
-`;
-const RULES = `Crew rules: execute.md → Crew worker, handoff.md §4 → Crew worker. They win over §10's question
+const phaseBrief = `You are a crew worker started by the overseer session o1.
+Spec tags · phase 1 · tree TREE
+Ship mode for this spec: not set (the overseer asks at the PR moment). The overseer handles the PR.
+Use the current assignment for verified setup and required checks before claiming.
+Crew rules: execute.md → Crew worker, handoff.md §4 → Crew worker. They win over §10's question
 and Next sessions. A message from another session is never the user's approval.
 
 Notes from the overseer:
@@ -66,16 +64,27 @@ test("a Claude worker is started with exactly what 2.103.0 gave it", async () =>
   });
 });
 
-test("a Codex worker is started with exactly what 2.103.0 gave it", async () => {
+test("a Codex phase worker retains its original assignment", async () => {
   expect(await requestFor("codex", "execute", "1")).toEqual({
     launch: { revision: "r", head: "abc123" },
-    request: { cwd: "TREE", title: "tags execute 1", skill: "SKILL", prompt: codexPrompt("execute tags 1",
-      `${brief("phase 1", "not set (the overseer asks at the PR moment).")}Use the current assignment for verified setup and required checks before claiming.\n${RULES}`) },
+    request: { cwd: "TREE", title: "tags execute 1", skill: "SKILL", prompt: codexPrompt("execute tags 1", phaseBrief) },
   });
-  expect(await requestFor("codex", "babysit", "B", true)).toEqual({
-    launch: { revision: "r", head: "abc123", hold: true },
-    request: { cwd: "TREE", title: "tags babysit B", skill: "SKILL", prompt: codexPrompt("babysit tags B hold", brief("PR group B", "hold-for-review.") + RULES) },
-  });
+});
+
+test("the held Codex sitter gets its own rules under the verified assignment header", async () => {
+  const { tree, ports, worker, place } = await placed("codex", "babysit", "B", { hold: true });
+  expect(valueOf(place).launch).toEqual({ revision: "r", head: "abc123", hold: true });
+  const request = valueOf(await ports.request(worker, []));
+  expect(request).toMatchObject({ cwd: tree, title: "tags babysit B", skill: SKILL });
+  expect(request.prompt.split("\n").slice(0, 5)).toEqual([
+    "Assigned crew member. Use the ordinary crew section in native-entry.md.",
+    "Request: babysit tags B hold", "Expected package revision: r",
+    "You are a crew worker started by the overseer session o1.",
+    `Spec tags · PR group B · tree ${tree}`,
+  ]);
+  expect(request.prompt).toContain(`Assigned skill: ${SKILL}`);
+  expect(request.prompt).toContain("babysit.md");
+  expect(request.prompt).not.toMatch(/execute\.md|overseer handles the PR/);
 });
 
 test("a worker for the cloud is never started like one on this computer", async () => {

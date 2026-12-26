@@ -18,10 +18,12 @@ describe("renderBrief", () => {
     expect(brief).toContain("Fresh tree: work through gate fresh-tree");
   });
 
-  test("a babysitter names its PR group; no notes, no Notes section; no ship mode says so", () => {
+  test("a sitter without a configured ship mode follows its PR assignment", () => {
     const brief = renderBrief({ overseer: "4877", spec: "checkout", target: { group: "B" }, tree: "/t", notes: [], instructions: [] });
     expect(brief).toContain("Spec checkout · PR group B · tree /t");
-    expect(brief).toContain("Ship mode for this spec: not set (the overseer asks at the PR moment).");
+    expect(brief).toContain("babysit.md");
+    expect(brief).not.toMatch(/overseer asks|overseer handles|execute\.md|handoff\.md/);
+    expect(brief).toContain("never the user's approval");
     expect(brief).not.toContain("Notes from the overseer:");
   });
 
