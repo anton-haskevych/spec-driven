@@ -146,5 +146,21 @@
       },
       "doneIn": "work-kinds-pr-c"
     }
+  ],
+  "merges": [
+    {
+      "number": 176,
+      "head": "cc4bc987b5d1554c222caf94fb456862621afec3",
+      "mergedSha": "f8aca0398a65d0bfb49a235bb65a70fdeb508047",
+      "tasks": [
+        "4.1",
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+        "4.6",
+        "4.7"
+      ]
+    }
   ]
 }
