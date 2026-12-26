@@ -163,7 +163,9 @@ needs-deployed: [<phases that must be deployed first; omit if none>]
 same-files-as: [<phases editing the same files; omit if none>]
 pr: <PR group label; omit for a task phase>
 shape: <archetype name from archetypes.md; omit if none fits>
-code: false   # only for a task phase; omit for code phases
+work: <design | code | setup | check | ask>
+code: <true for code, false for every other kind>
+why: { "2": "CSV headers for the importer" }  # one line per explained wait, omit when unused
 gate: <design | outward; omit unless a person must approve>
 ---
 
@@ -204,17 +206,19 @@ Use the crew prediction returned with the draft result. Explain the first useful
 
 When `spec.ts settings` says `board record on`, the plan is written in one batch with `plan apply` ([Plan changes](plan-changes.md)):
 
-1. **Phase files hold the prose.** Write each from the template above, but leave `needs`, `needs-merged`, `needs-deployed`, `same-files-as` and `pr` out of the frontmatter (`gate`, `code`, `due`, `shape` and `playbook` stay), and put this sentence where the Deliverables list was: ``The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.``
+1. **Phase files hold the prose.** Write each from the template above, but leave `needs`, `needs-merged`, `needs-deployed`, `same-files-as`, `why` and `pr` out of the frontmatter (`work`, `gate`, `code`, `due`, `shape` and `playbook` stay), and put this sentence where the Deliverables list was: ``The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.``
 2. **Don't write `progress.md`.** `plan apply` writes its stub.
 3. **Write the draft** to your scratchpad as JSON, one entry per phase, in order:
    ```json
    { "phases": [
-     { "id": "1", "title": "<Name>", "outcome": "<the Outcome line>", "file": "phases/phase-1-<slug>.md",
-       "needs": [], "needsMerged": ["<id>"], "needsDeployed": ["<id>"], "sameFilesAs": ["<id>"], "pr": "A", "code": true, "gate": "design",
-       "tasks": ["<deliverable 1>", "Gate: design agreed with <who>"] }
+     { "id": "1", "title": "Sample export", "outcome": "The team has a sample CSV.", "file": "phases/phase-1-sample.md",
+       "work": "setup", "code": false, "needs": [], "tasks": ["Get a sample export"] },
+     { "id": "2", "title": "Importer", "outcome": "The importer reads the sample.", "file": "phases/phase-2-import.md",
+       "work": "code", "code": true, "needs": ["1"], "why": { "1": "CSV headers for the importer" },
+       "pr": "A", "tasks": ["Read rows by column name"] }
    ] }
    ```
-   `needs` on every phase (`[]` when none: nothing is implied on the record); leave out the other edges, `pr` and `gate` when they don't apply, and `code` for a code phase. Tasks are plain texts; the tool gives them ids `<phase>.<n>`.
+   Give every phase [its kind](layout.md#work-kinds) and explicit `needs` (`[]` when independent). The tool derives `code` if omitted. Use `needsMerged`, `needsDeployed`, `sameFilesAs`, `pr` and `gate` where applicable. For `"gate": "design"` include a task like `"Gate: design agreed with the owner"`. The tool assigns task ids `<phase>.<n>`.
 4. **[Apply the plan](tools/plans.md#join)** with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts plan apply <name> --file <draft.json>`. It checks the draft as the doctor checks a plan (edges that resolve, no `needs` cycle, each phase file present), writes it to the record and writes the stub `progress.md`. Pass its line on. Correct a rejected draft or a missing file before trying again. If a board send is uncertain, inspect the original plan and local progress file first. Preserve both and report any conflict. Never switch a board plan to files because origin is unreachable.
 
 #### `docs/specs/$ARGUMENTS/ledger/INDEX.md`

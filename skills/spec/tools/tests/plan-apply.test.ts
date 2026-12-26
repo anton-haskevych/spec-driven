@@ -53,3 +53,11 @@ test("a new check must decide another phase, not merely share its files", () => 
   expect(draft({ sameFilesAs: ["1"] })).toEqual({ problems: [expect.stringContaining("answer changes nothing")] });
   expect(draft({ needs: ["1"], why: { "1": "source" } })).toHaveProperty("spec");
 });
+
+test("the board draft in the authoring template applies as written", async () => {
+  const template = await Bun.file(new URL("../../references/templates.md", import.meta.url)).text();
+  const draft = template.split("```json")[1]!.split("```")[0]!;
+  const result = planApply("alpha", JSON.parse(draft), AT);
+  if ("problems" in result) throw Error(result.problems.join("; "));
+  expect(result.phases.some(phase => phase.work && phase.why)).toBe(true);
+});
