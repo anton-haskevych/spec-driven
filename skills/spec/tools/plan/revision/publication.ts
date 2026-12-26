@@ -7,7 +7,7 @@ import { NETWORK, type PushOutcome } from "../../core/remote-push";
 import { fullCommit } from "../../core/commit";
 import { RECORD_REF } from "../../record/layout";
 import type { RecordPort } from "../../record/ref";
-import { commitChanges } from "../../record/ref";
+import { commitChanges } from "../../publish/commit-onto";
 import { blobVersion, isPlainObject } from "../../record/document";
 
 export interface Publication {

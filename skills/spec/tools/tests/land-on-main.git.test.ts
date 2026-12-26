@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync } from "node:fs";
+import { boardUpkeep } from "../plan/board-upkeep";
+import { gitRecordPort } from "../record/ref";
+import { RECORD_REF } from "../record/layout";
+import { blobVersion } from "../record/document";
+import { isolatedAsyncRunner } from "./git-repo";
+import { chmodSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import { landOnMain, type MainEditPlan } from "../core/land-on-main";
@@ -20,6 +25,60 @@ describe("landOnMain (real git)", () => {
   });
 
   afterEach(() => repo.cleanup());
+
+  const upstream = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
+  const record = (path: string) => JSON.parse(upstream("show", RECORD_REF + ":" + path));
+  const backlog = "docs/specs/_backlog/";
+  const original = "---\r\ntitle: Build: results\r\n---\r\n  Run 12345678901\r\n";
+  function publish(files: Record<string, string>) {
+    for (const [path, text] of Object.entries(files)) repo.write(path, text);
+    repo.commitAll("publish backlog");
+    repo.git("push", "-q", "origin", "main");
+  }
+
+  function upkeep(runner: Runner = isolatedRunner, project = "") {
+    const git = gitAt(join(repo.dir, project), runner);
+    return boardUpkeep({ git, port: gitRecordPort(git)!, branch: "main", asyncRunner: isolatedAsyncRunner,
+      now: () => new Date("2026-12-26T14:00:00Z"), authorized: () => true });
+  }
+
+  test("upkeep retries the archive and removal together without taking a competing path or touching the checkout", async () => {
+    const root = "nested/" + backlog;
+    const file = root + "café[1].md";
+    const closed = root + "_closed/café[1]";
+    publish({ [file]: original, [closed + ".md"]: "first" });
+    const other = repo.clone("other");
+    repo.write(file, "staged");
+    repo.git("add", file);
+    repo.write(file, "working");
+    const index = repo.git("write-tree"), head = repo.git("rev-parse", "HEAD");
+    let competitor: string | undefined;
+    const racing: Runner = { run(argv, options) {
+      if (!competitor && argv[1] === "push" && argv.at(-1)?.endsWith(":refs/heads/main")) {
+        other.write(closed + "-2.md", "second");
+        other.commitAll("competing archive");
+        other.git("push", "-q", "origin", "main");
+        competitor = other.git("rev-parse", "HEAD");
+      }
+      return isolatedRunner.run(argv, options);
+    } };
+    const report = await upkeep(racing, "nested");
+    expect(report.problem).toBeUndefined();
+    expect(competitor).toBeDefined();
+    expect(upstream("rev-parse", "main^")).toBe(competitor!);
+    expect(upstream("ls-tree", "main", "--", file)).toBe("");
+    expect(upstream("show", "main:" + closed + ".md")).toBe("first");
+    expect(upstream("show", "main:" + closed + "-2.md")).toBe("second");
+    const archive = original.replace("---\r\n  Run", "resolution: card c1\r\n---\r\n  Run");
+    expect(upstream("rev-parse", "main:" + closed + "-3.md")).toBe(blobVersion(archive));
+    expect(record("sources/c1/a.json")).toMatchObject({ ref: backlog + "café[1].md", quote: "  Run [number]" });
+    expect(repo.git("write-tree")).toBe(index);
+    expect(repo.git("rev-parse", "HEAD")).toBe(head);
+    expect(readFileSync(join(repo.dir, file), "utf8")).toBe("working");
+    const before = upstream("rev-parse", "main", RECORD_REF);
+    await upkeep(isolatedRunner, "nested");
+    expect(upstream("rev-parse", "main", RECORD_REF)).toBe(before);
+  }, 30000);
 
   const onOrigin = () => repo.git("--git-dir", repo.origin, "show", `main:${NOTE}`);
   const appendLine = (line: string) => (docs: CommittedDocs): MainEditPlan<string> => {
