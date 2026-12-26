@@ -92,7 +92,21 @@
     {
       "id": "4.5",
       "text": "A wait shows its reason wherever it is shown today",
-      "done": false
+      "done": true,
+      "evidence": "9ecd91467ed4314658249cd5dc6647704d173722 on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T15:31:47.707Z",
+      "doneBy": "cloud-257efb87",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-257efb87"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     },
     {
       "id": "4.6",
