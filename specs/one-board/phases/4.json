@@ -39,7 +39,21 @@
     {
       "id": "4.3",
       "text": "Fold the same unranked cards on the board, list and page. `card list --unranked` returns them. Preserve search, prep and JSON.",
-      "done": false
+      "done": true,
+      "evidence": "a5eff4b135ee9506e418c526621181bc3947726b on origin/feat/one-board-pr-c",
+      "doneAt": "2026-12-26T15:16:11.798Z",
+      "doneBy": "cloud-5d767a80",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-5d767a80"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-c"
     },
     {
       "id": "4.4",
