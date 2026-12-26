@@ -9,7 +9,7 @@ import type { SpecDoc } from "./docs/spec-doc";
 import { guardedSpec } from "./docs/release-checks";
 import { specPlanProblems } from "./docs/spec-plan";
 import { entryTasks } from "./entry-tasks";
-import { matchPhaseTasks, type TaskCopy } from "./join-tasks";
+import { incompatibleCopy, matchPhaseTasks, type TaskCopy } from "./join-tasks";
 import { restoreIds } from "./revision/history";
 import type { CopiedFromFiles } from "./upgrade";
 import { notesStep } from "./upgrade-notes";
@@ -64,10 +64,16 @@ export function planJoin(input: JoinInput): JoinPlan | { refused: string } {
   const phases = merged.map((copies, index) => {
     const [primary, ...others] = copies;
     const taskCopy = ({ copy, phase }: PhaseCopy): TaskCopy => ({ where: where(copy), head: copy.head, tasks: entryTasks(phase.entry ?? "") });
-    const matched = matchPhaseTasks(primary.phase.id, taskCopy(primary), others.map(taskCopy));
+    const first = taskCopy(primary);
+    const compatible = others.map(candidate => ({ candidate, other: taskCopy(candidate) })).filter(({ candidate, other }) => {
+      const problem = incompatibleCopy(primary.phase, candidate.phase, first.tasks, other.tasks);
+      if (problem) left.push(`phase ${primary.phase.id} ${other.where}: ${problem}, evidence left there`);
+      return !problem;
+    });
+    const matched = matchPhaseTasks(primary.phase.id, first, compatible.map(c => c.other));
     recorded.push(...matched.recorded);
     left.push(...matched.left);
-    return phaseDocOf(copies, phaseNeeds(order, primary.phase, index), matched.tasks, input.joinedAt);
+    return phaseDocOf([primary, ...compatible.map(c => c.candidate)], phaseNeeds(order, primary.phase, index), matched.tasks, input.joinedAt);
   });
   const history = input.base.state.fileRevision;
   if (history) {

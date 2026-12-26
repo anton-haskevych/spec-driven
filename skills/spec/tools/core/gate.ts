@@ -21,3 +21,7 @@ export function gateItemText(line: string): string | undefined {
   const text = OPEN_ITEM_TEXT.exec(line)?.[1] ?? tickedItemText(line);
   return text !== undefined && isGateItem(text) ? text : undefined;
 }
+
+export function approvalTask(task: { gate?: boolean; text: string }): boolean {
+  return task.gate === true || isGateItem(task.text);
+}

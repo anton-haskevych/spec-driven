@@ -139,3 +139,14 @@ test("implicit order skips setup for builders before and after join, explicit wa
     }
   }
 });
+
+test("join leaves incompatible ticks and deployment marks in their own tree", () => {
+  for (const [primary, other] of [["code", "setup"], ["setup", "code"], ["check", "ask"], ["design\ngate: design", "design\ngate: outward"]]) {
+    const base = copyOf("main", "base", specFiles([{ id: "1", edges: "work: " + primary, tasks: ["Prepare"] }]));
+    const tree = copyOf("branch", "extra", specFiles([{ id: "1", edges: "work: " + other, deployed: "2026-12-24", tasks: [["Prepare", true]] }]));
+    const plan = joined({ base, trees: [tree] });
+    expect(plan.phases[0]?.tasks[0]?.done).toBe(false);
+    expect(plan.phases[0]?.deployed).toBeUndefined();
+    expect(plan.left.join()).toContain("branch");
+  }
+});

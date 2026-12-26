@@ -37,3 +37,10 @@ describe("fromTreePlan", () => {
     expect(fromTreePlan({ ...copy, spec: "ghost" })(view)).toEqual({ refused: "ghost is not on the board; run join ghost first" });
   });
 });
+
+test("tree import leaves setup evidence and lookalike approval text out of code", () => {
+  const board = viewOf({ [specDocPath("checkout")]: specDoc(),
+    [phaseDocPath("checkout", "1")]: phaseDoc({ tasks: [task({ text: "Gate: Publish", gate: true })] }) });
+  expect(fromTreePlan({ ...copy, read: () => "- [x] gate: Publish" })(board)).toEqual({ unchanged: true });
+  expect(fromTreePlan({ ...copy, read: () => "---\nwork: setup\n---\n- [x] Beta" })(view)).toEqual({ unchanged: true });
+});

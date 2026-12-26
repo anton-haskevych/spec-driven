@@ -26,10 +26,10 @@ export async function joinFromTree(projectDir: string, spec: string, deps: JoinD
   const now = deps.now();
   const stamp = stampedBy(git, deps.env, projectDir, now);
   const author = ref ? { actor: { ref, host: hostname() } } : {};
-  let ticked: string[] = [];
+  let ticked: string[] = [], left: string[] = [];
   const copy = { spec, read: diskReader(folder.dir), tree, head: head.value, at: now.toISOString(), ...author };
-  const written = await writeRecord(port, stamp(fromTreePlan(copy, (ids) => (ticked = ids))), { validate: validateRecordDoc });
-  return fromTreeLine(written, tree, ticked, head.value);
+  const written = await writeRecord(port, stamp(fromTreePlan(copy, (ids, skipped) => { ticked = ids; left = skipped; })), { validate: validateRecordDoc });
+  return [fromTreeLine(written, tree, ticked, head.value), ...left].join("\n");
 }
 
 function fromTreeLine(written: StoreWrite, tree: string, ticked: readonly string[], head: string): string {
