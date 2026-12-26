@@ -31,7 +31,21 @@
     {
       "id": "2.2",
       "text": "A card without a kind takes the kinds of its open covering phases",
-      "done": false
+      "done": true,
+      "evidence": "0c8539102c817597b1489ab3fbf2fc50a46c73a2 on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T14:09:08.039Z",
+      "doneBy": "cloud-320eace3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-320eace3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     },
     {
       "id": "2.3",
