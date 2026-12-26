@@ -1,12 +1,17 @@
 {
   "id": "c17",
   "title": "Workers in Claude's cloud, run by the overseer on your computer, only when asked for",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [],
   "coveredBy": [
     "cloud-workers"
   ],
   "createdAt": "2026-12-23T17:40:25-08:00",
-  "priority": "p0"
+  "priority": "p0",
+  "closed": {
+    "at": "2026-12-26T01:02:11-08:00",
+    "by": "anton-haskevych",
+    "why": "PRs #150 and #151 (df5fc643, 19da20a3) shipped opt-in Claude Cloud workers and crew refill. All 12 phases complete. Phase 6a recorded the three-phase trial, question, stop and continued local work."
+  }
 }
