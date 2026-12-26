@@ -8,6 +8,7 @@ import { hadSecondChance, isUnheard, silenceOf, type PushedBranch } from "../rul
 import { occupies, type Crews, type CrewRun, type Worker } from "../rules/crews";
 import { deliver, handOver, type Brought, type EndPorts } from "./deliver-cloud";
 import { askFor, latestAnswer, nudge, passOnAnswer, turnBack, withoutChance, type CameBack, type TalkPorts, type Talking } from "./talk-to-cloud";
+import { requestStop } from "./leave-cloud";
 import { workerRow, type CrewStore } from "./worker-row";
 
 // Brings home what cloud workers pushed. They can reach neither the board nor the phase's branch, so their crew does it in
@@ -152,6 +153,10 @@ async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: 
     case "ask": return askFor(talking, step);
     case "answer": return passOnAnswer(talking, step.text);
     case "turn back": return turnBack({ ...talking, isLastChance: seen.isLastChance || seen.silence === "nudge" }, { about: step.about, tip: step.tip, text: seen.unsaid.join("\n") } satisfies CameBack);
+    case "retry stop": {
+      const stop = requestStop(ports, seen.confirmed, seen.tip ?? "", step.number)(worker);
+      return stop ? stop(gate) : wait("stop pending");
+    }
     case "nudge": return nudge(talking);
     // While it can't answer, what it was told counts for nothing.
     case "rest": return next({ ...worker, cloud: withoutChance(worker.cloud!) });

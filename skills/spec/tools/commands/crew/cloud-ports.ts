@@ -62,7 +62,7 @@ export async function carryCloudWork(carrying: Carrying, workers: MessagePorts, 
   const done = await guardedWrite(() => carryAll(ports, { store: crews.store, by, run }));
   const waiting = done.ok ? done.value.flatMap(whatWaits) : [`Nothing of the cloud workers was brought home: ${done.reason}`];
   report.forYou.push(...waiting);
-  const isAnswered = (worker: Worker) => { const question = worker.cloud?.question; return question !== undefined && question.answerNumber === undefined && ports.questionNow(worker, question).kind === "answered"; };
+  const isAnswered = (worker: Worker) => { const question = worker.cloud?.question; return question !== undefined && (question.pending || question.answerNumber === undefined) && ports.questionNow(worker, question).kind === "answered"; };
   return { waits: waiting.length > 0, answersWait: () => cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).some((worker) => occupies(worker) && isAnswered(worker)), tips: new Map((done.ok ? done.value : []).flatMap((each) => { const tip = lookedAt(crews.hub, each); return tip === undefined ? [] : [[each.worker.id, tip]]; })) };
 }
 
@@ -136,7 +136,8 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     deliver: async (worker, tip) => deliverPhase(folder(worker), worker.spec, tip, phaseBranch(worker), as(worker)),
     // Waits: next its claim goes, and its branch is deleted. No person waits for a crew's tick.
     sendSaved: (worker) => sendFirst(gitAt(folder(worker), deps.runner), as(worker), madeBy(worker.session ?? "", worker.spec)),
-    ask({ spec, target }, text) {
+    ask({ spec, target, run: owner }, text) {
+      if (!owner || owner !== run) return { ok: false, reason: "only its own crew can ask" };
       const asked = ask(hub, by, run, { spec, phase: target, text }, deps.now().getTime());
       const crew = crews.store.read().runs.find(({ id }) => id === run)?.spec;
       if (asked.ok) keepUnsaid(hub, run, `Needs you: ${text}\nWhen they answered: crew answer${crew ? ` --spec ${crew}` : ""} ${asked.value} "<their words>". The next tick sends it to the worker.`);
@@ -146,9 +147,11 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     leaveQuestion(worker, answerConfirmed) {
       const { question } = worker.cloud ?? {};
       if (!question || !("crew" in question.on)) return undefined;
-      const now = questionOfCrew(hub, worker, question.on.crew);
-      if (now.kind !== "answered") return void closeQuestion(hub, run, question.on.crew, deps.now().getTime());
-      return now.words === NOBODY_ASKS || answerConfirmed ? undefined : `It asked "${now.question}" and did not confirm the answer: "${now.words}"`;
+      if (!worker.run) return undefined;
+      const settled = closeQuestion(hub, worker.run, question.on.crew, deps.now().getTime());
+      if (!settled.ok) throw Error(settled.reason);
+      const now = settled.value;
+      return !now || now.answer === NOBODY_ASKS || answerConfirmed ? undefined : `It asked "${now.text}" and did not confirm the answer: "${now.answer}"`;
     },
     async removeBranch(worker, at): Promise<Result<void>> {
       const main = folderOf(worker), ref = `refs/heads/${worker.cloud?.branch}`;

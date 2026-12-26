@@ -43,6 +43,8 @@ async function send({ run }: CloudHostDeps, { id }: KnownWorker, { text, resume 
   const sent = await sendThrough(gate, { resume, turns: "", boundary: "", input: digest(text) }, () => run(["claude", "-p", text, "--cloud", id], { timeoutMs: ANSWERS_WITHIN_MS }));
   if ("refused" in sent) return { kind: "not-delivered", reason: sent.refused };
   const result = await sent.reply;
+  if (result.code !== 0 && !ranOutOfTime(result) && /^(?:error:\s*)?(?:cloud )?session is busy\.?$/i.test(lastLine(result.stderr || result.stdout)))
+    return { kind: "busy", reason: "the cloud session is busy" };
   // Claude only took it. A commit of the worker says whether it arrived.
   if (result.code === 0 && result.stdout.includes("Sent to cloud session")) return { kind: "delivered", turn: id };
   return { kind: result.code === 0 || ranOutOfTime(result) ? "uncertain" : "not-delivered", reason: `claude --cloud: ${lastLine(result.stderr || result.stdout)}` };

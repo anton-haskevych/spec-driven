@@ -4,6 +4,8 @@ import { heldClaimsFromSnapshot } from "../claims/snapshot-status";
 import { giveUpWorker } from "../commands/crew/give-up-worker";
 import type { RunResult } from "../core/run";
 import { lookIn } from "../crew/last-look";
+import { changeWorker } from "../crew/rules/worker-life";
+import { OWN } from "./crew-tick-fast";
 import { notesOf } from "../crew/run-notes";
 import { claimEvidence } from "../crew/claim-evidence";
 import type { Worker } from "../crew/rules/crews";
@@ -117,6 +119,30 @@ test("the overseer sees its step, its last push and its link, and it is counted 
   expect(said).toContain("0 of 6 slots busy · 1 in the cloud");
   log += "\x1ec1\x1fAsk\x1fKeep the old template?\nRecommended: yes\n\nSpec-State: parked\x1fSpec-State: parked";
   expect(await shown()).toContain('asks: "Keep the old template? Recommended: yes"');
+});
+
+test("a provider can confirm an ended turn without sending a stop or restarting it", async () => {
+  const f = await withCloudWorker();
+  f.deps.hosts["claude-cloud"].send = async (_, message) => {
+    expect(message).toMatchObject({ resume: false, stop: true });
+    return { kind: "ended", reason: "owned turn finished" };
+  };
+  expect(await f.giveUp()).toContain("remote turn ended");
+  expect(f.told).toEqual([]);
+});
+
+test("no cloud continuation can pass a change of owner, pause, stop or release at issue", async () => {
+  const f = await withCloudWorker();
+  const { store } = f.crews, row = f.onPhase()[0]!, run = f.runs()[0]!;
+  const resume = { resume: true, input: "answer", turns: "", boundary: "c0", number: 1 };
+  const change = (worker: Worker, by = OWN) => changeWorker(store.read(), by, worker, { ...worker, message: resume }).ok;
+  expect(change(row)).toBeTrue();
+  expect(change(row, "other")).toBeFalse();
+  expect(change({ ...row, state: "released" })).toBeFalse();
+  expect(change({ ...row, cloud: { ...row.cloud!, leaves: { by: f.now(), why: "back" } } })).toBeFalse();
+  f.change({ state: "paused" });
+  expect(change(row)).toBeFalse();
+  expect(changeWorker(store.read(), run.overseer!, row, { ...row, message: { ...resume, resume: false } }).ok).toBeTrue();
 });
 
 test("without one the overseer reads nothing about the cloud", async () => {

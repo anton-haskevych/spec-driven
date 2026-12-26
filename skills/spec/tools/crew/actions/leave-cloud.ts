@@ -9,20 +9,31 @@ import { tell, type MessagePorts } from "./message";
 const LAST_PUSH_MS = 5 * 60_000;
 
 // What it was told before doesn't matter any more. Said again, it keeps its five minutes.
-export function leaving({ message: _, ...worker }: Worker, wish: Omit<Leaving, "by">, by: number): Worker {
+export function leaving({ message: _, ...worker }: Worker, wish: Pick<Leaving, "why" | "notes">, by: number): Worker {
   const cloud = worker.cloud!;
-  return { ...worker, cloud: { ...cloud, leaves: { by: Math.min(cloud.leaves?.by ?? by, by), ...wish } } };
+  return { ...worker, cloud: { ...cloud, leaves: { ...cloud.leaves, by: Math.min(cloud.leaves?.by ?? by, by), ...wish } } };
 }
 
-// `confirmed`: the newest message it confirmed. `atOnce`: its crew has no overseer, so nobody can tell it anything or look again
-// in five minutes. Answers with why its wish was not saved.
-export async function askToLeave(ports: MessagePorts, row: RowStore<Worker>, wish: Omit<Leaving, "by">, { confirmed, boundary, atOnce }: { confirmed?: number; boundary?: string; atOnce: boolean }): Promise<string | undefined> {
+export function requestStop(ports: MessagePorts, confirmed: number, boundary: string, number?: number) {
+  function update(row: Worker, retry?: number): Worker {
+    const cloud = row.cloud!, { retry: _, ...leaves } = cloud.leaves!;
+    return { ...row, cloud: { ...cloud, leaves: { ...leaves, ...(retry && { retry }) } } };
+  }
+  return tell(ports, { text: LEAVE_NOW, resume: false, stop: true }, {
+    confirmed, boundary, number, also: row => update(row),
+    tried: (row, n, busy) => update(row, busy ? n : undefined),
+  });
+}
+
+export async function askToLeave(ports: MessagePorts, row: RowStore<Worker>, wish: Pick<Leaving, "why" | "notes">,
+  { confirmed = 0, boundary, atOnce, idle }: { confirmed?: number; boundary?: string; atOnce: boolean; idle?: boolean }): Promise<string | undefined> {
   const worker = row.read();
-  if (!worker?.cloud) return "it is gone";
-  const isAskedAlready = worker.cloud.leaves !== undefined;
-  const refused = row.save(worker, leaving(worker, wish, ports.now() + (atOnce ? 0 : LAST_PUSH_MS)));
-  if (refused !== undefined || isAskedAlready || atOnce || worker.state !== "started") return refused;
-  // Nobody can make sure that it hears this, and it ends all the same.
-  await runAction(row, tell(ports, { text: LEAVE_NOW, resume: false }, { confirmed, boundary }));
+  if (!worker?.cloud || worker.state !== "started" && worker.state !== "uncertain") return "it is gone";
+  const previous = worker.cloud.leaves;
+  const saved = leaving(worker, wish, ports.now() + (atOnce ? 0 : LAST_PUSH_MS));
+  const refused = row.save(worker, previous ? { ...worker, cloud: saved.cloud } : saved);
+  if (refused !== undefined || atOnce || worker.state !== "started" || idle || (previous && !previous.retry)) return refused;
+  const stop = requestStop(ports, confirmed, boundary ?? "", previous?.retry);
+  await runAction(row, current => current.cloud?.leaves?.retry === previous?.retry && !current.message ? stop(current) : undefined);
   return undefined;
 }

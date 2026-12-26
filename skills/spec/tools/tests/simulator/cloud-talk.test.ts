@@ -159,7 +159,7 @@ test("a stop: its last push within five minutes counts, later ones don't, and on
   expect(it.rows("1")).toEqual(["started"]);
   await it.wait(2 * MINUTE);
   await it.tick(ALPHA);
-  expect(it.worker.row()).toMatchObject({ state: "ended", leftWhy: "was stopped", closing: { stoodDown: true } });
+  expect(it.worker.row()).toMatchObject({ state: "ended", closing: { stoodDown: true } });
   it.cloud.act(it.worker.itself, "finishes");
   await it.happens({ what: "session", which: it.hosts.sessions.filter(it.hosts.alive).findIndex(({ title }) => title === "alpha execute 2"), does: "finishes" });
   for (let ticks = 0; ticks < 3; ticks++) { await it.wait(60 * MINUTE); await it.look(); }
@@ -211,7 +211,7 @@ test("a stop while nobody knows whether it started holds as well, and a crew wit
   const other = withWorker();
   await other.happens({ what: "hand off", crew: ALPHA });
   await other.jobs.finish((await other.leaveCloud(other.worker.id, "stopped")).id);
-  expect(other.worker.row()).toMatchObject({ state: "ended", leftWhy: "was stopped" });
+  expect(other.worker.row()).toMatchObject({ state: "ended", closing: { stoodDown: true } });
 });
 
 test("a phase moves: its worker here leaves first, then it starts in the cloud without a slot, and never here", async () => {

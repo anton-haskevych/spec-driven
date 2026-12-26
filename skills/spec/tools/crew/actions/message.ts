@@ -26,7 +26,7 @@ type AlsoSaved = (worker: Worker, sent: SendAttempt) => Worker;
 export interface Telling {
   also?: AlsoSaved;
   // Saved instead when its host turned the message down.
-  tried?(worker: Worker, number: number): Worker;
+  tried?(worker: Worker, number: number, busy: boolean): Worker;
   // Said before under this number, in the same words. A cloud worker does nothing twice for one number.
   number?: number;
   // The newest message it confirmed. The ones between that and this one may never have arrived.
@@ -67,7 +67,7 @@ async function send(ports: MessagePorts, worker: Worker, { message, telling: { a
     const placed = inItsPlace(ports, worker);
     if (!placed.ok) return placed.reason;
     const before = (number && cloud?.boundaries?.[number]) || boundary || "";
-    const numberedAttempt = number ? { ...attempt, number, boundary: before } : attempt;
+    const numberedAttempt = number ? { ...attempt, number, boundary: before, ...(message.stop && { stop: true as const }) } : attempt;
     const updated = cloud && number && { ...cloud, lastNumber: Math.max(last, number), boundaries: { ...cloud.boundaries, [number]: before } };
     const row = also({ ...placed.value, message: numberedAttempt, ...(updated && { cloud: updated }), sender: me, sentAt: now() }, attempt);
     return gate(row, () => {
@@ -75,11 +75,19 @@ async function send(ports: MessagePorts, worker: Worker, { message, telling: { a
       issue();
     });
   });
-  if (outcome.kind === "not-delivered") {
-    if (telling === worker) return wait(outcome.reason);
+  if (outcome.kind === "ended" && message.stop && cloud?.leaves) {
+    const { retry: _, ...request } = cloud.leaves;
+    const leaves = { ...request, remoteEnded: true as const };
+    return wait(gate({ ...worker, cloud: { ...cloud, leaves } }, () => {}) ?? outcome.reason);
+  }
+  if (outcome.kind === "busy" || outcome.kind === "not-delivered" || outcome.kind === "ended") {
+    if (telling === worker && outcome.kind !== "busy") return wait(outcome.reason);
+    if (cloud && number !== undefined) {
+      const reserved = { ...worker, cloud: { ...cloud, lastNumber: Math.max(last, number) } };
+      return wait(gate(tried(reserved, number, outcome.kind === "busy"), () => {}) ?? outcome.reason);
+    }
     isTurnedDown(outcome.reason);
-    // It may have arrived all the same, and then its number is one that the worker knows.
-    return next(cloud && number !== undefined ? tried({ ...worker, cloud: { ...cloud, lastNumber: Math.max(last, number) } }, number) : worker);
+    return next(worker);
   }
   if (outcome.kind === "uncertain") return wait(outcome.reason);
   // Its host only took the message. The lookup says whether it arrived.

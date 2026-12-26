@@ -52,7 +52,7 @@ export async function deliver(ports: EndPorts, worker: Worker, tip: string, isLa
   return end(ports, worker, "finished its phase", isLanded);
 }
 
-const LEFT: Record<Leaving["why"], string> = { stopped: "was stopped", back: "was brought back to this computer", silent: "went quiet in the cloud" };
+const LEFT: Record<Leaving["why"], string> = { stopped: "stopped tracking the cloud worker", back: "was brought back to this computer", silent: "went quiet in the cloud" };
 
 export async function handOver(ports: EndPorts, worker: Worker, { why, tip, words, answerConfirmed }: { answerConfirmed?: boolean; why: Leaving["why"]; tip?: string; words?: string }, isLanded: IsLanded): Promise<Answer<Worker>> {
   const cloud = worker.cloud!, { branch, base, carried, lastWords } = cloud;

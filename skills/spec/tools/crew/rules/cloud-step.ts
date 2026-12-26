@@ -31,6 +31,7 @@ export type CloudStep =
   | { kind: "ask"; sha: string; question: string }
   | { kind: "answer"; text: string }
   // Asks whether it is still there.
+  | { kind: "retry stop"; number: number }
   | { kind: "nudge" }
   // The week's limit is used up. Its second chance begins again after that.
   | { kind: "rest" }
@@ -49,7 +50,10 @@ export function nextCloudStep(worker: Worker, seen: CloudSeen, now: number): Clo
   const { tip, report } = seen, isNew = tip !== undefined && tip !== cloud.base;
   if (isNew && (tip !== cloud.carried || openTasksIn(seen).length) && !cameBack(cloud, tip, "moved", "key")) return { kind: "land", tip };
   if (isNew && report.state.kind === "done" && !cameBack(cloud, tip, "moved", "key", "conflict", "doctor")) return { kind: "deliver", tip };
-  if (cloud.leaves) return isLeavingDue(worker, now) ? { kind: "hand over", why: cloud.leaves.why } : undefined;
+  if (cloud.leaves) {
+    if (isLeavingDue(worker, now)) return { kind: "hand over", why: cloud.leaves.why };
+    return cloud.leaves.retry && !worker.message && report.state.kind === "working" ? { kind: "retry stop", number: cloud.leaves.retry } : undefined;
+  }
   if (seen.silence === "rest") return { kind: "rest" };
   return seen.silence === "close" ? { kind: "hand over", why: "silent" } : nextWord(worker, cloud, seen);
 }
@@ -58,7 +62,7 @@ export function nextCloudStep(worker: Worker, seen: CloudSeen, now: number): Clo
 function nextWord({ message }: Worker, cloud: CloudRun, { tip, report, unsaid, answer, isUnasked, silence, hadSecondChance }: CloudSeen): CloudStep | undefined {
   const { question } = cloud, { state } = report, number = question?.answerNumber;
   const isOut = number !== undefined && message !== undefined, isHeard = report.answerConfirmed ?? (number !== undefined && report.acknowledged >= number);
-  if (answer !== undefined && !isOut && !isHeard && (number === undefined || !hadSecondChance)) return { kind: "answer", text: answer };
+  if (answer !== undefined && !isOut && !isHeard && (number === undefined || question?.pending || !hadSecondChance)) return { kind: "answer", text: answer };
   if (state.kind === "parked" && !isOut && (question?.sha !== state.sha || (isUnasked && number === undefined))) return { kind: "ask", sha: state.sha, question: state.question };
   if (unsaid.length && tip !== undefined) return { kind: "turn back", tip, about: report.doneTooEarly ? "done" : "notes" };
   return silence === "nudge" ? { kind: "nudge" } : undefined;

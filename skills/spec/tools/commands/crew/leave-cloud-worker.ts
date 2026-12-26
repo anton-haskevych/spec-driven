@@ -18,13 +18,13 @@ import type { Report } from "./tick-world";
 interface LeavingCloud { crews: ProjectCrews; deps: CrewDeps & Seamed; by: string; workers: CrewWorkers }
 
 // Undefined: it has its five minutes. Else it left at once, and what is there to say about that.
-export async function leaveCloud({ crews, deps, by, workers }: LeavingCloud, worker: Worker, wish: Omit<Leaving, "by">): Promise<Result<string[] | undefined>> {
+export async function leaveCloud({ crews, deps, by, workers }: LeavingCloud, worker: Worker, wish: Pick<Leaving, "why" | "notes">): Promise<Result<string[] | undefined>> {
   const { store } = crews, { id, title, run = "" } = worker;
   if (worker.state === "starting") return { ok: false, reason: `${title} is just starting. Try again in a few minutes` };
   // Nobody ticks for a crew without an overseer, or it was asked to leave long ago and nobody looked.
   const isAlone = store.read().runs.find((each) => each.id === run)?.overseer === undefined, atOnce = isAlone || isLeavingDue(worker, deps.now().getTime());
   const seen = confirmedBy(worker, crews, deps);
-  const refused = await askToLeave(workers, workerRow(store, by, id), wish, { ...seen.ok ? seen.value : {}, atOnce });
+  const refused = await askToLeave(workers, workerRow(store, by, id), wish, { ...seen.ok ? seen.value : { idle: true }, atOnce });
   if (refused !== undefined) return { ok: false, reason: refused };
   if (!atOnce) return { ok: true, value: undefined };
   const report: Report = { done: [], forYou: [] };

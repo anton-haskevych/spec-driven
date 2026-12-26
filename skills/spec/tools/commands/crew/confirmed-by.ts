@@ -9,5 +9,5 @@ export function confirmedBy(worker: Worker, { hub }: ProjectCrews, { runner }: P
   if (!seen.ok) return seen;
   const { branch, report } = seen.value;
   if (!branch.readAt || !branch.tip) return { ok: false as const, reason: "the cloud branch has not been read" };
-  return { ok: true as const, value: { confirmed: report?.acknowledged ?? 0, boundary: branch.tip } };
+  return { ok: true as const, value: { confirmed: report?.acknowledged ?? 0, boundary: branch.tip, idle: report?.state.kind === "parked" || report?.state.kind === "done" } };
 }

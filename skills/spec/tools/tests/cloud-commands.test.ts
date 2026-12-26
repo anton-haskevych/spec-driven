@@ -2,62 +2,101 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { showCrew } from "../commands/crew/show-crew";
-import { giveUpWorker } from "../commands/crew/give-up-worker";
 import { saveNote } from "../crew/overseer/instruction-store";
-import type { CloudRun } from "../crew/rules/cloud-run";
-import type { Worker } from "../crew/rules/crews";
-import { bookkeeping } from "../hub/change";
-import { cloudHost } from "../runtime/claude/cloud-host";
-import { storeCloudTips } from "../sync/cloud-tips";
-import { putClaim } from "./claims-in-hub";
+import { ask, answer, questionsOf, NOBODY_ASKS } from "../crew/run-notes";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
-import { claim } from "./factories";
+import { CLOUD, inCloud as setup } from "./cloud-in-hub";
 import { OWN } from "./crew-tick-fast";
-import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
 import { valueOf } from "./hub-fixture";
-import { joinedDocs, phaseDoc, task } from "./record-factories";
 
-// What the overseer types about a worker in Claude's cloud, and what its ticks say.
-
-const CLOUD = "cloud-1a2b3c4d", BRANCH = "cloud/alpha-1-1a2b3c4d";
 let crew: CrewInHub | undefined;
 afterEach(() => { crew?.cleanup(); crew = undefined; });
 
-// It pushed nothing but its first commits: `log` is what Git prints of them, and the newest one is home already.
-async function inCloud(cloud: Partial<CloudRun> = {}, log = "\x1ec1\x1fStart\x1f\x1fSpec-Session: cse_01Claude") {
-  const f = crew = await crewInHub(), told: string[] = [], { run: git } = f.deps.runner, { hub, project } = f.crews, origin = { tip: "c1", log };
-  f.deps.hosts["claude-cloud"] = cloudHost({ terminal: async () => { throw Error("nobody is started here"); }, async run(argv) { told.push(argv[2] ?? ""); return { code: 0, stdout: "Sent to cloud session.", stderr: "" }; } });
-  f.deps.runner.run = (argv, options) => {
-    if (argv[1] === "ls-remote" && argv.at(-1) === `refs/heads/${BRANCH}`) return { code: 0, stdout: `${origin.tip}\trefs/heads/${BRANCH}`, stderr: "" };
-    if (argv[1] === "cat-file") return { code: 0, stdout: "", stderr: "" };
-    const range = argv.at(-2);
-    if (argv[1] !== "log" || !range?.startsWith("c0..")) return git(argv, options);
-    const entries = origin.log.split("\x1e"), end = entries.findIndex(entry => entry.startsWith(range.slice(4) + "\x1f"));
-    return { code: 0, stdout: entries.slice(0, end + 1).join("\x1e"), stderr: "" };
-  };
-  const record = fakeRecord();
-  seedRecord(record, joinedDocs("alpha", ["1", "2"].map((id) => phaseDoc({ id, pr: "A", tasks: [1, 2].map((n) => task({ id: `${id}.${n}` })) }))));
-  Object.assign(record, { fetchedAt: new Date(f.now()), tracking: record.tip });
-  Object.assign(f.deps, { seams: { startSender: () => {}, recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } });
-  const worker: Worker = { id: "1a2b3c4d-0000-4000-8000-000000000000", project, run: f.runs()[0]!.id, host: "claude", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", madeAt: 1, sentAt: f.now(),
-    state: "started", session: CLOUD, cwd: f.lane, branch: "feat/alpha-pr-a", cloud: { branch: BRANCH, session: "session_01Claude", base: "c0", carried: "c1", ...cloud } };
-  f.add({ workers: [worker] });
-  putClaim(hub, project, claim({ spec: "alpha", phase: "1", sessionId: CLOUD, workspace: f.lane }));
-  const round = () => {
-    const lease = valueOf(bookkeeping.takeLease(hub, "sync", "t", f.now(), 1000))!;
-    valueOf(storeCloudTips(hub, project, [{ branch: BRANCH, tip: origin.tip }], f.now(), lease));
-    valueOf(bookkeeping.giveBackLease(hub, lease));
-    valueOf(bookkeeping.markRead(hub, project, { main: f.now() }));
-  };
-  round();
-  const onPhase = () => f.workers().filter(({ target }) => target === "1");
-  return { ...f, told, origin, round, onPhase, row: () => f.workers().find(({ id }) => id === worker.id)!, giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
+const inCloud = async (...args: Parameters<typeof setup>) => crew = await setup(...args);
+
+test("settling a different crew's overdue stop closes only the original crew's question", async () => {
+  const f = await inCloud({ question: { sha: "c1", on: { crew: 1 } }, leaves: { by: 0, why: "stopped" } });
+  const { hub } = f.crews, active = f.runs()[0]!, owner = { ...active, id: "old", spec: "beta" };
+  f.add({ runs: [owner] });
+  for (const run of [active, owner]) expect(valueOf(ask(hub, OWN, run.id, { text: run.id }, f.now()))).toBe(1);
+  valueOf(f.crews.store.change(all => ({ ok: true, value: { ...all, workers: all.workers.map(w => ({ ...w, run: owner.id })),
+    runs: all.runs.map(run => run.id === owner.id ? { ...run, overseer: undefined } : run) } })));
+  await f.tick("--no-launch");
+  expect(f.row().state).toBe("ended");
+  expect([owner, active].map(run => valueOf(questionsOf(hub, run.id))[0]?.answer)).toEqual([NOBODY_ASKS, undefined]);
+});
+
+async function answered() {
+  const f = await inCloud({ question: { sha: "c1", on: { crew: 1 } } });
+  const run = f.row().run!, { hub } = f.crews;
+  valueOf(ask(hub, OWN, run, { text: "Which?", spec: "alpha", phase: "1" }, f.now()));
+  valueOf(answer(hub, OWN, run, 1, "Keep both", f.now()));
+  f.replies.push("Session is busy");
+  return f;
 }
+
+test("busy yields to the next worker, wakes without a push and ignores a premature confirmation", async () => {
+  const f = await answered();
+  const other = { ...f.row(), target: "2", title: "other", id: "other", session: "cloud-11111111", cwd: f.root,
+    cloud: { branch: "other", leaves: { why: "stopped" as const, by: 0 } } };
+  f.add({ workers: [other] });
+  await f.tick("--no-launch");
+  expect(f.told).toHaveLength(1);
+  expect(f.workers().find(w => w.id === "other")?.state).toBe("ended");
+  expect(f.row().cloud?.question?.answerNumber).toBe(1);
+  expect(f.row().message).toBeUndefined();
+  expect(f.heard()?.retry).toBeTrue();
+  mkdirSync(join(f.common, "spec-board"), { recursive: true });
+  expect(await f.wait("--timeout", "3m")).toContain("settled now");
+  expect(await f.message(CLOUD)).toContain("not sent");
+  f.origin.log += "\x1ec2\x1fBad\x1f\x1fSpec-Ack: 1";
+  f.origin.tip = "c2";
+  f.round();
+  valueOf(f.crews.store.change(all => ({ ok: true, value: { ...all, workers: all.workers.map(w => w.session === CLOUD ? { ...w, cloud: { ...w.cloud!, carried: "c2" } } : w) } })));
+  await f.pass();
+  expect(f.told).toEqual([expect.stringContaining("Keep both"), f.told[0]!]);
+  expect(f.row().message).toMatchObject({ number: 1, boundary: "c2", resume: true });
+  f.origin.log += "\x1ec3\x1fOk\x1f\x1fSpec-Ack: 1";
+  f.origin.tip = "c3";
+  f.round();
+  await f.tick("--no-launch");
+  expect(f.row().message?.number).not.toBe(1);
+  expect(f.told.filter(text => text.includes("Keep both"))).toHaveLength(2);
+});
+
+test("a busy stop keeps its deadline and its acknowledgment cannot erase an earlier answer", async () => {
+  const f = await answered();
+  await f.tick("--no-launch");
+  f.replies.push("Session is busy");
+  expect(await f.giveUp()).toContain("busy");
+  const deadline = f.row().cloud?.leaves?.by;
+  f.later(1);
+  await f.giveUp();
+  expect(f.row().cloud?.leaves?.by).toBe(deadline);
+  expect(f.told.map(text => text.split("\n")[0])).toEqual(["Message 1", "Message 2", "Message 2"]);
+  f.origin.log += "\x1ec2\x1fStop\x1f\x1fSpec-Ack: 2";
+  f.origin.tip = "c2";
+  valueOf(f.crews.store.change(all => ({ ok: true, value: { ...all, workers: all.workers.map(w => ({ ...w, cloud: { ...w.cloud!, carried: "c2" } })) } })));
+  f.later(5);
+  expect(await f.tick("--no-launch")).toContain("remote stop unconfirmed");
+  expect(f.row().cloud?.lastWords?.text).toContain("Keep both");
+});
+
+test("a paused crew cannot wake the worker to answer, and a running crew can", async () => {
+  const f = await answered();
+  f.replies.length = 0;
+  f.change({ state: "paused" });
+  await f.tick("--no-launch");
+  expect(f.told).toEqual([]);
+  f.change({ state: "running" });
+  await f.tick("--no-launch");
+  expect(f.row().message).toMatchObject({ number: 1, resume: true });
+});
 
 test("stop it: it gets five minutes, the wait ends when they are over, and nobody starts the phase until the user says so", async () => {
   const f = await inCloud();
   await f.tick("--no-launch");
-  expect(await f.giveUp()).toBe("crew give-up: Stopping alpha 1. It has five minutes for a last push. Nobody starts it again until the user says so: crew launch execute alpha 1");
+  expect(await f.giveUp()).toBe("crew give-up: Stop requested for alpha 1 · remote stop unconfirmed. It has five minutes for a last push. Nobody starts it again until the user says so: crew launch execute alpha 1");
   expect(f.told).toEqual([expect.stringMatching(/^Message 1\n\n(.|\n)*Stop now\./)]);
   expect(await f.message(CLOUD)).toBe("crew message: alpha execute 1 was told to stop, and nobody writes to it any more");
   mkdirSync(join(f.common, "spec-board"), { recursive: true });
@@ -65,7 +104,7 @@ test("stop it: it gets five minutes, the wait ends when they are over, and nobod
   expect(await f.wait()).toBe("alpha execute 1 had its five minutes");
   expect(f.clock.now() - began).toBeLessThan(6 * 60_000);
   f.later(6);
-  expect(await f.tick()).toContain("Stopped: alpha 1 · 0 of 2 tasks done. What it pushed is kept, and anything it pushes later stays on its own branch. To go on: crew launch execute alpha 1.");
+  expect(await f.tick()).toContain("Stopped tracking alpha 1 · remote stop unconfirmed · 0 of 2 tasks done. What it pushed is kept, and anything it pushes later stays on its own branch. To go on: crew launch execute alpha 1.");
   // The next phase of its lane starts, and this one doesn't.
   await f.tick();
   expect(f.workers().map(({ target, state }) => [target, state])).toEqual([["1", "ended"], ["2", "started"]]);
@@ -76,7 +115,7 @@ test("stop it: it gets five minutes, the wait ends when they are over, and nobod
 test("stop it in a crew that nobody directs: what it pushed is home, and it is closed at once", async () => {
   const f = await inCloud();
   f.change({ state: "paused", overseer: undefined });
-  expect(await f.giveUp()).toStartWith("crew give-up: Stopped: alpha 1. What it pushed is kept");
+  expect(await f.giveUp()).toStartWith("crew give-up: Stopped tracking alpha 1 · remote stop unconfirmed. What it pushed is kept");
   expect([f.row().state, f.row().closing?.stoodDown, f.crews.store.read().claims, f.told]).toEqual(["ended", true, [], []]);
 });
 
@@ -171,6 +210,16 @@ test("after hours without a look the overseer's tick begins with one summary, an
 });
 
 const noted = (f: Awaited<ReturnType<typeof inCloud>>, words: string) => valueOf(saveNote(f.crews.hub, OWN, f.runs()[0]!.id, { keep: [{ kind: "instruction", words, meaning: words, forWorkers: true, replaces: [], saidIn: [words] }], end: [], marks: [] }, f.now()));
+
+test("busy instructions wait for another tick without manual delivery", async () => {
+  const f = await inCloud();
+  noted(f, "No weekends");
+  f.replies.push("Session is busy");
+  expect(await f.tick("--no-launch")).not.toContain("SendMessage");
+  expect(f.heard()?.retry).toBeTrue();
+  await f.pass();
+  expect(f.told).toHaveLength(2);
+});
 
 test("a worker there gets the words of an instruction, and has them once it confirmed the message", async () => {
   const f = await inCloud();

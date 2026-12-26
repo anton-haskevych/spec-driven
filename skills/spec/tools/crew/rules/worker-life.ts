@@ -32,6 +32,11 @@ export function changeWorker(crews: Crews, by: string, from: Worker, to: Worker)
 }
 
 function sendRefusal(crews: Crews, by: string, from: Worker, to: Worker): string | undefined {
+  if (from.cloud && to.message && !from.message) {
+    if (!from.run || !occupies(from)) return "the cloud assignment is closed";
+    if (to.message.stop && (!from.cloud.leaves || to.message.resume)) return "a stop cannot start work";
+    if (!to.message.stop && from.cloud.leaves) return "the cloud assignment is stopping";
+  }
   if (to.run === undefined) return undefined;
   const run = crews.runs.find(({ id }) => id === to.run);
   if (to.message && !from.message && !to.message.resume) return strangerRefusal(run, by);

@@ -103,6 +103,7 @@ export type StartLookup =
   | { kind: "unknown"; reason: string };
 
 export interface Message {
+  stop?: true;
   text: string;
   // It wakes a worker that stopped. Without it only a running turn takes the message.
   resume: boolean;
@@ -112,6 +113,7 @@ export interface Message {
 
 // What finds a message again when its reply got lost. Every value is a digest, never the text.
 export interface SendAttempt {
+  stop?: true;
   resume: boolean;
   turns: string;
   // What the worker had been told before it.
@@ -123,6 +125,8 @@ export interface SendAttempt {
   number?: number;
 }
 export type SendOutcome =
+  | { kind: "busy"; reason: string }
+  | { kind: "ended"; reason: string }
   // With a turn the host only took it, and findSend tells whether it arrived. Without one it has arrived.
   | { kind: "delivered"; turn?: string }
   | { kind: "not-delivered"; reason: string }

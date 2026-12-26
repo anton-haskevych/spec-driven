@@ -22,15 +22,20 @@ export interface OpenQuestion {
   on: { board: string } | { crew: number };
   // Of the message with the answer. It is sent again under the same one.
   answerNumber?: number;
+  pending?: true;
 }
 
 // "stopped": nobody starts its phase again by itself. "back": a person wants the phase here. "silent": it stopped answering.
 export interface Leaving {
+  retry?: number;
+  remoteEnded?: true;
   by: number;
   why: "stopped" | "back" | "silent";
   // For whoever goes on.
   notes?: readonly string[];
 }
+
+export const stopStatus = (leaves: Leaving) => leaves.remoteEnded ? "remote turn ended" : leaves.retry ? "cloud session busy, remote stop unconfirmed" : "remote stop unconfirmed";
 
 export interface CloudRun {
   // Its own branch, the only place it can push to. It names the launch.
