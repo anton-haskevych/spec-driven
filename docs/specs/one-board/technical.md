@@ -91,8 +91,10 @@ work on subsequent writes at most hourly. New main or record inputs can reveal w
 
 **Source evidence.** Keep the original relative ref. Bind new imports to the raw source blob before
 masking, using immutable evidence in the record commit, readable without changing card or source
-schemas. Compare that version with `blobVersion` at each landing. For older imports use creation
-history where it proves the match. Never guess from a mutable card or masked text. Test two different
+schemas. Both import paths write a `Backlog-Blob: <card-id> <blob-id>` trailer for each accepted pair.
+Check the commit that added the card and its origin together, including the original source document
+version. Compare the raw file with `blobVersion` at each landing. For older card imports compare
+the creation title, tags, schedule, occurrence date and original unmasked quote. Never guess from a mutable card or masked text. Test two different
 numbers with identical masked output. A doubtful match stays visible without creating another card.
 
 **Names.** The committed document cache excludes closed files. Inventory occupied paths from the

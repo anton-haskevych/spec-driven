@@ -17,7 +17,9 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/plan/new-spec.ts` | Plan creation for join, crew, plan apply and upkeep | 3 |
 | `skills/spec/tools/plan/upkeep-soon.ts` | Start upkeep after a project change under a project lease | 3 |
 | `skills/spec/tools/plan/upkeep-notice.ts` | Deliver confirmed moves and remaining work once | 3 |
-| `skills/spec/tools/plan/upkeep-batch.ts` | Allocate cards across whole joins and coverage repairs | 3, 1, 5 |
+| `skills/spec/tools/record/import-history.ts` | Read original backlog versions and legacy creation pairs locally | 5 |
+| `skills/spec/tools/plan/upkeep-archives.ts` | Verify the source and reserve free archive names at the pinned tip | 5 |
+| `skills/spec/tools/plan/upkeep-batch.ts` | Allocate cards across whole joins, coverage repairs and imports | 3, 1, 5 |
 | `skills/spec/tools/plan/board-upkeep.ts` | Coordinate moves using the shared planners | 3, 1, 5 |
 
 ## Existing files touched
