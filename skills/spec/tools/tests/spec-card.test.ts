@@ -1,10 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { cardSchedules, specCard, specCardSeed } from "../cards/spec-card";
+import { cardSchedules, missingSpecCards, specCard, specCardSeed } from "../cards/spec-card";
 import { viewOf } from "./fake-record";
 import { cardDoc } from "./record-factories";
 
 const AT = "2026-11-13T10:00:00-08:00";
 const CLAUDE_MD = "---\ncreated: 2026-10-01T09:00:00-07:00\nstatus: active\npriority: p1\ndue: 2026-12-01\n---\n\n# Gift Cards Spec\n\nBody.\n";
+
+test("only open and doing cards cover distinct open specs, including prep and paused work", () => {
+  const view = viewOf({
+    "cards/0/c1.json": cardDoc({ id: "c1", status: "doing", coveredBy: ["one#1-3", "one#4", "two"] }),
+    "cards/0/c2.json": cardDoc({ id: "c2", status: "done", coveredBy: ["prep"], closed: { at: AT, by: "A", why: "sent" } }),
+  });
+  const specs = new Map(["one", "two", "prep", "paused", "done", "good-enough", "abandoned"].map(name => [name, { status: name }]));
+  expect(missingSpecCards(view, specs)).toEqual(["prep", "paused"]);
+});
 
 describe("specCardSeed", () => {
   test("reads the title, priority, due date and created time from CLAUDE.md", () => {
@@ -28,10 +37,10 @@ describe("specCard", () => {
     ]);
   });
 
-  test("a card covering the spec or one of its phases, open or done, means nothing is made; a dropped one doesn't count", () => {
+  test("a card covering the spec or one of its phases, counts while open, never once ended", () => {
     expect(specCard(viewOf({ "cards/0/c1.json": cardDoc({ id: "c1", coveredBy: ["gift-cards#2"] }) }), "gift-cards", seed, AT)).toBeUndefined();
     const done = cardDoc({ id: "c1", status: "done", coveredBy: ["gift-cards"], closed: { at: AT, by: "Anton", why: "shipped" } });
-    expect(specCard(viewOf({ "cards/0/c1.json": done }), "gift-cards", seed, AT)).toBeUndefined();
+    expect(specCard(viewOf({ "cards/0/c1.json": done }), "gift-cards", seed, AT)).toMatchObject({ id: "c2" });
     const dropped = cardDoc({ id: "c1", status: "dropped", coveredBy: ["gift-cards"], closed: { at: AT, by: "Anton", why: "dup" } });
     expect(specCard(viewOf({ "cards/0/c1.json": dropped }), "gift-cards", seed, AT)?.id).toBe("c2");
   });

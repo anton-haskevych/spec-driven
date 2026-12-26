@@ -5,8 +5,9 @@ import { parseRef } from "../core/phase-ref";
 import { validateRecordDoc } from "../plan/kinds";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
-import { refsTo } from "./cover";
+import { hasFinishedStatus } from "../graph/nodes";
 import { addCardEdit, nextCardId } from "./plans";
+import type { CardDoc } from "./card-doc";
 import { readCards } from "./read";
 
 // What a spec's own files say about it, for the card that will carry it.
@@ -32,10 +33,19 @@ export function specCardSeed(claudeMd: string, spec: string): SpecCardSeed {
   return withoutUndefined({ title: H1.exec(parsed.body)?.[1] ?? spec, priority, due, createdAt: stringField(parsed.data, "created") });
 }
 
-// Every spec has a card: planned at the tip, a spec some card already covers (open or closed) gets none.
+export function missingSpecCards(view: RecordView, specs: ReadonlyMap<string, { status?: string }>): string[] {
+  const covered = new Set(readCards(view).flatMap(openTargets));
+  return [...specs].flatMap(([name, spec]) => !hasFinishedStatus(spec) && !covered.has(name) ? [name] : []);
+}
+
+function openTargets(card: CardDoc): string[] {
+  if (card.status !== "open" && card.status !== "doing") return [];
+  return [...new Set(card.coveredBy.map(ref => parseRef(ref).target))];
+}
+
 // A seed the card rules refuse makes no card rather than refusing the batch it rides in.
 export function specCard(view: RecordView, spec: string, seed: SpecCardSeed, at: string): { id: string; ops: RecordOp[] } | undefined {
-  if (readCards(view).some((card) => card.status !== "dropped" && refsTo(card.coveredBy, spec).length > 0)) return undefined;
+  if (!missingSpecCards(view, new Map([[spec, {}]])).length) return undefined;
   const edit = addCardEdit(view, {
     ...withoutUndefined({ priority: seed.priority, due: seed.due }),
     title: seed.title,
@@ -54,8 +64,7 @@ export function specCard(view: RecordView, spec: string, seed: SpecCardSeed, at:
 export function cardSchedules(view: RecordView): Map<string, CardSchedule> {
   const schedules = new Map<string, CardSchedule>();
   for (const card of readCards(view)) {
-    if (card.status !== "open" && card.status !== "doing") continue;
-    for (const spec of new Set(card.coveredBy.map((ref) => parseRef(ref).target))) {
+    for (const spec of openTargets(card)) {
       const current = schedules.get(spec) ?? {};
       const priority = priorityRank(card.priority) < priorityRank(current.priority) ? card.priority : current.priority;
       const due = compareDue(card.due, current.due) < 0 ? card.due : current.due;
