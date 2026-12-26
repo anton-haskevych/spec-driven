@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { indexBoardClaims } from "../board/claim-index";
 import { buildBoard } from "../board/lanes";
 import type { RuntimeBoardInputs } from "../board/load";
 import { boardFor, offerFor } from "../board/people";
@@ -9,7 +8,7 @@ import type { RuntimeBoardClaim } from "../board/runtime-claim-inputs";
 import { planSourceOf } from "../plan/read-plans";
 import { viewOfTexts } from "../record/view";
 import { boardInputs, NOW, specFixture, workspaceView } from "./board-factories";
-import { runtimeBoardClaim as held } from "./board-runtime-factories";
+import { runtimeBoardClaim as held, runtimeInputs } from "./board-runtime-factories";
 import { phaseEdges, phaseState } from "./factories";
 import { sessionDoc, phaseDoc, task, joinedDocs } from "./record-factories";
 import { viewOf } from "./fake-record";
@@ -28,12 +27,7 @@ const collision = { source: otherCodexSource, id: claimant.id };
 const before = "2026-09-20T12:00:00.000Z";
 
 function observation(overrides: Partial<RuntimeBoardInputs> = {}): RuntimeBoardInputs {
-  const { sessions, claims: _claims, ownSessionId, ...project } = base;
-  return {
-    ...project, snapshot: { sessions: [], coverage }, claims: [], documents: [], remoteDocuments: [],
-    claimsByPhase: indexBoardClaims(overrides.claims ?? []), worktrees: [], claimedWorktreePaths: new Set(),
-    baseStates: base.states, local: [], remote: [], ...overrides,
-  };
+  return runtimeInputs(base, { snapshot: { sessions: [], coverage }, ...overrides });
 }
 
 test("complete reads keep the same v3 board, ranking and text on either host", () => {

@@ -1,3 +1,7 @@
+import { codexSessions } from "./crew/worker-hosts";
+import { displayRunners } from "./display-board";
+import { ownSession } from "../sessions/own";
+import type { SessionReader } from "../runtime/read-sessions";
 import { parseArgs } from "node:util";
 import { join } from "node:path";
 import type { BoardRunners } from "../board/load";
@@ -19,6 +23,7 @@ const BACKGROUND_SESSION = "CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF";
 
 export interface PageDeps extends BoardRunners {
   env: Env;
+  codexReader?: SessionReader;
   now: () => Date;
   process: ProcessDeps;
   openBrowser(url: string): void;
@@ -29,6 +34,7 @@ export interface PageDeps extends BoardRunners {
 export function systemPageDeps(): PageDeps {
   const toolsDir = join(import.meta.dir, "..");
   return {
+    codexReader: codexSessions,
     runner: systemRunner,
     asyncRunner: systemAsyncRunner,
     claudeHome: defaultClaudeHome(),
@@ -44,8 +50,12 @@ export function systemPageDeps(): PageDeps {
 export async function pageCommand(projectDir: string, args: readonly string[], deps: PageDeps = systemPageDeps()): Promise<string> {
   const parsed = parsePageArgs(args);
   if (typeof parsed === "string") return parsed;
-  if (parsed.serve) return servePage(projectDir, parsed.port ?? 0, deps.version, parsed.launch);
-  if (parsed.json) return jsonModel(projectDir, parsed.card, deps);
+  const load = () => loadPageModel(projectDir, displayRunners(projectDir, deps), deps.now(), ownSession(deps.env));
+  if (parsed.serve) return servePage(projectDir, parsed.port ?? 0, deps.version, load, parsed.launch);
+  if (parsed.json) {
+    const loaded = await load();
+    return loaded.ok ? pageJson(loaded.value, parsed.card) : JSON.stringify({ page: null, error: loaded.reason });
+  }
   if (deps.env[BACKGROUND_SESSION] === "1") return "page: a background session doesn't open pages; `page --json` prints the model";
   const common = gitCommonDir(gitAt(projectDir, deps.runner));
   if (!common.ok) return `page: ${common.reason}`;
@@ -64,12 +74,6 @@ export async function pageCommand(projectDir: string, args: readonly string[], d
   deps.openBrowser(url);
   const how = { reused: "already running", started: "started", replaced: `restarted on ${deps.version}` }[started.kind];
   return `page: ${url} (${how})`;
-}
-
-async function jsonModel(projectDir: string, card: string | undefined, deps: PageDeps): Promise<string> {
-  const loaded = await loadPageModel(projectDir, deps, deps.now());
-  if (!loaded.ok) return JSON.stringify({ page: null, error: loaded.reason });
-  return pageJson(loaded.value, card);
 }
 
 export function pageJson(page: PageModel, card?: string, snapshot?: object): string {

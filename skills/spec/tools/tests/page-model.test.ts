@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildBoard } from "../board/lanes";
+import { runtimeInputs } from "./board-runtime-factories";
 import { buildPageModel } from "../page/model";
 import { dueWord } from "../page/due";
 import { boardInputs } from "./board-factories";
@@ -68,9 +68,10 @@ describe("the page model", () => {
 
   test("sessions: writing now, and quiet with unpushed commits reads silent", () => {
     expect(model.sessions).toMatchObject([
-      { person: "Anton", spec: "schedule-fixes", state: "writing" },
+      { person: "Anton", spec: "schedule-fixes", phase: "2", app: "Codex", state: "writing" },
       { person: "Taras", spec: "import", state: "silent", unsaved: { ahead: 3, edited: 0 } },
     ]);
+    expect(card("c92")?.sessions).toEqual([]);
     expect(model.people.map((person) => [person.name, person.hue])).toEqual([["Anton", 0], ["Taras", 1]]);
   });
 
@@ -105,7 +106,7 @@ describe("the page model", () => {
 
 test("with no record the page says why it is empty", () => {
   const inputs = boardInputs([]);
-  const empty = buildPageModel(inputs, buildBoard(inputs, PAGE_NOW), { people: [], now: PAGE_NOW });
+  const empty = buildPageModel(runtimeInputs(inputs), { people: [], now: PAGE_NOW });
   expect(empty.notice).toStartWith("The board is off here");
   expect(empty.cards).toEqual([]);
   expect(empty.plan).toEqual([]);
@@ -117,4 +118,12 @@ test("deadline words", () => {
   expect(dueWord("2026-11-13", PAGE_NOW)).toMatchObject({ kind: "soon", text: "today" });
   expect(dueWord("2026-11-14", PAGE_NOW)).toMatchObject({ kind: "soon", text: "tomorrow" });
   expect(dueWord("2026-11-17", PAGE_NOW)).toMatchObject({ kind: "date", text: "Nov 17" });
+});
+
+test("recent reports alone never light up a card or another phase", () => {
+  const inputs = pageInputs();
+  inputs.sessionDocs = inputs.sessionDocs.map(doc => ({ ...doc, lastWriteAt: PAGE_NOW.toISOString() }));
+  const page = buildPageModel(runtimeInputs(inputs, { prs: { ok: true, value: [] } }), { now: PAGE_NOW, people: [] });
+  expect(page.sessions.map(s => s.state)).toEqual(["quiet", "quiet"]);
+  expect(page.cards.find(c => c.id === "c90")?.who[0]?.writing).toBe(false);
 });
