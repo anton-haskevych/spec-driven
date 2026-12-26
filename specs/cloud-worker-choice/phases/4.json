@@ -9,7 +9,21 @@
     {
       "id": "4.1",
       "text": "Reproduce a passing root check and stale new lane through the cloud launch caller. Prepare the lane from the current default and integration tips so its code, phase text and assigned base agree before dispatch.",
-      "done": false
+      "done": true,
+      "evidence": "576c665adc22c4686dc6bde4ce4032b0ced07e88 on origin/feat/cloud-worker-choice-pr-c",
+      "doneAt": "2026-12-26T06:53:24.906Z",
+      "doneBy": "01a2b119-1288-7b02-b40a-e2f6c093ab8a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b119-1288-7b02-b40a-e2f6c093ab8a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-c"
     },
     {
       "id": "4.2",
