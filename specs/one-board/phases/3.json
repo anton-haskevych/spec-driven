@@ -121,5 +121,20 @@
       },
       "doneIn": "one-board-pr-a"
     }
+  ],
+  "merges": [
+    {
+      "number": 171,
+      "head": "e9a92af58628aea03f120574c9e1961fec557360",
+      "mergedSha": "459aa21fafc881481bd0c0211f94962b9cfd1086",
+      "tasks": [
+        "3.1",
+        "3.2",
+        "3.3",
+        "3.4",
+        "3.5",
+        "3.6"
+      ]
+    }
   ]
 }
