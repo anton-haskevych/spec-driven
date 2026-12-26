@@ -70,7 +70,21 @@
     {
       "id": "3.4",
       "text": "Check overview coverage against the existing mode set and keep detailed workflow and alias checks meaningful.",
-      "done": false
+      "done": true,
+      "evidence": "d2be5d099fdb6f70a659e5b968e0cf5a97065f26 on origin/feat/workflow-context-pr-c",
+      "doneAt": "2026-12-26T08:21:27.897Z",
+      "doneBy": "01a2b169-332d-74f2-ab52-fca229eac7fb",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b169-332d-74f2-ab52-fca229eac7fb"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-c"
     }
   ],
   "needsMerged": [
