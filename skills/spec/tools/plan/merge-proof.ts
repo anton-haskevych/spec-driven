@@ -30,12 +30,12 @@ export function mergeProofPlan(merged: readonly MergedPr[], evidence: MergeEvide
       if (!plan) continue;
       const docs = readSpecPrDocs(view, spec);
       const proofs = merged.filter((pr) => pr.spec === spec).flatMap((pr) => proofsOf(plan, docs, pr, evidence));
+      if (proofs.length) protectTracking(view, [spec], ops);
       for (const phase of plan.phases) {
         const proven = proofs.filter((proof) => proof.phase === phase.id).map((proof) => proof.merge);
         if (proven.length) ops.push({ op: "update", path: phaseDocPath(spec, phase.id), patch: { merges: [...(phase.merges ?? []), ...proven] } });
       }
     }
-    if (ops.length) protectTracking(view, merged.map(pr => pr.spec), ops);
     return ops.length ? { ops, message: `record: merge of ${merged.map((pr) => `${pr.spec} #${pr.number}`).join(", ")} verified` } : { unchanged: true };
   };
 }

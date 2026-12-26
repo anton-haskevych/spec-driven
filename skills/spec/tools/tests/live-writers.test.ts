@@ -26,3 +26,8 @@ test("a current sender refuses ambiguous old completion and deployment against p
   expect(changePlanners["explicit-status"]!(status)?.(view)).toHaveProperty("ops");
   expect(changePlanners.field!(status)?.(board(4))).toHaveProperty("ops");
 });
+
+test("a past merge on a reused branch leaves the new work on its original layout", () => {
+  const seen = { number: 6, state: "merged" as const, branch: prDoc().branch, mergedSha: "a".repeat(40) };
+  expect(prSyncPlan([{ spec: "x", seen }], () => false)(board(4))).toEqual({ unchanged: true });
+});
