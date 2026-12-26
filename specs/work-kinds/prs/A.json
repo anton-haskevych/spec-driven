@@ -1,8 +1,8 @@
 {
   "group": "A",
   "branch": "feat/work-kinds-pr-a",
-  "state": "open",
   "number": 173,
+  "state": "green",
   "headRefOid": "0fe284ffcd4fa7997c2e907b09414a810b811262",
   "delivery": {
     "number": 173,
