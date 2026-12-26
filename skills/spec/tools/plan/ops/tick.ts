@@ -121,7 +121,7 @@ export function readTickIntent(args: unknown): TickIntent | undefined {
   const { session, unpushed } = args;
   const actor = readActor(args.actor);
   if (args.actor !== undefined && (!actor || actor.ref.id !== session)) return undefined;
-  if ((session !== undefined && typeof session !== "string") || (unpushed !== undefined && typeof unpushed !== "boolean")) return undefined;
+  if ((session !== undefined && (typeof session !== "string" || !session || session.trim() !== session)) || (unpushed !== undefined && typeof unpushed !== "boolean")) return undefined;
   const approval = readApproval(args.approval);
   if (approval === null) return undefined;
   const wording = text("text");

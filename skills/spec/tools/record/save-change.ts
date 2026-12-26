@@ -11,6 +11,7 @@ import { unsentIn, type SavedChange, type Saving } from "./unsent";
 import type { ChangePlanners } from "./next-group";
 import { viewWith, type RecordView } from "./view";
 import { withUnsent } from "./with-unsent";
+import { replay } from "./replay";
 import type { RecordPlan } from "./write";
 
 interface Place {
@@ -36,6 +37,8 @@ const authorOf = ({ actor, facts }: SavedChange): string => JSON.stringify({ ...
 // Plans a change on what people see now and saves it, all in one step, so two sessions never decide from the same old
 // board. Sending plans it again on whatever the remote has by then.
 export function saveChange({ hub, project, commonDir, planners, validate }: Place, saved: SavedChange & Saving, plan: RecordPlan, now = Date.now()): Saved {
+  const checked = replay(saved, planners);
+  if (checked.kind !== "ready") return { kind: "refused", reason: checked.kind === "unknown" ? "unknown board change" : checked.reason };
   let refused: Exclude<Saved, { kind: "saved" }> | undefined;
   const result = change<Saved>(hub, (db) => {
     const not = (why: typeof refused) => (refused = why, { ok: false, reason: "" } as const);

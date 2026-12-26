@@ -5,9 +5,8 @@ import type { AsyncRunner, Runner } from "../core/run";
 import { askRemote } from "../old-files/ask-remote";
 import { bringOlder } from "../old-files/claims-and-changes";
 import { validateRecordDoc } from "../plan/kinds";
-import { readTickIntent } from "../plan/ops/tick";
 import { pushGateOn } from "../plan/push-hold";
-import { changePlanners } from "../plan/intents";
+import { changePlanners, deliveredTick } from "../plan/intents";
 import { keepHeldCommit, letGoOfHeldCommits } from "../publish/held-commits";
 import { pushCommit } from "../publish/push-commit";
 import { gitHistory } from "../record/git-history";
@@ -38,7 +37,7 @@ const PATIENCE_MS = 30_000;
 // How a saved change becomes a commit.
 export const sendPlanning: Pick<SendPorts, "planners" | "validate" | "stamp"> = {
   validate: validateRecordDoc,
-  planners: { ...changePlanners, tick: (args, actor) => changePlanners.tick?.(withoutWait(args), actor) },
+  planners: { ...changePlanners, tick: deliveredTick },
   stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
 };
 
@@ -96,14 +95,6 @@ export function giveBackPorts({ hub, project }: Upkeep, commonDir: string, runne
       return ended.kind === "offline" || ended.kind === "failed" ? ended.reason : undefined;
     },
   };
-}
-
-// On the board a task says that its commit is still missing only until it is sent.
-function withoutWait(args: unknown): unknown {
-  const tick = readTickIntent(args);
-  if (!tick) return args;
-  const { unpushed: _waited, ...sent } = tick;
-  return sent;
 }
 
 // The commit of a tick goes first, from the clone that made it. One that waits for a release is safe on the remote meanwhile.

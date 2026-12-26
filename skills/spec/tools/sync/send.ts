@@ -85,7 +85,10 @@ function commitAll({ commit }: SendPorts["record"], board: RecordView, { send }:
 
 // Writes down what doesn't go now, before anything is sent. Answers with why that failed.
 function settle({ hub, project }: SendPorts, { wait, drop }: Group, tip: string): string | undefined {
-  const dropped = drop.map(({ change, reason }) => ({ id: change.id, ...(reason !== undefined && { news: droppedNews(project, change, reason), ...(KEPT_WHOLE.has(change.command) && { keptBecause: reason }) }) }));
+  const dropped = drop.map(({ change, reason, recover }) => {
+    const keep = recover || change.command === "note";
+    return { id: change.id, ...(reason !== undefined && { news: droppedNews(project, change, reason, keep), ...(keep && { keptBecause: reason }) }) };
+  });
   const steps = [
     ...(dropped.length ? [giveUp(hub, dropped)] : []),
     noteWaiting(hub, wait.filter(({ behind }) => behind === "board"), tip),
@@ -94,12 +97,9 @@ function settle({ hub, project }: SendPorts, { wait, drop }: Group, tip: string)
   return steps.flatMap((step) => step.ok ? [] : [step.reason])[0];
 }
 
-// What these say is often written nowhere else, and news about them is cut and heard once.
-const KEPT_WHOLE = new Set(["note"]);
-
-function droppedNews(project: string, change: UnsentChange, reason: string) {
+function droppedNews(project: string, change: UnsentChange, reason: string, keep: boolean) {
   const { args, actor, facts } = change;
   const { spec, phase } = (args ?? {}) as Partial<Record<"spec" | "phase", string>>;
-  return { project, kind: "change-dropped" as const, text: KEPT_WHOLE.has(change.command) ? `${changeWords(change)} is not on the board: ${reason}. ${ALL_OF_IT_IS_HERE}` : `${changeWords(change)} was not kept: ${reason}.`,
-    ...(spec && { spec }), ...(phase && { phase }), ...(facts && { person: facts.who }), ...(actor && { toSession: crewId(actor.ref) }) };
+  return { project, kind: "change-dropped" as const, text: keep ? `${changeWords(change)} is not on the board: ${reason}. ${ALL_OF_IT_IS_HERE}` : `${changeWords(change)} was not kept: ${reason}.`,
+    ...(typeof spec === "string" && { spec }), ...(typeof phase === "string" && { phase }), ...(facts && { person: facts.who }), ...(actor && { toSession: crewId(actor.ref) }) };
 }

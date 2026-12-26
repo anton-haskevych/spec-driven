@@ -4,18 +4,15 @@ import { change } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import { read, type Hub } from "../hub/open";
 import { displace, settledBy } from "./displaced";
-import type { SessionActor } from "../sessions/session-doc";
-import type { SessionFacts } from "../sessions/stamp";
+import { readAuthor, type SavedAuthor } from "./saved-author";
+import { parseDoc } from "./document";
 
 // The board changes of this computer that the remote doesn't have yet.
 
 // What somebody asked for, so it can be planned again on a newer board.
-export interface SavedChange {
+export interface SavedChange extends SavedAuthor {
   command: string;
   args: unknown;
-  actor?: SessionActor;
-  // What the session stamps on its document. Whoever sends the change isn't who made it.
-  facts?: SessionFacts;
 }
 
 export interface UnsentChange extends SavedChange {
@@ -35,7 +32,7 @@ interface Row { id: number; commonDir: string; kind: string; args: string; actor
 export function unsentIn(db: Database, project: string): UnsentChange[] {
   return db.query<Row, [string]>(`SELECT id, common_dir AS commonDir, kind, args, actor, marker, made_at AS madeAt, last_error AS problem, judged_tip IS NOT NULL AS held
     FROM unsent WHERE project = ? ORDER BY id`).all(project).map(({ kind, args, actor, problem, held, ...row }) =>
-    ({ ...row, command: kind, args: JSON.parse(args), ...JSON.parse(actor), held: held === 1, ...(problem !== null && { problem }) }));
+    ({ ...row, command: kind, args: parseDoc(args), ...readAuthor(parseDoc(actor)), held: held === 1, ...(problem !== null && { problem }) }));
 }
 
 export const unsentChanges = (hub: Hub, project: string): Result<UnsentChange[]> => read(hub, (db) => unsentIn(db, project));

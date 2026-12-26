@@ -5,6 +5,7 @@ import type { UnsentChange } from "./unsent";
 import { viewWith, type RecordView } from "./view";
 import type { RecordPlan } from "./write";
 import type { SessionActor } from "../sessions/session-doc";
+import { replay } from "./replay";
 
 // How each command's saved arguments become a plan again. Undefined: they can't be read.
 export type ChangePlanners = Readonly<Record<string, (args: unknown, actor?: SessionActor) => RecordPlan | undefined>>;
@@ -28,10 +29,9 @@ export interface Group {
   // `behind`: the remote didn't answer, something on the board is in the way, or older changes that aren't here yet.
   wait: { id: number; reason: string; behind: "remote" | "board" | "older changes" }[];
   // Without a reason it was on the board already.
-  drop: { change: UnsentChange; reason?: string }[];
+  drop: { change: UnsentChange; reason?: string; recover?: true }[];
 }
 
-const NOT_READABLE = "it can't be read";
 const UNKNOWN = "this version doesn't know it, a newer one sends it";
 const TOO_EARLY = "older changes of the version before this one are still in files here and go first, but ";
 const BEHIND = "an earlier change of the same phase or plan waits";
@@ -45,17 +45,18 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
   // What a change does that nobody could plan is unknown to those after it.
   const heldPaths = new Set<string>(), heldSpecs = new Set<unknown>(), unplannedSpecs = new Set<unknown>();
   for (const change of unsent) {
-    const planner = planners[change.command], plan = planner?.(change.args, change.actor);
-    if (!planner) {
+    const checked = replay(change, planners);
+    if (checked.kind === "unknown") {
       group.wait.push({ id: change.id, reason: UNKNOWN, behind: "board" });
       heldSpecs.add(specOf(change));
       unplannedSpecs.add(specOf(change));
       continue;
     }
-    if (!plan) {
-      group.drop.push({ change, reason: NOT_READABLE });
+    if (checked.kind === "recover") {
+      group.drop.push({ change, reason: checked.reason, recover: true });
       continue;
     }
+    const { plan } = checked;
     const early = tooEarly(change);
     if (early !== undefined) {
       // Those of the same clone are too early as well. Others may go first, except what needs this one.
