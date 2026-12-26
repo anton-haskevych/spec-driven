@@ -73,7 +73,13 @@ export function incompatibleCopy(primary: Obligations, other: Obligations, tasks
     return `different work (${kind(other)} vs ${kind(primary)})`;
   if (primary.gate !== other.gate) return "different approval requirement";
   const keys = tasks.map(task => taskKey(task.text));
-  if (entries.some(entry => matchingIndexes(keys, entry).some(i => approvalTask(tasks[i]!) !== entry.gate)))
-    return "different Gate: task";
+  const unmatched = new Set(tasks.flatMap((task, index) => approvalTask(task) ? [index] : []));
+  for (const entry of entries) {
+    const matches = matchingIndexes(keys, entry);
+    if (entry.gate) {
+      if (matches.length !== 1 || !unmatched.delete(matches[0]!)) return "different Gate: task";
+    } else if (matches.some(i => approvalTask(tasks[i]!))) return "different Gate: task";
+  }
+  if (unmatched.size) return "missing Gate: task";
   return undefined;
 }

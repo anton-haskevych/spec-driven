@@ -44,3 +44,8 @@ test("tree import leaves setup evidence and lookalike approval text out of code"
   expect(fromTreePlan({ ...copy, read: () => "- [x] gate: Publish" })(board)).toEqual({ unchanged: true });
   expect(fromTreePlan({ ...copy, read: () => "---\nwork: setup\n---\n- [x] Beta" })(view)).toEqual({ unchanged: true });
 });
+
+test("a tree with a different approval cannot close matching implementation tasks", () => {
+  const withGate = { ...copy, read: () => "- [x] Wire locator\n- [ ] Gate: Agree design" };
+  expect(fromTreePlan(withGate)(view)).toEqual({ unchanged: true });
+});

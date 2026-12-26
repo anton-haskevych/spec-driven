@@ -150,3 +150,14 @@ test("join leaves incompatible ticks and deployment marks in their own tree", ()
     expect(plan.left.join()).toContain("branch");
   }
 });
+
+test("a deployed copy without the matching approval cannot supply proof", () => {
+  const base = copyOf("main", "base", specFiles([{ id: "1", tasks: ["Gate: Agree design", "Build"] }]));
+  for (const approvals of [[], ["Gate: Other decision"]]) {
+    const tree = copyOf("branch", "extra", specFiles([{ id: "1", tasks: [...approvals, ["Build", true]], deployed: "2026-12-24" }]));
+    const plan = joined({ base, trees: [tree] });
+    expect(plan.phases[0]?.deployed).toBeUndefined();
+    expect(plan.phases[0]?.tasks[1]?.done).toBe(false);
+    expect(plan.left.join()).toContain("branch");
+  }
+});
