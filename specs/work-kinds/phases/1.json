@@ -10,7 +10,21 @@
     {
       "id": "1.1",
       "text": "`WorkKind` in `core/`, read from phase files and record documents; an unknown value leaves the phase readable and `code` decides",
-      "done": false
+      "done": true,
+      "evidence": "914683a8d0858b587a99ca63c7ac2a67e0399bfb on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T12:57:29.768Z",
+      "doneBy": "cloud-fa9ef07e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-fa9ef07e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     },
     {
       "id": "1.2",
