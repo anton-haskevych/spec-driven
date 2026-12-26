@@ -117,7 +117,7 @@ export interface Worker {
   closing?: Closing;
   // It left, somebody resumed it, and its place was taken. It keeps others out of its folder.
   astray?: true;
-  // It runs in Claude's cloud. Without it, on this computer.
+  // It runs in the cloud. Without it, on this computer.
   cloud?: CloudRun;
   // A person asked to move its phase to Claude's cloud, so the next worker on it starts there. Only on one that runs here.
   moveToCloud?: { notes: readonly string[] };
@@ -150,7 +150,8 @@ export function occupies({ state }: Pick<Worker, "state">): boolean {
   return state === "starting" || state === "uncertain" || state === "started";
 }
 
-export const hostKey = ({ host, cloud }: Pick<Worker, "host" | "cloud">): HostKey => cloud ? "claude-cloud" : host;
+export const cloudKey = (host: RuntimeId) => `${host}-cloud` as const;
+export const hostKey = ({ host, cloud }: Pick<Worker, "host" | "cloud">): HostKey => cloud ? cloudKey(host) : host;
 
 // A phase on this computer takes one of its slots and counts for its crew's limit. A cloud worker does neither.
 export const takesSlot = ({ kind, cloud }: Pick<Worker, "kind"> & { cloud?: unknown }): boolean => kind === "execute" && cloud === undefined;

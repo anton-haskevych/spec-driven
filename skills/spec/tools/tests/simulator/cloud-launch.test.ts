@@ -75,3 +75,22 @@ test("somebody takes the phase while its folder is made: nothing is claimed or s
   expect(it.row()).toMatchObject({ state: "withdrawn", leftWhy: `${nameOf(it.row())} is not free any more` });
   expect(it.store.read().claims.map(({ session }) => session)).toEqual(["tab9"]);
 });
+
+test("provider approval holds the launch past arrival until resolution and a fresh push", async () => {
+  const it = await launching(/^start .* in the cloud$/);
+  await it.goesOn("answer lost");
+  const setWait = (waitingFor?: string) => it.store.change(all => ({ ok: true, value: { ...all, workers: all.workers.map(w =>
+    w.id === it.row().id ? { ...w, cloud: { ...w.cloud!, session: "session_01Claude", waitingFor, resolvedAt: waitingFor ? undefined : it.now() } } : w) } }));
+  setWait("approval");
+  await it.wait(60 * 60);
+  await it.tick(ALPHA);
+  await it.tick(ALPHA);
+  expect([it.rows("1"), it.isClaimed()]).toEqual([["uncertain"], true]);
+  setWait();
+  await it.tick(ALPHA);
+  expect(it.rows("1")).toEqual(["uncertain"]);
+  it.cloud.act(it.itself()!, "one task");
+  await it.tick(ALPHA);
+  await it.tick(ALPHA);
+  expect(it.row()).toMatchObject({ state: "started", cloud: { session: "session_01Claude" } });
+});

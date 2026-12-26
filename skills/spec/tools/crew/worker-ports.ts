@@ -23,7 +23,7 @@ import { livenessOfWorker } from "./worker-liveness";
 
 export interface WorkerWorld {
   deps: Pick<CrewDeps, "hosts" | "runner" | "env" | "now" | "claudeHome" | "claudeAt" | "cloudAt">;
-  store: Pick<CrewStore, "read">;
+  store: Pick<CrewStore, "read"> & Partial<Pick<CrewStore, "change">>;
   // The main folder of the clone this worker belongs to. None when it is gone.
   folderOf(worker: Worker): string | undefined;
   // Which tasks of its phase are done, read in its own folder, or in the main one when that is gone.
@@ -49,7 +49,7 @@ export function workerPorts(world: WorkerWorld): WorkerPorts {
   const { runner } = deps;
   const seen = new Map<string, Seen>();
   const lists: ClaudeLists = new Map();
-  const hostOf = (worker: Worker) => hostIn(world.deps, worker, world.sight);
+  const hostOf = (worker: Worker) => hostIn(world.deps, worker, world.sight, store.change, () => deps.now().getTime());
   async function judge(worker: Worker): Promise<HostReading & { liveness: Liveness }> {
     const reading = await look(world, worker, lists);
     return { ...reading, liveness: livenessOfWorker(worker, reading, store.read().claims, deps.now().getTime()) };
@@ -87,12 +87,13 @@ export function workerPorts(world: WorkerWorld): WorkerPorts {
 }
 
 // A person can have several Claude folders. Asked in the wrong one, every worker would look ended.
-export function hostIn({ hosts, claudeHome, claudeAt, cloudAt }: Pick<CrewDeps, "hosts" | "claudeHome" | "claudeAt" | "cloudAt">, worker: Worker, sight?: CloudSight): WorkerHost {
+export function hostIn({ hosts, claudeHome, claudeAt, cloudAt }: Pick<CrewDeps, "hosts" | "claudeHome" | "claudeAt" | "cloudAt">, worker: Worker, sight?: CloudSight, change?: CrewStore["change"], now?: () => number): WorkerHost {
   const key = hostKey(worker), home = worker.launch?.home;
   const inAnother = <T>(at?: (home: string) => T) => home !== undefined && home !== claudeHome ? at?.(home) : undefined;
   switch (key) {
     case "claude": return inAnother(claudeAt) ?? hosts.claude;
     case "codex": return hosts.codex;
+    case "codex-cloud": return observedCloud(hosts[key], worker, sight, change, now);
     case "claude-cloud": return observedCloud(inAnother(cloudAt) ?? hosts[key], worker, sight);
   }
 }
@@ -100,6 +101,7 @@ export function hostIn({ hosts, claudeHome, claudeAt, cloudAt }: Pick<CrewDeps, 
 const NO_ANSWER: Record<HostKey, HostFacts> = {
   claude: { runtime: "claude", job: { unread: "no answer from Claude" }, process: { unread: "no answer from Claude" }, justSent: false },
   codex: { runtime: "codex", turn: { unread: "no answer from Codex" } },
+  "codex-cloud": { runtime: "codex-cloud", pushes: { unread: "no answer from Codex Cloud" } },
   "claude-cloud": { runtime: "claude-cloud", pushes: { unread: "no answer from Claude's cloud" } },
 };
 

@@ -22,7 +22,7 @@ export function cloudLine(worker: Worker, host: CloudNative, { sight, tasks, now
   const branch = seen.ok ? seen.value.branch : undefined;
   const pushed = !branch?.readAt ? undefined : !seen.ok || !seen.value.report ? `nothing pushed since it was started ${howLongAgo(worker.madeAt, now)}`
     : branch.since !== undefined ? `last push seen ${howLongAgo(branch.since, now)}` : "last push time unknown";
-  return [`${CLOUD_MARK} ${worker.title}`, knownWorker(worker).id, step(worker, seen), progress, pushed, link].filter(Boolean).join(" · ");
+  return [`${CLOUD_MARK} ${worker.title}`, knownWorker(worker).id, worker.cloud?.waitingFor, step(worker, seen), progress, pushed, !worker.cloud?.waitingFor && link].filter(Boolean).join(" · ");
 }
 
 export const cloudStep = (worker: Worker, sight: CloudSight) => step(worker, readPushed(worker, sight));

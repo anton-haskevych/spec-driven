@@ -35,6 +35,7 @@ function sendRefusal(crews: Crews, by: string, from: Worker, to: Worker): string
   if (from.cloud && to.message && !from.message) {
     if (!from.run || !occupies(from)) return "the cloud assignment is closed";
     if (to.message.stop && (!from.cloud.leaves || to.message.resume)) return "a stop cannot start work";
+    if (!to.message.stop && from.cloud.waitingFor) return from.cloud.waitingFor;
     if (!to.message.stop && from.cloud.leaves) return "the cloud assignment is stopping";
   }
   if (to.run === undefined) return undefined;
@@ -63,7 +64,7 @@ export function givenUp(worker: Worker, seen: Liveness, closing: Closing, now: n
 
 // For everybody who names a worker that nobody can read. The folder is that of its project, for somebody in another one.
 export const giveUpStep = ({ kind, spec, target, cloud }: Pick<Worker, "kind" | "spec" | "target"> & { cloud?: unknown }, folder?: string): string =>
-  cloud ? `It runs in Claude's cloud, and its crew's ticks settle it. To stop it for good, only when the user says so: crew give-up ${kind} ${spec} ${target}` :
+  cloud ? `It runs in the cloud, and its crew's ticks settle it. To stop it for good, only when the user says so: crew give-up ${kind} ${spec} ${target}` :
   `Ask the user whether it is over. If it still runs, two sessions may write in one folder. Only on their yes: ${folder === undefined ? "" : `in ${folder}, `}crew give-up ${kind} ${spec} ${target}`;
 
 function told({ message: _, ...rest }: Worker): Worker {

@@ -62,6 +62,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     const key = hostKey(worker);
     switch (key) {
       case "claude": case "codex": return hosts.hostFor(self, key);
+      case "codex-cloud": throw Error("the picker cannot start Codex Cloud yet");
       case "claude-cloud": return observedCloud(hosts.cloudHost(self), worker, cloud.sight);
     }
   }

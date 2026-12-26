@@ -21,6 +21,7 @@ interface HostTraits {
 export const TRAITS: Record<HostKey, HostTraits> = {
   claude: { hasFolders: true, shortIds: true, listsEnded: true, hearsAtWork: false, needsHead: false },
   codex: { hasFolders: false, shortIds: false, listsEnded: false, hearsAtWork: true, needsHead: true, assignedBy: LOCAL_CODEX },
+  "codex-cloud": { hasFolders: false, shortIds: false, listsEnded: false, hearsAtWork: true, needsHead: true },
   "claude-cloud": { hasFolders: true, shortIds: false, listsEnded: false, hearsAtWork: true, needsHead: true },
 };
 

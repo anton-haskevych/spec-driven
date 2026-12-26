@@ -1,8 +1,6 @@
 import type { BasedOn } from "../../plan/ops/note-baseline";
 import { cloudLaunch } from "../../runtime/identity";
 
-// What only a worker in Claude's cloud has.
-
 // Why something of it came back to it. "moved": others pushed meanwhile. "notes": nobody can read what it wrote.
 // "done": it said so too early. "key": a commit holds what looks like one.
 export type ReturnReason = "moved" | "notes" | "done" | "conflict" | "key" | "doctor";
@@ -42,7 +40,10 @@ export interface CloudRun {
   branch: string;
   // Its crew chose it by itself, up to the number a person gave. Nobody named it.
   filled?: true;
-  // Claude's id for it, for messages and the link. Everybody else goes by Worker.session.
+  // Native address, separate from the claim. A turn identifies one issued client, even on a retry.
+  turn?: string;
+  waitingFor?: string;
+  resolvedAt?: number;
   session?: string;
   // The commit its branch was cut from.
   base?: string;

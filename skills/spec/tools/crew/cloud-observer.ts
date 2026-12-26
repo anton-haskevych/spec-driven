@@ -1,9 +1,10 @@
 import type { Result } from "../core/result";
-import type { CloudNative, SendAttempt, SendLookup, StartLookup, WorkerHost } from "../runtime/worker-host";
+import type { Approval, CloudNative, SendAttempt, SendLookup, StartLookup, WorkerHost } from "../runtime/worker-host";
 import type { HostFacts } from "../runtime/liveness";
 import { reportFor, readReport, type CloudCommit, type CloudReport } from "./rules/cloud-report";
 import { hasPushed, isQuiet, isTooLate, waitsForUs, type PushedBranch } from "./rules/cloud-times";
-import { occupies, type Worker } from "./rules/crews";
+import type { CrewStore } from "./actions/worker-row";
+import { occupies, withWorker, type Worker } from "./rules/crews";
 
 export interface CloudSight {
   // As the last round saw it.
@@ -16,8 +17,8 @@ interface Pushed { branch: PushedBranch; report?: CloudReport }
 const unknown = (reason: string) => ({ kind: "unknown", reason } as const);
 
 function cloudSession(host: CloudNative, worker: Worker, trailer?: string) {
-  const raw = worker.cloud?.session ?? trailer;
-  return raw ? host.session(raw) : undefined;
+  const raw = worker.cloud?.session;
+  return raw !== undefined ? host.session(raw) : trailer && host.trailer?.(trailer);
 }
 
 export function cloudReference(host: CloudNative, worker: Worker, trailer?: string) {
@@ -25,7 +26,17 @@ export function cloudReference(host: CloudNative, worker: Worker, trailer?: stri
   return session && host.reference(session);
 }
 
-export function observedCloud(host: CloudNative, worker: Worker, sight?: CloudSight): WorkerHost {
+export function observedCloud(host: CloudNative, worker: Worker, sight?: CloudSight, change?: CrewStore["change"], now = Date.now): WorkerHost {
+  const approval: Approval = (session, turn, waiting) => {
+    change?.(crews => {
+      const row = crews.workers.find(each => each.id === worker.id);
+      if (!row || !occupies(row) || row.cloud?.session !== session || row.cloud.turn !== turn || !!row.cloud.waitingFor === waiting)
+        return { ok: false, reason: "no change to this turn" };
+      const { waitingFor: _, ...cloud } = row.cloud;
+      const update = waiting ? { waitingFor: "approval or user input in " + host.reference(session) } : { resolvedAt: now() };
+      return { ok: true, value: withWorker(crews, { ...row, cloud: { ...cloud, ...update } }) };
+    });
+  };
   const pushed = (): Result<Pushed> => sight ? readPushed(worker, sight) : { ok: false, reason: "no cloud branch reader" };
   const address = () => {
     if (worker.cloud?.session !== undefined) return cloudSession(host, worker);
@@ -33,18 +44,30 @@ export function observedCloud(host: CloudNative, worker: Worker, sight?: CloudSi
     return seen.ok ? cloudSession(host, worker, seen.value.report?.session) : undefined;
   };
   return {
-    name: host.name, start: host.start,
+    name: host.name,
+    start(request, gate, receipt) {
+      return host.start(request, gate, receipt && ((session, turn) => {
+        const conflict = receipt(session, turn);
+        if (!conflict || !change) return conflict;
+        const updated = change(crews => {
+          const current = crews.workers.find(row => row.id === worker.id);
+          if (current?.state !== "started" || current.cloud?.turn !== turn || current.cloud.session) return { ok: false, reason: conflict };
+          return { ok: true, value: withWorker(crews, { ...current, cloud: { ...current.cloud, session } }) };
+        });
+        return updated.ok ? undefined : updated.reason;
+      }), approval);
+    },
     async stop({ title }) {
       const id = address();
-      return id ? host.stop({ id, title }) : { ok: false, reason: "no verified cloud session" };
+      return id ? host.stop({ id, title, cloudTurn: worker.cloud?.turn }) : { ok: false, reason: "no verified cloud session" };
     },
     find: async (_, exited) => foundStart(host, worker, pushed(), exited),
-    list: async (known) => known.map(({ id }) => ({ id, facts: factsOf(host.name, worker, pushed) })),
+    list: async (known) => known.map(({ id }) => ({ id, facts: factsOf(host.name, worker, pushed), ...(worker.cloud?.waitingFor && { waitingFor: worker.cloud.waitingFor }) })),
     findSend: async (_, attempt) => foundMessage(worker, attempt, pushed()),
     lastWords: async () => { const seen = pushed(); return seen.ok ? seen.value.report?.lastBody : undefined; },
     async send({ title }, message, gate) {
       const session = address();
-      return session === undefined ? { kind: "not-delivered", reason: "no verified cloud session" } : host.send({ id: session, title }, message, gate);
+      return session === undefined ? { kind: "not-delivered", reason: "no verified cloud session" } : host.send({ id: session, title, cloudTurn: worker.cloud?.turn }, message, gate, approval);
     },
   };
 }

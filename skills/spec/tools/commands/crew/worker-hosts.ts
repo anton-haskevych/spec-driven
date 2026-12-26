@@ -6,6 +6,7 @@ import { claudeHost } from "../../runtime/claude/worker-host";
 import { readClaudeWorkers } from "../../runtime/claude/workers";
 import { claudeChat } from "../../runtime/claude/overseer-chat";
 import { codexChat } from "../../runtime/codex/overseer-chat";
+import { codexCloudHost } from "../../runtime/codex/cloud-host";
 import { codexHost } from "../../runtime/codex/worker-host";
 import { appOf } from "../../runtime/identity";
 import type { ChatOf } from "../../runtime/overseer-chat";
@@ -34,7 +35,7 @@ export const cloudAt = (home: string) => cloudOn(process.env, systemTerminal, sy
 const codex = codexHost();
 export const codexSessions = codex.sessions;
 
-export const workerHosts: WorkerHosts = { claude: claudeOn(systemRunner, process.env, systemAsyncRunner), codex, "claude-cloud": cloudOn(process.env) };
+export const workerHosts: WorkerHosts = { claude: claudeOn(systemRunner, process.env, systemAsyncRunner), codex, "claude-cloud": cloudOn(process.env), "codex-cloud": codexCloudHost() };
 
 export const overseerChat: ChatOf = (session, home = defaultClaudeHome(process.env)) => {
   const app = appOf(session);

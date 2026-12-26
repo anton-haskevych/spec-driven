@@ -11,7 +11,7 @@ import { instructionsOf } from "../../crew/overseer/instruction-store";
 import { readChats } from "../../crew/overseer/read-chats";
 import { whoDirects } from "../../crew/who-directs";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
-import { inTheCloud, limitsText, occupies, ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { cloudKey, inTheCloud, limitsText, occupies, ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { freeSlots } from "../../crew/rules/slots";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import { knownWorker, type Seen } from "../../crew/worker-ports";
@@ -96,7 +96,7 @@ function workerLines({ run, crews }: CrewFacts, seen: CrewWorkers["seen"], lineI
 // Asked only for a worker that is there.
 function cloudLines(root: string, { hub }: ProjectCrews, deps: CrewDeps): (worker: Worker) => string {
   const sight = cloudSight(hub, deps.runner), now = deps.now(), plans = lazily(() => readLocalPlans(root, deps, now));
-  return (worker) => cloudLine(worker, deps.hosts["claude-cloud"], { sight, now: now.getTime(),
+  return (worker) => cloudLine(worker, deps.hosts[cloudKey(worker.host)], { sight, now: now.getTime(),
     tasks: plans().joined(worker.spec)?.phases.find(({ id }) => id === worker.target)?.tasks });
 }
 

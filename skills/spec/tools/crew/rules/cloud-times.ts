@@ -29,10 +29,12 @@ const lastPush = (worker: Pick<Worker, "cloud">, branch: PushedBranch): number =
 
 const patience = (worker: Pick<Worker, "cloud">, branch: PushedBranch) => hasPushed(worker, branch) ? AT_WORK : NOT_THERE_YET;
 
-type Sent = Pick<Worker, "state" | "message" | "sentAt">;
+type Sent = Pick<Worker, "state" | "message" | "sentAt" | "cloud">;
 
 // Until when a start or a message without an answer can still show in its commits.
-function answersBy({ state, message, sentAt = 0 }: Sent): number | undefined {
+function answersBy({ state, message, sentAt: issued = 0, cloud }: Sent): number | undefined {
+  if (cloud?.waitingFor) return undefined;
+  const sentAt = Math.max(issued, cloud?.resolvedAt ?? 0);
   if (state === "uncertain") return sentAt + ARRIVES_WITHIN_MS;
   return message && sentAt + QUIET_AFTER_MS;
 }
@@ -40,7 +42,7 @@ function answersBy({ state, message, sentAt = 0 }: Sent): number | undefined {
 export const isTooLate = (worker: Sent, { readAt }: PushedBranch): boolean => readAt >= (answersBy(worker) ?? Infinity);
 
 export const isQuiet = (worker: Pick<Worker, "sentAt" | "cloud">, branch: PushedBranch): boolean =>
-  branch.readAt - Math.max(lastPush(worker, branch), worker.sentAt ?? 0) >= patience(worker, branch).quietMs;
+  !worker.cloud?.waitingFor && branch.readAt - Math.max(lastPush(worker, branch), worker.sentAt ?? 0, worker.cloud?.resolvedAt ?? 0) >= patience(worker, branch).quietMs;
 
 type Said = Pick<CloudReport, "state" | "doneTooEarly">;
 
@@ -52,7 +54,7 @@ export function waitsForUs({ returned = [], question }: CloudRun, tip: string, {
   return (state.kind === "done" || doneTooEarly === true) && !isAnswered(tip) && !returned.some((each) => each.tip === tip && each.message !== undefined);
 }
 
-export const hadSecondChance = (worker: Pick<Worker, "cloud">, branch: PushedBranch): boolean => (worker.cloud?.secondChanceAt ?? -1) > lastPush(worker, branch);
+export const hadSecondChance = (worker: Pick<Worker, "cloud">, branch: PushedBranch): boolean => (worker.cloud?.secondChanceAt ?? -1) > Math.max(lastPush(worker, branch), worker.cloud?.resolvedAt ?? 0);
 
 const isOver = (worker: Pick<Worker, "cloud">, branch: PushedBranch): boolean =>
   hadSecondChance(worker, branch) && branch.readAt - worker.cloud!.secondChanceAt! >= patience(worker, branch).lastMs;
@@ -64,7 +66,7 @@ export const isUnheard = (worker: Pick<Worker, "cloud" | "message" | "sentAt">, 
 // What its silence asks for: to write to it once more, and then to close it.
 export function silenceOf(worker: Worker, branch: PushedBranch, said?: Said): "nudge" | "close" | undefined {
   const { cloud } = worker;
-  if (!cloud || cloud.question?.pending || (branch.tip !== undefined && said && waitsForUs(cloud, branch.tip, said))) return undefined;
+  if (!cloud || cloud.waitingFor || cloud.question?.pending || (branch.tip !== undefined && said && waitsForUs(cloud, branch.tip, said))) return undefined;
   if (!hadSecondChance(worker, branch)) return isQuiet(worker, branch) ? "nudge" : undefined;
   return isOver(worker, branch) ? "close" : undefined;
 }
@@ -80,6 +82,7 @@ export function cloudNews(worker: Worker, branch: PushedBranch, { at, tip = work
   if (cloud.leaves && at < cloud.leaves.by && now >= cloud.leaves.by) return `${worker.title} had its five minutes`;
   if (branch.readAt <= at) return undefined;
   if (hasPushed(worker, branch) && branch.tip !== tip) return `${worker.title} pushed in the cloud`;
+  if (cloud.waitingFor) return undefined;
   if (isOver(worker, branch)) return `${worker.title} stayed quiet in the cloud`;
   return isTooLate(worker, branch) ? `${worker.title} gave no answer in the cloud` : undefined;
 }

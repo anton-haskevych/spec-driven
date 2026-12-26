@@ -19,7 +19,7 @@ import { dropUnsaid, remember, unsaidIn } from "../../crew/run-notes";
 import { releaseEndedClaims, removeEndedSessions, type Released } from "../../crew/settle-ended";
 import { CREW_TICK_USAGE, parseTickArgs } from "../../crew/short-command";
 import { needLines, waitingLine } from "../../crew/tick-step";
-import { watchedWorker } from "../../crew/watch-crew";
+import { watchedOnTick } from "../../crew/watch-crew";
 import { cloudSight } from "../../crew/cloud-sight";
 import { cloudStep } from "../../crew/cloud-standing";
 import { knownWorker } from "../../crew/worker-ports";
@@ -148,7 +148,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const { capacity, uncertain, started } = starts;
   const mark = standstillMark({ state: run.state, before: workersOfRun(decided.facts.crews, run), now: own, waits: capacity || noLaunch || crews.heldUp !== undefined });
   const standstill = mark === undefined ? undefined : { mark, line: standstillLine(decided, report.forYou.length > 0) };
-  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: [...report.forYou, ...background ? unsaid : [], ...background ? ends.filter(({ cloud }) => cloud).map((worker) => `left the cloud ${leftMark(worker)}`) : []], standstill, capacity, tips: home.tips, unanswered: about.waits || home.waits || home.answersWait() || own.some(waitsForAnswer), tried, workers });
+  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, own, left, open: [...report.forYou, ...background ? unsaid : [], ...background ? ends.filter(({ cloud }) => cloud).map((worker) => `left the cloud ${leftMark(worker)}`) : []], standstill, capacity, tips: home.tips, unanswered: about.waits || home.waits || home.answersWait() || own.some(waitsForAnswer), tried, workers });
   if (reviewsChanged && !background) report.forYou.push("Held PR review changed. Check the current head and review before acting.");
   if (standstill) report.forYou.push(standstill.line);
   if (saved) report.forYou.push(`What was told could not be saved: ${saved}`);
@@ -171,6 +171,7 @@ const questionKey = ({ spec, id, version }: QuestionRow) => digest([spec, id, ve
 interface Telling {
   before: Heard | undefined;
   decided: Decided;
+  own: readonly Worker[];
   left: readonly Worker[];
   open: readonly string[];
   standstill: Findings["standstill"];
@@ -181,17 +182,18 @@ interface Telling {
   workers: Pick<CrewWorkers, "seen">;
 }
 
-function remembered({ crews, deps, by, background, run }: CrewPass, { before, decided, left, open, standstill, capacity, unanswered, tips, tried, workers }: Telling) {
+function remembered({ crews, deps, by, background, run }: CrewPass, { before, decided, own, left, open, standstill, capacity, unanswered, tips, tried, workers }: Telling) {
   const { world, scope, questions, finished, facts, at } = decided;
   const known = new Set(facts.crews.workers.map(({ id }) => id));
   const started = tried.flatMap(({ ran }) => "row" in ran && ran.row && !known.has(ran.row.id) ? [ran.row] : []);
-  const seen = workersOfRun(facts.crews, facts.run).flatMap((worker) => { const answer = workers.seen.get(worker.id); return occupies(worker) && worker.session && answer ? [watchedWorker(worker, answer)] : []; });
+  const seen = watchedOnTick(own, workers.seen);
+  const approvals = own.flatMap(w => occupies(w) && w.cloud?.waitingFor ? [digest([w.id, w.cloud.turn])] : []);
   const last = lookIn(facts.notes.seen);
   const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, workers: seen, world, scope, at, before: last }), tips: new Map([...last?.tips ?? [], ...tips]),
     ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }), ...((decided.cloudHeld || isCloudHeld(deps)(factsOf(crews, run))) && { cloudHeld: true as const }) };
   const reviews = [...look.reviews].sort();
   const retry = capacity || unanswered || crews.heldUp !== undefined;
-  const { heard, fresh, reviewsChanged } = hear(before, { by, background, retry, now: deps.now().getTime(), left: left.map(leftMark), open: [...questions.map(questionKey), ...open.map(digest)], standstill, ...(reviews.length && { reviews: digest(reviews) }) });
+  const { heard, fresh, reviewsChanged } = hear(before, { by, background, retry, approvals, now: deps.now().getTime(), left: left.map(leftMark), open: [...questions.map(questionKey), ...open.map(digest)], standstill, ...(reviews.length && { reviews: digest(reviews) }) });
   // A finished crew hears nothing more.
   const saved = finished ? undefined : remember(crews.hub, by, run, { told: JSON.stringify(heard), seen: lookText(look) });
   return { fresh, reviewsChanged, saved: saved && !saved.ok ? saved.reason : undefined };
@@ -202,6 +204,7 @@ function needsOf(worker: Worker, looked: readonly Looked[], { seen }: Pick<CrewW
   const named = { id: knownWorker(worker).id, title };
   if (astray) return [`Needs you: ${title} · ${named.id} ${closing?.takenOver ? "still runs, and the user gave its phase to another session" : "was resumed after it ended, and its place was taken"}. Close that session`];
   if (!occupies(worker) || state === "starting") return [];
+  if (worker.cloud?.waitingFor) return needLines(named, worker, { kind: "person", waitingFor: worker.cloud.waitingFor });
   const ran = looked.find((each) => each.worker.id === id)?.ran;
   if (ran?.kind === "failed") return [waitingLine(named, ran.reason)];
   const settling = state === "uncertain" || message;

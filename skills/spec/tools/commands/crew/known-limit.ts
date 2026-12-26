@@ -1,5 +1,6 @@
 import { processHolder } from "../../core/pid-file";
 import type { CrewDeps } from "../../crew/deps";
+import { cloudKey, type Worker } from "../../crew/rules/crews";
 import { bookkeeping } from "../../hub/change";
 import type { Hub } from "../../hub/open";
 
@@ -11,16 +12,17 @@ type Deps = Pick<CrewDeps, "claudeHome" | "now" | "asyncRunner" | "hosts">;
 
 // Claude's own value can be a day old. It takes some seconds to ask for a new one, so only whoever is about to send somebody
 // to the cloud does.
-export async function renewLimit(hub: Hub, { claudeHome, now, asyncRunner, hosts }: Deps): Promise<void> {
-  const { usage } = hosts["claude-cloud"];
+export async function renewLimit(hub: Hub, { claudeHome, now, asyncRunner, hosts }: Deps, provider: Worker["host"] = "claude"): Promise<void> {
+  const { usage } = hosts[cloudKey(provider)];
+  if (!usage.refresh) return;
   const at = now().getTime(), known = usage.read(claudeHome, at);
   if (known && at - known.readAt < HOUR_MS) return;
   const turn = bookkeeping.takeLease(hub, `weekly limit of ${claudeHome}`, processHolder(process.pid), at, ASKED_EVERY_MS);
   if (turn.ok && turn.value) await usage.refresh(asyncRunner.run, claudeHome);
 }
 
-export function limitLine({ claudeHome, now, hosts }: Pick<Deps, "claudeHome" | "now" | "hosts">): string {
+export function limitLine({ claudeHome, now, hosts }: Pick<Deps, "claudeHome" | "now" | "hosts">, provider: Worker["host"] = "claude"): string {
   const at = now().getTime();
-  const { usage } = hosts["claude-cloud"];
+  const { usage } = hosts[cloudKey(provider)];
   return usage.line(usage.read(claudeHome, at), at);
 }

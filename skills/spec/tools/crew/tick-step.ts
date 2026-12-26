@@ -12,6 +12,7 @@ export function waitingLine({ title }: Pick<Named, "title">, reason: string, the
 export function needLines(entry: Named, work: Pick<Worker, "kind" | "spec" | "target" | "cloud">, need: Need): string[] {
   if (need.kind === "unknown" && work.cloud) return [waitingLine(entry, need.text, "The ticks settle it")];
   if (need.kind === "unknown") return [waitingLine(entry, need.text, `The same after several ticks: ${giveUpStep(work)}`)];
+  if (need.kind === "person" && work.cloud) return [`Needs you: ${entry.title} · waits for ${need.waitingFor}`];
   if (need.kind === "person") return [entry.id.startsWith("codex-") ? entry.title + " held · " + need.waitingFor
     : `Needs you: ${entry.title} · ${entry.id} waits on ${need.waitingFor} → claude attach ${entry.id}`];
   if (need.kind === "turn-ended" && work.kind !== "babysit") return [`Hand off now → SendMessage "${entry.title}" (${entry.id} ended its turn on text)`];

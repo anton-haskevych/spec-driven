@@ -57,10 +57,12 @@ const instructions = [
   "Use `Co-Authored-By: Claude <noreply@anthropic.com>` for the attribution in the examples.",
 ].join("\n");
 
+const session = (raw: string) => /^(?:cse|session)_\w+$/.test(raw) ? raw.replace(/^cse_/, "session_") : undefined;
+
 export const cloudHost = (deps: CloudHostDeps): CloudNative => ({
   name: "claude-cloud",
   instructions,
-  session: raw => /^(?:cse|session)_\w+$/.test(raw) ? raw.replace(/^cse_/, "session_") : undefined,
+  session, trailer: session,
   reference: session => `https://claude.ai/code/${session}`,
   usage: { label: "weekly Claude limit", read: weeklyLimit, refresh: askForUsage, line: weeklyLimitLine },
   start: (request, gate) => start(deps, request, gate),

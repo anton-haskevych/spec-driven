@@ -2,7 +2,7 @@ import type { Ran } from "../../core/run-action";
 import { admitAndLaunch } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
 import type { ProjectCrews } from "../../crew/project-crews";
-import type { Worker } from "../../crew/rules/crews";
+import { cloudKey, type Worker } from "../../crew/rules/crews";
 import { admit, type Start } from "../../crew/rules/slots";
 import { releaseEndedClaims } from "../../crew/settle-ended";
 import { bookkeeping } from "../../hub/change";
@@ -39,19 +39,20 @@ async function startThere({ root, crews, deps, by, start, workers }: Launching):
   const ran = await admission.result;
   // One that came to nothing gives its claim back at once, so the phase can start here.
   if (ran.kind === "finished" && ran.row?.state === "withdrawn") await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
-  await renewLimit(crews.hub, deps);
+  await renewLimit(crews.hub, deps, start.host);
   return outcome(ran, start, deps);
 }
 
 export function startedInCloud(worker: Worker, deps: Pick<CrewDeps, "hosts">): string {
-  const link = cloudReference(deps.hosts["claude-cloud"], worker);
+  const link = cloudReference(deps.hosts[cloudKey(worker.host)], worker);
   return `In the cloud: ${worker.spec} ${worker.target}${link ? ` · ${link}` : ""}`;
 }
 
-function outcome(ran: Ran<Worker>, { title }: Start, deps: CrewDeps): string[] {
+function outcome(ran: Ran<Worker>, { title, host }: Start, deps: CrewDeps): string[] {
   if (ran.kind === "refused") return [`crew launch: ${ran.reason}`];
   const { row } = ran;
-  if (row?.state === "started") return [startedInCloud(row, deps), limitLine(deps)];
+  if (row?.state === "started") return [startedInCloud(row, deps), limitLine(deps, host)];
   if (ran.kind === "finished") return [`crew launch: ${row?.leftWhy}`];
-  return [`crew launch: nobody knows yet whether ${title} started in the cloud (${ran.reason}). Its phase is kept, and the ticks look for its first push for 15 minutes. Don't launch it again`, limitLine(deps)];
+  const reference = row && cloudReference(deps.hosts[cloudKey(host)], row);
+  return [`crew launch: nobody knows yet whether ${title} started in the cloud (${ran.reason})${reference ? ` · ${reference}` : ""}. Its phase is kept, and the ticks look for its first push for 15 minutes. Don't launch it again`, limitLine(deps, host)];
 }

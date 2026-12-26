@@ -1,5 +1,6 @@
 // What the overseer of a crew has heard. So nothing is told twice, and what another process found out isn't lost.
 export interface Heard {
+  approvals?: readonly string[];
   // Whoever took the crew over hears again what is still open.
   by: string;
   // Workers that left, as `leftMark` names them.
@@ -20,6 +21,7 @@ export interface Heard {
 }
 
 export interface Findings {
+  approvals?: readonly string[];
   by: string;
   // Not the overseer's own look. It can say nothing to the overseer, only leave a note that there is something to hear.
   background: boolean;
@@ -38,7 +40,7 @@ export interface Hearing {
   reviewsChanged: boolean;
 }
 
-export function hear(before: Heard | undefined, { by, background, left, open, reviews, standstill, retry, now }: Findings): Hearing {
+export function hear(before: Heard | undefined, { by, background, left, open, reviews, standstill, retry, now, approvals = [] }: Findings): Hearing {
   const own = before?.by === by ? before : undefined;
   const known = new Set(own?.open);
   const fresh = new Set(open.filter((each) => !known.has(each)));
@@ -48,8 +50,11 @@ export function hear(before: Heard | undefined, { by, background, left, open, re
   const stood = background ? own?.stood : standstill?.mark ?? own?.stood;
   const unheard = standstill && standstill.mark !== stood ? standstill.line : undefined;
   const at = background ? before?.at : now;
-  const news = background && (fresh.size > 0 || reviewsChanged || unheard !== undefined);
-  return { heard: { by, ...rest, ...(seen !== undefined && { reviews: seen }), ...(stood !== undefined && { stood }), ...(unheard !== undefined && { standstill: unheard }), ...(news && { news }), ...(retry && { retry }), ...(at !== undefined && { at }) }, fresh, reviewsChanged };
+  const previous = own?.approvals ?? [];
+  const held = background ? previous : approvals;
+  const resolved = previous.some(id => !approvals.includes(id));
+  const news = background && (resolved || fresh.size > 0 || reviewsChanged || unheard !== undefined);
+  return { heard: { by, ...rest, ...(held.length && { approvals: held }), ...(seen !== undefined && { reviews: seen }), ...(stood !== undefined && { stood }), ...(unheard !== undefined && { standstill: unheard }), ...(news && { news }), ...(retry && { retry }), ...(at !== undefined && { at }) }, fresh, reviewsChanged };
 }
 
 // A worker can come back and leave once more.

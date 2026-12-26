@@ -2,6 +2,7 @@ import { join } from "node:path";
 import type { Runner } from "../core/run";
 import type { CrewDeps } from "../crew/deps";
 import type { Result } from "../core/result";
+import { codexCloudHost } from "../runtime/codex/cloud-host";
 import { cloudHost } from "../runtime/claude/cloud-host";
 import { claudeHost, type ClaudeHostDeps } from "../runtime/claude/worker-host";
 import { snapshotOf } from "../runtime/claude/snapshot";
@@ -43,6 +44,9 @@ export const stoppedCodex: WorkerHost = { ...noCodex, list: async known => known
 const touched = (): never => { throw Error("Claude's cloud was called, and nobody asked for it"); };
 export const forbiddenCloud = { ...cloudHost({ terminal: touched, run: touched }), start: touched, send: touched, stop: touched };
 
+const unexpectedCodex = (): never => { throw Error("unexpected Codex Cloud call"); };
+export const forbiddenCodexCloud = { ...codexCloudHost(unexpectedCodex), start: unexpectedCodex, send: unexpectedCodex, stop: unexpectedCodex };
+
 // The real Claude adapter over a list the test gives it. Every `claude` command goes to `runner`.
 export function claudeHostOf(listNow: () => HostSnapshot, runner: () => Pick<Runner, "run"> = () => stubRunner([]), more: Partial<ClaudeHostDeps> = {}): WorkerHost {
   return claudeHost({ home: "/nonexistent-claude-home", env: {}, now: () => CREW_NOW, run: async (argv, options) => runner().run(argv, options), listNow,
@@ -67,7 +71,7 @@ export function crewDepsOn(runner: Runner, overrides: CrewDepsOverrides = {}): F
     agents: () => ({ ok: true, value: [] }),
     // Never empty by itself, so a test that forgets it reads that the chat can't be read.
     chatOf: () => unreadableChat,
-    hosts: { claude: claudeIn(() => deps, () => listedBy(deps)), codex: noCodex, "claude-cloud": forbiddenCloud },
+    hosts: { claude: claudeIn(() => deps, () => listedBy(deps)), codex: noCodex, "claude-cloud": forbiddenCloud, "codex-cloud": forbiddenCodexCloud },
     ...rest,
   };
   return deps;
