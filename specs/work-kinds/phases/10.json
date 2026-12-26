@@ -11,7 +11,21 @@
     {
       "id": "10.1",
       "text": "Match production claim retry and worker placement in the simulator, preserving exclusive ownership and handover assertions. Reproduce #177 case 288 and adjacent retry states, verify both original seeds 448840156 and 503005978. Change only simulator fixtures and focused tests.",
-      "done": false
+      "done": true,
+      "evidence": "4b0a51097b6219dd2774c3a95b2ef2a2a0d40974 on origin/feat/work-kinds-pr-e",
+      "doneAt": "2026-12-26T17:41:29.721Z",
+      "doneBy": "cloud-2ce12e8d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-2ce12e8d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-e"
     }
   ]
 }
