@@ -10,7 +10,7 @@ import { overseerLine } from "../../crew/overseer";
 import { whoDirects } from "../../crew/who-directs";
 import { uninspected } from "../../crew/plan-inspection";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
-import { placing, type Place } from "../../crew/rules/cloud-places";
+import type { Place } from "../../crew/rules/cloud-places";
 import { phasesOnSlots, type CrewRun } from "../../crew/rules/crews";
 import { freeSlots } from "../../crew/rules/slots";
 import { onTheBoardsCrew } from "../../crew/rules/starting";
@@ -23,10 +23,10 @@ import { neighborsOf } from "../../ready/neighbors";
 import { ownSessionId } from "../../sessions/own";
 import { inspectionOf } from "./asking-crew";
 import { branchProblem, firstConflict } from "./before-start";
-import { roomInCloud, stayLine, whyHere } from "./cloud-filling";
+import { stayLine } from "./cloud-filling";
 import { seenNow } from "./crew-workers";
 import { selectionWorld } from "./tick-ports";
-import { selectWork } from "./tick-selection";
+import { initialPicks } from "./cloud-moves";
 
 // What the crew on one spec would start now, also before there is one, and with a plan that was only proposed.
 
@@ -110,18 +110,17 @@ async function describe({ root, spec, crews, deps, facts, world, inputs }: Previ
   const ahead = facts.crews.queue.places.filter(({ demand }) => demand.crew !== run.id).length;
   const slots = Math.min(room, Math.max(0, freeSlots(facts.crews).length - ahead));
   const notRead = uninspected(inspectionOf(facts), world, spec);
-  const cloud = roomInCloud(workers, run, deps), places = run.cloudWorkers ? placing({ here: room, cloud: cloud.free }, whyHere(world, others.closed, workers)) : undefined;
-  const result = selectWork({ ...(places && { places }), world, run: termsOf(facts), unread: notRead, projectDir: root, deps, scope: { spec }, paused: false, source: inputs.plans.published,
-    holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: room, closed: others.closed });
+  const { cloud, places, moves, result } = initialPicks({ world, run: termsOf(facts), unread: notRead, projectDir: root, deps, scope: { spec }, paused: false, source: inputs.plans.published,
+    holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: room, closed: others.closed }, run, workers);
   const named = (place: Place) => result.picks.filter((pick) => (places?.placeOf(pick) ?? "here") === place).map((pick) => pick.phase + ("relaunch" in pick ? " (resume)" : ""));
-  const eligible = named("here"), inCloud = named("cloud"), stays = places && stayLine(places.waiting(), run);
+  const eligible = named("here"), inCloud = [...moves.picks.map(p => p.phase + " (move)"), ...named("cloud")], stays = places && stayLine(places.waiting(), run);
   const held = new Set([...others.awaited, ...others.holds.map(({ target }) => ({ spec: target.spec, phase: target.id })), ...world.claims.map(({ claim }) => claim)].filter((work) => work.spec === spec).map(({ phase }) => phase));
   const unread = notRead.filter(({ phase }) => !held.has(phase));
   const [question] = result.questions;
   return [`Crew picks ${eligible.slice(0, slots).join(", ") || "none"}`, inCloud.length && `in the cloud ${inCloud.join(", ")}`, run.runner, slotsLine(facts),
     eligible.length > slots && `waiting for a slot · eligible ${eligible.slice(slots).join(", ")}`,
     held.size && `assigned ${[...held].join(", ")} until close-out`,
-    stays, cloud.held,
+    stays, cloud.held, ...moves.waits,
     result.reasons[0] ?? firstConflict(world, spec) ?? (!room && "crew capacity reached"),
     unread.length && `read before they start · ${unread.map(({ phase, changed }) => `${phase}: ${changed.join("; ")}`).join(" · ")}`,
     question && `${question.kind === "gate" ? "approval" : "decision"} ${question.about}`,

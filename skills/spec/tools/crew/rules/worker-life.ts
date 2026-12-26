@@ -2,6 +2,7 @@ import type { Result } from "../../core/result";
 import type { Liveness } from "../../runtime/liveness";
 import type { FoundStart, SendLookup } from "../../runtime/worker-host";
 import { claimedBy, clashWith, fullCloud, fullCrew, nameOf, occupies, releasing, withWorker, type Closing, type Crews, type Worker, type WorkerState } from "./crews";
+import { moveProblem } from "./cloud-destination";
 import { canStillArrive, type StartFate } from "./start-fate";
 import { startRefusal, strangerRefusal } from "./takeover";
 
@@ -32,6 +33,10 @@ export function changeWorker(crews: Crews, by: string, from: Worker, to: Worker)
 }
 
 function sendRefusal(crews: Crews, by: string, from: Worker, to: Worker): string | undefined {
+  if (from.state === "starting" && to.state === "uncertain" && to.cloud?.profile) {
+    const problem = moveProblem(crews, to, to.cloud.profile) ?? claimedBy(crews, to);
+    if (problem) return problem;
+  }
   if (from.cloud && to.message && !from.message) {
     if (!from.run || !occupies(from)) return "the cloud assignment is closed";
     if (to.message.stop && (!from.cloud.leaves || to.message.resume)) return "a stop cannot start work";

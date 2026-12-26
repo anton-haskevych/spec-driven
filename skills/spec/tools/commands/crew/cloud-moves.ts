@@ -1,20 +1,36 @@
-import type { ClosedWork } from "../../crew/closed-work";
+import { inScope } from "../../crew/scope";
+import { placing } from "../../crew/rules/cloud-places";
+import type { CrewRun, Worker } from "../../crew/rules/crews";
+import { roomInCloud, whyHere } from "./cloud-filling";
+import { selectWork } from "./tick-selection";
+import type { ClosedWork, Moving } from "../../crew/closed-work";
 import type { Pick } from "../../crew/pick";
 
-// The phases a person moved to Claude's cloud, once their workers here have left. They need no slot.
+export type MovePick = Pick & { move: Moving };
 
-// What the picker says about one phase that is named.
+export function initialPicks(asked: Parameters<typeof selectWork>[0], run: CrewRun, workers: readonly Worker[]) {
+  const { closed, scope, world, deps, slots } = asked;
+  const moves = asked.paused ? { picks: [], waits: [] } : movesNow(closed, ({ spec }) => inScope(spec, scope),
+    target => selectWork({ ...asked, target, exceptional: true, slots: 1 }));
+  const cloud = roomInCloud(workers, run, deps);
+  const places = run.cloudWorkers ? placing({ here: slots, cloud: Math.max(0, cloud.free - moves.picks.length) }, whyHere(world, closed, workers)) : undefined;
+  return { moves, places, cloud, result: selectWork({ ...asked, ...(places && { places }) }) };
+}
+
 type Select = (work: Pick) => { picks: readonly Pick[]; reasons: readonly string[] };
 
-export function movesNow({ again, movesToCloud }: Moves, isOurs: (work: Pick) => boolean, select: Select): { picks: Pick[]; waits: string[] } {
-  const picks: Pick[] = [], waits: string[] = [];
+function movesNow({ again, movesToCloud }: Moves, isOurs: (work: Pick) => boolean, select: Select): { picks: MovePick[]; waits: string[] } {
+  const picks: MovePick[] = [], waits: string[] = [];
   for (const work of again.filter(isOurs)) {
     const moving = movesToCloud(work);
     if (!moving) continue;
-    if (moving.isHeld) waits.push(heldLine(work));
+    const saved = moving.worker.moveToCloud;
+    if (saved && "destination" in saved && (!saved.destination?.home || !["claude", "codex"].includes(saved.destination.host)))
+      waits.push(`Needs you: ${work.spec} ${work.phase} has an unreadable cloud destination. Nothing was sent.`);
+    else if (moving.isHeld) waits.push(heldLine(work));
     else {
       const selected = select(work);
-      picks.push(...selected.picks);
+      picks.push(...selected.picks.map(pick => ({ ...pick, move: moving })));
       waits.push(...selected.reasons);
     }
   }

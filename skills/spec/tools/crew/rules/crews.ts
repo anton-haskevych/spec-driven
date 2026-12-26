@@ -68,6 +68,7 @@ export interface Closing {
   doneTasks?: readonly string[];
   // Somebody told it to stop before it claimed its phase. That was a person's choice, so nothing starts it again by itself.
   stoodDown?: true;
+  declined?: { home: string };
   // Nobody could tell whether it still ran, and a person said that it is over. Counts like a proven end.
   givenUp?: true;
   // A person gave its phase to another session. It may still run, and has no way back to its place.
@@ -194,7 +195,7 @@ export const limitsText = ({ workers, babysitters, cloudWorkers }: CrewRun, busy
 
 // Each start makes a folder on this computer first, so the number for the cloud doesn't count in full.
 const MOST_FOR_THE_CLOUD = 3;
-export const startsAtOnce = ({ workers, cloudWorkers = 0 }: Pick<CrewRun, "workers" | "cloudWorkers">): number => Math.max(workers, Math.min(cloudWorkers, MOST_FOR_THE_CLOUD));
+export const startsAtOnce = ({ workers, cloudWorkers = 0 }: Pick<CrewRun, "workers" | "cloudWorkers">): number => Math.max(1, workers, Math.min(cloudWorkers, MOST_FOR_THE_CLOUD));
 
 // Also those that a person named.
 export const ofCrewInCloud = ({ workers }: Pick<Crews, "workers">, run: Pick<CrewRun, "id">): number =>

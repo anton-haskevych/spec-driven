@@ -46,9 +46,10 @@ interface After {
 
 export function endLine(worker: Worker, { world, root, runner, closed, words, listed }: After): string {
   const { kind, spec, target, title, cwd, leftWhy = "ended", closing = {} } = worker;
+  if (closing.declined) return `${title} was not sent. ${leftWhy} Waiting for a retry or return.`;
   if (worker.state !== "ended") return `${title} came to nothing: ${leftWhy}.`;
   const landed = kind === "babysit" ? sitterLanded(world, spec, target) : phaseLanded(worldOf(world, spec, cwd), { spec, phase: target }, closing, root, runner);
-  const again = kind === "execute" && !closing.takenOver && offerAgain(landed, closing.stoodDown) && !closed.stopped({ spec, phase: target });
+  const again = !(worker.cloud?.profile && worker.cloud.leaves?.why === "silent") && kind === "execute" && !closing.takenOver && offerAgain(landed, closing.stoodDown) && !closed.stopped({ spec, phase: target });
   if (worker.cloud?.leaves) return leftCloud(worker, worker.cloud.leaves.why, outcome(world, worker, landed, again), again) + (words?.trim() ? " Last words: " + words.trim().replace(/\s+/g, " ") : "");
   const told = closing.stoodDown && `told to stop before it claimed the phase, so it is not offered again. To start it: crew launch execute ${spec} ${target}`;
   const edits = cwd === undefined || !existsSync(cwd) ? undefined : uncommitted(gitAt(cwd, runner));

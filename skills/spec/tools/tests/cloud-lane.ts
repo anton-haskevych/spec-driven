@@ -1,3 +1,4 @@
+import { expect } from "bun:test";
 import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { gitRemotePort } from "../claims/remote";
@@ -135,6 +136,7 @@ export function cloudLane(lostReply = false, codex = false) {
     place: (spec, target, options) => placeTree({ spec, phase: target, ...options }, placeDepsFor(root, { ...world, env: {}, home: repo.root })) }), { seams: sendsHere(runner) });
   deps.hosts = { ...deps.hosts, "claude-cloud": cloud };
   return { repo, shared, crews, rows, claims, remote, sent, deps, messages,
+    local: () => launchWorker(root, ["execute", "alpha", "2"], crews, deps),
     launch: (...extra: string[]) => launchWorker(root, ["execute", "alpha", "2", "--cloud", ...extra], crews, deps),
     fill: () => valueOf(crews.store.change(all => ({ ok: true, value: { ...all, runs: all.runs.map(r => ({ ...r, cloudWorkers: 1 })) } }))),
     async tick(from = root) {
@@ -157,4 +159,35 @@ export function captureCodex({ deps }: ReturnType<typeof cloudLane>) {
       exited: Promise.resolve(0), interrupt() {}, disconnect() {} };
   });
   return { thread, calls };
+}
+
+export async function movedPhase(cancel: boolean) {
+  using it = cloudLane();
+  const { crews, deps, shared } = it, { calls, thread } = captureCodex(it);
+  const home = it.repo.root, folder = existingLane(it);
+  valueOf(crews.store.change(all => ({ ok: true, value: { ...all, workers: [
+    { id: "here", project: crews.project, run: "crew", host: "claude", kind: "execute", spec: "alpha", target: "2",
+      title: "alpha execute 2", cwd: realpathSync(folder.dir), branch: lane, madeAt: 1, leftAt: 2, state: "ended", closing: { ownCommits: 1 },
+      moveToCloud: { destination: { host: "codex", home }, notes: ["remember"] } },
+  ] } })));
+  deps.env = { ...deps.env, CODEX_HOME: shared.dir };
+  let cancelled: string | undefined;
+  const original = deps.place!;
+  if (cancel) deps.place = async (...args) => {
+    deps.place = original;
+    cancelled = await it.local();
+    return original(...args);
+  };
+  const said = await it.tick(shared.dir);
+  if (cancel) {
+    expect(cancelled, said).toContain("cancelled");
+    expect(calls).toEqual([]);
+    await it.tick(shared.dir);
+    expect([it.claims(), it.repo.git("--git-dir", it.repo.origin, "for-each-ref", "refs/heads/cloud")]).toEqual([[], ""]);
+  } else {
+    expect(calls, said).toEqual(["codex exec --cloud --json -"]);
+    expect(it.rows()).toMatchObject([{ state: "started", cloud: { session: thread, profile: { home, source: "here" } } }]);
+    expect(await it.local()).toContain("Bringing");
+    expect(calls).toHaveLength(1);
+  }
 }

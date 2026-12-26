@@ -50,7 +50,11 @@ export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
   if (run.state !== "running" || own >= run.workers || free <= 0) return [];
   const folders = [...placed, ...crews.workers.filter(({ astray }) => astray)].map(({ cwd }) => cwd);
   // A person stopped it or moved it to the cloud.
-  const isTheirs = (phase: Phase) => { const last = crews.workers.findLast(({ kind, spec, target, state }) => kind === "execute" && spec === phase.spec && target === phase.id && state !== "withdrawn"); return last?.closing?.stoodDown || last?.moveToCloud; };
+  const isTheirs = (phase: Phase) => {
+    const last = crews.workers.findLast(w => w.kind === "execute" && w.spec === phase.spec && w.target === phase.id
+      && (w.state !== "withdrawn" || w.cloud?.profile));
+    return last?.closing?.stoodDown || last?.moveToCloud || (last?.cloud?.profile && (last.state === "withdrawn" || last.cloud.leaves?.why === "silent"));
+  };
   // The crew has just tried it in the cloud. The next tick starts it here.
   const wasRefused = (phase: Phase) => { const last = crews.workers.findLast(({ spec, target }) => spec === phase.spec && target === phase.id); return last?.state === "withdrawn" && last.cloud?.filled; };
   const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked && !isTheirs(phase) && !wasRefused(phase)

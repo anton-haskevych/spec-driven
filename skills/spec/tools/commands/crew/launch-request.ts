@@ -13,6 +13,7 @@ export interface CrewLaunchRequest {
   hold: boolean;
   notes: readonly string[];
   cloud?: RuntimeId;
+  explicitProvider?: true;
   // The changes request the PR's worker is started for, so it is not started for it twice.
   review?: number;
   picked?: { edges?: PhaseEdges; original?: string; handoff?: string; mergeBack?: true; toCloud?: true };
@@ -35,5 +36,5 @@ export function parseLaunch(args: readonly string[], by: string): Result<CrewLau
   const provider = providerFor(by, !!cloud, parsed.values["cloud-provider"] ?? []);
   if (provider === "invalid") return usage;
   if (review !== undefined && (subCommand !== "babysit" || !/^[1-9]\d*$/.test(review))) return usage;
-  return { ok: true, controller: parsed.values.controller, value: { subCommand, spec, target, hold, notes: parsed.values.note ?? [], ...(provider && { cloud: provider }), ...(review && { review: Number(review) }) } };
+  return { ok: true, controller: parsed.values.controller, value: { subCommand, spec, target, hold, notes: parsed.values.note ?? [], ...(provider && { cloud: provider }), ...(parsed.values["cloud-provider"] && { explicitProvider: true as const }), ...(review && { review: Number(review) }) } };
 }

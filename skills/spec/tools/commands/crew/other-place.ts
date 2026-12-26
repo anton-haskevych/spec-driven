@@ -1,4 +1,4 @@
-import type { Result } from "../../core/result";
+import { APP_NAMES } from "../../runtime/identity";
 import { runAction } from "../../core/run-action";
 import { tell } from "../../crew/actions/message";
 import { workerRow } from "../../crew/actions/worker-row";
@@ -8,11 +8,13 @@ import { traitsOf } from "../../crew/host-traits";
 import { MOVE_NOW } from "../../crew/message-text";
 import type { ProjectCrews } from "../../crew/project-crews";
 import type { CloudDestination } from "../../crew/rules/cloud-destination";
-import type { Worker } from "../../crew/rules/crews";
+import { startRefusal } from "../../crew/rules/takeover";
+import { cloudKey, withWorker, type Worker } from "../../crew/rules/crews";
 import { releaseEndedClaims } from "../../crew/settle-ended";
 import { knownWorker } from "../../crew/worker-ports";
 import { blockedThere, missingSetup } from "./cloud-objection";
 import type { CrewWorkers } from "./crew-workers";
+import { unavailable } from "./cloud-profile";
 import { leaveCloud } from "./leave-cloud-worker";
 
 // `crew launch` on a phase that a worker of this crew is on in the other place. It goes on where the overseer names it now.
@@ -22,11 +24,30 @@ interface Changing { root: string; crews: ProjectCrews; deps: CrewDeps; by: stri
 const nameOf = ({ spec, target }: Worker) => `${spec} ${target}`;
 const refused = (reason: string) => `crew launch: ${reason}`;
 
-// Undefined: it is in that place already.
 export function changePlace(changing: Changing, there: Worker, toCloud?: CloudDestination): Promise<string> | string | undefined {
-  if (there.cloud) return toCloud ? undefined : bringBack(changing, there);
+  if (there.cloud) {
+    if (!toCloud && there.state === "starting" && there.cloud.profile?.source) return cancelMoving(changing, there);
+    if (!toCloud) return bringBack(changing, there);
+    const place = APP_NAMES[cloudKey(there.host)];
+    return there.host === toCloud.host ? `${nameOf(there)} is already assigned to ${place}.`
+      : refused(`${nameOf(there)} is in ${place}. Bring its work back before moving it to ${APP_NAMES[cloudKey(toCloud.host)]}.`);
+  }
+  if (toCloud && there.moveToCloud?.destination?.host === toCloud.host) return `${nameOf(there)} is already scheduled for ${APP_NAMES[cloudKey(toCloud.host)]}.`;
   if (toCloud) return move(changing, there, toCloud);
   return there.moveToCloud && staysHere(changing, there);
+}
+
+function cancelMoving({ crews: { store }, by }: Changing, there: Worker) {
+  const saved = store.change(rows => {
+    const current = rows.workers.find(w => w.id === there.id);
+    const source = rows.workers.find(w => w.id === there.cloud?.profile?.source);
+    const problem = startRefusal(rows.runs.find(run => run.id === there.run), by);
+    if (problem) return { ok: false, reason: problem };
+    if (!source?.moveToCloud || current?.state !== "starting") return { ok: false, reason: "the move changed" };
+    const { moveToCloud: _, ...rest } = source;
+    return { ok: true, value: withWorker(rows, rest) };
+  });
+  return saved.ok ? `Move cancelled for ${nameOf(there)}. Nothing was sent.` : refused(saved.reason);
 }
 
 async function bringBack({ root, crews, deps, by, workers, notes }: Changing, there: Worker): Promise<string> {
@@ -39,7 +60,7 @@ async function bringBack({ root, crews, deps, by, workers, notes }: Changing, th
 
 async function move({ root, crews, deps, by, workers, notes }: Changing, there: Worker, destination: CloudDestination): Promise<string> {
   const { spec, target, branch = "" } = there, title = nameOf(there);
-  const why = missingSetup(root, deps) ?? blockedThere(root, crews, deps, { spec, target, branch, host: destination.host });
+  const why = unavailable(destination.host, deps) ?? missingSetup(root, deps) ?? blockedThere(root, crews, deps, { spec, target, branch, host: destination.host });
   if (why) return refused(`${title} can't move to the cloud: ${why}. It goes on here`);
   const row = workerRow(crews.store, by, there.id);
   const unsaved = row.save(there, { ...there, moveToCloud: { notes, destination } });
@@ -66,9 +87,7 @@ function forgetMove({ store }: ProjectCrews, by: string, worker: Worker): string
   return workerRow(store, by, worker.id).save(worker, rest);
 }
 
-// It was moved, its worker left already, and the overseer names the place now. What the user said with the move still holds.
-export function afterMove(crews: ProjectCrews, by: string, work: { spec: string; phase: string }, toCloud: boolean): Result<readonly string[]> {
-  const workers = crews.store.read().workers.filter(({ project }) => project === crews.project), moving = closedWork({ ok: true, value: workers }, []).movesToCloud(work);
-  const unsaved = moving && !toCloud ? forgetMove(crews, by, moving.worker) : undefined;
-  return unsaved === undefined ? { ok: true, value: moving?.notes ?? [] } : { ok: false, reason: unsaved };
+export function afterMove(crews: ProjectCrews, work: { spec: string; phase: string }) {
+  const workers = crews.store.read().workers.filter(({ project }) => project === crews.project);
+  return closedWork({ ok: true, value: workers }, []).movesToCloud(work);
 }

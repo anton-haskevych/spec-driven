@@ -1,4 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
+import { workerHosts } from "../commands/crew/worker-hosts";
+import { inCloud } from "./cloud-in-hub";
+import { ask } from "../crew/run-notes";
+import { valueOf } from "./hub-fixture";
+import { admit } from "../crew/rules/slots";
+import { changeWorker } from "../crew/rules/worker-life";
 import { workerRow } from "../crew/actions/worker-row";
 import { startOrTakeOver } from "../commands/crew/start-crew";
 import { SETTINGS_FILE } from "../playbook/settings";
@@ -60,4 +66,76 @@ test("a former overseer cannot change a pending move even with an unchanged work
   f.change({ overseer: "new" });
   expect(row.save(pending, source)).toContain("took this crew over");
   expect(row.read()).toEqual(pending);
+});
+
+test("a missing setup holds only the requested phase across foreground and coordinator passes", async () => {
+  const f = fixture = await crewInHub();
+  const launch = () => f.launch("execute", "alpha", "1", "--cloud", "--cloud-provider", "codex");
+  expect(await launch()).toContain("no cloud setup");
+  expect(f.workers()).toMatchObject([{ target: "1", host: "codex", state: "ended", closing: { stoodDown: true } }]);
+  expect(f.workers()[0]?.session).toBeUndefined();
+  expect(f.crews.store.read().claims).toEqual([]);
+  await f.tick();
+  await f.pass();
+  expect(f.workers().filter(w => w.state === "started").map(w => w.target)).toEqual(["2"]);
+  expect(await launch()).toContain("lane is taken");
+  expect(f.workers().filter(w => w.target === "1")).toHaveLength(1);
+  f.change({ workers: 2 });
+  f.die();
+  expect(await f.launch("execute", "alpha", "1")).toContain("Launched:");
+});
+
+test("the installed Codex host holds the phase without asking Claude when approval observation is unavailable", async () => {
+  const f = await directedByCodex();
+  f.deps.hosts["codex-cloud"] = { ...f.deps.hosts["codex-cloud"], unavailable: workerHosts["codex-cloud"].unavailable };
+  const said = await f.launch("execute", "alpha", "1", "--cloud");
+  expect(said).toContain("approval");
+  expect(f.workers()).toMatchObject([{ target: "1", closing: { stoodDown: true } }]);
+  expect(f.crews.store.read().claims).toEqual([]);
+});
+
+test("a competing cloud request leaves the occupied worker and its claim alone", async () => {
+  const f = fixture = await inCloud({ session: "session_existing" });
+  const original = f.crews.store.read();
+  expect(await f.launch("execute", "alpha", "1", "--cloud", "--cloud-provider", "codex")).toContain("Bring its work back");
+  expect(f.crews.store.read()).toEqual(original);
+  expect(f.told).toEqual([]);
+});
+
+test("cancellation invalidates a stale move both at admission and after placement", async () => {
+  const f = fixture = await crewInHub();
+  const run = f.runs()[0]!, by = run.overseer!;
+  const work = { project: run.project, run: run.id, kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1" } as const;
+  const destination = { host: "codex", home: f.root } as const;
+  const start = { ...work, host: destination.host, cloud: true, profile: { home: f.root, source: "here" }, id: "12345678-start", previous: "here" } as const;
+  const source = { ...work, id: "here", host: "claude", state: "ended", madeAt: 1 } as const;
+  const rows = { ...f.crews.store.read(), workers: [source] };
+  expect(admit(rows, by, start, 2).kind).toBe("refused");
+  const result = admit({ ...rows, workers: [{ ...source, moveToCloud: { destination, notes: [] } }] }, by, start, 2);
+  if (result.kind !== "admitted") throw Error(result.reason);
+  const worker = result.worker;
+  expect(changeWorker({ ...rows, workers: [source, worker] }, by, worker, { ...worker, state: "uncertain" }).ok).toBeFalse();
+});
+
+test("a retry from another app keeps the held provider until explicitly changed", async () => {
+  const f = fixture = await crewInHub();
+  f.deps.hosts["codex-cloud"] = { ...f.deps.hosts["codex-cloud"], unavailable: "Codex Cloud offline" };
+  const launch = (...extra: string[]) => f.launch("execute", "alpha", "1", "--cloud", ...extra);
+  expect(await launch("--cloud-provider", "codex")).toContain("Codex Cloud offline");
+  expect(await launch()).toContain("Codex Cloud offline");
+  expect(await launch("--cloud-provider", "claude")).toContain("no cloud setup");
+  expect(f.workers()).toMatchObject([{ host: "codex", closing: { stoodDown: true } }]);
+});
+
+test("a failed board assignment holds through a new spec crew, independent of its questions", async () => {
+  const f = fixture = await crewInHub({ workers: 1 });
+  const run = f.runs()[0]!;
+  valueOf(ask(f.crews.hub, run.overseer!, run.id, { text: "Unrelated", spec: "other", phase: "3" }, f.now()));
+  expect(await f.launch("execute", "alpha", "1", "--cloud")).toContain("no cloud setup");
+  f.change({ state: "finished", overseer: undefined });
+  f.add({ runs: [{ ...run, spec: "alpha", id: "new", startedAt: f.now() + 1 }] });
+  const { project, host, kind, spec, target, title, id } = f.workers()[0]!;
+  const start = { project, host, kind, spec, target, title, id: "fresh", run: "new", previous: id };
+  expect(admit(f.crews.store.read(), run.overseer!, start, f.now())).toMatchObject({ kind: "refused", reason: expect.stringContaining("deliberate retry") });
+  expect(f.crews.store.read().claims).toEqual([]);
 });

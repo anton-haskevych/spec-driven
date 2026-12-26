@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
-
 import { claimsOf } from "../claims/claim-store";
 import { RESTART_THEM } from "../commands/crew/cloud-steps";
 import { launchWorker } from "../commands/crew/launch-worker";
@@ -20,8 +19,7 @@ import { hubFolder, valueOf } from "./hub-fixture";
 import { ALPHA_PHASES, joinedRepo, recordPhase } from "./joined-repo";
 import { sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
-import { arrival, captureCodex, changeAtCut, cloudLane, existingLane, integration, lane, phase } from "./cloud-lane";
-
+import { arrival, captureCodex, changeAtCut, cloudLane, existingLane, integration, lane, movedPhase, phase } from "./cloud-lane";
 const REAL_GIT_MS = 30_000, LANE = "feat/alpha";
 const SAID = "Created cloud session: alpha\nView: https://claude.ai/code/session_01AbC?from=cli&m=0\n";
 const SETTINGS = (more: string) => `---\ndocs: main\nboard:\n  record: on\n${more}---\n`;
@@ -42,7 +40,7 @@ test("a Codex overseer can explicitly choose Claude Cloud", async () => {
   expect(await it.launch("--cloud-provider=claude")).toContain("session_Lane");
   expect(it.sent).toHaveLength(1);
 }, REAL_GIT_MS);
-
+for (const cancel of [true, false]) test("zero-count move " + (cancel ? "cancelled before issue" : "returns after issue"), () => movedPhase(cancel), REAL_GIT_MS);
 test("a new lane from stale integration gets main's prerequisite and phase before cloud dispatch", async () => {
   using it = cloudLane();
   const shared = it.remote(integration), main = it.remote("main");
@@ -66,7 +64,6 @@ for (const recreate of [false, true]) test(`a ${recreate ? "recreated" : "reused
   expect(it.sent).toMatchObject([{ cloud: base, phase: base, shared }]);
   expect(it.remote(integration)).toBe(shared);
 }, REAL_GIT_MS);
-
 test("a dirty or conflicting lane stays recoverable without moving either published branch", async () => {
   using it = cloudLane();
   const folder = existingLane(it), shared = it.remote(integration), published = it.remote(lane);
@@ -99,22 +96,24 @@ test("missing phase text in a committed lane prevents dispatch", async () => {
   expect([it.sent, it.claims()]).toEqual([[], []]);
 }, REAL_GIT_MS);
 
-test("automatic retry after withdrawal keeps one claim and reconciles a lost reply on its own branch", async () => {
+test("deliberate retry after withdrawal keeps one claim and reconciles a lost reply on its own branch", async () => {
   using it = cloudLane(true);
   changeAtCut(it, "integration");
   expect(await it.launch()).toContain("changed on origin");
   expect(it.claims()).toHaveLength(0);
   it.fill();
-  const result = await it.tick(it.shared.dir);
+  await it.tick(it.shared.dir);
+  expect(it.sent).toEqual([]);
+  const result = await it.launch();
   expect(it.rows().map(w => w.state), result).toEqual(["withdrawn", "uncertain"]);
   const retry = it.rows()[1]!, base = it.remote(lane);
   expect(it.sent).toMatchObject([{ phase: base, cloud: base, owner: retry.session, shared: it.remote(integration) }]);
   expect(it.claims()).toMatchObject([{ session: retry.session }]);
-  expect(await it.launch()).toContain("held");
+  expect(await it.launch()).toContain("already");
   const finish = arrival(it, retry.cloud!.branch);
   const settled = await it.tick();
   expect(it.rows().map(w => w.state), settled).toEqual(["withdrawn", "started"]);
-  expect(it.rows()[1]?.cloud).toMatchObject({ base, filled: true, session: "session_Lane" });
+  expect(it.rows()[1]?.cloud).toMatchObject({ base, session: "session_Lane" });
   expect(it.remote(integration)).toBe(it.sent[0]!.shared);
   const done = await finish();
   expect(it.rows()[1]?.state, done.result).toBe("ended");
@@ -181,6 +180,7 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     expect([cloudRows().map(({ state, cloud }) => [state, cloud?.filled]), writer(), started.length]).toEqual([[["withdrawn", true]], "3", 1]);
   }, REAL_GIT_MS);
   async function refusedAndRetried() {
+    settings("");
     const refusals: [string, string][] = [];
     const refused = async (said: string, ...words: string[]) => { refusals.push([await launch(...words), said]); };
     await refused("no cloud setup yet, so nothing was started there", "execute", "alpha", "2", "--cloud");
@@ -194,6 +194,7 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     folder.git("clean", "-fdq");
     for (const [answer, said] of refusals) expect(answer).toContain(said);
     expect(taken()).toEqual(NOTHING);
+    expect(crews.store.read().workers.filter(w => w.closing?.declined)).toHaveLength(1);
 
     terminal = async () => ({ text: "Error: not logged in\n", end: { exit: 1 } });
     expect(await launch("execute", "alpha", "2", "--cloud")).toBe(`${RESTART_THEM}\ncrew launch: claude --cloud ended without a session: Error: not logged in`);
@@ -216,7 +217,7 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     expect([argv[0], argv.at(-2), cwd]).toEqual(["claude", "--cloud", root]);
     expect(seat).not.toBe(root);
     for (const part of [`git push origin HEAD:refs/heads/${branch}`, "- Look in src/b.ts", "2.3", "git merge --no-ff origin/main"]) expect(argv.at(-1)).toContain(part);
-    expect(await launch("execute", "alpha", "2", "--cloud")).toContain("alpha 2 held · claimed by");
+    expect(await launch("execute", "alpha", "2", "--cloud")).toContain("already");
     expect(started).toHaveLength(2);
   }
   test("refusal, named retry, handoff and checkout recovery", async () => {

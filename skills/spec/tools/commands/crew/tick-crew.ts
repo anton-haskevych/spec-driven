@@ -229,6 +229,7 @@ function startReport(tried: readonly Tried[], own: readonly Worker[], deps: Crew
       const { id } = knownWorker(row);
       result.started.push({ id, title });
       result.done.push(row.cloud ? startedInCloud(row, deps) : launchedLine(id, title));
+      if (row.cloud) result.done.push(limitLine(deps, row.host, row.cloud.profile?.home));
     } else if (ran.kind === "waits") {
       result.capacity = true;
       result.done.push(`${spec} ${target} waits for a slot: ${ran.reason}`);
@@ -244,6 +245,5 @@ function startReport(tried: readonly Tried[], own: readonly Worker[], deps: Crew
       result.forYou.push(waitingLine({ title }, `nobody knows yet whether its start arrived (${ran.reason}). Its slot is kept`));
     } else if ("reason" in ran && !own.some((worker) => occupies(worker) && worker.title === title)) result.done.push(`${spec} ${target} not launched: ${ran.reason}`);
   }
-  if (tried.some(({ ran }) => "row" in ran && ran.row?.cloud && ran.row.state === "started")) result.done.push(limitLine(deps));
   return result;
 }
