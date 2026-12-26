@@ -48,7 +48,21 @@
     {
       "id": "2.3",
       "text": "Route phase workers and PR babysitters to their own rules on both hosts. Preserve assignment, holds and authority on resume, rotation, failed transfer, explicit handoff and late arrival.",
-      "done": false
+      "done": true,
+      "evidence": "c16e5b9a1e61b4d2e3cf8625f36b04fb59305d6e on origin/feat/workflow-context-pr-b",
+      "doneAt": "2026-12-26T05:25:31.321Z",
+      "doneBy": "01a2b0c5-bd7e-77f3-8e33-6109a32e0dc7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b0c5-bd7e-77f3-8e33-6109a32e0dc7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-b"
     },
     {
       "id": "2.4",
