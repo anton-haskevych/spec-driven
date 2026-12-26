@@ -5,9 +5,10 @@
 **Outcome:** New plans keep building, setting up and asking apart, without "watch it for a week" phases. Review corrects a wrong kind without asking you.
 
 **Files to touch:**
-- skills/spec/{SKILL,create,update,review,execute,archetypes}.md
-- skills/spec/references/{layout,templates,specialists,plan-changes}.md
-- skills/spec/tools/tests/skill-wiring.test.ts
+- skills/spec/{SKILL,create,update,review,execute,archetypes,babysit}.md
+- skills/spec/references/{layout,templates,specialists,plan-changes,writing,worker,tools/plans}.md
+- skills/spec/tools/{context/packs,context/phase-block,doctor/phase-gates,doctor/task-phases,plan/revision/view}.ts
+- skills/spec/tools/tests/{skill-wiring,workflow-parity,context-command,plan-apply,phase-gates,task-phases,crew-plan-repair}.test.ts
 
 ## Implementation guidance
 

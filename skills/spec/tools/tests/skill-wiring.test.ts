@@ -27,6 +27,9 @@ test("the review opening separates the sender from the lead and orders both roun
   expect(review).toMatch(/register.*council.*verif.*fork.*appl.*refresh.*five (independent )?specialists/i);
   expect(review).toMatch(/specialists.*synthesi.*commit.*publication/i);
   expect(review).toMatch(/missing.*incomplete|incomplete.*missing/i);
+  const corrections = navigation(read("review.md").split("### Spec corrections")[1]?.split(/^### /m)[0] ?? "");
+  expect(corrections.links).toContain("references/plan-changes.md#move-a-pending-design-approval");
+  expect(corrections.links).toContain("references/plan-changes.md#retire-a-phase");
 });
 
 test("planning openings keep the brief and phase decisions separate", () => {

@@ -166,15 +166,16 @@ The forks were answered in §4; nothing else waits for confirmation. No per-find
 
 ### Spec corrections
 
-Check each phase against the [work kinds](references/layout.md#work-kinds). Correct wrong kinds and separate mixed deliverables within the agreed scope yourself.
+Apply verified prose corrections directly to the spec, including guidance and file lists. For a single independent plan edit, follow [Plan changes](references/plan-changes.md) after `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>`. Report the result. For linked changes use one [protected revision](references/plan-changes.md#revise-existing-work-together) in the plan's current home. Use the exact reviewed task wording in `--if-text` or `ifText` for edits and drops. Reread on conflict.
 
-For a task edit or drop, pass `--if-text` with the exact original wording you reviewed (omit the checkbox, ID and evidence). Supply it yourself. On a conflict, reread the task and reconsider the finding against the new wording. Never silently overwrite a different correction.
+Check every phase yourself against the [work kinds](references/layout.md#work-kinds), even without a finding. Within the agreed scope, correct these without another approval round.
 
-Concrete changes to `design.md`, `technical.md`, a phase entry's prose, or `code-map.md`: apply them. Wrong endpoint shapes, missing files in a phase's touch list, incorrect claims about existing code, decisions-table rows the review invalidated — edit the file.
+- **Wrong or missing kind.** Sort old `code: false` phases from their actual deliverables. Use `phase set <spec> <phase> --work <kind>` for an isolated correction. Preserve shipped work, completed tasks, proof and answered questions in place. Separate remaining work when history prevents relabeling.
+- **Mixed work.** Use `plan revise` to give each kind its own phase. Move only open tasks by ID. Trace incoming waits, including ranges and other specs. Keep each real dependency with its result, restore any lost prerequisites and recheck [reasons](references/layout.md#which-phase-waits). Put release-only waits on the setup that releases.
+- **Approvals.** [Move a pending design approval](references/plan-changes.md#move-a-pending-design-approval) upstream. Keep implementation behind it. Move an outward approval with the actions it guards, in order, into setup after the required build or release. Keep its consumers waiting. Check in preview and after apply that the original question follows its task and stays unanswered. Never infer consent or drop a gate.
+- **Unnecessary waiting.** Apply the [check rule](references/layout.md#when-a-check-earns-a-phase) even after release. Keep real decisions and their consumers. Return branch QA to implementation or `pr-opening.md`. Leave routine release confirmation to the babysitter. Remove time and run-count waits, then [retire obsolete phases](references/plan-changes.md#retire-a-phase) without losing dependents.
 
-Changes to the plan itself go through the commands ([Plan changes](references/plan-changes.md)), after `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` (pass on its line when it joins): a deliverable reworded, dropped or added is `phase task`; an edge, PR group, gate, title or Outcome is `phase set`; a new phase is `phase add`, a phase with two jobs `phase split`, tasks that belong elsewhere `phase move`. Report each command's line.
-
-Apply the [check rule](references/layout.md#when-a-check-earns-a-phase) even to phases with release waits. Return branch QA to the build or `pr-opening.md`. Leave routine release confirmation to the babysitter. Preserve genuine decisions, approvals and dependent work.
+Reread the affected phases after apply. Check waits, reasons, evidence and pending approvals against the originals. Report any blocked correction and preserve the work. Leave changes outside this spec to an authorized update.
 
 Respect supersession annotations: when a substitution finding replaces or deletes a component, apply the substitution and skip the mitigation findings marked `superseded-if-accepted` for that component (they stay preserved in the review file).
 

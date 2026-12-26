@@ -214,7 +214,19 @@ When `spec.ts settings` says `board record on`, the plan is written in one batch
 
 #### `docs/specs/$ARGUMENTS/ledger/INDEX.md`
 
-Start with `# Ledger Index (layout v1)` and a reminder to give each entry its own row and `[applies-to]` scope ([format](ledger.md)). Add empty level-two sections for Gotchas, Principles, Domain, Decisions and Workarounds. Add other headings as needed.
+Use these initial headings and add others when needed. Follow the [ledger format](ledger.md).
+
+```markdown
+# Ledger Index (layout v1)
+
+One row per ledger entry with its `[applies-to]` scope tag.
+
+## Gotchas
+## Principles
+## Domain
+## Decisions
+## Workarounds
+```
 
 #### `.gitattributes` (repo root)
 

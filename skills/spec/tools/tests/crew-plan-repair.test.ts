@@ -168,11 +168,15 @@ test("a pending design approval moves before implementation with its bound quest
   expect(await revise([move, wait, { setPhase: { phase: "11a", fields: { needsMerged: ["11"] } } }])).toContain("cycle");
   expect(await revise([MOVE, wait])).toContain("implementation");
   expect(record.tip).toBe(before);
-  expect(await apply(await revise([move, wait]))).toContain("confirmed");
+  const guide = await Bun.file(new URL("../../references/plan-changes.md", import.meta.url)).text();
+  const example = guide.split("### Move a pending design approval")[1]?.split("```json")[1]?.split("```")[0];
+  if (!example) throw Error("Missing design approval revision");
+  expect(await apply(await revise(JSON.parse(example).changes))).toContain("confirmed");
   expect(phase("11")).toMatchObject({ needs: ["11a"], tasks: [source.tasks[1]] });
   expect(phase("11").gate).toBeUndefined();
   expect(phase("11a")).toMatchObject({ gate: "design", tasks: [design.tasks[0], source.tasks[0]] });
   expect(docOf(record, questionDocPath("alpha", "q1"))).toMatchObject({ about: "alpha#11a:11.3" });
+  expect(docOf(record, questionDocPath("alpha", "q1"))).not.toHaveProperty("answer");
   seedRecord(record, { [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11a:11.3", answer: { text: "yes", by: "A", at: "now" } }) });
   const answered = record.tip;
   expect(await phaseCommand(root, ["move", "alpha", "11.3", "--to", "11"], phaseDeps({ runner, seams, env: {} }))).toContain("answered");

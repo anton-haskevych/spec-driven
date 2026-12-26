@@ -25,7 +25,7 @@ For an approved reorganization use [revision](#revise-existing-work-together). F
 
 ## Revise existing work together
 
-For an agreed reorganization, use the agent's ordinary update workflow. During discussion only read or preview. Preserve every approval requirement. Leave individual phase commands for a single independent change. Never recreate an existing plan with `plan apply`.
+Use this flow for an agreed reorganization or verified in-scope review corrections. During discussion only read or preview. Preserve every approval requirement. Leave individual phase commands for a single independent change. Never recreate an existing plan with `plan apply`.
 
 1. Read `plan show <spec> --json`. Select `--phase <id>` for live task wording in each phase under review. Look at incoming waits, claims, conflicting ticks and open questions. Use `planVersion` from this view.
 2. Put the agreed changes in one JSON file outside the package. Use `plan revise <spec> --file <changes.json>`. For each other plan the user authorized, append `--also <name>`. Keep single-spec reviews within their own spec.
@@ -47,6 +47,28 @@ An earlier group wins among eligible phases. A group can tie several items. Omit
 
 Each change has one operation. Use `fromSpec` for another authorized plan, `toSpec` for transfers and `spec#phase` for a successor in another plan. The source and destination of `moveTasks` take the same fields as `moveRemainingTasks` plus a list of `tasks` by exact ID. Other operations are `addPhase` (title, tasks, required `edges.work`, optional `after` and other edge fields), `setPhase` (phase and fields), `splitPhase` (id, titles and matching items lists of open positions starting at 1) and `changeTask` (phase, action and texts for add, or task, ifText and replacement text for edit, or task and ifText for drop). Include the reviewed wording for corrections.
 
-For example, add work with `{"addPhase":{"title":"Sample","edges":{"work":"setup"},"tasks":["Get CSV"]}}`. Correct a phase with `{"setPhase":{"phase":"2","fields":{"work":"code","needs":["1"],"why":{"1":"CSV headers"}}}}`. Keep design approval upstream of its implementation, moving the open gate task and its question together. When redirects combine incompatible reasons, supply a fresh `why` for the destination.
+For example, add work with `{"addPhase":{"title":"Sample","edges":{"work":"setup"},"tasks":["Get CSV"]}}`. Correct a phase with `{"setPhase":{"phase":"2","fields":{"work":"code","needs":["1"],"why":{"1":"CSV headers"}}}}`. When redirects combine incompatible reasons, supply a fresh `why` for the destination.
 
 File plans retain identity and retirement history in `revision.json`. Keep it with the plan. A revision with file changes prepares a scoped commit on the current published branch and sends the documents and board together. Use the project's publication checkout. A refusal leaves the original scope in place. Never copy a pending plan into frozen files.
+
+### Move a pending design approval
+
+Here code phase 11 has no other prerequisites. Phase 11a is an independent design phase. Move the pending gate by ID and make 11 depend on 11a in the same revision. Include any existing prerequisites in the full `needs` list.
+
+```json
+{
+  "planVersion": 1,
+  "changes": [
+    { "moveTasks": { "fromPhase": "11", "toPhase": "11a", "tasks": ["11.3"] } },
+    { "setPhase": { "phase": "11", "fields": { "needs": ["11a"] } } }
+  ]
+}
+```
+
+Verify that implementation stays in 11 and the approval and its unanswered question now belong to 11a, task 11.3. No reverse edge or cycle. Keep answered approvals where they are, even when unticked. Leave an ambiguous phase-wide question in place and report the blocker.
+
+### Retire a phase
+
+Inspect incoming references and outstanding work first. For a true successor, move all remaining tasks intact and use `retirePhase` with `replacedBy` and a reason in the same revision. Check each redirected wait and its reason.
+
+For obsolete waiting with no successor, preserve real prerequisites on each consumer and remove only redundant edges. Account for implicit order, shared files, other specs, open questions and approvals before dropping anything. If a dependency or approval cannot be preserved, leave the phase intact. Drop only obsolete open ordinary tasks with `changeTask` and `ifText` alongside the consumer edits. Retirement checks tasks open at the start of a revision, so reread the confirmed plan and use a fresh revision for `retirePhase` with a reason once no open work or incoming references remain. Keep completed evidence and retirement history.
