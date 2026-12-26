@@ -14,7 +14,21 @@
     {
       "id": "7.1",
       "text": "Verify CRM main carries the manual `deploy.paths` list staged before PR B ships, before the first automatic write",
-      "done": false
+      "done": true,
+      "evidence": "CRM main b0fe6cbde4c5 added only deploy.paths before #174 merged. Read back unchanged at 87b65612b5eb on 2026-12-26 after installing 2.116.0 (38811addd). Published settings parsed all eight patterns. Checked 1,869 files with no omissions or overlap with automatic backend paths. No live refresh or deployment.",
+      "doneAt": "2026-12-26T15:26:14.057Z",
+      "doneBy": "01a2b259-67d6-7891-a048-363917a3d5a1",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b259-67d6-7891-a048-363917a3d5a1"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-driven"
     },
     {
       "id": "7.2",
