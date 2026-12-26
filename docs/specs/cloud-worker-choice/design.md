@@ -14,6 +14,7 @@ Start with the current Claude integration. A missing branch reading gives “Pro
 | “Run phase 2 in the cloud” | Codex Cloud | Claude Cloud |
 | “Use Claude Cloud for phase 2” | Claude Cloud | Claude Cloud |
 | “Use Codex Cloud for phase 2” | Codex Cloud | Codex Cloud |
+| “Use cloud workers” | All eligible phases on Codex Cloud | All eligible phases on Claude Cloud |
 | “Keep two busy in the cloud” | Refill on Codex Cloud | Refill on Claude Cloud |
 | “Keep two busy in Codex Cloud” | Refill on Codex Cloud | Refill on Codex Cloud |
 | “Keep two busy in Claude Cloud” | Refill on Claude Cloud | Refill on Claude Cloud |
@@ -37,7 +38,7 @@ Show the verified session link or the native thread ID alongside a running worke
 ## What carries over
 
 - “Put two in the cloud” dispatches two once. “Keep two going” is a standing request. A one-off override leaves the standing choice intact. Existing workers count toward the crew’s cloud limit regardless of provider.
-- A new standing request resolves afresh. “Keep two in Claude Cloud instead” with two Codex workers running leaves those workers alone. Say “The next openings will use Claude Cloud. Two Codex Cloud workers are finishing.” Changing just the local limits leaves the cloud choice alone.
+- A new standing request resolves afresh and has no cap unless the user gives one. “Keep two in Claude Cloud instead” with two Codex workers running leaves those workers alone. Say “The next openings will use Claude Cloud. Two Codex Cloud workers are finishing.” Changing just the local limits leaves the cloud choice alone.
 - “Move phase 2 to Codex Cloud” while local saves the destination with the handoff. A move already in progress keeps its destination unless explicitly changed. An already running worker there is reported once. For a different active cloud, say “Phase 2 is running in Claude Cloud. Bring its work back before moving it to Codex Cloud?” Never run two copies. Automatic cloud-to-cloud transfer is outside this change.
 - “Bring it back” retains pushes and continues locally through the existing return path. “Stop phase 2” prevents replacement of that phase. “No more cloud” stops new automatic starts, lets running workers finish and preserves the existing explicit move cancellation path. Show outstanding requested moves. Say “Automatic refills are off. Phase 2 is still scheduled to move to Codex Cloud.” If the user also cancels that move, check the cancellation before issue and report any worker already sent.
 - Pause, restart, background ticks and a new overseer preserve the standing choice. Existing pre-upgrade cloud workers and standing requests remain Claude and are labeled as such. A fresh request follows the table.
@@ -55,7 +56,6 @@ Show the verified session link or the native thread ID alongside a running worke
 | Worker quiet for about 20 minutes | “Phase 3 has been quiet for 20 minutes. It may need you.” Give the link to its chat. Keep its claim and start nothing else on that phase. |
 | Provider needs interactive approval | “Codex Cloud is waiting for approval in its session.” Give the verified reference. Preserve the work and distinguish this from a project question the crew can answer. |
 | Stop requested | “I asked the Codex Cloud worker to stop and save its work.” If tracking ends without proof, say “The crew stopped tracking phase 2. I can’t confirm the remote session stopped.” |
-| First release, Codex refill requested | “I can send individual phases to Codex Cloud. Automatic refills there aren’t available yet.” Leave the existing policy unchanged and describe any active policy. |
 
 ## Decisions
 
@@ -65,7 +65,7 @@ Show the verified session link or the native thread ID alongside a running worke
 | Order | Prove the shared contract with Claude first, then implement Codex | Develop the two paths together | A working Claude path gives us a baseline and exposes assumptions before another provider depends on them. |
 | One crew | Use the existing WorkerHost contract and shared observer | Copy Claude's crew flow into a Codex integration | The same branch, question and claim must have one owner and one interpretation. |
 | Selection | Resolve once at a new request and persist the result | Reuse the current tick's app | A background process or replacement overseer can differ from the requester. |
-| Storage | Extend the existing run and move records, use the worker's host | A provider registry in a second store | The existing transaction already decides who may start. |
+| Storage | Keep the complete refill on the run and a move on its source worker. Keep the actual host on each issued worker | A provider registry in a second store | The existing transaction already decides who may start. |
 | Missing or failed destination | Explain and keep that assignment from switching automatically | Reuse local fallback after failed dispatch | A local retry can spend the very account the user avoided. Independent local capacity is still useful. |
 | Environment | Use a matching saved environment when bound, otherwise the provider's normal project selection | Require a new project configuration for every cloud | Most requests need only the provider. An explicit choice must never be silently substituted. |
 | Launch evidence | Retain partial identity, then use turn and branch evidence | Treat the first printed ID as success | Codex prints an ID before submitting work. |
