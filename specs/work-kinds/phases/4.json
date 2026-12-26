@@ -16,7 +16,21 @@
     {
       "id": "4.1",
       "text": "`holdsSpecOpen`: design, code, setup and unsorted phases hold; a question never; a check only while something waits for it",
-      "done": false
+      "done": true,
+      "evidence": "6b194a2780c7958c0f8350262fd69982c9241e86 on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T15:23:53.397Z",
+      "doneBy": "cloud-257efb87",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-257efb87"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     },
     {
       "id": "4.2",
