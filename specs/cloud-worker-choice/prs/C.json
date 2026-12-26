@@ -1,8 +1,8 @@
 {
   "group": "C",
   "branch": "feat/cloud-worker-choice-pr-c",
-  "state": "open",
   "number": 156,
+  "state": "merged",
   "headRefOid": "1c6e0bec6b6f6b394c4cae71f923fc3da5d5a27c",
   "delivery": {
     "number": 156,
@@ -27,5 +27,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-25",
+  "mergedSha": "b54fc5b7e8440e8cef73323841c17aa5339fe57f",
+  "method": "squash"
 }
