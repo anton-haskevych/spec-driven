@@ -1,7 +1,5 @@
-import { runAction, type Ran } from "../../core/run-action";
-import { launch } from "../../crew/actions/launch";
-import { take } from "../../crew/actions/tick";
-import { workerRow } from "../../crew/actions/worker-row";
+import type { Ran } from "../../core/run-action";
+import { admitAndLaunch } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
 import type { ProjectCrews } from "../../crew/project-crews";
 import type { Worker } from "../../crew/rules/crews";
@@ -36,9 +34,9 @@ export async function launchInCloud(launching: Launching): Promise<string> {
 }
 
 async function startThere({ root, crews, deps, by, start, workers }: Launching): Promise<string[]> {
-  const { store } = crews, admission = take(store, (now) => admit(now, by, start, workers.now()));
+  const admission = admitAndLaunch({ store: crews.store, by, workers }, () => start);
   if (admission.kind !== "admitted") return [`crew launch: ${admission.reason}`];
-  const ran = await runAction(workerRow(store, by, admission.worker.id), launch(workers));
+  const ran = await admission.result;
   // One that came to nothing gives its claim back at once, so the phase can start here.
   if (ran.kind === "finished" && ran.row?.state === "withdrawn") await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
   await renewLimit(crews.hub, deps);
