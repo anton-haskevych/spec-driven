@@ -1,3 +1,4 @@
+import type { Runner } from "../core/run";
 import { specDocPath } from "./kinds";
 import { hasBoardBanner } from "./banner";
 import { completePlan } from "./state-source";
@@ -25,9 +26,9 @@ export function planProblem(plans: PlanSource, specs: readonly AnySpec[]): strin
   return undefined;
 }
 
-export function planWarnings(projectDir: string, { record, pending }: PlanSource): string[] {
+export function planWarnings(projectDir: string, { record, pending }: PlanSource, runner?: Runner): string[] {
   const warnings: string[] = [];
-  if (record.kind === "none" && loadSettings(projectDir).board.record) warnings.push("No board snapshot available. Showing file-backed data only.");
+  if (record.kind === "none" && loadSettings(projectDir, runner).board.record) warnings.push("No board snapshot available. Board coverage unknown. Showing file-backed data only.");
   if (record.kind === "read" && !record.live) warnings.push(`Board: cached${record.offline ? " (origin unreachable)" : ""}.`);
   if (pending) warnings.push(`Board: ${pending} change(s) not sent yet.`);
   return warnings;

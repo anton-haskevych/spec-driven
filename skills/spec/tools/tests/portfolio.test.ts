@@ -159,7 +159,7 @@ describe("portfolioTable", () => {
     const cards = viewOf({
       "cards/0/c7.json": cardDoc({ id: "c7", title: "Loose idea", commitment: "idea", priority: "p0", tags: ["growth"] }),
       "cards/0/c8.json": cardDoc({ id: "c8", title: "Already a card", coveredBy: ["checkout"] }),
-      "sources/c8/a.json": sourceDoc({ card: "c8", app: "backlog", ref: "docs/specs/_backlog/imported.md" }),
+      "sources/c8/a.json": sourceDoc({ card: "c8", app: "backlog", ref: "docs/specs/_backlog/imported.md", quote: "Old words." }),
     });
     const output = portfolioTable(project, ["growth"], TODAY, undefined, cards);
     expect(output).toContain("## Backlog (2)");

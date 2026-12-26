@@ -205,6 +205,10 @@ test("prep links an imported card once and can still find it by its old filename
     return JSON.parse(result.value).backlog.map((item: { slug: string }) => item.slug);
   };
   expect(find("invoices")).toEqual(["c1"]);
+  tree.write("docs/specs/_backlog/invoices.md", "---\ntitle: New wording\n---\nPrint three copies\n");
+  expect(table("invoices")).toMatchObject({ value: expect.stringContaining("differs from c1") });
+  expect(find("invoices").sort()).toEqual(["c1", "invoices"]);
+  tree.write("docs/specs/_backlog/invoices.md", "---\ntitle: Receipts\n---\nPrint two copies\n");
   const tip = record.tip;
   expect(await card("import", "invoices")).toContain("already card c1");
   expect(record.tip).toBe(tip);

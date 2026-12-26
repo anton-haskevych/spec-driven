@@ -54,7 +54,7 @@ describe("importCardPlan", () => {
   });
 
   test("a file another session already imported is refused with that card's id", () => {
-    const view = viewOf({ "cards/0/c4.json": cardDoc({ id: "c4" }), "sources/c4/a.json": sourceDoc({ card: "c4", app: "backlog", ref: REF }) });
+    const view = viewOf({ "cards/0/c4.json": cardDoc({ id: "c4" }), "sources/c4/a.json": sourceDoc({ card: "c4", app: "backlog", ref: REF, quote: ITEM.body }) });
     expect(importCardPlan(backlogCardIntent(ITEM, REF, AT, []))(view)).toEqual({ refused: `${REF} is already card c4` });
   });
 });
@@ -70,7 +70,7 @@ describe("the card table", () => {
   });
 
   test("a file some card came from is no longer listed", () => {
-    const view = viewOf({ "cards/0/c4.json": cardDoc({ id: "c4" }), "sources/c4/a.json": sourceDoc({ card: "c4", app: "backlog", ref: REF }) });
+    const view = viewOf({ "cards/0/c4.json": cardDoc({ id: "c4" }), "sources/c4/a.json": sourceDoc({ card: "c4", app: "backlog", ref: REF, quote: ITEM.body }) });
     const other = { ...ITEM, slug: "other", file: "/repo/docs/specs/_backlog/other.md" };
     expect(remainingFiles([ITEM, other], backlogOrigins(view), "/repo").map((item) => item.slug)).toEqual(["other"]);
   });
@@ -84,7 +84,7 @@ test("import refuses incompatible work tags from a backlog file", () => {
 test("a mention with a file path neither hides the file nor blocks import", () => {
   const view = viewOf({
     "cards/0/c4.json": cardDoc({ id: "c4" }),
-    "sources/c4/a.json": sourceDoc({ card: "c4", role: "mention", app: "backlog", ref: REF }),
+    "sources/c4/a.json": sourceDoc({ card: "c4", role: "mention", app: "backlog", ref: REF, quote: ITEM.body }),
   });
   expect(remainingFiles([ITEM], backlogOrigins(view), "/repo")).toEqual([ITEM]);
   expect(importCardPlan(backlogCardIntent(ITEM, REF, AT, []))(view)).toMatchObject({ ops: [{ path: "cards/0/c5.json" }, { path: "sources/c5/a.json" }] });

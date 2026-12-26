@@ -47,6 +47,13 @@ export function backlogOrigins(view: RecordView): Map<string, SourceDoc> {
   return origins;
 }
 
-export function remainingFiles(items: readonly BacklogItem[], origins: ReadonlyMap<string, SourceDoc>, projectDir: string): BacklogItem[] {
-  return items.filter(item => !origins.has(isAbsolute(item.file) ? relative(projectDir, item.file) : item.file));
+export function remainingFiles(items: readonly BacklogItem[], origins: ReadonlyMap<string, SourceDoc>, projectDir: string, warnings: string[] = []): BacklogItem[] {
+  return items.filter(item => {
+    const ref = isAbsolute(item.file) ? relative(projectDir, item.file) : item.file;
+    const origin = origins.get(ref);
+    if (!origin) return true;
+    if (origin.quote === (item.body || item.title)) return false;
+    warnings.push(`${ref} differs from ${origin.card}. The file is still open.`);
+    return true;
+  });
 }

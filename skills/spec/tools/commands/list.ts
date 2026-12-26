@@ -59,8 +59,18 @@ export async function listCommand(projectDir: string, args: readonly string[], d
 
 export function checkedTable(dir: string, args: string[], today: string, plans: PlanSource, runner: Runner): Result<string> {
   const problem = planProblem(plans, listSpecs(dir));
-  if (problem) return { ok: false, reason: problem };
-  return { ok: true, value: portfolioTable(dir, args, today, plans, boardCards(dir, plans, runner), planWarnings(dir, plans)) };
+  if (problem) {
+    if (!args.includes(JSON_FLAG) && plans.record.kind !== "read") {
+      const filter = tableFilter(args);
+      const files = matchingCards(dir, undefined, filter, []);
+      if (files.length && !isSpecOnlyFilter(filter)) {
+        const table = renderPortfolio({ today, showFinished: false, hiddenFinished: 0, notShown: 0, specs: [], backlog: orderBacklog(files) });
+        return { ok: true, value: `Table unavailable: ${problem}\nBoard coverage unknown. Showing local files only.\n\n${table}` };
+      }
+    }
+    return { ok: false, reason: problem };
+  }
+  return { ok: true, value: portfolioTable(dir, args, today, plans, boardCards(dir, plans, runner), planWarnings(dir, plans, runner)) };
 }
 
 // With the board off, cards stay files exactly as before, whatever record exists.
@@ -77,7 +87,8 @@ export function listRoute(args: readonly string[]): ListRoute | string {
 }
 
 export function portfolioTable(projectDir: string, args: readonly string[], today: string, joined?: JoinedReads, cards?: RecordView, warnings: readonly string[] = []): string {
-  const filter = args.filter((arg) => arg !== ALL && arg !== JSON_FLAG && arg !== TABLE).join(" ").trim();
+  const filter = tableFilter(args);
+  const notices = [...warnings];
   // A finished status is a lifecycle filter: `list abandoned` shows abandoned specs without `all`.
   const showFinished = args.includes(ALL) || FINISHED_STATUSES.has(filter.toLowerCase());
 
@@ -85,16 +96,16 @@ export function portfolioTable(projectDir: string, args: readonly string[], toda
   const rows = [...nodes.values()].map((node) => specRow(node, projectDir, today, supersededBy(nodes, node.spec.name)));
   const matching = rows.filter((row) => !filter || matchesSpec(row, filter));
   const specs = orderSpecs(matching.filter((row) => showFinished || !row.finished));
-  const backlog = isSpecOnlyFilter(filter) ? [] : orderBacklog(matchingCards(projectDir, cards, filter));
+  const backlog = isSpecOnlyFilter(filter) ? [] : orderBacklog(matchingCards(projectDir, cards, filter, notices));
 
   if (args.includes(JSON_FLAG)) {
     const items = backlog.map((item) => itemForAgents(item, projectDir, today));
-    return JSON.stringify({ today, filter: filter || undefined, specs, backlog: items, ...(warnings.length ? { warnings } : {}) }, null, 2);
+    return JSON.stringify({ today, filter: filter || undefined, specs, backlog: items, ...(notices.length ? { warnings: notices } : {}) }, null, 2);
   }
   const hiddenFinished = matching.length - specs.length;
   const shown = filter || showFinished ? specs : specs.slice(0, DEFAULT_SPEC_LIMIT);
   const table = renderPortfolio({ today, showFinished, hiddenFinished, notShown: specs.length - shown.length, specs: shown, backlog });
-  return [table, ...warnings].join("\n");
+  return [table, ...notices].join("\n");
 }
 
 // Cards have no lifecycle: a lifecycle filter lists specs only.
@@ -103,14 +114,18 @@ function isSpecOnlyFilter(filter: string): boolean {
   return wanted === STALE_FILTER || FINISHED_STATUSES.has(wanted);
 }
 
-function matchingCards(projectDir: string, cards: RecordView | undefined, filter: string): BacklogItem[] {
+function tableFilter(args: readonly string[]) {
+  return args.filter((arg) => arg !== ALL && arg !== JSON_FLAG && arg !== TABLE).join(" ").trim();
+}
+
+function matchingCards(projectDir: string, cards: RecordView | undefined, filter: string, warnings: string[]): BacklogItem[] {
   const files = loadBacklog(projectDir);
   const matches = (item: BacklogItem) => !filter || matchesItem(item, filter);
   if (!cards) return files.filter(matches);
   const origins = backlogOrigins(cards);
   const bySlug = new Set([...origins].filter(([ref]) => basename(ref, ".md").toLowerCase().includes(filter.toLowerCase())).map(([, source]) => source.card));
   const rows = cardItems(cards, !!filter).filter(item => matches(item) || (item.card && bySlug.has(item.card)));
-  return [...remainingFiles(files, origins, projectDir).filter(matches), ...rows];
+  return [...remainingFiles(files, origins, projectDir, warnings).filter(matches), ...rows];
 }
 
 function itemForAgents(item: BacklogItem, projectDir: string, today: string) {

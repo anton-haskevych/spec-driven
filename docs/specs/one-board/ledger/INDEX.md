@@ -4,6 +4,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-card-source-lookup.md` — [phase 5] — Preserve origin lookup through masking and linking
 - `gotcha-upkeep-card-ids.md` — [phase 5] — Allocate imports alongside joins and card repairs
 - `gotcha-unjoin-before-banner.md` — [phase 1, 3, 5] — Respect unjoins even before a banner lands
 - `gotcha-file-reopen.md` — [phase 1, 2, 3] — Recheck file status across the record push
