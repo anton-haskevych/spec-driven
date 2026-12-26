@@ -50,7 +50,21 @@
     {
       "id": "3.3",
       "text": "Preserve full conflicting work with its reason and marker. Exercise ordinary correction, unrelated pending work, lost responses, existing holds and quick close through the real sender planner.",
-      "done": false
+      "done": true,
+      "evidence": "ae8892e32ee045382b64c9d9f5aeab4576498b7b on origin/feat/session-identity-and-handoffs-pr-b",
+      "doneAt": "2026-12-26T08:06:18.095Z",
+      "doneBy": "01a2b15a-f785-7d22-80f2-bc06f30c673a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b15a-f785-7d22-80f2-bc06f30c673a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-b"
     },
     {
       "id": "3.4",
