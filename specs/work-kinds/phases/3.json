@@ -143,7 +143,21 @@
     {
       "id": "3.8",
       "text": "The mode files say that live marks itself and when a person still marks it",
-      "done": false
+      "done": true,
+      "evidence": "3740feff4dd0d1b6d0d1e24f61514e239ff80437 on origin/feat/work-kinds-pr-b",
+      "doneAt": "2026-12-26T13:27:49.575Z",
+      "doneBy": "cloud-5a97ad6a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-5a97ad6a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-b"
     }
   ]
 }
