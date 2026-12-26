@@ -16,7 +16,7 @@ import { freeSlots } from "../../crew/rules/slots";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import { knownWorker, type Seen } from "../../crew/worker-ports";
 import { readLocalPlans } from "../../plan/read-plans";
-import { cloudLink } from "../../runtime/claude/cloud-host";
+import { cloudReference } from "../../crew/cloud-observer";
 import { appOf } from "../../runtime/identity";
 import { describeLiveness } from "../../runtime/liveness";
 import { chatStartedFor, notForThisChat } from "./started-chat";
@@ -96,7 +96,7 @@ function workerLines({ run, crews }: CrewFacts, seen: CrewWorkers["seen"], lineI
 // Asked only for a worker that is there.
 function cloudLines(root: string, { hub }: ProjectCrews, deps: CrewDeps): (worker: Worker) => string {
   const sight = cloudSight(hub, deps.runner), now = deps.now(), plans = lazily(() => readLocalPlans(root, deps, now));
-  return (worker) => cloudLine(worker, worker.cloud?.session && cloudLink(worker.cloud.session), { sight, now: now.getTime(),
+  return (worker) => cloudLine(worker, cloudReference(deps.hosts["claude-cloud"], worker), { sight, now: now.getTime(),
     tasks: plans().joined(worker.spec)?.phases.find(({ id }) => id === worker.target)?.tasks });
 }
 

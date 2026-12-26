@@ -49,7 +49,7 @@ export function workerPorts(world: WorkerWorld): WorkerPorts {
   const { runner } = deps;
   const seen = new Map<string, Seen>();
   const lists: ClaudeLists = new Map();
-  const hostOf = (worker: Worker) => seenThrough(world, worker);
+  const hostOf = (worker: Worker) => hostIn(world.deps, worker, world.sight);
   async function judge(worker: Worker): Promise<HostReading & { liveness: Liveness }> {
     const reading = await look(world, worker, lists);
     return { ...reading, liveness: livenessOfWorker(worker, reading, store.read().claims, deps.now().getTime()) };
@@ -86,20 +86,14 @@ export function workerPorts(world: WorkerWorld): WorkerPorts {
   };
 }
 
-// Only its row and its branch say what became of a worker in the cloud.
-function seenThrough({ deps, sight }: WorkerWorld, worker: Worker): WorkerHost {
-  const host = hostIn(deps, worker);
-  return worker.cloud && sight ? observedCloud(host, worker, sight) : host;
-}
-
 // A person can have several Claude folders. Asked in the wrong one, every worker would look ended.
-export function hostIn({ hosts, claudeHome, claudeAt, cloudAt }: Pick<CrewDeps, "hosts" | "claudeHome" | "claudeAt" | "cloudAt">, worker: Worker): WorkerHost {
+export function hostIn({ hosts, claudeHome, claudeAt, cloudAt }: Pick<CrewDeps, "hosts" | "claudeHome" | "claudeAt" | "cloudAt">, worker: Worker, sight?: CloudSight): WorkerHost {
   const key = hostKey(worker), home = worker.launch?.home;
-  const inAnother = (at?: (home: string) => WorkerHost) => home !== undefined && home !== claudeHome ? at?.(home) : undefined;
+  const inAnother = <T>(at?: (home: string) => T) => home !== undefined && home !== claudeHome ? at?.(home) : undefined;
   switch (key) {
     case "claude": return inAnother(claudeAt) ?? hosts.claude;
     case "codex": return hosts.codex;
-    case "claude-cloud": return inAnother(cloudAt) ?? hosts[key];
+    case "claude-cloud": return observedCloud(inAnother(cloudAt) ?? hosts[key], worker, sight);
   }
 }
 
@@ -112,7 +106,7 @@ const NO_ANSWER: Record<HostKey, HostFacts> = {
 type ClaudeLists = Map<WorkerHost, HostSnapshot>;
 
 async function look(world: WorkerWorld, worker: Worker, lists: ClaudeLists = new Map()): Promise<HostReading> {
-  return lookAt(world.deps, seenThrough(world, worker), knownWorker(worker), lists);
+  return lookAt(world.deps, hostIn(world.deps, worker, world.sight), knownWorker(worker), lists);
 }
 
 // One session of a host, whoever keeps a row about it.

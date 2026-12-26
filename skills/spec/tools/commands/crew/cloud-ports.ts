@@ -24,7 +24,6 @@ import { recordPortsOf } from "../../core/git-seams";
 import { madeBy, sendFirst } from "../../plan/send-first";
 import { guardedWrite } from "../../runtime/write-guard";
 import { pushedBranch } from "../../sync/cloud-tips";
-import { isLimitUsed } from "../../runtime/claude/weekly-limit";
 import type { QuestionNow } from "../../crew/actions/talk-to-cloud";
 import { cloudBoard, questionOnBoard } from "./cloud-board";
 import { confirmedBy } from "./confirmed-by";
@@ -128,7 +127,7 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
       const round = cloud && pushedBranch(hub, project, cloud.branch);
       return round?.ok ? round.value : undefined;
     },
-    isResting: ({ launch }) => isLimitUsed(100, launch?.home ?? deps.claudeHome, deps.now().getTime()),
+    isResting: ({ launch }) => (deps.hosts["claude-cloud"].usage.read(launch?.home ?? deps.claudeHome, deps.now().getTime())?.usedPercent ?? 0) >= 100,
     questionNow: (worker, { on }) => "board" in on ? questionOnBoard(planOf(worker), worker, on.board) : questionOfCrew(hub, worker, on.crew),
     async land(worker, tip) {
       const landed = landOnPhaseBranch(gitAt(folder(worker), deps.runner), tip, phaseBranch(worker));

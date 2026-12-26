@@ -1,11 +1,9 @@
 import type { Result } from "../core/result";
-import type { SendAttempt, SendLookup, StartLookup, WorkerHost } from "../runtime/worker-host";
+import type { CloudNative, SendAttempt, SendLookup, StartLookup, WorkerHost } from "../runtime/worker-host";
 import type { HostFacts } from "../runtime/liveness";
 import { readReport, type CloudCommit, type CloudReport } from "./rules/cloud-report";
 import { hasPushed, isQuiet, isTooLate, waitsForUs, type PushedBranch } from "./rules/cloud-times";
 import { occupies, type Worker } from "./rules/crews";
-
-// The half of the cloud host that knows what became of a worker. Nobody can ask Claude's cloud, so its branch answers.
 
 export interface CloudSight {
   // As the last round saw it.
@@ -17,18 +15,36 @@ interface Pushed { branch: PushedBranch; report?: CloudReport }
 
 const unknown = (reason: string) => ({ kind: "unknown", reason } as const);
 
-// `host` starts sessions and writes to them, and names them as Claude does.
-export function observedCloud(host: WorkerHost, worker: Worker, sight: CloudSight): WorkerHost {
-  const pushed = () => readPushed(worker, sight);
+function cloudSession(host: CloudNative, worker: Worker, trailer?: string) {
+  const raw = worker.cloud?.session ?? trailer;
+  return raw ? host.session(raw) : undefined;
+}
+
+export function cloudReference(host: CloudNative, worker: Worker, trailer?: string) {
+  const session = cloudSession(host, worker, trailer);
+  return session && host.reference(session);
+}
+
+export function observedCloud(host: CloudNative, worker: Worker, sight?: CloudSight): WorkerHost {
+  const pushed = (): Result<Pushed> => sight ? readPushed(worker, sight) : { ok: false, reason: "no cloud branch reader" };
+  const address = () => {
+    if (worker.cloud?.session !== undefined) return cloudSession(host, worker);
+    const seen = pushed();
+    return seen.ok ? cloudSession(host, worker, seen.value.report?.session) : undefined;
+  };
   return {
-    ...host,
-    find: async () => foundStart(worker, pushed()),
-    list: async (known) => known.map(({ id }) => ({ id, facts: factsOf(worker, pushed) })),
+    name: host.name, start: host.start,
+    async stop({ title }) {
+      const id = address();
+      return id ? host.stop({ id, title }) : { ok: false, reason: "no verified cloud session" };
+    },
+    find: async (_, exited) => foundStart(host, worker, pushed(), exited),
+    list: async (known) => known.map(({ id }) => ({ id, facts: factsOf(host.name, worker, pushed) })),
     findSend: async (_, attempt) => foundMessage(worker, attempt, pushed()),
     lastWords: async () => { const seen = pushed(); return seen.ok ? seen.value.report?.lastBody : undefined; },
     async send({ title }, message, gate) {
-      const session = worker.cloud?.session ?? nameSaid(pushed());
-      return session === undefined ? { kind: "not-delivered", reason: "nobody knows how Claude calls its session" } : host.send({ id: session, title }, message, gate);
+      const session = address();
+      return session === undefined ? { kind: "not-delivered", reason: "no verified cloud session" } : host.send({ id: session, title }, message, gate);
     },
   };
 }
@@ -43,17 +59,11 @@ export function readPushed(worker: Worker, { branch, commits }: CloudSight): Res
   return own.ok ? { ok: true, value: { branch: seen.value, report: readReport(own.value, { phase: worker.target, phases: [], ...(sha !== undefined && number !== undefined && { answered: { sha, number } }) }) } } : own;
 }
 
-// Its machine names the session in another way than the commands take it.
-const asCommandsNameIt = (session = "") => session.replace(/^cse_/, "session_");
-
-// Its first commit can say what nobody heard at its start.
-const nameSaid = (seen: Result<Pushed>) => seen.ok && seen.value.report?.session ? asCommandsNameIt(seen.value.report.session) : undefined;
-
-function foundStart(worker: Worker, seen: Result<Pushed>): StartLookup {
+function foundStart(host: CloudNative, worker: Worker, seen: Result<Pushed>, exited: boolean): StartLookup {
   if (!seen.ok) return unknown(seen.reason);
   const { branch, report } = seen.value;
-  if (report) return { kind: "found", worker: { id: asCommandsNameIt(report.session) } };
-  return isTooLate(worker, branch) ? { kind: "absent" } : unknown("nothing was pushed since it was sent, and it can still arrive");
+  if (report) return { kind: "found", worker: { id: cloudSession(host, worker, report.session) ?? "" } };
+  return exited && isTooLate(worker, branch) ? { kind: "absent" } : unknown("nothing was pushed since it was sent, and it can still arrive");
 }
 
 function foundMessage(worker: Worker, { number }: SendAttempt, seen: Result<Pushed>): SendLookup {
@@ -64,13 +74,13 @@ function foundMessage(worker: Worker, { number }: SendAttempt, seen: Result<Push
   return isTooLate(worker, branch) ? { kind: "absent" } : unknown("no commit confirms it yet");
 }
 
-function factsOf(worker: Worker, pushed: () => Result<Pushed>): HostFacts {
-  const unread = (reason: string): HostFacts => ({ runtime: "claude-cloud", pushes: { unread: reason } });
+function factsOf(runtime: CloudNative["name"], worker: Worker, pushed: () => Result<Pushed>): HostFacts {
+  const unread = (reason: string): HostFacts => ({ runtime, pushes: { unread: reason } });
   if (!occupies(worker)) return unread("nobody reads its branch any more");
   const seen = pushed();
   if (!seen.ok) return unread(seen.reason);
   const { branch, report } = seen.value;
   if (!branch.readAt) return unread("origin was not asked about its branch yet");
-  if (!isQuiet(worker, branch) || (report && worker.cloud && waitsForUs(worker.cloud, branch.tip!, report))) return { runtime: "claude-cloud", pushes: "recent" };
+  if (!isQuiet(worker, branch) || (report && worker.cloud && waitsForUs(worker.cloud, branch.tip!, report))) return { runtime, pushes: "recent" };
   return unread(report ? "nothing was pushed for 45 minutes" : "nothing was pushed since it was started");
 }

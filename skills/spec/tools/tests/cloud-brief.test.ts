@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SpecFolder } from "../core/spec-folders";
 import { specStateFrom, type PhaseState } from "../core/spec-state";
+import { forbiddenCloud } from "./crew-fake-deps";
 import { cloudBrief, type CloudAssignment } from "../crew/cloud-brief";
 import { ON_BOARD } from "../phases/template";
 import { joinedSpecState } from "../plan/state-source";
@@ -32,7 +33,7 @@ function briefFor(chosen: PhaseState = phase, settings = SETTINGS) {
   tree.write("docs/specs/_ledger/gotcha-dates.md", LESSON);
   const spec: SpecFolder = tree.spec("tags", { "ledger/INDEX.md": INDEX, "design.md": "# Design\n" });
   const inFlight = [{ file: "in-flight/phase-2.md", text: 'Asked "Show closed days?" Anton answered: "Yes, greyed out."' }];
-  return cloudBrief(tree.root, { state: { spec, hasProgress: true, phases: [chosen], inFlight }, phase: chosen, assignment });
+  return cloudBrief(tree.root, { provider: forbiddenCloud.instructions, state: { spec, hasProgress: true, phases: [chosen], inFlight }, phase: chosen, assignment });
 }
 
 function textFor(...args: Parameters<typeof briefFor>): string {
@@ -49,7 +50,7 @@ test("the brief holds everything a worker needs that only reads its checkout", (
     "- [ ] 2.2 Skip days away", "- [ ] 2.3 Show the reason", "hosts can be away",
     "Yes, greyed out.", "keep the old colours", "## What counts for this phase\n\ni7 · for tags 2\n   \"no weekends\"\n\nFollow them.", "slots start at one", "Dates are strings here",
     "Install the packages", "Run the quick tests", "Renumber the migrations", "docs/specs/tags/design.md", "Conditions are in `docs/specs/_playbook/gates.md`",
-    skillFile("cloud-worker.md").trim(), skillFile("principles.md").trim(),
+    "$CLAUDE_CODE_REMOTE_SESSION_ID", "Co-Authored-By: Claude", skillFile("cloud-worker.md").trim(), skillFile("principles.md").trim(),
   ]) expect(brief).toContain(part);
   for (const foreign of ["mail is queued", "Run everything", "docs/specs/tags/technical.md", tree?.root ?? "", "lessons recall"]) expect(brief).not.toContain(foreign);
 });

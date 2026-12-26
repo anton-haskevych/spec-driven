@@ -159,4 +159,17 @@ export interface WorkerHost {
   hint?(ids: readonly string[], wake: () => void): { ready: Promise<void>; close(): void };
 }
 
-export type WorkerHosts = Record<HostKey, WorkerHost>;
+export interface CloudNative extends Pick<WorkerHost, "start" | "send" | "stop"> {
+  name: Exclude<HostKey, RuntimeId>;
+  session(raw: string): string | undefined;
+  reference(session: string): string;
+  instructions: string;
+  usage: {
+    label: string;
+    read(home: string, now: number): { usedPercent: number; readAt: number } | undefined;
+    refresh(run: import("../core/run").AsyncRunner["run"], home: string): Promise<void>;
+    line(limit: { usedPercent: number; readAt: number } | undefined, now: number): string;
+  };
+}
+
+export type WorkerHosts = { [Key in HostKey]: Key extends RuntimeId ? WorkerHost : CloudNative };

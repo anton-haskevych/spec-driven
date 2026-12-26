@@ -93,7 +93,7 @@ test("a Claude session asks the crew about it, because its own list says nothing
 test("without a cloud worker nobody calls the cloud: every fixture of the crew has a host that throws", async () => {
   const f = crew = await crewInHub();
   expect(f.deps.hosts["claude-cloud"]).toBe(forbiddenCloud);
-  expect(() => forbiddenCloud.list([])).toThrow("nobody asked for it");
+  expect(() => forbiddenCloud.start()).toThrow("nobody asked for it");
 });
 
 test("the overseer sees its step, its last push and its link, and it is counted apart from the slots here", async () => {

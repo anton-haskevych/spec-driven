@@ -9,8 +9,6 @@ import type { CloudCommit } from "../crew/rules/cloud-report";
 import type { Worker } from "../crew/rules/crews";
 import type { SendGate } from "../runtime/worker-host";
 
-// What a cloud worker's commits say about it, and when saying nothing means something.
-
 const MINUTE = 60_000;
 const worker: Worker = { id: "1a2b3c4d-0", project: "p", host: "claude", kind: "execute", spec: "tags", target: "1", title: "tags execute 1", madeAt: 0, sentAt: 0, state: "started", session: "cloud-1a2b3c4d", cloud: { branch: "cloud/tags-1-1a2b3c4d", base: "c0" } };
 const commit = (sha: string, body: string, ...notes: [string, string][]): CloudCommit => ({ sha, subject: sha, body, notes: notes.map(([name, value]) => ({ name, value })) });
@@ -66,13 +64,21 @@ test("a worker without a launch receipt can be reached through its first push", 
   expect((await look({ tip: "c0", readAt: 2 }).send(knownWorker(worker), message, issue)).kind).toBe("not-delivered");
 });
 
+test("activity is separate from a valid provider address or proof that the launcher exited", async () => {
+  const seen = look({ tip: "c1", readAt: 2 }, [commit("c1", "", ["Spec-Session", "cloud-1a2b3c4d"])]);
+  expect(await seen.find(request, true)).toEqual({ kind: "found", worker: { id: "" } });
+  expect((await seen.send(knownWorker(worker), message, issue)).kind).toBe("not-delivered");
+  expect(seen.asked).toEqual([]);
+  const late = look({ tip: "c0", readAt: 16 * MINUTE }, [], { state: "uncertain" });
+  expect((await late.find(request, false)).kind).toBe("unknown");
+  expect((await late.find(request, true)).kind).toBe("absent");
+});
+
 test("it is quiet 45 minutes after its last push, by the last look at origin and not by the clock", async () => {
   const pushed = (readAt: number) => ({ tip: "c1", since: 10 * MINUTE, readAt });
   expect([await isRunning(pushed(54 * MINUTE)), await isRunning(pushed(55 * MINUTE))]).toEqual([true, false]);
-  // Nothing but the commit it was cut from: its machine may not have come up.
   const base = (readAt: number) => ({ tip: "c0", since: 10 * MINUTE, readAt });
   expect([await isRunning(base(14 * MINUTE)), await isRunning(base(15 * MINUTE))]).toEqual([true, false]);
-  // A message it was sent since then gives it time again.
   expect(await isRunning(pushed(55 * MINUTE), [START], { sentAt: 20 * MINUTE })).toBeTrue();
 });
 
