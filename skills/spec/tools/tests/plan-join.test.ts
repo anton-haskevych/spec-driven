@@ -184,7 +184,7 @@ test("implicit order skips setup for builders before and after join, explicit wa
     for (const state of [base.state, joinedSpecState(base.state.spec, () => undefined, plan)]) {
       expect(needsOf(state, state.phases[2]!)).toEqual(explicit ? ["2"] : ["1"]);
       state.phases[0]!.done = true;
-      expect(readySet(state, new Map()).ready.map(p => p.id)).toEqual(explicit ? ["2"] : ["2", "3"]);
+      expect(readySet(state, new Map()).ready.map(p => p.id)).toEqual(explicit ? ["2"] : ["3", "2"]);
     }
   }
 });

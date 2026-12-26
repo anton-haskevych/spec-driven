@@ -1,4 +1,4 @@
-import { implicitPredecessors } from "../core/work-kind";
+import { builds, implicitPredecessors, linearPredecessors } from "../core/work-kind";
 import { prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
@@ -26,7 +26,7 @@ export function readySet(state: SpecState, nodes: ReadonlyMap<string, SpecNode>)
     if (reasons.length > 0) waiting.push({ phase, reasons });
     else ready.push(phase);
   });
-  return { ready: ready.toSorted((a, b) => Number(isWip(b)) - Number(isWip(a))), waiting, edgesDeclared };
+  return { ready: ready.toSorted((a, b) => Number(builds(b)) - Number(builds(a)) || Number(isWip(b)) - Number(isWip(a))), waiting, edgesDeclared };
 }
 
 export function isWip(phase: PhaseState): boolean {
@@ -73,10 +73,9 @@ export function sameFileBlockers(state: SpecState, phase: PhaseState, index: num
   });
 }
 
-// readySet's rule, not phaseNeeds': a linear phase waits on the nearest earlier *open* phase.
+// A completed predecessor can hide an earlier open one.
 export function needsOf(state: SpecState, phase: PhaseState): string[] {
   const index = state.phases.indexOf(phase);
   if (state.phases.some((candidate) => candidate.edges.declared)) return phaseNeeds(state, phase, index);
-  const earlier = implicitPredecessors(state.phases, index).findLast((candidate) => !candidate.done);
-  return earlier ? [earlier.id] : [];
+  return linearPredecessors(state.phases, index, p => !p.done).map(p => p.id);
 }

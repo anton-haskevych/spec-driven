@@ -30,3 +30,12 @@ export function implicitPredecessors<T extends { code: boolean; work?: WorkKind 
   const earlier = phases.slice(0, index);
   return phase && builds(phase) ? earlier.filter(p => !needsReason(p.work)) : earlier;
 }
+
+// A builder can bypass an independent stream of setup, checks and asks.
+export function linearPredecessors<T extends { code: boolean; work?: WorkKind }>(phases: readonly T[], index: number, open: (phase: T) => boolean): T[] {
+  const earlier = implicitPredecessors(phases, index).filter(open);
+  const last = earlier.at(-1);
+  if (!last) return [];
+  const skipped = builds(last) && earlier.findLast(p => needsReason(p.work));
+  return skipped ? [skipped, last] : [last];
+}
