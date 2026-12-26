@@ -13,6 +13,8 @@ code: false
 
 ## Implementation guidance
 
-Setup, no code. Starts once PR B's release is installed. Look at which CRM parts have no workflow on main (the iPhone app, stacks deployed from a laptop) and list their paths. Nothing else is configured. Then open CRM's board once: the phases that waited only for a mark should have moved. If one is wrong, that is a bug in phase 3 and becomes a code phase.
+The PR B release owner stages this setup before shipping (see pr-opening.md). Identify the CRM paths released by hand, including the iPhone app and any stacks still deployed from a laptop. Check the workflows on main. Configure only those paths. Keep CRM details out of the plugin.
+
+After installation, use the published revision as evidence for 7.1. Reconcile the exclusions against current workflows before the first writable refresh. Correct drift in CRM’s settings within the authorized setup, then read back the board. Record which waits cleared and which stayed merged, with the reason. A manual path must still wait. Report incorrect marks as a phase 3 defect.
 
 The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
