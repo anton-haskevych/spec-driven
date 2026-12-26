@@ -27,27 +27,33 @@ test("without a cloud request a Codex session starts its local adapter", async (
   expect(f.workers()).toMatchObject([{ host: "codex", slot: 1 }]);
 });
 
-test("a positive Codex refill cannot replace existing limits, explicit Claude works from Codex", async () => {
+test("a new refill binds once, a local change preserves it and zero turns it off", async () => {
   const f = await directedByCodex();
   f.tree.write(SETTINGS_FILE, "---\ncloud:\n  ready: setup.sh\n---\n");
   f.tree.write("setup.sh", "bun install\n");
   const request = (...args: string[]) => startOrTakeOver(f.root, ["--spec", "alpha", ...args], f.crews, f.deps);
   f.change({ cloudWorkers: 3 });
-  const before = f.crews.store.read();
-  const unsupported = await request("--cloud-workers", "2", "--workers", "0");
-  expect(unsupported).toContain("Codex Cloud");
-  expect(unsupported).toContain("3 cloud workers");
-  expect(f.crews.store.read()).toEqual(before);
-  expect(await request("--cloud-workers", "2", "--cloud-provider", "claude")).toContain("2 cloud workers");
-  expect(await request("--workers", "2")).toContain("2 cloud workers");
-  expect(await request("--cloud-workers", "0")).toContain("0 cloud workers");
+  expect(await request("--cloud", "--workers", "0")).toContain("uncapped");
+  const saved = { host: "codex", home: f.root, limit: "uncapped" } as const;
+  expect(f.runs()[0]?.cloudRefill).toEqual(saved);
+  expect(f.runs()[0]?.cloudWorkers).toBeUndefined();
+  f.deps.env = { ...f.deps.env, CODEX_HOME: f.lane };
+  await request("--workers", "2");
+  expect(f.runs()[0]?.cloudRefill).toEqual(saved);
+  await request("--cloud-workers", "2", "--cloud-provider", "claude");
+  expect(f.runs()[0]?.cloudRefill).toEqual({ host: "claude", home: f.deps.claudeHome, limit: 2 });
+  await request("--cloud-workers", "2");
+  expect(f.runs()[0]?.cloudRefill).toEqual({ host: "codex", home: f.lane, limit: 2 });
+  expect(await request("--cloud-workers", "0")).toContain("off");
+  expect(f.runs()[0]?.cloudRefill).toBeUndefined();
 });
 
-test("a Claude overseer cannot enable Codex refills or specify an ambiguous destination", async () => {
+test("invalid or ambiguous requests leave the crew local", async () => {
   const f = fixture = await crewInHub();
   const before = f.crews.store.read();
   const start = (...args: string[]) => startOrTakeOver(f.root, ["--spec", "alpha", ...args], f.crews, f.deps);
-  expect(await start("--cloud-workers", "1", "--cloud-provider", "codex")).toContain("Codex Cloud");
+  for (const args of [["--cloud-provider", "codex"], ["--cloud", "--cloud-workers", "0"], ["--cloud-workers", "1", "--cloud-workers", "2"], ["--cloud-workers", "9007199254740992"]])
+    expect(await start(...args)).toContain("usage:");
   for (const args of [["--cloud-provider", "claude"], ["--cloud", "--cloud-provider", "other"],
     ["--cloud", "--cloud-provider", "claude", "--cloud-provider=codex"]]) {
     expect(await f.launch("execute", "alpha", "1", ...args)).toContain("usage:");
@@ -145,12 +151,23 @@ test("a failed board assignment holds through a new spec crew, independent of it
 
 test("the crew names the destination without a receipt and keeps an outstanding move visible after other work ends", async () => {
   const f = fixture = await inCloud({ session: undefined });
+  f.change({ cloudRefill: { host: "codex", home: "/private/profile", limit: "uncapped" } });
   const { run, project } = f.row();
   const move = { destination: { host: "codex" as const, home: "/private/profile" }, notes: [] };
   f.add({ workers: Array.from({ length: 12 }, (_, i) => ({ id: "id" + i, project, run, host: "claude" as const, kind: "execute" as const,
     spec: "alpha", target: String(i + 20), title: "other", madeAt: i, state: "ended" as const, closing: {}, ...(i === 0 && { moveToCloud: move }) })) });
   const said = await showCrew(f.root, ["--spec", "alpha"], f.crews, f.deps);
   expect(said).toContain("Claude Code (cloud)");
+  expect(said).toContain("uncapped cloud workers (1 active) · Codex Cloud");
   expect(said).toContain("alpha 20 is scheduled to move to Codex Cloud");
   expect(said).not.toContain("/private/profile");
+});
+
+test("a fill selected under a different profile cannot take a place even on the same provider", async () => {
+  const f = fixture = await crewInHub();
+  f.change({ cloudRefill: { host: "codex", home: f.root, limit: 1 } });
+  const run = f.runs()[0]!;
+  const result = admit(f.crews.store.read(), run.overseer!, { id: "12345678-start", run: run.id, project: run.project,
+    host: "codex", kind: "execute", spec: "alpha", target: "1", title: "test", cloud: "filled", profile: { home: f.lane }, previous: undefined }, 1);
+  expect(result.kind).toBe("refused");
 });

@@ -4,7 +4,7 @@ import type { Result } from "../core/result";
 import { hubFile, hubFolder, newestNumber, wasReplaced } from "./files";
 import { isBusy, isDamage, OLD_PLUGIN, Refusal, refused, REPLACED, sqliteProblem } from "./problems";
 import { copyFromDamaged, refuseNewerFile } from "./replace";
-import { addWhatIsMissing, CLOUD_WRITER, DESTINATION_WRITER, FIRST_WRITER, readMeta, SCHEMA, schemaOf, WRITER, writeMeta } from "./schema";
+import { addWhatIsMissing, CLOUD_WRITER, DESTINATION_WRITER, FIRST_WRITER, readMeta, REFILL_WRITER, SCHEMA, schemaOf, WRITER, writeMeta } from "./schema";
 
 const BUSY_MS = 5000;
 
@@ -83,6 +83,8 @@ function bringUpToDate(db: Database, folder: string, number: number): void {
   if (db.query("SELECT 1 FROM workers WHERE cloud IS NOT NULL OR move_to_cloud IS NOT NULL").get() && Number(readMeta(db, "min_writer")) < CLOUD_WRITER) writeMeta(db, "min_writer", String(CLOUD_WRITER));
   const bound = db.query("SELECT 1 FROM workers WHERE json_type(cloud, '$.profile') IS NOT NULL OR json_type(move_to_cloud, '$.destination') IS NOT NULL").get();
   if (bound && Number(readMeta(db, "min_writer")) < DESTINATION_WRITER) writeMeta(db, "min_writer", String(DESTINATION_WRITER));
+  if (db.query("SELECT 1 FROM runs WHERE cloud_refill IS NOT NULL").get() && Number(readMeta(db, "min_writer")) < REFILL_WRITER)
+    writeMeta(db, "min_writer", String(REFILL_WRITER));
   const needed = db.query<{ writer: number | null }, []>("SELECT max(needs_writer) AS writer FROM unsent").get()?.writer ?? 0;
   if (Number(readMeta(db, "min_writer")) < needed) writeMeta(db, "min_writer", String(needed));
 }

@@ -1,25 +1,31 @@
 import { inScope } from "../../crew/scope";
 import { placing } from "../../crew/rules/cloud-places";
+import { cloudLimit, refillDestination } from "../../crew/rules/refill";
+import type { CloudDestination } from "../../crew/rules/cloud-destination";
 import { ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
-import { roomInCloud, whyHere } from "./cloud-filling";
+import { refillProblem, roomInCloud, whyHere } from "./cloud-filling";
 import { selectWork } from "./tick-selection";
 import type { ClosedWork, Moving } from "../../crew/closed-work";
 import type { Pick } from "../../crew/pick";
 
 export type MovePick = Pick & { move: Moving };
 
-export async function initialPicks(asked: Parameters<typeof selectWork>[0], run: CrewRun, workers: readonly Worker[], refresh?: () => Promise<void>) {
+export async function initialPicks(asked: Parameters<typeof selectWork>[0], run: CrewRun, workers: readonly Worker[], refresh?: (where: CloudDestination) => Promise<void>) {
   const { closed, scope, world, deps, slots } = asked;
   const moves = asked.paused ? { picks: [], waits: [] } : movesNow(closed, ({ spec }) => inScope(spec, scope),
     target => selectWork({ ...asked, target, exceptional: true, slots: 1 }));
-  const openings = (run.cloudWorkers ?? 0) - ofCrewInCloud({ workers }, run) - moves.picks.length;
+  const legacy = { host: "claude", home: deps.claudeHome } as const;
+  const reserved = moves.picks.map(p => p.move.worker.moveToCloud?.destination ?? legacy);
+  const openings = cloudLimit(run) - ofCrewInCloud({ workers }, run) - reserved.length;
   const stays = whyHere(world, closed, workers);
-  if (refresh && !asked.paused && openings > 0) {
+  const problem = refillProblem(run, deps);
+  if (!problem && refresh && !asked.paused && openings > 0) {
     const demand = placing({ here: 0, cloud: 1 }, stays);
-    if (selectWork({ ...asked, places: demand }).picks.length) await refresh();
+    if (selectWork({ ...asked, places: demand }).picks.length) await refresh(refillDestination(run) ?? legacy);
   }
-  const cloud = roomInCloud(workers, run, deps);
-  const places = run.cloudWorkers ? placing({ here: slots, cloud: Math.max(0, cloud.free - moves.picks.length) }, stays) : undefined;
+  const cloud = roomInCloud(workers, run, deps, reserved);
+  const room = cloudLimit(run) || problem ? placing({ here: slots, cloud: cloud.free }, stays) : undefined;
+  const places = room && problem ? { ...room, fits: (work: Pick) => !!stays(work) && room.fits(work) } : room;
   return { moves, places, cloud, result: selectWork({ ...asked, ...(places && { places }) }) };
 }
 

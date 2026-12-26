@@ -135,8 +135,8 @@ test("the number is refused without a cloud setup, except zero, and a crew that 
   expect(f.runs()[0]?.cloudWorkers).toBeUndefined();
   f.tree.write(SETTINGS_FILE, "---\ncloud:\n  ready: setup.sh\n---\n");
   f.tree.write("setup.sh", "bun install\n");
-  expect(await start("4")).toEndWith("1 workers, 1 babysitters, 4 cloud workers");
-  expect(await startOrTakeOver(f.root, ["--spec", "alpha"], f.crews, f.deps)).toEndWith("1 workers, 1 babysitters, 4 cloud workers");
-  expect(await start("0")).toEndWith("0 cloud workers");
+  expect(await start("4")).toContain("4 cloud workers · Claude Code (cloud)");
+  expect(await startOrTakeOver(f.root, ["--spec", "alpha"], f.crews, f.deps)).toContain("4 cloud workers · Claude Code (cloud)");
+  expect(await start("0")).toContain("refills off");
   expect(await start("many")).toStartWith("usage:");
 });

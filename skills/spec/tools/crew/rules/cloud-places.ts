@@ -1,9 +1,6 @@
 import { rowKey } from "../../core/row-key";
 import { occupies, type Worker } from "./crews";
 
-// Where a crew builds a phase it chose by itself: in Claude's cloud, on this computer, or nowhere yet. The cloud goes first.
-// That keeps the number a person gave busy, and the slots here for what can't go.
-
 export interface Room { here: number; cloud: number }
 
 export type Place = keyof Room;
@@ -18,7 +15,7 @@ export function placeFor(room: Room, stay: Stay | undefined): Place | undefined 
 
 // `rows`: everybody who was on the phase, oldest first, of whatever crew.
 export function stayAfter(rows: readonly Worker[]): Stay | undefined {
-  const gone = rows.filter((worker) => !occupies(worker)), last = gone.at(-1);
+  const gone = rows.filter((worker) => !occupies(worker) && !worker.cloud?.superseded), last = gone.at(-1);
   if (gone.some(({ cloud, state, sentAt }) => cloud && state === "withdrawn" && sentAt !== undefined)) return { why: "its start in the cloud came to nothing" };
   if (gone.some(({ cloud }) => cloud?.leaves?.why === "silent")) return { why: "it went quiet in the cloud" };
   if (gone.some(({ cloud }) => cloud?.leaves?.why === "back")) return { why: "it was brought back" };

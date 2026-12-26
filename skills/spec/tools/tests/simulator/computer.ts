@@ -133,7 +133,6 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
 
   const take = (ask: (crews: Crews) => Admission) => takePlace(store, ask);
 
-  // What this crew would start, with the board as it is after it was read.
   async function choose(self: Process, runId: string, crews: Crews): Promise<Iterable<Choice>> {
     const { stoodDown, movesToCloud } = closedWork({ ok: true, value: crews.workers }, []);
     if (await self.outside("read the board") === "good" && !origin.offline) cloud.round();
@@ -145,10 +144,9 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
         .map((target) => ({ kind: "execute" as const, target, title: titleOf({ spec, id: target }), ...(movesToCloud({ spec, phase: target }) && { cloud: true as const }) }));
     // Time passes between reading the board and the first start.
     await self.outside("look at the folders");
-    // Those need no slot, so they come first.
     const inCloud = (work: object) => "cloud" in work;
     const choices = works.toSorted((a, b) => Number(inCloud(b)) - Number(inCloud(a))).map((work) => ({ project: PROJECT, spec, host: made++ % 2 && !inCloud(work) ? "codex" as const : "claude" as const, ...work }));
-    return run.cloudWorkers && !finished ? fillingChoices({ plan, store, cloud, crews, run, now: () => now, moves: choices.filter(inCloud), hostHere: () => made++ % 2 ? "codex" : "claude" }) : choices;
+    return (run.cloudWorkers || run.cloudRefill) && !finished ? fillingChoices({ plan, store, cloud, crews, run, now: () => now, moves: choices.filter(inCloud), hostHere: () => made++ % 2 ? "codex" : "claude" }) : choices;
   }
 
   const tick = (runId: string, by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody") => jobs.start(by, async (self) => {

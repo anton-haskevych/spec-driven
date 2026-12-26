@@ -59,6 +59,7 @@ test("a hub at 17 gets all that a new one has, and its crew keeps its number of 
     for (const trigger of ["overseer_began", "overseer_changed"]) db.run(`DROP TRIGGER ${trigger}`);
     for (const table of ["run_overseers", "run_instructions", "rotations"]) db.run(`DROP TABLE ${table}`);
     db.run("ALTER TABLE workers DROP COLUMN known_instructions");
+    db.run("ALTER TABLE runs DROP COLUMN cloud_refill");
     db.run("INSERT INTO runs (id, project, common_dir, overseer, runner, state, workers, babysitters, started_at, cloud_workers) VALUES ('r1', 'p', '/p/.git', 'a', 'anton', 'running', 2, 1, 5, 4)");
     db.run("PRAGMA user_version = 17");
   });

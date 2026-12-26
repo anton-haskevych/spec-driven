@@ -2,9 +2,10 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 23;
+export const SCHEMA = 24;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
-export const WRITER = 5;
+export const WRITER = 6;
+export const REFILL_WRITER = 6;
 export const DESTINATION_WRITER = 5;
 // What a hub asks for from its start. Version 3 only adds that a worker in Claude's cloud is one, and versions before it take
 // such a worker for one that is gone. So they are stopped by the first cloud launch on a computer, not by the release.
@@ -153,7 +154,7 @@ const TABLES: Record<TableName, Table> = {
     comesBackFrom: "the damaged file",
     columns: `id TEXT PRIMARY KEY, project TEXT NOT NULL, common_dir TEXT NOT NULL, spec TEXT, overseer TEXT, home TEXT, runner TEXT NOT NULL,
       state TEXT NOT NULL CHECK (state IN ('running', 'paused', 'finished')), workers INTEGER NOT NULL, babysitters INTEGER NOT NULL,
-      started_at INTEGER NOT NULL, finished_at INTEGER, cloud_workers INTEGER`,
+      started_at INTEGER NOT NULL, finished_at INTEGER, cloud_workers INTEGER, cloud_refill TEXT`,
     indexes: { one_open_run: "UNIQUE INDEX one_open_run ON runs (common_dir, coalesce(spec, '')) WHERE state <> 'finished'" },
     triggers: {
       overseer_began: `AFTER INSERT ON runs WHEN NEW.overseer IS NOT NULL AND NEW.state <> 'finished' AND NOT EXISTS (SELECT 1 FROM run_overseers WHERE run = NEW.id)
