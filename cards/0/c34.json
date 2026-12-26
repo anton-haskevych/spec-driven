@@ -1,0 +1,12 @@
+{
+  "id": "c34",
+  "title": "Board page jumps to a session's terminal tab",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [
+    "tools",
+    "spec-workflow"
+  ],
+  "coveredBy": [],
+  "createdAt": "2026-12-26T09:16:35-08:00"
+}

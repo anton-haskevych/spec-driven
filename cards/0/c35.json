@@ -1,0 +1,13 @@
+{
+  "id": "c35",
+  "title": "spec.ts launch opens an overseer (oversee-crew [<spec>]) in the main checkout",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [
+    "launch",
+    "crew",
+    "sub-commands"
+  ],
+  "coveredBy": [],
+  "createdAt": "2026-12-26T09:16:35-08:00"
+}

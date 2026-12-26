@@ -1,0 +1,11 @@
+{
+  "id": "c29",
+  "title": "Faster execution context",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [],
+  "coveredBy": [
+    "faster-execute-context"
+  ],
+  "createdAt": "2026-12-26T09:16:35-08:00"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "c32",
+  "title": "Self-Driving Loop Spec",
+  "status": "open",
+  "commitment": "asked",
+  "priority": "p1",
+  "tags": [],
+  "coveredBy": [
+    "self-driving-loop"
+  ],
+  "createdAt": "2026-12-26T09:16:35-08:00"
+}

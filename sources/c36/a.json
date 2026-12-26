@@ -1,0 +1,8 @@
+{
+  "card": "c36",
+  "role": "origin",
+  "app": "backlog",
+  "occurredAt": "2026-11-18T21:14:12-08:00",
+  "quote": "Found overseeing CRM's available-visits-agree-everywhere (2026-11-18, 2.64.0), each worked around by hand:\n1. A worker blocked after ending on text gets \"Hand off now\" forever; tick never closes it out (overseer had to `claude stop`).\n2. Close-out reads the Crew line from the last turn only; an overseer message pushes it out.\n3. A lane phase closed by `--evidence` (no commit) never passes \"merged back\"; its rows stay in the run, so it never ends finished.\n4. A phase whose tasks are all dropped stays open; needs a dummy Gate task.\n5. `phase add --needs none` writes the literal \"none\".\n6. Spec-branch mode can't move a phase out of the final PR (no lane refused, ship-alone frozen at start).\n7. No standing launch note: Anton's \"persona-council after preflight\" rule forced every launch by hand.",
+  "ref": "docs/specs/_backlog/one-spec-crew-gaps-from-available-visits.md"
+}
