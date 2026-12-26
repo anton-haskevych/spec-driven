@@ -89,7 +89,21 @@
     {
       "id": "6.5",
       "text": "Review checks each phase, sorts old no-code work, separates mixed work with approvals intact and retires unnecessary waiting without losing dependents",
-      "done": false
+      "done": true,
+      "evidence": "9382439e3dc1b2a2953c40a7a16f079c3f4a2b7f on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T14:40:37.577Z",
+      "doneBy": "cloud-a6eba940",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-a6eba940"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     }
   ]
 }
