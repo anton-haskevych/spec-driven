@@ -110,7 +110,21 @@
     {
       "id": "3.7",
       "text": "Without GitHub, or from a source checkout, nothing is marked and the phase says merged",
-      "done": false
+      "done": true,
+      "evidence": "4148aff73d1e0d1ae8abeca772fc97c8c3f29cfb on origin/feat/work-kinds-pr-b",
+      "doneAt": "2026-12-26T13:14:30.469Z",
+      "doneBy": "cloud-5a97ad6a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-5a97ad6a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-b"
     },
     {
       "id": "3.8",
