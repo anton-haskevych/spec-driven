@@ -1,3 +1,4 @@
+import type { UnsentChange } from "../record/unsent";
 import type { RecordView } from "../record/view";
 import { questionDocPath } from "./kinds";
 import { gitAt } from "../core/git";
@@ -10,6 +11,7 @@ import { openQuestionOn } from "../questions/on-phase";
 import { answererOf, askerOf, overseersWords } from "../questions/who";
 import { diskReader } from "../core/spec-docs";
 import { findPhaseDoc } from "./ops/change";
+import { basedOn } from "./ops/note-baseline";
 import { openRecordPark } from "./ops/phase-state";
 import { PLAN_INTENTS } from "./plan-intents";
 import type { PhaseDeps, PhaseOutcome, PhaseWriter } from "./phase-writer";
@@ -23,11 +25,13 @@ interface RecordInputs {
   joined: JoinedPlan;
   files: PhaseWriter;
   view: RecordView | undefined;
+  // What this computer changed and the record itself doesn't have. `joined` and `view` show it.
+  unsent: readonly UnsentChange[];
 }
 
 // A joined spec: every action writes the record, one batch per command. A park answered here that was
 // left in an in-flight file before parks moved onto the record is answered in that file.
-export function recordWriter(projectDir: string, spec: SpecFolder, { joined, files, view }: RecordInputs, deps: PhaseDeps): PhaseWriter {
+export function recordWriter(projectDir: string, spec: SpecFolder, { joined, files, view, unsent }: RecordInputs, deps: PhaseDeps): PhaseWriter {
   const name = spec.name;
   const noticed = (write: (world: RecordWorld) => PhaseOutcome | Promise<PhaseOutcome>) => withWriteNotice(projectDir, joined, deps, write);
   const send = (command: PlannedIntent["command"], args: object, plan: PlannedIntent["plan"]) =>
@@ -73,7 +77,9 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
     note(request) {
       return noticed((world) => {
         const by = world.actor?.ref.id ?? askerOf(deps.env, projectDir);
-        const intent = { spec: name, phase: request.phase, ...(request.note === undefined ? {} : { note: request.note }), at: request.at, by };
+        const found = findPhaseDoc(joined, request.phase), phase = typeof found === "string" ? request.phase : found.id;
+        const base = view && typeof found !== "string" ? basedOn(found.handoff, { spec: name, phase }, view, unsent) : undefined;
+        const intent = { spec: name, phase, ...(request.note === undefined ? {} : { note: request.note }), at: request.at, by, ...(base && { basedOn: base }) };
         return recordPlanCommand(world, spec, joined, { command: "note", args: intent, plan: (see) => PLAN_INTENTS.note.plan(intent, see, world.actor) });
       });
     },

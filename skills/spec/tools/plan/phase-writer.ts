@@ -58,7 +58,7 @@ export function phaseWriterFor(projectDir: string, spec: SpecFolder, plans: Plan
   const files = fileWriter(projectDir, spec, deps);
   const joined = plans.joined(spec.name);
   if (!joined) return files;
-  return recordWriter(projectDir, spec, { joined, files, view: recordViewOf(plans.record) }, deps);
+  return recordWriter(projectDir, spec, { joined, files, view: recordViewOf(plans.record), unsent: plans.record.kind === "read" ? plans.record.unsent ?? [] : [] }, deps);
 }
 
 export function refusingWriter(reason: string): PhaseWriter {

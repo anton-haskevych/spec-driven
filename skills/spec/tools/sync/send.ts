@@ -10,6 +10,7 @@ import { giveUp, noteWaiting, unsentChanges, unsentIn, type UnsentChange } from 
 import type { RecordView } from "../record/view";
 import { withBoardLayout } from "../record/write";
 import { crewId } from "../runtime/identity";
+import { noteStands } from "./note-stands";
 
 export interface SendPorts extends Omit<GroupPorts, "tooEarly"> {
   hub: Hub;
@@ -54,7 +55,8 @@ function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): Sent | 
   const { board, unsent } = seen.value;
   if (!unsent.length) return { kind: "nothing" };
   if (board.tip.kind === "absent") return { kind: "problem", reason: "the board can't be read" };
-  const group = nextGroup(board, unsent, { ...ports, tooEarly: ({ commonDir }) => stuck.get(commonDir) });
+  const { sha } = board.tip, bring: SendPorts["bring"] = (change, view) => noteStands(change, { tip: sha, unsent, history }) ?? ports.bring(change, view);
+  const group = nextGroup(board, unsent, { ...ports, bring, tooEarly: ({ commonDir }) => stuck.get(commonDir) });
   const settled = settle(ports, group, board.tip.sha);
   if (settled !== undefined) return { kind: "problem", reason: settled };
   const silent = group.wait.find(({ behind }) => behind === "remote"), early = group.wait.find(({ behind }) => behind === "older changes");

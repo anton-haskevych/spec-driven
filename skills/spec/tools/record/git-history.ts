@@ -1,8 +1,9 @@
+import { bringCommit, hasCommit } from "../core/bring-commit";
 import type { Git } from "../core/git";
 import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 import { crewId } from "../runtime/identity";
-import type { DocumentChange, RecordHistory } from "./confirmed";
+import type { DocumentChange, DocumentVersion, RecordHistory } from "./confirmed";
 import type { RecordCommit } from "./event-rules";
 import type { RecordPort } from "./ref";
 
@@ -14,11 +15,33 @@ export function gitHistory(git: Git, blobs: Blobs): RecordHistory {
     contains: (tip, commit) => git.run(["merge-base", "--is-ancestor", commit, tip]).code === 0,
     commits: (from, tip) => commitsBetween(git, from, tip),
     documents: (from, tip) => (from === undefined ? documentsAt(blobs, tip) : changesBetween(git, blobs, from, tip)),
+    versions: (path, from, tip) => versionsOf(git, blobs, path, { from, tip }),
   };
 }
 
+const MARKER = "%(trailers:key=Spec-Change,valueonly,separator=%x2C)";
+
+function versionsOf(git: Git, blobs: Blobs, path: string, { from, tip }: { from: string; tip: string }): Result<DocumentVersion[] | "replaced"> {
+  if (!bringCommit(git, tip)) return { ok: false, reason: "the board's newest version can't be read" };
+  // A tip brings everything before it, so what is missing here is not before it.
+  const passes = hasCommit(git, from) ? git.run(["merge-base", "--is-ancestor", from, tip]) : { code: 1, stderr: "" };
+  if (passes.code !== 0) return passes.code === 1 ? { ok: true, value: "replaced" } : { ok: false, reason: `the board's history can't be read: ${passes.stderr.trim()}` };
+  const log = git.out(["log", "--reverse", "--first-parent", "--no-renames", "--raw", "--no-abbrev", `--format=%x1e${MARKER}`, `${from}..${tip}`, "--", path]), first = blobs.blobIdsByPath(from);
+  if (!log.ok) return log;
+  if (!first.ok) return first;
+  const after = log.value.split("\x1e").slice(1).map((entry) => {
+    const [marker = "", ...rest] = entry.split("\n");
+    const [, , , blob = "", kind] = rest.find((line) => line.startsWith(":"))?.split(/\s/) ?? [];
+    return { ...(marker && { marker }), blob: kind === "D" ? undefined : blob };
+  });
+  const all: { marker?: string; blob: string | undefined }[] = [{ blob: first.value.get(path) }, ...after];
+  const texts = blobs.readBlobs([...new Set(all.flatMap(({ blob }) => blob ?? []))]);
+  if (!texts.ok) return texts;
+  return { ok: true, value: all.map(({ blob, ...marked }) => blob === undefined ? marked : { ...marked, text: texts.value.get(blob) ?? "" }) };
+}
+
 function commitsBetween(git: Git, from: string | undefined, tip: string): Result<RecordCommit[]> {
-  const log = git.out(["-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-renames", "--name-only", "--format=%x1e%an%x1f%s%x1f%(trailers:key=Spec-Change,valueonly,separator=%x2C)", from === undefined ? tip : `${from}..${tip}`, "--"]);
+  const log = git.out(["-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-renames", "--name-only", "--format=%x1e%an%x1f%s%x1f" + MARKER, from === undefined ? tip : `${from}..${tip}`, "--"]);
   if (!log.ok) return log;
   return {
     ok: true,
