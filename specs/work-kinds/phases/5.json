@@ -75,7 +75,21 @@
     {
       "id": "5.4",
       "text": "The page: green only for live, merged in its own shade, bars split into code and no code",
-      "done": false
+      "done": true,
+      "evidence": "cfcd38c742ab9619b482c92899e24c2f007665f1 on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T15:56:49.844Z",
+      "doneBy": "cloud-2ab1395a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-2ab1395a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     },
     {
       "id": "5.5",
