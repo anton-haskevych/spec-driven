@@ -13,7 +13,21 @@
     {
       "id": "6.1",
       "text": "Define the five kinds once in the phase layout. Link SKILL.md, create.md and the other modes to it and replace the “task phase” catch-all",
-      "done": false
+      "done": true,
+      "evidence": "9e03f6f281d99791e531935b9865ab205c864604 on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T14:32:17.029Z",
+      "doneBy": "cloud-a6eba940",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-a6eba940"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     },
     {
       "id": "6.2",
