@@ -107,5 +107,19 @@
       },
       "doneIn": "one-board-pr-c"
     }
+  ],
+  "merges": [
+    {
+      "number": 175,
+      "head": "ecaa6957f50ba63be4d643b8af4674ae880575aa",
+      "mergedSha": "d2d571a7237775b66f0ac6c8ad4a5b1e95f886d2",
+      "tasks": [
+        "4.1",
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5"
+      ]
+    }
   ]
 }
