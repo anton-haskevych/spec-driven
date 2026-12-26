@@ -34,7 +34,7 @@ export function rehearse(root: string, main: string, record: string, now: Date) 
   return {
     move: batch.joined, operations: batch.ops.length,
     stay: [...choices.stayed, ...batch.stayed].map(({ spec, reason }) => ({ spec, reason: reason.split("“")[0]!.trim() })),
-    checkBanner: choices.banners.map(plan => plan.spec.name),
+    pending: choices.pending, checkBanner: choices.banners.map(plan => plan.spec.name),
   };
 }
 

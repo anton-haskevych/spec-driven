@@ -11,7 +11,7 @@ import { validateRecordDoc } from "../plan/kinds";
 import { writeRecord } from "../record/write";
 import { fakeRecord, viewOf, viewOfTexts } from "./fake-record";
 import { specFiles } from "./join-fixtures";
-import { cardDoc, sessionDoc } from "./record-factories";
+import { cardDoc, joinedDocs, phaseDoc, sessionDoc } from "./record-factories";
 
 const now = new Date("2026-11-13T18:00:00Z");
 
@@ -41,6 +41,15 @@ test("only idle open plans move, including when a failed banner left unmarked ma
   expect(chosen.joins.map(p => p.spec.name)).toEqual(["idle"]);
   expect(chosen.stayed.map(s => s.spec).sort()).toEqual(["exported", "frozen", "gap", "held", "live", "mixed"]);
   expect(chosen.banners).toEqual([]);
+});
+
+test("a claim after the record write delays only the banner", () => {
+  const { docs } = project(["alpha"]);
+  const view = viewOf(joinedDocs("alpha", [phaseDoc()]));
+  const choices = upkeepChoices(docs, view, new Map([["alpha", "claimed"]]), now);
+  expect(choices.stayed).toEqual([]);
+  expect(choices.pending).toEqual([{ spec: "alpha", reason: "claimed" }]);
+  expect(choices.banners).toEqual([]);
 });
 
 test("unreadable session evidence cannot authorize enrollment", () => {

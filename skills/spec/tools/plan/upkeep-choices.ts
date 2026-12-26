@@ -28,7 +28,7 @@ function sessionHolds(view: RecordView, now: Date) {
 
 export function upkeepChoices(docs: CommittedDocs, view: RecordView, held: ReadonlyMap<string, string>, now: Date) {
   const plans = planSourceOf({ kind: "read", live: true, view });
-  const joins: JoinPlan[] = [], banners: JoinedPlan[] = [], stayed: Stayed[] = [];
+  const joins: JoinPlan[] = [], banners: JoinedPlan[] = [], stayed: Stayed[] = [], pending: Stayed[] = [];
   const session = sessionHolds(view, now);
   const seen = new Set<string>();
   for (const folder of docs.specs()) {
@@ -43,7 +43,7 @@ export function upkeepChoices(docs: CommittedDocs, view: RecordView, held: Reado
     const reason = (docs.named(spec).length !== 1 ? "ambiguous folder" : undefined)
       ?? (parseFrontmatter(root).kind === "invalid" ? "unreadable CLAUDE.md" : undefined)
       ?? held.get(spec) ?? session(spec) ?? planWriteProblem(docs, plans, spec);
-    if (reason) stayed.push({ spec, reason });
+    if (reason) (joined ? pending : stayed).push({ spec, reason });
     else if (joined) banners.push(joined);
     else if (view.version(unjoinedPath(spec)) || progress.split("\n").includes(EXPORTED))
       stayed.push({ spec, reason: "deliberately exported" });
@@ -54,7 +54,7 @@ export function upkeepChoices(docs: CommittedDocs, view: RecordView, held: Reado
       else joins.push(plan);
     }
   }
-  return { joins, banners, stayed };
+  return { joins, banners, stayed, pending };
 }
 
 function publishedJoin(folder: SpecDocs, head: string, now: Date) {

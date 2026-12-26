@@ -50,6 +50,7 @@ export async function boardUpkeep(input: Upkeep): Promise<UpkeepReport> {
     const batch = upkeepBatch(view, choices.joins);
     attempted = batch.joined;
     needsBanners = choices.banners.length > 0 || attempted.length > 0;
+    report.pending = choices.pending;
     report.stayed = [...choices.stayed, ...batch.stayed];
     if (!batch.ops.length) return { unchanged: true };
     const latest = pinDefault(git, branch);
@@ -60,6 +61,7 @@ export async function boardUpkeep(input: Upkeep): Promise<UpkeepReport> {
   if (result.kind === "refused" || result.kind === "failed") return { ...report, problem: result.reason };
   if (result.kind === "invalid" || result.kind === "conflict") return { ...report, problem: "board write rejected" };
   if (!needsBanners) return report;
+  for (const spec of report.moved) report.pending.push({ spec, reason: "banner awaiting publication" });
   const landing = await landOnMain<string[]>(git, branch, docs => bannerEdits(input, docs, report));
   if (landing.kind === "failed") {
     const latest = boardBase(git, branch, "banner recovery");
@@ -93,7 +95,7 @@ async function bannerEdits(input: Upkeep, docs: CommittedDocs, report: UpkeepRep
   const choices = upkeepChoices(docs, view, held.value, input.now());
   const batch = upkeepBatch(view, choices.joins);
   report.stayed = [...choices.stayed, ...batch.stayed, ...batch.joined.map(spec => ({ spec, reason: "next batch" }))];
-  report.pending = [];
+  report.pending = choices.pending;
   const edits = bannerFiles(git, docs, choices.banners, report);
   if (!edits.length) return { kind: "unchanged", reason: "no banners ready" };
   if (!authorized()) return { kind: "refused", reason: "writer changed" };
