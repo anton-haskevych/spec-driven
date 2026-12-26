@@ -73,14 +73,14 @@ Before treating `$ARGUMENTS` as a feature name, check for an explicit sub-comman
 
 If `feature` is empty after extraction, resolve it as in the no-spec rule above. **Exceptions:** for `list`, `rest` is an optional filter; do not infer from context. For `idea`, everything after the token is the idea's text, not a feature name. `oversee-crew` takes an optional spec, only when named: never infer one.
 
-**Dispatch:**
+**Dispatch:** Start with the selected guide's Overview and follow the applicable procedure. A completed report, refusal or stop ends the request first. An overview grants no authority.
 
 | Token | Action |
 |-------|--------|
 | `prep` | Read [prep.md](prep.md) and follow it. Pre-spec reconnaissance: align on the real change, scaffold the folder + `product-brief.md`, then fan out recon waves into `research/`. Hands off to `create`. |
 | `create` | If `docs/specs/<feature>/` already exists **as a full spec** (has `progress.md`), refuse with: `Spec '<feature>' already exists at docs/specs/<feature>/. Use /spec <feature> to resume, or remove the folder first.` If it exists in **prep stage** (only `product-brief.md`/`research/`, no `progress.md`), proceed — read [create.md](create.md); it consumes the prep output. Otherwise (fresh) read [create.md](create.md) and follow it. |
 | `resume` | Read [resume.md](resume.md) and follow it. |
-| `execute` | Read [execute.md](execute.md) and follow it, starting at its *Entry* section (direct entry) — it runs *Preconditions*, picks the chunk (honouring any chunk hint), loads Stage B context itself, then runs the work loop (principles → recon → preflight → council → decompose → TDD). Skips Stage A's halt: typing `execute` **is** the confirmation. |
+| `execute` | Read [execute.md](execute.md). Direct entry confirms the requested work and skips Stage A. Respect the limits of a verified assignment. |
 | `review` | Read [review.md](review.md) and follow it. |
 | `update` | Read [update.md](update.md) and follow it. |
 | `handoff` | Read [handoff.md](handoff.md) and follow it. |
@@ -93,6 +93,12 @@ If `feature` is empty after extraction, resolve it as in the no-spec rule above.
 `resume`, `execute`, `review`, `update`, `handoff`, `status`, and `babysit` each start by running *Preconditions* (below). `prep`, `create`, `list`, `idea` and `oversee-crew` carry their own checks.
 
 After dispatching, **stop**. Do not also evaluate the routing section below.
+
+## Changing modes in this chat
+
+Read the destination's Overview and continue at the requested step in that guide. Keep the original arguments, user decisions, role and limits. Reuse current inputs, including when prep continues into create or handoff calls update. Never repeat the source request, registration or claim just to change guides.
+
+For review, check authorship first. An author follows [Sending a review](#sending-a-review) and stops. An independent lead needs validated review instructions before registration or delegation. On Codex obtain [missing inputs](native-entry.md#changing-modes) once for the resolved job. Claude uses the loaded taxonomy and the destination's project overrides.
 
 ## Session lifecycle
 
@@ -201,7 +207,7 @@ A spec's plan and progress change only through `bun ${CLAUDE_SKILL_DIR}/tools/sp
 
 ## Routing
 
-(Reached only when no sub-command token was matched above.)
+For a bare name, use the conversation and folder to choose the mode, then follow [Changing modes in this chat](#changing-modes-in-this-chat). A provisional resume pack cannot decide intent.
 
 Check if a spec folder exists at `docs/specs/$ARGUMENTS/`.
 
@@ -228,7 +234,7 @@ Check prep stage **before** legacy: a prep-stage folder also lacks `ledger/INDEX
 
 | Mode | Prep-stage action |
 |---|---|
-| `resume`, `execute` | Read [prep.md](prep.md) instead — it resumes reconnaissance where it left off. |
+| `resume`, `execute` | Follow [Changing modes in this chat](#changing-modes-in-this-chat) into [prep.md](prep.md) — it resumes reconnaissance where it left off. |
 | `status` | Print `Spec '<name>' is in prep — no phases yet. See product-brief.md. Run /spec prep <name> to continue recon, or /spec create <name> to write the spec.` |
 | `update`, `handoff`, `review`, `babysit` | Print `Spec '<name>' is in prep — nothing to <update \| hand off \| review \| babysit> yet. Run /spec prep <name> to continue recon, or /spec create <name> to write the spec.` |
 
@@ -264,7 +270,7 @@ Without Bun, skip the block.
 
 ### Sending a review
 
-A picked review row or a direct request to the plan's author authorizes one independent review. The sender stays out of the panel, including when delivery fails. A launch receipt establishes only that the chat opened.
+A review row chosen from Next sessions or a direct request to the plan's author authorizes one independent review. The sender stays out of the panel, including when delivery fails. A launch receipt establishes only that the chat opened.
 
 - **Codex** follows [the native sender instructions](native-entry.md#sending-a-review). Relay the lead's actual result, including missing reports, board discrepancies and publication status. Leave unobserved work unconfirmed.
 - **Claude Code** runs `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch review <spec>` without forwarding flags. Pass on the actual launch line and stop there for that row. Never claim guidance was forwarded. Inspect the original tab on uncertain delivery.

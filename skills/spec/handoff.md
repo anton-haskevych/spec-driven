@@ -1,12 +1,10 @@
 # Handoff Mode
 
-The session is ending. A fresh agent will start from zero context — the spec is the only bridge. Whatever isn't written down is lost.
+## Overview
 
-This mode runs when the session is actually ending: explicitly (`/spec handoff`) or from execute mode's stopping rule. A phase completing does **not** trigger it — that is `update.md` → *Close the phase*, which reuses this file's *Reflect and redirect* and *Commit* but keeps the session going.
+Check the spec and run update here for any implementation work, without a second report. Preserve pending work and unanswered questions in the phase note. Clear only resolved notes. Reconcile the documents, check and commit this session's work, then run finish. Report what was sent, any blockers and the actual close result.
 
-**Key rule:** the handoff brain dump is not removed — it is **redirected**. The same reflection that used to produce a `### Handoff — YYYY-MM-DD` block in `progress.md` now routes its output into focused artifacts: durable learnings become ledger entries, ephemeral state becomes this phase's hand-off note (`phase note`). Handoff never edits `progress.md` by hand; for a spec on the board, `finish` cuts it to its stub.
-
-See `SKILL.md` for the full layout and the brain-dump redirection rules.
+If update only needs to close a phase, use reflection and commit here and return to update before finish. A crew worker hands back only its assignment and stops.
 
 ## 0. Preconditions
 
@@ -20,7 +18,7 @@ A handoff covers the note, its commit, the send and giving the phase back. Ask o
 
 If there is any implementation work to record (commits since last session, unchecked items that are now done, uncommitted changes):
 
-- Follow `update.md` from *Load current state* through *Report and nudge* fully: load state, cross-reference git, tick and change tasks through the commands (SKILL.md → *Plan changes*), capture durable learnings into the ledger, update `code-map.md`.
+- Read the [update overview](update.md#overview) and follow `update.md` from *Load current state* through *Report and nudge* fully: load state, cross-reference git, tick and change tasks through the commands (SKILL.md → *Plan changes*), capture durable learnings into the ledger, update `code-map.md`.
 - Leave `pr-opening.md` alone: phases done / left live in the phase state, status and the board. Do **not** tick the pre-PR checkboxes here; those are ticked only when the PR is about to open.
 
 If there is NO implementation work (e.g., you only added spec details, did research, or had a design conversation):

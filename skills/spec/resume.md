@@ -1,6 +1,10 @@
 # Resume Mode
 
-On resume, show Stage A and wait. Direct execution joins at Stage B with authorization for the requested work. Both routes use the same reading checklist.
+## Overview
+
+Check the requested spec and phase. Show Stage A with the status, handoff and available next step or blocker, then wait for the user's reply. Keep a bound target. A question leaves the offer open.
+
+After confirmation, load Stage B once for the chosen phase. Context-only requests stop before placement, claims or changes. Only authorization to work takes you into execute at section 1. Direct execution skips orientation and uses its supplied pack.
 
 ---
 
@@ -117,6 +121,6 @@ In one read-only batch within tool limits, deduplicate and open independent gaps
 
 ### B.3. Hand off to execute mode
 
-**Context only** — stop here before placement, joining, claims, unpark, gates, recon or implementation. A loaded pack never grants permission. For authorized work enter [execute §1](execute.md#1-load-the-principles) once. Preserve task routing and all approval checks. For code chunks, execute owns bundled `spec-driven:explore-waves` recon, preflight, council and the test-first cycle.
+**Context only** — stop here before placement, joining, claims, unpark, gates, recon or implementation. A loaded pack never grants permission. For authorized work read the execute overview, then enter [execute §1](execute.md#1-load-the-principles) once. Preserve task routing and all approval checks. For code chunks, execute owns bundled `spec-driven:explore-waves` recon, preflight, council and the test-first cycle.
 
 **Refresh** after a tree switch, a folder that was brought up to date, join, merge, plan or target change. Get one current result through the authorized route. Recheck live tasks, ownership, questions, pending edits and handoffs even at the same plan version. Reuse already read sections with unchanged content fingerprints in the same checkout. Check changed files, new links, project rules and expanded scope. Repeat B.1–B.2 only for affected inputs and resume at the interrupted step. Never replay successful placement or claims. The same phase ID or plan version alone cannot establish freshness. When file scope expands, check newly applicable rules and lessons. Recheck permissions at each operation. In Codex always run explicit lesson recall for the actual edit paths through the verified entry.

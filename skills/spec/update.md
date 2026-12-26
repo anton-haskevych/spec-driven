@@ -1,10 +1,14 @@
 # Update Mode
 
-Apply the entry's [workflow capabilities](capabilities.md). Preserve parked questions in the phase note.
+## Overview
 
-Capture implementation progress and route new knowledge into the right artifacts. Unlike the old model, update.md does **not** append session logs to `progress.md`. Instead, it routes content into focused files: sub-checkboxes go into the phase entry, durable learnings become ledger entries, load-bearing files are recorded in code-map.md, and ephemeral state is staged for handoff (which writes the phase's `in-flight/phase-<id>.md`).
+Compare the current plan and ownership with the work, commits and evidence. Record only verified progress through the plan's writers. Preserve parked questions, approvals and uncertain writes. Use revision for agreed changes to an existing plan.
 
-See `SKILL.md` for the layout rules this mode relies on.
+Put durable lessons in the ledger, phase details in the phase and important paths in the code map. Keep pending work for handoff. Report a standalone update once. Closing a phase keeps the session and claim.
+
+## Scope
+
+Apply the entry's [workflow capabilities](capabilities.md). See `SKILL.md` for layout rules.
 
 ## 1. Preconditions
 
