@@ -10,7 +10,21 @@
     {
       "id": "2.1",
       "text": "Only an open or doing card counts as coverage. Avoid suggesting repeated closure of a generated last card.",
-      "done": false
+      "done": true,
+      "evidence": "1e93f654d6c8cb8c48cb1e5649cdb41a1780f16b on origin/feat/one-board-pr-b",
+      "doneAt": "2026-12-26T12:56:23.198Z",
+      "doneBy": "cloud-75e44457",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-75e44457"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-b"
     },
     {
       "id": "2.2",
