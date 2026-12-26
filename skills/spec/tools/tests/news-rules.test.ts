@@ -10,16 +10,16 @@ interface Case {
   was: Heard["specs"];
   is: Heard["specs"];
   waitsFor?: NeededWork[];
-  held?: { before?: string; now?: string };
+  held?: { before?: string; now?: string; machine?: string };
   words?: Record<string, { text: string; by?: string }>;
   // By phase, or by spec for what belongs to no phase.
   authors?: Record<string, Partial<Authors>>;
 }
 
 const newsOf = ({ listener = { spec: "tags", phase: "7" }, was, is, waitsFor = [], held = {}, words = {}, authors = {} }: Case) => newsFor({
-  self: "me", listener,
+  self: "me", host: "local", listener,
   heard: { specs: was, ...(held.before && { holder: held.before }) },
-  now: { heard: { specs: is }, waitsFor, words: (_spec, id) => words[id], ...(held.now && { holder: { session: held.now, person: "Anton", at: "at 09:10" } }) },
+  now: { heard: { specs: is }, waitsFor, words: (_spec, id) => words[id], ...(held.now && { holder: { session: held.now, machine: held.machine ?? "local", person: "Anton", at: "at 09:10" } }) },
   who: (at, id) => { const known = authors[id ?? at]; return known && { others: [], self: false, ...known }; },
 });
 
@@ -115,5 +115,6 @@ test("a session hears who holds its phase now, unless that is itself", () => {
   expect(newsOf({ was: tags, is: { tags: spec({ "7": phase({ progress: "finished" }) }) }, held: { before: "me" }, authors: { "7": { others: ["Anton"] } } }), "it came and went while the laptop slept")
     .toEqual(["Nobody holds phase 7 of tags any more. Anton worked on it meanwhile, and it is finished. What is in your folder stays there. Take it again before you go on with it."]);
   expect(newsOf({ was: tags, is: tags, held: { before: "other", now: "me" } })).toEqual([]);
+  expect(newsOf({ was: tags, is: tags, held: { before: "me", now: "me", machine: "remote" } }), "an old baseline has no machine").toHaveLength(1);
   expect(newsOf({ was: {}, is: {}, held: { before: "me", now: "other" } }), "a plan in files").toHaveLength(1);
 });

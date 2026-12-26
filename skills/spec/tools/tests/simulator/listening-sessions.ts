@@ -91,14 +91,14 @@ export function listeningSessions(folder: string, reached = new Set<Moment>()) {
       told.listens(session, at);
       await jobs.start(session, async (self) => {
         await wait(self, 10);
-        if (phase !== undefined) valueOf(listen(hub, PROJECT, session, { spec: "alpha", phase }, now()));
+        if (phase !== undefined) valueOf(listen(hub, PROJECT, session, { spec: "alpha", phase }, now(), computer.host));
         told.reads(session, tip()!, phase);
       });
     },
     async hook(session: Session) {
       if (isBusy(session) || hooksOf(session).length > 1) return;
       await jobs.start(`hook of ${session}`, async (self: Process) => {
-        const news = valueOf(await newsOf(hub, session, now()));
+        const news = valueOf(await newsOf(hub, session, now(), computer.host));
         if (!news) return;
         const { text, heard } = news, at = tip();
         if (!at) return void (text && told.wrong.push(`${session} heard "${text}" from an empty hub`));

@@ -1,3 +1,4 @@
+import { hostname } from "node:os";
 import { releasedBy } from "../claims/claim-store";
 import { isHere, knownClaims } from "../claims/on-this-computer";
 import type { ClaimRow } from "../claims/claim-row";
@@ -15,7 +16,7 @@ export function readSessionClaims(git: Git, session: string | undefined): Result
   if (session === undefined) return { ok: true, value: { held: [], released: [] } };
   const here = cloneHere(git), claims = here.ok ? knownClaims(git) : here;
   if (!here.ok || !claims.ok) return { ok: false, reason: here.ok && !claims.ok ? claims.reason : "this clone can't be read" };
-  const { project } = here.value, released = inHub((hub) => releasedBy(hub, project, session)), closings = inHub((hub) => closingsOf(hub, project, session));
+  const { project } = here.value, released = inHub((hub) => releasedBy(hub, project, session, hostname())), closings = inHub((hub) => closingsOf(hub, project, session));
   if (!closings.ok) return closings;
   // What goes back by itself is given back already, as far as the session is concerned.
   const going = closings.value.flatMap(({ phase }) => phase ?? []), isGoing = (at: { spec: string; phase: string }) => going.some(({ spec, phase }) => spec === at.spec && phase === at.phase);

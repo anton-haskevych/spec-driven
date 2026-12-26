@@ -5,8 +5,9 @@ import { readObject, type DocRead } from "../plan/docs/read";
 import { sameSession, sessionKey } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE, ownSession } from "./own";
+import { sameHost } from "./same-host";
 
-export { CLAUDE_CODE_SOURCE };
+export { CLAUDE_CODE_SOURCE, sameHost };
 
 export const SESSION_MODES = ["prep", "create", "review", "execute", "babysit", "overseer"] as const;
 export type SessionMode = (typeof SESSION_MODES)[number];
@@ -34,10 +35,6 @@ const WRITE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/;
 
 export function writerIdentityProblem(env: Env | undefined): string | undefined {
   if (env && (env.CLAUDE_CODE_SESSION_ID || env.CODEX_THREAD_ID) && !ownSession(env)) return "cannot tell which session this is";
-}
-
-export function sameHost(first: string, second: string): boolean {
-  return first.toLowerCase() === second.toLowerCase();
 }
 
 export function sameActor(first: SessionActor, second: SessionActor): boolean {

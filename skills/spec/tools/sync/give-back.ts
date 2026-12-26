@@ -1,4 +1,4 @@
-import type { ClaimRow } from "../claims/claim-row";
+import { heldBy, type ClaimRow } from "../claims/claim-row";
 import { claimsIn } from "../claims/claim-store";
 import { releaseClaim } from "../claims/release";
 import type { RemotePort } from "../claims/remote";
@@ -49,7 +49,7 @@ async function giveOneBack(ports: GiveBackPorts, closing: Closing): Promise<Step
     unsent: unsentIn(db, project).filter((change) => !change.held && isOf(closing, change)).length,
     folders: phaseFoldersIn(db, project).filter((row) => row.session === closing.session && isOn(closing, row)),
     asked: phaseFoldersIn(db, project, true).some((row) => row.session === closing.session && isOn(closing, row)),
-    claim: claimsIn(db, project).find((row) => row.session === closing.session && isOn(closing, row)),
+    claim: claimsIn(db, project).find((row) => isOn(closing, row) && heldBy(row, closing)),
   }));
   if (!seen.ok) return { problem: seen.reason };
   const { unsent, folders, asked, claim } = seen.value;

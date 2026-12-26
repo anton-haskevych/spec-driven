@@ -4,7 +4,7 @@ import type { NoteRequest } from "../phases/note";
 import { recordViewOf } from "../record/read";
 import type { UnsentChange } from "../record/unsent";
 import type { RecordView } from "../record/view";
-import { displacedNotes, SETTLES_IT } from "./displaced-notes";
+import { displacedNotes, SETTLES_IT } from "./displaced-changes";
 import { findPhaseDoc } from "./ops/change";
 import { basedOn, isNoteOf } from "./ops/note-baseline";
 import type { NoteIntent } from "./ops/phase-state";

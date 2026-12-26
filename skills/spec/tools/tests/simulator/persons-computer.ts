@@ -8,16 +8,15 @@ import { gitAt } from "../../core/git";
 import { change } from "../../hub/change";
 import type { Hub } from "../../hub/open";
 import { planning } from "../../plan/intents";
-import { pushedCommit, readTickIntent } from "../../plan/ops/tick";
 import { pushGateOn } from "../../plan/push-hold";
 import { planSourceOf } from "../../plan/read-plans";
 import { startHold } from "../../plan/release-request";
 import { changesAt } from "../../record/changes-here";
 import type { Brought } from "../../record/next-group";
 import type { SenderStart } from "../../record/sending-turn";
-import type { SavedChange, UnsentChange } from "../../record/unsent";
+import type { SavedChange } from "../../record/unsent";
 import type { RecordView } from "../../record/view";
-import { lostPhaseOf } from "../../sessions/phase-folders";
+import { bringTickCommit } from "../../sync/tick-commit";
 import { upkeepOn, type UpkeepPorts } from "../../sync/keep-current";
 import { sendGroup } from "../../sync/send";
 import { sendWork } from "../../sync/send-work";
@@ -95,7 +94,8 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
       const upkeep = upkeepOf(self);
       const refresh = async () => await upkeep.refresh({ every: 0, after: now() - 1, patience: 30_000 }) ? undefined : OFFLINE;
       await sendUntilNothingIsLeft({ hub, project, pid: process.pid, now, pause: (ms) => wait(self, ms),
-        send: () => sendGroup({ ...sendPlanning, hub, project, record: board, now, history: () => history, bring, bringOlder: async () => new Map(), refresh }),
+        send: () => sendGroup({ ...sendPlanning, hub, project, record: board, now, history: () => history,
+          bring: (change, view) => bringTickCommit(hub, project, change, (commit) => bring(commit, view)), bringOlder: async () => new Map(), refresh }),
         sendWork: (goesOn) => sendWork({ hub, project, now, refresh, ...folders.ports }, goesOn),
         giveBack: (goesOn) => giveBack({ hub, project, remote, now, by: self.id, isOnOrigin: (_, sha) => folders.all.some(({ pushed }) => pushed.has(sha)), endSession: async () => undefined }, goesOn),
         settleClaims: () => settleAttempts({ hub, project, remote, now, mayKeep }) }, turn);
@@ -107,15 +107,12 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
   }
 
   // As sync/sender-ports.ts does it with Git.
-  function bring({ command, args, actor }: UnsentChange, view: RecordView): Brought {
-    const tick = command === "tick" ? readTickIntent(args) : undefined, commit = tick && pushedCommit(tick.evidence);
-    const lost = tick && actor && lostPhaseOf(hub, project, actor.ref.id, tick);
-    if (lost) return { kind: "gone", reason: lost };
-    const hold = commit && pushGateOn(view)(commit.branch);
+  function bring(commit: { sha: string; branch: string }, view: RecordView): Brought {
+    const hold = pushGateOn(view)(commit.branch);
     if (hold) return { kind: "waits", reason: hold.reason };
     if (line.offline) return { kind: "offline", reason: OFFLINE };
-    if (commit && origin.rewritten.has(commit.sha)) return { kind: "gone", reason: "its branch went on without it" };
-    if (commit) origin.commits.add(commit.sha);
+    if (origin.rewritten.has(commit.sha)) return { kind: "gone", reason: "its branch went on without it" };
+    origin.commits.add(commit.sha);
     return { kind: "pushed" };
   }
 

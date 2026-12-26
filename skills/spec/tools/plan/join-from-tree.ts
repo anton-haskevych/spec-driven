@@ -1,5 +1,5 @@
 import type { SessionActor } from "../sessions/session-doc";
-import { closeTask } from "./ops/tick";
+import { closeTask, tickAuthor } from "./ops/tick";
 import type { ReadSpecFile } from "../core/spec-docs";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordPlan } from "../record/write";
@@ -16,7 +16,6 @@ export interface TreeCopy {
   tree: string;
   head: string;
   at: string;
-  session?: string;
   actor?: SessionActor;
 }
 
@@ -46,7 +45,7 @@ function withTreeTicks(phase: PhaseDoc, entries: readonly EntryTask[], copy: Tre
     const [only] = matches;
     const task = matches.length === 1 && only !== undefined ? tasks[only] : undefined;
     if (!task || task.done || only === undefined) continue;
-    tasks[only] = closeTask(task, { ...copy, evidence: entry.evidence ?? copy.head });
+    tasks[only] = closeTask(task, { at: copy.at, tree: copy.tree, ...tickAuthor(copy.actor), evidence: entry.evidence ?? copy.head });
   }
   return tasks;
 }

@@ -2,6 +2,9 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { phaseCommand } from "../commands/phase";
 import { phaseContext } from "../commands/phase/context";
 import { recordCommand } from "../commands/record";
+import { inHub } from "../hub/open";
+import { change } from "../hub/change";
+import { valueOf } from "./hub-fixture";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { phaseDocPath } from "../plan/kinds";
 import type { RecordHistory } from "../record/confirmed";
@@ -59,6 +62,29 @@ test("a draft for an empty phase doesn't come back after a successor wrote there
   elsewhere({});
   await send();
   expect([phase().handoff, waiting()]).toEqual([undefined, 0]);
+});
+
+for (const before of [true, false]) test(`a predecessor rejected ${before ? "before" : "after"} a draft was saved cannot mask a remote clear`, async () => {
+  if (before) await note(undefined);
+  checkout.record.offline = true;
+  await note(before ? "Broken draft" : undefined);
+  const queue = fakeChanges(checkout.record);
+  const first = valueOf(queue.waiting())[0]!;
+  const corrupt = () => valueOf(inHub((hub) => change(hub, (db) => {
+    db.run("UPDATE unsent SET actor = 'null' WHERE id = ?", [first.id]);
+    return { ok: true, value: undefined, events: "bookkeeping" };
+  })));
+  if (before) corrupt();
+  await note("Keep this draft");
+  if (!before) corrupt();
+  const draft = valueOf(queue.waiting())[1]!;
+  if (before) expect(draft.args).not.toHaveProperty("basedOn.after");
+  checkout.record.offline = false;
+  elsewhere({ handoff: theirs("Successor") });
+  elsewhere({});
+  await send();
+  expect(phase().handoff).toBeUndefined();
+  expect(valueOf(queue.displaced()).map(({ args }) => JSON.parse(args))).toEqual([first.args, draft.args]);
 });
 
 test("edits made one after the other without a network arrive in order, also when the first one's answer got lost", async () => {
