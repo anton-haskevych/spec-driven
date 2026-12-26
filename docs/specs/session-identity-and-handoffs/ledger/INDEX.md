@@ -4,6 +4,8 @@ One row per lesson with its applicable phases, added as the work proceeds.
 
 ## Gotchas
 
+- `gotcha-preview-assignment-rows.md` — [phase 5] — Keep display labels out of approval checks
+
 ## Principles
 
 - `principle-identity-evidence.md` — [general] — Match evidence to the decision
