@@ -79,3 +79,30 @@ test("review delivery needs green checks on the recorded held head", () => {
     expect(delivered(doc, [{ ...row, ...change }])).toBeFalse();
   expect(delivered(doc, [row], "auto")).toBeFalse();
 });
+
+const setup = phaseDoc({ id: "2", code: false, work: "setup" });
+const deliveredWith = (phase: typeof setup) => joinedDocs("alpha", [complete, phase], { layout: 4 });
+
+test("open setup can outlast delivery while unsorted work, unpushed changes and approvals still hold", () => {
+  expect(problem(deliveredWith(setup))).toBeUndefined();
+  expect(problem(deliveredWith({ ...setup, work: undefined }))).toBeDefined();
+  expect(problem(deliveredWith({ ...setup, tasks: [task({ id: "2.1", done: true, unpushed: true })] }))).toBeDefined();
+  expect(problem(deliveredWith({ ...setup, tasks: [task({ id: "2.1", text: "Gate: approve launch" })] }))).toBeDefined();
+  expect(problem(deliveredWith({ ...setup, gate: "outward" }))).toBeDefined();
+});
+
+test("an ask phase can stay open, an unanswered question cannot", () => {
+  const ask = deliveredWith({ ...setup, work: "ask" });
+  expect(problem(ask)).toBeUndefined();
+  expect(problem({ ...ask, [questionDocPath("alpha", "q1")]: questionDoc({ about: "alpha#2" }) })).toBe("unanswered question");
+});
+
+test("a check waiting for live code can remain after delivery, unfinished code still holds", () => {
+  const check = { ...setup, work: "check" as const, needsDeployed: ["1"] };
+  const code = { ...complete, code: true };
+  const pr = prDoc({ group: "default", branch: "feat/alpha", number: 7, state: "merged" });
+  const board = (done: boolean) => ({ ...joinedDocs("alpha", [{ ...code, tasks: [task({ done })] }, check], { layout: 4 }),
+    [prDocPath("alpha", "default")]: pr });
+  expect(problem(board(false))).toBeDefined();
+  expect(problem(board(true))).toBeUndefined();
+});

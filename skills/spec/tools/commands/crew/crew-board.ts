@@ -4,7 +4,7 @@ import { factsOf, scopeOf, termsOf, type CrewFacts } from "../../crew/crew-facts
 import { atWorkNow } from "../../crew/at-work";
 import type { Choice } from "../../crew/actions/tick";
 import { closedWork, type ClosedWork } from "../../crew/closed-work";
-import { completionProblem } from "../../crew/completion";
+import { completionProblem, finishedLine } from "../../crew/completion";
 import type { CrewDeps } from "../../crew/deps";
 import type { AtWork } from "../../crew/at-work";
 import type { LaunchWorld } from "../../crew/launch-ports";
@@ -183,7 +183,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
     if (missing && missing !== "unfinished phase") report.forYou.push(`${spec} held · ${missing}`);
     if (missing) return false;
     const saved = crews.store.change((rows) => isOut(rows) ? { ok: false, reason: "a worker started meanwhile" } : changeRun(rows, run.id, (now) => finish(now, by, deps.now().getTime())));
-    if (saved.ok) report.done.push(`Finished: ${spec} has no open phase and no session out; run ended`);
+    if (saved.ok) report.done.push(finishedLine(spec, world.plans));
     return saved.ok;
   }
 
