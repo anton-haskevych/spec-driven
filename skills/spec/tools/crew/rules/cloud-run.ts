@@ -36,6 +36,7 @@ export interface Leaving {
 export const stopStatus = (leaves: Leaving) => leaves.remoteEnded ? "remote turn ended" : leaves.retry ? "cloud session busy, remote stop unconfirmed" : "remote stop unconfirmed";
 
 export interface CloudRun {
+  profile?: { home: string; source?: string };
   // Its own branch, the only place it can push to. It names the launch.
   branch: string;
   // Its crew chose it by itself, up to the number a person gave. Nobody named it.

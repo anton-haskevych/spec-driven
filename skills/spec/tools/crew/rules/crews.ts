@@ -2,6 +2,7 @@ import { prClaimId } from "../../claims/pr-claim";
 import type { ClaimRow } from "../../claims/claim-row";
 import type { RuntimeId } from "../../runtime/sessions";
 import type { HostKey, SendAttempt } from "../../runtime/worker-host";
+import type { CloudDestination } from "./cloud-destination";
 import type { CloudRun } from "./cloud-run";
 import type { Rotation } from "./rotation";
 import type { SlotQueue } from "./slot-queue";
@@ -119,8 +120,7 @@ export interface Worker {
   astray?: true;
   // It runs in the cloud. Without it, on this computer.
   cloud?: CloudRun;
-  // A person asked to move its phase to Claude's cloud, so the next worker on it starts there. Only on one that runs here.
-  moveToCloud?: { notes: readonly string[] };
+  moveToCloud?: { notes: readonly string[]; destination?: CloudDestination };
 }
 
 // One that is on no board. The overseer asked it for its crew.

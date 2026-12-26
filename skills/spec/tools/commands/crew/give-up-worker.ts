@@ -39,6 +39,10 @@ async function giveUp(asked: GivingUp): Promise<Result<string>> {
   const ended = await endIt(asked, workers);
   if (!ended.ok) return ended;
   const { waiting } = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
+  if (there?.cloud) {
+    const state = claimOn(crews, work) ? "is still claimed" : "is free again";
+    return { ok: true, value: [nameOf(work) + " " + state + " · Cloud · provider unknown · remote stop unconfirmed", ...waiting].join("\n") };
+  }
   const what = work.kind === "execute" ? "its slot and its folder" : "its folder";
   if (claimOn(crews, work)) return { ok: true, value: `${nameOf(work)} was given up. ${what.replace("its", "Its")} are free. Its claim is still there, and every crew tick here tries again.\n${waiting.join("\n")}` };
   return { ok: true, value: `${nameOf(work)} is free again, with ${what}. A running crew starts what is left of it on its next tick` };
@@ -73,7 +77,7 @@ async function endIt({ crews, deps, work, by }: GivingUp, workers: CrewWorkers):
   const done = { ok: true, value: undefined } as const, refuse = (reason: string) => ({ ok: false, reason } as const);
   const there = whoIsOn(crews, work);
   if (!there) return refuse(`nobody is on ${nameOf(work)}`);
-  const claude = deps.hosts.claude.listNow?.();
+  const claude = !there.cloud && deps.hosts.claude.listNow?.();
   const blind = workers.hostOf(there).listNow && claude && blindness(claude, deps);
   if (blind) return refuse(`${blind}, so it can't tell who else runs. Try from another session`);
   const row = workerRow(store, by, there.id);

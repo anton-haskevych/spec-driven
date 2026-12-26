@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { workerRow } from "../crew/actions/worker-row";
 import { startOrTakeOver } from "../commands/crew/start-crew";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
@@ -47,4 +48,16 @@ test("a Claude overseer cannot enable Codex refills or specify an ambiguous dest
   expect(f.crews.store.read()).toEqual(before);
   expect(await f.launch("execute", "alpha", "1")).toContain("Launched:");
   expect(f.workers()).toMatchObject([{ host: "claude", slot: 1 }]);
+});
+
+test("a former overseer cannot change a pending move even with an unchanged worker snapshot", async () => {
+  const f = fixture = await crewInHub();
+  await f.tick();
+  const source = f.workers()[0]!, by = f.runs()[0]!.overseer!;
+  const row = workerRow(f.crews.store, by, source.id);
+  const pending = { ...source, moveToCloud: { notes: ["legacy"] } };
+  expect(row.save(source, pending)).toBeUndefined();
+  f.change({ overseer: "new" });
+  expect(row.save(pending, source)).toContain("took this crew over");
+  expect(row.read()).toEqual(pending);
 });

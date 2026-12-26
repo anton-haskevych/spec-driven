@@ -54,7 +54,10 @@ test("a cloud worker whose row is gone keeps its phase through every tick, until
   for (let looked = 0; looked < 3; looked++) await f.tick();
   expect([f.onPhase(), f.isClaimed()]).toEqual([before, true]);
   expect(f.removed).toEqual([]);
-  expect(await f.giveUp()).toContain("phase 1 of alpha is free again");
+  const released = await f.giveUp();
+  expect(released).toContain("phase 1 of alpha is free again");
+  expect(released).toContain("provider unknown");
+  expect(released).toContain("remote stop unconfirmed");
   expect([f.onPhase().map(({ state }) => state), f.isClaimed()]).toEqual([["ended"], false]);
   await f.tick();
   expect(f.onPhase().at(-1)).toMatchObject({ state: "started", session: "dead0001" });

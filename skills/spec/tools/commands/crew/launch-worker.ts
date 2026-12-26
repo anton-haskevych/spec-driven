@@ -19,6 +19,7 @@ import { crewWorkers, type CrewWorkers } from "./crew-workers";
 import { parseLaunch, type CrewLaunchRequest } from "./launch-request";
 import { secondLook } from "./second-look";
 import { startCheck } from "./start-check";
+import { destination } from "./cloud-profile";
 import { cloudObjection, noCloudSetup } from "./cloud-objection";
 import { launchInCloud } from "./launch-in-cloud";
 import { changePlace, afterMove } from "./other-place";
@@ -69,9 +70,10 @@ async function launchNamed(named: Named): Promise<string> {
   const workers = crewWorkers(crews, root, deps, launches);
   await settleFirst(named, workers);
   const there = kind === "execute" ? store.read().workers.find((worker) => occupies(worker) && worker.run === run.id && sameWork(worker, { project, kind, spec, target })) : undefined;
+  const selected = request.cloud && destination(request.cloud, deps);
   const unavailable = request.cloud && deps.hosts[cloudKey(request.cloud)].unavailable;
   if (unavailable) return `crew launch: ${unavailable}`;
-  const changed = there && await changePlace({ root, crews, deps, by, workers, notes }, there, !!request.cloud);
+  const changed = there && await changePlace({ root, crews, deps, by, workers, notes }, there, selected);
   if (changed) return changed;
   const notReady = request.cloud && noCloudSetup(root, deps);
   if (notReady) return `crew launch: ${notReady}`;
@@ -90,7 +92,7 @@ async function launchNamed(named: Named): Promise<string> {
     const review = finalPrReview(root, request, deps);
     if (review) told = { ...told, review };
   }
-  const choice: Choice = { project, host: request.cloud ?? appOf(by), kind, spec, target, title: launchTitle(spec, kind, target), ...(request.cloud && { cloud: true }) };
+  const choice: Choice = { project, host: request.cloud ?? appOf(by), kind, spec, target, title: launchTitle(spec, kind, target), ...(selected && { cloud: true, profile: { home: selected.home } }) };
   const start = { ...choice, id: crypto.randomUUID(), run: run.id, sender: workers.me, previous: lastOn(seen, choice) };
   if (request.cloud) return launchInCloud({ root, crews, deps, by, start, workers });
   const admission = admitAndLaunch({ store, by, workers }, () => start);

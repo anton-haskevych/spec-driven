@@ -7,12 +7,11 @@ import type { CrewDeps } from "../../crew/deps";
 import { traitsOf } from "../../crew/host-traits";
 import { MOVE_NOW } from "../../crew/message-text";
 import type { ProjectCrews } from "../../crew/project-crews";
+import type { CloudDestination } from "../../crew/rules/cloud-destination";
 import type { Worker } from "../../crew/rules/crews";
 import { releaseEndedClaims } from "../../crew/settle-ended";
 import { knownWorker } from "../../crew/worker-ports";
-import { bookkeeping } from "../../hub/change";
 import { blockedThere, missingSetup } from "./cloud-objection";
-import { RESTART_THEM } from "./cloud-steps";
 import type { CrewWorkers } from "./crew-workers";
 import { leaveCloud } from "./leave-cloud-worker";
 
@@ -24,9 +23,9 @@ const nameOf = ({ spec, target }: Worker) => `${spec} ${target}`;
 const refused = (reason: string) => `crew launch: ${reason}`;
 
 // Undefined: it is in that place already.
-export function changePlace(changing: Changing, there: Worker, toCloud: boolean): Promise<string> | string | undefined {
+export function changePlace(changing: Changing, there: Worker, toCloud?: CloudDestination): Promise<string> | string | undefined {
   if (there.cloud) return toCloud ? undefined : bringBack(changing, there);
-  if (toCloud) return move(changing, there);
+  if (toCloud) return move(changing, there, toCloud);
   return there.moveToCloud && staysHere(changing, there);
 }
 
@@ -38,17 +37,14 @@ async function bringBack({ root, crews, deps, by, workers, notes }: Changing, th
   return [`${nameOf(there)} is back. It goes on here with the next tick, once a slot is free.`, ...left.value].join("\n");
 }
 
-async function move({ root, crews, deps, by, workers, notes }: Changing, there: Worker): Promise<string> {
+async function move({ root, crews, deps, by, workers, notes }: Changing, there: Worker, destination: CloudDestination): Promise<string> {
   const { spec, target, branch = "" } = there, title = nameOf(there);
-  const why = missingSetup(root, deps) ?? blockedThere(root, crews, deps, { spec, target, branch });
+  const why = missingSetup(root, deps) ?? blockedThere(root, crews, deps, { spec, target, branch, host: destination.host });
   if (why) return refused(`${title} can't move to the cloud: ${why}. It goes on here`);
-  // An older version would start the phase here.
-  const stopped = bookkeeping.stopPluginsWithoutCloud(crews.hub);
-  if (!stopped.ok) return refused(stopped.reason);
-  const row = workerRow(crews.store, by, there.id), now = row.read();
-  const unsaved = now ? row.save(now, { ...now, moveToCloud: { notes } }) : "its worker is gone";
+  const row = workerRow(crews.store, by, there.id);
+  const unsaved = row.save(there, { ...there, moveToCloud: { notes, destination } });
   if (unsaved !== undefined) return refused(unsaved);
-  const lines = [...stopped.value ? [RESTART_THEM] : [], `Moving ${title} to the cloud. The worker here saves and hands off first, then a tick starts it there.`];
+  const lines = [`Moving ${title} to the cloud. The worker here saves and hands off first, then a tick starts it there.`];
   return [...lines, ...await askToHandOff(workers, row, there)].join("\n");
 }
 

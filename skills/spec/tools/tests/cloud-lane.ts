@@ -131,7 +131,7 @@ export function cloudLane(lostReply = false, codex = false) {
   const git = cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]);
   const asyncRunner: AsyncRunner = { run: async (args, options) => args[0] === "claude" ? runner.run(args, options) : git.run(args, options) };
   const world = { runner, claudeHome, asyncRunner };
-  const deps = Object.assign(crewDepsOn(runner, { ...world, now: () => new Date(), env: codex ? { CODEX_THREAD_ID: "lead", CODEX_HOME: repo.root } : { CLAUDE_CODE_SESSION_ID: run.overseer },
+  const deps = Object.assign(crewDepsOn(runner, { ...world, now: () => new Date(), env: codex ? { CODEX_THREAD_ID: "lead", CODEX_HOME: repo.root } : { CLAUDE_CODE_SESSION_ID: run.overseer, CODEX_HOME: repo.root },
     place: (spec, target, options) => placeTree({ spec, phase: target, ...options }, placeDepsFor(root, { ...world, env: {}, home: repo.root })) }), { seams: sendsHere(runner) });
   deps.hosts = { ...deps.hosts, "claude-cloud": cloud };
   return { repo, shared, crews, rows, claims, remote, sent, deps, messages,

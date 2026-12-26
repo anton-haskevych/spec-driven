@@ -44,5 +44,5 @@ export const APP_NAMES: Record<HostKey, string> = { claude: "Claude Code", codex
 
 export function appName(ref: SessionRef) {
   const runtime = ref.source.runtime;
-  return APP_NAMES[runtime === "claude" && cloudLaunch(ref.id) !== undefined ? "claude-cloud" : runtime];
+  return cloudLaunch(ref.id) !== undefined ? "Cloud · provider unknown" : APP_NAMES[runtime];
 }

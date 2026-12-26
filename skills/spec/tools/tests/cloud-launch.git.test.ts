@@ -32,7 +32,7 @@ for (const codex of [true, false]) test(`${codex ? "Codex overseer" : "Claude ov
   const result = await it.launch(...codex ? [] : ["--cloud-provider", "codex"]);
   expect(calls, result).toEqual(["codex exec --cloud --json -"]);
   const [worker] = it.rows();
-  expect(worker).toMatchObject({ host: "codex", state: "started", cloud: { session: thread } });
+  expect(worker).toMatchObject({ host: "codex", state: "started", cloud: { session: thread, profile: { home: it.repo.root } } });
   expect(it.claims()).toMatchObject([{ session: worker!.session }]);
   expect(worker!.session).toStartWith("cloud-");
 }, REAL_GIT_MS);
@@ -197,7 +197,7 @@ describe("a phase goes to Claude's cloud (real git)", () => {
 
     terminal = async () => ({ text: "Error: not logged in\n", end: { exit: 1 } });
     expect(await launch("execute", "alpha", "2", "--cloud")).toBe(`${RESTART_THEM}\ncrew launch: claude --cloud ended without a session: Error: not logged in`);
-    expect(taken()).toMatchObject({ rows: 1, claims: 0, writer: "3" });
+    expect(taken()).toMatchObject({ rows: 1, claims: 0, writer: "5" });
     expect(onOrigin("refs/spec-claims")).toBe("");
   }
   async function startedHere() {
@@ -228,7 +228,7 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, workers: [...all.workers, here] } })));
     const before = started.length;
     expect(await launch("execute", "alpha", "2", "--cloud", "--note", "Mind src/begun.ts")).toBe(`Moving alpha 2 to the cloud. The worker here saves and hands off first, then a tick starts it there.\n→ SendMessage "alpha execute 2": "${MOVE_NOW}"`);
-    expect([started.length, crews.store.read().workers.find(({ id }) => id === "here")?.moveToCloud]).toEqual([before, { notes: ["Mind src/begun.ts"] }]);
+    expect([started.length, crews.store.read().workers.find(({ id }) => id === "here")?.moveToCloud]).toEqual([before, { notes: ["Mind src/begun.ts"], destination: { host: "claude", home: deps.claudeHome } }]);
     edit((worker) => worker.id === "here" ? { ...worker, state: "ended", leftAt: Date.now(), leftWhy: "handed off", closing: { ownCommits: 1 } } : worker);
     folder.write("src/half.ts", "half\n");
     const tick = () => tickCrew(root, ["--spec", "alpha"], crews, deps);

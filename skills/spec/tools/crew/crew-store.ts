@@ -4,7 +4,8 @@ import { isDeepStrictEqual } from "node:util";
 import { RELEASE_MS, releaseOf, type ClaimRow } from "../claims/claim-row";
 import { claimsIn } from "../claims/claim-store";
 import type { Result } from "../core/result";
-import { change } from "../hub/change";
+import { DESTINATION_WRITER, writeMeta } from "../hub/schema";
+import { change, stopsOlder } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import { take, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
@@ -116,6 +117,8 @@ function readQueue(db: Database): SlotQueue<Waiting> {
 export function saveCrews(db: Database, before: Crews, after: Crews): NewEvent[] | "bookkeeping" {
   if (after.claims !== before.claims) throw Error("the crews' store doesn't save claims");
   saveRows(db, "runs", RUN, before.runs, after.runs);
+  if (stopsOlder(db, DESTINATION_WRITER) && after.workers.some(w => w.cloud?.profile || w.moveToCloud?.destination))
+    writeMeta(db, "min_writer", String(DESTINATION_WRITER));
   saveRows(db, "workers", WORKER, before.workers, after.workers);
   saveRows(db, "rotations", ROTATION, before.rotations, after.rotations);
   if (!isDeepStrictEqual(before.queue.places, after.queue.places)) saveQueue(db, after.queue);

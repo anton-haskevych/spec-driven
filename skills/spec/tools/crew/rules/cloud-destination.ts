@@ -1,6 +1,11 @@
 import { appOf } from "../../runtime/identity";
 import type { RuntimeId } from "../../runtime/sessions";
 
+export interface CloudDestination {
+  host: RuntimeId;
+  home: string;
+}
+
 export function providerFor(by: string, requested: boolean, choices: readonly string[]): RuntimeId | "invalid" | undefined {
   if (!requested) return choices.length ? "invalid" : undefined;
   if (!by || new Set(choices).size > 1) return "invalid";
