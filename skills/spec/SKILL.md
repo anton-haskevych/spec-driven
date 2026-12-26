@@ -214,7 +214,7 @@ Open execute's end-of-chunk report, handoff, standalone update and review with t
 
 - **Impact:** Start with the first sentence of each affected phase's **Outcome** from the pack. Include measured changes (`14 min → 5 min`). Say "nothing you'd notice yet" when true. Omit file names.
 - **On merge:** Say what changes for whom and what it unlocks.
-- **Left:** Give open phases and upcoming PRs from `spec.ts ready <name>`.
+- **Left:** Use the status summary by kind, code first. Separate work awaiting merge or release. Name open phases and upcoming PRs from `spec.ts ready <name>`.
 - Gloss every internal label the first time a report uses it: `PR C2 (the second of three PRs for the lock work)`, `phase 12 (the speed-up)`.
 
 A handoff prints the header once; the update flow it runs skips its own. Resume and status don't print it (no work was done; status is tool-rendered), and babysit's final report keeps its shape.

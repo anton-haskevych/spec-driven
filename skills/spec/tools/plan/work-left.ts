@@ -14,7 +14,17 @@ export function stagesOf(name: string, plans?: DisplaySource, observed?: readonl
   return new Map(plan.phases.filter(p => !p.retired).map(p => [p.id, phaseStage(p, docs)]));
 }
 
-const ORDER = ["code", "design", "setup", "check", "ask", undefined] as const;
+const KINDS = ["code", "design", "setup", "check", "ask", undefined] as const;
+const WAITS = { built: "awaiting merge", merged: "awaiting release" };
+const ORDER = [...KINDS.map(workLabel), WAITS.built, WAITS.merged];
+
+export function remainingLabel(stage: PhaseStage, kind: WorkKind | undefined) {
+  return stage === "merged" || stage === "built" ? WAITS[stage] : workLabel(kind);
+}
+
+export function workOrder(label: string) {
+  return ORDER.indexOf(label);
+}
 
 export function workLabel(kind: WorkKind | "no code" | undefined) {
   return kind === "setup" ? "set up" : kind ?? "no code";
@@ -25,8 +35,8 @@ export function readyLabel(kind: WorkKind | "no code" | undefined) {
 }
 
 export function workLeft(phases: readonly PhaseMark[], stages?: Stages): string {
-  const counts = new Map<WorkKind | undefined, number>();
-  let built = 0, merged = 0, live = 0, code = 0;
+  const counts = new Map<string, number>();
+  let live = 0, code = 0;
   for (const phase of phases) {
     if (phase.retired) continue;
     if (phase.incomplete) return "incomplete plan";
@@ -34,16 +44,16 @@ export function workLeft(phases: readonly PhaseMark[], stages?: Stages): string 
     const stage = stages?.get(phase.id) ?? phaseStage(phase);
     if (kind === "code") code++;
     if (stage === "live") live++;
-    if (stage === "merged") merged++;
-    if (stage === "built") built++;
-    if (stage === "doing" || stage === "todo") counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    if (stage === "live" || stage === "done") continue;
+    const label = remainingLabel(stage, kind);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
   }
-  const left = ORDER.filter(kind => counts.has(kind)).map(kind => workLabel(kind) + " " + counts.get(kind));
+  const counted = (labels: string[]) => labels.filter(label => counts.has(label)).map(label => label + " " + counts.get(label));
+  const left = counted(KINDS.map(workLabel));
   const parts = [
     code && code === live && "built and live",
     left.length && "left: " + left.join(", "),
-    built && "awaiting merge " + built,
-    merged && "awaiting release " + merged,
+    ...counted(Object.values(WAITS)),
   ];
   return parts.filter(Boolean).join(" · ") || (phases.some(p => !p.retired) ? "done" : "—");
 }

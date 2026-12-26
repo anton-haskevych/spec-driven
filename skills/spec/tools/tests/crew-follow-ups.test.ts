@@ -21,8 +21,6 @@ test("a successful crew tick names open setup and a question after delivery", as
     f.deps.runner.run = (argv, options) => argv.includes(RECORD_REF) ? { stdout: `${view.tip.kind === "at" && view.tip.sha}\t${RECORD_REF}`, stderr: "", code: 0 } : run(argv, options);
     const report = await f.tick();
     expect(f.runs()[0]?.state, report).toBe("finished");
-    expect(report).toContain("awaiting release 1 — Export");
-    expect(report).toContain("setup 2 — Turn it on");
-    expect(report).toContain("ask 3 — Tell Jane");
+    expect(report).toContain("Left: set up 2 — Turn it on, ask 3 — Tell Jane, awaiting release 1 — Export");
   } finally { f.cleanup(); }
 });

@@ -156,7 +156,9 @@ Without Bun: commit, send with `git push`, delete nothing, and say that the clai
 
 ## 4. Signal completion
 
-Open with SKILL.md → *Reports* (once: §1's update flow skipped its own), then print:
+Open with SKILL.md → *Reports* once. Use the [status summary](status.md#5-render) for **Left:**, with code first. For example, `Left: code 3, design 1, set up 1 · awaiting release 2`. When the build is live, say so and name any setup, check or ask still open. Preserve the phase IDs and titles in Finish’s closing sentence so the next session can pick up a follow-up by name. Keep upcoming PRs separate from code to build.
+
+Then print the handoff block.
 
 ```
 ---

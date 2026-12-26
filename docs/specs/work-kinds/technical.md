@@ -71,7 +71,7 @@ Phase 4 extends B’s closure rule. Share a pure `holdsSpecOpen` decision over p
 
 When automatic closure leaves open asks or checks, the spec document records their ids in `followUps`. Only a matching named request can resume one under that status. A status change clears the list. Explicit terminal states retain their protection. On publication, recalculate check consumers from the current board and published file plans. Whole-spec coverage uses the same obligations. Named coverage still needs completion of exactly that work.
 
-Phase 5 owns presentation. `plan/phase-stage.ts` derives `todo | doing | built | merged | live | done`. Replace the finished sets in `board/card-rows.ts` and `page/phases.ts`. Raise `BOARD_VERSION` and `PAGE_VERSION` with the output change.
+Phase 5 owns presentation. `plan/phase-stage.ts` derives `todo | doing | built | merged | live | done`. `cards/coverage.ts` keeps completion separate from the stage. `plan/work-left.ts` formats status, resume, list and focus. Board version 4 adds `lanes.noCode`, and page version 2 distinguishes merged, live and done squares. A card with no work evidence stays unclassified. A mixed card counts once under code if it includes code.
 
 ## Picking
 - A must implement implicit predecessors before the first join that knows kinds. Skip setup, checks and asks as implicit blockers of building. Share predecessor selection across linear and partially declared plans, `phaseNeeds`, `needsOf`, join, ranking and release ordering. Preserve explicit edges and file conflicts.

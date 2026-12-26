@@ -26,11 +26,11 @@ If *Preconditions* flagged a legacy layout, read `legacy-layout.md` → `status`
 
 ## 3. Read phases
 
-Read `progress.md`. A spec on the board keeps only a stub there (it starts `> On the board since`): read its `spec.json` and phase documents instead ([Reading a joined spec without Bun](references/plan-changes.md)); a phase is done when every task in it is `done`. Otherwise parse its `## Phases` section into a list of records:
+Read `progress.md`. A spec on the board keeps only a stub there (it starts `> On the board since`): read its `spec.json` and phase documents instead ([Reading a joined spec without Bun](references/plan-changes.md)); use current tasks, deployment marks and PR evidence, skipping retired phases. Never infer release from a frozen file or a merged PR. Otherwise parse its `## Phases` section into a list of records:
 
 `{ number, name, top_level_checked, pointer }`
 
-For each phase, read the file at `pointer` (flat file or folder's `plan.md`). Read all phase files in parallel.
+For each phase, read the file at `pointer` (flat file or folder's `plan.md`). Read all phase files in parallel. Take `work` from the board phase or file frontmatter. Read `setup` as “set up”. For an absent or unfamiliar kind, use “code” unless `code: false` means “no code”.
 
 From each phase file, extract:
 
@@ -40,16 +40,19 @@ From each phase file, extract:
 
 ## 4. Compute status per phase
 
-Scan phases in numeric order. The **first unchecked phase by number** is the inferred active phase. Phases queued behind it (also unchecked, also no progress) are `pending`, not `active` — they're not the next thing up.
+Scan in plan order. For a file plan, the top-level tick establishes completion. A joined phase requires at least one task, all tasks done and none awaiting publication. New open work takes precedence over an old release mark.
 
 | Condition | Status |
 |---|---|
-| top-level box is `[x]` | `✅ done` |
-| top-level `[ ]` AND `done_subs > 0` | `🟡 WIP (done_subs/total_subs)` |
-| top-level `[ ]` AND `done_subs == 0` AND this is the first unchecked phase by number | `🟢 active` |
-| top-level `[ ]` AND `done_subs == 0` AND a numerically earlier phase already claimed `active` (or is `WIP`) | `⬜ pending` |
+| Completed code with a deployment mark | `✅ live` |
+| Completed non-code work or any other ticked file phase | `✅ done` |
+| Joined code complete with merge evidence covering the work | `🟣 merged · awaiting release` |
+| Joined code complete without merge evidence | `🔵 built · awaiting merge` |
+| Open with checked tasks | `🟡 WIP (done_subs/total_subs)` |
+| Open with no checked tasks, first to claim active or WIP | `🟢 active` |
+| Open with no checked tasks after an active or WIP row | `⬜ pending` |
 
-If multiple phases have sub-progress, each is reported as `WIP` — that's the parallel-work surface, intentional. The "first unchecked phase" rule still picks the active marker for any zero-progress phase.
+Use the supplied reason after `🟣 merged ·` when known, including manual release, gate or failed workflow details. A PR must cover the phase’s current work. Never grant merge credit for work added later. A release wait consumes no active slot.
 
 ## 5. Render
 
@@ -62,25 +65,31 @@ Output:
 
 | Phase | Status | Delivers | Work |
 |-------|--------|----------|------|
-| 1 — Canonical schema | ✅ done | Single source-of-truth schema for invoices | Define Zod schema in `lib/schema.ts`; wire into existing pipeline |
+| 1 — Canonical schema | ✅ live | Single source-of-truth schema for invoices | Define Zod schema in `lib/schema.ts`; wire into existing pipeline |
 | 2 — Migration runner | 🟡 WIP (3/5) | Idempotent runner that backfills legacy rows | CLI under `scripts/migrate/`; chunked batches via existing pg client |
 | 3 — CSV import | 🟢 active | CSV ingestion path that reads Momence exports | N/A |
 | 4 — Reporting | ⬜ pending | Aggregated weekly revenue by studio | Reuse `analytics/aggregate.ts`; new SQL view per studio |
-| 5 — Dashboard | ⬜ pending | Studio-level KPI view | N/A |
+| 5 — Dashboard · design | ⬜ pending | Studio-level KPI view | N/A |
 
-**M of N done. K WIP.** Currently focused: Phase <first-unchecked-N> — <name>.
+<Feature Name> · left: code 3, design 1
 ```
 
 ### Required output rules
 
 - The header row is exactly: `| Phase | Status | Delivers | Work |`. Do not rename, reorder, add, or drop columns.
-- One table row per phase. Order by phase number.
-- Status cell uses one of the four exact values from section 4: `✅ done`, `🟡 WIP (x/y)`, `🟢 active`, `⬜ pending`. No other emojis, no other words — except one suffix: an open phase whose frontmatter has `due:` appends ` · due YYYY-MM-DD` (`🟢 active · due 2026-10-01`).
+- One table row per current phase in plan order. Append the kind to each non-code Phase cell, as in `9 — Contacts export · ask`.
+- Use the status forms from section 4. Append ` · due YYYY-MM-DD` to an open phase with a due date.
 - Truncate the Delivers cell to ~80 characters with `…` if longer.
 - Truncate the Work cell to ~100 characters with `…` if longer.
 - If Work cannot be derived, render literally `N/A` (not blank, not `—`).
 - Pipes inside any cell must be escaped (`\|`).
-- After the table, one summary line: `**M of N done. K WIP.** Currently focused: Phase <first-unchecked-N> — <name>.` Omit "Currently focused" if every phase is done.
+- After the table print one line beginning with the spec name. Separate its parts with ` · `. Use `built and live` only if there is code and all of it is live. Count open phases once per kind in the order `code, design, set up, check, ask, no code`. Omit zero counts and the entire `left:` part when empty. Append `awaiting merge N` and `awaiting release N` for built and merged phases separately. If no part remains, use `done`. Never infer a pending switch from release alone.
+
+```
+studio-media · built and live · left: set up 2, ask 1
+gift-cards · left: code 3, design 1, set up 1
+checkout · left: check 1 · awaiting release 2
+```
 
 ### Forbidden output patterns
 
@@ -89,7 +98,7 @@ Any of these is a bug — do not produce them:
 - Card-style or vertical "Phase: …, Status: …, Pointer: …" rendering of phase data.
 - Separator lines (`────────`, `===`, `---` outside the markdown header) between phases.
 - Internal diagnostic fields exposed in the user output: `Top-level checkbox:`, `Pointer:`, `Sub-checkbox count:`, `Layout:`, `Inline: yes`, etc. Those are reasoning artifacts; they never reach the user.
-- Status values outside the four in section 4 (plus the due suffix) — no `not started`, no `queued`, no `done ✅` (with the check trailing), no `🚧`, no `📝`.
+- Status values outside section 4 and the missing-file exception (plus the due suffix) — no `not started`, no `queued`, no `done ✅` (with the check trailing), no `🚧`, no `📝`.
 - Renaming columns: `Description` instead of `Delivers`, `Implementation` instead of `Work`, etc.
 - Adding extra columns.
 - Dropping the table format because a parse came up short — render the table even if every Delivers cell and every Work cell is blank or `N/A`.
