@@ -155,7 +155,7 @@ async function holderRefusal(projectDir: string, { git, hub, project, previous, 
   const local = previous.find(({ spec, phase }) => spec === had.spec && phase === had.phase);
   const held = { claim: claimOfRow(had), holder: holderOfRow(had) };
   if (!local && word === "continue") {
-    const sign = await lastSignOf({ git, cwd: projectDir, plans: readPlansAt(projectDir, deps, now), asyncRunner: deps.asyncRunner }, held);
+    const sign = await lastSignOf({ git, cwd: projectDir, plans: readPlansAt(projectDir, deps, now), runner: deps.runner, asyncRunner: deps.asyncRunner }, held);
     return isRecent(sign, now) ? askFirst(held, sign, now) : undefined;
   }
   if (!local) return word ? undefined : elsewhereRefusal(held, now);

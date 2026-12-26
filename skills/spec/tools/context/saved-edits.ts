@@ -14,6 +14,7 @@ import { canonicalPath } from "../workspaces/list";
 
 export interface CopiesHere {
   copies: FoundCopy[];
+  activity: FoundCopy[];
   // Why nobody can say whether there are any.
   problem?: string;
 }
@@ -21,12 +22,12 @@ export interface CopiesHere {
 // Not the one with what is in this very folder, and none that was restored or turned down here already.
 export function copiesFor(git: Git, phases: readonly string[], listed: Result<CopyRef[]>, host: string): CopiesHere {
   const read = listed.ok ? readCopies(git, listed.value.filter(({ phase }) => phases.includes(phase))) : listed;
-  if (!read.ok) return { copies: [], problem: `Whether somebody left unsaved edits was not checked: ${read.reason}.` };
-  if (!read.value.length) return { copies: [] };
+  if (!read.ok) return { copies: [], activity: [], problem: `Whether somebody left unsaved edits was not checked: ${read.reason}.` };
+  if (!read.value.length) return { copies: [], activity: [] };
   const top = git.out(["rev-parse", "--show-toplevel"]), here = top.ok ? canonicalPath(top.value) : "", made = folderId(here), found = fromHub(git, phaseFolders), rows = found?.ok ? found.value.filter((row) => row.folder === here) : [];
   const settled = new Set(rows.flatMap((row) => row.restored)), aside = new Set(rows.flatMap((row) => row.aside.map(({ sha }) => sha)));
   const isInHere = ({ sha, cwd, host: from, made: madeThen }: FoundCopy) => cwd === here && sameHost(from, host) && madeThen === made && !aside.has(sha);
-  return { copies: read.value.filter((copy) => !settled.has(copy.sha) && !isInHere(copy)) };
+  return { activity: read.value, copies: read.value.filter((copy) => !settled.has(copy.sha) && !isInHere(copy)) };
 }
 
 export function copyOf(copy: FoundCopy, { phase, session, host, person }: Pick<FoundCopy, "phase" | "session" | "host" | "person">): boolean {

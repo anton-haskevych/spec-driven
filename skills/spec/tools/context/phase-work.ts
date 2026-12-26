@@ -4,13 +4,14 @@ import type { Holder } from "../claims/holder";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { PlanSource } from "../plan/read-plans";
 import { recordViewOf } from "../record/read";
-import { cloudLaunch } from "../runtime/identity";
 import { CLAUDE_CODE_SOURCE, sameActor, readSessionDoc, sessionDocPath, type SessionActor } from "../sessions/session-doc";
 
 export interface PhaseAction {
   actor?: SessionActor;
+  who?: string;
+  displayAuthor?: string;
   at: string;
-  what: "a tick" | "a note";
+  what: "a tick" | "a note" | "a commit";
 }
 
 export function actionsOf({ handoff, tasks }: PhaseDoc): PhaseAction[] {
@@ -19,11 +20,10 @@ export function actionsOf({ handoff, tasks }: PhaseDoc): PhaseAction[] {
   for (const task of tasks) {
     if (task.done && task.doneAt) actions.push({ at: task.doneAt, actor: task.doneBySession, what: "a tick" });
   }
-  return actions.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return actions;
 }
 
 export function holderActor(claim: Claim, holder: Holder): SessionActor | undefined {
-  if (cloudLaunch(claim.sessionId) !== undefined) return undefined;
   const decoded = decodeClaimRecord(claim, CLAUDE_CODE_SOURCE);
   return decoded.ok ? { ref: decoded.value.claim.ref, host: holder.host } : undefined;
 }
