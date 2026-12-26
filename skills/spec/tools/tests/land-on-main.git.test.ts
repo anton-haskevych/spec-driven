@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { cardDoc, sourceDoc } from "./record-factories";
+import { validateRecordDoc } from "../plan/kinds";
+import { writeRecord } from "../record/write";
 import { boardUpkeep } from "../plan/board-upkeep";
 import { gitRecordPort } from "../record/ref";
 import { RECORD_REF } from "../record/layout";
@@ -78,6 +81,39 @@ describe("landOnMain (real git)", () => {
     const before = upstream("rev-parse", "main", RECORD_REF);
     await upkeep(isolatedRunner, "nested");
     expect(upstream("rev-parse", "main", RECORD_REF)).toBe(before);
+  }, 30000);
+
+  test("only matching legacy creation fields authorize an archive after later card edits", async () => {
+    const body = "---\ntitle: Invoices\ndue: 2026-12-31\ntags: [billing]\n---\nLeave two copies.\n";
+    const files = { [backlog + "old.md"]: body, [backlog + "changed.md"]: body.replace("31", "30"),
+      [backlog + "uncertain.md"]: body };
+    publish(files);
+    const port = gitRecordPort(gitAt(repo.dir, isolatedRunner))!;
+    for (const [index, ref] of Object.keys(files).entries()) {
+      const id = "c" + (index + 1);
+      const card = cardDoc({ id, title: "Invoices", commitment: "idea", tags: ["billing"], due: "2026-12-31" });
+      const source = sourceDoc({ card: id, app: "backlog", ref, quote: "Leave two copies.", occurredAt: card.createdAt });
+      const added = await writeRecord(port, () => ({ ops: [
+        { op: "create", path: "cards/0/" + id + ".json", doc: card },
+        { op: "create", path: "sources/" + id + "/a.json", doc: source },
+      ], message: index === 2 ? "restored snapshot" : "record: card add " + id }), { validate: validateRecordDoc });
+      expect(added.kind).toBe("landed");
+    }
+    await writeRecord(port, () => ({ ops: [
+      { op: "update", path: "cards/0/c1.json", patch: { title: "Renamed", status: "done", closed: { by: "Pat", at: "2026-12-26", why: "Sent" } } },
+      { op: "update", path: "cards/0/c2.json", patch: { due: "2026-12-30" } },
+    ] }), { validate: validateRecordDoc });
+    const tip = upstream("rev-parse", RECORD_REF);
+    const report = await upkeep();
+    expect(report.problem).toBeUndefined();
+    expect(upstream("ls-tree", "main", "--", backlog + "old.md")).toBe("");
+    expect(upstream("show", "main:" + backlog + "_closed/old.md")).toContain("resolution: card c1");
+    expect(upstream("rev-parse", RECORD_REF)).toBe(tip);
+    expect(record("cards/0/c1.json")).toMatchObject({ title: "Renamed", status: "done" });
+    expect(report.archives).toMatchObject([{ spec: "changed.md", reason: expect.stringContaining("changed") },
+      { spec: "uncertain.md", reason: expect.stringContaining("prove") }]);
+    for (const file of ["changed.md", "uncertain.md"])
+      expect(upstream("rev-parse", "main:" + backlog + file)).toBe(blobVersion(files[backlog + file]!));
   }, 30000);
 
   const onOrigin = () => repo.git("--git-dir", repo.origin, "show", `main:${NOTE}`);

@@ -1,3 +1,4 @@
+import type { SourceDoc } from "../cards/source-doc";
 import { backlogEntries } from "../backlog/items";
 import { backlogCardIntent, backlogIndex, withImportEvidence } from "../cards/backlog-card";
 import { addCardEdit } from "../cards/plans";
@@ -44,14 +45,14 @@ export function upkeepBatch(view: RecordView, { joins, docs, at, stayed }: Choic
   }
   const imports: { id: string; version: string; name: string }[] = [];
   const entries = backlogEntries(docs);
-  const prior: (typeof entries[number] & { id: string })[] = [];
+  const prior: (typeof entries[number] & { origin: SourceDoc })[] = [];
   const index = entries.length ? backlogIndex(view) : undefined;
   for (const entry of entries) {
     const { name, item } = entry;
     const origin = item && index?.origins.get(item.file);
     if (!item || item.importProblem) reasons.set(name, item?.importProblem ?? "unreadable backlog file");
     else if (index?.uncertain.has(item.file)) reasons.set(name, "uncertain backlog origin");
-    else if (origin) prior.push({ ...entry, id: origin.card });
+    else if (origin) prior.push({ ...entry, origin });
     else {
       const edit = addCardEdit(view, backlogCardIntent(item, item.file, at, []));
       if (!edit.id) reasons.set(name, "invalid work tags");

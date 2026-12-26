@@ -1,6 +1,7 @@
 import { isAbsolute, relative } from "node:path";
 import type { BacklogItem } from "../backlog/items";
 import { withoutUndefined } from "../core/read-fields";
+import type { ImportEvidence } from "../record/import-history";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
 import { addCardEdit, cardPlan, type AddCardIntent, type See } from "./plans";
@@ -68,6 +69,18 @@ export function backlogIndex(view: RecordView, cards = readCards(view)) {
   }
   for (const [ref, source] of origins) if (multiple.has(source.card)) uncertain.add(ref);
   return { origins, uncertain };
+}
+
+export function importProblem(item: BacklogItem, source: SourceDoc, evidence?: ImportEvidence) {
+  const doubtful = "cannot prove original import " + source.card;
+  const changed = "source changed since " + source.card;
+  if (!evidence || item.importProblem) return doubtful;
+  if ("version" in evidence) return evidence.version === item.version ? undefined : changed;
+  const card = evidence.legacy;
+  if (card.status !== "open" || card.commitment === "promised" || /\[number\]/.test(card.title + source.quote)) return doubtful;
+  if (card.title !== item.title || card.priority !== item.priority || card.due !== item.due ||
+      JSON.stringify(card.tags) !== JSON.stringify(item.tags) || source.quote !== (item.body || item.title) ||
+      source.occurredAt !== (item.created ?? card.createdAt)) return changed;
 }
 
 export function backlogOrigins(view: RecordView, cards = readCards(view)) {

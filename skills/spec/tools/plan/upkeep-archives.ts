@@ -1,3 +1,5 @@
+import { importProblem } from "../cards/backlog-card";
+import type { SourceDoc } from "../cards/source-doc";
 import { BACKLOG_DIR, CLOSED_DIR, type backlogEntries, backlogNewline } from "../backlog/items";
 import type { Git } from "../core/git";
 import type { CommittedDocs } from "../core/spec-docs";
@@ -6,7 +8,7 @@ import { importHistory } from "../record/import-history";
 import type { RecordView } from "../record/view";
 import type { Stayed } from "./upkeep-choices";
 
-type Candidate = ReturnType<typeof backlogEntries>[number] & { id: string };
+type Candidate = ReturnType<typeof backlogEntries>[number] & { origin: SourceDoc };
 const closed = BACKLOG_DIR + "/" + CLOSED_DIR;
 
 function occupiedNames(git: Git, docs: CommittedDocs) {
@@ -42,11 +44,10 @@ function resolved(text: string, id: string) {
 export function archiveFiles(git: Git, docs: CommittedDocs, view: RecordView, candidates: Candidate[], pending: Stayed[]) {
   if (!candidates.length) return [];
   const names = occupiedNames(git, docs);
-  const versions = importHistory(git, view, candidates.map(file => file.id));
-  return candidates.flatMap(({ id, text, name, item }) => {
-    const version = versions.get(id);
-    const reason = !version ? "cannot prove original import " + id : version !== item?.version ? "source changed since " + id :
-      !names ? "cannot verify archive destinations" : undefined;
+  const versions = importHistory(git, view, candidates.map(file => file.origin.card));
+  return candidates.flatMap(({ origin, text, name, item }) => {
+    const id = origin.card;
+    const reason = importProblem(item!, origin, versions.get(id)) ?? (!names ? "cannot verify archive destinations" : undefined);
     pending.push({ spec: name, reason: reason ?? "archive awaiting publication" });
     if (reason || !names || !item) return [];
     return [{ name, remove: item.file, file: reserve(names, name), text: resolved(text, id) }];
