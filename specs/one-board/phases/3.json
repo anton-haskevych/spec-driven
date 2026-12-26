@@ -29,7 +29,21 @@
     {
       "id": "3.2",
       "text": "Upkeep moves eligible open plans and skips claims, live work, divergent or unreadable copies, frozen plans without records and deliberate exports.",
-      "done": false
+      "done": true,
+      "evidence": "02060c7791008442227a7d4cd7ecc5f844a18b3c on origin/feat/one-board-pr-a",
+      "doneAt": "2026-12-26T13:08:01.800Z",
+      "doneBy": "cloud-de56f0fc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-de56f0fc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-a"
     },
     {
       "id": "3.3",
