@@ -21,7 +21,7 @@ import { hubFolder, valueOf } from "./hub-fixture";
 import { ALPHA_PHASES, joinedRepo } from "./joined-repo";
 import { sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
-import { cloudLane, existingLane, integration, lane } from "./cloud-lane";
+import { changeAtCut, cloudLane, existingLane, integration, lane, phase } from "./cloud-lane";
 
 // `crew launch execute … --cloud` as the overseer types it, up to the terminal that Claude is started in.
 
@@ -62,6 +62,26 @@ test("a dirty or conflicting lane stays recoverable without moving either publis
   const local = folder.git("rev-parse", "HEAD");
   expect(await it.launch()).toContain("Conflicts in prerequisite");
   expect([folder.git("status", "--porcelain"), folder.git("rev-parse", "HEAD"), it.remote(lane), it.remote(integration)]).toEqual(["", local, published, shared]);
+  expect([it.sent, it.claims()]).toEqual([[], []]);
+}, REAL_GIT_MS);
+
+for (const change of ["owner", "integration", "unreadable"] as const) test(`cloud dispatch stops on a late change: ${change}`, async () => {
+  using it = cloudLane();
+  changeAtCut(it, change);
+  const result = await it.launch();
+  expect(it.sent, result).toHaveLength(0);
+  expect(result).toContain(change === "unreadable" ? "connection lost" : change === "owner" ? "refs/spec-claims" : integration);
+  expect(it.rows()).toMatchObject([{ state: "withdrawn" }]);
+  expect(it.remote(integration)).toBe(it.shared.git("rev-parse", "HEAD"));
+  if (change === "owner") expect(it.repo.git("--git-dir", it.repo.origin, "log", "-1", "--format=%B", "refs/spec-claims/alpha/2")).toContain("new-owner");
+}, REAL_GIT_MS);
+
+test("missing phase text in a committed lane prevents dispatch", async () => {
+  using it = cloudLane();
+  const folder = it.repo.addWorktree("existing", lane);
+  folder.git("rm", "-q", phase);
+  folder.commitAll("remove phase text");
+  expect(await it.launch()).toContain("can't be read");
   expect([it.sent, it.claims()]).toEqual([[], []]);
 }, REAL_GIT_MS);
 

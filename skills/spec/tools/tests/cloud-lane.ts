@@ -1,5 +1,7 @@
 import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { gitRemotePort } from "../claims/remote";
+import { gitAt } from "../core/git";
 import { claimsOf } from "../claims/claim-store";
 import { launchWorker } from "../commands/crew/launch-worker";
 import { tickCrew } from "../commands/crew/tick-crew";
@@ -19,7 +21,7 @@ import { sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
 
 export const integration = "feat/alpha", lane = "feat/alpha-pr-c";
-const phase = "docs/specs/alpha/phases/phase-2.md";
+export const phase = "docs/specs/alpha/phases/phase-2.md";
 
 function staleIntegration() {
   const repo = joinedRepo("spec-cloud-lane-", [phaseDoc({ id: "2", pr: "C" })],
@@ -55,6 +57,28 @@ export function existingLane({ repo, shared }: ReturnType<typeof cloudLane>) {
   shared.commitAll("new integration work");
   shared.git("push", "-q", "origin", integration);
   return folder;
+}
+
+export function changeAtCut(it: ReturnType<typeof cloudLane>, change: "owner" | "integration" | "unreadable") {
+  const runner = it.deps.runner;
+  let cut = false;
+  it.deps.runner = { run(args, options) {
+    if (cut && change === "unreadable" && args.includes("ls-remote")) return { code: 1, stdout: "", stderr: "connection lost" };
+    const result = runner.run(args, options);
+    if (!cut && args.includes("push") && args.some(arg => arg.includes(":refs/heads/cloud/")) && !result.code) {
+      cut = true;
+      if (change === "integration") {
+        it.shared.commitAll("another worker finished");
+        it.shared.git("push", "-q", "origin", integration);
+      } else if (change === "owner") {
+        const remote = gitRemotePort(gitAt(it.repo.dir, isolatedRunner))!;
+        const prior = valueOf(remote.fetch())[0]!;
+        const next = valueOf(remote.prepare({ holder: prior.holder, claim: { ...prior.claim, sessionId: "new-owner" } }));
+        if (remote.push(next, { kind: "at", sha: prior.sha }).kind !== "pushed") throw Error("claim replacement failed");
+      }
+    }
+    return result;
+  } };
 }
 
 export function cloudLane() {
