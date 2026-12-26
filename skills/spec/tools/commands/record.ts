@@ -9,7 +9,7 @@ import type { UnsentChange } from "../record/unsent";
 import { crewId } from "../runtime/identity";
 import { openSessions } from "../sessions/open-sessions";
 import { boardWriter } from "../sessions/facts";
-import { HOW_TO_SETTLE, wholeChange } from "../plan/displaced-notes";
+import { recoveryAdvice, wholeChange } from "../plan/displaced-changes";
 import { validateRecordDoc } from "../plan/kinds";
 import { askerOf } from "../questions/who";
 import { EXPORT_USAGE, recordExport } from "./record-export";
@@ -44,7 +44,7 @@ function statusLine(projectDir: string, deps: RecordDeps): string {
   return [
     [tip ? `tip ${tip.slice(0, 7)}` : "no record fetched yet", readingPart(git, deps.now()), waiting.ok ? waitingPart(waiting.value, whole.length) : waiting.reason].join(" · "),
     ...(waiting.ok ? waiting.value.flatMap(problemLine) : []),
-    ...whole.map((change) => wholeChange(change, deps.now())), ...whole.length ? [HOW_TO_SETTLE] : [],
+    ...whole.map((change) => wholeChange(change, deps.now())), ...recoveryAdvice(whole),
     ...ports.changes?.notKept(ref && crewId(ref), openSessions(deps), false) ?? [],
   ].join("\n");
 }

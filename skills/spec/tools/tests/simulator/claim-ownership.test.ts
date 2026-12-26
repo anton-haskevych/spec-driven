@@ -4,6 +4,7 @@ import { claimsOf, releasedBy } from "../../claims/claim-store";
 import { listen } from "../../sessions/listen";
 import { newsOf } from "../../sessions/news";
 import { unsentChanges } from "../../record/unsent";
+import { displacedChanges } from "../../record/displaced";
 import { crewId } from "../../runtime/identity";
 import { LOCAL_CODEX } from "../../runtime/sessions";
 import { closingsOf } from "../../sessions/closings";
@@ -75,6 +76,19 @@ for (const token of [session, "other"]) for (const removed of [false, true]) {
     expect(origin.copies.get(copyRef)).toMatchObject(removed ? before : { edits: before.edits, commits });
   });
 }
+
+test("offline close returns the claim after preserving a conflicting tick locally", async () => {
+  using home = hubFolder();
+  const world = await started(home);
+  await closeOffline(world);
+  const [original] = valueOf(unsentChanges(world.hub, project));
+  home.raw((db) => db.run("UPDATE unsent SET actor = json_set(actor, '$.facts.host', 'another') WHERE project = ?", [project]));
+  await world.refresh();
+  expect([world.origin.commits.has(sha), world.origin.markers()]).toEqual([false, []]);
+  expect(world.current()).toBeUndefined();
+  expect(valueOf(closingsOf(world.hub, project))).toEqual([]);
+  expect(valueOf(displacedChanges(world.hub, project))).toMatchObject([{ marker: original!.marker, reason: expect.stringContaining("stamp") }]);
+});
 
 test("a voluntary local successor can continue while the old tick lands once", async () => {
   using home = hubFolder();
