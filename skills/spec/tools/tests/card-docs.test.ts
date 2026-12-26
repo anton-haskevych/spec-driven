@@ -49,7 +49,7 @@ describe("readCardDoc", () => {
       'id must look like c<n>, not "96"',
       "title must be text",
       'status must be open, doing, done or dropped, not "todo"',
-      'commitment must be promised, asked or idea, not "maybe"',
+      'commitment must be promised or asked, not "maybe"',
       'tags must be a list of strings, e.g. tags: ["Vercel*"]',
       'coveredBy: "two words" is not <spec> or <spec>#<phases>',
       "createdAt must be text",

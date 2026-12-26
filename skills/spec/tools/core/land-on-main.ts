@@ -1,17 +1,16 @@
 import { documentsAt } from "../mainline/main-documents";
-import { commitOnto } from "../publish/commit-onto";
+import { commitChanges } from "../publish/commit-onto";
 import { pinDefault } from "../publish/snapshot";
 import type { FileEdit } from "./apply-edits";
 import type { Git } from "./git";
 import type { CommittedDocs } from "./spec-docs";
 import { landOnRef, type FileChange, type RefEdit, type RefPort, type Tip } from "./land-on-ref";
 import { leasePushRun, NETWORK, pushDeclined, pushOutcome } from "./remote-push";
-import type { Result } from "./result";
 
 // `plan` gets the documents at the freshly fetched tip, not the checkout. A write names one file as they do, relative to
 // the project, or several that land in one commit.
 export type MainEditPlan<T> =
-  | ({ kind: "write"; message: string; landed: T } & (FileEdit | { files: readonly FileEdit[] }))
+  | ({ kind: "write"; message: string; landed: T } & (FileEdit | { files: readonly FileEdit[]; removes?: readonly string[] }))
   | { kind: "unchanged" | "refused"; reason: string };
 
 // `refused`: the edit itself can't apply; `unchanged`: the tip already says it; `failed`: git or origin said no.
@@ -55,16 +54,7 @@ async function planAt<T>(git: Git, tip: Tip, plan: MainPlanner<T>): Promise<RefE
   const edit = await plan(docs.value);
   if (edit.kind !== "write") return { kind: "stop", outcome: edit };
   const files = "files" in edit ? edit.files : [edit];
-  const changes = files.map(({ file, text }) => ({ path: docs.value.prefix + file, text }));
+  const changes: FileChange[] = files.map(({ file, text }) => ({ path: docs.value.prefix + file, text }));
+  if ("files" in edit) for (const file of edit.removes ?? []) changes.push({ path: docs.value.prefix + file, text: undefined });
   return { kind: "commit", changes, message: edit.message, landed: edit.landed };
-}
-
-function commitChanges(git: Git, base: Tip, changes: readonly FileChange[], message: string): Result<string> {
-  let entries = "";
-  for (const { path, text } of changes) {
-    const blob = git.out(["hash-object", "-w", "--stdin"], { stdin: text ?? "" });
-    if (!blob.ok) return blob;
-    entries += `100644 blob ${blob.value}\t${path}\0`;
-  }
-  return commitOnto(git, base.kind === "at" ? base.sha : undefined, entries, message);
 }

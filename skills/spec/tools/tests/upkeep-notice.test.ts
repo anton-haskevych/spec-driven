@@ -70,3 +70,20 @@ test("only a human list consumes a report, after a restart", async () => {
     expect(await list()).not.toContain("Moved to the board");
   } finally { process.env.SPEC_HUB = old; }
 });
+
+test("confirmed backlog counts survive a restart and late sync separately from archive problems", () => {
+  using home = hubFolder();
+  const hub = home.open();
+  const report = { moved: [], finished: [], pending: [], stayed: [], imported: ["c1", "c2"],
+    archives: [{ spec: "more.md", reason: "source changed since c2" }] };
+  rememberUpkeep(hub, "p", report);
+  const first = takeUpkeep(home.open(), "p");
+  expect(first).toContain("2 old ideas");
+  expect(first).toContain("more.md (source changed since c2)");
+  const events = recordEvents("p", { subject: "record: import backlog files", person: "Pat", imported: ["c1", "c2", "c3"],
+    paths: ["cards/0/c1.json", "sources/c1/a.json", "cards/0/c2.json", "sources/c2/a.json", "cards/0/c3.json", "sources/c3/a.json"] });
+  valueOf(storeStep(hub, "p", { from: undefined, tip: "new", documents: { all: true, changes: [] }, events, landed: [] }));
+  rememberUpkeep(hub, "p", report);
+  expect(takeUpkeep(hub, "p")).toBe("Moved to the board: 1 old idea.");
+  expect(takeUpkeep(hub, "p")).toBeUndefined();
+});

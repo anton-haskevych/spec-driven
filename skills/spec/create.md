@@ -143,7 +143,7 @@ Follow the templates through the board step when enabled, including its publicat
 
 ## After writing
 
-Once the spec files are created, send them: commit this spec's folder only (`git add docs/specs/<name>/`, then `git commit -m "[create] <name>" -- docs/specs/<name>/`, plus any backlog file this session moved), never a bare `git commit`, since the main checkout often holds another spec's docs or what the user staged. Then [*Send to origin*](references/send.md), and print `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`'s sentence (SKILL.md → *Reports*).
+Once the spec files are created, send them: commit this spec's folder only (`git add docs/specs/<name>/`, then `git commit -m "[create] <name>" -- docs/specs/<name>/`, plus any card file this session moved), never a bare `git commit`, since the main checkout often holds another spec's docs or what the user staged. Then [*Send to origin*](references/send.md), and print `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`'s sentence (SKILL.md → *Reports*).
 
 End with SKILL.md → *Next sessions*, with this spec's review at 1 unless the user explicitly skips it. For that selection or a direct review request, follow [Sending a review](SKILL.md#sending-a-review) for `launch review <spec>`. Stay in the author role. List project docs the feature touches under `Say if wrong:` above the block.
 

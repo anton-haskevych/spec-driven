@@ -1,3 +1,7 @@
+import { isUnranked, pileLine } from "../../cards/ranking";
+import { isoDay } from "../../core/schedule";
+import { gitAt } from "../../core/git";
+import { recordPortsOf } from "../../core/git-seams";
 import { openCoverWork } from "../../cards/coverage";
 import { cardProblems } from "../../cards/check";
 import { cardDocPath } from "../../cards/paths";
@@ -10,16 +14,18 @@ import { recordViewOf } from "../../record/read";
 import { OLDER_PLUGIN } from "../../record/write";
 import { parseFlags } from "../../phases/args";
 
-const NO_RECORD = "card: no board record here; with the board off, ideas are files in docs/specs/_backlog/";
+const NO_RECORD = "card: no board record here; with the board off, cards are files in docs/specs/_backlog/";
 
 export function listCards(projectDir: string, args: readonly string[], deps: PhaseDeps, usage: string): string {
-  const parsed = parseFlags(args, { all: { type: "boolean" }, tag: { type: "string" }, json: { type: "boolean" } });
+  const parsed = parseFlags(args, { all: { type: "boolean" }, unranked: { type: "boolean" }, tag: { type: "string" }, json: { type: "boolean" } });
   if (!parsed || parsed.positionals.length > 0) return `usage: ${usage}`;
-  const plans = readPlansAt(projectDir, deps, deps.now());
+  const now = deps.now();
+  const plans = readPlansAt(projectDir, deps, now);
   if (plans.record.kind === "newer") return `card list: ${OLDER_PLUGIN}`;
   const view = recordViewOf(plans.record);
   const all = parsed.values.all === true;
-  const rows = view ? cardRows(view, { all, inherit: openCoverWork(projectDir, plans), ...(parsed.values.tag ? { tag: parsed.values.tag } : {}) }) : [];
+  const selected = view ? cardRows(view, isoDay(now), { all, inherit: openCoverWork(projectDir, plans), ...(parsed.values.tag ? { tag: parsed.values.tag } : {}) }) : [];
+  const rows = parsed.values.unranked ? selected.filter(row => isUnranked(row.card)) : selected;
   if (parsed.values.json) return JSON.stringify({
     cards: rows.map(row => ({ ...row, version: view?.version(cardDocPath(row.card.id)) })),
     tags: view ? readTags(view) : [],
@@ -27,8 +33,12 @@ export function listCards(projectDir: string, args: readonly string[], deps: Pha
     pending: plans.pending,
   });
   if (!view) return NO_RECORD;
-  const lines = parsed.values.tag ? rows.map(cardLine) : groupByTag(rows, view).flatMap((group) => [group.heading, ...group.rows.map((row) => indent(cardLine(row)))]);
-  return [...lines, cardsSummary(rows, all)].join("\n");
+  const flat = parsed.values.tag || parsed.values.unranked;
+  const visible = flat || all ? rows : rows.filter(row => !isUnranked(row.card));
+  const lines = flat ? rows.map(cardLine) : groupByTag(visible, view).flatMap((group) => [group.heading, ...group.rows.map((row) => indent(cardLine(row)))]);
+  if (rows.length > visible.length) lines.push(pileLine(rows.length - visible.length));
+  const notices = recordPortsOf(gitAt(projectDir, deps.runner), deps)?.changes?.replacements() ?? [];
+  return [...notices, ...lines, cardsSummary(rows, all)].join("\n");
 }
 
 // What no single card can see; the doctor runs the same check on the local copy.

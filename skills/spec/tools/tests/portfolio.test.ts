@@ -77,7 +77,7 @@ describe("filters", () => {
 
   test("ideas sort by priority, then due day, then slug", () => {
     const items = [backlogItem({ slug: "b" }), backlogItem({ slug: "a" }), backlogItem({ slug: "c", due: "2026-10-01" }), backlogItem({ slug: "d", priority: "p3" })];
-    expect(orderBacklog(items).map((item) => item.slug)).toEqual(["d", "c", "a", "b"]);
+    expect(orderBacklog(items, TODAY).map((item) => item.slug)).toEqual(["d", "c", "a", "b"]);
   });
 });
 
@@ -98,23 +98,23 @@ describe("renderPortfolio", () => {
       "|------|--------|----------|-----|------|--------|---------|----------|",
       "| front-doors (landing) | active | p1 | 2026-09-20 ⚠ overdue | — | — | — | 1/2 |",
       "",
-      "## Backlog (1)",
+      "## Cards (1)",
       "",
-      "| Idea | Priority | Due | Tags | Title |",
+      "| Card | Priority | Due | Tags | Title |",
       "|------|----------|-----|------|-------|",
       "| organizer-accounts | p2 | — | growth | Organizer \\| logins |",
       "",
-      "**1 open spec, 1 idea. 1 overdue.** 4 finished specs hidden; `/spec list all` shows them.",
+      "**1 open spec, 1 card. 1 overdue.** 4 finished specs hidden; `/spec list all` shows them.",
     ].join("\n"));
   });
 
   test("says so when nothing is left to show", () => {
-    expect(renderPortfolio({ today: TODAY, showFinished: false, hiddenFinished: 0, notShown: 0, specs: [], backlog: [] })).toBe("No open specs or backlog items.");
+    expect(renderPortfolio({ today: TODAY, showFinished: false, hiddenFinished: 0, notShown: 0, specs: [], backlog: [] })).toBe("No open specs or cards.");
   });
 
   test("points at filters when the default view is cut short", () => {
     const output = renderPortfolio({ today: TODAY, showFinished: false, hiddenFinished: 0, notShown: 12, specs: [specRowOf()], backlog: [] });
-    expect(output).toEndWith("**1 open spec, 0 ideas.** 12 more open specs not shown; filter by priority, domain, area or name to see them.");
+    expect(output).toEndWith("**1 open spec, 0 cards.** 12 more open specs not shown; filter by priority, domain, area or name to see them.");
   });
 });
 
@@ -159,12 +159,15 @@ describe("portfolioTable", () => {
     const cards = viewOf({
       "cards/0/c7.json": cardDoc({ id: "c7", title: "Loose idea", commitment: "idea", priority: "p0", tags: ["growth"] }),
       "cards/0/c8.json": cardDoc({ id: "c8", title: "Already a card", coveredBy: ["checkout"] }),
-      "sources/c8/a.json": sourceDoc({ card: "c8", app: "backlog", ref: "docs/specs/_backlog/imported.md" }),
+      "sources/c8/a.json": sourceDoc({ card: "c8", app: "backlog", ref: "docs/specs/_backlog/imported.md", quote: "Old words." }),
     });
     const output = portfolioTable(project, ["growth"], TODAY, undefined, cards);
-    expect(output).toContain("## Backlog (2)");
+    expect(output).toContain("## Cards (2)");
     expect(output.indexOf("| c7 | p0 | — | growth | Loose idea |")).toBeLessThan(output.indexOf("| organizer-accounts |"));
-    expect(portfolioTable(project, ["Already"], TODAY, undefined, cards)).not.toContain("| imported |");
+    expect(portfolioTable(project, ["Already"], TODAY, undefined, cards)).toContain("| c8 |");
+    const unproven = portfolioTable(project, ["Already"], TODAY, undefined, cards);
+    expect(unproven).toContain("| imported |");
+    expect(unproven).toContain("cannot prove original import c8");
     expect(portfolioTable(project, ["Already"], TODAY)).toContain("| imported |");
     const [card] = JSON.parse(portfolioTable(project, ["growth", "--json"], TODAY, undefined, cards)).backlog;
     expect(card).toEqual({ file: "", card: "c7", slug: "c7", title: "Loose idea", body: "", tags: ["growth"], priority: "p0", overdue: false });

@@ -88,8 +88,9 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   if (missing.length > 0) return refused(`Write the phase files first: ${missing.join(", ")}.`);
   const claudeMd = readTextIfExists(join(folder.dir, "CLAUDE.md")) ?? "";
   const spec = { ...planned.spec, ...specFieldsFromFiles(claudeMd) };
+  const card = specCardSeed(claudeMd, folder.name, readTextIfExists(join(folder.dir, "product-brief.md")));
   const files = projectWaits(loadNodes(projectDir));
-  const create = newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", files);
+  const create = newSpecPlan({ ...planned, spec, card }, "plan", files);
   const written = await writeRecord(confirmedByReading(port), stamp(create), { validate: validateRecordDoc });
   if (written.kind !== "landed") return writtenRefusal(folder.name, written);
   try {

@@ -3,7 +3,7 @@ import { instructionFiles, linkedProcedure } from "./instructions";
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { SUB_COMMANDS } from "../context/request";
+import { guideFile, SUB_COMMANDS } from "../context/request";
 import { openingOf } from "../context/overview";
 import { parseFrontmatter } from "../core/frontmatter";
 import { outlineMarkdown } from "../core/markdown";
@@ -57,8 +57,10 @@ test("mode assignments cover the parser, skill hint, dispatch table and packaged
   const dispatch = table(body, "Sub-command parse");
   expect(dispatch.map(([mode]) => mode).sort()).toEqual(modes);
   for (const [mode, action] of dispatch) {
-    expect(action).toContain("](" + mode + ".md)");
-    const source = read("skills/spec/" + mode + ".md");
+    if (!mode) throw Error("Missing public mode in dispatch table");
+    const file = guideFile(mode);
+    expect(action).toContain("](" + file + ")");
+    const source = read("skills/spec/" + file);
     const guide = Bun.markdown.html(source);
     expect(guide, mode).toMatch(/^<h1>[^<]+<\/h1>\s*<h2>Overview<\/h2>\s*(<p>[^<]+<\/p>\s*){1,2}<h[1-6]>/);
     expect(guide.match(/<h2>Overview<\/h2>/g), mode).toHaveLength(1);

@@ -34,10 +34,12 @@ export function checkSpecs(projectDir: string, specName: string | undefined, run
   const specs = specName ? findSpecs(projectDir, specName) : listSpecs(projectDir);
   if (specName && specs.length === 0) return undefined;
   const context = doctorContext(projectDir, plans, options), { nodes, gates } = context;
+  const cards = cardIssues(projectDir, recordViewOf(plans.record), nodes, specName);
+  const inSpecs = specs.flatMap((spec) => runDoctor(spec, context));
   return {
     specs: specs.length,
-    inSpecs: specs.flatMap((spec) => runDoctor(spec, context)),
+    inSpecs: specName ? [...inSpecs, ...cards] : inSpecs,
     inRepo: loadSettings(projectDir).file ? [...settingsFileIssues(projectDir, gates), ...gitattributesIssues(projectDir, runner)] : [],
-    inProject: specName ? [] : [...projectLedgerIssues(projectDir), ...backlogIssues(projectDir), ...playbookIssues(projectDir), ...cardIssues(projectDir, recordViewOf(plans.record), nodes)],
+    inProject: specName ? [] : [...projectLedgerIssues(projectDir), ...backlogIssues(projectDir), ...playbookIssues(projectDir), ...cards],
   };
 }

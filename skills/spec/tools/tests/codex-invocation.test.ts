@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { SUB_COMMANDS } from "../context/request";
+import { contextPack } from "../commands/context";
+import { contextDeps } from "./context-fixture";
+import { withInstructions } from "../runtime/codex/entry";
+import { workflowGuide } from "../context/overview";
+import { parseContextRequest, SUB_COMMANDS } from "../context/request";
 import { parseInvocation } from "../runtime/codex/invocation";
 
 const root = realpathSync(join(import.meta.dir, "../../../.."));
@@ -63,4 +67,28 @@ test("the Claude entry sends a Codex session to its own", () => {
   expect(child.exitCode).toBe(1);
   expect(child.stdout.toString()).toContain("codex.ts\" <command>");
   expect(child.stdout.toString()).not.toContain("claim:");
+});
+
+test.each(["card", "idea"])("both hosts load the card guide and its opening for %s", async mode => {
+  const dir = join(root, "skills/spec");
+  const file = join(dir, "card.md");
+  for (const request of [mode + " print receipts", "print receipts " + mode]) {
+    const parsed = parseContextRequest([request]);
+    expect(parsed.mode).toBe(mode);
+    let selected = "";
+    await contextPack(root, parsed, contextDeps({ onWorkflow(value) { selected = value; } }));
+    expect(workflowGuide(dir, selected)).toStartWith("Workflow: " + mode + ". Follow " + file + ".\n\n");
+  }
+  const opening = readFileSync(file, "utf8").split("## Overview\n\n")[1]!.split("\n\n## ")[0]!;
+  const expected = "Workflow: " + mode + ". Follow " + file + ".\n\n" + opening;
+  expect(workflowGuide(dir, mode)).toBe(expected);
+  for (const entry of [parse("spec", mode + " print"), parse("spec-" + mode, "print"), parse("--skill", skill("spec-" + mode), "--request", "print")]) {
+    expect(entry.mode).toBe(mode);
+    const answer = withInstructions("", { mode: entry.mode!, project: root, root });
+    expect(answer).toStartWith(expected + "\n\n## Taxonomy");
+  }
+});
+
+test("direct card operations remain tool commands", () => {
+  expect(parse("card", "list", "--unranked")).toMatchObject({ command: ["card", "list", "--unranked"], isBare: false });
 });

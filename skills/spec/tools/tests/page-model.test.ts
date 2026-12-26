@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { cardSheet } from "../page/render-card";
 import { renderPage } from "../page/render";
 import { runtimeSession, claimant } from "./runtime-claim-factories";
 import { runtimeInputs } from "./board-runtime-factories";
@@ -136,4 +137,11 @@ test("recent reports alone never light up a card or another phase", () => {
   }), { now: PAGE_NOW, people: [] });
   expect(review.sessions[0]).toMatchObject({ mode: "review", state: "writing" });
   expect(review.cards.some(c => c.who.some(w => w.writing))).toBeFalse();
+});
+
+test("the sheet keeps a legacy card without a commitment badge", () => {
+  const model = pageModel(pageInputs({ [cardDocPath("c8")]: cardDoc({ id: "c8", title: "Renewals", commitment: "idea" }) }));
+  const html = cardSheet(model, model.cards[0]!, PAGE_NOW);
+  expect(html).toContain("Renewals");
+  expect(html).not.toContain('class="tag');
 });

@@ -1,7 +1,7 @@
 import { oneOf } from "../../core/read-fields";
 import { PRIORITIES, type Priority } from "../../core/schedule";
 import type { PhaseDeps } from "../../plan/phase-writer";
-import { COMMITMENTS, type Commitment } from "../../cards/card-doc";
+import { CAPTURE_COMMITMENTS, captureCommitment, type Commitment } from "../../cards/card-doc";
 import type { OriginQuote } from "../../cards/plans";
 import { parseFlags } from "../../phases/args";
 import { quoteDefaults } from "./send";
@@ -10,7 +10,7 @@ const TEXT = { type: "string" } as const;
 
 export const QUOTE_FLAGS = { quote: TEXT, app: TEXT, person: TEXT, at: TEXT, ref: TEXT, "ref-url": TEXT } as const;
 export const FIELD_FLAGS = { title: TEXT, commitment: TEXT, status: TEXT, priority: TEXT, due: TEXT, assignee: TEXT, note: TEXT } as const;
-const CARD_FLAGS = { ...QUOTE_FLAGS, ...FIELD_FLAGS, work: TEXT, role: TEXT, tag: { type: "string", multiple: true }, cover: { type: "string", multiple: true }, "if-version": TEXT } as const;
+const CARD_FLAGS = { ...QUOTE_FLAGS, ...FIELD_FLAGS, work: TEXT, role: TEXT, "if-uncovered": { type: "boolean" }, tag: { type: "string", multiple: true }, cover: { type: "string", multiple: true }, "if-version": TEXT } as const;
 
 export function cardFlags(args: readonly string[]) {
   return parseFlags(args, CARD_FLAGS);
@@ -38,7 +38,7 @@ export function originOf(flags: CardFlags, deps: Pick<PhaseDeps, "env" | "now">)
 
 export function choices(values: CardFlags["values"]): { commitment?: Commitment; priority?: Priority } | string {
   const problems: string[] = [];
-  const commitment = oneOf(values.commitment, COMMITMENTS, "--commitment", problems);
+  const commitment = oneOf(captureCommitment(values.commitment), CAPTURE_COMMITMENTS, "--commitment", problems);
   const priority = oneOf(values.priority?.toLowerCase(), PRIORITIES, "--priority", problems);
   if (problems.length > 0) return problems.join("; ");
   return { ...(commitment ? { commitment } : {}), ...(priority ? { priority } : {}) };

@@ -1,3 +1,5 @@
+import { publishedSpecs, recheckPublished } from "./published-specs";
+import { cardDependency, coverageDelivery } from "../cards/delivery";
 import { existsSync } from "node:fs";
 import { bringCommit } from "../core/bring-commit";
 import { gitAt } from "../core/git";
@@ -35,7 +37,9 @@ import { startHold } from "../plan/release-request";
 const PATIENCE_MS = 30_000;
 
 // How a saved change becomes a commit.
-export const sendPlanning: Pick<SendPorts, "planners" | "validate" | "stamp"> = {
+export const sendPlanning: Pick<SendPorts, "planners" | "validate" | "stamp" | "complete" | "dependency"> = {
+  complete: coverageDelivery(() => undefined),
+  dependency: cardDependency,
   validate: validateRecordDoc,
   planners: { ...changePlanners, tick: deliveredTick, tickWork: deliveredTick },
   stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
@@ -46,7 +50,8 @@ export function senderPorts(upkeep: Upkeep, commonDir: string, { runner, asyncRu
   const git = gitAt(commonDir, runner), record = gitRecordPort(git);
   if (!record) return undefined;
   return {
-    ...sendPlanning, hub: upkeep.hub, project: upkeep.project, now,
+    ...sendPlanning, complete: coverageDelivery(publishedSpecs(git, upkeep)), hub: upkeep.hub, project: upkeep.project, now,
+    recheck: recheckPublished(git, upkeep, record, now),
     history: () => gitHistory(git, record),
     record: {
       push: record.push,

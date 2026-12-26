@@ -1,3 +1,4 @@
+import { isoDay } from "../core/schedule";
 import { observedReleases } from "../context/release-lines";
 import { displacedLines } from "../plan/displaced-changes";
 import { planProblem } from "../plan/progress";
@@ -191,7 +192,9 @@ export function withBoardLines(plans: PlanSource, spec: AnySpec, body: string, d
     ...(history && !deps.readOnly ? [...notKept(history, deps.env), ...displacedLines(recordPortsOf(gitAt(history.dir, history.runner), {})?.changes, spec.name)] : []),
     joined ? treeAheadLine(joined, docsOf(spec).read, !!deps.readOnly) : undefined,
   ].filter((line) => line !== undefined);
-  const details = [...cardLinesFor(plans, spec.name), ...sessionLinesFor(plans, spec.name, deps)];
+  if (history && !deps.readOnly && !deps.worker)
+    lines.push(...(recordPortsOf(gitAt(history.dir, history.runner), {})?.changes?.replacements(spec.name) ?? []));
+  const details = [...cardLinesFor(plans, spec.name, deps), ...sessionLinesFor(plans, spec.name, deps)];
   if (deps.worker) return [...lines, body, ...details].join("\n");
   lines.push(...details);
   return lines.length === 0 ? body : `${lines.join("\n")}\n\n${body}`;
@@ -204,9 +207,9 @@ function notKept({ dir, runner }: Pick<ContextDeps, "runner"> & { dir: string },
 }
 
 // Why the work exists, in the customer's words: the open cards that cover this spec.
-function cardLinesFor(plans: PlanSource, spec: string): string[] {
+function cardLinesFor(plans: PlanSource, spec: string, deps: BoardLineDeps): string[] {
   const view = recordViewOf(plans.record);
-  return view ? coverLines(coveringCards(view, spec), spec) : [];
+  return view ? coverLines(coveringCards(view, spec, isoDay(deps.now?.() ?? new Date())), spec) : [];
 }
 
 // Who else is on this spec, from the sessions' own documents: a review or prep takes no claim.

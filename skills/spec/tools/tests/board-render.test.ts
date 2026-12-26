@@ -43,7 +43,7 @@ describe("renderBoard", () => {
         "  not deployed → deploy  alert-noise-cleanup · 4  needed by alert-noise-cleanup#7",
         "  ⚠ overdue (due 09-28)  user-facing-errors",
         "",
-        "2 paused · 27 backlog ideas → /spec list table",
+        "2 paused",
       ].join("\n"),
     );
   });
@@ -73,11 +73,11 @@ describe("renderBoard", () => {
 
   test("a lane asked for alone prints uncapped under the header", () => {
     const ready = Array.from({ length: 10 }, (_, index) => readyRow({ spec: `s${index}` }));
-    const output = renderBoard(board({ lanes: lanes({ ready }) }), { lane: "ready" });
+    const output = renderBoard(board({ lanes: lanes({ ready }), cards: { open: [], unranked: ["c1"], warnings: [] } }), { lane: "ready" });
 
     expect(output).toContain("  10 ★  s9");
     expect(output).not.toContain("BLOCKED");
-    expect(output).not.toContain("backlog ideas");
+    expect(output).not.toContain("Not ranked");
   });
 
   test("in-flight rows show the workspace, session, PR and next step", () => {
@@ -209,7 +209,7 @@ describe("renderBoard", () => {
 
     expect(output).toEndWith(
       [
-        "4 unknown base · 1 unreadable · 0 backlog ideas → /spec list table",
+        "4 unknown base · 1 unreadable",
         "duplicate spec names: twin",
         "PRs unavailable: gh not installed",
         "sessions unavailable: no sessions dir",

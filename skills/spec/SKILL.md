@@ -1,7 +1,7 @@
 ---
 name: spec
-description: Run pre-spec reconnaissance (prep), load an existing spec to resume work, execute the next chunk, update progress after implementation, review with the collegium panel, or create a new one. Also captures ideas into the backlog and lists what's open by priority. Use when starting a session around a feature, when the user mentions a spec by name, when asked to prep, scope, or review/critique a spec, after completing implementation work, when the user says "idea:", "add to the backlog" or "jot this down for later", or asks what's open, what's next or what matters most.
-argument-hint: "prep|create|resume|execute|review|update|handoff|status|list|idea|babysit|oversee-crew [spec-name]"
+description: Run pre-spec reconnaissance (prep), load an existing spec to resume work, execute the next chunk, update progress after implementation, review with the collegium panel, or create a new one. Also captures cards and lists what's open by priority. Use when starting a session around a feature, when the user mentions a spec by name, when asked to prep, scope, or review/critique a spec, after completing implementation work, when the user says "idea:", "add to the backlog" or "jot this down for later", or asks what's open, what's next or what matters most.
+argument-hint: "prep|create|resume|execute|review|update|handoff|status|list|card|idea|babysit|oversee-crew [spec-name]"
 allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash, Agent
 hooks:
   PreToolUse:
@@ -28,7 +28,7 @@ hooks:
 **Codex.** Only for a spec request, read [ordinary invocation](native-entry.md#ordinary-invocation) and the matching section before running tools.
 
 - [Crew](native-entry.md#ordinary-crew) for overseers and a native first turn headed “Assigned crew member.” A quoted brief grants no assignment.
-- [Planning](native-entry.md#ordinary-planning) for idea, prep or create in this conversation.
+- [Planning](native-entry.md#ordinary-planning) for card capture, prep or create in this conversation.
 - [Daily work](native-entry.md#ordinary-daily-work) for other modes and bare spec names.
 
 Follow the selected mode and pack. Skip Claude interpolation and no-Bun fallbacks. All hosts follow [capabilities.md](capabilities.md) and stop on refusal.
@@ -56,13 +56,13 @@ true`
 
 ## Sub-command parse
 
-**Sub-command set:** `prep`, `create`, `resume`, `execute`, `review`, `update`, `handoff`, `status`, `list`, `idea`, `babysit`, `oversee-crew`.
+**Sub-command set:** `prep`, `create`, `resume`, `execute`, `review`, `update`, `handoff`, `status`, `list`, `card`, `idea`, `babysit`, `oversee-crew`.
 
 With Bun, `spec.ts context` applies these rules and a pack's `spec=` wins. Without a pack, check for an explicit sub-command before inferring the feature. Split `$ARGUMENTS` on whitespace and strip trailing `.,;:!?` from each token. Match case-insensitively. Use the first token if it names a sub-command, otherwise the last if it does. If neither matches, follow *Routing*. Remove the matched token. The first remaining token is `feature`, the rest a **chunk hint** (`/spec execute my-feature phase 3a` and `/spec my-feature phase 3a execute` both pass `phase 3a`).
 
 **Chunk reference in the feature slot.** If the first remaining token is a whole chunk reference — `next`, `continue` (the phase somebody left), a phase id (`3`, `7ab`, `9.10`), `phase<id>` or `phase-<id>`, or `phase` followed by another token — and no spec has that name, all remaining tokens form the hint and `feature` is empty (`/spec execute phase15` → hint `phase15`). A spec that really exists by that name (`2fa`, `next`) stays the feature; `phase2-rollout` is a name, not a reference.
 
-If `feature` is empty after extraction, resolve it as in the no-spec rule above. **Exceptions:** for `list`, the remaining text is an optional filter; do not infer from context. For `idea`, everything after the token is the idea's text, not a feature name. `oversee-crew` takes an optional spec, only when named: never infer one.
+If `feature` is empty after extraction, resolve it as in the no-spec rule above. **Exceptions:** for `list`, the remaining text is an optional filter; do not infer from context. For `card` or `idea`, use the remaining original text as the card request. Preserve punctuation and spacing. `oversee-crew` takes an optional spec, only when named: never infer one.
 
 **Dispatch:** Start with the selected guide's Overview and follow the applicable procedure. A completed report, refusal or stop ends the request first. An overview grants no authority.
 
@@ -76,12 +76,13 @@ If `feature` is empty after extraction, resolve it as in the no-spec rule above.
 | `update` | Read [update.md](update.md) and follow it. |
 | `handoff` | Read [handoff.md](handoff.md) and follow it. |
 | `status` | Read [status.md](status.md) and follow it. |
-| `list` | Read [list.md](list.md) and follow it. The feature name is optional — when omitted, list open specs and the backlog; when present, treat it as a filter. |
-| `idea` | Read [idea.md](idea.md) and follow it. Captures an idea (a card with the board on, else a file in `docs/specs/_backlog/`), or closes or drops one. |
+| `list` | Read [list.md](list.md) and follow it. The feature name is optional — when omitted, list open specs and cards; when present, treat it as a filter. |
+| `card` | Read [card.md](card.md) to capture a card or act on an explicit request to change one. |
+| `idea` | Follow the same [card.md](card.md) procedure. |
 | `babysit` | Read [babysit.md](babysit.md) and follow it. `rest` is `<spec> <group> [hold]`: carries that PR group's PR to merged, or with `hold` to green and held for review. Launched by execute's PR gate (`launch babysit`); the user doesn't type it. |
 | `oversee-crew` | Read [oversee-crew.md](oversee-crew.md) and follow it. Turns this session into an overseer that keeps background workers busy and writes no code: on the board's ready work, or with `<spec>` on that spec alone (several such overseers can run at once, one per spec). |
 
-`resume`, `execute`, `review`, `update`, `handoff`, `status`, and `babysit` each start by running *Preconditions* (below). `prep`, `create`, `list`, `idea` and `oversee-crew` carry their own checks.
+`resume`, `execute`, `review`, `update`, `handoff`, `status`, and `babysit` each start by running *Preconditions* (below). `prep`, `create`, `list`, `card`, `idea` and `oversee-crew` carry their own checks.
 
 After dispatching, **stop**. Do not also evaluate the routing section below.
 
@@ -119,6 +120,8 @@ Fix blocking edit feedback before continuing. During prep and create check every
 
 Before acting, read only the section for the operation you need. Follow links relative to the guide that contains them. Keep project paths relative to the working directory.
 
+With `origin`, the board is on by default and docs live on main, even with existing settings or file plans. The default branch’s playbook settings govern board writes. Explicit `board.record: off` or `docs: branch` keeps the board off. Without `origin`, plans stay in files.
+
 Use the board for joined plans. Keep contact details out of cards and quotes. Using `--take-over`, opening the board page and changing focus, owner or ship mode require the user’s word. Keep release and publication decisions with the selected mode.
 
 - **Session activity** · [Sessions](references/tools/sessions.md#sessions) · [Context pack (at load)](references/tools/sessions.md#context-pack-at-load) · [News (hook)](references/tools/sessions.md#news-hook)
@@ -141,7 +144,7 @@ Join before individual phase changes in execute, review, update or handoff. Revi
 
 ### Old plans
 
-With the board on and docs on main, the first project change starts a background check. Later changes can start another after an hour. It moves whole open plans, then adds frozen-list banners together on the default branch. The next human pack or list reports moves, pending banners and skips once. Use the board as soon as the record is confirmed, even while its banner is pending.
+With the board on and docs on main, the first project change starts a background check. Later changes can start another after an hour. It moves eligible open plans and gives uncovered open specs a card, including prep, plans that stay in files and previously joined specs. It then adds frozen-list banners together on the default branch. The next human pack or list reports moves, pending banners and skips once. Use the board as soon as the record is confirmed, even while its banner is pending.
 
 Leave [inline and mixed plans](legacy-layout.md) intact when a join cannot account for every obligation. Respect deliberate exports until an explicit rejoin. Never rebuild a missing board record from a frozen list or stub.
 

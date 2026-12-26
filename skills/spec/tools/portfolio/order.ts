@@ -1,4 +1,5 @@
 import type { BacklogItem } from "../backlog/items";
+import { compareCards } from "../cards/ranking";
 import { compareSchedule } from "../core/schedule";
 import type { SpecRow } from "./rows";
 
@@ -12,8 +13,8 @@ export function orderSpecs(rows: readonly SpecRow[]): SpecRow[] {
   );
 }
 
-export function orderBacklog(items: readonly BacklogItem[]): BacklogItem[] {
-  return [...items].sort((a, b) => compareSchedule(a, b) || a.slug.localeCompare(b.slug));
+export function orderBacklog(items: readonly BacklogItem[], today: string): BacklogItem[] {
+  return [...items].sort((a, b) => compareCards(a, b, today) || a.slug.localeCompare(b.slug));
 }
 
 // Lifecycle tokens match a flag or a status, never a name.

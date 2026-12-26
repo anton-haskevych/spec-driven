@@ -81,10 +81,19 @@ describe("settings in the doctor and the spec-file hook", () => {
 });
 
 describe("checkSettings: the board", () => {
-  test("warns when the board is on without docs: main", () => {
-    expect(checkSettings("settings.md", "---\nboard: { record: on }\n---\n", GATES).map((issue) => [issue.severity, issue.problem])).toEqual([
-      ["warning", "board.record is on, but the board needs docs: main in this version; no spec can join"],
-    ]);
+  test.each([
+    ["board: { record: off }", "board.record: off"],
+    ["docs: branch", "docs: branch"],
+    ["docs: branch\nboard: { record: on }", "board.record: on"],
+  ])("explains why %s keeps plans in files", (body, setting) => {
+    const issues = checkSettings("settings.md", "---\n" + body + "\n---\n", GATES);
+    expect(issues).toMatchObject([{ severity: "warning", problem: expect.stringContaining(setting) }]);
+    expect(issues[0]?.problem).toContain("board is off");
+    expect(issues[0]?.problem).toContain("plans stay in files");
+  });
+
+  test("explicit on needs no docs declaration", () => {
+    expect(checkSettings("settings.md", "---\nboard: { record: on }\n---\n", GATES)).toEqual([]);
     expect(checkSettings("settings.md", "---\ndocs: main\nboard: { record: on }\n---\n", GATES)).toEqual([]);
   });
 });

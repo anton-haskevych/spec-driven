@@ -25,6 +25,7 @@ const MARKS: Record<AttentionRow["kind"], NeedRow["mark"]> = {
   "unsaved-work": "!",
   "main-ahead": "M",
   "main-behind": "M",
+  "spec-complete": "C",
   "card-close": "C",
   "card-open": "C",
   claim: "T",
@@ -89,7 +90,7 @@ function boardRow(row: AttentionRow, owners: NeedOwners): NeedRow {
 }
 
 function ownerOfRow(row: AttentionRow, owners: NeedOwners): string | undefined {
-  if (row.kind === "card-close" || row.kind === "card-open") return owners.cardAssignee(row.card);
+  if (row.kind === "spec-complete" || row.kind === "card-close" || row.kind === "card-open") return owners.cardAssignee(row.card);
   if (row.kind === "unsaved-work") return row.who;
   if (row.kind === "prune" || row.kind === "main-ahead" || row.kind === "main-behind") return undefined;
   return owners.specOwner(row.spec);

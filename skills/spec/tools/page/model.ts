@@ -1,7 +1,8 @@
 import type { BoardInputs } from "../board/inputs";
 import type { AttentionRow, Board } from "../board/model";
 import type { CardEnd, CardStatus, Commitment } from "../cards/card-doc";
-import type { Priority } from "../core/schedule";
+import { compareCards } from "../cards/ranking";
+import { isoDay, type Priority } from "../core/schedule";
 import { readCards, readSourceEntries } from "../cards/read";
 import { readTags } from "../cards/tags";
 import { INVALID_OWNER, ownerOf } from "../core/people";
@@ -186,7 +187,10 @@ function buildPageWithSessions(
   };
   const cardAsking = (question: PageQuestion) => cards.find((card) => card.question?.id === question.id && card.question.spec === question.spec)?.id;
   const needs = needRows(board, questions, { specOwner, cardAssignee: (id) => cards.find((card) => card.id === id)?.assignee, cardAsking, now });
-  const live = cards.filter((card) => card.status !== "dropped");
+  const folded = new Set(board.cards?.unranked);
+  const today = isoDay(now);
+  const live = cards.filter(card => card.status !== "dropped").toSorted((a, b) =>
+    compareCards({ priority: a.priority, due: a.due.day }, { priority: b.priority, due: b.due.day }, today));
   return {
     version: PAGE_VERSION,
     repo: inputs.repo,
@@ -199,7 +203,7 @@ function buildPageWithSessions(
     cards,
     moving: live.filter((card) => card.stage === "moving").map((card) => card.id),
     finishedToday: live.filter((card) => card.status === "done" && card.closed && sameDay(card.closed.at, now)).map((card) => card.id),
-    plan: view ? planRows(live, readTags(view), { now }) : [],
+    plan: view ? planRows(live.filter(card => !folded.has(card.id)), readTags(view), { now }) : [],
     totals: { done: live.filter((card) => card.stage === "done").length, all: live.length },
     board,
   };

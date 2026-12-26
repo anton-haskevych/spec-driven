@@ -6,7 +6,7 @@ import type { FlightRow } from "../board/model";
 import { NOW, boardInputs, specFixture } from "./board-factories";
 import { phaseState } from "./factories";
 import { viewOf } from "./fake-record";
-import { cardDoc, prDoc } from "./record-factories";
+import { cardDoc, joinedDocs, phaseDoc, prDoc, sourceDoc, task } from "./record-factories";
 import { planSourceOf } from "../plan/read-plans";
 
 const row = (overrides: Partial<FlightRow>): FlightRow => ({ spec: "alpha", phase: "2", workspace: "", next: "built, PR not opened", ...overrides });
@@ -45,6 +45,35 @@ test("cards on the record: one whose covering phase is done on main can close; a
   const text = renderBoard(board);
   expect(text).toContain("Card c1 can close: alpha#1 merged");
   expect(text).toContain("Card c2 is done, but alpha#2 is open");
+});
+
+test("after closing a request the last generated card asks about the spec until it finishes", () => {
+  const design = (approved: boolean) => phaseDoc({
+    work: "design", code: false, gate: "design",
+    tasks: [task({ text: "Gate: Approve design", gate: true, ...(approved && { done: true, evidence: "Approved" }) })],
+  });
+  const cards = {
+    "cards/0/c1.json": cardDoc({ id: "c1", status: "done", closed: { at: "2026-12-20", by: "A", why: "shipped" }, coveredBy: ["alpha"] }),
+    "cards/0/c2.json": cardDoc({ id: "c2", coveredBy: ["alpha"] }),
+    "sources/c2/a.json": sourceDoc({ card: "c2", app: "spec", ref: "spec:alpha" }),
+  };
+  const show = (status: string, phase?: ReturnType<typeof phaseDoc>) => {
+    const view = viewOf({ ...cards, ...(phase && joinedDocs("alpha", [phase])) });
+    const alpha = specFixture("alpha", { status, phases: [phaseState({ id: "1", done: true })] });
+    const plans = planSourceOf({ kind: "read", view, live: true });
+    alpha.node.phases = plans.marks("alpha") ?? alpha.node.phases;
+    return renderBoard(buildBoard(boardInputs([alpha], { plans }), NOW));
+  };
+  const merged = phaseDoc({ work: "code", tasks: [task({ done: true, evidence: "abc1234" })],
+    merges: [{ number: 1, head: "a".repeat(40), mergedSha: "b".repeat(40), tasks: ["1.1"] }] });
+  expect(show("active", merged)).not.toMatch(/Is the spec complete|Card c2 can close/);
+  expect(show("active", { ...merged, deployed: "2026-12-27" })).toContain("Is the spec complete?");
+  // A joined gate takes precedence over a finished mark in files.
+  expect(show("active", design(false))).not.toContain("Is the spec complete?");
+  expect(show("active", design(true))).toContain("Is the spec complete?");
+  expect(show("active")).toContain("All phases finished. Is the spec complete?");
+  expect(show("active")).not.toContain("Card c2 can close");
+  expect(show("done")).toContain("Card c2 can close");
 });
 
 test("a closed final PR keeps spec-branch mode and is a needs-you row", () => {

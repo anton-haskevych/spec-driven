@@ -1,7 +1,7 @@
 ---
 name: spec-idea
-description: "Capture an idea into the backlog: a title, a short note, optional tags, priority and due date."
-argument-hint: "<idea text>"
+description: "Capture a card with the same guide as spec-card."
+argument-hint: "<card text>"
 disable-model-invocation: true
 ---
 

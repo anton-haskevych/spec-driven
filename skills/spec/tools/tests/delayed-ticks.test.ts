@@ -264,6 +264,24 @@ test("rejected work and release decisions survive a mixed queue and a second sen
   }
 });
 
+test("an old field completion cannot confirm a release, but an old reopen still restores coverage", async () => {
+  using mac = computer();
+  const spec = "alpha", key = "status";
+  const seed = (status: string) => seedRecord(mac.record, joinedDocs(spec, [phaseDoc()], { layout: 8, status }));
+  const before = seed("active");
+  mac.queue("finish", { spec, key, expected: "active", value: "done" }, undefined, "field");
+  await mac.send();
+  expect(mac.record.tip).toBe(before);
+  expect(mac.waiting()).toBeEmpty();
+  expect(valueOf(mac.changes.displaced())).toMatchObject([{ command: "field", reason: expect.stringContaining("older completion") }]);
+  const closed = seed("done");
+  mac.queue("reopen", { spec, key, expected: "done", value: "active" }, undefined, "field");
+  expect(await mac.send()).toEqual({ kind: "sent", count: 1 });
+  expect(mac.record.commits.get(mac.record.tip!)?.parent).toBe(closed);
+  expect(docOf(mac.record, specDocPath(spec))).toMatchObject({ status: "active" });
+  expect(docOf(mac.record, "cards/0/c1.json")).toMatchObject({ coveredBy: [spec] });
+});
+
 test("an older sender leaves gate evidence for a current sender at the same tip", async () => {
   using mac = computer();
   const merge = { number: 9, head: "a".repeat(40), mergedSha: "b".repeat(40), tasks: ["1.1"] };

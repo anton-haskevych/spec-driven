@@ -1,14 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { validClaimSha } from "../claims/remote-documents";
 import type { Git } from "../core/git";
-import type { FileChange, RefPort, Tip, TipRead } from "../core/land-on-ref";
+import type { RefPort, Tip, TipRead } from "../core/land-on-ref";
 import { leasePushRun, NETWORK, pushOutcome, REMOTE_TIMEOUT_MS } from "../core/remote-push";
 import { ranOutOfTime } from "../core/run";
 import { directTip, moveTracking, UNSAFE_TRACKING } from "../core/tracking-ref";
 import type { Result } from "../core/result";
-import { commitOnto } from "../publish/commit-onto";
+import { commitChanges } from "../publish/commit-onto";
 import { confirmWrite } from "./confirm-write";
 import { RECORD_REF, RECORD_TRACKING_REF } from "./layout";
 
@@ -22,7 +19,6 @@ export interface RecordPort extends RefPort {
 }
 
 const LS_REMOTE_NO_MATCH = 2;
-const REMOVE_PATH = `0 ${"0".repeat(40)}`;
 
 export function gitRecordPort(raw: Git): RecordPort | undefined {
   const git: Git = {
@@ -71,36 +67,8 @@ export function fetchRecordTip(git: Git, timeoutMs = REMOTE_TIMEOUT_MS): TipRead
   return moveTracking(git, RECORD_TRACKING_REF, before, { kind: "at", sha });
 }
 
-export function commitChanges(git: Git, base: Tip, changes: readonly FileChange[], message: string): Result<string> {
-  const written = changes.flatMap((change) => (change.text === undefined ? [] : [change.text]));
-  const blobs = writeBlobs(git, written);
-  if (!blobs.ok) return blobs;
-  let next = 0;
-  const entries = changes.map((change) => (change.text === undefined ? `${REMOVE_PATH}\t${change.path}\0` : `100644 blob ${blobs.value[next++]}\t${change.path}\0`));
-  return commitOnto(git, base.kind === "at" ? base.sha : undefined, entries.join(""), message);
-}
-
-// One git call for every blob: a board loaded from a file writes hundreds, and a spawn each took seconds.
-function writeBlobs(git: Git, texts: readonly string[]): Result<string[]> {
-  if (texts.length === 0) return { ok: true, value: [] };
-  const dir = mkdtempSync(join(tmpdir(), "spec-record-blobs-"));
-  try {
-    const paths = texts.map((text, index) => {
-      const path = join(dir, String(index));
-      writeFileSync(path, text);
-      return path;
-    });
-    const hashed = git.out(["hash-object", "-w", "--stdin-paths"], { stdin: `${paths.join("\n")}\n` });
-    if (!hashed.ok) return hashed;
-    const ids = hashed.value.split("\n").filter(Boolean);
-    return ids.length === texts.length ? { ok: true, value: ids } : { ok: false, reason: `git hash-object wrote ${ids.length} of ${texts.length} blobs` };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
 function listBlobIds(git: Git, tip: string): Result<Map<string, string>> {
-  const listed = git.run(["ls-tree", "-r", "-z", tip]);
+  const listed = git.run(["ls-tree", "-r", "-z", "--full-tree", tip]);
   if (listed.code !== 0) return { ok: false, reason: `can't list the record at ${tip.slice(0, 7)}: ${listed.stderr.trim()}` };
   const versions = new Map<string, string>();
   for (const entry of listed.stdout.split("\0")) {

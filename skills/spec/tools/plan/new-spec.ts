@@ -36,6 +36,8 @@ export function newSpecPlan({ spec, phases, prs, questions, card, exported }: Ne
       const problems = draftWaitProblems(boardWaits(view, files), spec.name, phases);
       if (problems.length) return { refused: problems.join("; ") };
     }
+    const made = card && specCard(view, spec.name, card, spec.joinedAt, spec);
+    if (made && "refused" in made) return made;
     return {
       ops: [
         ...(unjoined ? [{ op: "delete" as const, path: marker }] : []),
@@ -43,7 +45,7 @@ export function newSpecPlan({ spec, phases, prs, questions, card, exported }: Ne
         ...phases.map((phase) => ({ op: "create" as const, path: phaseDocPath(spec.name, phase.id), doc: phase })),
         ...(prs ?? missingPrDocs(spec.name, phases, () => false)).map((doc) => ({ op: "create" as const, path: prDocPath(spec.name, doc.group), doc })),
         ...(questions ?? []).map((doc) => ({ op: "create" as const, path: questionDocPath(spec.name, doc.id), doc })),
-        ...(card ? (specCard(view, spec.name, card, spec.joinedAt)?.ops ?? []) : []),
+        ...(made?.ops ?? []),
       ],
       message: `record: ${verb} ${spec.name}`,
     };

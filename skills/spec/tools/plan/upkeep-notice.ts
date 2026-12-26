@@ -19,10 +19,11 @@ function reasons(items: readonly Stayed[]) {
   return names.join(", ");
 }
 
-function fileReport({ stayed, pending, finished }: UpkeepReport) {
+function fileReport({ stayed, pending, finished, archives }: UpkeepReport) {
   const lines: string[] = [];
   if (finished.length) lines.push(finished.length + (finished.length === 1 ? " banner landed." : " banners landed."));
   if (pending.length) lines.push("On the board, banner pending: " + reasons(pending));
+  if (archives?.length) lines.push("Archive pending: " + reasons(archives));
   if (stayed.length) lines.push(stayed.length + " stayed: " + reasons(stayed));
   return lines.join(" ");
 }
@@ -30,8 +31,10 @@ function fileReport({ stayed, pending, finished }: UpkeepReport) {
 // First load has no incremental events. Keep its confirmed moves too.
 export function rememberUpkeep(hub: Hub, project: string, report: UpkeepReport) {
   return change(hub, db => {
-    const events = freshEvents(db, report.moved.map((spec): NewEvent =>
-      ({ project, kind: "plan-moved", spec, text: "Moved to the board" })));
+    const events = freshEvents(db, [
+      ...report.moved.map((spec): NewEvent => ({ project, kind: "plan-moved", spec, text: "Moved to the board" })),
+      ...(report.imported ?? []).map((spec): NewEvent => ({ project, kind: "backlog-imported", spec, text: "Imported backlog file" })),
+    ]);
     const text = fileReport(report);
     const last = db.query<{ text: string }, [string]>(
       "SELECT text FROM events WHERE project = ? AND kind = 'upkeep-result' ORDER BY seq DESC LIMIT 1").get(project);
@@ -43,12 +46,14 @@ export function rememberUpkeep(hub: Hub, project: string, report: UpkeepReport) 
 export function takeUpkeep(hub: Hub, project: string): string | undefined {
   const result = change(hub, db => {
     const rows = db.query<{ kind: string; spec: string; text: string }, [string]>(
-      "SELECT kind, spec, text FROM events WHERE project = ? AND kind IN ('plan-moved','upkeep-result') AND told_at IS NULL ORDER BY seq").all(project);
-    if (rows.length) db.run("UPDATE events SET told_at = ? WHERE project = ? AND kind IN ('plan-moved','upkeep-result') AND told_at IS NULL",
+      "SELECT kind, spec, text FROM events WHERE project = ? AND kind IN ('plan-moved','backlog-imported','upkeep-result') AND told_at IS NULL ORDER BY seq").all(project);
+    if (rows.length) db.run("UPDATE events SET told_at = ? WHERE project = ? AND kind IN ('plan-moved','backlog-imported','upkeep-result') AND told_at IS NULL",
       [Date.now(), project]);
     const count = new Set(rows.filter(row => row.kind === "plan-moved").map(row => row.spec)).size;
+    const ideas = new Set(rows.filter(row => row.kind === "backlog-imported").map(row => row.spec)).size;
     const files = rows.findLast(row => row.kind === "upkeep-result")?.text;
-    const moved = count ? "Moved to the board: " + count + (count === 1 ? " spec." : " specs.") : "";
+    const counts = [ideas && ideas + (ideas === 1 ? " old idea" : " old ideas"), count && count + (count === 1 ? " spec" : " specs")];
+    const moved = count || ideas ? "Moved to the board: " + counts.filter(Boolean).join(", ") + "." : "";
     return { ok: true, value: [moved, files].filter(Boolean).join(" ") || undefined, events: "bookkeeping" };
   });
   return result.ok ? result.value : undefined;

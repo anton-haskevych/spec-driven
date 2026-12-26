@@ -25,9 +25,9 @@ const BUSY_TRIES = 3;
 
 // Always from origin: a copy can be older than the request. Without an answer only a spec that is known to have a
 // shared branch or a release is held.
-export function readRelease(projectDir: string, git: Git, deps: Seamed, spec: string): ReleaseRead {
+export function readRelease(projectDir: string, git: Git, deps: Seamed & { runner?: Runner }, spec: string): ReleaseRead {
   const read = recordPortsOf(git, deps)?.read;
-  if (!read || (!loadSettings(projectDir).board.record && read.trackingTip() === undefined)) return NOTHING;
+  if (!read || (!loadSettings(projectDir, deps.runner).board.record && read.trackingTip() === undefined)) return NOTHING;
   const plans = readPlans(git, { from: "origin", now: new Date(), read: patient(read) });
   const { record, joined, prs } = plans.published ?? plans;
   if (record.kind !== "read") return NOTHING;

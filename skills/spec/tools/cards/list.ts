@@ -1,9 +1,10 @@
 import type { WorkKind } from "../core/work-kind";
 import { reserved, workOf } from "./work-tag";
-import { compareSchedule, priorityRank } from "../core/schedule";
+import { compareCards } from "./ranking";
+import { priorityRank } from "../core/schedule";
 import { readTags, tagLabel } from "./tags";
 import type { RecordView } from "../record/view";
-import type { CardDoc } from "./card-doc";
+import { commitmentLabel, type CardDoc } from "./card-doc";
 import { cardNumber } from "./paths";
 import { originOf, readCards } from "./read";
 import type { SourceDoc } from "./source-doc";
@@ -16,12 +17,12 @@ export interface CardRow {
 }
 
 // Open cards (all with `all`), most urgent first; `tag` keeps one tag's cards, matched without case.
-export function cardRows(view: RecordView, options: { inherit?: (refs: readonly string[]) => WorkKind[]; all?: boolean; tag?: string } = {}): CardRow[] {
+export function cardRows(view: RecordView, today: string, options: { inherit?: (refs: readonly string[]) => WorkKind[]; all?: boolean; tag?: string } = {}): CardRow[] {
   const tag = options.tag?.toLowerCase();
   return readCards(view)
     .filter((card) => options.all || card.status === "open" || card.status === "doing")
     .filter((card) => tag === undefined || card.tags.some((each) => each.toLowerCase() === tag))
-    .toSorted((a, b) => compareSchedule(a, b) || (cardNumber(a.id) ?? 0) - (cardNumber(b.id) ?? 0))
+    .toSorted((a, b) => compareCards(a, b, today) || (cardNumber(a.id) ?? 0) - (cardNumber(b.id) ?? 0))
     .map((card) => {
       const origin = originOf(view, card.id);
       const row = origin ? { card, origin } : { card };
@@ -61,7 +62,7 @@ export function cardLine({ card, origin, work, workProblem }: CardRow): string {
     card.due ? `due ${card.due}` : undefined,
     card.coveredBy.length > 0 ? `covered by ${card.coveredBy.join(", ")}` : "nothing covers it",
   ].filter(Boolean);
-  const head = [card.id, card.priority, card.commitment, card.status].filter(Boolean).join(" · ");
+  const head = [card.id, card.priority, commitmentLabel(card.commitment), card.status].filter(Boolean).join(" · ");
   return [`${head} — ${card.title} · ${facts.join(" · ")}`, ...(origin ? [`  ${quoteLine(origin)}`] : [])].join("\n");
 }
 

@@ -6,7 +6,11 @@ export interface ContextRequest {
 
 export type IsSpecName = (name: string) => boolean;
 
-export const SUB_COMMANDS = new Set(["prep", "create", "resume", "execute", "review", "update", "handoff", "status", "list", "idea", "babysit", "oversee-crew"]);
+export const SUB_COMMANDS = new Set(["prep", "create", "resume", "execute", "review", "update", "handoff", "status", "list", "card", "idea", "babysit", "oversee-crew"]);
+
+export function guideFile(mode: string): string {
+  return mode === "idea" ? "card.md" : mode + ".md";
+}
 
 // As a hint: the phase that somebody left.
 export const CONTINUE = "continue";

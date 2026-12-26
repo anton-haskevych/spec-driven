@@ -1,3 +1,4 @@
+import { pileLine } from "../cards/ranking";
 import { counted } from "../core/counted";
 import type { BacklogItem } from "../backlog/items";
 import { isOverdue } from "../core/schedule";
@@ -10,16 +11,17 @@ export interface PortfolioView {
   notShown: number;
   specs: SpecRow[];
   backlog: BacklogItem[];
+  unranked?: number;
 }
 
 const DEFAULT_ROOT = "docs/specs";
 const EMPTY = "—";
 const SPEC_HEADER = "| Spec | Status | Priority | Due | Area | Domain | Updated | Progress |\n|------|--------|----------|-----|------|--------|---------|----------|";
-const BACKLOG_HEADER = "| Idea | Priority | Due | Tags | Title |\n|------|----------|-----|------|-------|";
+const BACKLOG_HEADER = "| Card | Priority | Due | Tags | Title |\n|------|----------|-----|------|-------|";
 
 export function renderPortfolio(view: PortfolioView): string {
-  if (view.specs.length === 0 && view.backlog.length === 0) {
-    return view.showFinished ? "No specs or backlog items." : "No open specs or backlog items.";
+  if (view.specs.length === 0 && view.backlog.length === 0 && !view.unranked) {
+    return view.showFinished ? "No specs or cards." : "No open specs or cards.";
   }
   const sections = [];
   if (view.specs.length > 0) {
@@ -27,9 +29,10 @@ export function renderPortfolio(view: PortfolioView): string {
     sections.push(`## ${heading} (${view.specs.length})\n\n${SPEC_HEADER}\n${view.specs.map(specLine).join("\n")}`);
   }
   if (view.backlog.length > 0) {
-    const lines = view.backlog.map((item) => ideaLine(item, view.today));
-    sections.push(`## Backlog (${view.backlog.length})\n\n${BACKLOG_HEADER}\n${lines.join("\n")}`);
+    const lines = view.backlog.map((item) => cardLine(item, view.today));
+    sections.push(`## Cards (${view.backlog.length})\n\n${BACKLOG_HEADER}\n${lines.join("\n")}`);
   }
+  if (view.unranked) sections.push(pileLine(view.unranked));
   return [...sections, summaryLine(view)].join("\n\n");
 }
 
@@ -47,7 +50,7 @@ function statusCell(row: SpecRow): string | undefined {
   return row.dropped ? `abandoned, dropped: ${row.dropped}` : row.status;
 }
 
-function ideaLine(item: BacklogItem, today: string): string {
+function cardLine(item: BacklogItem, today: string): string {
   return cells([item.slug, item.priority, dueCell(item.due, isOverdue(item.due, today)), list(item.tags), item.title]);
 }
 
@@ -65,7 +68,7 @@ function cells(values: ReadonlyArray<string | undefined>): string {
 
 function summaryLine(view: PortfolioView): string {
   const overdue = view.specs.filter((row) => row.overdue).length + view.backlog.filter((item) => isOverdue(item.due, view.today)).length;
-  const counts = [counted(view.specs.length, view.showFinished ? "spec" : "open spec"), counted(view.backlog.length, "idea")].join(", ");
+  const counts = [counted(view.specs.length, view.showFinished ? "spec" : "open spec"), counted(view.backlog.length + (view.unranked ?? 0), "card")].join(", ");
   const stale = view.specs.filter((row) => row.stale && !row.finished).length;
   const late = `${overdue > 0 ? ` ${overdue} overdue.` : ""}${stale > 0 ? ` ${stale} stale.` : ""}`;
   const hidden = view.hiddenFinished > 0 ? ` ${counted(view.hiddenFinished, "finished spec")} hidden; \`/spec list all\` shows them.` : "";

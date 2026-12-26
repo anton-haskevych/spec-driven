@@ -1,3 +1,5 @@
+import { IMPORT_TRAILERS } from "./event-rules";
+import { cardDocPath, sourceDocPath } from "../cards/paths";
 import { bringCommit, hasCommit } from "../core/bring-commit";
 import type { Git } from "../core/git";
 import { parseJson } from "../core/json";
@@ -41,15 +43,20 @@ function versionsOf(git: Git, blobs: Blobs, path: string, { from, tip }: { from:
 }
 
 function commitsBetween(git: Git, from: string | undefined, tip: string): Result<RecordCommit[]> {
-  const log = git.out(["-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-renames", "--name-only", "--format=%x1e%an%x1f%s%x1f" + MARKER, from === undefined ? tip : `${from}..${tip}`, "--"]);
+  const log = git.out(["-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-renames", "--name-only", "-z", "--format=%x1e%an%x1f%s%x1f" + MARKER + "%x1f" + IMPORT_TRAILERS, from === undefined ? tip : `${from}..${tip}`, "--"]);
   if (!log.ok) return log;
   return {
     ok: true,
     value: log.value.split("\x1e").slice(1).map((entry) => {
-      const [head = "", ...paths] = entry.split("\n").filter(Boolean);
-      const [person = "", subject = "", marker = ""] = head.split("\x1f");
+      const [head = "", ...rows] = entry.split("\0");
+      const paths = rows.map(row => row.replace(/^\n/, "")).filter(Boolean);
+      const [person = "", subject = "", marker = "", trailers = ""] = head.split("\x1f");
+      const imported = trailers.split(",").flatMap(line => {
+        const id = /^(c[1-9]\d*) [a-f0-9]{40}$/.exec(line)?.[1];
+        return id && paths.includes(cardDocPath(id)) && paths.includes(sourceDocPath(id, "a")) ? [id] : [];
+      });
       const bySession = paths.flatMap(sessionOfPath)[0];
-      return { person, subject, paths, ...(bySession && { bySession }), ...(marker && { marker }) };
+      return { person, subject, paths, ...(imported.length && { imported }), ...(bySession && { bySession }), ...(marker && { marker }) };
     }),
   };
 }

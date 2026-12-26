@@ -1,3 +1,5 @@
+import { COVERAGE_WRITER } from "../../hub/schema";
+import { findCard } from "../../cards/plans";
 import { isoTimestamp } from "../../core/schedule";
 import { validateRecordDoc } from "../../plan/kinds";
 import type { PhaseDeps } from "../../plan/phase-writer";
@@ -7,7 +9,7 @@ import { planWrites } from "../../record/plan-writes";
 import { recordViewOf } from "../../record/read";
 import type { RecordView } from "../../record/view";
 import { OLDER_PLUGIN, type RecordPlan } from "../../record/write";
-import { commandForCard, cardIntentPlan, type CardIntent } from "../../cards/intents";
+import { commandForCard, canRemoveCoverage, cardIntentPlan, type CardIntent } from "../../cards/intents";
 import { ownSessionId } from "../../sessions/own";
 import type { Env } from "../../core/env";
 
@@ -28,10 +30,18 @@ export async function sendCardIntent(projectDir: string, deps: PhaseDeps, action
   const dry = dryRun(view, cardIntentPlan(intent));
   if (dry) return refusedLine(action, dry);
   let line: string | undefined;
+  const saving = canRemoveCoverage(intent) ? { needsWriter: COVERAGE_WRITER } : undefined;
   const command = commandForCard(intent, plans.record.kind === "read" ? plans.record.unsent : undefined);
-  const written = await saveRecordChange(recordWorld(projectDir, deps), command, intent, cardIntentPlan(intent, (seen) => (line = seen)));
+  const written = await saveRecordChange(recordWorld(projectDir, deps), command, intent, cardIntentPlan(intent, (seen) => (line = seen)), saving);
   if (!written) return refusedLine(action, NO_ORIGIN);
-  if (written.kind === "saved") return asSaved(line ?? `card ${action}: done`);
+  if (written.kind === "saved") {
+    const saved = asSaved(line ?? `card ${action}: done`);
+    if (!canRemoveCoverage(intent)) return saved;
+    const card = findCard(view, intent.id);
+    if (typeof card === "string" || !card.coveredBy.length) return saved;
+    const edit = intent.action === "cover" ? "Unlink" : intent.status === "done" ? "Close" : "Drop";
+    return `card: ${card.id} · ${edit} saved here. Replacement pending confirmation.`;
+  }
   if (written.kind === "unchanged") return line ?? `card ${action}: done`;
   return refusedLine(action, writtenReason(written, action));
 }
