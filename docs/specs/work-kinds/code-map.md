@@ -1,18 +1,51 @@
 # Code Map — Work Kinds
 
-Load-bearing files this spec depends on or introduces. Only list files a new agent
-needs to know exist to navigate the code — not every file that's touched.
+Start here for each phase.
 
 ## Introduced by this spec
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/tools/core/work-kind.ts` | Five values and compatibility reads | 1 |
+| `skills/spec/tools/cards/work-tag.ts` | Reserved tags | 2 |
+| `skills/spec/tools/plan/live-rules.ts` | Release evidence per merge | 3 |
+| `skills/spec/tools/sync/settle-live.ts` | Rotate observations and consult published policy | 3 |
+| `skills/spec/tools/plan/ops/live.ts` | Publish only current evidence | 3 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
+| `skills/spec/tools/core/spec-state.ts` | File plans | |
+| `skills/spec/tools/plan/docs/phase-doc.ts` | Record decoder | |
+| `skills/spec/tools/plan/apply.ts` | New draft validation | |
+| `skills/spec/tools/plan/join.ts` | File dependencies become stored waits | |
+| `skills/spec/tools/plan/ops/tick.ts` | Replay against current obligations | |
+| `skills/spec/tools/questions/gate.ts` | Approvals keyed by phase and task | |
+| `skills/spec/tools/cards/plans.ts` | Card mutations | |
+| `skills/spec/tools/cards/list.ts` | Tag grouping and output | |
+| `skills/spec/tools/plan/delivery-history.ts` | What each merge covered | |
+| `skills/spec/tools/pr/gh.ts` | Workflow reads | |
+| `skills/spec/tools/sync/keep-current.ts` | Writable settlement after refresh | |
+| `skills/spec/tools/playbook/settings.ts` | Manual paths and deploy gate | |
+| `skills/spec/tools/close/plan-facts.ts` | Automatic status | |
+| `skills/spec/tools/graph/nodes.ts` | Whole-spec completion | |
+| `skills/spec/tools/ready/refs.ts` | Wait resolution | |
+| `skills/spec/tools/ready/ready-set.ts` | Implicit predecessors | |
+| `skills/spec/tools/context/select-phase.ts` | Interactive pick | |
+| `skills/spec/tools/crew/completion.ts` | Crew delivery and ownership | |
+| `skills/spec/tools/plan/phase-stage.ts` | Shared stage | |
+| `skills/spec/tools/board/lanes.ts` | Visibility after closure | |
+| `skills/spec/tools/board/card-rows.ts` | Card progress | |
+| `skills/spec/tools/page/phases.ts` | Release display | |
+| `skills/spec/tools/plan/revision/approvals.ts` | Direction of approval moves | |
+| `skills/spec/tools/plan/revision/transfer.ts` | Redirect wait reasons | |
+| `skills/spec/tools/cards/tags.ts` | Ordinary tag writes | |
+| `skills/spec/tools/plan/merge-proof.ts` | Eligibility of all-ticked producers | |
+| `skills/spec/tools/plan/record-seen-prs.ts` | Repeatable guarded record writes | |
+| `skills/spec/tools/commands/finish.ts` | Inferred closure | |
+| `skills/spec/review.md` | Kind and dependency corrections | |
 
 ## External references
 
--
+The workflow-context change on main moved the phase layout, command examples, drafts and reviewer prompts into `skills/spec/references/{layout,plan-changes,templates,specialists}.md`. Use those locations when implementing phases 1 and 6.

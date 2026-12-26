@@ -1,6 +1,6 @@
 ---
 created: 2026-12-25T13:43:17-08:00
-updated: 2026-12-25T15:27:14-08:00
+updated: 2026-12-26T00:58:51-08:00
 status: draft
 area: [tools, skills, docs]
 domain: [spec-lifecycle, board]
@@ -10,6 +10,11 @@ related:
   - goal-paths: will show the reason for a wait and rank by goal, and reuses the reason stored here
   - dead-workers-never-block: also changes which phase a crew picks
   - overseer-delivery: also changes the board's lanes
+  - workflow-context: moved plan templates and specialist prompts to references
+  - cloud-workers: shares the refresh that reads remote branches
+  - fast-reliable-crews: preserves PR delivery and hold checks at crew completion
+  - safe-to-close: shares the GitHub adapter and distinguishes failed reads
+  - ship-completed-phases: owns merge coverage across releases
 ---
 
 # Work Kinds Spec
