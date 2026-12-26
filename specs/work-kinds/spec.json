@@ -18,39 +18,5 @@
   "layout": 8,
   "status": "active",
   "lastRevision": "1acf4c0e0fad0a1b29f0dd906058ad8ed4b34e76d7fbda27c7e71dce070bf2d7",
-  "ship": "auto",
-  "specBranch": {
-    "cutFrom": "0268247debc086839fd394463851226d03074730",
-    "cutAt": "2026-12-26T17:27:06.947Z",
-    "shipAlone": [],
-    "isolated": true,
-    "pushes": [
-      {
-        "from": "0268247debc086839fd394463851226d03074730",
-        "to": "271ebb06dbcafd57404d3e908dfdc0a0d04e6764",
-        "by": {
-          "lane": "E",
-          "phase": "10"
-        }
-      },
-      {
-        "from": "271ebb06dbcafd57404d3e908dfdc0a0d04e6764",
-        "to": "4694db2daf76b211d3a8138f6e8abda82b50bf30",
-        "by": {
-          "lane": "E",
-          "phase": "10"
-        }
-      },
-      {
-        "from": "4694db2daf76b211d3a8138f6e8abda82b50bf30",
-        "to": "e5a7ed673d6ac62f0f054becda5a58f0a33bbe32",
-        "by": "sitter"
-      },
-      {
-        "from": "e5a7ed673d6ac62f0f054becda5a58f0a33bbe32",
-        "to": "fc1c58c993997a699a8a9fa277ed65ecc55e9d9c",
-        "by": "sitter"
-      }
-    ]
-  }
+  "ship": "auto"
 }
