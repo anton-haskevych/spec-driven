@@ -1,3 +1,4 @@
+import { phaseNeeds } from "../ready/ready-set";
 import { join } from "node:path";
 import type { EditPlan, FileEdit } from "../core/apply-edits";
 import { allTasksDone, entryTaskCount } from "../core/phase-entry";
@@ -56,11 +57,12 @@ export function planSplit(spec: SpecFolder, request: SplitRequest, nodes: Readon
   const progressTicked = allTasksDone(entryTaskCount(taken.remaining)) ? tickPhaseLine(progressBefore, phase.pointer) : progressBefore;
   const progress = insertAfterPhases(progressTicked, familyPointers, parts.map((part) => progressLine(part.id, part.title, part.pointer)));
 
+  const edges = copiedEdges(phase, phaseNeeds(state, phase, state.phases.indexOf(phase)));
   const edits: FileEdit[] = [
     { file: join(spec.dir, phase.pointer), text: taken.remaining },
     ...parts.map((part, index) => ({
       file: join(spec.dir, part.pointer),
-      text: phaseFileText({ ...part, edges: copiedEdges(phase), items: movedLines(request.items.get(index), taken.moved) }),
+      text: phaseFileText({ ...part, edges, items: movedLines(request.items.get(index), taken.moved) }),
     })),
     { file: join(spec.dir, "progress.md"), text: progress },
   ];
@@ -76,8 +78,8 @@ function splitRefusal(phase: PhaseState): string | undefined {
   return undefined;
 }
 
-function copiedEdges(phase: PhaseState): PhaseFileEdges {
-  const { needs, needsMerged, needsDeployed, sameFilesAs, pr } = phase.edges;
+function copiedEdges(phase: PhaseState, needs: string[]): PhaseFileEdges {
+  const { needsMerged, needsDeployed, sameFilesAs, pr } = phase.edges;
   return { needs, needsMerged, needsDeployed, sameFilesAs, pr, code: phase.code, work: phase.work, why: phase.why, gate: phase.gate };
 }
 

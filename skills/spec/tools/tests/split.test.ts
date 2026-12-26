@@ -1,3 +1,4 @@
+import { readySet } from "../ready/ready-set";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -99,4 +100,21 @@ describe("phase split", () => {
     checkout();
     expect(phaseCommand(tree.root, ["split", "checkout", "7"], phaseDeps())).toStartWith("usage: phase split");
   });
+});
+
+test("a file split inherits the implicit build wait and skips unrelated setup", () => {
+  tree = createTree();
+  const spec = tree.spec("checkout", {
+    "progress.md": PROGRESS.replace("[x]", "[ ]").split("\n").slice(0, 5).join("\n"),
+    "phases/phase-6-base.md": "---\nwork: code\n---\n- [ ] Base\n",
+    "phases/phase-7-sync.md": "---\nwork: setup\n---\n- [ ] Configure\n",
+    "phases/phase-7a-sync-extras.md": "---\nwork: setup\n---\n- [ ] More setup\n",
+    "phases/phase-8-report.md": "---\nwork: code\n---\n- [ ] Read\n- [ ] Print\n",
+  });
+  expect(phaseCommand(tree.root, ["split", "checkout", "8", "Print", "--items", "b:2"], phaseDeps())).toStartWith("split Phase 8");
+  const state = loadSpecStateFromFiles(spec);
+  const ready = () => readySet(state, new Map()).ready.map(p => p.id);
+  expect(ready()).not.toContain("8a");
+  state.phases[0]!.done = true;
+  expect(ready()).toContain("8a");
 });
