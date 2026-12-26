@@ -7,6 +7,11 @@ Start here for each phase.
 | File | Role | Phase |
 |------|------|-------|
 | `skills/spec/tools/core/work-kind.ts` | Five values and compatibility reads | 1 |
+| `skills/spec/tools/core/wait-reasons.ts` | Read and retain explanations for current references | 1 |
+| `skills/spec/tools/ready/work-waits.ts` | Validate target kinds and identify unused checks | 1 |
+| `skills/spec/tools/plan/wait-graph.ts` | Assemble current file and board waits | 1 |
+| `skills/spec/tools/plan/docs/work-proof.ts` | Protect completed tasks and detect new commit requirements | 1 |
+| `skills/spec/tools/plan/revision/reasons.ts` | Reconcile redirected explanations | 1 |
 | `skills/spec/tools/cards/work-tag.ts` | Reserved tags | 2 |
 | `skills/spec/tools/plan/live-rules.ts` | Release evidence per merge | 3 |
 | `skills/spec/tools/plan/live-candidates.ts` | Open specs and verified contributions | 3 |
@@ -25,6 +30,8 @@ Start here for each phase.
 | `skills/spec/tools/core/spec-state.ts` | File plans | |
 | `skills/spec/tools/plan/docs/phase-doc.ts` | Record decoder | |
 | `skills/spec/tools/plan/apply.ts` | New draft validation | |
+| `skills/spec/tools/plan/new-spec.ts` | Check a fresh draft at the record tip while preserving join and upkeep | |
+| `skills/spec/tools/plan/file-obligations.ts` | Preserve open build waits on migration | |
 | `skills/spec/tools/plan/join.ts` | File dependencies become stored waits | |
 | `skills/spec/tools/plan/ops/tick.ts` | Replay against current obligations | |
 | `skills/spec/tools/questions/gate.ts` | Approvals keyed by phase and task | |

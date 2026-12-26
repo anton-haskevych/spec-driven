@@ -2,12 +2,13 @@
 
 ## Spec state
 
-6 code phases and 1 without code planned. Suggested PR split, one release each:
+The release owner coordinates one release per PR.
+- **R** (8) ships sender recovery first. Older offline senders with outstanding edits must update or drain their queues before A converts work.
 - **A** (1, 2, 6): the kinds, on phases and cards, and the writing rules
 - **B** (3): work marks itself live
 - **C** (4, 5): picking and showing by kind
 
-A and B can be built independently. Both extend the per-spec writer check in `record/layout.ts`. The second to land must take the next unused layout after rebasing on the first. Verify that each release refuses only the transitions it cannot safely interpret. Keep A’s authoring edits and B’s release edits together in update.md. C starts after both merges.
+A and B can be built independently. Both extend the per-spec writer check in `record/layout.ts`. A uses per-spec writer layout 7. Rebase B onto A and allocate the next unused layout for release tracking. Verify that each release refuses only the transitions it cannot safely interpret. Keep A’s authoring edits and B’s release edits together in update.md. C starts after both merges.
 
 ## Pre-PR checks
 
