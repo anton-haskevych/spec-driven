@@ -57,7 +57,7 @@ function restoreCoverage(after: RecordView, affected: string[], published: Publi
   return { changes };
 }
 
-function effectiveSpec(view: RecordView, name: string, published: PublishedSpecs) {
+export function effectiveSpec(view: RecordView, name: string, published: PublishedSpecs) {
   const path = specDocPath(name);
   const spec = readSpecDoc(view.doc(path)).doc;
   if (view.version(path) && (!spec || spec.name !== name || !supportsSpecLayout(spec.layout))) return;
