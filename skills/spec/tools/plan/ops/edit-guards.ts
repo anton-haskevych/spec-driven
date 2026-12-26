@@ -1,4 +1,4 @@
-import { approvalTask } from "../../core/gate";
+import { approvalTask, DESIGN_MOVE, pendingDesign } from "../../core/gate";
 import { proofProblems } from "../docs/work-proof";
 import { aboutOf } from "../../questions/question-doc";
 import type { PhaseDoc } from "../docs/phase-doc";
@@ -30,6 +30,8 @@ export function deployedProblem(before: PhaseDoc, after: PhaseDoc | undefined): 
 function lostApprovals(before: readonly PhaseDoc[], after: readonly PhaseDoc[]): string[] {
   return before.flatMap(phase => {
     const next = after.find(p => phase.id === p.id);
+    if (pendingDesign(phase, phase.tasks) && phase.tasks.some(task =>
+      !task.done && after.some(p => p.id !== phase.id && p.tasks.some(t => t.id === task.id)))) return [DESIGN_MOVE];
     return phase.tasks.filter(approvalTask).flatMap(task => {
       const dest = after.find(p => p.tasks.some(t => t.id === task.id && approvalTask(t) && t.text === task.text));
       const split = dest && !before.some(p => p.id === dest.id);

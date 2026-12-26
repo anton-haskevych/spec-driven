@@ -1,4 +1,6 @@
 import { phaseNeeds } from "../ready/ready-set";
+import { DESIGN_MOVE, pendingDesign } from "../core/gate";
+import { entryTasks } from "../plan/entry-tasks";
 import { join } from "node:path";
 import type { EditPlan, FileEdit } from "../core/apply-edits";
 import { allTasksDone, entryTaskCount } from "../core/phase-entry";
@@ -52,6 +54,7 @@ export function planSplit(spec: SpecFolder, request: SplitRequest, nodes: Readon
   const taken = takeOpenItems(phase.entry ?? "", [...request.items.values()].flat());
   if (taken.kind === "invalid") return invalid(taken.reason);
 
+  if (taken.moved.size && pendingDesign(phase, entryTasks(phase.entry ?? ""))) return invalid(DESIGN_MOVE);
   const familyPointers = state.phases.filter((p) => familyOf(phase.id, ids).includes(p.id)).map((p) => p.pointer);
   const progressBefore = read("progress.md") ?? "";
   const progressTicked = allTasksDone(entryTaskCount(taken.remaining)) ? tickPhaseLine(progressBefore, phase.pointer) : progressBefore;

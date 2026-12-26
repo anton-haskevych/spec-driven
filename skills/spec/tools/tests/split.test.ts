@@ -118,3 +118,15 @@ test("a file split inherits the implicit build wait and skips unrelated setup", 
   state.phases[0]!.done = true;
   expect(ready()).toContain("8a");
 });
+
+test("a split cannot leave implementation on either side of a pending design gate", () => {
+  const spec = checkout();
+  const file = "phases/phase-7-sync.md";
+  const entry = SYNC.replace("read path", "Gate: Agree design");
+  tree.write("docs/specs/checkout/" + file, entry);
+  for (const items of ["b:1", "b:2"]) {
+    expect(phaseCommand(tree.root, ["split", "checkout", "7", "Part", "--items", items], phaseDeps())).toContain("plan revise");
+    expect(read(spec.dir, file)).toBe(entry);
+    expect(read(spec.dir, "progress.md")).toBe(PROGRESS);
+  }
+});

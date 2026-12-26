@@ -25,3 +25,9 @@ export function gateItemText(line: string): string | undefined {
 export function approvalTask(task: { gate?: boolean; text: string }): boolean {
   return task.gate === true || isGateItem(task.text);
 }
+
+export function pendingDesign(phase: { gate?: GateKind; code: boolean }, tasks: readonly { done: boolean; text: string; gate?: boolean }[]) {
+  return phase.code && phase.gate === "design" && tasks.some(task => !task.done && approvalTask(task));
+}
+
+export const DESIGN_MOVE = "Keep implementation behind its design approval with plan revise";

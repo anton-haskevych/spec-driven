@@ -188,3 +188,11 @@ test("the stored patch drops one reason, redirects another and never revives the
   expect(redirected.phases[3]).toMatchObject({ needs: ["3"], why: { "3": "footer" } });
   expect(run(set(["1", "3"]), record(redirected.phases)).after?.phases[3]?.why).toEqual({ "3": "footer" });
 });
+
+test("a design gate without a question still protects the implementation on split", () => {
+  const phase = phaseDoc({ gate: "design", tasks: [task({ text: "Gate: Agree design" }), task({ id: "1.2", text: "Build" })] });
+  for (const position of [1, 2]) {
+    const split = splitEdit({ spec: SPEC, id: "1", titles: ["Part"], items: [[position]] });
+    expect(run(change(split), record([phase])).result).toMatchObject({ refused: expect.stringContaining("plan revise") });
+  }
+});
