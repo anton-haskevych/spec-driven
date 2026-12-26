@@ -152,15 +152,12 @@ the two sides want behaviour the code, spec and tests can't reconcile, and name 
    triggers. A babysitter an overseer launched ends the same way; the overseer reads that message and
    stops the session. Its live `pr-<group>` claim tells the overseer it is still waiting on CI.
 
-**Deploy only for infra.** After `Merged:`, when settings have `deploy: { paths, gate }` (the pack's
-`Settings:` line says `deploy: gate <name> …`) and the PR's files (`gh pr view <n> --json files`) match
-`deploy.paths`: work through `gates --name <gate>`. Its last check must say the deploy is live.
-- It passes → `phase deployed <spec> <phase> --land` for each phase the pack lists (the final PR's: every lane
-  phase); the report gains
-  `- Deployed: gate <name> passed · phases <ids> marked deployed`.
-- It fails or can't be checked → no marker; the report gains `- Deploy owed: <what failed>`.
-- No `deploy:` setting, or no file matches → merged, reported, done: never a deploy, never a marker
-  (update.md: a merge is not a deploy).
+**After a merge**, check the published `deploy.paths` against every file this PR changed, including old names. Use `gh api --paginate repos/{owner}/{repo}/pulls/<n>/files` and check the count against the PR’s `changed_files`. If settings or files are uncertain, report what still needs checking.
+
+- **Matched with a gate.** Work through `gates --name <gate>`. Its last check must prove this deploy is live. On failure or uncertainty, report `Deploy owed` with the reason and leave the evidence alone.
+- On success take the full merge SHA from this PR’s `mergeCommit.oid`. For each listed board phase this PR shipped, run `phase deployed <spec> <phase> --land --gate <name> --pr <number> --merge <full-sha>`. Report the actual result. This records one merge’s gate. Other contributions still need their own evidence. For a file plan use `phase deployed <spec> <phase> --land` after the same check.
+- **Matched without a gate.** Report `merged · awaiting manual release`. Only a person can confirm the whole phase ([update](update.md)).
+- **No matching policy.** Report the merge. Writable board refresh checks GitHub and marks live automatically when every contribution qualifies. Leave failed releases merged and report the workflow.
 
 ## 3b. Hold for review
 
@@ -207,7 +204,7 @@ The pack says *A requested release* and lists only the phases this PR ships. Eve
 - **A failed pre-PR check is yours to fix** before the PR exists: fix, commit, `spec.ts push`, check again, then `pr open <spec> default`. It opens nothing when the branch holds something else than what was checked.
 - **`pr open: … End here`** means the release has to be checked again. Release the claim and end. The overseer's next tick goes on, and you do nothing by hand.
 - **`pr merge: … nobody recorded who moved it there`**: the PR holds commits that were never checked. Don't push over them or merge with `--now`. Release the claim and end. The overseer settles whose they are.
-- **Never add another phase**, not even a finished one. Mark only the listed phases deployed.
+- **Never add another phase**, not even a finished one. Record gate evidence only for the listed phases.
 
 ## 4. Stop and ask
 

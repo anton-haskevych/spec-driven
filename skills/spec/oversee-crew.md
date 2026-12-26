@@ -165,12 +165,12 @@ For a cloud event, follow [cloud responses](references/crew/cloud.md) before gen
 1. **Check the group.** Its phases are complete in `ready <spec>`, no question is open, nobody is assigned and the work follows `crew instructions <spec> <group>`. The babysitter checks the pre-PR list on the exact head.
 2. **Is there a PR already?** Look at it and at the babysitters in `crew overseer`. One still runs: leave it. None runs and the PR is open: go on with step 3, the new one continues that PR. It waits for a reviewer: *After review*. Merged or closed: `pr status <n>`. Never open a second PR or reopen completed work.
 3. **Ship mode**: for a named crew apply §7, including its default hold. For a board crew use the standing ship mode from live `context status <spec>`, including settings fallback. Only when unset ask in the *Needs you* batch and launch once they answer. Record the answer with `crew direct [--spec <spec>] ship <spec> <mode>`. Stop on refusal.
-4. **One deploy at a time.** When settings have `deploy:` and the group's files (`git diff --name-only origin/<default>...origin/<branch>`) match `deploy.paths`, launch only while no other auto babysitter of such a PR runs.
+4. **One deploy at a time.** When settings have both `deploy.paths` and `deploy.gate` and the group's files (`git diff --name-only origin/<default>...origin/<branch>`) match `deploy.paths`, launch only while no other auto babysitter of such a PR runs.
 5. **Launch**: `crew launch babysit <spec> <group> [hold]` (`hold` for hold-for-review).
 6. **Report** the babysitter's last message as one line. A stop-and-ask message goes to *Needs you* instead.
    ```
    Merged #929 lifecycle-email-foundation A
-   Merged #931 infra-alarms A · deploy gate passed (crm-prod) · phases 1–2 marked deployed
+   Merged #931 infra-alarms A · deploy gate passed (crm-prod) · gate recorded for phases 1–2
    Held #930 multi-location-studios A for your review · green · How to review is in the PR
    ```
 

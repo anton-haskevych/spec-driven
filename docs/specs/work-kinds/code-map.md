@@ -9,7 +9,13 @@ Start here for each phase.
 | `skills/spec/tools/core/work-kind.ts` | Five values and compatibility reads | 1 |
 | `skills/spec/tools/cards/work-tag.ts` | Reserved tags | 2 |
 | `skills/spec/tools/plan/live-rules.ts` | Release evidence per merge | 3 |
-| `skills/spec/tools/sync/settle-live.ts` | Rotate observations and consult published policy | 3 |
+| `skills/spec/tools/plan/live-candidates.ts` | Open specs and verified contributions | 3 |
+| `skills/spec/tools/pr/release-github.ts` | Exact merge time, PR files and complete workflow lists | 3 |
+| `skills/spec/tools/sync/live-policy.ts` | Published settings, changed paths and default branch revision | 3 |
+| `skills/spec/tools/sync/release-observe.ts` | Rotate observations and save evidence by SHA | 3 |
+| `skills/spec/tools/sync/settle-live.ts` | Apply release policy to every contribution | 3 |
+| `skills/spec/tools/plan/ops/confirm-release.ts` | Whole-phase confirmations and per-merge gate evidence | 3 |
+| `skills/spec/tools/sync/publish-live.ts` | Guard the direct write for sync and finish | 3 |
 | `skills/spec/tools/plan/ops/live.ts` | Publish only current evidence | 3 |
 
 ## Existing files touched
@@ -25,7 +31,7 @@ Start here for each phase.
 | `skills/spec/tools/cards/plans.ts` | Card mutations | |
 | `skills/spec/tools/cards/list.ts` | Tag grouping and output | |
 | `skills/spec/tools/plan/delivery-history.ts` | What each merge covered | |
-| `skills/spec/tools/pr/gh.ts` | Workflow reads | |
+| `skills/spec/tools/pr/gh.ts` | PR observations and merge timing | |
 | `skills/spec/tools/sync/keep-current.ts` | Writable settlement after refresh | |
 | `skills/spec/tools/playbook/settings.ts` | Manual paths and deploy gate | |
 | `skills/spec/tools/close/plan-facts.ts` | Automatic status | |
