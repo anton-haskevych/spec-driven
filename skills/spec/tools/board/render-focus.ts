@@ -43,7 +43,7 @@ export function nowText(now: FocusNow): string {
     case "ready":
       return now.step === "execute" ? `ready ${capped(now.phases, READY_SHOWN)}` : `ready: /spec ${now.step}`;
     case "deploy":
-      return `needs deploy of ${now.phases.join(", ")}`;
+      return `needs deploy of ${(now.details ?? now.phases).join(", ")}`;
     case "blocked":
       return `blocked: ${now.reason}`;
     case "paused":

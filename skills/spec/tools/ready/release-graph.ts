@@ -1,3 +1,4 @@
+import { waitDetail } from "../core/wait-reasons";
 import { needsCycle, prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
@@ -62,9 +63,10 @@ export function releaseGraph(state: SpecState, nodes: Nodes, layout: SpecLayout,
 
   function follow(spec: string, own: Neighbor, phase: PhaseState, ref: string, until: WaitsUntil, next: string[]) {
     const id = label(spec, phase.id);
+    const detail = waitDetail(phase, ref);
     const resolved = resolvePhaseRef(ref, own.state, nodes);
     if (resolved.kind === "unknown") {
-      errors.push(id + " → " + ref + " · " + resolved.reason + ". Check the prerequisite.");
+      errors.push(id + " → " + ref + " · " + resolved.reason + detail + ". Check the prerequisite.");
       return;
     }
     for (const mark of resolved.phases) {
@@ -73,8 +75,9 @@ export function releaseGraph(state: SpecState, nodes: Nodes, layout: SpecLayout,
       const target = at < 0 ? spec : mark.label.slice(0, at);
       const other = target === spec ? own : target === root ? { state, layout } : neighbors(target);
       const producer = other?.state.phases.find(p => p.id === mark.label.slice(at + 1));
-      if (target !== spec || !producer) waits.push(id + " → " + mark.label + " · confirm external " + FACT[until] + " with its owner");
-      else if (until !== "completed") waits.push(id + " · confirm " + FACT[until] + " of " + label(spec, producer.id) + " before starting");
+      if (target !== spec || !producer) waits.push(id + " → " + mark.label + " · confirm external " + FACT[until] + " with its owner" + detail);
+      else if (until !== "completed") waits.push(id + " · confirm " + FACT[until] + " of " + label(spec, producer.id) + " before starting" + detail);
+      else if (detail) waits.push(id + " → " + mark.label + detail);
       if (!other || !producer) continue;
       visit(target, other);
       if (until === "completed" || (until === "merged" && !producer.code)) next.push(label(target, producer.id));

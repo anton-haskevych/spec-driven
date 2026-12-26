@@ -111,7 +111,7 @@ export type { AttentionRow };
 export type FocusNow =
   | { kind: "flight"; phases: string[]; next: FlightNext[] }
   | { kind: "ready"; phases: string[]; step: NextStep }
-  | { kind: "deploy"; phases: string[] }
+  | { kind: "deploy"; phases: string[]; details?: string[] }
   | { kind: "blocked"; reason: string }
   | { kind: "paused" }
   // Finished on base, but a PR its pr-opening.md links is still open.

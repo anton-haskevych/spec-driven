@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { buildBoard } from "../board/lanes";
+import { renderBoard } from "../board/render";
+import { NOW } from "./board-factories";
 import { deployWaits } from "../board/deploy-waits";
 import { phaseEdges, phaseState } from "./factories";
 import { boardInputs, specFixture } from "./board-factories";
@@ -34,4 +37,12 @@ describe("deployWaits", () => {
 
     expect(deployWaits([alpha.state], nodes)).toEqual([]);
   });
+});
+
+test("deployment attention and blocked rows both explain the wait", () => {
+  const why = { "1": "uses the published header" };
+  const alpha = specFixture("alpha", { phases: [phaseState({ id: "1", done: true }), { ...needsDeployed("2", ["1"]), why }] });
+  const board = buildBoard(boardInputs([alpha]), NOW);
+  expect(board.lanes.blocked[0]?.reasons[0]).toContain(why["1"]);
+  expect(renderBoard(board)).toContain("needed by alpha#2 · uses the published header");
 });

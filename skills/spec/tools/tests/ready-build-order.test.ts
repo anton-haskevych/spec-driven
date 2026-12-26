@@ -224,3 +224,12 @@ test.each([
   const state = spec([item]);
   expect(deliveryFinding(state, noNodes, specLayout(state))).toContain(remedy);
 });
+
+test("the order and release finding explain a range wait by its original reference", () => {
+  const state = spec([phase("4", { "needs-merged": ["shop#1-2"] }, { why: { "shop#1-2": "read the new column" } })]);
+  const nodes = new Map([["shop", specNode({ phases: [{ id: "2", done: true, deployed: false }] })]]);
+  const layout = specLayout(state);
+  expect(renderBuildOrder(buildOrder(state, nodes), layout, [])).toContain("shop#2 merged · read the new column");
+  expect(deliveryFinding(state, nodes, layout)).toContain("read the new column");
+  expect(deliveryFinding(state, noNodes, layout)).toContain("read the new column");
+});

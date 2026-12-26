@@ -131,10 +131,11 @@ function overdue(node: SpecNode, state: SpecState | undefined, today: string): A
 }
 
 function awaitingDeploy(states: readonly SpecState[], nodes: ReadonlyMap<string, SpecNode>): AttentionRow[] {
-  const waiting = new Map<string, string[]>();
-  for (const { waiter, target } of deployWaits(states, nodes)) waiting.set(target, [...(waiting.get(target) ?? []), waiter]);
-  return [...waiting].map(([key, by]) => {
+  const waits = Map.groupBy(deployWaits(states, nodes), wait => wait.target);
+  return [...waits].map(([key, rows]) => {
     const { spec, phase = "" } = splitKey(key);
-    return { kind: "deploy", spec, phase, waiting: by };
+    const waiting = rows.map(row => row.waiter);
+    const details = rows.map(row => row.waiter + (row.detail ?? ""));
+    return { kind: "deploy", spec, phase, waiting, ...(rows.some(row => row.detail) && { details }) };
   });
 }

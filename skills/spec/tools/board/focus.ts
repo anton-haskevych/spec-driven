@@ -125,9 +125,14 @@ function readyNow(rows: readonly ReadyRow[]): FocusNow | undefined {
 
 function deployNow(spec: string, inputs: BoardView): FocusNow | undefined {
   const state = inputs.states.get(spec);
-  const targets = state ? deployWaits([state], inputs.nodes).map(({ target }) => splitKey(target)) : [];
-  const phases = [...new Set(targets.map((target) => (target.spec === spec && target.phase ? target.phase : `${target.spec}#${target.phase ?? ""}`)))];
-  return phases.length > 0 ? { kind: "deploy", phases } : undefined;
+  const waits = state ? deployWaits([state], inputs.nodes) : [];
+  if (!waits.length) return;
+  const targets = waits.map(({ target }) => {
+    const key = splitKey(target);
+    return key.spec === spec && key.phase ? key.phase : target;
+  });
+  const details = waits.map(({ detail }, i) => targets[i] + (detail ?? ""));
+  return { kind: "deploy", phases: [...new Set(targets)], ...(waits.some(w => w.detail) && { details }) };
 }
 
 function blockedNow(rows: readonly BlockedRow[]): FocusNow | undefined {

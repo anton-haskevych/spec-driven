@@ -2,6 +2,7 @@ import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
+import { waitDetail } from "../core/wait-reasons";
 import { resolvePhaseRef } from "../ready/refs";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordPlan } from "../record/write";
@@ -46,6 +47,7 @@ function proofsOf(plan: JoinedPlan, docs: readonly PrDoc[], { number, head, merg
 }
 
 interface MergeWait {
+  detail?: string;
   // The open phase that waits, then the producer it waits for.
   phase: string;
   spec: string;
@@ -57,7 +59,8 @@ export function mergeWaits(state: SpecState, nodes: ReadonlyMap<string, SpecNode
     const resolved = resolvePhaseRef(ref, state, nodes);
     return resolved.kind === "unknown" ? [] : resolved.phases.filter(({ merged }) => !merged).map(({ label }) => {
       const at = label.indexOf("#");
-      return { phase: phase.id, spec: at < 0 ? state.spec.name : label.slice(0, at), id: label.slice(at + 1) };
+      const detail = waitDetail(phase, ref);
+      return { ...(detail && { detail }), phase: phase.id, spec: at < 0 ? state.spec.name : label.slice(0, at), id: label.slice(at + 1) };
     });
   }));
 }

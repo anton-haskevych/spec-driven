@@ -152,7 +152,7 @@ export function attentionCells(row: AttentionRow, now: Date, readOnly = false): 
     case "remote-claim":
       return [`remote claim ${ago(new Date(row.since), now)} old`, `${rowName(row)}${readOnly ? ` · ${row.holder}` : advice(`ask ${row.holder} or take it over`)}`];
     case "deploy":
-      return [`not deployed${advice("deploy")}`, rowName(row), `needed by ${row.waiting.join(", ")}`];
+      return [`not deployed${advice("deploy")}`, rowName(row), `needed by ${(row.details ?? row.waiting).join(", ")}`];
     case "card-close":
       return [`Card ${row.card} can close: ${row.covers.join(", ")} complete`, `${row.title} → say what the customer was told`];
     case "card-open":

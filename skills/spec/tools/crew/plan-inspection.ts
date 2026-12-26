@@ -1,3 +1,4 @@
+import { waitDetail } from "../core/wait-reasons";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { Task } from "../plan/docs/phase-doc";
 import { waitsForRelease } from "../plan/docs/release-checks";
@@ -98,12 +99,13 @@ function openPhases({ states }: PlanView, spec: string): PhaseState[] {
 // Done tasks stay in, so finishing one is not a change.
 function inputsOf({ layouts, phaseTasks }: PlanView, spec: string, phase: PhaseState): Inputs {
   const { edges } = phase;
+  const explain = (ref: string) => ref + waitDetail(phase, ref);
   const group = edges.pr ?? DEFAULT_PR_GROUP;
   const lane = layouts.get(spec)?.groups.get(group);
   return new Map([
-    ["needs", edges.needs.join(", ")],
-    ["needs-merged", edges.needsMerged.join(", ")],
-    ["needs-deployed", edges.needsDeployed.join(", ")],
+    ["needs", edges.needs.map(explain).join(", ")],
+    ["needs-merged", edges.needsMerged.map(explain).join(", ")],
+    ["needs-deployed", edges.needsDeployed.map(explain).join(", ")],
     ["same-files-as", edges.sameFilesAs.join(", ")],
     ["gate", phase.gate ?? ""],
     ["ships", phase.code ? `in ${group}${lane?.shipsAlone ? ", alone" : ""}` : "no code"],

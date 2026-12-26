@@ -1,3 +1,4 @@
+import { waitDetail } from "../core/wait-reasons";
 import { needsCycle, prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
@@ -33,9 +34,14 @@ export function buildOrder(state: SpecState, nodes: ReadonlyMap<string, SpecNode
 
 function addOpenNeedsAndListWaits(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, phase: PhaseState, edges: Edges): string[] {
   const reasons: string[] = [];
-  for (const need of prerequisites(phase.edges, needsOf(state, phase)).flatMap(({ ref, until }) => resolveNeed(state, nodes, ref, until))) {
-    if (need.kind === "edge") edges.get(phase.id)?.push(need.id);
-    else if (need.kind === "wait") reasons.push(need.reason);
+  for (const { ref, until } of prerequisites(phase.edges, needsOf(state, phase))) {
+    const detail = waitDetail(phase, ref);
+    for (const need of resolveNeed(state, nodes, ref, until)) {
+      if (need.kind === "wait") reasons.push(need.reason + detail);
+      if (need.kind !== "edge") continue;
+      edges.get(phase.id)?.push(need.id);
+      if (detail) reasons.push("needs " + need.id + detail);
+    }
   }
   return reasons;
 }

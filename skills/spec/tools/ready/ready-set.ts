@@ -1,3 +1,4 @@
+import { waitDetail } from "../core/wait-reasons";
 import { phaseNeeds } from "../core/phase-needs";
 export { phaseNeeds, needsOf } from "../core/phase-needs";
 import { builds, implicitPredecessors } from "../core/work-kind";
@@ -42,7 +43,7 @@ function linearReasons(state: SpecState, index: number): string[] {
 
 function declaredReasons(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, phase: PhaseState, index: number): string[] {
   return [
-    ...prerequisites(phase.edges, phaseNeeds(state, phase, index)).flatMap(({ ref, until }) => unmet(ref, until, state, nodes)),
+    ...prerequisites(phase.edges, phaseNeeds(state, phase, index)).flatMap(({ ref, until }) => unmet(ref, until, state, nodes).map(line => line + waitDetail(phase, ref))),
     ...sameFileBlockers(state, phase, index).map(id => `same files as ${id}; lands after it`),
   ];
 }
