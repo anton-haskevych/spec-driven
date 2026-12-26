@@ -232,3 +232,14 @@ test("a plan too large ever to join still gets a whole card and source", () => {
   expect(batch.stayed).toMatchObject([{ spec: "large", reason: expect.stringContaining("limit") }]);
   expect(batch.ops.map(op => op.path)).toEqual(["cards/0/c1.json", "sources/c1/a.json"]);
 });
+
+test.each(["board: { record: off }", "docs: branch", "board: { record: invalid }"])("published %s preserves the open file and record", async settings => {
+  const { files, port, run } = upkeepProject([]);
+  files.set(SETTINGS_FILE, "---\n" + settings + "\n---\n");
+  files.set("docs/specs/_backlog/open.md", "---\ntitle: Print\n---\nTwo copies\n");
+  const before = new Map(files);
+  const tip = seedRecord(port, { "cards/0/c1.json": cardDoc({ id: "c1" }) });
+  expect((await run()).problem).toContain("unavailable");
+  expect(port.tip).toBe(tip);
+  expect(files).toEqual(before);
+});
