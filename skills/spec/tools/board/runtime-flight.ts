@@ -1,3 +1,4 @@
+import { parseLaunchTitle } from "../launch/title";
 import { remoteHolderName, type Holder } from "../claims/holder";
 import type { ClaimStatus } from "../claims/rules";
 import { sessionLabel } from "../sessions/label";
@@ -20,5 +21,9 @@ export function runtimeFlightRows<Claim extends FlightClaim>(
 }
 
 export function runtimeHolderName(held: FlightClaim): string {
-  return held.status === "remote" ? remoteHolderName(held) : sessionLabel(held.claim.sessionName, held.claim.ref.id);
+  const { spec, phase, ref, sessionName } = held.claim;
+  const title = sessionName ? parseLaunchTitle(sessionName) : undefined;
+  const stale = title && (title.spec !== spec || (title.phase && title.phase !== phase));
+  const name = stale ? undefined : sessionName;
+  return held.status === "remote" ? remoteHolderName({ holder: held.holder, claim: { sessionName: name } }) : sessionLabel(name, ref.id);
 }

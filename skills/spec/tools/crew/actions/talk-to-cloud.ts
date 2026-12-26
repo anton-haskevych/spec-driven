@@ -35,6 +35,7 @@ export interface Talking {
   gate: Gate<Worker>;
   // The newest message it confirmed.
   confirmed: number;
+  boundary?: string;
   // It was written to before and said nothing. When it says nothing this time either, it is closed.
   isLastChance: boolean;
 }
@@ -62,8 +63,8 @@ function askPerson(ports: TalkPorts, worker: Worker, sha: string, text: string, 
   return asked.ok ? next(also(withCloud(worker, { question: { sha, on: { crew: asked.value } } }))) : wait(asked.reason);
 }
 
-const send = async ({ ports, worker, gate, confirmed }: Talking, text: string, telling: Telling): Promise<Answer<Worker>> => {
-  const step: Step<Worker> | undefined = tell(ports, { text, resume: false }, { ...telling, confirmed })(worker);
+const send = async ({ ports, worker, gate, confirmed, boundary }: Talking, text: string, telling: Telling & { resume?: true }): Promise<Answer<Worker>> => {
+  const step: Step<Worker> | undefined = tell(ports, { text, resume: telling.resume === true }, { ...telling, confirmed, boundary })(worker);
   return step ? step(gate) : wait("nothing can be sent to it");
 };
 
@@ -76,12 +77,13 @@ const asLastChance = (row: Worker, at: number): Worker => withCloud(row, { secon
 export async function passOnAnswer(talking: Talking, text: string): Promise<Answer<Worker>> {
   const { ports, worker, isLastChance } = talking, { question } = worker.cloud!, number = question?.answerNumber;
   if (!question) return wait("nobody knows what was answered");
-  const answered = (row: Worker, answerNumber: number | undefined) => withCloud(row, { question: { ...question, ...(answerNumber !== undefined && { answerNumber }) } });
-  return send(talking, text, { ...(number !== undefined && { number }), tried: answered,
+  const { pending: _, ...asked } = question;
+  const answered = (row: Worker, answerNumber: number | undefined, pending = false) => withCloud(row, { question: { ...asked, ...(answerNumber !== undefined && { answerNumber }), ...(pending && { pending: true }) } });
+  return send(talking, text, { resume: true, ...(number !== undefined && { number }), tried: (row, n) => answered(row, n, true),
     also: (row) => {
       const now = answered(row, row.message?.number);
       // Until now it waited for us, so its silence begins with the answer.
-      return number === undefined ? { ...now, cloud: withoutChance(now.cloud!) } : isLastChance ? asLastChance(now, ports.now()) : now;
+      return number === undefined || question.pending ? { ...now, cloud: withoutChance(now.cloud!) } : isLastChance ? asLastChance(now, ports.now()) : now;
     } });
 }
 

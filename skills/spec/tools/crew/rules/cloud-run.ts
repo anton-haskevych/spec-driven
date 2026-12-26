@@ -22,15 +22,20 @@ export interface OpenQuestion {
   on: { board: string } | { crew: number };
   // Of the message with the answer. It is sent again under the same one.
   answerNumber?: number;
+  pending?: true;
 }
 
 // "stopped": nobody starts its phase again by itself. "back": a person wants the phase here. "silent": it stopped answering.
 export interface Leaving {
+  retry?: number;
+  remoteEnded?: true;
   by: number;
   why: "stopped" | "back" | "silent";
   // For whoever goes on.
   notes?: readonly string[];
 }
+
+export const stopStatus = (leaves: Leaving) => leaves.remoteEnded ? "remote turn ended" : leaves.retry ? "cloud session busy, remote stop unconfirmed" : "remote stop unconfirmed";
 
 export interface CloudRun {
   // Its own branch, the only place it can push to. It names the launch.
@@ -46,6 +51,8 @@ export interface CloudRun {
   returned?: readonly Returned[];
   // Of the last message it was sent. Numbers never start again: it takes one that it knows for something it did already.
   lastNumber?: number;
+  // The tip before first possible delivery must outlive the message, even across a stop.
+  boundaries?: Readonly<Record<number, string>>;
   question?: OpenQuestion;
   // When it was written to once more after it had said nothing. The next silence is its last, unless it pushes.
   secondChanceAt?: number;

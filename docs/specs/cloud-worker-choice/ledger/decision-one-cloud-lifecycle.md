@@ -14,4 +14,4 @@ In-memory probes reproduced an impossible acknowledgment clearing a question, a 
 
 Keep provider-specific operations behind that contract. Reject a provider-specific scheduler, answer queue or handoff path. No live trial was conducted during the review.
 
-The [independent review](../reviews/2026-12-25-shared-cloud-lifecycle.md) confirmed the order against `712f0f6a`. Bind native operations to the worker and branch sight in `seenThrough`. Save early receipts on the active action gate before awaiting acceptance. Report provider approvals through the shared worker needs and wait loop. Keep idle continuation authority in the shared action.
+The [independent review](../reviews/2026-12-25-shared-cloud-lifecycle.md) confirmed the order against `712f0f6a`. Phase 1 binds the native operations to the worker and branch sight in `hostIn`, covering the direct end-proof caller too. Save early receipts on the active action gate before awaiting acceptance. Report provider approvals through the shared worker needs and wait loop. Keep idle continuation authority in the shared action.

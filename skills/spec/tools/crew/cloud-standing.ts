@@ -1,10 +1,10 @@
 import { howLongAgo } from "../core/how-long-ago";
-import { readPushed, type CloudSight } from "./cloud-observer";
-import { hasPushed } from "./rules/cloud-times";
+import type { CloudNative } from "../runtime/worker-host";
+import { stopStatus } from "./rules/cloud-run";
+import { cloudReference, readPushed, type CloudSight } from "./cloud-observer";
+import type { CloudState } from "./rules/cloud-report";
 import { knownWorker } from "./worker-ports";
 import type { Worker } from "./rules/crews";
-
-// How a worker in Claude's cloud stands, in one line. Its commits and the board are all there is to go by.
 
 export const CLOUD_MARK = "☁";
 
@@ -15,25 +15,36 @@ export interface Standing {
   now: number;
 }
 
-export function cloudLine(worker: Worker, link: string | undefined, { sight, tasks, now }: Standing): string {
-  const seen = readPushed(worker, sight), branch = sight.branch(worker);
-  const pushed = branch.ok && hasPushed(worker, branch.value) && branch.value.since !== undefined ? `last push seen ${howLongAgo(branch.value.since, now)}` : `nothing pushed since it was started ${howLongAgo(worker.madeAt, now)}`;
-  const progress = tasks && `${tasks.filter(({ done }) => done).length} of ${tasks.length} tasks done`;
-  return [`${CLOUD_MARK} ${worker.title}`, knownWorker(worker).id, cloudStep(worker, sight), progress, pushed, !seen.ok && seen.reason, link].filter(Boolean).join(" · ");
-}
-
-export function cloudStep(worker: Worker, sight: CloudSight): string {
-  if (worker.cloud?.leaves) return "was told to stop";
-  if (worker.state !== "started") return "is starting";
+export function cloudLine(worker: Worker, host: CloudNative, { sight, tasks, now }: Standing): string {
   const seen = readPushed(worker, sight);
-  if (seen.ok && !seen.value.report) return worker.cloud?.secondChanceAt === undefined ? "not at work yet" : "not at work yet, and was told to begin";
-  return stepOf(seen.ok ? seen.value.report?.state : undefined);
+  const link = cloudReference(host, worker, seen.ok ? seen.value.report?.session : undefined);
+  const progress = tasks && `${tasks.filter(({ done }) => done).length} of ${tasks.length} tasks done`;
+  const branch = seen.ok ? seen.value.branch : undefined;
+  const pushed = !branch?.readAt ? undefined : !seen.ok || !seen.value.report ? `nothing pushed since it was started ${howLongAgo(worker.madeAt, now)}`
+    : branch.since !== undefined ? `last push seen ${howLongAgo(branch.since, now)}` : "last push time unknown";
+  return [`${CLOUD_MARK} ${worker.title}`, knownWorker(worker).id, step(worker, seen), progress, pushed, link].filter(Boolean).join(" · ");
 }
 
-function stepOf(state: { kind: "working" } | { kind: "parked"; question: string } | { kind: "done" } | undefined): string {
-  switch (state?.kind) {
+export const cloudStep = (worker: Worker, sight: CloudSight) => step(worker, readPushed(worker, sight));
+
+function step(worker: Worker, seen: ReturnType<typeof readPushed>): string {
+  const leaves = worker.cloud?.leaves;
+  const stopping = leaves && `stop requested, ${stopStatus(leaves)}`;
+  if (!seen.ok || !seen.value.branch.readAt) {
+    const why = seen.ok ? "origin was not asked about its branch yet" : seen.reason;
+    return [stopping, `progress unknown (${why})`].filter(Boolean).join(" · ");
+  }
+  if (stopping) return stopping;
+  if (worker.state !== "started") return "is starting";
+  if (worker.cloud?.question?.pending) return "answer pending, the next tick will retry";
+  if (!seen.value.report) return worker.cloud?.secondChanceAt === undefined ? "not at work yet" : "not at work yet, and was told to begin";
+  return stepOf(seen.value.report.state);
+}
+
+function stepOf(state: CloudState): string {
+  switch (state.kind) {
     case "parked": return `asks: "${state.question.replace(/\s+/g, " ").trim()}"`;
     case "done": return "says that it is done, and the next tick checks it";
-    case "working": case undefined: return "working";
+    case "working": return "working";
   }
 }

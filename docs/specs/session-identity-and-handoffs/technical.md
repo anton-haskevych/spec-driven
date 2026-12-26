@@ -95,6 +95,10 @@ Use one phase-activity decision in `context/last-sign.ts` for the pack and the c
 
 Select matching holder evidence **before** taking the newest time. For joined ticks and notes prefer the original qualified actor and `doneAt` or `handoff.at`. A later writer cannot hide an earlier holder action. A delivery commit's author and time alone cannot establish fresh work by that holder. For a clear or legacy record, use only attributable evidence in the existing bounded history, preserving uncertainty when absent. For file phases use the phase's actual note path and the same branch evidence in pickup and claim. Keep copy offers independent of summary filtering.
 
+Pickup pins each claimed branch once. Its commit can supply evidence even when the documents are unchanged. File notes use the spec directory on that branch. Joined history reads up to 50 changes to the phase and loads the relevant document versions in one local batch. A clear can be attributed from its co-written registration. A missing registration leaves the clear's author unknown. A registration by itself never starts the hour.
+
+The dispatch and claim command share `claims/request.ts`. Assigned workers cannot use either personal choice to recover a slot. A displaced session sees the successor and needs an explicit takeover. A local session label alone gives no advice about continuing.
+
 ## 5. Show evidence without changing permission
 
 Use `sessionRefOf` in `sessions/own.ts` only for proven crew tokens. Stored claims, including rows in the hub, use `decodeClaimRecord` with the appropriate legacy source. Keep qualified remote references intact and distinguish cloud launch keys. Group exact structured matches only at rendering time in `plan/revision/view.ts`. Keep both the worker ID and claim SHA in the protected preview. Leave uncertain matches separate.
@@ -107,3 +111,9 @@ Inject configured readers into ordinary display, crew board, page JSON and serve
 - Combine qualified observations with recent registrations and current claims. Show app, person, phase when held, machine and freshness. The claim outranks a stale title. Label registration-only activity as last reported. Keep unobserved local Codex sessions unknown when a Claude list is empty. Preserve remote-only reports and deduplicate only exact matches. Apply to focus, person, crew display, page chips and revision assignment summaries. Keep page input limited to answers.
 - Keep the existing conservative `safe` decision. Compute display reasons even when a row already lacks a star. Carry known overlaps in `sharesWith` and expose sibling or tree reasons alongside the existing coverage warning. Preserve them in ordinary single-lane text and filtered JSON. Do not set crew `coordination` merely to explain an overlap. Compare `selectionWorld`, preview and launch outcomes with the same inputs. Keep local-only reads free of connections and preserve published status's separate claim judge.
 - Use [the board examples](design.md#board) for the normal surface. A complete roster of Desktop chats, new background services, new prompts, cloud selection and scheduling changes are outside this work.
+
+### Display fields
+
+Board version 3 keeps `sharesWith` and adds `overlaps` with the shared paths and `sharesWithPhase` for a sibling conflict. A missing star alone says nothing about the files. The crew still receives `coordination` only when overlap is the sole obstacle. Session rows include the app. An unobserved report has unknown status and its last write time.
+
+Page sessions carry `activity` and `since`. The age refers to the observed state, report or claim as labelled. Only a report supplies `lastWriteAt`. The writing indicator requires a busy observation and, for a phase-specific card, a matching phase. Unclaimed reviews remain visible on the board.

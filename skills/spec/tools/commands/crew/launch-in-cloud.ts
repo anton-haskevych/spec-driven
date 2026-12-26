@@ -1,14 +1,12 @@
-import { runAction, type Ran } from "../../core/run-action";
-import { launch } from "../../crew/actions/launch";
-import { take } from "../../crew/actions/tick";
-import { workerRow } from "../../crew/actions/worker-row";
+import type { Ran } from "../../core/run-action";
+import { admitAndLaunch } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
 import type { ProjectCrews } from "../../crew/project-crews";
 import type { Worker } from "../../crew/rules/crews";
 import { admit, type Start } from "../../crew/rules/slots";
 import { releaseEndedClaims } from "../../crew/settle-ended";
 import { bookkeeping } from "../../hub/change";
-import { cloudLink } from "../../runtime/claude/cloud-host";
+import { cloudReference } from "../../crew/cloud-observer";
 import { RESTART_THEM } from "./cloud-steps";
 import type { CrewWorkers } from "./crew-workers";
 import { limitLine, renewLimit } from "./known-limit";
@@ -36,22 +34,24 @@ export async function launchInCloud(launching: Launching): Promise<string> {
 }
 
 async function startThere({ root, crews, deps, by, start, workers }: Launching): Promise<string[]> {
-  const { store } = crews, admission = take(store, (now) => admit(now, by, start, workers.now()));
+  const admission = admitAndLaunch({ store: crews.store, by, workers }, () => start);
   if (admission.kind !== "admitted") return [`crew launch: ${admission.reason}`];
-  const ran = await runAction(workerRow(store, by, admission.worker.id), launch(workers));
+  const ran = await admission.result;
   // One that came to nothing gives its claim back at once, so the phase can start here.
   if (ran.kind === "finished" && ran.row?.state === "withdrawn") await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
   await renewLimit(crews.hub, deps);
   return outcome(ran, start, deps);
 }
 
-export const startedInCloud = ({ spec, target, cloud }: Worker): string =>
-  `In the cloud: ${spec} ${target}${cloud?.session ? ` · ${cloudLink(cloud.session)}` : ""}`;
+export function startedInCloud(worker: Worker, deps: Pick<CrewDeps, "hosts">): string {
+  const link = cloudReference(deps.hosts["claude-cloud"], worker);
+  return `In the cloud: ${worker.spec} ${worker.target}${link ? ` · ${link}` : ""}`;
+}
 
 function outcome(ran: Ran<Worker>, { title }: Start, deps: CrewDeps): string[] {
   if (ran.kind === "refused") return [`crew launch: ${ran.reason}`];
   const { row } = ran;
-  if (row?.state === "started") return [startedInCloud(row), limitLine(deps)];
+  if (row?.state === "started") return [startedInCloud(row, deps), limitLine(deps)];
   if (ran.kind === "finished") return [`crew launch: ${row?.leftWhy}`];
   return [`crew launch: nobody knows yet whether ${title} started in the cloud (${ran.reason}). Its phase is kept, and the ticks look for its first push for 15 minutes. Don't launch it again`, limitLine(deps)];
 }

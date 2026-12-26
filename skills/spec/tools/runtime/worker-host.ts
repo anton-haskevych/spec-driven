@@ -103,6 +103,7 @@ export type StartLookup =
   | { kind: "unknown"; reason: string };
 
 export interface Message {
+  stop?: true;
   text: string;
   // It wakes a worker that stopped. Without it only a running turn takes the message.
   resume: boolean;
@@ -112,6 +113,7 @@ export interface Message {
 
 // What finds a message again when its reply got lost. Every value is a digest, never the text.
 export interface SendAttempt {
+  stop?: true;
   resume: boolean;
   turns: string;
   // What the worker had been told before it.
@@ -123,6 +125,8 @@ export interface SendAttempt {
   number?: number;
 }
 export type SendOutcome =
+  | { kind: "busy"; reason: string }
+  | { kind: "ended"; reason: string }
   // With a turn the host only took it, and findSend tells whether it arrived. Without one it has arrived.
   | { kind: "delivered"; turn?: string }
   | { kind: "not-delivered"; reason: string }
@@ -148,6 +152,7 @@ export interface WorkerHost {
   findSend(worker: KnownWorker, attempt: SendAttempt): Promise<SendLookup>;
   stop(worker: KnownWorker): Promise<Result<true>>;
   // Whoever is open in this app, for one that lists them in no file.
+  sessions?: import("./read-sessions").SessionReader;
   openSessions?(): Promise<Result<LiveSession[]>>;
   // Whether another session of this app started this one to help it, for an app where a helper runs commands as itself.
   isHelper?(session: string): Promise<Result<boolean>>;
@@ -159,4 +164,17 @@ export interface WorkerHost {
   hint?(ids: readonly string[], wake: () => void): { ready: Promise<void>; close(): void };
 }
 
-export type WorkerHosts = Record<HostKey, WorkerHost>;
+export interface CloudNative extends Pick<WorkerHost, "start" | "send" | "stop"> {
+  name: Exclude<HostKey, RuntimeId>;
+  session(raw: string): string | undefined;
+  reference(session: string): string;
+  instructions: string;
+  usage: {
+    label: string;
+    read(home: string, now: number): { usedPercent: number; readAt: number } | undefined;
+    refresh(run: import("../core/run").AsyncRunner["run"], home: string): Promise<void>;
+    line(limit: { usedPercent: number; readAt: number } | undefined, now: number): string;
+  };
+}
+
+export type WorkerHosts = { [Key in HostKey]: Key extends RuntimeId ? WorkerHost : CloudNative };

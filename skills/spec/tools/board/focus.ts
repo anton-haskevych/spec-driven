@@ -66,7 +66,7 @@ export function withFocusPositions(rows: readonly ReadyRow[], order: readonly Fo
 }
 
 export function focusLane(lanes: BuiltLanes, order: readonly FocusedSpec[], inputs: BoardView, me?: string): FocusLane {
-  if (order.length === 0) return { rows: [], otherSessions: [] };
+  if (!order.length && !("snapshot" in inputs)) return { rows: [], otherSessions: [] };
   const { bySpec, unattributed } = boardSessions(inputs, new Set(order.map(({ node }) => node.spec.name)));
   const rows = order.map(({ node, band, summary }, index): FocusRow => {
     const name = node.spec.name;

@@ -7,7 +7,9 @@ import { readTags } from "../cards/tags";
 import { INVALID_OWNER, ownerOf } from "../core/people";
 import { questionRows } from "../questions/list";
 import { recordViewOf } from "../record/read";
-import type { SessionMode } from "../sessions/session-doc";
+import { runtimeDisplay } from "../board/runtime-board";
+import type { RuntimeBoardInputs } from "../board/load";
+import type { SessionRef } from "../runtime/sessions";
 import { pageCards } from "./cards";
 import type { DueWord } from "./due";
 import { needRows } from "./needs";
@@ -43,17 +45,19 @@ export interface PageQuestion {
   version: string;
 }
 
-// "writing": wrote in the last few minutes; "quiet": hasn't since; "silent": quiet with work no remote has.
 export type SessionState = "writing" | "quiet" | "silent";
 
 export interface PageSession {
   person: string;
-  mode: SessionMode;
+  mode?: string;
+  app: string;
+  activity: "busy" | "idle" | "shell" | "reported" | "claimed";
+  since: string;
   host: string;
   tree: string;
   spec?: string;
   phase?: string;
-  lastWriteAt: string;
+  lastWriteAt?: string;
   state: SessionState;
   unsaved?: { ahead: number; edited: number };
 }
@@ -161,11 +165,12 @@ export interface PageContext {
 
 const NO_RECORD = "The board is off here: no shared record yet. Cards, projects and sessions show once the board is on.";
 
-export function buildPageModel(inputs: BoardInputs, board: Board, context: PageContext): PageModel {
-  return buildPageWithSessions(inputs, board, context, pageSessions(inputs, context.now));
+export function buildPageModel(inputs: RuntimeBoardInputs, context: PageContext, me?: string, own?: SessionRef): PageModel {
+  const { board, evidence } = runtimeDisplay(inputs, context.now, me, own);
+  return buildPageWithSessions(inputs, board, context, pageSessions(evidence, context.now, me));
 }
 
-export function buildPageWithSessions(
+function buildPageWithSessions(
   inputs: Pick<BoardInputs, "repo" | "plans" | "nodes" | "states" | "prDocs">,
   board: Board, context: PageContext, sessions: PageSession[],
 ): PageModel {

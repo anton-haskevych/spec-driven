@@ -30,6 +30,15 @@ describe("tasks", () => {
   });
 });
 
+test("a malformed or stale acknowledgment never erases earlier evidence", () => {
+  const cloud = { branch: "work", base: "base", lastNumber: 3, boundaries: { 1: "s0", 2: "s0", 3: "later" } };
+  const wrong = ["0", "9007199254740992", "9", "3"];
+  const report = readReport([start, commit("ack", ["Spec-Ack: 2", ...wrong.map(n => "Spec-Ack: " + n)]), commit("later")], { phase: "2", phases, cloud, answered: { sha: "s0", number: 1 } });
+  expect(report.acknowledged).toBe(2);
+  expect(report.answerConfirmed).toBeTrue();
+  expect(report.problems).toHaveLength(wrong.length);
+});
+
 describe("parked", () => {
   const parked = commit("p1", ["Spec-State: parked", "Spec-Ack: 2"], "Keep the old template?\n\nRecommended: yes");
   const waiting = { kind: "parked", question: "Keep the old template?\n\nRecommended: yes", sha: "p1" };

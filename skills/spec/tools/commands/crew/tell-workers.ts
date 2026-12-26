@@ -85,7 +85,7 @@ export function tickAnswer(told: readonly Told[], now: number): ToldInTick {
     if (each.kind === "not told") {
       answer.done.push(stillOlder(worker, each.reason));
       // One in the cloud answers with a push, and the wait watches for that.
-      answer.waits ||= !worker.cloud;
+      answer.waits ||= !worker.cloud || (!worker.message && !worker.cloud.leaves);
     }
   }
   return answer;

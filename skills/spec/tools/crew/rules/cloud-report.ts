@@ -1,4 +1,6 @@
 import { isGateItem } from "../../core/gate";
+import type { Worker } from "./crews";
+import type { CloudRun } from "./cloud-run";
 import type { PhaseDoc } from "../../plan/docs/phase-doc";
 
 // What a cloud worker says in the messages of its commits. Nobody can ask it, so its branch is all there is.
@@ -25,6 +27,7 @@ export interface CloudReport {
   // Claude's own id, when the machine showed it.
   session?: string;
   acknowledged: number;
+  answerConfirmed?: boolean;
   // The last words, for whoever goes on.
   lastBody?: string;
   // What the worker should hear about. None of it changes the rest.
@@ -34,6 +37,7 @@ export interface CloudReport {
 }
 
 export interface CloudQuestion {
+  cloud?: CloudRun;
   phase: string;
   // Every phase of the spec, because a task keeps its id when it moves.
   phases: readonly Pick<PhaseDoc, "id" | "tasks">[];
@@ -41,17 +45,25 @@ export interface CloudQuestion {
   answered?: { sha: string; number: number };
 }
 
+export function reportFor({ cloud, message, target }: Worker, phases: CloudQuestion["phases"]): CloudQuestion {
+  const { sha, answerNumber: number } = cloud?.question ?? {};
+  const boundaries = message?.number && message.boundary ? { ...cloud?.boundaries, [message.number]: message.boundary } : cloud?.boundaries;
+  return { phase: target, phases, ...(cloud && { cloud: { ...cloud, boundaries } }),
+    ...(sha !== undefined && number !== undefined && { answered: { sha, number } }) };
+}
+
 export function readReport(commits: readonly CloudCommit[], at: CloudQuestion): CloudReport {
   const said = commits.flatMap((commit) => commit.notes.map((note) => ({ commit, ...normal(note) })));
   const wrong = said.flatMap((each) => noteProblems(each, at));
-  const tasks = finishedTasks(said, at), acknowledged = Math.max(0, ...said.filter(isNumbered).map(({ value }) => Number(value)));
+  const tasks = finishedTasks(said, at);
+  const { acknowledged, answerConfirmed } = confirmations(commits, said, at, wrong);
   const done = doneAtTip(commits.at(-1), tasks, at);
   const session = said.find(({ name, value }) => name === "spec-session" && value)?.value;
   const lastBody = commits.map(words).findLast((each) => each !== undefined);
   return {
     tasks: [...tasks].map(([id, sha]) => ({ id, sha })),
-    state: done?.state ?? parkedOn(said, acknowledged, at) ?? { kind: "working" },
-    ...(session && { session }), acknowledged, ...(lastBody && { lastBody }),
+    state: done?.state ?? parkedOn(said, answerConfirmed, at) ?? { kind: "working" },
+    ...(session && { session }), acknowledged, ...(at.answered && { answerConfirmed }), ...(lastBody && { lastBody }),
     problems: [...startProblems(commits), ...commits.flatMap((commit, index) => unreadNotes(commit, commits.slice(index))), ...wrong, ...(done?.problems ?? [])],
     ...(done?.problems.length && { doneTooEarly: true as const }),
   };
@@ -64,14 +76,34 @@ const told = ({ sha }: CloudCommit, problem: string) => `${sha.slice(0, 7)}: ${p
 // Git reads a name in any case.
 const normal = ({ name, value }: CloudNote): CloudNote => ({ name: name.toLowerCase(), value: value.trim() });
 
-const isNumbered = ({ name, value }: CloudNote) => name === "spec-ack" && /^\d+$/.test(value);
+function confirmations(commits: readonly CloudCommit[], said: Said[], { cloud, answered }: CloudQuestion, problems: string[]) {
+  const positions = new Map(commits.map(({ sha }, index) => [sha, index]));
+  const eligible = (number: number, commit: CloudCommit) => {
+    if (!cloud) return true;
+    const before = cloud.boundaries?.[number];
+    if (!before || number > (cloud.lastNumber ?? 0)) return false;
+    return before === cloud.base || (positions.get(before) ?? Infinity) < positions.get(commit.sha)!;
+  };
+  let acknowledged = 0, answerConfirmed = false;
+  for (const { name, value, commit } of said) {
+    if (name !== "spec-ack") continue;
+    const n = Number(value);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(n) || n <= 0 || !eligible(n, commit)) {
+      problems.push(told(commit, `Spec-Ack "${value}" doesn't match a message you could have received`));
+      continue;
+    }
+    acknowledged = Math.max(acknowledged, n);
+    if (answered && (n === answered.number || (!cloud?.leaves && n > answered.number && eligible(answered.number, commit)))) answerConfirmed = true;
+  }
+  return { acknowledged, answerConfirmed };
+}
+
 const isState = ({ name, value }: CloudNote, state: string) => name === "spec-state" && value === state;
 const idsIn = ({ name, value }: CloudNote) => name === "spec-task" ? value.split(",").map((id) => id.trim()) : [];
 
 function noteProblems(said: Said, at: CloudQuestion): string[] {
   const { name, value, commit } = said;
   if (name === "spec-task") return idsIn(said).flatMap((id) => taskProblem(id, at) ?? []).map((problem) => told(commit, problem));
-  if (name === "spec-ack" && !isNumbered(said)) return [told(commit, `Spec-Ack takes the number of a message, not "${value}"`)];
   if (name === "spec-state" && !isState(said, "parked") && !isState(said, "done")) return [told(commit, `Spec-State is parked or done, not "${value}"`)];
   return [];
 }
@@ -83,9 +115,9 @@ function finishedTasks(said: readonly Said[], at: CloudQuestion): Map<string, st
 }
 
 // The newest question, until its own answer is confirmed.
-function parkedOn(said: readonly Said[], acknowledged: number, { answered }: CloudQuestion): CloudState | undefined {
+function parkedOn(said: readonly Said[], answerConfirmed: boolean, { answered }: CloudQuestion): CloudState | undefined {
   const commit = said.findLast((each) => isState(each, "parked"))?.commit;
-  if (!commit || (answered?.sha === commit.sha && acknowledged >= answered.number)) return undefined;
+  if (!commit || (answered?.sha === commit.sha && answerConfirmed)) return undefined;
   return { kind: "parked", question: words(commit) ?? commit.subject, sha: commit.sha };
 }
 

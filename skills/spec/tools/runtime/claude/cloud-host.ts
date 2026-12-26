@@ -2,7 +2,9 @@ import { digest } from "../../core/digest";
 import { ranOutOfTime, type AsyncRunner } from "../../core/run";
 import type { TerminalResult, TerminalRunner } from "../../core/run-in-terminal";
 import { sendThrough } from "../gated-send";
-import type { KnownWorker, Message, SendAttempt, SendGate, SendOutcome, StartIdentity, StartOutcome, StartRequest, WorkerHost } from "../worker-host";
+import type { KnownWorker, Message, SendAttempt, SendGate, SendOutcome, StartIdentity, StartOutcome, StartRequest, CloudNative } from "../worker-host";
+
+import { askForUsage, weeklyLimit, weeklyLimitLine } from "./weekly-limit";
 
 export interface CloudHostDeps {
   terminal: TerminalRunner["run"];
@@ -41,25 +43,27 @@ async function send({ run }: CloudHostDeps, { id }: KnownWorker, { text, resume 
   const sent = await sendThrough(gate, { resume, turns: "", boundary: "", input: digest(text) }, () => run(["claude", "-p", text, "--cloud", id], { timeoutMs: ANSWERS_WITHIN_MS }));
   if ("refused" in sent) return { kind: "not-delivered", reason: sent.refused };
   const result = await sent.reply;
+  if (result.code !== 0 && !ranOutOfTime(result) && /^(?:error:\s*)?(?:cloud )?session is busy\.?$/i.test(lastLine(result.stderr || result.stdout)))
+    return { kind: "busy", reason: "the cloud session is busy" };
   // Claude only took it. A commit of the worker says whether it arrived.
   if (result.code === 0 && result.stdout.includes("Sent to cloud session")) return { kind: "delivered", turn: id };
   return { kind: result.code === 0 || ranOutOfTime(result) ? "uncertain" : "not-delivered", reason: `claude --cloud: ${lastLine(result.stderr || result.stdout)}` };
 }
 
-const ONLY_ITS_BRANCH = "only its branch can tell";
+const instructions = [
+  "Check that `echo \"$CLAUDE_CODE_REMOTE\"` prints `true`. Otherwise stop before doing any work.",
+  "Your first message is in `~/.claude/projects/*/$CLAUDE_CODE_SESSION_ID.jsonl`. Look for installed skills in `~/.claude/plugins`.",
+  "Use `$CLAUDE_CODE_REMOTE_SESSION_ID` for the session id. Leave it empty when unavailable.",
+  "Use `Co-Authored-By: Claude <noreply@anthropic.com>` for the attribution in the examples.",
+].join("\n");
 
-// Claude's cloud starts a session and takes a message. What became of either nobody can ask it, so crew/cloud-observer.ts
-// answers that.
-export const cloudHost = (deps: CloudHostDeps): WorkerHost => ({
+export const cloudHost = (deps: CloudHostDeps): CloudNative => ({
   name: "claude-cloud",
+  instructions,
+  session: raw => /^(?:cse|session)_\w+$/.test(raw) ? raw.replace(/^cse_/, "session_") : undefined,
+  reference: session => `https://claude.ai/code/${session}`,
+  usage: { label: "weekly Claude limit", read: weeklyLimit, refresh: askForUsage, line: weeklyLimitLine },
   start: (request, gate) => start(deps, request, gate),
   send: (worker, message, gate) => send(deps, worker, message, gate),
-  find: async () => ({ kind: "unknown", reason: ONLY_ITS_BRANCH }),
-  list: async (known) => known.map(({ id }) => ({ id, facts: { runtime: "claude-cloud", pushes: { unread: ONLY_ITS_BRANCH } } })),
-  findSend: async () => ({ kind: "unknown", reason: ONLY_ITS_BRANCH }),
-  // Nobody could prove it, and a message would wake a session that finished.
-  stop: async () => ({ ok: true, value: true }),
-  lastWords: async () => undefined,
+  stop: async () => ({ ok: false, reason: "Claude Cloud cannot confirm a remote stop" }),
 });
-
-export const cloudLink = (session: string): string => `https://claude.ai/code/${session}`;

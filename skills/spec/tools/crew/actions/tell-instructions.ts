@@ -11,7 +11,7 @@ export interface InstructionPorts extends MessagePorts {
   // Whose words they are.
   person: string;
   // The newest message this cloud worker confirmed.
-  confirmedBy(worker: Worker): number;
+  confirmedBy(worker: Worker): Result<{ confirmed: number; boundary: string }>;
 }
 
 const waits = (reason: string) => async () => ({ kind: "wait", reason } as const);
@@ -28,11 +28,13 @@ export function tellInstructions(ports: InstructionPorts): Action<Worker> {
     if (!now.ok) return waits(now.reason);
     const { change, ids: instructions, lines } = now.value;
     if (!change) return undefined;
-    const confirmed = worker.cloud && ports.confirmedBy(worker);
+    const seen = worker.cloud && ports.confirmedBy(worker);
+    if (seen && !seen.ok) return waits(seen.reason);
+    const confirmed = seen?.value.confirmed;
     const against = confirmed === undefined ? undefined : whyNotToCloud(worker, ports.known(worker).id, confirmed);
     if (against) return waits(against);
     telling = tell(ports, { text: changedInstructions(worker, { change, lines }, ports.person), resume: false }, {
-      also: (row, sent) => ({ ...row, message: { ...sent, ...row.message, instructions } }), ...(confirmed !== undefined && { confirmed }) });
+      also: (row, sent) => ({ ...row, message: { ...sent, ...row.message, instructions } }), ...seen?.value });
     return telling(worker);
   };
 }

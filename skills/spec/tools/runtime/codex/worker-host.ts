@@ -1,3 +1,6 @@
+import type { SessionReader } from "../read-sessions";
+import { LOCAL_CODEX, type SessionSnapshot } from "../sessions";
+import { scanLoaded } from "./scan";
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 import type { LiveSession } from "../../sessions/live";
@@ -57,7 +60,7 @@ async function isHelper(rpc: ProbeRpc, threadId: string): Promise<Result<boolean
   return parent.ok ? { ok: true, value: parent.value !== undefined || thread.threadSource === "subagent" } : parent;
 }
 
-export function codexHost(connect: Connect = connectDaemon): WorkerHost {
+export function codexHost(connect: Connect = connectDaemon): WorkerHost & { sessions: SessionReader } {
   async function connected<T>(work: (rpc: ProbeRpc) => Promise<T>, failed: (reason: string) => T, timeoutMs?: number): Promise<T> {
     const connection = await connect(timeoutMs);
     if (!connection.ok) return failed("cannot reach Codex: " + connection.reason);
@@ -67,6 +70,12 @@ export function codexHost(connect: Connect = connectDaemon): WorkerHost {
   }
   return {
     name: "codex",
+    sessions: {
+      source: LOCAL_CODEX,
+      read: observedAt => connected<SessionSnapshot>(
+        async rpc => (await scanLoaded(rpc, LOCAL_CODEX, observedAt)).snapshot,
+        reason => ({ sessions: [], coverage: [{ source: LOCAL_CODEX, state: "unavailable", reason }] }), READ_MS),
+    },
     start: (request, gate) => connected<StartOutcome>(rpc => startThread(rpc, request, gate), reason => ({ kind: "not-started", reason })),
     find: (start, launcherExited) => connected<StartLookup>(rpc => findThread(rpc, start, launcherExited), reason => ({ kind: "unknown", reason })),
     list: (known: readonly KnownWorker[]) => connected<HostReading[]>(rpc => codexReadings(rpc, known), reason => known.map(({ id }) => unreadWorker(id, reason)), READ_MS),

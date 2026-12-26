@@ -46,7 +46,7 @@ type Said = Pick<CloudReport, "state" | "doneTooEarly">;
 
 // It can't go on before somebody here does something: with its question, its answer or its "done".
 export function waitsForUs({ returned = [], question }: CloudRun, tip: string, { state, doneTooEarly }: Said): boolean {
-  const isAnswered = (sha: string) => question?.sha === sha && question.answerNumber !== undefined;
+  const isAnswered = (sha: string) => question?.sha === sha && !question.pending && question.answerNumber !== undefined;
   if (question?.sha === tip && !isAnswered(tip)) return true;
   if (state.kind === "parked") return !isAnswered(state.sha);
   return (state.kind === "done" || doneTooEarly === true) && !isAnswered(tip) && !returned.some((each) => each.tip === tip && each.message !== undefined);
@@ -64,7 +64,7 @@ export const isUnheard = (worker: Pick<Worker, "cloud" | "message" | "sentAt">, 
 // What its silence asks for: to write to it once more, and then to close it.
 export function silenceOf(worker: Worker, branch: PushedBranch, said?: Said): "nudge" | "close" | undefined {
   const { cloud } = worker;
-  if (!cloud || (branch.tip !== undefined && said && waitsForUs(cloud, branch.tip, said))) return undefined;
+  if (!cloud || cloud.question?.pending || (branch.tip !== undefined && said && waitsForUs(cloud, branch.tip, said))) return undefined;
   if (!hadSecondChance(worker, branch)) return isQuiet(worker, branch) ? "nudge" : undefined;
   return isOver(worker, branch) ? "close" : undefined;
 }

@@ -6,6 +6,8 @@ These are the planned edit points shared by the workflows. Each phase lists its 
 
 | File | Role | Phase |
 | --- | --- | --- |
+| `skills/spec/tools/board/session-evidence.ts` | Match claims, observations and recent reports for all displays | 5 |
+| `skills/spec/tools/tests/board-display.test.ts` | Command agreement and crew eligibility | 5 |
 | `skills/spec/tools/plan/ops/note-baseline.ts` | Which note an edit was made on | 1 |
 | `skills/spec/tools/plan/record-note.ts` | The note command on the board | 1 |
 | `skills/spec/tools/sync/note-stands.ts` | Whether somebody else was there since | 1 |
@@ -16,6 +18,11 @@ These are the planned edit points shared by the workflows. Each phase lists its 
 | `skills/spec/tools/tests/delayed-ticks.test.ts` | Recovery and branch callbacks through the production planner | 3 |
 | `skills/spec/tools/sync/tick-commit.ts` | Check the refreshed holder before sending a queued commit | 2, 3 |
 | `skills/spec/tools/tests/simulator/claim-ownership.test.ts` | Offline close, takeover, delivery and news | 2 |
+| `skills/spec/tools/claims/request.ts` | Interpret personal claim instructions before worker admission | 4 |
+| `skills/spec/tools/context/phase-work.ts` | Match phase authors and registrations | 4 |
+| `skills/spec/tools/context/record-work.ts` | Recover original actions from bounded board history | 4 |
+| `skills/spec/tools/tests/context-pickup.test.ts` | Equal IDs and saved copies in the execute pack | 4 |
+| `skills/spec/tools/tests/claim-continuation.test.ts` | Compare pickup advice with actual claim decisions | 4 |
 
 ## Existing files touched
 
@@ -49,11 +56,22 @@ These are the planned edit points shared by the workflows. Each phase lists its 
 | `skills/spec/tools/old-files/old-changes.ts` | 3 · Preserve supplied evidence before legacy inference | |
 | `skills/spec/tools/old-files/claims-and-changes.ts` | 3 · Compare worker keys during migration | |
 | `skills/spec/tools/commands/context.ts` | 4 · Pickup caller | |
+| `skills/spec/tools/context/pick-up.ts` | 4 · Select documents and pin each holder's branch | |
+| `skills/spec/tools/context/last-work.ts` | 4 · Advice for quiet, active and displaced sessions | |
+| `skills/spec/tools/context/saved-edits.ts` | 4 · Separate turn activity from restore offers | |
+| `skills/spec/tools/record/ref.ts` | 4 · Read earlier document versions together | |
 | `skills/spec/tools/context/last-sign.ts` | 4 · Phase activity | |
 | `skills/spec/tools/commands/claim.ts` | 4 · Personal instructions | |
+| `skills/spec/tools/commands/take-claim.ts` | 4 · Check displacement and recent work before admission | |
+| `skills/spec/tools/commands/claim-answers.ts` | 4 · Advice when only the claim age is known | |
+| `skills/spec/tools/commands/crew/arriving-worker.ts` | 4 · Refuse personal choices before slot changes | |
+| `skills/spec/tools/tests/handover.git.test.ts` | 4 · Branch and saved edits across two clones | |
 | `skills/spec/tools/crew/assignment.ts` | 4 · Assigned worker | |
 | `skills/spec/tools/commands/display-board.ts` | 5 · Reader composition | |
 | `skills/spec/tools/commands/crew/worker-hosts.ts` | 5 · Runtime boundary | |
+| `skills/spec/tools/board/runtime-board.ts` | 5 · Scope before filtering and share display evidence | |
+| `skills/spec/tools/runtime/codex/worker-host.ts` | 5 · Partial loaded thread scans | |
+| `skills/spec/tools/plan/revision/view.ts` | 5 · Group exact assignments | `ledger/gotcha-preview-assignment-rows.md` |
 | `skills/spec/tools/board/rank.ts` | 5 · File overlap | |
 | `skills/spec/tools/page/sessions.ts` | 5 · Page attribution | |
 | `skills/spec/tools/page/load.ts` | 5 · JSON and refresh | |

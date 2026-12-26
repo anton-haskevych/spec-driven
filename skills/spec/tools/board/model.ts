@@ -1,4 +1,4 @@
-import type { CardAttention } from "../cards/attention";
+import type { AttentionRow } from "./attention-row";
 import type { Priority } from "../core/schedule";
 import type { PrReview } from "../pr/checks/rollup";
 import type { VerdictKind } from "../pr/checks/verdict";
@@ -54,6 +54,9 @@ export type FlightNext =
 export interface CloudCell { done?: number; of?: number; lastPush?: string }
 
 export interface FlightRow extends RowBase {
+  app?: string;
+  person?: string;
+  host?: string;
   cloud?: CloudCell;
   prGroup?: string;
   workspace?: string;
@@ -89,6 +92,8 @@ export interface ReadyRow extends RowBase {
   // The spec exists only on this branch.
   onlyOn?: string;
   sharesWith?: string[];
+  sharesWithPhase?: string;
+  overlaps?: import("../graph/overlap").Overlap[];
   // Crew candidates only, when no other safety check failed.
   coordination?: import("../graph/overlap").Overlap[];
   // `after <spec> <phase> (<session>)`: another session works in this row's tree.
@@ -101,35 +106,7 @@ export interface BlockedRow extends RowBase {
   reasons: string[];
 }
 
-export type AttentionRow =
-  | { kind: "overdue"; spec: string; phase?: string; due: string }
-  | { kind: "deploy"; spec: string; phase: string; waiting: string[] }
-  | { kind: "merge"; spec: string; phase?: string; prGroup?: string; pr: number }
-  // A PR group whose phases are built and whose PR nobody opened.
-  | { kind: "open-pr"; spec: string; prGroup?: string; phases: string[] }
-  // Spec-branch mode stays on after its final PR closed. The person says whether to reopen it or go on without it.
-  | { kind: "final-pr-closed"; spec: string; pr: number }
-  | { kind: "fix"; spec: string; phase?: string; prGroup?: string; pr: number; failing: number }
-  // A held PR: waiting for the user's review, approved (merge it), or sent back (relaunch execute).
-  | { kind: "pr-review" | "pr-approved" | "pr-changes"; spec: string; phase?: string; prGroup?: string; pr: number }
-  // Its session ended. `left`: what is only in its folder, so nothing gives the phase back by itself.
-  | { kind: "claim"; spec: string; phase: string; holder: string; left?: string }
-  | { kind: "remote-claim"; spec: string; phase: string; holder: string; since: string }
-  // A live session holding claims has been idle since `since`: the user switches to it or takes it over.
-  | { kind: "idle-claim"; spec: string; phases: string[]; session: string; since: string }
-  // A phase parked on a question for the user (`phase park`); it leaves the ready lane until answered.
-  | { kind: "question"; spec: string; phase: string; question: string; recommend?: string; since: string }
-  // A tree holding commits or edits no remote has, quiet for hours: its latest session document says so.
-  | { kind: "unsaved-work"; who: string; host: string; tree: string; ahead: number; edited: number; since: string; here: boolean }
-  // The local default branch holds commits origin's doesn't: spec docs committed and never published.
-  // `conflict`: origin moved and changed the same lines, so a push's sync refuses; resolve-docs lands it.
-  | { kind: "main-ahead"; branch: string; commits: number; since: string; conflict?: boolean }
-  // The main folder didn't follow main, because it would have changed these edited files.
-  | { kind: "main-behind"; branch: string; commits: number; paths: string[] }
-  // Merged worktrees by ancestry; `trees prune` also finds squash-merged ones by their PR's head.
-  | { kind: "prune"; trees: number }
-  // A card every covering phase of has merged (close it with evidence), or a done card with one still open.
-  | CardAttention;
+export type { AttentionRow };
 
 // What a focus spec is doing now: the first kind that applies, in this order.
 export type FocusNow =
@@ -144,14 +121,20 @@ export type FocusNow =
 
 // A session on this machine, in this repo. `sub` and `phase` come from a launch title naming the row's spec.
 export interface FocusSession {
+  app?: string;
+  host?: string;
+  person?: string;
+  reported?: true;
   label: string;
   sub?: string;
   phase?: string;
-  status: SessionStatus;
+  status: SessionStatus | "unknown";
   since: string;
 }
 
 export interface FocusClaim {
+  app?: string;
+  host?: string;
   phase: string;
   since: string;
 }
@@ -167,6 +150,7 @@ export interface FocusWork {
 }
 
 export interface FocusRemoteSession {
+  app?: string;
   mode: string;
   host: string;
   tree: string;
@@ -201,6 +185,7 @@ export interface OwnedSpec {
 
 // A live claim; `host` names another machine, absent for this one.
 export interface PersonClaim {
+  app?: string;
   spec: string;
   phase: string;
   since: string;

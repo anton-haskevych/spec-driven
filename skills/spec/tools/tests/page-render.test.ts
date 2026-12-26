@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildBoard } from "../board/lanes";
+import { runtimeInputs } from "./board-runtime-factories";
 import { cardDocPath } from "../cards/paths";
 import { buildPageModel } from "../page/model";
 import { renderApp, renderPage } from "../page/render";
@@ -33,8 +33,8 @@ describe("the rendered page", () => {
   });
 
   test("sessions: writing now, and a silent one with what it hasn't pushed", () => {
-    expect(html).toContain(`<b>schedule fixes</b><span class="now">now</span>`);
-    expect(html).toMatch(/<span class="sess silent"[^>]*><span class="who h1 sm"[^>]*>T<\/span><b>import<\/b>47m · 3 commits not pushed<\/span>/);
+    expect(html).toContain(`<b>schedule fixes 2 · Codex</b><span class="now">now</span>`);
+    expect(html).toMatch(/<span class="sess silent"[^>]*><span class="who h1 sm"[^>]*>T<\/span><b>import · Claude Code<\/b>last reported 47m · 3 commits not pushed<\/span>/);
   });
 
   test("Plan: P0 first with its reason, an overdue row starts open, Done folded with a count", () => {
@@ -95,7 +95,7 @@ describe("the rendered page", () => {
 
 test("with no record: an honest empty page", () => {
   const inputs = boardInputs([]);
-  const html = renderPage(buildPageModel(inputs, buildBoard(inputs, PAGE_NOW), { people: [], now: PAGE_NOW }));
+  const html = renderPage(buildPageModel(runtimeInputs(inputs), { people: [], now: PAGE_NOW }));
   expect(html).toContain(`<div class="notice">The board is off here`);
   expect(html).toContain("Nothing waits on anyone.");
   expect(html).toContain("No projects yet");
