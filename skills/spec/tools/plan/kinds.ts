@@ -22,6 +22,12 @@ interface RecordKind {
 
 export const unjoinedPath = (spec: string) => "unjoined/" + spec + ".json";
 
+const SPEC_DOC = /^specs\/([^/]+)\/spec\.json$/;
+
+export function recordSpecNames(paths: readonly string[]): string[] {
+  return paths.flatMap(path => SPEC_DOC.exec(path)?.[1] ?? []);
+}
+
 const KINDS: readonly RecordKind[] = [
   {
     path: /^unjoined\/([^/]+)\.json$/,
@@ -29,7 +35,7 @@ const KINDS: readonly RecordKind[] = [
     identity: (doc, match) => mismatch("name", String(doc), match[1]),
   },
   {
-    path: /^specs\/([^/]+)\/spec\.json$/,
+    path: SPEC_DOC,
     read: readSpecDoc,
     identity: (doc, match) => mismatch("name", (doc as { name: string }).name, match[1]),
   },

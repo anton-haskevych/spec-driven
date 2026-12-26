@@ -45,20 +45,20 @@ export async function boardUpkeep(input: Upkeep): Promise<UpkeepReport> {
     if (!base.ok || !enabled(base.value.docs) || !authorized()) return { refused: "upkeep unavailable" };
     const { docs, tip } = base.value;
     const held = await heldPlans(git, input.asyncRunner, tip);
-    if (!held.ok) return { refused: held.reason };
-    const choices = upkeepChoices(docs, view, held.value, input.now());
-    const batch = upkeepBatch(view, choices.joins);
+    const blocked = held.ok ? held.value : new Map(docs.specs().map(folder => [folder.name, held.reason]));
+    const choices = upkeepChoices(docs, view, blocked, input.now());
+    const batch = upkeepBatch(view, choices);
     attempted = batch.joined;
     needsBanners = choices.banners.length > 0 || attempted.length > 0;
     report.pending = choices.pending;
-    report.stayed = [...choices.stayed, ...batch.stayed];
+    report.stayed = batch.stayed;
     if (!batch.ops.length) return { unchanged: true };
     const latest = pinDefault(git, branch);
     if (!latest.ok || latest.value !== tip || !authorized()) return { refused: "source or writer changed" };
     return batch;
   }, { validate: validateRecordDoc, maxOps: JOIN_MAX_OPS, snapshot: true });
   if (result.kind === "landed") report.moved = attempted;
-  if (result.kind === "refused" || result.kind === "failed") return { ...report, problem: result.reason };
+  if (result.kind === "refused" || result.kind === "failed" || result.kind === "offline") return { ...report, problem: result.reason };
   if (result.kind === "invalid" || result.kind === "conflict") return { ...report, problem: "board write rejected" };
   if (!needsBanners) return report;
   for (const spec of report.moved) report.pending.push({ spec, reason: "banner awaiting publication" });
@@ -93,8 +93,8 @@ async function bannerEdits(input: Upkeep, docs: CommittedDocs, report: UpkeepRep
   if (view.version(META_PATH) && (recordLayout(view) ?? Infinity) > BOARD_LAYOUT)
     return { kind: "refused", reason: "Cannot read the board layout" };
   const choices = upkeepChoices(docs, view, held.value, input.now());
-  const batch = upkeepBatch(view, choices.joins);
-  report.stayed = [...choices.stayed, ...batch.stayed, ...batch.joined.map(spec => ({ spec, reason: "next batch" }))];
+  const batch = upkeepBatch(view, choices);
+  report.stayed = [...batch.stayed, ...batch.joined.map(spec => ({ spec, reason: "next batch" }))];
   report.pending = choices.pending;
   const edits = bannerFiles(git, docs, choices.banners, report);
   if (!edits.length) return { kind: "unchanged", reason: "no banners ready" };

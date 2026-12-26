@@ -1,33 +1,54 @@
+import { missingSpecCards } from "../cards/spec-card";
 import { UPKEEP_SUBJECT } from "../record/event-rules";
 import { planWrites, type RecordOp } from "../record/plan-writes";
 import { viewWith, type RecordView } from "../record/view";
-import type { JoinPlan } from "./join";
-import { validateRecordDoc } from "./kinds";
+import { recordSpecNames, validateRecordDoc } from "./kinds";
 import { JOIN_MAX_OPS, newSpecPlan } from "./new-spec";
-import type { Stayed } from "./upkeep-choices";
+import { publishedCard } from "./published-coverage";
+import type { upkeepChoices } from "./upkeep-choices";
 
-export function upkeepBatch(view: RecordView, joins: readonly JoinPlan[], limit = JOIN_MAX_OPS) {
-  const ops: RecordOp[] = [], joined: string[] = [], stayed: Stayed[] = [];
+type Item = { ops: RecordOp[] } | { refused: string };
+type Choices = ReturnType<typeof upkeepChoices>;
+
+export function upkeepBatch(view: RecordView, { joins, docs, at, stayed }: Choices, limit = JOIN_MAX_OPS) {
+  const ops: RecordOp[] = [], joined: string[] = [];
+  const reasons = new Map(stayed.map(item => [item.spec, item.reason]));
+  function include(spec: string, edit: Item) {
+    const result = checkedItem(view, edit, ops.length, limit);
+    if (result.reason !== undefined) {
+      const prior = reasons.get(spec);
+      reasons.set(spec, prior && prior !== result.reason ? prior + ". " + result.reason : result.reason);
+      return false;
+    }
+    view = viewWith(view, result.changes);
+    ops.push(...result.ops);
+    return true;
+  }
+
+  const remaining = new Map(docs.specs().map(folder => [folder.name, {}]));
+  for (const name of recordSpecNames(view.paths())) remaining.set(name, {});
   for (const plan of joins) {
     const spec = plan.spec.name;
     const edit = newSpecPlan(plan, "upkeep")(view);
     if ("unchanged" in edit) continue;
-    if ("refused" in edit) {
-      stayed.push({ spec, reason: edit.refused });
-      continue;
-    }
-    if (ops.length + edit.ops.length > limit) {
-      stayed.push({ spec, reason: edit.ops.length > limit ? "plan exceeds the operation limit" : "next batch" });
-      continue;
-    }
-    const checked = planWrites(view, edit.ops, validateRecordDoc, [], limit);
-    if (checked.kind !== "planned") {
-      stayed.push({ spec, reason: checked.kind === "invalid" ? "invalid board documents" : "conflicting board documents" });
-      continue;
-    }
-    view = viewWith(view, checked.changes);
-    ops.push(...edit.ops);
-    joined.push(spec);
+    if (include(spec, edit)) joined.push(spec);
+    // A deferred join carries its own card. A plan that cannot fit even by itself stays in files.
+    if ("refused" in edit || edit.ops.length <= limit) remaining.delete(spec);
   }
-  return { ops, joined, stayed, message: UPKEEP_SUBJECT };
+  for (const spec of missingSpecCards(view, remaining)) {
+    const card = publishedCard(view, docs, spec, at);
+    if (card) include(spec, card);
+  }
+  const message = joined.length ? UPKEEP_SUBJECT : "record: restore missing spec cards";
+  return { ops, joined, stayed: [...reasons].map(([spec, reason]) => ({ spec, reason })), message };
+}
+
+function checkedItem(view: RecordView, edit: Item, used: number, limit: number) {
+  if ("refused" in edit) return { reason: edit.refused };
+  if (edit.ops.length > limit) return { reason: "item exceeds the operation limit" };
+  if (used + edit.ops.length > limit) return { reason: "next batch" };
+  const checked = planWrites(view, edit.ops, validateRecordDoc, [], limit);
+  if (checked.kind !== "planned")
+    return { reason: checked.kind === "invalid" ? "invalid board documents" : "conflicting board documents" };
+  return { changes: checked.changes, ops: edit.ops };
 }

@@ -1,4 +1,6 @@
 import type { Git } from "../core/git";
+import type { CommittedDocs } from "../core/spec-docs";
+import type { RecordView } from "../record/view";
 import { effectiveSpec } from "../cards/delivery";
 import { specCard } from "../cards/spec-card";
 import { documentsAt } from "../mainline/main-documents";
@@ -7,6 +9,16 @@ import { pinDefault } from "../publish/snapshot";
 import type { RecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
 import { validateRecordDoc } from "./kinds";
+
+export function publishedCard(view: RecordView, docs: CommittedDocs, name: string, at: string) {
+  const files = docs.named(name);
+  const claude = files[0]?.read("CLAUDE.md");
+  if (files.length > 1 || (files.length === 1 && claude === undefined)) return { refused: "Cannot verify published files for " + name };
+  const brief = files[0]?.read("product-brief.md");
+  const facts = effectiveSpec(view, name, () => claude === undefined ? undefined : { claude, ...(brief && { brief }) });
+  if (!facts || facts === "deleted") return { refused: "Cannot read the status of " + name };
+  return specCard(view, name, facts.seed, at, facts.fields);
+}
 
 // The main and record tips can both move between attempts.
 export async function coverPublishedSpec(git: Git, branch: string, port: RecordPort, name: string, at: string) {
@@ -18,14 +30,8 @@ export async function coverPublishedSpec(git: Git, branch: string, port: RecordP
     if (!docs.ok) return { refused: docs.reason };
     const { settings, problems } = publishedSettings(docs.value);
     if (problems.length || !settings.board.record || settings.docs !== "main") return { unchanged: true };
-    const files = docs.value.named(name);
-    if (!files.length) return { unchanged: true };
-    const claude = files[0]?.read("CLAUDE.md");
-    if (files.length !== 1 || claude === undefined) return { refused: `Cannot verify ${name} on ${branch}` };
-    const brief = files[0]?.read("product-brief.md");
-    const facts = effectiveSpec(view, name, () => ({ claude, ...(brief && { brief }) }));
-    if (!facts || facts === "deleted") return { refused: `Cannot read the status of ${name}` };
-    const made = specCard(view, name, facts.seed, at, facts.fields);
+    if (!docs.value.named(name).length) return { unchanged: true };
+    const made = publishedCard(view, docs.value, name, at);
     if (!made) return { unchanged: true };
     if ("refused" in made) return made;
     confirmed = made.id;
