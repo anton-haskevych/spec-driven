@@ -67,7 +67,21 @@
     {
       "id": "1.4",
       "text": "`phase set --work` and `setPhase` protect shipped work, completed evidence and pending ticks across versions, including moves",
-      "done": false
+      "done": true,
+      "evidence": "cb6c7781627b2c902968fb87f070e62ec623b12f on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T13:57:43.897Z",
+      "doneBy": "cloud-e9ae38d1",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-e9ae38d1"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     },
     {
       "id": "1.5",
