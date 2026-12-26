@@ -1,8 +1,8 @@
-import { sameSession } from "../runtime/identity";
-import type { RuntimeSession } from "../runtime/sessions";
+import { sameHost } from "../sessions/session-doc";
 import { sessionLabel } from "../sessions/label";
 import { parseLaunchTitle } from "../launch/title";
-import { docOf } from "./session-docs";
+import { appName } from "../runtime/identity";
+import type { SessionEvidence } from "./session-evidence";
 import type { FocusSession } from "./model";
 import type { ObservedBoard } from "./observed";
 import type { SessionAttribution } from "./session-attribution";
@@ -11,24 +11,32 @@ export function sessionSummary(session: FocusSession, name: string | undefined, 
   const parsed = name === undefined ? undefined : parseLaunchTitle(name);
   const title = parsed && parsed.spec === spec ? parsed : undefined;
   const sub = title?.sub ?? mode;
-  const phase = title?.phase ?? held;
+  const phase = held ?? title?.phase;
   if (spec === undefined || sub === undefined) return session;
   return { label: session.label, sub, ...(phase ? { phase } : {}), status: session.status, since: session.since };
 }
 
-function observedSession({ name, status, changedAt, ref }: RuntimeSession, inputs: ObservedBoard, spec?: string): FocusSession {
-  const doc = docOf(inputs, ref);
-  const phase = inputs.claims.find((held) => held.status !== "remote" && held.claim.spec === spec && sameSession(held.claim.ref, ref))?.claim.phase;
-  const cell = { label: sessionLabel(name, ref.id), status, since: changedAt };
-  return sessionSummary(cell, name, spec, doc?.spec === spec ? doc?.mode : undefined, phase);
+export function evidenceCell(e: SessionEvidence): FocusSession {
+  const { observed, doc, held, host, person, phase, spec, mode } = e;
+  const name = observed?.name ?? doc?.title;
+  const label = held && (!name || parseLaunchTitle(name)) ? [spec, mode, phase].join(" ") : sessionLabel(name, e.ref.id);
+  return {
+    label, host, person, app: appName(e.ref), sub: mode, ...(phase && { phase }),
+    status: observed?.status ?? "unknown", since: e.since,
+    ...(!observed && doc && { reported: true }),
+  };
 }
 
 export function observedSessions(inputs: ObservedBoard, visible?: ReadonlySet<string>): SessionAttribution<FocusSession> {
-  const bySpec = new Map<string, FocusSession[]>();
-  const unattributed = inputs.attribution.unattributed.map((session) => observedSession(session, inputs));
-  for (const [spec, sessions] of inputs.attribution.bySpec) {
-    if (visible && !visible.has(spec)) unattributed.push(...sessions.map((session) => observedSession(session, inputs)));
-    else bySpec.set(spec, sessions.map((session) => observedSession(session, inputs, spec)));
+  const bySpec = new Map<string, FocusSession[]>(), unattributed: FocusSession[] = [];
+  for (const e of inputs.evidence) {
+    const { spec } = e;
+    const remote = e.held?.status === "remote" || !sameHost(e.host, inputs.thisHost);
+    if (remote && (!visible || (spec && visible.has(spec)))) continue;
+    const cell = evidenceCell(e);
+    if (!spec || (visible && !visible.has(spec))) {
+      unattributed.push({ ...cell, label: [spec, e.mode, e.phase].filter(Boolean).join(" ") || cell.label });
+    } else bySpec.set(spec, [...bySpec.get(spec) ?? [], cell]);
   }
   return { bySpec, unattributed };
 }

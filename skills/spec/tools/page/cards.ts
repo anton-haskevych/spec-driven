@@ -21,7 +21,12 @@ export function pageCards(inputs: CardInputs): PageCard[] {
 function pageCard(doc: CardDoc, inputs: CardInputs): PageCard {
   const phases = uniquePhases(doc.coveredBy.flatMap(inputs.phasesOf));
   const specs = new Set(doc.coveredBy.map((ref) => parseRef(ref).target));
-  const sessions = inputs.sessions.filter((session) => session.spec !== undefined && specs.has(session.spec));
+  const whole = [...new Set(doc.coveredBy.filter(ref => !parseRef(ref).phases).map(ref => parseRef(ref).target))];
+  const sessions = inputs.sessions.filter(({ spec, phase, state }) => {
+    if (!spec || !specs.has(spec)) return false;
+    if (whole.includes(spec)) return true;
+    return phase ? phases.some(p => p.spec === spec && p.id === phase) : state !== "writing";
+  });
   const question = inputs.questions.find((each) => each.about === `card:${doc.id}`) ?? inputs.questions.find((each) => phases.some((phase) => phase.spec === each.spec && phase.id === each.phase));
   const sources = inputs.sources(doc.id);
   const origin = sources.find((source) => source.role === "origin");
@@ -37,7 +42,7 @@ function pageCard(doc: CardDoc, inputs: CardInputs): PageCard {
     covers: doc.coveredBy,
     stage: stageOf(doc, phases),
     phases,
-    whole: [...new Set(doc.coveredBy.filter((ref) => !parseRef(ref).phases).map((ref) => parseRef(ref).target))],
+    whole,
     ...(origin ? { origin: sourceOf(origin) } : {}),
     otherSources: sources.length - (origin ? 1 : 0),
     ...(question ? { question } : {}),

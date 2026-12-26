@@ -1,11 +1,11 @@
-import { systemAsyncRunner, systemRunner } from "../core/run";
+import { systemBoardDeps } from "../commands/board";
+import { displayRunners } from "../commands/display-board";
 import { answerFromPage } from "../page/answer";
 import { loadPageModel } from "../page/load";
 import { refresher } from "../page/refresh";
 import { startPageServer } from "../page/server";
 import { parseDoc } from "../record/document";
 import { planning } from "../plan/intents";
-import { defaultClaudeHome } from "../sessions/live";
 import { fakeChanges, fakeRecord, seedRecord } from "./fake-record";
 import { pageDocs, pageInputs, pageModel } from "./page-fixture";
 
@@ -20,14 +20,13 @@ const record = fakeRecord();
 seedRecord(record, pageDocs());
 const docsAtTip = () => Object.fromEntries([...record.filesAt(record.tip)].map(([path, text]) => [path, parseDoc(text)]));
 
-const runners = { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome() };
 const readOnly = async () => ({ status: 403, body: { ok: false, line: "page preview: read-only over a real repo" } });
 
 const server = await startPageServer({
   port,
   version: "preview",
   refresher: repo
-    ? refresher({ news: async () => undefined, buildModel: () => loadPageModel(repo, runners, new Date()), now: Date.now })
+    ? refresher({ news: async () => undefined, buildModel: () => loadPageModel(repo, displayRunners(repo, systemBoardDeps()), new Date()), now: Date.now })
     : refresher({ news: async () => record.tip, buildModel: async () => ({ ok: true, value: pageModel(pageInputs(docsAtTip())) }), now: Date.now }),
   answer: (body) =>
     repo ? readOnly() : answerFromPage(body, {

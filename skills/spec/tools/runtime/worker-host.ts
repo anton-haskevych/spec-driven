@@ -148,6 +148,7 @@ export interface WorkerHost {
   findSend(worker: KnownWorker, attempt: SendAttempt): Promise<SendLookup>;
   stop(worker: KnownWorker): Promise<Result<true>>;
   // Whoever is open in this app, for one that lists them in no file.
+  sessions?: import("./read-sessions").SessionReader;
   openSessions?(): Promise<Result<LiveSession[]>>;
   // Whether another session of this app started this one to help it, for an app where a helper runs commands as itself.
   isHelper?(session: string): Promise<Result<boolean>>;

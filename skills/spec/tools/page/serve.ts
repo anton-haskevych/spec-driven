@@ -3,12 +3,10 @@ import { systemAsyncRunner, systemRunner } from "../core/run";
 import { recordWorld, saveRecordChange } from "../plan/record-send";
 import { answererOf } from "../questions/who";
 import { guardedWrite } from "../runtime/write-guard";
-import { defaultClaudeHome } from "../sessions/live";
 import { openUpkeep } from "../sync/keep-current";
 import { answerFromPage, type AnswerDeps } from "./answer";
-import { loadPageModel } from "./load";
 import { admitPage, clearPageState, currentPage, type PageState } from "./process";
-import { refresher, TICK_MS } from "./refresh";
+import { refresher, TICK_MS, type RefreshDeps } from "./refresh";
 import { startPageServer, type PageServer } from "./server";
 
 const PORTS_TRIED = 10;
@@ -17,13 +15,13 @@ const ROUND_EVERY_MS = TICK_MS - 1_000;
 
 // The detached server process. Answers carry no session id: they are the person's, not the session's that
 // happened to start the server, so no session document is stamped.
-export async function servePage(projectDir: string, port: number, version: string, launch?: string): Promise<string> {
+export async function servePage(projectDir: string, port: number, version: string, buildModel: RefreshDeps["buildModel"], launch?: string): Promise<string> {
   const git = gitAt(projectDir, systemRunner);
   const common = gitCommonDir(git);
   if (!common.ok) return `page: ${common.reason}`;
   const stateDir = stateDirIn(common.value, "page");
   const token = launch ?? crypto.randomUUID();
-  const refresh = pageRefresh(projectDir);
+  const refresh = pageRefresh(projectDir, buildModel);
   let state: PageState | undefined;
   const current = () => !!state && currentPage(stateDir, state);
   const answers = pageAnswers(projectDir, answererOf(git), current);
@@ -53,8 +51,7 @@ export async function servePage(projectDir: string, port: number, version: strin
   return `page: serving ${server.url}`;
 }
 
-function pageRefresh(projectDir: string) {
-  const runners = { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome() };
+function pageRefresh(projectDir: string, buildModel: RefreshDeps["buildModel"]) {
   // Without a hub or an origin the page still loads the board once a minute.
   const upkeep = openUpkeep(projectDir, systemRunner, systemAsyncRunner);
   return refresher({
@@ -63,7 +60,7 @@ function pageRefresh(projectDir: string) {
       await upkeep.value.current({ every: ROUND_EVERY_MS });
       return String(upkeep.value.news());
     },
-    buildModel: () => loadPageModel(projectDir, runners, new Date()),
+    buildModel,
     now: Date.now,
   });
 }

@@ -1,3 +1,8 @@
+import { buildRuntimeBoard } from "../board/runtime-board";
+import { boardOutput } from "../commands/board";
+import { selectionWorld } from "../commands/crew/tick-ports";
+import { runtimeInputs } from "./board-runtime-factories";
+import { codexSource } from "./runtime-claim-factories";
 import { describe, expect, test } from "bun:test";
 import { buildBoard } from "../board/lanes";
 import { markSafe, rankReady, unblockCounts } from "../board/rank";
@@ -72,12 +77,30 @@ describe("★ (shares no files with anything in flight)", () => {
     const near = specFixture("near", { phases: [phase("1", [])], codeMapPaths: ["src/a.ts"], relations: [{ type: "related", target: "busy" }] });
     const far = specFixture("far", { phases: [phase("1", [])], codeMapPaths: ["src/z.ts"] });
     const busyTicked = specFixture("busy", { phases: [ticked("1")] });
-    const ready = buildBoard(boardInputs([busy, near, far], { workspaces: [workspaceView("/wt/busy", [busyTicked])] }), NOW).lanes.ready;
+    const inputs = boardInputs([busy, near, far], { workspaces: [workspaceView("/wt/busy", [busyTicked])], prs: { ok: true, value: [] } });
+    const ready = buildBoard(inputs, NOW).lanes.ready;
 
     expect(ready.map((row) => [row.spec, row.safe, row.sharesWith])).toEqual([
       ["far", true, undefined],
       ["near", false, ["busy"]],
     ]);
+    const view = buildRuntimeBoard(runtimeInputs(inputs, { snapshot: { sessions: [],
+      coverage: [{ source: codexSource, state: "unavailable", reason: "offline" }] } }), NOW, "Anton");
+    const loaded = { ok: true, value: view } as const;
+    const options = { lane: "ready", local: false, for: "me", json: false } as const;
+    const text = boardOutput(loaded, options);
+    expect(text).toContain("offline");
+    expect(text).toMatch(/near .*shares files with busy.*src\/a.ts/);
+    expect(text).toMatch(/far .*no known file overlap/);
+    const { board } = JSON.parse(boardOutput(loaded, { ...options, json: true }));
+    expect(board.footer.sessions).toContain("offline");
+    expect(board.lanes.ready).toMatchObject([{ spec: "far", safe: false }, { spec: "near", safe: false, sharesWith: ["busy"] }]);
+    expect(board.lanes.ready[1].coordination).toBeUndefined();
+    expect(selectionWorld(inputs, NOW).ready).toMatchObject([{ safe: true }, { safe: false, coordination: [{ other: "busy", shared: ["src/a.ts"] }] }]);
+    const [busyTree] = markSafe([readyRow({ spec: "near", safe: false, treeBusy: "occupied" })],
+      view.lanes.inFlight, inputs.nodes, inputs.states);
+    expect(busyTree).toMatchObject({ treeBusy: "occupied", sharesWith: ["busy"], safe: false });
+    expect(busyTree?.coordination).toBeUndefined();
   });
 
   test("a ready row loses ★ when a same-files-as sibling is in flight", () => {
@@ -87,6 +110,7 @@ describe("★ (shares no files with anything in flight)", () => {
     const branch = specFixture("alpha", { phases: [sibling("1", []), started, sibling("3", [])] });
     const ready = buildBoard(boardInputs([base], { workspaces: [workspaceView("/wt/a", [branch])] }), NOW).lanes.ready;
 
+    expect(ready[0]).toMatchObject({ sharesWithPhase: "2" });
     expect(ready.map((row) => [row.phase, row.safe])).toEqual([
       ["1", false],
       ["3", true],
