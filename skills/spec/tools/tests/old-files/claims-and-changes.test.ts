@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import * as fs from "node:fs";
+import { hostname } from "node:os";
+import { legacyClaudeRef } from "../../sessions/own";
+import { phaseDoc, task } from "../record-factories";
 import { join } from "node:path";
 import type { Hub } from "../../hub/open";
 import { leftInFiles } from "../../old-files/claims-and-changes";
@@ -9,9 +12,47 @@ import { addTask, MOVED, oldClaim, QUEUED, SESSION, world } from "./legacy-world
 
 const minWriter = (hub: Hub) => hub.db.query("SELECT value FROM meta WHERE key = 'min_writer'").get();
 
+const tick = { spec: "tags", phase: "1", task: "1.1", text: "Do the thing", evidence: `${"a".repeat(40)} on origin/feat/tags`, at: "2026-12-23T01:00:00.000Z", session: SESSION, tree: "/trees/tags", unpushed: true };
+
+test("historical proof precedes inference and only the missing session-only tick is sent", async () => {
+  using at = world();
+  at.queue(1, "tick", tick);
+  at.queue(2, "tick", { ...tick, task: "1.2" });
+  const first = task({ done: true, evidence: tick.evidence, doneAt: tick.at, doneBy: SESSION, doneIn: tick.tree });
+  at.published(phaseDoc({ title: "Colors", tasks: [first, ...["1.2", "1.3", "1.4"].map((id) => task({ id }))] }));
+  await at.move();
+  expect(at.waiting().map(({ args }) => args)).toEqual([{ ...tick, task: "1.2" }]);
+  expect(at.news().join(" ")).toContain("on the board already");
+  const marker = at.waiting()[0]!.marker;
+  await at.send();
+  expect(at.brought).toEqual([marker]);
+  expect(at.waiting()).toEqual([]);
+  expect(at.phase()).toMatchObject({ tasks: [first, { ...first, id: "1.2" }, { done: false }, { done: false }] });
+  expect(at.phase()).not.toHaveProperty("tasks.1.unpushed");
+  expect(at.phase()).not.toHaveProperty("tasks.1.doneBySession");
+});
+
+test("explicitly malformed old writers stay in their files while a tree-only tick goes through", async () => {
+  using at = world();
+  const actor = { ref: legacyClaudeRef(SESSION), host: hostname() };
+  const bad = [{ actor: null }, { actor: { ...actor, extra: 1 } }, { actor: { ...actor, host: "elsewhere" } },
+    { actor, session: "someone" }, { session: null }, { session: " " }, { session: "other" }, { host: "elsewhere" }];
+  for (const [index, more] of bad.entries()) at.queue(index + 1, "tick", tick, more);
+  const { session: _session, ...anonymous } = tick;
+  at.queue(20, "tick", anonymous, { session: undefined });
+  const qualified = { ...tick, task: "1.2", actor };
+  at.queue(21, "tick", qualified, { actor });
+  await at.move();
+  expect(at.waiting().map(({ args, actor }) => [args, actor])).toEqual([[anonymous, undefined], [qualified, actor]]);
+  expect(at.news().join(" ")).toContain("writer");
+  expect(at.files().filter((path) => path.startsWith("moved-to-hub/outbox/"))).toHaveLength(bad.length + 2);
+  await at.send();
+  expect(at.phase()).toMatchObject({ tasks: [{ done: true, doneIn: tick.tree }, { doneBySession: actor }, {}, {}] });
+  expect(at.phase()).not.toHaveProperty("tasks.0.doneBy");
+});
+
 test("what the older version still had to send is sent in its order, and what can't be is named and kept", async () => {
   using at = world();
-  const tick = { spec: "tags", phase: "1", task: "1.1", text: "Do the thing", evidence: `${"a".repeat(40)} on origin/feat/tags`, at: "2026-12-23T01:00:00.000Z", session: SESSION, tree: "/trees/tags", unpushed: true };
   at.queue(2, "tick", tick);
   at.queue(10, "task", addTask("Written offline"));
   at.queue(3, "set", { spec: "tags", phase: "1", fields: { title: "Names" } }, { refused: "record: this plugin is older than the board's layout; update it" });

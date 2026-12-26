@@ -26,20 +26,7 @@ export const QUEUED = Date.parse("2026-12-23T01:00:00.700Z");
 
 export const oldClaim = (spec: string, phase: string) => ({ spec, phase, sessionId: SESSION, workspace: "/trees/" + spec, claimedAt: "2026-12-23T01:00:00.000Z" });
 
-export function world() {
-  const home = hubFolder(), tree = createTree("old-files-"), root = fs.realpathSync(tree.root);
-  const clone = (name: string) => join(root, name, ".git");
-  home.open();
-  home.raw((db) => db.run("UPDATE meta SET value = '1' WHERE key = 'min_writer'"));
-  const hub = home.open();
-  const remember = (name: string, origin?: string) => {
-    fs.mkdirSync(join(clone(name), "spec-board"), { recursive: true });
-    const project = valueOf(bookkeeping.rememberClone(hub, { commonDir: clone(name), mainDir: join(root, name), ...(origin !== undefined && { origin }) }));
-    crewsMoved(name);
-    return project;
-  };
-  const crewsMoved = (name: string) => valueOf(change(hub, (db) => (db.run("INSERT INTO moves (common_dir, move, at) VALUES (?, 'crew', 1)", [clone(name)]), { ok: true, value: undefined, events: "bookkeeping" })));
-  const project = remember("app", "git@github.com:org/app.git");
+function olderBoard() {
   const record = fakeRecord(), made = new Map<string, number>();
   let away: string | undefined;
   seedRecord(record, joinedDocs("tags", [phaseDoc({ id: "1", title: "Colors", tasks: ["1.1", "1.2", "1.3", "1.4"].map((id) => task({ id })) })], { layout: 4 }));
@@ -79,15 +66,34 @@ export function world() {
     await Bun.sleep(1);
     return away === undefined ? { ok: true, value: history() } as const : { ok: false, reason: away } as const;
   };
+  return { record, made, land, asked, ask, read, setAway: (reason?: string) => away = reason };
+}
+
+export function world() {
+  const home = hubFolder(), tree = createTree("old-files-"), root = fs.realpathSync(tree.root);
+  const clone = (name: string) => join(root, name, ".git");
+  home.open();
+  home.raw((db) => db.run("UPDATE meta SET value = '1' WHERE key = 'min_writer'"));
+  const hub = home.open();
+  const remember = (name: string, origin?: string) => {
+    fs.mkdirSync(join(clone(name), "spec-board"), { recursive: true });
+    const project = valueOf(bookkeeping.rememberClone(hub, { commonDir: clone(name), mainDir: join(root, name), ...(origin !== undefined && { origin }) }));
+    crewsMoved(name);
+    return project;
+  };
+  const crewsMoved = (name: string) => valueOf(change(hub, (db) => (db.run("INSERT INTO moves (common_dir, move, at) VALUES (?, 'crew', 1)", [clone(name)]), { ok: true, value: undefined, events: "bookkeeping" })));
+  const project = remember("app", "git@github.com:org/app.git");
+  const { record, made, land, asked, ask, read, setAway } = olderBoard();
+  const brought: string[] = [];
   const write = (path: string, value: unknown) => tree.write(join("app/.git/spec-board", path), typeof value === "string" ? value : JSON.stringify(value));
   const gitIn = (name: string) => gitStub({ commonDir: clone(name), ident: "anton", ...(name === "alone" && { answers: [[["git", "remote", "get-url", "origin"], { code: 2 }]] }) });
   return {
     home, hub, root, clone, project, remember, write, tree, land, asked, read,
-    setAway: (reason?: string) => away = reason,
+    brought, published: (phase: object) => made.set(seedRecord(record, { "specs/tags/phases/1.json": phase }), Math.floor(QUEUED / 1000)),
+    setAway,
     save: (command: string, args: object, actor: object = {}) => valueOf(change(hub, () => ({ ok: true, value: undefined, events: [{ project, kind: "change-saved", text: command }],
       unsent: [{ project, commonDir: clone("app"), kind: command, args, actor: JSON.stringify(actor), marker: crypto.randomUUID() }] }))),
     queue: (n: number, command: string, args: object, more: object = {}) => write(`outbox/${n}.json`, { n, command, args, session: SESSION, queuedAt: new Date(QUEUED).toISOString(), ...more }),
-    // The sender of this version. It reads the board by itself.
     send: () => {
       const read = async () => {
         const waiting = new Set(valueOf(unsentChanges(hub, project)).map(({ marker }) => marker));
@@ -95,7 +101,7 @@ export function world() {
         if (typeof step !== "string") valueOf(storeStep(hub, project, step));
         return undefined;
       };
-      return sendGroup({ hub, project, record, ...sendPlanning, history: () => historyOf(record), now: () => 1, bring: () => ({ kind: "pushed" }), refresh: read,
+      return sendGroup({ hub, project, record, ...sendPlanning, history: () => historyOf(record), now: () => 1, bring: ({ marker }) => { brought.push(marker); return { kind: "pushed" }; }, refresh: read,
         bringOlder: (clones) => bringOlder({ hub, runner: gitIn("app"), ask, planning: sendPlanning }, project, clones) });
     },
     phase: () => docOf(record, "specs/tags/phases/1.json"),

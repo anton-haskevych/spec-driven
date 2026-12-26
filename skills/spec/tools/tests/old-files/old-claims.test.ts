@@ -8,6 +8,7 @@ import { bookkeeping } from "../../hub/change";
 import { leftInFiles } from "../../old-files/claims-and-changes";
 import { putClaim } from "../claims-in-hub";
 import { legacyClaudeRef } from "../../sessions/own";
+import { LOCAL_CODEX } from "../../runtime/sessions";
 import { valueOf } from "../hub-fixture";
 import { addTask, MOVED, oldClaim, SESSION, world } from "./legacy-world";
 
@@ -53,8 +54,10 @@ test("the workers that can't save any more are named once, except the one that a
       valueOf(bookkeeping.stopOlderPlugins(at.hub, 5));
       valueOf(crewStore(at.hub).change((all) => ({ ok: true, value: { ...all, workers: [...all.workers, worker("3", "cccccccc-1234-4567-8912-123456789abc", 6)] } })));
     }
-    // Saved while the remote was away, so the sender moves the clone later and not this session.
-    valueOf(crewStore(at.hub).change((all) => ({ ok: true, value: { ...all, workers: [...all.workers, worker("4", "dddddddd-1234-4567-8912-123456789abc")] } })));
+    const id = "bbbbbbbb-1234-4567-8912-123456789abc";
+    const codex: Worker = { ...worker("5", "codex-" + id), host: "codex" };
+    valueOf(crewStore(at.hub).change((all) => ({ ok: true, value: { ...all, workers: [...all.workers, worker("4", "dddddddd-1234-4567-8912-123456789abc"), codex] } })));
+    at.save("task", addTask("Codex"), { actor: { ref: { source: LOCAL_CODEX, id }, host: "mac" } });
     at.save("task", addTask("New"), { actor: { ref: legacyClaudeRef("dddddddd-1234-4567-8912-123456789abc"), host: "mac" } });
     await at.move({ self: SESSION });
     expect(at.news()).toEqual([MOVED, "These workers run the older version and can't save anything any more: tags execute 2 (bbbbbbbb). Ask the user to close them. Their crew starts the phases again."]);

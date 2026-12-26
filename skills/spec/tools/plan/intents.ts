@@ -4,7 +4,7 @@ import { CLAUDE_CODE_SOURCE, sameActor, type SessionActor } from "../sessions/se
 import type { Planning } from "../record/changes-here";
 import type { ChangePlanners } from "../record/next-group";
 import { validateRecordDoc } from "./kinds";
-import { pushedCommit, readTickIntent, tickPlan } from "./ops/tick";
+import { pushedCommit, readTickIntent, tickPlan, type TickIntent } from "./ops/tick";
 import { phaseStatePlan } from "./ops/change";
 import { noteEditOfOldVersions } from "./ops/phase-state";
 import { PLAN_INTENTS, planIntentPlanner, readNoteIntent, type PlanCommand } from "./plan-intents";
@@ -22,8 +22,10 @@ function savedTick(args: unknown, actor?: SessionActor) {
 
 export function deliveredTick(args: unknown, actor?: SessionActor) {
   const intent = savedTick(args, actor);
-  if (!intent) return;
-  const { unpushed: _pending, ...sent } = intent;
+  return intent && deliveredPlan(intent);
+}
+
+function deliveredPlan({ unpushed: _pending, ...sent }: TickIntent) {
   return tickPlan(sent);
 }
 
@@ -49,7 +51,7 @@ export const plannersOfOldVersions: ChangePlanners = {
   ...changePlanners,
   tick: (args) => {
     const tick = readTickIntent(args);
-    return tick && isDeepStrictEqual(tick, args) ? tickPlan(tick) : undefined;
+    return tick && isDeepStrictEqual(tick, args) ? deliveredPlan(tick) : undefined;
   },
   note: (args, actor) => {
     const intent = readNoteIntent(args);
