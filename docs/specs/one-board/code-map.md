@@ -7,6 +7,8 @@ needs to know exist to navigate the code — not every file that's touched.
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/tools/cards/ranking.ts` | Classify unranked cards and compare card schedules | 4 |
+| `skills/spec/tools/portfolio/cards.ts` | Select cards and pending files for board and table | 4 |
 | `skills/spec/tools/cards/delivery.ts` | Evaluate affected specs on the sending view | 2 |
 | `skills/spec/tools/cards/confirmed.ts` | Match confirmed changes to immutable origins | 2 |
 | `skills/spec/tools/sync/published-specs.ts` | Supply publication and deletion evidence to the sender | 2 |
