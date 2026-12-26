@@ -19,3 +19,9 @@ export function needsOf(state: Pick<SpecState, "phases">, phase: PhaseState): st
 export function waitsOf(state: Pick<SpecState, "phases">, phase: PhaseState): string[] {
   return prerequisiteRefs(phase.edges, needsOf(state, phase));
 }
+
+export function waitsBySpec(states: ReadonlyMap<string, Pick<SpecState, "phases">>) {
+  return new Map([...states].map(([spec, state]) => [spec, state.phases.map(p => ({
+    id: p.id, work: p.work, done: p.done, openAfterDeploy: p.openAfterDeploy, waits: waitsOf(state, p),
+  }))]));
+}

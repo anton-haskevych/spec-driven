@@ -2,7 +2,7 @@ import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { readSpecMeta } from "../core/spec-meta";
 import type { SpecState } from "../core/spec-state";
-import type { SpecNode } from "../graph/nodes";
+import { markRequiredChecks, type SpecNode } from "../graph/nodes";
 import type { PrRow } from "../pr/checks/rollup";
 import { recordViewOf } from "../record/read";
 import { gitRecordPort } from "../record/ref";
@@ -51,5 +51,6 @@ function joinedSpecs(plans: PlanSource, view: RecordView): { states: Map<string,
     states.set(name, joinedSpecState(spec, () => undefined, plan));
     nodes.set(name, { spec, ...(plan.spec.status && { status: plan.spec.status }), phases: plans.marks(name) ?? [], codeMapPaths: [], relations: [], meta: readSpecMeta({}) });
   }
+  markRequiredChecks(nodes);
   return { states, nodes };
 }

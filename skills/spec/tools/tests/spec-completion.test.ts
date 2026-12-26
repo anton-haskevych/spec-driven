@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { isFinished, nodesFromSpecs } from "../graph/nodes";
+import { isFinished, markRequiredChecks, nodesFromSpecs } from "../graph/nodes";
 import { planSourceOf } from "../plan/read-plans";
 import { readySet } from "../ready/ready-set";
 import { phaseEdges, phaseState } from "./factories";
@@ -42,4 +42,13 @@ test("unreadable joined phases cannot disappear behind an optional ask", () => {
   expect(isFinished(nodes.get("supplier")!)).toBeFalse();
   const phase = phaseState({ edges: phaseEdges({ declared: true, needs: ["supplier"] }) });
   expect(readySet({ spec: files("other"), hasProgress: true, phases: [phase] }, nodes).ready).toBeEmpty();
+});
+
+test("a preview that removes the last consumer releases its check without altering the current graph", () => {
+  const nodes = nodesFor(joinedDocs("shop", [phaseDoc({ needs: ["supplier#3"] })]));
+  const preview = new Map(nodes);
+  preview.set("shop", { ...nodes.get("shop")!, phases: [] });
+  markRequiredChecks(preview);
+  expect(isFinished(preview.get("supplier")!)).toBeTrue();
+  expect(isFinished(nodes.get("supplier")!)).toBeFalse();
 });

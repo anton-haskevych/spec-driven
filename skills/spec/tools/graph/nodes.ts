@@ -101,11 +101,13 @@ export function stateMarks(state: Pick<SpecState, "phases" | "fileProgress" | "u
   });
 }
 
-export function markRequiredChecks(nodes: ReadonlyMap<string, SpecNode>) {
+export function markRequiredChecks<S extends Spec>(nodes: Map<string, SpecNode<S>>) {
   const required = requiredChecks(new Map([...nodes].map(([name, node]) => [name, node.phases])));
-  for (const [name, ids] of required) {
-    const node = nodes.get(name)!;
-    node.phases = node.phases.map(p => ids.has(p.id) ? { ...p, required: true } : p);
+  for (const [name, node] of nodes) {
+    const ids = required.get(name);
+    if (!ids && !node.phases.some(p => p.required)) continue;
+    const phases = node.phases.map(p => p.work === "check" ? { ...p, required: !!ids?.has(p.id) } : p);
+    nodes.set(name, { ...node, phases });
   }
 }
 

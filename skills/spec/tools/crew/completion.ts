@@ -5,7 +5,8 @@ import { gitAt } from "../core/git";
 import { openPark } from "../core/park";
 import { NETWORK } from "../core/remote-push";
 import { approvalTask } from "../core/gate";
-import { holdsSpecOpen } from "../core/spec-completion";
+import { waitsBySpec } from "../core/phase-needs";
+import { holdsSpecOpen, requiredChecks } from "../core/spec-completion";
 import { phaseFinished, type PhaseState, type SpecState } from "../core/spec-state";
 import { phasesToShip } from "../plan/delivery-history";
 import { type PrDoc } from "../plan/docs/pr-doc";
@@ -68,8 +69,8 @@ function deliveryProblem(state: SpecState, plans: PlanSource, rows: readonly PrR
   }
 }
 
-function needsDelivery(phase: Pick<PhaseState, "work" | "code" | "gate">) {
-  return phase.code || !!phase.gate || (phase.work !== "setup" && holdsSpecOpen({ work: phase.work }));
+function needsDelivery(phase: Pick<PhaseState, "id" | "work" | "code" | "gate">, checks?: ReadonlySet<string>) {
+  return phase.code || !!phase.gate || (phase.work !== "setup" && holdsSpecOpen({ work: phase.work, required: checks?.has(phase.id) }));
 }
 
 export function finishedLine(spec: string, source: PlanSource | undefined) {
@@ -84,7 +85,8 @@ export function completionProblem(spec: string, world: Evidence, root: string, d
   const { states, claims } = world;
   const plans = world.plans?.published ?? world.plans;
   const state = states.get(spec);
-  if (!state?.phases.length || state.phases.some(p => p.pendingPush || p.openAfterDeploy || (needsDelivery(p) && !phaseFinished(p)))) return "unfinished phase";
+  const checks = state?.phases.some(p => p.work === "check") ? requiredChecks(waitsBySpec(states)).get(spec) : undefined;
+  if (!state?.phases.length || state.phases.some(p => p.pendingPush || p.openAfterDeploy || (needsDelivery(p, checks) && !phaseFinished(p)))) return "unfinished phase";
   if (claims.some(h => h.claim.spec === spec)) return "outstanding assignment";
   if (world.questions?.some(q => q.spec === spec && !q.answer) || state.inFlight?.some(n => openPark(n.text)))
     return "unanswered question";
@@ -100,7 +102,7 @@ export function completionProblem(spec: string, world: Evidence, root: string, d
   if (invalid) return invalid;
   if (plan.questions?.some(q => !q.answer) || plan.phases.some(p => p.parks?.some(q => !q.answer))) return "unanswered question";
   if (plan.phases.some(p => !p.retired && p.tasks.some(t => !t.done && approvalTask(t)))) return "outstanding approval";
-  if (plan.phases.some(p => p.tasks.some(t => t.unpushed) || (!p.retired && needsDelivery(p) && !phaseDocDone(p)))) return "unfinished publication";
+  if (plan.phases.some(p => p.tasks.some(t => t.unpushed) || (!p.retired && needsDelivery(p, checks) && !phaseDocDone(p)))) return "unfinished publication";
   const delivery = deliveryProblem(state, plans, world.prs ?? []);
   if (delivery) return delivery;
   const known = knownClaims(git);

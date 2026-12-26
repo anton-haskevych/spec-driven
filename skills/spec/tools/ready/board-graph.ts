@@ -33,6 +33,7 @@ export function boardGraph(view: RecordView): BoardGraph {
 export function avoidableLoop(plan: JoinedPlan, shipAlone: readonly string[], { nodes, neighbors }: BoardGraph): string | undefined {
   const state = stateOf(plan);
   const known = new Map(nodes).set(plan.spec.name, nodeOf(plan));
+  markRequiredChecks(known);
   const loops = (groups: readonly string[]) => releaseLoops(state, known, specLayout(state, { cutFrom: "", shipAlone: [...groups] }), neighbors);
   const [first, ...rest] = loops(shipAlone);
   if (!first) return undefined;

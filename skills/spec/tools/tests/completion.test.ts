@@ -106,3 +106,10 @@ test("a check waiting for live code can remain after delivery, unfinished code s
   expect(problem(board(false))).toBeDefined();
   expect(problem(board(true))).toBeUndefined();
 });
+
+test("delivery waits for a check while an open follow-up explicitly needs its result", () => {
+  const check = { ...setup, work: "check" as const };
+  const ask = phaseDoc({ id: "3", work: "ask", code: false, needs: ["2"] });
+  expect(problem(joinedDocs("alpha", [complete, check, ask], { layout: 4 }))).toBeDefined();
+  expect(problem(joinedDocs("alpha", [complete, check, { ...ask, needs: [] }], { layout: 4 }))).toBeUndefined();
+});

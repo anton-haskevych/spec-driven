@@ -1,5 +1,5 @@
 import { holdsSpecOpen, requiredChecks } from "../../core/spec-completion";
-import { waitsOf } from "../../core/phase-needs";
+import { waitsBySpec } from "../../core/phase-needs";
 import { rowKey } from "../../core/row-key";
 import type { SpecState } from "../../core/spec-state";
 import { parseRef, phasesInRef } from "../../core/phase-ref";
@@ -12,9 +12,7 @@ type States = ReadonlyMap<string, Pick<SpecState, "phases">>;
 export function phasesHeldByQuestions(asked: readonly Phase[], states: States): ReadonlySet<string> {
   const held = new Set(asked.filter((about) => !isDone(about, states)).map(rowKey));
   if (!held.size) return held;
-  const waits = new Map([...states].map(([spec, state]) => [spec, state.phases.map(p => ({
-    id: p.id, work: p.work, done: p.done, waits: waitsOf(state, p),
-  }))]));
+  const waits = waitsBySpec(states);
   const required = requiredChecks(waits);
   let known: number;
   do {

@@ -3,7 +3,7 @@ import { loadBoardInputs } from "../../board/load";
 import { joinedActivity } from "../../board/joined-activity";
 import { docsOf, type AnySpec } from "../../core/spec-docs";
 import { executionDeps } from "./runtime";
-import { loadNodes, type SpecNode } from "../../graph/nodes";
+import { loadNodes, markRequiredChecks, type SpecNode } from "../../graph/nodes";
 import { readPlansAt, type PlanSource } from "../../plan/read-plans";
 import { joinedPhaseMarks, joinedSpecState, type JoinedPlan } from "../../plan/state-source";
 import { specLayout } from "../../pr/groups";
@@ -26,12 +26,14 @@ function projectedStates(nodes: Map<string, SpecNode<AnySpec>>, after: Changes) 
     nodes.set(name, { ...node, phases: joinedPhaseMarks(plan), specBranch: plan.spec.specBranch });
     states.set(name, joinedSpecState(node.spec, docsOf(node.spec).read, plan));
   }
+  if (after.size) markRequiredChecks(nodes);
   return states;
 }
 
 function proposedBoard(inputs: BoardInputs, local: Map<string, SpecNode>, proposed: ReturnType<typeof projectedStates>, after: Changes): BoardInputs {
   const nodes = new Map(inputs.nodes);
   for (const name of after.keys()) nodes.set(name, local.get(name)!);
+  markRequiredChecks(nodes);
   const states = new Map([...inputs.states, ...proposed]);
   const stages = new Map(inputs.stages);
   for (const name of after.keys()) stages.delete(name);
