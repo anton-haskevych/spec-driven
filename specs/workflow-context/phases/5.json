@@ -67,7 +67,21 @@
     {
       "id": "5.4",
       "text": "Test both entries with actual guides, stopped versus eligible packs, brief-only work, quoted decoys and transitions. Repeat the uncoached numbered review with the extracted procedures and report outcomes by host.",
-      "done": false
+      "done": true,
+      "evidence": "fa007cec226fef929aa6e86fabf6a4d60a9b4ea3 on origin/feat/workflow-context-pr-e",
+      "doneAt": "2026-12-26T09:08:50.709Z",
+      "doneBy": "01a2b18d-1005-7e21-a934-8eaa5f336d28",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b18d-1005-7e21-a934-8eaa5f336d28"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-e"
     }
   ],
   "needsMerged": [
