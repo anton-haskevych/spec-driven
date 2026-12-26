@@ -40,7 +40,7 @@ function crew(phases: PhaseDoc[] = PHASES, spec: object = { specBranch: { cutFro
   const root = realpathSync(tree.root);
   const checkout = fakeCheckout({ commonDir: join(root, ".git"), answers: [[["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}], [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { code: 1 }]] });
   seedRecord(checkout.record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT, ...spec }),
-    [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11:11.3", question: "May it read live data?" }) });
+    ...(phases.some(p => p.id === "11") && { [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11:11.3", question: "May it read live data?" }) }) });
   const deps = { ...fastCrewDeps(root, { env }), seams: checkout.seams };
   const crews = crewsAt(hub.open(), join(root, ".git"));
   const started = (more: Partial<CrewRun> = {}) => valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: [{ id: "r", project: crews.project, commonDir: crews.commonDir, spec: "alpha", overseer: OWN, runner: "anton", state: "running", workers: 1, babysitters: 1, startedAt: 1, ...more }] } })));
@@ -120,4 +120,28 @@ test("a single edit can't strand a question or add work to a deployed phase, and
   expect(await edit("task", "alpha", "13", "--add", "More")).toContain("phase add --after 13");
   expect(await edit("move", "alpha", "13.2", "--to", "14")).toContain("13.2");
   expect(phase("13").tasks.map(({ id }) => id)).toEqual(["13.1"]);
+});
+
+test("only a change to commit proof raises the affected spec's writer layout", async () => {
+  const { runner, seams, phase, root, record } = crew([phaseDoc({ work: "setup", code: false }), phaseDoc({ id: "2" })], {});
+  const edit = (...args: string[]) => phaseCommand(root, args, phaseDeps({ runner, seams, env: {} }));
+  expect(await edit("set", "alpha", "1", "--work", "ask")).toContain("work ask");
+  expect(docOf(record, specDocPath("alpha"))).toMatchObject({ layout: 4 });
+  expect(await edit("set", "alpha", "1", "--work", "code")).toContain("work code");
+  expect(phase("1")).toMatchObject({ work: "code", code: true });
+  expect(docOf(record, specDocPath("alpha"))).toMatchObject({ layout: 7 });
+});
+
+test("merged work and completed evidence cannot cross the code boundary", async () => {
+  const merged = { head: "a".repeat(40), mergedSha: "b".repeat(40), number: 2, tasks: ["2.1"] };
+  const { runner, seams, root, record, revise } = crew([
+    phaseDoc({ code: false, tasks: [task({ done: true, evidence: "switched on" })] }),
+    phaseDoc({ id: "2", merges: [merged] }),
+  ], {});
+  const before = record.tip;
+  const edit = (...args: string[]) => phaseCommand(root, args, phaseDeps({ runner, seams, env: {} }));
+  expect(await edit("move", "alpha", "1.1", "--to", "2")).toContain("completed");
+  expect(await edit("set", "alpha", "2", "--work", "setup")).toContain("merged code");
+  expect(await revise([{ setPhase: { phase: "1", fields: { work: "code" } } }])).toContain("completed");
+  expect(record.tip).toBe(before);
 });

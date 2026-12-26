@@ -49,7 +49,7 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
     },
     set(request) {
       const intent = { spec: name, phase: request.phase, fields: request.fields };
-      return send("set", intent, (see) => PLAN_INTENTS.set.plan(intent, see));
+      return send(request.fields.work ? "setWork" : "set", intent, (see) => PLAN_INTENTS.set.plan(intent, see));
     },
     task(request) {
       const intent = { spec: name, ...request };

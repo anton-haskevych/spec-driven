@@ -1,3 +1,4 @@
+import { proofProblems } from "../docs/work-proof";
 import { isDeepStrictEqual } from "node:util";
 import { gitAt } from "../../core/git";
 import { treeAheadLine } from "../../context/board-lines";
@@ -55,7 +56,7 @@ function snapshot(folder: SpecFolder, plans: PlanSource) {
 }
 
 function validate(before: JoinedPlan, after: JoinedPlan, moved: ReadonlySet<string>) {
-  const problems = [...specPlanProblems(after.spec, after.phases), ...shipAloneMoves(before.spec, before.phases, after.phases)];
+  const problems = [...proofProblems(before.phases, after.phases), ...specPlanProblems(after.spec, after.phases), ...shipAloneMoves(before.spec, before.phases, after.phases)];
   for (const phase of after.phases) problems.push(...readPhaseDoc(phase).problems);
   for (const phase of before.phases) {
     const revised = after.phases.find(p => p.id === phase.id);

@@ -32,6 +32,7 @@ export interface PlanIntents {
   split: PlanIntent<SplitIntent>;
   move: PlanIntent<MoveIntent>;
   set: PlanIntent<SetIntent>;
+  setWork: PlanIntent<SetIntent>;
   task: PlanIntent<TaskIntent>;
   deployed: PlanIntent<DeployedIntent>;
   park: PlanIntent<ParkIntent>;
@@ -43,6 +44,11 @@ export interface PlanIntents {
 }
 
 export type PlanCommand = keyof PlanIntents;
+
+const setPhase: PlanIntent<SetIntent> = {
+  read: a => withSpec(a, { phase: text(a.phase), fields: fieldsOf(a.fields) }),
+  plan: (i, see) => planChangePlan(i.spec, "set", setEdit(i), see),
+};
 
 export const PLAN_INTENTS: PlanIntents = {
   add: {
@@ -61,10 +67,8 @@ export const PLAN_INTENTS: PlanIntents = {
     read: (a) => withSpec(a, { tasks: texts(a.tasks), to: text(a.to), from: optional(a.from, text) }),
     plan: (i, see) => planChangePlan(i.spec, "move", moveEdit(i), see),
   },
-  set: {
-    read: (a) => withSpec(a, { phase: text(a.phase), fields: fieldsOf(a.fields) }),
-    plan: (i, see) => planChangePlan(i.spec, "set", setEdit(i), see),
-  },
+  set: setPhase,
+  setWork: setPhase,
   task: {
     read: (a) => taskIntentOf(a),
     plan: (i, see) => planChangePlan(i.spec, "task", taskEdit(i), see),
@@ -176,7 +180,9 @@ function fieldsOf(value: unknown): Read<PhaseFields> {
   const gate = value.gate === null || value.gate === undefined || isGateKind(value.gate) ? value.gate : MISSING;
   const title = optional(value.title, text);
   const outcome = value.outcome === undefined || typeof value.outcome === "string" ? value.outcome : MISSING;
-  const fields = { needs, needsMerged, needsDeployed, sameFilesAs, pr, gate, title, outcome };
+  const work = value.work;
+  if (work !== undefined && !isWorkKind(work)) return MISSING;
+  const fields = { work, needs, needsMerged, needsDeployed, sameFilesAs, pr, gate, title, outcome };
   if (Object.values(fields).some((field) => field === MISSING)) return MISSING;
   return Object.fromEntries(Object.entries(fields).filter(([, field]) => field !== undefined));
 }

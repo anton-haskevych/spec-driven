@@ -1,3 +1,6 @@
+import { isCode, type WorkKind } from "../core/work-kind";
+import { entryTasks } from "../plan/entry-tasks";
+import { conversionProblem } from "../plan/docs/work-proof";
 import { join } from "node:path";
 import type { EditPlan, FileEdit } from "../core/apply-edits";
 import { removeFrontmatterLine, setFrontmatterLine, type FrontmatterPatch } from "../core/frontmatter-patch";
@@ -12,6 +15,7 @@ import { issuesIntroducedBy } from "./validate";
 
 // A field left out is kept; `null` clears `pr` or `gate`, and `needs: []` clears the needs.
 export interface PhaseFields {
+  work?: WorkKind;
   needs?: string[];
   needsMerged?: string[];
   needsDeployed?: string[];
@@ -28,6 +32,7 @@ export interface SetRequest {
 }
 
 export interface PlanFields {
+  work?: WorkKind;
   needs: string[];
   needsMerged: string[];
   needsDeployed: string[];
@@ -50,6 +55,10 @@ export function planSet(spec: SpecFolder, request: SetRequest, nodes: ReadonlyMa
   const phase = findPhase(loadSpecStateFromFiles(spec), request.phase);
   if (typeof phase === "string") return { kind: "invalid", reason: phase };
   if (phase.entry === undefined) return { kind: "invalid", reason: `Phase ${phase.id} points at ${phase.pointer}, which does not exist` };
+  if (request.fields.work) {
+    const problem = conversionProblem({ ...phase, tasks: entryTasks(phase.entry) }, isCode(request.fields.work));
+    if (problem) return { kind: "invalid", reason: problem };
+  }
   const before = fieldsOf(phase);
   const said = describeFields(before, withFields(before, request.fields));
   if (said.length === 0) return { kind: "unchanged", reason: `set: phase ${phase.id} already has those values` };
@@ -71,6 +80,7 @@ export function withFields(before: PlanFields, fields: PhaseFields): PlanFields 
   const pr = fields.pr === undefined ? before.pr : (fields.pr ?? undefined);
   const gate = fields.gate === undefined ? before.gate : (fields.gate ?? undefined);
   return {
+    work: fields.work ?? before.work,
     needs: fields.needs ?? before.needs,
     needsMerged: fields.needsMerged ?? before.needsMerged,
     needsDeployed: fields.needsDeployed ?? before.needsDeployed,
@@ -85,6 +95,7 @@ export function withFields(before: PlanFields, fields: PhaseFields): PlanFields 
 export function describeFields(before: PlanFields, after: PlanFields): string[] {
   const same = (key: keyof PlanFields) => JSON.stringify(before[key]) === JSON.stringify(after[key]);
   return [
+    same("work") ? undefined : `work ${after.work}`,
     same("needs") ? undefined : after.needs.length === 0 ? "needs nothing" : `needs ${after.needs.join(", ")}`,
     same("needsMerged") ? undefined : after.needsMerged.length === 0 ? "needs nothing merged" : `needs ${after.needsMerged.join(", ")} merged`,
     same("needsDeployed") ? undefined : after.needsDeployed.length === 0 ? "needs nothing deployed" : `needs ${after.needsDeployed.join(", ")} deployed`,
@@ -99,12 +110,17 @@ export function describeFields(before: PlanFields, after: PlanFields): string[] 
 function fieldsOf(phase: PhaseState): PlanFields {
   const outcome = OUTCOME.exec(phase.entry ?? "")?.[0].replace(/^\*\*Outcome:\*\*\s*/, "") ?? "";
   const { needs, needsMerged, needsDeployed, sameFilesAs } = phase.edges;
-  return { needs, needsMerged, needsDeployed, sameFilesAs, title: phase.name, outcome, ...(phase.edges.pr ? { pr: phase.edges.pr } : {}), ...(phase.gate ? { gate: phase.gate } : {}) };
+  return { work: phase.work, needs, needsMerged, needsDeployed, sameFilesAs, title: phase.name, outcome, ...(phase.edges.pr ? { pr: phase.edges.pr } : {}), ...(phase.gate ? { gate: phase.gate } : {}) };
 }
 
 function editEntry(entry: string, id: string, fields: PhaseFields): FrontmatterPatch {
   let text = entry;
   const steps: Array<(current: string) => FrontmatterPatch> = [];
+  if (fields.work) {
+    const work = fields.work;
+    if (!text.startsWith("---\n")) text = `---\n---\n${text}`;
+    steps.push(current => setFrontmatterLine(current, "work", work), current => setFrontmatterLine(current, "code", String(isCode(work))));
+  }
   if (fields.needs) steps.push((current) => setFrontmatterLine(current, "needs", `[${fields.needs?.join(", ")}]`));
   for (const [key, list] of [["needs-merged", fields.needsMerged], ["needs-deployed", fields.needsDeployed], ["same-files-as", fields.sameFilesAs]] as const) {
     if (list) steps.push((current) => frontmatterValue(current, key, list.length === 0 ? null : `[${list.join(", ")}]`));
