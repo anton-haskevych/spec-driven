@@ -6,7 +6,7 @@ import type { PhaseMerge } from "../plan/docs/delivery-doc";
 import { releaseDecision, type WorkflowRun } from "../plan/live-rules";
 import type { releaseGitHub } from "../pr/release-github";
 
-interface Observer {
+export interface Observer {
   hub: Hub;
   project: string;
   at: number;
