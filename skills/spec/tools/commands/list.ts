@@ -1,3 +1,4 @@
+import { withUpkeepNotice } from "../plan/upkeep-notice";
 import { gitAt } from "../core/git";
 import { recordPortsOf } from "../core/git-seams";
 import type { Result } from "../core/result";
@@ -39,7 +40,7 @@ export async function listCommand(projectDir: string, args: readonly string[], d
   const report = (body: string) => {
     if (route.local || args.includes(JSON_FLAG)) return body;
     const notices = recordPortsOf(gitAt(projectDir, deps.runner), {})?.changes?.replacements() ?? [];
-    return [...notices, body].join("\n");
+    return withUpkeepNotice([...notices, body].join("\n"), projectDir, deps);
   };
   if (route.kind === "table") {
     if (route.local) deps = { ...deps, runner: localGit(deps.runner) };

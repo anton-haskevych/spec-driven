@@ -20,7 +20,14 @@ interface RecordKind {
   identity(doc: unknown, match: RegExpExecArray): string | undefined;
 }
 
+export const unjoinedPath = (spec: string) => "unjoined/" + spec + ".json";
+
 const KINDS: readonly RecordKind[] = [
+  {
+    path: /^unjoined\/([^/]+)\.json$/,
+    read: value => typeof value === "string" ? { doc: value, problems: [] } : { problems: ["expected spec name"] },
+    identity: (doc, match) => mismatch("name", String(doc), match[1]),
+  },
   {
     path: /^specs\/([^/]+)\/spec\.json$/,
     read: readSpecDoc,

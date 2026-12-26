@@ -1,3 +1,4 @@
+import { projectChanged } from "./command-change";
 import { gitFailureReason, type Git } from "./git";
 import type { RunOptions, RunResult } from "./run";
 
@@ -16,7 +17,9 @@ export const PUSH_WITH_HOOKS: Omit<RunOptions, "cwd"> = { timeoutMs: 10 * 60_000
 
 // `expected` "" is a create-only lease. --no-verify: some repos' pre-push hooks run the test suite.
 export function leasePush(git: Git, ref: string, expected: string, refspec: string, destination?: string): PushOutcome {
-  return pushOutcome(leasePushRun(git, ref, expected, refspec, destination), ref);
+  const result = pushOutcome(leasePushRun(git, ref, expected, refspec, destination), ref);
+  if (result.kind === "pushed") projectChanged();
+  return result;
 }
 
 export function leasePushRun(git: Git, ref: string, expected: string, refspec: string, destination?: string): RunResult {

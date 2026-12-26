@@ -13,8 +13,8 @@ export interface FileChanges {
 
 export const PUBLISHED_OBJECTS = { env: { GIT_NO_REPLACE_OBJECTS: "1" } } as const;
 // Raise this when another set of files is read, so what was kept before isn't used.
-export const FILES_LAYOUT = 1;
-const READ_SET = ["docs/specs/*/*.md", "docs/specs/*/phases/**/*.md", "docs/specs/*/in-flight/*.md"]
+export const FILES_LAYOUT = 2;
+const READ_SET = ["docs/specs/*/revision.json", "docs/specs/*/*.md", "docs/specs/*/phases/**/*.md", "docs/specs/*/in-flight/*.md"]
   .flatMap((pattern) => [new Bun.Glob(pattern), new Bun.Glob("*/" + pattern)]);
 const REVIEW = /^(?:[^/]+\/)?docs\/specs\/[^/]+\/reviews\/./;
 const SPEC_ROOTS = [":(top)docs/specs", ":(top,glob)*/docs/specs/**"];
