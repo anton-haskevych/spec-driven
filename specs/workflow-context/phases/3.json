@@ -51,7 +51,21 @@
     {
       "id": "3.3",
       "text": "Cover babysit, oversight, status and list including holds, successor ownership and report-only behavior.",
-      "done": false
+      "done": true,
+      "evidence": "75ca52acda6c210bf5808d84594c1e13c850077a on origin/feat/workflow-context-pr-c",
+      "doneAt": "2026-12-26T08:20:05.548Z",
+      "doneBy": "01a2b169-332d-74f2-ab52-fca229eac7fb",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b169-332d-74f2-ab52-fca229eac7fb"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-c"
     },
     {
       "id": "3.4",
