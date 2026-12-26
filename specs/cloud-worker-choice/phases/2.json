@@ -161,5 +161,22 @@
       },
       "doneIn": "cloud-worker-choice-pr-d"
     }
+  ],
+  "merges": [
+    {
+      "number": 168,
+      "head": "18cbe334daed7494735ca2c273460414abf14d67",
+      "mergedSha": "66e8e7a87970006b16b81db66dc73b23f1e2abef",
+      "tasks": [
+        "2.1",
+        "2.2",
+        "2.3",
+        "2.4",
+        "2.5",
+        "2.6",
+        "2.7",
+        "2.8"
+      ]
+    }
   ]
 }

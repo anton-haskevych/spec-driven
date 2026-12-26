@@ -69,5 +69,17 @@
   "pr": "D",
   "needsMerged": [
     "1"
+  ],
+  "merges": [
+    {
+      "number": 168,
+      "head": "18cbe334daed7494735ca2c273460414abf14d67",
+      "mergedSha": "66e8e7a87970006b16b81db66dc73b23f1e2abef",
+      "tasks": [
+        "1.3",
+        "1.4",
+        "1.5"
+      ]
+    }
   ]
 }
