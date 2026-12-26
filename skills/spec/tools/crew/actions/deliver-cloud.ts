@@ -1,5 +1,7 @@
 import type { Answer } from "../../core/run-action";
-import type { Leaving, ReturnReason } from "../rules/cloud-run";
+import { isoTimestamp } from "../../core/schedule";
+import type { BasedOn } from "../../plan/ops/note-baseline";
+import type { LastWords, Leaving, ReturnReason } from "../rules/cloud-run";
 import type { Worker } from "../rules/crews";
 import { ended } from "../rules/worker-life";
 import type { MessagePorts } from "./message";
@@ -22,16 +24,18 @@ export interface EndPorts extends Pick<MessagePorts, "measure" | "now"> {
   // Closes a question that waits for a person and is on no board. Answers with what a person said to it and it did not confirm.
   leaveQuestion(worker: Worker): string | undefined;
   // The one note of its phase, as it is now.
-  noteNow(worker: Worker): string | undefined;
-  // Replaces it. Answers with why it could not be kept.
-  note(worker: Worker, text: string): Promise<string | undefined>;
+  noteNow(worker: Worker): { text?: string; basedOn?: BasedOn };
+  // Replaces the note that they were written after. Answers with why that has to be tried again.
+  note(worker: Worker, words: LastWords & { text: string }): Promise<string | undefined>;
+  // Says it when the board had no place for them any more.
+  tellDisplaced(worker: Worker): void;
   // Waits until what was saved in its name is on the board. Answers with why some of it stays.
   sendSaved(worker: Worker): Promise<string | undefined>;
 }
 
 const stayed = (branch: string, tip: string) => `Its last commits did not fit on the phase's branch. They are on origin/${branch}, up to ${tip.slice(0, 7)}.`;
-// A note replaces the one before it. Nobody may have brought those commits home yet.
-const stayedBefore = (note = "") => note.split("\n").filter((line) => line.startsWith("Its last commits did not fit"));
+// A note replaces the one before it. Nobody may have brought those commits of another worker home yet.
+const stayedBefore = (note = "", branch: string) => note.split("\n").filter((line) => line.startsWith("Its last commits did not fit") && !line.includes(`origin/${branch},`));
 
 const wait = (reason: string) => ({ kind: "wait", reason } as const);
 
@@ -51,13 +55,23 @@ export async function deliver(ports: EndPorts, worker: Worker, tip: string, isLa
 const LEFT: Record<Leaving["why"], string> = { stopped: "was stopped", back: "was brought back to this computer", silent: "went quiet in the cloud" };
 
 export async function handOver(ports: EndPorts, worker: Worker, { why, tip, words }: { why: Leaving["why"]; tip?: string; words?: string }, isLanded: IsLanded): Promise<Answer<Worker>> {
-  const { branch, base, carried } = worker.cloud!;
+  const cloud = worker.cloud!, { branch, base, carried, lastWords } = cloud;
   const own = tip !== undefined && tip !== carried && tip !== base ? stayed(branch, tip) : undefined;
-  const answer = ports.leaveQuestion(worker);
-  const text = words || own || answer ? [words, answer, own, ...stayedBefore(ports.noteNow(worker))].filter(Boolean).join("\n\n") : undefined;
-  const unkept = text ? await ports.note(worker, text) : undefined;
-  const leaves = worker.cloud!.leaves ?? { by: ports.now(), why };
-  return unkept ? wait(unkept) : end(ports, { ...worker, cloud: { ...worker.cloud!, leaves, ...(own && { stayed: tip }) } }, LEFT[why], isLanded);
+  const saying = (each: LastWords) => ({ kind: "next", row: { ...worker, cloud: { ...cloud, lastWords: each } } } as const);
+  if (!lastWords || lastWords.tip !== tip) {
+    const answer = ports.leaveQuestion(worker), { text: before, basedOn } = ports.noteNow(worker);
+    const text = words || own || answer ? [words, answer, own, ...stayedBefore(before, branch)].filter(Boolean).join("\n\n") : undefined;
+    return saying({ at: isoTimestamp(new Date(ports.now())), ...(tip !== undefined && { tip }), ...(text !== undefined && { text }), ...(basedOn && { basedOn }) });
+  }
+  const { text } = lastWords;
+  if (text !== undefined && !lastWords.isWritten) {
+    const unkept = await ports.note(worker, { ...lastWords, text });
+    return unkept ? wait(unkept) : saying({ ...lastWords, isWritten: true });
+  }
+  const leaves = cloud.leaves ?? { by: ports.now(), why };
+  const done = await end(ports, { ...worker, cloud: { ...cloud, leaves, ...(own && { stayed: tip }) } }, LEFT[why], isLanded);
+  if (done.kind === "next") ports.tellDisplaced(worker);
+  return done;
 }
 
 async function end({ sendSaved, measure, now }: EndPorts, worker: Worker, why: string, isLanded: IsLanded): Promise<Answer<Worker>> {

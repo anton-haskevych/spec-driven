@@ -1,6 +1,7 @@
 import type { SpecFolder } from "../core/spec-folders";
 import { BASED_ON_WRITER } from "../hub/schema";
 import type { NoteRequest } from "../phases/note";
+import { recordViewOf } from "../record/read";
 import type { UnsentChange } from "../record/unsent";
 import type { RecordView } from "../record/view";
 import { displacedNotes, SETTLES_IT } from "./displaced-notes";
@@ -9,6 +10,7 @@ import { basedOn, isNoteOf } from "./ops/note-baseline";
 import type { NoteIntent } from "./ops/phase-state";
 import { PLAN_INTENTS } from "./plan-intents";
 import type { PhaseOutcome } from "./phase-writer";
+import type { PlanSource } from "./read-plans";
 import { recordPlanCommand } from "./record-plan";
 import { NOT_SENT, type RecordWorld } from "./record-send";
 import type { JoinedPlan } from "./state-source";
@@ -18,6 +20,11 @@ export interface BoardSeen {
   joined: JoinedPlan;
   view: RecordView | undefined;
   unsent: readonly UnsentChange[];
+}
+
+export function boardSeen({ joined, record }: Pick<PlanSource, "joined" | "record">, spec: string): BoardSeen | undefined {
+  const plan = joined(spec);
+  return plan && { joined: plan, view: recordViewOf(record), unsent: record.kind === "read" ? record.unsent ?? [] : [] };
 }
 
 // Writes, replaces or clears the hand-off note of a phase. `asker`: who does it, by the name the hub knows it.

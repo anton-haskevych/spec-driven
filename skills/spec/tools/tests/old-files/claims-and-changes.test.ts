@@ -13,7 +13,9 @@ import type { BoardHistory } from "../../old-files/landed";
 import { blobVersion } from "../../record/document";
 import { sendGroup } from "../../sync/send";
 import { stepTo, storedTip, storeStep } from "../../record/confirmed";
+import { plannersOfOldVersions } from "../../plan/intents";
 import { sendPlanning } from "../../sync/sender-ports";
+import { displacedChanges } from "../../record/displaced";
 import { unsentChanges } from "../../record/unsent";
 import { sessionDocPath } from "../../sessions/session-doc";
 import { putClaim } from "../claims-in-hub";
@@ -53,7 +55,7 @@ function world() {
   const viewAt = (sha: string | undefined) => viewOfTexts(record.filesAt(sha), sha ? { kind: "at", sha } : { kind: "absent" });
   // Version 2.101 wrote what the session did last into the same commit.
   const land = (command: string, args: object, second = Math.floor(QUEUED / 1000)) => {
-    const now = viewAt(record.tip), planned = sendPlanning.planners[command]!(args)!(now);
+    const now = viewAt(record.tip), planned = plannersOfOldVersions[command]!(args)!(now);
     if (!("ops" in planned)) throw Error(JSON.stringify(planned));
     const ref = legacyClaudeRef(SESSION), stamp: RecordOp = { op: now.version(sessionDocPath(ref)) ? "replace" : "create", path: sessionDocPath(ref), doc: sessionDoc({ ref, title: `at ${second} ${made.size}` }) };
     const written = planWrites(now, [...planned.ops, stamp], () => []);
@@ -161,6 +163,21 @@ test("a change that landed before its answer got lost is not made again, whateve
   await at.move();
   expect(at.waiting()).toEqual([]);
   expect(at.news()).toEqual([MOVED, "5 board changes of the older version were on the board already."]);
+});
+
+test("a clear of a note that landed is done with, and one that never did spares the note that is there now", async () => {
+  for (const hasLanded of [true, false]) {
+    using at = world();
+    const note = { spec: "tags", phase: "1", at: "2026-12-23T00:30:00Z", by: "s1", note: "Before" }, clear = { spec: "tags", phase: "1", at: "2026-12-23T01:00:00Z", by: SESSION };
+    at.land("note", note);
+    at.queue(1, "note", clear);
+    if (hasLanded) at.land("note", clear);
+    at.land("note", { ...note, at: "2026-12-23T01:00:00Z", by: "s2", note: "The successor's" });
+    await at.move();
+    await at.send();
+    expect([at.waiting(), valueOf(displacedChanges(at.hub, at.project)).map(({ args }) => JSON.parse(args))]).toEqual([[], hasLanded ? [] : [clear]]);
+    expect(at.phase()).toMatchObject({ handoff: { by: "s2", note: "The successor's" } });
+  }
 });
 
 test("a change is recognized when others changed the same documents between its making and its landing", async () => {

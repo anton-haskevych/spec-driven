@@ -27,9 +27,14 @@ export const displacedNotes = (changes: Pick<ChangesHere, "displaced"> | undefin
 export const displacedLines = (changes: Pick<ChangesHere, "displaced"> | undefined, spec: string): string[] =>
   displacedNotes(changes, spec).map((change) => `Kept on this computer and not on the board: ${about(change)} (${change.reason}). ${SETTLES_IT}`);
 
+// The session it was made in.
+export function madeIn({ author }: DisplacedChange): string | undefined {
+  const saved = parseJson(author), actor = isPlainObject(saved) ? readActor(saved.actor) : undefined;
+  return actor && crewId(actor.ref);
+}
+
 export function wholeChange(change: DisplacedChange, now: Date): string {
-  const saved = parseJson(change.args), text = isPlainObject(saved) ? saved.note : change.args, author = parseJson(change.author);
-  const actor = isPlainObject(author) ? readActor(author.actor) : undefined, by = actor ? ` by session ${crewId(actor.ref)}` : "";
+  const saved = parseJson(change.args), text = isPlainObject(saved) ? saved.note : change.args, session = madeIn(change), by = session === undefined ? "" : ` by session ${session}`;
   const head = `Not on the board: ${about(change)}${by}, ${ago(new Date(change.madeAt), now)} ago. ${change.reason}.`;
   return typeof text === "string" ? `${head}\n--- all of it ---\n${text.trimEnd()}\n--- end ---` : head;
 }

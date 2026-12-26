@@ -1,5 +1,3 @@
-import type { UnsentChange } from "../record/unsent";
-import type { RecordView } from "../record/view";
 import { questionDocPath } from "./kinds";
 import { gitAt } from "../core/git";
 import { phaseInFlightFile } from "../core/in-flight";
@@ -14,20 +12,14 @@ import { findPhaseDoc } from "./ops/change";
 import { openRecordPark } from "./ops/phase-state";
 import { PLAN_INTENTS } from "./plan-intents";
 import type { PhaseDeps, PhaseOutcome, PhaseWriter } from "./phase-writer";
-import { recordNote } from "./record-note";
+import { recordNote, type BoardSeen } from "./record-note";
 import { recordPlanCommand, type PlannedIntent } from "./record-plan";
 import type { RecordWorld } from "./record-send";
 import { recordTick } from "./record-tick";
 import type { JoinedPlan } from "./state-source";
 import { withWriteNotice } from "./write-notice";
 
-interface RecordInputs {
-  joined: JoinedPlan;
-  files: PhaseWriter;
-  view: RecordView | undefined;
-  // What this computer changed and the record itself doesn't have. `joined` and `view` show it.
-  unsent: readonly UnsentChange[];
-}
+interface RecordInputs extends BoardSeen { files: PhaseWriter }
 
 // A joined spec: every action writes the record, one batch per command. A park answered here that was
 // left in an in-flight file before parks moved onto the record is answered in that file.

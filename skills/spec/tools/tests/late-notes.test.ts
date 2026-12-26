@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { phaseCommand } from "../commands/phase";
+import { phaseContext } from "../commands/phase/context";
 import { recordCommand } from "../commands/record";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { phaseDocPath } from "../plan/kinds";
 import type { RecordHistory } from "../record/confirmed";
+import { basedOn } from "../plan/ops/note-baseline";
 import { serializeDoc } from "../record/document";
 import type { UnsentChange } from "../record/unsent";
 import { noteStands } from "../sync/note-stands";
@@ -155,4 +157,14 @@ test("a second clear without a network queues nothing and says that the first on
   await note(undefined);
   expect(await note(undefined)).toContain("not sent yet");
   expect(waiting()).toBe(1);
+});
+
+test("words that were made ready for an earlier note are not written over the one that is there now", async () => {
+  const deps = phaseDeps({ ...checkout, env: { CLAUDE_CODE_SESSION_ID: "cloud-1a2b3c4d" }, now: () => new Date(SECOND) }), context = phaseContext(tree.root, deps);
+  const ready = basedOn(phase().handoff, { spec: "alpha", phase: "1" }, { tip: { kind: "at", sha: checkout.record.tip! } }, []);
+  elsewhere({ handoff: theirs("Mine now") });
+  const writer = context.writerFor("alpha");
+  if (typeof writer === "string" || !ready) throw Error("no writer");
+  expect((await writer.note({ phase: "1", note: "Last words", at: "2026-12-11T12:05:00Z", basedOn: ready })).kind).toBe("invalid");
+  expect(phase().handoff?.note).toBe("Mine now");
 });

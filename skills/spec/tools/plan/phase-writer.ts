@@ -11,9 +11,9 @@ import type { SetRequest } from "../phases/set";
 import type { SplitRequest } from "../phases/split";
 import type { TaskRequest } from "../phases/task";
 import type { TickRequest } from "../phases/tick";
-import { recordViewOf } from "../record/read";
 import { fileWriter } from "./file-writer";
 import { planWriteProblem, type PlanSource } from "./read-plans";
+import { boardSeen } from "./record-note";
 import { asSaved } from "./record-send";
 import { recordWriter } from "./record-writer";
 
@@ -56,9 +56,8 @@ export function phaseWriterFor(projectDir: string, spec: SpecFolder, plans: Plan
   const problem = planWriteProblem(projectDir, plans, spec.name);
   if (problem) return refusingWriter(problem);
   const files = fileWriter(projectDir, spec, deps);
-  const joined = plans.joined(spec.name);
-  if (!joined) return files;
-  return recordWriter(projectDir, spec, { joined, files, view: recordViewOf(plans.record), unsent: plans.record.kind === "read" ? plans.record.unsent ?? [] : [] }, deps);
+  const seen = boardSeen(plans, spec.name);
+  return seen ? recordWriter(projectDir, spec, { ...seen, files }, deps) : files;
 }
 
 export function refusingWriter(reason: string): PhaseWriter {

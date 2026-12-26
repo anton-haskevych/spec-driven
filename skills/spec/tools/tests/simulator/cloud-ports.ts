@@ -82,10 +82,14 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       return luck === "good" ? { kind: "done" } : waits;
     },
     leaveQuestion: cloud.questions.leave,
-    noteNow: ({ spec, target }) => cloud.notes.get(`${spec} ${target}`),
-    async note({ spec, target, cloud: run }, text) {
+    noteNow: ({ spec, target }) => { const text = cloud.notes.get(`${spec} ${target}`); return { basedOn: { note: text ?? "none", tip: "" }, ...(text !== undefined && { text }) }; },
+    tellDisplaced: () => {},
+    async note({ spec, target, cloud: run }, { text, basedOn }) {
       if (await self.outside(`note on ${spec} ${target}`) === "refused") return "the hub is busy";
       if (text.includes(run!.branch)) reached.add("the last commits stayed on their own branch");
+      const now = cloud.notes.get(`${spec} ${target}`) ?? "none";
+      if (now !== text && now !== basedOn?.note) return void violations.push(`the note of ${spec} ${target} was written after one that nobody looked at`);
+      if (text.split(`origin/${run!.branch},`).length > 2) violations.push(`the note of ${spec} ${target} names one branch twice`);
       cloud.notes.set(`${spec} ${target}`, text);
       return undefined;
     },

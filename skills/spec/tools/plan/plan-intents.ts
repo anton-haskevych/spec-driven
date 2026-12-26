@@ -102,6 +102,11 @@ export function planIntentPlanner(command: PlanCommand): ChangePlanners[string] 
   };
 }
 
+export function readNoteIntent(args: unknown): NoteIntent | undefined {
+  const intent = isPlainObject(args) ? PLAN_INTENTS.note.read(args) : undefined;
+  return isDeepStrictEqual(intent, args) ? intent : undefined;
+}
+
 const MISSING = Symbol("missing");
 type Read<T> = T | typeof MISSING;
 
