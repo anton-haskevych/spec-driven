@@ -8,6 +8,7 @@ import { claimForWorker } from "../../crew/claim-for-worker";
 import { cloudBrief, type CloudAssignment } from "../../crew/cloud-brief";
 import type { CrewDeps } from "../../crew/deps";
 import { push } from "../../crew/land-cloud";
+import { prepareCloudBranch } from "../../crew/prepare-cloud-branch";
 import { keepUnsaid } from "../../crew/run-notes";
 import { bookkeeping } from "../../hub/change";
 import type { LaunchWorld } from "../../crew/launch-ports";
@@ -47,10 +48,14 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
       return claimForWorker({ hub, root, deps }, worker);
     },
     async publish(worker) {
-      const { cwd = root } = worker, git = gitAt(cwd, deps.runner), head = git.out(["rev-parse", "HEAD"]);
+      const { cwd = root } = worker, git = gitAt(cwd, deps.runner);
+      const at = phaseBranchOf(crews, deps, worker, cwd);
+      const layout = layoutIn(readPlansAt(root, deps, deps.now()), root, worker.spec);
+      if (!layout) return refuse(`cannot read the branch layout for ${worker.spec}`);
+      const shared = laneSpecBranch(layout, at.branch);
+      const head = prepareCloudBranch(git, at.branch, shared ? [shared, at.main] : []);
       if (!head.ok) return head;
-      // Its work comes home there, so origin has to have it.
-      const pushed = push(git, phaseBranchOf(crews, deps, worker, cwd), head.value);
+      const pushed = push(git, at, head.value);
       return pushed.kind === "done" ? head : refuse(pushed.kind === "waits" ? pushed.reason : pushed.text);
     },
     async brief(worker, instructions) {

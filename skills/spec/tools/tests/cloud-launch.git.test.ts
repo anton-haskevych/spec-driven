@@ -21,12 +21,25 @@ import { hubFolder, valueOf } from "./hub-fixture";
 import { ALPHA_PHASES, joinedRepo } from "./joined-repo";
 import { sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
+import { cloudLane, integration } from "./cloud-lane";
 
 // `crew launch execute … --cloud` as the overseer types it, up to the terminal that Claude is started in.
 
 const REAL_GIT_MS = 30_000, LANE = "feat/alpha";
 const SAID = "Created cloud session: alpha\nView: https://claude.ai/code/session_01AbC?from=cli&m=0\n";
 const SETTINGS = (more: string) => `---\ndocs: main\nboard:\n  record: on\n${more}---\n`;
+
+test("a new lane from stale integration gets main's prerequisite and phase before cloud dispatch", async () => {
+  using it = cloudLane();
+  const shared = it.remote(integration), main = it.remote("main");
+  expect(await it.launch()).toContain("In the cloud: alpha 2");
+  const row = it.rows().at(-1)!, base = row.cloud!.base!;
+  expect(it.sent).toEqual([{ phase: base, cloud: base, shared, owner: row.session, prompt: expect.stringContaining("build on the new prerequisite") }]);
+  expect(it.sent[0]!.prompt).toContain("integration guidance");
+  expect(row.launch?.head).toBe(base);
+  for (const tip of [main, shared]) expect(it.repo.git("merge-base", tip, base)).toBe(tip);
+  expect(it.repo.git("show", base + ":prerequisite")).toBe("ready");
+}, REAL_GIT_MS);
 
 describe("a phase goes to Claude's cloud (real git)", () => {
   let repo: TestRepo, folder: WorkingCopy, crews: ProjectCrews, deps: FakeCrewDeps, root: string, seat: string, home: ReturnType<typeof hubFolder>;
