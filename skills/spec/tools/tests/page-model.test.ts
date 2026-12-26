@@ -70,7 +70,7 @@ describe("the page model", () => {
     expect(model.needs.rows[0]).toMatchObject({ kind: "question", mark: "Q", title: "Reset the Teachers pick each morning?", detail: "schedule-fixes · phase 3", owner: "Anton", question: { id: "q12" } });
     expect(model.needs.rows.filter((row) => row.kind === "question")).toHaveLength(1);
     const docs = { ...pageDocs(), [cardDocPath("c95")]: cardDoc({ id: "c95", title: "Keep events visible", coveredBy: ["schedule-fixes#1"], assignee: "Taras" }) };
-    expect(pageModel(pageInputs(docs)).needs.rows[1]).toEqual({ kind: "card-close", mark: "C", title: "Card c95 can close: schedule-fixes#1 complete", detail: "Keep events visible → say what the customer was told", late: false, owner: "Taras", card: "c95" });
+    expect(pageModel(pageInputs(docs)).needs.rows[1]).toEqual({ kind: "card-close", mark: "C", title: "Card c95 can close: schedule-fixes#1 complete", detail: "Keep events visible → verify the request and close with evidence", late: false, owner: "Taras", card: "c95" });
   });
 
   test("the viewer's count, and the other person's beside it", () => {

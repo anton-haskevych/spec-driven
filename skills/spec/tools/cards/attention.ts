@@ -17,7 +17,7 @@ export type CardAttention =
   | { kind: "card-close"; card: string; title: string; covers: string[] }
   | { kind: "card-open"; card: string; title: string; open: string[] };
 
-// The board proposes a close; Claude closes it with evidence, since merged isn't always live or told.
+// Coverage alone cannot prove that the request was met.
 // A card marked done while a phase it names is open is flagged (wave 1: c38 read as open after its demo).
 export function cardAttention(cards: readonly CardDoc[], phasesOf: (spec: string) => readonly CoveredPhase[] | undefined): CardAttention[] {
   return cards.flatMap((card): CardAttention[] => {
