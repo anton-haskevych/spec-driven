@@ -109,3 +109,12 @@ test("a session with a phase of another spec goes on", async () => {
   await finishWork(w.closing);
   expect(w.now).toMatchObject({ held: [], hasSession: true });
 });
+
+test("inferred closure never sends a blanket status edit or holds a finished session", async () => {
+  const w = world({ there: { statusDue: "done" } });
+  Object.assign(w.now, { commits: 0, docs: false, statusDue: false });
+  const result = await finishWork(w.closing);
+  expect(result).toMatchObject({ verdict: { kind: "safe" } });
+  expect(w.steps).not.toContain("set-status");
+  expect(w.steps).toContain("give-back");
+});

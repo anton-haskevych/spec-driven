@@ -26,7 +26,7 @@ function changedSpecs(before: RecordView, now: RecordView): Set<string> {
   return changed;
 }
 
-export function livePlan(observed: RecordView, proofs: ReadonlyMap<string, ReleaseProof>, day: string, current: () => Publication | undefined): RecordPlan {
+export function livePlan(observed: RecordView, proofs: ReadonlyMap<string, ReleaseProof>, day: string, current: () => Publication | undefined, only?: string): RecordPlan {
   return view => {
     const fresh = current();
     if (!fresh) return { refused: "published policy or local work changed" };
@@ -36,6 +36,7 @@ export function livePlan(observed: RecordView, proofs: ReadonlyMap<string, Relea
     const ops: RecordOp[] = [], tracking: string[] = [];
     for (const plan of openPlans(view)) {
       const { name, release } = plan.spec;
+      if (only && name !== only) continue;
       if (changed.has(name) || fresh.blocked.has(name) || (release && !release.sealed)) continue;
       if (candidates.some(row => row.spec === name)) tracking.push(name);
       const phases = plan.phases.map(phase => {

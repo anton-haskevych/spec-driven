@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { publishLive } from "../sync/publish-live";
 import { livePlan } from "../plan/ops/live";
 import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { writeRecord } from "../record/write";
@@ -39,4 +40,14 @@ test("a competing merge, manual mark, pause or new phase cancels inference at th
     expect(docOf(record, path)).not.toHaveProperty("deployed", day);
     expect(docOf(record, spec)).not.toHaveProperty("status", "done");
   }
+});
+
+test("finish replans already released work when a new phase arrives during the push", async () => {
+  const done = joinedDocs("x", [{ ...phase, deployed: day }], { layout: 4, status: "active" });
+  const record = fakeRecord();
+  seedRecord(record, done);
+  const next = joinedDocs("x", [{ ...phase, deployed: day }, phaseDoc({ id: "2" })], { layout: 4, status: "active" });
+  record.racerBeforeNextPush = () => record.landFromAnotherMachine(Object.entries(next).map(([path, doc]) => ({ path, text: serializeDoc(doc) })));
+  await publishLive(record, viewOf(done), new Map(), day, current, "x");
+  expect(docOf(record, spec)).toMatchObject({ status: "active", phases: ["1", "2"] });
 });
