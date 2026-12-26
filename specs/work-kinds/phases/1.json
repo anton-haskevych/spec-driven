@@ -58,7 +58,21 @@
     {
       "id": "1.5",
       "text": "Require `why` for new code or design waits on setup, check or ask. Validate release targets and keep reasons attached through redirects and removals. Warn on legacy mismatches",
-      "done": false
+      "done": true,
+      "evidence": "6a9a1c69e6fe8a5d5f5e698e8172caa6cda16f30 on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T13:50:29.864Z",
+      "doneBy": "cloud-e9ae38d1",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-e9ae38d1"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     },
     {
       "id": "1.6",
