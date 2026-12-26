@@ -46,7 +46,7 @@ Reserved tags `Work: design`, `Work: code`, `Work: setup`. `cards/work-tag.ts` r
 - A card without one shows the distinct kinds of its open covering phases as derived information. Leave it unset when there is no evidence. Never persist a guess or turn a residual ask into a new card.
 - Match reserved names without case. Validate the final set on creation, ordinary tag changes, import and replay. Show conflicting or invalid legacy work tags on the card and repair them together with one explicit kind edit. Preserve other tags and closed-card protections.
 - Reuse tag removal and addition against the latest card for an unversioned kind-only edit. A mixed or versioned edit needs one patch with the original version check. Use a distinct queued command when the old decoder cannot represent the edit. Never pass `work` into the generic field patch or persist it as a card property.
-- `card list` and the page show the kind apart and never group by these tags. Compute the untagged bucket after filtering. Keep the raw card intact and expose the result on the list row, including JSON.
+- `card list` and the page show the kind apart and never group by these tags. Compute the untagged bucket after filtering. The list row carries a `work` array when known or `workProblem` for invalid tags. The raw card keeps its tags. Phase 5 applies the same grouping rule to the page.
 - Backlog files get no kind: `one-board` turns them into cards.
 
 ## Live
