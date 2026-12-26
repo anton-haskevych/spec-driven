@@ -42,10 +42,13 @@ export async function startOrTakeOver(root: string, args: readonly string[], cre
   const provider = providerFor(own, !!wanted.limits.cloudWorkers, wanted.providers);
   if (provider === "invalid") return "usage: " + START_CREW_USAGE;
   const problem = refillProblem(provider);
-  if (problem) return "crew start: " + problem;
+  const open = crewOn(crews.store.read(), crews, wanted.spec);
+  if (problem) {
+    const policy = open && open.state !== "finished" && open.cloudWorkers ? ` ${open.cloudWorkers} cloud workers on Claude remain configured.` : " Automatic refills are off.";
+    return "crew start: " + problem + policy;
+  }
   const missing = provider && missingSetup(root, deps);
   if (missing) return `crew start: ${missing}, so nothing was changed. Without --cloud-workers the crew works on this computer`;
-  const open = crewOn(crews.store.read(), crews, wanted.spec);
   const chat = await chatStartedFor(crews, own, deps);
   const refused = notForThisChat(chat, open);
   if (refused) return "crew start: " + refused;

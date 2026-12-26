@@ -13,7 +13,7 @@ import { inspectionLine, recordInspection, uninspected } from "../../crew/plan-i
 import { workersOfRun, type ProjectCrews } from "../../crew/project-crews";
 import { startOrder, type Placing, type Room } from "../../crew/rules/cloud-places";
 import { moveProblem } from "../../crew/rules/cloud-destination";
-import { fullCloud, fullCrew, occupies, ofCrewInCloud, phasesOnSlots, type Crews, type Worker } from "../../crew/rules/crews";
+import { fullCloud, fullCrew, occupies, phasesOnSlots, type Crews, type Worker } from "../../crew/rules/crews";
 import { changeRun } from "../../crew/rules/starting";
 import { finish } from "../../crew/rules/takeover";
 import { remember } from "../../crew/run-notes";
@@ -125,8 +125,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const paused = pass.noLaunch || crews.heldUp !== undefined || run.state !== "running" || finished;
     const asked = { world, run: terms, unread, projectDir: root, deps, scope, paused, holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, closed: others.closed, lastWords: (worker: Worker) => words.get(worker) };
     const here = Math.max(0, run.workers - phasesOnSlots(rows, run));
-    if (!paused && world.ready.length && ofCrewInCloud(rows, run) < (run.cloudWorkers ?? 0)) await renewLimit(crews.hub, deps);
-    const { moves, places, cloud, result } = initialPicks({ ...asked, slots: here }, run, workers);
+    const { moves, places, cloud, result } = await initialPicks({ ...asked, slots: here }, run, workers, () => renewLimit(crews.hub, deps));
     decided = { cloudHeld: cloud.held !== undefined, facts, at, world, scope, others, finished, questions: result.questions, waits: () => [...moves.waits, ...result.notices, ...toRead ? [toRead] : [], ...result.reasons, ...!paused && cloud.held ? [cloud.held] : []],
       stays: () => places && stayLine(places.waiting(), run) };
     return choicesOf(result, places, moves.picks, background ? failedLately(workers) : () => false);

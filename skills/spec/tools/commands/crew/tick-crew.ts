@@ -33,7 +33,7 @@ import { crewBoard, type CrewPass, type Decided } from "./crew-board";
 import { isCloudHeld } from "./cloud-filling";
 import { heldLine } from "./cloud-moves";
 import { awayLine } from "./away-summary";
-import { startedInCloud } from "./launch-in-cloud";
+import { cloudAddress, startedInCloud } from "./launch-in-cloud";
 import { carryCloudWork, type BroughtHome } from "./cloud-ports";
 import { crewWorkers, workerWorld, type CrewWorkers } from "./crew-workers";
 import { limitLine } from "./known-limit";
@@ -242,7 +242,7 @@ function startReport(tried: readonly Tried[], own: readonly Worker[], deps: Crew
       result.forYou.push(`${spec} ${target} not launched: ${row.leftWhy}`);
     } else if (ran.kind === "waiting") {
       result.uncertain.push(`${spec}#${target}`);
-      result.forYou.push(waitingLine({ title }, `nobody knows yet whether its start arrived (${ran.reason}). Its slot is kept`));
+      result.forYou.push(waitingLine({ title }, `nobody knows yet whether its start arrived (${ran.reason}). ${row?.cloud ? cloudAddress(row, deps) + " · phase kept" : "Its slot is kept"}`));
     } else if ("reason" in ran && !own.some((worker) => occupies(worker) && worker.title === title)) result.done.push(`${spec} ${target} not launched: ${ran.reason}`);
   }
   return result;

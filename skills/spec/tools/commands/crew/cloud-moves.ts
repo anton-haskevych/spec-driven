@@ -1,6 +1,6 @@
 import { inScope } from "../../crew/scope";
 import { placing } from "../../crew/rules/cloud-places";
-import type { CrewRun, Worker } from "../../crew/rules/crews";
+import { ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { roomInCloud, whyHere } from "./cloud-filling";
 import { selectWork } from "./tick-selection";
 import type { ClosedWork, Moving } from "../../crew/closed-work";
@@ -8,12 +8,18 @@ import type { Pick } from "../../crew/pick";
 
 export type MovePick = Pick & { move: Moving };
 
-export function initialPicks(asked: Parameters<typeof selectWork>[0], run: CrewRun, workers: readonly Worker[]) {
+export async function initialPicks(asked: Parameters<typeof selectWork>[0], run: CrewRun, workers: readonly Worker[], refresh?: () => Promise<void>) {
   const { closed, scope, world, deps, slots } = asked;
   const moves = asked.paused ? { picks: [], waits: [] } : movesNow(closed, ({ spec }) => inScope(spec, scope),
     target => selectWork({ ...asked, target, exceptional: true, slots: 1 }));
+  const openings = (run.cloudWorkers ?? 0) - ofCrewInCloud({ workers }, run) - moves.picks.length;
+  const stays = whyHere(world, closed, workers);
+  if (refresh && !asked.paused && openings > 0) {
+    const demand = placing({ here: 0, cloud: 1 }, stays);
+    if (selectWork({ ...asked, places: demand }).picks.length) await refresh();
+  }
   const cloud = roomInCloud(workers, run, deps);
-  const places = run.cloudWorkers ? placing({ here: slots, cloud: Math.max(0, cloud.free - moves.picks.length) }, whyHere(world, closed, workers)) : undefined;
+  const places = run.cloudWorkers ? placing({ here: slots, cloud: Math.max(0, cloud.free - moves.picks.length) }, stays) : undefined;
   return { moves, places, cloud, result: selectWork({ ...asked, ...(places && { places }) }) };
 }
 

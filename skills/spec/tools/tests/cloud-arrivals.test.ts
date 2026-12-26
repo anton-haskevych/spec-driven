@@ -33,6 +33,17 @@ test("after one that never arrived nobody goes for an hour, then one at a time, 
   expect([{ leaves: { by: 0, why: "stopped" as const } }, { ...silent, carried: "c" }].map((cloud) => room(there("1", 550, cloud, { state: "ended", leftAt: 580 * MINUTE })))).toEqual([undefined, undefined]);
 });
 
+test("refill capacity counts every cloud but only its own account can enter or clear cooldown", async () => {
+  const f = crew = await crewInHub(), run = { ...f.runs()[0]!, project: "p", cloudWorkers: 2 };
+  const busy = { ...there("1", 500, {}), run: run.id, host: "codex" as const };
+  const room = (...rows: Worker[]) => roomInCloud([busy, ...rows], run, { ...f.deps, now: () => new Date(NOW) });
+  const failed = dead("2", 550, 580), arrived = there("3", 590, { carried: "ok" });
+  for (const foreign of [{ host: "codex" as const }, { launch: { home: "/other" } }]) {
+    expect(room({ ...failed, ...foreign })).toEqual({ free: 1 });
+    expect(room(failed, { ...arrived, ...foreign }).free).toBe(0);
+  }
+});
+
 test("a machine that never came up is no failed try of its phase", () => {
   const ended = (cloud: Partial<CloudRun>) => ["a", "b"].map((id) => ({ ...there("1", 1, { ...silent, ...cloud }, { state: "ended" as const, leftAt: 2, closing: { ownCommits: 0 } }), id }));
   const isStopped = (rows: Worker[]) => closedWork({ ok: true, value: rows }, []).stopped({ spec: "alpha", phase: "1" });
@@ -73,4 +84,19 @@ test("an unknown or old limit is asked for once, and what comes back counts at o
   expect(asked).toHaveLength(1);
   // Nobody answered: the crew goes on, as its workers here do.
   expect(roomInCloud(f.workers(), f.runs()[0]!, f.deps)).toEqual({ free: 2 });
+});
+
+test("the only requested move consumes no Claude refresh even with spare standing capacity", async () => {
+  const f = crew = await crewInHub({ spec: "alpha", needs: ["1"] });
+  f.change({ cloudWorkers: 2 });
+  const run = f.runs()[0]!, refreshes: string[] = [];
+  f.deps.hosts["claude-cloud"] = { ...f.deps.hosts["claude-cloud"], usage: {
+    ...f.deps.hosts["claude-cloud"].usage, refresh: async () => { refreshes.push("Claude"); },
+  } };
+  f.add({ workers: [{ id: "source", project: run.project, run: run.id, host: "claude", kind: "execute", spec: "alpha",
+    target: "1", title: "alpha execute 1", madeAt: 1, leftAt: 2, cwd: f.lane, state: "ended", closing: {},
+    moveToCloud: { destination: { host: "codex", home: f.root }, notes: [] } }] });
+  await f.tick();
+  expect(refreshes).toEqual([]);
+  expect(f.workers().at(-1)?.host).toBe("codex");
 });

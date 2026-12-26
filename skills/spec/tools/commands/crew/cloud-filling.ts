@@ -6,7 +6,7 @@ import type { CrewDeps } from "../../crew/deps";
 import type { Pick as Work } from "../../crew/pick";
 import { doubtAboutCloud } from "../../crew/rules/cloud-arrivals";
 import { stayAfter, type Placing, type Stay } from "../../crew/rules/cloud-places";
-import { ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { cloudKey, ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { cloudReference } from "../../crew/cloud-observer";
 import type { TickWorld } from "./tick-world";
 
@@ -25,7 +25,10 @@ export function roomInCloud(workers: readonly Worker[], run: CrewRun, { claudeHo
   const at = now().getTime();
   const host = hosts["claude-cloud"];
   if ((host.usage.read(claudeHome, at)?.usedPercent ?? 0) >= NOTHING_NEW_FROM) return { free: 0, held: limitLine(host.usage.label) };
-  const free = Math.max(0, run.cloudWorkers - ofCrewInCloud({ workers }, run)), doubt = doubtAboutCloud(workers.filter(({ project }) => project === run.project), at);
+  const free = Math.max(0, run.cloudWorkers - ofCrewInCloud({ workers }, run));
+  const account = workers.filter(w => w.project === run.project && cloudKey(w.host) === host.name
+    && (w.cloud?.profile?.home ?? w.launch?.home ?? claudeHome) === claudeHome);
+  const doubt = doubtAboutCloud(account, at);
   if (!doubt) return { free };
   return doubt.room ? { free: Math.min(free, doubt.room) } : { free: 0, held: neverBegan(doubt.dead, cloudReference(host, doubt.dead)) };
 }

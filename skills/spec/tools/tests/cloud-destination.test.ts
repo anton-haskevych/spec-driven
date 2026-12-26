@@ -6,6 +6,7 @@ import { valueOf } from "./hub-fixture";
 import { admit } from "../crew/rules/slots";
 import { changeWorker } from "../crew/rules/worker-life";
 import { workerRow } from "../crew/actions/worker-row";
+import { showCrew } from "../commands/crew/show-crew";
 import { startOrTakeOver } from "../commands/crew/start-crew";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
@@ -33,7 +34,9 @@ test("a positive Codex refill cannot replace existing limits, explicit Claude wo
   const request = (...args: string[]) => startOrTakeOver(f.root, ["--spec", "alpha", ...args], f.crews, f.deps);
   f.change({ cloudWorkers: 3 });
   const before = f.crews.store.read();
-  expect(await request("--cloud-workers", "2", "--workers", "0")).toContain("Codex Cloud");
+  const unsupported = await request("--cloud-workers", "2", "--workers", "0");
+  expect(unsupported).toContain("Codex Cloud");
+  expect(unsupported).toContain("3 cloud workers");
   expect(f.crews.store.read()).toEqual(before);
   expect(await request("--cloud-workers", "2", "--cloud-provider", "claude")).toContain("2 cloud workers");
   expect(await request("--workers", "2")).toContain("2 cloud workers");
@@ -138,4 +141,16 @@ test("a failed board assignment holds through a new spec crew, independent of it
   const start = { project, host, kind, spec, target, title, id: "fresh", run: "new", previous: id };
   expect(admit(f.crews.store.read(), run.overseer!, start, f.now())).toMatchObject({ kind: "refused", reason: expect.stringContaining("deliberate retry") });
   expect(f.crews.store.read().claims).toEqual([]);
+});
+
+test("the crew names the destination without a receipt and keeps an outstanding move visible after other work ends", async () => {
+  const f = fixture = await inCloud({ session: undefined });
+  const { run, project } = f.row();
+  const move = { destination: { host: "codex" as const, home: "/private/profile" }, notes: [] };
+  f.add({ workers: Array.from({ length: 12 }, (_, i) => ({ id: "id" + i, project, run, host: "claude" as const, kind: "execute" as const,
+    spec: "alpha", target: String(i + 20), title: "other", madeAt: i, state: "ended" as const, closing: {}, ...(i === 0 && { moveToCloud: move }) })) });
+  const said = await showCrew(f.root, ["--spec", "alpha"], f.crews, f.deps);
+  expect(said).toContain("Claude Code (cloud)");
+  expect(said).toContain("alpha 20 is scheduled to move to Codex Cloud");
+  expect(said).not.toContain("/private/profile");
 });

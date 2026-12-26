@@ -110,7 +110,7 @@ async function describe({ root, spec, crews, deps, facts, world, inputs }: Previ
   const ahead = facts.crews.queue.places.filter(({ demand }) => demand.crew !== run.id).length;
   const slots = Math.min(room, Math.max(0, freeSlots(facts.crews).length - ahead));
   const notRead = uninspected(inspectionOf(facts), world, spec);
-  const { cloud, places, moves, result } = initialPicks({ world, run: termsOf(facts), unread: notRead, projectDir: root, deps, scope: { spec }, paused: false, source: inputs.plans.published,
+  const { cloud, places, moves, result } = await initialPicks({ world, run: termsOf(facts), unread: notRead, projectDir: root, deps, scope: { spec }, paused: false, source: inputs.plans.published,
     holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: room, closed: others.closed }, run, workers);
   const named = (place: Place) => result.picks.filter((pick) => (places?.placeOf(pick) ?? "here") === place).map((pick) => pick.phase + ("relaunch" in pick ? " (resume)" : ""));
   const eligible = named("here"), inCloud = [...moves.picks.map(p => p.phase + " (move)"), ...named("cloud")], stays = places && stayLine(places.waiting(), run);

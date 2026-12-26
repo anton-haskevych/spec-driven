@@ -152,15 +152,17 @@ test("a phase in the cloud has a mark, its tasks and its last push, and is count
   const cloud = { source: claudeSource, id: "cloud-1a2b3c4d" };
   const claims = [held("unknown", { ref: cloud, phase: "1" }), held("live", { ref: claimant, phase: "2" })];
   const plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs("alpha", [phaseDoc({ id: "1", tasks: [task({ id: "1.1", done: true }), task({ id: "1.2" })] })])) });
-  const board = buildRuntimeBoard(observation({ claims, plans, cloudPushes: new Map([["cloud/alpha-1-1a2b3c4d", NOW.getTime() - 6 * 60_000]]) }), NOW, "Anton", undefined, "me");
+  const branch = "cloud/alpha-1-1a2b3c4d";
+  const here = { cloudProviders: new Map([[branch, "codex" as const]]), cloudPushes: new Map([[branch, NOW.getTime() - 6 * 60_000]]) };
+  const board = buildRuntimeBoard(observation({ claims, plans, ...here }), NOW, "Anton", undefined, "me");
   const text = renderBoard(board);
   expect(text).toContain("1 in flight · 1 in the cloud · ");
-  expect(text).toMatch(/☁ alpha · 1 .*in the cloud +pushed 6m ago +\S+ +1 of 2 tasks done/);
+  expect(text).toMatch(/☁ alpha · 1 .*Codex Cloud +pushed 6m ago +\S+ +1 of 2 tasks done/);
   expect(text).toContain("alpha 1 · claimed");
-  expect(text.match(/claimed .*? ago in the cloud/g)).toHaveLength(1);
+  expect(text.match(/claimed .*? ago in Codex Cloud/g)).toHaveLength(1);
   // Nobody here knows the pushes of a worker that another computer started.
   const theirs = { ...held("unknown", { ref: cloud, phase: "1" }), status: "remote" as const, holder: { user: "taras", host: "tmac" } };
-  expect(renderBoard(buildRuntimeBoard(observation({ claims: [theirs as (typeof claims)[number]] }), NOW))).toMatch(/☁ alpha · 1 .*in the cloud +— /);
+  expect(renderBoard(buildRuntimeBoard(observation({ ...here, claims: [theirs as (typeof claims)[number]] }), NOW))).toMatch(/☁ alpha · 1 .*provider unknown +— /);
 });
 
 test("without a cloud worker the head of the board says nothing about the cloud", () => {

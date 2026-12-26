@@ -1,4 +1,5 @@
-import { occupies, type Worker } from "../../crew/rules/crews";
+import { APP_NAMES } from "../../runtime/identity";
+import { cloudKey, occupies, type Worker } from "../../crew/rules/crews";
 import type { Task } from "../../plan/docs/phase-doc";
 
 // One line for whoever was away: what became of the workers in the cloud since the overseer's own last look.
@@ -25,7 +26,7 @@ export function awayLine({ since, now, own, tasksOf, stepOf, endOf }: Away): str
   if (!inCloud.length) return undefined;
   const line = (worker: Worker) => {
     const tasks = tasksOf(worker), done = tasks?.filter((task) => task.done) ?? [], fresh = done.filter(({ doneAt }) => Date.parse(doneAt ?? "") >= since!).length;
-    return [`${worker.spec} ${worker.target}`, occupies(worker) ? stepOf(worker) : endOf(worker), tasks && `${done.length} of ${tasks.length} tasks done${fresh ? `, ${fresh} of them since then` : ""}`].filter(Boolean).join(" · ");
+    return [`${worker.spec} ${worker.target}`, APP_NAMES[cloudKey(worker.host)], occupies(worker) ? stepOf(worker) : endOf(worker), tasks && `${done.length} of ${tasks.length} tasks done${fresh ? `, ${fresh} of them since then` : ""}`].filter(Boolean).join(" · ");
   };
   return [`Nobody looked for ${away(now - since!)}. In the cloud since then:`, ...inCloud.map((worker) => `  ${line(worker)}`), "Tell the user all of it in one message."].join("\n");
 }

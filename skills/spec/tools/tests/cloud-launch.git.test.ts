@@ -197,7 +197,7 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     expect(crews.store.read().workers.filter(w => w.closing?.declined)).toHaveLength(1);
 
     terminal = async () => ({ text: "Error: not logged in\n", end: { exit: 1 } });
-    expect(await launch("execute", "alpha", "2", "--cloud")).toBe(`${RESTART_THEM}\ncrew launch: claude --cloud ended without a session: Error: not logged in`);
+    expect(await launch("execute", "alpha", "2", "--cloud")).toBe(`${RESTART_THEM}\ncrew launch: claude --cloud ended without a session: Error: not logged in · Claude Code (cloud)`);
     expect(taken()).toMatchObject({ rows: 1, claims: 0, writer: "5" });
     expect(onOrigin("refs/spec-claims")).toBe("");
   }
@@ -207,7 +207,7 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     folder.commitAll("begun here");
     const base = folder.git("rev-parse", "HEAD");
     repo.git("-C", seat, "reset", "-q", "--hard", "main");
-    expect(await launchWorker(seat, ["execute", "alpha", "2", "--cloud", "--note", "Look in src/b.ts"], crews, deps)).toBe("In the cloud: alpha 2 · https://claude.ai/code/session_01AbC\nWeekly Claude limit: not known");
+    expect(await launchWorker(seat, ["execute", "alpha", "2", "--cloud", "--note", "Look in src/b.ts"], crews, deps)).toBe("In the cloud: alpha 2 · Claude Code (cloud) · https://claude.ai/code/session_01AbC\nWeekly Claude limit: not known");
     const row = cloudRows().at(-1)!, branch = row.cloud!.branch;
     expect(row).toMatchObject({ state: "started", host: "claude", cwd: realpathSync(folder.dir), branch: LANE, cloud: { base, session: "session_01AbC" } });
     expect(row.slot).toBeUndefined();
@@ -236,7 +236,7 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     expect(await tick()).toMatch(/Needs you: alpha 2 was moved to the cloud and can't start there: 1 file with unsaved edits in .* To go on here instead: crew launch execute alpha 2/);
     expect(started).toHaveLength(before);
     folder.git("clean", "-fdq");
-    expect(await tick()).toContain("In the cloud: alpha 2 · https://claude.ai/code/session_01AbC\nWeekly Claude limit: not known");
+    expect(await tick()).toContain("In the cloud: alpha 2 · Claude Code (cloud) · https://claude.ai/code/session_01AbC\nWeekly Claude limit: not known");
     expect(started).toHaveLength(before + 1);
     expect(started.at(-1)!.argv.at(-1)).toContain("- Mind src/begun.ts");
     expect(cloudRows().at(-1)).toMatchObject({ state: "started", target: "2" });

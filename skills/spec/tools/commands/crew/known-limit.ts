@@ -17,7 +17,7 @@ export async function renewLimit(hub: Hub, { claudeHome, now, asyncRunner, hosts
   if (!usage.refresh) return;
   const at = now().getTime(), known = usage.read(home, at);
   if (known && at - known.readAt < HOUR_MS) return;
-  const turn = bookkeeping.takeLease(hub, `weekly limit of ${home}`, processHolder(process.pid), at, ASKED_EVERY_MS);
+  const turn = bookkeeping.takeLease(hub, `weekly limit of ${provider} ${home}`, processHolder(process.pid), at, ASKED_EVERY_MS);
   if (turn.ok && turn.value) await usage.refresh(asyncRunner.run, home);
 }
 

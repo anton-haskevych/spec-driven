@@ -69,7 +69,7 @@ function flightHolder(row: FlightRow, board: Board): string {
 
 function cloudCells(row: FlightRow, { done, of, lastPush }: CloudCell, now: Date): string[] {
   const next = row.next === "executing" && of !== undefined ? `${done} of ${of} tasks done` : row.next;
-  return [`☁ ${rowName(row)}`, "in the cloud", lastPush ? `pushed ${ago(new Date(lastPush), now)} ago` : EMPTY, prCell(row.pr), next];
+  return [`☁ ${rowName(row)}`, row.app ?? "Cloud · provider unknown", lastPush ? `pushed ${ago(new Date(lastPush), now)} ago` : EMPTY, prCell(row.pr), next];
 }
 
 function flightNext(row: FlightRow, board: Board): string {
