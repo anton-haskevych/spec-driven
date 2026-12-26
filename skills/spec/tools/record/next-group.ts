@@ -16,6 +16,8 @@ export type Brought = { kind: "pushed" } | { kind: "offline" | "waits" | "gone";
 
 export interface GroupPorts {
   planners: ChangePlanners;
+  complete?(change: UnsentChange, before: RecordView, after: RecordView): Completion | undefined;
+  dependency?(change: UnsentChange): string | undefined;
   validate: Validate;
   bring(change: UnsentChange, view: RecordView, accepted: Readonly<Group["send"]>): Brought;
   // Why older ones of the same clone, which go first, are not here yet.
@@ -23,6 +25,8 @@ export interface GroupPorts {
   // What the session says about itself in the same commit. It is left out when the board has something newer.
   stamp?(change: UnsentChange, view: RecordView, ops: readonly RecordOp[]): RecordOp[];
 }
+
+type Completion = { changes: FileChange[]; message?: string } | { wait: string };
 
 export interface Group {
   send: { change: UnsentChange; changes: FileChange[]; message: string }[];
@@ -39,7 +43,7 @@ const BEHIND = "an earlier change of the same phase or plan waits";
 // What can go now, in order. Each is planned on the board as the ones before it leave it. A change that waits holds only
 // later ones that touch one of its documents or need what it does.
 export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[], ports: GroupPorts): Group {
-  const { validate, bring, stamp = () => [] } = ports;
+  const { validate, bring } = ports;
   const group: Group = { send: [], wait: [], drop: [] };
   let withWaiting = confirmed, board = confirmed;
   const heldPaths = new Set<string>(), heldSpecs = new Set<unknown>(), unplannedSpecs = new Set<unknown>();
@@ -54,7 +58,8 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       const written = planWrites(withWaiting, touched, validate);
       if (written.kind === "planned") withWaiting = viewWith(withWaiting, written.changes);
     };
-    if (touched.some(({ path }) => heldPaths.has(path))) {
+    const dependency = ports.dependency?.(change);
+    if ((dependency && heldPaths.has(dependency)) || touched.some(({ path }) => heldPaths.has(path))) {
       const brought = bring(change, board, group.send);
       if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
       else if (brought.kind === "offline") wait(brought.reason, "remote");
@@ -64,27 +69,35 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
     const spec = specOf(change);
     const refuse = (reason: string, final = false) => unplannedSpecs.has(spec) || (!final && heldSpecs.has(spec))
       ? wait(BEHIND, "board") : void group.drop.push({ change, reason });
-    const planned = plan(board);
-    if ("unchanged" in planned) group.drop.push({ change });
-    else if ("refused" in planned) refuse(planned.refused, planned.final);
+    const written = forDelivery(change, board, plan(board), ports);
+    if ("refused" in written) refuse(written.refused, written.final);
+    else if ("wait" in written) wait(written.wait, "remote");
+    else if (!written.changes.length) group.drop.push({ change });
     else {
-      const written = planWrites(board, planned.ops, validate, stamp(change, board, planned.ops));
-      if (written.kind === "invalid") refuse(written.problems.join("; "));
-      else if (written.kind === "conflict") refuse(`${written.path} changed since it was read`);
-      else if (!written.changes.length) group.drop.push({ change });
+      const brought = bring(change, board, group.send);
+      if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
+      else if (brought.kind !== "pushed") wait(brought.reason, brought.kind === "waits" ? "board" : "remote");
       else {
-        const brought = bring(change, board, group.send);
-        if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
-        else if (brought.kind !== "pushed") wait(brought.reason, brought.kind === "waits" ? "board" : "remote");
-        else {
-          group.send.push({ change, changes: written.changes, message: planned.message ?? `record: ${change.command}` });
-          board = viewWith(board, written.changes);
-          withWaiting = viewWith(withWaiting, written.changes);
-        }
+        group.send.push({ change, ...written });
+        board = viewWith(board, written.changes);
+        withWaiting = viewWith(withWaiting, written.changes);
       }
     }
   }
   return group;
+}
+
+function forDelivery(change: UnsentChange, board: RecordView, planned: ReturnType<RecordPlan>, ports: GroupPorts) {
+  if ("refused" in planned) return planned;
+  const ops = "ops" in planned ? planned.ops : [];
+  const stamp = ops.length ? ports.stamp?.(change, board, ops) : undefined;
+  const written = planWrites(board, ops, ports.validate, stamp);
+  if (written.kind === "invalid") return { refused: written.problems.join("; ") };
+  if (written.kind === "conflict") return { refused: `${written.path} changed since it was read` };
+  const extra = ports.complete?.(change, board, viewWith(board, written.changes));
+  if (extra && "wait" in extra) return extra;
+  const message = extra?.message ?? ("message" in planned ? planned.message : undefined) ?? `record: ${change.command}`;
+  return { changes: written.changes.concat(extra?.changes ?? []), message };
 }
 
 function planForGroup(change: UnsentChange, { planners, tooEarly }: GroupPorts, group: Group, unplanned: Set<unknown>): RecordPlan | undefined {

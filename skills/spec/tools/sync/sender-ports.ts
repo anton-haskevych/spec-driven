@@ -1,3 +1,4 @@
+import { completeCoverage } from "../cards/delivery";
 import { existsSync } from "node:fs";
 import { bringCommit } from "../core/bring-commit";
 import { gitAt } from "../core/git";
@@ -35,7 +36,8 @@ import { startHold } from "../plan/release-request";
 const PATIENCE_MS = 30_000;
 
 // How a saved change becomes a commit.
-export const sendPlanning: Pick<SendPorts, "planners" | "validate" | "stamp"> = {
+export const sendPlanning: Pick<SendPorts, "planners" | "validate" | "stamp" | "complete"> = {
+  complete: completeCoverage,
   validate: validateRecordDoc,
   planners: { ...changePlanners, tick: deliveredTick },
   stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
