@@ -1,5 +1,31 @@
 {
   "group": "C",
   "branch": "feat/cloud-worker-choice-pr-c",
-  "state": "not-opened"
+  "state": "open",
+  "number": 156,
+  "headRefOid": "1c6e0bec6b6f6b394c4cae71f923fc3da5d5a27c",
+  "delivery": {
+    "number": 156,
+    "base": "main",
+    "head": "1c6e0bec6b6f6b394c4cae71f923fc3da5d5a27c",
+    "phases": [
+      {
+        "id": "4",
+        "tasks": [
+          "4.1",
+          "4.2",
+          "4.3",
+          "4.4",
+          "4.5"
+        ],
+        "commits": [
+          "576c665adc22c4686dc6bde4ce4032b0ced07e88",
+          "4aad8acecf631185270f413b7de1fc8bf7141a39",
+          "25e4d05e939d3b5b49be3d9b34eb4d53917fcf61",
+          "d58983e7cd1d9fe4332e5dc2e0e0e813b79dee79",
+          "2eee2dc8325ab4a84be2a5ad4291bf1dd9ac7792"
+        ]
+      }
+    ]
+  }
 }
