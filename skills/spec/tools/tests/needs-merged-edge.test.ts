@@ -38,12 +38,12 @@ test("a queued change keeps the merge wait it asked for", () => {
   const set = { spec: "checkout", phase: "1", fields: { needsMerged: ["2"] } };
   expect(PLAN_INTENTS.set.read(set)).toEqual(set);
   const add = PLAN_INTENTS.add.read({ spec: "checkout", title: "Verify", tasks: [], edges: { needsMerged: ["1"], code: false } });
-  expect(add && phasesAfter(addEdit(add)(plan())).at(-1)).toMatchObject({ needsMerged: ["1"], code: false });
+  expect(add && phasesAfter(addEdit(add, "legacy")(plan())).at(-1)).toMatchObject({ needsMerged: ["1"], code: false });
 });
 
 test("a draft and an export carry the wait between the board and the files", () => {
-  const draft = { phases: [{ id: "1", title: "Build", file: "phases/1.md", needs: [], tasks: ["Build"] },
-    { id: "1a", title: "Check", file: "phases/1a.md", needs: [], needsMerged: ["1"], code: false, tasks: ["Read the installed version"] }] };
+  const draft = { phases: [{ id: "1", work: "code", title: "Build", file: "phases/1.md", needs: [], tasks: ["Build"] },
+    { id: "1a", work: "setup", title: "Check", file: "phases/1a.md", needs: [], needsMerged: ["1"], code: false, tasks: ["Read the installed version"] }] };
   const applied = planApply("checkout", draft, { joinedAt: "2026-12-22T09:00:00-08:00", joinedFrom: "base" });
   if ("problems" in applied) throw Error(applied.problems.join());
   const exported = planExport(applied, { progress: "# Checkout\n", phases: [{ pointer: "phases/1a.md", text: "# Phase 1a — Check\n" }] }, false);

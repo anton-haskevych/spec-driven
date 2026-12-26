@@ -3,6 +3,7 @@ import { PLAN_INTENTS, planIntentPlanner, type PlanCommand } from "../plan/plan-
 import { viewOf } from "./fake-record";
 
 const SAMPLES: Record<PlanCommand, object> = {
+  addWork: { spec: "s", title: "T", edges: { work: "setup", needs: ["1"] }, tasks: ["x"] },
   add: { spec: "s", title: "T", edges: { needs: ["1"], pr: "B", code: false }, tasks: ["x"] },
   split: { spec: "s", id: "3", titles: ["Rest"], items: [[1, 2]] },
   move: { spec: "s", tasks: ["3.1"], to: "4", from: "3" },

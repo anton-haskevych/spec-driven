@@ -18,3 +18,9 @@ export function needsReason(target: WorkKind | undefined): boolean {
 export function builds(phase: { work?: WorkKind; code: boolean }): boolean {
   return phase.code || phase.work === "design";
 }
+
+export function newWorkProblem(id: string, { work, code }: { work?: unknown; code?: unknown }): string | undefined {
+  if (!isWorkKind(work)) return `phase ${id}: say what kind of work it is: design, code, setup, check or ask`;
+  if (code !== undefined && code !== isCode(work)) return `phase ${id}: work ${work} requires code: ${isCode(work)}`;
+  return undefined;
+}

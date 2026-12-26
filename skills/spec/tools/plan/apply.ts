@@ -1,3 +1,4 @@
+import { newWorkProblem, readWork } from "../core/work-kind";
 import { isGateItem } from "../core/gate";
 import { RECORD_LAYOUT } from "../record/layout";
 import { readPhaseDoc, type PhaseDoc, type Task } from "./docs/phase-doc";
@@ -37,9 +38,11 @@ function draftPhases(draft: unknown): { phases: unknown[] } | { problems: string
 function phaseFromDraft(value: unknown, index: number): { doc?: PhaseDoc; problems: string[] } {
   const fields = typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
   const id = typeof fields.id === "string" && fields.id !== "" ? fields.id : `#${index + 1}`;
+  const problem = newWorkProblem(id, fields);
+  if (problem) return { problems: [problem] };
   const texts = fields.tasks ?? [];
   if (!Array.isArray(texts) || texts.some((text) => typeof text !== "string")) return { problems: [`phase ${id}: tasks must be a list of task texts`] };
   const tasks = texts.map((text: string, at): Task => ({ id: `${id}.${at + 1}`, text, done: false, ...(isGateItem(text) ? { gate: true } : {}) }));
-  const read = readPhaseDoc({ outcome: "", code: true, ...fields, tasks });
+  const read = readPhaseDoc({ outcome: "", ...fields, ...readWork(fields.work, true), tasks });
   return read.doc ? { doc: read.doc, problems: [] } : { problems: read.problems.map((problem) => `phase ${id}: ${problem}`) };
 }

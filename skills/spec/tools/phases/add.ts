@@ -1,3 +1,4 @@
+import { newWorkProblem } from "../core/work-kind";
 import { join } from "node:path";
 import type { EditPlan } from "../core/apply-edits";
 import type { SpecFolder } from "../core/spec-folders";
@@ -34,6 +35,8 @@ export function planAdd(spec: SpecFolder, request: AddRequest, nodes: ReadonlyMa
   const placement = request.after === undefined ? atEnd(state) : afterFamily(state, request.after);
   if (typeof placement === "string") return invalid(placement);
 
+  const problem = newWorkProblem(placement.id, request.edges);
+  if (problem) return invalid(problem);
   const pointer = phasePointer(placement.id, request.title);
   const read = diskReader(spec.dir);
   if (read(pointer) !== undefined) return invalid(`${pointer} already exists`);

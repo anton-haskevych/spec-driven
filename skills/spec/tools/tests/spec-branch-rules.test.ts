@@ -89,7 +89,7 @@ describe("the phase writer in spec-branch mode", () => {
   };
 
   test("refuses a new code phase without --pr", () => {
-    expect(refusal(planChangePlan(SPEC, "add", addEdit({ spec: SPEC, title: "Late", edges: { needs: [] }, tasks: [] })))).toStartWith("phase 4 has no pr: group");
+    expect(refusal(planChangePlan(SPEC, "add", addEdit({ spec: SPEC, title: "Late", edges: { work: "code", needs: [] }, tasks: [] })))).toStartWith("phase 4 has no pr: group");
   });
 
   test("refuses clearing a phase's group", () => {

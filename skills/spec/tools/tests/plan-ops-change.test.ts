@@ -48,7 +48,7 @@ const change = (edit: Parameters<typeof planChangePlan>[2]) => (see: (seen: Chan
 
 describe("a PR group that first appears", () => {
   test("a phase added to a new group creates that group's PR document, not opened", () => {
-    const { ops } = run(change(addEdit({ spec: SPEC, title: "Ship it", edges: { needs: ["5"], pr: "C" }, tasks: [] })));
+    const { ops } = run(change(addEdit({ spec: SPEC, title: "Ship it", edges: { work: "code", needs: ["5"], pr: "C" }, tasks: [] })));
     expect(ops?.filter((op) => op.path.includes("/prs/"))).toEqual([{ op: "create", path: prDocPath(SPEC, "C"), doc: prDoc({ group: "C" }) }]);
   });
 
@@ -56,30 +56,30 @@ describe("a PR group that first appears", () => {
     const { ops } = run(change(setEdit({ spec: SPEC, phase: "5", fields: { pr: "B" } })));
     expect(ops?.filter((op) => op.path.includes("/prs/"))).toEqual([]);
     const withDoc = viewOf({ [specDocPath(SPEC)]: specDoc({ phases: ["2", "3", "5"], planVersion: 4 }), ...Object.fromEntries(defaultPhases().map((phase) => [phaseDocPath(SPEC, phase.id), phase])), [prDocPath(SPEC, "C")]: prDoc({ group: "C", number: 7, state: "open" }) });
-    const again = run(change(addEdit({ spec: SPEC, title: "Ship it", edges: { needs: ["5"], pr: "C" }, tasks: [] })), withDoc);
+    const again = run(change(addEdit({ spec: SPEC, title: "Ship it", edges: { work: "code", needs: ["5"], pr: "C" }, tasks: [] })), withDoc);
     expect(again.ops?.filter((op) => op.path.includes("/prs/"))).toEqual([]);
   });
 });
 
 describe("phase add on the record", () => {
   test("adds the next integer at the end, raises the plan version, and gives its tasks fresh ids", () => {
-    const { after, seen } = run(change(addEdit({ spec: SPEC, title: "Ship it", edges: { needs: ["5"], pr: "C" }, tasks: ["first", "second"] })));
+    const { after, seen } = run(change(addEdit({ spec: SPEC, title: "Ship it", edges: { work: "code", needs: ["5"], pr: "C" }, tasks: ["first", "second"] })));
     expect(after?.spec.planVersion).toBe(5);
     expect(after?.spec.phases).toEqual(["2", "3", "5", "6"]);
-    expect(after?.phases.at(-1)).toEqual({ id: "6", title: "Ship it", outcome: "", file: "phases/phase-6-ship-it.md", needs: ["5"], pr: "C", code: true, tasks: [task({ id: "6.1", text: "first" }), task({ id: "6.2", text: "second" })] });
+    expect(after?.phases.at(-1)).toEqual({ id: "6", title: "Ship it", outcome: "", file: "phases/phase-6-ship-it.md", work: "code", needs: ["5"], pr: "C", code: true, tasks: [task({ id: "6.1", text: "first" }), task({ id: "6.2", text: "second" })] });
     expect(seen).toEqual([{ kind: "changed", line: "add: phase 6 — Ship it → phases/phase-6-ship-it.md · 2 tasks (plan v5)", added: after?.phases.slice(-1) ?? [] }]);
   });
 
   test("--after puts the lettered phase after its family, and its task ids skip ones already used", () => {
     const phases = [...defaultPhases().slice(0, 2), phaseDoc({ id: "3a", tasks: [task({ id: "4.1", text: "moved" })] }), defaultPhases()[2] ?? phaseDoc()];
-    const { after } = run(change(addEdit({ spec: SPEC, title: "Later", after: "3", edges: {}, tasks: [] })), record(phases));
+    const { after } = run(change(addEdit({ spec: SPEC, title: "Later", after: "3", edges: { work: "code" }, tasks: [] })), record(phases));
     expect(after?.spec.phases).toEqual(["2", "3", "3a", "3b", "5"]);
-    expect(run(change(addEdit({ spec: SPEC, title: "Four", edges: {}, tasks: ["x"] })), record([...phases, phaseDoc({ id: "4", tasks: [] })])).after?.phases.at(-1)?.tasks[0]?.id).toBe("6.1");
-    expect(run(change(addEdit({ spec: SPEC, title: "x", after: "3", edges: {}, tasks: ["y"] })), record(phases)).after?.phases.find((p) => p.id === "3b")?.tasks[0]?.id).toBe("3b.1");
+    expect(run(change(addEdit({ spec: SPEC, title: "Four", edges: { work: "code" }, tasks: ["x"] })), record([...phases, phaseDoc({ id: "4", tasks: [] })])).after?.phases.at(-1)?.tasks[0]?.id).toBe("6.1");
+    expect(run(change(addEdit({ spec: SPEC, title: "x", after: "3", edges: { work: "code" }, tasks: ["y"] })), record(phases)).after?.phases.find((p) => p.id === "3b")?.tasks[0]?.id).toBe("3b.1");
   });
 
   test("refuses a needs edge to a phase the spec doesn't have", () => {
-    expect(run(change(addEdit({ spec: SPEC, title: "x", edges: { needs: ["9"] }, tasks: [] }))).result).toEqual({ refused: "phase 6 needs 9, which is not a phase of checkout" });
+    expect(run(change(addEdit({ spec: SPEC, title: "x", edges: { work: "code", needs: ["9"] }, tasks: [] }))).result).toEqual({ refused: "phase 6 needs 9, which is not a phase of checkout" });
   });
 });
 

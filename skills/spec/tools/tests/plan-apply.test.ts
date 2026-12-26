@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { planApply } from "../plan/apply";
 
 const AT = { joinedAt: "2026-11-12T10:00:00-08:00", joinedFrom: "c".repeat(40) };
-const phase = (overrides: Record<string, unknown> = {}) => ({ id: "1", title: "Schema", outcome: "The schema exists.", file: "phases/phase-1-schema.md", needs: [], tasks: ["Write it", "Gate: design agreed with Anton"], ...overrides });
+const phase = (overrides: Record<string, unknown> = {}) => ({ work: "code", id: "1", title: "Schema", outcome: "The schema exists.", file: "phases/phase-1-schema.md", needs: [], tasks: ["Write it", "Gate: design agreed with Anton"], ...overrides });
 
 describe("planApply", () => {
   test("a draft becomes the spec and its phases, task ids <phase>.<n>, Gate: tasks marked", () => {
@@ -26,4 +26,11 @@ describe("planApply", () => {
     expect(planApply("alpha", { phases: [phase(), phase()] }, AT)).toEqual({ problems: ["phase id 1 appears twice"] });
     expect(planApply("alpha", { phases: [phase({ tasks: ["ok", 3] })] }, AT)).toEqual({ problems: ["phase 1: tasks must be a list of task texts"] });
   });
+});
+
+test("a new draft says its kind before any legacy code default", () => {
+  for (const fields of [{ work: undefined }, { work: "future", code: false }, { work: "setup", code: true }]) {
+    expect(planApply("alpha", { phases: [phase(fields)] }, AT)).toHaveProperty("problems");
+  }
+  expect(planApply("alpha", { phases: [phase({ work: "setup" })] }, AT)).toMatchObject({ phases: [{ work: "setup", code: false }] });
 });
