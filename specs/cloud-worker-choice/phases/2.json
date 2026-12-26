@@ -131,7 +131,21 @@
     {
       "id": "2.8",
       "text": "Enable named launches and moves to Codex Cloud. Silence alone never ends, replaces or moves such a worker. After about 20 minutes without a sign say once that it may need the person, with the link to its chat, and clear that on the next sign. Follow ledger/decision-quiet-codex-worker-asks-the-person.md.",
-      "done": false
+      "done": true,
+      "evidence": "6ed52c701155b834f00ea46bc01c20595d26601e on origin/feat/cloud-worker-choice-pr-d · 6ed52c70 · Registered named Codex Cloud host and kept refills off. 33 focused tests passed including uncertain launch, wait wake, foreground and background deduplication, push reset, retained answer and claim, parked question after disconnect. Live crew journey tracked by 2.7.",
+      "doneAt": "2026-12-26T09:16:31.496Z",
+      "doneBy": "01a2b199-cad6-74b1-9a9b-ecb0c67fe01a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b199-cad6-74b1-9a9b-ecb0c67fe01a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-d"
     }
   ],
   "handoff": {
