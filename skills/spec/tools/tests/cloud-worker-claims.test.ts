@@ -33,9 +33,15 @@ async function withCloudWorker(row: Partial<Worker> | "no row" = {}) {
   } });
   const { id: run, project } = f.runs()[0]!;
   const worker: Worker = { id: "1a2b3c4d-0000-4000-8000-000000000000", project, run, host: "claude", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", madeAt: 1, sentAt: 1,
-    state: "started", session: CLOUD, cwd: f.lane, branch: "feat/alpha-pr-a", cloud: { branch: "cloud/alpha-1-1a2b3c4d", session: "session_01Claude" } };
+    state: "started", session: CLOUD, cwd: f.lane, branch: "feat/alpha-pr-a", cloud: { branch: "cloud/alpha-1-1a2b3c4d", session: "session_01Claude", base: "c0" } };
   if (row !== "no row") f.add({ workers: [{ ...worker, ...row }] });
   putClaim(f.crews.hub, project, claim({ spec: "alpha", phase: "1", sessionId: CLOUD, workspace: f.lane }));
+  if (row !== "no row" && !row.cloud) {
+    const { hub } = f.crews;
+    const lease = valueOf(bookkeeping.takeLease(hub, "sync", "t", f.now(), 1000))!;
+    valueOf(storeCloudTips(hub, project, [{ branch: worker.cloud!.branch, tip: "c0" }], f.now(), lease));
+    valueOf(bookkeeping.markRead(hub, project, { main: f.now() }));
+  }
   const onPhase = () => f.workers().filter(({ target }) => target === "1");
   return { ...f, told, answers, onPhase, isClaimed: () => f.crews.store.read().claims.some(({ session }) => session === CLOUD), giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
 }
@@ -53,7 +59,7 @@ test("a cloud worker whose row is gone keeps its phase through every tick, until
 });
 
 test("a tick brings its work home first, says what is in the way, and is due again soon", async () => {
-  const f = await withCloudWorker();
+  const f = await withCloudWorker({ cloud: { branch: "cloud/alpha-1-1a2b3c4d" } });
   expect(await f.tick()).toContain("Waiting: alpha execute 1 · its branch could not be read (nobody knows where it began)");
   expect(f.heard()?.retry).toBeTrue();
 });

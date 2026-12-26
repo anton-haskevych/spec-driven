@@ -26,7 +26,6 @@ import { guardedWrite } from "../../runtime/write-guard";
 import { pushedBranch } from "../../sync/cloud-tips";
 import type { QuestionNow } from "../../crew/actions/talk-to-cloud";
 import { cloudBoard, questionOnBoard } from "./cloud-board";
-import { confirmedBy } from "./confirmed-by";
 import { workerWorld } from "./crew-workers";
 import { phaseContext } from "../phase/context";
 import { inItsName, phaseBranchOf } from "./in-its-name";
@@ -144,12 +143,12 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
       return asked;
     },
     report: say,
-    leaveQuestion(worker) {
+    leaveQuestion(worker, answerConfirmed) {
       const { question } = worker.cloud ?? {};
       if (!question || !("crew" in question.on)) return undefined;
       const now = questionOfCrew(hub, worker, question.on.crew);
       if (now.kind !== "answered") return void closeQuestion(hub, run, question.on.crew, deps.now().getTime());
-      return now.words === NOBODY_ASKS || confirmedBy(worker, crews, deps) >= (question.answerNumber ?? Infinity) ? undefined : `It asked "${now.question}" and did not confirm the answer: "${now.words}"`;
+      return now.words === NOBODY_ASKS || answerConfirmed ? undefined : `It asked "${now.question}" and did not confirm the answer: "${now.words}"`;
     },
     async removeBranch(worker, at): Promise<Result<void>> {
       const main = folderOf(worker), ref = `refs/heads/${worker.cloud?.branch}`;

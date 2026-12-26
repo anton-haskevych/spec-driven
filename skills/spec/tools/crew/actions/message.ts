@@ -31,6 +31,7 @@ export interface Telling {
   number?: number;
   // The newest message it confirmed. The ones between that and this one may never have arrived.
   confirmed?: number;
+  boundary?: string;
 }
 
 // Writes to a worker once. An earlier message is settled first, because only one can be on its way.
@@ -57,7 +58,7 @@ function inItsPlace({ crews, now }: MessagePorts, worker: Worker): Result<Worker
   return occupies(worker) ? { ok: true, value: worker } : wokenUp(crews(), worker, now());
 }
 
-async function send(ports: MessagePorts, worker: Worker, { message, telling: { also = (row) => row, tried = (row) => row, number: again, confirmed }, isTurnedDown }: { message: Message; telling: Telling; isTurnedDown(why: string): void }, gate: Gate<Worker>): Promise<Answer<Worker>> {
+async function send(ports: MessagePorts, worker: Worker, { message, telling: { also = (row) => row, tried = (row) => row, number: again, confirmed, boundary }, isTurnedDown }: { message: Message; telling: Telling; isTurnedDown(why: string): void }, gate: Gate<Worker>): Promise<Answer<Worker>> {
   const { hostOf, known, me, now } = ports;
   let telling = worker;
   const { cloud } = worker, last = cloud?.lastNumber ?? 0, number = cloud && (again ?? last + 1);
@@ -65,7 +66,10 @@ async function send(ports: MessagePorts, worker: Worker, { message, telling: { a
   const outcome = await hostOf(worker).send(known(worker), { ...message, text }, async (attempt, issue) => {
     const placed = inItsPlace(ports, worker);
     if (!placed.ok) return placed.reason;
-    const row = also({ ...placed.value, message: { ...attempt, ...(number && { number }) }, ...(cloud && { cloud: { ...cloud, lastNumber: Math.max(last, number ?? 0) } }), sender: me, sentAt: now() }, attempt);
+    const before = (number && cloud?.boundaries?.[number]) || boundary || "";
+    const numberedAttempt = number ? { ...attempt, number, boundary: before } : attempt;
+    const updated = cloud && number && { ...cloud, lastNumber: Math.max(last, number), boundaries: { ...cloud.boundaries, [number]: before } };
+    const row = also({ ...placed.value, message: numberedAttempt, ...(updated && { cloud: updated }), sender: me, sentAt: now() }, attempt);
     return gate(row, () => {
       telling = row;
       issue();

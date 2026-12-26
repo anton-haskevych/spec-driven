@@ -46,6 +46,8 @@ export interface CloudRun {
   returned?: readonly Returned[];
   // Of the last message it was sent. Numbers never start again: it takes one that it knows for something it did already.
   lastNumber?: number;
+  // The tip before first possible delivery must outlive the message, even across a stop.
+  boundaries?: Readonly<Record<number, string>>;
   question?: OpenQuestion;
   // When it was written to once more after it had said nothing. The next silence is its last, unless it pushes.
   secondChanceAt?: number;

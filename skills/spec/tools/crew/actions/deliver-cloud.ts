@@ -22,7 +22,7 @@ export interface EndPorts extends Pick<MessagePorts, "measure" | "now"> {
   // Checks the spec and brings the phase's branch to where finished work goes. A second time changes nothing.
   deliver(worker: Worker, tip: string): Promise<Brought>;
   // Closes a question that waits for a person and is on no board. Answers with what a person said to it and it did not confirm.
-  leaveQuestion(worker: Worker): string | undefined;
+  leaveQuestion(worker: Worker, answerConfirmed?: boolean): string | undefined;
   // The one note of its phase, as it is now.
   noteNow(worker: Worker): { text?: string; basedOn?: BasedOn };
   // Replaces the note that they were written after. Answers with why that has to be tried again.
@@ -54,12 +54,12 @@ export async function deliver(ports: EndPorts, worker: Worker, tip: string, isLa
 
 const LEFT: Record<Leaving["why"], string> = { stopped: "was stopped", back: "was brought back to this computer", silent: "went quiet in the cloud" };
 
-export async function handOver(ports: EndPorts, worker: Worker, { why, tip, words }: { why: Leaving["why"]; tip?: string; words?: string }, isLanded: IsLanded): Promise<Answer<Worker>> {
+export async function handOver(ports: EndPorts, worker: Worker, { why, tip, words, answerConfirmed }: { answerConfirmed?: boolean; why: Leaving["why"]; tip?: string; words?: string }, isLanded: IsLanded): Promise<Answer<Worker>> {
   const cloud = worker.cloud!, { branch, base, carried, lastWords } = cloud;
   const own = tip !== undefined && tip !== carried && tip !== base ? stayed(branch, tip) : undefined;
   const saying = (each: LastWords) => ({ kind: "next", row: { ...worker, cloud: { ...cloud, lastWords: each } } } as const);
   if (!lastWords || lastWords.tip !== tip) {
-    const answer = ports.leaveQuestion(worker), { text: before, basedOn } = ports.noteNow(worker);
+    const answer = ports.leaveQuestion(worker, answerConfirmed), { text: before, basedOn } = ports.noteNow(worker);
     const text = words || own || answer ? [words, answer, own, ...stayedBefore(before, branch)].filter(Boolean).join("\n\n") : undefined;
     return saying({ at: isoTimestamp(new Date(ports.now())), ...(tip !== undefined && { tip }), ...(text !== undefined && { text }), ...(basedOn && { basedOn }) });
   }

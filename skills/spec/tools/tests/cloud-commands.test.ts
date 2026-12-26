@@ -30,7 +30,10 @@ async function inCloud(cloud: Partial<CloudRun> = {}, log = "\x1ec1\x1fStart\x1f
   f.deps.runner.run = (argv, options) => {
     if (argv[1] === "ls-remote" && argv.at(-1) === `refs/heads/${BRANCH}`) return { code: 0, stdout: `${origin.tip}\trefs/heads/${BRANCH}`, stderr: "" };
     if (argv[1] === "cat-file") return { code: 0, stdout: "", stderr: "" };
-    return argv[1] === "log" && argv.at(-2)?.startsWith("c0..") ? { code: 0, stdout: origin.log, stderr: "" } : git(argv, options);
+    const range = argv.at(-2);
+    if (argv[1] !== "log" || !range?.startsWith("c0..")) return git(argv, options);
+    const entries = origin.log.split("\x1e"), end = entries.findIndex(entry => entry.startsWith(range.slice(4) + "\x1f"));
+    return { code: 0, stdout: entries.slice(0, end + 1).join("\x1e"), stderr: "" };
   };
   const record = fakeRecord();
   seedRecord(record, joinedDocs("alpha", ["1", "2"].map((id) => phaseDoc({ id, pr: "A", tasks: [1, 2].map((n) => task({ id: `${id}.${n}` })) }))));
@@ -43,6 +46,7 @@ async function inCloud(cloud: Partial<CloudRun> = {}, log = "\x1ec1\x1fStart\x1f
   const round = () => {
     const lease = valueOf(bookkeeping.takeLease(hub, "sync", "t", f.now(), 1000))!;
     valueOf(storeCloudTips(hub, project, [{ branch: BRANCH, tip: origin.tip }], f.now(), lease));
+    valueOf(bookkeeping.giveBackLease(hub, lease));
     valueOf(bookkeeping.markRead(hub, project, { main: f.now() }));
   };
   round();
@@ -141,9 +145,16 @@ test("its machine never came up: told to begin after 15 minutes, closed after 15
 
 test("a message waits while the answer to its question may be lost", async () => {
   const asked = { sha: "c1", on: { crew: 1 }, answerNumber: 1 };
-  const f = await inCloud({ lastNumber: 1, question: asked });
+  const f = await inCloud({ lastNumber: 1, boundaries: { 1: "c1" }, question: asked });
   expect(await f.message(CLOUD)).toStartWith("crew message: not sent. The answer to its question got lost");
-  f.origin.log = "\x1ec1\x1fStart\x1f\x1fSpec-Session: cse_01Claude\x1fSpec-Ack: 1";
+  f.origin.log += "\x1ec2\x1fBad\x1f\x1fSpec-Ack: 9";
+  f.origin.tip = "c2";
+  f.round();
+  expect(await f.message(CLOUD)).toContain("answer to its question got lost");
+  expect(f.told).toEqual([]);
+  f.origin.log += "\x1ec3\x1fOk\x1f\x1fSpec-Ack: 1";
+  f.origin.tip = "c3";
+  f.round();
   expect(await f.message(CLOUD)).toStartWith("Sent to cloud-1a2b3c4d as message 2.");
 });
 
@@ -168,7 +179,7 @@ test("a worker there gets the words of an instruction, and has them once it conf
   expect(f.told).toEqual([expect.stringMatching(/^Message 1\n\n(.|\n)*\(i1 is new\)(.|\n)*"No weekends"/)]);
   await f.tick("--no-launch");
   expect([f.told.length, f.row().knownInstructions]).toEqual([1, undefined]);
-  Object.assign(f.origin, { tip: "c2", log: `\x1ec2\x1fOk\x1f\x1fSpec-Ack: 1${f.origin.log}` });
+  Object.assign(f.origin, { tip: "c2", log: `${f.origin.log}\x1ec2\x1fOk\x1f\x1fSpec-Ack: 1` });
   f.round();
   await f.tick("--no-launch");
   expect([f.told.length, f.row().knownInstructions]).toEqual([1, ["i1"]]);

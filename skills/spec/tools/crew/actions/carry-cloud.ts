@@ -1,7 +1,7 @@
 import type { Result } from "../../core/result";
 import { runAction, type Action, type Answer, type Gate, type Ran } from "../../core/run-action";
 import type { PhaseDoc } from "../../plan/docs/phase-doc";
-import { openTasks, readReport, type CloudCommit, type CloudReport } from "../rules/cloud-report";
+import { openTasks, readReport, reportFor, type CloudCommit, type CloudReport } from "../rules/cloud-report";
 import { isLeavingDue, nextCloudStep, type CloudSeen, type CloudStep } from "../rules/cloud-step";
 import type { CloudRun, Leaving } from "../rules/cloud-run";
 import { hadSecondChance, isUnheard, silenceOf, type PushedBranch } from "../rules/cloud-times";
@@ -112,8 +112,7 @@ function carry(ports: CarryPorts, branch: CloudBranch, pass: Pass): Action<Worke
 function seenNow(ports: CarryPorts, worker: Worker, { tip, commits }: CloudBranch): Seen | undefined {
   const phases = ports.phases(worker), { returned = [], question } = worker.cloud ?? {};
   if (!phases) return undefined;
-  const answered = question?.answerNumber === undefined ? undefined : { sha: question.sha, number: question.answerNumber };
-  const about = { phase: worker.target, phases, ...(answered && { answered }) }, report = readReport(commits, about);
+  const about = reportFor(worker, phases), report = readReport(commits, about);
   const told = returned.filter((each) => each.about === "notes" || each.about === "done");
   const said = new Set(told.flatMap((each) => readReport(commits.slice(0, commits.findIndex(({ sha }) => sha === each.tip) + 1), about).problems));
   const now = question && ports.questionNow(worker, question), answer = latestAnswer(now);
@@ -135,8 +134,8 @@ async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: 
   const { ports, pass, see } = carrying;
   // Asked again after everything was sent: a tick that the board did not keep shows its task as open.
   const isLanded = () => { const now = see(worker); return now !== undefined && nextCloudStep(worker, now, ports.now())?.kind !== "land"; };
-  const talking: Talking = { ports, worker, gate, confirmed: seen.confirmed, isLastChance: seen.isLastChance };
-  const leave = (why: Leaving["why"], landed = isLanded) => handOver(ports, worker, { why, ...(seen.tip !== undefined && { tip: seen.tip }), ...(seen.report.lastBody !== undefined && { words: seen.report.lastBody }) }, landed);
+  const talking: Talking = { ports, worker, gate, boundary: seen.tip, confirmed: seen.confirmed, isLastChance: seen.isLastChance };
+  const leave = (why: Leaving["why"], landed = isLanded) => handOver(ports, worker, { why, answerConfirmed: seen.report.answerConfirmed, ...(seen.tip !== undefined && { tip: seen.tip }), ...(seen.report.lastBody !== undefined && { words: seen.report.lastBody }) }, landed);
   const { leaves } = worker.cloud ?? {}, isOverdue = leaves !== undefined && leaves.by + LANDS_WITHIN_MS <= ports.now();
   const orBack = (answer: Answer<Worker> | Back, tip: string) => answer.kind === "back" ? turnBack(talking, { about: answer.about, text: answer.text, tip })
     // What doesn't get home stays on its own branch, and its note says so.

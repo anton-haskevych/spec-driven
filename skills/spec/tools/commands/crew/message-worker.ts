@@ -56,14 +56,25 @@ async function send({ root, crews, deps, by, worker: { id, title }, resume, text
   await runAction(row, lookAfter(workers));
   const worker = row.read();
   if (!worker) return `crew message: ${title} is gone`;
-  const name = knownWorker(worker).id, unheard = worker.cloud && whyNotToCloud(worker, name, confirmedBy(worker, crews, deps));
+  const name = knownWorker(worker).id;
+  const unheard = worker.cloud && whyNotToCloud(worker, name);
   if (unheard) return `crew message: ${unheard}`;
   if (worker.message) return `crew message: nobody knows yet whether the last message to ${name} arrived. The next tick checks it. Don't send it again`;
   const against = whyNot(worker, resume, deps) ?? await onlyByHand(worker, workers);
   if (against) return against;
   const plugin = deps.plugin();
   if (!plugin.ok) return `crew message: ${plugin.reason}`;
-  const ran = await runAction(row, tell(workers, messageTo(worker, { text, resume, plugin: plugin.value }), worker.cloud && { confirmed: confirmedBy(worker, crews, deps) }));
+  const words = messageTo(worker, { text, resume, plugin: plugin.value });
+  let action = worker.cloud ? undefined : tell(workers, words);
+  const ran = await runAction(row, current => {
+    if (action) return action(current);
+    const seen = confirmedBy(current, crews, deps);
+    if (!seen.ok) return async () => ({ kind: "wait", reason: seen.reason });
+    const against = whyNotToCloud(current, name, seen.value.confirmed);
+    if (against) return async () => ({ kind: "wait", reason: against });
+    action = tell(workers, words, seen.value);
+    return action(current);
+  });
   if (ran.kind === "refused") return `crew message: ${ran.reason}`;
   const { message } = ran.row ?? {};
   if (ran.kind === "finished") return `${name} has the message and works again`;

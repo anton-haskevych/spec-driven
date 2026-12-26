@@ -16,13 +16,13 @@ export function leaving({ message: _, ...worker }: Worker, wish: Omit<Leaving, "
 
 // `confirmed`: the newest message it confirmed. `atOnce`: its crew has no overseer, so nobody can tell it anything or look again
 // in five minutes. Answers with why its wish was not saved.
-export async function askToLeave(ports: MessagePorts, row: RowStore<Worker>, wish: Omit<Leaving, "by">, { confirmed, atOnce }: { confirmed: number; atOnce: boolean }): Promise<string | undefined> {
+export async function askToLeave(ports: MessagePorts, row: RowStore<Worker>, wish: Omit<Leaving, "by">, { confirmed, boundary, atOnce }: { confirmed?: number; boundary?: string; atOnce: boolean }): Promise<string | undefined> {
   const worker = row.read();
   if (!worker?.cloud) return "it is gone";
   const isAskedAlready = worker.cloud.leaves !== undefined;
   const refused = row.save(worker, leaving(worker, wish, ports.now() + (atOnce ? 0 : LAST_PUSH_MS)));
   if (refused !== undefined || isAskedAlready || atOnce || worker.state !== "started") return refused;
   // Nobody can make sure that it hears this, and it ends all the same.
-  await runAction(row, tell(ports, { text: LEAVE_NOW, resume: false }, { confirmed }));
+  await runAction(row, tell(ports, { text: LEAVE_NOW, resume: false }, { confirmed, boundary }));
   return undefined;
 }

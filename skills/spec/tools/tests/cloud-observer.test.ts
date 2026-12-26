@@ -74,6 +74,22 @@ test("activity is separate from a valid provider address or proof that the launc
   expect((await late.find(request, true)).kind).toBe("absent");
 });
 
+test("only a possible delivery after its original boundary confirms a numbered answer", async () => {
+  const park = commit("p", "Which?", ["Spec-State", "parked"]);
+  const old = commit("x", "", ["Spec-Ack", "9"]);
+  const commits = [START, park, old];
+  const lookup = async (number: number, boundary: string) => {
+    const attempt = { number, boundary, resume: true, input: "", turns: "" };
+    const seen = look({ tip: commits.at(-1)!.sha, readAt: 2 }, commits, { message: attempt, cloud: { ...worker.cloud!, lastNumber: number } });
+    return (await seen.findSend(knownWorker(worker), attempt)).kind;
+  };
+  expect(await lookup(1, "p")).toBe("unknown");
+  expect(await lookup(9, "x")).toBe("unknown");
+  commits.push(commit("y", "", ["Spec-Ack", "9"]));
+  expect(await lookup(9, "missing")).toBe("unknown");
+  expect(await lookup(9, "x")).toBe("found");
+});
+
 test("it is quiet 45 minutes after its last push, by the last look at origin and not by the clock", async () => {
   const pushed = (readAt: number) => ({ tip: "c1", since: 10 * MINUTE, readAt });
   expect([await isRunning(pushed(54 * MINUTE)), await isRunning(pushed(55 * MINUTE))]).toEqual([true, false]);

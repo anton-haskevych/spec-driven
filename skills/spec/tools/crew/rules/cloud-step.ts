@@ -57,7 +57,7 @@ export function nextCloudStep(worker: Worker, seen: CloudSeen, now: number): Clo
 // What is said to it, or asked for it.
 function nextWord({ message }: Worker, cloud: CloudRun, { tip, report, unsaid, answer, isUnasked, silence, hadSecondChance }: CloudSeen): CloudStep | undefined {
   const { question } = cloud, { state } = report, number = question?.answerNumber;
-  const isOut = number !== undefined && message !== undefined, isHeard = number !== undefined && report.acknowledged >= number;
+  const isOut = number !== undefined && message !== undefined, isHeard = report.answerConfirmed ?? (number !== undefined && report.acknowledged >= number);
   if (answer !== undefined && !isOut && !isHeard && (number === undefined || !hadSecondChance)) return { kind: "answer", text: answer };
   if (state.kind === "parked" && !isOut && (question?.sha !== state.sha || (isUnasked && number === undefined))) return { kind: "ask", sha: state.sha, question: state.question };
   if (unsaid.length && tip !== undefined) return { kind: "turn back", tip, about: report.doneTooEarly ? "done" : "notes" };

@@ -35,6 +35,7 @@ export interface Talking {
   gate: Gate<Worker>;
   // The newest message it confirmed.
   confirmed: number;
+  boundary?: string;
   // It was written to before and said nothing. When it says nothing this time either, it is closed.
   isLastChance: boolean;
 }
@@ -62,8 +63,8 @@ function askPerson(ports: TalkPorts, worker: Worker, sha: string, text: string, 
   return asked.ok ? next(also(withCloud(worker, { question: { sha, on: { crew: asked.value } } }))) : wait(asked.reason);
 }
 
-const send = async ({ ports, worker, gate, confirmed }: Talking, text: string, telling: Telling): Promise<Answer<Worker>> => {
-  const step: Step<Worker> | undefined = tell(ports, { text, resume: false }, { ...telling, confirmed })(worker);
+const send = async ({ ports, worker, gate, confirmed, boundary }: Talking, text: string, telling: Telling): Promise<Answer<Worker>> => {
+  const step: Step<Worker> | undefined = tell(ports, { text, resume: false }, { ...telling, confirmed, boundary })(worker);
   return step ? step(gate) : wait("nothing can be sent to it");
 };
 

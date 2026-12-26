@@ -1,7 +1,7 @@
 import type { Result } from "../core/result";
 import type { CloudNative, SendAttempt, SendLookup, StartLookup, WorkerHost } from "../runtime/worker-host";
 import type { HostFacts } from "../runtime/liveness";
-import { readReport, type CloudCommit, type CloudReport } from "./rules/cloud-report";
+import { reportFor, readReport, type CloudCommit, type CloudReport } from "./rules/cloud-report";
 import { hasPushed, isQuiet, isTooLate, waitsForUs, type PushedBranch } from "./rules/cloud-times";
 import { occupies, type Worker } from "./rules/crews";
 
@@ -54,9 +54,7 @@ export function readPushed(worker: Worker, { branch, commits }: CloudSight): Res
   if (!seen.ok) return seen;
   if (!hasPushed(worker, seen.value)) return { ok: true, value: { branch: seen.value } };
   const own = commits(worker, seen.value.tip!);
-  const { sha, answerNumber: number } = worker.cloud?.question ?? {};
-  // Which tasks there are doesn't matter here.
-  return own.ok ? { ok: true, value: { branch: seen.value, report: readReport(own.value, { phase: worker.target, phases: [], ...(sha !== undefined && number !== undefined && { answered: { sha, number } }) }) } } : own;
+  return own.ok ? { ok: true, value: { branch: seen.value, report: readReport(own.value, reportFor(worker, [])) } } : own;
 }
 
 function foundStart(host: CloudNative, worker: Worker, seen: Result<Pushed>, exited: boolean): StartLookup {
@@ -69,7 +67,7 @@ function foundStart(host: CloudNative, worker: Worker, seen: Result<Pushed>, exi
 function foundMessage(worker: Worker, { number }: SendAttempt, seen: Result<Pushed>): SendLookup {
   if (!seen.ok) return unknown(seen.reason);
   const { branch, report } = seen.value;
-  if (report && number !== undefined && report.acknowledged >= number) return { kind: "found" };
+  if (report && number !== undefined && (number === worker.cloud?.question?.answerNumber ? report.answerConfirmed : report.acknowledged >= number)) return { kind: "found" };
   // A push without the confirmation says nothing: it reads messages between its turns.
   return isTooLate(worker, branch) ? { kind: "absent" } : unknown("no commit confirms it yet");
 }

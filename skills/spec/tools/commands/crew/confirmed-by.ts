@@ -4,8 +4,10 @@ import type { CrewDeps } from "../../crew/deps";
 import type { ProjectCrews } from "../../crew/project-crews";
 import type { Worker } from "../../crew/rules/crews";
 
-// The newest message that a commit of this cloud worker confirms. 0: none, or nobody can read them.
-export function confirmedBy(worker: Worker, { hub }: ProjectCrews, { runner }: Pick<CrewDeps, "runner">): number {
+export function confirmedBy(worker: Worker, { hub }: ProjectCrews, { runner }: Pick<CrewDeps, "runner">) {
   const seen = readPushed(worker, cloudSight(hub, runner));
-  return seen.ok ? seen.value.report?.acknowledged ?? 0 : 0;
+  if (!seen.ok) return seen;
+  const { branch, report } = seen.value;
+  if (!branch.readAt || !branch.tip) return { ok: false as const, reason: "the cloud branch has not been read" };
+  return { ok: true as const, value: { confirmed: report?.acknowledged ?? 0, boundary: branch.tip } };
 }
