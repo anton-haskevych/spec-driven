@@ -58,7 +58,21 @@
     {
       "id": "4.4",
       "text": "An overdue card with no priority sorts alongside p1 in card views without changing stored ranks or crew order.",
-      "done": false
+      "done": true,
+      "evidence": "46d0f1c19f805ea050a3a3f96621184668193bbc on origin/feat/one-board-pr-c",
+      "doneAt": "2026-12-26T15:17:22.798Z",
+      "doneBy": "cloud-5d767a80",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-5d767a80"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-c"
     },
     {
       "id": "4.5",
