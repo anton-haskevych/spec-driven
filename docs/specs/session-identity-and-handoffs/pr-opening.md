@@ -12,5 +12,5 @@ Refresh later work from A on main. In a named crew, B (2 then 3), C (4) and D (5
 
 ## Pre-PR checks
 
-- [ ] gate: pre-pr
-- [ ] A only. Exercise the packaged Codex command on a disposable joined phase through normal handoff. Check the persisted note, repeat clear, successor race, pending sends and claim state. Extend `skills/spec/tools/tests/codex-packaged-entry.git.test.ts` for the joined case and run that file once. Credit the phase run.
+- [x] gate: pre-pr
+- [x] A only. Exercise the packaged Codex command on a disposable joined phase through normal handoff. Check the persisted note, repeat clear, successor race, pending sends and claim state. Extend `skills/spec/tools/tests/codex-packaged-entry.git.test.ts` for the joined case and run that file once. Credit the phase run.
