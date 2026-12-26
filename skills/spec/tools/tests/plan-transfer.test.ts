@@ -52,3 +52,17 @@ test("a revision adds only explicitly classified work", () => {
   expect(() => insert({ code: false })).toThrow("say what kind");
   expect(insert({ work: "design" }).get("checkout")?.phases.at(-1)).toMatchObject({ work: "design", code: false });
 });
+
+test("conflicting redirects need a fresh reason and never copy a reason across kinds", () => {
+  const phases = [phaseDoc({ tasks: [] }), phaseDoc({ id: "2", tasks: [] }), phaseDoc({ id: "3" }),
+    phaseDoc({ id: "4", needs: ["1", "2"], why: { "1": "header", "2": "footer" } })];
+  const plans = new Map([["checkout", { spec: specDoc({ phases: phases.map(p => p.id) }), phases }]]);
+  const retire = ["1", "2"].map(phase => ({ retirePhase: { phase, replacedBy: "3", reason: "combined" } }));
+  expect(() => revise(plans, "checkout", retire)).toThrow("why");
+  const override = { setPhase: { phase: "4", fields: { why: { "3": "whole page" } } } };
+  const next = revise(plans, "checkout", [...retire, override]);
+  expect(next.get("checkout")?.phases[3]?.why).toEqual({ "3": "whole page" });
+  phases[2] = phaseDoc({ id: "3", work: "setup", code: false });
+  const changed = revise(plans, "checkout", retire.slice(0, 1));
+  expect(changed.get("checkout")?.phases[3]?.why).toEqual({ "2": "footer" });
+});

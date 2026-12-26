@@ -1,3 +1,4 @@
+import { revise } from "../plan/revision/transfer";
 import { describe, expect, test } from "bun:test";
 import { phaseDocPath, prDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { addEdit } from "../plan/ops/add";
@@ -174,10 +175,16 @@ describe("listIds", () => {
   });
 });
 
-test("deleting a wait removes just its nested reason on the stored record", () => {
-  const consumer = phaseDoc({ id: "3", needs: ["1", "2"], why: { "1": "header", "2": "footer" } });
-  const update = (needs: string[], phases: PhaseDoc[]) => run(change(setEdit({ spec: SPEC, phase: "3", fields: { needs } })), record(phases)).after!;
-  const removed = update(["2"], [phaseDoc(), phaseDoc({ id: "2" }), consumer]);
-  expect(removed.phases[2]?.why).toEqual({ "2": "footer" });
-  expect(update(["1", "2"], removed.phases).phases[2]?.why).toEqual({ "2": "footer" });
+test("the stored patch drops one reason, redirects another and never revives the first", () => {
+  const consumer = phaseDoc({ id: "4", needs: ["1", "2"], why: { "1": "header", "2": "footer" } });
+  const phases = [phaseDoc(), phaseDoc({ id: "2", tasks: [] }), phaseDoc({ id: "3" }), consumer];
+  const set = (needs: string[]) => change(setEdit({ spec: SPEC, phase: "4", fields: { needs } }));
+  const removed = run(set(["2"]), record(phases)).after!;
+  expect(removed.phases[3]?.why).toEqual({ "2": "footer" });
+  const redirected = run(change(plan => {
+    const next = revise(new Map([[SPEC, plan]]), SPEC, [{ retirePhase: { phase: "2", replacedBy: "3", reason: "moved" } }]);
+    return { phases: next.get(SPEC)!.phases, line: () => "redirected" };
+  }), record(removed.phases)).after!;
+  expect(redirected.phases[3]).toMatchObject({ needs: ["3"], why: { "3": "footer" } });
+  expect(run(set(["1", "3"]), record(redirected.phases)).after?.phases[3]?.why).toEqual({ "3": "footer" });
 });
