@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { claimOfRow, type ClaimRow } from "../../claims/claim-row";
 import { releaseOfEnded } from "../../claims/release-rules";
 import { releaseOnRemote } from "../../claims/release";
@@ -164,56 +165,55 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   const entrantOf = (session: Session, { spec, id }: Phase): Entrant =>
     ({ project: PROJECT, kind: "execute", spec, target: id, id: `w${++made}`, host: appOf(session.id), title: titleOf({ spec, id }), listedAs: session.title, session: session.id, cwd: session.cwd });
 
-  const othersRow = (by: Entrant) => store.read().workers.find((worker) => occupies(worker) && sameWork(worker, by) && !isSession(worker, by.session));
-
-  // It has the claim, so whoever is on the phase leaves. A command changes only the row it saw before it asked origin.
-  function changeRows(session: Session, phase: Phase, seen?: Worker) {
-    const by = entrantOf(session, phase), from = othersRow(by);
-    if ((from && from.state !== "started") || (seen && from?.id !== seen.id)) return;
-    if (take((crews) => from ? enterInstead(crews, takenOver(from, {}, now), by, now) : enter(crews, by, now)).kind !== "admitted") return;
+  function finishTakeover(session: Session) {
+    if (!session.halfWay) return;
+    const { from, by, sha } = session.halfWay;
+    const entered = take(crews => {
+      if (!crews.claims.some(claim => claim.session === by.session && claim.sha === sha && !claim.releasing)) return { kind: "refused", reason: "the claim changed during takeover" };
+      const last = crews.workers.find(worker => worker.id === from.id);
+      if (last && !occupies(last)) return enter(crews, by, now);
+      if (!isDeepStrictEqual(last, from)) return { kind: "refused", reason: "the worker changed during takeover" };
+      return enterInstead(crews, takenOver(from, {}, now), by, now);
+    });
+    if (entered.kind !== "admitted") return;
     delete session.halfWay;
-    for (const other of hosts.sessions) if (from?.session !== undefined && names(from.session, other.id)) other.gaveBack = true;
+    for (const other of hosts.sessions) if (names(from.session, other.id)) other.gaveBack = true;
+    return entered;
   }
 
   // A person tells a session to take a phase over from one that runs. Its process can die at every step.
   const takeAway = (session: Session, phase: Phase) => jobs.start(session.id, async (self) => {
-    const by = entrantOf(session, phase), from = othersRow(by);
+    const by = entrantOf(session, phase);
+    const from = store.read().workers.find(worker => occupies(worker) && sameWork(worker, by) && !isSession(worker, by.session));
     const observed = claims.find((claim) => claim.spec === phase.spec && claim.phase === phase.id)?.sha;
     if (from?.state !== "started" || (await liveness(self, from)).kind !== "running" || enterInstead(store.read(), takenOver(from, {}, now), by, now).kind !== "admitted") return;
     if (await self.outside(`take ${titleOf(phase)} away`) !== "good" || origin.offline) return;
-    if (!pushWithLease(session, phase, observed ? { kind: "at", sha: observed } : { kind: "absent" })) return;
-    for (const other of hosts.sessions) if (names(from.session, other.id)) {
-      other.title = "a talk about what it lost";
-      delete other.claimedIn;
-    }
-    Object.assign(session, { title: titleOf(phase), halfWay: true });
+    const sha = pushWithLease(session, phase, observed ? { kind: "at", sha: observed } : { kind: "absent" });
+    if (!sha) return;
+    hosts.tookPhase(session, { from, by, sha });
     await self.outside("change the rows");
-    changeRows(session, phase, from);
+    finishTakeover(session);
   });
 
-  // What a session does with the claim on its phase, on origin and here.
   function takeClaim(session: Session): boolean {
     const phase = phaseOf(session.title);
     if (!phase || origin.offline) return false;
-    if (session.halfWay) changeRows(session, phase);
-    const entered = take((crews) => enter(crews, entrantOf(session, phase), now));
-    if (entered.kind !== "admitted") return false;
-    const worker = entered.worker.id;
-    const holds = pushClaim(session, phase);
-    if (holds) store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((each) => each.id === worker ? claimed(each, now) : each) } }));
-    return holds;
+    const entered = session.halfWay ? finishTakeover(session) : take((crews) => enter(crews, entrantOf(session, phase), now));
+    if (entered?.kind !== "admitted" || !pushClaim(session, phase)) return false;
+    store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((each) => each.id === entered.worker.id ? claimed(each, now) : each) } }));
+    return true;
   }
 
   const pushClaim = (session: Claimant, phase: Phase): boolean =>
-    claims.some((claim) => claim.session === session.id && !claim.releasing) || pushWithLease(session, phase, { kind: "absent" });
+    claims.some((claim) => claim.session === session.id && !claim.releasing) || pushWithLease(session, phase, { kind: "absent" }) !== undefined;
 
-  function pushWithLease(session: Claimant, phase: Phase, lease: Lease): boolean {
+  function pushWithLease(session: Claimant, phase: Phase, lease: Lease): string | undefined {
     const pushed = pushTo(origin, { claim: { spec: phase.spec, phase: phase.id, sessionId: session.id, workspace: session.cwd, claimedAt: "" }, holder: { user: PERSON, host: HERE } }, lease);
-    if (pushed.kind !== "pushed") return false;
+    if (pushed.kind !== "pushed") return undefined;
     claims = [...claims.filter((claim) => claim.spec !== phase.spec || claim.phase !== phase.id),
       { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: "", sha: pushed.sha }];
     session.claimedIn = session.turns;
-    return true;
+    return pushed.sha;
   }
 
   function giveClaimBack(session: Session) {
