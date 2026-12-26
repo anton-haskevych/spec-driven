@@ -39,8 +39,19 @@ export function backlogNewline(text: string): string {
   return /^[^\n]*\r\n/.test(text) ? "\r\n" : "\n";
 }
 
-export function parseBacklogItem(file: string, slug: string, text: string): BacklogItem | undefined {
+export function backlogFrontmatter(text: string) {
   const parsed = parseFrontmatter(text);
+  if (parsed.kind !== "invalid") return parsed;
+  const lines = text.split("\n");
+  const end = lines.findIndex((line, i) => i > 0 && line.trim() === "---");
+  const index = lines.findIndex((line, i) => i < end && /^title:[ \t]+[^ \t"'].*:[ \t]/.test(line));
+  if (index < 0) return parsed;
+  lines[index] = "title: " + JSON.stringify(lines[index]!.slice("title:".length).trim());
+  return parseFrontmatter(lines.join("\n"));
+}
+
+export function parseBacklogItem(file: string, slug: string, text: string): BacklogItem | undefined {
+  const parsed = backlogFrontmatter(text);
   if (parsed.kind !== "ok") return undefined;
   const title = stringField(parsed.data, "title");
   if (!title) return undefined;

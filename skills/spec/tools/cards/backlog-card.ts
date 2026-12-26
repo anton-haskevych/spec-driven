@@ -9,18 +9,20 @@ import { originOf, readCards } from "./read";
 
 export const BACKLOG_APP = "backlog";
 
-// A backlog file becomes a card the next time it is touched: its body is the quote, the file is
-// where it was said, and its tags, priority and due date carry over.
+function cardText(text: string) {
+  return text.replace(/\d{10,}/g, "[number]");
+}
+
 export function backlogCardIntent(item: BacklogItem, ref: string, at: string, coveredBy: readonly string[]): AddCardIntent {
   return withoutUndefined({
-    title: item.title,
+    title: cardText(item.title),
     commitment: "asked" as const,
     priority: item.priority,
     due: item.due,
     tags: item.tags,
     coveredBy: coveredBy.length > 0 ? [...coveredBy] : undefined,
     at,
-    origin: { app: BACKLOG_APP, occurredAt: item.created ?? at, quote: item.body || item.title, ref },
+    origin: { app: BACKLOG_APP, occurredAt: item.created ?? at, quote: cardText(item.body || item.title), ref },
   });
 }
 

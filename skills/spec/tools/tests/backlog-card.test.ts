@@ -1,3 +1,4 @@
+import { parseBacklogItem } from "../backlog/items";
 import { describe, expect, test } from "bun:test";
 import type { BacklogItem } from "../backlog/items";
 import { backlogCardIntent, backlogOrigins, importCardPlan, remainingFiles } from "../cards/backlog-card";
@@ -79,4 +80,15 @@ test("a mention with a file path neither hides the file nor blocks import", () =
   });
   expect(remainingFiles([ITEM], backlogOrigins(view), "/repo")).toEqual([ITEM]);
   expect(importCardPlan(backlogCardIntent(ITEM, REF, AT, []))(view)).toMatchObject({ ops: [{ path: "cards/0/c5.json" }, { path: "sources/c5/a.json" }] });
+});
+
+test("a colon title and long IDs survive import with only card text masked", () => {
+  const text = "---\r\ntitle: Run: 1234567890 failed\r\ntags: [build]\r\n---\r\n  See 999999999 and 123456789012.\r\ntitle: Body: stays  \r\n";
+  const item = parseBacklogItem(REF, "build", text);
+  expect(item).toMatchObject({ title: "Run: 1234567890 failed", tags: ["build"] });
+  const plan = importCardPlan(backlogCardIntent(item!, REF, AT, []));
+  expect(plan(viewOf({}))).toMatchObject({ ops: [
+    { doc: { title: "Run: [number] failed", tags: ["build"] } },
+    { doc: { quote: "  See 999999999 and [number].\r\ntitle: Body: stays  ", ref: REF } },
+  ] });
 });

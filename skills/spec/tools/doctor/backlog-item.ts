@@ -1,11 +1,12 @@
-import { parseFrontmatter, stringField } from "../core/frontmatter";
+import { backlogFrontmatter } from "../backlog/items";
+import { stringField } from "../core/frontmatter";
 import { readSchedule } from "../core/schedule";
 import { error, warning, type Issue } from "./issue";
 
 const WORD_LIMIT = 120;
 
 export function checkBacklogItem(file: string, text: string, closed: boolean): Issue[] {
-  const parsed = parseFrontmatter(text);
+  const parsed = backlogFrontmatter(text);
   if (parsed.kind === "none") return [error(file, "backlog item has no frontmatter (needs at least title)")];
   if (parsed.kind === "invalid") return [error(file, parsed.error)];
 
