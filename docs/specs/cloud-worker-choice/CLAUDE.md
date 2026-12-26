@@ -22,6 +22,8 @@ Read the [ledger](ledger/INDEX.md) before changing anything.
 
 ## Build order
 
+**Only external prerequisite:** our phase 1 waits for the [Codex handoff fix](../session-identity-and-handoffs/product-brief.md) in `session-identity-and-handoffs#1`. The board uses `needs-deployed` so the installed fix is available when a worker hands off. The remaining identity work, including board discovery, can continue in parallel.
+
 1. Refactor Claude Cloud using the existing `WorkerHost`. Prove the shared behavior through the current Claude path.
 2. Only then implement Codex Cloud against that interface and run the disposable trial.
 3. Enable the user's choice for one phase, then for standing requests.

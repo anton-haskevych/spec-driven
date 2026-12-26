@@ -16,6 +16,8 @@ Relative to `skills/spec/tools/`. Follow actual callers and keep edits to the po
 
 ## Implementation guidance
 
+Start after the board records `session-identity-and-handoffs#1` deployed. Its release owner verifies the installed Codex handoff, including safe note updates and repeat clears. A completed code task or merged PR alone can leave the failing plugin installed. Start the worker with the fixed release. No later identity phase is required.
+
 Use [the shared contract](../technical.md#shared-behavior-before-codex) and [the review evidence](../ledger/decision-one-cloud-lifecycle.md). Start with the installed workflow's existing Claude behavior reproduced through the repository's real composition and injected provider I/O. Preserve the launch command, account home, session reference, message numbering, claim and branch ownership. Keep clients out of automated tests.
 
 1. Make Claude exercise the full contract. Move native session conversion, launch and send formats, usage facts and provider instructions to the Claude side. The common observer supplies branch-based operations once. Delete methods made redundant by composition.
