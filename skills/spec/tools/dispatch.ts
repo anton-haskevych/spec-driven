@@ -133,7 +133,7 @@ export async function run(argv: readonly string[], projectDir: string, deps: Com
   const act = async () => command.run(projectDir, args, deps);
   const { crews } = deps;
   if (!crews || crews.notMoved || name === "context" || name === "session") return act();
-  return afterChange(act, () => upkeepSoon(crews.hub, crews.project, projectDir, Date.now()));
+  return afterChange(act, () => upkeepSoon(crews.hub, crews.project, projectDir, Date.now(), undefined, deps.deps?.runner));
 }
 
 const asksHow = (args: readonly string[]) => args.slice(0, 2).includes("--help");
