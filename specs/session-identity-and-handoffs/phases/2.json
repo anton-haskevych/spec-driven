@@ -86,5 +86,18 @@
       },
       "doneIn": "session-identity-and-handoffs-pr-b"
     }
+  ],
+  "merges": [
+    {
+      "number": 163,
+      "head": "0ef243f0943a9a04ede0082b0814b281951f4a1d",
+      "mergedSha": "d267d899c3e73550c91ab39fc4a0f7541bd3f92b",
+      "tasks": [
+        "2.1",
+        "2.2",
+        "2.3",
+        "2.4"
+      ]
+    }
   ]
 }
