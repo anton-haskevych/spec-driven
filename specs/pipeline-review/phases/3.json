@@ -1,0 +1,41 @@
+{
+  "id": "3",
+  "title": "What we said against what is true",
+  "outcome": "You ask for a review of a period and get every promise, request and claim checked against what customers can really use.",
+  "file": "phases/phase-3-said-against-true.md",
+  "needs": [
+    "2"
+  ],
+  "sameFilesAs": [
+    "4"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "`/spec pipeline` and \"review the pipeline\" start or continue a run",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Readers: small slices, read to the end, one line per statement, saved as they go",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Grouping: every statement in a piece or dropped with a reason, last run's open pieces included",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Checkers: one per piece, then a second that tries to prove it wrong where the board would change",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "The project's own sources, customers and rules are read by name, and written on the first run",
+      "done": false
+    }
+  ]
+}

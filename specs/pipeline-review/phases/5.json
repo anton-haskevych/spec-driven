@@ -1,0 +1,30 @@
+{
+  "id": "5",
+  "title": "CRM's sources, customers and rules are written down",
+  "outcome": "The next CRM review starts from December 24, 2026 and already knows your rules, so you don't repeat them.",
+  "file": "phases/phase-5-crm-sources-and-rules.md",
+  "needs": [
+    "3"
+  ],
+  "needsMerged": [
+    "3"
+  ],
+  "code": false,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "`pipeline.md` is on CRM's main with sources, customers, checks and standing rules",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "December's cutoffs and decisions are in the run folder, and `pipeline start` reads from them",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "The older promise-audit procedure points to `/spec pipeline`",
+      "done": false
+    }
+  ]
+}

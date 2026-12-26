@@ -1,0 +1,39 @@
+{
+  "id": "1",
+  "title": "Change many cards at once",
+  "outcome": "Re-ranking or cleaning up hundreds of cards takes one step, and you never end up with more than five P0s or two cards for the same thing.",
+  "file": "phases/phase-1-many-cards-at-once.md",
+  "needs": [],
+  "needsMerged": [
+    "work-kinds#2"
+  ],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "A file of changes is checked and shown without writing anything",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Applied in one batch: set, close, drop, tag and add; changed cards are skipped and named",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "More than five P0s is refused with the list, unless the change lowers their number",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "A new card that looks like an open one is held and names it",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "SKILL.md describes it",
+      "done": false
+    }
+  ]
+}

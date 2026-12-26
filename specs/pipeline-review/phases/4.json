@@ -1,0 +1,43 @@
+{
+  "id": "4",
+  "title": "What deserves a place in the pipeline",
+  "outcome": "You get a board that is up to date and in order, one page that shows it, and one short list of what only you can decide.",
+  "file": "phases/phase-4-what-deserves-a-place.md",
+  "needs": [
+    "1",
+    "3",
+    "one-board#4"
+  ],
+  "needsMerged": [
+    "work-kinds#3"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Match: card, spec, closed card or new, and never two cards for one thing",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Settle: live work closed, passed dates cleared, moved or put to the owner",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Rank: all open cards against each other, P0 changes as swaps",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "The page and the closing message as in design.md, with what couldn't be read",
+      "done": false
+    },
+    {
+      "id": "4.5",
+      "text": "A repository anyone can read gets no customer names or words",
+      "done": false
+    }
+  ]
+}

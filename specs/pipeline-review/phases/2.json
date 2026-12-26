@@ -1,0 +1,36 @@
+{
+  "id": "2",
+  "title": "The review remembers",
+  "outcome": "A review can stop and go on in a new session, the next one only reads what is new, and private messages never leave your computer.",
+  "file": "phases/phase-2-a-run-that-remembers.md",
+  "needs": [],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "`pipeline start` opens a run from the last cutoff or continues the open one",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "`pipeline check` names every statement, piece, answer and slice that is missing",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Evidence that can be repeated is repeated",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "`pipeline finish` keeps cutoffs and decisions, only for sources read to the end",
+      "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "The run folder is private, and nothing in it is published by any command",
+      "done": false
+    }
+  ]
+}
