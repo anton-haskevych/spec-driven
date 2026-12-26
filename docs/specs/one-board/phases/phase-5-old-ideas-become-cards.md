@@ -9,9 +9,13 @@
 - skills/spec/tools/cards/backlog-card.ts
 - skills/spec/tools/backlog/items.ts
 - skills/spec/tools/core/land-on-main.ts
+- skills/spec/tools/commands/card/import.ts
+- skills/spec/tools/{publish/commit-onto,record/git-history}.ts
 
 ## Implementation guidance
 
-A second kind of move in phase 3's upkeep. Repeats are found by the source `card import` already writes, so files imported before are only archived. The real cases to test with are in the research: a colon in the title, a long number, a name already in `_closed/`, a file that already is a card. Don't rewrite the documents that link to idea files.
+Prove the interruption and source comparison cases in technical.md. Exercise the scratch index in `skills/spec/tools/tests/land-on-main.git.test.ts` once for real removal and archive in a single commit.
+
+Extend phase 3's upkeep after phase 1's integration. Match the backlog origin and prove the source version before archiving. Cover a colon in the title, masked numbers, competing destinations and a prior import. Leave documents that link to old paths untouched.
 
 The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.

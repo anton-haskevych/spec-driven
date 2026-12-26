@@ -7,12 +7,28 @@ needs to know exist to navigate the code — not every file that's touched.
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/tools/plan/board-upkeep.ts` | Coordinate moves using the shared planners | 3, 1, 5 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
+| `skills/spec/tools/playbook/settings.ts` | Resolve defaults in both readers | |
+| `skills/spec/tools/plan/board-base.ts` | Published switch before writing | |
+| `skills/spec/tools/plan/join.ts` | Build the plan from all copies | |
+| `skills/spec/tools/commands/join.ts` | Shared creation logic starts here | |
+| `skills/spec/tools/commands/join-tidy.ts` | Check actual board tasks before cleanup | |
+| `skills/spec/tools/plan/tidy.ts` | Progress and phase edits | |
+| `skills/spec/tools/record/next-group.ts` | Replay against current remote state | |
+| `skills/spec/tools/cards/spec-card.ts` | Coverage and seed | |
+| `skills/spec/tools/cards/intents.ts` | Close and unlink replay | |
+| `skills/spec/tools/cards/backlog-card.ts` | Source identity and remaining files | |
+| `skills/spec/tools/core/land-on-main.ts` | Land archive and removal together | |
+| `skills/spec/tools/commands/list.ts` | Board, table, filter and JSON paths | |
+| `skills/spec/tools/page/plan-rows.ts` | Group cards after classification | |
+| `skills/spec/tools/context/request.ts` | Capture routing | |
+| `skills/spec/tools/runtime/package/contents.ts` | Installed alias and guide mapping | |
 
 ## External references
 
--
+- See the related specs in CLAUDE.md and the implementation survey in research/.
