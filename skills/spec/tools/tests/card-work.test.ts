@@ -132,6 +132,7 @@ test("list derives distinct open work across joined ranges and file covers witho
   });
   const rows = async () => JSON.parse(await card("list", "--json")).cards;
   expect(await rows()).toMatchObject([{ work: ["code", "setup"], card: { tags: [] } }, { work: ["design"] }]);
+  expect(await card("list")).toContain("work: code, setup");
   seedRecord(record, { ...joinedDocs("alpha", [{ ...phases[0]!, deployed: "2026-12-01" }], { layout: RECORD_LAYOUT }) });
   expect((await rows())[0].work).toEqual(["setup"]);
 });
@@ -142,4 +143,25 @@ test("a frozen file list without its board cannot supply a kind", async () => {
   tree.spec("beta", { ...Object.fromEntries(files), "progress.md": JOINED_STUB + files.get("progress.md") });
   seedRecord(record, { [META_PATH]: { layout: BOARD_LAYOUT }, [path]: cardDoc({ id: "c1", coveredBy: ["beta"] }) });
   expect(JSON.parse(await card("list", "--json")).cards[0]).not.toHaveProperty("work");
+});
+
+test("work-only and conflicting cards remain visible outside reserved groups in text and JSON", async () => {
+  const { card, record } = board();
+  const legacy = ["Work: design", "WORK: code"];
+  seedRecord(record, {
+    [META_PATH]: { layout: BOARD_LAYOUT },
+    [path]: cardDoc({ id: "c1", tags: ["Work: setup"] }),
+    "cards/0/c2.json": cardDoc({ id: "c2", tags: legacy }),
+    "cards/0/c3.json": cardDoc({ id: "c3", tags: ["Area", "work: ask"] }),
+  });
+  const text = await card("list");
+  expect(text.split("\n").filter(line => !line.startsWith(" "))).toEqual(["Area", "No tag", "card: 3 open cards"]);
+  expect(text).toMatch(/c1 .*work: setup/);
+  expect(text).toMatch(/c2 .*one work kind.*Work: design, WORK: code/);
+  expect(text).toMatch(/c3 .*work: ask.*idea.md/);
+  expect(await card("list", "--tag", "area")).toContain("work: ask");
+  const rows = JSON.parse(await card("list", "--json")).cards;
+  expect(rows[0]).toMatchObject({ work: ["setup"], card: { tags: ["Work: setup"] } });
+  expect(rows[1]).toMatchObject({ workProblem: expect.stringContaining("one work kind"), card: { tags: legacy } });
+  expect(rows[2].workProblem).toContain("work: ask");
 });
