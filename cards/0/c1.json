@@ -1,12 +1,17 @@
 {
   "id": "c1",
   "title": "Safe to Close Spec",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "priority": "p1",
   "tags": [],
   "coveredBy": [
     "safe-to-close"
   ],
-  "createdAt": "2026-11-28T19:58:58-08:00"
+  "createdAt": "2026-11-28T19:58:58-08:00",
+  "closed": {
+    "at": "2026-12-26T01:02:08-08:00",
+    "by": "anton-haskevych",
+    "why": "PR #60 (7e78e4fb) shipped publication, conflict recovery and close checks. All 7 phases complete. work-kinds review 3a9d8c4e was verified on origin/main by close-check."
+  }
 }
