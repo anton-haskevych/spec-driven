@@ -49,7 +49,21 @@
     {
       "id": "1.5",
       "text": "Prove the same observer can recover progress, confirm the numbered answer and carry the final commit for both hosts without calling the other provider. Keep selection inactive until the caller is ready.",
-      "done": false
+      "done": true,
+      "evidence": "e36313d30970ccbfae669b3d6123eb0dc039a1f7 on origin/feat/cloud-worker-choice-pr-d · Shared cloud-contract.test.ts recovered both providers, retried the numbered answer after busy and delivered the acknowledged tip. bun run verify passed 123 tests. Selection remains inactive.",
+      "doneAt": "2026-12-26T08:27:17.782Z",
+      "doneBy": "01a2b166-79f0-7372-9e50-c71e1675c4dc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b166-79f0-7372-9e50-c71e1675c4dc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-d"
     }
   ],
   "pr": "D",
