@@ -50,7 +50,21 @@
     {
       "id": "2.3",
       "text": "Connect the selected destination to the registered host, liveness and observer. Keep account selection stable across foreground and coordinator calls.",
-      "done": false
+      "done": true,
+      "evidence": "fee844ac5e845f3be0d4c8767cd80c815c282ae3 on origin/feat/cloud-worker-choice-pr-d · fee844ac · Verified local Git launch, saved profile on numbered replies under a changed home, shared observer, approval and interrupt fixtures. No live Codex activation.",
+      "doneAt": "2026-12-26T08:41:55.084Z",
+      "doneBy": "01a2b179-3e00-77f3-829b-e0d832dd023d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b179-3e00-77f3-829b-e0d832dd023d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-d"
     },
     {
       "id": "2.4",
