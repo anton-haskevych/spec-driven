@@ -13,6 +13,8 @@ These are the planned edit points shared by the workflows. Each phase lists its 
 | `skills/spec/tools/sync/note-stands.ts` | Whether somebody else was there since | 1 |
 | `skills/spec/tools/record/displaced.ts` | Kept changes, reused by phase 3 | 1, 3 |
 | `skills/spec/tools/plan/displaced-notes.ts` | How they are shown | 1 |
+| `skills/spec/tools/sync/tick-commit.ts` | Check the refreshed holder before sending a queued commit | 2, 3 |
+| `skills/spec/tools/tests/simulator/claim-ownership.test.ts` | Offline close, takeover, delivery and news | 2 |
 
 ## Existing files touched
 
@@ -35,6 +37,9 @@ These are the planned edit points shared by the workflows. Each phase lists its 
 | `skills/spec/tools/commands/record.ts` | 1, 3 · Local recovery | |
 | `skills/spec/tools/tests/codex-packaged-entry.git.test.ts` | 1 · Joined handoff | |
 | `skills/spec/tools/sessions/phase-folders.ts` | 2 · Active and released work | |
+| `skills/spec/tools/claims/claim-row.ts` | 2 · Compare a claim with its intended owner | `ledger/principle-identity-evidence.md` |
+| `skills/spec/tools/sync/why-commits-wait.ts` | 2 · Branch sends and close readiness | |
+| `skills/spec/tools/sessions/listeners.ts` | 2 · Retain the last known holder across context reads | |
 | `skills/spec/tools/sync/give-back.ts` | 2 · Return after delivery | |
 | `skills/spec/tools/sync/sender-ports.ts` | 2, 3 · Ownership and attribution | |
 | `skills/spec/tools/plan/record-tick.ts` | 2, 3 · Author and holder | |
