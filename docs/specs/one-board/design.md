@@ -14,7 +14,7 @@ open spec without an open card ─► one is made for it
 ```
 
 - **A card is one piece of work.** It says who said it, in their words, and whether a customer was promised it. There is no "idea".
-- **An open spec always has an open card.** If its last card is closed or dropped, a new one is made and the reply says so.
+- **Every open spec has at least one open card.** Closing, dropping or unlinking the last one replaces it in the same board change. A card may cover several specs. Keep the original evidence and promises on the original card.
 - **A spec still in prep is on the board through its card.** It has no phases yet.
 
 ## What people see
@@ -26,12 +26,18 @@ Not ranked (268) ▸        folded; opens on click, or `card list --unranked`
 In the pile: open cards with no priority, no due date, no promise to a customer, nobody working on them, and no spec
 being built. Everything else stays in view, also without a priority.
 
+Folding changes the default display only. Search, duplicate checks and prep can still find work by title,
+card number or the old file name, including after a card gains a spec. Until a file has a matching card,
+show the work once in the list, even on the first read or offline. Explain any file left behind.
+
 Texts:
 
 | When | Text |
 |---|---|
 | Capture | `Added c612` (plus priority or due when given) |
-| The last card of an open spec is closed | `c97 closed. <spec> is still open, so c613 now stands for it. To end the work, end the spec.` |
+| A close is saved locally | `Close saved here. Replacement pending confirmation.` |
+| The last card of an open spec is closed on the board | `c97 closed. Work on <spec> continues on c613.` |
+| The replacement covers an open spec whose phases all finished | `All phases finished. Is the spec complete?` Show the spec once instead of repeatedly suggesting card closure. |
 | A plan that can't be read is about to move | `<spec> stays in files: its plan has <n> boxes but no phases the board can hold. Nothing was changed.` |
 | The one-time move is done (once, in the next pack or list) | `Moved to the board: <n> old ideas, <m> specs. <k> stayed: <names and why>` |
 
@@ -53,6 +59,7 @@ Texts:
 - **No shared remote:** plans and ideas stay in files, as today.
 - **`docs: branch` written on purpose:** the board stays off and the doctor says why. The board needs its documents on main.
 - **Offline:** nothing moves; the next change online does it.
-- **Two computers at once:** the second finds the first one's cards by their source and adds none.
+- **Two computers at once:** the second finds the first one's cards by their source and adds none. Only a confirmed card number can be used for follow-up work.
+- **A file changes during the move:** keep the newer version visible and explain the difference. Never archive it on the strength of its name alone.
 - **A spec somebody is working on, here or elsewhere, or whose plan differs on a pushed branch:** left alone, moved by the session that touches it.
 - **An idea with a long number in it** (a CI run, an article): moved with the number replaced by `[number]`; the file keeps the original.

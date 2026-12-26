@@ -7,11 +7,17 @@
 **Files to touch:**
 - skills/spec/tools/plan/{join,tidy,board-upkeep (new),upgrade-send}.ts
 - skills/spec/tools/commands/join.ts
+- skills/spec/tools/commands/{join-tidy,plan,crew/spec-branch}.ts
+- skills/spec/tools/plan/{join-copies,tidy-holders,land-banner}.ts
+- skills/spec/tools/{mainline/committed-files,plan/revision/history,commands/record-export,plan/export}.ts
+- skills/spec/tools/{dispatch,record/confirmed,record/event-rules}.ts and pack/list notice delivery
 - skills/spec/tools/core/land-on-main.ts
 - skills/spec/{SKILL,legacy-layout}.md
 
 ## Implementation guidance
 
-Task 1 is a live bug: do it first, it may ship alone. Then the upkeep: `join` stays the way one spec moves, and the upkeep plans many with the same `planJoin`, one record batch and one commit on main instead of one per spec. It must not touch a spec somebody works on. Run its choice once, read only, on a copy of CRM's record and main, and read the list by eye before the PR.
+Use the recovery, history, worktree and reporting cases in technical.md. Include both sides of an intentional export. If a new background entry is needed, include it in package validation and knip.jsonc.
+
+Do 3.1 first. Prove the mixed-plan and late-edit cases in technical.md through join and tidy, with unchanged files and record on refusal. Share the planner with individual join, crew enrollment and plan apply. Upkeep batches eligible moves and leaves active work alone. PR A must run without phases 1 and 2. Verify its choices once on a read-only copy of CRM's record and main before the PR.
 
 The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
