@@ -85,6 +85,28 @@ test("missing phase text in a committed lane prevents dispatch", async () => {
   expect([it.sent, it.claims()]).toEqual([[], []]);
 }, REAL_GIT_MS);
 
+test("automatic retry after withdrawal keeps one claim and reconciles a lost reply on its own branch", async () => {
+  using it = cloudLane(true);
+  changeAtCut(it, "integration");
+  expect(await it.launch()).toContain("changed on origin");
+  expect(it.claims()).toHaveLength(0);
+  it.fill();
+  const result = await it.tick(it.shared.dir);
+  expect(it.rows().map(w => w.state), result).toEqual(["withdrawn", "uncertain"]);
+  const retry = it.rows()[1]!, base = it.remote(lane);
+  expect(it.sent).toMatchObject([{ phase: base, cloud: base, owner: retry.session, shared: it.remote(integration) }]);
+  expect(it.claims()).toMatchObject([{ session: retry.session }]);
+  expect(await it.launch()).toContain("held");
+  const worker = it.repo.clone("worker");
+  worker.git("checkout", "-q", retry.cloud!.branch);
+  worker.commitAll("Arrive\n\nSpec-Session: session_Lane");
+  worker.git("push", "-q", "origin", "HEAD");
+  const settled = await it.tick();
+  expect(it.rows().map(w => w.state), settled).toEqual(["withdrawn", "started"]);
+  expect(it.rows()[1]?.cloud).toMatchObject({ base, filled: true, session: "session_Lane" });
+  expect(it.sent).toHaveLength(1);
+}, 60_000);
+
 describe("a phase goes to Claude's cloud (real git)", () => {
   let repo: TestRepo, folder: WorkingCopy, crews: ProjectCrews, deps: FakeCrewDeps, root: string, seat: string, home: ReturnType<typeof hubFolder>;
   const saved = process.env.SPEC_HUB, started: { argv: readonly string[]; cwd?: string }[] = [];

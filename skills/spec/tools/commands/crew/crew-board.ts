@@ -218,7 +218,8 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const now = crews.store.read(), run = now.runs.find(({ id }) => id === pass.run);
     if (!run) return "its crew is gone";
     const before = now.workers.filter(({ id, madeAt }) => id !== worker.id && madeAt <= worker.madeAt);
-    return roomInCloud(before, run, deps).held ?? fullCloud(now, run, 0) ?? missingSetup(root, deps) ?? blockedThere(root, crews, deps, worker, []);
+    const phase = decided?.world.states.get(worker.spec)?.phases.find(p => p.id === worker.target);
+    return roomInCloud(before, run, deps).held ?? fullCloud(now, run, 0) ?? missingSetup(root, deps) ?? blockedThere(root, crews, deps, worker, phase);
   }
   // What the user said when it was moved or brought back.
   function notesFor(pick: Picked | undefined): readonly string[] {

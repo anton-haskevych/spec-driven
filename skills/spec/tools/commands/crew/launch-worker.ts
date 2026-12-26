@@ -21,7 +21,7 @@ import { askingCrew } from "./asking-crew";
 import { crewWorkers, type CrewWorkers } from "./crew-workers";
 import { parseLaunch, type CrewLaunchRequest } from "./launch-request";
 import { secondLook } from "./second-look";
-import { startCheck, type Selection } from "./start-check";
+import { startCheck } from "./start-check";
 import { cloudObjection, noCloudSetup } from "./cloud-objection";
 import { launchInCloud } from "./launch-in-cloud";
 import { changePlace, afterMove } from "./other-place";
@@ -109,9 +109,12 @@ async function settleFirst({ crews, root, deps, by }: Named, workers: CrewWorker
   await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
 }
 
-async function firstLook({ root, crews, deps, observe, run, request }: Named, check: ReturnType<typeof startCheck>, { seen }: CrewWorkers): Promise<Selection | string> {
+async function firstLook({ root, crews, deps, observe, run, request }: Named, check: ReturnType<typeof startCheck>, { seen }: CrewWorkers) {
   const answer = check(await observe(), askingCrew(factsOf(crews, run.id)));
   if (typeof answer === "string") return answer;
   const workers = crews.store.read().workers.filter(({ project }) => project === crews.project);
-  return answer.decide(atWorkNow({ workers, seen, world: answer.world, specs: [request.spec], root, runner: deps.runner }));
+  const choice = answer.decide(atWorkNow({ workers, seen, world: answer.world, specs: [request.spec], root, runner: deps.runner }));
+  if (typeof choice === "string" || !request.cloud) return choice;
+  const phase = answer.world.states.get(request.spec)?.phases.find(p => p.id === request.target);
+  return phase ? { ...choice, phase } : "the selected phase is missing";
 }

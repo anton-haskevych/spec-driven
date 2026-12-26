@@ -38,7 +38,7 @@ const ownFile = (name: string) => readFileSync(join(import.meta.dir, "../..", na
 const READ_FIRST = ["CLAUDE.md", "product-brief.md", "design.md", "technical.md", "code-map.md"];
 
 export function cloudBrief(tree: string, { state, phase, assignment }: CloudWork): Result<string> {
-  const spec = state.spec.name, refusal = cannotTell(spec, phase);
+  const spec = state.spec.name, refusal = cloudPhaseObjection(spec, phase);
   if (refusal) return { ok: false, reason: refusal };
   const settings = loadSettings(tree), docs = docsOf(state.spec), folder = relative(tree, state.spec.dir);
   return { ok: true, value: [
@@ -64,7 +64,7 @@ const isOpenGate = (line: string) => line.startsWith("- [ ]") && gateItemText(li
 export const OFF_CLOUD = "its file says cloud: false";
 
 // Its commits name tasks by their ids on the board, and it can't go and get what is missing here.
-function cannotTell(spec: string, { id, done, liveTasks, cloud }: PhaseState): string | undefined {
+export function cloudPhaseObjection(spec: string, { id, done, liveTasks, cloud }: PhaseState): string | undefined {
   if (cloud === false) return OFF_CLOUD;
   if (!liveTasks) return `${spec} is not on the board, so its tasks have no ids a cloud worker could name`;
   if (!liveTasks.lines?.length || liveTasks.prose === undefined) return `the text or the tasks of phase ${id} can't be read here`;

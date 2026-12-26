@@ -17,7 +17,7 @@ import { isolatedAsyncRunner, isolatedRunner, workingCopy } from "./git-repo";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { joinedRepo } from "./joined-repo";
 import { phaseDoc } from "./record-factories";
-import { sendsHere } from "./send-here";
+import { lookHere, sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
 
 export const integration = "feat/alpha", lane = "feat/alpha-pr-c";
@@ -81,7 +81,7 @@ export function changeAtCut(it: ReturnType<typeof cloudLane>, change: "owner" | 
   } };
 }
 
-export function cloudLane() {
+export function cloudLane(lostReply = false) {
   const { repo, shared } = staleIntegration();
   const home = hubFolder(), saved = process.env.SPEC_HUB;
   process.env.SPEC_HUB = home.root;
@@ -100,7 +100,7 @@ export function cloudLane() {
   const cloud = cloudOn({}, { run: async argv => {
     const worker = rows().at(-1)!;
     sent.push({ prompt: argv.at(-1)!, phase: remote(lane), cloud: remote(worker.cloud!.branch), shared: remote(integration), owner: claims()[0]?.session });
-    return { text: "View: https://claude.ai/code/session_Lane\n", end: "enough" };
+    return lostReply ? { text: "", end: "too long" } : { text: "View: https://claude.ai/code/session_Lane\n", end: "enough" };
   } }, { run: async () => { throw Error("unexpected message"); } });
   const runner: Runner = { run: (args, options) => args[0] === "claude" ? { code: 1, stdout: "", stderr: "offline" } : isolatedRunner.run(args, options) };
   const git = cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]);
@@ -111,6 +111,10 @@ export function cloudLane() {
   deps.hosts = { ...deps.hosts, "claude-cloud": cloud };
   return { repo, shared, rows, claims, remote, sent, deps, crews,
     launch: () => launchWorker(root, ["execute", "alpha", "2", "--cloud"], crews, deps),
-    tick: () => tickCrew(root, ["--spec", "alpha"], crews, deps),
+    fill: () => valueOf(crews.store.change(all => ({ ok: true, value: { ...all, runs: all.runs.map(r => ({ ...r, cloudWorkers: 1 })) } }))),
+    async tick(from = root) {
+      await lookHere(from, runner);
+      return tickCrew(from, ["--spec", "alpha"], crews, deps);
+    },
     [Symbol.dispose]() { home[Symbol.dispose](); process.env.SPEC_HUB = saved; repo.cleanup(); } };
 }

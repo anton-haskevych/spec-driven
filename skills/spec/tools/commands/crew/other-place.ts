@@ -40,7 +40,7 @@ async function bringBack({ root, crews, deps, by, workers, notes }: Changing, th
 
 async function move({ root, crews, deps, by, workers, notes }: Changing, there: Worker): Promise<string> {
   const { spec, target, branch = "" } = there, title = nameOf(there);
-  const why = missingSetup(root, deps) ?? blockedThere(root, crews, deps, { spec, target, branch }, notes);
+  const why = missingSetup(root, deps) ?? blockedThere(root, crews, deps, { spec, target, branch });
   if (why) return refused(`${title} can't move to the cloud: ${why}. It goes on here`);
   // An older version would start the phase here.
   const stopped = bookkeeping.stopPluginsWithoutCloud(crews.hub);
