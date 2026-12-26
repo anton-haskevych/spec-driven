@@ -66,7 +66,21 @@
     {
       "id": "4.4",
       "text": "Retry a withdrawn attempt through the ordinary crew path. Prove one worker, one claim and a matching branch tip, including lost replies. Cover named and automatic selection without changing local behavior.",
-      "done": false
+      "done": true,
+      "evidence": "d58983e7cd1d9fe4332e5dc2e0e0e813b79dee79 on origin/feat/cloud-worker-choice-pr-c",
+      "doneAt": "2026-12-26T06:58:43.572Z",
+      "doneBy": "01a2b119-1288-7b02-b40a-e2f6c093ab8a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b119-1288-7b02-b40a-e2f6c093ab8a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-c"
     },
     {
       "id": "4.5",
