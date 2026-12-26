@@ -1,8 +1,8 @@
 {
   "group": "D",
   "branch": "feat/session-identity-and-handoffs-pr-d",
-  "state": "open",
   "number": 161,
+  "state": "merged",
   "headRefOid": "800194da6fcb4e75700b3a45a1252935f8177f7a",
   "delivery": {
     "number": 161,
@@ -25,5 +25,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-26",
+  "mergedSha": "bb2c54bbeb8a91fd711b72a3de8c5429c81af9b6",
+  "method": "squash"
 }
