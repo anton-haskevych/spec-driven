@@ -43,6 +43,22 @@ test("missing, directory, outside and symlinked-outside files never report clean
   }
 });
 
+test("a file is found by its path in the spec, from the project's root or in full, alone and with others", () => {
+  const inSpec = "phases/phase-1.md", fromRoot = "docs/specs/checkout/" + inSpec, full = join(fixture.spec(), inSpec);
+  fixture.write(inSpec, "---\ngate: design\n---\n");
+  for (const path of [inSpec, fromRoot, full]) expect(doctor(["checkout", "--file", path]), path).toContain("gate: design");
+  fixture.write(inSpec, "# Fixed");
+  for (const path of [inSpec, fromRoot, full]) expect(doctor(["checkout", "--file", path]), path).toBe("doctor: clean (1 file)");
+  expect(doctor(batch(inSpec, fromRoot, full))).toStartWith("doctor: clean (3 files)");
+});
+
+test("a mistyped path says which file is missing and where paths start", () => {
+  for (const path of ["phases/phase-9.md", "docs/specs/checkout/phases/phase-9.md"]) {
+    const said = doctor(["checkout", "--file", path]);
+    for (const part of [path, "missing", "docs/specs/checkout/"]) expect(said).toContain(part);
+  }
+});
+
 function batch(...paths: string[]) {
   return ["checkout", ...paths.flatMap(path => ["--file", path])];
 }
