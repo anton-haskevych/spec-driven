@@ -85,5 +85,18 @@
       },
       "doneIn": "cloud-worker-choice-pr-b"
     }
+  ],
+  "merges": [
+    {
+      "number": 170,
+      "head": "c94f04524ed9da5bab0b79acb95c19a98819a25e",
+      "mergedSha": "584663c9e2a6705d0a9f4d411b06d95f239e02ab",
+      "tasks": [
+        "3.1",
+        "3.2",
+        "3.3",
+        "3.4"
+      ]
+    }
   ]
 }
