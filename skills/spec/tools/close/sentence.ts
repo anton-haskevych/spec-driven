@@ -23,7 +23,11 @@ export const folderGoes = ({ uncommitted, remote }: CloseFacts): boolean =>
 export function closeLine(verdict: CloseVerdict): string {
   if (verdict.kind === "blocked") return "Close: not yet";
   if (verdict.kind === "passed-on") return `Close: ${verdict.why}`;
-  const { where, isLeaving } = verdict;
+  const left = verdict.followUps?.length ? " · Left: " + verdict.followUps.join(", ") : "";
+  return safeLine(verdict.where, verdict.isLeaving) + left;
+}
+
+function safeLine(where: Where, isLeaving: boolean): string {
   if (isLeaving) return `Close: safe · saved here, being sent${where.kind === "main" ? "" : ` · ${where.branch}`}`;
   switch (where.kind) {
     case "main": return "Close: safe · on main";

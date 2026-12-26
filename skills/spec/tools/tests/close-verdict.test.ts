@@ -22,6 +22,13 @@ describe("closeVerdict: nothing open", () => {
     expect(where(onMain())).toEqual({ kind: "main" });
   });
 
+  test("a safe close names the follow-up work without keeping the session", () => {
+    const facts = onMain({}, { statusDue: "done", followUps: ["ask 2 — Tell Jane", "check 3 — Count exports"] });
+    const verdict = closeVerdict(facts);
+    expect(verdict.kind).toBe("safe");
+    expect(closeLine(verdict)).toContain("Left: ask 2 — Tell Jane, check 3 — Count exports");
+  });
+
   test("a branch with an open PR is that PR", () => {
     expect(where(onBranch())).toEqual({ kind: "pr", branch: "feat/x-pr-a", pr: 12 });
   });

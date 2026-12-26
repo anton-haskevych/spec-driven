@@ -12,7 +12,7 @@ import { type PrDoc } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import { specPlanProblems } from "../plan/docs/spec-plan";
 import type { PlanSource } from "../plan/read-plans";
-import { phaseStage } from "../plan/phase-stage";
+import { remainingWork } from "../plan/remaining";
 import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
 import { HOLD_LABEL, type PrRow } from "../pr/checks/rollup";
 import { specLayout, type SpecLayout } from "../pr/groups";
@@ -75,12 +75,7 @@ function needsDelivery(phase: Pick<PhaseState, "work" | "code" | "gate">) {
 export function finishedLine(spec: string, source: PlanSource | undefined) {
   const plans = source?.published ?? source;
   const plan = plans?.joined(spec);
-  const docs = plans?.prs(spec);
-  const left = plan?.phases.flatMap(p => {
-    if (p.retired || p.deployed || (!p.code && phaseDocDone(p))) return [];
-    const kind = p.code ? (phaseStage(p, docs, false) === "merged" ? "awaiting release" : "awaiting merge") : p.work;
-    return [kind + " " + p.id + " — " + p.title];
-  });
+  const left = plan && remainingWork(plan, plans?.prs(spec));
   return `Finished: ${spec} delivered, run ended` + (left?.length ? ". Left: " + left.join(", ") : "");
 }
 
