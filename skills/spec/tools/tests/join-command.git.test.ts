@@ -44,10 +44,13 @@ describe("spec.ts join (real git)", () => {
 
   afterEach(() => repo.cleanup());
 
-  test("a mixed plan stays intact on both refs", async () => {
-    repo.write(SPEC_DIR + "/progress.md", progressOnMain() + "\n- [ ] Collect approval\n");
-    repo.commitAll("unlinked obligation");
-    repo.git("push", "-q", "origin", "main");
+  test.each(["main", "tree"])("a mixed plan in %s stays intact on both refs", async where => {
+    const copy = where === "main" ? repo : repo.addWorktree("mixed", "mixed");
+    copy.write(SPEC_DIR + "/progress.md", progressOnMain() + "\n- [ ] Collect approval\n");
+    if (where === "main") {
+      repo.commitAll("unlinked obligation");
+      repo.git("push", "-q", "origin", "main");
+    }
     const refs = () => repo.git("ls-remote", "origin", "main", RECORD_REF);
     const before = refs();
     const output = await joinIn(repo);

@@ -75,6 +75,10 @@ export function planJoin(input: JoinInput): JoinPlan | { refused: string } {
   if (!order.phases.some(phase => phase.edges.declared)) keepLinearWaits(phases);
   const refused = filePlanProblem(input.base.state, phases);
   if (refused) return { refused };
+  if (!left.length) for (const tree of input.trees) {
+    const problem = filePlanProblem(tree.state, phases, "tree");
+    if (problem) return { refused: where(tree) + ": " + problem };
+  }
   const history = input.base.state.fileRevision;
   if (history) {
     try {

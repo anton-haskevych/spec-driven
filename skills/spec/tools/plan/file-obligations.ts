@@ -7,6 +7,7 @@ import { ON_BOARD } from "../phases/template";
 import { deliverablesSection, isCheckboxLine, linesOutsideFences, taskLineIndexes } from "./deliverables";
 import type { PhaseDoc } from "./docs/phase-doc";
 import { entryTasks, taskKey } from "./entry-tasks";
+import { matchingIndexes } from "./join-tasks";
 import { phaseDocDone } from "./state-source";
 
 // A completed phase can break the chain of direct waits in a linear plan.
@@ -19,7 +20,7 @@ export function keepLinearWaits(phases: PhaseDoc[]) {
   }
 }
 
-export function filePlanProblem(state: SpecState, phases: readonly PhaseDoc[]): string | undefined {
+export function filePlanProblem(state: SpecState, phases: readonly PhaseDoc[], source: "tree" | "main" = "main"): string | undefined {
   if (state.unreadableHistory) return "Unreadable file history in revision.json";
   const progress = state.fileProgress ?? "";
   const boxes = outlineMarkdown(progress).tasks;
@@ -45,12 +46,16 @@ export function filePlanProblem(state: SpecState, phases: readonly PhaseDoc[]): 
     if (phase.entry === undefined || !doc) return phase.pointer + ": missing phase";
     if ((phase.done && !phaseDocDone(doc)) || (phase.deployed && (!doc.deployed || (phase.deployedOn && doc.deployed !== phase.deployedOn))))
       return "progress.md: unmatched completion of phase " + phase.id;
-    const problem = phaseFileProblem(phase.entry, doc);
+    const edges = ["needs", "needsMerged", "needsDeployed", "sameFilesAs"] as const;
+    if (phase.gate !== doc.gate || phase.edges.pr !== doc.pr ||
+      edges.some(key => phase.edges[key].some(ref => !doc[key]?.includes(ref))))
+      return phase.pointer + ": unmatched dependencies, approval or PR group";
+    const problem = phaseFileProblem(phase.entry, doc, source);
     if (problem) return phase.pointer + ": " + problem;
   }
 }
 
-export function phaseFileProblem(text: string, phase: PhaseDoc): string | undefined {
+export function phaseFileProblem(text: string, phase: PhaseDoc, source: "tree" | "main" = "main"): string | undefined {
   const parsed = parseFrontmatter(text);
   if (parsed.kind === "invalid") return "unreadable frontmatter";
   if (parsed.kind === "ok") {
@@ -71,7 +76,8 @@ export function phaseFileProblem(text: string, phase: PhaseDoc): string | undefi
   if (outlineMarkdown(parsed.body).tasks.length > entries.length) return "unmatched checklist outside the plan";
   const remaining = [...phase.tasks];
   for (const entry of entries) {
-    const index = remaining.findIndex(t => taskKey(t.text) === taskKey(entry.text));
+    const index = source === "tree" ? matchingIndexes(remaining.map(t => taskKey(t.text)), entry)[0] ?? -1
+      : remaining.findIndex(t => taskKey(t.text) === taskKey(entry.text));
     const task = remaining[index];
     if (!task || (entry.done && (!task.done || task.unpushed)) || (entry.evidence && entry.evidence !== task.evidence)
       || (entry.gate && !task.gate)) return "unmatched task “" + entry.text + "”";
