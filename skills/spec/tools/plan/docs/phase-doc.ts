@@ -1,3 +1,4 @@
+import { readReasons, type WaitReasons } from "../../core/wait-reasons";
 import { readWork, type WorkKind } from "../../core/work-kind";
 import { isDeepStrictEqual } from "node:util";
 import type { FrontmatterData } from "../../core/frontmatter";
@@ -41,6 +42,7 @@ export interface PhaseDoc {
   pr?: string;
   due?: string;
   work?: WorkKind;
+  why?: WaitReasons;
   code: boolean;
   playbook?: string;
   gate?: GateKind;
@@ -78,6 +80,7 @@ function readPhaseFields(fields: FrontmatterData, problems: string[]): PhaseDoc 
     needsDeployed: optionalList(fields.needsDeployed, "needsDeployed", problems),
     sameFilesAs: optionalList(fields.sameFilesAs, "sameFilesAs", problems),
     pr: optionalText(fields.pr, "pr", problems),
+    why: readReasons(fields.why),
     ...readWork(fields.work, flag(fields.code, "code", problems) ?? true),
     due: dueDay(fields, problems),
     playbook: optionalText(fields.playbook, "playbook", problems),

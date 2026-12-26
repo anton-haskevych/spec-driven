@@ -91,6 +91,10 @@ function phaseText(text: string, doc: PhaseDoc): string {
     ["needs-deployed", doc.needsDeployed?.length ? idList(doc.needsDeployed) : undefined],
     ["same-files-as", doc.sameFilesAs?.length ? idList(doc.sameFilesAs) : undefined],
     ["pr", doc.pr],
+    ["work", doc.work],
+    ["code", doc.work || !doc.code ? String(doc.code) : undefined],
+    ["why", doc.why && JSON.stringify(doc.why)],
+    ["gate", doc.gate],
   ];
   const withFrontmatter = text.startsWith("---\n") ? text : `---\n---\n${text}`;
   const withEdges = edges.reduce((current, [key, value]) => {
