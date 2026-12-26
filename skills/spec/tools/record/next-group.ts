@@ -41,23 +41,11 @@ const BEHIND = "an earlier change of the same phase or plan waits";
 export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[], ports: GroupPorts): Group {
   const { validate, bring, stamp = () => [] } = ports;
   const group: Group = { send: [], wait: [], drop: [] };
-  // With everything that waits as well, to see what a later change would touch.
   let withWaiting = confirmed, board = confirmed;
-  // What a change does that nobody could plan is unknown to those after it.
   const heldPaths = new Set<string>(), heldSpecs = new Set<unknown>(), unplannedSpecs = new Set<unknown>();
   for (const change of unsent) {
-    const checked = planForGroup(change, ports);
-    if (checked.kind === "recover") {
-      group.drop.push({ change, reason: checked.reason, recover: true });
-      continue;
-    }
-    if (checked.kind === "wait") {
-      group.wait.push(checked.wait);
-      heldSpecs.add(specOf(change));
-      unplannedSpecs.add(specOf(change));
-      continue;
-    }
-    const { plan } = checked;
+    const plan = planForGroup(change, ports, group, unplannedSpecs);
+    if (!plan) continue;
     const later = plan(withWaiting), touched = "ops" in later ? later.ops : [];
     const wait = (reason: string, behind: "remote" | "board") => {
       group.wait.push({ id: change.id, reason, behind });
@@ -67,14 +55,15 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       if (written.kind === "planned") withWaiting = viewWith(withWaiting, written.changes);
     };
     if (touched.some(({ path }) => heldPaths.has(path))) {
-      // Its commit doesn't have to wait as well.
       const brought = bring(change, board, group.send);
       if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
       else if (brought.kind === "offline") wait(brought.reason, "remote");
       else wait(BEHIND, "board");
       continue;
     }
-    const refuse = (reason: string, isFinal = false) => (isFinal ? unplannedSpecs : heldSpecs).has(specOf(change)) ? wait(BEHIND, "board") : void group.drop.push({ change, reason });
+    const spec = specOf(change);
+    const refuse = (reason: string, final = false) => unplannedSpecs.has(spec) || (!final && heldSpecs.has(spec))
+      ? wait(BEHIND, "board") : void group.drop.push({ change, reason });
     const planned = plan(board);
     if ("unchanged" in planned) group.drop.push({ change });
     else if ("refused" in planned) refuse(planned.refused, planned.final);
@@ -98,12 +87,19 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
   return group;
 }
 
-function planForGroup(change: UnsentChange, { planners, tooEarly }: GroupPorts) {
-  const checked = replay(change, planners), { id } = change;
-  if (checked.kind === "recover") return checked;
-  if (checked.kind === "unknown") return { kind: "wait", wait: { id, reason: UNKNOWN, behind: "board" } } as const;
-  const early = tooEarly?.(change);
-  return early === undefined ? checked : { kind: "wait", wait: { id, reason: TOO_EARLY + early, behind: "older changes" } } as const;
+function planForGroup(change: UnsentChange, { planners, tooEarly }: GroupPorts, group: Group, unplanned: Set<unknown>): RecordPlan | undefined {
+  const checked = replay(change, planners);
+  if (checked.kind === "recover") {
+    group.drop.push({ change, reason: checked.reason, recover: true });
+    return;
+  }
+  if (checked.kind === "unknown") group.wait.push({ id: change.id, reason: UNKNOWN, behind: "board" });
+  else {
+    const early = tooEarly?.(change);
+    if (early === undefined) return checked.plan;
+    group.wait.push({ id: change.id, reason: TOO_EARLY + early, behind: "older changes" });
+  }
+  unplanned.add(specOf(change));
 }
 
 function specOf({ args, id }: UnsentChange): unknown {
