@@ -1,8 +1,8 @@
 {
   "group": "A",
   "branch": "feat/workflow-context-pr-a",
-  "state": "open",
   "number": 155,
+  "state": "green",
   "headRefOid": "2822270fa2b402dcc6368d4a21427c60537f255d",
   "delivery": {
     "number": 155,
