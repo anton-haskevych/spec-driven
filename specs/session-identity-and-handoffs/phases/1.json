@@ -67,7 +67,21 @@
     {
       "id": "1.4",
       "text": "Exercise normal packaged Codex handoff in a disposable joined checkout, including disconnect and lost acknowledgement. Verify final phase, original author, once-only delivery and unaffected questions and claims.",
-      "done": false
+      "done": true,
+      "evidence": "9fe5828769dda742b25a4192c64d30b8485fef20 on origin/feat/session-identity-and-handoffs-pr-a",
+      "doneAt": "2026-12-26T07:19:48.220Z",
+      "doneBy": "1c048dc7-6c24-4615-a90e-2aea5dd7bede",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1c048dc7-6c24-4615-a90e-2aea5dd7bede"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-a"
     }
   ]
 }
