@@ -1,6 +1,6 @@
 import { readCardDoc } from "../cards/card-doc";
 import { refsTo } from "../cards/cover";
-import { CARD_COMMAND, readCardIntent } from "../cards/intents";
+import { CARD_COMMAND, CARD_WORK_COMMAND, readCardIntent } from "../cards/intents";
 import { cardDocPath } from "../cards/paths";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
@@ -37,7 +37,7 @@ export function pendingFor(unsent: readonly UnsentChange[], spec: string, view?:
 }
 
 export function affectsSpec({ args, command }: UnsentChange, spec: string, view?: RecordView): boolean | undefined {
-  if (command !== CARD_COMMAND) {
+  if (command !== CARD_COMMAND && command !== CARD_WORK_COMMAND) {
     if (!isPlainObject(args) || typeof args.spec !== "string" || !args.spec.trim() || args.spec.trim() !== args.spec) return undefined;
     return args.spec === spec;
   }

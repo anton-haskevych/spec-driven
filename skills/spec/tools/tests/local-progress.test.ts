@@ -50,7 +50,7 @@ test("local status isolates one joined plan while project views require complete
     joinedFiles(tree, [], "other");
     const common = join(tree.root, ".git");
     const now = new Date(120_000);
-    const tick: TickIntent = { spec: "alpha", phase: "1", task: "1.1", evidence: "queued", at: now.toISOString(), tree: "here", session: "q" };
+    const tick: TickIntent = { spec: "alpha", phase: "1", task: "1.1", evidence: "c".repeat(40) + " on origin/feat/test", at: now.toISOString(), tree: "here", session: "q" };
     const record = fakeRecord();
     record.tracking = seedRecord(record, joinedDocs("alpha", phases, { planVersion: 3 }));
     record.fetchedAt = new Date(0);

@@ -1,6 +1,6 @@
 import { releaseLines } from "../context/release-lines";
 import { expect, test } from "bun:test";
-import { phaseDocPath, specDocPath } from "../plan/kinds";
+import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { phaseStage } from "../plan/phase-stage";
 import { readWritablePlan } from "../plan/state-source";
 import { viewOfTexts, fakeRecord, seedRecord } from "./fake-record";
@@ -9,7 +9,13 @@ import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { unsentChanges } from "../record/unsent";
 import { settleLive } from "../sync/settle-live";
 import { releaseChecks } from "../sync/release-observe";
-import { parseSettings } from "../playbook/settings";
+import { parseSettings, publishedSettings, SETTINGS_FILE } from "../playbook/settings";
+import { gitAt } from "../core/git";
+import { documentsAt } from "../mainline/main-documents";
+import { withCommits } from "./committed-tree";
+import { stubRunner } from "./stub-runner";
+import { confirmRelease, releaseCoverage } from "../plan/ops/confirm-release";
+import { writeRecord } from "../record/write";
 import { originPorts, fakeOrigin } from "./fake-origin";
 import { upkeepOn } from "../sync/keep-current";
 import { resolvePhaseRef } from "../ready/refs";
@@ -38,11 +44,15 @@ function fixture() {
   seedRecord(record, docs);
   const view = () => viewOfTexts(record.filesAt(record.tip), { kind: "at", sha: record.tip! });
   let at = start, calls = 0;
-  const state = { result: "pending" as "pending" | "failure" | "success", online: true, rebased: false, source: false, current: true, settings: settings() };
+  const state = { result: "pending" as "pending" | "failure" | "success", empty: false, online: true, rebased: false, source: false, current: true, settings: settings() };
   const run = { id: 1, workflow: 2, name: "Publish", started: start - 1, sha: first.mergedSha, branch: "main" };
   const github = {
     mergeDetails: async () => state.online ? { time, files: state.rebased ? ["infra/earlier", "app.ts"] : ["app.ts"] } : undefined,
-    runs: async () => { calls++; return state.online ? [{ ...run, result: state.result }] : undefined; },
+    runs: async (sha: string) => {
+      calls++;
+      if (!state.online) return;
+      return state.empty ? [] : [{ ...run, sha, result: state.result }];
+    },
     successes: async () => [],
   };
   const settle = () => settleLive({ hub, project, record, view: view(), at, now: () => at, github, source: state.source,
@@ -141,4 +151,53 @@ test("an earlier gated path in a rebased PR cannot be missed by inspecting its l
   expect(f.stage()).toBe("merged");
   expect(f.calls()).toBe(0);
   expect(valueOf(releaseChecks(f.hub, project)).get(first.mergedSha)?.reason).toBe("awaiting gate publish");
+});
+
+test.each([false, true])("published manual paths keep a merged phase waiting until confirmation (empty runs %s)", async empty => {
+  using f = fixture();
+  const repo = withCommits(stubRunner([[["git", "rev-parse", "--show-prefix"], {}]]));
+  const published = (gate?: string) => {
+    const tip = (gate ? "e" : "f").repeat(40);
+    repo.write(tip, SETTINGS_FILE, `---
+docs: main
+board: { record: on }
+deploy:
+  paths: ["ops/**", "infra/**"]
+${gate ? "  gate: " + gate : ""}
+---`);
+    const docs = valueOf(documentsAt(gitAt("/repo", repo.runner), tip));
+    return publishedSettings(docs);
+  };
+  f.state.result = "success";
+  f.state.empty = empty;
+  // Both merges qualified under an earlier policy, but publication was interrupted.
+  f.state.settings = parseSettings("---\ndocs: main\nboard: { record: on }\n---");
+  f.state.current = false;
+  await f.refresh();
+  expect(valueOf(releaseChecks(f.hub, project)).get(second.mergedSha)?.settled).toBeTrue();
+  expect(f.waiter()).toBeFalse();
+  f.state.current = true;
+  f.state.settings = published("replacement");
+  expect(f.state.settings.problems).toEqual([]);
+  expect(f.state.settings.settings.deploy).toEqual({ paths: ["ops/**", "infra/**"], gate: "replacement" });
+  await f.refresh();
+  expect(f.stage()).toBe("merged");
+  expect(valueOf(releaseChecks(f.hub, project)).get(second.mergedSha)?.reason).toBe("awaiting gate replacement");
+  f.state.settings = published();
+  expect(f.state.settings.problems).toEqual([]);
+  expect(f.state.settings.settings.deploy).toEqual({ paths: ["ops/**", "infra/**"] });
+  await f.refresh();
+  const checks = valueOf(releaseChecks(f.hub, project));
+  expect(checks.get(first.mergedSha)?.settled).toBeTrue();
+  expect(checks.get(second.mergedSha)?.reason).toBe("awaiting manual release");
+  expect(f.stage()).toBe("merged");
+  expect(f.waiter()).toBeFalse();
+  const day = "2026-12-27";
+  const plan = confirmRelease({ spec: "x", phase: "1", coverage: releaseCoverage(phase), day });
+  expect((await writeRecord(f.record, plan, { validate: validateRecordDoc })).kind).toBe("landed");
+  await f.refresh();
+  expect(f.waiter()).toBeTrue();
+  expect(readWritablePlan(f.view(), "x")!.phases[0]).toMatchObject({ deployed: day, merges: [first, second] });
+  expect(f.view().doc(specDocPath("x"))).toMatchObject({ layout: 8, status: "done" });
+  expect(f.view().doc(specDocPath("y"))).toHaveProperty("layout", 4);
 });

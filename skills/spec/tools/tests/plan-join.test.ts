@@ -1,3 +1,5 @@
+import { needsOf, readySet } from "../ready/ready-set";
+import { joinedSpecState } from "../plan/state-source";
 import { describe, expect, test } from "bun:test";
 import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { planJoin, type JoinInput, type JoinPlan } from "../plan/join";
@@ -10,6 +12,55 @@ function joined(input: Omit<JoinInput, "spec" | "joinedAt" | "onBase"> & { onBas
   if ("refused" in plan) throw new Error(plan.refused);
   return plan;
 }
+
+describe("file obligations", () => {
+  const attempt = (files: Map<string, string>) => planJoin({ spec: SPEC, base: copyOf("main", "a".repeat(40), files),
+    joinedAt: JOINED_AT, trees: [], onBase: () => true });
+
+  test("revision identity, transfers, retired phases and order survive a join", () => {
+    const files = specFiles([{ id: "1", tasks: ["Ship"] }]);
+    const history = { version: 4, preferredOrder: [["1"]], phases: [
+      { id: "1", file: pointer("1"), title: "P1", needs: [], outcome: "", code: true,
+        tasks: [{ id: "2.4", text: "Ship", done: false }], transferred: ["1.2"] },
+      { id: "2", file: pointer("2"), title: "P2", needs: [], outcome: "", code: true,
+        tasks: [], retired: { reason: "Moved" } },
+    ] };
+    files.set("revision.json", "{");
+    expect(attempt(files)).toMatchObject({ refused: expect.stringContaining("revision.json") });
+    files.set("revision.json", JSON.stringify(history));
+    expect(attempt(files)).toMatchObject({ spec: { planVersion: 4, preferredOrder: [["1"]] },
+      phases: [{ tasks: [{ id: "2.4" }], transferred: ["1.2"] }, { retired: { reason: "Moved" } }] });
+  });
+
+  test("missing phase prose cannot turn into an empty phase", () => {
+    const files = specFiles([{ id: "1", tasks: ["Ship"] }]);
+    files.delete(pointer("1"));
+    expect(attempt(files)).toMatchObject({ refused: expect.stringContaining(pointer("1")) });
+  });
+
+  test("examples are harmless, nested progress and attached instructions are obligations", () => {
+    const files = specFiles([{ id: "1", tasks: ["Ship"] }]);
+    const progress = files.get("progress.md")!;
+    files.set("progress.md", progress + "\n~~~md\n- [ ] Example\n~~~\n");
+    expect(attempt(files)).toHaveProperty("phases");
+    files.set("progress.md", progress + "  - [ ] Wait for approval\n");
+    expect(attempt(files)).toHaveProperty("refused");
+    files.set("progress.md", progress);
+    files.set(pointer("1"), files.get(pointer("1")) + "  Only after staff approve\n");
+    expect(attempt(files)).toHaveProperty("refused");
+  });
+
+  test("a phase pointer cannot hide an extra condition or evidence beside a deployment", () => {
+    const files = specFiles([{ id: "1", done: true, deployed: "2026-11-01", tasks: [["Ship", true]] }]);
+    expect(attempt(files)).toMatchObject({ phases: [{ deployed: "2026-11-01" }] });
+    files.set("progress.md", files.get("progress.md")!.trimEnd() + " — staff sign-off required\n");
+    expect(attempt(files)).toMatchObject({ refused: expect.stringContaining("staff sign-off") });
+  });
+
+  test("a checked phase with open work cannot silently reopen", () => {
+    expect(attempt(specFiles([{ id: "1", done: true, tasks: ["Ship"] }]))).toHaveProperty("refused");
+  });
+});
 
 describe("planJoin on the Nov 11 copies", () => {
   const { base, trees } = november11();
@@ -120,4 +171,42 @@ describe("planJoin keeps phase marks", () => {
       refused: `${SPEC}'s plan has problems: phase 1 needs 7, which is not a phase of ${SPEC}`,
     });
   });
+});
+
+test("implicit order skips setup for builders before and after join, explicit waits remain", () => {
+  for (const partial of [false, true]) for (const explicit of [false, true]) {
+    const base = copyOf("main", "base", specFiles([
+      { id: "1", edges: "work: code" + (partial ? "\nneeds: []" : ""), tasks: ["Build"] },
+      { id: "2", edges: "work: setup", tasks: ["Configure"] },
+      { id: "3", edges: "work: code" + (explicit ? '\nneeds: [2]\nwhy: { "2": "credentials" }' : ""), tasks: ["Use"] },
+    ]));
+    const plan = joined({ base, trees: [] });
+    for (const state of [base.state, joinedSpecState(base.state.spec, () => undefined, plan)]) {
+      expect(needsOf(state, state.phases[2]!)).toEqual(explicit ? ["2"] : ["1"]);
+      state.phases[0]!.done = true;
+      expect(readySet(state, new Map()).ready.map(p => p.id)).toEqual(explicit ? ["2"] : ["2", "3"]);
+    }
+  }
+});
+
+test("join leaves incompatible ticks and deployment marks in their own tree", () => {
+  for (const [primary, other] of [["code", "setup"], ["setup", "code"], ["check", "ask"], ["design\ngate: design", "design\ngate: outward"]]) {
+    const base = copyOf("main", "base", specFiles([{ id: "1", edges: "work: " + primary, tasks: ["Prepare"] }]));
+    const tree = copyOf("branch", "extra", specFiles([{ id: "1", edges: "work: " + other, deployed: "2026-12-24", tasks: [["Prepare", true]] }]));
+    const plan = joined({ base, trees: [tree] });
+    expect(plan.phases[0]?.tasks[0]?.done).toBe(false);
+    expect(plan.phases[0]?.deployed).toBeUndefined();
+    expect(plan.left.join()).toContain("branch");
+  }
+});
+
+test("a deployed copy without the matching approval cannot supply proof", () => {
+  const base = copyOf("main", "base", specFiles([{ id: "1", tasks: ["Gate: Agree design", "Build"] }]));
+  for (const approvals of [[], ["Gate: Other decision"]]) {
+    const tree = copyOf("branch", "extra", specFiles([{ id: "1", tasks: [...approvals, ["Build", true]], deployed: "2026-12-24" }]));
+    const plan = joined({ base, trees: [tree] });
+    expect(plan.phases[0]?.deployed).toBeUndefined();
+    expect(plan.phases[0]?.tasks[1]?.done).toBe(false);
+    expect(plan.left.join()).toContain("branch");
+  }
 });

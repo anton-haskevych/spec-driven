@@ -2,6 +2,8 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { gateItemText, isGateItem } from "../core/gate";
 import { loadSpecStateFromFiles } from "../core/spec-state";
 import { phaseGateIssues } from "../doctor/phase-gates";
+import { joinedSpecState } from "../plan/state-source";
+import { phaseDoc, specDoc, task } from "./record-factories";
 import { createTree } from "./tree";
 
 describe("a phase's gate", () => {
@@ -40,6 +42,28 @@ describe("a phase's gate", () => {
       "warning: gate: outward, but no deliverable starts \"Gate:\"; add one saying who approves (e.g. - [ ] Gate: design agreed with Anton)",
       'error: gate must be design or outward, not "maybe"',
     ]);
+  });
+
+  test("explicit code warns about an approval box even without gate metadata, excluding fenced examples", () => {
+    const files = tree.spec("approval", {
+      "progress.md": "- [ ] Phase 1 — Import → `phases/import.md`\n- [ ] Phase 2 — Export → `phases/export.md`\n",
+      "phases/import.md": "---\nwork: code\n---\n- [ ] Gate: agree on design\n",
+      "phases/export.md": "---\nwork: code\n---\n```md\n- [ ] Gate: example\n```\n",
+    });
+    expect(phaseGateIssues(loadSpecStateFromFiles(files))).toEqual([
+      { severity: "warning", file: expect.stringMatching(/import\.md$/), problem: expect.stringMatching(/Gate:.*design.*setup/) },
+    ]);
+  });
+
+  test("joined approval warnings follow the live tasks even without prose", () => {
+    const approval = task({ text: "Gate: approve rollout" });
+    const inspect = (phase: ReturnType<typeof phaseDoc>, prose?: string) =>
+      phaseGateIssues(joinedSpecState(spec, () => prose, { spec: specDoc(), phases: [phase] }));
+    expect(inspect(phaseDoc({ work: "code", tasks: [approval] }))).toEqual([
+      expect.objectContaining({ severity: "warning", problem: expect.stringMatching(/Gate:.*design.*setup/) }),
+    ]);
+    expect(inspect(phaseDoc({ work: "code" }), "- [ ] Gate: stale")).toEqual([]);
+    expect(inspect(phaseDoc({ work: "setup", gate: "outward", code: false, tasks: [approval] }))).toEqual([]);
   });
 
   test("onlyPointer limits the check to one phase file", () => {

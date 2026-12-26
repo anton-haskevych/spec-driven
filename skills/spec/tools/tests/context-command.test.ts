@@ -113,13 +113,15 @@ describe("contextPack", () => {
     expect(pack).toContain(`Picked: Phase 1 — Harness (from your hint "${hint}")`);
   });
 
-  test("execute pack tells the agent when the picked phase is a task phase", async () => {
-    const codePack = await contextPack(project, { mode: "execute", name: "checkout" }, contextDeps());
-    expect(codePack).not.toContain("Task phase");
-    write("phases/phase-2.md", "---\ncode: false\n---\n**Goal:** Aggregate.\n## Deliverables\n- [ ] model `src/Checkout.java`\n");
-    const taskPack = await contextPack(project, { mode: "execute", name: "checkout" }, contextDeps());
-    expect(taskPack).toContain("Task phase (code: false): follow execute.md → Task phases.");
-    write("phases/phase-2.md", "**Goal:** Aggregate.\n## Deliverables\n- [ ] model `src/Checkout.java`\n");
+  test.each([["work: ask", "ask"], ["code: false", "no code"]])("execute routes %s to evidence with its effective kind", async (fields, kind) => {
+    write("phases/phase-2.md", `---\n${fields}\n---\n## Deliverables\n- [ ] Confirm the column names\n`);
+    try {
+      const pack = await contextPack(project, { mode: "execute", name: "checkout" }, contextDeps());
+      expect(pack).toContain(`Phase 2 · ${kind}`);
+      expect(pack).toContain("execute.md → Work without code");
+    } finally {
+      write("phases/phase-2.md", "**Goal:** Aggregate.\n## Deliverables\n- [ ] model `src/Checkout.java`\n");
+    }
   });
 
   test("packs carry the playbooks that match the spec, and execute adds the one its phase names", async () => {

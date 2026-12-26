@@ -10,21 +10,26 @@ export const HISTORY = "revision.json";
 
 export function fileHistory(read: ReadSpecFile) {
   const text = read(HISTORY);
+  return historyFrom(text);
+}
+
+export function historyFrom(text: string | undefined) {
   if (!text) return;
   const doc = parseJson(text);
   if (!isPlainObject(doc) || !Array.isArray(doc.phases) || !Number.isSafeInteger(doc.version)) return;
   const phases = doc.phases.flatMap(p => readPhaseDoc(p).doc ?? []);
   const problems: string[] = [];
   const order = preferredGroups(doc.preferredOrder, phases.map(p => p.id), problems);
-  if (problems.length || phases.length !== doc.phases.length) return;
+  if (problems.length || Number(doc.version) < 1 || new Set(phases.map(p => p.id)).size !== doc.phases.length) return;
   return { phases, order, version: Number(doc.version) };
 }
 
 export function historyText(plan: JoinedPlan) {
   return serializeDoc({ version: plan.spec.planVersion + 1, preferredOrder: plan.spec.preferredOrder,
     phases: plan.phases.map(p => p.retired ? p : {
-      id: p.id, title: p.title, file: p.file, outcome: "", needs: [], code: p.code, transferred: p.transferred,
-      tasks: p.tasks.map(t => ({ id: t.id, origin: t.origin, text: t.text, done: false })),
+      id: p.id, title: p.title, file: p.file, outcome: "", needs: p.needs, needsMerged: p.needsMerged, needsDeployed: p.needsDeployed,
+      work: p.work, why: p.why, gate: p.gate, code: p.code, transferred: p.transferred,
+      tasks: p.tasks.map(t => ({ id: t.id, origin: t.origin, gate: t.gate, text: t.text, done: false })),
     }) });
 }
 

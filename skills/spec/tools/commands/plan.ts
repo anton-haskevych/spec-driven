@@ -1,3 +1,5 @@
+import { projectWaits } from "../plan/wait-graph";
+import { loadNodes } from "../graph/nodes";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { readTextIfExists } from "../core/files";
@@ -16,7 +18,8 @@ import { stampedBy } from "../sessions/facts";
 import { recordPortsOf } from "../core/git-seams";
 import type { RecordPort } from "../record/ref";
 import { writeRecord, type StoreWrite } from "../record/write";
-import { newSpecPlan, systemJoinDeps, type JoinDeps } from "./join";
+import { newSpecPlan } from "../plan/new-spec";
+import { systemJoinDeps, type JoinDeps } from "./join";
 import { planReadiness } from "./crew/proposed-readiness";
 import { readPlansAt } from "../plan/read-plans";
 import { showPlan } from "../plan/revision/view";
@@ -79,13 +82,15 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   if (moved.code !== 0) return refused(`Check ${folder.name} on origin/${branch} for concurrent edits before applying the plan.`);
   const now = deps.now();
   const stamp = stampedBy(git, deps.env, projectDir, now);
-  const planned = planApply(folder.name, draft, { joinedAt: isoTimestamp(now), joinedFrom: head.value });
+  const planned = planApply(folder.name, draft, { joinedAt: isoTimestamp(now), joinedFrom: head.value }, "on-write");
   if ("problems" in planned) return refused(`The draft has problems: ${planned.problems.join("; ")}.`);
   const missing = planned.phases.filter((phase) => !existsSync(join(folder.dir, phase.file))).map((phase) => phase.file);
   if (missing.length > 0) return refused(`Write the phase files first: ${missing.join(", ")}.`);
   const claudeMd = readTextIfExists(join(folder.dir, "CLAUDE.md")) ?? "";
   const spec = { ...planned.spec, ...specFieldsFromFiles(claudeMd) };
-  const written = await writeRecord(confirmedByReading(port), stamp(newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", () => {})), { validate: validateRecordDoc });
+  const files = projectWaits(loadNodes(projectDir));
+  const create = newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", files);
+  const written = await writeRecord(confirmedByReading(port), stamp(create), { validate: validateRecordDoc });
   if (written.kind !== "landed") return writtenRefusal(folder.name, written);
   try {
     writeFileSync(join(folder.dir, "progress.md"), progressStub("", folder.name, isoTimestamp(now).slice(0, 10)), { flag: "wx" });

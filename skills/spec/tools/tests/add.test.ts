@@ -38,37 +38,39 @@ const ids = (dir: string) => loadSpecStateFromFiles({ name: "checkout", dir }).p
 describe("phase add", () => {
   test("without --after: next integer, line after the last phase, file from the template", () => {
     const spec = checkout();
-    const output = phaseCommand(tree.root, ["add", "checkout", "Export CSV", "--needs", "2,3", "--pr", "C"], phaseDeps());
+    const output = phaseCommand(tree.root, ["add", "checkout", "Export CSV", "--work", "code", "--needs", "2,3", "--pr", "C"], phaseDeps());
     expect(output).toStartWith("added Phase 4 — Export CSV → phases/phase-4-export-csv.md");
     expect(read(spec.dir, "progress.md")).toContain(
       "- [ ] Phase 3 — Three → `phases/phase-3-three.md`\n- [ ] Phase 4 — Export CSV → `phases/phase-4-export-csv.md`\n\n## Notes",
     );
     const entry = read(spec.dir, "phases/phase-4-export-csv.md");
-    expect(entry).toStartWith("---\nneeds: [2, 3]\npr: C\n---\n");
+    expect(entry).toStartWith("---\nneeds: [2, 3]\npr: C\nwork: code\ncode: true\n---\n");
     expect(entry).toContain("**Outcome:**");
 
     const added = loadSpecStateFromFiles(spec).phases.at(-1);
-    expect(added).toMatchObject({ id: "4", name: "Export CSV", done: false, code: true });
+    expect(added).toMatchObject({ id: "4", name: "Export CSV", work: "code", done: false, code: true });
     expect(added?.edges.needs).toEqual(["2", "3"]);
   });
 
   test("--after: first free letter, inserted after the base's last lettered line", () => {
     const spec = checkout();
-    expect(phaseCommand(tree.root, ["add", "checkout", "Backfill", "--after", "2"], phaseDeps())).toStartWith(
+    expect(phaseCommand(tree.root, ["add", "checkout", "Backfill", "--work", "code", "--after", "2"], phaseDeps())).toStartWith(
       "added Phase 2b — Backfill → phases/phase-2b-backfill.md",
     );
     expect(ids(spec.dir)).toEqual(["1", "2", "2a", "2b", "3"]);
   });
 
-  test("--code false writes a task phase", () => {
+  test("a legacy flag alone cannot create a phase, --work writes both fields", () => {
     const spec = checkout();
-    phaseCommand(tree.root, ["add", "checkout", "Record demo", "--code", "false"], phaseDeps());
+    expect(phaseCommand(tree.root, ["add", "checkout", "Record demo", "--code", "false"], phaseDeps())).toContain("say what kind");
+    expect(read(spec.dir, "progress.md")).toBe(PROGRESS);
+    phaseCommand(tree.root, ["add", "checkout", "Record demo", "--work", "setup"], phaseDeps());
     expect(loadSpecStateFromFiles(spec).phases.at(-1)?.code).toBe(false);
   });
 
   test("refuses a needs ref that resolves nowhere, an unknown --after, and a bad --code, writing nothing", () => {
     const spec = checkout();
-    expect(phaseCommand(tree.root, ["add", "checkout", "X", "--needs", "99"], phaseDeps())).toBe(
+    expect(phaseCommand(tree.root, ["add", "checkout", "X", "--work", "code", "--needs", "99"], phaseDeps())).toBe(
       "phase add: needs 99: no phase 99 in this spec",
     );
     expect(phaseCommand(tree.root, ["add", "checkout", "X", "--after", "9"], phaseDeps())).toStartWith("phase add: no Phase 9 in checkout");
@@ -82,7 +84,7 @@ describe("phase add", () => {
   test("a spec with no phases yet gets phase 1 appended", () => {
     tree = createTree("spec-add-");
     const spec = tree.spec("fresh", { "progress.md": "## Phases\n" });
-    phaseCommand(tree.root, ["add", "fresh", "First"], phaseDeps());
+    phaseCommand(tree.root, ["add", "fresh", "First", "--work", "code"], phaseDeps());
     expect(read(spec.dir, "progress.md")).toBe("## Phases\n- [ ] Phase 1 — First → `phases/phase-1-first.md`\n");
   });
 });

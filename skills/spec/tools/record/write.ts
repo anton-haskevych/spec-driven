@@ -17,7 +17,8 @@ interface Refusal {
 
 type Interrupted = { kind: "failed"; reason: string } | { kind: "offline"; reason: string };
 type Stopped = { kind: "unchanged" } | { kind: "refused"; reason: string; waits?: true } | Conflict | { kind: "invalid"; problems: string[] } | Interrupted;
-export type PreparedPlan = (view: RecordView) => ReturnType<RecordPlan> | Interrupted;
+type Prepared = ReturnType<RecordPlan> | Interrupted;
+export type PreparedPlan = (view: RecordView) => Prepared | Promise<Prepared>;
 
 export type StoreWrite = { kind: "landed"; tip: string; versions: Record<string, string> } | Stopped;
 
@@ -45,14 +46,14 @@ export async function writeRecord(port: RecordPort, plan: PreparedPlan, options:
   return landing.kind === "stopped" ? landing.outcome : landing;
 }
 
-function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, maxOps, snapshot }: WriteOptions): RefEdit<Record<string, string>, Stopped> {
+async function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, maxOps, snapshot }: WriteOptions): Promise<RefEdit<Record<string, string>, Stopped>> {
   const view = snapshot && tip.kind === "at" ? readRecordSnapshot(port, tip.sha) : openRecordView(port, tip);
   if (!view.ok) return stop({ kind: "failed", reason: view.reason });
   const layout = recordLayout(view.value);
   if (layout === undefined && view.value.version(META_PATH) !== undefined) return stop({ kind: "refused", reason: "unreadable board layout" });
   if (layout !== undefined && layout > BOARD_LAYOUT) return stop({ kind: "refused", reason: OLDER_PLUGIN });
 
-  const intent = plan(view.value);
+  const intent = await plan(view.value);
   if ("kind" in intent) return stop(intent);
   if ("refused" in intent) return stop({ kind: "refused", reason: intent.refused, ...(intent.waits && { waits: intent.waits }) });
   if ("unchanged" in intent) return stop({ kind: "unchanged" });

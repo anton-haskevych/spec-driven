@@ -1,3 +1,4 @@
+import { phaseCommandName } from "./change-words";
 import type { ChangePlanners } from "./next-group";
 import { readAuthor } from "./saved-author";
 import type { SavedChange } from "./unsent";
@@ -13,6 +14,6 @@ export function replay(change: SavedChange, planners: ChangePlanners): Replay {
   if (!planner) return { kind: "unknown" };
   const plan = planner(args, actor);
   if (plan) return { kind: "ready", plan };
-  const reason = command === "tick" || command === "note" ? `the ${command} has conflicting or unreadable writer details or evidence` : "it can't be read";
+  const reason = phaseCommandName(command) === "tick" || command === "note" ? `the ${command} has conflicting or unreadable writer details or evidence` : "it can't be read";
   return { kind: "recover", reason };
 }

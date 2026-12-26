@@ -49,7 +49,7 @@ describe("plan changes from two clones at once (real git)", () => {
   afterAll(() => repo.cleanup());
 
   test("one adds a phase while the other moves a task between two other phases: both land", async () => {
-    const [added, moved] = await Promise.all([a("add", "alpha", "Polish", "--needs", "5", "--task", "copy"), b("move", "alpha", "2.2", "--to", "3")]);
+    const [added, moved] = await Promise.all([a("add", "alpha", "Polish", "--work", "code", "--needs", "5", "--task", "copy"), b("move", "alpha", "2.2", "--to", "3")]);
     expect(added).toStartWith("add: phase 6 — Polish → phases/phase-6-polish.md · 1 task (plan v");
     expect(moved).toStartWith("move: 2.2 → phase 3 (plan v");
     expect(recordSpec(repo)).toMatchObject({ phases: ["1", "2", "3", "5", "6"], planVersion: 3 });
@@ -82,7 +82,7 @@ describe("plan changes while origin is unreachable (real git)", () => {
 
   test("every plan command is saved here on top of the ones before it, and they all leave together", async () => {
     renameSync(repo.origin, repo.origin + ".away");
-    expect(await run("add", "alpha", "Polish", "--task", "copy")).toContain("saved here, not sent yet");
+    expect(await run("add", "alpha", "Polish", "--work", "code", "--task", "copy")).toContain("saved here, not sent yet");
     expect(existsSync(join(tree.dir, "docs/specs/alpha/phases/phase-6-polish.md"))).toBe(true);
     expect(await run("split", "alpha", "3", "Rest", "--items", "b:1")).toContain("saved here, not sent yet");
     expect(await run("move", "alpha", "2.2", "--to", "6")).toContain("saved here, not sent yet");

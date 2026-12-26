@@ -114,6 +114,8 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
       deliverables: count, nextRun: firstOpenRun(doc.tasks),
     },
     schedule: { ...(doc.due ? { due: doc.due } : {}), problems: [] },
+    ...(doc.why && { why: doc.why }),
+    ...(doc.work && { work: doc.work }),
     code: doc.code,
     playbook: doc.playbook,
     ...(doc.gate ? { gate: doc.gate } : {}),

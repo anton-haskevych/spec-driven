@@ -14,6 +14,8 @@ export const withMarker = (message: string, marker: string) => `${message}
 
 Spec-Change: ${marker}`;
 
+export const UPKEEP_SUBJECT = "record: moved file plans to the board";
+
 const PHASE = /^specs\/[^/]+\/phases\/([^/]+)\.json$/;
 const SESSION = /^sessions\//;
 
@@ -27,7 +29,9 @@ export function recordEvents(project: string, { person, subject, paths, bySessio
   return [...specs].flatMap((spec): NewEvent[] => {
     const phases = paths.filter((path) => path.startsWith(`specs/${spec}/`)).flatMap((path) => PHASE.exec(path)?.[1] ?? []);
     const event = { ...about, kind: "board-changed" as const, spec };
-    return phases.length ? phases.map((phase) => ({ ...event, phase })) : [event];
+    const ordinary = phases.length ? phases.map((phase) => ({ ...event, phase })) : [event];
+    if (subject !== UPKEEP_SUBJECT || !paths.includes("specs/" + spec + "/spec.json")) return ordinary;
+    return [...ordinary, { ...event, kind: "plan-moved" }];
   });
 }
 

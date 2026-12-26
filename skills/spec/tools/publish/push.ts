@@ -1,3 +1,4 @@
+import { projectChanged } from "../core/command-change";
 import type { Git } from "../core/git";
 import { gitFailureReason } from "../core/git";
 import { previewPaths } from "../core/preview-paths";
@@ -87,6 +88,7 @@ export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: Pu
   const result = git.run(["push", "--porcelain", ...flags, "origin", `${head.value}:${ref}`], options.network ?? PUSH_WITH_HOOKS);
   // Git only sets it for a branch that is pushed by its name.
   if (result.code === 0 && setUpstream) git.run(["branch", "-q", `--set-upstream-to=origin/${branch.value}`]);
+  if (result.code === 0 && commits) projectChanged();
   if (result.code === 0) return { kind: "pushed", branch: branch.value, commits, behind: countCommits(git, [`HEAD..${remoteBase}`]) };
   const reason = `git push failed: ${gitFailureReason(result.stderr) || `exit ${result.code}`}`;
   return { kind: answeredNo(result, ref) ? "rejected" : "offline", branch: branch.value, reason };
