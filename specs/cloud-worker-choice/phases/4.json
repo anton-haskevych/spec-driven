@@ -102,5 +102,19 @@
       "doneIn": "cloud-worker-choice-pr-c"
     }
   ],
-  "pr": "C"
+  "pr": "C",
+  "merges": [
+    {
+      "number": 156,
+      "head": "1c6e0bec6b6f6b394c4cae71f923fc3da5d5a27c",
+      "mergedSha": "b54fc5b7e8440e8cef73323841c17aa5339fe57f",
+      "tasks": [
+        "4.1",
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5"
+      ]
+    }
+  ]
 }
