@@ -69,7 +69,21 @@
     {
       "id": "3.4",
       "text": "Show uncapped, capped or off and each actual worker in preview, status and recovery. Update opt-in guidance and remove the interim refusal. Use isolated hosts through the real caller to start 20 eligible phases without a count and refill as work unlocks. Bump release declarations.",
-      "done": false
+      "done": true,
+      "evidence": "7ae4f20bba59081de7335cef39753c621100198d on origin/feat/cloud-worker-choice-pr-b",
+      "doneAt": "2026-12-26T10:14:01.025Z",
+      "doneBy": "01a2b1cb-6550-7d13-9195-290e9f912f7c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b1cb-6550-7d13-9195-290e9f912f7c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-b"
     }
   ]
 }
