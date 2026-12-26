@@ -86,7 +86,21 @@
     {
       "id": "1.8",
       "text": "Render each status line from one observation, preserving an unreadable branch as unknown. Share the session reference renderer across launch, status and failure output.",
-      "done": false
+      "done": true,
+      "evidence": "78288f4c7fe2ede7858228d52204a8c2c7afd30a on origin/feat/cloud-worker-choice-pr-a",
+      "doneAt": "2026-12-26T07:55:10.578Z",
+      "doneBy": "01a2b14b-6d4b-7c30-9ba9-e15417fc7ef3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b14b-6d4b-7c30-9ba9-e15417fc7ef3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-a"
     },
     {
       "id": "1.9",
