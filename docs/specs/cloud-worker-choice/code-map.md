@@ -6,6 +6,10 @@ Record the files a new contributor needs to navigate this change as each phase l
 
 | File | Role | Phase |
 |---|---|---|
+| `skills/spec/tools/runtime/codex/cloud-host.ts` | Starts and resumes the verified thread and targets an attached turn. | phase 1a |
+| `skills/spec/tools/runtime/codex/cloud-turn.ts` | Decodes streamed evidence from one owned CLI process. | phase 1a |
+| `skills/spec/tools/tests/cloud-contract.test.ts` | Runs the same recovery, answer and delivery case for both providers. | phase 1a |
+| `skills/spec/tools/tests/codex-cloud-approval.test.ts` | Tests the approval, wake and stop paths through an isolated hub. | phase 1a |
 | `skills/spec/tools/crew/prepare-cloud-branch.ts` | Prepare the lane and check the selected commits and claim on origin. | phase 4 |
 | `skills/spec/tools/tests/cloud-lane.ts` | Isolated crew, real lane placement, injected terminal and delivery fixture. | phase 4 |
 | `skills/spec/tools/tests/cloud-in-hub.ts` | Test a crew with an isolated hub, first-parent history and injected provider replies. | phase 1 |
@@ -14,6 +18,8 @@ Record the files a new contributor needs to navigate this change as each phase l
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `skills/spec/tools/crew/actions/launch.ts` | Saves the native receipt before acceptance. | `ledger/decision-codex-cloud-turns.md` |
+| `skills/spec/tools/crew/cloud-observer.ts` | Binds evidence to the current attempt and reads the worker branch. | `ledger/decision-codex-cloud-turns.md` |
 | `skills/spec/tools/commands/crew/cloud-steps.ts` | Both launch paths publish, read phase text and verify the worker branch here. | `ledger/decision-cloud-launch-base.md` |
 | `skills/spec/tools/crew/actions/launch-cloud.ts` | Worker attribution and cloud observation start at the same commit. | `ledger/decision-cloud-launch-base.md` |
 | `skills/spec/tools/crew/cloud-brief.ts` | Eligibility, starting revision and merge checks. | `ledger/decision-cloud-launch-base.md` |
