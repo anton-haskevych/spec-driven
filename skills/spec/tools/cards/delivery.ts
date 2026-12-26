@@ -34,7 +34,7 @@ export function coverageDelivery(published: PublishedSpecs): NonNullable<GroupPo
     if (!intent || !canRemoveCoverage(intent)) return;
     const original = findCard(before, intent.id);
     if (typeof original === "string") return;
-    const removed = original.coveredBy.filter(ref => intent.action === "close" || intent.remove.includes(ref));
+    const removed = intent.action === "close" ? original.coveredBy : intent.remove;
     const affected = removed.map(ref => parseRef(ref).target);
     return restoreCoverage(after, affected, published, isoTimestamp(new Date(change.madeAt)));
   };

@@ -162,7 +162,7 @@ test("a size failure names the pending close and never commits a partial batch",
 
 test("unlink ignores a nonexistent extra removal but repairs links lost on the actual board", async () => {
   using mac = computer();
-  mac.save({ action: "cover", id: "c1", add: [], remove: ["alpha", "typo"] });
+  await coverCard(mac.tree.root, ["c1", "--remove", "alpha", "--remove", "typo"], mac.deps, "");
   expect((await mac.send()).kind).toBe("sent");
   expect(docOf(mac.record, "cards/0/c2.json")).toMatchObject({ coveredBy: ["alpha"] });
 });
@@ -173,5 +173,13 @@ test("a legacy writer that already ended the card leaves its missing coverage to
   seedRecord(mac.record, { "cards/0/c1.json": cardDoc({ id: "c1", status: "done", closed: { by: "Other", at: "2026-12-26", why: "finished" }, coveredBy: ["alpha"] }) });
   await mac.send();
   expect(docOf(mac.record, "cards/0/c1.json")).toMatchObject({ closed: { by: "Other" } });
+  expect(docOf(mac.record, "cards/0/c2.json")).toMatchObject({ coveredBy: ["alpha"] });
+});
+
+test("replaying an unlink already sent elsewhere still checks for a missing card", async () => {
+  using mac = computer();
+  await coverCard(mac.tree.root, ["c1", "--remove", "alpha"], mac.deps, "");
+  seedRecord(mac.record, { "cards/0/c1.json": cardDoc({ id: "c1", coveredBy: [] }) });
+  await mac.send();
   expect(docOf(mac.record, "cards/0/c2.json")).toMatchObject({ coveredBy: ["alpha"] });
 });
