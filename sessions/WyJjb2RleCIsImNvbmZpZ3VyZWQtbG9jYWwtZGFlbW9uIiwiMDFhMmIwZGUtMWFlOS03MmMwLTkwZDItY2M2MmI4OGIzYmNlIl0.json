@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a2b0de-1ae9-72c0-90d2-cc62b88b3bce"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "prep",
+  "lastWriteAt": "2026-12-25T22:00:26-08:00",
+  "spec": "session-identity-and-handoffs",
+  "branch": "main",
+  "title": "prep session-identity-and-handoffs",
+  "ahead": 0,
+  "edited": 4
+}
