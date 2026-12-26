@@ -31,8 +31,10 @@ test("the review opening separates the sender from the lead and orders both roun
 });
 
 test("planning openings keep the brief and phase decisions separate", () => {
+  expect(overview("idea")).toMatch(/question.*without saving.*card.*board.*file/i);
   expect(overview("prep")).toMatch(/confirm.*brief.*investigate.*create.*same (chat|session)/i);
   expect(overview("create")).toMatch(/existing plan.*revis.*approv.*phases.*writ.*independent review/i);
+  expect(overview("update")).toMatch(/evidence.*revision.*ledger.*handoff/i);
 });
 
 function navigation(markdown: string) {

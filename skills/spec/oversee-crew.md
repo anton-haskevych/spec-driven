@@ -2,7 +2,7 @@
 
 ## Overview
 
-In the main checkout, read the live crew briefing first. Reuse it if supplied. Start a new crew only within the requested scope. As a successor, follow the named start and preserve workers, instructions, limits and any pause. A late or superseded owner stops. As continuing owner, supervise workers and babysitters, keep waiting and handling results, and start nothing while paused.
+In the main checkout, read the live crew briefing first. Reuse it if supplied. Start a new crew only if none exists. Stay within the requested scope. As a successor, follow the named start and preserve workers, instructions, limits and any pause. A late or superseded owner stops. As continuing owner, supervise workers and babysitters. While paused, handle results without starting new work.
 
 During rotation keep supervising until transfer is confirmed. If it fails and you still own the crew, report why and continue. An explicit crew handoff pauses the crew and gives up ownership without launching a successor.
 

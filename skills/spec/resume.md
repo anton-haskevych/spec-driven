@@ -6,8 +6,6 @@ Check the requested spec and phase. Show Stage A with the status, handoff and av
 
 After confirmation, load Stage B once for the chosen phase. Context-only requests stop before placement, claims or changes. Only authorization to work takes you into execute at section 1. Direct execution skips orientation and uses its supplied pack.
 
----
-
 ## Stage A — Orientation
 
 ### A.1. Preconditions

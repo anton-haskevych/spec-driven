@@ -4,7 +4,7 @@
 
 Verify the target and authority in Stage B. Stop on a refusal or unresolved blocker. Keep the confirmed phase. A verified merge-back-only worker may recover edits, claim, merge back, run gates and hand off even with all tasks done. Start no implementation on that brief. For task phases, do only authorized work, refer human actions to the user or park them as a worker and record evidence for every tick.
 
-For code work, secure the checkout and claim, then run recon, preflight and the code council before implementation. Resolve forks first. Test each change, run the required checks, commit and record progress. Hand off at the stopping rule. Workers leave PR decisions to the overseer.
+For code work, verify checkout and claim ownership. Run recon, preflight and the code council in order, resolving forks as they arise. Start each behavior change with a failing test. Implement it, pass the required checks, commit and record progress. Hand off at the stopping rule. Workers leave PR decisions to the overseer.
 
 ## 0. Entry
 

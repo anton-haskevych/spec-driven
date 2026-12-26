@@ -2,7 +2,7 @@
 
 ## Overview
 
-Check the spec and run update here for any implementation work, without a second report. Preserve pending work and unanswered questions in the phase note. Clear only resolved notes. Reconcile the documents, check and commit this session's work, then run finish. Report what was sent, any blockers and the actual close result.
+Check the spec and run update here for any implementation work, without a second report. Save pending work in the phase note. Keep parked questions in their own records. Clear the note only at a clean boundary. Reconcile the documents, check and commit this session's work, then run finish. Report what was sent, any blockers and the actual close result.
 
 If update only needs to close a phase, use reflection and commit here and return to update before finish. A crew worker hands back only its assignment and stops.
 
