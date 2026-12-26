@@ -50,7 +50,21 @@
     {
       "id": "3.3",
       "text": "Recheck provider and cap at issue. Simulate takeover, lost receipts and changes between uncapped, capped and off. Count active workers across both clouds against an explicit cap. Keep cooldowns, quotas and recovery independent per destination.",
-      "done": false
+      "done": true,
+      "evidence": "7ae4f20bba59081de7335cef39753c621100198d on origin/feat/cloud-worker-choice-pr-b",
+      "doneAt": "2026-12-26T10:13:57.657Z",
+      "doneBy": "01a2b1cb-6550-7d13-9195-290e9f912f7c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b1cb-6550-7d13-9195-290e9f912f7c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-b"
     },
     {
       "id": "3.4",
