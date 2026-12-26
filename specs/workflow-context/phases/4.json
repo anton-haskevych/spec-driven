@@ -48,7 +48,21 @@
     {
       "id": "4.3",
       "text": "Move detailed specialist prompts behind the review delegation step, preserving council order, role coverage and output contract.",
-      "done": false
+      "done": true,
+      "evidence": "0f36bdd63910ee5e5b934c9f798aa6a0557c7861 on origin/feat/workflow-context-pr-d",
+      "doneAt": "2026-12-26T08:40:16.016Z",
+      "doneBy": "01a2b177-669d-7810-b4d0-84a0d39d0a9a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b177-669d-7810-b4d0-84a0d39d0a9a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-d"
     },
     {
       "id": "4.4",
