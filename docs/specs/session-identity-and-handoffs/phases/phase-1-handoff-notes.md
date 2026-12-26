@@ -11,10 +11,10 @@
 
 - plan/record-writer.ts, plan/record-send.ts, plan/plan-intents.ts, plan/ops/phase-state.ts and plan/ops/change.ts
 - record/save-change.ts, record/next-group.ts, record/sending-turn.ts and required compatibility checks in hub/schema.ts, hub/open.ts and hub/change.ts
-- record/unsent.ts, sync/send.ts, sync/wait-for-turn.ts, commands/record.ts, plan/phase-writer.ts and skills/spec/handoff.md at the repository root
+- record/unsent.ts, sync/send.ts, sync/wait-for-turn.ts, commands/record.ts, plan/phase-writer.ts, context pack notices, and skills/spec/handoff.md with references/tools/plans.md at the repository root
 - record/changes-here.ts, record/with-unsent.ts, record/git-history.ts, old-files/landed.ts and old-files/claims-and-changes.ts
 - crew/actions/deliver-cloud.ts, crew/actions/carry-cloud.ts, commands/crew/cloud-board.ts and commands/crew/cloud-ports.ts
-- tests/note-attribution.test.ts, tests/record-write-safety.test.ts, tests/hub-note-writer.test.ts and tests/codex-packaged-entry.git.test.ts
+- tests/note-attribution.test.ts, tests/record-write-safety.test.ts, tests/hub-note-writer.test.ts (new) and tests/codex-packaged-entry.git.test.ts
 
 ## Implementation guidance
 
