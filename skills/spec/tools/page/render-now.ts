@@ -1,3 +1,4 @@
+import { workText } from "./cards";
 import { coverStrip, disc, due, esc, pri, sessionAge, sessionChip, since } from "./marks";
 import type { NeedRow, PageCard, PageModel, PageQuestion } from "./model";
 import { isMine } from "./needs";
@@ -66,7 +67,7 @@ export function cardRow(model: PageModel, card: PageCard, now: Date): string {
   const latest = card.sessions[0];
   const age = latest ? (latest.state === "writing" ? `<span class="age2 now">now</span>` : `<span class="age2">${sessionAge(latest, now)}</span>`) : `<span class="age2"></span>`;
   const dueChip = card.due.kind === "none" ? "" : due(card.due, true);
-  const sub = `<span class="sub">${esc(card.tags.join(", "))}${dueChip}</span>`;
+  const sub = `<span class="sub">${esc([workText(card), ...card.tags].filter(Boolean).join(" · "))}${dueChip}</span>`;
   const p0 = card.priority === "p0" ? " p0" : "";
   return `<a class="row" href="#${esc(card.id)}" data-id="${esc(card.id)}" data-kind="card" data-stage="${card.stage}" data-tags="${esc(card.tags.join("|"))}">${pri(card.priority)}<span class="title${p0}"><b>${esc(card.title)}</b>${sub}</span>${coverStrip(card)}${disc(model.people, card.who[0])}${age}</a>`;
 }
@@ -74,5 +75,5 @@ export function cardRow(model: PageModel, card: PageCard, now: Date): string {
 function finishedToday(model: PageModel, now: Date): string {
   const cards = model.finishedToday.flatMap((id) => model.cards.find((card) => card.id === id) ?? []);
   if (cards.length === 0) return "";
-  return `<details class="folded" data-id="finished-today"><summary class="fold"><i class="sq live"></i>Finished today (${cards.length})<i class="chev"></i></summary><div class="slab">${cards.map((card) => cardRow(model, card, now)).join("")}</div></details>`;
+  return `<details class="folded" data-id="finished-today"><summary class="fold"><i class="sq done"></i>Finished today (${cards.length})<i class="chev"></i></summary><div class="slab">${cards.map((card) => cardRow(model, card, now)).join("")}</div></details>`;
 }

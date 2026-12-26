@@ -1,4 +1,7 @@
-import { implicitPredecessors } from "../core/work-kind";
+import { waitDetail } from "../core/wait-reasons";
+import { phaseNeeds } from "../core/phase-needs";
+export { phaseNeeds, needsOf } from "../core/phase-needs";
+import { builds, implicitPredecessors } from "../core/work-kind";
 import { prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
@@ -26,7 +29,7 @@ export function readySet(state: SpecState, nodes: ReadonlyMap<string, SpecNode>)
     if (reasons.length > 0) waiting.push({ phase, reasons });
     else ready.push(phase);
   });
-  return { ready: ready.toSorted((a, b) => Number(isWip(b)) - Number(isWip(a))), waiting, edgesDeclared };
+  return { ready: ready.toSorted((a, b) => Number(builds(b)) - Number(builds(a)) || Number(isWip(b)) - Number(isWip(a))), waiting, edgesDeclared };
 }
 
 export function isWip(phase: PhaseState): boolean {
@@ -38,16 +41,9 @@ function linearReasons(state: SpecState, index: number): string[] {
   return earlier ? [`after phase ${earlier.id} (no edges declared, so order follows progress.md)`] : [];
 }
 
-// Linear specs list only the previous phase: the direct dependency, which is what "unblocks" counts.
-export function phaseNeeds(state: SpecState, phase: PhaseState, index: number): string[] {
-  if (phase.edges.declared) return phase.edges.needs;
-  const earlier = implicitPredecessors(state.phases, index);
-  return (state.phases.some(p => p.edges.declared) ? earlier : earlier.slice(-1)).map(p => p.id);
-}
-
 function declaredReasons(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, phase: PhaseState, index: number): string[] {
   return [
-    ...prerequisites(phase.edges, phaseNeeds(state, phase, index)).flatMap(({ ref, until }) => unmet(ref, until, state, nodes)),
+    ...prerequisites(phase.edges, phaseNeeds(state, phase, index)).flatMap(({ ref, until }) => unmet(ref, until, state, nodes).map(line => line + waitDetail(phase, ref))),
     ...sameFileBlockers(state, phase, index).map(id => `same files as ${id}; lands after it`),
   ];
 }
@@ -71,12 +67,4 @@ export function sameFileBlockers(state: SpecState, phase: PhaseState, index: num
     if (!shareFiles(phase, other) || other.done || other === phase) return [];
     return isWip(other) || otherIndex < index ? [other.id] : [];
   });
-}
-
-// readySet's rule, not phaseNeeds': a linear phase waits on the nearest earlier *open* phase.
-export function needsOf(state: SpecState, phase: PhaseState): string[] {
-  const index = state.phases.indexOf(phase);
-  if (state.phases.some((candidate) => candidate.edges.declared)) return phaseNeeds(state, phase, index);
-  const earlier = implicitPredecessors(state.phases, index).findLast((candidate) => !candidate.done);
-  return earlier ? [earlier.id] : [];
 }

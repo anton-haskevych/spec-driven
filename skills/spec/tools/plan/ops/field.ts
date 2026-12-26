@@ -43,7 +43,8 @@ export function fieldPlan(intent: FieldIntent, source = EXPLICIT_STATUS): Record
     if (source === FIELD_COMMAND && spec.layout >= LIVE_LAYOUT && intent.key === "status" && intent.value === "done")
       return { refused: "this older completion cannot confirm the current release", final: true };
     if (intent.expected !== undefined && (current ?? null) !== intent.expected) return { refused: staleField(intent.spec, intent.key) };
-    return { ops: [{ op: "update", path: specDocPath(intent.spec), patch: { [intent.key]: intent.value } }], message: `record: ${intent.key} ${intent.spec} ${intent.value ?? "none"}` };
+    const patch = { [intent.key]: intent.value, ...(intent.key === "status" && spec.followUps && { followUps: null }) };
+    return { ops: [{ op: "update", path: specDocPath(intent.spec), patch }], message: `record: ${intent.key} ${intent.spec} ${intent.value ?? "none"}` };
   };
 }
 

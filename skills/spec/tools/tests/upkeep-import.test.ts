@@ -1,12 +1,23 @@
 import { expect, test } from "bun:test";
+import { loadBacklog } from "../backlog/items";
+import { buildBoard } from "../board/lanes";
+import { renderBoard } from "../board/render";
+import { portfolioTable } from "../commands/list";
+import { gitAt } from "../core/git";
 import { committedDocs } from "../core/spec-docs";
 import { validateRecordDoc } from "../plan/kinds";
+import { planSourceOf } from "../plan/read-plans";
+import { archiveFiles } from "../plan/upkeep-archives";
 import { upkeepBatch } from "../plan/upkeep-batch";
 import { upkeepChoices } from "../plan/upkeep-choices";
+import { fileEvidence } from "../portfolio/cards";
 import { writeRecord } from "../record/write";
-import { docOf, fakeRecord, seedRecord, viewOf } from "./fake-record";
+import { boardInputs } from "./board-factories";
+import { docOf, fakeRecord, seedRecord, viewOf, viewOfTexts } from "./fake-record";
 import { cardDoc, sourceDoc } from "./record-factories";
 import { specFiles } from "./join-fixtures";
+import { stubRunner } from "./stub-runner";
+import { createTree } from "./tree";
 
 const dir = "docs/specs/_backlog/";
 const text = "---\ntitle: Run: report\ntags: ['Work: setup']\npriority: p2\n---\n  Build 12345678901\n";
@@ -51,6 +62,67 @@ test("invalid, resolved and nested files stay intact without leaking content or 
   expect(batch.ops).toMatchObject([{ path: "cards/0/c1.json" }, { doc: { ref: dir + "ok.md" } }]);
   expect(batch.stayed.map(item => item.spec).sort()).toEqual(["contact.md", "invalid.md", "missing.md", "old.md", "tags.md"]);
   expect(JSON.stringify(batch.stayed)).not.toContain("private");
+});
+
+test("after a lost reply the board and table hide only the original source eligible for archive", async () => {
+  const file = dir + "report.md";
+  const docsOf = (body: string) => committedDocs("a".repeat(40), new Map([[file, body]]));
+  const port = fakeRecord();
+  const docs = docsOf(text);
+  const run = () => writeRecord(port, view => upkeepBatch(view, upkeepChoices(docs, view, new Map(), now)), { validate: validateRecordDoc });
+  port.nextPush = "lost";
+  expect((await run()).kind).toBe("offline");
+  const tip = port.tip!;
+  expect(tip).toBeDefined();
+  expect((await run()).kind).toBe("unchanged");
+  expect(port.tip).toBe(tip);
+  const view = viewOfTexts(port.filesAt(tip), { kind: "at", sha: tip });
+  const message = port.commits.get(tip)!.message;
+  const trailer = message.split("Backlog-Blob: ")[1];
+  const added = (path: string) => `:000000 100644 ${"0".repeat(40)} ${view.version(path)} A\0${path}\0`;
+  const history = "\x1e" + message.split("\n")[0] + "\x1f" + trailer + "\0" + added("cards/0/c1.json") + added("sources/c1/a.json");
+  const retry = (body: string, log: string, warning?: string) => {
+    const runner = stubRunner([
+      [["git", "log"], { stdout: log }],
+      [["git", "--literal-pathspecs", "ls-tree"], { stdout: "100644 blob abc\t" + dir + "_closed/report.md\0" }],
+    ]);
+    const tree = createTree();
+    try {
+      tree.write(file, body);
+      const git = gitAt(tree.root, runner);
+      const plans = planSourceOf({ kind: "read", view, live: true });
+      const files = loadBacklog(tree.root);
+      const cardFiles = { files, projectDir: tree.root, boardOn: true, evidence: fileEvidence(git, view, files, tree.root) };
+      const board = buildBoard(boardInputs([], { plans, cardFiles }), now);
+      const table = (...args: string[]) => portfolioTable(tree.root, args, "2026-12-26", plans, view, [], runner);
+      const json = JSON.parse(table("--json"));
+      const expected = warning ? ["c1", "report"] : ["c1"];
+      const warnings = warning ? [file + " " + warning + ". The file is still open."] : [];
+      expect(json.backlog.map((item: { slug: string }) => item.slug).sort()).toEqual(expected);
+      expect(board.cards?.open.map(item => item.slug).sort()).toEqual(expected);
+      expect(json.warnings ?? []).toEqual(warnings);
+      expect(board.cards?.warnings).toEqual(warnings);
+      for (const line of warnings) {
+        expect(renderBoard(board)).toContain(line);
+        expect(table()).toContain(line);
+      }
+    } finally {
+      tree.cleanup();
+    }
+    const current = docsOf(body);
+    const choices = upkeepChoices(current, view, new Map(), now);
+    const batch = upkeepBatch(view, choices);
+    expect(batch.ops).toBeEmpty();
+    const { files: edits, pending, imported } = archiveFiles(gitAt("/scratch", runner), current, view, batch.prior);
+    expect(imported).toEqual(log ? ["c1"] : []);
+    return { edits, reason: pending[0]?.reason };
+  };
+  expect(retry(text.replace("12345678901", "12345678902"), history, "differs from c1")).toEqual({ edits: [], reason: "source changed since c1" });
+  expect(retry(text, "", "cannot prove original import c1")).toEqual({ edits: [], reason: "cannot prove original import c1" });
+  expect(retry(text, history).edits).toEqual([{
+    name: "report.md", remove: file, file: dir + "_closed/report-2.md",
+    text: text.replace("---\n  Build", "resolution: card c1\n---\n  Build"),
+  }]);
 });
 
 test("a duplicate or unreadable backlog origin blocks a second import and archive", () => {

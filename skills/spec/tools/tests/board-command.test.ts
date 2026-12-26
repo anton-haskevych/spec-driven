@@ -12,7 +12,7 @@ import { asyncStubRunner, strictRunner, stubRunner } from "./stub-runner";
 
 test("invalid board and claim arguments stop before any checkout reads", async () => {
   const deps = { runner: strictRunner([]), asyncRunner: asyncStubRunner([]), claudeHome: "/unused", now: NOW, env: {} };
-  expect(await boardCommand("/unused", ["soon"], deps)).toBe("board: unknown lane soon (focus, flight, ready, blocked, you)");
+  expect(await boardCommand("/unused", ["soon"], deps)).toBe("board: unknown lane soon (focus, flight, ready, noCode, blocked, you)");
   for (const args of [["--fast"], ["ready", "--who", "taras"], ["focus", "--who"], ["flight", "--for", "me"], ["ready", "--keep", "mine"]]) {
     expect(await boardCommand("/unused", args, deps)).toBe(`usage: ${BOARD_USAGE}`);
   }
@@ -36,7 +36,7 @@ test("owner filtering preserves focus position and only narrows the ready lane",
     if (typeof parsed === "string") throw Error(parsed);
     return boardOutput(loaded, parsed);
   };
-  expect(show("focus", "--who", "taras", "--local")).toContain("\n\nFOCUS · taras\n  MUST\n  2  second  0/1  ready 1  — (Taras Korpach)\n```");
+  expect(show("focus", "--who", "taras", "--local")).toContain("\n\nFOCUS · taras\n  MUST\n  2  second  left: code 1  ready 1  — (Taras Korpach)\n```");
   const specs = (rows: { spec: string }[]) => rows.map(r => r.spec).sort();
   const theirs = JSON.parse(show("--for", "taras", "--json")).board;
   expect(specs(theirs.lanes.ready)).toEqual(["first", "second"]);

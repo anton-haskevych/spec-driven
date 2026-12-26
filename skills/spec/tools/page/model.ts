@@ -19,18 +19,23 @@ import { phasesOf } from "./phases";
 import { planRows } from "./plan-rows";
 import { pageQuestions } from "./questions";
 import { pageSessions } from "./sessions";
+import type { WorkInfo } from "../cards/work-tag";
+import type { WorkKind } from "../core/work-kind";
+import type { ProgressCounts } from "./progress";
+import type { PhaseStage } from "../plan/phase-stage";
 
-export const PAGE_VERSION = 1;
+export const PAGE_VERSION = 2;
 
-// One phase square: hollow orange to do, half blue doing, full blue built, green live (merged, deployed, done).
-export type Square = "todo" | "doing" | "built" | "live";
+export type Square = PhaseStage;
 export type CardStage = "todo" | "moving" | "done";
 
 export interface PagePhase {
   spec: string;
   id: string;
   title?: string;
-  stage: string;
+  work?: WorkKind;
+  finished: boolean;
+  stage: PhaseStage;
   square: Square;
 }
 
@@ -76,7 +81,7 @@ export interface PageSource {
   at: string;
 }
 
-export interface PageCard {
+export interface PageCard extends WorkInfo {
   id: string;
   title: string;
   status: CardStatus;
@@ -128,7 +133,7 @@ export interface PlanRow {
   untagged?: true;
   priority?: Priority;
   reason?: string;
-  counts: { done: number; moving: number; todo: number };
+  counts: ProgressCounts;
   who: Who[];
   due: DueWord;
   waits: number;

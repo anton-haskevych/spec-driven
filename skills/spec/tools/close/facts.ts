@@ -60,5 +60,6 @@ export interface RemoteFacts {
   // Errors in the spec's documents, and between them and the board.
   doctor: string[];
   // What the spec's status should be by now. Absent: it is right, or nobody but a person can say.
+  followUps?: string[];
   statusDue?: "active" | "done";
 }

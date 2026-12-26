@@ -62,9 +62,9 @@ function mergeWaitLine(spec: string, wait: ReturnType<typeof mergeWaits>[number]
   const producer = plans?.joined(wait.spec)?.phases.find(({ id }) => id === wait.id);
   const pr = producer?.code ? plans?.prs(wait.spec)?.find((doc) => doc.group === prGroupOf(producer) && doc.state === "merged") : undefined;
   const owed = owedMerges?.find((merged) => merged.spec === wait.spec && merged.phases.includes(wait.id));
-  if (owed) return [`${spec} · PR #${owed.number} of ${wait.spec} merged and a phase waits for it. A normal crew tick records it`];
+  if (owed) return [`${spec} · PR #${owed.number} of ${wait.spec} merged and a phase waits for it${wait.detail ?? ""}. A normal crew tick records it`];
   if (!producer || !pr) return [];
   const uncovered = uncoveredTasks(producer);
   const missing = producer.tasks.filter((task) => !task.done || uncovered.includes(task)).map((task) => task.id);
-  return [`${spec} ${wait.phase} waits for the merge of ${wait.spec}#${wait.id} · PR #${pr.number} merged, but it is not proven to hold ${missing.join(", ")}. Check that work on the default branch. If it is there, clear the wait: phase set ${spec} ${wait.phase} --needs-merged none`];
+  return [`${spec} ${wait.phase} waits for the merge of ${wait.spec}#${wait.id}${wait.detail ?? ""} · PR #${pr.number} merged, but it is not proven to hold ${missing.join(", ")}. Check that work on the default branch. If it is there, clear the wait: phase set ${spec} ${wait.phase} --needs-merged none`];
 }

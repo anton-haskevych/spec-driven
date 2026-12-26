@@ -1,3 +1,7 @@
+import { openWork } from "../cards/coverage";
+import { cardWork, type WorkInfo } from "../cards/work-tag";
+import { ordinaryTags } from "../cards/list";
+import { workLabel } from "../plan/work-left";
 import type { CardDoc } from "../cards/card-doc";
 import type { SourceDoc } from "../cards/source-doc";
 import { samePerson } from "../core/people";
@@ -38,7 +42,8 @@ function pageCard(doc: CardDoc, inputs: CardInputs): PageCard {
     ...(doc.priority ? { priority: doc.priority } : {}),
     due: dueWord(doc.status === "done" || doc.status === "dropped" ? undefined : doc.due, inputs.now),
     ...(doc.assignee ? { assignee: doc.assignee } : {}),
-    tags: doc.tags,
+    tags: ordinaryTags(doc),
+    ...cardWork(doc.tags, () => openWork(phases)),
     covers: doc.coveredBy,
     stage: stageOf(doc, phases),
     phases,
@@ -88,8 +93,12 @@ function sourceOf(source: SourceDoc): PageSource {
   return { quote: source.quote, ...(source.person ? { person: source.person } : {}), app: source.app, at: source.occurredAt };
 }
 
+export function workText(card: WorkInfo) {
+  return card.workProblem ?? card.work?.map(workLabel).join(", ");
+}
+
 function copyFor(card: Omit<PageCard, "copy">): string {
-  const facts = [card.tags.join(", "), card.priority].filter(Boolean).join(", ");
+  const facts = [card.tags.join(", "), card.priority, workText(card)].filter(Boolean).join(", ");
   const covers = card.covers.length > 0 ? `covered by ${card.covers.join(", ")}` : "covered by nothing yet";
   const waits = card.question ? `, waits on question ${card.question.id} (${card.question.spec})` : "";
   return `Card ${card.id} "${card.title}"${facts ? ` (${facts})` : ""}, ${card.status}, ${covers}${waits}. Tell me where it stands and what is next.`;

@@ -43,7 +43,7 @@ export async function settlePublished(hub: Hub, project: string, clone: Clone, r
     policy: publishedSettings(docs.value), github: releaseGitHub(cwd, project, main.name, network),
     paths: sha => ancestor(sha, main.tip) ? changedPaths(git, sha) : undefined,
     contains: (sha, next) => ancestor(sha, next) && ancestor(next, main.tip),
-    current: () => publishable(hub, project, allowedStatuses(cwd)),
+    current: () => publishable(hub, project, allowedStatuses(cwd), docs.value.specs()),
     published: () => stillPublished(git, main),
   });
 }

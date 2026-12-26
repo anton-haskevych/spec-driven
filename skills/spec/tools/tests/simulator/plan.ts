@@ -1,3 +1,4 @@
+import type { WorkKind } from "../../core/work-kind";
 import { eligiblePicks, firstPicks, placedPicks, workKey, type Pick as Work } from "../../crew/pick";
 import type { Placing } from "../../crew/rules/cloud-places";
 import { occupies, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
@@ -14,6 +15,7 @@ export interface Phase {
   id: string;
   // Phases of one PR group share a folder.
   group: string;
+  work?: WorkKind;
   needs: string[];
   done: boolean;
   asked: boolean;
@@ -45,8 +47,8 @@ export const folderOf = (plan: readonly Phase[], { spec, kind, target }: Pick<Wo
 export const wanted = (plan: readonly Phase[], crews: Crews, run: CrewRun): string[] => firstPicks(queueOf(plan, crews, run), 6).map(({ phase }) => phase);
 
 export function queueOf(plan: readonly Phase[], { workers }: Crews, run: CrewRun, places?: Placing): Iterator<Work, void> {
-  const specs = new Map(["alpha", "beta"].map((spec) => [spec, specFixture(spec, { phases: plan.filter((each) => each.spec === spec).map(({ id, group, needs, done }) =>
-    phaseState({ id, done, edges: phaseEdges({ declared: true, pr: group, needs }) })) })]));
+  const specs = new Map(["alpha", "beta"].map((spec) => [spec, specFixture(spec, { phases: plan.filter((each) => each.spec === spec).map(({ id, group, needs, done, work = "code" }) =>
+    phaseState({ id, done, work, code: work === "code", edges: phaseEdges({ declared: true, pr: group, needs }) })) })]));
   const states = new Map([...specs].map(([spec, { state }]) => [spec, state]));
   const nodes = new Map([...specs].map(([spec, { node }]) => [spec, node]));
   const layouts = new Map([...states].map(([spec, state]) => [spec, specLayout(state, { cutFrom: "c0ffee", shipAlone: [] })]));

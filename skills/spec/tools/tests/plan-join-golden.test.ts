@@ -60,3 +60,20 @@ test("linear migration skips open setup but still sees open code before a comple
   sameReadySet(tail);
   sameReadySet([{ id: "1", edges: "work: code", tasks: ["Earlier build"] }, ...tail]);
 });
+
+test("a linear follow-up still waits for setup after the independent code lands first", () => {
+  const base = copyOf("main", "base", specFiles([
+    { id: "1", edges: "work: setup", tasks: ["Configure"] },
+    { id: "2", edges: "work: code", tasks: ["Build"] },
+    { id: "3", edges: "work: ask", tasks: ["Tell owner"] },
+  ]));
+  const plan = planJoin({ spec: SPEC, base, trees: [], onBase: () => true, joinedAt: "2026-12-26T15:20:00Z" });
+  if ("refused" in plan) throw Error(plan.refused);
+  const joined = joinedSpecState(base.state.spec, () => undefined, plan);
+  for (const state of [base.state, joined]) {
+    state.phases[1]!.done = true;
+    expect(readyIds(state)).toEqual({ ready: ["1"], waiting: ["3"] });
+    state.phases[0]!.done = true;
+    expect(readyIds(state).ready).toEqual(["3"]);
+  }
+});

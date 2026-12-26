@@ -1,3 +1,4 @@
+import { stillPublished } from "./live-policy";
 import { runsFromSource } from "../core/from-source";
 import { allowedStatuses } from "../core/taxonomy";
 import { isoDay } from "../core/schedule";
@@ -17,13 +18,15 @@ const upkeep = mainDir ? openUpkeep(mainDir, systemRunner, systemAsyncRunner) : 
 if (mainDir && upkeep?.ok) {
   const { hub, project } = upkeep.value;
   await upkeep.value.refresh({ every: 10_000, pulls: 120_000, patience: 5_000 });
+  const current = storedMain(hub, project);
+  const main = current.ok && current.value;
+  const git = gitAt(mainDir, systemRunner);
+  const docs = main && documentsAt(git, main.tip);
   const finish = Bun.argv[3];
-  if (finish && !runsFromSource()) {
-    const observed = confirmedRecord(hub, project), port = gitRecordPort(gitAt(mainDir, systemRunner));
+  if (finish && main && docs && docs.ok && !runsFromSource()) {
+    const observed = confirmedRecord(hub, project), port = gitRecordPort(git);
     if (observed.ok && port) await publishLive(port, observed.value, new Map(), isoDay(new Date()),
-      () => publishable(hub, project, allowedStatuses(mainDir)), finish);
+      () => publishable(hub, project, allowedStatuses(mainDir), docs.value.specs()), finish, () => stillPublished(git, main));
   }
-  const main = storedMain(hub, project);
-  if (main.ok && main.value) documentsAt(gitAt(mainDir, systemRunner), main.value.tip);
   upkeep.value.close();
 }

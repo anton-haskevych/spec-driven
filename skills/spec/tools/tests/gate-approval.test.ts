@@ -47,7 +47,13 @@ describe("a Gate: approval on the board", () => {
 
   test("an approval already answered stays as it is", () => {
     const answered = questionDoc({ id: "q3", about: "checkout#4:4.1", kind: "gate", answer: { text: "yes", by: "Taras", at: "T1" } });
-    expect(after(record([answered]), { ...TICK, approval: APPROVAL })?.questions).toEqual([answered]);
+    const view = record([answered]);
+    expect(tickPlan({ ...TICK, approval: APPROVAL })(view)).toMatchObject({ refused: expect.stringContaining("different recorded answer") });
+    expect(after(view, { ...TICK, evidence: "yes", approval: { ...APPROVAL, text: "yes" } })?.questions).toEqual([answered]);
+    const evidence = approvalEvidence(answered);
+    const plan = after(view, { ...TICK, evidence });
+    expect(plan?.questions).toEqual([answered]);
+    expect(plan?.phases[0]?.tasks[0]).toMatchObject({ done: true, evidence });
   });
 
   test("the answered gate question is the tick's evidence", () => {

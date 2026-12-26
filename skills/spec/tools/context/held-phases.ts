@@ -1,10 +1,12 @@
+import { builds } from "../core/work-kind";
 import { rowKey } from "../core/row-key";
 import type { HeldPhases } from "../claims/live";
 import type { PhaseState } from "../core/spec-state";
 
-export function firstUnheld(spec: string, ready: readonly PhaseState[], held: HeldPhases): { phase?: PhaseState; skipped: string[] } {
+export function firstUnheldBuilder(spec: string, ready: readonly PhaseState[], held: HeldPhases): { phase?: PhaseState; skipped: string[] } {
   const skipped: string[] = [];
   for (const phase of ready) {
+    if (!builds(phase)) continue;
     const holder = held.get(rowKey({ spec, phase: phase.id }));
     if (!holder) return { phase, skipped };
     skipped.push(`${phase.id} (in flight: ${holder})`);

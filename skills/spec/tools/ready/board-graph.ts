@@ -1,4 +1,4 @@
-import type { SpecNode } from "../graph/nodes";
+import { markRequiredChecks, type SpecNode } from "../graph/nodes";
 import { recordSpecNames } from "../plan/kinds";
 import { specBranchStartProblems } from "../plan/ops/spec-branch";
 import { joinedPhaseMarks, joinedSpecState, readWritablePlan, type JoinedPlan } from "../plan/state-source";
@@ -22,6 +22,7 @@ export function boardGraph(view: RecordView): BoardGraph {
     return plan ? [[name, plan] as const] : [];
   }));
   const nodes = new Map([...plans].map(([name, plan]) => [name, nodeOf(plan)]));
+  markRequiredChecks(nodes);
   return { nodes, neighbors: (name) => {
     const plan = plans.get(name);
     return plan && { state: stateOf(plan), layout: specLayout(stateOf(plan), plan.spec.specBranch) };
@@ -33,6 +34,7 @@ export function boardGraph(view: RecordView): BoardGraph {
 export function avoidableLoop(plan: JoinedPlan, shipAlone: readonly string[], { nodes, neighbors }: BoardGraph): string | undefined {
   const state = stateOf(plan);
   const known = new Map(nodes).set(plan.spec.name, nodeOf(plan));
+  markRequiredChecks(known);
   const loops = (groups: readonly string[]) => releaseLoops(state, known, specLayout(state, { cutFrom: "", shipAlone: [...groups] }), neighbors);
   const [first, ...rest] = loops(shipAlone);
   if (!first) return undefined;

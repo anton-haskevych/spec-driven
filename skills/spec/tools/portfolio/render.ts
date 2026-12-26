@@ -38,8 +38,7 @@ export function renderPortfolio(view: PortfolioView): string {
 
 function specLine(row: SpecRow): string {
   const name = row.root === DEFAULT_ROOT ? row.name : `${row.name} (${row.root.split("/")[0]})`;
-  const progress = row.progress.total > 0 ? `${row.progress.done}/${row.progress.total}` : EMPTY;
-  return cells([name, statusCell(row), row.priority, dueCell(row.due, row.overdue), list(row.area), list(row.domain), row.updated, progress]);
+  return cells([name, statusCell(row), row.priority, dueCell(row.due, row.overdue), list(row.area), list(row.domain), row.updated, row.left]);
 }
 
 // ⚠ marks a stale open spec; an abandoned one says what happened to it.

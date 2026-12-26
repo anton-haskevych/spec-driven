@@ -1,12 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { runtimeInputs } from "./board-runtime-factories";
+import { pageJson } from "../commands/page";
+import { cardSheet } from "../page/render-card";
+import { planView } from "../page/render-plan";
+import { phaseDocPath } from "../plan/kinds";
 import { cardDocPath } from "../cards/paths";
 import { buildPageModel } from "../page/model";
 import { renderApp, renderPage } from "../page/render";
 import { STYLES } from "../page/styles";
 import { boardInputs } from "./board-factories";
 import { PAGE_NOW, pageDocs, pageInputs, pageModel } from "./page-fixture";
-import { cardDoc } from "./record-factories";
+import { cardDoc, phaseDoc, task } from "./record-factories";
 
 describe("the rendered page", () => {
   const model = pageModel();
@@ -42,13 +46,13 @@ describe("the rendered page", () => {
     expect(html).toMatch(/<details class="proj p0" [^>]*data-due="2026-11-12"[^>]* open><summary><span class="pri p0">P0<\/span><span class="pn"><b>Schedule fixes<\/b><span class="waits">1 waits on an answer<\/span>/);
     expect(html).toContain(`<span class="due late">overdue Nov 12</span>`);
     expect(html).not.toContain("Card fee");
-    expect(html).toContain(`<summary class="ph"><b><i class="sq live"></i>Done</b><span class="n">1<i class="chev"></i></span></summary>`);
+    expect(html).toContain(`<summary class="ph"><b><i class="sq done"></i>Done</b><span class="n">1<i class="chev"></i></span></summary>`);
   });
 
   test("an opened card: the quote, the phases with their names, the copy line", () => {
     expect(html).toContain(`<section class="sheet" id="c90" data-view="card" data-id="c90" data-kind="card" data-stage="moving" hidden>`);
     expect(html).toContain(`<blockquote>“I like having the Upcoming Events … now it doesn&#x27;t show.”<footer><span>Chasity · imessage · Nov 11</span><span>1 more source</span></footer></blockquote>`);
-    expect(html).toContain(`<div class="phase"><i class="sq doing"></i><span>2 · Filter labels</span><span class="st doing">doing</span></div>`);
+    expect(html).toContain(`<div class="phase"><i class="sq doing"></i><span>2 · Filter labels · code</span><span class="st doing">doing</span></div>`);
     expect(html).toContain(`<span class="waits">waits on q12</span>`);
     expect(html).toContain(`data-copy="Card c90 &quot;Filters say what they hide&quot;`);
   });
@@ -68,7 +72,7 @@ describe("the rendered page", () => {
     const docs = { ...pageDocs(), [cardDocPath("c96")]: cardDoc({ id: "c96", title: "All of it", status: "doing", tags: ["Schedule fixes"], coveredBy: ["schedule-fixes"] }) };
     const page = renderPage(pageModel(pageInputs(docs)));
     const row = page.split(`<a class="row" href="#c96"`)[1]?.split("</a>")[0] ?? "";
-    const bar = `<span class="spec-bar" title="schedule-fixes: 1 done, 1 moving, 1 to do"><span class="pbar"><i class="d" style="flex:1"></i><i class="m" style="flex:1"></i><i class="t" style="flex:1"></i></span><span class="n">1/3</span></span>`;
+    const bar = `<span class="spec-bar" title="schedule-fixes: 1 live, 1 moving, 1 code"><span class="pbar"><i class="live" style="flex:1"></i><i class="moving" style="flex:1"></i><i class="code" style="flex:1"></i></span><span class="n">1/3</span></span>`;
     expect(row).toContain(bar);
     expect(row).not.toContain(`<i class="sq`);
     const panel = page.split(`<a class="pc" href="#c96"`)[1]?.split("</a>")[0] ?? "";
@@ -76,6 +80,26 @@ describe("the rendered page", () => {
     const sheet = page.split(`<section class="sheet" id="c96"`)[1]?.split("</section>")[0] ?? "";
     expect(sheet).toContain(`<div class="h">Covered by all of <code>schedule-fixes</code></div>`);
     expect(sheet).toContain(`<details class="folded" data-id="c96:schedule-fixes"><summary class="fold">${bar}3 phases<i class="chev"></i></summary>`);
+  });
+
+  test("snapshot, JSON and live views keep mixed coverage, merge waits and questions", () => {
+    const spec = "schedule-fixes";
+    const docs = { ...pageDocs(),
+      [phaseDocPath(spec, "1")]: phaseDoc({ pr: "A", tasks: [task({ done: true })] }),
+      [phaseDocPath(spec, "3")]: phaseDoc({ id: "3", work: "setup", code: false }),
+      [cardDocPath("c96")]: cardDoc({ id: "c96", coveredBy: [spec] }),
+    };
+    const page = pageModel(pageInputs(docs));
+    const card = JSON.parse(pageJson(page, "c96")).card;
+    expect(card.work).toEqual(["code", "setup"]);
+    expect(card.phases.map((p: { square: string }) => p.square)).toEqual(["merged", "doing", "todo"]);
+    const snapshot = cardSheet(page, card, PAGE_NOW, true);
+    for (const text of [snapshot, planView(page, PAGE_NOW, true), renderApp(page).html]) {
+      expect(text).toContain("schedule-fixes: 1 merged, 1 moving, 1 no code");
+    }
+    expect(snapshot).toContain("merged · awaiting release");
+    expect(snapshot).toContain("waits on q12");
+    expect(snapshot).not.toContain("<form");
   });
 
   test("words from the record are escaped", () => {

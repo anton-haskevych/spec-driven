@@ -14,13 +14,13 @@ Run SKILL.md → *Preconditions*. A prep-stage spec routes to [prep.md](prep.md)
 
 ### A.2. Render the status table
 
-Use the supplied resume pack. Check its outer tags and any host truncation or saved-output notice first. Recover a cut result in full. Print the status table exactly as given. Right under it print the lines of `### Picked up from` that say who stopped or holds a phase, word for word, with their times and names. They are the answer to “where did we stop”, so the cuts in A.3 and A.4 never apply to them. Use its handoffs and suggestion for A.3–A.4. Recover omitted notes in full from the indicated effective sources. If recovery fails, name the gap and stop. A native refusal ends the attempt.
+Use the supplied resume pack. Check its outer tags and any host truncation or saved-output notice first. Recover a cut result in full. Print the status table and its one summary line by kind exactly as given. Right under it print the lines of `### Picked up from` that say who stopped or holds a phase, word for word, with their times and names. They are the answer to “where did we stop”, so the cuts in A.3 and A.4 never apply to them. Use its handoffs and suggestion for A.3–A.4. Recover omitted notes in full from the indicated effective sources. If recovery fails, name the gap and stop. A native refusal ends the attempt.
 
 Only where manual loading is supported and the pack is absent, use the following fallback.
 
 Follow `status.md` → *Read phases*, *Compute status per phase*, and *Render* to produce the same 4-column table the user would see from `/spec <name> status`.
 
-Read **only** what `status.md` requires: `progress.md` plus per-phase Goal / Implementation guidance lines from each phase entry. A spec on the board keeps only a stub there (it starts `> On the board since`): read its `spec.json` and phase documents instead ([Reading a joined spec without Bun](references/plan-changes.md)); a phase is done when every task in it is `done`. Do **not** read `CLAUDE.md`, `design.md`, `technical.md`, `code-map.md`, or any ledger entry files in this stage.
+Read **only** the plan, phase entries and evidence required by `status.md`. Use the board documents for a joined spec ([Reading a joined spec without Bun](references/plan-changes.md)). Include the same summary by kind, with merge and release waits separate. Do **not** read `CLAUDE.md`, `design.md`, `technical.md`, `code-map.md`, or any ledger entry files in this stage.
 
 ### A.3. Read in-flight (only if it has substantive content)
 
@@ -100,7 +100,7 @@ For an assigned worker, keep the `Saved result` path until this turn ends. Recov
 
 Check for host truncation, a saved result and both outer boundaries (`<spec-pack …>` through the final `</spec-pack>`). Recover the full result, including any saved remainder, or independently verify every affected source before trusting coverage. Stop on uncertain identity or an invalid or absent pick in a returned pack.
 
-Match the checkout, spec, effective plan and `Picked:` phase to the request and any binding. For manual loading resolve the choice against current progress and phase edges (SKILL.md → *Next-chunk rule*). Check the ready set, open dependencies and effective spec status separately. An upgraded record governs even if the guide disagrees. Stop execution on a missing, ambiguous, different, completed or blocked phase, or a paused or finished spec. Inspection stays read-only. A held explicit phase still needs the normal claim check where supported.
+Match the checkout, spec, effective plan and `Picked:` phase to the request and any binding. For manual loading resolve the choice against current progress and phase edges (SKILL.md → *Next-chunk rule*). Check the ready set, open dependencies and effective spec status separately. An upgraded record governs even if the guide disagrees. Stop execution on a missing, ambiguous, different, completed or blocked phase, or a paused or finished spec. The sole exception for a finished spec is an explicitly named open ask or check listed in its automatic closure’s `followUps` and allowed by the effective pack. Inspection stays read-only. A held explicit phase still needs the normal claim check where supported.
 
 Honor [capabilities](capabilities.md), project overrides and joined-plan restrictions. Check [parked and stale stops](execute.md#02-pick-the-chunk) on both routes before work, including after recovering a handoff. Context alone cannot answer or clear a stop.
 

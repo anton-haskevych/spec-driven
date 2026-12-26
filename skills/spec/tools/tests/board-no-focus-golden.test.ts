@@ -28,7 +28,6 @@ function busyRepo(): BoardInputs {
   });
 }
 
-// Captured from 2.36.7's builder and renderer: with no `focus:` anywhere, the board must not change.
 const GOLDEN = `spec board · crm · origin/main e43d948 · fetched 20:00
 1 in flight · 2 ready · 1 blocked · 0 need you
 
@@ -36,8 +35,8 @@ IN FLIGHT
   alpha · 2  a  busy 10m  #7  executing
 
 READY   ★ = shares no files with anything in flight
-  1    alpha · 3  /spec execute  p1    after alpha 2 (alpha execute 2)
-  2 ★  beta       /spec prep
+  1    alpha · 3  code  /spec execute  p1    after alpha 2 (alpha execute 2)
+  2 ★  beta             /spec prep
 
 BLOCKED
   alpha · 4  needs 3
@@ -48,7 +47,7 @@ NEEDS YOU
 1 paused`;
 
 describe("no focus set", () => {
-  test("the full board shows phase lanes and paused work", () => {
+  test("the board shows phase kinds and paused work and omits empty optional lanes", () => {
     expect(renderBoard(buildBoard(busyRepo(), NOW))).toBe(GOLDEN);
   });
 });

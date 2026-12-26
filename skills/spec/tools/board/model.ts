@@ -6,10 +6,8 @@ import type { FocusBand } from "../core/spec-meta";
 import type { SessionStatus } from "../sessions/live";
 import type { SpecStage } from "./inputs";
 
-export const BOARD_VERSION = 3;
-
+export const BOARD_VERSION = 4;
 export type Target = { workspace: string } | { newWorktree: string };
-
 interface RowBase {
   spec: string;
   phase?: string;
@@ -73,6 +71,8 @@ export interface FlightRow extends RowBase {
 export type NextStep = "prep" | "create" | "review" | "execute";
 
 export interface ReadyRow extends RowBase {
+  work?: import("../core/work-kind").WorkKind | "no code";
+  blocks?: string[];
   next: NextStep;
   // The phase's title; for a row without a phase, the spec's title, else its name.
   title: string;
@@ -111,7 +111,7 @@ export type { AttentionRow };
 export type FocusNow =
   | { kind: "flight"; phases: string[]; next: FlightNext[] }
   | { kind: "ready"; phases: string[]; step: NextStep }
-  | { kind: "deploy"; phases: string[] }
+  | { kind: "deploy"; phases: string[]; details?: string[] }
   | { kind: "blocked"; reason: string }
   | { kind: "paused" }
   // Finished on base, but a PR its pr-opening.md links is still open.
@@ -164,6 +164,7 @@ export interface FocusRow {
   // 1-based place in the whole lane, kept when `--who` filters rows out.
   position: number;
   owner?: string;
+  left?: string;
   progress?: { done: number; total: number };
   stage?: SpecStage;
   due?: string;
@@ -227,7 +228,7 @@ export interface Board {
   cards?: { open: { slug: string; title: string; priority?: Priority; due?: string }[]; unranked: string[]; warnings: string[] };
   mainCheckout?: string;
   base: { branch: string; sha: string; date: string; mode: BaseMode; reason?: string; readAt?: string };
-  lanes: { focus: FocusRow[]; inFlight: FlightRow[]; ready: ReadyRow[]; blocked: BlockedRow[]; needsYou: AttentionRow[] };
+  lanes: { focus: FocusRow[]; inFlight: FlightRow[]; ready: ReadyRow[]; noCode: ReadyRow[]; blocked: BlockedRow[]; needsYou: AttentionRow[] };
   footer: {
     merged: number;
     unknownBase: number;

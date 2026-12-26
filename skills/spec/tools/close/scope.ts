@@ -8,6 +8,7 @@ import { NO_DEFAULT_BRANCH, defaultBranch, type Runner } from "../core/run";
 import { resolveSpec, type SpecFolder } from "../core/spec-folders";
 import { allowedStatuses } from "../core/taxonomy";
 import { doctorContext, runDoctor } from "../doctor/run";
+import { remainingWork } from "../plan/remaining";
 import { phasesToShip } from "../plan/delivery-history";
 import { loadSettings } from "../playbook/settings";
 import { specLayout, type SpecLayout } from "../pr/groups";
@@ -26,7 +27,7 @@ export interface ScopePlan {
   lane?: LaneInfo;
   readBoard(): RemoteFacts["board"];
   // What the plan says about this session's work and the spec.
-  readWork(): Pick<RemoteFacts, "worked" | "elsewhere" | "doctor" | "statusDue" | "isJoined">;
+  readWork(): Pick<RemoteFacts, "worked" | "elsewhere" | "doctor" | "statusDue" | "followUps" | "isJoined">;
 }
 
 export interface CloseScope extends Pick<CloseFacts, "spec" | "specDir" | "also" | "branch" | "defaultBranch" | "docs"> {
@@ -78,13 +79,16 @@ function scopePlan(projectDir: string, folder: SpecFolder, branch: string, { pla
     ...(lane ? { lane } : {}),
     readWork() {
       const now = shown.state(folder), plan = shown.joined(folder.name), held = claims();
-      const due = plan && statusDue(plan, allowedStatuses(projectDir));
+      const context = doctorContext(projectDir, shown);
+      const checks = context.nodes.get(folder.name)?.phases.filter(p => p.required).map(p => p.id);
+      const due = plan && statusDue(plan, allowedStatuses(projectDir), checks && new Set(checks));
       return {
         worked: held.ok ? { ok: true, value: workedPhases(folder.name, now, plan, held.value) } : held,
         elsewhere: held.ok ? held.value.held.filter(({ spec }) => spec !== folder.name) : [],
-        doctor: runDoctor(folder, doctorContext(projectDir, shown)).filter(({ severity }) => severity === "error").map(({ file, problem }) => `${relative(folder.dir, file)}: ${problem}`),
+        doctor: runDoctor(folder, context).filter(({ severity }) => severity === "error").map(({ file, problem }) => `${relative(folder.dir, file)}: ${problem}`),
         isJoined: plan !== undefined,
         ...(due && { statusDue: due }),
+        ...(plan && (due === "done" || (plan.spec.status === "done" && plan.spec.followUps)) && { followUps: remainingWork(plan, prs) }),
       };
     },
   };

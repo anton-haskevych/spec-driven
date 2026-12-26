@@ -62,7 +62,9 @@ describe("what a tick says about releases", () => {
 
   test("a merge that can't be matched to the work is a question, never a silent wait", () => {
     const merged = [prDoc({ group: "A", number: 7, state: "merged", mergedSha: "c" })];
-    expect((tick(planned([build, check], ["A"], merged).world)).text).toContain("not proven to hold 11.1");
+    const waiting = tick(planned([build, { ...check, why: { "11": "reads the installed version" } }], ["A"], merged).world);
+    expect(waiting.text).toContain("not proven to hold 11.1");
+    expect(waiting.text).toContain("reads the installed version");
     // A background pass sees the proof but writes nothing: it asks for the tick that does.
     const owed = tick({ ...planned([build, check], ["A"], merged).world, owedMerges: [{ spec: SPEC, number: 7, phases: ["11"] }] });
     expect(owed.text).toContain("A normal crew tick records it");

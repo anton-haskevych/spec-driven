@@ -1,3 +1,8 @@
+import { requiredChecks } from "../../core/spec-completion";
+import type { SpecDocs } from "../../core/spec-docs";
+import { specStateFrom } from "../../core/spec-state";
+import { stateMarks, type PhaseMark } from "../../graph/nodes";
+import { joinedPhaseMarks, phaseComplete, readJoinedPlan } from "../state-source";
 import { statusDue } from "../../close/plan-facts";
 import type { RecordOp } from "../../record/plan-writes";
 import type { RecordView } from "../../record/view";
@@ -8,8 +13,23 @@ import { openPlans, protectTracking, releaseCandidates } from "../live-candidate
 
 export type ReleaseProof = Pick<PhaseMerge, "number" | "head"> & ({ policy: "automatic" } | { policy: "gate"; gate: string });
 export interface Publication {
+  files?: readonly SpecDocs[];
   allowed: readonly string[];
   blocked: ReadonlySet<string>;
+}
+
+function publishedChecks(view: RecordView, files: readonly SpecDocs[] = []) {
+  const marks = new Map<string, PhaseMark[]>();
+  for (const path of view.paths()) {
+    const name = /^specs\/([^/]+)\/spec\.json$/.exec(path)?.[1];
+    if (!name) continue;
+    const plan = readJoinedPlan(view, name);
+    marks.set(name, plan ? joinedPhaseMarks(plan) : []);
+  }
+  for (const spec of files) {
+    if (!marks.has(spec.name)) marks.set(spec.name, stateMarks(specStateFrom(spec, spec.read)));
+  }
+  return requiredChecks(marks);
 }
 
 function released(merge: PhaseMerge, proof: ReleaseProof | undefined): boolean {
@@ -34,7 +54,9 @@ export function livePlan(observed: RecordView, proofs: ReadonlyMap<string, Relea
     const candidates = releaseCandidates(view);
     const eligible = candidates.filter(row => row.merges.every(merge => released(merge, proofs.get(merge.mergedSha))));
     const ops: RecordOp[] = [], tracking: string[] = [];
-    for (const plan of openPlans(view)) {
+    const plans = openPlans(view);
+    const checks = plans.some(plan => plan.phases.some(p => p.work === "check")) ? publishedChecks(view, fresh.files) : new Map<string, Set<string>>();
+    for (const plan of plans) {
       const { name, release } = plan.spec;
       if (only && name !== only) continue;
       if (changed.has(name) || fresh.blocked.has(name) || (release && !release.sealed)) continue;
@@ -44,8 +66,10 @@ export function livePlan(observed: RecordView, proofs: ReadonlyMap<string, Relea
         ops.push({ op: "update", path: phaseDocPath(name, phase.id), patch: { deployed: day } });
         return { ...phase, deployed: day };
       });
-      if (statusDue({ ...plan, phases }, fresh.allowed) === "done")
-        ops.push({ op: "update", path: specDocPath(name), patch: { status: "done" } });
+      if (statusDue({ ...plan, phases }, fresh.allowed, checks.get(name) ?? new Set()) === "done") {
+        const followUps = phases.filter(p => !p.retired && !phaseComplete(p)).map(p => p.id);
+        ops.push({ op: "update", path: specDocPath(name), patch: { status: "done", ...(followUps.length && { followUps }) } });
+      }
     }
     protectTracking(view, tracking, ops);
     return ops.length ? { ops, message: "record: confirm releases and finish completed specs" } : { unchanged: true };

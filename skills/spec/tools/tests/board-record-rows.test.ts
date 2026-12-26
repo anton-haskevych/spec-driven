@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { boardGraph } from "../ready/board-graph";
 import { buildBoard } from "../board/lanes";
 import { renderBoard } from "../board/render";
 import { unopenedPrs } from "../board/record-rows";
@@ -43,7 +44,7 @@ test("cards on the record: one whose covering phase is done on main can close; a
     { kind: "card-open", card: "c2", title: "Filters say what they hide", open: ["alpha#2 is open"] },
   ]));
   const text = renderBoard(board);
-  expect(text).toContain("Card c1 can close: alpha#1 merged");
+  expect(text).toContain("Card c1 can close: alpha#1 complete");
   expect(text).toContain("Card c2 is done, but alpha#2 is open");
 });
 
@@ -74,6 +75,26 @@ test("after closing a request the last generated card asks about the spec until 
   expect(show("active")).toContain("All phases finished. Is the spec complete?");
   expect(show("active")).not.toContain("Card c2 can close");
   expect(show("done")).toContain("Card c2 can close");
+});
+
+test("a generated card waits for a required check and new work after release", () => {
+  const show = (needs: string[], done: boolean) => {
+    const view = viewOf({
+      ...joinedDocs("alpha", [
+        phaseDoc({ deployed: "2026-12-26", tasks: [task({ done })] }),
+        phaseDoc({ id: "2", work: "check", code: false }),
+      ]),
+      ...joinedDocs("beta", [phaseDoc({ needs })]),
+      "cards/0/c1.json": cardDoc({ id: "c1", coveredBy: ["alpha"] }),
+      "sources/c1/a.json": sourceDoc({ card: "c1", app: "spec", ref: "spec:alpha" }),
+    });
+    const plans = planSourceOf({ kind: "read", view, live: true });
+    const { nodes } = boardGraph(view);
+    return buildBoard(boardInputs([], { plans, nodes }), NOW).lanes.needsYou;
+  };
+  expect(show(["alpha#2"], true)).toBeEmpty();
+  expect(show(["alpha"], false)).toBeEmpty();
+  expect(show(["alpha"], true)).toEqual([{ kind: "spec-complete", spec: "alpha", card: "c1", hasFollowUps: true }]);
 });
 
 test("a closed final PR keeps spec-branch mode and is a needs-you row", () => {

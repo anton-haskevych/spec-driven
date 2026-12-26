@@ -41,3 +41,12 @@ test("a phase that needs a whole spec waits for a question on any of its phases"
   ]);
   expect([...phasesHeldByQuestions([{ spec: "alpha", phase: "2" }], states)]).toEqual(["alpha#2", "beta#1", "beta#2"]);
 });
+
+test("a question on an optional ask blocks its named dependents only", () => {
+  const states = new Map([
+    ["alpha", { phases: [phaseState({ id: "1", done: true }), phaseState({ id: "2", work: "ask", code: false })] }],
+    ["beta", { phases: ["alpha", "alpha#2"].map((ref, i) =>
+      phaseState({ id: String(i + 1), edges: phaseEdges({ declared: true, needs: [ref] }) })) }],
+  ]);
+  expect([...phasesHeldByQuestions([{ spec: "alpha", phase: "2" }], states)]).toEqual(["alpha#2", "beta#2"]);
+});

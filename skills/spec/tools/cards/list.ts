@@ -1,5 +1,5 @@
 import type { WorkKind } from "../core/work-kind";
-import { reserved, workOf } from "./work-tag";
+import { cardWork, reserved, type WorkInfo } from "./work-tag";
 import { compareCards } from "./ranking";
 import { priorityRank } from "../core/schedule";
 import { readTags, tagLabel } from "./tags";
@@ -9,9 +9,7 @@ import { cardNumber } from "./paths";
 import { originOf, readCards } from "./read";
 import type { SourceDoc } from "./source-doc";
 
-export interface CardRow {
-  work?: WorkKind[];
-  workProblem?: string;
+export interface CardRow extends WorkInfo {
   card: CardDoc;
   origin?: SourceDoc;
 }
@@ -26,10 +24,7 @@ export function cardRows(view: RecordView, today: string, options: { inherit?: (
     .map((card) => {
       const origin = originOf(view, card.id);
       const row = origin ? { card, origin } : { card };
-      const { work, problem } = workOf(card.tags);
-      if (problem) return { ...row, workProblem: problem };
-      const kinds = work ? [work] : options.inherit?.(card.coveredBy);
-      return kinds?.length ? { ...row, work: kinds } : row;
+      return { ...row, ...cardWork(card.tags, () => options.inherit?.(card.coveredBy)) };
     });
 }
 
@@ -39,7 +34,7 @@ export interface TagGroup {
 }
 
 const NO_TAG = "No tag";
-const ordinaryTags = (card: CardDoc) => card.tags.filter(tag => !reserved(tag));
+export const ordinaryTags = (card: Pick<CardDoc, "tags">) => card.tags.filter(tag => !reserved(tag));
 
 // The list by tag: a card sits under each of its tags; tags by their priority, then name; untagged last.
 export function groupByTag(rows: readonly CardRow[], view: RecordView): TagGroup[] {

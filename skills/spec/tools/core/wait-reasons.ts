@@ -26,3 +26,8 @@ export function keptReasons(waits: Waits, before?: WaitReasons, added?: WaitReas
   const kept = Object.entries(before ?? {}).filter(([ref]) => refs.has(ref));
   return readReasons({ ...Object.fromEntries(kept), ...added });
 }
+
+export function waitDetail(phase: { why?: WaitReasons }, ref: string): string {
+  const line = phase.why?.[normalizedRef(ref)];
+  return typeof line === "string" && line.trim() ? " · " + line.trim() : "";
+}

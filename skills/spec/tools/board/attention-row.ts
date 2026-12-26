@@ -2,7 +2,7 @@ import type { CardAttention } from "../cards/attention";
 
 export type AttentionRow =
   | { kind: "overdue"; spec: string; phase?: string; due: string }
-  | { kind: "deploy"; spec: string; phase: string; waiting: string[] }
+  | { kind: "deploy"; spec: string; phase: string; waiting: string[]; details?: string[] }
   | { kind: "merge"; spec: string; phase?: string; prGroup?: string; pr: number }
   | { kind: "open-pr"; spec: string; prGroup?: string; phases: string[] }
   // Spec-branch mode stays on after its final PR closed. The person says whether to reopen it or go on without it.

@@ -1,5 +1,8 @@
-import { parsePhaseTitle } from "../core/phase-title";
-import { parsePhaseLines } from "../core/progress";
+import type { WorkKind } from "../core/work-kind";
+import { specStateFrom, type SpecState } from "../core/spec-state";
+import { waitsOf } from "../core/phase-needs";
+import { holdsSpecOpen, requiredChecks } from "../core/spec-completion";
+import { hasBoardBanner } from "../plan/banner";
 import { docsOf, type AnySpec } from "../core/spec-docs";
 import { listSpecs, type Spec, type SpecFolder } from "../core/spec-folders";
 import type { SpecMeta } from "../core/spec-meta";
@@ -9,6 +12,11 @@ import type { Relation } from "./relations";
 import { specFieldsFrom, type RecordFields } from "./spec-fields";
 
 export interface PhaseMark {
+  code?: boolean;
+  work?: WorkKind;
+  waits?: string[];
+  required?: boolean;
+  incomplete?: boolean;
   retired?: true;
   id: string;
   done: boolean;
@@ -60,6 +68,7 @@ export function nodesFromSpecs<S extends AnySpec>(specs: readonly S[], joined: J
   for (const spec of specs) {
     if (!nodes.has(spec.name)) nodes.set(spec.name, loadNode(spec, joined));
   }
+  markRequiredChecks(nodes);
   return nodes;
 }
 
@@ -71,7 +80,7 @@ function loadNode<S extends AnySpec>(spec: S, { marks, fields, schedule }: Joine
   return {
     spec,
     ...(status ? { status } : {}),
-    phases: marks(spec.name) ?? progressMarks(read("progress.md") ?? ""),
+    phases: marks(spec.name) ?? stateMarks(specStateFrom(spec, read)),
     codeMapPaths: codeMapPaths(read("code-map.md") ?? ""),
     relations,
     meta,
@@ -84,12 +93,23 @@ function withoutSchedule({ priority: _priority, due: _due, ...rest }: SpecMeta):
   return rest;
 }
 
-function progressMarks(progress: string): PhaseMark[] {
-  return parsePhaseLines(progress).map((line, index) => ({
-    id: parsePhaseTitle(line.title, String(index + 1)).id,
-    done: line.done,
-    deployed: line.deployed,
-  }));
+export function stateMarks(state: Pick<SpecState, "phases" | "fileProgress" | "unreadableHistory">): PhaseMark[] {
+  const incomplete = state.unreadableHistory || hasBoardBanner(state.fileProgress ?? "");
+  return state.phases.map(phase => {
+    const waits = waitsOf(state, phase);
+    return { id: phase.id, done: phase.done, deployed: phase.deployed,
+      ...(!phase.code && { code: false }), ...(phase.work && { work: phase.work }), ...(waits.length && { waits }), ...(incomplete && { incomplete: true }) };
+  });
+}
+
+export function markRequiredChecks<S extends Spec>(nodes: Map<string, SpecNode<S>>) {
+  const required = requiredChecks(new Map([...nodes].map(([name, node]) => [name, node.phases])));
+  for (const [name, node] of nodes) {
+    const ids = required.get(name);
+    if (!ids && !node.phases.some(p => p.required)) continue;
+    const phases = node.phases.map(p => p.work === "check" ? { ...p, required: !!ids?.has(p.id) } : p);
+    nodes.set(name, { ...node, phases });
+  }
 }
 
 function codeMapPaths(codeMap: string): string[] {
@@ -105,5 +125,5 @@ export function hasFinishedStatus(node: Pick<SpecNode, "status">): boolean {
 
 export function isFinished(node: SpecNode): boolean {
   if (hasFinishedStatus(node)) return true;
-  return node.phases.length > 0 && node.phases.every((phase) => phase.done && !phase.unfinished);
+  return node.phases.length > 0 && node.phases.every(p => !p.incomplete && (!holdsSpecOpen(p) || (p.done && !p.unfinished)));
 }

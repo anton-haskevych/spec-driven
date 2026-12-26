@@ -97,6 +97,18 @@ describe("readySet", () => {
     expect(set.waiting[0]?.reasons).toEqual(["same files as 6; lands after it"]);
   });
 
+  test("rank builders first, preferring started work within each group", () => {
+    const started = { deliverables: { checked: 1, unchecked: 1 }, nextRun: [] };
+    const free = edges({ needs: [] });
+    const set = readySet(state([
+      phaseState({ id: "1", edges: free, work: "ask", code: false }),
+      phaseState({ id: "2", edges: free, work: "setup", code: false, summary: started }),
+      phaseState({ id: "3", edges: free, work: "code" }),
+      phaseState({ id: "4", edges: free, work: "design", code: false, summary: started }),
+    ]), noNodes);
+    expect(set.ready.map(p => p.id)).toEqual(["4", "3", "2", "1"]);
+  });
+
   test("falls back to progress.md order when no phase declares edges", () => {
     const set = readySet(state([phaseState({ id: "1" }), phaseState({ id: "2" })]), noNodes);
     expect(set.ready.map((p) => p.id)).toEqual(["1"]);

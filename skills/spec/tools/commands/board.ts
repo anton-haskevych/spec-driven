@@ -11,7 +11,7 @@ import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { defaultClaudeHome } from "../sessions/live";
 
-export const BOARD_USAGE = "board [focus|flight|ready|blocked|you] [--who <name|me>] [--for <name|me> [--keep <spec>]] [--json] [--local]";
+export const BOARD_USAGE = "board [focus|flight|ready|noCode|blocked|you] [--who <name|me>] [--for <name|me> [--keep <spec>]] [--json] [--local]";
 
 export interface BoardDeps extends BoardRunners {
   codexReader?: SessionReader;

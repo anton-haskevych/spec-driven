@@ -1,5 +1,5 @@
 import { isoDay } from "../core/schedule";
-import { observedReleases } from "../context/release-lines";
+import { observedReleases, statusEvidence } from "../context/release-lines";
 import { displacedLines } from "../plan/displaced-changes";
 import { planProblem } from "../plan/progress";
 import type { Assignment } from "../crew/assignment";
@@ -40,7 +40,7 @@ import { specsInFlight } from "../context/held-phases";
 import { defaultClaudeHome } from "../sessions/live";
 import { systemClaimsHere, type ClaimsHereReader } from "../context/claims-here";
 import { loadPackReferences } from "../context/references";
-import { phaseInView, selectExecutePhase } from "../context/select-phase";
+import { namedFollowUp, phaseInView, selectExecutePhase } from "../context/select-phase";
 import { coverLines, coveringCards } from "../cards/cover";
 import type { Env } from "../core/env";
 import { sessionLine, sessionsOnSpec } from "../sessions/list";
@@ -65,7 +65,7 @@ const INFERRING_MODES = new Set(["resume", "status", "execute"]);
 const CONVERSATION_FIRST = "If this conversation already resumed or executed another spec, use that one instead (re-run `spec.ts context <mode> <that spec>`).";
 const NOTHING_HERE = "No spec named, and nothing in this tree points at one (no claim here, no changed spec files).";
 const APPLY_TOP_READY =
-  "If this conversation already resumed or executed a spec, use that one. Otherwise run `spec.ts board ready --for me --json --local` (your work and unowned work), take its top row (focus specs rank first) and run its `next` sub-command for that spec (with the phase for execute) in this session. Say so in one line, `<next> <spec> [<phase>] — <title>`, under `Say if wrong:`.";
+  "If this conversation already resumed or executed a spec, use that one. Otherwise run `spec.ts board ready --for me --json --local` (your work and unowned work), take its top row (focus specs rank first) and run its `next` sub-command for that spec (for execute, let its pack choose without a phase hint and skip specs with no available design or code) in this session. Say so in one line, `<next> <spec> [<phase>] — <title>`, under `Say if wrong:`.";
 
 export type HeldReader = (projectDir: string) => HeldRead | Promise<HeldRead>;
 
@@ -145,9 +145,10 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const doctor = doctorReport(projectDir, name, deps.runner, { nodes, plans }).split("\n").slice(0, DOCTOR_LINES).join("\n");
   const mode = request.mode === "route" ? "resume" : request.mode;
   const history = request.name ? { dir: projectDir, runner: deps.runner } : undefined;
-  const block = (body: string) => packBlock(found.spec.name, mode, inferredFrom, withBoardLines(plans, found.spec, body, deps, history));
+  const table = mode !== "execute" && mode !== "babysit";
+  const block = (body: string) => packBlock(found.spec.name, mode, inferredFrom, withBoardLines(plans, found.spec, body, { ...deps, table }, history));
   const node = nodes.get(found.spec.name);
-  const settings = settingsLine(projectDir, mode === "status" || mode === "babysit" ? node?.meta : undefined);
+  const settings = settingsLine(projectDir, deps.runner, mode === "status" || mode === "babysit" ? node?.meta : undefined);
   if (mode === "babysit") {
     const plan = plans.joined(found.spec.name);
     return block(babysitPack({ state: found, doctor, settings, layout: specLayout(found, plan?.spec.specBranch), plan,
@@ -167,11 +168,13 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const common = { state, doctor, relations, ready, held, settings, lifecycle, stale: node?.meta.stale, pickedUp: picked.lines };
   if (mode !== "execute") {
     const onWorkflow = request.mode === "resume" ? deps.onWorkflow : undefined;
-    return block(resumePack({ ...common, onWorkflow, playbooks: playbooksForSpec(projectDir, state.spec), lessons: [] }));
+    const evidence = statusEvidence(plans, name, history && gitAt(projectDir, deps.runner));
+    return block(resumePack({ ...common, evidence, onWorkflow, playbooks: playbooksForSpec(projectDir, state.spec), lessons: [] }));
   }
   const selected = selectExecutePhase(common, request.hint);
   if (!selected.ok) return block(unpickedPack({ ...common, playbooks: [], lessons: [] }, selected.reason, picked.elsewhere));
   const { phase } = selected.value;
+  if (lifecycle?.status === "done" && namedFollowUp(phase, request.hint, plans.joined(name)?.spec.followUps)) lifecycle.stopped = false;
   listen({ spec: state.spec.name, phase: phase.id });
   const startup = deps.worker && await workerStartup(projectDir, deps.runner, deps.worker, plans, state, phase);
   if (deps.worker && deps.origin) common.pickedUp.push(...savedWork(before, [phase], await deps.origin.copies(projectDir, state.spec.name)).lines);
@@ -181,13 +184,13 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   return deps.worker ? retainResult(pack, wholeNotes(workerNotes(state, phase).other)) : pack;
 }
 
-type BoardLineDeps = Pick<ContextDeps, "env" | "now" | "worker"> & { readOnly?: boolean };
+type BoardLineDeps = Pick<ContextDeps, "env" | "now" | "worker"> & { readOnly?: boolean; table?: boolean };
 
 export function withBoardLines(plans: PlanSource, spec: AnySpec, body: string, deps: BoardLineDeps, history?: Pick<ContextDeps, "runner"> & { dir: string }): string {
   const joined = plans.joined(spec.name);
   const lines = [
     boardLine(plans.record, joined, plans.pending),
-    ...(joined && history ? observedReleases(gitAt(history.dir, history.runner), joined) : []),
+    ...(joined && history && !deps.table ? observedReleases(gitAt(history.dir, history.runner), joined) : []),
     joined && history ? planAuthorLine(history.dir, history.runner, plans, spec.name) : undefined,
     ...(history && !deps.readOnly ? [...notKept(history, deps.env), ...displacedLines(recordPortsOf(gitAt(history.dir, history.runner), {})?.changes, spec.name)] : []),
     joined ? treeAheadLine(joined, docsOf(spec).read, !!deps.readOnly) : undefined,
@@ -238,8 +241,8 @@ function executeBody(projectDir: string, input: Omit<PackInput, "playbooks">, { 
   return executePack({ ...input, ...selection }, phase, note, references);
 }
 
-function settingsLine(projectDir: string, spec?: SpecMeta): string | undefined {
-  const settings = loadSettings(projectDir);
+function settingsLine(projectDir: string, runner: ContextDeps["runner"], spec?: SpecMeta): string | undefined {
+  const settings = loadSettings(projectDir, runner);
   const line = settings.file ? `Settings: ${describeSettings(settings)}` : undefined;
   if (!spec) return line;
   const ship = standingShip(spec.ship, settings.pr.ship);

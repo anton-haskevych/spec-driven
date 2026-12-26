@@ -57,7 +57,7 @@ test("a phase is started, worked on and handed over through the packaged entry a
   repo.git("push", "origin", "HEAD:main");
 
   const first = chat("01ab1234-1234-7123-a123-123456789abc");
-  expect(await first("spec-status", "checkout")).toContain("1 of 2 done");
+  expect(await first("spec-status", "checkout")).toContain("checkout · left: code 1");
   const start = await first("--skill", join(root, "skills/spec-execute/SKILL.md"), "--request", "checkout 2", "--revision", revision);
   for (const part of [join(root, "skills/spec/execute.md"), "Picked: Phase 2"]) expect(start).toContain(part);
   const placed = /^Tree: (.+?) ·/m.exec(await first("trees", "place", "checkout", "2"))?.[1] ?? "";

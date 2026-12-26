@@ -20,3 +20,17 @@ test("the hub's tables hold the same", async () => {
     await play(computer(crewsInHub(home.open())), steps, { apply });
   }, 12, { shortest: false });
 }, LONG_SEARCH_MS);
+
+test("crews deliver code through interruptions while design, setup, checks and asks remain", async () => {
+  await holdsInEveryOrder(events, async (steps: readonly Event[]) => {
+    const world = computer();
+    for (const phase of world.plan) phase.work = "code";
+    for (const spec of ["alpha", "beta"]) {
+      const first = world.plan.find(p => p.spec === spec)!;
+      for (const work of ["design", "setup", "check", "ask"] as const) {
+        world.plan.push({ ...first, id: work, group: work, work });
+      }
+    }
+    await play(world, steps, { apply });
+  }, 12);
+}, LONG_SEARCH_MS);

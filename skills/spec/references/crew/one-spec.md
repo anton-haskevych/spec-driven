@@ -45,7 +45,7 @@ A PR can wait for a check that itself waits for that PR to merge. Nobody can fin
 
 ### Ship what is finished
 
-When the user asks for a PR with the work finished so far, run `crew release --spec <spec>` at once, also while workers run. That one request is enough: never ask for it again, nor for a branch, a phase list or a command. Without the user's own request the final PR waits for every phase.
+When the user asks for a PR with the work finished so far, run `crew release --spec <spec>` at once, also while workers run. That one request is enough: never ask for it again, nor for a branch, a phase list or a command. Without the user's own request the final PR waits for the code in its group and all required inputs.
 
 From then on no new phase of the spec starts. Running workers go on to their handoff, and a phase that is complete by then is included. Phases that ship alone and other specs go on. Every tick takes the release one step further and prints `Release of <spec> · …`:
 
@@ -90,8 +90,8 @@ An approved current head gets a fresh launch without `hold`. Never lift a delive
 | `Release check: <spec> <phase> can be verified now · <name> records it · …` | No worker runs it. The named person looks at the real release and records what they saw through their ordinary `/spec update <spec>`, with the printed `phase tick … --evidence`. Ask them once in *Needs you*. Nobody records a result they did not see, you neither |
 | `… waits for the merge of … · PR #<n> merged, but it is not proven to hold <tasks>` | Check that work on the default branch, then follow the line |
 | `PR moment: <spec> final PR` | `crew launch babysit <spec> default` (`hold` for hold-for-review). The babysitter opens the PR from its tree on `feat/<spec>`, merges main into it from then on, and in hold-for-review writes *How to review* one section per phase. Report its final line as §4 step 6. While a phase is open and nobody asked for a release, this launch starts nothing and names what is in the way |
-| `<spec> held · <what>` | Every phase is done and this is still missing, mostly the PR of the line next to it |
-| `Finished: <spec> has no open phase and no session out; run ended` | Report one line (`Finished <spec>: #<n> merged` or `held for your review`) and stop: this overseer is done. For a review after that, `/spec oversee-crew <spec>` starts a crew again, and §4 *After review* applies |
+| `<spec> held · <what>` | Report the missing delivery evidence or obligation and what clears it |
+| `Finished: <spec> delivered, run ended` | Report the PR outcome (`#<n> merged` or `held for your review`), include any `Left:` list and stop. For a review after that, `/spec oversee-crew <spec>` starts a crew again, and §4 *After review* applies |
 
 - **A release check blocks nothing it shouldn't.** The board records a merge, `phase deployed` a deployment on the release owner's word. Both end a wait, and the next tick starts what waited.
 - **A plan change by another session** ends your wait, and a `spec-driven news:` line says who changed what. Read `ready <spec> --order` again before the next launch.

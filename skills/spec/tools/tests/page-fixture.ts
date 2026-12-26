@@ -18,7 +18,7 @@ const minutesAgo = (minutes: number) => new Date(PAGE_NOW.getTime() - minutes * 
 export function pageDocs(): Record<string, unknown> {
   return {
     [specDocPath("schedule-fixes")]: specDoc({ name: "schedule-fixes", phases: ["1", "2", "3"], layout: 4 }),
-    [phaseDocPath("schedule-fixes", "1")]: phaseDoc({ id: "1", title: "Featured row", pr: "A", tasks: [task({ id: "1.1", done: true, evidence: "abc on origin/feat/x" })] }),
+    [phaseDocPath("schedule-fixes", "1")]: phaseDoc({ id: "1", title: "Featured row", deployed: "2026-11-13", pr: "A", tasks: [task({ id: "1.1", done: true, evidence: "abc on origin/feat/x" })] }),
     [phaseDocPath("schedule-fixes", "2")]: phaseDoc({ id: "2", title: "Filter labels", pr: "B", tasks: [task({ id: "2.1", done: true, evidence: "def on origin/feat/y" }), task({ id: "2.2" })] }),
     [phaseDocPath("schedule-fixes", "3")]: phaseDoc({ id: "3", title: "Teachers pick", pr: "B", needs: ["2"] }),
     [questionDocPath("schedule-fixes", "q12")]: questionDoc({ id: "q12", about: "schedule-fixes#3", question: "Reset the Teachers pick each morning?", recommend: "No reset" }),

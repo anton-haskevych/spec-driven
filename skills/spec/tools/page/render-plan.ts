@@ -1,3 +1,4 @@
+import { workText } from "./cards";
 import { pileLabel } from "../cards/ranking";
 import { samePerson } from "../core/people";
 import { PRIORITIES } from "../core/schedule";
@@ -46,7 +47,7 @@ function panels(model: PageModel, row: PlanRow, now: Date): string {
   const nobody = `<span class="nobody">${disc(model.people, undefined, true)}nobody has these</span>`;
   const open = openCards.length > 0 ? `<div class="panel open"><div class="ph"><b>Open</b>${nobody}</div>${openCards.map((each) => panelCard(each, false)).join("")}</div>` : "";
   const doneCards = row.done.flatMap((id) => card(id) ?? []);
-  const done = doneCards.length > 0 ? `<details class="panel done folded" data-id="done:${esc(row.tag)}"><summary class="ph"><b><i class="sq live"></i>Done</b><span class="n">${doneCards.length}<i class="chev"></i></span></summary>${doneCards.map((each) => panelCard(each, false)).join("")}</details>` : "";
+  const done = doneCards.length > 0 ? `<details class="panel done folded" data-id="done:${esc(row.tag)}"><summary class="ph"><b><i class="sq done"></i>Done</b><span class="n">${doneCards.length}<i class="chev"></i></span></summary>${doneCards.map((each) => panelCard(each, false)).join("")}</details>` : "";
   return specs + open + done;
 }
 
@@ -57,7 +58,8 @@ function specPanel(model: PageModel, panel: SpecPanel, now: Date): string {
 }
 
 function panelCard(card: PageCard, covered: boolean): string {
-  const meta = [covered ? coverStrip(card) : "", card.due.kind === "none" && covered ? "" : due(card.due, true), card.question ? waits("waits on your answer") : ""].join("");
+  const work = workText(card);
+  const meta = [work ? `<span>${esc(work)}</span>` : "", covered ? coverStrip(card) : "", card.due.kind === "none" && covered ? "" : due(card.due, true), card.question ? waits("waits on your answer") : ""].join("");
   return `<a class="pc" href="#${esc(card.id)}" data-id="${esc(card.id)}" data-kind="card" data-stage="${card.stage}"><b>${esc(card.title)}</b><span class="pmeta">${meta}</span></a>`;
 }
 

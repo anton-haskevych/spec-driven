@@ -3,19 +3,15 @@ import { optionalSpec } from "../core/spec-folders";
 import type { WorkKind } from "../core/work-kind";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { PrDoc } from "../plan/docs/pr-doc";
-import { phaseStage } from "../plan/phase-stage";
+import { phaseStage, phaseWork } from "../plan/phase-stage";
 import type { PlanSource } from "../plan/read-plans";
 import { coveredPhases, type CoveredPhase } from "./attention";
 
-const FINISHED = new Set(["merged", "deployed", "done"]);
-
-function phaseWork(phase: { work?: WorkKind; code: boolean }): WorkKind | undefined {
-  return phase.work ?? (phase.code ? "code" : undefined);
-}
+import { phaseComplete } from "../plan/state-source";
 
 export function joinedCoverage(phase: PhaseDoc, docs: readonly PrDoc[] | undefined): CoveredPhase {
   const stage = phaseStage(phase, docs, false);
-  return { id: phase.id, stage, finished: FINISHED.has(stage), work: phase.retired ? undefined : phaseWork(phase) };
+  return { id: phase.id, stage, finished: phaseComplete(phase), ...(phase.retired && { retired: true }), work: phase.retired ? undefined : phaseWork(phase) };
 }
 
 function coverageOf(projectDir: string, plans: PlanSource, name: string): CoveredPhase[] {
@@ -29,9 +25,14 @@ function coverageOf(projectDir: string, plans: PlanSource, name: string): Covere
   const state = plans.state(spec);
   if (hasBoardBanner(state.fileProgress ?? "")) return [];
   return state.phases.map(phase => ({
-    id: phase.id, stage: phase.done ? "merged" : "open", finished: phase.done,
+    id: phase.id, stage: phaseStage(phase), finished: phase.done,
     work: phase.entry === undefined ? undefined : phaseWork(phase),
   }));
+}
+
+export function openWork(phases: readonly Pick<CoveredPhase, "work" | "finished">[]): WorkKind[] {
+  const kinds = new Set(phases.flatMap(phase => !phase.finished && phase.work ? [phase.work] : []));
+  return [...kinds].sort((a, b) => Number(b === "code") - Number(a === "code"));
 }
 
 export function openCoverWork(projectDir: string, plans: PlanSource) {
@@ -43,6 +44,6 @@ export function openCoverWork(projectDir: string, plans: PlanSource) {
   };
   return (refs: readonly string[]): WorkKind[] => {
     const covered = refs.flatMap(ref => coveredPhases(ref, phasesOf));
-    return [...new Set(covered.flatMap(({ phase }) => !phase.finished && phase.work ? [phase.work] : []))];
+    return openWork(covered.map(({ phase }) => phase));
   };
 }

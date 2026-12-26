@@ -1,7 +1,7 @@
 import { isLeftToSend } from "../record/unsent";
 import { sendGroup } from "../sync/send";
 import { close, computer } from "./coverage-computer";
-import { cardDoc, sourceDoc } from "./record-factories";
+import { cardDoc, phaseDoc, sourceDoc } from "./record-factories";
 import { coverCard, updateCard } from "../commands/card/edit";
 import { coverageDelivery } from "../cards/delivery";
 import { docOf, seedRecord } from "./fake-record";
@@ -9,7 +9,7 @@ import { endCard } from "../commands/card/close";
 import { expect, test } from "bun:test";
 import { listCards } from "../commands/card/list";
 import { LIVE_LAYOUT } from "../record/layout";
-import { specDocPath } from "../plan/kinds";
+import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { specStatusCommand } from "../commands/spec-status";
 
 test("a queued close allocates only at delivery, including after losing the next number", async () => {
@@ -133,8 +133,11 @@ test("a close behind a work edit announces only confirmed coverage and inherits 
 test.each(["none", "covered", "conflict"])("a delayed joined reopen rechecks status and coverage on a race: %s", async rival => {
   using mac = computer([]);
   const path = specDocPath("alpha");
-  const spec = { ...docOf(mac.record, path) as object, layout: LIVE_LAYOUT };
-  const before = seedRecord(mac.record, { [path]: { ...spec, status: "done" } });
+  const spec = { ...docOf(mac.record, path) as object, layout: LIVE_LAYOUT, followUps: ["2"] };
+  const before = seedRecord(mac.record, {
+    [path]: { ...spec, status: "done" },
+    [phaseDocPath("alpha", "2")]: phaseDoc({ id: "2", work: "ask", code: false }),
+  });
   mac.refresh();
   const result = await specStatusCommand(mac.tree.root, ["alpha", "active"], mac.deps.runner, mac.deps);
   expect(result).toContain("saved here");
@@ -152,6 +155,7 @@ test.each(["none", "covered", "conflict"])("a delayed joined reopen rechecks sta
   if (rival === "conflict") mac.record.racerBeforeNextPush = () => seedRecord(mac.record, { [path]: { ...spec, status: "abandoned" } });
   await mac.send();
   expect(docOf(mac.record, path)).toMatchObject({ status: rival === "conflict" ? "abandoned" : "active" });
+  if (rival !== "conflict") expect(docOf(mac.record, path)).not.toHaveProperty("followUps");
   if (rival === "none") {
     expect(mac.record.commits.get(mac.record.tip!)?.parent).toBe(before);
     expect(docOf(mac.record, "cards/0/c2.json")).toMatchObject({ coveredBy: ["alpha"] });

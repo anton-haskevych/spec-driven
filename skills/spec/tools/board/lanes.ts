@@ -2,6 +2,9 @@ import { isOverdue, isoDay } from "../core/schedule";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { blockers, neighborhood } from "../graph/neighborhood";
 import { isFinished, type SpecNode } from "../graph/nodes";
+import { phaseWork } from "../plan/phase-stage";
+import { stagesOf } from "../plan/work-left";
+import { displayLanes, remainingFollowUps } from "./no-code";
 import { readySet } from "../ready/ready-set";
 import { phaseActivity, type PhaseActivity } from "./activity";
 import { boardCards } from "./card-rows";
@@ -52,6 +55,9 @@ function rankedLanes(inputs: BoardView, now: Date, handoffs?: ReadonlySet<string
   const parked = parkedPhases(inputs);
   const placement: Placement = { inputs, today, handoffs, unblocks: unblockCounts(inputs.states, inputs.nodes), activity, inFlight: new Set(inFlight.map(rowKey)), parked: new Set(parked.keys()) };
   const lanes = [...active.map((node) => specLanes(node, placement)), ...branchOnlyLanes(inputs.workspaces, placement)];
+  if (!handoffs) for (const { node, state, allowed } of remainingFollowUps(inputs)) {
+    lanes.push(phaseLanes(node, state, placement, undefined, allowed));
+  }
   const order = focusOrder(inputs, today);
   const candidates = markSafe(lanes.flatMap(spec => spec.ready), inFlight, withBranchOnlyNodes(inputs), inputs.states,
     handoffs && inputs.joinedActivity);
@@ -66,7 +72,9 @@ export function crewCandidates(inputs: BoardInputs, now: Date, handoffs: Readonl
 }
 
 export function buildBoard(inputs: BoardView, now: Date, me?: string): Board {
-  const { open, active, inFlight, parked, order, ready, blocked } = rankedLanes(inputs, now);
+  const { open, active, inFlight, parked, order, ready: ranked, blocked } = rankedLanes(inputs, now);
+  const { ready, noCode } = displayLanes(ranked, inputs);
+  blocked.push(...releaseWaits(active, inputs));
   const focus = focusLane({ inFlight, ready, blocked }, order, inputs, me);
   const { duplicates, ...counts } = inputs.counts;
   return {
@@ -78,7 +86,7 @@ export function buildBoard(inputs: BoardView, now: Date, me?: string): Board {
     ...mainCheckout(inputs.workspaces),
     ...boardCards(inputs, isoDay(now)),
     base: baseHeader(inputs.base),
-    lanes: { focus: focus.rows, inFlight, ready, blocked, needsYou: needsYou(active, inputs, now, inFlight, parked.values()) },
+    lanes: { focus: focus.rows, inFlight, ready, noCode, blocked, needsYou: needsYou(active, inputs, now, inFlight, parked.values()) },
     footer: {
       ...counts,
       paused: open.length - active.length,
@@ -89,6 +97,15 @@ export function buildBoard(inputs: BoardView, now: Date, me?: string): Board {
       ...(focus.otherSessions.length > 0 ? { otherSessions: focus.otherSessions } : {}),
     },
   };
+}
+
+function releaseWaits(active: SpecNode[], inputs: BoardView): BlockedRow[] {
+  return active.flatMap(node => {
+    const spec = node.spec.name;
+    const stages = stagesOf(spec, inputs.plans, inputs.prDocs.get(spec));
+    return [...stages].flatMap(([phase, stage]) => stage === "merged"
+      ? [{ spec, phase, ...ownerField(node.meta), reasons: ["merged · awaiting release"] }] : []);
+  });
 }
 
 function unavailable(inputs: BoardView): Pick<Board["footer"], "prs" | "prsNote" | "sessions" | "observation"> {
@@ -124,9 +141,10 @@ function awaitsReview(state: SpecState, { inputs, inFlight }: Placement): boolea
   return state.phases.length > 0 && !started && copies.every((copy) => copy.reviewed === false && !copy.phases.some((phase) => phase.done));
 }
 
-function phaseLanes(node: SpecNode, state: SpecState, placement: Placement, origin?: BranchOrigin): SpecLanes {
+function phaseLanes(node: SpecNode, state: SpecState, placement: Placement, origin?: BranchOrigin, allowed?: Set<PhaseState>): SpecLanes {
   const name = node.spec.name;
   const landed = (phase: PhaseState) => {
+    if (allowed && !allowed.has(phase)) return false;
     const key = rowKey({ spec: name, phase: phase.id });
     return (!placement.inFlight.has(key) || placement.handoffs?.has(key)) && !placement.parked.has(key);
   };
@@ -198,6 +216,7 @@ function phaseRow(node: SpecNode, state: SpecState, phase: PhaseState, { inputs,
     ...(origin ? { onlyOn: origin.branch } : {}),
     ...ownerField(node.meta),
     next: "execute",
+    work: phaseWork(phase) ?? "no code",
     title: phase.name,
     prGroup: phase.edges.pr,
     priority: phase.schedule.priority ?? node.meta.priority,

@@ -177,3 +177,15 @@ test("exact selection requires a unique id with the original spelling", () => {
   expect(exactPhase([phase], "2A")).toBeUndefined();
   expect(exactPhase([phase, phaseState({ id: "2A" })], "2a")).toBeUndefined();
 });
+
+test("a held design does not make setup the automatic choice", () => {
+  const design = phaseState({ id: "3", work: "design", code: false });
+  const setup = phaseState({ id: "4", name: "Enable", work: "setup", code: false });
+  const ready = { ready: [design, setup], waiting: [], edgesDeclared: true };
+  const selection = { ...input, ready, held: new Map([["one#3", "Taras"]]) };
+  const pick = selectExecutePhase(selection);
+  expect(pick.ok).toBeFalse();
+  expect(!pick.ok && pick.reason).toContain("Taras");
+  expect(!pick.ok && pick.reason).toContain("4 Enable (set up)");
+  expect(selectExecutePhase({ ...selection, held: new Map() }, "next")).toMatchObject({ ok: true, value: { phase: design } });
+});

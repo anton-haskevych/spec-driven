@@ -1,16 +1,20 @@
+import { workText } from "./cards";
+import { workLabel } from "../plan/work-left";
 import { commitmentLabel } from "../cards/card-doc";
 import { monthDay } from "./due";
 import { due, esc, pri, sessionChip, since, specBar, waits } from "./marks";
 import type { PageCard, PageModel, PagePhase } from "./model";
 import { answerForm } from "./render-now";
 
-const STAGE_WORDS: Record<string, string> = { todo: "to do", open: "to do", doing: "doing", built: "built", merged: "live", deployed: "live", done: "done" };
+const STAGE_WORDS = { todo: "to do", doing: "doing", built: "built", merged: "merged · awaiting release", live: "live", done: "done" };
 
 export function cardSheet(model: PageModel, card: PageCard, now: Date, snapshot = false): string {
   const dueChip = card.due.kind === "none" && card.closed ? "" : due(card.due);
+  const work = workText(card);
+  const kind = work ? `<span class="tag">${esc(work)}</span>` : "";
   const label = commitmentLabel(card.commitment);
   const badge = label ? `<span class="tag${card.stage === "done" ? "" : " todo"}">${esc(label)}</span>` : "";
-  const head = `<div class="lane"><h4>${esc(card.title)}</h4>${ended(card)}<div class="kv">${pri(card.priority)}${card.tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}${badge}${dueChip}</div></div>`;
+  const head = `<div class="lane"><h4>${esc(card.title)}</h4>${ended(card)}<div class="kv">${pri(card.priority)}${kind}${card.tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}${badge}${dueChip}</div></div>`;
   const activity = snapshot && !card.sessions.length ? "" : sessions(model, card, now);
   const parts = [head, quote(card), noteOf(card), question(card, now, snapshot), ...coveredBy(card), activity, snapshot ? "" : copy(card)];
   return `<section class="sheet" id="${esc(card.id)}" data-view="card" data-id="${esc(card.id)}" data-kind="card" data-stage="${card.stage}"${snapshot ? "" : " hidden"}>${parts.join("")}</section>`;
@@ -61,8 +65,9 @@ function coveredBy(card: PageCard): string[] {
 function phaseLine(card: PageCard, phase: PagePhase): string {
   const square = `<i class="sq${phase.square === "todo" ? "" : ` ${phase.square}`}"></i>`;
   const waiting = card.question && card.question.spec === phase.spec && card.question.phase === phase.id;
-  const status = waiting ? waits(`waits on ${card.question?.id}`) : `<span class="st ${phase.square}">${esc(STAGE_WORDS[phase.stage] ?? phase.stage)}</span>`;
-  return `<div class="phase">${square}<span>${esc(`${phase.id}${phase.title ? ` · ${phase.title}` : ""}`)}</span>${status}</div>`;
+  const status = `<span class="st ${phase.square}">${esc(STAGE_WORDS[phase.square])}</span>`;
+  const detail = waiting ? waits(`waits on ${card.question?.id}`) : "";
+  return `<div class="phase">${square}<span>${esc(`${phase.id}${phase.title ? ` · ${phase.title}` : ""} · ${workLabel(phase.work)}`)}${detail}</span>${status}</div>`;
 }
 
 function sessions(model: PageModel, card: PageCard, now: Date): string {

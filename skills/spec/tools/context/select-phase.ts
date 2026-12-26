@@ -1,13 +1,19 @@
+import { openFollowUp } from "../plan/remaining";
+import { builds } from "../core/work-kind";
 import { rowKey } from "../core/row-key";
 import { samePhase } from "../core/phase-title";
 import type { Result } from "../core/result";
 import type { PhaseState } from "../core/spec-state";
 import { renderReadySet } from "../ready/render";
-import { firstUnheld } from "./held-phases";
+import { firstUnheldBuilder } from "./held-phases";
 import type { PackInput } from "./packs";
 import { CONTINUE, normalizePhaseHint } from "./request";
 
 type SelectionInput = Pick<PackInput, "state" | "ready" | "held">;
+
+export function namedFollowUp(phase: PhaseState, hint?: string, followUps?: string[]) {
+  return !!hint && samePhase(phase.id, normalizePhaseHint(hint)) && openFollowUp(phase, followUps);
+}
 
 function uniquePhase(phases: readonly PhaseState[], id: string): Result<PhaseState> {
   const matches = phases.filter((phase) => samePhase(phase.id, id));
@@ -29,11 +35,15 @@ export function selectExecutePhase(input: SelectionInput, hint?: string): Result
     if (!match.ok) return { ok: false, reason: `Stop: ${match.reason} in ${input.state.spec.name}. Check the requested phase.` };
     return { ok: true, value: { phase: match.value, note: `from your hint "${hint}"` } };
   }
-  const unheld = firstUnheld(input.state.spec.name, input.ready.ready, input.held);
+  const unheld = firstUnheldBuilder(input.state.spec.name, input.ready.ready, input.held);
   const phase = unheld.phase;
+  if (!phase && input.ready.ready.some(p => !builds(p))) {
+    const skipped = unheld.skipped.length ? "\nIn flight: " + unheld.skipped.join(", ") : "";
+    return { ok: false, reason: "No unclaimed design or code is ready. Name a phase to work on it." + skipped + "\n" + renderReadySet(input.ready) };
+  }
   if (!phase && unheld.skipped.length > 0) return { ok: false, reason: `Every ready phase is in flight in another session: ${unheld.skipped.join(", ")}. Tell the user and stop.` };
   if (!phase) return { ok: false, reason: noPhaseReady(input) };
-  const others = input.ready.ready.length - unheld.skipped.length > 1 ? "first ready phase; others are ready too" : "first ready phase";
+  const others = input.ready.ready.filter(builds).length - unheld.skipped.length > 1 ? "first ready phase; others are ready too" : "first ready phase";
   const note = unheld.skipped.length > 0 ? `${others}; skipped ${unheld.skipped.join(", ")}` : others;
   return { ok: true, value: { phase, note } };
 }

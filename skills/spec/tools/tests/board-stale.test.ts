@@ -31,7 +31,7 @@ describe("stale spec on the board", () => {
     const alpha = specFixture("alpha", { meta: { stale: STALE, focus: "must" }, phases: [done("1"), open("2")] });
     const built = buildBoard(boardInputs([alpha]), NOW);
     expect(built.lanes.focus.map((row) => [row.spec, row.stale, row.now])).toEqual([["alpha", STALE, { kind: "ready", phases: [], step: "review" }]]);
-    expect(renderBoard(built, { lane: "focus" })).toContain("alpha  1/2  ready: /spec review · ⚠ stale");
+    expect(renderBoard(built, { lane: "focus" })).toContain("alpha  left: code 1  ready: /spec review · ⚠ stale");
   });
 });
 

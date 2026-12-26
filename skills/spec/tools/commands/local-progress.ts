@@ -3,6 +3,8 @@ import { LANES } from "../board/render";
 import { buildRuntimeBoard } from "../board/runtime-board";
 import { contextCommand } from "../context/request";
 import { exactPhase } from "../context/select-phase";
+import { gitAt } from "../core/git";
+import { statusEvidence } from "../context/release-lines";
 import { renderStatusTable } from "../context/status-table";
 import type { Env } from "../core/env";
 import type { Seamed } from "../core/git-seams";
@@ -60,9 +62,9 @@ function statusHere(cwd: string, { spec: name, phase: id }: NamedStatus, deps: L
   const state = plans.state(spec);
   const phase = id === undefined ? undefined : exactPhase(state.phases, id);
   if (id !== undefined && !phase) return { ok: false, reason: "requested phase missing or ambiguous" };
-  const lines = [renderStatusTable(state), ...(phase ? localResolutionLines(cwd, spec, phase.id, runner) : []),
+  const lines = [renderStatusTable(state, statusEvidence(plans, name, gitAt(cwd, runner))), ...(phase ? localResolutionLines(cwd, spec, phase.id, runner) : []),
     ...(plans.isJoined(spec.name) ? [] : planWarnings(cwd, plans))];
-  const body = withBoardLines(plans, spec, lines.join("\n\n"), { env: deps.env, now: deps.now, readOnly: true }, { dir: cwd, runner });
+  const body = withBoardLines(plans, spec, lines.join("\n\n"), { env: deps.env, now: deps.now, readOnly: true, table: true }, { dir: cwd, runner });
   return { ok: true, value: `<spec-pack spec="${spec.name}" mode="status">\n${body}\n</spec-pack>` };
 }
 

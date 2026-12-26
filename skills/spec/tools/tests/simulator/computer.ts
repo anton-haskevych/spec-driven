@@ -138,7 +138,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     if (await self.outside("read the board") === "good" && !origin.offline) cloud.round();
     const run = crews.runs.find(({ id }) => id === runId)!;
     const spec = run.spec!;
-    const finished = plan.filter((phase) => phase.spec === spec).every(({ done }) => done);
+    const finished = plan.filter((phase) => phase.spec === spec && (phase.work ?? "code") === "code").every(({ done }) => done);
     const works = finished ? [{ kind: "babysit" as const, target: "default", title: sitterTitle(spec) }]
       : wanted(plan, crews, run).filter((phase) => !stoodDown({ spec, phase }) && !movesToCloud({ spec, phase })?.isHeld)
         .map((target) => ({ kind: "execute" as const, target, title: titleOf({ spec, id: target }), ...(movesToCloud({ spec, phase: target }) && { cloud: true as const }) }));

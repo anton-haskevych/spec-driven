@@ -43,3 +43,17 @@ test("a spec is active with its first task, and done only when the last release 
   for (const status of ["paused", "abandoned", "good-enough", "done"]) expect(statusDue(planOf([live], status), [])).toBeUndefined();
   expect(statusDue(planOf([live], "active"), ["active", "shipped"]), "a word this project doesn't have").toBeUndefined();
 });
+
+test("live code can close with an ask or unused check, while setup, design and named checks still count", () => {
+  const live = phaseDoc({ deployed: "2026-12-01", tasks: [task({ done: true })] });
+  const check = phaseDoc({ id: "2", work: "check", code: false });
+  const ask = phaseDoc({ id: "3", work: "ask", code: false });
+  const due = (...rest: PhaseDoc[]) => statusDue(planOf([live, ...rest], "active"), []);
+  expect(due(ask)).toBe("done");
+  expect(due(check)).toBe("done");
+  expect(due({ ...check, work: "setup" })).toBeUndefined();
+  expect(due({ ...check, work: "design" })).toBeUndefined();
+  const waiting = { ...ask, needs: ["2"] };
+  expect(due(check, waiting)).toBeUndefined();
+  expect(due(check, { ...waiting, tasks: [task({ id: "3.1", done: true })] })).toBe("done");
+});

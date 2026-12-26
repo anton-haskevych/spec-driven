@@ -1,3 +1,4 @@
+import { readyLabel } from "../plan/work-left";
 import { pileLine } from "../cards/ranking";
 import { counted } from "../core/counted";
 import { alignColumns } from "../core/columns";
@@ -8,8 +9,8 @@ import { mainBehindText } from "./main-behind";
 import { focusSection } from "./render-focus";
 import { personSection } from "./render-person";
 
-export type Lane = "focus" | "flight" | "ready" | "blocked" | "you";
-export const LANES: readonly Lane[] = ["focus", "flight", "ready", "blocked", "you"];
+export type Lane = "focus" | "flight" | "ready" | "noCode" | "blocked" | "you";
+export const LANES: readonly Lane[] = ["focus", "flight", "ready", "noCode", "blocked", "you"];
 
 export const READY_CAP = 8;
 export const BLOCKED_CAP = 5;
@@ -29,10 +30,12 @@ export function renderBoard(board: Board, options: { lane?: Lane; who?: string; 
     focus: focusSection(board, now, options.who),
     flight: lane("IN FLIGHT", alignColumns(flightCells(board, now))),
     ready: lane("READY   ★ = shares no files with anything in flight", capped(readyCells(board, options.readOnly), READY_CAP, "ready", options.lane)),
+    noCode: lane("SETUP, CHECKS AND QUESTIONS", alignColumns(board.lanes.noCode.map(row =>
+      [readyLabel(row.work), rowName(row), row.title, row.blocks?.map(text => "blocks " + text).join(", ") ?? "", readyNote(row, board)]))),
     blocked: lane("BLOCKED", capped(blockedCells(board), BLOCKED_CAP, "blocked", options.lane)),
     you: lane("NEEDS YOU", alignColumns(board.lanes.needsYou.map((row) => attentionCells(row, now, options.readOnly)))),
   };
-  const shown = LANES.filter((name) => name !== "focus" || board.lanes.focus.length > 0 || board.footer.otherSessions?.length || options.who !== undefined);
+  const shown = LANES.filter(name => name !== "noCode" || board.lanes.noCode.length).filter((name) => name !== "focus" || board.lanes.focus.length > 0 || board.footer.otherSessions?.length || options.who !== undefined);
   const body = options.lane ? [sections[options.lane]] : [...shown.map((name) => sections[name]), ...cardSection(board), footer(board)].filter(Boolean);
   const unknown = board.who?.unknown ? ["Can't tell who you are (no git user.name): showing everyone's work, owners marked."] : [];
   const people = options.lane ? [] : (board.people ?? []).map((work) => personSection(work, now));
@@ -46,9 +49,9 @@ function header(board: Board, now: Date): string {
   const read = readAt && `read ${agoInSeconds(new Date(readAt), now)} ago`;
   const freshness =
     mode === "fetched" ? `origin/${branch} ${sha} · ${read ?? `fetched ${clock(now)}`}` : `${STALE_BASE[mode]}, origin/${branch} as of ${sha} ${stamp(new Date(date))}${read ? ` · ${read}` : ""}`;
-  const { focus, inFlight, ready, blocked, needsYou } = board.lanes;
+  const { focus, inFlight, ready, noCode, blocked, needsYou } = board.lanes;
   const inCloud = inFlight.filter(({ cloud }) => cloud).length;
-  const counts = `${focus.length > 0 ? `${focus.length} focus · ` : ""}${inFlight.length - inCloud} in flight · ${inCloud ? `${inCloud} in the cloud · ` : ""}${ready.length} ready · ${blocked.length} blocked · ${needsYou.length} ${needsYou.length === 1 ? "needs" : "need"} you`;
+  const counts = `${focus.length > 0 ? `${focus.length} focus · ` : ""}${inFlight.length - inCloud} in flight · ${inCloud ? `${inCloud} in the cloud · ` : ""}${ready.length} ready · ${noCode.length ? noCode.length + " no code · " : ""}${blocked.length} blocked · ${needsYou.length} ${needsYou.length === 1 ? "needs" : "need"} you`;
   return `spec board · ${board.repo} · ${freshness}\n${counts}`;
 }
 
@@ -82,7 +85,7 @@ function flightNext(row: FlightRow, board: Board): string {
 function readyCells(board: Board, readOnly = false): string[][] {
   return board.lanes.ready.map((row, index) => [
     `${index + 1} ${row.safe ? "★" : " "}`,
-    rowName(row),
+    [rowName(row), row.work && readyLabel(row.work)].filter(Boolean).join("  "),
     readOnly ? row.next : NEXT_COMMAND[row.next],
     row.priority ?? "",
     row.overdue ? "⚠ overdue" : row.due ? monthDay(row.due) : "",
@@ -153,11 +156,11 @@ export function attentionCells(row: AttentionRow, now: Date, readOnly = false): 
     case "remote-claim":
       return [`remote claim ${ago(new Date(row.since), now)} old`, `${rowName(row)}${readOnly ? ` · ${row.holder}` : advice(`ask ${row.holder} or take it over`)}`];
     case "deploy":
-      return [`not deployed${advice("deploy")}`, rowName(row), `needed by ${row.waiting.join(", ")}`];
+      return [`not deployed${advice("deploy")}`, rowName(row), `needed by ${(row.details ?? row.waiting).join(", ")}`];
     case "spec-complete":
-      return [row.spec, "All phases finished. Is the spec complete?"];
+      return [row.spec, row.hasFollowUps ? "All required phases finished. Is the spec complete?" : "All phases finished. Is the spec complete?"];
     case "card-close":
-      return [`Card ${row.card} can close: ${row.covers.join(", ")} merged`, `${row.title} → say what the customer was told`];
+      return [`Card ${row.card} can close: ${row.covers.join(", ")} complete`, row.title + advice("verify the request and close with evidence")];
     case "card-open":
       return [`Card ${row.card} is done, but ${row.open.join(", ")}`, `${row.title} → check it`];
     default:
