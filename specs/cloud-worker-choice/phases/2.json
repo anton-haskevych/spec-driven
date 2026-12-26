@@ -31,7 +31,21 @@
     {
       "id": "2.2",
       "text": "Persist the selected worker and delayed move with existing claims. Protect incompatible writes and recovery, including a stale connection, old Claude rows and missing local evidence.",
-      "done": false
+      "done": true,
+      "evidence": "587726f56a8e5d3ec60a78a0ffd20b9c9ac26830 on origin/feat/cloud-worker-choice-pr-d · 587726f5 · Bound launch and move recovered after hub replacement, writer 5 floor, stale writer transaction refusal, legacy rows and missing claim evidence covered.",
+      "doneAt": "2026-12-26T08:40:16.075Z",
+      "doneBy": "01a2b179-3e00-77f3-829b-e0d832dd023d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b179-3e00-77f3-829b-e0d832dd023d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-d"
     },
     {
       "id": "2.3",
