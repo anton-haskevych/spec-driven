@@ -13,7 +13,21 @@
     {
       "id": "3.1",
       "text": "Add opening overviews for idea, prep, create and review including author independence, same-session continuation and existing user decisions.",
-      "done": false
+      "done": true,
+      "evidence": "20cd190ba3f4586d39a2bea230c2f39829e36819 on origin/feat/workflow-context-pr-c",
+      "doneAt": "2026-12-26T08:17:28.646Z",
+      "doneBy": "01a2b169-332d-74f2-ab52-fca229eac7fb",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b169-332d-74f2-ab52-fca229eac7fb"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-c"
     },
     {
       "id": "3.2",

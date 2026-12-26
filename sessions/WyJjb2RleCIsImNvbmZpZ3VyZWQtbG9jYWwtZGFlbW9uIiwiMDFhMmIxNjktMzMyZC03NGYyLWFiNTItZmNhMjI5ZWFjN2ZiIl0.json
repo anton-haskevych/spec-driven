@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a2b169-332d-74f2-ab52-fca229eac7fb"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "workflow-context-pr-c",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-26T00:17:28-08:00",
+  "spec": "workflow-context",
+  "branch": "feat/workflow-context-pr-c",
+  "planVersion": 2,
+  "ahead": 1,
+  "edited": 1
+}
