@@ -1,8 +1,7 @@
-import { appName } from "../runtime/identity";
 import { evidenceCell } from "./observed-sessions";
 import { sameHost } from "../sessions/session-doc";
 import { ownerOf, samePerson } from "../core/people";
-import { cloudLaunch } from "../runtime/identity";
+import { appName, cloudLaunch } from "../runtime/identity";
 import { isFinished, type SpecNode } from "../graph/nodes";
 import { boardSessions, focusNow } from "./focus";
 import type { BoardView } from "./observed";

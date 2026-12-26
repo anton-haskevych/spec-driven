@@ -24,6 +24,7 @@ const BACKGROUND_SESSION = "CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF";
 export interface PageDeps extends BoardRunners {
   env: Env;
   codexReader?: SessionReader;
+  serve?: typeof servePage;
   now: () => Date;
   process: ProcessDeps;
   openBrowser(url: string): void;
@@ -51,7 +52,7 @@ export async function pageCommand(projectDir: string, args: readonly string[], d
   const parsed = parsePageArgs(args);
   if (typeof parsed === "string") return parsed;
   const load = () => loadPageModel(projectDir, displayRunners(projectDir, deps), deps.now(), ownSession(deps.env));
-  if (parsed.serve) return servePage(projectDir, parsed.port ?? 0, deps.version, load, parsed.launch);
+  if (parsed.serve) return (deps.serve ?? servePage)(projectDir, parsed.port ?? 0, deps.version, load, parsed.launch);
   if (parsed.json) {
     const loaded = await load();
     return loaded.ok ? pageJson(loaded.value, parsed.card) : JSON.stringify({ page: null, error: loaded.reason });

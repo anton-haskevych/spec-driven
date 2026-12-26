@@ -1,3 +1,4 @@
+import { isRecent } from "../sessions/list";
 import { sessionEvidence } from "./session-evidence";
 import type { SessionRef } from "../runtime/sessions";
 import { withCloud } from "./cloud-rows";
@@ -15,8 +16,9 @@ export function buildRuntimeBoard(inputs: RuntimeBoardInputs, now: Date, me?: st
 export function runtimeDisplay(inputs: RuntimeBoardInputs, now: Date, me?: string, own?: SessionRef, who?: string) {
   const candidates = new Set(inputs.nodes.keys());
   for (const tree of inputs.workspaces) for (const name of tree.branchOnly.keys()) candidates.add(name);
-  const attribution = attributeRuntimeSessions(inputs, candidates);
-  const evidence = sessionEvidence(inputs, attribution, now);
+  const current = { ...inputs, sessionDocs: inputs.sessionDocs.filter(doc => isRecent(doc, now)), claims: [...inputs.claimsByPhase.values()] };
+  const attribution = attributeRuntimeSessions(current, candidates);
+  const evidence = sessionEvidence(current, attribution);
   const view: ObservedBoard = { ...inputs, attribution, evidence, own, health: observationHealth(inputs, evidence) };
   const built = buildBoard(view, now, me);
   const board: Board = { ...built, lanes: { ...built.lanes, inFlight: built.lanes.inFlight.map((row) => withCloud(row, inputs)) } };

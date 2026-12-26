@@ -22,8 +22,11 @@ function pageCard(doc: CardDoc, inputs: CardInputs): PageCard {
   const phases = uniquePhases(doc.coveredBy.flatMap(inputs.phasesOf));
   const specs = new Set(doc.coveredBy.map((ref) => parseRef(ref).target));
   const whole = [...new Set(doc.coveredBy.filter(ref => !parseRef(ref).phases).map(ref => parseRef(ref).target))];
-  const sessions = inputs.sessions.filter(({ spec, phase }) => spec && specs.has(spec) &&
-    (whole.includes(spec) || (phase ? phases.some(p => p.spec === spec && p.id === phase) : true)));
+  const sessions = inputs.sessions.filter(({ spec, phase, state }) => {
+    if (!spec || !specs.has(spec)) return false;
+    if (whole.includes(spec)) return true;
+    return phase ? phases.some(p => p.spec === spec && p.id === phase) : state !== "writing";
+  });
   const question = inputs.questions.find((each) => each.about === `card:${doc.id}`) ?? inputs.questions.find((each) => phases.some((phase) => phase.spec === each.spec && phase.id === each.phase));
   const sources = inputs.sources(doc.id);
   const origin = sources.find((source) => source.role === "origin");

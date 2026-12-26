@@ -3,7 +3,6 @@ import { basename } from "node:path";
 import { parseLaunchTitle } from "../launch/title";
 import { sameSession, sessionKey } from "../runtime/identity";
 import type { RuntimeSession, SessionRef } from "../runtime/sessions";
-import { isRecent } from "../sessions/list";
 import { sameHost, type SessionDoc } from "../sessions/session-doc";
 import type { RuntimeBoardInputs } from "./load";
 import type { RuntimeBoardClaim } from "./runtime-claim-inputs";
@@ -12,6 +11,7 @@ import type { SessionAttribution } from "./session-attribution";
 export interface SessionEvidence {
   ref: SessionRef;
   host: string;
+  since: string;
   person?: string;
   tree: string;
   spec?: string;
@@ -27,9 +27,9 @@ function localHolder(inputs: RuntimeBoardInputs, { claim }: RuntimeBoardClaim) {
     sameHost(holder.host, inputs.thisHost) && claim.spec === other.spec && claim.phase === other.phase && sameSession(claim.ref, other.ref))?.holder;
 }
 
-export function sessionEvidence(inputs: RuntimeBoardInputs, attribution: SessionAttribution<RuntimeSession>, now: Date): SessionEvidence[] {
+export function sessionEvidence(inputs: RuntimeBoardInputs, attribution: SessionAttribution<RuntimeSession>): SessionEvidence[] {
   if (inputs.prs === "local") return [];
-  const docs = new Set(inputs.sessionDocs.filter(doc => isRecent(doc, now)));
+  const docs = new Set(inputs.sessionDocs);
   const rows: SessionEvidence[] = [];
   const scoped = [...attribution.bySpec].flatMap(([spec, sessions]) => sessions.map(observed => ({ spec, observed })));
   const all = [...scoped, ...attribution.unattributed.map(observed => ({ spec: undefined, observed }))];
@@ -44,7 +44,8 @@ export function sessionEvidence(inputs: RuntimeBoardInputs, attribution: Session
     if (observed) claimed.add(observed);
     const doc = [...docs].find(d => sameHost(d.host, host) && sameSession(d.ref, ref) && d.spec === spec && (!holder || d.who === holder.user));
     if (doc) docs.delete(doc);
-    rows.push({ ref, host, person: holder?.user ?? doc?.who, spec, phase, tree: doc?.tree ?? basename(workspace),
+    const since = observed?.changedAt ?? doc?.lastWriteAt ?? held.claim.claimedAt;
+    rows.push({ ref, host, since, person: holder?.user ?? doc?.who, spec, phase, tree: doc?.tree ?? basename(workspace),
       mode: prClaimGroup(phase) ? "babysit" : "execute", observed, doc, held });
   }
   for (const { observed, spec } of all) {
@@ -54,9 +55,9 @@ export function sessionEvidence(inputs: RuntimeBoardInputs, attribution: Session
     if (doc) docs.delete(doc);
     const title = name && parseLaunchTitle(name);
     const launch = title && title.spec === spec ? title : undefined;
-    rows.push({ ref, host: inputs.thisHost, person: doc?.who, spec, tree: doc?.tree ?? basename(cwd),
+    rows.push({ ref, since: observed.changedAt, host: inputs.thisHost, person: doc?.who, spec, tree: doc?.tree ?? basename(cwd),
       mode: doc?.mode ?? launch?.sub, phase: doc ? undefined : launch?.phase, observed, doc });
   }
-  for (const doc of docs) rows.push({ ref: doc.ref, host: doc.host, person: doc.who, spec: doc.spec, tree: doc.tree, mode: doc.mode, doc });
+  for (const doc of docs) rows.push({ ref: doc.ref, since: doc.lastWriteAt, host: doc.host, person: doc.who, spec: doc.spec, tree: doc.tree, mode: doc.mode, doc });
   return rows;
 }

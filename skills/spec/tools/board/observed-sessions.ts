@@ -22,7 +22,7 @@ export function evidenceCell(e: SessionEvidence): FocusSession {
   const label = held && (!name || parseLaunchTitle(name)) ? [spec, mode, phase].join(" ") : sessionLabel(name, e.ref.id);
   return {
     label, host, person, app: appName(e.ref), sub: mode, ...(phase && { phase }),
-    status: observed?.status ?? "unknown", since: observed?.changedAt ?? doc?.lastWriteAt ?? held!.claim.claimedAt,
+    status: observed?.status ?? "unknown", since: e.since,
     ...(!observed && doc && { reported: true }),
   };
 }

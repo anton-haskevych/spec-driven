@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { renderPage } from "../page/render";
+import { runtimeSession, claimant } from "./runtime-claim-factories";
 import { runtimeInputs } from "./board-runtime-factories";
 import { buildPageModel } from "../page/model";
 import { dueWord } from "../page/due";
@@ -126,4 +128,12 @@ test("recent reports alone never light up a card or another phase", () => {
   const page = buildPageModel(runtimeInputs(inputs, { prs: { ok: true, value: [] } }), { now: PAGE_NOW, people: [] });
   expect(page.sessions.map(s => s.state)).toEqual(["quiet", "quiet"]);
   expect(page.cards.find(c => c.id === "c90")?.who[0]?.writing).toBe(false);
+  expect(renderPage(page)).toContain("last reported &lt;1m");
+  const review = buildPageModel(runtimeInputs(inputs, {
+    prs: { ok: true, value: [] }, worktreePaths: ["/repo"],
+    sessionDocs: inputs.sessionDocs.map(doc => ({ ...doc, mode: "review" })),
+    snapshot: { sessions: [runtimeSession(claimant, { status: "busy" })], coverage: [{ source: claimant.source, state: "complete" }] },
+  }), { now: PAGE_NOW, people: [] });
+  expect(review.sessions[0]).toMatchObject({ mode: "review", state: "writing" });
+  expect(review.cards.some(c => c.who.some(w => w.writing))).toBeFalse();
 });

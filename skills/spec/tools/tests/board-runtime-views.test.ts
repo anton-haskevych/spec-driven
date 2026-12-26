@@ -70,6 +70,10 @@ test("a remote session matches only its machine, holder, source, id and spec", (
   }), NOW, "Anton");
   const view = build();
   expect(view.lanes.focus[0]?.work[0]).toMatchObject({ claims: [], sessions: [{ phase: "1", host: "desktop" }] });
+  const withTree = buildRuntimeBoard(observation({ claims: [remote], sessionDocs: [doc],
+    joinedActivity: new Map([["alpha#1", { wipIn: ["/wt"], tickedIn: [] }]]) }), NOW, "Anton", undefined, "me");
+  expect(renderBoard(withTree, { lane: "flight" })).toMatch(/wt.*Anton@desktop.*Codex/);
+  expect(withTree.people?.[0]?.sessions).toMatchObject([{ app: "Codex", status: "unknown", phase: "1", host: "desktop" }]);
   expect(view.lanes.inFlight[0]?.session).toEqual({ status: "remote", since: before });
   expect(view.lanes.needsYou).toContainEqual(expect.objectContaining({ kind: "remote-claim", holder: "Anton@desktop" }));
   const rendered = renderBoard(view, { readOnly: true });
@@ -182,7 +186,7 @@ test("holders outrank stale titles and unmatched reports never imply activity", 
   const report = sessionDoc({ host: "laptop", spec: "alpha", ref: collision, mode: "review", lastWriteAt: NOW.toISOString() });
   const inputs = observation({
     snapshot: { coverage, sessions: [runtimeSession(claimant, { name: "alpha execute 1", status: "busy" })] },
-    claims: [held("live", { phase: "2" })], sessionDocs: [report],
+    claims: [held("live", { phase: "2", sessionName: "alpha execute 1" })], sessionDocs: [report],
   });
   const board = buildRuntimeBoard(inputs, NOW, "Anton", undefined, "me");
   expect(board.people?.[0]?.sessions).toMatchObject([

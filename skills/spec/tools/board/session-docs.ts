@@ -1,10 +1,8 @@
 import { decodeClaimRecord } from "../claims/document";
-import { CLAUDE_CODE_SOURCE } from "../sessions/own";
-import { appName } from "../runtime/identity";
-import { sameSession } from "../runtime/identity";
+import { appName, sameSession } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
 import { sameHost, type SessionDoc } from "../sessions/session-doc";
-import { legacyClaudeRef } from "../sessions/own";
+import { CLAUDE_CODE_SOURCE, legacyClaudeRef } from "../sessions/own";
 import type { BoardInputs } from "./inputs";
 import type { ObservedBoard } from "./observed";
 import type { PersonClaim, PersonSessionDoc } from "./people";
