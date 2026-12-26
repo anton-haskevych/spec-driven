@@ -1,4 +1,5 @@
 import { validateRecordDoc } from "../plan/kinds";
+import { missingSpecCards } from "./spec-card";
 import { coverRefProblem } from "./cover";
 import type { RecordView } from "../record/view";
 import { CARDS_FOLDER, SOURCES_FOLDER, TAGS_FOLDER, cardDocPath } from "./paths";
@@ -12,7 +13,7 @@ export interface CardProblem {
 
 const FOLDERS = [CARDS_FOLDER, SOURCES_FOLDER, TAGS_FOLDER];
 
-type Phased = Parameters<typeof coverRefProblem>[1];
+type Phased = ReadonlyMap<string, { status?: string; phases: readonly { id: string }[] }>;
 
 // What no single document can see: each source's card exists, each card has exactly one origin, and with
 // the specs at hand, what an open card's cover names still exists.
@@ -29,7 +30,8 @@ export function cardProblems(view: RecordView, specs?: Phased): CardProblem[] {
     const problem = coverRefProblem(ref, specs);
     return problem ? [{ path: cardDocPath(card.id), problem: `covered by ${ref}: ${problem}` }] : [];
   })) : [];
-  return [...problems, ...originProblems, ...coverProblems].toSorted((a, b) => a.path.localeCompare(b.path));
+  const missing = specs ? missingSpecCards(view, specs).map(name => ({ path: CARDS_FOLDER, problem: `${name} has no open card` })) : [];
+  return [...problems, ...originProblems, ...coverProblems, ...missing].toSorted((a, b) => a.path.localeCompare(b.path));
 }
 
 function documentProblems(view: RecordView, path: string, cards: ReadonlySet<string>, origins: Map<string, number>): CardProblem[] {
