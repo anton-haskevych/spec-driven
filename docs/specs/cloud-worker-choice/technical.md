@@ -35,7 +35,7 @@ Both named and automatic launches use the same branch preparation before provide
 
 ## Shared behavior before Codex
 
-**Phase 1 owns the common behavior.** Use the existing Claude implementation as the first consumer. Run the same contract cases against Codex in phase 1a. Expose that choice in phase 2. The dependency is on working code, with no separate deployment between these phases.
+**Phase 1 owns the common behavior.** Use the existing Claude implementation as the first consumer. Run the same contract cases against Codex in phase 1a. Expose that choice in phase 2. PR A shipped phase 1 separately. Phase 1a and phase 2 share PR D.
 
 ### Compose once
 
@@ -94,7 +94,9 @@ An explicit move can run with both automatic counts at zero. Ensure `startsAtOnc
 
 Use the existing hub change transaction and column migration. Recognize legacy count-only requests and note-only moves explicitly when upgrading or copying old rows. They retain Claude. Validate new writes as complete pairs. `asRow` drops nulls, so distinguish legacy data at the storage boundary before normalization. Keep a known new request with missing or invalid evidence blocked. Never infer the cloud from `appOf(claim.sessionId)`. A cloud claim without its worker proves occupancy only. Display “Cloud · provider unknown”. Keep explicit release available without claiming a provider stop.
 
-Use the existing minimum writer at each incompatible transition. Release A protects named assignments and moves against writer 3. Release B advances beyond A when it first persists standing intent A cannot honor, even before a worker exists. Make the change with the protected write. Test a stale open connection at both transitions, including the pre-refresh path and transactional send. Recover the required minimum from surviving worker, move and run records after metadata loss. A rejected setup check alone raises no minimum. Preserve ordinary compatible reads and restart guidance. Keep Git claims and board formats unchanged.
+Use the existing minimum writer at each incompatible transition. PR D uses writer 5 for named assignments and moves because writer 4 understands note baselines but only routes to Claude. PR B advances beyond 5 when it first persists standing intent D cannot honor, even before a worker exists. Make the change with the protected write. Test a stale open connection at both transitions, including the pre-refresh path and transactional send. Recover the required minimum from surviving worker, move and run records after metadata loss. A rejected setup check alone raises no minimum. Preserve ordinary compatible reads and restart guidance. Keep Git claims and board formats unchanged.
+
+Named launches persist the worker's host and `cloud.profile.home`. Moves store `moveToCloud.destination` with the provider and home. At admission the profile also carries the move's source worker ID. The crew checks that move again before issue. An eligible request refused before placement uses `closing.declined` with `stoodDown`. This compatibility record keeps the phase held across crew changes without a synthetic session.
 
 ## Native operations and outcomes
 
@@ -125,7 +127,7 @@ A CLI thread ID precedes turn submission. Keep it on uncertainty. A turn ending 
 
 ## No silent rerouting
 
-In release A distinguish invalid requests and competing work (unchanged) from a valid, eligible named assignment whose destination fails. Check eligibility before recording a restriction. Preserve a running local worker or pending move. When a failed request has no worker, record a non-occupying attempt in existing project history using the same work key and typed destination, profile and failure reason. Keep it free of slots, session, claim, branch and provider calls. No question or new queue. A hold must survive a board crew giving way to a spec crew.
+In PR D distinguish invalid requests and competing work (unchanged) from a valid, eligible named assignment whose destination fails. Check eligibility before recording a restriction. Preserve a running local worker or pending move. When a failed request has no worker, record a non-occupying attempt in existing project history using the same work key and typed destination, profile and failure reason. Keep it free of slots, session, claim, branch and provider calls. No question or new queue. A hold must survive a board crew giving way to a spec crew.
 
 Use the existing stopped-work protection for compatibility when a setup failure must block old pickers without raising the writer minimum. A bare withdrawal is invisible to their `latestOnPhases`. Distinguish a never-started assignment from a real handoff so recovery requires no prior folder, progress penalty or invented session. Verify this through the old picker. Do not treat a routine answer as permission to reroute.
 
