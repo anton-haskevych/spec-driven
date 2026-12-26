@@ -1,6 +1,7 @@
 import { readCardDoc, type CardDoc } from "../cards/card-doc";
 import { parseDoc } from "./document";
 import { readBlobBatch } from "./ref";
+import { automaticImport, IMPORT_TRAILERS } from "./event-rules";
 import { fullCommit } from "../core/commit";
 import type { Git } from "../core/git";
 import { cardDocPath, sourceDocPath } from "../cards/paths";
@@ -8,14 +9,14 @@ import type { RecordView } from "./view";
 
 const local = { env: { GIT_NO_LAZY_FETCH: "1", GIT_NO_REPLACE_OBJECTS: "1", GIT_ALLOW_PROTOCOL: "" } };
 
-export type ImportEvidence = { version: string } | { legacy: CardDoc };
+export type ImportEvidence = { version: string; automatic?: boolean } | { legacy: CardDoc };
 
 export function importHistory(git: Git, view: RecordView, ids: readonly string[]) {
   const versions = new Map<string, ImportEvidence>();
   if (!ids.length || view.tip.kind !== "at" || !fullCommit(view.tip.sha)) return versions;
   const paths = ids.flatMap(id => [cardDocPath(id), sourceDocPath(id, "a")]);
   const log = git.run(["log", "--root", "--first-parent", "--no-renames", "--diff-filter=A", "--raw", "--no-abbrev", "-z",
-    "--format=%x1e%s%x1f%(trailers:key=Backlog-Blob,valueonly,separator=%x2C)", view.tip.sha, "--",
+    "--format=%x1e%s%x1f" + IMPORT_TRAILERS, view.tip.sha, "--",
     ...paths.map(path => ":(top,literal)" + path)], local);
   if (log.code || log.stderr) return versions;
   return creationEvidence(git, view, ids, log.stdout);
@@ -42,7 +43,7 @@ function creationEvidence(git: Git, view: RecordView, ids: readonly string[], lo
       if (!card || !added.has(path) || added.get(path) !== view.version(path)) continue;
       const matches = trailers?.split(",").filter(line => line.split(" ")[0] === id) ?? [];
       const version = matches[0]?.slice(id.length + 1);
-      if (matches.length === 1 && version && /^[a-f0-9]{40}$/.test(version)) versions.set(id, { version });
+      if (matches.length === 1 && version && /^[a-f0-9]{40}$/.test(version)) versions.set(id, { version, automatic: automaticImport(subject ?? "") });
       else if (trailers === "" && subject === "record: card add " + id) legacy.set(id, card);
     }
   }

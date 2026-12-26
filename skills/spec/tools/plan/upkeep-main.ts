@@ -24,7 +24,7 @@ async function movePlans(hub: Hub, root: string, project: string, name: string, 
   if (!branch || !port) return;
   const report = await boardUpkeep({ git, branch, port, asyncRunner: systemAsyncRunner, now: () => new Date(), authorized });
   if (!authorized()) return;
-  if (report.problem && !report.moved.length && !report.pending.length) {
+  if (report.problem && !report.moved.length && !report.pending.length && !report.imported?.length && !report.archives?.length) {
     bookkeeping.giveBackLease(hub, lease.value);
     return;
   }

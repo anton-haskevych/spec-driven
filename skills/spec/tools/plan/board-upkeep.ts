@@ -111,11 +111,13 @@ async function fileEdits(input: Upkeep, docs: CommittedDocs, report: UpkeepRepor
     return { kind: "refused", reason: "Cannot read the board layout" };
   const choices = upkeepChoices(docs, view, blocked, input.now());
   const batch = upkeepBatch(view, choices);
-  report.stayed = [...batch.stayed, ...[...batch.joined, ...batch.imports.map(item => item.name)].map(spec => ({ spec, reason: "next batch" }))];
+  const next = [...batch.joined, ...batch.imports.map(item => item.name)];
+  report.stayed = [...batch.stayed, ...next.map(spec => ({ spec, reason: "next batch" }))];
   report.pending = choices.pending;
   const edits = bannerFiles(git, docs, choices.banners, report);
-  report.archives = [];
-  const archives = archiveFiles(git, docs, view, batch.prior, report.archives);
+  const { files: archives, pending, imported } = archiveFiles(git, docs, view, batch.prior);
+  report.archives = pending;
+  report.imported = [...new Set([...(report.imported ?? []), ...imported])];
   if (!edits.length && !archives.length) return { kind: "unchanged", reason: "no files ready" };
   if (!authorized()) return { kind: "refused", reason: "writer changed" };
   return { kind: "write", message: "[board] Publish board moves", files: [...edits, ...archives],

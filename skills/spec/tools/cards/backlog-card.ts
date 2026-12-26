@@ -1,6 +1,7 @@
 import { isAbsolute, relative } from "node:path";
 import type { BacklogItem } from "../backlog/items";
 import { withoutUndefined } from "../core/read-fields";
+import { IMPORT_TRAILER } from "../record/event-rules";
 import type { ImportEvidence } from "../record/import-history";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
@@ -45,7 +46,7 @@ export function importCardPlan(intent: AddCardIntent, see?: See, version?: strin
 }
 
 export function withImportEvidence(subject: string, imports: readonly { id: string; version: string }[]) {
-  const lines = imports.map(({ id, version }) => "Backlog-Blob: " + id + " " + version);
+  const lines = imports.map(({ id, version }) => IMPORT_TRAILER + ": " + id + " " + version);
   return lines.length ? subject + "\n\n" + lines.join("\n") : subject;
 }
 

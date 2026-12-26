@@ -1,6 +1,6 @@
 import { importProblem } from "../cards/backlog-card";
 import type { SourceDoc } from "../cards/source-doc";
-import { BACKLOG_DIR, CLOSED_DIR, type backlogEntries, backlogNewline } from "../backlog/items";
+import { BACKLOG_DIR, CLOSED_DIR, type BacklogItem, backlogNewline } from "../backlog/items";
 import type { Git } from "../core/git";
 import type { CommittedDocs } from "../core/spec-docs";
 import { PUBLISHED_OBJECTS } from "../mainline/committed-files";
@@ -8,7 +8,7 @@ import { importHistory } from "../record/import-history";
 import type { RecordView } from "../record/view";
 import type { Stayed } from "./upkeep-choices";
 
-type Candidate = ReturnType<typeof backlogEntries>[number] & { origin: SourceDoc };
+export interface ArchiveCandidate { name: string; text: string; item: BacklogItem; origin: SourceDoc }
 const closed = BACKLOG_DIR + "/" + CLOSED_DIR;
 
 function occupiedNames(git: Git, docs: CommittedDocs) {
@@ -41,15 +41,19 @@ function resolved(text: string, id: string) {
   return lines.slice(0, end).join("\n") + "\nresolution: card " + id + backlogNewline(text) + lines.slice(end).join("\n");
 }
 
-export function archiveFiles(git: Git, docs: CommittedDocs, view: RecordView, candidates: Candidate[], pending: Stayed[]) {
-  if (!candidates.length) return [];
+export function archiveFiles(git: Git, docs: CommittedDocs, view: RecordView, candidates: ArchiveCandidate[]) {
+  const pending: Stayed[] = [], imported: string[] = [];
+  if (!candidates.length) return { files: [], pending, imported };
   const names = occupiedNames(git, docs);
   const versions = importHistory(git, view, candidates.map(file => file.origin.card));
-  return candidates.flatMap(({ origin, text, name, item }) => {
+  const files = candidates.flatMap(({ origin, text, name, item }) => {
     const id = origin.card;
-    const reason = importProblem(item!, origin, versions.get(id)) ?? (!names ? "cannot verify archive destinations" : undefined);
+    const evidence = versions.get(id);
+    if (evidence && "version" in evidence && evidence.automatic) imported.push(id);
+    const reason = importProblem(item, origin, evidence) ?? (!names ? "cannot verify archive destinations" : undefined);
     pending.push({ spec: name, reason: reason ?? "archive awaiting publication" });
-    if (reason || !names || !item) return [];
+    if (reason || !names) return [];
     return [{ name, remove: item.file, file: reserve(names, name), text: resolved(text, id) }];
   });
+  return { files, pending, imported };
 }

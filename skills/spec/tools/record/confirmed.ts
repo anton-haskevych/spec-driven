@@ -75,8 +75,8 @@ export function storedTip(hub: Hub, project: string): Result<string | undefined>
 }
 
 export function freshEvents(db: Database, events: readonly NewEvent[]) {
-  return events.filter(event => event.kind !== "plan-moved" || !event.spec ||
-    !db.query("SELECT 1 FROM events WHERE project = ? AND kind = 'plan-moved' AND spec = ? LIMIT 1").get(event.project, event.spec));
+  return events.filter(event => (event.kind !== "plan-moved" && event.kind !== "backlog-imported") || !event.spec ||
+    !db.query("SELECT 1 FROM events WHERE project = ? AND kind = ? AND spec = ? LIMIT 1").get(event.project, event.kind, event.spec));
 }
 
 export const TIP_MOVED = "the hub's copy of the board moved meanwhile";

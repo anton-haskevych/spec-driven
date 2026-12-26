@@ -1,9 +1,9 @@
-import type { SourceDoc } from "../cards/source-doc";
+import type { ArchiveCandidate } from "./upkeep-archives";
 import { backlogEntries } from "../backlog/items";
 import { backlogCardIntent, backlogIndex, withImportEvidence } from "../cards/backlog-card";
 import { addCardEdit } from "../cards/plans";
 import { missingSpecCards } from "../cards/spec-card";
-import { UPKEEP_SUBJECT } from "../record/event-rules";
+import { IMPORT_SUBJECT, UPKEEP_SUBJECT } from "../record/event-rules";
 import { planWrites, type RecordOp } from "../record/plan-writes";
 import { viewWith, type RecordView } from "../record/view";
 import { recordSpecNames, validateRecordDoc } from "./kinds";
@@ -45,21 +45,21 @@ export function upkeepBatch(view: RecordView, { joins, docs, at, stayed }: Choic
   }
   const imports: { id: string; version: string; name: string }[] = [];
   const entries = backlogEntries(docs);
-  const prior: (typeof entries[number] & { origin: SourceDoc })[] = [];
+  const prior: ArchiveCandidate[] = [];
   const index = entries.length ? backlogIndex(view) : undefined;
   for (const entry of entries) {
     const { name, item } = entry;
     const origin = item && index?.origins.get(item.file);
     if (!item || item.importProblem) reasons.set(name, item?.importProblem ?? "unreadable backlog file");
     else if (index?.uncertain.has(item.file)) reasons.set(name, "uncertain backlog origin");
-    else if (origin) prior.push({ ...entry, origin });
+    else if (origin) prior.push({ ...entry, item, origin });
     else {
       const edit = addCardEdit(view, backlogCardIntent(item, item.file, at, []));
       if (!edit.id) reasons.set(name, "invalid work tags");
       else if (include(name, edit)) imports.push({ id: edit.id, version: item.version, name });
     }
   }
-  const subject = joined.length ? UPKEEP_SUBJECT : imports.length ? "record: import backlog files" : "record: restore missing spec cards";
+  const subject = joined.length ? UPKEEP_SUBJECT : imports.length ? IMPORT_SUBJECT : "record: restore missing spec cards";
   const message = withImportEvidence(subject, imports);
   return { ops, joined, imports, prior, stayed: [...reasons].map(([spec, reason]) => ({ spec, reason })), message };
 }

@@ -6,13 +6,13 @@ import { boardUpkeep } from "../plan/board-upkeep";
 import { gitRecordPort } from "../record/ref";
 import { RECORD_REF } from "../record/layout";
 import { blobVersion } from "../record/document";
-import { isolatedAsyncRunner } from "./git-repo";
+import { gitHistory } from "../record/git-history";
 import { chmodSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import { landOnMain, type MainEditPlan } from "../core/land-on-main";
 import type { Runner } from "../core/run";
-import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import type { CommittedDocs } from "../core/spec-docs";
 
 const NOTE = "docs/specs/a/notes.md";
@@ -115,6 +115,46 @@ describe("landOnMain (real git)", () => {
     for (const file of ["changed.md", "uncertain.md"])
       expect(upstream("rev-parse", "main:" + backlog + file)).toBe(blobVersion(files[backlog + file]!));
   }, 30000);
+
+  test("lost replies and protected main recover once and leave a changed number open", async () => {
+    const file = backlog + "build.md", changed = backlog + "more.md";
+    publish({ [file]: original, [changed]: original });
+    const first = upstream("rev-parse", "main");
+    const loseReply = (ref: string): Runner => ({ run(argv, options) {
+      const result = isolatedRunner.run(argv, options);
+      if (argv[1] === "push" && argv.at(-1)?.endsWith(":" + ref) && !result.code)
+        return { code: 1, stdout: "", stderr: "lost response" };
+      return result;
+    } });
+    const lost = await upkeep(loseReply(RECORD_REF));
+    expect(lost.problem).toContain("lost response");
+    expect(upstream("rev-parse", "main")).toBe(first);
+    const tip = upstream("rev-parse", RECORD_REF);
+    const git = gitAt(repo.dir, isolatedRunner);
+    const history = gitHistory(git, gitRecordPort(git)!);
+    expect(history.commits(undefined, tip)).toMatchObject({ ok: true, value: [{ imported: ["c1", "c2"] }] });
+    const protectedMain: Runner = { run(argv, options) {
+      if (argv[1] === "push" && argv.at(-1)?.endsWith(":refs/heads/main"))
+        return { code: 1, stdout: "!\tHEAD:refs/heads/main\t[remote rejected] (protected)\n", stderr: "" };
+      return isolatedRunner.run(argv, options);
+    } };
+    const blocked = await upkeep(protectedMain);
+    expect(blocked.problem).toContain("protected");
+    expect(blocked.imported).toEqual(["c1", "c2"]);
+    expect(blocked.archives).toHaveLength(2);
+    expect(upstream("rev-parse", "main")).toBe(first);
+    const newer = original.replace("901", "902");
+    publish({ [changed]: newer });
+    const recovered = await upkeep(loseReply("refs/heads/main"));
+    expect(recovered.archives).toMatchObject([{ spec: "more.md", reason: expect.stringContaining("changed") }]);
+    const main = upstream("rev-parse", "main");
+    await upkeep();
+    expect(upstream("rev-parse", "main")).toBe(main);
+    expect(upstream("rev-parse", RECORD_REF)).toBe(tip);
+    expect(upstream("show", "main:" + backlog + "_closed/build.md")).toContain("resolution: card c1");
+    expect(upstream("rev-parse", "main:" + changed)).toBe(blobVersion(newer));
+    expect(upstream("ls-tree", "main", "--", file, backlog + "_closed/more.md")).toBe("");
+  }, 60000);
 
   const onOrigin = () => repo.git("--git-dir", repo.origin, "show", `main:${NOTE}`);
   const appendLine = (line: string) => (docs: CommittedDocs): MainEditPlan<string> => {
