@@ -137,7 +137,34 @@ A local successor without cloud work skips board startup, rotation, cloud setup 
 
 **Coverage.** Fake records exercised the source change, stale file, clear and project fallback. Tests followed both displayed orders to the named actions and parsed the launch arguments. A stubbed host captured held and approved launches. These are checks of instructions and callers. They do not measure runtime tokens or prove compliance in a live crew or review.
 
-### Later groups
+### Phase 5 measurements and evidence
+
+Candidate 2.110.8 at `5fb9d7f9` keeps the main skill at 32,058 bytes. The phase 4 file totals still apply. Both hosts now receive an additional copy of the opening before reading the full guide. These UTF-8 totals include that copy, excluding generated paths, formatting, persona bindings and project data as before.
+
+| Job | Added opening | Claude Code | Codex |
+| --- | ---: | ---: | ---: |
+| Completed status | 0 | 42,579 | 40,218 |
+| Review through registration | 723 | 61,239 | 68,580 |
+| Execution through placement | 732 | 85,290 | 90,624 |
+| Local crew through briefing | 615 | 66,232 | 71,566 |
+| Local board successor through takeover | 615 | 68,582 | 73,916 |
+| Local named successor through takeover | 615 | 80,708 | 86,042 |
+
+The common files are SKILL and capabilities, plus native-entry in Codex and taxonomy in Claude Code. Review adds review and references/tools/sessions, plus taxonomy on Codex. Execution adds execute, resume and references/tools/worktrees. Oversight adds oversee-crew and references/tools/crew, then references/crew/succession and one-spec as applicable. Claude Code also reads status for its completed status path.
+
+**Entry checks.** The selected producer signals the workflow during the original dispatch. Only a bare Codex invocation or the Claude stdin interpolation uses the signal. The actual Claude shell blocks ran in document order with the candidate script and isolated Git. The two review paragraphs preceded both taxonomy blocks. Explicit context stayed empty. The sh and zsh probes preserved multiline quoting and the no-Bun fallback. This checks the Claude entry without launching a live Claude review.
+
+Codex checks covered the ordinary and alias review, provisional routing, failed project overrides, local reports, warnings, the paused successor and late refusal, waiting and paused execution, brief-only completion and a held PR group. A worker with a missing startup gate retained the stop. Restoring a missing document returned the overview even with a quoted stop in the handoff. The private assignment prefix matched its byte count and the appendix remained recoverable.
+
+**Numbered review on Codex.** A separate author used a fresh source package in `workflow-context-e.rwRrXcW7/candidate`, with its own hub. Its version and package fingerprint matched the branch. The shop's only remote was a local folder. The author published `basket-credit` at `0e111c5`. Fixture commit `18d7042` then moved the source and test into `pricing/` and extracted the subtotal.
+
+Replying only `1` to the actual menu opened one independent lead in the shop. Its skill attachment and returned guide path pointed to the same candidate. The first message preserved “For review, please pay attention to empty baskets.” separately from the author context. Both review paragraphs arrived ahead of the source warning and taxonomy. The lead registered at `f78643f` on the local board before loading the plan.
+
+All four council reports returned. The lead corrected the paths and test command, required reuse of the existing subtotal and added a full-price order immediately after a credited empty basket. The revised phase already contained these changes when the lead refreshed the board for the specialists.
+
+Five separate specialists returned sound verdicts using three concurrent slots. The principal engineer, integration architect, adversarial tester, code quality reviewer and prior art reviewer all appear in `reviews/2026-12-26-empty-basket-credit.md`. The review, lead and author agreed on participation and four corrections. The sole review commit `a5cc9a6` changed nine files under `docs/specs/basket-credit/`, including the review, decision ledger and phase guidance. The live task stayed open and unchanged. The shop was clean and its HEAD matched the local origin's main. This proves the candidate workflow on Codex, with no implementation or installed release involved.
+
+### Combined candidate checks
 
 Compare the main skill and the text actually needed before the first action for review, ordinary execution and crew succession. Record bytes and files, separately from workflow outcomes. A smaller main file with an equally large mandatory preload fails the purpose. Keep the earlier 10–20 KB suggestion aspirational. Avoid a size threshold that encourages dropping instructions.
 

@@ -11,6 +11,7 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/references/crew/` | Board start, succession, rotation, named runs and cloud events | phase 4 |
 | `skills/spec/references/{worker,pr-gate,specialists}.md` | Assignment rules, PR replies and review delegation | phase 4 |
 | `skills/spec/references/{layout,templates,writing,ledger,plan-changes,send}.md` | Spec creation, writing, revision and publication recovery | phase 4 |
+| `skills/spec/tools/context/overview.ts` | Reads the selected guide opening and supplies the full guide path | phase 5 |
 
 ## Existing files touched
 
@@ -36,7 +37,9 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/runtime/package/contents.ts` | Required files, aliases and personas | |
 | `skills/spec/tools/spec.ts` | Startup versus raw calls | |
 | `skills/spec/tools/codex.ts` | Startup versus raw calls | |
-| `skills/spec/tools/dispatch.ts` | Startup versus raw calls | |
+| `skills/spec/tools/dispatch.ts` | Carries the initial workflow selection through one dispatch | `ledger/principle-startup-results.md` |
+| `skills/spec/tools/commands/crew.ts`, `commands/crew/crew-commands.ts` | Carry selection to the existing live briefing | |
+| `skills/spec/tools/context/{phase-block,in-flight}.ts` | Distinguish missing tasks and handoffs from recoverable links | |
 | `skills/spec/tools/runtime/codex/invocation.ts` | Native routing, decoration and overrides | |
 | `skills/spec/tools/runtime/codex/entry.ts` | Native routing, decoration and overrides | |
 | `skills/spec/tools/runtime/codex/personas.ts` | Native routing, decoration and overrides | |
