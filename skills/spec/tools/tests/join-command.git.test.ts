@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { joinCommand, type JoinDeps } from "../commands/join";
 import type { Runner } from "../core/run";
+import { gitAt } from "../core/git";
+import { boardUpkeep } from "../plan/board-upkeep";
+import { gitRecordPort } from "../record/ref";
+import { heldPlans } from "../plan/upkeep-holders";
 import { RECORD_REF } from "../record/layout";
 import { bannerLine } from "../plan/banner";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
@@ -39,6 +43,103 @@ describe("spec.ts join (real git)", () => {
   });
 
   afterEach(() => repo.cleanup());
+
+  test.each(["main", "tree"])("a mixed plan in %s stays intact on both refs", async where => {
+    const copy = where === "main" ? repo : repo.addWorktree("mixed", "mixed");
+    copy.write(SPEC_DIR + "/progress.md", progressOnMain() + "\n- [ ] Collect approval\n");
+    if (where === "main") {
+      repo.commitAll("unlinked obligation");
+      repo.git("push", "-q", "origin", "main");
+    }
+    const refs = () => repo.git("ls-remote", "origin", "main", RECORD_REF);
+    const before = refs();
+    const output = await joinIn(repo);
+    expect(refs()).toBe(before);
+    expect(output).toContain("progress.md");
+    expect(output).toContain("Collect approval");
+  });
+
+  test("a frozen checklist cannot recreate a missing record", async () => {
+    repo.write(SPEC_DIR + "/progress.md", bannerLine("2026-10-02") + "\n\n" + progressOnMain());
+    repo.commitAll("frozen elsewhere");
+    repo.git("push", "-q", "origin", "main");
+    expect(await joinIn(repo)).toContain("unavailable");
+    expect(repo.git("ls-remote", "origin", RECORD_REF)).toBe("");
+  });
+
+  test("a complete joined plan remains readable after tidy", async () => {
+    await joinIn(repo);
+    expect(await joinCommand(repo.dir, [SPEC, "--tidy"], deps())).toContain("tidied");
+    expect(await joinIn(repo)).toBe("join: " + SPEC + " is already on the board");
+    expect(recordLog()).toHaveLength(1);
+  });
+
+  test("upkeep sees dirty trees at main and a pushed plan on an unrelated branch", async () => {
+    const tree = repo.addWorktree("dirty", "scratch");
+    tree.write(SPEC_DIR + "/revision.json", "unfinished");
+    const other = repo.clone("other");
+    other.git("switch", "-c", "misc");
+    other.write("nested/docs/specs/other/progress.md", "- [ ] Late");
+    other.commitAll("other plan");
+    other.git("push", "-q", "origin", "misc");
+    const held = await heldPlans(gitAt(repo.dir, isolatedRunner), isolatedAsyncRunner, repo.git("rev-parse", "HEAD"));
+    if (!held.ok) throw Error(held.reason);
+    expect([...held.value.keys()].sort()).toEqual(["other", SPEC].sort());
+  });
+
+  const upkeep = (runner = isolatedRunner) => {
+    const git = gitAt(repo.dir, runner);
+    return boardUpkeep({ git, port: gitRecordPort(git)!, branch: "main", asyncRunner: isolatedAsyncRunner,
+      now: () => NOW, authorized: () => true });
+  };
+
+  test("whole plans and their banners land in two commits without touching the index", async () => {
+    const other = "nested/docs/specs/zeta";
+    repo.write(other + "/CLAUDE.md", "---\nstatus: draft\n---\n# Zeta");
+    for (const [path, text] of specFiles(PHASES)) repo.write(other + "/" + path, text);
+    repo.commitAll("zeta");
+    repo.git("push", "-q", "origin", "main");
+    repo.write("local.txt", "unpublished");
+    repo.git("add", "local.txt");
+    const index = repo.git("write-tree");
+    const result = await upkeep();
+    expect(result.moved).toEqual([SPEC, "zeta"]);
+    expect(recordLog()).toHaveLength(1);
+    expect(onRecord("cards/0/c2.json").coveredBy).toEqual(["zeta"]);
+    const changed = repo.git("--git-dir", repo.origin, "diff", "--name-only", "main~", "main");
+    expect(changed.split("\n")).toEqual([SPEC_DIR + "/progress.md", other + "/progress.md"]);
+    expect(progressOnMain()).toContain(bannerLine("2026-11-11"));
+    expect(repo.git("write-tree")).toBe(index);
+  });
+
+  test("a protected branch leaves one recoverable banner, a late change stays visible", async () => {
+    const blocked: Runner = { run(argv, options) {
+      if (argv[1] === "push" && argv.at(-1)?.endsWith(":refs/heads/main"))
+        return { code: 1, stdout: "!\tHEAD:refs/heads/main\t[remote rejected] (protected)\n", stderr: "" };
+      return isolatedRunner.run(argv, options);
+    } };
+    const first = await upkeep(blocked);
+    expect(first.moved).toEqual([SPEC]);
+    expect(first.pending.map(item => item.spec)).toEqual([SPEC]);
+    const other = repo.clone("other");
+    const path = SPEC_DIR + "/phases/phase-2.md";
+    other.write(path, "- [ ] New late work\n");
+    other.commitAll("late work");
+    other.git("push", "-q", "origin", "main");
+    expect((await upkeep()).pending[0]?.reason).toContain("phase-2.md");
+    expect(progressOnMain()).not.toContain("On the board");
+    other.write(path, specFiles(PHASES).get("phases/phase-2.md")!);
+    other.commitAll("restore");
+    other.git("push", "-q", "origin", "main");
+    const recovered = await upkeep();
+    expect(recovered.moved).toEqual([]);
+    expect(recovered.finished).toEqual([SPEC]);
+    expect(recovered.pending).toEqual([]);
+    expect(progressOnMain()).toContain(bannerLine("2026-11-11"));
+    expect((await upkeep()).moved).toEqual([]);
+    expect(recordLog()).toHaveLength(1);
+    expect(onRecord("cards/0/c1.json").coveredBy).toEqual([SPEC]);
+  }, 15000);
 
   test("writes the spec and its phases in one record commit, then lands the banner on main", async () => {
     const head = repo.git("rev-parse", "HEAD");

@@ -1,3 +1,4 @@
+import { withUpkeepNotice } from "../plan/upkeep-notice";
 import type { Result } from "../core/result";
 import { localGit } from "../core/local-git";
 import { listSpecs } from "../core/spec-folders";
@@ -34,15 +35,16 @@ export async function listCommand(projectDir: string, args: readonly string[], d
   const today = isoDay(deps.now);
   const route = listRoute(args);
   if (typeof route === "string") return route;
+  const display = (text: string) => route.local || args.includes(JSON_FLAG) ? text : withUpkeepNotice(text, projectDir, deps);
   if (route.kind === "table") {
     if (route.local) deps = { ...deps, runner: localGit(deps.runner) };
     const plans = (route.local ? readLocalPlans : readPlansAt)(projectDir, deps, deps.now);
     const table = checkedTable(projectDir, route.args, today, plans);
-    if (table.ok) return table.value;
+    if (table.ok) return display(table.value);
     return route.args.includes(JSON_FLAG) ? JSON.stringify({ board: null, error: table.reason }) : "Table unavailable: " + table.reason;
   }
   const board = await displayBoard(projectDir, route, deps);
-  if (board.ok) return fenced(renderBoard(board.value));
+  if (board.ok) return display(fenced(renderBoard(board.value)));
   const plans = readLocalPlans(projectDir, { ...deps, runner: localGit(deps.runner) }, deps.now);
   const table = checkedTable(projectDir, [], today, plans);
   return `${table.ok ? table.value : "Table unavailable: " + table.reason}\n\nboard unavailable: ${board.reason}`;

@@ -101,7 +101,7 @@ describe("planExport", () => {
       return { ...plan, phases: plan.phases.map((doc) => ({ ...doc, tasks: doc.tasks.map((task) => ({ ...task, done: true })) })) };
     }
 
-    const expected = progress.replace(/- \[ \]/g, "- [x]");
+    const expected = progress.replace(/- \[ \]/g, "- [x]") + "\n> Deliberately exported. This plan stays in files until joined again.\n";
 
     test("the labels stay where they stood and the list keeps the file's order", () => {
       const exported = applied(files, planExport(allDone(), planFiles(files), true).files);

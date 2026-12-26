@@ -33,9 +33,11 @@ export const SCAN_CONCURRENCY = 8;
 const SCAN_TIMEOUT_MS = 15_000;
 
 // Each live folder and the specs it changed. Without a memory every folder is read, but only its spec documents.
-export async function scanWorkspaces(git: Git, runner: AsyncRunner, baseSha: string, forceLive: ReadonlySet<string>): Promise<Result<WorkspaceScanResult>> {
+export async function scanWorkspaces(git: Git, runner: AsyncRunner, baseSha: string, forceLive: ReadonlySet<string> | "all"): Promise<Result<WorkspaceScanResult>> {
   const workspaces = loadWorkspaces(git);
-  return workspaces.ok ? scanListedWorkspaces(runner, baseSha, forceLive, workspaces.value) : workspaces;
+  if (!workspaces.ok) return workspaces;
+  const live = forceLive === "all" ? new Set(workspaces.value.map(workspace => workspace.path)) : forceLive;
+  return scanListedWorkspaces(runner, baseSha, live, workspaces.value);
 }
 
 export async function scanListedWorkspaces(runner: AsyncRunner, baseSha: string, forceLive: ReadonlySet<string>, workspaces: readonly Workspace[], memory?: ScanMemory): Promise<Result<WorkspaceScanResult>> {

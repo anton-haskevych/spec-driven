@@ -10,6 +10,7 @@
     "skills/spec/tools/sync/sender-main.ts!",
     // sync/look-soon.ts starts this file by path.
     "skills/spec/tools/sync/look-main.ts!",
+    "skills/spec/tools/plan/upkeep-main.ts!",
     "scripts/*.ts"
   ],
   "project": [
