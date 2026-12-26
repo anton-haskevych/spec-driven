@@ -83,6 +83,8 @@ At the command boundary use the actor for tick and tree-import authors. Keep que
 
 Reject contradictions before a new save. For an existing contradictory row, preserve its full original payload, marker and reason outside the active send set, with no branch send, stamp or visible overlay for that change. Use the existing hub transaction, record status and notice delivery. A truncated notice alone loses the work. Avoid a permanent retry with no way out. The next ordinary correction must allow recovery without replaying the rejected row. Independent changes proceed. Keep valid board holds, remote retries, marker reconciliation, release ordering and quick close intact.
 
+Local `record status` shows the original task evidence, writer data, reason and marker of a retained tick. After a session reads it, a new tick for the same spec, phase and task links that recovery to the correction's marker. Confirmation retires the matching recovery even after a lost reply. An unrelated tick or a correction that fails leaves the original available.
+
 Old import checks historical landing before inferring a missing legacy actor. Retain the moved files. A malformed supplied actor is different from an omitted one. Keep valid session-only Claude ticks and older tree-only records readable. Use `crewId` when comparing current unsent writers to worker rows during migration. Do not infer that a worker must restart from the token's spelling.
 
 ## 4. Pickup and deliberate continuation
