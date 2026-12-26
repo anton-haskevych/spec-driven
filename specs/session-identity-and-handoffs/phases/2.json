@@ -51,7 +51,21 @@
     {
       "id": "2.3",
       "text": "Apply the same ownership evidence to automatic branch sends, pending code ticks and close readiness. Preserve saved copies, voluntary return, same-machine continuation and existing branch holds.",
-      "done": false
+      "done": true,
+      "evidence": "97ba8db28aa70edac985727677eac869a8109607 on origin/feat/session-identity-and-handoffs-pr-b",
+      "doneAt": "2026-12-26T07:51:52.313Z",
+      "doneBy": "01a2b14d-c929-7a51-bc63-176337b3ba28",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b14d-c929-7a51-bc63-176337b3ba28"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-b"
     },
     {
       "id": "2.4",
