@@ -40,7 +40,21 @@
     {
       "id": "5.3",
       "text": "Archive unchanged sources under `_closed/` with the confirmed card number and preserve every occupied destination on retry.",
-      "done": false
+      "done": true,
+      "evidence": "a0880ec3c281a85a81b4855a496cdd7d76e0afd3 on origin/feat/one-board-pr-c",
+      "doneAt": "2026-12-26T15:55:54.926Z",
+      "doneBy": "cloud-fd32553f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-fd32553f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-c"
     },
     {
       "id": "5.4",
