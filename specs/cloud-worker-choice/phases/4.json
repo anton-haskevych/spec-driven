@@ -28,7 +28,21 @@
     {
       "id": "4.2",
       "text": "Apply the same preparation to a reused lane and a recreated worktree. Preserve committed work on both sides, refuse dirty or conflicting state safely and leave the shared integration branch untouched.",
-      "done": false
+      "done": true,
+      "evidence": "4aad8acecf631185270f413b7de1fc8bf7141a39 on origin/feat/cloud-worker-choice-pr-c",
+      "doneAt": "2026-12-26T06:54:32.471Z",
+      "doneBy": "01a2b119-1288-7b02-b40a-e2f6c093ab8a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b119-1288-7b02-b40a-e2f6c093ab8a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-c"
     },
     {
       "id": "4.3",
