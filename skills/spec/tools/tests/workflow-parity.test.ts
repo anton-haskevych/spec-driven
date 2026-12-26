@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { SUB_COMMANDS } from "../context/request";
+import { openingOf } from "../context/overview";
 import { parseFrontmatter } from "../core/frontmatter";
 import { outlineMarkdown } from "../core/markdown";
 import { parsePhaseTitle } from "../core/phase-title";
@@ -57,9 +58,11 @@ test("mode assignments cover the parser, skill hint, dispatch table and packaged
   expect(dispatch.map(([mode]) => mode).sort()).toEqual(modes);
   for (const [mode, action] of dispatch) {
     expect(action).toContain("](" + mode + ".md)");
-    const guide = Bun.markdown.html(read("skills/spec/" + mode + ".md"));
+    const source = read("skills/spec/" + mode + ".md");
+    const guide = Bun.markdown.html(source);
     expect(guide, mode).toMatch(/^<h1>[^<]+<\/h1>\s*<h2>Overview<\/h2>\s*(<p>[^<]+<\/p>\s*){1,2}<h[1-6]>/);
     expect(guide.match(/<h2>Overview<\/h2>/g), mode).toHaveLength(1);
+    expect(openingOf(source), mode).toBe(source.split(/^## Overview$/m)[1]?.split(/^#{1,6} /m)[0]?.trim());
   }
 });
 

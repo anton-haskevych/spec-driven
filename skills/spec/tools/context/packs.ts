@@ -1,5 +1,6 @@
 import { notesForPhase } from "../core/in-flight";
-import { lastPark } from "../core/park";
+import { lastPark, parkOf } from "../core/park";
+import type { WorkflowEntry } from "./overview";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { ReadySet } from "../ready/ready-set";
 import { renderReadySet } from "../ready/render";
@@ -15,11 +16,11 @@ import type { HeldPhases } from "../claims/live";
 import { exactPhase } from "./select-phase";
 import { firstUnheld } from "./held-phases";
 import { workerReferences, locationOf, type PackReferences } from "./references";
-import { phaseBlock } from "./phase-block";
+import { phaseBlock, phaseDelivered } from "./phase-block";
 import { inFlightBlock, workerNotes, wholeNotes } from "./in-flight";
 import type { SpecFolder } from "../core/spec-folders";
 
-export interface PackInput {
+export interface PackInput extends WorkflowEntry {
   state: SpecState<SpecFolder>;
   doctor: string;
   lessons: readonly Lesson[];
@@ -74,6 +75,8 @@ function nextChunk({ state, ready, held, lifecycle, managedPhase }: PackInput): 
 
 export function resumePack(input: PackInput): string {
   const { state, doctor, relations, ready, playbooks, settings, stale } = input;
+  const notes = inFlightBlock(state.spec.dir, state.inFlight ?? []);
+  if (!notes.stopped && !input.lifecycle?.stopped && !stale) input.onWorkflow?.("resume");
   return [
     `Stage A orientation. ${DELIVERY_CHECK} Recover any omitted required handoffs in full before acting.`,
     ...staleLine(stale),
@@ -82,12 +85,17 @@ export function resumePack(input: PackInput): string {
     ...pickedUpBlock(input),
     `### Status table\n${renderStatusTable(state)}`,
     `### Ready set\n${renderReadySet(ready)}`,
-    inFlightBlock(state.spec.dir, state.inFlight ?? []),
+    notes.text,
     ...optionalLine(nextChunk(input)),
     ...renderOrientationPlaybooks(playbooks),
     `### Related specs\n${relations}`,
     `### Doctor\n${doctor}`,
   ].join("\n\n");
+}
+
+function hasRequiredInputs(input: PackInput, phase: PhaseState, references: PackReferences) {
+  return phaseDelivered(phase, input.startup !== undefined) && references.ledgerIndex.text && references.instructions.text
+    && references.stable.every(ref => ref.text) && (!phase.playbook || input.playbooks.some(book => book.name === phase.playbook));
 }
 
 export function executePack(input: PackInput, phase: PhaseState, pickNote: string, references: PackReferences): string {
@@ -98,6 +106,12 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
   const worker = input.startup !== undefined;
   const waiting = input.ready.waiting.find(w => w.phase.id === phase.id);
   const holder = input.held.get(state.spec.name + "#" + phase.id);
+  const handoffs = worker ? { text: "Other handoffs are available in the saved result if scope expands.", stopped: false }
+    : inFlightBlock(state.spec.dir, own, notes.filter(note => !own.includes(note)));
+  if (input.onWorkflow && status === "ready" && !handoffs.stopped && !input.lifecycle?.stopped && !input.stale
+    && !parkOf(notes, phase.id) && hasRequiredInputs(input, phase, references)) {
+    input.onWorkflow("execute");
+  }
   return [
     `${DELIVERY_CHECK} Resolve required gaps before acting.`,
     ...lifecycleLine(input),
@@ -123,7 +137,7 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
     renderExecutePlaybooks(input.playbooks, phase.playbook, input.unresolvedMatches),
     worker ? workerReferences(references.stable) : stableReferencesBlock(references.stable),
     `### Related specs\n${relations}`,
-    worker ? "Other handoffs are available in the saved result if scope expands." : inFlightBlock(state.spec.dir, own, notes.filter((note) => !own.includes(note))),
+    handoffs.text,
     `### Doctor\n${doctor}`,
   ].join("\n\n");
 }
@@ -132,7 +146,7 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
 export function unpickedPack(input: PackInput, reason: string, elsewhere: readonly PhaseState[]): string {
   const { state } = input;
   const notes = elsewhere.flatMap((phase) => notesForPhase(state.inFlight ?? [], phase.id, phase.edges.pr));
-  return [reason, ...pickedUpBlock(input), ...(notes.length > 0 ? [inFlightBlock(state.spec.dir, [...new Set(notes)])] : [])].join("\n\n");
+  return [reason, ...pickedUpBlock(input), ...(notes.length > 0 ? [inFlightBlock(state.spec.dir, [...new Set(notes)]).text] : [])].join("\n\n");
 }
 
 function pickedUpBlock({ pickedUp }: PackInput): string[] {

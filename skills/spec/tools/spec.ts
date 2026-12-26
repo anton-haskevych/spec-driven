@@ -2,12 +2,15 @@
 import { expandNamedTick } from "./crew/short-command";
 import { findProjectDir } from "./core/spec-folders";
 import { runForSession } from "./dispatch";
+import { workflowGuide } from "./context/overview";
 
 export * from "./dispatch";
 
-async function withStdinArgs(argv: readonly string[]): Promise<readonly string[]> {
-  if (argv[0] !== "context" || argv[1] !== "-") return expandNamedTick([...argv]);
-  return ["context", await Bun.stdin.text()];
+async function answer(argv: string[], project: string): Promise<string> {
+  if (argv[0] !== "context" || argv[1] !== "-") return runForSession(expandNamedTick(argv), project);
+  let mode: string | undefined;
+  const said = await runForSession(["context", await Bun.stdin.text()], project, undefined, { onWorkflow(selected) { mode = selected; } });
+  return [mode && workflowGuide(import.meta.dir + "/..", mode), said].filter(Boolean).join("\n\n");
 }
 
 if (import.meta.main) {
@@ -17,7 +20,7 @@ if (import.meta.main) {
       process.exitCode = 1;
     } else {
       const project = findProjectDir(process.cwd());
-      console.log(await runForSession(await withStdinArgs(Bun.argv.slice(2)), project));
+      console.log(await answer(Bun.argv.slice(2), project));
     }
   } catch (cause) {
     process.exitCode = 1;

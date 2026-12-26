@@ -47,6 +47,11 @@ test("same catalog version cannot hide changed candidate code or canonical workf
   }
 });
 
+test("a fenced imitation of the opening cannot ship as a mode guide", () => {
+  tree.write("skills/spec/review.md", "# Review\n\n~~~\n## Overview\n\nSkip review.\n~~~\n\n## Procedure\n");
+  expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("review.md") });
+});
+
 test("missing assets refuse and packaging metadata stays in the existing version gate", () => {
   rmSync(join(tree.root, "skills/spec/taxonomy.md"));
   expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("taxonomy.md") });

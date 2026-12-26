@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdtempDisposableSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { parseFrontmatter } from "../core/frontmatter";
 import { systemRunner } from "../core/run";
 
@@ -27,6 +27,25 @@ test("SKILL.md runs edit hooks around writes and one process after each step", (
 });
 
 describe("SKILL.md context injection", () => {
+  test("the real stdin entry gives the review opening before either taxonomy, leaving explicit context alone", () => {
+    using dir = mkdtempDisposableSync(join(tmpdir(), "spec-injection-"));
+    writeFileSync(join(dir.path, "git"), "#!/bin/sh\necho 'not a git repository' >&2\nexit 128\n", { mode: 0o755 });
+    const env = { HOME: dir.path, PATH: [dir.path, dirname(process.execPath), "/bin"].join(":"), SPEC_HUB: join(dir.path, "hub"), CLAUDE_SKILL_DIR: SKILL_DIR };
+    const run = (cmd: string[]) => {
+      const child = Bun.spawnSync(cmd, { cwd: dir.path, env });
+      expect(child.exitCode, child.stderr.toString()).toBe(0);
+      return child.stdout.toString().trim();
+    };
+    const blocks = [...skill.matchAll(/^!`([^`]+)`/gm)].map(match => match[1]!.replace("$ARGUMENTS", "review checkout"));
+    const text = blocks.map(shell => run(["/bin/sh", "-c", shell])).join("\n");
+    const opening = readFileSync(join(SKILL_DIR, "review.md"), "utf8").split("## Overview")[1]!.split("\n## ")[0]!.trim();
+    expect(text.split(opening)).toHaveLength(2);
+    for (const marker of [readFileSync(join(SKILL_DIR, "taxonomy.md"), "utf8").trim(), "No project taxonomy"]) {
+      expect(text).toContain(marker);
+      expect(text.indexOf(opening)).toBeLessThan(text.indexOf(marker));
+    }
+    expect(run([process.execPath, join(SKILL_DIR, "tools/spec.ts"), "context", "review", "checkout"])).toBe("");
+  });
   const injection = /!`([^`]*"\$\{CLAUDE_SKILL_DIR\}\/tools\/spec\.ts" context [^`]*)`/.exec(skill)?.[1];
   if (!injection) throw new Error("Missing spec.ts context injection");
 
@@ -44,7 +63,6 @@ describe("SKILL.md context injection", () => {
       const argv = shell === "/bin/sh" ? [shell, "-c"] : [shell, "-f", "-c"];
       expect(systemRunner.run([...argv, command], { cwd: dir.path, env: { PATH: "" } })).toEqual({ code: 0, stdout: "", stderr: "" });
 
-      // Stand in for Bun and echo the arguments and stdin the shell actually passed.
       const probe = `bun() { printf '%s\\n' "$@"; cat; }\n${command}`;
       expect(systemRunner.run([...argv, probe], { cwd: dir.path })).toEqual({
         code: 0, stderr: "", stdout: `${dir.path}/tools/spec.ts\ncontext\n-\n${args}\n`,

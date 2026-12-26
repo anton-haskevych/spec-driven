@@ -33,14 +33,14 @@ hooks:
 
 Follow the selected mode and pack. Skip Claude interpolation and no-Bun fallbacks. All hosts follow [capabilities.md](capabilities.md) and stop on refusal.
 
-!`cat ${CLAUDE_SKILL_DIR}/taxonomy.md`
-
-!`cat .claude/taxonomy.md 2>/dev/null || echo "No project taxonomy found — use free-form area/domain values."`
-
 !`bun "${CLAUDE_SKILL_DIR}/tools/spec.ts" context - 2>/dev/null <<'SPEC_ARGS'
 $ARGUMENTS
 SPEC_ARGS
 true`
+
+!`cat ${CLAUDE_SKILL_DIR}/taxonomy.md`
+
+!`cat .claude/taxonomy.md 2>/dev/null || echo "No project taxonomy found — use free-form area/domain values."`
 
 **Claude commands.** Keep using the loaded main skill's `bun "${CLAUDE_SKILL_DIR}/tools/spec.ts"` with separate arguments. Never switch packages mid-request or rely on a global `spec` executable.
 
