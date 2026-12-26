@@ -29,7 +29,21 @@
     {
       "id": "2.2",
       "text": "Close, drop and unlink preserve queued edits. Replace lost coverage in the same confirmed change and report only confirmed numbers.",
-      "done": false
+      "done": true,
+      "evidence": "5fdf23b007f6649eeb7dbc6360fdcc115c7f6ac4 on origin/feat/one-board-pr-b",
+      "doneAt": "2026-12-26T13:14:54.127Z",
+      "doneBy": "cloud-75e44457",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-75e44457"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-b"
     },
     {
       "id": "2.3",
