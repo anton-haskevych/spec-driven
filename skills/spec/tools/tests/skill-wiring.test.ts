@@ -48,6 +48,14 @@ test("guide links and heading fragments resolve from the file containing the lin
   }
 });
 
+test("the Tools index leads to every operation in the packaged catalog", () => {
+  const topics = instructionFiles().filter(path => path.startsWith("skills/spec/references/tools/"))
+    .flatMap(path => navigation(packaged(path)).topics.map(id => path.slice("skills/spec/".length) + "#" + id));
+  expect(topics).not.toBeEmpty();
+  const index = navigation(section("Tools")).links.filter(link => link.startsWith("references/tools/"));
+  expect(index.sort()).toEqual(topics.sort());
+});
+
 test.each(["execute.md", "handoff.md", "babysit.md"])("%s reads both spec and project ship modes at the PR decision", (file) => {
   const decision = read(file).split("PR <group> is ready")[0]?.split(/\n\s*\n/).find(block => block.includes("`pr.ship`"));
   for (const mode of SHIP_MODES) expect(decision).toContain(`\`ship: ${mode}\``);
