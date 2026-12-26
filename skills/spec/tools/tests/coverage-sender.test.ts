@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { coverageDelivery } from "../cards/delivery";
 import { cardIntentPlan, type CardIntent } from "../cards/intents";
 import { planning } from "../plan/intents";
 import { changesAt } from "../record/changes-here";
@@ -68,4 +69,51 @@ test("a competing phase link already covers a dropped card", async () => {
   await mac.send();
   expect(docOf(mac.record, "cards/0/c1.json")).toMatchObject({ status: "dropped" });
   expect(docOf(mac.record, "cards/0/c3.json")).toBeUndefined();
+});
+
+test("missing prep facts hold the unlink and its sources while another card goes ahead", async () => {
+  using mac = computer(["draft", "alpha#2", "alpha#3"]);
+  seedRecord(mac.record, { "cards/0/c2.json": cardDoc({ id: "c2" }) });
+  mac.refresh();
+  mac.save({ action: "cover", id: "c1", add: [], remove: ["draft", "alpha#2"] });
+  mac.save({ action: "source", source: sourceDoc({ card: "c1", role: "mention", quote: "Later" }) });
+  mac.save({ action: "update", id: "c2", fields: { title: "Independent" } });
+  await mac.send();
+  expect(docOf(mac.record, "cards/0/c2.json")).toMatchObject({ title: "Independent" });
+  expect(docOf(mac.record, "sources/c1/b.json")).toBeUndefined();
+  expect(mac.waiting()).toHaveLength(2);
+  expect(mac.waiting()[0]?.held).toBeFalse();
+  mac.ports.complete = coverageDelivery(() => ({ claude: "---\nstatus: draft\n---\n# Early", brief: "> Start early" }));
+  expect(await mac.send()).toEqual({ kind: "sent", count: 2 });
+  expect(docOf(mac.record, "sources/c1/b.json")).toMatchObject({ quote: "Later" });
+  expect(docOf(mac.record, "cards/0/c1.json")).toMatchObject({ coveredBy: ["alpha#3"] });
+  expect(docOf(mac.record, "cards/0/c3.json")).toMatchObject({ coveredBy: ["draft"], title: "Early" });
+  expect(docOf(mac.record, "sources/c3/a.json")).toMatchObject({ quote: "Start early" });
+  expect(docOf(mac.record, "cards/0/c4.json")).toBeUndefined();
+  expect(mac.save({ action: "cover", id: "c1", add: [], remove: ["draft"] }).kind).toBe("unchanged");
+});
+
+test.each([24, 25])("close replaces %i distinct specs in the original commit", async count => {
+  const names = Array.from({ length: count }, (_, i) => "spec-" + i);
+  using mac = computer([...names, "spec-0#1-3", "ended", "gone"]);
+  mac.ports.complete = coverageDelivery(name => name === "gone" ? "deleted" : { claude: name === "ended" ? "---\nstatus: done\n---" : "# Work" });
+  const before = mac.record.tip;
+  mac.save(close);
+  expect((await mac.send()).kind).toBe("sent");
+  expect(mac.record.commits.get(mac.record.tip!)?.parent).toBe(before);
+  expect(names.map((_, i) => docOf(mac.record, `cards/0/c${i + 2}.json`))).toMatchObject(names.map(name => ({ coveredBy: [name] })));
+  expect(docOf(mac.record, `cards/0/c${count + 2}.json`)).toBeUndefined();
+});
+
+test("a rejected origin keeps the entire close queued until main alone fixes it", async () => {
+  using mac = computer(["alpha", "prep"]);
+  const before = mac.record.tip;
+  mac.save(close);
+  mac.ports.complete = coverageDelivery(name => name === "prep" ? { claude: "---\ncreated: bad\n---" } : undefined);
+  await mac.send();
+  expect(mac.record.tip).toBe(before);
+  expect(mac.waiting()[0]).toMatchObject({ held: false, problem: expect.stringContaining("prep") });
+  mac.ports.complete = coverageDelivery(() => ({ claude: "# Prep" }));
+  expect((await mac.send()).kind).toBe("sent");
+  expect(mac.waiting()).toBeEmpty();
 });

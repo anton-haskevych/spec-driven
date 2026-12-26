@@ -31,7 +31,7 @@ type Completion = { changes: FileChange[]; message?: string } | { wait: string }
 export interface Group {
   send: { change: UnsentChange; changes: FileChange[]; message: string }[];
   // `behind`: the remote didn't answer, something on the board is in the way, or older changes that aren't here yet.
-  wait: { id: number; reason: string; behind: "remote" | "board" | "older changes" }[];
+  wait: { id: number; reason: string; behind: "remote" | "publication" | "board" | "older changes" }[];
   // Without a reason it was on the board already.
   drop: { change: UnsentChange; reason?: string; recover?: true }[];
 }
@@ -51,7 +51,7 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
     const plan = planForGroup(change, ports, group, unplannedSpecs);
     if (!plan) continue;
     const later = plan(withWaiting), touched = "ops" in later ? later.ops : [];
-    const wait = (reason: string, behind: "remote" | "board") => {
+    const wait = (reason: string, behind: "remote" | "publication" | "board") => {
       group.wait.push({ id: change.id, reason, behind });
       for (const { path } of touched) heldPaths.add(path);
       heldSpecs.add(specOf(change));
@@ -71,7 +71,7 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       ? wait(BEHIND, "board") : void group.drop.push({ change, reason });
     const written = forDelivery(change, board, plan(board), ports);
     if ("refused" in written) refuse(written.refused, written.final);
-    else if ("wait" in written) wait(written.wait, "remote");
+    else if ("wait" in written) wait(written.wait, "publication");
     else if (!written.changes.length) group.drop.push({ change });
     else {
       const brought = bring(change, board, group.send);

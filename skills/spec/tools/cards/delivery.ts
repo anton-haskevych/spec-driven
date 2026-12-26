@@ -1,3 +1,9 @@
+import { parseFrontmatter } from "../core/frontmatter";
+import { parseRef } from "../core/phase-ref";
+import { specFieldsFrom } from "../graph/spec-fields";
+import type { UnsentChange } from "../record/unsent";
+import type { RecordView } from "../record/view";
+import { cardDocPath } from "./paths";
 import { isoTimestamp } from "../core/schedule";
 import type { FileChange } from "../core/land-on-ref";
 import { readSpecDoc } from "../plan/docs/spec-doc";
@@ -8,21 +14,36 @@ import { planWrites } from "../record/plan-writes";
 import { viewWith } from "../record/view";
 import { CARD_COMMAND, readCardIntent } from "./intents";
 import { findCard } from "./plans";
-import { missingSpecCards, openTargets, specCard } from "./spec-card";
+import { missingSpecCards, openTargets, specCard, specCardSeed } from "./spec-card";
 
-export const completeCoverage: NonNullable<GroupPorts["complete"]> = (change, before, after) => {
+export type PublishedSpec = { claude: string; brief?: string } | "deleted" | undefined;
+export type PublishedSpecs = (name: string) => PublishedSpec;
+
+export function cardDependency(change: UnsentChange): string | undefined {
   const intent = change.command === CARD_COMMAND && readCardIntent(change.args);
-  if (!intent || !(intent.action === "close" || (intent.action === "cover" && intent.remove.length))) return;
-  const original = findCard(before, intent.id);
-  if (typeof original === "string") return;
-  const affected = new Map(openTargets(original).map(name => [name, {}]));
-  const at = isoTimestamp(new Date(change.madeAt));
+  if (!intent || intent.action === "tag-set") return;
+  return cardDocPath(intent.action === "source" ? intent.source.card : intent.id);
+}
+
+export function coverageDelivery(published: PublishedSpecs): NonNullable<GroupPorts["complete"]> {
+  return (change, before, after) => {
+    const intent = change.command === CARD_COMMAND && readCardIntent(change.args);
+    if (!intent || !(intent.action === "close" || (intent.action === "cover" && intent.remove.length))) return;
+    const original = findCard(before, intent.id);
+    if (typeof original === "string") return;
+    const affected = intent.action === "close" ? openTargets(original) : intent.remove.map(ref => parseRef(ref).target);
+    return restoreCoverage(after, affected, published, isoTimestamp(new Date(change.madeAt)));
+  };
+}
+
+function restoreCoverage(after: RecordView, affected: string[], published: PublishedSpecs, at: string) {
   const changes: FileChange[] = [];
-  for (const name of missingSpecCards(after, affected)) {
-    const spec = readSpecDoc(after.doc(specDocPath(name))).doc;
-    if (!spec || spec.name !== name || spec.layout < FIELDS_LAYOUT || !supportsSpecLayout(spec.layout))
-      return { wait: `Waiting for published status of ${name}` };
-    const made = specCard(after, name, { title: name }, at, spec);
+  const targets = new Map(affected.map(name => [name, {}]));
+  for (const name of missingSpecCards(after, targets)) {
+    const facts = effectiveSpec(after, name, published);
+    if (!facts) return { wait: `Waiting for published status of ${name}` };
+    if (facts === "deleted") continue;
+    const made = specCard(after, name, facts.seed, at, facts.fields);
     if (!made) continue;
     if ("refused" in made) return { wait: made.refused };
     const pair = planWrites(after, made.ops, validateRecordDoc);
@@ -31,4 +52,16 @@ export const completeCoverage: NonNullable<GroupPorts["complete"]> = (change, be
     after = viewWith(after, pair.changes);
   }
   return { changes };
-};
+}
+
+function effectiveSpec(view: RecordView, name: string, published: PublishedSpecs) {
+  const path = specDocPath(name);
+  const spec = readSpecDoc(view.doc(path)).doc;
+  if (view.version(path) && (!spec || spec.name !== name || !supportsSpecLayout(spec.layout))) return;
+  const joined = spec && spec.layout >= FIELDS_LAYOUT ? spec : undefined;
+  const file = published(name);
+  if (file === "deleted" && !spec) return "deleted";
+  if (!file || file === "deleted") return joined && { fields: joined, seed: { title: name } };
+  if (!joined && parseFrontmatter(file.claude).kind === "invalid") return;
+  return { fields: specFieldsFrom(file.claude, joined), seed: specCardSeed(file.claude, name, file.brief) };
+}

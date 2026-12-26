@@ -67,7 +67,7 @@ function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): Sent | 
   const group = nextGroup(board, unsent, { ...ports, bring, tooEarly: ({ commonDir }) => stuck.get(commonDir) });
   const settled = settle(ports, group, board.tip.sha);
   if (settled !== undefined) return { kind: "problem", reason: settled };
-  const silent = group.wait.find(({ behind }) => behind === "remote"), early = group.wait.find(({ behind }) => behind === "older changes");
+  const silent = group.wait.find(({ behind }) => behind === "remote"), early = group.wait.find(({ behind }) => behind === "older changes" || behind === "publication");
   if (!group.send.length) return silent ? { kind: "problem", reason: silent.reason } : early ? { kind: "blocked", reason: early.reason } : { kind: "nothing" };
   const began = now();
   const tip = commitAll(record, board, group);
