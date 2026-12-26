@@ -1,3 +1,4 @@
+import { completePlan } from "../plan/state-source";
 import { cardAttention, type CardAttention, type CoveredPhase } from "../cards/attention";
 import { readCards } from "../cards/read";
 import { joinedCoverage } from "../cards/coverage";
@@ -12,7 +13,12 @@ export function cardRows(inputs: Pick<BoardInputs, "plans" | "prDocs" | "nodes">
 // A joined phase by its stage; a phase in files by its mark on the default branch, where a tick lands at merge.
 export function coveredPhasesOf(inputs: Pick<BoardInputs, "plans" | "prDocs" | "nodes">, spec: string): CoveredPhase[] | undefined {
   const joined = inputs.plans.joined(spec);
-  if (!joined) return inputs.nodes.get(spec)?.phases.map((mark) => ({ id: mark.id, stage: mark.done ? "merged" : "open", finished: mark.done }));
+  const marks = inputs.nodes.get(spec)?.phases;
+  if (marks?.some(p => p.incomplete)) return;
+  if (!joined) return marks?.map(({ id, done, work, required }) => ({
+    id, work, required, stage: !done ? "open" : work && work !== "code" ? "done" : "merged", finished: done,
+  }));
+  if (!completePlan(joined, spec)) return;
   const docs = inputs.prDocs.get(spec);
-  return joined.phases.map(phase => joinedCoverage(phase, docs));
+  return joined.phases.map(phase => ({ ...joinedCoverage(phase, docs), required: marks?.find(p => p.id === phase.id)?.required }));
 }

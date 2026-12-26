@@ -20,8 +20,8 @@ describe("phaseStage", () => {
     expect(phaseStage(phaseDoc({ pr: "A", tasks: [...tasks] }), pr && [pr], held)).toBe(expected);
   });
 
-  test("deployed beats everything", () => {
-    expect(phaseStage(phaseDoc({ tasks: [open("1.1")], deployed: "2026-11-12" }), undefined, true)).toBe("deployed");
+  test("a previous deployment cannot complete newly open tasks", () => {
+    expect(phaseStage(phaseDoc({ tasks: [open("1.1")], deployed: "2026-11-12" }), undefined, true)).toBe("doing");
   });
 
   test("merged comes from the PR's own state, never from its tasks alone", () => {

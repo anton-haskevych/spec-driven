@@ -10,7 +10,6 @@ const PUSHED = /\bon origin\/\S+/;
 
 // `docs`: the spec's PR documents. What an earlier release carried counts for the phase it belongs to, not as new work.
 export function phaseStage(phase: PhaseDoc, docs: readonly PrDoc[] | undefined, held: boolean): PhaseStage {
-  if (phase.deployed !== undefined) return "deployed";
   if (phase.tasks.some(t => t.unpushed)) return "doing";
   if (allTasksDone(countTasks(phase.tasks))) return finishedStage(phase, docs);
   return held || startedOnABranch(phase, phase.code ? uncoveredTasks(phase) : phase.tasks) ? "doing" : "todo";
@@ -18,6 +17,7 @@ export function phaseStage(phase: PhaseDoc, docs: readonly PrDoc[] | undefined, 
 
 function finishedStage(phase: PhaseDoc, docs: readonly PrDoc[] | undefined): PhaseStage {
   if (!phase.code) return "done";
+  if (phase.deployed !== undefined) return "deployed";
   return phaseShipped(phase, docs) ? "merged" : "built";
 }
 

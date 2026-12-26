@@ -1,10 +1,12 @@
+import { holdsSpecOpen } from "../core/spec-completion";
 import type { WorkKind } from "../core/work-kind";
 import { parseRef, phasesInRef } from "../core/phase-ref";
 import type { CardDoc } from "./card-doc";
 
-// Where one phase stands for a card: `finished` once merged, deployed, or a task phase done.
 export interface CoveredPhase {
   work?: WorkKind;
+  required?: boolean;
+  retired?: true;
   id: string;
   stage: string;
   finished: boolean;
@@ -18,10 +20,15 @@ export type CardAttention =
 // A card marked done while a phase it names is open is flagged (wave 1: c38 read as open after its demo).
 export function cardAttention(cards: readonly CardDoc[], phasesOf: (spec: string) => readonly CoveredPhase[] | undefined): CardAttention[] {
   return cards.flatMap((card): CardAttention[] => {
-    const covered = card.coveredBy.flatMap((ref) => coveredPhases(ref, phasesOf));
-    if (covered.length === 0) return [];
-    const open = covered.filter(({ phase }) => !phase.finished);
-    if ((card.status === "open" || card.status === "doing") && open.length === 0) return [{ kind: "card-close", card: card.id, title: card.title, covers: card.coveredBy }];
+    if (!card.coveredBy.length) return [];
+    if (card.status === "open" || card.status === "doing") {
+      const complete = card.coveredBy.every(ref => {
+        const named = parseRef(ref).phases;
+        const promised = coveredPhases(ref, phasesOf).filter(({ phase }) => named || holdsSpecOpen(phase));
+        return promised.length > 0 && promised.every(({ phase }) => phase.finished && !phase.retired);
+      });
+      return complete ? [{ kind: "card-close", card: card.id, title: card.title, covers: card.coveredBy }] : [];
+    }
     if (card.status !== "done") return [];
     // A whole-spec cover says where the work lives, not that all of it was promised (Academy's done cards).
     const named = [...new Set(card.coveredBy.filter((ref) => parseRef(ref).phases).flatMap((ref) => coveredPhases(ref, phasesOf)).filter(({ phase }) => !phase.finished).map(({ spec, phase }) => `${spec}#${phase.id} is ${phase.stage}`))];

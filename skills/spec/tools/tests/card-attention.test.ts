@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { cardAttention, type CoveredPhase } from "../cards/attention";
+import { joinedCoverage } from "../cards/coverage";
+import { phaseDoc, prDoc, task } from "./record-factories";
 import { closeCardPlan } from "../cards/close";
 import { viewOf } from "./fake-record";
 import { cardDoc } from "./record-factories";
@@ -14,7 +16,27 @@ const PHASES: Record<string, CoveredPhase[]> = {
 const phasesOf = (spec: string) => PHASES[spec];
 
 describe("cardAttention", () => {
-  test("an open card whose covering phases are all merged can close", () => {
+  test("a whole cover skips optional work but still needs actual coverage and every named obligation", () => {
+    const ask = { id: "2", work: "ask" as const, stage: "todo", finished: false };
+    const live = { id: "1", stage: "deployed", finished: true };
+    const propose = (coveredBy: string[], phases: CoveredPhase[]) =>
+      cardAttention([cardDoc({ coveredBy })], name => name === "a" ? phases : undefined);
+    expect(propose(["a"], [live, ask])[0]?.kind).toBe("card-close");
+    expect(propose(["a", "a#2"], [live, ask])).toBeEmpty();
+    expect(propose(["a", "missing"], [live])).toBeEmpty();
+    expect(propose(["a"], [ask])).toBeEmpty();
+    expect(propose(["a"], [live, { ...ask, work: "setup" }])).toBeEmpty();
+    expect(propose(["a"], [live, { ...ask, work: "check", required: true }])).toBeEmpty();
+  });
+
+  test("joined coverage distinguishes a merged PR from a release and keeps new work open", () => {
+    const built = phaseDoc({ pr: "A", tasks: [task({ done: true })] });
+    expect(joinedCoverage(built, [prDoc({ state: "merged" })])).toMatchObject({ stage: "merged", finished: false });
+    expect(joinedCoverage({ ...built, deployed: "2026-12-01" }, [])).toMatchObject({ finished: true });
+    expect(joinedCoverage(phaseDoc({ deployed: "2026-12-01" }), [])).toMatchObject({ finished: false, stage: "todo" });
+  });
+
+  test("a card covered by work landed on main can close", () => {
     expect(cardAttention([cardDoc({ id: "c1", title: "A", coveredBy: ["checkout#1"] })], phasesOf)).toEqual([{ kind: "card-close", card: "c1", title: "A", covers: ["checkout#1"] }]);
   });
 

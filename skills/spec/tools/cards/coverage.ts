@@ -7,7 +7,7 @@ import { phaseStage } from "../plan/phase-stage";
 import type { PlanSource } from "../plan/read-plans";
 import { coveredPhases, type CoveredPhase } from "./attention";
 
-const FINISHED = new Set(["merged", "deployed", "done"]);
+import { phaseComplete } from "../plan/state-source";
 
 function phaseWork(phase: { work?: WorkKind; code: boolean }): WorkKind | undefined {
   return phase.work ?? (phase.code ? "code" : undefined);
@@ -15,7 +15,7 @@ function phaseWork(phase: { work?: WorkKind; code: boolean }): WorkKind | undefi
 
 export function joinedCoverage(phase: PhaseDoc, docs: readonly PrDoc[] | undefined): CoveredPhase {
   const stage = phaseStage(phase, docs, false);
-  return { id: phase.id, stage, finished: FINISHED.has(stage), work: phase.retired ? undefined : phaseWork(phase) };
+  return { id: phase.id, stage, finished: phaseComplete(phase), ...(phase.retired && { retired: true }), work: phase.retired ? undefined : phaseWork(phase) };
 }
 
 function coverageOf(projectDir: string, plans: PlanSource, name: string): CoveredPhase[] {

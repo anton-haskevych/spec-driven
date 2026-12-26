@@ -154,7 +154,7 @@ export function attentionCells(row: AttentionRow, now: Date, readOnly = false): 
     case "deploy":
       return [`not deployed${advice("deploy")}`, rowName(row), `needed by ${row.waiting.join(", ")}`];
     case "card-close":
-      return [`Card ${row.card} can close: ${row.covers.join(", ")} merged`, `${row.title} → say what the customer was told`];
+      return [`Card ${row.card} can close: ${row.covers.join(", ")} complete`, `${row.title} → say what the customer was told`];
     case "card-open":
       return [`Card ${row.card} is done, but ${row.open.join(", ")}`, `${row.title} → check it`];
     default:

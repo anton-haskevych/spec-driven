@@ -29,8 +29,8 @@ describe("the page model", () => {
     expect(card("c90")?.copy).toBe('Card c90 "Filters say what they hide" (Schedule fixes, p0), open, covered by schedule-fixes#2-3, waits on question q12 (schedule-fixes). Tell me where it stands and what is next.');
   });
 
-  test("a merged phase is live, a done card is done and finished today, a dropped card counts nowhere", () => {
-    expect(card("c92")).toMatchObject({ stage: "done", phases: [{ id: "1", stage: "merged", square: "live" }] });
+  test("a deployed phase is live, a done card is done and finished today, a dropped card counts nowhere", () => {
+    expect(card("c92")).toMatchObject({ stage: "done", phases: [{ id: "1", stage: "deployed", square: "live" }] });
     expect(model.finishedToday).toEqual(["c92"]);
     expect(model.moving).toEqual(["c90"]);
     expect(model.totals).toEqual({ done: 1, all: 4 });
@@ -53,7 +53,7 @@ describe("the page model", () => {
     expect(model.needs.rows[0]).toMatchObject({ kind: "question", mark: "Q", title: "Reset the Teachers pick each morning?", detail: "schedule-fixes · phase 3", owner: "Anton", question: { id: "q12" } });
     expect(model.needs.rows.filter((row) => row.kind === "question")).toHaveLength(1);
     const docs = { ...pageDocs(), [cardDocPath("c95")]: cardDoc({ id: "c95", title: "Keep events visible", coveredBy: ["schedule-fixes#1"], assignee: "Taras" }) };
-    expect(pageModel(pageInputs(docs)).needs.rows[1]).toEqual({ kind: "card-close", mark: "C", title: "Card c95 can close: schedule-fixes#1 merged", detail: "Keep events visible → say what the customer was told", late: false, owner: "Taras", card: "c95" });
+    expect(pageModel(pageInputs(docs)).needs.rows[1]).toEqual({ kind: "card-close", mark: "C", title: "Card c95 can close: schedule-fixes#1 complete", detail: "Keep events visible → say what the customer was told", late: false, owner: "Taras", card: "c95" });
   });
 
   test("the viewer's count, and the other person's beside it", () => {

@@ -43,7 +43,7 @@ test("cards on the record: one whose covering phase is done on main can close; a
     { kind: "card-open", card: "c2", title: "Filters say what they hide", open: ["alpha#2 is open"] },
   ]));
   const text = renderBoard(board);
-  expect(text).toContain("Card c1 can close: alpha#1 merged");
+  expect(text).toContain("Card c1 can close: alpha#1 complete");
   expect(text).toContain("Card c2 is done, but alpha#2 is open");
 });
 
