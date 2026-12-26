@@ -107,8 +107,9 @@ test("without a cloud worker nobody calls the cloud: every fixture of the crew h
 test("the overseer sees its step, its last push and its link, and it is counted apart from the slots here", async () => {
   const f = await withCloudWorker({ cloud: { branch: "cloud/alpha-1-1a2b3c4d", session: "session_01Claude", base: "c0" } }), { hub, project } = f.crews;
   const { run: git } = f.deps.runner;
+  let reads = 0;
   let log = "\x1ec1\x1fStart\x1f\x1fSpec-Session: cse_01Claude";
-  f.deps.runner.run = (argv, options) => argv[1] === "cat-file" ? { code: 0, stdout: "", stderr: "" } : argv[1] === "log" && argv.at(-2) === "c0..c1" ? { code: 0, stdout: log, stderr: "" } : git(argv, options);
+  f.deps.runner.run = (argv, options) => argv[1] === "cat-file" ? { code: 0, stdout: "", stderr: "" } : argv[1] === "log" && argv.at(-2) === "c0..c1" ? ++reads === 1 ? { code: 0, stdout: log, stderr: "" } : { code: 1, stdout: "", stderr: "history unavailable" } : git(argv, options);
   const pushedAt = f.now(), lease = valueOf(bookkeeping.takeLease(hub, "sync", "t", pushedAt, 1000))!;
   valueOf(storeCloudTips(hub, project, [{ branch: "cloud/alpha-1-1a2b3c4d", tip: "c1" }], pushedAt, lease));
   valueOf(bookkeeping.markRead(hub, project, { main: pushedAt }));
@@ -117,6 +118,13 @@ test("the overseer sees its step, its last push and its link, and it is counted 
   const said = await shown();
   expect(said).toContain("\n☁ alpha execute 1 · cloud-1a2b3c4d · working · last push seen 6 min ago · https://claude.ai/code/session_01Claude\n");
   expect(said).toContain("0 of 6 slots busy · 1 in the cloud");
+  expect(reads).toBe(1);
+  const unread = await shown();
+  expect(unread).toMatch(/progress unknown.*history unavailable/i);
+  expect(unread).not.toMatch(/working|nothing pushed/);
+  expect(await f.message(CLOUD)).toContain("history unavailable");
+  expect(f.told).toEqual([]);
+  reads = 0;
   log += "\x1ec1\x1fAsk\x1fKeep the old template?\nRecommended: yes\n\nSpec-State: parked\x1fSpec-State: parked";
   expect(await shown()).toContain('asks: "Keep the old template? Recommended: yes"');
 });
@@ -143,6 +151,13 @@ test("no cloud continuation can pass a change of owner, pause, stop or release a
   f.change({ state: "paused" });
   expect(change(row)).toBeFalse();
   expect(changeWorker(store.read(), run.overseer!, row, { ...row, message: { ...resume, resume: false } }).ok).toBeTrue();
+});
+
+test("before the first round, the cloud worker has no progress reading", async () => {
+  const f = await withCloudWorker({ cloud: { branch: "cloud/alpha-1-1a2b3c4d", base: "c0" } });
+  const said = await showCrew(f.root, ["--spec", "alpha"], f.crews, f.deps);
+  expect(said).toMatch(/progress unknown.*not asked/i);
+  expect(said).not.toContain("nothing pushed");
 });
 
 test("without one the overseer reads nothing about the cloud", async () => {

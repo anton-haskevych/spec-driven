@@ -98,7 +98,7 @@ test("stop it: it gets five minutes, the wait ends when they are over, and nobod
   await f.tick("--no-launch");
   expect(await f.giveUp()).toBe("crew give-up: Stop requested for alpha 1 · remote stop unconfirmed. It has five minutes for a last push. Nobody starts it again until the user says so: crew launch execute alpha 1");
   expect(f.told).toEqual([expect.stringMatching(/^Message 1\n\n(.|\n)*Stop now\./)]);
-  expect(await f.message(CLOUD)).toBe("crew message: alpha execute 1 was told to stop, and nobody writes to it any more");
+  expect(await f.message(CLOUD)).toBe("crew message: alpha execute 1 has a stop request, so nobody writes to it any more");
   mkdirSync(join(f.common, "spec-board"), { recursive: true });
   const began = f.clock.now();
   expect(await f.wait()).toBe("alpha execute 1 had its five minutes");
