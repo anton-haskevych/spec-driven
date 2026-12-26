@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { gitAt } from "../core/git";
+import { savedMessage, savedRef } from "../sessions/saved-copy";
+import { readCopies } from "../sync/read-copies";
 import { change, bookkeeping } from "../hub/change";
 import { eventsAfter } from "../hub/events";
 import { phaseFolders, turnEnded, workHere } from "../sessions/phase-folders";
@@ -8,7 +11,7 @@ import { sendWork, type FolderPorts, type WorkPorts } from "../sync/send-work";
 import { putClaim } from "./claims-in-hub";
 import { claim } from "./factories";
 import { hubFolder, valueOf } from "./hub-fixture";
-import { STUB_ORIGIN } from "./stub-runner";
+import { STUB_ORIGIN, stubRunner } from "./stub-runner";
 
 // What happens to a copy when origin answers in an unusual way. The usual ones are played in tests/simulator/.
 
@@ -17,11 +20,12 @@ const copy = (sha: string): Copy => ({ ref: "refs/spec-saved/alpha/1/a", sha, ma
 
 function folder({ lost = [], ahead = 0 }: { lost?: string[]; ahead?: number } = {}) {
   const home = hubFolder(), hub = home.open(), project = valueOf(bookkeeping.rememberClone(hub, { commonDir: "/crm/.git", mainDir: "/crm", origin: STUB_ORIGIN }));
-  putClaim(hub, project, claim({ ...ON, sessionId: SESSION, workspace: FOLDER }), { host: "mac" });
+  putClaim(hub, project, claim({ ...ON, sessionId: SESSION, workspace: FOLDER }), { host: "mac", user: "anton" });
   valueOf(workHere(hub, { project, ...ON, session: SESSION, folder: FOLDER, person: "anton", host: "mac" }));
   let now = 1_000;
   return {
     home,
+    hub, project,
     row: () => valueOf(phaseFolders(hub, project))[0]!,
     told: () => valueOf(eventsAfter(hub, { hub: hub.id, seq: 0 })).events.filter(({ kind }) => kind === "saved-edits").map(({ text }) => text),
     async turn(edited: string[], save: (last: Copy | undefined) => CopyOutcome, forget: (sha: string) => Pushed = () => ({ kind: "pushed" })) {
@@ -62,4 +66,38 @@ test("commits that origin turns down are called safe only when the copy arrived"
   using _other = other.home;
   await other.turn(["a.ts"], () => ({ kind: "saved", copy: copy("one") }));
   expect(other.told()).toContainEqual(expect.stringMatching(/don't go to feat\/a now.* safe on origin/));
+});
+
+test("a retake during refresh leaves the previous copy and the new person's pending work intact", async () => {
+  const work = folder(), { hub, project } = work;
+  using _ = work.home;
+  const messages = new Map<string, string>(), refs = new Map<string, string>();
+  const ports: WorkPorts = {
+    hub, project, now: () => 1000, forget: () => { throw Error("deleted a copy"); }, refresh: async () => undefined,
+    folder: () => ({
+      made: "1", look: () => ({ ok: true, value: { head: "h", branch: "feat/a", edited: ["a.ts"], ahead: 1 } }),
+      whereabouts: () => ({ ok: true, value: { files: ["a.ts"], lost: [] } }),
+      push: () => ({ kind: "pushed" }),
+      save({ by, last, after }) {
+        const sha = String(messages.size + 1), ref = last?.ref ?? savedRef(ON, by, after);
+        messages.set(sha, savedMessage(ON, { ...by, files: 1, commits: 0, leftOut: [] }));
+        refs.set(ref, sha);
+        return { kind: "saved", copy: { ...copy(sha), ref } };
+      },
+    }),
+  };
+  const ask = () => valueOf(change(hub, (db) => ({ ok: true, events: "bookkeeping", value: turnEnded(db, SESSION, "mac", 1000) })));
+  ask();
+  await sendWork(ports, () => true);
+  ask();
+  await sendWork({ ...ports, async refresh() {
+    putClaim(hub, project, claim({ ...ON, sessionId: "next", workspace: FOLDER }), { user: "taras", host: "next-mac" });
+    valueOf(workHere(hub, { project, ...ON, session: "next", folder: FOLDER, person: "taras", host: "next-mac" }));
+    return undefined;
+  } }, () => true);
+  expect([...refs.values()]).toEqual(["1"]);
+  await sendWork(ports, () => true);
+  const runner = stubRunner([[["git", "fetch"], {}], ...[...messages].map(([sha, stdout]) => [["git", "log", "-1", "--format=%B", sha], { stdout }] as const)]);
+  const copies = valueOf(readCopies(gitAt(FOLDER, runner), [...refs.values()].map((sha) => ({ phase: ON.phase, sha }))));
+  expect(copies.map(({ person, host, session, sha }) => [person, host, session, sha])).toEqual([["taras", "next-mac", "next", "2"], ["anton", "mac", SESSION, "1"]]);
 });
