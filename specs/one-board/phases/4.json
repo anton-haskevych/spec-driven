@@ -4,11 +4,10 @@
   "outcome": "There is one word for a piece of work: a card. Cards nobody has ranked wait in one folded pile instead of filling the board.",
   "file": "phases/phase-4-only-cards.md",
   "needs": [
-    "2",
-    "work-kinds#2"
+    "2"
   ],
   "needsMerged": [
-    "2"
+    "work-kinds#2"
   ],
   "pr": "C",
   "code": true,

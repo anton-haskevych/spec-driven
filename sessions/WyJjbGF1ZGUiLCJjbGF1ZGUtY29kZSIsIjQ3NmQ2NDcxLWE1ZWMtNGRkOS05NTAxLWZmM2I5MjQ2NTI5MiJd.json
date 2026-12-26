@@ -10,11 +10,11 @@
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
   "mode": "create",
-  "lastWriteAt": "2026-12-25T18:44:17-08:00",
+  "lastWriteAt": "2026-12-25T18:45:19-08:00",
   "spec": "one-board",
   "branch": "main",
   "title": "create one-board + pipeline-review",
-  "planVersion": 1,
+  "planVersion": 2,
   "ahead": 0,
-  "edited": 7
+  "edited": 8
 }
