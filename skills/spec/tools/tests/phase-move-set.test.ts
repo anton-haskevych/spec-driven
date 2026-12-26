@@ -94,3 +94,11 @@ describe("phase add --task on a spec in files", () => {
     expect(read(spec.dir, "phases/phase-6-polish.md")).toContain("## Deliverables\n\n- [ ] copy\n- [ ] icons\n");
   });
 });
+
+test("a kind correction rewrites both file fields and leaves completed proof intact on refusal", () => {
+  const spec = checkout();
+  expect(phase(["set", "checkout", "3", "--work", "setup"])).toContain("completed");
+  expect(read(spec.dir, "phases/phase-3-sync.md")).toBe(SYNC);
+  expect(phase(["set", "checkout", "5", "--work", "setup"])).toContain("work setup");
+  expect(read(spec.dir, "phases/phase-5-ship.md")).toContain("work: setup\ncode: false");
+});

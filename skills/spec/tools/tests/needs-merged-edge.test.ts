@@ -97,3 +97,8 @@ test("split, export and revision history retain wait reasons, work and gate", ()
   expect(parseFrontmatter(files.find(f => f.pointer === part.file)!.text)).toMatchObject({ data: expected });
   expect(fileHistory(() => historyText(revised))?.phases.at(-1)).toMatchObject(expected);
 });
+
+test("moving an open setup task into code raises only that spec's writer floor", () => {
+  const phases = [phaseDoc({ work: "setup", code: false }), phaseDoc({ id: "2" })];
+  expect(specPatch({ spec: "checkout", tasks: ["1.1"], to: "2" }, phases)).toMatchObject({ patch: { layout: 7 } });
+});

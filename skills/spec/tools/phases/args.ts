@@ -1,3 +1,4 @@
+import { isWorkKind, WORK_KINDS } from "../core/work-kind";
 import { GATE_KINDS, isGateKind } from "../core/gate";
 import type { PhaseFields } from "./set";
 
@@ -22,9 +23,9 @@ export function idList(raw: string | undefined): string[] {
   return (raw ?? "").split(",").map((id) => id.trim()).filter(Boolean);
 }
 
-export const SET_USAGE = 'phase set <spec> <phase> [--needs a,b|none] [--needs-merged a,b|none] [--needs-deployed a,b|none] [--same-files-as a,b|none] [--pr X|none] [--gate design|outward|none] [--title "<title>"] [--outcome "<sentence>"]';
+export const SET_USAGE = 'phase set <spec> <phase> [--work design|code|setup|check|ask] [--needs a,b|none] [--needs-merged a,b|none] [--needs-deployed a,b|none] [--same-files-as a,b|none] [--pr X|none] [--gate design|outward|none] [--title "<title>"] [--outcome "<sentence>"]';
 
-const OPTIONS = { needs: { type: "string" }, "needs-merged": { type: "string" }, "needs-deployed": { type: "string" }, "same-files-as": { type: "string" }, pr: { type: "string" }, gate: { type: "string" }, title: { type: "string" }, outcome: { type: "string" } } as const;
+const OPTIONS = { work: { type: "string" }, needs: { type: "string" }, "needs-merged": { type: "string" }, "needs-deployed": { type: "string" }, "same-files-as": { type: "string" }, pr: { type: "string" }, gate: { type: "string" }, title: { type: "string" }, outcome: { type: "string" } } as const;
 const NONE = "none";
 
 export function parsePhaseSet(args: readonly string[]) {
@@ -37,12 +38,15 @@ export function parsePhaseSet(args: readonly string[]) {
   return { specName, phase, fields };
 }
 
-function fieldsOf(values: { needs?: string; "needs-merged"?: string; "needs-deployed"?: string; "same-files-as"?: string; pr?: string; gate?: string; title?: string; outcome?: string }): PhaseFields | string {
+function fieldsOf(values: { work?: string; needs?: string; "needs-merged"?: string; "needs-deployed"?: string; "same-files-as"?: string; pr?: string; gate?: string; title?: string; outcome?: string }): PhaseFields | string {
+  const work = values.work;
+  if (work !== undefined && !isWorkKind(work)) return `--work must be one of ${WORK_KINDS.join(", ")}`;
   const gate = values.gate === undefined || values.gate === NONE || isGateKind(values.gate) ? values.gate : undefined;
   if (values.gate !== undefined && gate === undefined) return `--gate must be ${GATE_KINDS.join(", ")} or none, not "${values.gate}"`;
   const title = values.title?.trim();
   if (values.title !== undefined && !title) return "--title can't be empty";
   return {
+    ...(work && { work }),
     ...(values.needs !== undefined ? { needs: ids(values.needs) } : {}),
     ...(values["needs-merged"] !== undefined ? { needsMerged: ids(values["needs-merged"]) } : {}),
     ...(values["needs-deployed"] !== undefined ? { needsDeployed: ids(values["needs-deployed"]) } : {}),
