@@ -2,7 +2,7 @@
   "group": "A",
   "branch": "feat/work-kinds-pr-a",
   "number": 173,
-  "state": "green",
+  "state": "merged",
   "headRefOid": "0fe284ffcd4fa7997c2e907b09414a810b811262",
   "delivery": {
     "number": 173,
@@ -63,5 +63,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-26",
+  "mergedSha": "09faa5088804bfe4823991594adc14ca9df48200",
+  "method": "squash"
 }
