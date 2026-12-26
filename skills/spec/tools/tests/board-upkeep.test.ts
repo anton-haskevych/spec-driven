@@ -6,7 +6,10 @@ import { committedDocs } from "../core/spec-docs";
 import { bannerLine, EXPORTED } from "../plan/banner";
 import { upkeepChoices } from "../plan/upkeep-choices";
 import { sessionDocPath } from "../sessions/session-doc";
-import { viewOf } from "./fake-record";
+import { upkeepBatch } from "../plan/upkeep-batch";
+import { validateRecordDoc } from "../plan/kinds";
+import { writeRecord } from "../record/write";
+import { fakeRecord, viewOf, viewOfTexts } from "./fake-record";
 import { specFiles } from "./join-fixtures";
 import { sessionDoc } from "./record-factories";
 
@@ -51,4 +54,26 @@ test.each([1, 128])("unknown or unreadable worktree base (%i) defers the move", 
   const runner = stubRunner([[["git", "--no-optional-locks", "worktree"], { stdout: "worktree /scratch\nHEAD abc\n\n" }]]);
   const scanned = await allTreeChanges(gitAt("/scratch", runner), asyncStubRunner([[["git", "merge-base"], { code }]]), "abc");
   expect(scanned.ok).toBeFalse();
+});
+
+test("a full batch carries notes and questions, then resumes with distinct card and source ids", async () => {
+  const { docs, files } = project(["alpha", "beta", "gamma"]);
+  files.set("docs/specs/alpha/in-flight/phase-1.md", "Check staging\n\n## Needs you\n- Parked 2026-11-13T09:00:00Z: Ship it?\n");
+  const record = fakeRecord();
+  const current = () => viewOfTexts(record.filesAt(record.tip), { kind: "at", sha: record.tip! });
+  const run = () => writeRecord(record, view => {
+    const choices = upkeepChoices(docs, view, new Map(), now);
+    return upkeepBatch(view, choices.joins, 11);
+  }, { validate: validateRecordDoc, maxOps: 11 });
+  expect((await run()).kind).toBe("landed");
+  expect(current().doc("specs/alpha/questions/q1.json")).toMatchObject({ question: "Ship it?" });
+  expect(current().doc("specs/alpha/phases/1.json")).toMatchObject({ handoff: { note: expect.stringContaining("Check staging") } });
+  expect(current().doc("specs/beta/prs/A.json")).toMatchObject({ group: "A" });
+  expect(current().paths().some(path => path.includes("/gamma/"))).toBeFalse();
+  expect((await run()).kind).toBe("landed");
+  for (const [i, spec] of ["alpha", "beta", "gamma"].entries()) {
+    const id = "c" + (i + 1);
+    expect(current().doc("cards/0/" + id + ".json")).toMatchObject({ coveredBy: [spec] });
+    expect(current().doc("sources/" + id + "/a.json")).toMatchObject({ ref: "spec:" + spec });
+  }
 });
