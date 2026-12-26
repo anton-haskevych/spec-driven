@@ -25,10 +25,10 @@ function linesOf(plan: (see: (line: string) => void) => RecordPlan, view: Return
 }
 
 describe("backlogCardIntent", () => {
-  test("an idea file becomes an idea card: its body is the quote, the file is where it was heard", () => {
+  test("an imported file becomes an asked card: its body is the quote, the file is where it was heard", () => {
     expect(backlogCardIntent(ITEM, REF, AT, ["my-spec"])).toEqual({
       title: ITEM.title,
-      commitment: "idea",
+      commitment: "asked",
       priority: "p2",
       due: "2026-12-15",
       tags: ["competitions"],
@@ -49,8 +49,8 @@ describe("backlogCardIntent", () => {
 describe("importCardPlan", () => {
   test("adds the card with its origin in one batch", () => {
     const { line, result } = linesOf((see) => importCardPlan(backlogCardIntent(ITEM, REF, AT, []), see), viewOf({ "cards/0/c4.json": cardDoc({ id: "c4" }) }));
-    expect(line).toBe("card: c5 added (idea · p2 · tags: competitions)");
-    expect(result).toMatchObject({ ops: [{ path: "cards/0/c5.json" }, { path: "sources/c5/a.json" }] });
+    expect(line).toBe("card: c5 added (asked · p2 · tags: competitions)");
+    expect(result).toMatchObject({ ops: [{ path: "cards/0/c5.json", doc: { commitment: "asked" } }, { path: "sources/c5/a.json", doc: { quote: ITEM.body, ref: REF } }] });
   });
 
   test("a file another session already imported is refused with that card's id", () => {

@@ -3,7 +3,7 @@ import { reserved, workOf } from "./work-tag";
 import { compareSchedule, priorityRank } from "../core/schedule";
 import { readTags, tagLabel } from "./tags";
 import type { RecordView } from "../record/view";
-import type { CardDoc } from "./card-doc";
+import { commitmentLabel, type CardDoc } from "./card-doc";
 import { cardNumber } from "./paths";
 import { originOf, readCards } from "./read";
 import type { SourceDoc } from "./source-doc";
@@ -61,7 +61,7 @@ export function cardLine({ card, origin, work, workProblem }: CardRow): string {
     card.due ? `due ${card.due}` : undefined,
     card.coveredBy.length > 0 ? `covered by ${card.coveredBy.join(", ")}` : "nothing covers it",
   ].filter(Boolean);
-  const head = [card.id, card.priority, card.commitment, card.status].filter(Boolean).join(" · ");
+  const head = [card.id, card.priority, commitmentLabel(card.commitment), card.status].filter(Boolean).join(" · ");
   return [`${head} — ${card.title} · ${facts.join(" · ")}`, ...(origin ? [`  ${quoteLine(origin)}`] : [])].join("\n");
 }
 

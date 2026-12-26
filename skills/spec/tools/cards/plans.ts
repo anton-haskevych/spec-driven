@@ -4,7 +4,7 @@ import type { Priority } from "../core/schedule";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
-import { readCardDoc, type CardDoc, type Commitment } from "./card-doc";
+import { commitmentLabel, readCardDoc, type CardDoc, type Commitment } from "./card-doc";
 import { cardDocPath, cardNumber, nextSourceLetter, sourceDocPath, sourcesFolder } from "./paths";
 import { cardPaths, readSourceEntries } from "./read";
 import { sourceQuoteKey, type SourceDoc } from "./source-doc";
@@ -95,7 +95,7 @@ export function addCardEdit(view: RecordView, intent: AddCardIntent): CardEdit {
 }
 
 export function cardSummary(card: Pick<CardDoc, "commitment" | "priority" | "tags">): string {
-  return [card.commitment, card.priority, card.tags.length > 0 ? `tags: ${card.tags.join(", ")}` : undefined].filter(Boolean).join(" · ");
+  return [commitmentLabel(card.commitment), card.priority, card.tags.length > 0 ? `tags: ${card.tags.join(", ")}` : undefined].filter(Boolean).join(" · ");
 }
 
 function updateEdit(view: RecordView, intent: UpdateCardIntent): CardEdit {

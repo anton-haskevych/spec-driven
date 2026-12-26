@@ -1,5 +1,5 @@
 import { specFiles } from "./join-fixtures";
-import { joinedDocs, phaseDoc, task, cardDoc } from "./record-factories";
+import { joinedDocs, phaseDoc, task, cardDoc, sourceDoc } from "./record-factories";
 import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
@@ -167,4 +167,26 @@ test("work-only and conflicting cards remain visible outside reserved groups in 
   expect(rows[0]).toMatchObject({ work: ["setup"], card: { tags: ["Work: setup"] } });
   expect(rows[1]).toMatchObject({ workProblem: expect.stringContaining("one work kind"), card: { tags: legacy } });
   expect(rows[2].workProblem).toContain("work: ask");
+});
+
+test("a legacy capture flag writes asked and keeps a promise distinct", async () => {
+  const { card, record } = board();
+  expect(await card(...add, "--commitment", "idea")).toContain("c1 added (asked)");
+  expect(docOf(record, path)).toMatchObject({ commitment: "asked" });
+  await card(...add, "--commitment", "promised");
+  expect(docOf(record, "cards/0/c2.json")).toMatchObject({ commitment: "promised" });
+});
+
+test("retrying an old Codex capture finds its card without rewriting it", async () => {
+  const { card, record } = board();
+  const ref = "session codex-original";
+  const tip = seedRecord(record, {
+    [META_PATH]: { layout: BOARD_LAYOUT },
+    [path]: cardDoc({ id: "c1", title: "Switch on", commitment: "idea", priority: "p2" }),
+    "sources/c1/a.json": sourceDoc({ card: "c1", app: "codex", ref, quote: "Enable it" }),
+  });
+  expect(await card(...add, "--ref", ref)).toContain("already has card c1");
+  expect(record.tip).toBe(tip);
+  expect(await card("list")).toContain("c1 · p2 · open — Switch on");
+  expect(JSON.parse(await card("list", "--json")).cards[0].card.commitment).toBe("idea");
 });

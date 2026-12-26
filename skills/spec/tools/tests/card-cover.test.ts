@@ -41,7 +41,7 @@ describe("coveringCards", () => {
     const view = viewOf({
       "cards/0/c9.json": cardDoc({ id: "c9", priority: "p0", coveredBy: ["checkout#1-2"] }),
       "sources/c9/a.json": sourceDoc({ card: "c9", person: "Chasity" }),
-      "cards/0/c10.json": cardDoc({ id: "c10", title: "Faster pay", coveredBy: ["checkout"] }),
+      "cards/0/c10.json": cardDoc({ id: "c10", title: "Faster pay", commitment: "idea", coveredBy: ["checkout"] }),
       "cards/0/c11.json": cardDoc({ id: "c11", status: "done", closed: { at: "2026-11-13", by: "Anton", why: "shipped" }, coveredBy: ["checkout"] }),
       "cards/0/c12.json": cardDoc({ id: "c12", coveredBy: ["checkouts"] }),
     });
@@ -50,7 +50,7 @@ describe("coveringCards", () => {
     expect(coverLines(rows, "checkout")).toEqual([
       "Card c9 (p0 · asked) covers phases 1-2: Featured row keeps events visible",
       "  “I like having the Upcoming Events, now it doesn't show” — Chasity, imessage, 2026-11-11",
-      "Card c10 (asked) covers the whole spec: Faster pay",
+      "Card c10 covers the whole spec: Faster pay",
     ]);
   });
 });

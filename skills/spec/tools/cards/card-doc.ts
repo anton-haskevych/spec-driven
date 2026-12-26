@@ -7,8 +7,17 @@ import { isCardId } from "./paths";
 
 export const CARD_STATUSES = ["open", "doing", "done", "dropped"] as const;
 export type CardStatus = (typeof CARD_STATUSES)[number];
-export const COMMITMENTS = ["promised", "asked", "idea"] as const;
+export const CAPTURE_COMMITMENTS = ["promised", "asked"] as const;
+export const COMMITMENTS = [...CAPTURE_COMMITMENTS, "idea"] as const;
 export type Commitment = (typeof COMMITMENTS)[number];
+
+export function commitmentLabel(value: Commitment) {
+  return value === "idea" ? undefined : value;
+}
+
+export function captureCommitment(value: string | undefined) {
+  return value === "idea" ? "asked" : value;
+}
 
 // How a card ended: done with evidence (a merged commit, a data check, the assignee's word) or dropped
 // with a reason, by whom and when.
@@ -48,7 +57,7 @@ function readCardFields(fields: FrontmatterData, problems: string[]): CardDoc {
     id: cardId(fields.id, "id", problems),
     title: requiredText(fields.title, "title", problems) ?? "",
     status: required(oneOf(fields.status, CARD_STATUSES, "status", problems), "status", CARD_STATUSES, fields.status, problems),
-    commitment: required(oneOf(fields.commitment, COMMITMENTS, "commitment", problems), "commitment", COMMITMENTS, fields.commitment, problems),
+    commitment: fields.commitment === "idea" ? "idea" as const : required(oneOf(fields.commitment, CAPTURE_COMMITMENTS, "commitment", problems), "commitment", CAPTURE_COMMITMENTS, fields.commitment, problems),
     priority: schedule.priority,
     due: schedule.due,
     assignee: optionalText(fields.assignee, "assignee", problems),

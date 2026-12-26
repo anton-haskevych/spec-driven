@@ -1,3 +1,4 @@
+import { captureCommitment } from "../../cards/card-doc";
 import { readPlansAt } from "../../plan/read-plans";
 import { isCardWork, workRefusal, workTag } from "../../cards/work-tag";
 import { originOf as cardOrigin, readCards } from "../../cards/read";
@@ -37,7 +38,7 @@ export async function addCard(projectDir: string, args: readonly string[], deps:
         const existing = readCards(view).find(card => {
           if (prep && (card.status === "done" || card.status === "dropped")) return false;
           if (support) return cardOrigin(view, card.id)?.ref === origin.ref;
-          if (card.title !== intent.title || card.commitment !== intent.commitment ||
+          if (card.title !== intent.title || captureCommitment(card.commitment) !== intent.commitment ||
             card.coveredBy.join() !== (intent.coveredBy ?? []).join()) return false;
           const source = cardOrigin(view, card.id);
           return source?.ref === origin.ref && source.app === origin.app && source.quote === origin.quote;

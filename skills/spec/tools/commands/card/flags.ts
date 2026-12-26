@@ -1,7 +1,7 @@
 import { oneOf } from "../../core/read-fields";
 import { PRIORITIES, type Priority } from "../../core/schedule";
 import type { PhaseDeps } from "../../plan/phase-writer";
-import { COMMITMENTS, type Commitment } from "../../cards/card-doc";
+import { CAPTURE_COMMITMENTS, captureCommitment, type Commitment } from "../../cards/card-doc";
 import type { OriginQuote } from "../../cards/plans";
 import { parseFlags } from "../../phases/args";
 import { quoteDefaults } from "./send";
@@ -38,7 +38,7 @@ export function originOf(flags: CardFlags, deps: Pick<PhaseDeps, "env" | "now">)
 
 export function choices(values: CardFlags["values"]): { commitment?: Commitment; priority?: Priority } | string {
   const problems: string[] = [];
-  const commitment = oneOf(values.commitment, COMMITMENTS, "--commitment", problems);
+  const commitment = oneOf(captureCommitment(values.commitment), CAPTURE_COMMITMENTS, "--commitment", problems);
   const priority = oneOf(values.priority?.toLowerCase(), PRIORITIES, "--priority", problems);
   if (problems.length > 0) return problems.join("; ");
   return { ...(commitment ? { commitment } : {}), ...(priority ? { priority } : {}) };

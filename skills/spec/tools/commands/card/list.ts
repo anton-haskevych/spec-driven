@@ -12,7 +12,7 @@ import { recordViewOf } from "../../record/read";
 import { OLDER_PLUGIN } from "../../record/write";
 import { parseFlags } from "../../phases/args";
 
-const NO_RECORD = "card: no board record here; with the board off, ideas are files in docs/specs/_backlog/";
+const NO_RECORD = "card: no board record here; with the board off, cards are files in docs/specs/_backlog/";
 
 export function listCards(projectDir: string, args: readonly string[], deps: PhaseDeps, usage: string): string {
   const parsed = parseFlags(args, { all: { type: "boolean" }, tag: { type: "string" }, json: { type: "boolean" } });

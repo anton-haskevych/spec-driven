@@ -18,6 +18,6 @@ export function checkBacklogItem(file: string, text: string, closed: boolean): I
   if (!closed && resolution) issues.push(warning(file, "has a resolution but sits with open items; move it to _backlog/_closed/"));
 
   const words = parsed.body.split(/\s+/).filter(Boolean).length;
-  if (words > WORD_LIMIT) issues.push(warning(file, `description is ${words} words; keep an idea under ${WORD_LIMIT}, or prep a spec`));
+  if (words > WORD_LIMIT) issues.push(warning(file, `description is ${words} words; keep a card under ${WORD_LIMIT}, or prep a spec`));
   return issues;
 }

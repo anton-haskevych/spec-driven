@@ -8,12 +8,12 @@ import { readCards, readSources } from "./read";
 
 export const BACKLOG_APP = "backlog";
 
-// A backlog file becomes an idea card the next time it is touched: its body is the quote, the file is
+// A backlog file becomes a card the next time it is touched: its body is the quote, the file is
 // where it was said, and its tags, priority and due date carry over.
 export function backlogCardIntent(item: BacklogItem, ref: string, at: string, coveredBy: readonly string[]): AddCardIntent {
   return withoutUndefined({
     title: item.title,
-    commitment: "idea" as const,
+    commitment: "asked" as const,
     priority: item.priority,
     due: item.due,
     tags: item.tags,
