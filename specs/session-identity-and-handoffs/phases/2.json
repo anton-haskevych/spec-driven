@@ -1,0 +1,34 @@
+{
+  "id": "2",
+  "title": "Keep the successor’s claim and branch intact",
+  "outcome": "Closing an old session leaves the new holder’s claim, branch and edits alone.",
+  "file": "phases/phase-2-claim-ownership.md",
+  "needs": [],
+  "needsDeployed": [
+    "1"
+  ],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Match the machine and session in active loss checks for ticks, pushes and finish. Prove same-ID displacement with the same and different people while keeping local retake valid.",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Check the intended owner before delayed claim removal. Exercise refresh before selection, movement after selection, interrupted cleanup and retake with fakeRemote.",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Apply the same ownership evidence to automatic branch sends, pending code ticks and close readiness. Preserve saved copies, voluntary return, same-machine continuation and existing branch holds.",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Carry the machine through holder notification and listener comparison. Prove one notice on displacement and conservative handling of older evidence, including simulator coverage.",
+      "done": false
+    }
+  ]
+}

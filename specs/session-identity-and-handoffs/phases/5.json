@@ -1,0 +1,34 @@
+{
+  "id": "5",
+  "title": "Show workers and known file conflicts despite partial visibility",
+  "outcome": "The board shows who holds each phase, known conflicts and which activity it cannot confirm.",
+  "file": "phases/phase-5-board-visibility.md",
+  "needs": [],
+  "needsDeployed": [
+    "1"
+  ],
+  "pr": "D",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Compose trusted source readers for ordinary board and list through the host adapter. Keep partial results and distinguish empty daemon, unobserved Desktop, unknown sources, other computers and local-only reads.",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "Match qualified observations, registrations and claims on the board, page and plan display. Show the app, use the current phase over a stale title and preserve registration-only evidence without declaring liveness.",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Report overlap and missing evidence together in normal lane text and filtered JSON, even for rows already lacking a star. Keep stars conservative and crew coordination separate.",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "Carry the same evidence into crew display and page rendering. Verify unchanged crew picks, targeted launch eligibility, published status judgment and assignment protection with shared fixtures.",
+      "done": false
+    }
+  ]
+}

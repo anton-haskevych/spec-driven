@@ -1,0 +1,23 @@
+{
+  "id": "1a",
+  "title": "Recover the original handoff",
+  "outcome": "The original worker can finish once with its work and prior approval intact.",
+  "file": "phases/phase-1a-installed-recovery.md",
+  "needs": [],
+  "needsDeployed": [
+    "1"
+  ],
+  "code": false,
+  "tasks": [
+    {
+      "id": "1a.1",
+      "text": "Record the selected installed Codex package and an ordinary joined handoff through that package on a disposable board, with the result read back.",
+      "done": false
+    },
+    {
+      "id": "1a.2",
+      "text": "With the original workflow-context phase 2 owner, record the actual handoff outcome, preserved work and approval, eventual return of the right claim and exactly one intended babysitter transition. Reconcile any prior completion first.",
+      "done": false
+    }
+  ]
+}

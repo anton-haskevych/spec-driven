@@ -1,0 +1,33 @@
+{
+  "id": "3",
+  "title": "Keep the original author through retries",
+  "outcome": "Changes reach the team once under the right author, or stay recoverable with a reason.",
+  "file": "phases/phase-3-delayed-writes.md",
+  "needs": [
+    "2"
+  ],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Derive live tick and tree-import authors from the verified actor. Keep direct joins, anonymous records, human answers and cloud questions distinct.",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Validate original actor, session facts and task author before save, local display, normalization and both sender callbacks. Prove zero branch or board writes for contradictions.",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Preserve full conflicting work with its reason and marker. Exercise ordinary correction, unrelated pending work, lost responses, existing holds and quick close through the real sender planner.",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Distinguish omitted legacy identity from malformed evidence during import. Match current workers by crew key for restart notices and preserve historical landing detection.",
+      "done": false
+    }
+  ]
+}

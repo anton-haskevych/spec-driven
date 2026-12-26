@@ -1,0 +1,31 @@
+{
+  "id": "1",
+  "title": "Hand off safely from Codex",
+  "outcome": "Codex can leave, update and clear a note without erasing a successor’s work.",
+  "file": "phases/phase-1-handoff-notes.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Drive joined phaseCommand with Codex and Claude. Build the note author from the verified actor once, preserve tree fallback, cloud proxy and refusal on conflicting identity.",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Carry the observed note through save and retry. Cover successor update and clear, repeated and empty clears, different authors with identical text, unrelated task changes and the same-second race.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Protect the first incompatible local note atomically against older readers and a sender already in progress. Preserve old data, wake recovery without a tip change and avoid restarts for no-ops.",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Exercise normal packaged Codex handoff in a disposable joined checkout, including disconnect and lost acknowledgement. Verify final phase, original author, once-only delivery and unaffected questions and claims.",
+      "done": false
+    }
+  ]
+}

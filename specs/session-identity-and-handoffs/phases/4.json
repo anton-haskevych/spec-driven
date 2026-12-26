@@ -1,0 +1,28 @@
+{
+  "id": "4",
+  "title": "Resume the right work on either computer",
+  "outcome": "You see what the last person left and keep your choice to continue or take over.",
+  "file": "phases/phase-4-pickup.md",
+  "needs": [
+    "2"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Use the full writer and machine to exclude only this session. Match registered holders and saved copies without losing another computer’s edits or duplicating the summary.",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Use the same five phase signals for pickup and claim continuation. Cover each independently, the hour boundary, unrelated board activity and a person’s explicit override.",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Keep assigned workers from taking over in either flag position through real dispatch. Preserve personal takeover, unknown local holders and the meaning of continue after displacement.",
+      "done": false
+    }
+  ]
+}
