@@ -13,6 +13,8 @@ One review with a period and a list of sources, in two halves:
 - **What we said against what is true.** Read the meetings, emails, calls and messages in full. List what was promised or mentioned: features we said we have, fixes, requests, complaints. Check each against what customers can use today: works, partly works, or missing.
 - **What deserves a place in the pipeline.** Match every finding to the board: already there, finished, new, or not worth doing, with the reason. Then go over the open work itself: finished items closed, passed deadlines settled, everything ranked again together so that urgent means urgent.
 
+Never more than five P0s: a new one takes another's place, and the owner decides. Private messages stay on the owner's computer.
+
 It ends with an updated board and one page: fix now, build next, later, dropped, already live. The next review starts where the last one stopped.
 
 ## The real change
