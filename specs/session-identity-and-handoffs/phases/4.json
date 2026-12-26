@@ -31,7 +31,21 @@
     {
       "id": "4.2",
       "text": "Use the same five phase signals for pickup and claim continuation. Cover each independently, the hour boundary, unrelated board activity and a person’s explicit override.",
-      "done": false
+      "done": true,
+      "evidence": "6b9184725c46c07fe96988a5c02dd8b83f6793dd on origin/feat/session-identity-and-handoffs-pr-c",
+      "doneAt": "2026-12-26T08:06:59.837Z",
+      "doneBy": "01a2b15b-0fe4-7042-bd77-a1afee62aa09",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b15b-0fe4-7042-bd77-a1afee62aa09"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-c"
     },
     {
       "id": "4.3",
