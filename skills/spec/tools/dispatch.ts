@@ -1,3 +1,5 @@
+import { afterChange } from "./core/command-change";
+import { upkeepSoon } from "./plan/upkeep-soon";
 import { withUpkeepNotice } from "./plan/upkeep-notice";
 import { questionCommand, QUESTION_USAGE } from "./commands/question";
 import { CARD_USAGE, cardCommand } from "./commands/card";
@@ -128,7 +130,10 @@ export async function run(argv: readonly string[], projectDir: string, deps: Com
   if (!command) return USAGE;
   if (asksHow(args)) return `usage: bun spec.ts ${command.usage}`;
   if (command.board?.(args) && !args.includes("--local")) await bringUpToDate(projectDir);
-  return command.run(projectDir, args, deps);
+  const act = async () => command.run(projectDir, args, deps);
+  const { crews } = deps;
+  if (!crews || crews.notMoved || name === "context" || name === "session") return act();
+  return afterChange(act, () => upkeepSoon(crews.hub, crews.project, projectDir, Date.now()));
 }
 
 const asksHow = (args: readonly string[]) => args.slice(0, 2).includes("--help");

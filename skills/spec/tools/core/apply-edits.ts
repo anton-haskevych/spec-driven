@@ -1,3 +1,4 @@
+import { projectChanged } from "./command-change";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -26,4 +27,5 @@ export function applyEdits(plan: Extract<EditPlan, { kind: "ok" }>): void {
     writeFileSync(file, text);
   }
   for (const file of plan.removes ?? []) rmSync(file, { force: true });
+  if (plan.edits.length || plan.renames?.length || plan.removes?.length) projectChanged();
 }
