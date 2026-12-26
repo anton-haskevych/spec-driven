@@ -1,0 +1,36 @@
+{
+  "id": "1",
+  "title": "One worker interface for both clouds",
+  "outcome": "A disposable Codex worker demonstrates what the crew can rely on. It uses cloud time and a temporary branch. Normal crew launches stay unchanged.",
+  "file": "phases/phase-1-cloud-hosts.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Run the existing Claude host through shared WorkerHost behavior cases with injected I/O, including gate refusal and uncertain delivery. Keep live clients out of tests.",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Move Claude identity conversion, quota facts and provider-specific instructions behind the existing host boundary. Preserve the shared branch observer and current Claude behavior.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Register a Codex Cloud host and exhaustive traits with a scripted stream and the same contract cases. Preserve a partial thread receipt without claiming turn acceptance or resending.",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Drive one disposable Codex assignment through the host. Capture redacted evidence of project selection, branch arrival, busy and idle replies, interruption and reconnect. Use the results to finish turn handling and clean up only trial resources.",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "Prove the same observer can recover progress, confirm the numbered answer and carry the final commit for both hosts without calling the other provider. Keep selection inactive until the caller is ready.",
+      "done": false
+    }
+  ]
+}

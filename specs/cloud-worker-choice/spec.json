@@ -1,0 +1,13 @@
+{
+  "name": "cloud-worker-choice",
+  "planVersion": 1,
+  "phases": [
+    "1",
+    "2",
+    "3"
+  ],
+  "joinedAt": "2026-12-25T21:18:10-08:00",
+  "joinedFrom": "c195e191dc049d66305098c53485d02748856b60",
+  "layout": 4,
+  "status": "draft"
+}

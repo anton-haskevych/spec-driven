@@ -1,0 +1,48 @@
+{
+  "id": "2",
+  "title": "Send or move one phase to the chosen cloud",
+  "outcome": "Ask either app to send one phase to its own cloud or the one you name. You can see the destination, answer questions and bring the work back without spending the other provider’s allowance.",
+  "file": "phases/phase-2-one-phase.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Resolve the destination once from the caller and explicit request. Cover both defaults, both overrides, local calls and invalid input without changing crew state on refusal.",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Persist the selected worker and delayed move with existing claims. Protect incompatible writes and recovery, including a stale connection, old Claude rows and missing local evidence.",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Connect the selected destination to the registered host, liveness and observer. Keep account selection stable across foreground and coordinator calls.",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Use the selected host for a targeted launch or delayed move. Preserve branch and claim ownership across ambiguous sends and prevent the next tick from silently rerouting failed work.",
+      "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "Route progress, replies, stop and return through the shared observer and carry path. Reject conflicting thread evidence and keep late pushes recoverable.",
+      "done": false
+    },
+    {
+      "id": "2.6",
+      "text": "Display the destination and verified session reference. Scope usage, cooldown and refusal messages to that provider, and reject unsupported automatic Codex requests without replacing an existing policy.",
+      "done": false
+    },
+    {
+      "id": "2.7",
+      "text": "Exercise the real crew entry through handoff with a disposable Codex phase. Cover the remaining routes with isolated hosts and update the overseer guide, package assets and release declarations.",
+      "done": false
+    }
+  ]
+}
