@@ -13,6 +13,8 @@ import { cardDoc, sourceDoc } from "./record-factories";
 import { createTree } from "./tree";
 import { endCard } from "../commands/card/close";
 import { coverCard } from "../commands/card/edit";
+import { specStatusCommand } from "../commands/spec-status";
+import { specDocPath } from "../plan/kinds";
 
 const close = { action: "close", id: "c1", status: "done", by: "Anton", at: "2026-12-26", why: "delivered" } as const;
 
@@ -120,7 +122,6 @@ test("a rejected origin keeps the entire close queued until main alone fixes it"
   expect(mac.waiting()).toBeEmpty();
 });
 
-
 test("the first coverage edit hands over an older sender with a queued close", async () => {
   using mac = computer();
   seedRecord(mac.record, { "cards/0/c2.json": cardDoc({ id: "c2", coveredBy: ["alpha"] }) });
@@ -143,4 +144,25 @@ test("close saved locally quotes no replacement number", async () => {
   expect(answer).toContain("Close saved here. Replacement pending confirmation.");
   expect(answer).not.toContain("c2");
   expect(mac.waiting()).toHaveLength(1);
+});
+
+test.each(["none", "covered", "conflict"])("a delayed joined reopen rechecks status and coverage on a race: %s", async rival => {
+  using mac = computer([]);
+  const path = specDocPath("alpha");
+  const spec = docOf(mac.record, path) as object;
+  const before = seedRecord(mac.record, { [path]: { ...spec, status: "done" } });
+  mac.refresh();
+  const result = await specStatusCommand(mac.tree.root, ["alpha", "active"], mac.deps.runner, mac.deps);
+  expect(result).toContain("saved here");
+  expect(mac.record.tip).toBe(before);
+  if (rival === "covered") mac.record.racerBeforeNextPush = () => seedRecord(mac.record, { "cards/0/c2.json": cardDoc({ id: "c2", coveredBy: ["alpha#2"] }) });
+  if (rival === "conflict") mac.record.racerBeforeNextPush = () => seedRecord(mac.record, { [path]: { ...spec, status: "abandoned" } });
+  await mac.send();
+  expect(docOf(mac.record, path)).toMatchObject({ status: rival === "conflict" ? "abandoned" : "active" });
+  if (rival === "none") {
+    expect(mac.record.commits.get(mac.record.tip!)?.parent).toBe(before);
+    expect(docOf(mac.record, "cards/0/c2.json")).toMatchObject({ coveredBy: ["alpha"] });
+  } else if (rival === "covered") expect(docOf(mac.record, "cards/0/c2.json")).toMatchObject({ coveredBy: ["alpha#2"] });
+  else expect(docOf(mac.record, "cards/0/c2.json")).toBeUndefined();
+  expect(docOf(mac.record, "cards/0/c3.json")).toBeUndefined();
 });
