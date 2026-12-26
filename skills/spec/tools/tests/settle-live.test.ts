@@ -45,6 +45,7 @@ function fixture() {
     successes: async () => [],
   };
   const settle = () => settleLive({ hub, project, record, view: view(), at, now: () => at, github, source: state.source,
+    evidence: { onDefault: () => "yes", inHead: () => "unknown" },
     policy: state.settings, paths: sha => sha === second.mergedSha ? ["infra/config"] : ["app.ts"],
     contains: () => true, current: () => state.current ? { allowed: ["done"], blocked: new Set() } : undefined });
   const origin = originPorts(fakeOrigin(), () => at);
@@ -109,4 +110,23 @@ test("source, unavailable GitHub and malformed settings leave the phase merged",
   await f.refresh();
   expect(f.view().doc(phaseDocPath("x", "1"))).not.toHaveProperty("deployed");
   expect(f.stage()).toBe("merged");
+});
+
+test("a PR outside recent lists without delivery gets exact timing and containment before the waiter can advance", async () => {
+  using folder = hubFolder();
+  const hub = folder.open(), record = fakeRecord();
+  const producer = phaseDoc({ pr: "A", tasks: [task({ done: true, evidence: "abc1234", doneAt: "2026-12-25T23:59:00Z" })] });
+  const pr = { number: 1, group: "A", branch: "feat/x-pr-a", state: "merged", mergedAt: "2026-12-26", mergedSha: first.mergedSha, headRefOid: first.head };
+  seedRecord(record, { ...joinedDocs("x", [producer], { layout: 4, status: "active" }), "specs/x/prs/A.json": pr });
+  const view = () => viewOfTexts(record.filesAt(record.tip), { kind: "at", sha: record.tip! });
+  const github = { mergedAt: async () => time, runs: async () => [], successes: async () => [] };
+  const refresh = (at: number, proven: boolean) => settleLive({ hub, project, record, view: view(), at, now: () => at, github, source: false,
+    evidence: { onDefault: () => "yes", inHead: () => proven ? "yes" : "unknown" },
+    policy: settings(), paths: () => ["app.ts"], contains: () => true, current: () => ({ allowed: [], blocked: new Set() }) });
+  await refresh(start, false);
+  expect(view().doc(phaseDocPath("x", "1"))).not.toHaveProperty("merges");
+  await refresh(start + 60000, true);
+  expect(view().doc(phaseDocPath("x", "1"))).toHaveProperty("merges", [first]);
+  await refresh(start + 120000, true);
+  expect(view().doc(specDocPath("x"))).toHaveProperty("status", "done");
 });

@@ -1,3 +1,5 @@
+import type { MergeEvidence } from "../plan/delivery-history";
+import { olderMerges, recordOlderMerges } from "./older-merges";
 import { isoDay } from "../core/schedule";
 import type { PhaseMerge } from "../plan/docs/delivery-doc";
 import { releaseCandidates } from "../plan/live-candidates";
@@ -10,6 +12,7 @@ import { observeReleases, type Observer } from "./release-observe";
 
 interface LivePorts extends Observer {
   source: boolean;
+  evidence: MergeEvidence;
   record: RecordPort;
   view: RecordView;
   policy: ParsedSettings;
@@ -45,8 +48,18 @@ export async function settleLive(ports: LivePorts): Promise<string | undefined> 
   if (policy.problems.length || !policy.settings.board.record || policy.settings.docs !== "main") return "published board settings unavailable";
   const merges = releaseCandidates(view).flatMap(row => row.merges);
   const { routes, held } = routesFor(merges, ports);
-  const checks = await observeReleases(ports, merges, held);
+  const older = olderMerges(view);
+  for (const { mergedSha } of older) if (!routes.has(mergedSha)) held.set(mergedSha, "waiting for merge proof");
+  const checks = await observeReleases(ports, [...older, ...merges], held);
   if (!checks) return "another observer or an unavailable release history";
+  const seen = older.flatMap(({ spec, number, head, mergedSha }) => {
+    const check = checks.get(mergedSha);
+    return check?.merged && check.number === number && check.head === head ? [{ spec, number, head, mergedSha, endedAt: check.merged }] : [];
+  });
+  if (seen.length) {
+    const problem = await recordOlderMerges(record, ports.evidence, seen);
+    if (problem) return problem;
+  }
   const proofs = new Map<string, ReleaseProof>();
   let waiting: string | undefined;
   for (const { mergedSha: sha, number, head, passedGate } of merges) {

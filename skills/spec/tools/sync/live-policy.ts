@@ -5,6 +5,7 @@ import { NETWORK } from "../core/remote-push";
 import { allowedStatuses } from "../core/taxonomy";
 import type { Hub } from "../hub/open";
 import { documentsAt } from "../mainline/main-documents";
+import { gitMergeEvidence } from "../plan/merge-proof";
 import { publishedSettings } from "../playbook/settings";
 import { releaseGitHub } from "../pr/release-github";
 import { confirmedRecord } from "../record/confirmed";
@@ -38,6 +39,7 @@ export async function settlePublished(hub: Hub, project: string, clone: Clone, r
   const ancestor = (a: string, b: string) => git.run(["--no-replace-objects", "merge-base", "--is-ancestor", a, b]).code === 0;
   return settleLive({
     hub, project, record, at, now, source: runsFromSource(), view: view.value,
+    evidence: gitMergeEvidence(git, main.name, true),
     policy: publishedSettings(docs.value), github: releaseGitHub(cwd, project, main.name, network),
     paths: sha => ancestor(sha, main.tip) ? changedPaths(git, sha) : undefined,
     contains: (sha, next) => ancestor(sha, next) && ancestor(next, main.tip),

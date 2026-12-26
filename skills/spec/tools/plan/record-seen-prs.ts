@@ -12,7 +12,7 @@ import { guardedWrite } from "../runtime/write-guard";
 import { validateRecordDoc } from "./kinds";
 import { gitMergeEvidence, mergeProofPlan } from "./merge-proof";
 import { prSyncPlan } from "./pr-sync";
-import { gitAncestry, PLAN_OPS } from "./pr-sync-send";
+import { failureOf, gitAncestry, PLAN_OPS } from "./pr-sync-send";
 import { planSourceOf, type PlanSource } from "./read-plans";
 import { unrecordedPrs } from "./seen-prs";
 import { joinedSpecState } from "./state-source";
@@ -32,9 +32,9 @@ export async function recordSeenPrs(projectDir: string, runner: Runner, confirme
   const options = { validate: validateRecordDoc, maxOps: PLAN_OPS };
   await guardedWrite(async () => {
     // A sighting can put a newer PR's number on a merged document, and its merge couldn't be proven afterwards.
-    if (merged.length) await writeRecord(port, mergeProofPlan(merged, evidence), options);
+    if (merged.length && failureOf(await writeRecord(port, mergeProofPlan(merged, evidence), options))) return;
     if (!sightings.length) return;
-    await writeRecord(port, prSyncPlan(sightings, isAncestor, recordViewOf(plans.record)), options);
+    if (failureOf(await writeRecord(port, prSyncPlan(sightings, isAncestor, recordViewOf(plans.record), defaultBranch), options))) return;
     if (merged.length) await writeRecord(port, mergeProofPlan(merged, evidence), options);
   });
 }
