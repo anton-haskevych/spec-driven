@@ -6,6 +6,8 @@ Record the files a new contributor needs to navigate this change as each phase l
 
 | File | Role | Phase |
 |---|---|---|
+| `skills/spec/tools/crew/rules/refill.ts` | Validates the saved request, interprets legacy counts and checks a fill against its destination. | phase 3 |
+| `skills/spec/tools/tests/cloud-refills.test.ts` | Drives the picker and tick with a private hub, simulated lanes and injected provider calls. | phase 3 |
 | `skills/spec/tools/commands/crew/worker-needs.ts` | Builds current quiet notices and identifies each quiet period for foreground delivery. | phase 2 |
 | `skills/spec/tools/crew/rules/cloud-destination.ts` | Resolves a cloud request and checks failed assignments and cancelled moves. | phase 2 |
 | `skills/spec/tools/commands/crew/cloud-profile.ts` | Keeps the requested profile across retries and reports unavailable hosts. | phase 2 |
@@ -22,6 +24,7 @@ Record the files a new contributor needs to navigate this change as each phase l
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `skills/spec/tools/commands/crew/cloud-filling.ts` | Counts occupied workers across providers and restricts cooldown evidence to the selected profile. | `ledger/decision-cloud-destination.md` |
 | `skills/spec/tools/commands/crew/worker-hosts.ts` | Registers both cloud hosts for named launches and moves. | `ledger/decision-codex-cloud-turns.md` |
 | `skills/spec/tools/crew/rules/cloud-times.ts` | Distinguishes Claude timeouts from a Codex worker that needs a notice and keeps its claim. | `ledger/decision-quiet-codex-worker-asks-the-person.md` |
 | `skills/spec/tools/commands/crew/tick-crew.ts` | Saves pending quiet notices across background passes and displays them once in the foreground. | `ledger/decision-quiet-codex-worker-asks-the-person.md` |
