@@ -4,7 +4,7 @@ export const EVENT_KINDS = [
   // One per commit of the record. A commit that only says which session wrote last is "session-seen".
   "board-changed", "session-seen", "board-loaded",
   // A change this computer saved. When it is on the remote, "board-changed" says so like for everybody else's.
-  "change-saved",
+  "change-saved", "card-replaced",
   // One that no longer fitted when it was sent.
   "change-dropped",
   // What a session hears about its own unsaved work.

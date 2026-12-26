@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
-import { bookkeeping } from "../hub/change";
+import { bookkeeping, change } from "../hub/change";
 import { inHub, read, type Hub } from "../hub/open";
 import { droppedOf, droppedOfClosed } from "../sessions/dropped-changes";
 import { listenerIn } from "../sessions/listeners";
@@ -29,6 +29,7 @@ export interface ChangesHere {
   save(change: SavedChange, plan: RecordPlan, planning: Planning, saving?: Saving): SavedHere;
   // What the remote doesn't have yet, in order.
   waiting(): Result<readonly UnsentChange[]>;
+  replacements(spec?: string): string[];
   giveUp(id: number): void;
   // What the board had no place for and is kept here whole.
   displaced(): Result<readonly DisplacedChange[]>;
@@ -64,6 +65,16 @@ export function changesAt({ project, commonDir, on, start, pause, isThere }: Cha
   const waiting = () => on((hub): Result<readonly UnsentChange[]> => unsentChanges(hub, project));
   return {
     waiting,
+    replacements(spec) {
+      const result = on(hub => change(hub, db => {
+        const rows = db.query<{ seq: number; text: string }, [string, string | null]>(
+          "SELECT seq, text FROM events WHERE project = ?1 AND kind = 'card-replaced' AND told_at IS NULL AND (?2 IS NULL OR spec = ?2) ORDER BY seq LIMIT 50"
+        ).all(project, spec ?? null);
+        for (const { seq } of rows) db.run("UPDATE events SET told_at = ? WHERE seq = ?", [Date.now(), seq]);
+        return { ok: true, value: rows.map(row => row.text), events: "bookkeeping" };
+      }));
+      return result.ok ? result.value : [];
+    },
     save(change, plan, planning, saving) {
       const saved = on((hub) => ({ ok: true, value: saveChange({ hub, project, commonDir, ...planning }, { ...change, ...saving }, plan) }));
       if (!saved.ok) return { kind: "refused", reason: saved.reason };

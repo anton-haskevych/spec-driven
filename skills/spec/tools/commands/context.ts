@@ -189,6 +189,8 @@ export function withBoardLines(plans: PlanSource, spec: AnySpec, body: string, d
     ...(history && !deps.readOnly ? [...notKept(history, deps.env), ...displacedLines(recordPortsOf(gitAt(history.dir, history.runner), {})?.changes, spec.name)] : []),
     joined ? treeAheadLine(joined, docsOf(spec).read, !!deps.readOnly) : undefined,
   ].filter((line) => line !== undefined);
+  if (history && !deps.readOnly && !deps.worker)
+    lines.push(...(recordPortsOf(gitAt(history.dir, history.runner), {})?.changes?.replacements(spec.name) ?? []));
   const details = [...cardLinesFor(plans, spec.name), ...sessionLinesFor(plans, spec.name, deps)];
   if (deps.worker) return [...lines, body, ...details].join("\n");
   lines.push(...details);

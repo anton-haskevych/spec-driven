@@ -1,3 +1,5 @@
+import { gitAt } from "../../core/git";
+import { recordPortsOf } from "../../core/git-seams";
 import { cardProblems } from "../../cards/check";
 import { cardDocPath } from "../../cards/paths";
 import { readTags } from "../../cards/tags";
@@ -27,7 +29,8 @@ export function listCards(projectDir: string, args: readonly string[], deps: Pha
   });
   if (!view) return NO_RECORD;
   const lines = parsed.values.tag ? rows.map(cardLine) : groupByTag(rows, view).flatMap((group) => [group.heading, ...group.rows.map((row) => indent(cardLine(row)))]);
-  return [...lines, cardsSummary(rows, all)].join("\n");
+  const notices = recordPortsOf(gitAt(projectDir, deps.runner), deps)?.changes?.replacements() ?? [];
+  return [...notices, ...lines, cardsSummary(rows, all)].join("\n");
 }
 
 // What no single card can see; the doctor runs the same check on the local copy.

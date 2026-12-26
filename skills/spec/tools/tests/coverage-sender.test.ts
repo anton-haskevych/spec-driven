@@ -1,20 +1,21 @@
-import { expect, test } from "bun:test";
-import { coverageDelivery } from "../cards/delivery";
+import { cardDoc, sourceDoc } from "./record-factories";
 import { cardIntentPlan, type CardIntent } from "../cards/intents";
-import { planning } from "../plan/intents";
 import { changesAt } from "../record/changes-here";
-import { stepTo, storedTip, storeStep } from "../record/confirmed";
+import { coverCard } from "../commands/card/edit";
+import { coverageDelivery } from "../cards/delivery";
+import { createTree } from "./tree";
+import { docOf, fakeRecordReadPort, historyOf, seedRecord } from "./fake-record";
+import { endCard } from "../commands/card/close";
+import { expect, test } from "bun:test";
+import { hubFolder, valueOf } from "./hub-fixture";
+import { joinedCheckout, phaseDeps } from "./command-deps";
+import { listCards } from "../commands/card/list";
+import { planning } from "../plan/intents";
 import { sendGroup, type SendPorts } from "../sync/send";
 import { sendPlanning } from "../sync/sender-ports";
-import { joinedCheckout, phaseDeps } from "./command-deps";
-import { docOf, fakeRecordReadPort, historyOf, seedRecord } from "./fake-record";
-import { hubFolder, valueOf } from "./hub-fixture";
-import { cardDoc, sourceDoc } from "./record-factories";
-import { createTree } from "./tree";
-import { endCard } from "../commands/card/close";
-import { coverCard } from "../commands/card/edit";
-import { specStatusCommand } from "../commands/spec-status";
 import { specDocPath } from "../plan/kinds";
+import { specStatusCommand } from "../commands/spec-status";
+import { stepTo, storedTip, storeStep } from "../record/confirmed";
 
 const close = { action: "close", id: "c1", status: "done", by: "Anton", at: "2026-12-26", why: "delivered" } as const;
 
@@ -165,4 +166,20 @@ test.each(["none", "covered", "conflict"])("a delayed joined reopen rechecks sta
   } else if (rival === "covered") expect(docOf(mac.record, "cards/0/c2.json")).toMatchObject({ coveredBy: ["alpha#2"] });
   else expect(docOf(mac.record, "cards/0/c2.json")).toBeUndefined();
   expect(docOf(mac.record, "cards/0/c3.json")).toBeUndefined();
+});
+
+test.each([false, true])("list announces the confirmed replacement once after a lost answer and later edit (reload %s)", async reload => {
+  using mac = computer();
+  const list = (...args: string[]) => listCards(mac.tree.root, args, mac.deps, "");
+  mac.save(close);
+  mac.record.nextPush = "lost";
+  expect((await mac.send()).kind).toBe("problem");
+  const notice = "c1 closed. Work on alpha continues on c2.";
+  expect(list()).not.toContain(notice);
+  seedRecord(mac.record, { "cards/0/c2.json": cardDoc({ id: "c2", coveredBy: [], title: "Changed later" }) });
+  if (reload) mac.home.raw(db => db.run("UPDATE synced SET record_tip = NULL"));
+  mac.refresh();
+  expect(JSON.parse(list("--json")).cards).toHaveLength(1);
+  expect(list()).toContain(notice);
+  expect(list()).not.toContain(notice);
 });
