@@ -29,7 +29,21 @@
     {
       "id": "1.2",
       "text": "Carry the observed note through save and retry. Cover successor update and clear, repeated and empty clears, different authors with identical text, unrelated task changes and the same-second race.",
-      "done": false
+      "done": true,
+      "evidence": "bd018897a8e4e6a561a9f312cd5405c0462f0dc7 on origin/feat/session-identity-and-handoffs-pr-a",
+      "doneAt": "2026-12-26T07:15:48.474Z",
+      "doneBy": "1c048dc7-6c24-4615-a90e-2aea5dd7bede",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1c048dc7-6c24-4615-a90e-2aea5dd7bede"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-a"
     },
     {
       "id": "1.3",
