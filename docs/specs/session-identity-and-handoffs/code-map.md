@@ -6,6 +6,8 @@ These are the planned edit points shared by the workflows. Each phase lists its 
 
 | File | Role | Phase |
 | --- | --- | --- |
+| `skills/spec/tools/board/session-evidence.ts` | Match claims, observations and recent reports for all displays | 5 |
+| `skills/spec/tools/tests/board-display.test.ts` | Command agreement and crew eligibility | 5 |
 | `skills/spec/tools/plan/ops/note-baseline.ts` | Which note an edit was made on | 1 |
 | `skills/spec/tools/plan/record-note.ts` | The note command on the board | 1 |
 | `skills/spec/tools/sync/note-stands.ts` | Whether somebody else was there since | 1 |
@@ -43,6 +45,9 @@ These are the planned edit points shared by the workflows. Each phase lists its 
 | `skills/spec/tools/crew/assignment.ts` | 4 · Assigned worker | |
 | `skills/spec/tools/commands/display-board.ts` | 5 · Reader composition | |
 | `skills/spec/tools/commands/crew/worker-hosts.ts` | 5 · Runtime boundary | |
+| `skills/spec/tools/board/runtime-board.ts` | 5 · Scope before filtering and share display evidence | |
+| `skills/spec/tools/runtime/codex/worker-host.ts` | 5 · Partial loaded thread scans | |
+| `skills/spec/tools/plan/revision/view.ts` | 5 · Group exact assignments | `ledger/gotcha-preview-assignment-rows.md` |
 | `skills/spec/tools/board/rank.ts` | 5 · File overlap | |
 | `skills/spec/tools/page/sessions.ts` | 5 · Page attribution | |
 | `skills/spec/tools/page/load.ts` | 5 · JSON and refresh | |
