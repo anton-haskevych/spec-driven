@@ -38,33 +38,26 @@ const BEHIND = "an earlier change of the same phase or plan waits";
 
 // What can go now, in order. Each is planned on the board as the ones before it leave it. A change that waits holds only
 // later ones that touch one of its documents or need what it does.
-export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[], { planners, validate, bring, tooEarly = () => undefined, stamp = () => [] }: GroupPorts): Group {
+export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[], ports: GroupPorts): Group {
+  const { validate, bring, stamp = () => [] } = ports;
   const group: Group = { send: [], wait: [], drop: [] };
   // With everything that waits as well, to see what a later change would touch.
   let withWaiting = confirmed, board = confirmed;
   // What a change does that nobody could plan is unknown to those after it.
   const heldPaths = new Set<string>(), heldSpecs = new Set<unknown>(), unplannedSpecs = new Set<unknown>();
   for (const change of unsent) {
-    const checked = replay(change, planners);
-    if (checked.kind === "unknown") {
-      group.wait.push({ id: change.id, reason: UNKNOWN, behind: "board" });
-      heldSpecs.add(specOf(change));
-      unplannedSpecs.add(specOf(change));
-      continue;
-    }
+    const checked = planForGroup(change, ports);
     if (checked.kind === "recover") {
       group.drop.push({ change, reason: checked.reason, recover: true });
       continue;
     }
-    const { plan } = checked;
-    const early = tooEarly(change);
-    if (early !== undefined) {
-      // Those of the same clone are too early as well. Others may go first, except what needs this one.
-      group.wait.push({ id: change.id, reason: TOO_EARLY + early, behind: "older changes" });
+    if (checked.kind === "wait") {
+      group.wait.push(checked.wait);
       heldSpecs.add(specOf(change));
       unplannedSpecs.add(specOf(change));
       continue;
     }
+    const { plan } = checked;
     const later = plan(withWaiting), touched = "ops" in later ? later.ops : [];
     const wait = (reason: string, behind: "remote" | "board") => {
       group.wait.push({ id: change.id, reason, behind });
@@ -105,7 +98,14 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
   return group;
 }
 
-// Undefined for a card. Cards don't depend on each other's changes.
+function planForGroup(change: UnsentChange, { planners, tooEarly }: GroupPorts) {
+  const checked = replay(change, planners), { id } = change;
+  if (checked.kind === "recover") return checked;
+  if (checked.kind === "unknown") return { kind: "wait", wait: { id, reason: UNKNOWN, behind: "board" } } as const;
+  const early = tooEarly?.(change);
+  return early === undefined ? checked : { kind: "wait", wait: { id, reason: TOO_EARLY + early, behind: "older changes" } } as const;
+}
+
 function specOf({ args, id }: UnsentChange): unknown {
   return isPlainObject(args) && typeof args.spec === "string" ? args.spec : id;
 }

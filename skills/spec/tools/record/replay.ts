@@ -13,5 +13,6 @@ export function replay(change: SavedChange, planners: ChangePlanners): Replay {
   if (!planner) return { kind: "unknown" };
   const plan = planner(args, actor);
   if (plan) return { kind: "ready", plan };
-  return { kind: "recover", reason: command === "tick" ? "the tick has conflicting or unreadable writer details or evidence" : "it can't be read" };
+  const reason = command === "tick" || command === "note" ? `the ${command} has conflicting or unreadable writer details or evidence` : "it can't be read";
+  return { kind: "recover", reason };
 }

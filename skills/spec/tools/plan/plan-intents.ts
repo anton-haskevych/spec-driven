@@ -8,7 +8,7 @@ import { branchPushPlan, type BranchPushIntent } from "./ops/branch-push";
 import { addEdit, type AddIntent } from "./ops/add";
 import { planChangePlan, phaseStatePlan, type ChangeSeen } from "./ops/change";
 import { moveEdit, type MoveIntent } from "./ops/move";
-import { deployedEdit, noteEdit, parkEdit, unparkEdit, type DeployedIntent, type NoteIntent, type ParkIntent, type UnparkIntent } from "./ops/phase-state";
+import { deployedEdit, matchesNoteAuthor, noteEdit, parkEdit, unparkEdit, type DeployedIntent, type NoteIntent, type ParkIntent, type UnparkIntent } from "./ops/phase-state";
 import { readBasedOn } from "./ops/note-baseline";
 import type { PhaseFields } from "../phases/set";
 import { setEdit, type SetIntent } from "./ops/set";
@@ -97,7 +97,8 @@ export const PLAN_INTENTS: PlanIntents = {
 export function planIntentPlanner(command: PlanCommand): ChangePlanners[string] {
   return (args, actor) => {
     const row = PLAN_INTENTS[command] as PlanIntent<unknown>;
-    const intent = isPlainObject(args) ? row.read(args) : undefined;
+    if (!isPlainObject(args) || (command === "note" && !matchesNoteAuthor(args.by, actor))) return;
+    const intent = row.read(args);
     return intent === undefined || !isDeepStrictEqual(intent, args) ? undefined : row.plan(intent, undefined, actor);
   };
 }

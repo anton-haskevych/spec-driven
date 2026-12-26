@@ -88,9 +88,11 @@ const newerNote = ({ at }: NoteIntent, { id, handoff }: PhaseDoc): { refused: st
 const isOwn = (note: Handoff, { by }: NoteIntent, actor: SessionActor | undefined): boolean =>
   actor && note.actor ? sameActor(note.actor, actor) : !actor && !note.actor && note.by === by;
 
+export const matchesNoteAuthor = (by: unknown, actor?: SessionActor) => !actor || actor.ref.id === by;
+
 function editNote(intent: NoteIntent, actor: SessionActor | undefined, standing: Standing): NoteEdit {
   return (phase) => {
-    if (actor && actor.ref.id !== intent.by) return { refused: `Phase ${phase.id} has conflicting writer details. Nothing was sent for this change`, final: true };
+    if (!matchesNoteAuthor(intent.by, actor)) return { refused: `Phase ${phase.id} has conflicting writer details. Nothing was sent for this change`, final: true };
     const note = intent.note === undefined ? "" : noteBody(intent.note), previous = phase.handoff;
     if (note === "" && !previous) return { unchanged: `note: phase ${phase.id} has no hand-off note` };
     if (previous?.note === note && (!actor || (previous.actor && sameActor(previous.actor, actor))))

@@ -63,6 +63,7 @@ test("a tree without a session signs with its folder, and mixed evidence writes 
 
 test("a saved note cannot name a different actor in its arguments", () => {
   expect(changePlanners.note?.({ ...args, actor: prior }, actor)).toBeUndefined();
+  expect(changePlanners.note?.({ ...args, by: "other" }, actor)).toBeUndefined();
   expect(changePlanners.note?.(args, actor)).toBeDefined();
 });
 
