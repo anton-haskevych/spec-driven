@@ -1,0 +1,20 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a2b0a0-8b1d-7332-82e9-e84422212cfc"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "review",
+  "lastWriteAt": "2026-12-25T20:34:33-08:00",
+  "spec": "workflow-context",
+  "branch": "main",
+  "title": "review workflow-context",
+  "planVersion": 1,
+  "ahead": 0,
+  "edited": 1
+}
