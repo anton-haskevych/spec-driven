@@ -16,7 +16,7 @@ export function requestedDestination(request: CrewLaunchRequest, deps: CrewDeps,
   return saved && (!request.explicitProvider || saved.host === request.cloud) ? saved : destination(request.cloud, deps);
 }
 
-function destination(host: RuntimeId, deps: CrewDeps): CloudDestination {
+export function destination(host: RuntimeId, deps: CrewDeps): CloudDestination {
   switch (host) {
     case "claude": return { host, home: deps.claudeHome };
     case "codex": return { host, home: deps.env.CODEX_HOME || join(homedir(), ".codex") };

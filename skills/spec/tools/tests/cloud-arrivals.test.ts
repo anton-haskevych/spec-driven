@@ -34,6 +34,20 @@ test("after one that never arrived nobody goes for an hour, then one at a time, 
   expect([{ leaves: { by: 0, why: "stopped" as const } }, { ...silent, carried: "c" }].map((cloud) => room(there("1", 550, cloud, { state: "ended", leftAt: 580 * MINUTE })))).toEqual([undefined, undefined]);
 });
 
+test("a Claude move uses the common cap but leaves a Codex recovery probe free", async () => {
+  const f = crew = await crewInHub();
+  const cloudRefill = { host: "codex", home: f.root, limit: 2 } as const;
+  const run = { ...f.runs()[0]!, project: "p", cloudRefill };
+  const deps = { ...f.deps, now: () => new Date(NOW) };
+  const failed = there("1", 480, { profile: { home: f.root } }, { host: "codex", state: "withdrawn", leftAt: 530 * MINUTE });
+  const other = { host: "claude", home: f.lane } as const;
+  expect(roomInCloud([failed], run, deps, [other]).free).toBe(1);
+  expect(roomInCloud([failed], run, deps, [cloudRefill]).free).toBe(0);
+  const recent = { ...failed, leftAt: 590 * MINUTE };
+  expect(roomInCloud([recent, there("2", 595, { carried: "ok" })], run, deps).free).toBe(0);
+  expect(roomInCloud([recent], { ...run, cloudRefill: { ...other, limit: 2 } }, deps).free).toBe(2);
+});
+
 test("refill capacity counts every cloud but only its own account can enter or clear cooldown", async () => {
   const f = crew = await crewInHub(), run = { ...f.runs()[0]!, project: "p", cloudWorkers: 2 };
   const busy = { ...there("1", 500, {}), run: run.id, host: "codex" as const };

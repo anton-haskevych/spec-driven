@@ -4,6 +4,7 @@ import { workerRow } from "../crew/actions/worker-row";
 import { crewStore } from "../crew/crew-store";
 import type { Worker } from "../crew/rules/crews";
 import { bookkeeping } from "../hub/change";
+import { WRITER } from "../hub/schema";
 import type { Hub } from "../hub/open";
 import { hubFolder, valueOf } from "./hub-fixture";
 
@@ -58,10 +59,28 @@ for (const mode of ["move", "launch"]) test("a bound " + mode + " fences existin
   expect(crewStore(stale).change(all => ({ ok: true, value: all })).ok).toBeFalse();
 });
 
+test("a saved refill protects an empty crew through replacement and unreadable intent can be turned off", () => {
+  using home = hubFolder();
+  const hub = home.open(), store = crewStore(hub);
+  const cloudRefill = { host: "codex", home: "/bound", limit: "uncapped" } as const;
+  const run = { id: "r", project: "p", commonDir: "/p", runner: "me", state: "running", workers: 0, babysitters: 0, startedAt: 1, cloudRefill } as const;
+  valueOf(store.change(rows => ({ ok: true, value: { ...rows, runs: [run] } })));
+  expect(asked(hub)).toEqual([{ key: "min_writer", value: "6" }]);
+  home.raw(db => db.run("DELETE FROM meta WHERE key = 'min_writer'"));
+  writeFileSync(home.file("hub-2.sqlite"), "");
+  const recovered = home.open(), after = crewStore(recovered);
+  expect(asked(recovered)).toEqual([{ key: "min_writer", value: "6" }]);
+  expect(after.read().runs).toEqual([run]);
+  home.raw(db => db.run("UPDATE runs SET cloud_refill = '{'"), "hub-2.sqlite");
+  expect(after.read().runs[0]?.cloudRefill).toBe("invalid");
+  valueOf(after.change(rows => ({ ok: true, value: { ...rows, runs: [{ ...run, cloudRefill: undefined, cloudWorkers: 0 }] } })));
+  expect(after.read().runs[0]?.cloudRefill).toBeUndefined();
+});
+
 test("a connected writer checks the floor again before applying a change", () => {
   using home = hubFolder();
   const stale = crewStore(home.open());
-  home.raw(db => db.run("UPDATE meta SET value='6' WHERE key='min_writer'"));
+  home.raw(db => db.run("UPDATE meta SET value=? WHERE key='min_writer'", [String(WRITER + 1)]));
   const refused = stale.change(() => { throw Error("should not run"); });
   expect(refused).toMatchObject({ ok: false, reason: expect.stringContaining("older") });
 });

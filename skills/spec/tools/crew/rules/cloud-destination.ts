@@ -18,15 +18,8 @@ export function providerFor(by: string, requested: boolean, choices: readonly st
   return "invalid";
 }
 
-export function refillProblem(provider: RuntimeId | undefined): string | undefined {
-  switch (provider) {
-    case undefined: case "claude": return;
-    case "codex": return "Automatic refills in Codex Cloud aren't available yet. The existing crew limits are unchanged.";
-  }
-}
-
 export function heldDestination(history: readonly Worker[]): Worker | undefined {
-  const last = history.findLast(row => row.state !== "withdrawn" || row.cloud?.profile);
+  const last = history.findLast(row => row.state !== "withdrawn" || (row.cloud?.profile && !row.cloud.superseded));
   if (last?.closing?.declined) return last;
   if (!last?.cloud?.profile) return;
   if (last.cloud.leaves?.why === "silent") return last;

@@ -76,7 +76,8 @@ const workerKey = ({ title }: Pick<Worker, "title">) => title + " worker";
 
 // What this computer knows of the specs a crew watches, without asking anybody.
 export function factsHere({ run, crews, questions, instructions }: CrewFacts, specs: ReadonlySet<string>): Facts {
-  const facts: Facts = new Map([["crew", digest([run.state, run.overseer, run.workers, run.babysitters, ...run.cloudWorkers === undefined ? [] : [run.cloudWorkers]])]]);
+  const policy = run.cloudRefill ?? run.cloudWorkers;
+  const facts: Facts = new Map([["crew", digest([run.state, run.overseer, run.workers, run.babysitters, ...policy === undefined ? [] : [policy]])]]);
   for (const { number, answer } of questions) facts.set(`question ${number}`, digest([answer]));
   // A note whose command died before it told the workers.
   const forWorkers = instructions.filter((row) => row.forWorkers);

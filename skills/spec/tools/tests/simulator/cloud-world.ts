@@ -138,10 +138,13 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     // One that a crew chose by itself.
     wrongToFill(row: Worker, runs: readonly CrewRun[]): string[] {
       if (!row.cloud?.filled) return [];
-      const own = workers().filter(({ cloud, run, state }) => cloud && run === row.run && LIVE.includes(state)).length, most = runs.find(({ id }) => id === row.run)?.cloudWorkers ?? 0;
+      const own = workers().filter(({ cloud, run, state }) => cloud && run === row.run && LIVE.includes(state)).length;
+      const run = runs.find(({ id }) => id === row.run), refill = run?.cloudRefill;
+      const limit = refill === "invalid" ? 0 : refill?.limit ?? run?.cloudWorkers ?? 0;
       const { dead, isPaused, tried } = trouble(row.madeAt), before = workers().filter(({ id, spec, target, kind }) => id !== row.id && kind === "execute" && spec === row.spec && target === row.target);
       return [
-        ...own > most ? [`${row.title} is number ${own} in the cloud, and a person said ${most}`] : [],
+        ...limit !== "uncapped" && own > limit ? [`${row.title} is number ${own} in the cloud, and a person said ${limit}`] : [],
+        ...refill && refill !== "invalid" && (row.host !== refill.host || row.cloud.profile?.home !== refill.home) ? [`${row.title} went to the wrong account`] : [],
         ...dead && (isPaused || tried.some(({ id }) => id !== row.id)) ? [`${row.title} was sent to the cloud by itself, and ${dead.title} never began there`] : [],
         ...phaseOf(row).offCloud ? [`${row.title} went to the cloud, and its file says cloud: false`] : [],
         ...before.some(({ cloud, leftWhy, sentAt, state }) => cloud && ((state === "withdrawn" && sentAt !== undefined) || leftWhy === "went quiet in the cloud" || leftWhy === "was brought back to this computer")) ? [`${row.title} was sent to the cloud again by itself`] : [],

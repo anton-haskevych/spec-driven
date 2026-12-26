@@ -41,6 +41,7 @@ export interface CloudRun {
   branch: string;
   // Its crew chose it by itself, up to the number a person gave. Nobody named it.
   filled?: true;
+  superseded?: true;
   // Native address, separate from the claim. A turn identifies one issued client, even on a retry.
   turn?: string;
   waitingFor?: string;

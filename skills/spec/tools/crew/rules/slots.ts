@@ -2,6 +2,7 @@ import { MACHINE_WORKERS } from "../machine";
 import type { Result } from "../../core/result";
 import { cloudId } from "../../runtime/identity";
 import { heldDestination, moveProblem } from "./cloud-destination";
+import { changedRefill } from "./refill";
 import { cloudRun, type CloudRun } from "./cloud-run";
 import { claimedBy, clashWith, fullCrew, nameOf, occupies, releasing, sameWork, takesSlot, withWorker, type Crews, type Waiting, type Work, type Worker } from "./crews";
 import { advanceQueue, type Line } from "./slot-queue";
@@ -37,6 +38,7 @@ export function admit(crews: Crews, by: string, { previous, cloud, profile, name
   const worker: Worker = { ...start, state: "starting", madeAt: now, ...(cloud && { session, cloud: { ...cloudRun(start, session, cloud === "filled")!, ...(profile && { profile }) } }) };
   const refused = startRefusal(run, by) ?? clashWith(crews, worker) ?? claimedBy(crews, start)
     ?? moveProblem(crews, start, profile)
+    ?? (run && changedRefill(run, worker))
     ?? (!named && heldDestination(crews.workers.filter(row => sameWork(row, start))) ? "waiting for a deliberate retry or return" : undefined)
     ?? (lastOn(crews, start) !== previous ? `another worker was on ${nameOf(start)} since it was chosen` : undefined) ?? (run && fullCrew(crews, run, worker));
   if (refused) return { kind: "refused", reason: refused };

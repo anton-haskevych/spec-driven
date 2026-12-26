@@ -4,7 +4,9 @@ import { isDeepStrictEqual } from "node:util";
 import { RELEASE_MS, releaseOf, type ClaimRow } from "../claims/claim-row";
 import { claimsIn } from "../claims/claim-store";
 import type { Result } from "../core/result";
-import { DESTINATION_WRITER, writeMeta } from "../hub/schema";
+import { parseJson } from "../core/json";
+import { validRefill } from "./rules/refill";
+import { DESTINATION_WRITER, REFILL_WRITER, writeMeta } from "../hub/schema";
 import { change, stopsOlder } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import { take, type Lease } from "../hub/lease";
@@ -19,7 +21,7 @@ import type { SlotQueue } from "./rules/slot-queue";
 
 const RUN: Record<keyof CrewRun, string> = {
   id: "id", project: "project", commonDir: "common_dir", spec: "spec", overseer: "overseer", home: "home", runner: "runner", state: "state",
-  workers: "workers", babysitters: "babysitters", cloudWorkers: "cloud_workers", startedAt: "started_at", finishedAt: "finished_at",
+  workers: "workers", babysitters: "babysitters", cloudWorkers: "cloud_workers", cloudRefill: "cloud_refill", startedAt: "started_at", finishedAt: "finished_at",
 };
 
 const WORKER: Record<keyof Worker, string> = {
@@ -104,7 +106,10 @@ const columns = (names: Record<string, string>) => Object.entries(names).map(([f
 function asRow<Row extends object>(stored: Row): Row {
   for (const [field, value] of Object.entries(stored)) {
     if (value === null) Reflect.deleteProperty(stored, field);
-    else if (KEPT_AS_TEXT.has(field)) Reflect.set(stored, field, JSON.parse(value));
+    else if (field === "cloudRefill") {
+      const saved = parseJson(value);
+      Reflect.set(stored, field, validRefill(saved) ? saved : "invalid");
+    } else if (KEPT_AS_TEXT.has(field)) Reflect.set(stored, field, JSON.parse(value));
     else if (field === "astray") Reflect.set(stored, field, true);
   }
   return stored;
@@ -127,7 +132,13 @@ function readQueue(db: Database): SlotQueue<Waiting> {
 // Also for a transaction of somebody else's, like the move from the old files.
 export function saveCrews(db: Database, before: Crews, after: Crews): NewEvent[] | "bookkeeping" {
   if (after.claims !== before.claims) throw Error("the crews' store doesn't save claims");
+  for (const run of after.runs) {
+    if (run.cloudRefill === undefined || run.cloudRefill === "invalid" && before.runs.some(r => r.id === run.id && r.cloudRefill === "invalid")) continue;
+    if (!validRefill(run.cloudRefill) || run.cloudWorkers !== undefined) throw Error("invalid cloud refill");
+  }
   saveRows(db, "runs", RUN, before.runs, after.runs);
+  if (stopsOlder(db, REFILL_WRITER) && after.runs.some(run => run.cloudRefill !== undefined))
+    writeMeta(db, "min_writer", String(REFILL_WRITER));
   if (stopsOlder(db, DESTINATION_WRITER) && after.workers.some(w => w.cloud?.profile || w.moveToCloud?.destination))
     writeMeta(db, "min_writer", String(DESTINATION_WRITER));
   saveRows(db, "workers", WORKER, before.workers, after.workers);

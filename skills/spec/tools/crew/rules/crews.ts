@@ -3,6 +3,7 @@ import type { ClaimRow } from "../../claims/claim-row";
 import type { RuntimeId } from "../../runtime/sessions";
 import type { HostKey, SendAttempt } from "../../runtime/worker-host";
 import type { CloudDestination } from "./cloud-destination";
+import { cloudLimit, refillText, type CloudRefill } from "./refill";
 import type { CloudRun } from "./cloud-run";
 import type { Rotation } from "./rotation";
 import type { SlotQueue } from "./slot-queue";
@@ -27,8 +28,8 @@ export interface CrewRun {
   // How many of each it may have at a time.
   workers: number;
   babysitters: number;
-  // How many it keeps at work in Claude's cloud by itself, beside those here. Only a person gives it one.
   cloudWorkers?: number;
+  cloudRefill?: CloudRefill | "invalid";
   startedAt: number;
   finishedAt?: number;
 }
@@ -190,12 +191,12 @@ export function withWorker(crews: Crews, worker: Worker): Crews {
 }
 
 // How many of each it may have, as people read it. Nobody who never asked for the cloud reads about it.
-export const limitsText = ({ workers, babysitters, cloudWorkers }: CrewRun, busyInCloud?: number): string =>
-  `${workers} workers, ${babysitters} babysitters${cloudWorkers === undefined ? "" : `, ${busyInCloud === undefined ? "" : `${busyInCloud} of `}${cloudWorkers} cloud workers`}`;
+export const limitsText = (run: CrewRun, busyInCloud?: number): string =>
+  [`${run.workers} workers, ${run.babysitters} babysitters`, refillText(run, busyInCloud)].filter(Boolean).join(", ");
 
 // Each start makes a folder on this computer first, so the number for the cloud doesn't count in full.
 const MOST_FOR_THE_CLOUD = 3;
-export const startsAtOnce = ({ workers, cloudWorkers = 0 }: Pick<CrewRun, "workers" | "cloudWorkers">): number => Math.max(1, workers, Math.min(cloudWorkers, MOST_FOR_THE_CLOUD));
+export const startsAtOnce = (run: Pick<CrewRun, "workers" | "cloudWorkers" | "cloudRefill">): number => Math.max(1, run.workers, Math.min(cloudLimit(run), MOST_FOR_THE_CLOUD));
 
 // Also those that a person named.
 export const ofCrewInCloud = ({ workers }: Pick<Crews, "workers">, run: Pick<CrewRun, "id">): number =>
@@ -209,7 +210,7 @@ export const phasesOnSlots = ({ workers }: Pick<Crews, "workers">, run: Pick<Cre
 
 // Nothing limits whom a person sends to the cloud. This is about those the crew chose by itself.
 export const fullCloud = (crews: Pick<Crews, "workers">, run: CrewRun, more: 0 | 1): string | undefined =>
-  ofCrewInCloud(crews, run) + more <= (run.cloudWorkers ?? 0) ? undefined : `this crew keeps ${run.cloudWorkers ?? 0} workers in the cloud by itself`;
+  ofCrewInCloud(crews, run) + more <= cloudLimit(run) ? undefined : `this crew keeps ${cloudLimit(run)} workers in the cloud by itself`;
 
 export function fullCrew(crews: Pick<Crews, "workers">, run: CrewRun, work: Pick<Worker, "kind" | "cloud">): string | undefined {
   if (work.cloud?.filled) return fullCloud(crews, run, 1);

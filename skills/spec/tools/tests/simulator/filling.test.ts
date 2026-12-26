@@ -126,6 +126,19 @@ test("whatever happens in whatever order, no crew sends more than its number, no
   if (sameOrdersEveryTime) expect(FILLING_MOMENTS.filter((moment) => !reached.has(moment))).toEqual([]);
 }, LONG_SEARCH_MS);
 
+test("switching an uncapped refill to another provider at issue withdraws only the obsolete start", async () => {
+  const world = crewsThatFill({ alpha: 1 });
+  world.editRun(ALPHA, run => ({ ok: true, value: { ...run, workers: 0, cloudWorkers: undefined,
+    cloudRefill: { host: "claude", home: "/first", limit: "uncapped" } } }));
+  const job = await world.tick(ALPHA);
+  while (job.state === "waiting" && !/^start .* in the cloud$/.test(job.call)) await world.jobs.advance(job.id);
+  expect(job.state).toBe("waiting");
+  world.editRun(ALPHA, run => ({ ok: true, value: { ...run, cloudRefill: { host: "codex", home: "/next", limit: 1 } } }));
+  await world.jobs.finish(job.id);
+  expect(world.hosts.sessions).toHaveLength(0);
+  expect(world.cloud.rows()).toMatchObject([{ state: "withdrawn" }]);
+});
+
 test("without a number a crew does step by step what one does that was told zero, and never asks the cloud", async () => {
   await holdsInEveryOrder(events, async (steps: readonly Event[]) => {
     const [never, zero] = [computer(), computer()];
