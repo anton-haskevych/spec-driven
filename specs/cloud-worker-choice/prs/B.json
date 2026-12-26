@@ -1,9 +1,9 @@
 {
   "group": "B",
   "branch": "feat/cloud-worker-choice-pr-b",
-  "state": "open",
   "number": 170,
-  "headRefOid": "063645c9886f9600c07642162316dfcd428bb09c",
+  "state": "open",
+  "headRefOid": "c94f04524ed9da5bab0b79acb95c19a98819a25e",
   "delivery": {
     "number": 170,
     "base": "main",
