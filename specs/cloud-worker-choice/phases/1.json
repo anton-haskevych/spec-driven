@@ -10,7 +10,21 @@
     {
       "id": "1.1",
       "text": "Characterize the current Claude Cloud path through the real crew composition with injected I/O. Reuse these cases as the WorkerHost contract, including zero calls on refusal, lost starts and branch recovery.",
-      "done": false
+      "done": true,
+      "evidence": "e0eb40d064a95f227a312fc61dc8e6ff6c42ba62 on origin/feat/cloud-worker-choice-pr-a",
+      "doneAt": "2026-12-26T07:47:27.565Z",
+      "doneBy": "01a2b14b-6d4b-7c30-9ba9-e15417fc7ef3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b14b-6d4b-7c30-9ba9-e15417fc7ef3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-a"
     },
     {
       "id": "1.2",
