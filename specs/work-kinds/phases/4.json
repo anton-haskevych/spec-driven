@@ -73,7 +73,21 @@
     {
       "id": "4.4",
       "text": "`execute` without a phase takes design or code, and lists the rest when nothing else is ready",
-      "done": false
+      "done": true,
+      "evidence": "2b2423828bd89a8ecbdab25c8abbc11c50b5b3af on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T15:28:59.624Z",
+      "doneBy": "cloud-257efb87",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-257efb87"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     },
     {
       "id": "4.5",
