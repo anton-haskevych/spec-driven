@@ -87,7 +87,7 @@ function commitOnBranch(git: Git, named: string, branch: string): Result<string>
 async function send(world: RecordWorld, intent: TickIntent, tail: string, branch?: string): Promise<PhaseOutcome> {
   let seen: TickSeen | undefined, waits = "";
   const plan = tickPlan(intent, (each) => (seen = each));
-  const written = await saveRecordChange(world, "tick", intent, (view) => {
+  const written = await saveRecordChange(world, "tickWork", intent, (view) => {
     const hold = branch === undefined ? undefined : pushGateOn(view)(branch);
     if (hold?.movedTo) return { refused: `${hold.reason}. Then tick again.` };
     waits = hold ? ` · it waits: ${hold.reason}` : "";

@@ -1,3 +1,4 @@
+import { phaseCommandName } from "../record/change-words";
 import { heldBy } from "../claims/claim-row";
 import { claimsIn } from "../claims/claim-store";
 import { isHere } from "../claims/on-this-computer";
@@ -12,7 +13,7 @@ import { lostPhaseOf } from "../sessions/phase-folders";
 export interface PendingCommit { spec: string; sha: string; branch: string }
 
 export function bringTickCommit(hub: Hub, project: string, change: UnsentChange, send: (commit: PendingCommit) => Brought): Brought {
-  const tick = change.command === "tick" ? readTickIntent(change.args) : undefined;
+  const tick = phaseCommandName(change.command) === "tick" ? readTickIntent(change.args) : undefined;
   const commit = tick?.unpushed && pushedCommit(tick.evidence);
   if (!tick || !commit) return { kind: "pushed" };
   const actor = change.actor ?? tick.actor ?? change.facts, session = actor ? crewId(actor.ref) : tick.session;

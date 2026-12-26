@@ -29,6 +29,11 @@ function deliveredPlan({ unpushed: _pending, ...sent }: TickIntent) {
   return tickPlan(sent);
 }
 
+function queuedTick(args: unknown, actor?: SessionActor) {
+  const intent = savedTick(args, actor);
+  return intent && tickPlan(intent);
+}
+
 // How every saved change becomes a plan again, to show it and to send it.
 export const changePlanners: ChangePlanners = {
   ...Object.fromEntries((Object.keys(PLAN_INTENTS) as PlanCommand[]).map((command) => [command, planIntentPlanner(command)])),
@@ -40,10 +45,8 @@ export const changePlanners: ChangePlanners = {
     const intent = readCardIntent(args);
     return intent && isDeepStrictEqual(intent, args) ? cardIntentPlan(intent) : undefined;
   },
-  tick: (args, actor) => {
-    const intent = savedTick(args, actor);
-    return intent && tickPlan(intent);
-  },
+  tick: queuedTick,
+  tickWork: queuedTick,
 };
 
 // For what versions before 2.109 may have written already. It proves what landed and permits nothing.

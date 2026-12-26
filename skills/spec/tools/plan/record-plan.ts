@@ -1,3 +1,4 @@
+import { phaseCommandName } from "../record/change-words";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { SpecFolder } from "../core/spec-folders";
@@ -38,7 +39,7 @@ export async function recordPlanCommand(world: RecordWorld, spec: SpecFolder, jo
     case "unchanged":
       return { kind: "unchanged", line: (seen ?? local)?.line ?? `${command}: nothing to change` };
     default:
-      return storeRefusal(written, `run phase ${command} again`);
+      return storeRefusal(written, `run phase ${phaseCommandName(command)} again`);
   }
 }
 

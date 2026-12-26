@@ -1,3 +1,5 @@
+import { read } from "../hub/open";
+import { isLeftToSend } from "../record/unsent";
 import { expect, test } from "bun:test";
 import { phaseCommand } from "../commands/phase";
 import { recordCommand } from "../commands/record";
@@ -41,7 +43,7 @@ function computer() {
       return change.marker === "hold" ? { kind: "waits", reason: "release" } : { kind: "pushed" };
     },
     stamp(change, view, ops) { stamps.push(change.marker); return sendPlanning.stamp!(change, view, ops); } };
-  return { checkout, tree, hub, record, waiting, changes, brought, stamps, send: () => sendGroup(ports),
+  return { checkout, tree, hub, record, waiting, changes, brought, stamps, ports, send: () => sendGroup(ports),
     queue(marker: string, args: object, author = JSON.stringify({ actor, facts })) {
       home.raw((db) => db.run("INSERT INTO unsent (project,common_dir,kind,args,actor,made_at,marker) VALUES (?, '/author', 'tick', ?, ?, ?, ?)",
         [project, JSON.stringify(args), author, Date.now(), marker]));
@@ -156,4 +158,24 @@ test("a second sender keeps old proof for recovery when another computer changes
     expect(kept?.args).toContain(args.evidence);
     expect(kept?.reason).toContain("commit");
   }
+});
+
+test("an older sender on the same hub leaves a kind change and dependent evidence together", async () => {
+  using mac = computer();
+  const { record, changes, checkout, tree, ports } = mac;
+  const remote = fakeRecordReadPort(record);
+  const source = { ...remote, shared: () => ({ ...remote.shared()!, unsent: mac.waiting() }), unsent: mac.waiting };
+  const deps = phaseDeps({ runner: checkout.runner, env: {}, seams: { recordPorts: () => ({ port: record, read: source, changes }) } });
+  expect(await phaseCommand(tree.root, ["set", "alpha", "1", "--work", "setup"], deps)).toContain("saved here");
+  const before = record.tip;
+  const evidence = "Configured 2026-12-25";
+  expect(await phaseCommand(tree.root, ["tick", "alpha", "1", "1.1", "--evidence", evidence], deps)).toContain("saved here");
+  expect(mac.waiting().map(change => change.command)).toEqual(["setWork", "tickWork"]);
+  const { setWork: _set, tickWork: _tick, ...planners } = ports.planners;
+  await sendGroup({ ...ports, planners });
+  expect(mac.waiting()).toHaveLength(2);
+  expect(valueOf(read(mac.hub, db => isLeftToSend(db, ports.project)))).toBe(true);
+  expect(record.tip).toBe(before);
+  await mac.send();
+  expect(recordPhaseOf(record, "alpha", "1")).toMatchObject({ work: "setup", tasks: [{ done: true, evidence }, { done: false }, { done: false }] });
 });
