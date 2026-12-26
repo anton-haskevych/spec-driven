@@ -3,7 +3,8 @@ import { gitAt, gitCommonDir } from "../core/git";
 import { processGone, processHolder } from "../core/pid-file";
 import type { Result } from "../core/result";
 import type { AsyncRunner, Runner } from "../core/run";
-import { bookkeeping } from "../hub/change";
+import { settlePublished } from "./live-policy";
+import { bookkeeping, change } from "../hub/change";
 import { newestEvent } from "../hub/events";
 import { LEASE_LOST } from "../hub/lease";
 import { openHub, read, type Hub } from "../hub/open";
@@ -45,6 +46,7 @@ export interface Freshness {
   pulls: number;
   // Why GitHub didn't answer when it was last asked.
   pullsProblem?: string;
+  releaseProblem?: string;
 }
 
 export interface Need {
@@ -78,7 +80,7 @@ export interface UpkeepPorts extends RoundPorts {
   pause(ms: number): Promise<void>;
   // Puts what GitHub decided about the board's PRs onto the board. After the round and without its lease, because it takes as
   // long as the remote does.
-  settle(hub: Hub): Promise<void>;
+  settle(hub: Hub, at: number): Promise<void | string>;
   // Starts whoever sends what this computer still has to send, unless somebody does already.
   sendWhatIsLeft(hub: Hub): void;
 }
@@ -120,9 +122,11 @@ function gitPorts(hub: Hub, project: string, clone: Clone, now: () => number): U
     now,
     history: gitHistory(git, port),
     pause: (ms) => Bun.sleep(ms),
-    async settle(hub) {
+    async settle(hub, at) {
       const main = storedMain(hub, project), lists = storedLists(hub, project), record = confirmedRecord(hub, project);
-      if (main.ok && main.value && lists.ok && record.ok) await recordSeenPrs(cwd, runner, record.value, toPrRows(lists.value.open, lists.value.recent, []), main.value.name);
+      if (!main.ok || !main.value || !lists.ok || !record.ok) return "incomplete published board";
+      await recordSeenPrs(cwd, runner, record.value, toPrRows(lists.value.open, lists.value.recent, []), main.value.name);
+      return settlePublished(hub, project, clone, port, main.value, at, now);
     },
     sendWhatIsLeft: (hub) => sendWhatIsLeft(hub, project, clone.commonDir, now()),
     pulls: { lists: () => fetchPrLists(cwd, network, undefined, true), observe: (numbers) => observePrs(network, cwd, numbers) },
@@ -148,7 +152,14 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
     const before = freshness();
     const newEnough = await rounds(need);
     const now = freshness();
-    if (need.writes !== false && before.ok && now.ok && now.value.pulls > before.value.pulls) await ports.settle(hub).catch(() => undefined);
+    if (need.writes !== false && before.ok && now.ok && !now.value.problem && !now.value.pullsProblem && now.value.pulls > before.value.pulls) {
+      const at = now.value.pulls;
+      const reason = await ports.settle(hub, at).catch(() => "release observation failed");
+      change(hub, db => {
+        db.run("UPDATE synced SET release_problem = ? WHERE project = ? AND prs_at = ?", [reason ?? null, project, at]);
+        return { ok: true, value: undefined, events: "bookkeeping" };
+      });
+    }
     if (need.writes !== false) ports.sendWhatIsLeft(hub);
     return newEnough;
   }
@@ -207,12 +218,13 @@ interface Row {
   claims: number | null;
   pulls: number | null;
   pullsProblem: string | null;
+  releaseProblem: string | null;
 }
 
 function freshnessOf(hub: Hub, project: string): Result<Freshness> {
   const found = read(hub, (db) => db.query<Row, [string]>(`SELECT tried_at AS tried, problem, problem_since AS since, record_at AS record,
-    claims_at AS claims, prs_at AS pulls, prs_problem AS pullsProblem FROM synced WHERE project = ?`).get(project));
+    claims_at AS claims, prs_at AS pulls, prs_problem AS pullsProblem, release_problem AS releaseProblem FROM synced WHERE project = ?`).get(project));
   if (!found.ok) return found;
-  const { tried, problem, since, record, claims, pulls, pullsProblem } = found.value ?? {};
-  return { ok: true, value: { ...(tried && { tried }), ...(problem && { problem: { text: problem, since: since ?? 0 } }), record: record ?? 0, claims: claims ?? 0, pulls: pulls ?? 0, ...(pullsProblem && { pullsProblem }) } };
+  const { tried, problem, since, record, claims, pulls, pullsProblem, releaseProblem } = found.value ?? {};
+  return { ok: true, value: { ...(tried && { tried }), ...(problem && { problem: { text: problem, since: since ?? 0 } }), record: record ?? 0, claims: claims ?? 0, pulls: pulls ?? 0, ...(pullsProblem && { pullsProblem }), ...(releaseProblem && { releaseProblem }) } };
 }

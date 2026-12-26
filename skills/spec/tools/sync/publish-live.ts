@@ -21,12 +21,12 @@ export function publishable(hub: Hub, project: string, allowed: string[]): Publi
 }
 
 export async function publishLive(port: RecordPort, observed: RecordView, proofs: ReadonlyMap<string, ReleaseProof>, day: string,
-  current: () => Publication | undefined, only?: string): Promise<string | undefined> {
+  current: () => Publication | undefined, only?: string, published?: () => boolean): Promise<string | undefined> {
   const plan = livePlan(observed, proofs, day, current, only);
   const check = plan(observed);
   if ("refused" in check) return check.refused;
   if ("unchanged" in check) return;
-  const result = await guardedWrite(() => writeRecord(port, plan, { snapshot: true, validate: validateRecordDoc, maxOps: PLAN_OPS }));
+  const result = await guardedWrite(() => writeRecord(port, view => published && !published() ? { refused: "published policy changed" } : plan(view), { snapshot: true, validate: validateRecordDoc, maxOps: PLAN_OPS }));
   if (!result.ok) return result.reason;
   const written = result.value;
   switch (written.kind) {

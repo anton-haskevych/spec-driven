@@ -14,6 +14,7 @@ interface LivePorts extends Observer {
   view: RecordView;
   policy: ParsedSettings;
   paths(sha: string): string[] | undefined;
+  published?(): boolean;
   current(): Publication | undefined;
 }
 
@@ -58,5 +59,5 @@ export async function settleLive(ports: LivePorts): Promise<string | undefined> 
     else if (route?.kind === "automatic" && check.settled) proofs.set(sha, { number, head, policy: "automatic" });
     else waiting ??= held.get(sha) ?? check.reason;
   }
-  return await publishLive(record, view, proofs, isoDay(new Date(at)), current) ?? waiting;
+  return await publishLive(record, view, proofs, isoDay(new Date(at)), current, undefined, ports.published) ?? waiting;
 }
