@@ -1,7 +1,7 @@
 import { claimOfRow, type ClaimRow } from "../../claims/claim-row";
 import { releaseOfEnded } from "../../claims/release-rules";
 import { releaseOnRemote } from "../../claims/release";
-import type { RemotePort } from "../../claims/remote";
+import type { Lease, RemotePort } from "../../claims/remote";
 import type { Result } from "../../core/result";
 import { runAction, type RowStore } from "../../core/run-action";
 import { carryAll } from "../../crew/actions/carry-cloud";
@@ -35,6 +35,7 @@ const HERE = "mac", PERSON = "anton";
 export const newRuns = (): CrewRun[] => ["alpha", "beta"].map((spec, at) =>
   ({ id: "crew-" + spec, project: PROJECT, commonDir: "/crm/.git", spec, overseer: `o${at + 1}`, runner: PERSON, state: "running", workers: 4 - at, babysitters: 1, startedAt: at }));
 
+type Claimant = Pick<Session, "id" | "cwd" | "turns" | "claimedIn">;
 export interface Start { runs: readonly CrewRun[]; workers?: readonly Worker[] }
 
 // One computer with two crews: real rules and actions, everything around them made up. `violations` holds what was seen
@@ -177,18 +178,15 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   // A person tells a session to take a phase over from one that runs. Its process can die at every step.
   const takeAway = (session: Session, phase: Phase) => jobs.start(session.id, async (self) => {
     const by = entrantOf(session, phase), from = othersRow(by);
+    const observed = claims.find((claim) => claim.spec === phase.spec && claim.phase === phase.id)?.sha;
     if (from?.state !== "started" || (await liveness(self, from)).kind !== "running" || enterInstead(store.read(), takenOver(from, {}, now), by, now).kind !== "admitted") return;
     if (await self.outside(`take ${titleOf(phase)} away`) !== "good" || origin.offline) return;
-    const had = claims.find((claim) => claim.spec === phase.spec && claim.phase === phase.id);
-    const pushed = pushTo(origin, { claim: { spec: phase.spec, phase: phase.id, sessionId: session.id, workspace: session.cwd, claimedAt: "" }, holder: { user: PERSON, host: HERE } }, had?.sha ? { kind: "at", sha: had.sha } : { kind: "absent" });
-    if (pushed.kind !== "pushed") return;
-    claims = [...claims.filter((claim) => claim !== had), { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: "", sha: pushed.sha }];
-    // Whoever lost it hears that and works on nothing of it any more.
-    for (const other of hosts.sessions) if (other.title === titleOf(phase)) {
+    if (!pushWithLease(session, phase, observed ? { kind: "at", sha: observed } : { kind: "absent" })) return;
+    for (const other of hosts.sessions) if (names(from.session, other.id)) {
       other.title = "a talk about what it lost";
       delete other.claimedIn;
     }
-    Object.assign(session, { title: titleOf(phase), halfWay: true, claimedIn: session.turns });
+    Object.assign(session, { title: titleOf(phase), halfWay: true });
     await self.outside("change the rows");
     changeRows(session, phase, from);
   });
@@ -206,9 +204,11 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     return holds;
   }
 
-  function pushClaim(session: Pick<Session, "id" | "cwd" | "turns" | "claimedIn">, phase: Phase): boolean {
-    if (claims.some((claim) => claim.session === session.id && !claim.releasing)) return true;
-    const pushed = pushTo(origin, { claim: { spec: phase.spec, phase: phase.id, sessionId: session.id, workspace: session.cwd, claimedAt: "" }, holder: { user: PERSON, host: HERE } }, { kind: "absent" });
+  const pushClaim = (session: Claimant, phase: Phase): boolean =>
+    claims.some((claim) => claim.session === session.id && !claim.releasing) || pushWithLease(session, phase, { kind: "absent" });
+
+  function pushWithLease(session: Claimant, phase: Phase, lease: Lease): boolean {
+    const pushed = pushTo(origin, { claim: { spec: phase.spec, phase: phase.id, sessionId: session.id, workspace: session.cwd, claimedAt: "" }, holder: { user: PERSON, host: HERE } }, lease);
     if (pushed.kind !== "pushed") return false;
     claims = [...claims.filter((claim) => claim.spec !== phase.spec || claim.phase !== phase.id),
       { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: "", sha: pushed.sha }];

@@ -71,6 +71,38 @@ test("given up while a tick of it waits here: its phase stays taken until the bo
   expect([worker.isClaimed(), it.rows("1")]).toEqual([false, ["ended", "started"]]);
 });
 
+// #176, seed 503005978, case 251. The takeover saw no claim before the cloud launch.
+test("a delayed takeover leaves the replacement cloud worker its claim and handover", async () => {
+  const world = computer();
+  const steps: CloudEvent[] = [
+    { what: "bad tick", crew: ALPHA, nth: 0, luck: "answer lost" },
+    { what: "take away", crew: ALPHA },
+    { what: "go on", which: 0, luck: "good" },
+    { what: "session", which: 0, does: "gives back" },
+    { what: "wait", seconds: 1900 },
+    { what: "launch in the cloud", crew: ALPHA, which: 0, nth: 0, luck: "good", arrives: false },
+    { what: "lane moves", which: 0 },
+    { what: "session", which: 0, does: "asks" },
+    { what: "goes wrong", which: 1, wrong: "conflict" },
+  ];
+  for (const step of steps) await withCloud.apply(world, step);
+  const [taking] = world.jobs.waiting();
+  expect(taking?.call).toBe("take alpha execute 1 away");
+  const worker = world.store.read().workers.find(row => row.cloud)!;
+  expect(worker).toMatchObject({ spec: "alpha", target: "1", state: "started" });
+  const claim = world.origin.refs.get("alpha/1")!;
+  expect(claim.claim.sessionId).toBe(worker.session!);
+  const held = { spec: "alpha", phase: "1", session: worker.session, sha: claim.sha };
+  expect(world.store.read().claims).toContainEqual(expect.objectContaining(held));
+
+  await world.jobs.finish(taking!.id);
+  expect(world.origin.refs.get("alpha/1")).toEqual(claim);
+  expect(world.store.read().claims).toContainEqual(expect.objectContaining(held));
+  expect(world.store.read().workers).toContainEqual(worker);
+  expect(world.hosts.sessions.find(session => session.id === worker.session)?.title).toBe(worker.title);
+  await play(world, [], withCloud);
+});
+
 const withTwo = () => {
   const world = computer();
   workerInTheCloud(world, ALPHA, "1");
