@@ -93,6 +93,10 @@ Use one phase-activity decision in `context/last-sign.ts` for the pack and the c
 
 Select matching holder evidence **before** taking the newest time. For joined ticks and notes prefer the original qualified actor and `doneAt` or `handoff.at`. A later writer cannot hide an earlier holder action. A delivery commit's author and time alone cannot establish fresh work by that holder. For a clear or legacy record, use only attributable evidence in the existing bounded history, preserving uncertainty when absent. For file phases use the phase's actual note path and the same branch evidence in pickup and claim. Keep copy offers independent of summary filtering.
 
+Pickup pins each claimed branch once. Its commit can supply evidence even when the documents are unchanged. File notes use the spec directory on that branch. Joined history reads up to 50 changes to the phase and loads the relevant document versions in one local batch. A clear can be attributed from its co-written registration. A missing registration leaves the clear's author unknown. A registration by itself never starts the hour.
+
+The dispatch and claim command share `claims/request.ts`. Assigned workers cannot use either personal choice to recover a slot. A displaced session sees the successor and needs an explicit takeover. A local session label alone gives no advice about continuing.
+
 ## 5. Show evidence without changing permission
 
 Use `sessionRefOf` in `sessions/own.ts` only for proven crew tokens. Stored claims, including rows in the hub, use `decodeClaimRecord` with the appropriate legacy source. Keep qualified remote references intact and distinguish cloud launch keys. Group exact structured matches only at rendering time in `plan/revision/view.ts`. Keep both the worker ID and claim SHA in the protected preview. Leave uncertain matches separate.
