@@ -1,7 +1,7 @@
 {
   "id": "3",
   "title": "Keep the same cloud across refills and takeovers",
-  "outcome": "Tell a crew once which cloud to keep busy. Later workers follow that request even after a pause or a new overseer. Changing the choice leaves current work alone.",
+  "outcome": "Ask once for cloud workers. The overseer starts every eligible phase as it becomes ready, with a concurrency cap only if you specify one. A pause or takeover preserves the choice. Changes leave running workers alone.",
   "file": "phases/phase-3-keep-workers-busy.md",
   "needs": [
     "2"
@@ -11,22 +11,22 @@
   "tasks": [
     {
       "id": "3.1",
-      "text": "Persist the resolved provider and count atomically. Preserve omitted settings, disable on zero, and protect writer compatibility and damaged-hub recovery even before the first worker.",
+      "text": "Save the provider, profile and refill policy together. A crew cloud request defaults to uncapped. Keep explicit caps, zero for off, omitted settings on continuation, legacy limits, writer protection and damaged-hub recovery before the first worker.",
       "done": false
     },
     {
       "id": "3.2",
-      "text": "Feed the saved destination into the same launch rule for automatic picks, detached ticks and delayed moves. Preserve one-off overrides and existing local overflow.",
+      "text": "Start every eligible phase on the chosen cloud as it becomes ready, even with no local slots. Use the same rule in preview, foreground and detached passes. Respect dependencies, conflicts and provider capacity. Preserve delayed moves, one-off overrides and local overflow.",
       "done": false
     },
     {
       "id": "3.3",
-      "text": "Recheck the provider at issue even for a same-count change. Simulate takeover and lost receipts. Count all active cloud workers together while isolating destination cooldowns and account quotas, including successful recovery on the other cloud.",
+      "text": "Recheck provider and cap at issue. Simulate takeover, lost receipts and changes between uncapped, capped and off. Count active workers across both clouds against an explicit cap. Keep cooldowns, quotas and recovery independent per destination.",
       "done": false
     },
     {
       "id": "3.4",
-      "text": "Show the standing policy and each actual worker on preview, status and recovery. Update opt-in guidance, remove the interim refusal and exercise a real refill through the existing caller with isolated hosts. Bump the release declarations.",
+      "text": "Show uncapped, capped or off and each actual worker in preview, status and recovery. Update opt-in guidance and remove the interim refusal. Use isolated hosts through the real caller to start 20 eligible phases without a count and refill as work unlocks. Bump release declarations.",
       "done": false
     }
   ]
