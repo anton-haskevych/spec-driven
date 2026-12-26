@@ -107,7 +107,21 @@
     {
       "id": "2.6",
       "text": "Display the destination and verified session reference. Scope usage, cooldown and refusal messages to that provider, and reject unsupported automatic Codex requests without replacing an existing policy.",
-      "done": false
+      "done": true,
+      "evidence": "fa574b3e77177fbca25a49b687018fad7a411692 on origin/feat/cloud-worker-choice-pr-d · fa574b3e · Verified destination and session reporting, remote collision, profile-scoped failure and recovery, no unwanted refresh and unchanged policy. bun run verify passed 230 tests.",
+      "doneAt": "2026-12-26T08:56:23.138Z",
+      "doneBy": "01a2b179-3e00-77f3-829b-e0d832dd023d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b179-3e00-77f3-829b-e0d832dd023d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-d"
     },
     {
       "id": "2.7",
