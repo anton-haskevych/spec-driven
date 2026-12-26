@@ -27,6 +27,7 @@ import { doctorReport } from "./doctor";
 import { playbooksForGuide, playbooksForSpec } from "../playbook/playbooks";
 import { describeSettings, loadSettings } from "../playbook/settings";
 import type { ContextRequest } from "../context/request";
+import type { WorkflowEntry } from "../context/overview";
 import { specsInPlay } from "../context/infer-spec";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { heldByOthers, type HeldRead } from "../claims/live";
@@ -66,7 +67,7 @@ const APPLY_TOP_READY =
 
 export type HeldReader = (projectDir: string) => HeldRead | Promise<HeldRead>;
 
-export interface ContextDeps extends PlanReadDeps {
+export interface ContextDeps extends PlanReadDeps, WorkflowEntry {
   readHeld: HeldReader;
   readClaimsHere: ClaimsHereReader;
   origin?: OriginReads;
@@ -91,6 +92,7 @@ export async function contextPack(
   request: ContextRequest & { inferredFrom?: string },
   deps: ContextDeps = systemContextDeps(),
 ): Promise<string> {
+  if (!PACK_MODES.has(request.mode) || request.mode === "route") deps.onWorkflow?.(request.mode);
   if (!PACK_MODES.has(request.mode)) return "";
   const target = request.name ? { name: request.name, hint: request.hint, inferredFrom: request.inferredFrom } : inferContextTarget(projectDir, request, deps);
   if (typeof target === "string") return target;
@@ -113,24 +115,30 @@ export function inferContextTarget(projectDir: string, request: ContextRequest, 
   return `No spec named; the changed files belong to ${candidates.join(", ")}. Ask which one.`;
 }
 
-async function specPack(projectDir: string, request: ContextRequest, target: { name: string; inferredFrom?: string }, deps: ContextDeps): Promise<string> {
-  const { name, inferredFrom } = target;
+function loadTarget(projectDir: string, name: string, mode: string, deps: ContextDeps) {
   const specs = findSpecs(projectDir, name);
   if (specs.length !== 1 || !specs[0]) return "";
 
-  const listen = (listener: Listener) => deps.env && LISTENING_MODES.has(request.mode) && listenHere(gitAt(projectDir, deps.runner), ownSessionId(deps.env), listener);
+  const listen = (listener: Listener) => deps.env && LISTENING_MODES.has(mode) && listenHere(gitAt(projectDir, deps.runner), ownSessionId(deps.env), listener);
   // Before the plan is read, so a change in between is told.
   listen({ spec: specs[0].name });
   const plans = readPlansAt(projectDir, deps, deps.now?.() ?? new Date());
-  if (request.mode === "status" || request.mode === "babysit") {
+  if (mode === "status" || mode === "babysit") {
     const problem = planProblem(plans, specs);
-    if (problem) return (request.mode === "status" ? "Status unavailable: " : "Stop: ") + problem;
+    if (problem) return (mode === "status" ? "Status unavailable: " : "Stop: ") + problem;
   }
   const found = plans.state(specs[0]);
   const hasLedger = existsSync(join(found.spec.dir, "ledger", "INDEX.md"));
   if (deps.worker && !hasLedger) return "Stop: missing ledger/INDEX.md. Check the spec layout before proceeding.";
   if (!found.hasProgress || !hasLedger) return "";
+  return { plans, found, listen };
+}
 
+async function specPack(projectDir: string, request: ContextRequest, target: { name: string; inferredFrom?: string }, deps: ContextDeps): Promise<string> {
+  const { name, inferredFrom } = target;
+  const loaded = loadTarget(projectDir, name, request.mode, deps);
+  if (typeof loaded === "string") return loaded;
+  const { plans, found, listen } = loaded;
   const nodes = loadNodes(projectDir, plans);
   const doctor = doctorReport(projectDir, name, deps.runner, { nodes, plans }).split("\n").slice(0, DOCTOR_LINES).join("\n");
   const mode = request.mode === "route" ? "resume" : request.mode;
@@ -140,7 +148,8 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const settings = settingsLine(projectDir, mode === "status" || mode === "babysit" ? node?.meta : undefined);
   if (mode === "babysit") {
     const plan = plans.joined(found.spec.name);
-    return block(babysitPack({ state: found, doctor, settings, layout: specLayout(found, plan?.spec.specBranch), plan, prs: plans.prs(found.spec.name) }, request.hint));
+    return block(babysitPack({ state: found, doctor, settings, layout: specLayout(found, plan?.spec.specBranch), plan,
+      prs: plans.prs(found.spec.name), onWorkflow: deps.onWorkflow }, request.hint));
   }
   const heldHere = await deps.readHeld(projectDir);
   if ("ok" in heldHere) return `context: ${heldHere.reason}`;
@@ -154,22 +163,20 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const ready = readySet(state, nodes);
   const lifecycle = node?.status ? { status: node.status, stopped: node.status === "paused" || hasFinishedStatus(node) } : undefined;
   const common = { state, doctor, relations, ready, held, settings, lifecycle, stale: node?.meta.stale, pickedUp: picked.lines };
-  let body: string;
-  if (mode === "execute") {
-    const selected = selectExecutePhase(common, request.hint);
-    if (!selected.ok) body = unpickedPack({ ...common, playbooks: [], lessons: [] }, selected.reason, picked.elsewhere);
-    else {
-      const { phase } = selected.value;
-      listen({ spec: state.spec.name, phase: phase.id });
-      const startup = deps.worker && await workerStartup(projectDir, deps.runner, deps.worker, plans, state, phase);
-      // Its folder and its phase are its own, and somebody can have left edits all the same.
-      if (deps.worker && deps.origin) common.pickedUp.push(...savedWork(before, [phase], await deps.origin.copies(projectDir, state.spec.name)).lines);
-      const input = { ...common, startup, lessons: loadProjectLessons(projectDir) };
-      body = executeBody(projectDir, input, selected.value, picked.read);
-      if (deps.worker) return retainResult(block(body), wholeNotes(workerNotes(state, phase).other));
-    }
-  } else body = resumePack({ ...common, playbooks: playbooksForSpec(projectDir, state.spec), lessons: [] });
-  return block(body);
+  if (mode !== "execute") {
+    const onWorkflow = request.mode === "resume" ? deps.onWorkflow : undefined;
+    return block(resumePack({ ...common, onWorkflow, playbooks: playbooksForSpec(projectDir, state.spec), lessons: [] }));
+  }
+  const selected = selectExecutePhase(common, request.hint);
+  if (!selected.ok) return block(unpickedPack({ ...common, playbooks: [], lessons: [] }, selected.reason, picked.elsewhere));
+  const { phase } = selected.value;
+  listen({ spec: state.spec.name, phase: phase.id });
+  const startup = deps.worker && await workerStartup(projectDir, deps.runner, deps.worker, plans, state, phase);
+  if (deps.worker && deps.origin) common.pickedUp.push(...savedWork(before, [phase], await deps.origin.copies(projectDir, state.spec.name)).lines);
+  const input = { ...common, startup: startup?.text, lessons: loadProjectLessons(projectDir),
+    onWorkflow: startup?.stopped ? undefined : deps.onWorkflow };
+  const pack = block(executeBody(projectDir, input, selected.value, picked.read));
+  return deps.worker ? retainResult(pack, wholeNotes(workerNotes(state, phase).other)) : pack;
 }
 
 type BoardLineDeps = Pick<ContextDeps, "env" | "now" | "worker"> & { readOnly?: boolean };

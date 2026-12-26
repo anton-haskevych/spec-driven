@@ -1,4 +1,5 @@
 import { displayBoard } from "./display-board";
+import type { WorkflowEntry } from "../context/overview";
 import type { CrewDeps } from "../crew/deps";
 import { boardOutput, parseBoardArgs } from "./board";
 import { crewsCommand } from "./crew/crew-commands";
@@ -9,10 +10,10 @@ export { CREW_USAGE } from "./crew/crew-commands";
 
 type Execute = (command: string[]) => Promise<string>;
 
-export async function crewCommand(projectDir: string, args: readonly string[], execute: Execute, given: CrewsAtHand = {}): Promise<string> {
+export async function crewCommand(projectDir: string, args: readonly string[], execute: Execute, given: CrewsAtHand & WorkflowEntry = {}): Promise<string> {
   const [name, ...rest] = args;
   if (name === "board") return observeBoard(projectDir, rest, given.deps ?? executionDeps());
-  return inCrews(projectDir, given, (crews, deps) => crewsCommand(projectDir, args, crews, execute, deps));
+  return inCrews(projectDir, given, (crews, deps) => crewsCommand(projectDir, args, crews, execute, deps, given.onWorkflow));
 }
 
 async function observeBoard(root: string, args: string[], deps: CrewDeps): Promise<string> {

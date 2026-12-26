@@ -4,6 +4,7 @@ import { crewAction } from "./crew/crew-actions";
 import type { CrewDeps } from "./crew/deps";
 import { CONTINUING_MODES, contextPack, systemContextDeps } from "./commands/context";
 import { parseContextRequest } from "./context/request";
+import type { WorkflowEntry } from "./context/overview";
 import { doctorCommand, DOCTOR_USAGE } from "./commands/doctor";
 import { editsCommand, EDITS_USAGE } from "./commands/edits";
 import { GATES_USAGE, gatesReport } from "./commands/gates";
@@ -53,7 +54,7 @@ export interface Command {
 }
 
 // `assignment` is what the crew sent this session here for. Only its first commands have it.
-export interface CommandDeps extends CrewsAtHand, Dispatched {
+export interface CommandDeps extends CrewsAtHand, Dispatched, WorkflowEntry {
   // The request it works on said that a person reviews the PR first.
   hold?: boolean;
 }
@@ -69,7 +70,7 @@ export const COMMANDS: Record<string, Command> = {
       const { assignment } = given, request = parseContextRequest(args, (name) => name === assignment?.spec || findSpecs(dir, name).length > 0);
       const isPersons = !assignment && CONTINUING_MODES.has(request.mode);
       if (isPersons) await releaseLeftClaims(dir, given);
-      const pack = await contextPack(dir, request, { ...systemContextDeps(), ...(assignment && { worker: assignment }) });
+      const pack = await contextPack(dir, request, { ...systemContextDeps(), onWorkflow: given.onWorkflow, ...(assignment && { worker: assignment }) });
       return pack && isPersons ? [pack, ...keptForPerson(dir, given)].join("\n") : pack;
     },
   },
@@ -131,7 +132,7 @@ export async function run(argv: readonly string[], projectDir: string, deps: Com
 const asksHow = (args: readonly string[]) => args.slice(0, 2).includes("--help");
 const printsUsage = ([name, ...args]: readonly string[]) => name === undefined || !Object.hasOwn(COMMANDS, name) || asksHow(args);
 
-type Options = Pick<CommandDeps, "hold"> & Parameters<typeof dispatchForSession>[4];
+type Options = WorkflowEntry & Pick<CommandDeps, "hold"> & Parameters<typeof dispatchForSession>[4];
 
 const OWN_HUB = "These tools run from a source checkout with a hub of their own, so what sessions here do is missing. In a real project they push nothing and remove no folder. The installed plugin has the real hub.";
 
@@ -144,8 +145,8 @@ async function sayingWhichHub(argv: readonly string[], act: () => Promise<string
 }
 
 // A command as a session types it, in either app.
-export async function runForSession(argv: readonly string[], projectDir: string, deps: CrewDeps = executionDeps(), { hold = false, ...options }: Options = {}): Promise<string> {
+export async function runForSession(argv: readonly string[], projectDir: string, deps: CrewDeps = executionDeps(), { hold = false, onWorkflow, ...options }: Options = {}): Promise<string> {
   if (printsUsage(argv)) return run(argv, projectDir);
-  const ordinary = () => sayingWhichHub(argv, () => dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, { ...given, hold }), deps, options));
+  const ordinary = () => sayingWhichHub(argv, () => dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, { ...given, hold, onWorkflow }), deps, options));
   return publishedOr(projectDir, argv, () => localProgressOr(projectDir, argv, ordinary, deps), deps);
 }

@@ -1,4 +1,5 @@
 import type { PhaseState, SpecState } from "../core/spec-state";
+import type { WorkflowEntry } from "./overview";
 import { phasesToShip } from "../plan/delivery-history";
 import { carriedPhases } from "../plan/release-phases";
 import { prBranch, type PrDoc } from "../plan/docs/pr-doc";
@@ -6,7 +7,7 @@ import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { JoinedPlan } from "../plan/state-source";
 import { branchOf, type SpecLayout } from "../pr/groups";
 
-export interface BabysitPackInput {
+export interface BabysitPackInput extends WorkflowEntry {
   state: SpecState;
   doctor: string;
   settings?: string;
@@ -28,7 +29,7 @@ const FINAL_PR_LINE = "The final PR: every phase outside the ship-alone groups s
 const releaseLine = (head: string) => `A requested release: this PR ships only the phases below, checked at ${head.slice(0, 7)}. Other phases of the spec stay open and are not part of it. Follow babysit.md → *A requested release*.`;
 
 // `rest` after the spec is `<group> [hold]`; `hold` is a flag, never part of the group.
-export function babysitPack({ state, doctor, settings, layout, plan, prs }: BabysitPackInput, hint: string | undefined): string {
+export function babysitPack({ state, doctor, settings, layout, plan, prs, onWorkflow }: BabysitPackInput, hint: string | undefined): string {
   const words = hint?.split(/\s+/).filter(Boolean) ?? [];
   const hold = words.some((word) => word.toLowerCase() === "hold");
   const requested = words.filter((word) => word.toLowerCase() !== "hold").join(" ") || undefined;
@@ -42,6 +43,7 @@ export function babysitPack({ state, doctor, settings, layout, plan, prs }: Baby
   if (group === undefined) return requested === undefined ? `No PR group named; its groups: ${list}. Ask which PR to babysit.` : `No PR group ${requested} in ${spec}; its groups: ${list}. Tell the user and stop.`;
 
   const open = group.phases.filter((phase) => !phase.done).map((phase) => phase.id);
+  if (!open.length) onWorkflow?.("babysit");
   return [
     "Covers babysit.md's reads: the PR group's phases and the project settings. Read [babysit.md](babysit.md) now and follow it.",
     ...(hold ? ["Mode: hold-for-review (`hold`)."] : []),

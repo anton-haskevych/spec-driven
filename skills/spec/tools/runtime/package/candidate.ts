@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 import { ALIASES, PERSONAS } from "./contents";
+import { openingOf } from "../../context/overview";
 import { importedFiles } from "./imports";
 
 export interface CandidateAssets {
@@ -12,11 +13,12 @@ export interface CandidateAssets {
 }
 
 // Only what no module imports. inspectCandidate finds the rest from the imports themselves.
+const GUIDES = new Set([...ALIASES.values()].map(mode => `skills/spec/${mode}.md`));
 const REQUIRED = [
   ...["spec", "codex", "commands/crew/coordinator-main", "sync/sender-main", "sync/look-main",
     ...["spec-writes", "unsaved-work", "codex", "lesson-recall", "spec-file-check", "after-step", "hub-news"].map(name => `hooks/${name}`),
   ].map(name => `skills/spec/tools/${name}.ts`),
-  ...[...ALIASES].flatMap(([alias, mode]) => [alias, `skills/spec/${mode}.md`]),
+  ...ALIASES.keys(), ...GUIDES,
   ...PERSONAS.map(role => `agents/${role}.md`),
   ...["SKILL", "native-entry", "capabilities", "taxonomy", "principles", "archetypes", "crew-brief", "cloud-worker", "legacy-layout"].map(name => `skills/spec/${name}.md`),
   ...["crew/start", "crew/succession", "crew/rotation", "crew/one-spec", "crew/cloud"].map(name => `skills/spec/references/${name}.md`),
@@ -52,6 +54,7 @@ function fingerprint(root: string, version: string): Result<CandidateAssets> {
   for (const file of files) {
     const bytes = readPackaged(root, file);
     if (!bytes) return { ok: false, reason: `Missing or unsafe packaged file ${file}. Start a fresh session with the complete candidate.` };
+    if (GUIDES.has(file) && !openingOf(bytes.toString())) return { ok: false, reason: `Invalid opening Overview in ${file}.` };
     contents.set(file, bytes);
     if (file.endsWith(".ts")) for (const imported of importedFiles(file, bytes.toString())) files.add(imported);
   }

@@ -17,11 +17,13 @@ import { ownSessionId } from "./sessions/own";
 export async function runCodexCommand(argv: readonly string[], project: string, deps: CrewDeps = executionDeps(), run = runForSession): Promise<string> {
   const session = callerOf(deps.env);
   const root = realpathSync(join(import.meta.dir, "../../.."));
-  const { mode, command, isBare, revision, hold } = parseInvocation(argv, root);
+  const { command, isBare, revision, hold } = parseInvocation(argv, root);
   if (revision !== undefined) checkRevision(revision, deps);
   if (reachOf(command) !== "nothing") await refuseHelper(session, command, deps);
-  const said = await run(command, project, deps, { hold });
-  return isBare && mode !== undefined ? withInstructions(said, { mode, asked: command.at(-1) ?? "", project, root }) : said;
+  if (!isBare) return run(command, project, deps, { hold });
+  let mode: string | undefined;
+  const said = await run(command, project, deps, { hold, onWorkflow(selected) { mode = selected; } });
+  return mode ? withInstructions(said, { mode, project, root }) : said;
 }
 
 // Without a known session no phase and no crew could tell whose command this is.

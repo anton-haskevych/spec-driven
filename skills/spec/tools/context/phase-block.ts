@@ -4,6 +4,13 @@ import { fileBlock } from "./text";
 
 const PHASE_ENTRY_LIMIT = 8000;
 
+const tasksFit = (end?: number) => end !== undefined && end <= PHASE_ENTRY_LIMIT;
+
+export function phaseDelivered({ entry, liveTasks }: PhaseState, worker: boolean): boolean {
+  if (worker && liveTasks?.lines) return liveTasks.prose !== undefined;
+  return entry !== undefined && (!liveTasks || tasksFit(liveTasks.end));
+}
+
 export function phaseBlock(phase: PhaseState, worker = false): string {
   const { id, pointer, entry, liveTasks, code, gate, playbook } = phase;
   const metadata = [`Phase ${id}`, code ? "code" : "task", gate && `gate ${gate}`, playbook && `playbook ${playbook}`];
@@ -16,7 +23,7 @@ export function phaseBlock(phase: PhaseState, worker = false): string {
     return lines.join("\n");
   }
   if (liveTasks) {
-    const delivered = liveTasks.end !== undefined && liveTasks.end <= PHASE_ENTRY_LIMIT;
+    const delivered = tasksFit(liveTasks.end);
     lines.push(delivered
       ? `Complete live tasks — ${liveTasks.record}`
       : `Stop until you obtain the effective tasks for ${liveTasks.record}, including queued edits.`);
