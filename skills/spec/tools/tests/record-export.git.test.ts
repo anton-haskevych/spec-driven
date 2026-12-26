@@ -44,11 +44,15 @@ describe("spec.ts record export (real git)", () => {
     expect(inTree("progress.md")).not.toContain("On the board");
     expect(inTree("phases/phase-2.md")).toContain("needs: [1]\npr: B");
     expect(inTree("phases/phase-2.md")).toContain("- [ ] Alpha\n- [ ] Beta");
+    expect(recordPaths()).toContain("unjoined/" + SPEC + ".json");
+    expect(inTree("progress.md")).toContain("Deliberately exported");
     expect(recordPaths()).not.toContain(`specs/${SPEC}/`);
 
     expect(await exportSpec()).toBe(`export: ${SPEC} is not on the board; its files already hold its plan`);
     repo.commitAll("back to files");
     repo.git("push", "-q", "origin", "main");
     expect(await joinCommand(repo.dir, [SPEC], joinDeps)).toStartWith(`join: ${SPEC} is on the board (2 phases, 3 tasks`);
+    expect(recordPaths()).not.toContain("unjoined/");
+    expect(repo.git("--git-dir", repo.origin, "show", "main:" + SPEC_DIR + "/progress.md")).not.toContain("Deliberately exported");
   });
 });

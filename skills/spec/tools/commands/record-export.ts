@@ -4,6 +4,7 @@ import { readTextIfExists } from "../core/files";
 import { gitAt } from "../core/git";
 import { defaultBranch, type Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
+import { unjoinedPath } from "../plan/kinds";
 import { planBanner } from "../plan/banner";
 import { hasPhaseLines, planExport, type ExportPlan } from "../plan/export";
 import { frozenProgress } from "../plan/frozen-progress";
@@ -81,7 +82,8 @@ export function unjoinPlan(spec: string, exported: RecordView): RecordPlan {
     if (paths.length !== expected.length || expected.some((path) => view.version(path) !== exported.version(path))) {
       return { refused: `${spec} changed after export. Read the new plan and export again` };
     }
-    return { ops: paths.map((path) => ({ op: "delete" as const, path })), message: `record: ${spec} off the board` };
+    return { ops: [...paths.map((path) => ({ op: "delete" as const, path })),
+      { op: "replace", path: unjoinedPath(spec), doc: spec }], message: `record: ${spec} off the board` };
   };
 }
 

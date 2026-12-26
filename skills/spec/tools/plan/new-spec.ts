@@ -4,12 +4,13 @@ import type { RecordPlan } from "../record/write";
 import type { PhaseDoc } from "./docs/phase-doc";
 import { missingPrDocs, type PrDoc } from "./docs/pr-doc";
 import type { SpecDoc } from "./docs/spec-doc";
-import { phaseDocPath, prDocPath, questionDocPath, specDocPath } from "./kinds";
+import { phaseDocPath, prDocPath, questionDocPath, specDocPath, unjoinedPath } from "./kinds";
 import { readWritablePlan } from "./state-source";
 
 export const JOIN_MAX_OPS = 2000;
 
 interface NewSpec {
+  exported?: true;
   spec: SpecDoc;
   phases: readonly PhaseDoc[];
   prs?: readonly PrDoc[];
@@ -19,14 +20,19 @@ interface NewSpec {
 
 // `spec.json` is a create: of two machines writing a spec at once, the second finds it and changes nothing.
 // The spec's card lands in the same batch when no card covers it, so a spec on layout 4 always has one.
-export function newSpecPlan({ spec, phases, prs, questions, card }: NewSpec, verb: string): RecordPlan {
+export function newSpecPlan({ spec, phases, prs, questions, card, exported }: NewSpec, verb: "plan" | "join" | "upkeep"): RecordPlan {
   return (view) => {
     if (view.version(specDocPath(spec.name)) !== undefined) {
       if (!readWritablePlan(view, spec.name)) return { refused: `cannot verify the existing board plan for ${spec.name}` };
       return { unchanged: true };
     }
+    const marker = unjoinedPath(spec.name);
+    const unjoined = view.version(marker) !== undefined;
+    if ((unjoined && !exported) || (verb !== "join" && (unjoined || exported)))
+      return { refused: spec.name + " was deliberately exported" };
     return {
       ops: [
+        ...(unjoined ? [{ op: "delete" as const, path: marker }] : []),
         { op: "create", path: specDocPath(spec.name), doc: spec },
         ...phases.map((phase) => ({ op: "create" as const, path: phaseDocPath(spec.name, phase.id), doc: phase })),
         ...(prs ?? missingPrDocs(spec.name, phases, () => false)).map((doc) => ({ op: "create" as const, path: prDocPath(spec.name, doc.group), doc })),
