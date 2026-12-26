@@ -1,5 +1,6 @@
 import { availableParallelism } from "node:os";
 import { $ } from "bun";
+import { isInstruction, references } from "../skills/spec/tools/tests/instructions";
 import { indexSources } from "../skills/spec/tools/tests/real-git/debt-scan-imports";
 
 type TestIndex = Pick<ReturnType<typeof indexSources>, "tests" | "reverse">;
@@ -7,13 +8,28 @@ type TestIndex = Pick<ReturnType<typeof indexSources>, "tests" | "reverse">;
 export function phaseTests(changed: string[], { tests, reverse }: TestIndex) {
   const unit = (path: string) => tests.has(path) && !path.endsWith(".git.test.ts");
   const edited = changed.filter(unit);
-  if (edited.length) return edited;
-
-  const direct = new Set<string>();
-  for (const path of changed) {
-    for (const importer of reverse.get(path) ?? []) if (unit(importer)) direct.add(importer);
+  const guides = changed.filter(isInstruction);
+  if (edited.length && !guides.length) return edited;
+  const selected = new Set(edited);
+  if (!edited.length) {
+    for (const path of changed) {
+      for (const importer of reverse.get(path) ?? []) if (unit(importer)) selected.add(importer);
+    }
   }
-  return [...direct].sort();
+  for (const path of guides) {
+    for (const check of instructionChecks(path)) selected.add(`skills/spec/tools/tests/${check}.test.ts`);
+  }
+  return [...selected].sort();
+}
+
+function instructionChecks(path: string) {
+  const checks = ["commands-table", "skill-wiring", "workflow-parity"];
+  if (references.match(path)) return [...checks, "codex-candidate"];
+  if (/\/(SKILL|review|prep|create|handoff)\.md$/.test(path)) checks.push("skill-send-wiring");
+  if (/\/(SKILL|native-entry)\.md$/.test(path)) checks.push("native-guidance", "skill-hook-wiring");
+  if (/\/(execute|resume|native-entry)\.md$/.test(path)) checks.push("skill-startup");
+  if (/\/(SKILL|prep|create|handoff|review|idea|update|resume|babysit)\.md$/.test(path)) checks.push("skill-close-wiring");
+  return checks;
 }
 
 // A change anywhere can break a crew's rules, so these always run. Together they stay within 3 seconds.

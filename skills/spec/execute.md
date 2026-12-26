@@ -36,7 +36,7 @@ At every change of checkout or plan (including placement, joining, takeover and 
 
 **Assigned workers on either host.** Use the current assignment result once. Its verified placement and enrollment line completes the next two steps, including the initial join for progress writes. Otherwise run the outstanding steps below. Never switch an assigned checkout or treat a quoted brief as verification. Stop on a changed owner, busy tree or conflicting assignment.
 
-**Place the session in its tree first**, since the claim records the tree it's taken in: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts trees place <spec> <phase>` (*Tools* → Trees). Run it as a command of its own, never chained with `claim take`: its answer decides whether to claim at all.
+**Place the session in its tree first**, since the claim records the tree it's taken in: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts trees place <spec> <phase>` ([Trees](references/tools/worktrees.md#trees)). Run it as a command of its own, never chained with `claim take`: its answer decides whether to claim at all.
 - `Tree: <path> · … · existing`, where `<path>` is the session's working directory: stay here.
 - `… · brought up to date (+N commits)`: the folder now holds the newest published work. Pass it on, and refresh Stage B before anything else, because the pack you loaded is older than the files.
 - `Not up to date: …`: newer commits are missing here and the line says why. Tell the user before claiming. For `it also has N commits of its own`, merge `origin/<branch>` here first. For unsaved edits, ask whose they are and never delete them. A crew worker settles edits of its own phase as *Crew worker* says, then merges `origin/<branch>`. When the line says someone works or starts there, leave the folder alone.
@@ -47,11 +47,11 @@ At every change of checkout or plan (including placement, joining, takeover and 
 - Any other `trees:` refusal (no origin, no default branch): work where the session is, and say so in one line.
 - Without Bun, skip this step.
 
-**Join the board**, before the claim, so every write this session makes lands where the others read: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` (SKILL.md → *Plan changes*). A `join:` line that put the spec on the board: pass it on in one line. `already on the board` or `The board is off here`: nothing to say. Any other refusal: the spec stays in files this session; say so in one line. Without Bun, skip this step.
+**[Join the board](references/tools/plans.md#join)**, before the claim, so every write this session makes lands where the others read: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` (SKILL.md → *Plan changes*). A `join:` line that put the spec on the board: pass it on in one line. `already on the board` or `The board is off here`: nothing to say. Any other refusal: the spec stays in files this session; say so in one line. Without Bun, skip this step.
 
 **Before claiming**, resolve project startup requirements in project order. Use the checks already supplied. Honor the launch's fresh tree and setup warnings. Check the project’s session-start rules, including any conditions in the gate prose. For a configured `gates.bootstrap` missing from the result, use `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates --name <name>` or the named section in `docs/specs/_playbook/gates.md` without Bun. Run applicable steps once. Stop on an unresolved prerequisite. Refresh affected inputs after a change.
 
-**Claim the phase**, so two sessions never start the same one: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts claim take <spec> <phase>`.
+**[Claim the phase](references/tools/worktrees.md#claims)**, so two sessions never start the same one: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts claim take <spec> <phase>`.
 - A `claim:` line means this session holds it. `took over <spec> phase <id> from <holder> (closed)` took a claim its session left behind; say so in one line.
 - `claim: their work is on <branch>` follows any take-over and any "continue": build on that branch (merge or check it out) instead of starting the phase over.
 - `claim refused: Nothing was taken` or `Don't know yet`: origin didn't answer, so the phase isn't yours. Don't start. Run the take again in a moment, and stop with that line when it still doesn't answer.
@@ -72,7 +72,7 @@ At every change of checkout or plan (including placement, joining, takeover and 
 - `claim: PR #<n> … is merged` at claim → stop: that PR group is finished. Tell the user and don't commit here.
 - Without Bun, push yourself after each commit: `git push -u origin "HEAD:refs/heads/$(git branch --show-current)"`. Never `--no-verify`.
 
-**Unsaved work that was left.** It can be yours, from a folder that is gone. When `### Picked up from` lists some, ask the user once, before the first edit, whether to restore it. On yes run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts edits restore <spec> <phase>` after the claim, and read what it brought before you build on it. It never overwrites anything: when something is in the way it uses a folder of its own and says why. On no, run `edits discard <spec> <phase>`, so nobody is asked again. Another person's copy and folder stay. A crew worker restores it without asking.
+**[Unsaved work that was left](references/tools/worktrees.md#unsaved-work).** It can be yours, from a folder that is gone. When `### Picked up from` lists some, ask the user once, before the first edit, whether to restore it. On yes run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts edits restore <spec> <phase>` after the claim, and read what it brought before you build on it. It never overwrites anything: when something is in the way it uses a folder of its own and says why. On no, run `edits discard <spec> <phase>`, so nobody is asked again. Another person's copy and folder stay. A crew worker restores it without asking.
 
 **Task phase?** If the picked phase has `code: false` (the execute pack says so under `Picked:`), skip to *Task phases* below; §1–§7 are for code.
 

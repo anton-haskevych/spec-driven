@@ -1,11 +1,22 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PHASE_USAGE } from "../commands/phase";
 import { COMMANDS, run, USAGE } from "../spec";
+import { instructionFiles } from "./instructions";
 
-const SKILL_DIR = join(import.meta.dir, "..", "..");
-const MODE_FILES = readdirSync(SKILL_DIR).filter((file) => file.endsWith(".md"));
+function unknownCommands(text: string) {
+  const unknown: string[] = [];
+  for (const [, name] of text.matchAll(/(?:tools\/|`)spec\.ts["']?\s+([a-z][\w-]*)/g)) {
+    if (name && !Object.hasOwn(COMMANDS, name)) unknown.push(name);
+  }
+  for (const [, actions] of text.matchAll(/(?:spec\.ts["']?\s+|`)phase ([a-z][\w|-]*)/g)) {
+    for (const action of actions!.split("|")) {
+      if (!PHASE_USAGE.includes(`phase ${action} `)) unknown.push("phase " + action);
+    }
+  }
+  return unknown;
+}
 
 describe("spec.ts command table", () => {
   test("every command has usage text that starts with its name", () => {
@@ -24,11 +35,15 @@ describe("spec.ts command table", () => {
     expect(await run(["toString"], "/nowhere")).toBe(USAGE);
   });
 
-  test("every spec.ts command and phase action a mode file names exists", () => {
-    for (const file of MODE_FILES) {
-      const text = readFileSync(join(SKILL_DIR, file), "utf8");
-      for (const [, name] of text.matchAll(/tools\/spec\.ts ([a-z-]+)/g)) expect({ file, name, known: Object.hasOwn(COMMANDS, name ?? "") }).toEqual({ file, name, known: true });
-      for (const [, action] of text.matchAll(/spec\.ts phase ([a-z]+)/g)) expect({ file, action, known: PHASE_USAGE.includes(`phase ${action} `) }).toEqual({ file, action, known: true });
+  test("every spec.ts command and phase action in the guides exists", () => {
+    for (const file of instructionFiles()) {
+      const text = readFileSync(join(import.meta.dir, "../../../..", file), "utf8");
+      expect(unknownCommands(text), file).toEqual([]);
     }
+  });
+
+  test("a quoted command and later phase alternatives are checked independently", () => {
+    const text = 'bun "${CLAUDE_SKILL_DIR}/tools/spec.ts" missing\n`spec.ts phase tick|oops|move`';
+    expect(unknownCommands(text)).toEqual(["missing", "phase oops"]);
   });
 });

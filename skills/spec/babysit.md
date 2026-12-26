@@ -36,6 +36,8 @@ required gate is live, the claim is released and the close check succeeds for th
 
 ## How to run the commands
 
+For PR targets and command options see [Remote](references/tools/publication.md#remote).
+
 | Command | Bash call | Takes |
 |---|---|---|
 | `pr status`, `pr log`, `pr rerun`, `pr merge`, `claim` | foreground, default timeout | under 60 s |

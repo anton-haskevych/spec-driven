@@ -115,7 +115,7 @@ Handoff **must not**:
 
 ## 3. Commit
 
-Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts doctor <spec-name>`. Fix every `error` line and any `warning` this session caused, like a ledger entry with no INDEX row. Leave older warnings alone and name them in the completion signal.
+Run [the spec check](references/tools/checks.md#doctor) with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts doctor <spec-name>`. Fix every `error` line and any `warning` this session caused, like a ledger entry with no INDEX row. Leave older warnings alone and name them in the completion signal.
 
 Commit all changes, spec files and code, naming the files you mean. Leave `docs/journals/` out: journals stay on this computer. When the person asks to publish one, commit it on a branch, and it goes to main with the PR.
 
@@ -130,6 +130,8 @@ Next: <what the next agent should pick up>
 **A lane of a spec branch** (the crew brief's `Spec branch:` line, or `push` refusing `… is a lane of <spec>`) first takes in what the others did: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts merge-back <spec-name>`. Run each `Gate:` it prints and commit any fixes. A conflict → resolve it here, commit, run it again. If a required gate fails, keep the phase and say so.
 
 ## 3b. Finish
+
+For how the session closes and when the claim returns, see [Finish](references/tools/publication.md#finish).
 
 `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts finish <spec-name>` (`--also <path>` for a backlog file or project lesson this session wrote) does the rest, in this order: the spec's status, the send, the leftovers of a frozen `progress.md`, then giving the phase back, ending the session and removing finished folders. It checks before each of them, and gives the phase back only when nothing is left that needs this session. What is saved here leaves by itself afterwards, so never wait for it or check on it: `goes back by itself` and `being sent` are final answers. Never run those steps yourself.
 

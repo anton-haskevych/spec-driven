@@ -6,6 +6,8 @@ Answers "what can I start next, what waits on what, and what's open": a board of
 
 ## 1. Run the tool
 
+For filters, see [List](references/tools/board.md#list) and [Board](references/tools/board.md#board). For a requested live view, see [Page](references/tools/board.md#page).
+
 | The user asked for | Run |
 |---|---|
 | `/spec list` (nothing after it) | `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list` — the board |

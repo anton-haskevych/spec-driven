@@ -42,7 +42,7 @@ Compare recent commits against unchecked sub-items in the current phase entry. F
 
 ## 4. Apply progress changes
 
-Every change below is one `spec.ts phase …` command (SKILL.md → *Plan changes*). Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` before the first one and pass on its line when it joins the spec. Report each command's own line.
+Every change below is one `spec.ts phase …` command (SKILL.md → *Plan changes*, [Spec-file writers](references/tools/plans.md#spec-file-writers)). Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` before the first one and pass on its line when it joins the spec. Report each command's own line.
 
 An explicit update or a worker recording its own completed task covers the supported tick. Verify the current owner, version, task and evidence and read back the result. Preserve actual gate decisions. In files, prefer exact task text when recording multiple completions in one turn because the open-item numbers change.
 

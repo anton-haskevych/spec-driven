@@ -22,6 +22,8 @@ Instead, offer once, in the reply, to do it now or draft it ("I can draft the te
 
 ## Capture
 
+For board entries, follow the [card commands and privacy rules](references/tools/board.md#cards).
+
 Triggered by `/spec idea <text>`, or by the user saying "idea: …", "add to the backlog", "jot this down for later" in any session.
 
 A clear request authorizes one capture in the configured store. Preserve the exact words. Ask which text or target the user meant if either is unclear, or if the request could mean an edit, close, drop, archive or promotion. Never use a capture to make one of those choices. Check existing work before saving and stop after reporting the result.

@@ -32,7 +32,9 @@ See `SKILL.md` for layout rules, `product-brief.md` / `research/` semantics, and
 
 **Spin-off check first.** If this session already works another spec (a `/spec` command for a different name ran here, or you have been executing, reviewing or creating another spec), do not prep inline: follow *Spin-off* below. Prep here only when the user explicitly asks for it in this session.
 
-**Register the session** before you read any spec, so the sessions executing or reviewing this spec see a prep is under way: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register prep <name> --title "prep <name>"` (SKILL.md → *Tools* → Sessions). Settle the name first if it is still open. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and ledger and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `main folder:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it. A spin-off's fresh session registers the same way.
+**Register the session** before you read any spec, so the sessions executing or reviewing this spec see a prep is under way: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register prep <name> --title "prep <name>"` ([session details](references/tools/sessions.md#sessions)). Settle the name first if it is still open. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and ledger and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `main folder:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it. A spin-off's fresh session registers the same way.
+
+Before saving each set of edits, [check the changed files together](references/tools/checks.md#check-edited-files-together).
 
 Resolve the target folder `docs/specs/<name>/` in this order. If board authority or an existing plan is uncertain, preserve the work and stop before writing.
 
@@ -101,11 +103,11 @@ body once recon is locked, and finalizes this metadata.
 
 `area`/`domain`/`scope` are best-guess at this stage; `create.md` finalizes them. Board off: carry an idea's `priority` and `due` into the stub when prep started from one (board on, they live on the spec's card, below).
 
-**Project playbooks.** With the stub written, run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts playbooks <name>`. If it prints playbooks, they are the project's rules for this kind of work: follow them for the brief and aim recon at what they make load-bearing. Fix the stub's tags first if the wrong playbook (or none) comes back.
+**[Project playbooks](references/tools/checks.md#tag-playbooks).** With the stub written, run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts playbooks <name>`. If it prints playbooks, they are the project's rules for this kind of work: follow them for the brief and aim recon at what they make load-bearing. Fix the stub's tags first if the wrong playbook (or none) comes back.
 
 **Started from a backlog idea?** Board off: close it now: add `resolution: promoted → docs/specs/<name>/` to its frontmatter and `git mv` it into `docs/specs/_backlog/_closed/` (idea.md → *Close or drop a file*). Run `bash ${CLAUDE_SKILL_DIR}/scripts/spec-bump.sh <name>` any time you re-touch the stub to refresh `updated`.
 
-**The spec's card (board on).** Every spec has a card: the reason for the work, in the asker's words, and the one place its priority and due date are set. With the stub written, give it one, once:
+**[The spec's card](references/tools/board.md#cards) (board on).** Every spec has a card: the reason for the work, in the asker's words, and the one place its priority and due date are set. With the stub written, give it one, once:
 
 - Started from an idea card: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card cover <id> <name>`, then `card update <id> --commitment asked`.
 - Started from an idea file: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card import <slug> --cover <name>`, then move the file as idea.md → *Touching an idea file* says.
