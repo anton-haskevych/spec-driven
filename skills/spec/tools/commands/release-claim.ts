@@ -63,7 +63,7 @@ async function giveBackLater(world: ClaimWorld, own: readonly ClaimRow[], about:
   const { hub, project, git } = world, here = cloneHere(git), [{ spec }] = own as [ClaimRow], phases = own.map(({ phase }) => phase);
   const stays = (reason: string) => `claim refused: ${spec} phase ${phases.join(", ")} stays yours, because this computer could not note that you give it back (${reason}). Run claim release again.`;
   if (!here.ok) return stays(here.reason);
-  const { commonDir } = here.value, noted = givePhasesBack(hub, { project, session, commonDir, person: world.holder.user, host: deps.host }, own, deps.later?.head, deps.now.getTime());
+  const { commonDir } = here.value, noted = givePhasesBack(hub, commonDir, own, deps.later?.head, deps.now.getTime());
   if (!noted.ok) return stays(noted.reason);
   for (const phase of phases) leavePhase(hub, session, spec, phase);
   await giveUpAttempts(world, about, session, deps);

@@ -34,11 +34,11 @@ export const isClosing = (db: Database, project: string): boolean => db.query("S
 
 // The phases of a session that go back. Its folders are looked after once more, in the same change: from here on it gave
 // them back, whenever its process dies.
-export function givePhasesBack(hub: Hub, closed: Closed, claims: readonly Pick<ClaimRow, "spec" | "phase">[], head: string | undefined, now: number): Result<void> {
+export function givePhasesBack(hub: Hub, commonDir: string, claims: readonly ClaimRow[], head: string | undefined, now: number): Result<void> {
   return change(hub, (db) => {
-    for (const { spec, phase } of claims) {
-      put(db, { ...closed, spec, phase, head: head ?? null, askedAt: now });
-      leaveFolderIn(db, { project: closed.project, session: closed.session, spec, phase }, now);
+    for (const claim of claims) {
+      put(db, { ...claim, commonDir, host: claim.machine, head: head ?? null, askedAt: now });
+      leaveFolderIn(db, claim, now);
     }
     return { ok: true, value: undefined, events: "bookkeeping" };
   });
