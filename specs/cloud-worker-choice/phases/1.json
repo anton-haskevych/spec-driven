@@ -127,5 +127,20 @@
   ],
   "needsMerged": [
     "4"
+  ],
+  "merges": [
+    {
+      "number": 160,
+      "head": "62603dcf013fe2248e7fc8bc8b218bd57487563d",
+      "mergedSha": "cd7557e1d2ba5c48b263cfe15ddfeabcc5c69f7a",
+      "tasks": [
+        "1.1",
+        "1.2",
+        "1.6",
+        "1.7",
+        "1.8",
+        "1.9"
+      ]
+    }
   ]
 }
