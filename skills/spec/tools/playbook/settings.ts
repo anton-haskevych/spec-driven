@@ -1,3 +1,5 @@
+import { deploySetting, gateName, type DeploySetting } from "./deploy";
+export type { DeploySetting } from "./deploy";
 import { existsSync, statSync } from "node:fs";
 import { gitAt } from "../core/git";
 import { systemRunner, type Runner } from "../core/run";
@@ -45,12 +47,6 @@ export interface CrewSetting {
 
 // `ready`: a file of the project that is there once a machine in Claude's cloud can build it.
 export interface CloudSetting { ready: string }
-
-// Only infra deploys are babysat: a merged PR touching `paths` goes through the `gate` section.
-export interface DeploySetting {
-  paths: string[];
-  gate: string;
-}
 
 export interface ParsedSettings {
   settings: ProjectSettings;
@@ -183,14 +179,6 @@ function infraSignatures(value: unknown, problems: string[]): string[] {
   return signatures.filter((text) => !unusable.includes(text));
 }
 
-function deploySetting(section: FrontmatterData, present: boolean, problems: string[]): DeploySetting | undefined {
-  const paths = stringArray(section.paths, "deploy.paths", problems);
-  const gate = gateName(section.gate, "deploy.gate", problems);
-  if (paths.length > 0 && gate) return { paths, gate };
-  if (present) problems.push("deploy needs both paths and gate");
-  return undefined;
-}
-
 // Words that aren't gate kinds are dropped here and reported as errors by the doctor.
 export function selfApproveKinds(words: readonly string[]): { kinds: GateKind[]; unknown: string[] } {
   return { kinds: words.filter(isGateKind), unknown: words.filter((word) => !isGateKind(word)) };
@@ -232,13 +220,6 @@ function draftFlag(value: unknown, problems: string[]): boolean {
   if (typeof value === "boolean") return value;
   problems.push("pr.draft must be true or false");
   return DEFAULT_SETTINGS.pr.draft;
-}
-
-function gateName(value: unknown, key: string, problems: string[]): string | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value === "string" && value.trim()) return value.trim();
-  problems.push(`${key} must name a gates.md section`);
-  return undefined;
 }
 
 function optional<K extends string, V>(key: K, value: V | undefined): { [P in K]?: V } {
