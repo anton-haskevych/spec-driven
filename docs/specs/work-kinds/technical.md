@@ -69,12 +69,14 @@ Reserved tags `Work: design`, `Work: code`, `Work: setup`. `cards/work-tag.ts` r
 
 Phase 4 extends B’s closure rule. Share a pure `holdsSpecOpen` decision over phase facts in core. Design, code, setup and unsorted work hold while unfinished. An ask never holds, a check holds only for an open dependent. Carry kind, release and dependency facts into graph marks from both sources. An unreadable plan cannot prove completion. A named wait still requires its target even in a closed spec. Keep build completion, merge proof, deployment, crew delivery and session safety distinct.
 
-Phase 5 owns presentation. `plan/phase-stage.ts` derives `todo | doing | built | merged | live | done`. Replace the finished sets in `board/card-rows.ts` and `page/phases.ts`. Raise `BOARD_VERSION` and `PAGE_VERSION` with the output change.
+When automatic closure leaves open asks or checks, the spec document records their ids in `followUps`. Only a matching named request can resume one under that status. A status change clears the list. Explicit terminal states retain their protection. On publication, recalculate check consumers from the current board and published file plans. Whole-spec coverage uses the same obligations. Named coverage still needs completion of exactly that work.
+
+Phase 5 owns presentation. `plan/phase-stage.ts` derives `todo | doing | built | merged | live | done`. `cards/coverage.ts` keeps completion separate from the stage. `plan/work-left.ts` formats status, resume, list and focus. Board version 4 adds `lanes.noCode`, and page version 2 distinguishes merged, live and done squares. A card with no work evidence stays unclassified. A mixed card counts once under code if it includes code.
 
 ## Picking
 - A must implement implicit predecessors before the first join that knows kinds. Skip setup, checks and asks as implicit blockers of building. Share predecessor selection across linear and partially declared plans, `phaseNeeds`, `needsOf`, join, ranking and release ordering. Preserve explicit edges and file conflicts.
 - C prioritizes design and code, then work already begun within each group. `selectExecutePhase` with no hint takes design or code only. `/spec execute <spec> <phase>` runs any kind.
-- Crews: unchanged for what they launch (code). A crew may finish its delivery when the code is delivered and existing claim, question, publication and PR checks pass. Name remaining work and releases. An outstanding setup keeps the spec open.
+- Crews: unchanged for what they launch (code). A crew may finish once code is delivered, design, unsorted work and required checks are complete, and claim, approval, question, publication and PR checks pass. Name remaining work and releases. An outstanding setup keeps the spec open.
 - Board: new lane `noCode` in `Board`; the ready lane holds design and code.
 
 ## Tests

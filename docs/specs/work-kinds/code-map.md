@@ -41,13 +41,21 @@ Start here for each phase.
 | `skills/spec/tools/pr/gh.ts` | PR observations and merge timing | |
 | `skills/spec/tools/sync/keep-current.ts` | Writable settlement after refresh | |
 | `skills/spec/tools/playbook/settings.ts` | Manual paths and deploy gate | |
+| `skills/spec/tools/core/spec-completion.ts` | Whole-spec obligations and open consumers of checks | |
 | `skills/spec/tools/close/plan-facts.ts` | Automatic status | |
+| `skills/spec/tools/plan/ops/live.ts` | Recheck consumers at publication and retain named follow-ups | |
+| `skills/spec/tools/plan/remaining.ts` | Remaining work after delivery or safe close | |
+| `skills/spec/tools/cards/attention.ts` | Whole and named coverage for close proposals | |
+| `skills/spec/tools/plan/file-obligations.ts` | Keep both linear predecessors when joining | |
 | `skills/spec/tools/graph/nodes.ts` | Whole-spec completion | |
 | `skills/spec/tools/ready/refs.ts` | Wait resolution | |
 | `skills/spec/tools/ready/ready-set.ts` | Implicit predecessors | |
 | `skills/spec/tools/context/select-phase.ts` | Interactive pick | |
 | `skills/spec/tools/crew/completion.ts` | Crew delivery and ownership | |
 | `skills/spec/tools/plan/phase-stage.ts` | Shared stage | |
+| `skills/spec/tools/plan/work-left.ts` | Kind order, release waits and summary | |
+| `skills/spec/tools/board/no-code.ts` | Follow-up eligibility, claims and blocking reasons | |
+| `skills/spec/tools/page/progress.ts` | Card and phase bar counts | |
 | `skills/spec/tools/board/lanes.ts` | Visibility after closure | |
 | `skills/spec/tools/board/card-rows.ts` | Card progress | |
 | `skills/spec/tools/page/phases.ts` | Release display | |
