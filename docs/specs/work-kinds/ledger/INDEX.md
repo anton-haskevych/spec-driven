@@ -4,12 +4,15 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-release-evidence.md` — [phase 3, 7] — One green gate proves only its own merge
 
 ## Principles
+- `principle-preserve-obligations.md` — [phase 1, 4, 6] — Keep waits, evidence and approvals attached to the work
 
 ## Domain
 
 ## Decisions
+- `decision-build-and-release.md` — [phase 3, 4, 5] — Keep the build, release and crew decisions separate
 - `decision-no-watch-and-wait-phases.md` — [general, load-bearing] — a check is one look that decides what is built next
 
 ## Workarounds
