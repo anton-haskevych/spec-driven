@@ -50,7 +50,21 @@
     {
       "id": "2.3",
       "text": "`card list` shows the kind and never groups by the reserved tags; `--json` carries it",
-      "done": false
+      "done": true,
+      "evidence": "a0130e0fc73009e9ebdf1e032d15245e0040db4d on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T14:09:34.591Z",
+      "doneBy": "cloud-320eace3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-320eace3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     },
     {
       "id": "2.5",
