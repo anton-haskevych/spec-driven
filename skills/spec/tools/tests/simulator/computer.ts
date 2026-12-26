@@ -172,7 +172,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   const takeAway = (session: Session, phase: Phase) => jobs.start(session.id, async (self) => {
     const by = entrantOf(session, phase);
     const from = otherWorker(store.read(), by);
-    const observed = claims.find((claim) => claim.spec === phase.spec && claim.phase === phase.id)?.sha;
+    const observed = claimOn(phase)?.sha;
     if (from?.state !== "started" || (await liveness(self, from)).kind !== "running" || enterInstead(store.read(), takenOver(from, {}, now), by, now).kind !== "admitted") return;
     if (await self.outside(`take ${titleOf(phase)} away`) !== "good" || origin.offline) return;
     const sha = pushWithLease(session, phase, observed ? { kind: "at", sha: observed } : { kind: "absent" });
@@ -188,8 +188,11 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     return places.request(session, entrantOf(session, phase), () => pushClaim(session, phase));
   }
 
-  const pushClaim = (session: Claimant, phase: Phase): boolean =>
-    claims.some((claim) => claim.session === session.id && !claim.releasing) || pushWithLease(session, phase, { kind: "absent" }) !== undefined;
+  const claimOn = (phase: Phase) => claims.find(claim => claim.spec === phase.spec && claim.phase === phase.id);
+  function pushClaim(session: Claimant, phase: Phase): boolean {
+    const current = claimOn(phase);
+    return current ? current.session === session.id && !current.releasing : pushWithLease(session, phase, { kind: "absent" }) !== undefined;
+  }
 
   function pushWithLease(session: Claimant, phase: Phase, lease: Lease): string | undefined {
     const pushed = pushTo(origin, { claim: { spec: phase.spec, phase: phase.id, sessionId: session.id, workspace: session.cwd, claimedAt: "" }, holder: { user: PERSON, host: HERE } }, lease);

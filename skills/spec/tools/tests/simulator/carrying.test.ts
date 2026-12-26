@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { workerInTheCloud } from "./cloud";
 import { tasksOf } from "./cloud-world";
 import { CLOUD_MOMENTS, cloudEvents, withCloud, type CloudEvent } from "./cloud-events";
+import { wrongNow } from "./checks";
 import { computer } from "./computer";
 import { play } from "./play";
 import { holdsInEveryOrder, LONG_SEARCH_MS, sameOrdersEveryTime } from "./random-orders";
@@ -120,6 +121,37 @@ async function takeoverBeforePlacement() {
   }
   return { world, person, claim, originalStops, taking };
 }
+
+test("the original worker cannot reclaim the phase while its replacement is being placed", async () => {
+  const { world, taking, claim } = await takeoverBeforePlacement();
+  const original = world.hosts.sessions[0]!;
+  const before = world.store.read().workers;
+  expect(world.takeClaim(original)).toBeFalse();
+  expect(world.store.read().workers).toEqual(before);
+  expect(wrongNow(world)).toEqual([]);
+
+  await world.jobs.finish(taking.id);
+  expect(world.store.read().workers.filter(row => row.target === "1")).toMatchObject([
+    { state: "ended", closing: { takenOver: true } },
+    { session: taking.by, state: "started", claimedAt: world.now() },
+  ]);
+  expect(world.origin.refs.get("alpha/1")).toEqual(claim);
+  expect(wrongNow(world)).toEqual([]);
+});
+
+test("a later claim by the same session can only be placed by a fresh command", async () => {
+  const { world, person, taking, claim } = await takeoverBeforePlacement();
+  world.giveClaimBack(person);
+  expect(world.claimFor(person, world.plan[0]!)).toBeTrue();
+  const current = world.origin.refs.get("alpha/1")!;
+  expect(current.sha).not.toBe(claim.sha);
+  const before = world.store.read();
+  await world.jobs.finish(taking.id);
+  expect(world.store.read()).toEqual(before);
+  expect(world.takeClaim(person)).toBeTrue();
+  expect(world.origin.refs.get("alpha/1")).toEqual(current);
+  expect(wrongNow(world)).toEqual([]);
+});
 
 test("only a fresh claim can take over the running worker after its row changes", async () => {
   const { world, person, claim, taking } = await takeoverBeforePlacement();
