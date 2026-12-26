@@ -1,6 +1,4 @@
 ---
-needs: []
-pr: C
 ---
 
 # Phase 4 · Prepare the cloud worker branch before building its assignment

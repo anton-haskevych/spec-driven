@@ -34,7 +34,9 @@ export function cloudLaunch({ folder, objection, claim, publish, brief, cut }: C
       const claimed = await claim(there);
       if (!claimed.ok) return claimed;
       const base = await publish(there);
-      return base.ok ? { ok: true, value: { ...placed.value, claimedAt: now(), cloud: { ...worker.cloud, base: base.value } } } : base;
+      if (!base.ok) return base;
+      const launch = { ...placed.value.launch, head: base.value };
+      return { ok: true, value: { ...placed.value, launch, claimedAt: now(), cloud: { ...worker.cloud, base: base.value } } };
     },
     async request(worker, instructions) {
       const { cloud } = worker;
