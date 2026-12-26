@@ -88,7 +88,21 @@
     {
       "id": "2.5",
       "text": "Exercise progress, busy replies, stop and return through the shared path. Bind outbound actions to the verified native session, reject conflicting evidence and keep late pushes recoverable.",
-      "done": false
+      "done": true,
+      "evidence": "d9ca86f9ca08c0421f5e3090e8e03d112d72f33e on origin/feat/cloud-worker-choice-pr-d · fee844ac and d9ca86f9 · Both hosts shared the busy reply and handoff tests. Codex address conflicts, targeted stop, late pushes and return after issue verified with injected providers.",
+      "doneAt": "2026-12-26T08:49:14.317Z",
+      "doneBy": "01a2b179-3e00-77f3-829b-e0d832dd023d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b179-3e00-77f3-829b-e0d832dd023d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-d"
     },
     {
       "id": "2.6",
