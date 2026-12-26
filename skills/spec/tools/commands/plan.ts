@@ -18,7 +18,8 @@ import { stampedBy } from "../sessions/facts";
 import { recordPortsOf } from "../core/git-seams";
 import type { RecordPort } from "../record/ref";
 import { writeRecord, type StoreWrite } from "../record/write";
-import { newSpecPlan, systemJoinDeps, type JoinDeps } from "./join";
+import { newSpecPlan } from "../plan/new-spec";
+import { systemJoinDeps, type JoinDeps } from "./join";
 import { planReadiness } from "./crew/proposed-readiness";
 import { readPlansAt } from "../plan/read-plans";
 import { showPlan } from "../plan/revision/view";
@@ -88,7 +89,7 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   const claudeMd = readTextIfExists(join(folder.dir, "CLAUDE.md")) ?? "";
   const spec = { ...planned.spec, ...specFieldsFromFiles(claudeMd) };
   const files = projectWaits(loadNodes(projectDir));
-  const create = newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", () => {}, files);
+  const create = newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", files);
   const written = await writeRecord(confirmedByReading(port), stamp(create), { validate: validateRecordDoc });
   if (written.kind !== "landed") return writtenRefusal(folder.name, written);
   try {

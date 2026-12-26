@@ -1,29 +1,23 @@
-import { boardWaits } from "../plan/wait-graph";
-import { draftWaitProblems, type WaitGraph } from "../ready/work-waits";
+import { hasBoardBanner } from "../plan/banner";
+import { JOIN_MAX_OPS, newSpecPlan } from "../plan/new-spec";
+import { planWriteProblem, readPlansWith } from "../plan/read-plans";
 import type { Env } from "../core/env";
 import { gitAt, type Git } from "../core/git";
 import { NO_DEFAULT_BRANCH, defaultBranch, systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
 import type { Result } from "../core/result";
 import { isoTimestamp } from "../core/schedule";
 import { loadSpecStateFromFiles } from "../core/spec-state";
-import { isPlainObject } from "../record/document";
 import { boardWriter } from "../sessions/facts";
-import { readWritablePlan } from "../plan/state-source";
 import { stampedBy } from "../sessions/facts";
 import type { RecordPort } from "../record/ref";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
-import { writeRecord, type RecordPlan, type StoreWrite } from "../record/write";
-import { boardBase } from "../plan/board-base";
-import type { PhaseDoc } from "../plan/docs/phase-doc";
-import type { SpecDoc } from "../plan/docs/spec-doc";
+import { writeRecord, type StoreWrite } from "../record/write";
+import { boardBase, type BoardBase } from "../plan/board-base";
 import { planJoin, type JoinPlan } from "../plan/join";
-import type { QuestionDoc } from "../questions/question-doc";
-import { specCard, type SpecCardSeed } from "../cards/spec-card";
 import { copyFromFiles } from "../plan/upgrade-read";
 import { ghClient, type GhClient } from "../pr/gh";
 import { readTreeCopies } from "../plan/join-copies";
-import { missingPrDocs, type PrDoc } from "../plan/docs/pr-doc";
-import { phaseDocPath, prDocPath, questionDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
+import { specDocPath, validateRecordDoc } from "../plan/kinds";
 import { landBanner } from "../plan/land-banner";
 import { joinFromTree } from "./join-from-tree";
 import { joinTidy } from "./join-tidy";
@@ -64,27 +58,32 @@ export async function joinCommand(projectDir: string, args: readonly string[], d
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return "join: this repo has no origin; the board's record lives there";
   const joining = { git, branch, port, spec, gh: ghClient(projectDir, deps.runner) };
-  const preview = await previewJoin(joining, deps);
+  const base = boardBase(git, branch, "a join");
+  if (!base.ok) return "join: refused, nothing written. " + base.reason;
+  const folders = base.value.docs.named(spec);
+  if (folders.length === 1 && hasBoardBanner(folders[0]!.read("progress.md") ?? "")) {
+    const read = readPlansWith(git, deps, { from: "origin", now: deps.now() });
+    const plans = read.published ?? read;
+    const problem = planWriteProblem(base.value.docs, plans, spec);
+    if (problem) return "join: refused, nothing written. " + problem;
+    return plans.record.kind === "read" && plans.record.live ? "join: " + spec + " is already on the board" : "join: cannot confirm the board";
+  }
+  const preview = await previewJoin(joining, deps, base.value);
   if (!preview.ok) return `join: refused, nothing written. ${preview.reason}`;
   const { planned, treesRead } = preview.value;
-  let existing: unknown;
+  if (planned.left.length) return "join: refused, nothing written. " + planned.left.join("; ");
   const stamp = stampedBy(git, deps.env, projectDir, deps.now());
-  const written = await writeRecord(port, stamp(newSpecPlan(planned, "join", (doc) => (existing = doc))), {
+  const written = await writeRecord(port, stamp(newSpecPlan(planned, "join")), {
     validate: validateRecordDoc, maxOps: JOIN_MAX_OPS,
   });
-  const lines = [...planned.recorded, ...planned.left].map((line) => `join: ${line}`);
-  return [...lines, await resultLine(joining, planned, written, existing, treesRead)].join("\n");
+  const lines = (written.kind === "landed" ? planned.recorded : []).map((line) => `join: ${line}`);
+  return [...lines, await resultLine(joining, planned, written, treesRead)].join("\n");
 }
 
-// A join must land whole (a half-joined spec would read as half its plan), so it takes a load's limit, not an edit's.
-export const JOIN_MAX_OPS = 2000;
-
 export async function previewJoin(joining: Pick<Joining, "git" | "branch" | "spec" | "gh"> & { landed?: (head: string) => boolean },
-  deps: Pick<JoinDeps, "asyncRunner" | "now">): Promise<Result<{ planned: JoinPlan; treesRead: number }>> {
+  deps: Pick<JoinDeps, "asyncRunner" | "now">, base: BoardBase): Promise<Result<{ planned: JoinPlan; treesRead: number }>> {
   const { git, branch, spec } = joining;
-  const base = boardBase(git, branch, "a join");
-  if (!base.ok) return base;
-  const { tip, docs } = base.value;
+  const { tip, docs } = base;
   const folders = docs.named(spec);
   const [folder] = folders;
   if (!folder) return { ok: false, reason: `No spec named ${spec} on origin/${branch}; land the spec first.` };
@@ -102,52 +101,15 @@ export async function previewJoin(joining: Pick<Joining, "git" | "branch" | "spe
   return "refused" in planned ? { ok: false, reason: planned.refused } : { ok: true, value: { planned, treesRead: trees.value.length } };
 }
 
-export interface NewSpec {
-  spec: SpecDoc;
-  phases: readonly PhaseDoc[];
-  prs?: readonly PrDoc[];
-  questions?: readonly QuestionDoc[];
-  card?: SpecCardSeed;
-}
-
-// `spec.json` is a create: of two machines writing a spec at once, the second finds it and changes nothing.
-// The spec's card lands in the same batch when no card covers it, so a spec on layout 4 always has one.
-export function newSpecPlan({ spec, phases, prs, questions, card }: NewSpec, verb: "plan" | "join", seen: (doc: unknown) => void, files?: WaitGraph): RecordPlan {
-  return (view) => {
-    const current = view.doc(specDocPath(spec.name));
-    seen(current);
-    if (view.version(specDocPath(spec.name)) !== undefined) {
-      if (!readWritablePlan(view, spec.name)) return { refused: `cannot verify the existing board plan for ${spec.name}` };
-      return { unchanged: true };
-    }
-    if (verb === "plan") {
-      const problems = draftWaitProblems(boardWaits(view, files), spec.name, phases);
-      if (problems.length) return { refused: problems.join("; ") };
-    }
-    return {
-      ops: [
-        { op: "create", path: specDocPath(spec.name), doc: spec },
-        ...phases.map((phase) => ({ op: "create" as const, path: phaseDocPath(spec.name, phase.id), doc: phase })),
-        ...(prs ?? missingPrDocs(spec.name, phases, () => false)).map((doc) => ({ op: "create" as const, path: prDocPath(spec.name, doc.group), doc })),
-        ...(questions ?? []).map((doc) => ({ op: "create" as const, path: questionDocPath(spec.name, doc.id), doc })),
-        ...(card ? (specCard(view, spec.name, card, spec.joinedAt)?.ops ?? []) : []),
-      ],
-      message: `record: ${verb} ${spec.name}`,
-    };
-  };
-}
-
-async function resultLine(joining: Joining, planned: JoinPlan, written: StoreWrite, existing: unknown, treesRead: number): Promise<string> {
+async function resultLine(joining: Joining, planned: JoinPlan, written: StoreWrite, treesRead: number): Promise<string> {
   const { spec } = joining;
   if (written.kind === "landed") {
     const tasks = planned.phases.reduce((sum, phase) => sum + phase.tasks.length, 0);
     const counts = `${planned.phases.length} phases, ${tasks} tasks, ${treesRead} ${treesRead === 1 ? "worktree" : "worktrees"} read`;
-    return `join: ${spec} is on the board (${counts})${await bannerPart(joining, planned.spec.joinedAt)}`;
+    return `join: ${spec} is on the board (${counts})${await bannerPart(joining)}`;
   }
   if (written.kind === "unchanged" || (written.kind === "conflict" && written.path === specDocPath(spec))) {
-    const current = written.kind === "conflict" ? written.current : existing;
-    const joinedAt = isPlainObject(current) && typeof current.joinedAt === "string" ? current.joinedAt : planned.spec.joinedAt;
-    return `join: ${spec} is already on the board${await bannerPart(joining, joinedAt)}`;
+    return "join: " + spec + " is already on the board" + await bannerPart(joining);
   }
   if (written.kind === "offline") return `join: refused, nothing written. Can't reach origin (${written.reason}); a join is never queued.`;
   if (written.kind === "invalid") return `join: refused, nothing written. ${written.problems.join("; ")}`;
@@ -155,8 +117,8 @@ async function resultLine(joining: Joining, planned: JoinPlan, written: StoreWri
   return `join: refused, nothing written. ${written.reason}`;
 }
 
-async function bannerPart(joining: Joining, joinedAt: string): Promise<string> {
-  const landed = await landBanner(joining.git, joining.branch, joining.spec, { day: joinedAt.slice(0, 10) });
+async function bannerPart(joining: Joining): Promise<string> {
+  const landed = await landBanner(joining.git, joining.branch, joining.spec, joining.port);
   if (landed.kind === "landed") return ` · banner landed on ${joining.branch} (${landed.sha.slice(0, 7)})`;
   if (landed.kind === "unchanged") return "";
   return ` · banner not on ${joining.branch} yet (${landed.reason}); run join again to land it`;

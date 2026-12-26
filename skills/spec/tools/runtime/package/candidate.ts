@@ -15,7 +15,7 @@ export interface CandidateAssets {
 // Only what no module imports. inspectCandidate finds the rest from the imports themselves.
 const GUIDES = new Set([...ALIASES.values()].map(mode => `skills/spec/${mode}.md`));
 const REQUIRED = [
-  ...["spec", "codex", "commands/crew/coordinator-main", "sync/sender-main", "sync/look-main",
+  ...["spec", "codex", "commands/crew/coordinator-main", "sync/sender-main", "sync/look-main", "plan/upkeep-main",
     ...["spec-writes", "unsaved-work", "codex", "lesson-recall", "spec-file-check", "after-step", "hub-news"].map(name => `hooks/${name}`),
   ].map(name => `skills/spec/tools/${name}.ts`),
   ...ALIASES.keys(), ...GUIDES,

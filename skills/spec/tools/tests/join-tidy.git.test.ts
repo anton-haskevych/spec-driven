@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { joinCommand, type JoinDeps } from "../commands/join";
 import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
-import { joinedDocs, phaseDoc } from "./record-factories";
+import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { ON_BOARD } from "../phases/template";
 import { manualReadLine } from "../plan/banner";
@@ -24,6 +24,7 @@ function writeSpec(copy: WorkingCopy): void {
 describe("spec.ts join --tidy (real git)", () => {
   let repo: TestRepo;
   let deps: JoinDeps;
+  let record: ReturnType<typeof fakeRecord>;
   const tidy = () => joinCommand(repo.dir, [SPEC, "--tidy"], deps);
   const onMain = (path: string) => repo.git("--git-dir", repo.origin, "show", `main:${SPEC_DIR}/${path}`);
   const mainLog = () => repo.git("--git-dir", repo.origin, "log", "--format=%s", "main").split("\n");
@@ -33,16 +34,78 @@ describe("spec.ts join --tidy (real git)", () => {
     writeSpec(repo);
     repo.commitAll("spec");
     repo.git("push", "-q", "origin", "main");
-    const record = fakeRecord();
+    record = fakeRecord();
     seedRecord(record, {
       [META_PATH]: { layout: BOARD_LAYOUT },
-      ...joinedDocs(SPEC, [phaseDoc(), phaseDoc({ id: "2", needs: ["1"] })], { layout: RECORD_LAYOUT }),
+      ...joinedDocs(SPEC, [
+        phaseDoc({ tasks: [task({ text: "One", done: true, evidence: "abc1234" })] }),
+        phaseDoc({ id: "2", needs: ["1"], pr: "B", tasks: [
+          task({ id: "2.1", text: "Alpha", done: true, evidence: "new board tick" }), task({ id: "2.2", text: "Beta" }),
+        ] }),
+      ], { layout: RECORD_LAYOUT, joinedFrom: repo.git("rev-parse", "HEAD") }),
     });
     deps = { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, now: () => NOW,
       seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } };
   });
 
   afterEach(() => repo.cleanup());
+
+  test.each([
+    ["PR group", "pr: B", "pr: C"],
+    ["deployment wait", "needs: [1]", "needs-deployed: [1]"],
+    ["condition", "Alpha", "Alpha\n  Only after staff approve"],
+    ["new evidence", "[ ] Alpha", "[x] Alpha — https://example.com/review"],
+    ["duplicate", "Beta", "Beta\n- [ ] Beta"],
+  ])("a late %s leaves the entire plan intact", async (_, before, after) => {
+    const path = "phases/phase-2.md";
+    repo.write(SPEC_DIR + "/" + path, onMain(path).replace(before, after) + "\n");
+    repo.commitAll("late edit");
+    repo.git("push", "-q", "origin", "main");
+    const tips = () => [repo.git("ls-remote", "origin", "main"), record.tip];
+    const original = tips();
+    const said = await tidy();
+    expect(tips()).toEqual(original);
+    expect(said).toContain(path);
+  });
+
+  test("matching words cannot stand in for a transferred task id", async () => {
+    repo.write(SPEC_DIR + "/revision.json", JSON.stringify({ version: 2, phases: [
+      phaseDoc({ tasks: [task({ id: "4.1", text: "One" })] }),
+    ] }));
+    repo.commitAll("revised before join");
+    repo.git("push", "-q", "origin", "main");
+    seedRecord(record, {
+      [META_PATH]: { layout: BOARD_LAYOUT },
+      ...joinedDocs(SPEC, [
+        phaseDoc({ tasks: [task({ text: "One", done: true })] }),
+        phaseDoc({ id: "2", needs: ["1"], pr: "B", tasks: [task({ id: "2.1", text: "Alpha" }), task({ id: "2.2", text: "Beta" })] }),
+      ], { layout: RECORD_LAYOUT, joinedFrom: repo.git("rev-parse", "HEAD"), planVersion: 2 }),
+    });
+    const before = repo.git("ls-remote", "origin", "main");
+    const said = await tidy();
+    expect(repo.git("ls-remote", "origin", "main")).toBe(before);
+    expect(said).toContain("4.1");
+  });
+
+  test("a later board phase cannot authorize deleting boxes outside the joined snapshot", async () => {
+    const path = "phases/phase-3.md";
+    const head = repo.git("rev-parse", "HEAD");
+    seedRecord(record, {
+      [META_PATH]: { layout: BOARD_LAYOUT },
+      ...joinedDocs(SPEC, [
+        phaseDoc({ tasks: [task({ text: "One", done: true })] }),
+        phaseDoc({ id: "2", needs: ["1"], pr: "B", tasks: [task({ id: "2.1", text: "Alpha" }), task({ id: "2.2", text: "Beta" })] }),
+        phaseDoc({ id: "3" }),
+      ], { layout: RECORD_LAYOUT, joinedFrom: head }),
+    });
+    repo.write(SPEC_DIR + "/" + path, "# New phase\n\n- [ ] Keep the unpublished work\n");
+    repo.commitAll("more work");
+    repo.git("push", "-q", "origin", "main");
+    const before = repo.git("ls-remote", "origin", "main");
+    const said = await tidy();
+    expect(repo.git("ls-remote", "origin", "main")).toBe(before);
+    expect(said).toContain(path);
+  });
 
   test("one commit on main leaves the stub and phase files without boxes or edges; the checkout is untouched", async () => {
     const head = repo.git("rev-parse", "HEAD");

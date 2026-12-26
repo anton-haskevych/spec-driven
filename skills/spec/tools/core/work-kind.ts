@@ -24,3 +24,9 @@ export function newWorkProblem(id: string, { work, code }: { work?: unknown; cod
   if (code !== undefined && code !== isCode(work)) return `phase ${id}: work ${work} requires code: ${isCode(work)}`;
   return undefined;
 }
+
+export function implicitPredecessors<T extends { code: boolean; work?: WorkKind }>(phases: readonly T[], index: number): T[] {
+  const phase = phases[index];
+  const earlier = phases.slice(0, index);
+  return phase && builds(phase) ? earlier.filter(p => !needsReason(p.work)) : earlier;
+}

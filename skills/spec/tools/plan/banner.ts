@@ -1,4 +1,5 @@
 const BANNER_START = "> On the board since ";
+export const EXPORTED = "> Deliberately exported. This plan stays in files until joined again.";
 const TITLE = /^# /;
 
 export type BannerPlan = { kind: "write"; text: string } | { kind: "unchanged" };
@@ -14,7 +15,7 @@ export function hasBoardBanner(progress: string): boolean {
 // Under the title of progress.md, once.
 export function planBanner(progress: string, day: string): BannerPlan {
   if (hasBoardBanner(progress)) return { kind: "unchanged" };
-  const lines = progress.split("\n");
+  const lines = progress.split("\n").filter(line => line !== EXPORTED);
   const title = lines.findIndex((line) => TITLE.test(line));
   const at = title === -1 ? 0 : title + 1;
   const before = lines.slice(0, at);

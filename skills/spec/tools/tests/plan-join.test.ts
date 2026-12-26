@@ -13,6 +13,55 @@ function joined(input: Omit<JoinInput, "spec" | "joinedAt" | "onBase"> & { onBas
   return plan;
 }
 
+describe("file obligations", () => {
+  const attempt = (files: Map<string, string>) => planJoin({ spec: SPEC, base: copyOf("main", "a".repeat(40), files),
+    joinedAt: JOINED_AT, trees: [], onBase: () => true });
+
+  test("revision identity, transfers, retired phases and order survive a join", () => {
+    const files = specFiles([{ id: "1", tasks: ["Ship"] }]);
+    const history = { version: 4, preferredOrder: [["1"]], phases: [
+      { id: "1", file: pointer("1"), title: "P1", needs: [], outcome: "", code: true,
+        tasks: [{ id: "2.4", text: "Ship", done: false }], transferred: ["1.2"] },
+      { id: "2", file: pointer("2"), title: "P2", needs: [], outcome: "", code: true,
+        tasks: [], retired: { reason: "Moved" } },
+    ] };
+    files.set("revision.json", "{");
+    expect(attempt(files)).toMatchObject({ refused: expect.stringContaining("revision.json") });
+    files.set("revision.json", JSON.stringify(history));
+    expect(attempt(files)).toMatchObject({ spec: { planVersion: 4, preferredOrder: [["1"]] },
+      phases: [{ tasks: [{ id: "2.4" }], transferred: ["1.2"] }, { retired: { reason: "Moved" } }] });
+  });
+
+  test("missing phase prose cannot turn into an empty phase", () => {
+    const files = specFiles([{ id: "1", tasks: ["Ship"] }]);
+    files.delete(pointer("1"));
+    expect(attempt(files)).toMatchObject({ refused: expect.stringContaining(pointer("1")) });
+  });
+
+  test("examples are harmless, nested progress and attached instructions are obligations", () => {
+    const files = specFiles([{ id: "1", tasks: ["Ship"] }]);
+    const progress = files.get("progress.md")!;
+    files.set("progress.md", progress + "\n~~~md\n- [ ] Example\n~~~\n");
+    expect(attempt(files)).toHaveProperty("phases");
+    files.set("progress.md", progress + "  - [ ] Wait for approval\n");
+    expect(attempt(files)).toHaveProperty("refused");
+    files.set("progress.md", progress);
+    files.set(pointer("1"), files.get(pointer("1")) + "  Only after staff approve\n");
+    expect(attempt(files)).toHaveProperty("refused");
+  });
+
+  test("a phase pointer cannot hide an extra condition or evidence beside a deployment", () => {
+    const files = specFiles([{ id: "1", done: true, deployed: "2026-11-01", tasks: [["Ship", true]] }]);
+    expect(attempt(files)).toMatchObject({ phases: [{ deployed: "2026-11-01" }] });
+    files.set("progress.md", files.get("progress.md")!.trimEnd() + " — staff sign-off required\n");
+    expect(attempt(files)).toMatchObject({ refused: expect.stringContaining("staff sign-off") });
+  });
+
+  test("a checked phase with open work cannot silently reopen", () => {
+    expect(attempt(specFiles([{ id: "1", done: true, tasks: ["Ship"] }]))).toHaveProperty("refused");
+  });
+});
+
 describe("planJoin on the Nov 11 copies", () => {
   const { base, trees } = november11();
   const plan = joined({ base, trees });

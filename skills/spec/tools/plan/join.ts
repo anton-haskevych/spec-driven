@@ -1,3 +1,5 @@
+import { filePlanProblem, keepLinearWaits } from "./file-obligations";
+import { EXPORTED } from "./banner";
 import { firstSentence } from "../core/phase-entry";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { RECORD_LAYOUT } from "../record/layout";
@@ -37,6 +39,7 @@ export interface JoinInput {
 
 // `recorded`: what a tree added that main lacked; `left`: disagreements nothing was written for.
 export interface JoinPlan {
+  exported?: true;
   spec: SpecDoc;
   phases: PhaseDoc[];
   // The parks its in-flight files held, as question documents.
@@ -75,6 +78,13 @@ export function planJoin(input: JoinInput): JoinPlan | { refused: string } {
     left.push(...matched.left);
     return phaseDocOf([primary, ...compatible.map(c => c.candidate)], phaseNeeds(order, primary.phase, index), matched.tasks, input.joinedAt);
   });
+  if (!order.phases.some(phase => phase.edges.declared)) keepLinearWaits(phases);
+  const refused = filePlanProblem(input.base.state, phases);
+  if (refused) return { refused };
+  if (!left.length) for (const tree of input.trees) {
+    const problem = filePlanProblem(tree.state, phases, "tree");
+    if (problem) return { refused: where(tree) + ": " + problem };
+  }
   const history = input.base.state.fileRevision;
   if (history) {
     try {
@@ -94,7 +104,8 @@ export function planJoin(input: JoinInput): JoinPlan | { refused: string } {
   if (problems.length > 0) return { refused: `${input.spec}'s plan has problems: ${problems.join("; ")}` };
   const prs = copied?.prs ?? missingPrDocs(input.spec, phases, () => false);
   const noted = copied?.notes ? notesStep({ spec, phases }, copied.notes, input.joinedAt) : { phases, questions: [] };
-  return { spec, phases: noted.phases, questions: noted.questions, prs, ...(copied?.card ? { card: copied.card } : {}), recorded, left: [...new Set(left)] };
+  const exported = input.base.state.fileProgress?.split("\n").includes(EXPORTED);
+  return { spec, ...(exported && { exported: true }), phases: noted.phases, questions: noted.questions, prs, ...(copied?.card ? { card: copied.card } : {}), recorded, left: [...new Set(left)] };
 }
 
 // Main's phases in main's order; a phase only in a tree goes after the phase it follows there, when its

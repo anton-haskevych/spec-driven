@@ -1,3 +1,4 @@
+import { projectChanged } from "./command-change";
 import type { PushOutcome } from "./remote-push";
 import type { Result } from "./result";
 
@@ -63,5 +64,6 @@ async function landAttempt<T, S>(port: RefPort, plan: (tip: Tip) => RefEdit<T, S
   const pushed = port.push(commit.value, tip);
   if (pushed.kind === "refused") return { kind: "retry" };
   if (pushed.kind === "offline" || pushed.kind === "failed") return pushed;
+  projectChanged();
   return { kind: "landed", sha: commit.value, landed: edit.landed };
 }

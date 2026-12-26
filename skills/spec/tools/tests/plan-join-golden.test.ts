@@ -18,6 +18,10 @@ function sameReadySet(phases: readonly PhaseSpec[]): void {
 }
 
 describe("join writes the edges the ready set computes today", () => {
+  test("a completed middle phase cannot release work behind an open first phase", () => {
+    sameReadySet([{ id: "1", tasks: ["a"] }, { id: "2", done: true, tasks: [["b", true]] }, { id: "3", tasks: ["c"] }]);
+  });
+
   test("a linear spec: each phase needs the one before it", () => {
     const phases: PhaseSpec[] = [
       { id: "1", done: true, tasks: [["a", true]] },
@@ -45,4 +49,14 @@ describe("join writes the edges the ready set computes today", () => {
     const plan = planJoin({ spec: SPEC, base, trees: [], onBase: () => true, joinedAt: "2026-11-11T21:00:00-08:00" });
     expect("refused" in plan ? [] : plan.phases.map((phase) => phase.needs)).toEqual([[], ["1"], ["1"], ["1", "2", "3"], [], []]);
   });
+});
+
+test("linear migration skips open setup but still sees open code before a completed build", () => {
+  const tail: PhaseSpec[] = [
+    { id: "2", edges: "work: setup", tasks: ["Configure"] },
+    { id: "3", edges: "work: code", done: true, tasks: [["Done", true]] },
+    { id: "4", edges: "work: code", tasks: ["Build"] },
+  ];
+  sameReadySet(tail);
+  sameReadySet([{ id: "1", edges: "work: code", tasks: ["Earlier build"] }, ...tail]);
 });

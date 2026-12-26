@@ -72,6 +72,11 @@ export function storedTip(hub: Hub, project: string): Result<string | undefined>
   return read(hub, (db) => db.query<{ record_tip: string | null }, [string]>("SELECT record_tip FROM synced WHERE project = ?").get(project)?.record_tip ?? undefined);
 }
 
+export function freshEvents(db: Database, events: readonly NewEvent[]) {
+  return events.filter(event => event.kind !== "plan-moved" || !event.spec ||
+    !db.query("SELECT 1 FROM events WHERE project = ? AND kind = 'plan-moved' AND spec = ? LIMIT 1").get(event.project, event.spec));
+}
+
 export const TIP_MOVED = "the hub's copy of the board moved meanwhile";
 
 // Refused when the hub's tip is no longer the one the step starts from: whoever moved it stored those events. A change of
@@ -90,7 +95,8 @@ export function storeStep(hub: Hub, project: string, { from, tip, documents, eve
       else put.run(project, path, version, text);
     }
     for (const marker of landed) stopWaiting(db, project, marker);
-    return { ok: true, value: undefined, events: events.length ? events : "bookkeeping" };
+    const fresh = freshEvents(db, events);
+    return { ok: true, value: undefined, events: fresh.length ? fresh : "bookkeeping" };
   });
 }
 

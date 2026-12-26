@@ -1,4 +1,4 @@
-import { builds, needsReason } from "../core/work-kind";
+import { implicitPredecessors } from "../core/work-kind";
 import { prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
@@ -33,21 +33,15 @@ export function isWip(phase: PhaseState): boolean {
   return !phase.done && (phase.summary?.deliverables.checked ?? 0) > 0;
 }
 
-function predecessors(state: SpecState, index: number): PhaseState[] {
-  const phase = state.phases[index];
-  const earlier = state.phases.slice(0, index);
-  return phase && builds(phase) ? earlier.filter(p => !needsReason(p.work)) : earlier;
-}
-
 function linearReasons(state: SpecState, index: number): string[] {
-  const earlier = predecessors(state, index).find((phase) => !phase.done);
+  const earlier = implicitPredecessors(state.phases, index).find((phase) => !phase.done);
   return earlier ? [`after phase ${earlier.id} (no edges declared, so order follows progress.md)`] : [];
 }
 
 // Linear specs list only the previous phase: the direct dependency, which is what "unblocks" counts.
 export function phaseNeeds(state: SpecState, phase: PhaseState, index: number): string[] {
   if (phase.edges.declared) return phase.edges.needs;
-  const earlier = predecessors(state, index);
+  const earlier = implicitPredecessors(state.phases, index);
   return (state.phases.some(p => p.edges.declared) ? earlier : earlier.slice(-1)).map(p => p.id);
 }
 
@@ -83,6 +77,6 @@ export function sameFileBlockers(state: SpecState, phase: PhaseState, index: num
 export function needsOf(state: SpecState, phase: PhaseState): string[] {
   const index = state.phases.indexOf(phase);
   if (state.phases.some((candidate) => candidate.edges.declared)) return phaseNeeds(state, phase, index);
-  const earlier = predecessors(state, index).findLast((candidate) => !candidate.done);
+  const earlier = implicitPredecessors(state.phases, index).findLast((candidate) => !candidate.done);
   return earlier ? [earlier.id] : [];
 }

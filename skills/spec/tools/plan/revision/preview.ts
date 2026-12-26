@@ -35,8 +35,6 @@ function fromFiles(folder: SpecFolder, plans: PlanSource): JoinedPlan {
   const joined = planJoin({ spec: folder.name, base: { tree: "checkout", head: "", state },
     trees: [], onBase: () => true, joinedAt: "1970-01-01" });
   if ("refused" in joined) throw Error(joined.refused);
-  const read = diskReader(folder.dir);
-  if (read(HISTORY) !== undefined && !state.fileRevision) throw Error("Unreadable file history");
   const phases = joined.phases.map(phase => {
     const park = parkOf(state.inFlight ?? [], phase.id);
     if (park) phase.parks = [park];
