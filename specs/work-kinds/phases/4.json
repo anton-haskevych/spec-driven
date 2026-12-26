@@ -83,7 +83,21 @@
     {
       "id": "4.6",
       "text": "The crew simulator plays phases of every kind",
-      "done": false
+      "done": true,
+      "evidence": "a3dc81f06f716cb36eb15e2daef5120ca358a909 on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T15:27:53.088Z",
+      "doneBy": "cloud-257efb87",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-257efb87"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     },
     {
       "id": "4.7",
