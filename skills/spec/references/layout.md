@@ -93,8 +93,7 @@ docs/specs/<name>/
 - **Slugs must be unique across phases.** Agent proposes slugs and asks the user when two are similar.
 - **Ids never change or disappear.** New phases come from `spec.ts phase add` (next integer, or `--after 7` → `7a`); `phase split` keeps the original id and adds lettered parts. Phase lines in `progress.md` are top-level only: a nested `- [ ] Phase …` line is invisible to the tools, and the doctor warns about it.
 - **Give each phase a [work kind](#work-kinds).** Size each code task to one tested commit. Tick non-code deliverables with evidence such as a link, date or file.
-- **Keep branch checks with the work.** Run local tests, Playwright and previews in the implementation phase or at PR opening. Never create a phase to open a PR or watch a release.
-- **A decision that needs a release** can be a `check`. Give it the acceptance criteria, who records the result and `needs-merged: [11]` or `needs-deployed: [11]` on the shipping code. Move any approval with it. Make the phase that acts on the answer wait for the check.
+- **Keep branch checks with the work.** Run local tests, Playwright and previews with the implementation or at PR opening. Opening a PR is never a phase.
 - **Record ordering edges** in the phase file's frontmatter ([Phase edges](#phase-edges)). Never hand-write "parallelizable with"; it is computed.
 - **On the board**, a phase's tasks, edges, PR group and deployed day live in its record document; the phase file keeps the goal, Outcome, guidance, files to touch and notes, with one sentence where the Deliverables were. Task ids are `<phase>.<n>` and stay with a task that moves.
 
@@ -110,7 +109,15 @@ Choose exactly one kind per phase by its result. Every task inherits it. Separat
 | `check` | One observation that decides what to build next |
 | `ask` | Someone answers a question or receives a message |
 
-Write `code: true` for `work: code` and `code: false` for the other four. Read an absent or unknown `work` through `code`. Sort legacy no-code work by its deliverables when editing or reviewing it. An approval needs a gate and its task even on a design phase. A new plan must name a phase that waits for each check. The doctor warns about unused checks in existing plans.
+Write `code: true` for `work: code` and `code: false` for the other four. Read an absent or unknown `work` through `code`. Sort legacy no-code work by its deliverables when editing or reviewing it. An approval needs a gate and its task even on a design phase.
+
+### When a check earns a phase
+
+Name one observation, who records it, the possible answers and what a later phase builds differently for each. That phase must explicitly wait for the check. A new plan refuses an unused check and the doctor flags existing ones.
+
+If only a release exposes the answer, give the check `needs-merged` or `needs-deployed` on the shipping code. A release wait alone never justifies a phase. For routine release confirmation the [babysitter](../babysit.md#3-merge-and-report) looks once after merge.
+
+Never plan elapsed time, a count of clean runs or repeated monitoring. If ongoing detection is itself the agreed goal, build a test or alert as code.
 
 ## Phase edges
 
@@ -120,7 +127,7 @@ Each phase file starts with frontmatter that holds only hard constraints:
 ---
 needs: [2, 3, competitions-content-publishing-safety#2]  # must be ticked first; local ids, spec#phase or a whole spec
 needs-merged: [2]           # its work must be proven merged on the default branch, not just ticked
-needs-deployed: [2]         # must be ticked and deployed (blue/green, bake time), not just merged
+needs-deployed: [2]         # must be ticked and deployed (e.g. blue/green rollout)
 same-files-as: [5]          # no logical dependency, but edits the same files: lands after 5, not alongside
 pr: B                       # PR group; pr-opening.md's split comes from these (code phases only)
 due: 2026-10-15             # optional; only for a real date

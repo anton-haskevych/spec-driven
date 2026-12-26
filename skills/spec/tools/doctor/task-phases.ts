@@ -35,10 +35,10 @@ function checkPhase(file: string, phase: PhaseState): Issue[] {
 
   const issues: Issue[] = [];
   if (!phase.work && SELF_CHECK.test(phase.name) && !waitsForRelease(phase.edges)) {
-    issues.push(warning(file, `task phase "${phase.name}" looks like checking our own work; that belongs in pr-opening.md, not a phase. A check that only the release makes possible waits for it: needs-merged or needs-deployed`));
+    issues.push(warning(file, `"${phase.name}" looks like checking our own work. Keep branch checks in pr-opening.md. A separate check needs one observation that decides what a later phase builds.`));
   }
   if (phase.edges.pr) {
-    issues.push(warning(file, `task phase has pr: ${phase.edges.pr}, but task phases open no PR; drop the field`));
+    issues.push(warning(file, `Only code opens a PR. Remove pr: ${phase.edges.pr} from this phase.`));
   }
   const body = parsed.kind === "invalid" ? "" : parsed.body;
   return [...issues, ...unevidencedItems(body).map((item) => warning(file, `ticked "${item}" without evidence; add a link, date or file after it`))];

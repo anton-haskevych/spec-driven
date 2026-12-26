@@ -59,5 +59,9 @@ test("the board draft in the authoring template applies as written", async () =>
   const draft = template.split("```json")[1]!.split("```")[0]!;
   const result = planApply("alpha", JSON.parse(draft), AT);
   if ("problems" in result) throw Error(result.problems.join("; "));
-  expect(result.phases.some(phase => phase.work && phase.why)).toBe(true);
+  const check = result.phases.find(phase => phase.work === "check");
+  if (!check) throw Error("Show which observation decides the importer");
+  const importer = result.phases.find(phase => phase.work === "code");
+  expect(importer?.needs).toContain(check.id);
+  expect(importer?.why?.[check.id]).toMatch(/date format/i);
 });

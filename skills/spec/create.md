@@ -106,8 +106,7 @@ Draft the implementation phases, **then stop and agree on them with the user bef
 
 **Plan one result at a time.** Choose one [work kind](references/layout.md#work-kinds) per phase and put `work` in the [draft](references/templates.md) or file. For example, getting the sample, building the importer and telling the owner are separate phases. Explain each design or code wait on setup, check or ask in `why`.
 
-- **Never create a "Verification" phase, a "Manual QA" phase, or an "Open PR" phase.** Checks the branch can run stay with the phase that builds the thing or in `pr-opening.md` (scaffolded below; [PR checks](references/writing.md#pr-openingmd-semantics)). If you're about to write "Phase N — Verification," stop: that content is `pr-opening.md`'s pre-PR checks.
-- **For every check, ask what has to exist before it can pass.** Local Playwright or a sandbox that runs the branch: keep it in the phase. This change merged, published or deployed: use a follow-up `check` only when its answer decides another phase, and make that phase wait for it ([Per-phase entry rules](references/layout.md#per-phase-entry-rules)).
+Apply the [check rule](references/layout.md#when-a-check-earns-a-phase) before proposing phases. Keep branch QA with implementation or in [PR checks](references/writing.md#pr-openingmd-semantics). Omit waiting periods. For each proposed observation name the later phase and the choice it makes from the answer.
 
 For each planned phase, prepare:
 - **Phase goal** — what this phase delivers

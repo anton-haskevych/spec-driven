@@ -137,7 +137,7 @@ the two sides want behaviour the code, spec and tests can't reconcile, and name 
 1. `pr merge <n>` → `Merged: #<n> · <method> · <sha>`. Refusals: `not green — …` → wait again;
    `pr.merge is not set` → ask the user for the method once and pass `--method`; a 405 → *Conflict*.
    A trailing `merge line not landed — …` or `PR #<n> not recorded on the board: …` doesn't undo the merge: say it in the report (the next `pr status` records it).
-2. Infra PR? Run *Deploy only for infra* (below) before reporting. Then `pr log <n>` for the timeline, then `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts ready <spec>` for what's next.
+2. Infra PR? Run *Deploy only for infra* (below) before reporting. For routine confirmation, look once at the available release result after merge. Report what is known, including an unavailable result. Do not start a monitoring period or mark a deployment from that look. Then `pr log <n>` for the timeline, then `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts ready <spec>` for what's next.
 3. `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts finish <spec-name>`: it gives the PR back, ends the session and removes finished folders. Do what its `Open:` lines ask of you and run it again (handoff.md → *Finish*).
 4. One message, ending with its last line, then the session is done:
    ```

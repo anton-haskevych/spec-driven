@@ -196,9 +196,11 @@ When `spec.ts settings` says `board record on`, the plan is written in one batch
    { "phases": [
      { "id": "1", "title": "Sample export", "outcome": "The team has a sample CSV.", "file": "phases/phase-1-sample.md",
        "work": "setup", "code": false, "needs": [], "tasks": ["Get a sample export"] },
-     { "id": "2", "title": "Importer", "outcome": "The importer reads the sample.", "file": "phases/phase-2-import.md",
-       "work": "code", "code": true, "needs": ["1"], "why": { "1": "CSV headers for the importer" },
-       "pr": "A", "tasks": ["Read rows by column name"] }
+     { "id": "2", "title": "Identify dates", "outcome": "We know which date parser to build.", "file": "phases/phase-2-dates.md",
+       "work": "check", "needs": ["1"], "tasks": ["Read one unambiguous date in the sample and record whether day or month comes first"] },
+     { "id": "3", "title": "Importer", "outcome": "The importer reads the sample.", "file": "phases/phase-3-import.md",
+       "work": "code", "needs": ["1", "2"], "why": { "1": "CSV headers for the importer", "2": "Date format for the parser" },
+       "pr": "A", "tasks": ["Read rows by column name", "Parse dates in the recorded order"] }
    ] }
    ```
    Give every phase [its kind](layout.md#work-kinds) and explicit `needs` (`[]` when independent). The tool derives `code` if omitted. Use `needsMerged`, `needsDeployed`, `sameFilesAs`, `pr` and `gate` where applicable. For `"gate": "design"` include a task like `"Gate: design agreed with the owner"`. The tool assigns task ids `<phase>.<n>`.
