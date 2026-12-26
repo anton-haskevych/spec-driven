@@ -60,6 +60,7 @@ Show the verified session link or the native thread ID alongside a running worke
 
 | Decision | Chosen | Alternative considered | Reason |
 |---|---|---|---|
+| Cloud launch | Prepare the phase lane before writing its assignment | Rely on the overseer's checkout | The worker needs the same phase instructions and prerequisite code even when the crew started earlier. |
 | Order | Prove the shared contract with Claude first, then implement Codex | Develop the two paths together | A working Claude path gives us a baseline and exposes assumptions before another provider depends on them. |
 | One crew | Use the existing WorkerHost contract and shared observer | Copy Claude's crew flow into a Codex integration | The same branch, question and claim must have one owner and one interpretation. |
 | Selection | Resolve once at a new request and persist the result | Reuse the current tick's app | A background process or replacement overseer can differ from the requester. |
