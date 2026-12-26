@@ -94,7 +94,21 @@
     {
       "id": "5.5",
       "text": "The card row stops asking what the customer was told",
-      "done": false
+      "done": true,
+      "evidence": "61c6def82088f9a1abae89438072efb7407df1e5 on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T15:57:21.396Z",
+      "doneBy": "cloud-2ab1395a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-2ab1395a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     },
     {
       "id": "5.6",
