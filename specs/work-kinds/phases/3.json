@@ -72,7 +72,21 @@
     {
       "id": "3.5",
       "text": "Sync and `finish` recheck the current plan when publishing inferred closure. Keep joined code open through the last release and preserve deliberate statuses",
-      "done": false
+      "done": true,
+      "evidence": "b9e3fe78fc101fb49e47850bad881876a19e1974 on origin/feat/work-kinds-pr-b",
+      "doneAt": "2026-12-26T13:09:11.628Z",
+      "doneBy": "cloud-5a97ad6a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-5a97ad6a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-b"
     },
     {
       "id": "3.6",
