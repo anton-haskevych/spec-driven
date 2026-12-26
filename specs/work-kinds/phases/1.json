@@ -63,7 +63,21 @@
     {
       "id": "1.6",
       "text": "`plan apply` refuses a check that nothing waits for; the doctor warns about one in an existing plan",
-      "done": false
+      "done": true,
+      "evidence": "25b6a441f00ef06800fd4ac0a1c5d489e4b8b3a5 on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T13:46:58.969Z",
+      "doneBy": "cloud-e9ae38d1",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-e9ae38d1"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     },
     {
       "id": "1.7",
