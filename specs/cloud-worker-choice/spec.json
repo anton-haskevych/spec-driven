@@ -1,15 +1,33 @@
 {
   "name": "cloud-worker-choice",
-  "planVersion": 3,
+  "planVersion": 4,
   "phases": [
     "1",
     "1a",
     "2",
-    "3"
+    "3",
+    "4"
   ],
   "joinedAt": "2026-12-25T21:18:10-08:00",
   "joinedFrom": "c195e191dc049d66305098c53485d02748856b60",
-  "layout": 4,
+  "layout": 5,
   "status": "draft",
-  "lastRevision": "3b14669f2ec2cff480c15df11c05780c0fca69acbbe9d9cd694db24dc1f86247"
+  "lastRevision": "a79853ada591f430468b6c6eb5e842e1371e32e4f48d83f91da457e5057e794a",
+  "preferredOrder": [
+    [
+      "4"
+    ],
+    [
+      "1"
+    ],
+    [
+      "1a"
+    ],
+    [
+      "2"
+    ],
+    [
+      "3"
+    ]
+  ]
 }

@@ -1,0 +1,36 @@
+{
+  "id": "4",
+  "title": "Prepare the cloud worker branch before building its assignment",
+  "outcome": "Cloud workers start with the current code and phase instructions, even when an older branch is reused. A failed start can be retried without losing work or starting a duplicate.",
+  "file": "phases/phase-4-prepare-the-cloud-worker-branch-before-building-its-assignment.md",
+  "needs": [],
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Reproduce a passing root check and stale new lane through the cloud launch caller. Prepare the lane from the current default and integration tips so its code, phase text and assigned base agree before dispatch.",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Apply the same preparation to a reused lane and a recreated worktree. Preserve committed work on both sides, refuse dirty or conflicting state safely and leave the shared integration branch untouched.",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Recheck the selected revision before dispatch. Exercise missing phase text, a moving remote, failed checks and a competing claim. Send no worker from an unverified base and preserve the existing owner and work.",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "Retry a withdrawn attempt through the ordinary crew path. Prove one worker, one claim and a matching branch tip, including lost replies. Cover named and automatic selection without changing local behavior.",
+      "done": false
+    },
+    {
+      "id": "4.5",
+      "text": "Keep gated lane delivery as the sole route back to the shared branch. Test the launch and return using an isolated Git origin and injected providers, document recovery and bump the plugin version for the standalone PR.",
+      "done": false
+    }
+  ],
+  "pr": "C"
+}

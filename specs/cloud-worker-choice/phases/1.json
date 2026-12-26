@@ -40,5 +40,8 @@
   ],
   "needsDeployed": [
     "session-identity-and-handoffs#1"
+  ],
+  "needsMerged": [
+    "4"
   ]
 }
