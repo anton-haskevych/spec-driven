@@ -1,6 +1,14 @@
 # Oversee Crew Mode
 
-This session becomes the overseer. It keeps a set number of background workers busy on the board's ready work, looks at what each one left, sends each finished PR group to a babysitter in its spec's ship mode, and comes to the person running the crew only for reviews, approvals and decisions. It works only that person's specs and specs nobody owns. Run it in the project's main checkout. With a spec (`/spec oversee-crew <spec>`) it runs that spec alone, end to end: §7 *One spec* says what changes, everything else holds as written.
+## Overview
+
+In the main checkout, read the live crew briefing first. Reuse it if supplied. Start a new crew only within the requested scope. As a successor, follow the named start and preserve workers, instructions, limits and any pause. A late or superseded owner stops. As continuing owner, supervise workers and babysitters, keep waiting and handling results, and start nothing while paused.
+
+During rotation keep supervising until transfer is confirmed. If it fails and you still own the crew, report why and continue. An explicit crew handoff pauses the crew and gives up ownership without launching a successor.
+
+## Scope and commands
+
+Run only the named spec when given (§7). Otherwise work on the user's specs and unowned ones. Delegate implementation and PRs. Bring reviews, approvals and unresolved decisions to the user.
 
 Crews, workers, slots and questions live in the hub, one database for all projects on this computer. Read and change them only through the `crew` commands. An overseer is known by its session, so no command needs a token.
 
@@ -268,7 +276,7 @@ The same command again is safe at any time. It goes on with a move that was inte
 ### Start
 
 1. Main checkout, as §1 step 1.
-2. **`crew overseer --spec <spec>`.** A crew that is there already: *Taking over a crew*, then §6 when it is paused, else §3. Skip the rest of this list.
+2. Reuse the supplied briefing or run `crew overseer --spec <spec>` once. A crew that is there already: *Taking over a crew*, then §6 when it is paused, else §3. Skip the rest of this list.
 3. **Read the order**: `ready <spec> --order` prints `Order:` (batches that run side by side), `Longest:`, `Lanes:`, and when they apply `Ships alone?`, `No lane:`, `Same files:` and `Waiting:`, and what a crew would pick now. Then do *Dead ends* below, and look at the actual edits on shared paths.
 4. **Plan the lanes yourself.** These are your calls, never questions. Each goes on one *Say if wrong* line in the start message.
    - Every open code phase needs a lane: give each `No lane:` phase one with `{ "setPhase": { "phase": "3", "fields": { "pr": "B" } } }`.

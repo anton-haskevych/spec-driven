@@ -1,10 +1,14 @@
 # Babysit Mode
 
-You own one PR group, whether launched by execute or assigned by an overseer. Follow the mode below.
-On green, hold and label the PR under §3b or merge under §3 when authorized. Execute launches with
-`spec.ts launch babysit <spec> <group>` after the asking session has handed off, so it opens in the
-PR's tree with nothing left to push but fixes. `rest` is `<spec> <group> [hold]`. The pack lists the
-group's phases; if it says a phase is open, the PR isn't ready: tell the user and stop.
+## Overview
+
+Verify the assigned PR group and stop if any phase is open. A status-only request stays read-only. If assigned an existing PR, verify its checkout and follow only that PR. Otherwise open the authorized group once. Keep the same claim and clock across an interrupted wait.
+
+A delivered hold survives fixes and approvals. Wait for current checks, fix failures in scope and recheck each new head. On green under a hold, label the PR and stop. Merge only with authority and verified checks and approvals for that head. Reconcile an uncertain merge before acting again. Report the outcome and outstanding work.
+
+## Assignment and mode
+
+Execute launches with `spec.ts launch babysit <spec> <group>` after handoff. `rest` is `<spec> <group> [hold]`. The pack lists the group's phases.
 
 **Mode**: `hold` in `rest` → hold-for-review (green, then §3b: label it and stop). Otherwise an approved
 PR is auto, even on a `ship: hold-for-review` spec: the review it waited for is done (the overseer's

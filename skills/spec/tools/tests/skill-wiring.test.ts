@@ -55,6 +55,17 @@ function navigation(markdown: string) {
   return { anchors, links, topics };
 }
 
+test("crew and PR openings keep ownership and holds through interruptions", () => {
+  const crew = overview("oversee-crew");
+  expect(crew).toMatch(/briefing.*successor.*pause/i);
+  expect(crew).toMatch(/rotation.*until.*transfer.*fail.*hand[ -]?off.*without.*successor/i);
+  expect(overview("babysit")).toMatch(/hold.*head.*green.*label.*stop/i);
+});
+
+test.each(["status", "list"])("%s keeps a local request local through the last line", mode => {
+  expect(overview(mode)).toMatch(/local.*warnings.*stop.*(live|fetch)/i);
+});
+
 test("guide links and heading fragments resolve from the file containing the link", () => {
   const guides = new Map(instructionFiles().map(file => [file, navigation(packaged(file))]));
   for (const [file, { links }] of guides) {
