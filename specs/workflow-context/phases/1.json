@@ -64,5 +64,17 @@
       },
       "doneIn": "workflow-context-pr-a"
     }
+  ],
+  "merges": [
+    {
+      "number": 155,
+      "head": "2822270fa2b402dcc6368d4a21427c60537f255d",
+      "mergedSha": "26bb95645be51086e7d160603fdd44f68f5197f3",
+      "tasks": [
+        "1.1",
+        "1.2",
+        "1.3"
+      ]
+    }
   ]
 }
