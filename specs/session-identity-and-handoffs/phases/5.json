@@ -32,7 +32,21 @@
     {
       "id": "5.2",
       "text": "Match qualified observations, registrations and claims on the board, page and plan display. Show the app, use the current phase over a stale title and preserve registration-only evidence without declaring liveness.",
-      "done": false
+      "done": true,
+      "evidence": "5ccf8c5994a980357508bc177a18fcf47c445a9f on origin/feat/session-identity-and-handoffs-pr-d",
+      "doneAt": "2026-12-26T07:53:46.728Z",
+      "doneBy": "01a2b14d-ea98-7020-b841-c4f756abc128",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b14d-ea98-7020-b841-c4f756abc128"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-d"
     },
     {
       "id": "5.3",
