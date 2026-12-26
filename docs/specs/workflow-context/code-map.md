@@ -8,6 +8,9 @@ Load-bearing files this spec depends on or introduces.
 |------|------|-------|
 | `skills/spec/references/tools/` | Operation guides linked from the Tools index and individual callers | phase 1 |
 | `skills/spec/tools/tests/instructions.ts` | Guide inventory for validation and focused selection | phase 1 |
+| `skills/spec/references/crew/` | Board start, succession, rotation, named runs and cloud events | phase 4 |
+| `skills/spec/references/{worker,pr-gate,specialists}.md` | Assignment rules, PR replies and review delegation | phase 4 |
+| `skills/spec/references/{layout,templates,writing,ledger,plan-changes,send}.md` | Spec creation, writing, revision and publication recovery | phase 4 |
 
 ## Existing files touched
 
@@ -37,7 +40,7 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/runtime/codex/invocation.ts` | Native routing, decoration and overrides | |
 | `skills/spec/tools/runtime/codex/entry.ts` | Native routing, decoration and overrides | |
 | `skills/spec/tools/runtime/codex/personas.ts` | Native routing, decoration and overrides | |
-| `skills/spec/tools/context/request.ts` | Recognized modes, no-pack results and live briefing | |
+| `skills/spec/tools/context/request.ts` | Recognized modes, no-pack results, live briefing and standing ship mode | |
 | `skills/spec/tools/commands/context.ts` | Recognized modes, no-pack results and live briefing | |
 | `skills/spec/tools/commands/crew/show-crew.ts` | Recognized modes, no-pack results and live briefing | |
 | `skills/spec/tools/context/worker-startup.ts` | Stops and recoverable output | |
