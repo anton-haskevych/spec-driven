@@ -48,7 +48,21 @@
     {
       "id": "1.6",
       "text": "Validate acknowledgments once for observation, questions and carry. Reject future or stale evidence, preserve earlier valid confirmations and keep an unanswered question pending through retry.",
-      "done": false
+      "done": true,
+      "evidence": "6691193f9d597300f5d5aaa9ffaa5ff854d85647 on origin/feat/cloud-worker-choice-pr-a",
+      "doneAt": "2026-12-26T07:51:33.036Z",
+      "doneBy": "01a2b14b-6d4b-7c30-9ba9-e15417fc7ef3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b14b-6d4b-7c30-9ba9-e15417fc7ef3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-a"
     },
     {
       "id": "1.7",
