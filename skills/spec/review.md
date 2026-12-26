@@ -117,26 +117,7 @@ Only after the forks are answered do you proceed to §5.
 
 Save the full synthesis before applying the specialist findings. Include the council corrections already made in §2.
 
-Follow [review naming and extraction](references/writing.md#reviews-and-research-semantics).
-
-### Create the folder if missing
-
-```bash
-mkdir -p docs/specs/<spec-name>/reviews
-```
-
-### Derive a slug
-
-Derive the slug from the dominant theme of this review — never ask the user. Examples:
-
-- `phase-5-readiness` — a pre-phase review
-- `integration-boundaries` — a focused architecture review
-- `concurrency-audit` — a specific concern-driven review
-- `post-pivot` — a review after a major approach change
-
-If no theme dominates, fall back to `phase-<N>-collegium` for the active phase.
-
-### Write the file
+Follow [review naming and extraction](references/writing.md#reviews-and-research-semantics). Create the reviews folder if needed. Choose a slug from the dominant theme (e.g. `integration-boundaries`), falling back to `phase-<N>-collegium` for the active phase. Choose it yourself.
 
 Create `docs/specs/<spec-name>/reviews/YYYY-MM-DD-<slug>.md` with your full synthesis — every finding, including the ones you rejected or couldn't verify, with the reason. Include frontmatter:
 

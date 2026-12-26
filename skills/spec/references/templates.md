@@ -51,24 +51,11 @@ This spec is a *design document*, not a live mirror. For ground-truth architectu
 
 #### `docs/specs/$ARGUMENTS/design.md`
 
-Product & UX spec containing:
-- Purpose and problem statement
-- Key decisions table (from *Decide*)
-- Target audience
-- Core flow / interaction model
-- Screen states with ASCII wireframes or system diagrams (from *Design*)
-- Copy for each state (if user-facing)
-- Edge cases
-- UX rationale where relevant
+Cover purpose, problem, audience, decisions table from *Decide*, core flow, screen states and wireframes or system diagrams from *Design*. Include user-facing copy by state, edge cases and relevant UX rationale.
 
 #### `docs/specs/$ARGUMENTS/technical.md`
 
-Technical spec containing:
-- API contracts (endpoints, request/response shapes)
-- Data models / schema changes
-- Architecture (file tree, routing, state management — whatever applies)
-- Constants (copy, config values, enums)
-- Integration points with existing systems
+Describe API contracts (endpoints and request/response shapes), data models, schema changes, architecture (file tree, routing, state management), constants (copy, config, enums) and integrations.
 
 #### `docs/specs/$ARGUMENTS/progress.md`
 
@@ -77,11 +64,9 @@ Technical spec containing:
 ```markdown
 # [Feature Name] — Progress
 
-> This file is a thin index. Phase details live in `phases/phase-<N>-<slug>.md` (flat)
-> or `phases/phase-<N>-<slug>/plan.md` (folder). Forward-propagating learnings live
-> in `ledger/`. Ephemeral state lives in `in-flight/phase-<N>.md`. Pre-PR checks and PR-readiness
-> live in `pr-opening.md`. Never write session logs, handoff blocks, or verification
-> steps here.
+> Phase details live in `phases/phase-<N>-<slug>.md` or `phases/phase-<N>-<slug>/plan.md`.
+> Use `ledger/` for lessons, `in-flight/phase-<N>.md` for pending state and `pr-opening.md` for checks.
+> Keep session logs, handoffs and verification steps out of this index.
 
 ## Success metrics
 
@@ -126,7 +111,7 @@ Derive the checks from the build targets the spec touches. **If `docs/specs/_pla
 
 #### `docs/specs/$ARGUMENTS/code-map.md`
 
-Scaffold empty with this content:
+Start with empty tables. Update fills them as load-bearing files appear.
 
 ```markdown
 # Code Map — [Feature Name]
@@ -148,8 +133,6 @@ needs to know exist to navigate the code — not every file that's touched.
 
 -
 ```
-
-Tables are empty at spec birth. `update.md` fills them in as load-bearing files are introduced during execution.
 
 #### `docs/specs/$ARGUMENTS/phases/phase-<N>-<slug>.md` (flat file shape)
 
@@ -257,12 +240,6 @@ The second line covers specs under a subproject (`landing/docs/specs/`). Union m
 
 ## Files NOT scaffolded at birth
 
-These appear on-demand later:
-
-- `in-flight/phase-<N>.md` — created by `handoff.md` when that phase has pending state to capture
-- `reviews/` — created on first collegium review via `review.md`
-- `research/` — created on first deep-research output
-- Supplementary files inside folder-shape phase folders — added during execution as needed
-- Individual `ledger/<kind>-<slug>.md` entries — created during `update.md` or `handoff.md` when learnings emerge
+Create files only when needed. Handoff records pending state in `in-flight/phase-<N>.md`. Review creates `reviews/`, research creates `research/`, execution adds phase supplements and update or handoff writes `ledger/<kind>-<slug>.md`.
 
 Do not pre-create empty instances of these.
