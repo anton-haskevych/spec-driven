@@ -50,7 +50,21 @@
     {
       "id": "4.3",
       "text": "Keep assigned workers from taking over in either flag position through real dispatch. Preserve personal takeover, unknown local holders and the meaning of continue after displacement.",
-      "done": false
+      "done": true,
+      "evidence": "b38c19f83957bb4e423487015b53cbd0175f23cf on origin/feat/session-identity-and-handoffs-pr-c",
+      "doneAt": "2026-12-26T08:10:32.614Z",
+      "doneBy": "01a2b15b-0fe4-7042-bd77-a1afee62aa09",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b15b-0fe4-7042-bd77-a1afee62aa09"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-c"
     }
   ]
 }
