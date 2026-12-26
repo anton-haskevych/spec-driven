@@ -63,7 +63,7 @@ test("local status isolates one joined plan while project views require complete
     const read = (request: string) => localProgressOr(tree.root, ["context", request], async () => "ordinary", deps);
     const status = () => read("status alpha --local");
     const hit = await status();
-    expect(hit).toContain("1 of 2 done");
+    expect(hit).toContain("alpha · left: code 1 · awaiting merge 1");
     expect(hit).toContain("1 change not sent yet");
     expect(hit).toContain("Tree is ahead");
     expect(hit).not.toContain("Run join");

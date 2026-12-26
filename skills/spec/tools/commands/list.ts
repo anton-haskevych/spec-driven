@@ -8,7 +8,8 @@ import { loadBacklog, type BacklogItem } from "../backlog/items";
 import { displayBoard } from "./display-board";
 import { renderBoard } from "../board/render";
 import { isOverdue, isoDay } from "../core/schedule";
-import { loadNodes, type JoinedReads } from "../graph/nodes";
+import type { DisplaySource } from "../plan/work-left";
+import { loadNodes } from "../graph/nodes";
 import { readLocalPlans, readPlansAt } from "../plan/read-plans";
 import { supersededBy } from "../graph/lifecycle";
 import { FINISHED_STATUSES, matchesItem, matchesSpec, orderBacklog, orderSpecs, STALE_FILTER } from "../portfolio/order";
@@ -69,13 +70,13 @@ export function listRoute(args: readonly string[]): ListRoute | string {
   return tableArgs.length === 0 ? { kind: "board", local } : { kind: "table", args: tableArgs, local };
 }
 
-export function portfolioTable(projectDir: string, args: readonly string[], today: string, joined?: JoinedReads, cards?: RecordView, warnings: readonly string[] = []): string {
+export function portfolioTable(projectDir: string, args: readonly string[], today: string, joined?: DisplaySource, cards?: RecordView, warnings: readonly string[] = []): string {
   const filter = args.filter((arg) => arg !== ALL && arg !== JSON_FLAG && arg !== TABLE).join(" ").trim();
   // A finished status is a lifecycle filter: `list abandoned` shows abandoned specs without `all`.
   const showFinished = args.includes(ALL) || FINISHED_STATUSES.has(filter.toLowerCase());
 
   const nodes = loadNodes(projectDir, joined);
-  const rows = [...nodes.values()].map((node) => specRow(node, projectDir, today, supersededBy(nodes, node.spec.name)));
+  const rows = [...nodes.values()].map((node) => specRow(node, projectDir, today, supersededBy(nodes, node.spec.name), joined));
   const matching = rows.filter((row) => !filter || matchesSpec(row, filter));
   const specs = orderSpecs(matching.filter((row) => showFinished || !row.finished));
   const backlog = isSpecOnlyFilter(filter) ? [] : orderBacklog(ideas(projectDir, cards).filter((item) => !filter || matchesItem(item, filter)));

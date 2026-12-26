@@ -73,7 +73,7 @@ export function joinedPhaseMarks(plan: JoinedPlan): PhaseMark[] {
     return {
       id: doc.id, done: !!doc.retired || phaseDocDone(doc), deployed: doc.deployed !== undefined,
       ...(!complete && { incomplete: true }), ...(!doc.retired && !phaseComplete(doc) && { unfinished: true }),
-      ...(doc.work && { work: doc.work }), ...(waits.length && { waits }),
+      ...(!doc.code && { code: false }), ...(doc.work && { work: doc.work }), ...(waits.length && { waits }),
       ...(phaseMerged(doc) && { merged: true }), ...(awaitsNextRelease(doc) && { unshipped: true }),
       ...(openAfterDeploy(doc) && { openAfterDeploy: true }), ...(doc.retired && { retired: true as const }),
     };

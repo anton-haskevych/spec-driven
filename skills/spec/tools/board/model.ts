@@ -164,6 +164,7 @@ export interface FocusRow {
   // 1-based place in the whole lane, kept when `--who` filters rows out.
   position: number;
   owner?: string;
+  left?: string;
   progress?: { done: number; total: number };
   stage?: SpecStage;
   due?: string;

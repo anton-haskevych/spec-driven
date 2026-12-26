@@ -10,6 +10,7 @@ import { readHolder } from "../claims/remote";
 import { readOriginClaims } from "../claims/remote-read";
 import { pendingBoardChange } from "../close/board";
 import { exactPhase } from "../context/select-phase";
+import { statusEvidence } from "../context/release-lines";
 import { renderStatusTable } from "../context/status-table";
 import type { Env } from "../core/env";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
@@ -141,7 +142,7 @@ export async function originStatus(cwd: string, { spec, phase }: NamedStatus, { 
     if (!pending.ok) return pending;
     if (pending.value) return { ok: false, reason: "reconcile board change #" + pending.value.n + " (" + pending.value.state + ")" };
     const lines = ["Read only · origin/" + branch + " at " + head.slice(0, 12) + " · local edits excluded.",
-      ...claims.value, "", renderStatusTable(state)];
+      ...claims.value, "", renderStatusTable(state, statusEvidence(plans, spec))];
     const body = withBoardLines(plans, state.spec, lines.join("\n"), { env, readOnly: true });
     return { ok: true, value: '<spec-pack spec="' + spec + '" mode="status">\n' + body + "\n</spec-pack>" };
   } catch { return retry; }

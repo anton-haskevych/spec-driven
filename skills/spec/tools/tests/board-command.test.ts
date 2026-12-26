@@ -36,7 +36,7 @@ test("owner filtering preserves focus position and only narrows the ready lane",
     if (typeof parsed === "string") throw Error(parsed);
     return boardOutput(loaded, parsed);
   };
-  expect(show("focus", "--who", "taras", "--local")).toContain("\n\nFOCUS · taras\n  MUST\n  2  second  0/1  ready 1  — (Taras Korpach)\n```");
+  expect(show("focus", "--who", "taras", "--local")).toContain("\n\nFOCUS · taras\n  MUST\n  2  second  left: code 1  ready 1  — (Taras Korpach)\n```");
   const specs = (rows: { spec: string }[]) => rows.map(r => r.spec).sort();
   const theirs = JSON.parse(show("--for", "taras", "--json")).board;
   expect(specs(theirs.lanes.ready)).toEqual(["first", "second"]);

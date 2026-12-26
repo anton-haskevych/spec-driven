@@ -55,7 +55,7 @@ export function specRowOf(overrides: Partial<SpecRow> = {}): SpecRow {
     domain: [],
     scope: [],
     overdue: false,
-    progress: { done: 0, total: 0 },
+    progress: { done: 0, total: 0 }, left: "—",
     ...overrides,
   };
 }

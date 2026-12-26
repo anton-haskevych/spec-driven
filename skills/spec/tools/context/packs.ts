@@ -9,7 +9,7 @@ import { renderExecutePlaybooks, renderOrientationPlaybooks } from "../playbook/
 import type { Lesson } from "../lessons/project-ledger";
 import { codeMapBlock } from "./code-map";
 import { ledgerBlock } from "./ledger-block";
-import { renderStatusTable } from "./status-table";
+import { renderStatusTable, type StatusEvidence } from "./status-table";
 import { projectLessonsBlock } from "./project-lessons";
 import { fileBlock, kilobytes } from "./text";
 import type { HeldPhases } from "../claims/live";
@@ -22,6 +22,7 @@ import type { SpecFolder } from "../core/spec-folders";
 
 export interface PackInput extends WorkflowEntry {
   state: SpecState<SpecFolder>;
+  evidence?: StatusEvidence;
   doctor: string;
   lessons: readonly Lesson[];
   relations: string;
@@ -83,7 +84,7 @@ export function resumePack(input: PackInput): string {
     ...optionalLine(settings),
     ...lifecycleLine(input),
     ...pickedUpBlock(input),
-    `### Status table\n${renderStatusTable(state)}`,
+    `### Status table\n${renderStatusTable(state, input.evidence)}`,
     `### Ready set\n${renderReadySet(ready)}`,
     notes.text,
     ...optionalLine(nextChunk(input)),

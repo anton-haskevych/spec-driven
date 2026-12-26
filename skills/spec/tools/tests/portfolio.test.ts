@@ -31,7 +31,7 @@ describe("specRow", () => {
       due: "2026-09-20",
       overdue: true,
       updated: "2026-09-21",
-      progress: { done: 1, total: 2 },
+      left: "left: code 1", progress: { done: 1, total: 2 },
     });
   });
 });
@@ -39,12 +39,12 @@ describe("specRow", () => {
 describe("specSummary", () => {
   test("counts done phases and flags a passed due day", () => {
     const node = specNode({ phases: [{ id: "1", done: true, deployed: false }, { id: "2", done: false, deployed: false }], meta: specMeta({ priority: "p2", due: "2026-09-22" }) });
-    expect(specSummary(node, TODAY)).toEqual({ progress: { done: 1, total: 2 }, priority: "p2", due: "2026-09-22", overdue: true });
+    expect(specSummary(node, TODAY)).toEqual({ left: "left: code 1", progress: { done: 1, total: 2 }, priority: "p2", due: "2026-09-22", overdue: true });
   });
 
   test("a finished spec is never overdue", () => {
     const node = specNode({ status: "done", meta: specMeta({ due: "2026-09-01" }) });
-    expect(specSummary(node, TODAY)).toEqual({ progress: { done: 0, total: 0 }, priority: undefined, due: "2026-09-01", overdue: false });
+    expect(specSummary(node, TODAY)).toEqual({ left: "—", progress: { done: 0, total: 0 }, priority: undefined, due: "2026-09-01", overdue: false });
   });
 });
 
@@ -88,7 +88,7 @@ describe("renderPortfolio", () => {
       showFinished: false,
       hiddenFinished: 4,
       notShown: 0,
-      specs: [specRowOf({ name: "front-doors", root: "landing/docs/specs", priority: "p1", due: "2026-09-20", overdue: true, progress: { done: 1, total: 2 } })],
+      specs: [specRowOf({ name: "front-doors", root: "landing/docs/specs", priority: "p1", due: "2026-09-20", overdue: true, left: "left: code 1", progress: { done: 1, total: 2 } })],
       backlog: [backlogItem({ slug: "organizer-accounts", title: "Organizer | logins", tags: ["growth"], priority: "p2" })],
     });
     expect(output).toBe([
@@ -96,7 +96,7 @@ describe("renderPortfolio", () => {
       "",
       "| Spec | Status | Priority | Due | Area | Domain | Updated | Progress |",
       "|------|--------|----------|-----|------|--------|---------|----------|",
-      "| front-doors (landing) | active | p1 | 2026-09-20 ⚠ overdue | — | — | — | 1/2 |",
+      "| front-doors (landing) | active | p1 | 2026-09-20 ⚠ overdue | — | — | — | left: code 1 |",
       "",
       "## Backlog (1)",
       "",
@@ -132,7 +132,7 @@ describe("portfolioTable", () => {
 
   test("lists open specs and ideas, hiding finished specs unless asked", () => {
     const output = portfolioTable(project, [], TODAY);
-    expect(output).toContain("| checkout | active | p1 | — | — | billing | — | 1/2 |");
+    expect(output).toContain("| checkout | active | p1 | — | — | billing | — | left: code 1 |");
     expect(output).toContain("| organizer-accounts | — | — | growth | Organizer accounts |");
     expect(output).not.toContain("| old |");
     expect(portfolioTable(project, ["all"], TODAY)).toContain("| old | done |");

@@ -1,4 +1,4 @@
-import { observedReleases } from "../context/release-lines";
+import { observedReleases, statusEvidence } from "../context/release-lines";
 import { displacedLines } from "../plan/displaced-changes";
 import { planProblem } from "../plan/progress";
 import type { Assignment } from "../crew/assignment";
@@ -144,7 +144,8 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const doctor = doctorReport(projectDir, name, deps.runner, { nodes, plans }).split("\n").slice(0, DOCTOR_LINES).join("\n");
   const mode = request.mode === "route" ? "resume" : request.mode;
   const history = request.name ? { dir: projectDir, runner: deps.runner } : undefined;
-  const block = (body: string) => packBlock(found.spec.name, mode, inferredFrom, withBoardLines(plans, found.spec, body, deps, history));
+  const table = mode !== "execute" && mode !== "babysit";
+  const block = (body: string) => packBlock(found.spec.name, mode, inferredFrom, withBoardLines(plans, found.spec, body, { ...deps, table }, history));
   const node = nodes.get(found.spec.name);
   const settings = settingsLine(projectDir, mode === "status" || mode === "babysit" ? node?.meta : undefined);
   if (mode === "babysit") {
@@ -166,7 +167,8 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const common = { state, doctor, relations, ready, held, settings, lifecycle, stale: node?.meta.stale, pickedUp: picked.lines };
   if (mode !== "execute") {
     const onWorkflow = request.mode === "resume" ? deps.onWorkflow : undefined;
-    return block(resumePack({ ...common, onWorkflow, playbooks: playbooksForSpec(projectDir, state.spec), lessons: [] }));
+    const evidence = statusEvidence(plans, name, history && gitAt(projectDir, deps.runner));
+    return block(resumePack({ ...common, evidence, onWorkflow, playbooks: playbooksForSpec(projectDir, state.spec), lessons: [] }));
   }
   const selected = selectExecutePhase(common, request.hint);
   if (!selected.ok) return block(unpickedPack({ ...common, playbooks: [], lessons: [] }, selected.reason, picked.elsewhere));
@@ -181,13 +183,13 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   return deps.worker ? retainResult(pack, wholeNotes(workerNotes(state, phase).other)) : pack;
 }
 
-type BoardLineDeps = Pick<ContextDeps, "env" | "now" | "worker"> & { readOnly?: boolean };
+type BoardLineDeps = Pick<ContextDeps, "env" | "now" | "worker"> & { readOnly?: boolean; table?: boolean };
 
 export function withBoardLines(plans: PlanSource, spec: AnySpec, body: string, deps: BoardLineDeps, history?: Pick<ContextDeps, "runner"> & { dir: string }): string {
   const joined = plans.joined(spec.name);
   const lines = [
     boardLine(plans.record, joined, plans.pending),
-    ...(joined && history ? observedReleases(gitAt(history.dir, history.runner), joined) : []),
+    ...(joined && history && !deps.table ? observedReleases(gitAt(history.dir, history.runner), joined) : []),
     joined && history ? planAuthorLine(history.dir, history.runner, plans, spec.name) : undefined,
     ...(history && !deps.readOnly ? [...notKept(history, deps.env), ...displacedLines(recordPortsOf(gitAt(history.dir, history.runner), {})?.changes, spec.name)] : []),
     joined ? treeAheadLine(joined, docsOf(spec).read, !!deps.readOnly) : undefined,

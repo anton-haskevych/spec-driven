@@ -28,7 +28,7 @@ function withBandHeaders(rows: readonly FocusRow[], lines: readonly string[]): s
 
 function progressCell(row: FocusRow): string {
   if (row.stage) return STAGE[row.stage];
-  return row.progress ? `${row.progress.done}/${row.progress.total}` : EMPTY;
+  return row.left ?? EMPTY;
 }
 
 function nowCell(row: FocusRow): string {

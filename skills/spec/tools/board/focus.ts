@@ -1,6 +1,7 @@
 import { compareDue, priorityRank } from "../core/schedule";
 import { FOCUS_BANDS, type FocusBand } from "../core/spec-meta";
 import { isFinished, type SpecNode } from "../graph/nodes";
+import { stagesOf } from "../plan/work-left";
 import { specSummary, type SpecSummary } from "../portfolio/rows";
 import { sessionLabel } from "../sessions/label";
 import type { LiveSession } from "../sessions/live";
@@ -42,7 +43,8 @@ export function focusOrder(inputs: BoardView, today: string): FocusedSpec[] {
   return [...inputs.nodes.values()]
     .flatMap((node) => {
       const band = node.meta.focus;
-      return band === undefined || !isShown(node, inputs) ? [] : [{ node, band, summary: specSummary(node, today) }];
+      const name = node.spec.name;
+      return band === undefined || !isShown(node, inputs) ? [] : [{ node, band, summary: specSummary(node, today, stagesOf(name, inputs.plans, inputs.prDocs.get(name))) }];
     })
     .toSorted(compareFocus);
 }
@@ -78,7 +80,7 @@ export function focusLane(lanes: BuiltLanes, order: readonly FocusedSpec[], inpu
       band,
       position: index + 1,
       ...(node.meta.owner ? { owner: node.meta.owner } : {}),
-      ...(stage ? { stage } : { progress }),
+      ...(stage ? { stage } : { progress, left: summary.left }),
       ...(due ? { due } : {}),
       overdue,
       ...(node.meta.stale ? { stale: node.meta.stale } : {}),
