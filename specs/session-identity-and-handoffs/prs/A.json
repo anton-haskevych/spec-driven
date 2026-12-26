@@ -1,5 +1,28 @@
 {
   "group": "A",
   "branch": "feat/session-identity-and-handoffs-pr-a",
-  "state": "not-opened"
+  "state": "open",
+  "number": 157,
+  "headRefOid": "0a0d792d61b2f4703118f03820f939b1056c8f90",
+  "delivery": {
+    "number": 157,
+    "base": "main",
+    "head": "0a0d792d61b2f4703118f03820f939b1056c8f90",
+    "phases": [
+      {
+        "id": "1",
+        "tasks": [
+          "1.1",
+          "1.2",
+          "1.3",
+          "1.4"
+        ],
+        "commits": [
+          "89170a1a4ed17514c152a40a19d25357df10a440",
+          "bd018897a8e4e6a561a9f312cd5405c0462f0dc7",
+          "9fe5828769dda742b25a4192c64d30b8485fef20"
+        ]
+      }
+    ]
+  }
 }
