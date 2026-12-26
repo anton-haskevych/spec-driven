@@ -82,7 +82,21 @@
     {
       "id": "1.7",
       "text": "Update phase layout, plan commands and draft templates at their current references. Keep SKILL.md and create.md pointers accurate",
-      "done": false
+      "done": true,
+      "evidence": "d5fd2e558322d61821a71300e97c9085dc6ce371 on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T13:47:15.185Z",
+      "doneBy": "cloud-e9ae38d1",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-e9ae38d1"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     }
   ],
   "handoff": {
