@@ -5,7 +5,9 @@
   "commitment": "asked",
   "priority": "p0",
   "tags": [],
-  "coveredBy": [],
+  "coveredBy": [
+    "cloud-worker-choice#4"
+  ],
   "note": "Highest priority in cloud-worker-choice. Phase 4 ships first as standalone PR C, ahead of provider work. Use the same verified branch for instructions and code on new and reused workers.",
   "createdAt": "2026-12-25T22:43:29-08:00"
 }
