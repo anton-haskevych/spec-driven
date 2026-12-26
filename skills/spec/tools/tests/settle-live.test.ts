@@ -38,10 +38,10 @@ function fixture() {
   seedRecord(record, docs);
   const view = () => viewOfTexts(record.filesAt(record.tip), { kind: "at", sha: record.tip! });
   let at = start, calls = 0;
-  const state = { result: "pending" as "pending" | "failure" | "success", online: true, source: false, current: true, settings: settings() };
+  const state = { result: "pending" as "pending" | "failure" | "success", online: true, rebased: false, source: false, current: true, settings: settings() };
   const run = { id: 1, workflow: 2, name: "Publish", started: start - 1, sha: first.mergedSha, branch: "main" };
   const github = {
-    mergedAt: async () => state.online ? time : undefined,
+    mergeDetails: async () => state.online ? { time, files: state.rebased ? ["infra/earlier", "app.ts"] : ["app.ts"] } : undefined,
     runs: async () => { calls++; return state.online ? [{ ...run, result: state.result }] : undefined; },
     successes: async () => [],
   };
@@ -121,7 +121,7 @@ test("a PR outside recent lists without delivery gets exact timing and containme
   const pr = { number: 1, group: "A", branch: "feat/x-pr-a", state: "merged", mergedAt: "2026-12-26", mergedSha: first.mergedSha, headRefOid: first.head };
   seedRecord(record, { ...joinedDocs("x", [producer], { layout: 4, status: "active" }), "specs/x/prs/A.json": pr });
   const view = () => viewOfTexts(record.filesAt(record.tip), { kind: "at", sha: record.tip! });
-  const github = { mergedAt: async () => time, runs: async () => [], successes: async () => [] };
+  const github = { mergeDetails: async () => ({ time, files: ["app.ts"] }), runs: async () => [], successes: async () => [] };
   const refresh = (at: number, proven: boolean) => settleLive({ hub, project, record, view: view(), at, now: () => at, github, source: false,
     evidence: { onDefault: () => "yes", inHead: () => proven ? "yes" : "unknown" },
     policy: settings(), paths: () => ["app.ts"], contains: () => true, current: () => ({ allowed: [], blocked: new Set() }) });
@@ -131,4 +131,14 @@ test("a PR outside recent lists without delivery gets exact timing and containme
   expect(view().doc(phaseDocPath("x", "1"))).toHaveProperty("merges", [first]);
   await refresh(start + 120000, true);
   expect(view().doc(specDocPath("x"))).toHaveProperty("status", "done");
+});
+
+test("an earlier gated path in a rebased PR cannot be missed by inspecting its last commit", async () => {
+  using f = fixture();
+  f.state.rebased = true;
+  f.state.result = "success";
+  await f.refresh();
+  expect(f.stage()).toBe("merged");
+  expect(f.calls()).toBe(0);
+  expect(valueOf(releaseChecks(f.hub, project)).get(first.mergedSha)?.reason).toBe("awaiting gate publish");
 });

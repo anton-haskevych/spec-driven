@@ -23,8 +23,22 @@ test("the clock starts only at this PR's verified merge onto the default branch"
   const merged_at = "2026-12-01T00:00:01Z";
   const pr = { number: 4, merged: true, merged_at, merge_commit_sha: sha, head: { sha: head }, base: { ref: "main" } };
   const merge = { number: 4, mergedSha: sha, head };
-  expect(await api(pr).mergedAt(merge)).toBe(merged_at);
+  expect(await api(pr).mergeDetails(merge)).toEqual({ time: merged_at });
   for (const patch of [{ number: 5 }, { merged_at: "2026-12-01" }, { merged_at: "2026-02-30T00:00:00Z" }, { merged: false },
     { merge_commit_sha: head }, { head: { sha } }, { base: { ref: "feature" } }])
-    expect(await api({ ...pr, ...patch }).mergedAt(merge)).toBeUndefined();
+    expect(await api({ ...pr, ...patch }).mergeDetails(merge)).toBeUndefined();
+});
+
+test("path policy needs every PR file including the old name of a rename", async () => {
+  const time = "2026-12-01T00:00:01Z";
+  const pr = { number: 4, merged: true, merged_at: time, merge_commit_sha: sha, head: { sha: head }, base: { ref: "main" }, changed_files: 2 };
+  const merge = { number: 4, mergedSha: sha, head };
+  const files = (pages: unknown[]) => releaseGitHub("repo", "github.com/owner/repo", "main", {
+    async run(args) { return { code: 0, stderr: "", stdout: JSON.stringify(args.includes("--paginate") ? pages : pr) }; },
+  }).mergeDetails(merge, true);
+  const one = { filename: "app", status: "modified" }, two = { filename: "doc", status: "renamed" };
+  expect(await files([[one]])).toBeUndefined();
+  expect(await files([[one], [one]])).toBeUndefined();
+  expect(await files([[one], [two]])).toBeUndefined();
+  expect(await files([[one], [{ ...two, previous_filename: "infra/config" }]])).toEqual({ time, files: ["app", "doc", "infra/config"] });
 });

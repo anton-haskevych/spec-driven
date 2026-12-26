@@ -21,17 +21,23 @@ interface Check {
   head: string;
   checked: number;
   merged: string | null;
+  files: string[] | null;
   settled: boolean;
   runs: string;
   reason: string;
 }
 
-interface Stored extends Omit<Check, "settled"> { settled: number }
+interface Stored extends Omit<Check, "settled" | "files"> { settled: number; files: string | null }
+
+interface Policy {
+  paths: boolean;
+  hold(sha: string, files: string[] | null): string | undefined;
+}
 
 export function releaseChecks(hub: Hub, project: string) {
   return read(hub, db => {
     const rows = db.query<Stored, [string]>("SELECT * FROM release_checks WHERE project = ?").all(project);
-    return new Map(rows.map(row => [row.sha, { ...row, settled: row.settled === 1 }]));
+    return new Map(rows.map(row => [row.sha, { ...row, files: row.files ? JSON.parse(row.files) as string[] : null, settled: row.settled === 1 }]));
   });
 }
 
@@ -39,7 +45,7 @@ const MAX_COMMITS = 10;
 const PARALLEL = 3;
 const LEASE_MS = 120_000;
 
-export async function observeReleases(ports: Observer, merges: readonly PhaseMerge[], held: ReadonlyMap<string, string> = new Map()) {
+export async function observeReleases(ports: Observer, merges: readonly PhaseMerge[], policy?: Policy) {
   const { hub, project, now, at } = ports;
   const taken = bookkeeping.takeLease(hub, `releases ${project}`, processHolder(process.pid), now(), LEASE_MS, processGone);
   if (!taken.ok || !taken.value) return;
@@ -54,7 +60,7 @@ export async function observeReleases(ports: Observer, merges: readonly PhaseMer
       const old = checks.get(merge.mergedSha);
       if (old && (old.number !== merge.number || old.head !== merge.head)) checks.delete(merge.mergedSha);
       const kept = checks.get(merge.mergedSha);
-      return !kept?.merged || (!held.has(merge.mergedSha) && !kept.settled);
+      return !kept?.merged || (policy?.paths && !kept.files) || (!policy?.hold(merge.mergedSha, kept.files) && !kept.settled);
     });
     const age = (merge: PhaseMerge) => checks.get(merge.mergedSha)?.checked ?? 0;
     const batch = due.sort((a, b) => age(a) - age(b)).slice(0, MAX_COMMITS);
@@ -62,7 +68,7 @@ export async function observeReleases(ports: Observer, merges: readonly PhaseMer
       const renewed = bookkeeping.renewLease(hub, lease, now(), LEASE_MS);
       if (!renewed.ok || !renewed.value) return;
       const rows = await Promise.all(batch.slice(i, i + PARALLEL).map(merge =>
-        observe(ports, merge, checks.get(merge.mergedSha), held.get(merge.mergedSha))));
+        observe(ports, merge, checks.get(merge.mergedSha), policy)));
       for (const row of rows) checks.set(row.sha, row);
     }
     const saved = change(hub, db => {
@@ -70,9 +76,9 @@ export async function observeReleases(ports: Observer, merges: readonly PhaseMer
       for (const { mergedSha } of queue.values()) {
         const row = checks.get(mergedSha);
         if (!row) continue;
-        const reason = held.get(mergedSha) ?? row.reason;
-        db.run(`INSERT OR REPLACE INTO release_checks (project, sha, number, head, checked, merged, settled, runs, reason)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [project, row.sha, row.number, row.head, row.checked, row.merged, +row.settled, row.runs, reason]);
+        const reason = policy?.hold(mergedSha, row.files) ?? (row.settled ? "" : row.reason);
+        db.run(`INSERT OR REPLACE INTO release_checks (project, sha, number, head, checked, merged, settled, runs, reason, files)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [project, row.sha, row.number, row.head, row.checked, row.merged, +row.settled, row.runs, reason, row.files && JSON.stringify(row.files)]);
       }
       return { ok: true, value: checks, events: "bookkeeping" };
     });
@@ -82,14 +88,19 @@ export async function observeReleases(ports: Observer, merges: readonly PhaseMer
   }
 }
 
-async function observe(ports: Observer, merge: PhaseMerge, before?: Check, held?: string): Promise<Check> {
+async function observe(ports: Observer, merge: PhaseMerge, before?: Check, policy?: Policy): Promise<Check> {
   const { number, head, mergedSha: sha } = merge;
-  const row = { number, head, sha, checked: ports.at, merged: before?.merged ?? null, runs: before?.runs ?? "", settled: false };
+  const row = { number, head, sha, checked: ports.at, merged: before?.merged ?? null, files: before?.files ?? null, runs: before?.runs ?? "", settled: false };
   const reason = before?.reason || "release evidence unavailable";
   try {
-    row.merged ??= await ports.github.mergedAt(merge) ?? null;
-    if (!row.merged) return { ...row, reason };
-    if (held) return { ...row, reason: held };
+    if (!row.merged || (policy?.paths && !row.files)) {
+      const details = await ports.github.mergeDetails(merge, policy?.paths);
+      if (!details) return { ...row, reason };
+      row.merged = details.time;
+      row.files = details.files ?? null;
+    }
+    const held = policy?.hold(sha, row.files);
+    if (held || before?.settled) return { ...row, settled: !!before?.settled, reason: held ?? "" };
     const runs = await ports.github.runs(sha);
     if (!runs) return { ...row, reason };
     const ids = new Set(runs.map(run => String(run.id)));

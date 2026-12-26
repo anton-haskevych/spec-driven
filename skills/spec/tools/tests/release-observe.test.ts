@@ -14,7 +14,7 @@ test("observers share one round, rotate past ten failing releases and reuse sett
   const hub = folder.open(), other = folder.open();
   const asked: string[] = [];
   const github: ReturnType<typeof releaseGitHub> = {
-    mergedAt: async () => time,
+    mergeDetails: async () => ({ time }),
     runs: async sha1 => { asked.push(sha1); return sha1 === sha(11) ? [] : [{ ...run, sha: sha1 }]; },
     successes: async () => [],
   };
@@ -36,7 +36,7 @@ test("missing runs cannot erase a failure, and recovery needs proven ancestry", 
   const hub = folder.open();
   let missing = false, contains = false;
   const github = {
-    mergedAt: async () => time,
+    mergeDetails: async () => ({ time }),
     runs: async () => missing ? [] : [run],
     successes: async () => [{ ...run, id: 2, sha: sha(2), started: at, result: "success" as const }],
   };

@@ -68,9 +68,9 @@ const TABLES: Record<TableName, Table> = {
     comesBackFrom: "the damaged file",
     columns: "common_dir TEXT, branch TEXT, key TEXT NOT NULL, sender TEXT, progress TEXT, at INTEGER NOT NULL, PRIMARY KEY (common_dir, branch)",
   },
-  // A row stays when its lease is given back, so epochs only grow.
   release_checks: { comesBackFrom: "the remote", columns: `project TEXT, sha TEXT, number INTEGER, head TEXT, checked INTEGER, merged TEXT,
-    settled INTEGER, runs TEXT, reason TEXT, PRIMARY KEY (project, sha)` },
+    settled INTEGER, runs TEXT, reason TEXT, files TEXT, PRIMARY KEY (project, sha)` },
+  // A row stays when its lease is given back, so epochs only grow.
   leases: { comesBackFrom: "a new hub", columns: "name TEXT PRIMARY KEY, holder TEXT NOT NULL, epoch INTEGER NOT NULL, until INTEGER NOT NULL" },
   // How far each part of a project was read. The times say when the read began. GitHub answers for itself: `prs_at` is its
   // last answer, `prs_tried_at` the last question, and `prs_problem` why there was none.

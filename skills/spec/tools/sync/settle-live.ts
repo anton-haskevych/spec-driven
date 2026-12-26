@@ -30,16 +30,25 @@ function releaseRoute(deploy: DeploySetting | undefined, paths: string[] | undef
   return { kind: "automatic" };
 }
 
-function routesFor(merges: PhaseMerge[], { paths, policy }: LivePorts) {
-  const routes = new Map<string, Route>(), held = new Map<string, string>();
-  for (const { mergedSha: sha } of merges) {
-    if (routes.has(sha)) continue;
-    const route = releaseRoute(policy.settings.deploy, paths(sha));
-    routes.set(sha, route);
-    if (route.kind === "gate") held.set(sha, `awaiting gate ${route.gate}`);
-    if (route.kind === "held") held.set(sha, route.reason);
-  }
-  return { routes, held };
+function releasePolicy(merges: PhaseMerge[], { paths, policy }: LivePorts) {
+  const { deploy } = policy.settings;
+  const changes = new Map<string, string[] | undefined>();
+  for (const { mergedSha } of merges) if (!changes.has(mergedSha)) changes.set(mergedSha, paths(mergedSha));
+  const route = (sha: string, files: string[] | null): Route => {
+    if (!changes.has(sha)) return { kind: "held", reason: "waiting for merge proof" };
+    const local = changes.get(sha);
+    if (deploy && !files) return { kind: "held", reason: "PR files unavailable" };
+    return releaseRoute(deploy, local?.length ? [...local, ...(files ?? [])] : undefined);
+  };
+  return {
+    paths: !!deploy,
+    route,
+    hold(sha: string, files: string[] | null) {
+      const result = route(sha, files);
+      if (result.kind === "gate") return `awaiting gate ${result.gate}`;
+      if (result.kind === "held") return result.reason;
+    },
+  };
 }
 
 export async function settleLive(ports: LivePorts): Promise<string | undefined> {
@@ -47,10 +56,9 @@ export async function settleLive(ports: LivePorts): Promise<string | undefined> 
   if (ports.source) return "source checkout";
   if (policy.problems.length || !policy.settings.board.record || policy.settings.docs !== "main") return "published board settings unavailable";
   const merges = releaseCandidates(view).flatMap(row => row.merges);
-  const { routes, held } = routesFor(merges, ports);
+  const routing = releasePolicy(merges, ports);
   const older = olderMerges(view);
-  for (const { mergedSha } of older) if (!routes.has(mergedSha)) held.set(mergedSha, "waiting for merge proof");
-  const checks = await observeReleases(ports, [...older, ...merges], held);
+  const checks = await observeReleases(ports, [...older, ...merges], routing);
   if (!checks) return "another observer or an unavailable release history";
   const seen = older.flatMap(({ spec, number, head, mergedSha }) => {
     const check = checks.get(mergedSha);
@@ -63,14 +71,14 @@ export async function settleLive(ports: LivePorts): Promise<string | undefined> 
   const proofs = new Map<string, ReleaseProof>();
   let waiting: string | undefined;
   for (const { mergedSha: sha, number, head, passedGate } of merges) {
-    const check = checks.get(sha), route = routes.get(sha);
+    const check = checks.get(sha), route = routing.route(sha, check?.files ?? null);
     if (!check?.merged || number !== check.number || head !== check.head) {
       waiting ??= check?.reason || "waiting for verified release evidence";
       continue;
     }
-    if (route?.kind === "gate" && passedGate === route.gate) proofs.set(sha, { number, head, policy: "gate", gate: route.gate });
-    else if (route?.kind === "automatic" && check.settled) proofs.set(sha, { number, head, policy: "automatic" });
-    else waiting ??= held.get(sha) ?? check.reason;
+    if (route.kind === "gate" && passedGate === route.gate) proofs.set(sha, { number, head, policy: "gate", gate: route.gate });
+    else if (route.kind === "automatic" && check.settled) proofs.set(sha, { number, head, policy: "automatic" });
+    else waiting ??= routing.hold(sha, check.files) ?? check.reason;
   }
   return await publishLive(record, view, proofs, isoDay(new Date(at)), current, undefined, ports.published) ?? waiting;
 }

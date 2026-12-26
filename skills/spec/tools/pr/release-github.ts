@@ -20,11 +20,15 @@ export function releaseGitHub(cwd: string, project: string, branch: string, runn
     return result.code === 0 ? parseJson(result.stdout) : undefined;
   }
   return {
-    async mergedAt({ number, head, mergedSha }: Merge) {
+    async mergeDetails({ number, head, mergedSha }: Merge, paths = false) {
       const pr = await api(`pulls/${number}`);
       if (!isRecord(pr) || pr.number !== number || pr.merged !== true || pr.merge_commit_sha !== mergedSha
         || !isRecord(pr.base) || pr.base.ref !== branch || !isRecord(pr.head) || pr.head.sha !== head) return;
-      return githubInstant(pr.merged_at);
+      const time = githubInstant(pr.merged_at);
+      if (!time) return;
+      if (!paths) return { time };
+      const files = changedFiles(await api(`pulls/${number}/files?per_page=100`, true), pr.changed_files);
+      if (files) return { time, files };
     },
     async runs(sha: string) {
       const runs = readPages(await api(`actions/runs?head_sha=${sha}&per_page=100`, true));
@@ -72,4 +76,22 @@ function readRun(row: unknown): Run | undefined {
   }
   if (typeof status === "string" && ["requested", "waiting", "queued", "pending", "in_progress"].includes(status) && conclusion === null)
     return { ...run, result: "pending" };
+}
+
+function changedFiles(pages: unknown, total: unknown): string[] | undefined {
+  if (!Array.isArray(pages) || !pages.every(Array.isArray)) return;
+  const rows = pages.flat();
+  if (!rows.length || rows.length !== total) return;
+  const paths = new Set<string>(), previous = new Set<string>();
+  const valid = (path: unknown): path is string => typeof path === "string" && !!path && !path.includes("\ufffd");
+  for (const row of rows) {
+    if (!isRecord(row) || !valid(row.filename) || paths.has(row.filename)
+      || !["added", "removed", "modified", "renamed", "copied", "changed", "unchanged"].includes(row.status as string)) return;
+    paths.add(row.filename);
+    if (row.status === "renamed" || row.previous_filename !== undefined) {
+      if (!valid(row.previous_filename)) return;
+      previous.add(row.previous_filename);
+    }
+  }
+  return [...paths, ...previous];
 }
