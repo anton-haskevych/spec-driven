@@ -1,5 +1,23 @@
 {
   "group": "default",
   "branch": "crew/work-kinds-0268247debc0",
-  "state": "not-opened"
+  "state": "open",
+  "number": 178,
+  "headRefOid": "e5a7ed673d6ac62f0f054becda5a58f0a33bbe32",
+  "delivery": {
+    "number": 178,
+    "base": "main",
+    "head": "e5a7ed673d6ac62f0f054becda5a58f0a33bbe32",
+    "phases": [
+      {
+        "id": "10",
+        "tasks": [
+          "10.1"
+        ],
+        "commits": [
+          "4b0a51097b6219dd2774c3a95b2ef2a2a0d40974"
+        ]
+      }
+    ]
+  }
 }
