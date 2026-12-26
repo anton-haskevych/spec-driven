@@ -57,15 +57,17 @@ successful deliberate rejoin. Test the gap before publication and the next unrel
 
 Use the same check for a terminal-to-open status change in `spec-status`. For a joined spec,
 include the repair with the replayed field change. For a file plan, check after publication.
-Test a concurrent covering card and a delayed reopen. Preserve existing status conflict checks.
+Retry the check on an unchanged open status. Recheck terminal file specs after a close pushes,
+since the two writes can cross. Test a concurrent covering card and a delayed reopen. Preserve existing status conflict checks.
 
 - Keep ordinary saved card edits readable. At the first save that requires the new semantics, use
   the hub's `needsWriter` handover as for based-on notes. Exercise an older active sender handing
   over and an earlier queued close reaching the new sender. Independently authored old-client
   writes on other machines are repaired by upkeep.
 - Supply published facts from `sync/sender-ports.ts` to the delivery planner as for `deliveredTick`.
-  Keep coverage decisions in `cards/`. A prep card can predate its folder. Use the sender's retryable
-  remote wait for unavailable facts, preserving same-card order while other work proceeds. Exercise
+  Keep coverage decisions in `cards/`. A prep card can predate its folder. Use a retryable publication
+  wait with no judged record tip for unavailable facts. This preserves same-card order while
+  unrelated changes and releases proceed. Exercise
   a main-only change with the record tip unchanged. Distinguish missing evidence from confirmed
   deletion so a vanished spec cannot strand an edit.
 - Allow the validated replacement pairs in addition to the underlying edit, only in this operation.
