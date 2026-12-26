@@ -24,7 +24,7 @@ export function releaseGitHub(cwd: string, project: string, branch: string, runn
       const pr = await api(`pulls/${number}`);
       if (!isRecord(pr) || pr.number !== number || pr.merged !== true || pr.merge_commit_sha !== mergedSha
         || !isRecord(pr.base) || pr.base.ref !== branch || !isRecord(pr.head) || pr.head.sha !== head) return;
-      return instant(pr.merged_at);
+      return githubInstant(pr.merged_at);
     },
     async runs(sha: string) {
       const runs = readPages(await api(`actions/runs?head_sha=${sha}&per_page=100`, true));
@@ -38,7 +38,7 @@ export function releaseGitHub(cwd: string, project: string, branch: string, runn
   };
 }
 
-function instant(value: unknown): string | undefined {
+export function githubInstant(value: unknown): string | undefined {
   return typeof value === "string" && /^\d{4}-\d\d-\d\dT[0-2]\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value)
     && isCalendarDay(value.slice(0, 10)) && Number.isFinite(Date.parse(value)) && Number(value.slice(11, 13)) < 24 ? value : undefined;
 }
@@ -61,7 +61,7 @@ function readPages(value: unknown): Run[] | undefined {
 function readRun(row: unknown): Run | undefined {
   if (!isRecord(row)) return;
   const { id, workflow_id: workflow, head_sha: sha, head_branch: branch, name, status, conclusion } = row;
-  const start = instant(row.run_started_at);
+  const start = githubInstant(row.run_started_at);
   if (!start || typeof sha !== "string" || !fullCommit(sha) || typeof name !== "string" || !name.trim()
     || typeof branch !== "string" || !branch || typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0
     || typeof workflow !== "number" || !Number.isSafeInteger(workflow) || workflow <= 0) return;

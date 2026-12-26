@@ -1,5 +1,6 @@
 import type { SpecNode } from "../graph/nodes";
 import type { SpecState } from "../core/spec-state";
+import { githubInstant } from "../pr/release-github";
 import type { PrRow } from "../pr/checks/rollup";
 import type { MergeEvidence } from "./delivery-history";
 import type { PrDoc } from "./docs/pr-doc";
@@ -61,8 +62,8 @@ export function unrecordedPrs({ states, nodes, plans, rows, defaultBranch }: See
     return joined !== undefined && staleForDoc(joined.spec, doc, seen, isAncestor, defaultBranch);
   };
   const { docs, sightings } = seenPrDocs([...states.keys()], plans.prs, rows, stale);
-  const endedAt = (number: number, doc: PrDoc) => rows.find(row => row.number === number && row.state === "MERGED"
-    && row.base === defaultBranch && row.headRefOid === doc.headRefOid && row.mergeCommit === doc.mergedSha)?.mergedAt;
+  const endedAt = (number: number, doc: PrDoc) => githubInstant(rows.find(row => row.number === number && row.state === "MERGED"
+    && row.base === defaultBranch && row.headRefOid === doc.headRefOid && row.mergeCommit === doc.mergedSha)?.mergedAt);
   const merged = owedMerges({ states, nodes, joined: plans.joined, prs: (spec) => withReplacedMerges(docs.get(spec), plans.prs(spec)) }, evidence, endedAt);
   return { docs, sightings, merged };
 }
