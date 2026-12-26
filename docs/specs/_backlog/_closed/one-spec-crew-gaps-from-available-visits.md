@@ -2,6 +2,7 @@
 title: One-spec crew gaps found running available-visits-agree-everywhere
 tags: [crew, spec-workflow]
 created: 2026-11-18T21:14:12-08:00
+resolution: card c36
 ---
 Found overseeing CRM's available-visits-agree-everywhere (2026-11-18, 2.64.0), each worked around by hand:
 1. A worker blocked after ending on text gets "Hand off now" forever; tick never closes it out (overseer had to `claude stop`).

@@ -2,6 +2,7 @@
 title: spec.ts launch opens an overseer (oversee-crew [<spec>]) in the main checkout
 tags: [launch, crew, sub-commands]
 created: 2026-11-28T19:58:31-08:00
+resolution: card c35
 ---
 Anton, 2026-11-28, after a review session had to open the overseer tab by hand with osascript because launch refused: "we will need to teach it to do so eventually because this is one of my natural workflows".
 
