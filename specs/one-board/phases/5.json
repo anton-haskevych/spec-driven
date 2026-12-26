@@ -21,7 +21,21 @@
     {
       "id": "5.2",
       "text": "A title with a colon is read, and a long number is masked instead of refused",
-      "done": false
+      "done": true,
+      "evidence": "9e53d3c6f63d9a3a9139d381b8ed0f50d1012d2d on origin/feat/one-board-pr-c",
+      "doneAt": "2026-12-26T15:46:27.959Z",
+      "doneBy": "cloud-fd32553f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-fd32553f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-c"
     },
     {
       "id": "5.3",
