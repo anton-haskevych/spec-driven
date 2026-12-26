@@ -6,7 +6,7 @@ import { phaseDocDone, readJoinedPlan } from "../plan/state-source";
 import type { CommitPush } from "../publish/push-commit";
 import { confirmedIn } from "../record/confirmed";
 import type { RecordView } from "../record/view";
-import { forgetAside, forgetFolder, noteTold, phaseFolders, phaseFoldersIn, setAside, settleFolder, type PhaseFolder } from "../sessions/phase-folders";
+import { forgetAside, forgetFolder, noteTold, phaseFolders, phaseFoldersIn, recheckCopies, setAside, settleFolder, type PhaseFolder } from "../sessions/phase-folders";
 import type { Copy, OwnCopy } from "../sessions/saved-copy";
 import { lostWords, mustStay, SAFE, whatToTell, type InTheWay, type Looked } from "../sessions/saved-edits-rules";
 import type { Whereabouts } from "./left-copies";
@@ -64,6 +64,10 @@ async function sendFolder(ports: WorkPorts, row: PhaseFolder): Promise<Sent> {
   // Asking the remote took a while, and meanwhile the folder can be another one.
   const now = look.value.ahead ? ports.folder(row.folder) : folder, seen = now === folder ? look : now?.look();
   if (!now || !seen) return done(settleFolder(hub, row, { copy: row.copy, told: row.told }), moved.count);
+  if (moved.count && seen.ok && !seen.value.ahead) {
+    const asked = recheckCopies(hub, row);
+    if (!asked.ok) return { kind: "problem", reason: asked.reason };
+  }
   return seen.ok ? copyFolder(ports, row, now, seen.value, moved) : settled(ports, row, { problem: { reason: seen.reason } }, row.copy, moved.count);
 }
 
