@@ -53,6 +53,9 @@ Start here for each phase.
 | `skills/spec/tools/context/select-phase.ts` | Interactive pick | |
 | `skills/spec/tools/crew/completion.ts` | Crew delivery and ownership | |
 | `skills/spec/tools/plan/phase-stage.ts` | Shared stage | |
+| `skills/spec/tools/plan/work-left.ts` | Kind order, release waits and summary | |
+| `skills/spec/tools/board/no-code.ts` | Follow-up eligibility, claims and blocking reasons | |
+| `skills/spec/tools/page/progress.ts` | Card and phase bar counts | |
 | `skills/spec/tools/board/lanes.ts` | Visibility after closure | |
 | `skills/spec/tools/board/card-rows.ts` | Card progress | |
 | `skills/spec/tools/page/phases.ts` | Release display | |
