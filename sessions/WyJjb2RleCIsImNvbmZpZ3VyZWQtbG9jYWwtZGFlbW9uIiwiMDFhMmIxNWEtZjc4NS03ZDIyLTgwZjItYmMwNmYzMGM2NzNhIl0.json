@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a2b15a-f785-7d22-80f2-bc06f30c673a"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "session-identity-and-handoffs-pr-b",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-26T00:03:21-08:00",
+  "spec": "session-identity-and-handoffs",
+  "branch": "feat/session-identity-and-handoffs-pr-b",
+  "planVersion": 2,
+  "ahead": 1,
+  "edited": 1
+}

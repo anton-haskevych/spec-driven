@@ -17,7 +17,21 @@
     {
       "id": "3.2",
       "text": "Validate original actor, session facts and task author before save, local display, normalization and both sender callbacks. Prove zero branch or board writes for contradictions.",
-      "done": false
+      "done": true,
+      "evidence": "b4dd4470e15e54756b6588c727782cf7d493d5da on origin/feat/session-identity-and-handoffs-pr-b",
+      "doneAt": "2026-12-26T08:03:21.334Z",
+      "doneBy": "01a2b15a-f785-7d22-80f2-bc06f30c673a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b15a-f785-7d22-80f2-bc06f30c673a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-b"
     },
     {
       "id": "3.3",
