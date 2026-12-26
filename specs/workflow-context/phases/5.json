@@ -29,7 +29,21 @@
     {
       "id": "5.2",
       "text": "Supply the overview once on eligible Codex entries. Reuse the live crew briefing, retain overrides, and preserve unresolved routes, reports, refusals and raw command results.",
-      "done": false
+      "done": true,
+      "evidence": "5fb9d7f9a2860c4fbe38ae60216cf21a48814c6b on origin/feat/workflow-context-pr-e",
+      "doneAt": "2026-12-26T09:02:00.647Z",
+      "doneBy": "01a2b18d-1005-7e21-a934-8eaa5f336d28",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b18d-1005-7e21-a934-8eaa5f336d28"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-e"
     },
     {
       "id": "5.3",
