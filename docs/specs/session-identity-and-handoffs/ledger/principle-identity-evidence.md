@@ -14,4 +14,6 @@ The sender and simulator both call `bringTickCommit`. Check each outcome separat
 
 On retake, preserve the previous person's saved ref and use the admitted holder for the next copy. A sender paused for refresh can return after reassignment. Check the folder owner before sending and again when recording the result.
 
+Whether to restore a copy and when its author last worked are independent. Settling the copy hides a repeated offer. It does not change the time of the turn that produced it. The original crew key, machine, person and phase bind the copy to the holder.
+
 [Review findings 10, 12 and 16](../reviews/2026-12-25-handoff-recovery.md)
