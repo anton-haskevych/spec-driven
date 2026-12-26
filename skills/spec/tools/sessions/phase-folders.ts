@@ -81,6 +81,13 @@ export function turnEnded(db: Database, session: string, host: string, now: numb
   return [...new Set(asked.map(({ project }) => project))];
 }
 
+// Another phase of this session may already have copied the commits that just reached the branch.
+// Let the sender check those copies again, including whether they still hold any unsaved edits.
+export const recheckCopies = (hub: Hub, { project, folder, session, person, host }: PhaseFolder): Result<void> => quietly(hub, (db) => {
+  db.run(`UPDATE phase_folders SET done_at = NULL WHERE project = ? AND folder = ? AND session = ?
+    AND person = ? AND host = ? AND NOT released AND copy IS NOT NULL AND done_at = asked_at`, [project, folder, session, person, host]);
+});
+
 // It gave the phase back. What it left is looked after once more, and with nothing left the row goes.
 export const leaveFolder = (hub: Hub, work: Leaving, now: number): Result<void> => quietly(hub, (db) => leaveFolderIn(db, work, now));
 
