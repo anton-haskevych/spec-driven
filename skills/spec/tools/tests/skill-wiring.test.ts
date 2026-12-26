@@ -8,6 +8,7 @@ import { hasEvidence } from "../core/checkbox";
 import { SHIP_MODES } from "../core/spec-meta";
 import { ON_BOARD, phaseFileText } from "../phases/template";
 import { manualReadLine } from "../plan/banner";
+import { COMMANDS } from "../spec";
 
 const packaged = (file: string) => readFileSync(join(import.meta.dir, "../../../..", file), "utf8");
 const read = (file: string) => packaged("skills/spec/" + file);
@@ -54,6 +55,29 @@ test("the Tools index leads to every operation in the packaged catalog", () => {
   expect(topics).not.toBeEmpty();
   const index = navigation(section("Tools")).links.filter(link => link.startsWith("references/tools/"));
   expect(index.sort()).toEqual(topics.sort());
+});
+
+test("decision links lead to the matching command syntax", () => {
+  for (const [file, command, topic] of [
+    ["prep.md", "session", "sessions"], ["create.md", "session", "sessions"], ["review.md", "session", "sessions"],
+    ["execute.md", "trees", "trees"], ["execute.md", "claim", "claims"], ["oversee-crew.md", "trees", "trees"],
+    ["list.md", "board", "board"],
+  ] as const) {
+    const reference = navigation(read(file)).links.find(link => link.endsWith("#" + topic));
+    if (!reference) throw Error(`${file} needs a link to ${topic}`);
+    const path = reference.split("#")[0]!;
+    const entry = read(path).split(/^## /m).find(part => part.toLowerCase().startsWith(topic + "\n"));
+    const example = entry?.match(/tools\/spec\.ts ([^`]+)/)?.[1];
+    expect(example, reference).toStartWith(command + " ");
+    expect(COMMANDS[command]?.usage, reference).toStartWith(example!);
+  }
+  expect(execute).toMatch(/tools\/spec\.ts trees place .*tools\/spec\.ts claim take /s);
+});
+
+test("a supplied status ends at its table and prep and create keep the batch check", () => {
+  expect(read("status.md")).toMatch(/<spec-pack>.*table.*stop\./);
+  expect(section("Tools")).toContain("doctor <name> --file");
+  for (const file of ["prep.md", "create.md"]) expect(navigation(read(file)).links).toContain("references/tools/checks.md#check-edited-files-together");
 });
 
 test.each(["execute.md", "handoff.md", "babysit.md"])("%s reads both spec and project ship modes at the PR decision", (file) => {

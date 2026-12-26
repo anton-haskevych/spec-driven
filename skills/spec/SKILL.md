@@ -114,7 +114,7 @@ Compaction is not part of the flow. If the conversation does get compacted, trea
 
 **Context budget (hook).** Registered by this skill's frontmatter, it reads the session's context size from its transcript after every step. At 500K tokens it says once, in a line starting `spec-driven context:`, to finish the unit and hand off; from 700K it says so again at the first step and every 8th after. That line is a stop signal (execute.md §8). An overseer gets another one, at 650K tokens or 32K before the end of a smaller window, that tells it to rotate (oversee-crew.md §6). A chat that moved its crew gets none. A session already handing off carries on, and a prep or create session writes the spec here: context size is never a reason to move create to another session. Subagents never see it. A resumed session (`--resume`, or `claude attach` on one that ended) has no frontmatter hooks until `/spec` runs again in it. An overseer hears it there with its next prompt.
 
-Worktrees change nothing here. Execute §1 puts the session in its spec PR group's tree (*Tools* → Trees), so a spec with several PR groups has several trees. Every path in this skill is relative to the session's working directory.
+Worktrees change nothing here. Execute §1 puts the session in its spec PR group's tree ([Trees](references/tools/worktrees.md#trees)), so a spec with several PR groups has several trees. Every project path in this skill is relative to the session's working directory.
 
 ## Tools
 
@@ -177,7 +177,7 @@ Each change has one operation. Use `fromSpec` for another authorized plan, `toSp
 
 File plans retain identity and retirement history in `revision.json`. Keep it with the plan. A revision with file changes prepares a scoped commit on the current published branch and sends the documents and board together. Use the project's publication checkout. A refusal leaves the original scope in place. Never copy a pending plan into frozen files.
 
-A spec's plan and progress change only through `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase …` (*Tools* → Spec-file writers). Each command finds where the spec lives, its files or the board's record once it has joined (*Tools* → Join), and writes there. Mode files never ask which: they run the command.
+A spec's plan and progress change only through `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase …` ([Spec-file writers](references/tools/plans.md#spec-file-writers)). Each command finds where the spec lives, its files or the board's record once it has joined ([Join](references/tools/plans.md#join)), and writes there. Mode files never ask which: they run the command.
 
 | Change | Command |
 |---|---|
@@ -237,7 +237,7 @@ Check prep stage **before** legacy: a prep-stage folder also lacks `ledger/INDEX
 Deterministic. Used by `resume` (to suggest) and `execute` (to pick when no chunk hint is given). The packs and `spec.ts ready <name>` compute it; without Bun, apply it by hand.
 
 1. **Ready set** = every open phase whose edges are satisfied (*Phase edges* below): each `needs` phase is ticked, each `needs-merged` phase is proven merged on the default branch, each `needs-deployed` phase is ticked and marked deployed, and no `same-files-as` sibling is in progress or ahead of it in `progress.md` order. A phase already in progress (some sub-items ticked) comes first. When no phase file declares edges, the ready set is just the first unchecked phase, as before.
-2. **Active phase** = the first phase in the ready set that no other live session on this machine, and nobody on another machine, has claimed (*Tools* → Claims); the packs name the claimed phases they skip. The rest of the set are phases that can run in parallel, for example in another worktree and session.
+2. **Active phase** = the first phase in the ready set that no other live session on this machine, and nobody on another machine, has claimed ([Claims](references/tools/worktrees.md#claims)); the packs name the claimed phases they skip. The rest of the set are phases that can run in parallel, for example in another worktree and session.
 3. **Next chunk** = the first contiguous run of `- [ ]` lines under the same heading in that phase's entry, capped at 5 items. If the unchecked items span sub-headings or are split by checked items, take the first contiguous run.
 4. **Nothing ready but phases still open** → the spec is blocked. Say what blocks it (the waiting reasons) and stop.
 5. **No unchecked phase left** → there is no chunk; the next step is the PR gate in `pr-opening.md`.
@@ -493,7 +493,7 @@ A spec's `CLAUDE.md` may carry `priority: p0 | p1 | p2 | p3` (`p0` is the most u
 
 `docs/specs/_backlog/<slug>.md` holds ideas that don't deserve a spec yet: `title`, optional `tags`, `priority`, `due`, and under 120 words of body. [idea.md](idea.md) captures, closes and drops them; `prep` promotes one into a spec. Ended ideas move to `_backlog/_closed/` with a `resolution:` line. The spec-file check validates both folders.
 
-With the board on, a new idea is a card with `commitment: idea` instead (*Tools* → Cards). Existing files stay and are listed beside the cards; each becomes a card (`card import`) the next time it is touched, and the list hides a file a card came from.
+With the board on, a new idea is a card with `commitment: idea` instead ([Cards](references/tools/board.md#cards)). Existing files stay and are listed beside the cards; each becomes a card (`card import`) the next time it is touched, and the list hides a file a card came from.
 
 ## Relations between specs
 
@@ -583,7 +583,7 @@ Lessons reach a session in three ways. None of them needs anyone to ask.
 
 - **The PR-readiness gate — not a phase.** Verification the branch can run, QA, and PR-opening never appear as phases (see Per-phase entry rules); their content lives here.
 - **Two sections only:**
-  - **Spec state** (< 20 lines) — the suggested PR split (from the phases' `pr:` fields, listed by `spec.ts ready <name>`), one `PR #<n> · <branch>` line per PR, added once by the session that opens it (execute.md §10), and pr-babysit's merge records. A joined spec has neither line: its PR documents hold them (*Tools* → Spec fields on the board). Phases done / left are not hand-written here: `progress.md`, status and the board show them, and a per-session refresh collided between parallel sessions.
+  - **Spec state** (< 20 lines) — the suggested PR split (from the phases' `pr:` fields, listed by `spec.ts ready <name>`), one `PR #<n> · <branch>` line per PR, added once by the session that opens it (execute.md §10), and pr-babysit's merge records. A joined spec has neither line: its PR documents hold them ([Spec fields on the board](references/tools/plans.md#spec-fields-on-the-board)). Phases done / left are not hand-written here: `progress.md`, status and the board show them, and a per-session refresh collided between parallel sessions.
   - **Pre-PR checks** — checkboxes scoped to the subprojects the spec touches (derive from `code-map.md`). Ticked before the PR opens: a draft unless project settings say `pr.draft: false`. Never straight to `main`.
 - **Project-scoped checks.** The concrete checks depend on which build targets the spec touches. If the project defines canonical checks (a `.claude/` convention, a CI manifest), use those; otherwise default, per touched module, to: tests pass · lint + typecheck/compile · any feature-specific e2e.
 - **Scaffolded by create; written at the PR moment.** Not immutable — it's a live gate, edited in place when a PR opens or merges and when pre-PR checks are ticked. A spec whose phases are all task phases opens no PR and has no `pr-opening.md`.

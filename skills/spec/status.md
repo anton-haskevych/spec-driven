@@ -12,7 +12,9 @@ Print a single-table snapshot of every phase in the spec. No briefing, no ledger
 - Else infer from conversation context (same rule as SKILL.md's empty-args branch). Propose a kebab-case slug and confirm with the user only if ambiguous.
 - Run SKILL.md → *Preconditions*. A prep-stage spec prints the `status` message from its table and stops.
 
-**If a `<spec-pack>` for this spec is present** (SKILL.md → *Tools*), its status table was already rendered to the rules below. Print that table and summary line exactly as given, and stop.
+**If a `<spec-pack>` for this spec is present**, its status table was already rendered to the rules below. Print that table and summary line exactly as given, and stop. Skip the tool references.
+
+If you need to identify a partial result, see [context pack contents](references/tools/sessions.md#context-pack-at-load).
 
 ## 2. Legacy layout
 

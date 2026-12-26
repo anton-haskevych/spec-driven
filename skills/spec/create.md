@@ -6,7 +6,9 @@ You are guiding a full product spec session for `$ARGUMENTS`. The output is a st
 
 Use creation for a new plan only. An existing plan changes through [the revision flow](SKILL.md#revise-existing-work-together) in update. Keep the original authoring and approval steps for a new one.
 
-**Register the session** so the sessions executing this spec see a plan is being written: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register create $ARGUMENTS --title "create $ARGUMENTS"` (SKILL.md → *Tools* → Sessions). It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `main folder:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
+**Register the session** so the sessions executing this spec see a plan is being written: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register create $ARGUMENTS --title "create $ARGUMENTS"` ([session details](references/tools/sessions.md#sessions)). It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `main folder:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
+
+Before saving each set of edits, [check the changed files together](references/tools/checks.md#check-edited-files-together).
 
 Work through these 6 stages **interactively**. Ask clarifying questions at each stage — don't generate boilerplate. Use AskUserQuestion for key decisions.
 
@@ -14,7 +16,7 @@ Work through these 6 stages **interactively**. Ask clarifying questions at each 
 
 Understand the problem space before designing anything.
 
-**Project playbooks first.** If the spec folder exists (prep ran), run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts playbooks $ARGUMENTS`. Otherwise read the `docs/specs/_playbook/*.md` files whose `match:` fits the taxonomy values you expect to write. A matching playbook's rules (phase shapes, what "done" means, which skill to load) shape every stage below.
+**[Project playbooks](references/tools/checks.md#tag-playbooks) first.** If the spec folder exists (prep ran), run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts playbooks $ARGUMENTS`. Otherwise read the `docs/specs/_playbook/*.md` files whose `match:` fits the taxonomy values you expect to write. A matching playbook's rules (phase shapes, what "done" means, which skill to load) shape every stage below.
 
 **First, check for prep output.** If `docs/specs/$ARGUMENTS/product-brief.md` exists, prep already did the reconnaissance — load it instead of cold-exploring:
 
@@ -349,7 +351,7 @@ When `spec.ts settings` says `board record on`, the plan is written in one batch
    ] }
    ```
    `needs` on every phase (`[]` when none: nothing is implied on the record); leave out the other edges, `pr` and `gate` when they don't apply, and `code` for a code phase. Tasks are plain texts; the tool gives them ids `<phase>.<n>`.
-4. **Run** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts plan apply <name> --file <draft.json>`. It checks the draft as the doctor checks a plan (edges that resolve, no `needs` cycle, each phase file present), writes it to the record and writes the stub `progress.md`. Pass its line on. Correct a rejected draft or a missing file before trying again. If a board send is uncertain, inspect the original plan and local progress file first. Preserve both and report any conflict. Never switch a board plan to files because origin is unreachable.
+4. **[Apply the plan](references/tools/plans.md#join)** with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts plan apply <name> --file <draft.json>`. It checks the draft as the doctor checks a plan (edges that resolve, no `needs` cycle, each phase file present), writes it to the record and writes the stub `progress.md`. Pass its line on. Correct a rejected draft or a missing file before trying again. If a board send is uncertain, inspect the original plan and local progress file first. Preserve both and report any conflict. Never switch a board plan to files because origin is unreachable.
 
 #### `docs/specs/$ARGUMENTS/ledger/INDEX.md`
 
