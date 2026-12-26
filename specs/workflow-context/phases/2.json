@@ -29,7 +29,21 @@
     {
       "id": "2.2",
       "text": "Align create, Next sessions and author exceptions with each host’s handoff. Preserve council order and recovery. Credit actual reports and name gaps in the saved review and reply.",
-      "done": false
+      "done": true,
+      "evidence": "fadfc63be242c138d9979cc7d6c61bf21534c133 on origin/feat/workflow-context-pr-b",
+      "doneAt": "2026-12-26T05:22:43.012Z",
+      "doneBy": "01a2b0c5-bd7e-77f3-8e33-6109a32e0dc7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b0c5-bd7e-77f3-8e33-6109a32e0dc7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-b"
     },
     {
       "id": "2.3",
