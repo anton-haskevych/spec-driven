@@ -145,3 +145,27 @@ test("merged work and completed evidence cannot cross the code boundary", async 
   expect(await revise([{ setPhase: { phase: "1", fields: { work: "code" } } }])).toContain("completed");
   expect(record.tip).toBe(before);
 });
+
+test("a pending design approval moves before implementation with its bound question", async () => {
+  const source = phaseDoc({ id: "11", work: "code", gate: "design", tasks: [
+    task({ id: "11.3", text: "Gate: Agree design", gate: true }), task({ id: "11.4", text: "Implement" }),
+  ] });
+  const design = phaseDoc({ id: "11a", code: false, work: "design" });
+  const { revise, apply, phase, record, runner, seams, root } = crew([source, design, PHASES[2]!], {});
+  const before = record.tip;
+  const move = { moveTasks: { ...MOVE.moveTasks, tasks: ["11.3"] } };
+  const wait = { setPhase: { phase: "11", fields: { needs: ["11a"] } } };
+  expect(await revise([move])).toContain("must wait");
+  expect(await revise([move, wait, { setPhase: { phase: "11a", fields: { needsMerged: ["11"] } } }])).toContain("cycle");
+  expect(await revise([MOVE, wait])).toContain("implementation");
+  expect(record.tip).toBe(before);
+  expect(await apply(await revise([move, wait]))).toContain("confirmed");
+  expect(phase("11")).toMatchObject({ needs: ["11a"], tasks: [source.tasks[1]] });
+  expect(phase("11").gate).toBeUndefined();
+  expect(phase("11a")).toMatchObject({ gate: "design", tasks: [design.tasks[0], source.tasks[0]] });
+  expect(docOf(record, questionDocPath("alpha", "q1"))).toMatchObject({ about: "alpha#11a:11.3" });
+  seedRecord(record, { [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11a:11.3", answer: { text: "yes", by: "A", at: "now" } }) });
+  const answered = record.tip;
+  expect(await phaseCommand(root, ["move", "alpha", "11.3", "--to", "11"], phaseDeps({ runner, seams, env: {} }))).toContain("answered");
+  expect(record.tip).toBe(answered);
+});

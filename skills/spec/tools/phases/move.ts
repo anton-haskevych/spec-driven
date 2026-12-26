@@ -1,3 +1,4 @@
+import { gateItemText } from "../core/gate";
 import { join } from "node:path";
 import type { EditPlan, FileEdit } from "../core/apply-edits";
 import { allTasksDone, entryTaskCount } from "../core/phase-entry";
@@ -38,6 +39,8 @@ export function planMove(spec: SpecFolder, request: MoveRequest, nodes: Readonly
   }
   const taken = takeOpenItems(from.entry, numbers);
   if (taken.kind === "invalid") return invalid(taken.reason);
+
+  if ([...taken.moved.values()].flat().some(line => gateItemText(line))) return invalid("Move an approval and its waits together with plan revise");
 
   const edits: FileEdit[] = [
     { file: join(spec.dir, from.pointer), text: taken.remaining },
