@@ -92,7 +92,21 @@
     {
       "id": "5.5",
       "text": "Projects without a board keep their files",
-      "done": false
+      "done": true,
+      "evidence": "fc24c8bbc9b539a8eb4b10349cc9fd6c4e47d059 on origin/feat/one-board-pr-c",
+      "doneAt": "2026-12-26T16:11:56.431Z",
+      "doneBy": "cloud-fd32553f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-fd32553f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-c"
     }
   ],
   "sameFilesAs": [
