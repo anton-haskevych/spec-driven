@@ -12,5 +12,6 @@
   "joinedAt": "2026-12-25T22:19:28-08:00",
   "joinedFrom": "d1f1e5bbc9f3492c7d48b51174e8c33d1766c462",
   "layout": 5,
-  "status": "active"
+  "status": "active",
+  "ship": "auto"
 }
