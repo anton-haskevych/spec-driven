@@ -58,6 +58,7 @@ describe("the board's base reads joined specs from the record (real git)", () =>
   }
 
   test("board off: no record fetch, every spec reads its files", async () => {
+    setBoard(BOARD_ON.replace("record: on", "record: off"));
     const runner = counting();
     const result = await loadMainline(gitAt(repo.dir, runner), "main", { timeoutMs: 10_000, from: "origin", now: NOW });
     if (!result.ok) throw new Error(result.reason);

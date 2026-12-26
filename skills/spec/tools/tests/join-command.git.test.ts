@@ -196,12 +196,14 @@ describe("spec.ts join (real git)", () => {
     const stale = repo.clone("stale");
     const other = repo.clone("other");
     writeSpec(stale, "---\ndocs: main\n---\n");
-    stale.commitAll("stale checkout says off");
+    stale.commitAll("stale checkout defaults on");
     other.write(SETTINGS, BOARD_ON.replace("record: on", "record: off"));
     other.commitAll("main turns it off");
     other.git("push", "-q", "origin", "main");
 
-    expect(await joinIn(stale)).toBe(`join: refused, nothing written. The board is off here: ${SETTINGS} on main doesn't say board.record: on.`);
+    const before = repo.git("ls-remote", "origin", "main", RECORD_REF);
+    expect(await joinIn(stale)).toContain("board.record: off");
+    expect(repo.git("ls-remote", "origin", "main", RECORD_REF)).toBe(before);
     other.write(SETTINGS, BOARD_ON);
     other.commitAll("main turns it on");
     other.git("push", "-q", "origin", "main");
@@ -213,7 +215,7 @@ describe("spec.ts join (real git)", () => {
     other.write(SETTINGS, "---\ndocs: branch\nboard: { record: on }\n---\n");
     other.commitAll("docs on branch");
     other.git("push", "-q", "origin", "main");
-    expect(await joinIn(repo)).toBe("join: refused, nothing written. The board needs docs: main in this version.");
+    expect(await joinIn(repo)).toContain("docs: branch");
 
     repo.git("remote", "set-url", "origin", join(repo.root, "gone.git"));
     expect(await joinIn(repo)).toStartWith("join: refused, nothing written. Can't reach origin (");

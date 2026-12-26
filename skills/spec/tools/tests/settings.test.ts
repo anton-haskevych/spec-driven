@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { DEFAULT_SETTINGS, describeSettings, loadSettings, parseSettings, SETTINGS_FILE } from "../playbook/settings";
+import { committedDocs } from "../core/spec-docs";
+import { stubRunner } from "./stub-runner";
+import { DEFAULT_SETTINGS, describeSettings, loadSettings, parseSettings, publishedSettings, SETTINGS_FILE } from "../playbook/settings";
 import { settingsReport } from "../playbook/settings-report";
 import { createTree, type Tree } from "./tree";
 
@@ -72,6 +74,63 @@ describe("parseSettings", () => {
 describe("loadSettings", () => {
   let tree: Tree;
   afterEach(() => tree.cleanup());
+
+  test("a nested project with PR settings and an existing file plan gets the board at origin", () => {
+    tree = createTree();
+    tree.write(".git/config", "");
+    const files = new Map([
+      ["app/" + SETTINGS_FILE, "---\npr: { draft: false }\n---\n"],
+      ["app/docs/specs/old/CLAUDE.md", "# Old"],
+      ["app/docs/specs/old/progress.md", "- [ ] Work"],
+    ]);
+    for (const [path, text] of files) tree.write(path, text);
+    const git = stubRunner([[["git", "remote", "get-url", "origin"], { stdout: "/origin" }]]);
+    const local = loadSettings(join(tree.root, "app"), {
+      run: (argv, options) => options?.cwd === tree.root ? git.run(argv) : { code: 1, stdout: "", stderr: "outside root" },
+    });
+    const published = publishedSettings(committedDocs("main", files, "app/"));
+    const expected = { docs: "main", pr: { draft: false }, board: { record: true } };
+    expect([local, published.settings]).toMatchObject([expected, expected]);
+    expect(published.problems).toEqual([]);
+  });
+
+  test.each([
+    [undefined, true, "main", false],
+    ["board: { people: [Pat] }", true, "main", false],
+    ["board: { record: on }", true, "main", false],
+    ["docs: main\nboard: { record: on }", true, "main", false],
+    ["board: { record: off }", false, "branch", false],
+    ["docs: main\nboard: { record: off }", false, "main", false],
+    ["docs: branch", false, "branch", false],
+    ["docs: branch\nboard: { record: on }", false, "branch", false],
+    ["board: { record: maybe }", false, "branch", true],
+    ["board: { recrod: off }", false, "branch", true],
+    ["board: wrong", false, "branch", true],
+    ["docs: trunk\nboard: { record: on }", false, "branch", true],
+    ["board: [", false, "branch", true],
+  ] as const)("linked checkout and published file plans agree for %s", (body, record, docs, invalid) => {
+    tree = createTree();
+    tree.write(".git", "gitdir: /common/worktrees/linked\n");
+    const files = new Map([["docs/specs/old/CLAUDE.md", "# Old"], ["docs/specs/old/progress.md", "- [ ] Open"]]);
+    if (body) files.set(SETTINGS_FILE, "---\n" + body + "\n---\n");
+    for (const [path, text] of files) tree.write(path, text);
+    const runner = stubRunner([[["git", "remote", "get-url", "origin"], { stdout: "/origin" }]]);
+    const { file, ...local } = loadSettings(tree.root, runner);
+    const published = publishedSettings(committedDocs("main", files));
+    expect(file).toBe(body ? join(tree.root, SETTINGS_FILE) : undefined);
+    expect(local).toMatchObject({ docs, board: { record } });
+    expect(published.settings).toEqual(local);
+    expect(published.problems.length > 0).toBe(invalid);
+  });
+
+  test("without origin even explicit on cannot select the board", () => {
+    tree = createTree();
+    tree.write(".git/config", "");
+    const runner = stubRunner([]);
+    expect(loadSettings(tree.root, runner)).toEqual(DEFAULT_SETTINGS);
+    tree.write(SETTINGS_FILE, "---\nboard: { record: on }\n---\n");
+    expect(loadSettings(tree.root, runner)).toMatchObject({ docs: "branch", board: { record: false } });
+  });
 
   test("returns the defaults without a file and the file's values with one", () => {
     tree = createTree();
@@ -152,7 +211,7 @@ describe("standing go: pr.ship and crew", () => {
 });
 
 describe("board.record", () => {
-  test("off by default, on when the project says so, and named on the line only when on", () => {
+  test("the settings line names an enabled board", () => {
     expect(DEFAULT_SETTINGS.board.record).toBe(false);
     const on = parseSettings("---\ndocs: main\nboard:\n  record: on\n---\n");
     expect(on).toEqual({ settings: { ...DEFAULT_SETTINGS, docs: "main", board: { record: true, people: [] } }, problems: [] });
