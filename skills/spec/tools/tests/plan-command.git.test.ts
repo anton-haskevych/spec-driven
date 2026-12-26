@@ -14,8 +14,8 @@ const BOARD_ON = "---\ndocs: main\nboard:\n  record: on\n---\n";
 const NOW = new Date("2026-11-12T12:00:00Z");
 const DRAFT = {
   phases: [
-    { id: "1", title: "Schema", outcome: "The schema exists.", file: "phases/phase-1-schema.md", needs: [], pr: "A", tasks: ["Write it", "Test it"] },
-    { id: "2", title: "API", outcome: "Clients can call it.", file: "phases/phase-2-api.md", needs: ["1"], pr: "A", tasks: ["Route"] },
+    { id: "1", title: "Schema", work: "code", outcome: "The schema exists.", file: "phases/phase-1-schema.md", needs: [], pr: "A", tasks: ["Write it", "Test it"] },
+    { id: "2", title: "API", work: "code", outcome: "Clients can call it.", file: "phases/phase-2-api.md", needs: ["1"], pr: "A", tasks: ["Route"] },
   ],
 };
 
@@ -77,7 +77,7 @@ describe("spec.ts plan apply (real git)", () => {
     writeFileSync(draftFile, JSON.stringify({ changes: [
       { moveRemainingTasks: { fromPhase: "1", toSpec: "beta", toPhase: "1" } },
       { retirePhase: { phase: "1", replacedBy: "beta#1", reason: "Moved to beta" } },
-      { addPhase: { fromSpec: "beta", title: "Deploy", tasks: ["Serve"] } },
+      { addPhase: { edges: { work: "code" }, fromSpec: "beta", title: "Deploy", tasks: ["Serve"] } },
     ] }));
     const preview = await planCommand(repo.dir, args, deps);
     expect(preview).toContain("Gate: Release");

@@ -7,7 +7,7 @@ import { planWrites } from "../../record/plan-writes";
 import { recordViewOf } from "../../record/read";
 import type { RecordView } from "../../record/view";
 import { OLDER_PLUGIN, type RecordPlan } from "../../record/write";
-import { CARD_COMMAND, cardIntentPlan, type CardIntent } from "../../cards/intents";
+import { commandForCard, cardIntentPlan, type CardIntent } from "../../cards/intents";
 import { ownSessionId } from "../../sessions/own";
 import type { Env } from "../../core/env";
 
@@ -28,7 +28,8 @@ export async function sendCardIntent(projectDir: string, deps: PhaseDeps, action
   const dry = dryRun(view, cardIntentPlan(intent));
   if (dry) return refusedLine(action, dry);
   let line: string | undefined;
-  const written = await saveRecordChange(recordWorld(projectDir, deps), CARD_COMMAND, intent, cardIntentPlan(intent, (seen) => (line = seen)));
+  const command = commandForCard(intent, plans.record.kind === "read" ? plans.record.unsent : undefined);
+  const written = await saveRecordChange(recordWorld(projectDir, deps), command, intent, cardIntentPlan(intent, (seen) => (line = seen)));
   if (!written) return refusedLine(action, NO_ORIGIN);
   if (written.kind === "saved") return asSaved(line ?? `card ${action}: done`);
   if (written.kind === "unchanged") return line ?? `card ${action}: done`;

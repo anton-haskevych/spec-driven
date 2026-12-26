@@ -1,3 +1,4 @@
+import { implicitPredecessors } from "../core/work-kind";
 import { prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
@@ -33,14 +34,15 @@ export function isWip(phase: PhaseState): boolean {
 }
 
 function linearReasons(state: SpecState, index: number): string[] {
-  const earlier = state.phases.slice(0, index).find((phase) => !phase.done);
+  const earlier = implicitPredecessors(state.phases, index).find((phase) => !phase.done);
   return earlier ? [`after phase ${earlier.id} (no edges declared, so order follows progress.md)`] : [];
 }
 
 // Linear specs list only the previous phase: the direct dependency, which is what "unblocks" counts.
 export function phaseNeeds(state: SpecState, phase: PhaseState, index: number): string[] {
-  if (!state.phases.some((candidate) => candidate.edges.declared)) return state.phases.slice(Math.max(0, index - 1), index).map((earlier) => earlier.id);
-  return phase.edges.declared ? phase.edges.needs : state.phases.slice(0, index).map((earlier) => earlier.id);
+  if (phase.edges.declared) return phase.edges.needs;
+  const earlier = implicitPredecessors(state.phases, index);
+  return (state.phases.some(p => p.edges.declared) ? earlier : earlier.slice(-1)).map(p => p.id);
 }
 
 function declaredReasons(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, phase: PhaseState, index: number): string[] {
@@ -75,6 +77,6 @@ export function sameFileBlockers(state: SpecState, phase: PhaseState, index: num
 export function needsOf(state: SpecState, phase: PhaseState): string[] {
   const index = state.phases.indexOf(phase);
   if (state.phases.some((candidate) => candidate.edges.declared)) return phaseNeeds(state, phase, index);
-  const earlier = state.phases.slice(0, index).findLast((candidate) => !candidate.done);
+  const earlier = implicitPredecessors(state.phases, index).findLast((candidate) => !candidate.done);
   return earlier ? [earlier.id] : [];
 }

@@ -1,3 +1,5 @@
+import { boardWaits } from "../wait-graph";
+import { changedWaits } from "../../ready/work-waits";
 import { samePhase } from "../../core/phase-title";
 import { normalizePhaseHint } from "../../context/request";
 import type { RecordOp } from "../../record/plan-writes";
@@ -47,6 +49,7 @@ export function planChangePlan(spec: string, action: string, edit: (plan: Joined
     const unguarded = guardProblem(plan.spec, next);
     if (unguarded) return { refused: unguarded };
     const introduced = [...newProblems(specPlanProblems(plan.spec, plan.phases), specPlanProblems(next, change.phases)), ...shipAloneMoves(plan.spec, plan.phases, change.phases), ...editProblems(plan, change.phases)];
+    introduced.push(...changedWaits(boardWaits(view), new Map([[spec, change.phases]])));
     if (introduced.length > 0) return { refused: introduced.join("; ") };
     const ops = [specOp(plan.spec, next), ...phaseOps(spec, plan.phases, change.phases), ...newGroupOps(view, plan, change.phases)];
     see({ kind: "changed", line: change.line(version), added: change.phases.filter((phase) => !plan.phases.some((old) => old.id === phase.id)) });
@@ -114,6 +117,7 @@ export function phaseOps(spec: string, before: readonly PhaseDoc[], after: reado
     const old = before.find((candidate) => candidate.id === phase.id);
     if (!old) return [{ op: "create", path: phaseDocPath(spec, phase.id), doc: phase }];
     const patch = docPatch(old, phase);
+    if (old.why && phase.why && patch.why) patch.why = docPatch(old.why, phase.why);
     // Merge-patch keeps omitted nested fields. A bare legacy author must never inherit the old actor.
     if (old.handoff?.actor && phase.handoff && !phase.handoff.actor) patch.handoff = { ...phase.handoff, actor: null };
     return Object.keys(patch).length === 0 ? [] : [{ op: "update", path: phaseDocPath(spec, phase.id), patch }];

@@ -1,0 +1,38 @@
+import { expect, test } from "bun:test";
+import { gitAt } from "../core/git";
+import { changedPaths, stillPublished } from "../sync/live-policy";
+import { originPorts, fakeOrigin } from "./fake-origin";
+import { hubFolder, valueOf } from "./hub-fixture";
+import { upkeepOn } from "../sync/keep-current";
+
+const sha = "a".repeat(40);
+const git = (stdout: string, code = 0) => gitAt("/repo", { run: () => ({ stdout, code, stderr: "" }) });
+
+test("a changed path is a NUL-delimited name, including newlines and both sides of a rename", () => {
+  expect(changedPaths(git("infra/a\nb\0app/b\0"), sha)).toEqual(["infra/a\nb", "app/b"]);
+  expect(changedPaths(git("app/b\0infra/a"), sha)).toBeUndefined();
+  expect(changedPaths(git("app/b\0", 1), sha)).toBeUndefined();
+  expect(changedPaths(git("app/b\0\ufffd\0"), sha)).toBeUndefined();
+});
+
+test("an old published policy cannot authorize the record retry", () => {
+  const main = { name: "main", tip: sha };
+  const listed = `ref: refs/heads/main\tHEAD\n${sha}\tHEAD\n`;
+  expect(stillPublished(git(listed), main)).toBeTrue();
+  expect(stillPublished(git(listed, 1), main)).toBeFalse();
+  expect(stillPublished(git(listed.replace("main", "next")), main)).toBeFalse();
+  expect(stillPublished(git(listed.replace(sha, "b".repeat(40))), main)).toBeFalse();
+});
+
+test("fresh PRs after a failed Git round never authorize settlement, and a deferred reason stays readable", async () => {
+  using folder = hubFolder();
+  let at = 100000, calls = 0;
+  const ports = originPorts(fakeOrigin(), () => at), remote = ports.remote;
+  const upkeep = upkeepOn(folder.open(), "p", { ...ports, remote: async known => at === 100000 ? { ok: false, reason: "offline" } : remote(known),
+    settle: async () => { calls++; return "release pending"; } });
+  await upkeep.refresh({ every: 0 });
+  expect(calls).toBe(0);
+  at += 80000;
+  await upkeep.refresh({ every: 0 });
+  expect(valueOf(upkeep.freshness()).releaseProblem).toBe("release pending");
+});

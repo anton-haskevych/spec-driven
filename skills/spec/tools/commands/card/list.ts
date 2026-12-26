@@ -1,3 +1,4 @@
+import { openCoverWork } from "../../cards/coverage";
 import { cardProblems } from "../../cards/check";
 import { cardDocPath } from "../../cards/paths";
 import { readTags } from "../../cards/tags";
@@ -18,7 +19,7 @@ export function listCards(projectDir: string, args: readonly string[], deps: Pha
   if (plans.record.kind === "newer") return `card list: ${OLDER_PLUGIN}`;
   const view = recordViewOf(plans.record);
   const all = parsed.values.all === true;
-  const rows = view ? cardRows(view, { all, ...(parsed.values.tag ? { tag: parsed.values.tag } : {}) }) : [];
+  const rows = view ? cardRows(view, { all, inherit: openCoverWork(projectDir, plans), ...(parsed.values.tag ? { tag: parsed.values.tag } : {}) }) : [];
   if (parsed.values.json) return JSON.stringify({
     cards: rows.map(row => ({ ...row, version: view?.version(cardDocPath(row.card.id)) })),
     tags: view ? readTags(view) : [],

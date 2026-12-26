@@ -51,6 +51,8 @@ Keep that base question. Append any extra user guidance verbatim to each intende
 
 When the council is back: verify each point against the code, then apply the verified changes to the spec as §6 says (left uncommitted; the review commit carries them). A call that changes the approach or the scope goes to the user now, before the reviewers spend anything, and their answer is applied too. Keep the council's points: they go into the review file's findings, credited to the council. Refresh any inputs from §1 affected by corrections before sending specialist prompts, including the live phase table, readiness and graph when the plan changed.
 
+For the integration architect, read `plan show <name> --json` and `plan show <name> --phase <id> --json` for each phase after council corrections. Supply the live tasks, kind, `code` fallback, edges, `why`, incoming waits, approvals and questions at the same plan version. The overview alone omits task text. Without Bun use every file entry or the [board record](references/plan-changes.md). Flag incomplete coverage when a source is missing.
+
 ## 3. Launch 5 review agents in parallel, on the updated spec
 
 In Claude, send a **single message with 5 Agent tool calls**. In Codex, use all available native slots and launch the remaining roles as slots free up. Keep all five independent. A busy slot delays a launch. Wait for outstanding reports and fill each freed slot. Apply the same capacity rule within the council. Finish the council before starting any specialist. Each agent gets the spec path, the applicable guidance and context from §2, and reads the files itself.
@@ -117,26 +119,7 @@ Only after the forks are answered do you proceed to §5.
 
 Save the full synthesis before applying the specialist findings. Include the council corrections already made in §2.
 
-Follow [review naming and extraction](references/writing.md#reviews-and-research-semantics).
-
-### Create the folder if missing
-
-```bash
-mkdir -p docs/specs/<spec-name>/reviews
-```
-
-### Derive a slug
-
-Derive the slug from the dominant theme of this review — never ask the user. Examples:
-
-- `phase-5-readiness` — a pre-phase review
-- `integration-boundaries` — a focused architecture review
-- `concurrency-audit` — a specific concern-driven review
-- `post-pivot` — a review after a major approach change
-
-If no theme dominates, fall back to `phase-<N>-collegium` for the active phase.
-
-### Write the file
+Follow [review naming and extraction](references/writing.md#reviews-and-research-semantics). Create the reviews folder if needed. Choose a slug from the dominant theme (e.g. `integration-boundaries`), falling back to `phase-<N>-collegium` for the active phase. Choose it yourself.
 
 Create `docs/specs/<spec-name>/reviews/YYYY-MM-DD-<slug>.md` with your full synthesis — every finding, including the ones you rejected or couldn't verify, with the reason. Include frontmatter:
 
@@ -181,15 +164,18 @@ raised it, and recommendation per finding>
 
 The forks were answered in §4; nothing else waits for confirmation. No per-finding prompts. Process every finding that entered the verdict by its shape:
 
-### Spec corrections → edit the spec files directly
+### Spec corrections
 
-For a task edit or drop, pass `--if-text` with the exact original wording you reviewed (omit the checkbox, ID and evidence). Supply it yourself. On a conflict, reread the task and reconsider the finding against the new wording. Never silently overwrite a different correction.
+Apply verified prose corrections directly to the spec, including guidance and file lists. For a single independent plan edit, follow [Plan changes](references/plan-changes.md) after `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>`. Report the result. For linked changes use one [protected revision](references/plan-changes.md#revise-existing-work-together) in the plan's current home. Use the exact reviewed task wording in `--if-text` or `ifText` for edits and drops. Reread on conflict.
 
-Concrete changes to `design.md`, `technical.md`, a phase entry's prose, or `code-map.md`: apply them. Wrong endpoint shapes, missing files in a phase's touch list, incorrect claims about existing code, decisions-table rows the review invalidated — edit the file.
+Check every phase yourself against the [work kinds](references/layout.md#work-kinds), even without a finding. Within the agreed scope, correct these without another approval round.
 
-Changes to the plan itself go through the commands ([Plan changes](references/plan-changes.md)), after `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` (pass on its line when it joins): a deliverable reworded, dropped or added is `phase task`; an edge, PR group, gate, title or Outcome is `phase set`; a new phase is `phase add`, a phase with two jobs `phase split`, tasks that belong elsewhere `phase move`. Report each command's line.
+- **Wrong or missing kind.** Sort old `code: false` phases from their actual deliverables. Use `phase set <spec> <phase> --work <kind>` for an isolated correction. Preserve shipped work, completed tasks, proof and answered questions in place. Separate remaining work when history prevents relabeling.
+- **Mixed work.** Use `plan revise` to give each kind its own phase. Move only open tasks by ID. Trace incoming waits, including ranges and other specs. Keep each real dependency with its result, restore any lost prerequisites and recheck [reasons](references/layout.md#which-phase-waits). Put release-only waits on the setup that releases.
+- **Approvals.** [Move a pending design approval](references/plan-changes.md#move-a-pending-design-approval) upstream. Keep implementation behind it. Move an outward approval with the actions it guards, in order, into setup after the required build or release. Keep its consumers waiting. Check in preview and after apply that the original question follows its task and stays unanswered. Never infer consent or drop a gate.
+- **Unnecessary waiting.** Apply the [check rule](references/layout.md#when-a-check-earns-a-phase) even after release. Keep real decisions and their consumers. Return branch QA to implementation or `pr-opening.md`. Leave routine release confirmation to the babysitter. Remove time and run-count waits, then [retire obsolete phases](references/plan-changes.md#retire-a-phase) without losing dependents.
 
-A task phase (`code: false`) that only checks our own work — QA, verification, opening a PR — is a spec correction too, unless it has `needs-merged` or `needs-deployed`: a check only the release makes possible is a real phase, so keep it, its criteria and its waits ([Per-phase entry rules](references/layout.md#per-phase-entry-rules)). The reverse is a correction as well: a deliverable that needs this phase merged, published or deployed moves to such a follow-up in one `plan revise`, with its approval and the phases that relied on it. Otherwise move its content into `pr-opening.md` and delete the phase. On the board no command removes a phase yet: drop its open tasks with `phase task --drop` and retitle it with `phase set --title "Dropped: <why>"`.
+Reread the affected phases after apply. Check waits, reasons, evidence and pending approvals against the originals. Report any blocked correction and preserve the work. Leave changes outside this spec to an authorized update.
 
 Respect supersession annotations: when a substitution finding replaces or deletes a component, apply the substitution and skip the mitigation findings marked `superseded-if-accepted` for that component (they stay preserved in the review file).
 

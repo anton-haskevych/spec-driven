@@ -1,3 +1,4 @@
+import { githubInstant } from "../pr/release-github";
 import type { PrView } from "../pr/checks/types";
 import type { PrRow } from "../pr/checks/rollup";
 import { githubPrState, type PrObserved } from "./pr-sync";
@@ -10,7 +11,8 @@ export function prSeenOf(view: PrView): PrSeen {
 
 // `green` undefined: CI wasn't read, so a green document stays green.
 export function prObservedOf(view: PrView, green?: boolean): PrObserved {
-  return { ...prSeenOf(view), number: view.number, state: githubPrState(view.state, view.isDraft, green), ...(view.baseRefName ? { base: view.baseRefName } : {}), ...(view.fork ? { fork: true } : {}), ...(view.closedAt ? { endedAt: view.closedAt } : {}) };
+  const endedAt = view.state === "MERGED" ? githubInstant(view.mergedAt) : view.closedAt;
+  return { ...prSeenOf(view), number: view.number, state: githubPrState(view.state, view.isDraft, green), ...(view.baseRefName ? { base: view.baseRefName } : {}), ...(view.fork ? { fork: true } : {}), ...(endedAt && { endedAt }) };
 }
 
 export function prObservedOfRow(row: Omit<PrRow, "checks">): PrObserved {

@@ -104,21 +104,18 @@ Mirror the project's patterns — don't impose new ones.
 
 Draft the implementation phases, **then stop and agree on them with the user before writing any spec file.** Phasing is the skeleton the whole spec hangs on — cheap to reshape now, expensive later. Present the phase list and the sequencing; if the user says "your judgment," proceed without further questions. **Each phase becomes its own entry inside `phases/`** — not a section in `progress.md`.
 
-**Every phase ships something — a hard rule:**
+**Plan one result at a time.** Choose one [work kind](references/layout.md#work-kinds) per phase and put `work` in the [draft](references/templates.md) or file. For example, getting the sample, building the importer and telling the owner are separate phases. Decide [which phase waits](references/layout.md#which-phase-waits) before agreeing the order. For each design or code wait on setup, check or ask, name the input in `why`. If only release needs it, let setup wait and keep building.
 
-- A **code phase** (the default) is a unit of *code that ships* — a change set that leaves the codebase functional and tested at its end.
-- A **task phase** (`code: false`) is work outside the repo that produces something real: a published page or post, a recorded video, sent emails, a signed agreement. Use it when the spec's value depends on that work (record the interview → build the page → publish and distribute). Its sub-checkboxes are concrete actions with a visible result, not TDD commits. If a task needs code, that part is its own code phase, linked by `needs`.
-- **Never create a "Verification" phase, a "Manual QA" phase, or an "Open PR" phase.** Checks the branch can run stay with the phase that builds the thing or in `pr-opening.md` (scaffolded below; [PR checks](references/writing.md#pr-openingmd-semantics)). If you're about to write "Phase N — Verification," stop: that content is `pr-opening.md`'s pre-PR checks.
-- **For every check, ask what has to exist before it can pass.** Local Playwright or a sandbox that runs the branch: keep it in the phase. This change merged, published or deployed: it becomes a follow-up task phase that waits for the release, never a deliverable of the phase that ships it ([Per-phase entry rules](references/layout.md#per-phase-entry-rules)).
+Apply the [check rule](references/layout.md#when-a-check-earns-a-phase) before proposing phases. Keep branch QA with implementation or in [PR checks](references/writing.md#pr-openingmd-semantics). Omit waiting periods. For each proposed observation name the later phase and the choice it makes from the answer.
 
 For each planned phase, prepare:
-- **Phase goal** — what ships at the end of this phase
-- **Edges** — `needs`, `needs-merged`, `needs-deployed`, `same-files-as`, and a `pr` group, in the phase file's frontmatter ([Phase edges](references/layout.md#phase-edges)), or in the draft when the board is on ([board draft](references/templates.md#with-the-board-on)). Parallelism is computed from these; don't list it by hand.
-- **Gate** — `gate: design` when the user must agree a design before it's built, `gate: outward` when the phase publishes, sends or deploys on their word ([Phase edges](references/layout.md#phase-edges)). Add a `- [ ] Gate: <what is approved, by whom>` deliverable at the point the approval is needed. Most phases have no gate.
+- **Phase goal** — what this phase delivers
+- **Edges** — `needs`, `needs-merged`, `needs-deployed`, `same-files-as`, and (for code only) a `pr` group, in the phase file's frontmatter ([Phase edges](references/layout.md#phase-edges)), or in the draft when the board is on ([board draft](references/templates.md#with-the-board-on)). Parallelism is computed from these; don't list it by hand.
+- **Approval** — follow [Phase edges](references/layout.md#phase-edges). Put a `Gate:` task naming the decision and approver in design before implementation or setup before the outward action. Give the phase the matching `gate`. Keep code free of approval tasks.
 - **Shape** — read [archetypes.md](archetypes.md), plus `docs/specs/_playbook/archetypes.md` if the project has one. When a phase follows a known shape (harness-first, guardrail-alone, expand-bake-contract, …), set `shape: <name>` in its frontmatter and apply that shape's edges and traps.
 - **Files to touch** — paths that will be edited or created
 - **Implementation guidance** — prose: how to approach the work, how the files relate, phase-specific nuances
-- **Sub-checkboxes** — specific, concrete deliverables. In a code phase **each is sized to one TDD commit** (red test → change → green → commit; functional and tested at every step). In a task phase each is one action whose result someone can see.
+- **Sub-checkboxes** — specific, concrete deliverables. In a code phase **each is sized to one TDD commit** (red test → change → green → commit; functional and tested at every step). For other kinds, each action leaves evidence someone can inspect.
 - **Phase-local notes** — gotchas or context that only matter for this phase (forward-propagating notes go to the ledger later)
 
 Order phases by dependency and by any hard safety rule (e.g. close a security hole before the surface that exposes it becomes reachable). Note which phases are mutually independent — that's the natural PR split (groundwork / inert / refactor phases as one PR, the "turns it on" phases as another). Record the suggested split and branch plan in `pr-opening.md`, never in a phase.

@@ -66,7 +66,8 @@ export function joinedSpecState<S extends Spec>(spec: S, read: ReadSpecFile, pla
 }
 
 export function joinedPhaseMarks(plan: JoinedPlan): PhaseMark[] {
-  return plan.phases.map((doc) => ({ id: doc.id, done: !!doc.retired || phaseDocDone(doc), deployed: doc.deployed !== undefined,
+  const complete = completePlan(plan, plan.spec.name);
+  return plan.phases.map((doc) => ({ ...(!complete || (!doc.retired && !phaseComplete(doc)) ? { unfinished: true } : {}), id: doc.id, done: !!doc.retired || phaseDocDone(doc), deployed: doc.deployed !== undefined,
     ...(phaseMerged(doc) && { merged: true }), ...(awaitsNextRelease(doc) && { unshipped: true }), ...(openAfterDeploy(doc) && { openAfterDeploy: true }), ...(doc.retired && { retired: true as const }) }));
 }
 
@@ -77,6 +78,10 @@ function awaitsNextRelease(doc: PhaseDoc): boolean {
 
 function openAfterDeploy(doc: PhaseDoc): boolean {
   return doc.deployed !== undefined && doc.tasks.some(task => !task.done);
+}
+
+export function phaseComplete(doc: PhaseDoc): boolean {
+  return (!doc.code || !!doc.deployed) && allTasksDone(countTasks(doc.tasks)) && !doc.tasks.some(task => task.unpushed);
 }
 
 export function phaseDocDone(doc: PhaseDoc): boolean {
@@ -109,6 +114,8 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
       deliverables: count, nextRun: firstOpenRun(doc.tasks),
     },
     schedule: { ...(doc.due ? { due: doc.due } : {}), problems: [] },
+    ...(doc.why && { why: doc.why }),
+    ...(doc.work && { work: doc.work }),
     code: doc.code,
     playbook: doc.playbook,
     ...(doc.gate ? { gate: doc.gate } : {}),

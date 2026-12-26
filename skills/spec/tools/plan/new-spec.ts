@@ -1,3 +1,5 @@
+import { boardWaits } from "./wait-graph";
+import { draftWaitProblems, type WaitGraph } from "../ready/work-waits";
 import { specCard, type SpecCardSeed } from "../cards/spec-card";
 import type { QuestionDoc } from "../questions/question-doc";
 import type { RecordPlan } from "../record/write";
@@ -20,7 +22,7 @@ interface NewSpec {
 
 // `spec.json` is a create: of two machines writing a spec at once, the second finds it and changes nothing.
 // The spec's card lands in the same batch when no card covers it, so a spec on layout 4 always has one.
-export function newSpecPlan({ spec, phases, prs, questions, card, exported }: NewSpec, verb: "plan" | "join" | "upkeep"): RecordPlan {
+export function newSpecPlan({ spec, phases, prs, questions, card, exported }: NewSpec, verb: "plan" | "join" | "upkeep", files?: WaitGraph): RecordPlan {
   return (view) => {
     if (view.version(specDocPath(spec.name)) !== undefined) {
       if (!readWritablePlan(view, spec.name)) return { refused: `cannot verify the existing board plan for ${spec.name}` };
@@ -30,6 +32,10 @@ export function newSpecPlan({ spec, phases, prs, questions, card, exported }: Ne
     const unjoined = view.version(marker) !== undefined;
     if ((unjoined && !exported) || (verb !== "join" && (unjoined || exported)))
       return { refused: spec.name + " was deliberately exported" };
+    if (verb === "plan") {
+      const problems = draftWaitProblems(boardWaits(view, files), spec.name, phases);
+      if (problems.length) return { refused: problems.join("; ") };
+    }
     return {
       ops: [
         ...(unjoined ? [{ op: "delete" as const, path: marker }] : []),

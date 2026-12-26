@@ -40,7 +40,7 @@ function crew(phases: PhaseDoc[] = PHASES, spec: object = { specBranch: { cutFro
   const root = realpathSync(tree.root);
   const checkout = fakeCheckout({ commonDir: join(root, ".git"), answers: [[["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}], [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { code: 1 }]] });
   seedRecord(checkout.record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT, ...spec }),
-    [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11:11.3", question: "May it read live data?" }) });
+    ...(phases.some(p => p.id === "11") && { [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11:11.3", question: "May it read live data?" }) }) });
   const deps = { ...fastCrewDeps(root, { env }), seams: checkout.seams };
   const crews = crewsAt(hub.open(), join(root, ".git"));
   const started = (more: Partial<CrewRun> = {}) => valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: [{ id: "r", project: crews.project, commonDir: crews.commonDir, spec: "alpha", overseer: OWN, runner: "anton", state: "running", workers: 1, babysitters: 1, startedAt: 1, ...more }] } })));
@@ -49,6 +49,15 @@ function crew(phases: PhaseDoc[] = PHASES, spec: object = { specBranch: { cutFro
   const apply = (preview: string) => direct("plan", "revise", "alpha", "--file", tree.write("preview.json", preview), "--apply");
   return { ...checkout, root, crews, started, direct, revise, apply, phase: (id: string) => docOf(checkout.record, phaseDocPath("alpha", id)) as PhaseDoc };
 }
+
+test("review can distinguish unsorted no-code work and see live tasks beyond the first phase", async () => {
+  const later = phaseDoc({ ...PHASES[1], tasks: [task({ id: "11a.1", text: "Activate the pilot" })] });
+  const { direct } = crew([PHASES[0]!, later, PHASES[2]!], {});
+  const show = (...args: string[]) => direct("plan", "show", "alpha", ...args, "--json");
+  expect(JSON.parse(await show()).phases).toMatchObject([{ code: true }, { code: false }, { code: true }]);
+  const selected = JSON.parse(await show("--phase", "11a"));
+  expect(selected.phases).toMatchObject([{ id: "11a", code: false, edges: { needsDeployed: ["11"] }, tasks: [{ text: "Activate the pilot" }] }]);
+});
 
 test("the current overseer moves a deployed check out of the release it blocks, whole and in one write", async () => {
   const { started, revise, apply, phase, record } = crew();
@@ -120,4 +129,118 @@ test("a single edit can't strand a question or add work to a deployed phase, and
   expect(await edit("task", "alpha", "13", "--add", "More")).toContain("phase add --after 13");
   expect(await edit("move", "alpha", "13.2", "--to", "14")).toContain("13.2");
   expect(phase("13").tasks.map(({ id }) => id)).toEqual(["13.1"]);
+});
+
+test("only a change to commit proof raises the affected spec's writer layout", async () => {
+  const { runner, seams, phase, root, record } = crew([phaseDoc({ work: "setup", code: false }), phaseDoc({ id: "2" })], {});
+  const edit = (...args: string[]) => phaseCommand(root, args, phaseDeps({ runner, seams, env: {} }));
+  expect(await edit("set", "alpha", "1", "--work", "ask")).toContain("work ask");
+  expect(docOf(record, specDocPath("alpha"))).toMatchObject({ layout: 4 });
+  expect(await edit("set", "alpha", "1", "--work", "code")).toContain("work code");
+  expect(phase("1")).toMatchObject({ work: "code", code: true });
+  expect(docOf(record, specDocPath("alpha"))).toMatchObject({ layout: 7 });
+});
+
+test("merged work and completed evidence cannot cross the code boundary", async () => {
+  const merged = { head: "a".repeat(40), mergedSha: "b".repeat(40), number: 2, tasks: ["2.1"] };
+  const { runner, seams, root, record, revise } = crew([
+    phaseDoc({ code: false, tasks: [task({ done: true, evidence: "switched on" })] }),
+    phaseDoc({ id: "2", merges: [merged] }),
+  ], {});
+  const before = record.tip;
+  const edit = (...args: string[]) => phaseCommand(root, args, phaseDeps({ runner, seams, env: {} }));
+  expect(await edit("move", "alpha", "1.1", "--to", "2")).toContain("completed");
+  expect(await edit("set", "alpha", "2", "--work", "setup")).toContain("merged code");
+  expect(await revise([{ setPhase: { phase: "1", fields: { work: "code" } } }])).toContain("completed");
+  expect(record.tip).toBe(before);
+});
+
+test("a pending design approval moves before implementation with its bound question", async () => {
+  const source = phaseDoc({ id: "11", work: "code", gate: "design", tasks: [
+    task({ id: "11.3", text: "Gate: Agree design", gate: true }), task({ id: "11.4", text: "Implement" }),
+  ] });
+  const design = phaseDoc({ id: "11a", code: false, work: "design" });
+  const { revise, apply, phase, record, runner, seams, root } = crew([source, design, PHASES[2]!], {});
+  const before = record.tip;
+  const move = { moveTasks: { ...MOVE.moveTasks, tasks: ["11.3"] } };
+  const wait = { setPhase: { phase: "11", fields: { needs: ["11a"] } } };
+  expect(await revise([move])).toContain("must wait");
+  expect(await revise([move, wait, { setPhase: { phase: "11a", fields: { needsMerged: ["11"] } } }])).toContain("cycle");
+  expect(await revise([MOVE, wait])).toContain("implementation");
+  expect(record.tip).toBe(before);
+  const guide = await Bun.file(new URL("../../references/plan-changes.md", import.meta.url)).text();
+  const example = guide.split("### Move a pending design approval")[1]?.split("```json")[1]?.split("```")[0];
+  if (!example) throw Error("Missing design approval revision");
+  expect(await apply(await revise(JSON.parse(example).changes))).toContain("confirmed");
+  expect(phase("11")).toMatchObject({ needs: ["11a"], tasks: [source.tasks[1]] });
+  expect(phase("11").gate).toBeUndefined();
+  expect(phase("11a")).toMatchObject({ gate: "design", tasks: [design.tasks[0], source.tasks[0]] });
+  expect(docOf(record, questionDocPath("alpha", "q1"))).toMatchObject({ about: "alpha#11a:11.3" });
+  expect(docOf(record, questionDocPath("alpha", "q1"))).not.toHaveProperty("answer");
+  seedRecord(record, { [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11a:11.3", answer: { text: "yes", by: "A", at: "now" } }) });
+  const answered = record.tip;
+  expect(await phaseCommand(root, ["move", "alpha", "11.3", "--to", "11"], phaseDeps({ runner, seams, env: {} }))).toContain("answered");
+  expect(record.tip).toBe(answered);
+});
+
+test("a producer kind edit rechecks incoming cross-spec ranges on the final graph", async () => {
+  const { runner, seams, root, record, phase } = crew([phaseDoc(), phaseDoc({ id: "2" })], {});
+  const edit = (...args: string[]) => phaseCommand(root, args, phaseDeps({ runner, seams, env: {} }));
+  const consumer = phaseDoc({ needsMerged: ["alpha#1-2"] });
+  const before = seedRecord(record, joinedDocs("beta", [consumer], { layout: 4 }));
+  expect(await edit("set", "alpha", "2", "--work", "setup")).toContain("alpha#1-2");
+  expect(record.tip).toBe(before);
+  expect(phase("2").code).toBe(true);
+  seedRecord(record, joinedDocs("beta", [phaseDoc({ work: "ask", code: false })], { layout: 4 }));
+  expect(await edit("set", "alpha", "2", "--needs", "beta#1")).toContain("why");
+  expect(await edit("set", "alpha", "2", "--needs", "beta#1", "--why", "beta#1=recipient")).toContain("saved here");
+  expect(phase("2").why).toEqual({ "beta#1": "recipient" });
+  expect(await edit("set", "alpha", "2", "--needs", "missing#1")).toContain("unresolved");
+});
+
+test("a revision can split a mixed external release range in either edit order", async () => {
+  const { runner, seams, record, root } = crew([phaseDoc(), phaseDoc({ id: "2" })], {});
+  const beta = [phaseDoc({ needsMerged: ["alpha#1-2"] })];
+  joinedFiles(tree, beta, "beta");
+  const before = seedRecord(record, joinedDocs("beta", beta, { layout: 4 }));
+  const change = { setPhase: { phase: "2", fields: { work: "setup" } } };
+  const explain = { setPhase: { fromSpec: "beta", phase: "1", fields: {
+    needsMerged: ["alpha#1"], needs: ["alpha#2"], why: { "alpha#2": "account" },
+  } } };
+  const preview = (changes: object[]) => planCommand(root, ["revise", "alpha", "--file", tree.write("c.json", JSON.stringify({ planVersion: 1, changes })), "--also", "beta"], joinDeps({ runner, seams }));
+  expect(await preview([change])).toContain("use needs");
+  for (const edits of [[change, explain], [explain, change]]) {
+    const result = JSON.parse(await preview(edits));
+    expect(result.affected[1].after).toMatchObject(explain.setPhase.fields);
+  }
+  expect(record.tip).toBe(before);
+});
+
+test("phase add sends the kind and the reason for a setup wait together", async () => {
+  const { runner, seams, root, phase } = crew([phaseDoc({ work: "setup", code: false })], {});
+  const args = ["add", "alpha", "Import", "--work", "code", "--needs", "1", "--why", "1=CSV headers", "--task", "Read rows"];
+  expect(await phaseCommand(root, args, phaseDeps({ runner, seams, env: {} }))).toContain("saved here");
+  expect(phase("2")).toMatchObject({ code: true, work: "code", needs: ["1"], why: { "1": "CSV headers" } });
+});
+
+test("a file phase validates release waits against current joined work", async () => {
+  const { runner, seams, root } = crew([phaseDoc({ work: "setup", code: false }), phaseDoc({ id: "2" })], {});
+  tree.spec("beta", {
+    "progress.md": "- [ ] Phase 1 — Build → `phases/phase-1.md`\n",
+    "phases/phase-1.md": "---\nwork: code\nneeds: []\n---\n- [ ] Build\n",
+  });
+  const set = (ref: string) => phaseCommand(root, ["set", "beta", "1", "--needs-merged", ref], phaseDeps({ runner, seams, env: {} }));
+  expect(await set("alpha#1")).toContain("use needs");
+  expect(await set("alpha#2")).toContain("needs alpha#2 merged");
+});
+
+test("a confirmed revision protects a setup task newly requiring a commit in the same write", async () => {
+  const { revise, apply, record, phase } = crew([phaseDoc({ work: "setup", code: false })], {});
+  const before = record.tip;
+  const preview = await revise([{ setPhase: { phase: "1", fields: { work: "code" } } }]);
+  expect(record.tip).toBe(before);
+  expect(await apply(preview)).toContain("confirmed");
+  expect(docOf(record, specDocPath("alpha"))).toMatchObject({ layout: 7, planVersion: 2 });
+  expect(phase("1")).toMatchObject({ work: "code", code: true, tasks: [{ id: "1.1", done: false }] });
+  expect(docOf(record, META_PATH)).toEqual({ layout: BOARD_LAYOUT });
 });

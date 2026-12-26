@@ -6,6 +6,7 @@ import type { MergeMethod } from "../playbook/settings";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
+import { protectTracking } from "./live-candidates";
 import { withDelivery } from "./delivery-history";
 import type { Delivery } from "./docs/delivery-doc";
 import { readPrDoc, type PrDoc, type PrState } from "./docs/pr-doc";
@@ -131,6 +132,7 @@ export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAnces
   return (view) => {
     before ??= view;
     const ops: RecordOp[] = [];
+    const tracking = new Set<string>();
     let ended = false;
     for (const { spec, seen, delivery } of sightings) {
       const specDoc = readSpecDoc(view.doc(specDocPath(spec))).doc;
@@ -145,6 +147,7 @@ export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAnces
       const path = prDocPath(spec, doc.group);
       if (view.version(path) !== before.version(path)) return { refused: `${path} changed since observation` };
       const synced = prDocAfter(doc, seen);
+      if (seen.state === "merged" && (synced ?? doc).number === seen.number) tracking.add(spec);
       const submitted = withDelivery(synced ?? doc, delivery);
       const after = isDeepStrictEqual(submitted, doc) ? undefined : submitted;
       if (after) ops.push({ op: "replace", path: prDocPath(spec, doc.group), doc: after });
@@ -153,6 +156,7 @@ export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAnces
       ended ||= modeEnd.length > 0;
       ops.push(...modeEnd);
     }
+    protectTracking(view, tracking, ops);
     return ops.length === 0 ? { unchanged: true } : { ops: ops.map((op) => withPrExtensions(view, op)), message: `${messageOf(sightings)}${ended ? " · spec-branch mode ended" : ""}` };
   };
 }

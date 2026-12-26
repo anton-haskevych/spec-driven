@@ -1,3 +1,5 @@
+import { validReasons } from "../core/wait-reasons";
+import { isWorkKind } from "../core/work-kind";
 import { isDeepStrictEqual } from "node:util";
 import type { ChangePlanners } from "../record/next-group";
 import type { SessionActor } from "../sessions/session-doc";
@@ -5,6 +7,7 @@ import { isGateKind } from "../core/gate";
 import { isPlainObject } from "../record/document";
 import type { RecordPlan } from "../record/write";
 import { branchPushPlan, type BranchPushIntent } from "./ops/branch-push";
+import { confirmRelease, type Confirmation } from "./ops/confirm-release";
 import { addEdit, type AddIntent } from "./ops/add";
 import { planChangePlan, phaseStatePlan, type ChangeSeen } from "./ops/change";
 import { moveEdit, type MoveIntent } from "./ops/move";
@@ -27,10 +30,15 @@ interface PlanIntent<T> {
 
 export interface PlanIntents {
   add: PlanIntent<AddIntent>;
+  addWork: PlanIntent<AddIntent>;
   split: PlanIntent<SplitIntent>;
+  splitWork: PlanIntent<SplitIntent<string>>;
+  moveWork: PlanIntent<MoveIntent>;
   move: PlanIntent<MoveIntent>;
   set: PlanIntent<SetIntent>;
+  setWork: PlanIntent<SetIntent>;
   task: PlanIntent<TaskIntent>;
+  "confirm-release": PlanIntent<Confirmation>;
   deployed: PlanIntent<DeployedIntent>;
   park: PlanIntent<ParkIntent>;
   unpark: PlanIntent<UnparkIntent>;
@@ -42,26 +50,44 @@ export interface PlanIntents {
 
 export type PlanCommand = keyof PlanIntents;
 
+const moveTasks: PlanIntent<MoveIntent> = {
+  read: a => withSpec(a, { tasks: texts(a.tasks), to: text(a.to), from: optional(a.from, text) }),
+  plan: (i, see) => planChangePlan(i.spec, "move", moveEdit(i), see),
+};
+
+const setPhase: PlanIntent<SetIntent> = {
+  read: a => withSpec(a, { phase: text(a.phase), fields: fieldsOf(a.fields) }),
+  plan: (i, see) => planChangePlan(i.spec, "set", setEdit(i), see),
+};
+
 export const PLAN_INTENTS: PlanIntents = {
   add: {
-    read: (a) => withSpec(a, { title: text(a.title), after: optional(a.after, text), edges: edgesOf(a.edges), tasks: texts(a.tasks) }),
+    read: readAdd,
+    plan: (i, see) => planChangePlan(i.spec, "add", addEdit(i, "legacy"), see),
+  },
+  addWork: {
+    read: readAdd,
     plan: (i, see) => planChangePlan(i.spec, "add", addEdit(i), see),
   },
   split: {
     read: (a) => withSpec(a, { id: text(a.id), titles: texts(a.titles), items: positionLists(a.items) }),
     plan: (i, see) => planChangePlan(i.spec, "split", splitEdit(i), see),
   },
-  move: {
-    read: (a) => withSpec(a, { tasks: texts(a.tasks), to: text(a.to), from: optional(a.from, text) }),
-    plan: (i, see) => planChangePlan(i.spec, "move", moveEdit(i), see),
+  splitWork: {
+    read: a => withSpec(a, { id: text(a.id), titles: texts(a.titles), items: taskLists(a.items) }),
+    plan: (i, see) => planChangePlan(i.spec, "split", splitEdit(i), see),
   },
-  set: {
-    read: (a) => withSpec(a, { phase: text(a.phase), fields: fieldsOf(a.fields) }),
-    plan: (i, see) => planChangePlan(i.spec, "set", setEdit(i), see),
-  },
+  move: moveTasks,
+  moveWork: moveTasks,
+  set: setPhase,
+  setWork: setPhase,
   task: {
     read: (a) => taskIntentOf(a),
     plan: (i, see) => planChangePlan(i.spec, "task", taskEdit(i), see),
+  },
+  "confirm-release": {
+    read: a => withSpec(a, { phase: text(a.phase), day: text(a.day), coverage: text(a.coverage), gate: optional(a.gate, text), pr: optional(a.pr, text), merge: optional(a.merge, text) }),
+    plan: confirmRelease,
   },
   deployed: {
     read: (a) => withSpec(a, { phase: text(a.phase), day: text(a.day) }),
@@ -139,18 +165,31 @@ function texts(value: unknown): Read<string[]> {
   return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : MISSING;
 }
 
+function taskLists(value: unknown): Read<string[][]> {
+  return Array.isArray(value) && value.every(list => texts(list) !== MISSING) ? value : MISSING;
+}
+
 function positionLists(value: unknown): Read<number[][]> {
   const ok = Array.isArray(value) && value.every((list) => Array.isArray(list) && list.every((n) => Number.isInteger(n) && n > 0));
   return ok ? (value as number[][]) : MISSING;
+}
+
+function readAdd(a: Fields) {
+  return withSpec<Omit<AddIntent, "spec">>(a, { title: text(a.title), after: optional(a.after, text), edges: edgesOf(a.edges), tasks: texts(a.tasks) });
 }
 
 function edgesOf(value: unknown): Read<AddIntent["edges"]> {
   if (!isPlainObject(value)) return MISSING;
   const lists = ["needs", "needsMerged", "needsDeployed", "sameFilesAs"].map((key) => [key, optional(value[key], texts)] as const);
   const pr = optional(value.pr, text);
+  const why = value.why;
+  if (why !== undefined && !validReasons(why)) return MISSING;
+  const work = value.work;
+  if (work !== undefined && !isWorkKind(work)) return MISSING;
+  if (value.gate !== undefined && !isGateKind(value.gate)) return MISSING;
   const code = value.code === undefined || typeof value.code === "boolean" ? value.code : MISSING;
   if (pr === MISSING || code === MISSING || lists.some(([, list]) => list === MISSING)) return MISSING;
-  return Object.fromEntries([...lists, ["pr", pr], ["code", code]].filter(([, field]) => field !== undefined));
+  return Object.fromEntries([...lists, ["pr", pr], ["code", code], ["work", work], ["why", why], ["gate", value.gate]].filter(([, field]) => field !== undefined));
 }
 
 function fieldsOf(value: unknown): Read<PhaseFields> {
@@ -163,7 +202,11 @@ function fieldsOf(value: unknown): Read<PhaseFields> {
   const gate = value.gate === null || value.gate === undefined || isGateKind(value.gate) ? value.gate : MISSING;
   const title = optional(value.title, text);
   const outcome = value.outcome === undefined || typeof value.outcome === "string" ? value.outcome : MISSING;
-  const fields = { needs, needsMerged, needsDeployed, sameFilesAs, pr, gate, title, outcome };
+  const why = value.why;
+  if (why !== undefined && !validReasons(why)) return MISSING;
+  const work = value.work;
+  if (work !== undefined && !isWorkKind(work)) return MISSING;
+  const fields = { work, why, needs, needsMerged, needsDeployed, sameFilesAs, pr, gate, title, outcome };
   if (Object.values(fields).some((field) => field === MISSING)) return MISSING;
   return Object.fromEntries(Object.entries(fields).filter(([, field]) => field !== undefined));
 }

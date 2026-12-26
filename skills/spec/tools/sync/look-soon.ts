@@ -34,9 +34,9 @@ export function lookSoon(hub: Hub, project: string, now: number, isReopened = fa
 }
 
 // A test must not leave processes behind.
-function startLook(mainDir: string): Promise<unknown> | undefined {
+export function startLook(mainDir: string, finish?: string): Promise<unknown> | undefined {
   if (process.env.NODE_ENV === "test") return undefined;
-  const look = Bun.spawn([process.execPath, ENTRY, mainDir], { cwd: import.meta.dir, env: backgroundEnv(), detached: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+  const look = Bun.spawn([process.execPath, ENTRY, mainDir, ...finish ? [finish] : []], { cwd: import.meta.dir, env: backgroundEnv(), detached: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
   look.unref();
   return look.exited;
 }

@@ -1,3 +1,4 @@
+import { phaseCommandName } from "../record/change-words";
 import { ago } from "../board/cells";
 import { isDeepStrictEqual } from "node:util";
 import { isPlainObject } from "../record/document";
@@ -27,10 +28,10 @@ export const displacedNotes = (changes: Pick<ChangesHere, "displaced"> | undefin
 
 export function corrections(changes: ChangesHere, command: string, args: unknown, reader: string): number[] {
   return open(changes).flatMap((earlier) => {
-    if (earlier.command !== command || !earlier.shownTo.includes(reader)) return [];
+    if (phaseCommandName(earlier.command) !== phaseCommandName(command) || !earlier.shownTo.includes(reader)) return [];
     const saved = parseJson(earlier.args);
     if (!isPlainObject(saved) || !isPlainObject(args)) return [];
-    if (command === "tick") return saved.spec === args.spec && saved.task === args.task ? [earlier.id] : [];
+    if (phaseCommandName(command) === "tick") return saved.spec === args.spec && saved.task === args.task ? [earlier.id] : [];
     const { at: _then, ...original } = saved, { at: _now, ...current } = args;
     return isDeepStrictEqual(original, current) ? [earlier.id] : [];
   });
@@ -59,7 +60,7 @@ export function wholeChange(change: DisplacedChange, now: Date): string {
 function about({ command, args }: DisplacedChange): string {
   const saved = parseJson(args);
   if (!isPlainObject(saved)) return `a saved ${command}`;
-  if (command === "tick") return `tick of ${saved.spec} task ${saved.task}`;
+  if (phaseCommandName(command) === "tick") return `tick of ${saved.spec} task ${saved.task}`;
   if (command !== "note") return `a saved ${command}`;
   return `${saved.note === undefined ? "a clear of the" : "a"} hand-off note of ${saved.spec} phase ${saved.phase}`;
 }

@@ -51,24 +51,11 @@ This spec is a *design document*, not a live mirror. For ground-truth architectu
 
 #### `docs/specs/$ARGUMENTS/design.md`
 
-Product & UX spec containing:
-- Purpose and problem statement
-- Key decisions table (from *Decide*)
-- Target audience
-- Core flow / interaction model
-- Screen states with ASCII wireframes or system diagrams (from *Design*)
-- Copy for each state (if user-facing)
-- Edge cases
-- UX rationale where relevant
+Cover purpose, problem, audience, decisions table from *Decide*, core flow, screen states and wireframes or system diagrams from *Design*. Include user-facing copy by state, edge cases and relevant UX rationale.
 
 #### `docs/specs/$ARGUMENTS/technical.md`
 
-Technical spec containing:
-- API contracts (endpoints, request/response shapes)
-- Data models / schema changes
-- Architecture (file tree, routing, state management — whatever applies)
-- Constants (copy, config values, enums)
-- Integration points with existing systems
+Describe API contracts (endpoints and request/response shapes), data models, schema changes, architecture (file tree, routing, state management), constants (copy, config, enums) and integrations.
 
 #### `docs/specs/$ARGUMENTS/progress.md`
 
@@ -77,11 +64,9 @@ Technical spec containing:
 ```markdown
 # [Feature Name] — Progress
 
-> This file is a thin index. Phase details live in `phases/phase-<N>-<slug>.md` (flat)
-> or `phases/phase-<N>-<slug>/plan.md` (folder). Forward-propagating learnings live
-> in `ledger/`. Ephemeral state lives in `in-flight/phase-<N>.md`. Pre-PR checks and PR-readiness
-> live in `pr-opening.md`. Never write session logs, handoff blocks, or verification
-> steps here.
+> Phase details live in `phases/phase-<N>-<slug>.md` or `phases/phase-<N>-<slug>/plan.md`.
+> Use `ledger/` for lessons, `in-flight/phase-<N>.md` for pending state and `pr-opening.md` for checks.
+> Keep session logs, handoffs and verification steps out of this index.
 
 ## Success metrics
 
@@ -99,7 +84,7 @@ Technical spec containing:
 
 #### `docs/specs/$ARGUMENTS/pr-opening.md`
 
-The PR-readiness gate — **not a phase**. Two sections only; keep the whole file tight. Skip this file when every phase is a task phase: nothing opens a PR.
+The PR-readiness gate — **not a phase**. Two sections only; keep the whole file tight. Skip this file when no phase builds code.
 
 ```markdown
 # PR Opening — [Feature Name]
@@ -126,7 +111,7 @@ Derive the checks from the build targets the spec touches. **If `docs/specs/_pla
 
 #### `docs/specs/$ARGUMENTS/code-map.md`
 
-Scaffold empty with this content:
+Start with empty tables. Update fills them as load-bearing files appear.
 
 ```markdown
 # Code Map — [Feature Name]
@@ -149,8 +134,6 @@ needs to know exist to navigate the code — not every file that's touched.
 -
 ```
 
-Tables are empty at spec birth. `update.md` fills them in as load-bearing files are introduced during execution.
-
 #### `docs/specs/$ARGUMENTS/phases/phase-<N>-<slug>.md` (flat file shape)
 
 One file per phase that chose flat-file shape in the approved plan. The **Outcome** line is for the user, not the engineer: what changes for them, then cost and risk, with no file names, commands or jargon. Its first sentence is what the status table shows. Content template:
@@ -158,13 +141,15 @@ One file per phase that chose flat-file shape in the approved plan. The **Outcom
 ```markdown
 ---
 needs: [<phase ids, spec#phase, or a whole spec (also one still in prep) that must land first; [] if none>]
-needs-merged: [<phases whose merge must be proven first; omit if none>]
-needs-deployed: [<phases that must be deployed first; omit if none>]
+needs-merged: [<code phases whose merge must be proven first; omit if none>]
+needs-deployed: [<code phases that must be deployed first; omit if none>]
 same-files-as: [<phases editing the same files; omit if none>]
-pr: <PR group label; omit for a task phase>
+pr: <PR group label; code only>
 shape: <archetype name from archetypes.md; omit if none fits>
-code: false   # only for a task phase; omit for code phases
-gate: <design | outward; omit unless a person must approve>
+work: <one work kind from the phase layout>
+code: <true for code, false for every other kind>
+why: { "2": "CSV headers for the importer" }  # one line per explained wait, omit when unused
+gate: <design on design or outward on setup, only with an approval task>
 ---
 
 # Phase <N> — <Name>
@@ -204,41 +189,44 @@ Use the crew prediction returned with the draft result. Explain the first useful
 
 When `spec.ts settings` says `board record on`, the plan is written in one batch with `plan apply` ([Plan changes](plan-changes.md)):
 
-1. **Phase files hold the prose.** Write each from the template above, but leave `needs`, `needs-merged`, `needs-deployed`, `same-files-as` and `pr` out of the frontmatter (`gate`, `code`, `due`, `shape` and `playbook` stay), and put this sentence where the Deliverables list was: ``The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.``
+1. **Phase files hold the prose.** Write each from the template above, but leave `needs`, `needs-merged`, `needs-deployed`, `same-files-as`, `why` and `pr` out of the frontmatter (`work`, `gate`, `code`, `due`, `shape` and `playbook` stay), and put this sentence where the Deliverables list was: ``The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.``
 2. **Don't write `progress.md`.** `plan apply` writes its stub.
 3. **Write the draft** to your scratchpad as JSON, one entry per phase, in order:
    ```json
    { "phases": [
-     { "id": "1", "title": "<Name>", "outcome": "<the Outcome line>", "file": "phases/phase-1-<slug>.md",
-       "needs": [], "needsMerged": ["<id>"], "needsDeployed": ["<id>"], "sameFilesAs": ["<id>"], "pr": "A", "code": true, "gate": "design",
-       "tasks": ["<deliverable 1>", "Gate: design agreed with <who>"] }
+     { "id": "1", "title": "Sample export", "outcome": "The team has a sample CSV.", "file": "phases/phase-1-sample.md",
+       "work": "setup", "code": false, "needs": [], "tasks": ["Get a sample export"] },
+     { "id": "2", "title": "Identify dates", "outcome": "We know which date parser to build.", "file": "phases/phase-2-dates.md",
+       "work": "check", "needs": ["1"], "tasks": ["Read one unambiguous date in the sample and record whether day or month comes first"] },
+     { "id": "3", "title": "Import preview", "outcome": "The owner agrees on the preview.", "file": "phases/phase-3-preview.md",
+       "work": "design", "gate": "design", "needs": ["1"], "why": { "1": "Sample columns for the preview layout" }, "tasks": ["Draft the preview", "Gate: owner approves the preview"] },
+     { "id": "4", "title": "Importer", "outcome": "The importer previews the sample.", "file": "phases/phase-4-import.md",
+       "work": "code", "needs": ["1", "2", "3"], "why": { "1": "CSV headers for the importer", "2": "Date format for the parser" },
+       "pr": "A", "tasks": ["Read rows by column name", "Parse dates in the recorded order", "Show the approved preview"] },
+     { "id": "4a", "title": "Pilot team", "outcome": "We know who gets access first.", "file": "phases/phase-4a-team.md",
+       "work": "ask", "needs": [], "tasks": ["Ask the owner which team gets the pilot"] },
+     { "id": "5", "title": "Enable imports", "outcome": "The team can import files.", "file": "phases/phase-5-enable.md",
+       "work": "setup", "gate": "outward", "needs": ["4a"], "needsDeployed": ["4"], "tasks": ["Gate: owner approves activation", "Enable imports for the pilot team"] }
    ] }
    ```
-   `needs` on every phase (`[]` when none: nothing is implied on the record); leave out the other edges, `pr` and `gate` when they don't apply, and `code` for a code phase. Tasks are plain texts; the tool gives them ids `<phase>.<n>`.
+   Give every phase [its kind](layout.md#work-kinds) and explicit `needs` (`[]` when independent). The tool derives `code` if omitted. Use `needsMerged`, `needsDeployed`, `sameFilesAs`, `pr` and `gate` where applicable. Here only activation needs the pilot team’s name. The importer can ship before that answer. The tool assigns task ids `<phase>.<n>`.
 4. **[Apply the plan](tools/plans.md#join)** with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts plan apply <name> --file <draft.json>`. It checks the draft as the doctor checks a plan (edges that resolve, no `needs` cycle, each phase file present), writes it to the record and writes the stub `progress.md`. Pass its line on. Correct a rejected draft or a missing file before trying again. If a board send is uncertain, inspect the original plan and local progress file first. Preserve both and report any conflict. Never switch a board plan to files because origin is unreachable.
 
 #### `docs/specs/$ARGUMENTS/ledger/INDEX.md`
 
-Scaffold with header only:
+Use these initial headings and add others when needed. Follow the [ledger format](ledger.md).
 
 ```markdown
 # Ledger Index (layout v1)
 
-Warm cache for forward-propagating learnings. One row per ledger entry with its
-`[applies-to]` scope tag. See the spec skill's `references/ledger.md` for entry format and filtering rules.
+One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Gotchas
-
 ## Principles
-
 ## Domain
-
 ## Decisions
-
 ## Workarounds
 ```
-
-Section headings are free-form — add new ones (e.g., `## Research findings`) as new kinds of entries emerge during execution.
 
 #### `.gitattributes` (repo root)
 
@@ -253,12 +241,6 @@ The second line covers specs under a subproject (`landing/docs/specs/`). Union m
 
 ## Files NOT scaffolded at birth
 
-These appear on-demand later:
-
-- `in-flight/phase-<N>.md` — created by `handoff.md` when that phase has pending state to capture
-- `reviews/` — created on first collegium review via `review.md`
-- `research/` — created on first deep-research output
-- Supplementary files inside folder-shape phase folders — added during execution as needed
-- Individual `ledger/<kind>-<slug>.md` entries — created during `update.md` or `handoff.md` when learnings emerge
+Create files only when needed. Handoff records pending state in `in-flight/phase-<N>.md`. Review creates `reviews/`, research creates `research/`, execution adds phase supplements and update or handoff writes `ledger/<kind>-<slug>.md`.
 
 Do not pre-create empty instances of these.

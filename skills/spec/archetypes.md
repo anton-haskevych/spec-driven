@@ -2,7 +2,7 @@
 
 Recurring phase shapes, taken from how real specs ended up being built. `create` offers them while splitting work into phases, and a phase names the one it follows in its frontmatter (`shape: <name>`). They are offers, not requirements; a phase that fits none is fine. A project can add its own in `docs/specs/_playbook/archetypes.md`.
 
-Each shape lists when it fits, how its edges usually look ([Phase edges](references/layout.md#phase-edges)), and the traps that specs following it kept rediscovering.
+Give each step one [work kind](references/layout.md#work-kinds). Each shape lists when it fits, how its edges usually look ([Phase edges](references/layout.md#phase-edges)), and the traps that specs following it kept rediscovering.
 
 ## harness-first
 
@@ -25,23 +25,23 @@ Each shape lists when it fits, how its edges usually look ([Phase edges](referen
 ## expand-bake-contract
 
 **When:** a schema, enum or API shape changes while old and new code run side by side (blue/green, separately deployed frontend and backend, rollbacks).
-**Shape:** expand (add the new column, value or field, with old code still correct) → `needs-deployed` → switch writers and readers → `needs-deployed` → contract (drop the old). Three phases, two deploy waits.
+**Shape:** expand (add the new column, value or field, with old code still correct) → `needs-deployed` → switch writers and readers → `needs-deployed` → contract (drop the old). Three code phases, two proven deployments. No timer or run count.
 **Traps:** a new enum value or a rename breaks the old fleet that's still serving traffic. Migration version numbers collide across open PRs. Never edit an applied migration.
 
 ## dark-launch-to-retire
 
 **When:** a user-facing capability rolls out gradually.
-**Shape:** build behind a flag → pilot (named tenants) → open to everyone → retire the flag. Plan the retire phase at birth, so the flag has an end date in the spec.
-**Traps:** flags outlive their rollout when no phase owns their removal. Keep the enable switch operator-owned until the pilot proves it.
+**Shape:** build behind a flag (code) → enable for named tenants (setup) → enable for everyone (setup) → remove the flag (code). Record which switch must be on before removal in `why`.
+**Traps:** flags outlive their rollout when no phase owns their removal. Keep the enable switch operator-owned. Apply the [check rule](references/layout.md#when-a-check-earns-a-phase) before adding a pilot assessment.
 
 ## cutover-and-runbook
 
 **When:** traffic moves from an old path to a new one (a new stack, a new pipeline, a replaced integration).
-**Shape:** build the new path dark → cut over (`needs-deployed` on the build) → replay/backfill plus a runbook phase that writes the operational docs.
+**Shape:** build the new path dark (code) → cut over (setup with `needs-deployed` on the build) → replay data (setup). Write the operational runbook with the code.
 **Traps:** deploy order between separately deployed parts; an unsynthesised or stale infrastructure template; resource limits in a shared stack.
 
 ## design-lock
 
 **When:** UI work follows an approved visual design.
-**Shape:** a folder-shape phase that stores the approved snapshot and the vocabulary it uses, before the UI phases (`needs:` it).
+**Shape:** a `work: design` folder with the snapshot and vocabulary, `gate: design` and a `Gate:` task for approval. UI code lists that phase in `needs`.
 **Traps:** snapshot wording drifts from the domain's words, so declare overrides in the phase instead of in reviewers' heads. Verify rendered output at the widths that matter, and keep the evidence in the spec, not in `/tmp`.

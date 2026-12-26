@@ -1,3 +1,6 @@
+import { parseFrontmatter } from "../core/frontmatter";
+import { readWork } from "../core/work-kind";
+import { isGateKind } from "../core/gate";
 import type { SessionActor } from "../sessions/session-doc";
 import { closeTask, tickAuthor } from "./ops/tick";
 import type { ReadSpecFile } from "../core/spec-docs";
@@ -5,7 +8,7 @@ import type { RecordOp } from "../record/plan-writes";
 import type { RecordPlan } from "../record/write";
 import type { PhaseDoc, Task } from "./docs/phase-doc";
 import { entryTasks, taskKey, type EntryTask } from "./entry-tasks";
-import { matchingIndexes } from "./join-tasks";
+import { incompatibleCopy, matchingIndexes } from "./join-tasks";
 import { phaseDocPath } from "./kinds";
 import { readWritablePlan } from "./state-source";
 
@@ -21,18 +24,30 @@ export interface TreeCopy {
 
 // Ticks made on a branch before the join (typically on the other machine) reach the record: a box ticked
 // here and open there is done, matched by text as join matches, with the box's evidence or this tree's head.
-export function fromTreePlan(copy: TreeCopy, see: (ticked: string[]) => void = () => {}): RecordPlan {
+export function fromTreePlan(copy: TreeCopy, see: (ticked: string[], left: string[]) => void = () => {}): RecordPlan {
   return (view) => {
     const plan = readWritablePlan(view, copy.spec);
     if (!plan) return { refused: `${copy.spec} is not on the board; run join ${copy.spec} first` };
-    const ticked: string[] = [];
+    const ticked: string[] = [], left: string[] = [];
     const ops: RecordOp[] = plan.phases.flatMap((phase) => {
-      const tasks = withTreeTicks(phase, entryTasks(copy.read(phase.file) ?? ""), copy);
+      const text = copy.read(phase.file);
+      if (!text || phase.retired) return [];
+      const entries = entryTasks(text);
+      if (!entries.some(t => t.done)) return [];
+      const front = parseFrontmatter(text);
+      const data = front.kind === "ok" ? front.data : {};
+      const other = { ...readWork(data.work, data.code !== false), gate: isGateKind(data.gate) ? data.gate : undefined };
+      const problem = front.kind === "invalid" ? front.error : incompatibleCopy(phase, other, phase.tasks, entries);
+      if (problem) {
+        left.push(`phase ${phase.id}: ${problem}, evidence left in ${copy.tree}`);
+        return [];
+      }
+      const tasks = withTreeTicks(phase, entries, copy);
       const closed = tasks.filter((task, index) => task.done && !phase.tasks[index]?.done).map((task) => task.id);
       ticked.push(...closed);
       return closed.length === 0 ? [] : [{ op: "update" as const, path: phaseDocPath(copy.spec, phase.id), patch: { tasks } }];
     });
-    see(ticked);
+    see(ticked, left);
     return ops.length === 0 ? { unchanged: true } : { ops, message: `record: ${copy.spec} ticks from tree ${copy.tree}` };
   };
 }

@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 24;
+export const SCHEMA = 25;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 6;
 export const REFILL_WRITER = 6;
@@ -26,7 +26,7 @@ interface Table {
 }
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "displaced_changes" | "claim_attempts"
-  | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "main_folders" | "folders" | "kept_folders" | "main_documents"
+  | "release_checks" | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "main_folders" | "folders" | "kept_folders" | "main_documents"
   | "listeners" | "phase_folders" | "closings" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "rotations" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
@@ -68,6 +68,8 @@ const TABLES: Record<TableName, Table> = {
     comesBackFrom: "the damaged file",
     columns: "common_dir TEXT, branch TEXT, key TEXT NOT NULL, sender TEXT, progress TEXT, at INTEGER NOT NULL, PRIMARY KEY (common_dir, branch)",
   },
+  release_checks: { comesBackFrom: "the remote", columns: `project TEXT, sha TEXT, number INTEGER, head TEXT, checked INTEGER, merged TEXT,
+    settled INTEGER, runs TEXT, reason TEXT, files TEXT, PRIMARY KEY (project, sha)` },
   // A row stays when its lease is given back, so epochs only grow.
   leases: { comesBackFrom: "a new hub", columns: "name TEXT PRIMARY KEY, holder TEXT NOT NULL, epoch INTEGER NOT NULL, until INTEGER NOT NULL" },
   // How far each part of a project was read. The times say when the read began. GitHub answers for itself: `prs_at` is its
@@ -75,7 +77,7 @@ const TABLES: Record<TableName, Table> = {
   synced: {
     comesBackFrom: "the remote",
     columns: `project TEXT PRIMARY KEY, record_tip TEXT, record_at INTEGER, claims_at INTEGER, prs_at INTEGER, main_name TEXT, main_tip TEXT, main_at INTEGER,
-      tried_at INTEGER, problem TEXT, problem_since INTEGER, prs_tried_at INTEGER, prs_problem TEXT, docs_tip TEXT, docs_layout INTEGER`,
+      tried_at INTEGER, problem TEXT, problem_since INTEGER, prs_tried_at INTEGER, prs_problem TEXT, release_problem TEXT, docs_tip TEXT, docs_layout INTEGER`,
   },
   // Only what the remote confirmed.
   documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, version TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (project, path)" },

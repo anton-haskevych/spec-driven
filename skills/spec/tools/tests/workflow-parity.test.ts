@@ -131,6 +131,7 @@ test("shared review prompts and native reviewer bindings name the same five spec
   expect(review).not.toContain("## Output contract");
   expect(guide).toContain("verbatim");
   expect(guide).toContain("verdict: sound | fix-then-proceed | rethink");
+  expect(review).toContain("plan show <name> --phase <id> --json");
   const duties = {
     "principal-engineer": /reversibility/i,
     "integration-architect": /all callers/i,
@@ -141,6 +142,9 @@ test("shared review prompts and native reviewer bindings name the same five spec
   for (const role of REVIEWERS) {
     const prompt = guide.split(": " + role + "\n")[1]?.split(/^### /m)[0];
     expect(prompt, role).toMatch(duties[role]);
+    if (role === "integration-architect") {
+      for (const duty of [/each phase/i, /one kind/i, /input.*wait/i]) expect(prompt).toMatch(duty);
+    }
   }
   const prompts: string[] = [];
   Bun.markdown.render(guide, {

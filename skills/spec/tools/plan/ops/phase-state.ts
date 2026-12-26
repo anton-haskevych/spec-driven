@@ -3,6 +3,8 @@ import { noteBody } from "../../core/handoff-note";
 import type { ParkEntry } from "../../core/park";
 import { sameActor, type SessionActor } from "../../sessions/session-doc";
 import type { Handoff, PhaseDoc } from "../docs/phase-doc";
+import { LIVE_LAYOUT } from "../../record/layout";
+import type { JoinedPlan } from "../state-source";
 import type { Edit, PhaseStateChange } from "./change";
 import { noteDigest, type BasedOn } from "./note-baseline";
 
@@ -38,8 +40,9 @@ export interface NoteIntent {
   basedOn?: BasedOn;
 }
 
-export function deployedEdit(intent: DeployedIntent): (phase: PhaseDoc) => Edit<PhaseStateChange> {
-  return (phase) => {
+export function deployedEdit(intent: DeployedIntent): (phase: PhaseDoc, plan: JoinedPlan) => Edit<PhaseStateChange> {
+  return (phase, plan) => {
+    if (plan.spec.layout >= LIVE_LAYOUT && !phase.deployed) return { refused: "this older deployment lacks release coverage", final: true };
     if (!allTasksDone(countTasks(phase.tasks))) return { refused: `Phase ${phase.id} is not ticked; only a finished phase can be deployed` };
     if (phase.deployed) return { unchanged: `Phase ${phase.id} is already marked deployed` };
     return { phase: { ...phase, deployed: intent.day }, line: `Phase ${phase.id} marked deployed ${intent.day}` };

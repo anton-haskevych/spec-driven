@@ -50,3 +50,13 @@ describe("join writes the edges the ready set computes today", () => {
     expect("refused" in plan ? [] : plan.phases.map((phase) => phase.needs)).toEqual([[], ["1"], ["1"], ["1", "2", "3"], [], []]);
   });
 });
+
+test("linear migration skips open setup but still sees open code before a completed build", () => {
+  const tail: PhaseSpec[] = [
+    { id: "2", edges: "work: setup", tasks: ["Configure"] },
+    { id: "3", edges: "work: code", done: true, tasks: [["Done", true]] },
+    { id: "4", edges: "work: code", tasks: ["Build"] },
+  ];
+  sameReadySet(tail);
+  sameReadySet([{ id: "1", edges: "work: code", tasks: ["Earlier build"] }, ...tail]);
+});

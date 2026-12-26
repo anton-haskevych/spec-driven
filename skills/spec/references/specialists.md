@@ -20,6 +20,12 @@ Check whether the solution fits the problem. Examine dependency inversion, swapp
 
 Read the project's CLAUDE.md files. Trace data flows and all callers of the methods being changed. Verify endpoints, handlers and tables against the code and investigate undeclared overlaps in the graph.
 
+Use the refreshed live tasks and [work kinds](layout.md#work-kinds) for each phase, including old no-code work. Answer three questions with phase and task IDs.
+
+1. Does the kind match the result? Identify unsorted work from the actions and evidence.
+2. Is there exactly one kind? Flag mixed tasks and any approval outside design or setup.
+3. What input does each wait supply? Trace it to a consumer. Flag missing or vague reasons, waits needed only for release and checks whose answer changes no later build. Identify affected dependents, questions and approval order before suggesting a move.
+
 ### Agent 3: adversarial-tester
 
 Read the gotchas and workarounds. Enumerate entity lifecycle states in the code and check each proposed query for the right filters. Look for missing null guards, concurrent updates, error paths, untested assumptions and test gaps.

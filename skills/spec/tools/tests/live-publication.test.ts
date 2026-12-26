@@ -1,0 +1,53 @@
+import { expect, test } from "bun:test";
+import { publishLive } from "../sync/publish-live";
+import { livePlan } from "../plan/ops/live";
+import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
+import { writeRecord } from "../record/write";
+import { serializeDoc } from "../record/document";
+import { docOf, fakeRecord, seedRecord, viewOf } from "./fake-record";
+import { joinedDocs, phaseDoc, task } from "./record-factories";
+
+const first = { number: 1, head: "a".repeat(40), mergedSha: "b".repeat(40), tasks: ["1.1"] };
+const second = { number: 2, head: "c".repeat(40), mergedSha: "d".repeat(40), tasks: ["1.2"], passedGate: "publish" };
+const phase = phaseDoc({ tasks: ["1.1", "1.2"].map(id => task({ id, done: true })), merges: [first, second] });
+const day = "2026-12-12", path = phaseDocPath("x", "1"), spec = specDocPath("x");
+const docs = joinedDocs("x", [phase], { layout: 4, status: "active" });
+const ready = new Map([[first.mergedSha, { ...first, policy: "automatic" as const }], [second.mergedSha, { ...second, policy: "gate" as const, gate: "publish" }]]);
+const current = () => ({ allowed: ["done"], blocked: new Set<string>() });
+
+test("a gate on PR 2 never covers PR 1 or survives a changed gate policy", () => {
+  const view = viewOf(docs);
+  const failed = new Map(ready);
+  failed.delete(first.mergedSha);
+  for (const facts of [failed, new Map(ready).set(second.mergedSha, { ...second, policy: "gate", gate: "new" })]) {
+    const result = livePlan(view, facts, day, current)(view);
+    expect("ops" in result && result.ops.some(op => op.path === path)).toBeFalsy();
+  }
+  expect(livePlan(view, ready, day, current)(view)).toMatchObject({ ops: [{ path, patch: { deployed: day } }, { path: spec, patch: { status: "done" } }] });
+  expect(livePlan(view, ready, day, () => undefined)(view)).not.toHaveProperty("ops");
+  expect(livePlan(view, ready, day, () => ({ ...current(), blocked: new Set(["x"]) }))(view)).not.toHaveProperty("ops");
+});
+
+test("a competing merge, manual mark, pause or new phase cancels inference at the publishing tip", async () => {
+  for (const [file, change] of Object.entries({ merge: { ...phase, merges: [first] }, manual: { ...phase, deployed: "2026-12-08" },
+    pause: { ...docs[spec] as object, status: "paused" }, added: { ...docs[spec] as object, phases: ["1", "2"] } })) {
+    const record = fakeRecord();
+    seedRecord(record, docs);
+    const target = file === "merge" || file === "manual" ? path : spec;
+    record.racerBeforeNextPush = () => record.landFromAnotherMachine([{ path: target, text: serializeDoc(change) }]);
+    await writeRecord(record, livePlan(viewOf(docs), ready, day, current), { validate: validateRecordDoc });
+    expect(docOf(record, target)).toEqual(change);
+    expect(docOf(record, path)).not.toHaveProperty("deployed", day);
+    expect(docOf(record, spec)).not.toHaveProperty("status", "done");
+  }
+});
+
+test("finish replans already released work when a new phase arrives during the push", async () => {
+  const done = joinedDocs("x", [{ ...phase, deployed: day }], { layout: 4, status: "active" });
+  const record = fakeRecord();
+  seedRecord(record, done);
+  const next = joinedDocs("x", [{ ...phase, deployed: day }, phaseDoc({ id: "2" })], { layout: 4, status: "active" });
+  record.racerBeforeNextPush = () => record.landFromAnotherMachine(Object.entries(next).map(([path, doc]) => ({ path, text: serializeDoc(doc) })));
+  await publishLive(record, viewOf(done), new Map(), day, current, "x");
+  expect(docOf(record, spec)).toMatchObject({ status: "active", phases: ["1", "2"] });
+});

@@ -75,3 +75,8 @@ describe("the list's ideas", () => {
     expect(remainingFiles([ITEM, other], view, "/repo").map((item) => item.slug)).toEqual(["other"]);
   });
 });
+
+test("import refuses incompatible work tags from a backlog file", () => {
+  const item = { ...ITEM, tags: ["WORK: setup", "Work: code"] };
+  expect(importCardPlan(backlogCardIntent(item, REF, AT, []))(viewOf({}))).toEqual({ refused: expect.stringContaining("one work kind") });
+});

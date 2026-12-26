@@ -1,3 +1,5 @@
+import { newWorkProblem } from "../core/work-kind";
+import type { SpecSource } from "../plan/state-source";
 import { join } from "node:path";
 import type { EditPlan } from "../core/apply-edits";
 import type { SpecFolder } from "../core/spec-folders";
@@ -29,11 +31,13 @@ interface Placement {
   anchors: string[];
 }
 
-export function planAdd(spec: SpecFolder, request: AddRequest, nodes: ReadonlyMap<string, SpecNode>): Added {
+export function planAdd(spec: SpecFolder, request: AddRequest, nodes: ReadonlyMap<string, SpecNode>, source?: SpecSource): Added {
   const state = loadSpecStateFromFiles(spec);
   const placement = request.after === undefined ? atEnd(state) : afterFamily(state, request.after);
   if (typeof placement === "string") return invalid(placement);
 
+  const problem = newWorkProblem(placement.id, request.edges);
+  if (problem) return invalid(problem);
   const pointer = phasePointer(placement.id, request.title);
   const read = diskReader(spec.dir);
   if (read(pointer) !== undefined) return invalid(`${pointer} already exists`);
@@ -43,7 +47,7 @@ export function planAdd(spec: SpecFolder, request: AddRequest, nodes: ReadonlyMa
     { file: join(spec.dir, pointer), text: phaseFileText({ id: placement.id, title: request.title, edges: request.edges, items: (request.tasks ?? []).map((task) => `- [ ] ${task}`) }) },
     { file: join(spec.dir, "progress.md"), text: progress },
   ];
-  const introduced = issuesIntroducedBy(spec, edits, nodes);
+  const introduced = issuesIntroducedBy(spec, edits, nodes, source);
   if (introduced.length > 0) return invalid(introduced.map((issue) => issue.problem).join("; "));
   return { plan: { kind: "ok", edits }, phaseId: placement.id, pointer };
 }

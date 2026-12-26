@@ -100,3 +100,27 @@ test("an open phase of another spec asks for the proof an older plugin didn't wr
   const [proven] = prove([producer()], [landed(submitted())]);
   expect(proven && board(proven)).toEqual([]);
 });
+
+test("a deploy waiter alone gets proof for a ticked producer without saved delivery", () => {
+  const view = viewOf({ ...joinedDocs("checkout", [producer()], { layout: 4 }),
+    ...joinedDocs("billing", [phaseDoc({ needsDeployed: ["checkout#1"] })], { layout: 4 }),
+    [prDocPath("checkout", "A")]: landed(prDoc({ number: 7, headRefOid: head })) });
+  const plans = planSourceOf({ kind: "read", view, live: true });
+  const states = new Map(["checkout", "billing"].map(name => [name, plans.state({ name, dir: "/nowhere" })]));
+  const owed = (when: string) => owedMerges({ states, nodes: new Map(), joined: plans.joined, prs: plans.prs }, evidence(), () => when);
+  expect(owed("2026-12-19T00:00:00Z")).toEqual([]);
+  expect(owed("2026-12-21T00:00:00Z")).toMatchObject([{ spec: "checkout", number: 7, phases: ["1"] }]);
+});
+
+test("a reviewed follow-up check leaves its producer merged, a bare late code tick still waits", () => {
+  const [built] = prove([producer()], [landed(submitted())]);
+  const checked = done("1.3", { text: "Check installed version", doneAt: "2026-12-23T00:00:00Z", evidence: "installed" });
+  const followUp = phaseDoc({ id: "2", code: false, needsMerged: ["1"], tasks: [checked] });
+  expect(phaseMerged(built!)).toBeTrue();
+  expect(phaseMerged(followUp)).toBeTrue();
+  expect(phaseMerged({ ...built!, tasks: [...built!.tasks, checked] })).toBeFalse();
+  expect(phaseMerged({ ...built!, tasks: [...built!.tasks, { ...checked, gate: true }] })).toBeTrue();
+  const changed = producer([done("1.1"), done("1.2", { evidence: "installed" })]);
+  const [stale] = prove([changed], [landed(submitted())]);
+  expect(phaseMerged(stale!)).toBeFalse();
+});

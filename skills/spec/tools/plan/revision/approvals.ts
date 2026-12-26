@@ -1,12 +1,10 @@
-import { isGateItem } from "../../core/gate";
+import { approvalTask as isGate } from "../../core/gate";
 import { prerequisiteRefs } from "../../core/phase-edges";
 import { parseRef, phasesInRef } from "../../core/phase-ref";
 import { aboutPhase } from "../../questions/question-doc";
 import type { PhaseDoc, Task } from "../docs/phase-doc";
 import type { JoinedPlan } from "../state-source";
 import type { Plans } from "./transfer";
-
-const isGate = (task: Task) => task.gate === true || isGateItem(task.text);
 
 // A pending approval may follow its work into a release check, whole: with what comes after it, its question, the wait
 // on the phase it left, and everyone who waited for it. Returns the phases that gave theirs up.
@@ -19,8 +17,10 @@ export function movedApprovals(before: Plans, after: Plans, spec: string, outsid
     if (!plan || !next || !rest || rest.retired) continue;
     const left = source.tasks.filter((task) => !task.done && isGate(task) && !rest.tasks.some(({ id }) => id === task.id));
     const target = left[0] && next.phases.find((phase) => phase.tasks.some(({ id }) => id === left[0]?.id));
-    if (!target) continue;
-    const problem = moveProblem(plan, source, target, left) ?? questionProblem(plan, source) ?? consumerProblem(before, after, spec, source, target, outside(source.id));
+    if (!left.length) continue;
+    if (!target || target.retired || !left.every(t => target.tasks.some(other => other.id === t.id)))
+      throw Error("Keep pending approvals together or retire their phase with a successor");
+    const problem = moveProblem(after, plan, source, rest, target, left) ?? questionProblem(plan, source) ?? consumerProblem(before, after, spec, source, target, outside(source.id));
     if (problem) throw Error(`Approval ${left[0]?.id} can't move to phase ${target.id}: ${problem}`);
     moved.add(source.id);
     if (!rest.tasks.some(isGate)) delete rest.gate;
@@ -28,9 +28,17 @@ export function movedApprovals(before: Plans, after: Plans, spec: string, outsid
   return moved;
 }
 
-function moveProblem(plan: JoinedPlan, source: PhaseDoc, target: PhaseDoc, left: readonly Task[]): string | undefined {
+function moveProblem(after: Plans, plan: JoinedPlan, source: PhaseDoc, rest: PhaseDoc, target: PhaseDoc, left: readonly Task[]): string | undefined {
   if (source.gate && target.gate !== source.gate) return `it must stay an ${source.gate} approval`;
   if (source.tasks.some((task) => task.unpushed)) return `phase ${source.id} has work that isn't published`;
+  if (source.code && (source.gate === "design" || target.work === "design")) {
+    if (!rest.code || target.work !== "design" || source.gate === "outward") return "move a design approval into design and keep the implementation in code";
+    const name = plan.spec.name;
+    if (!rest.needs.some(ref => covers(name, ref, name, target.id))) return `phase ${rest.id} must wait for design phase ${target.id}`;
+    if (reaches(after, name, target.id, name, rest.id)) return "design approval creates a cycle";
+    if (source.tasks.some(t => !isGate(t) && !rest.tasks.some(other => other.id === t.id))) return "keep implementation in its original phase";
+    return;
+  }
   if (!prerequisiteRefs(target).some((ref) => covers(plan.spec.name, ref, plan.spec.name, source.id))) return `phase ${target.id} must wait for phase ${source.id}`;
   const open = source.tasks.filter((task) => !task.done);
   const following = open.slice(open.findIndex((task) => task.id === left[0]?.id)).map((task) => task.id);
