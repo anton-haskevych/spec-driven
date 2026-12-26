@@ -1,5 +1,9 @@
 {
   "group": "B",
   "branch": "feat/one-board-pr-b",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 175,
+  "mergedAt": "2026-12-26",
+  "mergedSha": "d2d571a7237775b66f0ac6c8ad4a5b1e95f886d2",
+  "method": "squash"
 }
