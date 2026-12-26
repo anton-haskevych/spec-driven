@@ -1,5 +1,6 @@
 import type { BoardInputs } from "../board/inputs";
-import { buildBoard } from "../board/lanes";
+import { runtimeInputs, runtimeBoardClaim } from "./board-runtime-factories";
+import { runtimeSession, claimant } from "./runtime-claim-factories";
 import { cardDocPath, sourceDocPath, tagDocPath } from "../cards/paths";
 import { phaseDocPath, questionDocPath, specDocPath } from "../plan/kinds";
 import { planSourceOf } from "../plan/read-plans";
@@ -40,7 +41,7 @@ export function pageInputs(docs: Record<string, unknown> = pageDocs()): BoardInp
     plans: planSourceOf({ kind: "read", view: viewOf(docs), live: true }),
     prDocs: new Map([["schedule-fixes", [prDoc({ group: "A", state: "merged", branch: "feat/schedule-fixes-pr-a" }), prDoc({ group: "B", branch: "feat/schedule-fixes-pr-b" })]]]),
     sessionDocs: [
-      sessionDoc({ ref: { source: { runtime: "claude", key: "claude-code" }, id: "s1" }, who: "Anton", host: "other", spec: "schedule-fixes", lastWriteAt: minutesAgo(1) }),
+      sessionDoc({ ref: claimant, who: "Anton", host: "mbp", spec: "schedule-fixes", lastWriteAt: minutesAgo(1) }),
       sessionDoc({ ref: { source: { runtime: "claude", key: "claude-code" }, id: "s2" }, who: "Taras", host: "other", tree: "import-pr-a", spec: "import", lastWriteAt: minutesAgo(47), ahead: 3 }),
     ],
     thisHost: "mbp",
@@ -48,5 +49,11 @@ export function pageInputs(docs: Record<string, unknown> = pageDocs()): BoardInp
 }
 
 export function pageModel(inputs: BoardInputs = pageInputs(), me = "Anton"): PageModel {
-  return buildPageModel(inputs, buildBoard(inputs, PAGE_NOW, me), { people: ["Anton", "Taras"], now: PAGE_NOW });
+  const observed = runtimeSession(claimant, { name: "schedule-fixes execute 1", status: "busy" });
+  const runtime = runtimeInputs(inputs, {
+    worktreePaths: ["/repo"], prs: { ok: true, value: [] },
+    claims: [runtimeBoardClaim("live", { spec: "schedule-fixes", phase: "2" })],
+    snapshot: { coverage: [{ source: claimant.source, state: "complete" }], sessions: [observed] },
+  });
+  return buildPageModel(runtime, { people: ["Anton", "Taras"], now: PAGE_NOW }, me);
 }

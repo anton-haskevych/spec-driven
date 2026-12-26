@@ -1,5 +1,5 @@
 import { monthDay } from "./due";
-import { disc, due, esc, pri, sessionChip, since, specBar, waits } from "./marks";
+import { due, esc, pri, sessionChip, since, specBar, waits } from "./marks";
 import type { PageCard, PageModel, PagePhase } from "./model";
 import { answerForm } from "./render-now";
 
@@ -63,11 +63,8 @@ function phaseLine(card: PageCard, phase: PagePhase): string {
 }
 
 function sessions(model: PageModel, card: PageCard, now: Date): string {
-  const writing = card.sessions.filter((session) => session.state === "writing");
-  if (writing.length > 0) return `<div class="lane"><div class="h">Sessions</div><div class="fleet">${writing.map((session) => sessionChip(model.people, session, now)).join("")}</div></div>`;
-  const last = card.sessions[0];
-  const lastLine = last ? `${disc(model.people, { person: last.person, writing: false }, true)}<span>Last: ${esc(last.person)}, tree ${esc(last.tree)}, ${since(last.lastWriteAt, now)} ago.</span>` : "";
-  return `<div class="lane"><div class="h">Sessions</div><div class="last">${disc(model.people, undefined, true)}<span>Nobody on it now.</span>${lastLine}</div></div>`;
+  const chips = card.sessions.map(session => sessionChip(model.people, session, now)).join("");
+  return `<div class="lane"><div class="h">Sessions</div><div class="fleet">${chips || "<span>No recent activity confirmed.</span>"}</div></div>`;
 }
 
 function copy(card: PageCard): string {

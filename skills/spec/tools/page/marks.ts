@@ -71,15 +71,21 @@ export function since(at: string, now: Date): string {
 }
 
 export function sessionName(session: PageSession): string {
-  const what = session.spec ? session.spec.replaceAll("-", " ") : `${session.mode} · ${session.tree}`;
-  return session.phase ? `${what} ${session.phase}` : what;
+  const what = session.spec ? session.spec.replaceAll("-", " ") : [session.mode, session.tree].filter(Boolean).join(" · ");
+  const work = session.phase ? `${what} ${session.phase}` : what;
+  return [work, session.mode === "review" && session.spec && "review", session.app].filter(Boolean).join(" · ");
+}
+
+export function sessionAge(session: PageSession, now: Date) {
+  const label = session.activity === "reported" ? "last reported" : session.activity;
+  return esc(label + " " + ago(new Date(session.since), now));
 }
 
 export function sessionChip(people: readonly PagePerson[], session: PageSession, now: Date, mini = false): string {
   const who = disc(people, { person: session.person, writing: session.state === "writing" }, true);
-  const when = session.state === "writing" ? `<span class="now">now</span>` : since(session.lastWriteAt, now);
+  const when = session.state === "writing" ? `<span class="now">now</span>` : sessionAge(session, now);
   const unsaved = session.unsaved ? ` · ${unsavedWords(session.unsaved)}` : "";
-  const name = mini ? "" : `<b>${esc(sessionName(session))}</b>`;
+  const name = mini ? esc([session.app, session.phase].filter(Boolean).join(" ")) : `<b>${esc(sessionName(session))}</b>`;
   const where = `${session.person} on ${session.host}, tree ${session.tree}`;
   return `<span class="sess${session.state === "silent" ? " silent" : ""}${mini ? " mini" : ""}" title="${esc(where)}">${who}${name}${when}${unsaved}</span>`;
 }

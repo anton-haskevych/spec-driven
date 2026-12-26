@@ -1,3 +1,6 @@
+import { codexHost } from "../runtime/codex/worker-host";
+import { LOCAL_CODEX } from "../runtime/sessions";
+import { nativeThread } from "./codex-fixture";
 import { describe, expect, test } from "bun:test";
 import { claudeSessionReader } from "../runtime/claude/sessions";
 import { readSessionSnapshot } from "../runtime/read-sessions";
@@ -20,4 +23,23 @@ describe("source-bound session readers", () => {
       sessions: [], coverage: [{ source: claude, state: "unavailable", reason: "unreadable session file" }],
     } });
   });
+});
+
+test("a partial daemon scan keeps loaded threads and closes the connection", async () => {
+  let closed = false;
+  const host = codexHost(async () => ({ ok: true, value: {
+    close() { closed = true; },
+    async request(method, params) {
+      if (method === "thread/loaded/list") return { ok: true, value: { data: ["seen", "missing"], nextCursor: null } };
+      if (params.threadId === "seen") return { ok: true, value: nativeThread("seen", "/repo") };
+      return { ok: false, reason: "socket closed" };
+    },
+  } }));
+  const result = await readSessionSnapshot([host.sessions], observedAt, [{ runtime: "codex", key: "other" }]);
+  expect(result).toMatchObject({ ok: true, value: {
+    sessions: [{ ref: { source: LOCAL_CODEX, id: "seen" }, observedAt }],
+    coverage: [{ state: "unavailable", reason: expect.stringContaining("connection lost") },
+      { source: { key: "other" }, state: "unavailable", reason: expect.stringContaining("no configured reader") }],
+  } });
+  expect(closed).toBe(true);
 });

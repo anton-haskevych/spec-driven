@@ -1,7 +1,7 @@
 import { alignColumns } from "../core/columns";
 import { ago, EMPTY, lane } from "./cells";
 import type { OwnedSpec, PersonClaim, PersonPr, PersonSession, PersonWork } from "./model";
-import { nowText } from "./render-focus";
+import { nowText, sessionText } from "./render-focus";
 
 const OWNS_SHOWN = 3;
 const LOCAL_NOTE = "(--local: no claims or PRs)";
@@ -12,8 +12,8 @@ export function personSection(work: PersonWork, now: Date): string {
   if (!work.local && work.owns.length + work.onNow.length + work.prs.length + sessions.length === 0) return `${title} — owns nothing, nothing on now`;
   const rows = [
     ["owns", ownsCell(work.owns)],
-    ...(work.local ? [] : [["on now", joined(work.onNow.map((claim) => claimText(claim, now)))], ["PRs", joined(work.prs.map(prText))]]),
-    ...(work.sessions ? [["sessions", sessionsCell(sessions)]] : []),
+    ...(work.local ? [] : [[work.onNow.some(c => c.app) ? "holds" : "on now", joined(work.onNow.map((claim) => claimText(claim, now)))], ["PRs", joined(work.prs.map(prText))]]),
+    ...(work.sessions ? [["sessions", sessionsCell(sessions, now)]] : []),
   ];
   return lane(title, [...alignColumns(rows), ...(work.local ? [LOCAL_NOTE] : [])]);
 }
@@ -27,7 +27,7 @@ function ownsCell(owns: readonly OwnedSpec[]): string {
 }
 
 function claimText(claim: PersonClaim, now: Date): string {
-  return `${claim.spec} ${claim.phase} · claimed ${ago(new Date(claim.since), now)} ago ${claim.cloud ? "in the cloud" : claim.host ? `on ${claim.host}` : "here"}`;
+  return `${claim.spec} ${claim.phase} · claimed ${ago(new Date(claim.since), now)} ago ${claim.cloud ? "in the cloud" : claim.host ? `on ${claim.host}` : "here"}${claim.app && !claim.cloud ? " · " + claim.app : ""}`;
 }
 
 // Spec PR branches read `feat/<spec>-pr-<group>` (trees/naming.ts). `none` (CI never ran) is
@@ -38,8 +38,10 @@ function prText({ branch, cell }: PersonPr): string {
   return `#${cell.number}${cell.draft ? " draft" : ""} ${name}${verdict}`;
 }
 
-function sessionsCell(sessions: readonly PersonSession[]): string {
+function sessionsCell(sessions: readonly PersonSession[], now: Date): string {
   if (sessions.length === 0) return EMPTY;
+  if (sessions.some(s => s.app)) return sessions.map(s =>
+    sessionText(s, now, s.spec ? [s.spec, s.sub, s.phase].filter(Boolean).join(" ") : s.label)).join(" · ");
   const names = sessions.map((session) => (session.spec ? [session.spec, session.sub, session.phase].filter(Boolean).join(" ") : session.label));
   return `${sessions.length} here: ${names.join(" · ")}`;
 }

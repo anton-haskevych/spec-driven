@@ -87,20 +87,24 @@ function claimsText(claims: readonly FocusClaim[], now: Date): string {
     const [oldest = ""] = claims.map((claim) => claim.since).toSorted();
     return `${claims.length} claims ${ago(new Date(oldest), now)}`;
   }
-  return claims.map((claim) => `claim ${claim.phase} ${ago(new Date(claim.since), now)}`).join(", ");
+  return claims.map((claim) => [claim.app, `claim ${claim.phase}`, claim.host, ago(new Date(claim.since), now)].filter(Boolean).join(" ")).join(", ");
 }
 
-function sessionText(session: FocusSession, now: Date): string {
+export function sessionText(session: FocusSession, now: Date, title?: string): string {
   const who = session.sub ? [session.sub, ...(session.phase ? [session.phase] : [])].join(" ") : session.label;
-  return `${who} ${session.status} ${ago(new Date(session.since), now)}`;
+  const age = ago(new Date(session.since), now);
+  const activity = session.reported ? `last reported ${age} ago, activity unknown` :
+    session.status === "unknown" ? `claimed ${age} ago, activity unknown` : `${session.status} ${age}`;
+  return [title ?? who, session.app, session.host, activity].filter(Boolean).join(" ");
 }
 
 function remoteSessionText(session: FocusRemoteSession, now: Date): string {
+  if (session.app) return `${[session.mode, session.phase, session.app].filter(Boolean).join(" ")} on ${session.host}, last reported ${ago(new Date(session.since), now)} ago`;
   return `${[session.mode, session.phase].filter(Boolean).join(" ")} on ${session.host} ${ago(new Date(session.since), now)}`;
 }
 
 function otherSessionsCell(sessions: readonly FocusSession[], now: Date): string {
-  const shown = sessions.slice(0, OTHER_SESSIONS_SHOWN).map((session) => `${session.label} ${session.status} ${ago(new Date(session.since), now)}`);
+  const shown = sessions.slice(0, OTHER_SESSIONS_SHOWN).map((session) => sessionText(session, now, session.label));
   return [...shown, ...(sessions.length > OTHER_SESSIONS_SHOWN ? [`+${sessions.length - OTHER_SESSIONS_SHOWN}`] : [])].join(", ");
 }
 
