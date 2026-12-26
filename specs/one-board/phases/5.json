@@ -16,7 +16,21 @@
     {
       "id": "5.1",
       "text": "Batch eligible open files at the default branch tip. Verify source and contents on retries and keep unmatched work visible.",
-      "done": false
+      "done": true,
+      "evidence": "9d9f32a823dceebe7b9c8edd0d6cdd547c156dd7 on origin/feat/one-board-pr-c",
+      "doneAt": "2026-12-26T16:07:41.014Z",
+      "doneBy": "cloud-fd32553f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-fd32553f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-c"
     },
     {
       "id": "5.2",
