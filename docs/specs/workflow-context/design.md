@@ -22,7 +22,7 @@ Next sessions
        └── link to chat        Report what changed and any gaps.
 ```
 
-The author can relay the result without joining the panel. “Review only” excludes implementation. The review still includes corrections to the plan. Preserve the user's exact guidance and label author context separately. A genuine explicit change of scope from the user still applies.
+The author launches once and stays out of the panel. Codex forwards exact guidance separately from author context and follows the receiving chat to the result where available. Claude uses its existing slash command and reports the actual launch result. Its launcher rejects Codex forwarding flags. Never claim a handoff included words or a result the host did not deliver. “Review only” excludes implementation and still includes plan corrections. An explicit change of scope from the user still applies.
 
 Example statuses, using actual evidence at each point:
 
@@ -42,6 +42,10 @@ Example statuses, using actual evidence at each point:
 | Roles | Distinguish sending work, accepting it and doing it | Send the receiver's manual to the sender | A worker can dispatch another job without adopting it. |
 | Continuation | Keep the existing chat for prep into create and execution into handoff, preserve independent review and crew rotation | New session at every transition | Retain useful research and ownership. Loading another guide does not erase prior context. |
 | Failure | Preserve evidence, distinguish partial work and publication, reuse existing recovery | A new persisted workflow engine or approval step | The observed failure warrants clearer instructions and outcome checks. Delivery alone cannot prove compliance. |
+| Startup decisions | Carry the existing producer's decision to the entry internally | Scan the rendered reply for refusal words | A stop can sit inside a saved result. Project prose can quote the same words. |
+| Guide checks | Select the relevant existing checks on Markdown changes | Rely on TypeScript imports | A file opened by name is invisible to the import graph. |
+| Panel prompts | Share the inputs and output format, use the selected persona for the lens | Repeat the whole role in the guide | Project overrides remain effective and special inputs stay with their intended role. |
+| PR instructions | Resolve the effective ship choice and the action shown | Trust a fixed row number or a file copy | Row order varies. The board can override a file or clear its value. |
 
 ## What success looks like
 
@@ -49,6 +53,7 @@ Example statuses, using actual evidence at each point:
 2. The first relevant instructions describe the current job even when the pack is empty or background output is long. Inline reports and refusals remain usable as they are.
 3. Execution can dispatch review without reading its specialist prompts. A local overseer can operate without cloud setup. A successor resumes the actual crew, including a pause, without creating a replacement crew.
 4. Existing commands, aliases, project overrides, approval stops, checks, ownership, fallback behavior and user-visible reports survive on both hosts. No extra prompts, manual commands or new settings.
+5. The review file, lead and observing author agree on which specialists reported. If one report is missing, say which one even if the board already offers execution.
 
 ## Limits
 

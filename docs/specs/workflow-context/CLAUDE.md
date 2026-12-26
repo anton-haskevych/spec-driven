@@ -1,6 +1,6 @@
 ---
 created: 2026-12-25T20:28:21-08:00
-updated: 2026-12-25T20:28:21-08:00
+updated: 2026-12-25T20:48:21-08:00
 status: draft
 area: [skills, tools]
 domain: [spec-workflow, runtime-integration]
@@ -26,6 +26,7 @@ Start with [the user experience and scope](design.md), then [routing, ownership 
 | [Phases](phases/) | Implementation guidance for each change |
 | [Code map](code-map.md) | Load-bearing files as implementation proceeds |
 | [Ledger](ledger/INDEX.md) | Decisions and lessons for later phases |
+| [Independent review](reviews/2026-12-25-instructions-at-entry.md) | Findings, evidence and decisions |
 
 ## Relationship to code
 

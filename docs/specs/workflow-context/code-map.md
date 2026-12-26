@@ -11,6 +11,41 @@ Load-bearing files this spec depends on or introduces.
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
+| `skills/spec/SKILL.md` | Hooks, interpolation, Tools index, routing and numbered menus | |
+| `skills/spec/native-entry.md` | Author handoff and panel lead | |
+| `skills/spec/create.md` | Author handoff and panel lead | |
+| `skills/spec/review.md` | Author handoff and panel lead | |
+| `skills/spec/execute.md` | Entry paths that skip sections or change ownership | |
+| `skills/spec/resume.md` | Entry paths that skip sections or change ownership | |
+| `skills/spec/handoff.md` | Entry paths that skip sections or change ownership | |
+| `skills/spec/oversee-crew.md` | Entry paths that skip sections or change ownership | |
+| `skills/spec/tools/commands/launch.ts` | Host selection and first message | |
+| `skills/spec/tools/launch/open-chat.ts` | Host selection and first message | |
+| `skills/spec/tools/crew/brief.ts` | Worker pointers and rotation prompts | |
+| `skills/spec/tools/crew/start-request.ts` | Worker pointers and rotation prompts | |
+| `skills/spec/tools/runtime/package/candidate.ts` | Required files, aliases and personas | |
+| `skills/spec/tools/runtime/package/contents.ts` | Required files, aliases and personas | |
+| `skills/spec/tools/spec.ts` | Startup versus raw calls | |
+| `skills/spec/tools/codex.ts` | Startup versus raw calls | |
+| `skills/spec/tools/dispatch.ts` | Startup versus raw calls | |
+| `skills/spec/tools/runtime/codex/invocation.ts` | Native routing, decoration and overrides | |
+| `skills/spec/tools/runtime/codex/entry.ts` | Native routing, decoration and overrides | |
+| `skills/spec/tools/runtime/codex/personas.ts` | Native routing, decoration and overrides | |
+| `skills/spec/tools/context/request.ts` | Recognized modes, no-pack results and live briefing | |
+| `skills/spec/tools/commands/context.ts` | Recognized modes, no-pack results and live briefing | |
+| `skills/spec/tools/commands/crew/show-crew.ts` | Recognized modes, no-pack results and live briefing | |
+| `skills/spec/tools/context/worker-startup.ts` | Stops and recoverable output | |
+| `skills/spec/tools/context/packs.ts` | Stops and recoverable output | |
+| `skills/spec/tools/context/worker-result.ts` | Stops and recoverable output | |
+| `scripts/phase-tests.ts` | Focused selection, commands and packaged instructions | |
+| `skills/spec/tools/tests/commands-table.test.ts` | Focused selection, commands and packaged instructions | |
+| `skills/spec/tools/tests/workflow-parity.test.ts` | Focused selection, commands and packaged instructions | |
+| `skills/spec/tools/context/babysit-pack.ts` | Group readiness and hold | |
+| `skills/spec/tools/graph/spec-fields.ts` | Effective field precedence | |
+| `skills/spec/tools/crew/prepare-worker.ts` | Assignment and ship mode | |
+| `skills/spec/tools/crew/message-text.ts` | Waking a held sitter | |
+| `skills/spec/tools/hooks/overseer-lines.ts` | Rotation pointer | |
+| `skills/spec/tools/commands/crew/cloud-filling.ts` | Cloud recovery pointer | |
 
 ## External references
 

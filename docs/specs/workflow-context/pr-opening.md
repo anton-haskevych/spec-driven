@@ -2,12 +2,17 @@
 
 ## Spec state
 
-Five PRs, one release each. Use `feat/workflow-context-pr-<group>` from current main per group.
-A extracts tool references. B repairs the review launch and session roles. Start A and B together and release either when ready.
-C puts the workflow overview at the top of each mode after B, coordinating guide edits with A.
-D extracts conditional detail after C. E delivers the overviews through both entries after C and follows D where the files overlap.
-Use the board for exact edges. Refresh shared guide edits and the release version against main before landing each PR.
-A new review is the next step. The five changes remain unimplemented.
+Use five separate PRs to main, one release each. Use per-group delivery on `feat/workflow-context-pr-<group>`. A named crew must retain separate releases if used. The default combined final PR would bundle the changes and block the merge waits.
+
+| PR | Start when | Owns |
+|---|---|---|
+| A | Ready alongside B | Tools, topic links and nested checks |
+| B | Ready alongside A | Sender rules, role-specific briefs and independent handoff |
+| C | B merged, A finished shared edits | Openings and transitions for all twelve guides |
+| D | A and C merged | Conditional guides, including layout and PR decisions |
+| E | D merged | Automatic delivery and combined candidate evidence |
+
+Refresh each group against main before landing, including the version declarations and shared guide edits. Use the board for current state. The check in task 4.2 exercises a worker brief on the branch. It needs no live merge.
 
 ## Pre-PR checks
 
