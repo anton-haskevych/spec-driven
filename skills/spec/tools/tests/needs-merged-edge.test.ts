@@ -82,7 +82,7 @@ test("only the spec that waits for a merge moves above the layout older plugins 
 test("this version reads and writes a spec at the raised layout", () => {
   const view = viewOf(joinedDocs("checkout", [phaseDoc(), phaseDoc({ id: "2", needsMerged: ["1"] })], { layout: 5 }));
   expect(planSourceOf({ kind: "read", view, live: true }).marks("checkout")).toHaveLength(2);
-  const tick = tickPlan({ spec: "checkout", phase: "1", task: "1.1", evidence: "abc1234", at: "2026-12-22T09:00:00Z", tree: "t" })(view);
+  const tick = tickPlan({ spec: "checkout", phase: "1", task: "1.1", evidence: "c".repeat(40) + " on origin/feat/test", at: "2026-12-22T09:00:00Z", tree: "t" })(view);
   expect(tick).toMatchObject({ ops: [{ path: phaseDocPath("checkout", "1") }] });
 });
 

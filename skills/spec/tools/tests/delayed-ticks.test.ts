@@ -12,7 +12,8 @@ import { sendPlanning } from "../sync/sender-ports";
 import { joinedCheckout, phaseDeps, recordDeps } from "./command-deps";
 import { seedRecord, commitLog, docOf, fakeRecordReadPort, historyOf, recordPhaseOf } from "./fake-record";
 import { hubFolder, valueOf } from "./hub-fixture";
-import { joinedDocs, phaseDoc, task } from "./record-factories";
+import { questionDocPath } from "../plan/kinds";
+import { joinedDocs, phaseDoc, task, questionDoc } from "./record-factories";
 import { claimant, otherCodexSource } from "./runtime-claim-factories";
 import { createTree } from "./tree";
 
@@ -130,4 +131,29 @@ test("a sender that cannot write the new spec retains the refused tick and sends
   expect(recordPhaseOf(mac.record, "beta", "1")).toMatchObject({ tasks: [{ done: true }] });
   expect(recordPhaseOf(mac.record, "alpha", "1")).toMatchObject({ tasks: [{ done: false }] });
   expect(valueOf(mac.changes.displaced())[0]?.args).toContain(evidence);
+});
+
+test("a second sender keeps old proof for recovery when another computer changes the kind", async () => {
+  for (const work of ["code", "setup"] as const) {
+    using mac = computer();
+    const { checkout, record, tree } = mac;
+    const path = questionDocPath("alpha", "q1");
+    const question = questionDoc({ about: "alpha#1:1.2", kind: "gate" });
+    const tasks = [task(), task({ id: "1.2", gate: true, text: "Gate: Publish" })];
+    const phase = phaseDoc({ code: work !== "code", tasks });
+    seedRecord(record, { ...joinedDocs("alpha", [phase], { layout: 4 }), [path]: question,
+      ...joinedDocs("beta", [phaseDoc()], { layout: 4 }) });
+    const { unpushed: _, ...proof } = tick("1.1");
+    const args = phase.code ? tick("1.1") : { ...proof, evidence: "Connected Dec 25" };
+    mac.queue("before", args);
+    mac.queue("other", { ...tick("1.1"), spec: "beta" });
+    expect(await phaseCommand(tree.root, ["set", "alpha", "1", "--work", work], phaseDeps(checkout))).toContain("saved here");
+    await mac.send();
+    expect(recordPhaseOf(record, "alpha", "1")).toMatchObject({ work, tasks });
+    expect(docOf(record, path)).toEqual(question);
+    expect(recordPhaseOf(record, "beta", "1")).toMatchObject({ tasks: [{ done: true }] });
+    const [kept] = valueOf(mac.changes.displaced());
+    expect(kept?.args).toContain(args.evidence);
+    expect(kept?.reason).toContain("commit");
+  }
 });
