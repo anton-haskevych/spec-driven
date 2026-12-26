@@ -1,4 +1,5 @@
 import { gitAt, gitCommonDir } from "../../core/git";
+import type { WorkflowEntry } from "../../context/overview";
 import { isCoordinated } from "../../crew/coordinator-turn";
 import { crewAction, type CrewAction } from "../../crew/crew-actions";
 import type { CrewDeps } from "../../crew/deps";
@@ -26,7 +27,7 @@ import { changeCrew, START_CREW_USAGE, startOrTakeOver } from "./start-crew";
 import { tickCrew } from "./tick-crew";
 import { WAIT_USAGE, waitForCrew } from "./wait-crew";
 
-interface Asked {
+interface Asked extends WorkflowEntry {
   root: string;
   args: readonly string[];
   crews: ProjectCrews;
@@ -43,7 +44,7 @@ const STATE_USAGE = "crew pause | resume | handoff [--spec <spec>]";
 
 // Every `crew` command but `crew board`, which looks at no crew. One that is in the table and not here doesn't compile.
 const COMMANDS: Record<Exclude<CrewAction, "board">, Command> = {
-  overseer: { usage: OVERSEER_USAGE, run: ({ root, args, crews, deps }) => showCrew(root, args, crews, deps) },
+  overseer: { usage: OVERSEER_USAGE, run: ({ root, args, crews, deps, onWorkflow }) => showCrew(root, args, crews, deps, onWorkflow) },
   note: { usage: NOTE_USAGE, run: ({ root, args, crews, deps }) => noteForCrew(root, args, crews, deps) },
   instructions: { usage: INSTRUCTIONS_USAGE, run: ({ root, args, crews, deps }) => showInstructions(root, args, crews, deps) },
   rotate: { usage: ROTATE_USAGE, run: ({ root, args, crews, deps }) => rotateCrew(root, args, crews, deps) },
@@ -66,7 +67,7 @@ const COMMANDS: Record<Exclude<CrewAction, "board">, Command> = {
 
 export const CREW_USAGE = [...new Set(Object.values(COMMANDS).map(({ usage }) => usage))].join(" | ");
 
-export async function crewsCommand(root: string, args: readonly string[], crews: ProjectCrews, execute: Asked["execute"], deps: CrewDeps = executionDeps()): Promise<string> {
+export async function crewsCommand(root: string, args: readonly string[], crews: ProjectCrews, execute: Asked["execute"], deps: CrewDeps = executionDeps(), onWorkflow?: Asked["onWorkflow"]): Promise<string> {
   const [given, ...rest] = args;
   const action = crewAction(given);
   if (!action || action.name === "board") return `usage: ${CREW_USAGE}`;
@@ -74,7 +75,7 @@ export async function crewsCommand(root: string, args: readonly string[], crews:
   const inactive = facts.changes ? notActiveHere(root, crews, deps) : undefined;
   if (inactive) return `crew: ${inactive}`;
   if (crews.notMoved && !facts.worksBeforeTheMove) return `crew ${name}: ${crews.notMoved.why}${nextStep(facts.changes, rest, crews.notMoved)}`;
-  return COMMANDS[name].run({ root, args: rest, crews, deps, execute });
+  return COMMANDS[name].run({ root, args: rest, crews, deps, execute, onWorkflow });
 }
 
 // Codex's own entry has seen that its thread is no helper. Claude is asked here.

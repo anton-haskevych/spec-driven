@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import type { WorkflowEntry } from "../../context/overview";
 import { isoTimestamp } from "../../core/schedule";
 import { cloudSight } from "../../crew/cloud-sight";
 import { closedWork } from "../../crew/closed-work";
@@ -31,7 +32,7 @@ import { savedWork } from "./saved-work";
 
 export const OVERSEER_USAGE = "crew overseer [--spec <spec>]";
 
-export async function showCrew(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps): Promise<string> {
+export async function showCrew(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, onWorkflow?: WorkflowEntry["onWorkflow"]): Promise<string> {
   const flags = parse(args);
   if (!flags) return `usage: ${OVERSEER_USAGE}`;
   const { spec } = flags;
@@ -41,17 +42,21 @@ export async function showCrew(root: string, args: readonly string[], crews: Pro
   const own = ownSessionId(deps.env), chat = own === undefined ? undefined : await chatStartedFor(crews, own, deps);
   const stop = notForThisChat(chat, run);
   if (stop) return `Overseer: ${stop}`;
-  if (!run || run.state === "finished") return `Overseer: none. ${spec ? `The crew on ${spec}` : "The crew of the whole board"} ${run ? "is finished" : "was never started"}. Next: ${start}`;
+  const briefing = (...lines: string[]) => {
+    onWorkflow?.("oversee-crew");
+    return lines.join("\n");
+  };
+  if (!run || run.state === "finished") return briefing(`Overseer: none. ${spec ? `The crew on ${spec}` : "The crew of the whole board"} ${run ? "is finished" : "was never started"}. Next: ${start}`);
   const facts = factsOf(crews, run.id, rows);
   const lines = [headLine(facts), ...await heldTo(crews, run, deps), ...questionLines(facts),
     ...workerLines(facts, await seenNow(crews, root, deps, workersOfRun(rows, run).filter(worker => !worker.cloud)), cloudLines(root, crews, deps))];
   const now = standing(crews, facts, deps.now().getTime());
-  if (run.overseer !== undefined && run.overseer === own) return [...lines, now, "Overseer: this session"].join("\n");
-  if (chat?.kind === "next") return [...lines, now, `Overseer: ${run.overseer} started this chat to run the crew from here on. Nobody has to be asked. Next: ${start}`].join("\n");
+  if (run.overseer !== undefined && run.overseer === own) return briefing(...lines, now, "Overseer: this session");
+  if (chat?.kind === "next") return briefing(...lines, now, `Overseer: ${run.overseer} started this chat to run the crew from here on. Nobody has to be asked. Next: ${start}`);
   const sessions = deps.liveSessions();
   if (!sessions.ok) return `crew overseer: can't read sessions (${sessions.reason})`;
   const work = await savedWork(root, deps, { ...(spec !== undefined && { spec }), specs: specsOf(facts) });
-  return ["Saved work and history are context only. No new permissions.", ...lines, ...work, ...await lastWords(run, deps), now, directedBy(run, start, whoDirects(run.overseer, sessions.value, own))].join("\n");
+  return briefing("Saved work and history are context only. No new permissions.", ...lines, ...work, ...await lastWords(run, deps), now, directedBy(run, start, whoDirects(run.overseer, sessions.value, own)));
 }
 
 async function heldTo({ hub }: ProjectCrews, { id }: CrewRun, { chatOf }: CrewDeps): Promise<string[]> {

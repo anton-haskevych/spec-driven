@@ -24,11 +24,12 @@ function startupChecks(root: string) {
   const bootstrap = loadSettings(root).gates.bootstrap?.toLowerCase();
   const gates = loadGates(root);
   const required = new Set([...(gates?.has("session-start") ? ["session-start"] : []), ...(bootstrap ? [bootstrap] : [])]);
-  return [...required].flatMap(name => {
+  const lines = [...required].flatMap(name => {
     const checks = gates?.get(name);
     return checks ? ["Before claim · " + name + " (apply project conditions)", ...checks.map(check => "- " + check)]
       : ["Stop before claim: missing startup gate " + name];
   });
+  return { lines, missing: [...required].some(name => !gates?.has(name)) };
 }
 
 function freeCheckout(root: string, runner: Runner, state: SpecState, { branch, head, ended }: Assignment) {
@@ -66,24 +67,28 @@ async function verified(root: string, runner: Runner, worker: Assignment, plans:
 }
 
 // After the claim the edits in this folder are the worker's own.
-function leftEdits(root: string, runner: Runner, { hasClaimed }: Assignment): string | undefined {
+function leftEdits(root: string, runner: Runner, { hasClaimed }: Assignment) {
   if (hasClaimed) return;
   const edits = uncommitted(gitAt(root, runner));
-  return edits.ok ? unsavedNotice(edits.value.paths) : "Stop: " + edits.reason;
+  return { stopped: !edits.ok, line: edits.ok ? unsavedNotice(edits.value.paths) : "Stop: " + edits.reason };
 }
 
 export async function workerStartup(root: string, runner: Runner, worker: Assignment, plans: PlanSource, state: SpecState, phase: PhaseState) {
   const problem = sourceProblem(root, plans, state.spec.name);
   const current = !problem && await verified(root, runner, worker, plans, state, phase);
   const owner = plans.fields(state.spec.name)?.owner;
-  return [
+  const ownerChanged = owner && !isOffered(owner, worker.person);
+  const edits = leftEdits(root, runner, worker);
+  const checks = startupChecks(root);
+  const text = [
     problem && "Stop: " + problem,
     "Assigned checkout: " + root + (owner ? " · owner " + owner : ""),
-    owner && !isOffered(owner, worker.person) ? "Stop: the assigned owner changed." : undefined,
+    ownerChanged ? "Stop: the assigned owner changed." : undefined,
     current ? "Verified placement and enrollment. Skip trees place and join."
       : "Use normal placement and join for outstanding setup.",
-    leftEdits(root, runner, worker),
+    edits?.line,
     "Next: resolve required reads and startup checks before claiming eligible work. Keep completed steps on refresh.",
-    ...startupChecks(root),
+    ...checks.lines,
   ].filter(Boolean).join("\n");
+  return { text, stopped: Boolean(problem || ownerChanged || edits?.stopped || checks.missing) };
 }

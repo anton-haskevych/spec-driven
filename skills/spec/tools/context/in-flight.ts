@@ -24,20 +24,18 @@ export function wholeNotes(notes: readonly InFlightNote[]): string {
 // Never clip() a note: "Pick up from here" is its last section, the part the next session needs most.
 const INLINE_LIMIT = 8000;
 
-export function inFlightBlock(specDir: string, own: readonly InFlightNote[], others: readonly InFlightNote[] = [], inlineRecords = false): string {
-  // The bounded worker cannot recover a board note through a separate read.
-  // Use the same effective plan, with the assigned phase first and no clipping.
-  const inline = inlineRecords ? [...own, ...others.filter(note => note.record)] : own;
-  const { whole, tooLarge } = fitWhole(inline.filter(hasText));
-  const elsewhere = others.filter(note => hasText(note) && !(inlineRecords && note.record));
+export function inFlightBlock(specDir: string, own: readonly InFlightNote[], others: readonly InFlightNote[] = []) {
+  const { whole, tooLarge } = fitWhole(own.filter(hasText));
+  const elsewhere = others.filter(hasText);
   const status = tooLarge.length ? (whole.length ? "Partial" : "Linked") : "Complete";
   const paths = (notes: readonly InFlightNote[]) => notes.map((note) => `- ${recovery(specDir, note)}`);
-  return [
+  const text = [
     `### In-flight (raw) — ${status}`,
-    whole.map((note) => `#### ${inlineRecords && note.record ? note.record.path : note.file}\n${note.text.trim()}`).join("\n\n") || (tooLarge.length ? "" : "(none)"),
+    whole.map((note) => `#### ${note.file}\n${note.text.trim()}`).join("\n\n") || (tooLarge.length ? "" : "(none)"),
     ...(tooLarge.length ? ["\nToo large to show here. Read each in full before acting:", ...paths(tooLarge)] : []),
     ...(elsewhere.length ? ["\nOther phases' pending notes, not this chunk's. Read one only when the work touches that phase:", ...paths(elsewhere)] : []),
   ].filter(Boolean).join("\n");
+  return { text, stopped: tooLarge.some(note => note.record) };
 }
 
 function recovery(specDir: string, { file, record }: InFlightNote): string {

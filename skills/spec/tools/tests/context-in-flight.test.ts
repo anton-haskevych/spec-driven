@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { inFlightBlock } from "../context/in-flight";
+import { inFlightBlock as render } from "../context/in-flight";
+
+const inFlightBlock = (...args: Parameters<typeof render>) => render(...args).text;
 
 const SPEC_DIR = "/project with spaces/docs/specs/checkout";
 
@@ -42,4 +44,7 @@ test("exactly 8000 characters fit, one over is linked whole", () => {
   const over = inFlightBlock(SPEC_DIR, [{ ...note, text: note.text + "n" }]);
   expect(over).toContain("Linked");
   expect(over).not.toContain("nnnn");
+  const large = { ...note, text: note.text + "n", record: { path: "phase", base: "record" as const } };
+  expect(render(SPEC_DIR, [large]).stopped).toBeTrue();
+  expect(render(SPEC_DIR, [], [large]).stopped).toBeFalse();
 });

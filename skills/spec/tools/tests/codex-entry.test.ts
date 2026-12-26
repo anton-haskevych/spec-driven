@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { runCodexCommand } from "../codex";
+import { withInstructions } from "../runtime/codex/entry";
+import { valueOf } from "./hub-fixture";
 import { contextPack } from "../commands/context";
 import { parseContextRequest } from "../context/request";
 import { contextDeps } from "./context-fixture";
@@ -22,6 +24,26 @@ const THREAD = "c0ffee12-0f75-4623-beeb-95b1e6509824", ME = "codex-" + THREAD;
 const root = realpathSync(join(import.meta.dir, "../../../.."));
 const REVISION = "sha256:" + "a".repeat(64);
 const plugin = () => ({ ok: true as const, value: { root, revision: REVISION } });
+
+test("the selected package supplies only its opening paragraphs or a guide pointer", () => {
+  const tree = createTree();
+  try {
+    const options = { root: tree.root, project: tree.root, mode: "execute" };
+    const guide = join(tree.root, "skills/spec/execute.md");
+    const pack = "Long " + "ø".repeat(33000) + "</spec-pack>";
+    const answer = () => withInstructions(pack, options);
+    const pointer = "Workflow: execute. Follow " + guide + ".\n\n";
+    expect(answer()).toBe(pointer + pack);
+    const start = "# Example\n\n## Overview\n\n";
+    const decoys = "### Details\n\nExtra\n\n~~~\n## Overview\n~~~\n\n> ## Overview\n> quoted";
+    tree.write("skills/spec/execute.md", start + "One & two.\n\nThen stop.\n\n" + decoys);
+    expect(answer() === pointer + "One & two.\n\nThen stop.\n\n" + pack).toBeTrue();
+    for (const wrong of ["> Quoted", "~~~\nFake\n~~~", "One\n\nTwo\n\nThree", "[link](elsewhere.md)"]) {
+      tree.write("skills/spec/execute.md", start + wrong + "\n\n" + decoys);
+      expect(answer() === pointer + pack).toBeTrue();
+    }
+  } finally { tree.cleanup(); }
+});
 
 let crew: CrewInHub | undefined;
 const { SPEC_HUB } = process.env;
@@ -104,28 +126,68 @@ test("switching to review validates project roles even after prep supplied deleg
   const tree = createTree();
   try {
     const project = realpathSync(tree.root);
-    const runner = stubRunner([[["git", "rev-parse", "--show-toplevel"], { stdout: project }]]);
+    const runner = stubRunner([[["git", "rev-parse", "--show-toplevel"], { stdout: project }],
+      [["git", "rev-parse"], { code: 128, stderr: "not a git repository" }]]);
     const deps = crewDepsOn(runner, { env: { CODEX_THREAD_ID: THREAD } });
-    const enter = (request: string) => runCodexCommand(["spec", request], project, deps, async ([command, ...args]) => {
+    const enter = (request: string) => runCodexCommand(["spec", request], project, deps, async ([command, ...args], _, _deps, options) => {
       expect(command).toBe("context");
-      return contextPack(project, parseContextRequest(args), contextDeps({ runner }));
+      return contextPack(project, parseContextRequest(args), contextDeps({ runner, onWorkflow: options?.onWorkflow }));
     });
     const role = ".codex/agents/principal-engineer.toml";
-    tree.write(".claude/taxonomy.md", "Project vocabulary");
+    tree.write(".claude/taxonomy.md", "Project vocabulary".repeat(2000));
     tree.spec("alpha", { "product-brief.md": "Offer checkout" });
     tree.write(role, 'developer_instructions = "Read the plan."');
     expect(await enter("alpha")).toContain("Routing");
     expect(await enter("prep alpha")).toContain(join(project, role));
     tree.spec("alpha", { "progress.md": "# Checkout", "ledger/INDEX.md": "# Ledger" });
-    expect(await enter("alpha")).toContain('mode="resume"');
-    expect(await enter("execute")).toContain("take its top row");
-    const review = await enter("review alpha");
-    expect(review).toContain(join(project, role));
-    expect(review).toContain("Project vocabulary");
+    const provisional = await enter("alpha");
+    expect(provisional).toContain('mode="resume"');
+    expect(provisional).toContain("Routing");
+    expect(provisional).not.toContain("Show Stage A");
+    const unresolved = await enter("execute");
+    expect(unresolved).toContain("take its top row");
+    expect(unresolved).not.toContain("Verify the target and authority");
+    const opening = readFileSync(join(root, "skills/spec/review.md"), "utf8").split("## Overview")[1]!.split("\n## ")[0]!.trim();
+    for (const review of [await enter("review alpha"), await runCodexCommand(["spec-review", "alpha"], project, deps)]) {
+      expect(review).toContain(join(project, role));
+      expect(review).toContain("Project vocabulary");
+      expect(review.split(opening)).toHaveLength(2);
+      expect(review).toContain("whole-spec council");
+      expect(review.indexOf("whole-spec council")).toBeLessThan(review.indexOf("five independent specialists"));
+      expect(review.indexOf(opening)).toBeLessThan(review.indexOf("## Taxonomy"));
+      expect(review).toContain("capacity limits");
+    }
+    expect(await runCodexCommand(["context", "review", "alpha"], project, deps)).toBe("");
     tree.write(role, "invalid toml");
     expect(await enter("prep alpha")).toContain("Cannot verify principal-engineer");
     await expect(enter("review alpha")).rejects.toThrow("Cannot verify principal-engineer");
   } finally { tree.cleanup(); }
+});
+
+test("a paused successor gets one live briefing and a late arrival gets only the refusal", async () => {
+  const f = crew = await crewInHub();
+  process.env.SPEC_HUB = f.hub.root;
+  f.change({ state: "paused" });
+  const run = f.runs()[0]!;
+  valueOf(f.crews.store.change(all => ({ ok: true, value: { ...all, rotations: [{
+    id: "move", run: run.id, byOverseer: run.overseer!, n: 2, title: "alpha oversee-crew 2", stage: "started",
+    sender: "p1", session: ME, madeAt: f.now(),
+  }] } })));
+  const deps = f.session(ME, f.root).deps;
+  const asked: string[] = [];
+  const enter = () => runCodexCommand(["spec", "oversee alpha"], f.root, deps, (...args) => {
+    asked.push(args[0].join(" "));
+    return runForSession(...args);
+  });
+  const first = await enter();
+  expect(first).toContain("read the live crew briefing first");
+  expect(first).toContain("Crew on alpha · paused");
+  expect(first).toContain("started this chat");
+  expect(asked).toEqual(["crew overseer --spec alpha"]);
+  f.change({ overseer: "replacement" });
+  const late = await enter();
+  expect(late).toContain("came too late");
+  expect(late).toBe(await runForSession(["crew", "overseer", "--spec", "alpha"], f.root, deps));
 });
 
 test("a bare request answers like Claude's skill, with the instructions Claude has loaded", async () => {
@@ -138,13 +200,18 @@ test("a bare request answers like Claude's skill, with the instructions Claude h
     const status = await type("spec-status", "alpha --local");
     expect(status).toBe(await runForSession(["context", "status alpha --local"], tree.root, deps));
     expect(status).toContain("Cart");
-    const answers = async (skill: string, request: string, said = "") => runCodexCommand([skill, request], tree.root, deps, async (command) => { asked.push(command.join(" ")); return said; });
+    const local = await type("spec-list", "--local");
+    expect(local).toBe(await runForSession(["context", "list", "--local"], tree.root, deps));
+    const answers = (skill: string, request: string) => runCodexCommand([skill, request], tree.root, deps, async (command, project, _, options) => {
+      asked.push(command.join(" "));
+      const pack = await contextPack(project, parseContextRequest(command.slice(1)), contextDeps({ onWorkflow: options?.onWorkflow }));
+      return "source warning\n" + pack;
+    });
     const asked: string[] = [];
-    expect(await answers("spec-execute", "alpha 1", "<pack>")).toBe(`Workflow: execute. Follow ${root}/skills/spec/execute.md.\n\n<pack>`);
-    expect(await answers("spec", "oversee alpha", "crew")).toContain("oversee-crew.md");
-    expect(await answers("spec-list", "")).toContain("list.md");
+    expect(await answers("spec-execute", "alpha 99")).toContain("Stop: no Phase 99");
+    expect(await answers("spec-list", "")).toMatch(/list\.md[\s\S]+Show the requested board[\s\S]+source warning/);
     const review = await answers("spec", "alpha REVIEW!");
     for (const part of ["review.md", "## Taxonomy", "principal-engineer"]) expect(review).toContain(part);
-    expect(asked).toEqual(["context execute alpha 1", "crew overseer --spec alpha", "context list ", "context alpha REVIEW!"]);
+    expect(asked).toEqual(["context execute alpha 99", "context list ", "context alpha REVIEW!"]);
   } finally { tree.cleanup(); }
 });

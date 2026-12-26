@@ -2,6 +2,9 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync, statSync, unlinkSync } from "node:fs";
 import type { Assignment } from "../crew/assignment";
 import { contextPack } from "../commands/context";
+import { runCodexCommand } from "../codex";
+import { crewDepsOn } from "./crew-fake-deps";
+import { parseContextRequest } from "../context/request";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { FIELDS_LAYOUT } from "../record/layout";
 import { contextDeps, createContextFixture } from "./context-fixture";
@@ -27,6 +30,41 @@ afterEach(() => fixture.cleanup());
 function load(hint?: string, deps = contextDeps()) {
   return contextPack(fixture.project, { mode: "execute", name, hint }, deps);
 }
+
+const opening = "Verify the target and authority in Stage B.";
+function enter(request: string, deps = contextDeps()) {
+  const host = crewDepsOn(deps.runner, { env: { CODEX_THREAD_ID: "test" } });
+  return runCodexCommand(["spec", request], fixture.project, host, async ([, ...args], project, _, options) =>
+    contextPack(project, parseContextRequest(args), { ...deps, onWorkflow: options?.onWorkflow }));
+}
+
+test("the entry distinguishes an actual stop from one quoted in the selected phase", async () => {
+  fixture.write("phases/phase-2.md", "---\nneeds: [1]\n---\n- [ ] chosen task\n");
+  const waiting = await enter("execute checkout 2");
+  expect(waiting).toContain("Stop execution: Phase 2 is waiting");
+  expect(waiting).not.toContain(opening);
+  fixture.write("CLAUDE.md", "A user saw Stop execution: Phase 2 is waiting");
+  const ready = await enter("execute checkout 1");
+  expect(ready).toContain("Stop execution: Phase 2 is waiting");
+  expect(ready.split(opening)).toHaveLength(2);
+  expect(ready).toEndWith("</spec-pack>");
+  expect(ready.indexOf(opening)).toBeLessThan(ready.indexOf("<spec-pack"));
+});
+
+test("only a ready sitter gets the opening and keeps its hold", async () => {
+  fixture.write("phases/phase-1.md", "---\npr: A\n---\n- [ ] first\n");
+  const guide = "Verify the assigned PR group";
+  for (const hint of ["Z", "A"]) {
+    const stopped = await enter("babysit checkout " + hint);
+    expect(stopped).toContain(hint === "Z" ? "No PR group Z" : "Open phases in group A");
+    expect(stopped).not.toContain(guide);
+  }
+  fixture.write("progress.md", first.replace("[ ]", "[x]") + second);
+  fixture.write("phases/phase-1.md", "---\npr: A\n---\n- [x] first\n");
+  const held = await enter("babysit checkout A hold");
+  expect(held).toContain(guide);
+  expect(held).toContain("Mode: hold-for-review");
+});
 
 test("removing the suggested phase stops assent while an automatic pick can still run", async () => {
   const orientation = await contextPack(fixture.project, { mode: "resume", name }, contextDeps());
@@ -67,7 +105,8 @@ test.each(["paused", "abandoned", "good-enough", "done"])("open tasks grant no a
   const orientation = await contextPack(fixture.project, { mode: "resume", name }, contextDeps());
   expect(orientation).toContain(`Stop execution: spec is ${status}`);
   expect(orientation).not.toContain("Next chunk:");
-  const pack = await load("2");
+  const pack = await enter("execute checkout 2");
+  expect(pack).not.toContain(opening);
   expect(pack).toContain(`Stop execution: spec is ${status}`);
   expect(pack).toContain("chosen task");
 });
@@ -81,16 +120,19 @@ test("a status-only record edit overrides the active guide even at the same plan
     [specDocPath(name)]: spec,
     [phaseDocPath(name, "2")]: phaseDoc({ id: "2", tasks: [task({ id: "2.1", text: "live task" })] }),
   });
-  const before = await contextPack(fixture.project, { mode: "resume", name }, deps);
+  const before = await enter("resume checkout", deps);
+  expect(before).toContain("Show Stage A");
   expect(before).toContain("Next chunk: Phase 2");
   expect(before).toContain("live task");
   seedRecord(record, { [specDocPath(name)]: { ...spec, status: "paused" } });
-  const refreshed = await load("2", deps);
+  const refreshed = await enter("execute checkout 2", deps);
+  expect(refreshed).not.toContain(opening);
   expect(refreshed).toContain("Board: live · plan v1");
   expect(refreshed).toContain("status: active");
   expect(refreshed).toContain("Stop execution: spec is paused");
   expect(refreshed).toContain("live task");
-  const after = await contextPack(fixture.project, { mode: "resume", name }, deps);
+  const after = await enter("resume checkout", deps);
+  expect(after).not.toContain("Show Stage A");
   expect(after).not.toContain("Next chunk:");
   expect(after).toContain("Stop execution: spec is paused");
 });
@@ -130,6 +172,20 @@ test("a missing frozen board cannot grant a sitter stale file auto", async () =>
 
 const sentOn = (phase: string): Assignment => ({ spec: name, phase, cwd: fixture.project, person: "anton", ofSpecCrew: false, hasClaimed: false, ended: () => false });
 
+test("worker setup failures keep the retained stop or the original missing ledger refusal", async () => {
+  const runner = stubRunner([[["git", "--no-optional-locks", "status"], { stdout: "" }]]);
+  const read = () => enter("execute checkout 2", contextDeps({ worker: sentOn("2"), runner }));
+  fixture.write("../_playbook/settings.md", "---\ngates:\n  bootstrap: setup\n---\n");
+  const stopped = await read();
+  const path = /^Saved result: (.+)$/m.exec(stopped)![1]!;
+  try {
+    expect(stopped).not.toContain(opening);
+    expect(readFileSync(path, "utf8")).toContain("Stop before claim: missing startup gate setup");
+  } finally { unlinkSync(path); }
+  unlinkSync(fixture.spec() + "/ledger/INDEX.md");
+  expect(await read()).toBe("Stop: missing ledger/INDEX.md. Check the spec layout before proceeding.");
+});
+
 test("one worker result survives a middle cut and refreshes changed sources without changing the plan", async () => {
   const worker = sentOn("2");
   fixture.write("../_playbook/settings.md", "---\ngates:\n  bootstrap: session-start\n---\n");
@@ -139,25 +195,30 @@ test("one worker result survives a middle cut and refreshes changed sources with
   const long = "x".repeat(8100) + "MIDDLE" + "y".repeat(8100);
   fixture.write("in-flight/phase-2.md", long);
   fixture.write("in-flight/phase-1.md", "Review the billing exception if scope expands");
-  const read = () => load("2", contextDeps({ worker }));
+  const runner = stubRunner([[["git", "--no-optional-locks", "status"], { stdout: "" }]]);
+  const read = () => enter("execute checkout 2", contextDeps({ worker, runner }));
   const path = (output: string) => /^Saved result: (.+)$/m.exec(output)![1]!;
   const first = await read();
   try {
     expect(first).toContain("Verify local setup before claiming");
     expect(first).toContain("Use normal placement and join");
     expect(first).toContain("Missing — design.md");
+    expect(first).not.toContain(opening);
     expect(first).toContain("## Collector");
     expect(first).not.toContain("Unrelated rules");
     expect(first).not.toContain("billing exception");
     const shortened = first.replace(long, "…");
     expect(shortened).toContain("<spec-pack");
     expect(shortened).toContain("</spec-pack>");
-    fixture.write("in-flight/phase-2.md", "new answer");
+    fixture.write("in-flight/phase-2.md", "new answer · Stop: the assigned owner changed.");
     fixture.write("design.md", "# Agreed");
     fixture.write("technical.md", "## Collector\nReplaced rules\n## Hosting\nUnrelated rules");
     const next = await read();
     try {
       expect(next).toContain("new answer");
+      expect(next.split(opening)).toHaveLength(2);
+      const bytes = Number(/Assignment: (\d+) bytes/.exec(next)?.[1]);
+      expect(readFileSync(path(next)).subarray(0, bytes).toString()).toBe(next.slice(next.indexOf("<spec-pack")));
       expect(next).not.toMatch(/Missing — design.md|MIDDLE/);
       expect(next.match(/technical.md sha256:\w+/)?.[0]).not.toBe(first.match(/technical.md sha256:\w+/)?.[0]);
       const saved = readFileSync(path(shortened), "utf8");
@@ -174,7 +235,8 @@ test("a new worker hears about edits left in its folder, and may work on a done 
   fixture.write("phases/phase-1.md", "---\nneeds: []\n---\n- [x] neighbor task\n");
   const status = (result: object) => stubRunner([[["git", "--no-optional-locks", "status"], result]]);
   const read = async (runner: ReturnType<typeof stubRunner>) => {
-    const pack = await load("1", contextDeps({ worker, runner }));
+    const pack = await enter("execute checkout 1", contextDeps({ worker, runner }));
+    expect(pack).not.toContain(opening);
     unlinkSync(/^Saved result: (.+)$/m.exec(pack)![1]!);
     return pack;
   };
