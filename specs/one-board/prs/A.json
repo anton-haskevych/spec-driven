@@ -1,5 +1,32 @@
 {
   "group": "A",
   "branch": "feat/one-board-pr-a",
-  "state": "not-opened"
+  "state": "open",
+  "number": 171,
+  "headRefOid": "e9a92af58628aea03f120574c9e1961fec557360",
+  "delivery": {
+    "number": 171,
+    "base": "main",
+    "head": "e9a92af58628aea03f120574c9e1961fec557360",
+    "phases": [
+      {
+        "id": "3",
+        "tasks": [
+          "3.1",
+          "3.2",
+          "3.3",
+          "3.4",
+          "3.5",
+          "3.6"
+        ],
+        "commits": [
+          "544256e1ae61c52c28b4e22ac8b5f90e2c749b1e",
+          "02060c7791008442227a7d4cd7ecc5f844a18b3c",
+          "511184f7f9283b4f48ef8e2c076fcd7deb6548c7",
+          "9852f2cac6ec624d4720c9a68edbf5c21bfdcd90",
+          "9272e294938eec35a3c4aa803213c15bab8e0718"
+        ]
+      }
+    ]
+  }
 }
