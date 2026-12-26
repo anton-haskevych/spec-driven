@@ -1,10 +1,14 @@
 # Status Mode
 
-For `status <spec> [phase] --local`, show the checkout result with all cache and pending warnings. Stop even if the result is missing or unavailable. Never fetch, retry live or use frozen files. A `Status unavailable` line ends the request on either host.
+## Overview
 
-For a published status request, require a named spec. Use the verified published read and include its branch, commit, ownership and warnings with the table. Stop after reporting the result or refusal. Skip the local file steps below. Leave queued board changes untouched.
+Report the requested spec and phase from the requested source. Return a supplied table and summary exactly. For published status require a named spec and include the origin branch, commit, ownership and warnings. Leave pending changes untouched.
 
-Print a single-table snapshot of every phase in the spec. No briefing, no ledger filtering, no questions. Just the table.
+For a local request retain all cache and pending warnings. Report a missing or unavailable result or refusal and stop. Never fetch, retry live or reconstruct a local result from frozen files. End after the report without suggestions or questions.
+
+## Source
+
+Use the checkout result for `--local` and the verified published read for `--published`. Both end here. A `Status unavailable` line ends any status request on either host.
 
 ## 1. Resolve feature name
 

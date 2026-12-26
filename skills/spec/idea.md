@@ -1,6 +1,10 @@
 # Idea Mode
 
-An idea is work that doesn't deserve a spec yet: "organizer accounts for the competition directory". It either grows into a spec, gets done without one, or gets dropped. No questions unless the text is genuinely unclear.
+## Overview
+
+Answer a question without saving anything. For a clear request to capture work, check that it belongs in the backlog and look for duplicates. Preserve the user's words and omit contact details. Use an idea card when the board is on and a backlog file otherwise. Report the result and stop. A refusal leaves the idea unsaved. Editing, closing or promoting it needs its own request.
+
+## Where ideas live
 
 Where it lives depends on the board (`spec.ts settings` prints `board.record`; a pack's `Settings:` line says `board record on`):
 

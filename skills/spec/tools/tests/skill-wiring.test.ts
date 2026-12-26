@@ -16,6 +16,27 @@ const skill = read("SKILL.md");
 const execute = read("execute.md");
 const section = (heading: string) => skill.split(`\n## ${heading}\n`)[1]?.split("\n## ")[0] ?? "";
 
+function overview(mode: string) {
+  const text = read(mode + ".md").split(/^## Overview$/m)[1]?.split(/^#{1,6} /m)[0];
+  if (!text) throw Error(mode + " is missing its opening Overview");
+  return text.trim().replace(/\s+/g, " ");
+}
+
+test("the review opening separates the sender from the lead and orders both rounds", () => {
+  const review = overview("review");
+  expect(review).toMatch(/prepped or created.*launch.*once.*stop.*register/i);
+  expect(review).toMatch(/register.*council.*verif.*fork.*appl.*refresh.*five (independent )?specialists/i);
+  expect(review).toMatch(/specialists.*synthesi.*commit.*publication/i);
+  expect(review).toMatch(/missing.*incomplete|incomplete.*missing/i);
+});
+
+test("planning openings keep the brief and phase decisions separate", () => {
+  expect(overview("idea")).toMatch(/question.*without saving.*card.*board.*file/i);
+  expect(overview("prep")).toMatch(/confirm.*brief.*investigate.*create.*same (chat|session)/i);
+  expect(overview("create")).toMatch(/existing plan.*revis.*approv.*phases.*writ.*independent review/i);
+  expect(overview("update")).toMatch(/evidence.*revision.*ledger.*handoff/i);
+});
+
 function navigation(markdown: string) {
   const slugger = new GithubSlugger();
   const topics: string[] = [];
@@ -35,6 +56,17 @@ function navigation(markdown: string) {
   });
   return { anchors, links, topics };
 }
+
+test("crew and PR openings keep ownership and holds through interruptions", () => {
+  const crew = overview("oversee-crew");
+  expect(crew).toMatch(/briefing.*successor.*pause/i);
+  expect(crew).toMatch(/rotation.*until.*transfer.*fail.*hand[ -]?off.*without.*successor/i);
+  expect(overview("babysit")).toMatch(/hold.*head.*green.*label.*stop/i);
+});
+
+test.each(["status", "list"])("%s keeps a local request local through the last line", mode => {
+  expect(overview(mode)).toMatch(/local.*warnings.*stop.*(live|fetch)/i);
+});
 
 test("guide links and heading fragments resolve from the file containing the link", () => {
   const guides = new Map(instructionFiles().map(file => [file, navigation(packaged(file))]));

@@ -21,6 +21,14 @@ bun <plugin-root>/skills/spec/tools/codex.ts <command> [args…]
 
 Commands work without Codex's own server. It is asked who is still at work, whether you are a helper of another thread, and to start chats and workers. When it doesn't answer, nothing is merged or removed on a guess.
 
+### Changing modes
+
+Use [the shared transition rule](SKILL.md#changing-modes-in-this-chat). When a transition (including a bare name, prep-stage redirect or automatic ready row) selects a job missing its taxonomy or validated delegates, enter that destination once before registration or delegation. Use the same package and revision. Keep the original arguments for the resolved job, including the row's spec and any selected phase.
+
+For example, an independent critique uses `codex.ts spec "review <spec>"` and prep uses `codex.ts spec "prep <spec>"`. Raw `context` lacks reviewer bindings. Prep's delegate list cannot validate a review. If a reviewer override fails validation on review entry, stop without substitution. The review lead instructions apply only to an independent lead. An author sends the review instead.
+
+Read an overview directly when inputs suffice. Confirmed resume follows Stage B with its one execute pack. Never repeat dispatch for prose.
+
 ## Ordinary daily work
 
 Follow the mode file. A confirmed resume and a direct execute load [Stage B](resume.md#stage-b--deep-context-load). `launch` opens a new Codex chat in the right folder and answers with its `codex://threads/…` link. When it says the start isn't confirmed, look at that chat before you start anything again.

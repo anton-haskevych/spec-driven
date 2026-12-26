@@ -1,6 +1,10 @@
 # Create Mode
 
-You are guiding a full product spec session for `$ARGUMENTS`. The output is a structured spec folder at `docs/specs/$ARGUMENTS/` following the layout defined in `SKILL.md`.
+## Overview
+
+Check for an existing plan first. Stop if one exists and use update for an authorized revision. For a new plan, register the spec, reuse the brief, research and decisions from prep in this chat, or discover the requirements with the user. Get approval for the design and phases before writing the plan.
+
+Check the spec, commit its files and report the publication result. Offer independent review first unless the user skipped it. If selected, send it once and stay out of the panel. Creating a plan grants no permission to implement it.
 
 ## Process
 

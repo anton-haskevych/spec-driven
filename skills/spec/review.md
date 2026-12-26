@@ -1,10 +1,14 @@
 # Review Mode
 
-**If you prepped or created this spec**, follow [Sending a review](SKILL.md#sending-a-review) once and stop after the sender's duties. Otherwise you lead the review here. Register first, then finish the whole-spec council and its verified corrections before delegating to all five specialists. A request for review only includes plan corrections and excludes implementation unless the user specifies otherwise.
+## Overview
 
-Launch a collegium review panel to evaluate the spec from five independent lenses, **synthesize the findings yourself in this thread**, write the full synthesis to `reviews/`, apply the findings to the spec and ledger, and record everything as a single review commit.
+If you prepped or created this spec, launch the independent review once, stay out of the panel and stop after reporting what you can verify. Otherwise lead here. Register once before reading the plan. Run the whole-spec council, verify its findings, resolve consequential forks with the user, apply corrections and refresh affected inputs before delegating to all five independent specialists.
 
-**Synthesis is your job, not an agent's.** There is no synthesizer agent. You read every report, verify the load-bearing claims against real code, deduplicate, weigh, and write the verdict as your own reading — not a merge of theirs. A hand-off loses findings to output-budget compression and loses the reasoning to a context you can't see.
+Verify and synthesize the reports yourself. If reports are missing, name them and mark the review incomplete. Save the review, apply verified findings to the plan and ledger, make one review commit and report publication separately. Review includes plan corrections and excludes implementation unless the user changes the scope.
+
+## Who reviews
+
+Authors follow [Sending a review](SKILL.md#sending-a-review) even if delivery fails. Only the independent lead continues below.
 
 **The flow is autonomous except at forks.** No "which findings should I address?", no slug confirmation, no "shall I apply this?". Mechanism-level choices you resolve yourself and state. But when reviewers genuinely contradict each other on a design decision, or a finding would reorder scope across specs, or the panel says the approach itself is wrong — **pause and put the fork to the user with your recommendation before applying.** Those are their calls, and they'd rather answer three questions than unwind a spec rewritten on a reviewer's authority.
 
@@ -22,7 +26,7 @@ Then run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `
 
 For several authorized corrections to the same plan, follow [the revision flow](SKILL.md#revise-existing-work-together) after synthesis. Preserve the exact original task wording in `ifText`. A new preview cannot authorize overwriting a concurrent correction. Leave cross-spec transfers to the explicitly scoped update.
 
-Determine which spec to review from conversation context. If ambiguous, ask the user to confirm. Register it (§0). The other sessions' packs list this one as `Session: review by …`. Read in parallel:
+Determine which spec to review from conversation context. If ambiguous, ask the user to confirm. Complete §0 once for that spec. The other sessions' packs list this one as `Session: review by …`. Read in parallel:
 
 - `design.md` — problem, decisions, UX flows
 - `technical.md` — API contracts, data models, architecture
