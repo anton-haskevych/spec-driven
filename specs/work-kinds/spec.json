@@ -16,29 +16,6 @@
   "layout": 6,
   "status": "draft",
   "lastRevision": "1acf4c0e0fad0a1b29f0dd906058ad8ed4b34e76d7fbda27c7e71dce070bf2d7",
-  "specBranch": {
-    "cutFrom": "93c3d22c490ec8d54b6fc501dffc3c9cdafd5db0",
-    "cutAt": "2026-12-26T12:50:09.926Z",
-    "shipAlone": [
-      "A",
-      "B"
-    ],
-    "pushes": [
-      {
-        "from": "93c3d22c490ec8d54b6fc501dffc3c9cdafd5db0",
-        "to": "30b1f0d8fd4e1312968aacb1953ea577851d837a",
-        "by": {
-          "lane": "R",
-          "phase": "8"
-        }
-      },
-      {
-        "from": "30b1f0d8fd4e1312968aacb1953ea577851d837a",
-        "to": "331032248b72f208b23e87d8114446dcfa7435fd",
-        "by": "sitter"
-      }
-    ]
-  },
   "ship": "auto",
   "release": {
     "id": "368e8a79-fd0b-4874-ac2b-b6b3c944f86b",
