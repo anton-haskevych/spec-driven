@@ -12,4 +12,6 @@ Explicit moves retain their own destination. Count them before automatic picks i
 
 The note-baseline release already uses writer 4. PR D raises the floor to 5 inside the transaction that saves a bound move or launch. A setup refusal uses a compatible stood-down record and leaves the minimum unchanged. The attempt has no session or working folder. Use the previous real worker for prior checkout evidence.
 
-PR B must advance beyond writer 5 for its first incompatible standing request, even with no worker yet. See [findings 8–13](../reviews/2026-12-25-shared-cloud-lifecycle.md).
+PR B uses writer 6 as soon as a bound refill is saved, even with no worker yet. Writer 5 reads only the count and could use Claude under the replacement overseer's home. Keep the limit, provider and home together in `runs.cloud_refill` and clear the old count. A damaged binding must never be interpreted as a legacy Claude request.
+
+An automatic start withdrawn before issue because its policy changed is superseded. Exclude it from failed-assignment holds, local preference and the background retry delay. A genuine failed assignment keeps its destination. An issued worker keeps its own profile even after a switch. See [findings 8–13](../reviews/2026-12-25-shared-cloud-lifecycle.md).
