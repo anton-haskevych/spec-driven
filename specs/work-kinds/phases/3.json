@@ -19,7 +19,7 @@
     },
     {
       "id": "3.3",
-      "text": "The sync round asks GitHub, remembers settled commits in the hub and saves `deployed`, once across sessions",
+      "text": "Writable sync checks GitHub fairly, revalidates current coverage and settings and records `deployed` once across sessions, including gated and manual contributions",
       "done": false
     },
     {
@@ -29,7 +29,7 @@
     },
     {
       "id": "3.5",
-      "text": "Sync and `finish` close a joined spec only after all its code is live, keeping the last merge eligible for later rounds",
+      "text": "Sync and `finish` recheck the current plan when publishing inferred closure. Keep joined code open through the last release and preserve deliberate statuses",
       "done": false
     },
     {

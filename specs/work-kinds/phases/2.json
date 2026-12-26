@@ -11,7 +11,7 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "`card add` and `card update` take `--work design|code|setup`, stored as one reserved tag; `check` and `ask` are refused with the reason",
+      "text": "`card add|update --work design|code|setup` uses one reserved tag. Enforce it across tag writes, imports and replay. Reject check and ask with the reason",
       "done": false
     },
     {

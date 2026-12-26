@@ -25,7 +25,7 @@
     },
     {
       "id": "4.3",
-      "text": "The ready set puts design and code first, and an undeclared order doesn't wait for setup, checks or questions",
+      "text": "Rank design and code first using phase 1’s implicit predecessors. Preserve explicit waits, claims and file conflicts",
       "done": false
     },
     {

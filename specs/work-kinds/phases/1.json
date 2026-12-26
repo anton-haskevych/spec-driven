@@ -14,7 +14,7 @@
     },
     {
       "id": "1.2",
-      "text": "`work` and `why` survive join, export, split, set, move, revision and an older writer's patch; `split` keeps `gate`",
+      "text": "Preserve `work`, `why` and gate obligations through every rewrite. Join uses kind-aware implicit waits and imports only compatible evidence",
       "done": false
     },
     {
@@ -24,12 +24,12 @@
     },
     {
       "id": "1.4",
-      "text": "`phase set --work` and `setPhase` change the kind, refused on a phase with shipped code, under a command name older senders leave alone",
+      "text": "`phase set --work` and `setPhase` protect shipped work, completed evidence and pending ticks across versions, including moves",
       "done": false
     },
     {
       "id": "1.5",
-      "text": "`why` on a wait: required when new code or design work waits for setup, a check or a question; the doctor warns on old ones",
+      "text": "Require `why` for new code or design waits on setup, check or ask. Validate release targets and keep reasons attached through redirects and removals. Warn on legacy mismatches",
       "done": false
     },
     {
@@ -39,7 +39,7 @@
     },
     {
       "id": "1.7",
-      "text": "SKILL.md and create.md show the new field, commands and draft shape",
+      "text": "Update phase layout, plan commands and draft templates at their current references. Keep SKILL.md and create.md pointers accurate",
       "done": false
     }
   ]

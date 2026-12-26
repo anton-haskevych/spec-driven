@@ -14,7 +14,7 @@
   "tasks": [
     {
       "id": "6.1",
-      "text": "SKILL.md and create.md define the five kinds once and drop \"task phase\" as a catch-all; the other files point there",
+      "text": "Define the five kinds once in the phase layout. Link SKILL.md, create.md and the other modes to it and replace the “task phase” catch-all",
       "done": false
     },
     {
@@ -34,7 +34,7 @@
     },
     {
       "id": "6.5",
-      "text": "Review asks the three questions of every phase, sorts old \"no code\" phases it meets, splits mixed ones and retires watch-and-wait ones",
+      "text": "Review checks each phase, sorts old no-code work, separates mixed work with approvals intact and retires unnecessary waiting without losing dependents",
       "done": false
     }
   ]
