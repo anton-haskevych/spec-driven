@@ -47,10 +47,10 @@ function computer() {
   const source = { ...remote, shared: () => ({ ...remote.shared()!, unsent: waiting() }), unsent: waiting };
   const deps = phaseDeps({ runner: checkout.runner, env: {}, seams: { recordPorts: () => ({ port: record, read: source, changes }) } });
   const edit = (...args: string[]) => phaseCommand(tree.root, args, deps);
-  return { checkout, tree, hub, record, waiting, changes, brought, stamps, ports, edit, send: () => sendGroup(ports),
-    queue(marker: string, args: object, author = JSON.stringify({ actor, facts })) {
-      home.raw((db) => db.run("INSERT INTO unsent (project,common_dir,kind,args,actor,made_at,marker) VALUES (?, '/author', 'tick', ?, ?, ?, ?)",
-        [project, JSON.stringify(args), author, Date.now(), marker]));
+  return { checkout, tree, hub, record, deps, refresh, waiting, changes, brought, stamps, ports, edit, send: () => sendGroup(ports),
+    queue(marker: string, args: object, author = JSON.stringify({ actor, facts }), command = "tick") {
+      home.raw((db) => db.run("INSERT INTO unsent (project,common_dir,kind,args,actor,made_at,marker) VALUES (?, '/author', ?, ?, ?, ?, ?)",
+        [project, command, JSON.stringify(args), author, Date.now(), marker]));
     },
     [Symbol.dispose]() { tree.cleanup(); home[Symbol.dispose](); } };
 }
@@ -234,4 +234,62 @@ test("moving setup into code preserves the displaced proof and the open task at 
   expect(docOf(mac.record, specDocPath("alpha"))).toMatchObject({ layout: 7 });
   expect(recordPhaseOf(mac.record, "alpha", "2")).toMatchObject({ tasks: [{ id: "2.1" }, { id: "1.1", done: false }] });
   expect(valueOf(mac.changes.displaced())[0]?.args).toContain(evidence);
+});
+
+test("rejected work and release decisions survive a mixed queue and a second send", async () => {
+  using mac = computer();
+  const { unpushed: _, ...proof } = tick("1.1");
+  const spec = "alpha", phase = "1", day = "2026-12-25";
+  const edits = {
+    tick: { ...proof, evidence: "Original account configured" },
+    tickWork: { ...proof, task: "1.2", evidence: "Backup account configured" },
+    field: { spec, key: "owner", expected: "Alex", value: "Sam" },
+    "explicit-status": { spec, key: "status", expected: "active", value: "done" },
+    deployed: { spec, phase, day },
+    "confirm-release": { spec, phase, day, gate: "publish", pr: "9", merge: "c".repeat(40), coverage: "prior" },
+  };
+  for (const [command, args] of Object.entries(edits)) mac.queue(command, args, undefined, command);
+  const current = phaseDoc({ work: "code", tasks: [task(), task({ id: "1.2" })] });
+  const tip = seedRecord(mac.record, joinedDocs(spec, [current], { layout: 8, owner: "Rae", status: "paused" }));
+  await mac.send();
+  await mac.send();
+  expect(mac.record.tip).toBe(tip);
+  expect(mac.waiting()).toEqual([]);
+  const kept = valueOf(mac.changes.displaced());
+  expect(kept.map(row => [row.command, JSON.parse(row.args)])).toEqual(Object.entries(edits));
+  const status = await recordCommand(mac.tree.root, ["status"], recordDeps(mac.deps));
+  for (const row of kept) {
+    expect(status).toContain(row.args);
+    expect(status).toContain(row.reason);
+  }
+});
+
+test("an older sender leaves gate evidence for a current sender at the same tip", async () => {
+  using mac = computer();
+  const merge = { number: 9, head: "a".repeat(40), mergedSha: "b".repeat(40), tasks: ["1.1"] };
+  const phase = phaseDoc({ work: "code", tasks: [task({ done: true })], merges: [merge] });
+  const before = seedRecord(mac.record, joinedDocs("alpha", [phase], { layout: 7 }));
+  mac.refresh();
+  expect(await mac.edit("deployed", "alpha", "1", "--land", "--gate", "publish", "--pr", "9", "--merge", merge.mergedSha)).toContain("saved here");
+  const { "confirm-release": _gate, ...planners } = mac.ports.planners;
+  await sendGroup({ ...mac.ports, planners });
+  expect(mac.record.tip).toBe(before);
+  expect(mac.waiting()).toMatchObject([{ command: "confirm-release", held: true }]);
+  expect(valueOf(read(mac.hub, db => isLeftToSend(db, mac.ports.project)))).toBeTrue();
+  await mac.send();
+  expect(mac.waiting()).toEqual([]);
+  expect(recordPhaseOf(mac.record, "alpha", "1")).toEqual({ ...phase, merges: [{ ...merge, passedGate: "publish" }] });
+  expect(docOf(mac.record, specDocPath("alpha"))).toMatchObject({ layout: 8 });
+});
+
+test("a current sender wakes up for each newly understood command at an unchanged tip", async () => {
+  using mac = computer();
+  const due = () => valueOf(read(mac.hub, db => isLeftToSend(db, mac.ports.project)));
+  for (const command of ["addWork", "setWork", "tickWork", "splitWork", "moveWork", "cardWork", "explicit-status", "confirm-release", "future"]) {
+    mac.queue(command, {}, undefined, command);
+    await sendGroup({ ...mac.ports, planners: {} });
+    expect(mac.waiting()).toMatchObject([{ command, held: true }]);
+    expect(due(), command).toBe(command !== "future");
+    mac.changes.giveUp(mac.waiting()[0]!.id);
+  }
 });

@@ -1,4 +1,3 @@
-import { UNKNOWN_COMMAND } from "./next-group";
 import type { Database } from "bun:sqlite";
 import type { Result } from "../core/result";
 import { change } from "../hub/change";
@@ -6,6 +5,7 @@ import type { NewEvent } from "../hub/event-kinds";
 import { read, type Hub } from "../hub/open";
 import { displace, settledBy } from "./displaced";
 import { readAuthor, type SavedAuthor } from "./saved-author";
+import { UNKNOWN_COMMAND } from "./next-group";
 import { parseDoc } from "./document";
 
 // The board changes of this computer that the remote doesn't have yet.
@@ -61,7 +61,7 @@ export function bringIn(db: Database, { project, commonDir }: { project: string;
 export function isLeftToSend(db: Database, project: string): boolean {
   return db.query(`SELECT 1 FROM unsent WHERE project = ?1
     AND (judged_tip IS NULL OR judged_tip IS NOT (SELECT record_tip FROM synced WHERE project = ?1)
-      OR (last_error = ?2 AND kind IN ('addWork', 'setWork', 'tickWork', 'splitWork', 'moveWork')))`).get(project, UNKNOWN_COMMAND) !== null;
+      OR (last_error = ?2 AND kind IN ('addWork', 'setWork', 'tickWork', 'splitWork', 'moveWork', 'cardWork', 'confirm-release', 'explicit-status')))`).get(project, UNKNOWN_COMMAND) !== null;
 }
 
 // True when it waited here.

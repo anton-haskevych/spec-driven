@@ -8,12 +8,15 @@ import type { RecordPlan } from "../record/write";
 import { mergeProofs, type MergeEvidence } from "./delivery-history";
 import type { PrDoc } from "./docs/pr-doc";
 import { phaseDocPath } from "./kinds";
+import { awaitsRelease, protectTracking, tracksReleases } from "./live-candidates";
 import { docsAfterMerge, readSpecPrDocs } from "./pr-sync";
 import { phaseDocDone, readWritablePlan, type JoinedPlan } from "./state-source";
 
 export interface MergedPr {
   spec: string;
   number: number;
+  head?: string;
+  mergedSha?: string;
   // Exact, unlike the day on the PR document.
   endedAt?: string;
 }
@@ -27,6 +30,7 @@ export function mergeProofPlan(merged: readonly MergedPr[], evidence: MergeEvide
       if (!plan) continue;
       const docs = readSpecPrDocs(view, spec);
       const proofs = merged.filter((pr) => pr.spec === spec).flatMap((pr) => proofsOf(plan, docs, pr, evidence));
+      if (proofs.length) protectTracking(view, [spec], ops);
       for (const phase of plan.phases) {
         const proven = proofs.filter((proof) => proof.phase === phase.id).map((proof) => proof.merge);
         if (proven.length) ops.push({ op: "update", path: phaseDocPath(spec, phase.id), patch: { merges: [...(phase.merges ?? []), ...proven] } });
@@ -36,8 +40,9 @@ export function mergeProofPlan(merged: readonly MergedPr[], evidence: MergeEvide
   };
 }
 
-function proofsOf(plan: JoinedPlan, docs: readonly PrDoc[], { number, endedAt }: MergedPr, evidence: MergeEvidence) {
-  return docs.filter((doc) => doc.number === number).flatMap((doc) => mergeProofs(plan.phases, docs, doc, evidence, endedAt));
+function proofsOf(plan: JoinedPlan, docs: readonly PrDoc[], { number, head, mergedSha, endedAt }: MergedPr, evidence: MergeEvidence) {
+  if (mergedSha && !tracksReleases(plan)) return [];
+  return docs.filter(doc => doc.number === number && (!mergedSha || (doc.headRefOid === head && doc.mergedSha === mergedSha))).flatMap((doc) => mergeProofs(plan.phases, docs, doc, evidence, endedAt));
 }
 
 interface MergeWait {
@@ -71,16 +76,16 @@ export interface OwedMerge extends MergedPr {
 
 // Merged PRs with proof that isn't on their phases yet. An older plugin records the merge alone and a write can fail, so
 // this asks again on every read. A finished spec nobody waits for is left as it is, unless its PR saved what it carried.
-export function owedMerges({ states, nodes, joined, prs }: MergeWorld, evidence: MergeEvidence, endedAt: (number: number) => string | undefined): OwedMerge[] {
+export function owedMerges({ states, nodes, joined, prs }: MergeWorld, evidence: MergeEvidence, endedAt: (number: number, doc: PrDoc) => string | undefined): OwedMerge[] {
   const waited = new Set([...states.values()].flatMap((state) => mergeWaits(state, nodes)).map(({ spec }) => spec));
   return [...new Set([...states.keys(), ...waited])].flatMap((spec) => {
     const plan = joined(spec);
     if (!plan) return [];
     const docs = docsAfterMerge(plan.spec, prs(spec) ?? []);
-    const open = waited.has(spec) || plan.phases.some((phase) => !phase.retired && !phaseDocDone(phase));
+    const open = waited.has(spec) || (tracksReleases(plan) && plan.phases.some(awaitsRelease)) || plan.phases.some((phase) => !phase.retired && !phaseDocDone(phase));
     return docs.filter((doc) => open || doc.delivery).flatMap((doc) => {
       if (doc.number === undefined) return [];
-      const ended = endedAt(doc.number);
+      const ended = endedAt(doc.number, doc);
       const phases = mergeProofs(plan.phases, docs, doc, evidence, ended).map((proof) => proof.phase);
       return phases.length ? [{ spec, number: doc.number, phases, ...(ended ? { endedAt: ended } : {}) }] : [];
     });

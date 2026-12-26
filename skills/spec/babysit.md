@@ -128,7 +128,7 @@ the two sides want behaviour the code, spec and tests can't reconcile, and name 
   ledger. The merge line lands on main through `pr merge`; for a joined spec `pr merge` writes the PR document on the record, never main. Lessons go in the final report.
 - **Limits:** 2 re-runs per run (the tool refuses the third), 3 fix pushes and 3 hours, both counted from
   the latest `babysit-start` (`pr log <n>`'s header). Hitting one → §4.
-- **Settings come from this tree** (`docs/specs/_playbook/settings.md`). In a `docs: main` project a
+- **CI settings come from this tree** (`docs/specs/_playbook/settings.md`). In a `docs: main` project a
   setting that changed on main arrives with the next merge of main.
 - **When the cause isn't clear, stop and ask** (§4). A guess pushed to a PR costs a CI run and a fix push.
 
@@ -137,7 +137,7 @@ the two sides want behaviour the code, spec and tests can't reconcile, and name 
 1. `pr merge <n>` → `Merged: #<n> · <method> · <sha>`. Refusals: `not green — …` → wait again;
    `pr.merge is not set` → ask the user for the method once and pass `--method`; a 405 → *Conflict*.
    A trailing `merge line not landed — …` or `PR #<n> not recorded on the board: …` doesn't undo the merge: say it in the report (the next `pr status` records it).
-2. Infra PR? Run *Deploy only for infra* (below) before reporting. For routine confirmation, look once at the available release result after merge. Report what is known, including an unavailable result. Do not start a monitoring period or mark a deployment from that look. Then `pr log <n>` for the timeline, then `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts ready <spec>` for what's next.
+2. Apply the published release policy under *After a merge* below before reporting. For routine confirmation, look once at the available release result after merge. Report what is known, including an unavailable result. Do not start a monitoring period or mark a deployment from that look. Then `pr log <n>` for the timeline, then `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts ready <spec>` for what's next.
 3. `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts finish <spec-name>`: it gives the PR back, ends the session and removes finished folders. Do what its `Open:` lines ask of you and run it again (handoff.md → *Finish*).
 4. One message, ending with its last line, then the session is done:
    ```
@@ -152,15 +152,12 @@ the two sides want behaviour the code, spec and tests can't reconcile, and name 
    triggers. A babysitter an overseer launched ends the same way; the overseer reads that message and
    stops the session. Its live `pr-<group>` claim tells the overseer it is still waiting on CI.
 
-**Deploy only for infra.** After `Merged:`, when settings have `deploy: { paths, gate }` (the pack's
-`Settings:` line says `deploy: gate <name> …`) and the PR's files (`gh pr view <n> --json files`) match
-`deploy.paths`: work through `gates --name <gate>`. Its last check must say the deploy is live.
-- It passes → `phase deployed <spec> <phase> --land` for each phase the pack lists (the final PR's: every lane
-  phase); the report gains
-  `- Deployed: gate <name> passed · phases <ids> marked deployed`.
-- It fails or can't be checked → no marker; the report gains `- Deploy owed: <what failed>`.
-- No `deploy:` setting, or no file matches → merged, reported, done: never a deploy, never a marker
-  (update.md: a merge is not a deploy).
+**After a merge**, read `deploy.paths` and `deploy.gate` together from `docs/specs/_playbook/settings.md` on the published default branch. Check every file this PR changed against those paths, including old names. Use `gh api --paginate repos/{owner}/{repo}/pulls/<n>/files` and check the count against the PR’s `changed_files`. If settings or files are uncertain, report what still needs checking.
+
+- **Matched with a gate.** Work through `gates --name <gate>`. Its last check must prove this deploy is live. On failure or uncertainty, report `Deploy owed` with the reason and leave the evidence alone.
+- On success take the full merge SHA from this PR’s `mergeCommit.oid`. For each listed board phase this PR shipped, run `phase deployed <spec> <phase> --land --gate <name> --pr <number> --merge <full-sha>`. Report the actual result. This records one merge’s gate. Other contributions still need their own evidence. For a file plan use `phase deployed <spec> <phase> --land` after the same check.
+- **Matched without a gate.** Report `merged · awaiting manual release`. Only a person can confirm the whole phase ([update](update.md)).
+- **No matching policy.** Report the merge. Writable board refresh checks GitHub and marks live automatically when every contribution qualifies. Leave failed releases merged and report the workflow.
 
 ## 3b. Hold for review
 
@@ -207,7 +204,7 @@ The pack says *A requested release* and lists only the phases this PR ships. Eve
 - **A failed pre-PR check is yours to fix** before the PR exists: fix, commit, `spec.ts push`, check again, then `pr open <spec> default`. It opens nothing when the branch holds something else than what was checked.
 - **`pr open: … End here`** means the release has to be checked again. Release the claim and end. The overseer's next tick goes on, and you do nothing by hand.
 - **`pr merge: … nobody recorded who moved it there`**: the PR holds commits that were never checked. Don't push over them or merge with `--now`. Release the claim and end. The overseer settles whose they are.
-- **Never add another phase**, not even a finished one. Mark only the listed phases deployed.
+- **Never add another phase**, not even a finished one. Record gate evidence only for the listed phases.
 
 ## 4. Stop and ask
 

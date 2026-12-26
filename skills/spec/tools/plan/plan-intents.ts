@@ -7,6 +7,7 @@ import { isGateKind } from "../core/gate";
 import { isPlainObject } from "../record/document";
 import type { RecordPlan } from "../record/write";
 import { branchPushPlan, type BranchPushIntent } from "./ops/branch-push";
+import { confirmRelease, type Confirmation } from "./ops/confirm-release";
 import { addEdit, type AddIntent } from "./ops/add";
 import { planChangePlan, phaseStatePlan, type ChangeSeen } from "./ops/change";
 import { moveEdit, type MoveIntent } from "./ops/move";
@@ -37,6 +38,7 @@ export interface PlanIntents {
   set: PlanIntent<SetIntent>;
   setWork: PlanIntent<SetIntent>;
   task: PlanIntent<TaskIntent>;
+  "confirm-release": PlanIntent<Confirmation>;
   deployed: PlanIntent<DeployedIntent>;
   park: PlanIntent<ParkIntent>;
   unpark: PlanIntent<UnparkIntent>;
@@ -82,6 +84,10 @@ export const PLAN_INTENTS: PlanIntents = {
   task: {
     read: (a) => taskIntentOf(a),
     plan: (i, see) => planChangePlan(i.spec, "task", taskEdit(i), see),
+  },
+  "confirm-release": {
+    read: a => withSpec(a, { phase: text(a.phase), day: text(a.day), coverage: text(a.coverage), gate: optional(a.gate, text), pr: optional(a.pr, text), merge: optional(a.merge, text) }),
+    plan: confirmRelease,
   },
   deployed: {
     read: (a) => withSpec(a, { phase: text(a.phase), day: text(a.day) }),

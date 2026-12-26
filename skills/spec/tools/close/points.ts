@@ -22,7 +22,7 @@ const REMOTE: readonly RemoteRule[] = [
   ({ worked }) => unreadable(worked, "which phases are this session's"),
   noNote,
   ({ doctor }, { spec }) => doctor.length ? point("doctor", `${spec}'s documents don't agree (${doctor[0]})`, `fix ${doctor.length === 1 ? "it" : `all ${doctor.length} errors that spec.ts doctor ${spec} lists`}`) : undefined,
-  ({ statusDue }, { spec }) => statusDue && point("status", `${spec} should be ${statusDue} by now`, `spec.ts spec-status ${spec} ${statusDue}`),
+  ({ statusDue }, { spec }) => statusDue === "active" ? point("status", `${spec} should be ${statusDue} by now`, `spec.ts spec-status ${spec} ${statusDue}`) : undefined,
   ({ board }) => unreadable(board, "the board or its pending changes"),
   (_, facts) => facts.unfinishedSave.ok && facts.unfinishedSave.value ? point("unfinished-save", "sending the documents was not finished", sendCommand(facts)) : undefined,
   ({ unpushed }) => unreadable(unpushed, "which commits are on the remote"),

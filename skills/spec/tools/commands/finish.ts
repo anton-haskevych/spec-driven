@@ -15,6 +15,7 @@ import { firstWriteOf } from "../crew/write-command";
 import { lostWorkHere } from "../plan/push-gate";
 import type { PhaseDeps } from "../plan/phase-writer";
 import type { Spawner } from "../trees/prune-background";
+import { startLook } from "../sync/look-soon";
 import { bringUpToDate } from "../sync/bring-up-to-date";
 import { ownSession, ownSessionId } from "../sessions/own";
 import { read } from "../hub/open";
@@ -68,6 +69,7 @@ export async function finishCommand(projectDir: string, args: readonly string[],
   });
   if (typeof finished === "string") return `finish: ${finished}`;
   const { facts, verdict, said } = finished;
+  if (verdict.kind === "safe" && facts.remote.kind === "read" && facts.remote.statusDue === "done") void startLook(projectDir, spec);
   return [...said, ...verdict.kind === "passed-on" ? [] : alsoHere(facts), ...openLines(verdict.open), closeLine(verdict),
     ...isCrewWorker(git, session) ? [] : [closeSentence(verdict, { folderGoes: folderGoes(facts) })]].join("\n");
 }
@@ -82,7 +84,7 @@ interface Running { projectDir: string; given: Given; deps: FinishDeps }
 async function runStep(step: Step, facts: CloseFacts, { projectDir, given, deps }: Running): Promise<string> {
   const { spec, remote } = facts, { runner } = deps, env = deps.env ?? process.env;
   switch (step) {
-    case "set-status": return specStatusCommand(projectDir, [spec, remote.kind === "read" ? remote.statusDue ?? "" : ""], runner, { ...deps, env });
+    case "set-status": return specStatusCommand(projectDir, [spec, "active"], runner, { ...deps, env });
     case "send": {
       const [command, ...rest] = sendArgs(facts);
       if (command === "merge-back") return mergeBackReport(projectDir, rest, deps);

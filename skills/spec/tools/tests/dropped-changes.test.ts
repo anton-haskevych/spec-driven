@@ -58,6 +58,9 @@ test.each<[string, object, string]>([
   ["set", { spec: "tags", phase: "1", fields: { title: "Names", pr: null } }, "set on tags phase 1 (title Names, pr none)"],
   ["tick", { spec: "tags", phase: "1", task: "1.1", text: "Do the thing", evidence: "a".repeat(40), at: "2026-12-23", session: "s", tree: "/t", unpushed: true }, 'tick on tags 1.1 ("Do the thing")'],
   ["card", { action: "source", source: { card: "c16", quote: "again please", role: "evidence" } }, 'card source on c16 ("again please", role evidence)'],
+  ["tickWork", { spec: "tags", task: "2.1", evidence: "checked" }, "tick on tags 2.1"],
+  ["explicit-status", { spec: "tags", key: "status", value: "done" }, "status on tags (value done)"],
+  ["confirm-release", { spec: "tags", phase: "2", gate: "publish", pr: "7" }, "deployed on tags phase 2 (gate publish, pr 7)"],
   ["field", { spec: "tags", key: "owner", value: "taras" }, "owner on tags (value taras)"],
   ["note", { spec: "tags", phase: "2", note: "long ".repeat(60), at: "x", by: "y" }, `note on tags phase 2 ("${"long ".repeat(60).slice(0, 159)}…)`],
 ])("%s says what it was", (command, args, words) => {

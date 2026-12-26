@@ -17,7 +17,7 @@ export interface GhClient {
 }
 
 export const GH_CALL_BUDGET = 30;
-export const PR_FIELDS = "number,state,isDraft,mergeable,mergeStateStatus,headRefOid,headRefName,baseRefName,isCrossRepository,url,mergeCommit,closedAt,statusCheckRollup";
+export const PR_FIELDS = "number,state,isDraft,mergeable,mergeStateStatus,headRefOid,headRefName,baseRefName,isCrossRepository,url,mergeCommit,mergedAt,closedAt,statusCheckRollup";
 const RUN_FIELDS = "databaseId,conclusion,createdAt";
 const RUN_DETAIL_FIELDS = "status,conclusion,attempt,jobs";
 const COMMIT_RUN_FIELDS = "databaseId,status,conclusion";
@@ -36,7 +36,7 @@ export function ghClient(cwd: string, runner: Runner, budget = GH_CALL_BUDGET): 
     if (callsLeft <= 0) return { ok: false, reason: `gh call budget (${budget}) spent` };
     callsLeft -= 1;
     const result = runner.run(["gh", ...argv], { cwd });
-    const value = parse(result.stdout);
+    const value = result.code === 0 ? parse(result.stdout) : undefined;
     const outcome: Result<T> =
       value === undefined ? { ok: false, reason: firstLine(result.stderr) || `gh ${argv[0]} ${argv[1]} gave no usable output` } : { ok: true, value };
     if (cached) cache.set(key, outcome);

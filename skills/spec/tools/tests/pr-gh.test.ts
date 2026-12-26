@@ -115,3 +115,10 @@ describe("ghClient", () => {
     expect(runner.calls).toHaveLength(2);
   });
 });
+
+test("a failed PR view cannot contribute a merge time even with parseable stdout", () => {
+  const body = JSON.stringify({ ...UNKNOWN, state: "MERGED", mergedAt: "2026-12-25T09:00:00Z", closedAt: "2026-12-25T09:01:00Z" });
+  const read = (code: number) => ghClient("/repo", stubRunner([[["gh", "pr", "view"], { code, stdout: body }]])).prView();
+  expect(read(1).ok).toBeFalse();
+  expect(read(0)).toMatchObject({ value: { mergedAt: "2026-12-25T09:00:00Z" } });
+});

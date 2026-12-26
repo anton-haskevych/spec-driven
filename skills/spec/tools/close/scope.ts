@@ -78,7 +78,7 @@ function scopePlan(projectDir: string, folder: SpecFolder, branch: string, { pla
     ...(lane ? { lane } : {}),
     readWork() {
       const now = shown.state(folder), plan = shown.joined(folder.name), held = claims();
-      const due = plan && statusDue(plan, prs, allowedStatuses(projectDir));
+      const due = plan && statusDue(plan, allowedStatuses(projectDir));
       return {
         worked: held.ok ? { ok: true, value: workedPhases(folder.name, now, plan, held.value) } : held,
         elsewhere: held.ok ? held.value.held.filter(({ spec }) => spec !== folder.name) : [],

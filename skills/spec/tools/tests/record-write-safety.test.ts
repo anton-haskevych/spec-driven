@@ -16,6 +16,7 @@ import { stampedBy } from "../sessions/facts";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath } from "../sessions/session-doc";
 import { fakeCheckout, joinDeps, phaseDeps, recordDeps } from "./command-deps";
+import { valueOf } from "./hub-fixture";
 import { fakeChanges, docOf, seedRecord, viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, prDoc, questionDoc, releaseRequest, sealedRelease, sessionDoc, specDoc } from "./record-factories";
 import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
@@ -88,7 +89,19 @@ for (const [key, value, other] of [["owner", "Alex", "Tony"], ["ship", "auto", "
     // It was saved in time and didn't fit any more when it was sent.
     expect(result?.kind).toBe("saved");
     expect(docOf(deps.record, specPath)).toMatchObject({ [key]: other });
-    expect(fakeChanges(deps.record).notKept("s1", () => undefined, false)).toEqual([expect.stringContaining("was not kept")]);
+    const changes = fakeChanges(deps.record);
+    const saved = valueOf(changes.displaced());
+    expect(saved).toMatchObject([{ command: "field" }]);
+    const edit = saved[0]!;
+    expect(JSON.parse(edit.args)).toEqual({ spec, key, value, expected: null, ...(key === "focus" ? { focus: "add" } : {}) });
+    const detail = key === "focus" ? "value must, focus add" : `value ${value}`;
+    expect(changes.notKept("s1", () => undefined, false)).toEqual([
+      `Your ${key} on alpha (${detail}) is not on the board: ${edit.reason}. All of it is kept on this computer: \`record status\` shows it.`,
+    ]);
+    const status = await recordCommand(tree.root, ["status"], recordDeps(deps));
+    expect(status).toContain(edit.args);
+    expect(status).toContain(edit.reason);
+    expect(status).toContain(edit.author);
   });
 }
 
