@@ -6,6 +6,8 @@ Load-bearing files this spec depends on or introduces.
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/references/tools/` | Operation guides linked from the Tools index and individual callers | phase 1 |
+| `skills/spec/tools/tests/instructions.ts` | Guide inventory for validation and focused selection | phase 1 |
 
 ## Existing files touched
 
@@ -40,6 +42,8 @@ Load-bearing files this spec depends on or introduces.
 | `scripts/phase-tests.ts` | Focused selection, commands and packaged instructions | |
 | `skills/spec/tools/tests/commands-table.test.ts` | Focused selection, commands and packaged instructions | |
 | `skills/spec/tools/tests/workflow-parity.test.ts` | Focused selection, commands and packaged instructions | |
+| `skills/spec/tools/tests/skill-wiring.test.ts` | Relative links, anchors and topic coverage | `ledger/principle-guide-checks.md` |
+| `skills/spec/tools/tests/codex-candidate.test.ts` | Missing guide checks in a package copy | |
 | `skills/spec/tools/context/babysit-pack.ts` | Group readiness and hold | |
 | `skills/spec/tools/graph/spec-fields.ts` | Effective field precedence | |
 | `skills/spec/tools/crew/prepare-worker.ts` | Assignment and ship mode | |

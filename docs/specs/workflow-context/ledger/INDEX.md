@@ -7,6 +7,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 
 ## Principles
 
+- `principle-guide-checks.md` — [phase 3+] — Check missing guides and mixed edits
 - `principle-startup-results.md` — [phase 3+] — Preserve stops and limited assignments before suggesting work
 
 ## Domain
