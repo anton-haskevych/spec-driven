@@ -51,7 +51,21 @@
     {
       "id": "5.3",
       "text": "Report overlap and missing evidence together in normal lane text and filtered JSON, even for rows already lacking a star. Keep stars conservative and crew coordination separate.",
-      "done": false
+      "done": true,
+      "evidence": "3068077eaf774b79ae4ab72f9677905ca60b1484 on origin/feat/session-identity-and-handoffs-pr-d",
+      "doneAt": "2026-12-26T07:54:27.808Z",
+      "doneBy": "01a2b14d-ea98-7020-b841-c4f756abc128",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b14d-ea98-7020-b841-c4f756abc128"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-d"
     },
     {
       "id": "5.4",

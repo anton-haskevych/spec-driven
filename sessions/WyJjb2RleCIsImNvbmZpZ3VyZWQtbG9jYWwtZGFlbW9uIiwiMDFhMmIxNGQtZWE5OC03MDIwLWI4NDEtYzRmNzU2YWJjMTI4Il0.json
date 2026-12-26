@@ -10,10 +10,10 @@
   "host": "Antons-Laptop.local",
   "tree": "session-identity-and-handoffs-pr-d",
   "mode": "execute",
-  "lastWriteAt": "2026-12-25T23:53:46-08:00",
+  "lastWriteAt": "2026-12-25T23:54:27-08:00",
   "spec": "session-identity-and-handoffs",
   "branch": "feat/session-identity-and-handoffs-pr-d",
   "planVersion": 2,
-  "ahead": 2,
+  "ahead": 1,
   "edited": 0
 }
