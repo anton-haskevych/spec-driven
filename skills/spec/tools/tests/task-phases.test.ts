@@ -100,3 +100,12 @@ test("doctor names the exact legacy wait without guessing a known kind from its 
     ["warning", expect.stringContaining("phase 3 waits for a release of 1 (setup)")],
   ]);
 });
+
+test("doctor warns only about checks without a waiting phase, including external consumers", () => {
+  const phases = [phaseState({ id: "1", work: "check", code: false }), phaseState({ id: "2", work: "check", code: false })];
+  const state = { spec: { name: "site", dir: "/site" }, phases, hasProgress: true };
+  const graph = new Map([["client", [{ id: "1", code: true, needs: ["site#2"] }]]]);
+  expect(taskPhaseIssues(state, undefined, graph)).toEqual([
+    expect.objectContaining({ severity: "warning", problem: expect.stringContaining("phase 1 is a check") }),
+  ]);
+});

@@ -1,5 +1,5 @@
 import { boardWaits } from "../plan/wait-graph";
-import { changedWaits, type WaitGraph } from "../ready/work-waits";
+import { draftWaitProblems, type WaitGraph } from "../ready/work-waits";
 import type { Env } from "../core/env";
 import { gitAt, type Git } from "../core/git";
 import { NO_DEFAULT_BRANCH, defaultBranch, systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
@@ -121,7 +121,7 @@ export function newSpecPlan({ spec, phases, prs, questions, card }: NewSpec, ver
       return { unchanged: true };
     }
     if (verb === "plan") {
-      const problems = changedWaits(boardWaits(view, files), new Map([[spec.name, phases]]));
+      const problems = draftWaitProblems(boardWaits(view, files), spec.name, phases);
       if (problems.length) return { refused: problems.join("; ") };
     }
     return {

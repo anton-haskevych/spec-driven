@@ -1,4 +1,4 @@
-import { changedWaits, type WaitGraph } from "../ready/work-waits";
+import { draftWaitProblems, type WaitGraph } from "../ready/work-waits";
 import { validReasons } from "../core/wait-reasons";
 import { newWorkProblem, readWork } from "../core/work-kind";
 import { isGateItem } from "../core/gate";
@@ -28,7 +28,7 @@ export function planApply(spec: string, draft: unknown, stamp: ApplyStamp, outsi
   if (problems.length > 0) return { problems };
   const specDoc = guardedSpec({ name: spec, planVersion: 1, phases: ids, ...stamp, layout: RECORD_LAYOUT }, phases);
   const planProblems = specPlanProblems(specDoc, phases);
-  if (outside !== "on-write") planProblems.push(...changedWaits(outside, new Map([[spec, phases]])));
+  if (outside !== "on-write") planProblems.push(...draftWaitProblems(outside, spec, phases));
   return planProblems.length > 0 ? { problems: planProblems } : { spec: specDoc, phases };
 }
 
