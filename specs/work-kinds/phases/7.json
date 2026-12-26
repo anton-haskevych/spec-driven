@@ -33,7 +33,21 @@
     {
       "id": "7.2",
       "text": "The CRM phases that waited only for a deploy mark have moved; the evidence lists them",
-      "done": false
+      "done": true,
+      "evidence": "CRM record bc0e8a95d6b to a190faa152e, Dec 26 after #174. Seven deployment waits cleared: autopay-renewal-fees#8, staff-time-clock#5c, student-status-shows-who-is-dancing#7aa, studio-media#12/#1aa/#5a and typed-sql-jooq#10b. Four were already satisfied. Eight lacked full evidence: faster-feedback-lower-aws-bill#2a/#3aa, one-attendance-engine#17a (14 cleared, 17 still missing), posthog-session-insight#7, staff-ios-app-schedule#13/#9aa and studio-gift-card-amounts#10a/#9. Read-only comparison of upstream deployed fields, no manual marks.",
+      "doneAt": "2026-12-26T16:08:00.507Z",
+      "doneBy": "01a2b259-67d6-7891-a048-363917a3d5a1",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b259-67d6-7891-a048-363917a3d5a1"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-driven"
     }
   ]
 }
