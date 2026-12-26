@@ -205,7 +205,7 @@ test("after hours without a look the overseer's tick begins with one summary, an
   f.round();
   await f.pass();
   const said = await f.tick("--no-launch");
-  expect(said).toStartWith(`Nobody looked for 7 hours. In the cloud since then:\n  alpha 1 · asks: "Which one? Recommended: the first" · 0 of 2 tasks done\nTell the user all of it in one message.`);
+  expect(said).toStartWith(`Nobody looked for 7 hours. In the cloud since then:\n  alpha 1 · Claude Code (cloud) · asks: "Which one? Recommended: the first" · 0 of 2 tasks done\nTell the user all of it in one message.`);
   expect(await f.tick("--no-launch")).not.toContain("Nobody looked");
 });
 

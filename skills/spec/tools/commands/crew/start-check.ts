@@ -32,7 +32,7 @@ export interface AskingCrew {
   // Phases whose plan changed since the overseer read it.
   unread(world: SelectionWorld): readonly Uninspected[];
   // Where a worker left it that a person stopped or moved to the cloud. Nothing goes on there by itself.
-  leftBy(work: Work): { cwd?: string } | undefined;
+  leftBy(work: Work): { cwd?: string; declined?: true } | undefined;
   sentFor: SentFor;
   // Whether these notes pass on what was answered to this question.
   passesOnAnswer(work: Work, question: string, notes: readonly string[]): boolean;
@@ -93,7 +93,7 @@ function evidence(board: BoardInputs, work: Work, crew: AskingCrew, { root, deps
     return 'waits for an answer to "' + park.park.question + '". Next: launch with the saved answer as --note';
   const stopped = crew.leftBy(work);
   const tree = stopped?.cwd;
-  if (stopped && !tree) return "nobody knows in which folder its stood-down work is";
+  if (stopped && !tree && !stopped.declined) return "nobody knows in which folder its stood-down work is";
   // A lane has no PR of its own. A review of the shared one goes to that PR's worker.
   const lane = layout.base.kind === "spec-branch";
   const review = !lane && phase.done && layout.phases.every(p => p.done) && layout.phases.at(-1)?.id === phase.id

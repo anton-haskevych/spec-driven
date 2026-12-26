@@ -50,7 +50,6 @@ export type FlightNext =
   | "built, PR not opened"
   | "uncommitted";
 
-// It is built in Claude's cloud. The tasks its board shows as done, and when something new was last seen of it here.
 export interface CloudCell { done?: number; of?: number; lastPush?: string }
 
 export interface FlightRow extends RowBase {
@@ -190,7 +189,6 @@ export interface PersonClaim {
   phase: string;
   since: string;
   host?: string;
-  // It is worked on in Claude's cloud, whoever's computer started it.
   cloud?: true;
 }
 

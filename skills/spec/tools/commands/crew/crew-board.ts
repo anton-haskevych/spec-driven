@@ -11,8 +11,9 @@ import type { LaunchWorld } from "../../crew/launch-ports";
 import type { Pick as Work } from "../../crew/pick";
 import { inspectionLine, recordInspection, uninspected } from "../../crew/plan-inspection";
 import { workersOfRun, type ProjectCrews } from "../../crew/project-crews";
-import { placing, startOrder, type Placing, type Room } from "../../crew/rules/cloud-places";
-import { fullCloud, fullCrew, occupies, ofCrewInCloud, phasesOnSlots, type Crews, type Worker } from "../../crew/rules/crews";
+import { startOrder, type Placing, type Room } from "../../crew/rules/cloud-places";
+import { moveProblem } from "../../crew/rules/cloud-destination";
+import { fullCloud, fullCrew, occupies, phasesOnSlots, type Crews, type Worker } from "../../crew/rules/crews";
 import { changeRun } from "../../crew/rules/starting";
 import { finish } from "../../crew/rules/takeover";
 import { remember } from "../../crew/run-notes";
@@ -23,9 +24,10 @@ import type { QuestionRow } from "../../questions/list";
 import { appOf } from "../../runtime/identity";
 import { guardedWrite } from "../../runtime/write-guard";
 import { inspectionOf } from "./asking-crew";
-import { roomInCloud, stayLine, whyHere } from "./cloud-filling";
+import { roomInCloud, stayLine } from "./cloud-filling";
 import { blockedThere, missingSetup } from "./cloud-objection";
-import { movesNow } from "./cloud-moves";
+import { unavailable } from "./cloud-profile";
+import { initialPicks, type MovePick } from "./cloud-moves";
 import { renewLimit } from "./known-limit";
 import { deliveryNotices } from "./delivery";
 import { releasingCrew } from "./releasing-crew";
@@ -34,7 +36,7 @@ import { startCheck } from "./start-check";
 import type { ObserveBoard } from "./tick-world";
 import type { Report, TickBoards, TickWorld } from "./tick-world";
 import { releaseIn, releaseTurn } from "./tick-release";
-import { selectWork } from "./tick-selection";
+import type { selectWork } from "./tick-selection";
 
 // What the board says to one crew in one tick: what it may start, what waits, and whether it is finished.
 
@@ -52,8 +54,7 @@ export interface CrewPass {
   inspected?: string;
 }
 
-// `toCloud`: a person moved it there. `filled`: the crew sends it there by itself.
-type Picked = Work & { toCloud?: true; filled?: boolean };
+type Picked = Work & { move?: MovePick["move"]; filled?: boolean };
 
 const TRY_AGAIN_MS = 5 * 60_000;
 
@@ -123,20 +124,15 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const words = await wordsOfStopped(world, others.closed, wordsOf);
     const paused = pass.noLaunch || crews.heldUp !== undefined || run.state !== "running" || finished;
     const asked = { world, run: terms, unread, projectDir: root, deps, scope, paused, holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, closed: others.closed, lastWords: (worker: Worker) => words.get(worker) };
-    const moves = paused ? { picks: [], waits: [] } : movesNow(others.closed, ({ spec }) => inScope(spec, scope), (target) => selectWork({ ...asked, target, exceptional: true, slots: 1 }));
     const here = Math.max(0, run.workers - phasesOnSlots(rows, run));
-    if (!paused && world.ready.length && ofCrewInCloud(rows, run) < (run.cloudWorkers ?? 0)) await renewLimit(crews.hub, deps);
-    const cloud = roomInCloud(rows.workers, run, deps);
-    // Those a person moved start before, and count.
-    const places = run.cloudWorkers ? placing({ here, cloud: Math.max(0, cloud.free - moves.picks.length) }, whyHere(world, others.closed, workers)) : undefined;
-    const result = selectWork({ ...asked, slots: here, ...(places && { places }) });
+    const { moves, places, cloud, result } = await initialPicks({ ...asked, slots: here }, run, workers, () => renewLimit(crews.hub, deps));
     decided = { cloudHeld: cloud.held !== undefined, facts, at, world, scope, others, finished, questions: result.questions, waits: () => [...moves.waits, ...result.notices, ...toRead ? [toRead] : [], ...result.reasons, ...!paused && cloud.held ? [cloud.held] : []],
       stays: () => places && stayLine(places.waiting(), run) };
     return choicesOf(result, places, moves.picks, background ? failedLately(workers) : () => false);
   }
 
-  function* choicesOf(result: ReturnType<typeof selectWork>, places: Placing | undefined, moves: readonly Work[], isSkipped: (pick: Picked) => boolean): Generator<Choice> {
-    for (const pick of moves) if (!isSkipped({ ...pick, toCloud: true })) yield choiceOf({ ...pick, toCloud: true });
+  function* choicesOf(result: ReturnType<typeof selectWork>, places: Placing | undefined, moves: readonly MovePick[], isSkipped: (pick: Picked) => boolean): Generator<Choice> {
+    for (const pick of moves) if (!isSkipped(pick)) yield choiceOf(pick);
     for (const pick of places ? filling(result, places) : result.picks) if (!isSkipped(pick)) yield choiceOf(pick);
     while (!places && result.fallback && !isFull()) {
       const next = result.fallback.next();
@@ -170,9 +166,12 @@ export function crewBoard(pass: CrewPass, report: Report) {
   }
 
   function choiceOf(pick: Picked): Choice {
-    const { spec, phase } = pick, cloud = pick.toCloud ?? (pick.filled ? "filled" as const : undefined);
+    const { spec, phase } = pick, cloud = pick.move ? true : pick.filled ? "filled" as const : undefined;
+    const binding = pick.move?.worker.moveToCloud?.destination;
+    const host = cloud ? binding?.host ?? "claude" : appOf(by);
+    const profile = pick.move && { home: binding?.home ?? deps.claudeHome, source: pick.move.worker.id };
     picks.set(rowKey(pick), pick);
-    return { project: crews.project, host: cloud ? "claude" : appOf(by), kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase), ...(cloud && { cloud }) };
+    return { project: crews.project, host, ...(profile && { profile }), kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase), ...(cloud && { cloud }) };
   }
 
   function finishIfDone({ run, questions }: CrewFacts, world: TickWorld, { unlanded }: AtWork): boolean {
@@ -206,11 +205,11 @@ export function crewBoard(pass: CrewPass, report: Report) {
     async objection(worker) {
       const pick = pickOf(worker);
       if (!pick || !decided) return "nobody chose it";
-      const { world, at } = decided, missing = pick.toCloud && missingSetup(root, deps);
+      const { world, at } = decided, missing = pick.move && (moveProblem(crews.store.read(), worker, worker.cloud?.profile) ?? unavailable(worker.host, deps) ?? missingSetup(root, deps));
       const against = pick.filled ? againstFilling(worker) : missing;
       if (against) return against;
       return secondLook({ root, crews, deps, since: at, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
-        picked: { edges: world.states.get(pick.spec)?.phases.find(({ id }) => id === pick.phase)?.edges, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }), ...(pick.toCloud && { toCloud: true }) } } }) }, worker);
+        picked: { edges: world.states.get(pick.spec)?.phases.find(({ id }) => id === pick.phase)?.edges, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }), ...(pick.move && { toCloud: true }) } } }) }, worker);
     },
   };
   // Its folder took a while. The number can be lower by now, the week's limit near, or somebody never arrived.

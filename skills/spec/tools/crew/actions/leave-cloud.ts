@@ -32,7 +32,7 @@ export async function askToLeave(ports: MessagePorts, row: RowStore<Worker>, wis
   const previous = worker.cloud.leaves;
   const saved = leaving(worker, wish, ports.now() + (atOnce ? 0 : LAST_PUSH_MS));
   const refused = row.save(worker, previous ? { ...worker, cloud: saved.cloud } : saved);
-  if (refused !== undefined || atOnce || worker.state !== "started" || idle || (previous && !previous.retry)) return refused;
+  if (refused !== undefined || atOnce || worker.state !== "started" || (idle && !worker.cloud.turn) || (previous && !previous.retry)) return refused;
   const stop = requestStop(ports, confirmed, boundary ?? "", previous?.retry);
   await runAction(row, current => current.cloud?.leaves?.retry === previous?.retry && !current.message ? stop(current) : undefined);
   return undefined;

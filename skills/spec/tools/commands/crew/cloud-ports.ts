@@ -12,7 +12,7 @@ import { landOnPhaseBranch } from "../../crew/land-cloud";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { readCloudBranch } from "../../crew/read-cloud-branch";
 import { isLeavingDue } from "../../crew/rules/cloud-step";
-import { occupies, type Worker } from "../../crew/rules/crews";
+import { cloudKey, occupies, type Worker } from "../../crew/rules/crews";
 import { ask, closeQuestion, keepUnsaid, NOBODY_ASKS, questionsOf } from "../../crew/run-notes";
 import { waitingLine } from "../../crew/tick-step";
 import { bookkeeping } from "../../hub/change";
@@ -62,7 +62,7 @@ export async function carryCloudWork(carrying: Carrying, workers: MessagePorts, 
   const done = await guardedWrite(() => carryAll(ports, { store: crews.store, by, run }));
   const waiting = done.ok ? done.value.flatMap(whatWaits) : [`Nothing of the cloud workers was brought home: ${done.reason}`];
   report.forYou.push(...waiting);
-  const isAnswered = (worker: Worker) => { const question = worker.cloud?.question; return question !== undefined && (question.pending || question.answerNumber === undefined) && ports.questionNow(worker, question).kind === "answered"; };
+  const isAnswered = (worker: Worker) => { if (worker.cloud?.waitingFor) return false; const question = worker.cloud?.question; return question !== undefined && (question.pending || question.answerNumber === undefined) && ports.questionNow(worker, question).kind === "answered"; };
   return { waits: waiting.length > 0, answersWait: () => cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).some((worker) => occupies(worker) && isAnswered(worker)), tips: new Map((done.ok ? done.value : []).flatMap((each) => { const tip = lookedAt(crews.hub, each); return tip === undefined ? [] : [[each.worker.id, tip]]; })) };
 }
 
@@ -126,7 +126,7 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
       const round = cloud && pushedBranch(hub, project, cloud.branch);
       return round?.ok ? round.value : undefined;
     },
-    isResting: ({ launch }) => (deps.hosts["claude-cloud"].usage.read(launch?.home ?? deps.claudeHome, deps.now().getTime())?.usedPercent ?? 0) >= 100,
+    isResting: ({ launch, host, cloud }) => (deps.hosts[cloudKey(host)].usage.read(cloud?.profile?.home ?? launch?.home ?? deps.claudeHome, deps.now().getTime())?.usedPercent ?? 0) >= 100,
     questionNow: (worker, { on }) => "board" in on ? questionOnBoard(planOf(worker), worker, on.board) : questionOfCrew(hub, worker, on.crew),
     async land(worker, tip) {
       const landed = landOnPhaseBranch(gitAt(folder(worker), deps.runner), tip, phaseBranch(worker));

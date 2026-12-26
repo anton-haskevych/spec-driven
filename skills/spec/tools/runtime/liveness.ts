@@ -29,7 +29,7 @@ export type CodexFacts =
 
 // Nobody can ask a cloud session anything. Its host sees pushes or nothing, so it can't say that one is over. Whether the
 // worker is on its way or left is in its row.
-export type CloudFacts = { runtime: "claude-cloud"; pushes: "recent" | Unread; row?: "on its way" | "left" };
+export type CloudFacts = { runtime: "claude-cloud" | "codex-cloud"; pushes: "recent" | Unread; row?: "on its way" | "left" };
 
 // What a host can say.
 export type HostFacts = ClaudeFacts | CodexFacts | CloudFacts;
@@ -38,7 +38,7 @@ export type HostFacts = ClaudeFacts | CodexFacts | CloudFacts;
 export function doubted(facts: HostFacts, unread: string): HostFacts {
   switch (facts.runtime) {
     case "claude": return facts.process === "live" || typeof facts.process === "object" ? facts : { ...facts, process: { unread } };
-    case "codex": case "claude-cloud": return facts;
+    case "codex": case "codex-cloud": case "claude-cloud": return facts;
   }
 }
 
@@ -69,7 +69,7 @@ export function livenessOf(facts: WorkerFacts): Liveness {
     case "other-machine": return unknown("runs on another computer");
     case "claude": return claudeLiveness(facts);
     case "codex": return codexLiveness(facts);
-    case "claude-cloud": return cloudLiveness(facts);
+    case "codex-cloud": case "claude-cloud": return cloudLiveness(facts);
   }
 }
 

@@ -98,4 +98,17 @@ function workerReader({ store, hub }: ProjectCrews, deps: CrewDeps) {
   };
 }
 
-export const watchedWorker = (worker: Worker, seen: Seen): WatchedWorker => ({ ...seen, id: knownWorker(worker).id, title: worker.title });
+export function watchedWorker(worker: Worker, seen: Seen): WatchedWorker {
+  const named = { id: knownWorker(worker).id, title: worker.title };
+  const waitingFor = worker.cloud?.waitingFor;
+  if (waitingFor) return { ...named, waitingFor, liveness: { kind: "running" } };
+  return worker.cloud ? { ...named, liveness: seen.liveness } : { ...named, ...seen };
+}
+
+export function watchedOnTick(workers: readonly Worker[], seen: ReadonlyMap<string, Seen>) {
+  return workers.flatMap(worker => {
+    if (!occupies(worker) || !worker.session) return [];
+    const reading = seen.get(worker.id);
+    return reading || worker.cloud?.waitingFor ? [watchedWorker(worker, reading ?? { liveness: { kind: "running" } })] : [];
+  });
+}

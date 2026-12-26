@@ -28,7 +28,7 @@ export function personWork(inputs: BoardView, board: Board, who: string): Person
     person: person ?? ME,
     mine,
     owns: ownedSpecs(inputs, board, theirs),
-    onNow: liveClaims(inputs, theirs, mine),
+    onNow: liveClaims(inputs, theirs, mine, board),
     prs: authoredPrs(inputs, theirs),
     ...(!local && (mine || sessions.length) ? { sessions } : {}),
     ...(inputs.prs === "local" ? { local: true as const } : {}),
@@ -49,7 +49,7 @@ function ownedNow(node: SpecNode, board: Board, inputs: BoardView): OwnedNow {
 }
 
 // A remote claim never reads done (gotcha-remote-claims-never-read-as-done): base decides.
-function liveClaims({ claims, states }: BoardView, theirs: Matches, mine: boolean): PersonClaim[] {
+function liveClaims({ claims, states }: BoardView, theirs: Matches, mine: boolean, board: Board): PersonClaim[] {
   const doneOnBase = (spec: string, phase: string) => states.get(spec)?.phases.some((candidate) => candidate.id === phase && candidate.done) ?? false;
   return claims.flatMap((held): PersonClaim[] => {
     const { claim, status } = held;
@@ -57,7 +57,10 @@ function liveClaims({ claims, states }: BoardView, theirs: Matches, mine: boolea
     const here = mine && (status === "live" || status === "unknown");
     const elsewhere = status === "remote" && theirs(holder?.user);
     if (!(here || elsewhere) || doneOnBase(claim.spec, claim.phase)) return [];
-    return [{ spec: claim.spec, phase: claim.phase, since: claim.claimedAt, ...("ref" in claim && { app: appName(claim.ref) }), ...(elsewhere && holder ? { host: holder.host } : {}), ...(cloudLaunch(sessionOf(claim)) !== undefined && { cloud: true as const }) }];
+    const cloud = cloudLaunch(sessionOf(claim)) !== undefined;
+    const app = cloud ? board.lanes.inFlight.find(row => row.cloud && row.spec === claim.spec && row.phase === claim.phase)?.app
+      : "ref" in claim ? appName(claim.ref) : undefined;
+    return [{ spec: claim.spec, phase: claim.phase, since: claim.claimedAt, ...(app && { app }), ...(elsewhere && holder ? { host: holder.host } : {}), ...(cloud && { cloud: true as const }) }];
   });
 }
 

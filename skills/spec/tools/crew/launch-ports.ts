@@ -52,7 +52,7 @@ export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection 
     const { tree, branch, head, progress } = placed.value;
     const { hold, review } = toldTo(worker);
     return { ok: true, value: { cwd: tree, branch, launch: {
-      revision: plugin.value.revision, ...(head && { head }), ...(progress && { progress }), ...(hold && { hold }), ...(review && { review }), ...(traitsOf(worker).hasFolders && { home: deps.claudeHome }),
+      revision: plugin.value.revision, ...(head && { head }), ...(progress && { progress }), ...(hold && { hold }), ...(review && { review }), ...(!worker.cloud?.profile && traitsOf(worker).hasFolders && { home: deps.claudeHome }),
     } } };
   };
   return {

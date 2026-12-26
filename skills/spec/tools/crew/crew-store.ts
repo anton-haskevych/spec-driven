@@ -4,11 +4,13 @@ import { isDeepStrictEqual } from "node:util";
 import { RELEASE_MS, releaseOf, type ClaimRow } from "../claims/claim-row";
 import { claimsIn } from "../claims/claim-store";
 import type { Result } from "../core/result";
-import { change } from "../hub/change";
+import { DESTINATION_WRITER, writeMeta } from "../hub/schema";
+import { change, stopsOlder } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import { take, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import type { CrewStore } from "./actions/worker-row";
+import { cloudRun } from "./rules/cloud-run";
 import { isSession, nameOf, occupies, type Crews, type CrewRun, type Waiting, type Worker } from "./rules/crews";
 import type { Rotation } from "./rules/rotation";
 import type { SlotQueue } from "./rules/slot-queue";
@@ -71,7 +73,17 @@ export function readCrews(db: Database, now: number): Crews {
   return { runs, workers, claims: held, queue: readQueue(db), rotations };
 }
 
-// The branches of the workers that have their place in Claude's cloud, for whoever reads the remote.
+export function cloudProviders(db: Database, project: string) {
+  const providers = new Map<string, Worker["host"]>();
+  type Bound = Pick<Worker, "host" | "spec" | "target" | "state"> & { session: string; branch: string };
+  const rows = db.query<Bound, [string]>(`SELECT host, spec, target, state, session, json_extract(cloud, '$.branch') AS branch
+    FROM workers WHERE project = ? AND session IS NOT NULL AND cloud IS NOT NULL AND json_valid(cloud)`).all(project);
+  for (const w of rows) {
+    if (occupies(w) && cloudRun(w, w.session)?.branch === w.branch) providers.set(w.branch, w.host);
+  }
+  return providers;
+}
+
 export const cloudBranches = (hub: Hub, project: string): Result<string[]> => read(hub, (db) => readCrews(db, 0).workers
   .flatMap((worker) => worker.project === project && worker.cloud && occupies(worker) ? [worker.cloud.branch] : []));
 
@@ -116,6 +128,8 @@ function readQueue(db: Database): SlotQueue<Waiting> {
 export function saveCrews(db: Database, before: Crews, after: Crews): NewEvent[] | "bookkeeping" {
   if (after.claims !== before.claims) throw Error("the crews' store doesn't save claims");
   saveRows(db, "runs", RUN, before.runs, after.runs);
+  if (stopsOlder(db, DESTINATION_WRITER) && after.workers.some(w => w.cloud?.profile || w.moveToCloud?.destination))
+    writeMeta(db, "min_writer", String(DESTINATION_WRITER));
   saveRows(db, "workers", WORKER, before.workers, after.workers);
   saveRows(db, "rotations", ROTATION, before.rotations, after.rotations);
   if (!isDeepStrictEqual(before.queue.places, after.queue.places)) saveQueue(db, after.queue);

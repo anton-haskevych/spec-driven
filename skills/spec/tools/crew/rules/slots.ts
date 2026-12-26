@@ -1,7 +1,8 @@
 import { MACHINE_WORKERS } from "../machine";
 import type { Result } from "../../core/result";
 import { cloudId } from "../../runtime/identity";
-import { cloudRun } from "./cloud-run";
+import { heldDestination, moveProblem } from "./cloud-destination";
+import { cloudRun, type CloudRun } from "./cloud-run";
 import { claimedBy, clashWith, fullCrew, nameOf, occupies, releasing, sameWork, takesSlot, withWorker, type Crews, type Waiting, type Work, type Worker } from "./crews";
 import { advanceQueue, type Line } from "./slot-queue";
 import { startRefusal } from "./takeover";
@@ -13,7 +14,8 @@ export interface Start extends Pick<Worker, "id" | "project" | "host" | "kind" |
   run: string;
   // Who was on it last when it was chosen. Somebody since then may have finished it or asked something.
   previous: string | undefined;
-  // It is to run in Claude's cloud, because a person asked for that or to fill the crew's number there.
+  named?: true;
+  profile?: CloudRun["profile"];
   cloud?: true | "filled";
 }
 
@@ -29,11 +31,13 @@ export type Admission =
 
 const EVERY_SLOT = "every slot is taken or promised to a crew that asked first";
 
-export function admit(crews: Crews, by: string, { previous, cloud, ...start }: Start, now: number): Admission {
+export function admit(crews: Crews, by: string, { previous, cloud, profile, named, ...start }: Start, now: number): Admission {
   const run = crews.runs.find(({ id }) => id === start.run);
   const session = cloudId(start.id);
-  const worker: Worker = { ...start, state: "starting", madeAt: now, ...(cloud && { session, cloud: cloudRun(start, session, cloud === "filled") }) };
+  const worker: Worker = { ...start, state: "starting", madeAt: now, ...(cloud && { session, cloud: { ...cloudRun(start, session, cloud === "filled")!, ...(profile && { profile }) } }) };
   const refused = startRefusal(run, by) ?? clashWith(crews, worker) ?? claimedBy(crews, start)
+    ?? moveProblem(crews, start, profile)
+    ?? (!named && heldDestination(crews.workers.filter(row => sameWork(row, start))) ? "waiting for a deliberate retry or return" : undefined)
     ?? (lastOn(crews, start) !== previous ? `another worker was on ${nameOf(start)} since it was chosen` : undefined) ?? (run && fullCrew(crews, run, worker));
   if (refused) return { kind: "refused", reason: refused };
   if (!takesSlot(worker)) return { kind: "admitted", crews: withWorker(crews, worker), worker };

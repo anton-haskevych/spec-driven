@@ -2,6 +2,7 @@ import { prClaimId } from "../../claims/pr-claim";
 import type { ClaimRow } from "../../claims/claim-row";
 import type { RuntimeId } from "../../runtime/sessions";
 import type { HostKey, SendAttempt } from "../../runtime/worker-host";
+import type { CloudDestination } from "./cloud-destination";
 import type { CloudRun } from "./cloud-run";
 import type { Rotation } from "./rotation";
 import type { SlotQueue } from "./slot-queue";
@@ -67,6 +68,7 @@ export interface Closing {
   doneTasks?: readonly string[];
   // Somebody told it to stop before it claimed its phase. That was a person's choice, so nothing starts it again by itself.
   stoodDown?: true;
+  declined?: { home: string };
   // Nobody could tell whether it still ran, and a person said that it is over. Counts like a proven end.
   givenUp?: true;
   // A person gave its phase to another session. It may still run, and has no way back to its place.
@@ -117,10 +119,9 @@ export interface Worker {
   closing?: Closing;
   // It left, somebody resumed it, and its place was taken. It keeps others out of its folder.
   astray?: true;
-  // It runs in Claude's cloud. Without it, on this computer.
+  // It runs in the cloud. Without it, on this computer.
   cloud?: CloudRun;
-  // A person asked to move its phase to Claude's cloud, so the next worker on it starts there. Only on one that runs here.
-  moveToCloud?: { notes: readonly string[] };
+  moveToCloud?: { notes: readonly string[]; destination?: CloudDestination };
 }
 
 // One that is on no board. The overseer asked it for its crew.
@@ -150,7 +151,8 @@ export function occupies({ state }: Pick<Worker, "state">): boolean {
   return state === "starting" || state === "uncertain" || state === "started";
 }
 
-export const hostKey = ({ host, cloud }: Pick<Worker, "host" | "cloud">): HostKey => cloud ? "claude-cloud" : host;
+export const cloudKey = (host: RuntimeId) => `${host}-cloud` as const;
+export const hostKey = ({ host, cloud }: Pick<Worker, "host" | "cloud">): HostKey => cloud ? cloudKey(host) : host;
 
 // A phase on this computer takes one of its slots and counts for its crew's limit. A cloud worker does neither.
 export const takesSlot = ({ kind, cloud }: Pick<Worker, "kind"> & { cloud?: unknown }): boolean => kind === "execute" && cloud === undefined;
@@ -193,7 +195,7 @@ export const limitsText = ({ workers, babysitters, cloudWorkers }: CrewRun, busy
 
 // Each start makes a folder on this computer first, so the number for the cloud doesn't count in full.
 const MOST_FOR_THE_CLOUD = 3;
-export const startsAtOnce = ({ workers, cloudWorkers = 0 }: Pick<CrewRun, "workers" | "cloudWorkers">): number => Math.max(workers, Math.min(cloudWorkers, MOST_FOR_THE_CLOUD));
+export const startsAtOnce = ({ workers, cloudWorkers = 0 }: Pick<CrewRun, "workers" | "cloudWorkers">): number => Math.max(1, workers, Math.min(cloudWorkers, MOST_FOR_THE_CLOUD));
 
 // Also those that a person named.
 export const ofCrewInCloud = ({ workers }: Pick<Crews, "workers">, run: Pick<CrewRun, "id">): number =>

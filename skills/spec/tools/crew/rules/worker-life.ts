@@ -2,6 +2,7 @@ import type { Result } from "../../core/result";
 import type { Liveness } from "../../runtime/liveness";
 import type { FoundStart, SendLookup } from "../../runtime/worker-host";
 import { claimedBy, clashWith, fullCloud, fullCrew, nameOf, occupies, releasing, withWorker, type Closing, type Crews, type Worker, type WorkerState } from "./crews";
+import { moveProblem } from "./cloud-destination";
 import { canStillArrive, type StartFate } from "./start-fate";
 import { startRefusal, strangerRefusal } from "./takeover";
 
@@ -32,9 +33,14 @@ export function changeWorker(crews: Crews, by: string, from: Worker, to: Worker)
 }
 
 function sendRefusal(crews: Crews, by: string, from: Worker, to: Worker): string | undefined {
+  if (from.state === "starting" && to.state === "uncertain" && to.cloud?.profile) {
+    const problem = moveProblem(crews, to, to.cloud.profile) ?? claimedBy(crews, to);
+    if (problem) return problem;
+  }
   if (from.cloud && to.message && !from.message) {
     if (!from.run || !occupies(from)) return "the cloud assignment is closed";
     if (to.message.stop && (!from.cloud.leaves || to.message.resume)) return "a stop cannot start work";
+    if (!to.message.stop && from.cloud.waitingFor) return from.cloud.waitingFor;
     if (!to.message.stop && from.cloud.leaves) return "the cloud assignment is stopping";
   }
   if (to.run === undefined) return undefined;
@@ -63,7 +69,7 @@ export function givenUp(worker: Worker, seen: Liveness, closing: Closing, now: n
 
 // For everybody who names a worker that nobody can read. The folder is that of its project, for somebody in another one.
 export const giveUpStep = ({ kind, spec, target, cloud }: Pick<Worker, "kind" | "spec" | "target"> & { cloud?: unknown }, folder?: string): string =>
-  cloud ? `It runs in Claude's cloud, and its crew's ticks settle it. To stop it for good, only when the user says so: crew give-up ${kind} ${spec} ${target}` :
+  cloud ? `It runs in the cloud, and its crew's ticks settle it. To stop it for good, only when the user says so: crew give-up ${kind} ${spec} ${target}` :
   `Ask the user whether it is over. If it still runs, two sessions may write in one folder. Only on their yes: ${folder === undefined ? "" : `in ${folder}, `}crew give-up ${kind} ${spec} ${target}`;
 
 function told({ message: _, ...rest }: Worker): Worker {

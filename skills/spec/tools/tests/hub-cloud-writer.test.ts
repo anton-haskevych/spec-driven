@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
+import { workerRow } from "../crew/actions/worker-row";
+import { crewStore } from "../crew/crew-store";
+import type { Worker } from "../crew/rules/crews";
 import { bookkeeping } from "../hub/change";
 import type { Hub } from "../hub/open";
 import { hubFolder, valueOf } from "./hub-fixture";
@@ -35,4 +38,30 @@ test("a hub that was made new after damage keeps them out while it has a cloud w
   });
   writeFileSync(home.file("hub-2.sqlite"), "");
   expect(asked(home.open())).toEqual([{ key: "min_writer", value: "3" }]);
+});
+
+for (const mode of ["move", "launch"]) test("a bound " + mode + " fences existing Claude-only connections and survives metadata loss", () => {
+  using home = hubFolder();
+  const hub = home.open(), stale = home.open(), store = crewStore(hub);
+  const binding = { host: "codex", home: "/other" } as const;
+  const row: Worker = { id: "w1", project: "p", kind: "execute", spec: "alpha", target: "1", title: "t", madeAt: 1, state: "started",
+    ...(mode === "move" ? { host: "claude", moveToCloud: { notes: [], destination: binding } }
+      : { host: binding.host, cloud: { branch: "trial", profile: { home: binding.home } } }) };
+  valueOf(store.change(all => ({ ok: true, value: { ...all, workers: [row] } })));
+  expect(workerRow(crewStore(stale), "old", row.id).save(row, { ...row, moveToCloud: { notes: ["wrong"] } })).toBeDefined();
+  expect(asked(stale)).toEqual([{ key: "min_writer", value: "5" }]);
+  home.raw(db => db.run("DELETE FROM meta WHERE key = 'min_writer'"));
+  writeFileSync(home.file("hub-2.sqlite"), "");
+  const recovered = home.open();
+  expect(asked(recovered)).toEqual([{ key: "min_writer", value: "5" }]);
+  expect(crewStore(recovered).read().workers).toEqual([row]);
+  expect(crewStore(stale).change(all => ({ ok: true, value: all })).ok).toBeFalse();
+});
+
+test("a connected writer checks the floor again before applying a change", () => {
+  using home = hubFolder();
+  const stale = crewStore(home.open());
+  home.raw(db => db.run("UPDATE meta SET value='6' WHERE key='min_writer'"));
+  const refused = stale.change(() => { throw Error("should not run"); });
+  expect(refused).toMatchObject({ ok: false, reason: expect.stringContaining("older") });
 });

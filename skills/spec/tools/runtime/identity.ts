@@ -40,9 +40,9 @@ export const isJudgedByClaudesList = (id: string): boolean => codexThread(id) ==
 // The app a session runs in.
 export const appOf = (id: string): RuntimeId => codexThread(id) === undefined ? "claude" : "codex";
 
-export const APP_NAMES: Record<HostKey, string> = { claude: "Claude Code", codex: "Codex", "claude-cloud": "Claude Code (cloud)" };
+export const APP_NAMES: Record<HostKey, string> = { claude: "Claude Code", codex: "Codex", "claude-cloud": "Claude Code (cloud)", "codex-cloud": "Codex Cloud" };
 
 export function appName(ref: SessionRef) {
   const runtime = ref.source.runtime;
-  return APP_NAMES[runtime === "claude" && cloudLaunch(ref.id) !== undefined ? "claude-cloud" : runtime];
+  return cloudLaunch(ref.id) !== undefined ? "Cloud · provider unknown" : APP_NAMES[runtime];
 }

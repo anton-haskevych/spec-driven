@@ -3,6 +3,7 @@ import { rowKey } from "../core/row-key";
 import { attemptsWithoutProgress, TRIES } from "./attempts";
 import type { UnlandedPhase } from "./landed-work";
 import type { Pick } from "./pick";
+import { heldDestination } from "./rules/cloud-destination";
 import { neverArrived } from "./rules/cloud-arrivals";
 import { isSession, occupies, sameWork, type Worker } from "./rules/crews";
 
@@ -19,7 +20,7 @@ export interface ClosedWork {
   // Phases a crew's worker left unfinished. The crew goes on with them first.
   again: readonly Pick[];
   // The folder of a worker that a person told to stop. Nothing starts its phase again by itself.
-  stoodDown(work: Pick): { cwd?: string } | undefined;
+  stoodDown(work: Pick): { cwd?: string; declined?: true } | undefined;
   // It goes on in Claude's cloud and nowhere else, because a person said so.
   movesToCloud(work: Pick): Moving | undefined;
 }
@@ -41,7 +42,7 @@ export function awaitsMergeBack(unlanded: readonly UnlandedPhase[], { spec, phas
 
 // Whoever left without a look at what it made, or never started, says nothing about its phase.
 function newestFirst(workers: readonly Worker[]): Worker[] {
-  return workers.filter(({ state, closing }) => state === "ended" && closing).toSorted((a, b) => (b.leftAt ?? 0) - (a.leftAt ?? 0));
+  return workers.filter(({ state, closing }) => state === "ended" && closing && !closing.declined).toSorted((a, b) => (b.leftAt ?? 0) - (a.leftAt ?? 0));
 }
 
 // Who was on each phase last. A start that came to nothing changes nothing about its phase.
@@ -63,7 +64,8 @@ export function lastEnded(workers: readonly Worker[], work: Pick): Worker | unde
 export function closedWork(workers: Result<readonly Worker[]>, unlanded: readonly UnlandedPhase[]): ClosedWork {
   const ended = workers.ok ? newestFirst(workers.value) : [];
   const on = (work: Pick) => ended.filter((worker) => workedOn(worker, work));
-  const latest = latestOnPhases(workers.ok ? workers.value : []);
+  const history = workers.ok ? workers.value : [];
+  const latest = latestOnPhases(history);
   return {
     ...(!workers.ok && { problem: "the ended workers can't be read: " + workers.reason }),
     last: (work) => on(work)[0],
@@ -73,7 +75,10 @@ export function closedWork(workers: Result<readonly Worker[]>, unlanded: readonl
     mergeBacks: unlanded.filter((work) => awaitsMergeBack(unlanded, work) && on(work).length > 0).map(({ spec, phase }) => ({ spec, phase, mergeBack: true as const })),
     again: latest.filter(({ state, run, closing }) => state === "ended" && run !== undefined && !closing?.stoodDown).map(({ spec, target }) => ({ spec, phase: target })),
     movesToCloud: (work) => moving(workers.ok ? workers.value : [], latest.find((worker) => workedOn(worker, work))),
-    stoodDown: (work) => latest.find((worker) => worker.closing?.stoodDown && workedOn(worker, work)),
+    stoodDown(work) {
+      if (heldDestination(history.filter(row => workedOn(row, work)))) return { declined: true, cwd: on(work)[0]?.cwd };
+      return latest.find(worker => worker.closing?.stoodDown && workedOn(worker, work));
+    },
   };
 }
 

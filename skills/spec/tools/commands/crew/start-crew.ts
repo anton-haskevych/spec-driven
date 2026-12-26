@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 import { gitAt, runnerName } from "../../core/git";
 import type { Result } from "../../core/result";
 import type { CrewDeps } from "../../crew/deps";
+import { providerFor, refillProblem } from "../../crew/rules/cloud-destination";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
 import { limitsText, type CrewRun } from "../../crew/rules/crews";
 import { changeRun, onTheBoardsCrew, startCrew } from "../../crew/rules/starting";
@@ -20,9 +21,10 @@ import { systemSpecBranchStarter, type SpecBranchStarter } from "./spec-branch";
 
 // Who directs a crew, and whether it starts new work: start, take over, pause, resume and hand off.
 
-export const START_CREW_USAGE = "crew start [--spec <spec> [--ship-alone <group,…>]] [--replace <overseer>] [--workers <n>] [--babysitters <n>] [--cloud-workers <n>]";
+export const START_CREW_USAGE = "crew start [--spec <spec> [--ship-alone <group,…>]] [--replace <overseer>] [--workers <n>] [--babysitters <n>] [--cloud-workers <n> [--cloud-provider claude|codex]]";
 
 interface Wanted {
+  providers: string[];
   spec?: string;
   shipAlone: string[];
   // The overseer it is taken from because the user asked for that.
@@ -35,11 +37,18 @@ interface Wanted {
 export async function startOrTakeOver(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, cutBranch: SpecBranchStarter = systemSpecBranchStarter(deps)): Promise<string> {
   const wanted = parseStart(args);
   if (!wanted) return "usage: " + START_CREW_USAGE;
-  const missing = wanted.limits.cloudWorkers ? missingSetup(root, deps) : undefined;
-  if (missing) return `crew start: ${missing}, so nothing was changed. Without --cloud-workers the crew works on this computer`;
   const own = ownSessionId(deps.env);
   if (!own) return "crew start: cannot identify the calling overseer";
+  const provider = providerFor(own, !!wanted.limits.cloudWorkers, wanted.providers);
+  if (provider === "invalid") return "usage: " + START_CREW_USAGE;
+  const problem = refillProblem(provider);
   const open = crewOn(crews.store.read(), crews, wanted.spec);
+  if (problem) {
+    const policy = open && open.state !== "finished" && open.cloudWorkers ? ` ${open.cloudWorkers} cloud workers on Claude remain configured.` : " Automatic refills are off.";
+    return "crew start: " + problem + policy;
+  }
+  const missing = provider && missingSetup(root, deps);
+  if (missing) return `crew start: ${missing}, so nothing was changed. Without --cloud-workers the crew works on this computer`;
   const chat = await chatStartedFor(crews, own, deps);
   const refused = notForThisChat(chat, open);
   if (refused) return "crew start: " + refused;
@@ -107,21 +116,23 @@ export function changeCrew(step: keyof typeof STEPS, args: readonly string[], cr
 }
 
 function parseStart(args: readonly string[]): Wanted | undefined {
-  const flags = parsed(args, { from: { type: "string" }, replace: { type: "string" }, workers: { type: "string" }, babysitters: { type: "string" }, "cloud-workers": { type: "string" }, "ship-alone": { type: "string" } });
+  const flags = parsed(args, { from: { type: "string" }, replace: { type: "string" }, workers: { type: "string" }, babysitters: { type: "string" }, "cloud-workers": { type: "string" }, "cloud-provider": { type: "string" }, "ship-alone": { type: "string" } });
   if (!flags) return undefined;
   const { spec, values: { replace, workers, babysitters, "cloud-workers": cloudWorkers, "ship-alone": alone } } = flags;
   // Groups ship alone from the branch of a spec, so without one they mean nothing.
   const shipAlone = alone?.split(",").map((group) => group.trim()).filter(Boolean) ?? [];
   if (alone !== undefined && (spec === undefined || !shipAlone.length)) return undefined;
   if ([workers, babysitters, cloudWorkers].some((given) => given !== undefined && !/^\d+$/.test(given))) return undefined;
-  return { shipAlone, limits: { ...(workers && { workers: Number(workers) }), ...(babysitters && { babysitters: Number(babysitters) }), ...(cloudWorkers && { cloudWorkers: Number(cloudWorkers) }) }, ...(spec && { spec }), ...(replace !== undefined && { replace }) };
+  return { providers: flags.providers, shipAlone, limits: { ...(workers && { workers: Number(workers) }), ...(babysitters && { babysitters: Number(babysitters) }), ...(cloudWorkers && { cloudWorkers: Number(cloudWorkers) }) }, ...(spec && { spec }), ...(replace !== undefined && { replace }) };
 }
 
 // `--controller` is what an overseer was known by before the hub. One that was resumed may still say it.
-function parsed(args: readonly string[], options: Record<string, { type: "string" }>): { spec?: string; values: Record<string, string | undefined> } | undefined {
+function parsed(args: readonly string[], options: Record<string, { type: "string" }>): { spec?: string; providers: string[]; values: Record<string, string | undefined> } | undefined {
   try {
-    const { spec, ...values }: Record<string, string | undefined> = parseArgs({ args: [...args], options: { spec: { type: "string" }, controller: { type: "string" }, ...options }, strict: true }).values;
-    return spec !== undefined && !SPEC_NAME.test(spec) ? undefined : { ...(spec && { spec }), values };
+    const declared: typeof options = { spec: { type: "string" }, controller: { type: "string" }, ...options };
+    const { values: { spec, ...values }, tokens } = parseArgs({ args: [...args], options: declared, strict: true, tokens: true });
+    const providers = tokens.flatMap(t => t.kind === "option" && t.name === "cloud-provider" && t.value !== undefined ? [t.value] : []);
+    return spec !== undefined && !SPEC_NAME.test(spec) ? undefined : { ...(spec && { spec }), providers, values };
   } catch {
     return undefined;
   }

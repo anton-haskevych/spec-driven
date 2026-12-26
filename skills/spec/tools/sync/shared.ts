@@ -1,4 +1,5 @@
 import type { ClaimRow } from "../claims/claim-row";
+import { cloudProviders } from "../crew/crew-store";
 import { claimsOf } from "../claims/claim-store";
 import { gitCommonDir, type Git } from "../core/git";
 import type { Result } from "../core/result";
@@ -24,7 +25,7 @@ export interface Shared {
   main?: { name: string; tip: string };
   // The newest commit of each branch it saw.
   tips: readonly string[];
-  // When the branch of each worker in Claude's cloud last had something new.
+  cloudProviders?: ReturnType<typeof cloudProviders>;
   cloudPushes: ReadonlyMap<string, number>;
   // Why this clone's main folder stays behind.
   mainFolder?: HeldBack;
@@ -54,7 +55,7 @@ export function readShared(git: Git): Shared | undefined {
       const readAt = Math.min(record?.readAt ?? 0, times?.claims ?? 0, times?.main ?? 0);
       if (!record || !main.ok || !lists.ok || !readAt) return undefined;
       const pulls = { readAt: times?.prs ?? 0, lists: lists.value, ...(times?.problem && { problem: times.problem }) };
-      return { readAt, record, pulls, claims: claimsOf(hub, project), tips: tips.ok ? [...tips.value.values()] : [], cloudPushes: pushes.ok ? pushes.value : new Map(), ...(mainFolder && { mainFolder }), ...(main.value && { main: main.value }), ...(record.problem !== undefined && { problem: record.problem }) };
+      return { readAt, record, pulls, cloudProviders: cloudProviders(db, project), claims: claimsOf(hub, project), tips: tips.ok ? [...tips.value.values()] : [], cloudPushes: pushes.ok ? pushes.value : new Map(), ...(mainFolder && { mainFolder }), ...(main.value && { main: main.value }), ...(record.problem !== undefined && { problem: record.problem }) };
     });
     return found.ok ? found.value : undefined;
   });

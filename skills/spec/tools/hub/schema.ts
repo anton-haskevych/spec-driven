@@ -4,7 +4,8 @@ import type { Database } from "bun:sqlite";
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
 export const SCHEMA = 23;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
-export const WRITER = 4;
+export const WRITER = 5;
+export const DESTINATION_WRITER = 5;
 // What a hub asks for from its start. Version 3 only adds that a worker in Claude's cloud is one, and versions before it take
 // such a worker for one that is gone. So they are stopped by the first cloud launch on a computer, not by the release.
 export const FIRST_WRITER = 2;

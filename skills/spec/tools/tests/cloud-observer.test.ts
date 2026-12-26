@@ -72,6 +72,8 @@ test("activity is separate from a valid provider address or proof that the launc
   const late = look({ tip: "c0", readAt: 16 * MINUTE }, [], { state: "uncertain" });
   expect((await late.find(request, false)).kind).toBe("unknown");
   expect((await late.find(request, true)).kind).toBe("absent");
+  const codex = look({ tip: "c0", readAt: 16 * MINUTE }, [], { host: "codex", state: "uncertain" });
+  expect((await codex.find(request, true)).kind).toBe("unknown");
 });
 
 test("only a possible delivery after its original boundary confirms a numbered answer", async () => {

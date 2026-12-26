@@ -2,11 +2,13 @@ import type { Ran } from "../../core/run-action";
 import { admitAndLaunch } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
 import type { ProjectCrews } from "../../crew/project-crews";
-import type { Worker } from "../../crew/rules/crews";
+import { cloudKey, type Worker } from "../../crew/rules/crews";
 import { admit, type Start } from "../../crew/rules/slots";
 import { releaseEndedClaims } from "../../crew/settle-ended";
 import { bookkeeping } from "../../hub/change";
+import { APP_NAMES } from "../../runtime/identity";
 import { cloudReference } from "../../crew/cloud-observer";
+import { reportsSilence } from "../../crew/rules/cloud-times";
 import { RESTART_THEM } from "./cloud-steps";
 import type { CrewWorkers } from "./crew-workers";
 import { limitLine, renewLimit } from "./known-limit";
@@ -37,21 +39,27 @@ async function startThere({ root, crews, deps, by, start, workers }: Launching):
   const admission = admitAndLaunch({ store: crews.store, by, workers }, () => start);
   if (admission.kind !== "admitted") return [`crew launch: ${admission.reason}`];
   const ran = await admission.result;
-  // One that came to nothing gives its claim back at once, so the phase can start here.
   if (ran.kind === "finished" && ran.row?.state === "withdrawn") await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
-  await renewLimit(crews.hub, deps);
+  await renewLimit(crews.hub, deps, start.host, start.profile?.home);
   return outcome(ran, start, deps);
 }
 
 export function startedInCloud(worker: Worker, deps: Pick<CrewDeps, "hosts">): string {
-  const link = cloudReference(deps.hosts["claude-cloud"], worker);
-  return `In the cloud: ${worker.spec} ${worker.target}${link ? ` · ${link}` : ""}`;
+  return `In the cloud: ${worker.spec} ${worker.target} · ${cloudAddress(worker, deps)}`;
 }
 
-function outcome(ran: Ran<Worker>, { title }: Start, deps: CrewDeps): string[] {
+export function cloudAddress(worker: Worker, deps: Pick<CrewDeps, "hosts">) {
+  const key = cloudKey(worker.host), reference = cloudReference(deps.hosts[key], worker);
+  const name = APP_NAMES[key];
+  return !reference ? name : reference.startsWith(name) ? reference : name + " · " + reference;
+}
+
+function outcome(ran: Ran<Worker>, { title, host, profile }: Start, deps: CrewDeps): string[] {
   if (ran.kind === "refused") return [`crew launch: ${ran.reason}`];
   const { row } = ran;
-  if (row?.state === "started") return [startedInCloud(row, deps), limitLine(deps)];
-  if (ran.kind === "finished") return [`crew launch: ${row?.leftWhy}`];
-  return [`crew launch: nobody knows yet whether ${title} started in the cloud (${ran.reason}). Its phase is kept, and the ticks look for its first push for 15 minutes. Don't launch it again`, limitLine(deps)];
+  if (row?.state === "started") return [startedInCloud(row, deps), limitLine(deps, host, profile?.home)];
+  if (ran.kind === "finished") return [`crew launch: ${row?.leftWhy} · ${APP_NAMES[cloudKey(host)]}`];
+  const reference = row && cloudAddress(row, deps);
+  const wait = reportsSilence({ host }) ? "Its phase stays claimed until handoff, a confirmed end or your instruction." : "Its phase is kept, and the ticks look for its first push for 15 minutes.";
+  return [`crew launch: nobody knows yet whether ${title} started in the cloud (${ran.reason})${reference ? ` · ${reference}` : ""}. ${wait} Don't launch it again`, limitLine(deps, host, profile?.home)];
 }

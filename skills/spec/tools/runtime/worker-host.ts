@@ -52,6 +52,7 @@ export interface Assignment {
 
 // Without an assignment only the session itself can answer: the record of its launch is gone.
 export interface KnownWorker {
+  cloudTurn?: string;
   id: string;
   title: string;
   assignment?: Assignment;
@@ -72,6 +73,7 @@ export interface StartRequest {
 
 // What finds a start again when its reply got lost.
 export interface StartIdentity {
+  cloudTurn?: string;
   title: string;
   cwd: string;
   sentAt?: string;
@@ -113,6 +115,7 @@ export interface Message {
 
 // What finds a message again when its reply got lost. Every value is a digest, never the text.
 export interface SendAttempt {
+  cloudTurn?: string;
   stop?: true;
   resume: boolean;
   turns: string;
@@ -134,14 +137,16 @@ export type SendOutcome =
   | { kind: "uncertain"; reason: string };
 export type SendLookup = { kind: "found" } | { kind: "absent" } | { kind: "unknown"; reason: string };
 
-// Where a worker runs. A worker in Claude's cloud is a Claude worker in another place.
-export type HostKey = RuntimeId | "claude-cloud";
+export type Receipt = (session: string, turn: string) => string | undefined;
+export type Approval = (session: string, turn: string, waiting: boolean) => void;
+
+export type HostKey = RuntimeId | "claude-cloud" | "codex-cloud";
 
 // Everything the crew does to workers of one host. It knows nothing of crews, claims or reservations.
 export interface WorkerHost {
   readonly name: HostKey;
   version?(): string | undefined;
-  start(request: StartRequest, gate: SendGate<StartIdentity>): Promise<StartOutcome>;
+  start(request: StartRequest, gate: SendGate<StartIdentity>, receipt?: Receipt): Promise<StartOutcome>;
   // While the process that sent it may still run, a start that is not there yet is unknown, never absent.
   find(start: StartIdentity, launcherExited: boolean): Promise<StartLookup>;
   // One reading per known worker, in the same order.
@@ -164,7 +169,12 @@ export interface WorkerHost {
   hint?(ids: readonly string[], wake: () => void): { ready: Promise<void>; close(): void };
 }
 
-export interface CloudNative extends Pick<WorkerHost, "start" | "send" | "stop"> {
+export interface CloudNative extends Pick<WorkerHost, "stop"> {
+  start(request: StartRequest, gate: SendGate<StartIdentity>, receipt?: Receipt, approval?: Approval): Promise<StartOutcome>;
+  send(worker: KnownWorker, message: Message, gate: SendGate<SendAttempt>, approval?: Approval): Promise<SendOutcome>;
+  unavailable?: string;
+  forHome?(home: string): CloudNative;
+  trailer?: (raw: string) => string | undefined;
   name: Exclude<HostKey, RuntimeId>;
   session(raw: string): string | undefined;
   reference(session: string): string;
@@ -172,7 +182,7 @@ export interface CloudNative extends Pick<WorkerHost, "start" | "send" | "stop">
   usage: {
     label: string;
     read(home: string, now: number): { usedPercent: number; readAt: number } | undefined;
-    refresh(run: import("../core/run").AsyncRunner["run"], home: string): Promise<void>;
+    refresh?(run: import("../core/run").AsyncRunner["run"], home: string): Promise<void>;
     line(limit: { usedPercent: number; readAt: number } | undefined, now: number): string;
   };
 }

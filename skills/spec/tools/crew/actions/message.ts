@@ -68,7 +68,7 @@ async function send(ports: MessagePorts, worker: Worker, { message, telling: { a
     if (!placed.ok) return placed.reason;
     const before = (number && cloud?.boundaries?.[number]) || boundary || "";
     const numberedAttempt = number ? { ...attempt, number, boundary: before, ...(message.stop && { stop: true as const }) } : attempt;
-    const updated = cloud && number && { ...cloud, lastNumber: Math.max(last, number), boundaries: { ...cloud.boundaries, [number]: before } };
+    const updated = cloud && number && { ...cloud, ...(attempt.cloudTurn && { turn: attempt.cloudTurn }), lastNumber: Math.max(last, number), boundaries: { ...cloud.boundaries, [number]: before } };
     const row = also({ ...placed.value, message: numberedAttempt, ...(updated && { cloud: updated }), sender: me, sentAt: now() }, attempt);
     return gate(row, () => {
       telling = row;

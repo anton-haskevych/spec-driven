@@ -33,7 +33,7 @@ test("a start whose answer was lost keeps its phase and its claim over a night a
   expect(it.cloud.ticks()).toMatchObject([{ task: "1.1" }]);
 });
 
-test("a start that never came is closed once a look at origin after 15 minutes found nothing: its phase starts here, and what it pushes later goes nowhere", async () => {
+test("a start that never came is closed once a look at origin after 15 minutes found nothing: its phase waits for a choice, and what it pushes later goes nowhere", async () => {
   const it = await launching(/^start .* in the cloud$/);
   await it.goesOn("answer lost");
   await it.wait(14 * 60);
@@ -48,7 +48,7 @@ test("a start that never came is closed once a look at origin after 15 minutes f
   // The crew has all its workers by then. One of them finishes.
   await it.happens({ what: "session", which: it.hosts.sessions.filter(it.hosts.alive).findIndex(({ title }) => title === "alpha execute 2"), does: "finishes" });
   await it.tick(ALPHA);
-  expect(it.rows("1")).toEqual(["withdrawn", "started"]);
+  expect(it.rows("1")).toEqual(["withdrawn"]);
   it.cloud.act(it.itself()!, "finishes");
   await it.tick(ALPHA);
   await it.tick(ALPHA);
@@ -63,7 +63,7 @@ test("a launch that dies at any step before the start gives the phase, the claim
     // Its last look at the branch comes before it is known to be gone.
     await it.tick(ALPHA);
     await it.tick(ALPHA);
-    expect([it.rows("1"), it.isClaimed(), it.cloud.branches.has(it.row().cloud!.branch)], String(step)).toEqual([["withdrawn", "started"], false, false]);
+    expect([it.rows("1"), it.isClaimed(), it.cloud.branches.has(it.row().cloud!.branch)], String(step)).toEqual([["withdrawn"], false, false]);
   }
 });
 
@@ -74,4 +74,38 @@ test("somebody takes the phase while its folder is made: nothing is claimed or s
   await it.finish();
   expect(it.row()).toMatchObject({ state: "withdrawn", leftWhy: `${nameOf(it.row())} is not free any more` });
   expect(it.store.read().claims.map(({ session }) => session)).toEqual(["tab9"]);
+});
+
+test("a new parked commit after a disconnected approval reaches the crew without releasing the claim", async () => {
+  const it = await launching(/^start .* in the cloud$/);
+  await it.finish();
+  it.store.change(all => ({ ok: true, value: { ...all, workers: all.workers.map(w =>
+    w.id === it.row().id ? { ...w, cloud: { ...w.cloud!, waitingFor: "approval" } } : w) } }));
+  await it.wait(90 * 60);
+  await it.tick(ALPHA);
+  expect(it.row().cloud?.waitingFor).toBe("approval");
+  it.cloud.act(it.itself()!, "asks");
+  await it.tick(ALPHA);
+  expect(it.cloud.questions.open()).toHaveLength(1);
+  expect(it.row().cloud?.waitingFor).toBeUndefined();
+  expect(it.isClaimed()).toBeTrue();
+});
+
+test("provider approval holds the launch past arrival until resolution and a fresh push", async () => {
+  const it = await launching(/^start .* in the cloud$/);
+  await it.goesOn("answer lost");
+  const setWait = (waitingFor?: string) => it.store.change(all => ({ ok: true, value: { ...all, workers: all.workers.map(w =>
+    w.id === it.row().id ? { ...w, cloud: { ...w.cloud!, session: "session_01Claude", waitingFor, resolvedAt: waitingFor ? undefined : it.now() } } : w) } }));
+  setWait("approval");
+  await it.wait(60 * 60);
+  await it.tick(ALPHA);
+  await it.tick(ALPHA);
+  expect([it.rows("1"), it.isClaimed()]).toEqual([["uncertain"], true]);
+  setWait();
+  await it.tick(ALPHA);
+  expect(it.rows("1")).toEqual(["uncertain"]);
+  it.cloud.act(it.itself()!, "one task");
+  await it.tick(ALPHA);
+  await it.tick(ALPHA);
+  expect(it.row()).toMatchObject({ state: "started", cloud: { session: "session_01Claude" } });
 });

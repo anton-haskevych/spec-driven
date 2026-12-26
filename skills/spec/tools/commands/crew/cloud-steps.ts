@@ -17,7 +17,7 @@ import { keepUnsaid } from "../../crew/run-notes";
 import { bookkeeping } from "../../hub/change";
 import type { LaunchWorld } from "../../crew/launch-ports";
 import type { ProjectCrews } from "../../crew/project-crews";
-import type { Worker } from "../../crew/rules/crews";
+import { cloudKey, type Worker } from "../../crew/rules/crews";
 import { readPlansAt } from "../../plan/read-plans";
 import { laneSpecBranch } from "../../pr/groups";
 import { layoutIn } from "../../pr/load-layout";
@@ -96,10 +96,10 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
   };
 }
 
-type Briefed = Pick<Worker, "spec" | "target" | "branch" | "cloud">;
+type Briefed = Pick<Worker, "spec" | "target" | "branch" | "cloud"> & Partial<Pick<Worker, "host">>;
 
 // Also asked before anything is taken, to hear whether it refuses.
-export function briefFor(tree: string, deps: CrewDeps, { spec, target, branch = "", cloud }: Briefed, said: Pick<CloudAssignment, "notes" | "instructions">): Result<string> {
+export function briefFor(tree: string, deps: CrewDeps, { spec, target, branch = "", cloud, host = "claude" }: Briefed, said: Pick<CloudAssignment, "notes" | "instructions">): Result<string> {
   const folder = resolveSpec(tree, spec), plans = readPlansAt(tree, deps, deps.now());
   if (typeof folder === "string") return refuse(folder);
   const file = plans.joined(spec)?.phases.find(p => p.id === target)?.file;
@@ -111,6 +111,6 @@ export function briefFor(tree: string, deps: CrewDeps, { spec, target, branch = 
   const lane = layout && laneSpecBranch(layout, branch);
   const sharedBranch = lane ?? defaultBranch(tree, deps.runner);
   if (!phase || !sharedBranch) return refuse(phase ? "nobody can tell the default branch" : `phase ${target} is not in ${spec}`);
-  return cloudBrief(tree, { provider: deps.hosts["claude-cloud"].instructions, state, phase, assignment: { branch: cloud?.branch ?? "", phaseBranch: branch, sharedBranch,
+  return cloudBrief(tree, { provider: deps.hosts[cloudKey(host)].instructions, state, phase, assignment: { branch: cloud?.branch ?? "", phaseBranch: branch, sharedBranch,
     ...(base && { base }), ...(lane && { preparedLane: true }), ...said } });
 }

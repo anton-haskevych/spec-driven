@@ -1,12 +1,12 @@
-import type { StartIdentity, StartRequest, WorkerHost } from "../../runtime/worker-host";
+import type { Receipt, StartIdentity, StartRequest, WorkerHost } from "../../runtime/worker-host";
 import { fateOfLostStart, type StartFate } from "../rules/start-fate";
 
 // The one way a crew starts a session, a worker or its next overseer. `save` keeps who it is before anything is sent.
 
 type SaveAndIssue = (start: StartIdentity, issue: () => void) => string | undefined;
 
-export async function startSession(host: Pick<WorkerHost, "start">, request: StartRequest, save: SaveAndIssue): Promise<StartFate> {
-  const outcome = await host.start(request, async (start, issue) => save(start, issue));
+export async function startSession(host: Pick<WorkerHost, "start">, request: StartRequest, save: SaveAndIssue, receipt?: Receipt): Promise<StartFate> {
+  const outcome = await host.start(request, async (start, issue) => save(start, issue), receipt);
   switch (outcome.kind) {
     case "started": return { kind: "arrived", start: outcome.worker };
     case "not-started": return { kind: "never", reason: outcome.reason };

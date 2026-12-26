@@ -62,12 +62,17 @@ async function start({ hostOf, instructionsFor, request, now }: LaunchPorts, wor
   const message = await prepared(() => request(worker, said.value.lines));
   if (!message.ok) return next(withdrawn(worker, message.reason, now()));
   let sent = worker;
-  const fate = await startSession(hostOf(worker), message.value, ({ thread }, issue) => {
-    const row: Worker = { ...worker, state: "uncertain", sentAt: now(), knownInstructions: said.value.ids, ...(thread && { thread: thread.id, digest: thread.digest }) };
+  const fate = await startSession(hostOf(worker), message.value, ({ thread, cloudTurn }, issue) => {
+    const row: Worker = { ...worker, state: "uncertain", sentAt: now(), knownInstructions: said.value.ids,
+      ...(cloudTurn && worker.cloud && { cloud: { ...worker.cloud, turn: cloudTurn } }), ...(thread && { thread: thread.id, digest: thread.digest }) };
     return gate(row, () => {
       sent = row;
       issue();
     });
+  }, (session, turn) => {
+    if (sent.state !== "uncertain" || !sent.cloud || sent.cloud.turn !== turn || sent.cloud.session) return "launch changed";
+    const row = { ...sent, cloud: { ...sent.cloud, session } };
+    return gate(row, () => { sent = row; });
   });
   if (fate.kind === "arrived") return next(arrived(sent, fate.start));
   return fate.kind === "never" ? next(withdrawn(sent, fate.reason, now())) : wait(fate.reason);

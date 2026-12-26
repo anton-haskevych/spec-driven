@@ -54,6 +54,7 @@ export function nextCloudStep(worker: Worker, seen: CloudSeen, now: number): Clo
     if (isLeavingDue(worker, now)) return { kind: "hand over", why: cloud.leaves.why };
     return cloud.leaves.retry && !worker.message && report.state.kind === "working" ? { kind: "retry stop", number: cloud.leaves.retry } : undefined;
   }
+  if (cloud.waitingFor) return undefined;
   if (seen.silence === "rest") return { kind: "rest" };
   return seen.silence === "close" ? { kind: "hand over", why: "silent" } : nextWord(worker, cloud, seen);
 }

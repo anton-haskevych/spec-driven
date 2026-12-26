@@ -177,5 +177,11 @@ async function land(ports: CarryPorts, worker: Worker, tip: string, { report, op
     if (why && open.has(task.id)) return wait(`${task.id} could not be ticked (${why})`);
     if (why) ports.report(worker, `${task.id} is in another phase now and was not ticked (${why})`);
   }
-  return !cloud || cloud.carried === tip ? wait("the board did not keep a tick of it, so it was made again") : next({ ...worker, cloud: { ...cloud, carried: tip } });
+  if (!cloud || cloud.carried === tip) return wait("the board did not keep a tick of it, so it was made again");
+  const carried = { ...cloud, carried: tip };
+  if (cloud.waitingFor && report.state.kind === "parked" && report.state.sha === tip) {
+    delete carried.waitingFor;
+    carried.resolvedAt = ports.now();
+  }
+  return next({ ...worker, cloud: carried });
 }

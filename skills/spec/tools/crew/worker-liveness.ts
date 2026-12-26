@@ -11,7 +11,7 @@ const isJustSent = (sentAt: number | undefined, now: number) => sentAt !== undef
 export const asksBeforeItsFirstStep = ({ facts }: HostReading): boolean => {
   switch (facts.runtime) {
     case "claude": return facts.job === "asking" && facts.process === "none";
-    case "codex": case "claude-cloud": return false;
+    case "codex": case "codex-cloud": case "claude-cloud": return false;
   }
 };
 
@@ -21,7 +21,7 @@ export function livenessOfStarted(reading: HostReading, sentAt: number | undefin
   if (asksBeforeItsFirstStep(reading)) return { kind: "running" };
   switch (facts.runtime) {
     case "claude": return livenessOf({ ...facts, justSent: facts.justSent || isJustSent(sentAt, now) });
-    case "codex": case "claude-cloud": return livenessOf(facts);
+    case "codex": case "codex-cloud": case "claude-cloud": return livenessOf(facts);
   }
 }
 
@@ -32,7 +32,7 @@ export function livenessOfWorker(worker: Worker, { facts, changedAt }: HostReadi
   const justSent = isJustSent(sentAt, now);
   switch (facts.runtime) {
     case "codex": return livenessOf(facts);
-    case "claude-cloud": {
+    case "codex-cloud": case "claude-cloud": {
       const onItsWay = state === "starting" || (state === "uncertain" && justSent);
       return livenessOf({ ...facts, ...(!occupies(worker) ? { row: "left" } : onItsWay && { row: "on its way" }) });
     }

@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 import type { WorkflowEntry } from "../../context/overview";
 import { isoTimestamp } from "../../core/schedule";
 import { cloudSight } from "../../crew/cloud-sight";
+import { closedWork } from "../../crew/closed-work";
 import { cloudLine } from "../../crew/cloud-standing";
 import { isCoordinated } from "../../crew/coordinator-turn";
 import { factsOf, type CrewFacts } from "../../crew/crew-facts";
@@ -12,13 +13,13 @@ import { instructionsOf } from "../../crew/overseer/instruction-store";
 import { readChats } from "../../crew/overseer/read-chats";
 import { whoDirects } from "../../crew/who-directs";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
-import { inTheCloud, limitsText, occupies, ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { cloudKey, inTheCloud, limitsText, occupies, ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { freeSlots } from "../../crew/rules/slots";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import { knownWorker, type Seen } from "../../crew/worker-ports";
 import { readLocalPlans } from "../../plan/read-plans";
 import { stopStatus } from "../../crew/rules/cloud-run";
-import { appOf } from "../../runtime/identity";
+import { APP_NAMES, appOf } from "../../runtime/identity";
 import { describeLiveness } from "../../runtime/liveness";
 import { chatStartedFor, notForThisChat } from "./started-chat";
 import { seenNow, type CrewWorkers } from "./crew-workers";
@@ -90,8 +91,12 @@ const questionLines = ({ questions }: CrewFacts): string[] => [...questions].sor
 // A worker that ended while nobody looked still has its place in the rows.
 function workerLines({ run, crews }: CrewFacts, seen: CrewWorkers["seen"], lineInCloud: (worker: Worker) => string): string[] {
   const own = workersOfRun(crews, run);
+  const rows = crews.workers.filter(w => w.project === run.project);
+  const closed = closedWork({ ok: true, value: rows }, []);
+  const moving = own.filter(w => w.moveToCloud && (occupies(w) || closed.movesToCloud({ spec: w.spec, phase: w.target })?.worker.id === w.id));
   const isGone = ({ id }: Worker) => seen.get(id)?.liveness.kind === "ended";
   return [
+    ...moving.map(w => `${w.spec} ${w.target} is scheduled to move to ${APP_NAMES[cloudKey(w.moveToCloud?.destination?.host ?? "claude")]}.`),
     ...own.filter(occupies).map((worker) => worker.cloud ? lineInCloud(worker) : workerLine(worker, seen.get(worker.id))),
     ...own.some((worker) => occupies(worker) && isGone(worker)) ? ["Those not running have ended. The next crew tick closes them and starts their phases again. To go on in the same session: crew message <id> --resume"] : [],
     ...own.filter((worker) => !occupies(worker)).slice(-LAST_LEFT).map((worker) => workerLine(worker)),
@@ -101,7 +106,7 @@ function workerLines({ run, crews }: CrewFacts, seen: CrewWorkers["seen"], lineI
 // Asked only for a worker that is there.
 function cloudLines(root: string, { hub }: ProjectCrews, deps: CrewDeps): (worker: Worker) => string {
   const sight = cloudSight(hub, deps.runner), now = deps.now(), plans = lazily(() => readLocalPlans(root, deps, now));
-  return (worker) => cloudLine(worker, deps.hosts["claude-cloud"], { sight, now: now.getTime(),
+  return (worker) => cloudLine(worker, deps.hosts[cloudKey(worker.host)], { sight, now: now.getTime(),
     tasks: plans().joined(worker.spec)?.phases.find(({ id }) => id === worker.target)?.tasks });
 }
 
@@ -114,7 +119,8 @@ function workerLine(worker: Worker, now?: Seen): string {
   const { title, state, cwd, leftAt, leftWhy, claimedAt, astray } = worker;
   const left = leftAt !== undefined && !occupies(worker) ? `${state} ${at(leftAt)}${leftWhy ? ` (${leftWhy})` : ""}` : state;
   const stop = worker.cloud?.leaves && worker.cloud.leaves.why !== "silent" && stopStatus(worker.cloud.leaves);
-  return [title, knownWorker(worker).id, now?.liveness.kind === "ended" ? describeLiveness(now.liveness) : left, stop, claimedAt !== undefined && occupies(worker) && "has its claim", astray && "runs again, its place was taken", cwd].filter(Boolean).join(" · ");
+  const destination = (worker.closing?.declined || worker.cloud) && APP_NAMES[cloudKey(worker.host)];
+  return [title, destination, knownWorker(worker).id, now?.liveness.kind === "ended" ? describeLiveness(now.liveness) : left, stop, claimedAt !== undefined && occupies(worker) && "has its claim", astray && "runs again, its place was taken", cwd].filter(Boolean).join(" · ");
 }
 
 function standing({ hub }: ProjectCrews, { run, crews }: CrewFacts, now: number): string {
