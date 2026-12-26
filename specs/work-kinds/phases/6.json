@@ -32,7 +32,21 @@
     {
       "id": "6.2",
       "text": "The rule for checks: one look that decides what is built next, never waiting for time to pass",
-      "done": false
+      "done": true,
+      "evidence": "ef55ad8f7616e893b0a09c962d8c28886fb13c0b on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T14:33:25.843Z",
+      "doneBy": "cloud-a6eba940",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-a6eba940"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     },
     {
       "id": "6.3",
