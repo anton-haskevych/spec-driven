@@ -1,3 +1,5 @@
+import type { SessionReader } from "../runtime/read-sessions";
+import { codexSessions } from "./crew/worker-hosts";
 import { parseArgs } from "node:util";
 import type { BoardRunners } from "../board/load";
 import type { Board } from "../board/model";
@@ -12,6 +14,7 @@ import { defaultClaudeHome } from "../sessions/live";
 export const BOARD_USAGE = "board [focus|flight|ready|blocked|you] [--who <name|me>] [--for <name|me> [--keep <spec>]] [--json] [--local]";
 
 export interface BoardDeps extends BoardRunners {
+  codexReader?: SessionReader;
   now: Date;
   env: Env;
 }
@@ -28,7 +31,7 @@ export interface BoardArgs {
 }
 
 export function systemBoardDeps(): BoardDeps {
-  return { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), now: new Date(), env: process.env };
+  return { codexReader: codexSessions, runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), now: new Date(), env: process.env };
 }
 
 export async function boardCommand(projectDir: string, args: readonly string[], deps: BoardDeps = systemBoardDeps()): Promise<string> {

@@ -12,8 +12,6 @@ import { psProcStarts } from "../sessions/proc-starts";
 import { CLAUDE_CODE_SOURCE, ownSession, ownSessionId } from "../sessions/own";
 import type { BoardArgs, BoardDeps } from "./board";
 
-// The Claude display has one configured reader. Persisted references never start another host.
-// Keep action-oriented legacy consumers on their own path until the writer cutover.
 export async function displayBoard(projectDir: string, request: Pick<BoardArgs, "local" | "who">, deps: BoardDeps): Promise<Result<Board>> {
   const { runner, asyncRunner, claudeHome, now } = deps;
   const git = gitAt(projectDir, runner);
@@ -22,7 +20,10 @@ export async function displayBoard(projectDir: string, request: Pick<BoardArgs, 
   } : undefined;
   const inputs = await loadRuntimeBoardInputs(projectDir, { local: request.local }, {
     runner, asyncRunner, legacySource: CLAUDE_CODE_SOURCE, remote,
-    readers: [claudeSessionReader(CLAUDE_CODE_SOURCE, () => loadLiveSessions(claudeHome, psProcStarts(runner), ownSessionId(deps.env)))],
+    readers: request.local ? [] : [
+      claudeSessionReader(CLAUDE_CODE_SOURCE, () => loadLiveSessions(claudeHome, psProcStarts(runner), ownSessionId(deps.env))),
+      ...deps.codexReader ? [deps.codexReader] : [],
+    ],
   }, now);
   if (!inputs.ok) return inputs;
   const board = buildRuntimeBoard(inputs.value, now, boardMe(projectDir, runner), ownSession(deps.env), request.who);

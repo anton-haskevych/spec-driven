@@ -168,3 +168,18 @@ test("a phase in the cloud has a mark, its tasks and its last push, and is count
 test("without a cloud worker the head of the board says nothing about the cloud", () => {
   expect(renderBoard(buildRuntimeBoard(observation({ claims: [held("live", { ref: claimant, phase: "2" })] }), NOW))).not.toContain("cloud");
 });
+
+test("a complete daemon list cannot clear missing Desktop evidence on this computer", () => {
+  const doc = sessionDoc({ host: "Laptop", spec: "alpha", ref: claimant, lastWriteAt: NOW.toISOString() });
+  const view = (overrides: Partial<RuntimeBoardInputs>) => buildRuntimeBoard(observation({ sessionDocs: [doc], ...overrides }), NOW);
+  const betaSafe = (board: ReturnType<typeof view>) => board.lanes.ready.find(row => row.spec === "beta")?.safe;
+  const empty = view({});
+  expect(betaSafe(empty)).toBe(false);
+  expect(empty.footer.sessions).toContain("Codex");
+  expect(betaSafe(view({ snapshot: { coverage, sessions: [runtimeSession(claimant, { cwd: "/other" })] } }))).toBe(false);
+  expect(betaSafe(view({ snapshot: { coverage, sessions: [runtimeSession()] } }))).toBe(true);
+  expect(betaSafe(view({ sessionDocs: [{ ...doc, host: "elsewhere" }] }))).toBe(true);
+  const sessionDocs = [{ ...doc, lastWriteAt: new Date(+NOW - 86_400_000).toISOString() }];
+  expect(betaSafe(view({ sessionDocs }))).toBe(true);
+  expect(betaSafe(view({ sessionDocs, claims: [held("unknown")] }))).toBe(false);
+});
