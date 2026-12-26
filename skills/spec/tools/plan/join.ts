@@ -129,6 +129,7 @@ function phaseDocOf(copies: PhaseCopies, needs: string[], tasks: PhaseDoc["tasks
     sameFilesAs: edges.sameFilesAs.length > 0 ? edges.sameFilesAs : undefined,
     pr: edges.pr,
     due: phase.schedule.due,
+    work: phase.work,
     code: phase.code,
     playbook: phase.playbook,
     gate: phase.gate,

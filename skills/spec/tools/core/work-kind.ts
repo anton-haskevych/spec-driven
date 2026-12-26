@@ -10,3 +10,11 @@ export const isCode = (kind: WorkKind): boolean => kind === "code";
 export function readWork(work: unknown, code: boolean): { work?: WorkKind; code: boolean } {
   return isWorkKind(work) ? { work, code: isCode(work) } : { code };
 }
+
+export function needsReason(target: WorkKind | undefined): boolean {
+  return target === "setup" || target === "check" || target === "ask";
+}
+
+export function builds(phase: { work?: WorkKind; code: boolean }): boolean {
+  return phase.code || phase.work === "design";
+}
