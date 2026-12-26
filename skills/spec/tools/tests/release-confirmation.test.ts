@@ -33,3 +33,14 @@ test("a passed gate follows its verified PR and SHA through a record reread", ()
   expect(after.merges).toEqual([first, { ...second, passedGate: "publish" }]);
   expect(after.deployed).toBeUndefined();
 });
+
+test("one gate covers the same PR and merge even when its task proofs arrived in parts", () => {
+  const merges = [first, { ...first, tasks: ["1.2"] }];
+  const view = board({ merges });
+  const result = replay({ gate: "publish", pr: "1", merge: first.mergedSha, coverage: releaseCoverage({ ...phase, merges }) })(view);
+  if (!("ops" in result)) throw Error("gate evidence missing");
+  const saved = planWrites(view, result.ops, validateRecordDoc);
+  if (saved.kind !== "planned") throw Error("invalid gate evidence");
+  const after = readWritablePlan(viewWith(view, saved.changes), "x")!.phases[0]!;
+  expect(after.merges?.map(m => m.passedGate)).toEqual(["publish", "publish"]);
+});

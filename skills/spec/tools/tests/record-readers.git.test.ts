@@ -206,10 +206,10 @@ describe("one-spec readers of a joined spec (real git)", () => {
     expect(await readyCommand(repo.dir, ["beta"], isolatedRunner)).toStartWith("Ready now: 1 Use");
   });
 
-  test("a joined spec whose record tasks are all done is finished, though its progress.md is a stub", () => {
+  test("joined code with all tasks done stays open through release, even with a stub progress.md", () => {
     const nodes = loadNodes(repo.dir, readLocalPlans(repo.dir, { runner: isolatedRunner }, NOW));
-    expect(nodes.get("gamma")?.phases).toEqual([{ id: "1", done: true, deployed: false }]);
-    expect(isFinished(nodes.get("gamma")!)).toBe(true);
+    expect(nodes.get("gamma")?.phases).toEqual([{ id: "1", done: true, deployed: false, unfinished: true }]);
+    expect(isFinished(nodes.get("gamma")!)).toBe(false);
     expect(isFinished(loadNodes(repo.dir).get("gamma")!)).toBe(false);
   });
 

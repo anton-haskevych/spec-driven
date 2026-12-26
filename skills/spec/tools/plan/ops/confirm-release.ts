@@ -27,10 +27,10 @@ export function confirmRelease(intent: Confirmation, see?: (seen: ChangeSeen) =>
       if (!current.tasks.length || current.tasks.some(t => !t.done || t.unpushed)) return { refused: `Phase ${phase} is not finished and pushed` };
       return { phase: { ...current, deployed: day }, line: `Phase ${phase} marked deployed ${day}` };
     }
-    const match = current.merges?.find(item => String(item.number) === pr && item.mergedSha === merge);
-    if (!match || !gate?.trim() || !merge || !fullCommit(merge)) return { refused: "the gate needs a verified PR and merge commit" };
-    if (match.passedGate === gate) return { unchanged: `Gate ${gate} already recorded for #${pr}` };
-    const merges = current.merges!.map(item => item === match ? { ...item, passedGate: gate } : item);
+    const matches = current.merges?.filter(item => String(item.number) === pr && item.mergedSha === merge);
+    if (!matches?.length || !gate?.trim() || !merge || !fullCommit(merge)) return { refused: "the gate needs a verified PR and merge commit" };
+    if (matches.every(item => item.passedGate === gate)) return { unchanged: `Gate ${gate} already recorded for #${pr}` };
+    const merges = current.merges!.map(item => matches.includes(item) ? { ...item, passedGate: gate } : item);
     return { phase: { ...current, merges }, line: `Gate ${gate} passed for #${pr} · Phase ${phase}` };
   }, see);
   return view => {

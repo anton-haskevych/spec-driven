@@ -4,7 +4,7 @@ import { unsentChanges } from "../record/unsent";
 import type { Hub } from "../hub/open";
 import { validateRecordDoc } from "../plan/kinds";
 import { livePlan, type Publication, type ReleaseProof } from "../plan/ops/live";
-import { PLAN_OPS } from "../plan/pr-sync-send";
+import { failureOf, PLAN_OPS } from "../plan/pr-sync-send";
 import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
 import { writeRecord } from "../record/write";
@@ -27,12 +27,5 @@ export async function publishLive(port: RecordPort, observed: RecordView, proofs
   if ("refused" in check) return check.refused;
   if ("unchanged" in check) return;
   const result = await guardedWrite(() => writeRecord(port, view => published && !published() ? { refused: "published policy changed" } : plan(view), { snapshot: true, validate: validateRecordDoc, maxOps: PLAN_OPS }));
-  if (!result.ok) return result.reason;
-  const written = result.value;
-  switch (written.kind) {
-    case "unchanged": case "landed": return;
-    case "conflict": return `${written.path} changed during release`;
-    case "invalid": return written.problems.join("; ");
-    default: return written.reason;
-  }
+  return result.ok ? failureOf(result.value) : result.reason;
 }
