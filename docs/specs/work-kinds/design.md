@@ -47,7 +47,7 @@ Board:
 ```
 READY   ★ = shares no files with anything in flight
   1 ★  gift-cards · 4 (PR B)   code     /spec execute   p1
-  2    staff-roles · 1         design   /spec execute   p2
+  2    staff-roles · 1         design · interactive   /spec execute   p2
 
 SETUP, CHECKS AND QUESTIONS
   set up  studio-media · 12    Jane's studio gets its first video
@@ -60,9 +60,9 @@ studio-media · built and live · left: set up 2, ask 1
 gift-cards · left: code 3, design 1, set up 1
 ```
 Label design as ready for an interactive session. Crews build code only. Show merged work awaiting release separately from code to build. Say “activation pending” only for a known outstanding switch.
-Zero counts are left out. Phases from before this spec that only say "no code" count as `no code 4`.
+The table and focus rows use the same line without repeating the name. Use `awaiting merge 1` for built work and `awaiting release 1` for merged work, separated by ` · `. Zero counts are left out. Phases from before this spec that only say "no code" count as `no code 4`.
 
-Status table: the Status column says `✅ live`, `✅ done`, `🟣 merged` (with the reason it isn't live), else as today. The
+Status table: the Status column says `✅ live`, `✅ done`, `🟣 merged` (with the reason it isn't live), `🔵 built · awaiting merge`, else as today. A tick in a file plan stays done unless a release mark proves live. The
 Phase column ends with the kind when it isn't code: `9 — Contacts export · ask`.
 
 Page: a square is green only when live. `merged` gets its own shade. Bars split "to do" into code and no code.
