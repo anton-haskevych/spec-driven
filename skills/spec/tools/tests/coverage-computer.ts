@@ -36,4 +36,3 @@ export function computer(coveredBy = ["alpha"]) {
   return { home, hub, tree, deps, record, waiting, starts, ports, save, refresh, send: () => sendGroup(ports),
     [Symbol.dispose]() { tree.cleanup(); home[Symbol.dispose](); } };
 }
-
