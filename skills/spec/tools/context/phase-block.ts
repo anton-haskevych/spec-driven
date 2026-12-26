@@ -13,7 +13,7 @@ export function phaseDelivered({ entry, liveTasks }: PhaseState, worker: boolean
 
 export function phaseBlock(phase: PhaseState, worker = false): string {
   const { id, pointer, entry, liveTasks, code, gate, playbook } = phase;
-  const metadata = [`Phase ${id}`, code ? "code" : "task", gate && `gate ${gate}`, playbook && `playbook ${playbook}`];
+  const metadata = [`Phase ${id}`, phase.work ?? (code ? "code" : "no code"), gate && `gate ${gate}`, playbook && `playbook ${playbook}`];
   const location = liveTasks ? `${pointer} (prose only)` : pointer;
   const lines = ["### Phase entry", metadata.filter(Boolean).join(" · ")];
   if (worker && liveTasks?.lines) {

@@ -12,7 +12,7 @@ export function changeWords({ command, args }: Pick<SavedChange, "command" | "ar
   const where = [spec, task ?? (phase === undefined ? id ?? source.card : `phase ${phase}`)].filter((each) => typeof each === "string").join(" ");
   const said = Object.entries(args).flatMap(([name, value]) => contentOf(name, value)).join(", ");
   // People know a field's command by the field.
-  const name = typeof args.key === "string" ? args.key : command;
+  const name = typeof args.key === "string" ? args.key : phaseCommandName(command);
   return [name, typeof action === "string" && action, where && `on ${where}`, said && `(${said.length > MOST ? `${said.slice(0, MOST)}…` : said})`].filter(Boolean).join(" ");
 }
 
@@ -22,4 +22,13 @@ function contentOf(name: string, value: unknown): string[] {
   const values = (Array.isArray(value) ? value.flat() : [value ?? "none"]).map(String).filter(Boolean);
   // A sentence speaks for itself.
   return values.some((each) => each.includes(" ")) ? values.map((each) => `"${each}"`) : values.length ? [`${name} ${values.join(" ")}`] : [];
+}
+
+export function phaseCommandName(command: string) {
+  if (command === "tickWork") return "tick";
+  if (command === "setWork") return "set";
+  if (command === "splitWork") return "split";
+  if (command === "moveWork") return "move";
+  if (command === "addWork") return "add";
+  return command;
 }

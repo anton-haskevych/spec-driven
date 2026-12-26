@@ -3,10 +3,14 @@ import { PLAN_INTENTS, planIntentPlanner, type PlanCommand } from "../plan/plan-
 import { viewOf } from "./fake-record";
 
 const SAMPLES: Record<PlanCommand, object> = {
+  addWork: { spec: "s", title: "T", edges: { work: "setup", needs: ["1"], why: { "1": "host" } }, tasks: ["x"] },
   add: { spec: "s", title: "T", edges: { needs: ["1"], pr: "B", code: false }, tasks: ["x"] },
+  splitWork: { spec: "s", id: "3", titles: ["Rest"], items: [["3.1", "3.2"]] },
+  moveWork: { spec: "s", tasks: ["3.1"], to: "4", from: "3" },
   split: { spec: "s", id: "3", titles: ["Rest"], items: [[1, 2]] },
   move: { spec: "s", tasks: ["3.1"], to: "4", from: "3" },
   task: { spec: "s", phase: "3", action: "edit", task: "3.1", text: "x" },
+  setWork: { spec: "s", phase: "1", fields: { work: "design", why: { "2": "sample" } } },
   set: { spec: "s", phase: "3", fields: { needs: [], needsDeployed: ["1"], sameFilesAs: [], pr: null, gate: "design", title: "T", outcome: "" } },
   deployed: { spec: "s", phase: "1", day: "2026-11-12" },
   park: { spec: "s", phase: "1", question: "Q?", recommend: "no", at: "T1" },

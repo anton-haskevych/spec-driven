@@ -34,15 +34,21 @@ function project(status = "active") {
     return result;
   } };
   const deps = fieldWriteDeps({ runner: publishing, seams });
-  const prep = () => addCard(tree.root, ["Work", "--quote", "My request", "--app", "codex", "--cover", "prep", "--if-uncovered"], deps, "card add");
+  const prep = (work = "design") => addCard(tree.root, ["Work", "--quote", "My request", "--app", "codex", "--cover", "prep", "--if-uncovered", "--work", work], deps, "card add");
   return { record, prep, reopen: () => specStatusCommand(tree.root, ["prep", "active"], publishing, deps), [Symbol.dispose]: tree.cleanup };
 }
 
 test("prep replaces ended coverage once, even before its folder is published", async () => {
   using mac = project("");
+  const before = mac.record.tip;
+  expect(await mac.prep("ask")).toContain("cannot be a card kind");
+  expect(mac.record.tip).toBe(before);
   expect(await mac.prep()).toContain("c2 added");
   expect(docOf(mac.record, "sources/c2/a.json")).toMatchObject({ quote: "My request" });
-  expect(await mac.prep()).toContain("c2");
+  const added = mac.record.tip;
+  expect(await mac.prep("setup")).toContain("c2 already covers prep");
+  expect(mac.record.tip).toBe(added);
+  expect(docOf(mac.record, "cards/0/c2.json")).toMatchObject({ tags: ["Work: design"], coveredBy: ["prep"] });
   expect(docOf(mac.record, "cards/0/c3.json")).toBeUndefined();
 });
 

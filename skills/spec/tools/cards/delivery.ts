@@ -13,7 +13,7 @@ import { FIELDS_LAYOUT, supportsSpecLayout } from "../record/layout";
 import type { GroupPorts } from "../record/next-group";
 import { planWrites } from "../record/plan-writes";
 import { viewWith } from "../record/view";
-import { CARD_COMMAND, canRemoveCoverage, readCardIntent } from "./intents";
+import { isCardCommand, canRemoveCoverage, readCardIntent } from "./intents";
 import { findCard } from "./plans";
 import { missingSpecCards, specCard, specCardSeed } from "./spec-card";
 
@@ -21,7 +21,7 @@ export type PublishedSpec = { claude: string; brief?: string } | "deleted" | und
 export type PublishedSpecs = (name: string) => PublishedSpec;
 
 export function cardDependency(change: UnsentChange): string | undefined {
-  const intent = change.command === CARD_COMMAND && readCardIntent(change.args);
+  const intent = isCardCommand(change.command) && readCardIntent(change.args);
   if (!intent || intent.action === "tag-set") return;
   return cardDocPath(intent.action === "source" ? intent.source.card : intent.id);
 }
@@ -30,7 +30,7 @@ export function coverageDelivery(published: PublishedSpecs): NonNullable<GroupPo
   return (change, before, after) => {
     const field = change.command === FIELD_COMMAND && readFieldIntent(change.args);
     if (field && setsOpenStatus(field)) return restoreCoverage(after, [field.spec], published, isoTimestamp(new Date(change.madeAt)));
-    const intent = change.command === CARD_COMMAND && readCardIntent(change.args);
+    const intent = isCardCommand(change.command) && readCardIntent(change.args);
     if (!intent || !canRemoveCoverage(intent)) return;
     const original = findCard(before, intent.id);
     if (typeof original === "string") return;

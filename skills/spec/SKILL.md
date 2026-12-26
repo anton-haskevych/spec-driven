@@ -56,22 +56,13 @@ true`
 
 ## Sub-command parse
 
-Before treating `$ARGUMENTS` as a feature name, check for an explicit sub-command token. With Bun, `spec.ts context` applies these same rules and a pack's `spec=` wins; apply them by hand when there is no pack.
-
 **Sub-command set:** `prep`, `create`, `resume`, `execute`, `review`, `update`, `handoff`, `status`, `list`, `idea`, `babysit`, `oversee-crew`.
 
-**Matching rule** (case-insensitive, whitespace-tokenized):
+With Bun, `spec.ts context` applies these rules and a pack's `spec=` wins. Without a pack, check for an explicit sub-command before inferring the feature. Split `$ARGUMENTS` on whitespace and strip trailing `.,;:!?` from each token. Match case-insensitively. Use the first token if it names a sub-command, otherwise the last if it does. If neither matches, follow *Routing*. Remove the matched token. The first remaining token is `feature`, the rest a **chunk hint** (`/spec execute my-feature phase 3a` and `/spec my-feature phase 3a execute` both pass `phase 3a`).
 
-1. Split `$ARGUMENTS` on whitespace and strip trailing `.,;:!?` from each token.
-2. If the **first** token is in the sub-command set: `sub_command = first`, `rest = the remaining tokens`.
-3. Else if the **last** token is in the sub-command set: `sub_command = last`, `rest = all-but-last tokens`.
-4. Else: no sub-command — fall through to `## Routing` below.
+**Chunk reference in the feature slot.** If the first remaining token is a whole chunk reference — `next`, `continue` (the phase somebody left), a phase id (`3`, `7ab`, `9.10`), `phase<id>` or `phase-<id>`, or `phase` followed by another token — and no spec has that name, all remaining tokens form the hint and `feature` is empty (`/spec execute phase15` → hint `phase15`). A spec that really exists by that name (`2fa`, `next`) stays the feature; `phase2-rollout` is a name, not a reference.
 
-`feature` is the first token of `rest`; any tokens after it are a **chunk hint** passed through to the mode (`/spec execute my-feature phase 3a` and `/spec my-feature phase 3a execute` → feature `my-feature`, hint `phase 3a`).
-
-**Chunk reference in the feature slot.** If that first token is a whole chunk reference — `next`, `continue` (the phase somebody left), a phase id (`3`, `7ab`, `9.10`), `phase<id>` or `phase-<id>`, or `phase` followed by another token — and no spec has that name, the whole of `rest` is the hint and `feature` is empty (`/spec execute phase15` → hint `phase15`). A spec that really exists by that name (`2fa`, `next`) stays the feature; `phase2-rollout` is a name, not a reference.
-
-If `feature` is empty after extraction, resolve it as in the no-spec rule above. **Exceptions:** for `list`, `rest` is an optional filter; do not infer from context. For `idea`, everything after the token is the idea's text, not a feature name. `oversee-crew` takes an optional spec, only when named: never infer one.
+If `feature` is empty after extraction, resolve it as in the no-spec rule above. **Exceptions:** for `list`, the remaining text is an optional filter; do not infer from context. For `idea`, everything after the token is the idea's text, not a feature name. `oversee-crew` takes an optional spec, only when named: never infer one.
 
 **Dispatch:** Start with the selected guide's Overview and follow the applicable procedure. A completed report, refusal or stop ends the request first. An overview grants no authority.
 
@@ -102,11 +93,7 @@ For review, check authorship first. An author follows [Sending a review](#sendin
 
 ## Session lifecycle
 
-One session works one spec, and usually one chunk:
-
-1. A fresh session starts with `/spec resume <name>` or `/spec execute <name>`. That invocation ties the session to the spec: by the name it gives or, when it gives none, by the conversation, then by this tree's claim or the one spec its changed files belong to (the pack says `inferred="true"`). Never by the branch name.
-2. Work runs until the stopping rule in `execute.md` fires.
-3. `/spec handoff` closes the session. The next chunk starts in a new session.
+One session works one spec, usually one chunk. A fresh `/spec resume <name>` or `/spec execute <name>` binds it by explicit name, then conversation, then this tree's claim or the sole spec its changes belong to (`inferred="true"`). Never infer from the branch name. Work until execute's stopping rule, then close with `/spec handoff`. Start the next chunk in a new session.
 
 **A session that handed off may stay open** as the user's own tab: it answers questions, reads the board and launches the next phase, even into its own tree (an idle session with no claim doesn't hold it). Before it writes in a tree again (commit, merge main, push, edit a file), it runs `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts claim list`. If another live session holds a claim on that tree, it doesn't write: it tells the user which session holds it and offers to ask that session through `SendMessage`.
 
@@ -150,7 +137,7 @@ Before sending or resolving a conflict, follow [publication and recovery](refere
 
 ## Plan changes
 
-Before a plan edit or manual board read, open [plan changes and sources](references/plan-changes.md). Use [revision](references/plan-changes.md#revise-existing-work-together) for agreed reorganizations. A preview never grants approval. Never recreate an existing plan with `plan apply`.
+Give each phase exactly one [work kind](references/layout.md#work-kinds). Separate different results before writing tasks. Before a plan edit or manual board read, open [plan changes and sources](references/plan-changes.md). Use [revision](references/plan-changes.md#revise-existing-work-together) for agreed reorganizations. A preview never grants approval. Never recreate an existing plan with `plan apply`.
 
 Join before individual phase changes in execute, review, update or handoff. Revisions preserve each plan’s original home. Read live progress with `context status <spec>` or `context execute <spec> <phase>`. Keep joined progress, questions and handoffs on the board, even when origin is unavailable. Use the phase writers and report their actual result. Preserve all gate and evidence requirements. Only a file plan can be changed by hand without Bun.
 
@@ -164,13 +151,8 @@ Leave [inline and mixed plans](legacy-layout.md) intact when a join cannot accou
 
 For a bare name, use the conversation and folder to choose the mode, then follow [Changing modes in this chat](#changing-modes-in-this-chat). A provisional resume pack cannot decide intent.
 
-Check if a spec folder exists at `docs/specs/$ARGUMENTS/`.
+At `docs/specs/$ARGUMENTS/`, follow [create.md](create.md) for a missing folder and [prep.md](prep.md) to resume reconnaissance without `progress.md`. When the index exists, including a board stub, use the conversation.
 
-**Spec does not exist** → read [create.md](create.md) and follow its instructions
-
-**Spec exists, still in prep** (no `progress.md` — only `product-brief.md`/`research/`) → read [prep.md](prep.md); it resumes reconnaissance from where it left off.
-
-**Spec exists** (has `progress.md`; a spec on the board keeps it as a stub, *Plan changes*) → determine intent from conversation context:
 - User mentions "handoff", "hand off", "wrap up", "pass to next agent", or "closing session" → read [handoff.md](handoff.md)
 - User mentions "review", "critique", "evaluate", "collegium", or asks for agents to review the spec → read [review.md](review.md)
 - User just finished implementation, mentions updating/checking off items, or says "update" → read [update.md](update.md)
@@ -178,14 +160,12 @@ Check if a spec folder exists at `docs/specs/$ARGUMENTS/`.
 
 ## Preconditions
 
-Every mode that works on an existing spec (`resume`, `execute`, `review`, `update`, `handoff`, `status`, `babysit`) runs this check first — one definition, referenced by name from each mode file. Resolve `docs/specs/<name>/`, then:
+For an existing spec resolve `docs/specs/<name>/` and check in order. Prep folders also lack a ledger.
 
 1. **Missing folder** → print `Spec '<name>' not found at docs/specs/<name>/.` and stop. Never offer to create — that is `create`'s job.
 2. **Prep stage** (folder exists, no `progress.md` — only `seed.md` / `product-brief.md` / `research/`) → the spec body isn't written yet. Take the mode's prep-stage action from the table and stop.
 3. **Legacy layout** (has `progress.md` and either lacks `ledger/INDEX.md` or still has inline work) → read [legacy-layout.md](legacy-layout.md) and apply the section for this mode wherever the mode file targets files the spec doesn't have.
 4. Otherwise → current layout; continue with the mode.
-
-Check prep stage **before** legacy: a prep-stage folder also lacks `ledger/INDEX.md` and must not be misread as legacy.
 
 | Mode | Prep-stage action |
 |---|---|
@@ -197,7 +177,7 @@ Check prep stage **before** legacy: a prep-stage folder also lacks `ledger/INDEX
 
 Deterministic. Used by `resume` (to suggest) and `execute` (to pick when no chunk hint is given). The packs and `spec.ts ready <name>` compute it; without Bun, apply it by hand.
 
-1. **Ready set** = every open phase whose edges are satisfied ([Phase edges](references/layout.md#phase-edges)): each `needs` phase is ticked, each `needs-merged` phase is proven merged on the default branch, each `needs-deployed` phase is ticked and marked deployed, and no `same-files-as` sibling is in progress or ahead of it in `progress.md` order. A phase already in progress (some sub-items ticked) comes first. When no phase file declares edges, the ready set is just the first unchecked phase, as before.
+1. **Ready set** = every open phase whose edges are satisfied ([Phase edges](references/layout.md#phase-edges)): each `needs` phase is ticked, each `needs-merged` phase is proven merged on the default branch, each `needs-deployed` phase is ticked and marked deployed, and no `same-files-as` sibling is in progress or ahead of it in `progress.md` order. A phase already in progress (some sub-items ticked) comes first. For undeclared edges use the implicit predecessors in the linked rules.
 2. **Active phase** = the first phase in the ready set that no other live session on this machine, and nobody on another machine, has claimed ([Claims](references/tools/worktrees.md#claims)); the packs name the claimed phases they skip. The rest of the set are phases that can run in parallel, for example in another worktree and session.
 3. **Next chunk** = the first contiguous run of `- [ ]` lines under the same heading in that phase's entry, capped at 5 items. If the unchecked items span sub-headings or are split by checked items, take the first contiguous run.
 4. **Nothing ready but phases still open** → the spec is blocked. Say what blocks it (the waiting reasons) and stop.
@@ -232,17 +212,11 @@ A review row chosen from Next sessions or a direct request to the plan's author 
 
 ## Reports
 
-A report of work done (execute's end-of-chunk brief, handoff, a standalone update, review) opens with three lines, then the mode's own block:
+Open execute's end-of-chunk report, handoff, standalone update and review with three lines before the mode's own block.
 
-```
-Impact: test runs behave the same as this morning — nothing you'd notice yet.
-On merge: nothing changes for anyone; it unlocks phase 12, the speed-up itself.
-Left: phases 12–14, then PR E (the last of five PRs for faster backend tests).
-```
-
-- **Impact** starts from the first sentence of the **Outcome** line of each phase this session moved (the execute pack holds the entry), plus a number when one was measured (`14 min → 5 min`). Say "nothing you'd notice yet" when that is the truth. No file names.
-- **On merge** says what merging this branch changes for whom, and what it unlocks.
-- **Left** comes from `spec.ts ready <name>`: the phases still open and the PRs still to come.
+- **Impact:** Start with the first sentence of each affected phase's **Outcome** from the pack. Include measured changes (`14 min → 5 min`). Say "nothing you'd notice yet" when true. Omit file names.
+- **On merge:** Say what changes for whom and what it unlocks.
+- **Left:** Give open phases and upcoming PRs from `spec.ts ready <name>`.
 - Gloss every internal label the first time a report uses it: `PR C2 (the second of three PRs for the lock work)`, `phase 12 (the speed-up)`.
 
 A handoff prints the header once; the update flow it runs skips its own. Resume and status don't print it (no work was done; status is tool-rendered), and babysit's final report keeps its shape.
@@ -256,7 +230,7 @@ One rule for every mode: when to decide and when to ask.
 - **Decide, then list it.** A choice with a sound answer that stays inside the work and can be undone: a mechanism where either option meets every concern, a name, where a file splits, which of two equivalent tools to use. Make it, then list it under `Say if wrong:` in the next report, all on one line: `Say if wrong: in-flight notes per phase file, not sections (git test showed sections conflict) · lessons as one-line pointers`.
 - **Ask.** The answer changes what the work is (a deliverable cut or added, the phase Goal or Outcome), moves scope between specs or reorders another spec's phases, deletes or migrates data, changes an external contract, or two sound positions genuinely contradict. Give your recommendation with each. Having a recommendation never turns a fork into a default.
 
-Always asked, whatever the recommendation: the prep brief stop, review's forks, claim take-over, opening a PR (execute.md §10's question, unless the spec's `ship:` or settings `pr.ship` answers it) and the merge method when `pr.merge` is unset, merging, deploy confirmation, create's phasing gate, task-phase items only a person can do, and preflight's and the persona council's *Forks for you*. A crew worker parks the phase on them instead of asking (`phase park`, execute.md → *Crew worker*).
+Always asked, whatever the recommendation: the prep brief stop, review's forks, claim take-over, opening a PR (execute.md §10's question, unless the spec's `ship:` or settings `pr.ship` answers it) and the merge method when `pr.merge` is unset, merging, deploy confirmation, create's phasing gate, tasks only a person can do, and preflight's and the persona council's *Forks for you*. A crew worker parks the phase on them instead of asking (`phase park`, execute.md → *Crew worker*).
 
 ## Spec layout and writing
 

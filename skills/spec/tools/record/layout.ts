@@ -14,8 +14,11 @@ export const MERGE_WAIT_LAYOUT = 5;
 // A sealed release. A plugin that doesn't know the hold refuses that spec.
 export const RELEASE_LAYOUT = 6;
 
+// A queued evidence tick can no longer close a task converted to code.
+export const WORK_PROOF_LAYOUT = 7;
+
 export function supportsSpecLayout(layout: number): boolean {
-  return layout <= RELEASE_LAYOUT;
+  return layout <= WORK_PROOF_LAYOUT;
 }
 
 // Every home the record has for a spec's data is in use, so nothing is read from its files.

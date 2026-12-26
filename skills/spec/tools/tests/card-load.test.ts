@@ -151,3 +151,8 @@ describe("loadPlan", () => {
     expect("refused" in refused && refused.refused).toEndWith("… and 2 more");
   });
 });
+
+test("a reserved tag with an unknown kind refuses the whole load", () => {
+  const docs = docsOf({ cards: { c96: cardDoc({ tags: ["Work: later"] }) }, sources: { "c96/a": sourceDoc() } });
+  expect(run(docs, viewOf({})).result).toEqual({ refused: expect.stringContaining("later") });
+});

@@ -4,7 +4,7 @@ import type { DocumentChange } from "../record/confirmed";
 import { parseDoc } from "../record/document";
 import type { RecordCommit } from "../record/event-rules";
 import type { UnsentChange } from "../record/unsent";
-import { CARD_COMMAND, canRemoveCoverage, readCardIntent } from "./intents";
+import { isCardCommand, canRemoveCoverage, readCardIntent } from "./intents";
 import { cardDocPath, sourceDocPath, SOURCES_FOLDER } from "./paths";
 import { readSourceDoc } from "./source-doc";
 import { SPEC_APP } from "./spec-card";
@@ -15,7 +15,7 @@ export function replacementEvents(project: string, commits: readonly RecordCommi
   const sources = new Map(documents.filter(doc => doc.path.startsWith(SOURCES_FOLDER)).map(doc => [doc.path, doc.text]));
   return commits.flatMap(({ marker, paths }) => {
     const saved = marker && waiting.get(marker);
-    if (!saved || saved.command !== CARD_COMMAND) return [];
+    if (!saved || !isCardCommand(saved.command)) return [];
     const intent = readCardIntent(saved.args);
     if (!intent || !canRemoveCoverage(intent)) return [];
     const verb = intent.action === "cover" ? "unlinked" : intent.status === "done" ? "closed" : "dropped";

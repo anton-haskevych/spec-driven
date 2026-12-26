@@ -19,7 +19,7 @@ function edit(plan: JoinedPlan, name: string, body: Record<string, unknown>) {
   const spec = plan.spec.name;
   const args = { ...body, spec };
   switch (name) {
-    case "addPhase": return addEdit(decode(PLAN_INTENTS.add, { tasks: [], edges: {}, ...args }))(plan);
+    case "addPhase": return addEdit(decode(PLAN_INTENTS.addWork, { tasks: [], edges: {}, ...args }))(plan);
     case "setPhase": return setEdit(decode(PLAN_INTENTS.set, args))(plan);
     case "splitPhase": {
       const split = decode(PLAN_INTENTS.split, args);

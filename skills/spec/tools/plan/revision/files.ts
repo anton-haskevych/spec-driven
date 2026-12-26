@@ -1,7 +1,6 @@
 import { relative, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { readTextIfExists } from "../../core/files";
-import { setFrontmatterLine, removeFrontmatterLine } from "../../core/frontmatter-patch";
 import { phaseFileText } from "../../phases/template";
 import type { FileChange } from "../../core/land-on-ref";
 import { planExport } from "../export";
@@ -31,11 +30,7 @@ export function publicationFiles(root: string, revision: Pick<Revision, "inputs"
     const active = { ...next, phases: next.phases.filter(p => !p.retired) };
     const exported = planExport(active, { progress: read("progress.md") ?? "", phases: files }, false);
     for (const { pointer, text } of exported.files) {
-      const phase = active.phases.find(p => p.file === pointer);
-      const gate = phase?.gate;
-      const updated = !phase ? { kind: "ok", text } as const : gate ? setFrontmatterLine(text, "gate", gate) : removeFrontmatterLine(text, "gate");
-      if (updated.kind !== "ok") throw Error("Invalid phase guidance " + pointer);
-      edits.push({ path: path(pointer), text: updated.text });
+      edits.push({ path: path(pointer), text });
     }
     edits.push({ path: path(HISTORY), text: historyText(next) });
   }

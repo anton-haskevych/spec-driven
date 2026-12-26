@@ -1,3 +1,5 @@
+import { projectWaits } from "../plan/wait-graph";
+import type { WaitGraph } from "../ready/work-waits";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { markdownFilesIn, readTextIfExists } from "../core/files";
@@ -33,10 +35,12 @@ export interface DoctorContext {
   playbooks: ReadonlySet<string>;
   plans: PlanSource;
   readOnlyBoard?: boolean;
+  waits?: () => WaitGraph;
 }
 
 export function doctorContext(projectDir: string, plans: PlanSource, { nodes = loadNodes(projectDir, plans), readOnlyBoard }: { nodes?: DoctorContext["nodes"]; readOnlyBoard?: boolean } = {}): DoctorContext {
-  return { projectDir, statuses: allowedStatuses(projectDir), nodes, gates: loadGates(projectDir), today: isoDay(new Date()),
+  let graph: WaitGraph | undefined;
+  return { projectDir, waits: () => graph ??= projectWaits(nodes, plans.state), statuses: allowedStatuses(projectDir), nodes, gates: loadGates(projectDir), today: isoDay(new Date()),
     playbooks: new Set(loadPlaybooks(projectDir).map(({ name }) => name)), plans, readOnlyBoard };
 }
 
@@ -50,7 +54,7 @@ export function runDoctor(spec: SpecFolder, context: DoctorContext): Issue[] {
     ...specOverdueIssues(join(spec.dir, "CLAUDE.md"), context.nodes.get(spec.name), context.today),
     ...phaseScheduleIssues(state, context.today),
   ];
-  const tasks = [...taskPhaseIssues(state), ...phaseGateIssues(state), ...phasePlaybookIssues(state, context.playbooks)];
+  const tasks = [...taskPhaseIssues(state, undefined, context.waits?.()), ...phaseGateIssues(state), ...phasePlaybookIssues(state, context.playbooks)];
   const prOpeningFile = join(spec.dir, "pr-opening.md");
   const gates = gateIssues(prOpeningFile, readTextIfExists(prOpeningFile) ?? "", context.gates);
   return [...metaIssues(spec, context), ...graph, ...ledgerIssues(spec, context.projectDir), ...planIssues(spec, context), ...edges, ...schedule, ...tasks, ...gates];

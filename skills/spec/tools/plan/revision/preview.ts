@@ -1,3 +1,6 @@
+import { boardWaits, projectWaits } from "../wait-graph";
+import { changedWaits } from "../../ready/work-waits";
+import { proofProblems } from "../docs/work-proof";
 import { isDeepStrictEqual } from "node:util";
 import { gitAt } from "../../core/git";
 import { treeAheadLine } from "../../context/board-lines";
@@ -53,7 +56,7 @@ function snapshot(folder: SpecFolder, plans: PlanSource) {
 }
 
 function validate(before: JoinedPlan, after: JoinedPlan, moved: ReadonlySet<string>) {
-  const problems = [...specPlanProblems(after.spec, after.phases), ...shipAloneMoves(before.spec, before.phases, after.phases)];
+  const problems = [...proofProblems(before.phases, after.phases), ...specPlanProblems(after.spec, after.phases), ...shipAloneMoves(before.spec, before.phases, after.phases)];
   for (const phase of after.phases) problems.push(...readPhaseDoc(phase).problems);
   for (const phase of before.phases) {
     const revised = after.phases.find(p => p.id === phase.id);
@@ -101,19 +104,22 @@ function readDraft(draft: unknown, spec: string, first: ReturnType<typeof readIn
   return { changes: Array.isArray(draft.changes) ? draft.changes : [], order: draft.preferredOrder };
 }
 
+function setOrder(target: JoinedPlan, order: unknown) {
+  if (order !== undefined) {
+    if (!Array.isArray(order)) throw Error("Expected order groups");
+    const problems: string[] = [];
+    target.spec.preferredOrder = preferredGroups(order.map(group => group?.phases), target.phases.filter(p => !p.retired).map(p => p.id), problems);
+    if (problems.length) throw Error(problems.join("; "));
+  }
+}
+
 export function prepareRevision(root: string, spec: string, draft: unknown, deps: PlanReadDeps, also: string[] = [], plans = readPlansAt(root, deps, new Date())) {
   const inputs = [spec, ...also].map(name => readInput(root, plans, name));
   if (new Set([spec, ...also]).size !== inputs.length) throw Error("Duplicate revision scope");
   const { changes, order } = readDraft(draft, spec, inputs[0]!);
   const before = new Map(inputs.map(i => [i.folder.name, i.plan]));
   const after = revise(before, spec, changes);
-  if (order !== undefined) {
-    if (!Array.isArray(order)) throw Error("Expected order groups");
-    const problems: string[] = [];
-    const target = after.get(spec)!;
-    target.spec.preferredOrder = preferredGroups(order.map(group => group?.phases), target.phases.filter(p => !p.retired).map(p => p.id), problems);
-    if (problems.length) throw Error(problems.join("; "));
-  }
+  setOrder(after.get(spec)!, order);
   const nodes = loadNodes(root, plans);
   const effects = inputs.map(({ plan, folder }) => {
     const next = after.get(folder.name)!;
@@ -129,6 +135,12 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
     }
     return effect;
   });
+  const view = recordViewOf(plans.record);
+  const fileGraph = projectWaits(nodes, plans.state);
+  const initial = view ? boardWaits(view, fileGraph) : fileGraph;
+  for (const [name, plan] of before) initial.set(name, plan.phases);
+  const waitProblems = changedWaits(initial, new Map([...after].map(([name, plan]) => [name, plan.phases])));
+  if (waitProblems.length) throw Error(waitProblems.join("; "));
   const affected = effects.flatMap(e => e.affected);
   const { rows, warnings } = readAssignments(gitAt(root, deps.runner), "origin");
   const assignments = rows.filter(r => before.has(r.spec));

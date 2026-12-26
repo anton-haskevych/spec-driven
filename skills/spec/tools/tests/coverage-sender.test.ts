@@ -1,6 +1,8 @@
+import { isLeftToSend } from "../record/unsent";
+import { sendGroup } from "../sync/send";
 import { close, computer } from "./coverage-computer";
 import { cardDoc, sourceDoc } from "./record-factories";
-import { coverCard } from "../commands/card/edit";
+import { coverCard, updateCard } from "../commands/card/edit";
 import { coverageDelivery } from "../cards/delivery";
 import { docOf, seedRecord } from "./fake-record";
 import { endCard } from "../commands/card/close";
@@ -45,11 +47,13 @@ test("missing prep facts hold the unlink and its sources while another card goes
   using mac = computer(["draft", "alpha#2", "alpha#3"]);
   seedRecord(mac.record, { "cards/0/c2.json": cardDoc({ id: "c2" }) });
   mac.refresh();
-  mac.save({ action: "cover", id: "c1", add: [], remove: ["draft", "alpha#2"] });
+  await updateCard(mac.tree.root, ["c1", "--work", "design"], mac.deps, "");
+  await coverCard(mac.tree.root, ["c1", "--remove", "draft", "--remove", "alpha#2"], mac.deps, "");
   mac.save({ action: "source", source: sourceDoc({ card: "c1", role: "mention", quote: "Later" }) });
   mac.save({ action: "update", id: "c2", fields: { title: "Independent" } });
   await mac.send();
   expect(docOf(mac.record, "cards/0/c2.json")).toMatchObject({ title: "Independent" });
+  expect(docOf(mac.record, "cards/0/c1.json")).toMatchObject({ tags: ["Work: design"], coveredBy: ["draft", "alpha#2", "alpha#3"] });
   expect(docOf(mac.record, "sources/c1/b.json")).toBeUndefined();
   expect(mac.waiting()).toHaveLength(2);
   expect(mac.waiting()[0]?.held).toBeFalse();
@@ -104,12 +108,25 @@ test("the first coverage edit hands over an older sender with a queued close", a
   expect(docOf(mac.record, "cards/0/c3.json")).toMatchObject({ coveredBy: ["alpha"] });
 });
 
-test("close saved locally quotes no replacement number", async () => {
+test("a close behind a work edit announces only confirmed coverage and inherits open phase work", async () => {
   using mac = computer();
+  const list = (...args: string[]) => listCards(mac.tree.root, args, mac.deps, "");
+  await updateCard(mac.tree.root, ["c1", "--work", "setup"], mac.deps, "");
   const answer = await endCard(mac.tree.root, "done", ["c1", "delivered"], mac.deps, "");
   expect(answer).toContain("Close saved here. Replacement pending confirmation.");
   expect(answer).not.toContain("c2");
-  expect(mac.waiting()).toHaveLength(1);
+  expect(mac.waiting().map(change => change.command)).toEqual(["cardWork", "cardWork"]);
+  const { cardWork: _work, ...planners } = mac.ports.planners;
+  const before = mac.record.tip;
+  await sendGroup({ ...mac.ports, planners });
+  expect(mac.record.tip).toBe(before);
+  expect(isLeftToSend(mac.hub.db, mac.ports.project)).toBeTrue();
+  expect(await mac.send()).toEqual({ kind: "sent", count: 2 });
+  expect(docOf(mac.record, "cards/0/c1.json")).toMatchObject({ status: "done", tags: ["Work: setup"] });
+  expect(JSON.parse(list("--json")).cards).toMatchObject([{ card: { id: "c2", coveredBy: ["alpha"], tags: [] }, work: ["code"] }]);
+  const notice = "c1 closed. Work on alpha continues on c2.";
+  expect(list()).toContain(notice);
+  expect(list()).not.toContain(notice);
 });
 
 test.each(["none", "covered", "conflict"])("a delayed joined reopen rechecks status and coverage on a race: %s", async rival => {

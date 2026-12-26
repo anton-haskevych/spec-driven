@@ -6,7 +6,7 @@ import type { FlightRow } from "../board/model";
 import { NOW, boardInputs, specFixture } from "./board-factories";
 import { phaseState } from "./factories";
 import { viewOf } from "./fake-record";
-import { cardDoc, prDoc, sourceDoc } from "./record-factories";
+import { cardDoc, joinedDocs, phaseDoc, prDoc, sourceDoc, task } from "./record-factories";
 import { planSourceOf } from "../plan/read-plans";
 
 const row = (overrides: Partial<FlightRow>): FlightRow => ({ spec: "alpha", phase: "2", workspace: "", next: "built, PR not opened", ...overrides });
@@ -48,15 +48,23 @@ test("cards on the record: one whose covering phase is done on main can close; a
 });
 
 test("after closing a request the last generated card asks about the spec until it finishes", () => {
-  const view = viewOf({
+  const design = (approved: boolean) => phaseDoc({
+    work: "design", code: false, gate: "design",
+    tasks: [task({ text: "Gate: Approve design", gate: true, ...(approved && { done: true, evidence: "Approved" }) })],
+  });
+  const cards = {
     "cards/0/c1.json": cardDoc({ id: "c1", status: "done", closed: { at: "2026-12-20", by: "A", why: "shipped" }, coveredBy: ["alpha"] }),
     "cards/0/c2.json": cardDoc({ id: "c2", coveredBy: ["alpha"] }),
     "sources/c2/a.json": sourceDoc({ card: "c2", app: "spec", ref: "spec:alpha" }),
-  });
-  const show = (status: string) => {
+  };
+  const show = (status: string, phase?: ReturnType<typeof phaseDoc>) => {
+    const view = viewOf({ ...cards, ...(phase && joinedDocs("alpha", [phase])) });
     const alpha = specFixture("alpha", { status, phases: [phaseState({ id: "1", done: true })] });
     return renderBoard(buildBoard(boardInputs([alpha], { plans: planSourceOf({ kind: "read", view, live: true }) }), NOW));
   };
+  // A joined gate takes precedence over a finished mark in files.
+  expect(show("active", design(false))).not.toContain("Is the spec complete?");
+  expect(show("active", design(true))).toContain("Is the spec complete?");
   expect(show("active")).toContain("All phases finished. Is the spec complete?");
   expect(show("active")).not.toContain("Card c2 can close");
   expect(show("done")).toContain("Card c2 can close");

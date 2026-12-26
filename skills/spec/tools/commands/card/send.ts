@@ -9,7 +9,7 @@ import { planWrites } from "../../record/plan-writes";
 import { recordViewOf } from "../../record/read";
 import type { RecordView } from "../../record/view";
 import { OLDER_PLUGIN, type RecordPlan } from "../../record/write";
-import { CARD_COMMAND, canRemoveCoverage, cardIntentPlan, type CardIntent } from "../../cards/intents";
+import { commandForCard, canRemoveCoverage, cardIntentPlan, type CardIntent } from "../../cards/intents";
 import { ownSessionId } from "../../sessions/own";
 import type { Env } from "../../core/env";
 
@@ -31,7 +31,8 @@ export async function sendCardIntent(projectDir: string, deps: PhaseDeps, action
   if (dry) return refusedLine(action, dry);
   let line: string | undefined;
   const saving = canRemoveCoverage(intent) ? { needsWriter: COVERAGE_WRITER } : undefined;
-  const written = await saveRecordChange(recordWorld(projectDir, deps), CARD_COMMAND, intent, cardIntentPlan(intent, (seen) => (line = seen)), saving);
+  const command = commandForCard(intent, plans.record.kind === "read" ? plans.record.unsent : undefined);
+  const written = await saveRecordChange(recordWorld(projectDir, deps), command, intent, cardIntentPlan(intent, (seen) => (line = seen)), saving);
   if (!written) return refusedLine(action, NO_ORIGIN);
   if (written.kind === "saved") {
     const saved = asSaved(line ?? `card ${action}: done`);

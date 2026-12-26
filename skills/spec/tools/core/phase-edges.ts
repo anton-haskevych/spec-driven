@@ -1,3 +1,4 @@
+import { normalizedRef } from "./phase-ref";
 import type { FrontmatterData } from "./frontmatter";
 
 export interface PhaseEdges {
@@ -28,7 +29,7 @@ function refList(value: unknown): string[] {
   const items = Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
   return items
     .filter((item) => typeof item === "string" || typeof item === "number")
-    .map((item) => String(item).replace(/^phase\s+/i, "").trim())
+    .map((item) => normalizedRef(String(item)))
     .filter((item) => item !== "" && item.toLowerCase() !== "none");
 }
 

@@ -1,3 +1,7 @@
+import { phaseNeeds } from "../ready/ready-set";
+import { DESIGN_MOVE, pendingDesign } from "../core/gate";
+import { entryTasks } from "../plan/entry-tasks";
+import type { SpecSource } from "../plan/state-source";
 import { join } from "node:path";
 import type { EditPlan, FileEdit } from "../core/apply-edits";
 import { allTasksDone, entryTaskCount } from "../core/phase-entry";
@@ -30,7 +34,7 @@ export type Split =
 
 const FOLDER_PLAN = /\/plan\.md$/;
 
-export function planSplit(spec: SpecFolder, request: SplitRequest, nodes: ReadonlyMap<string, SpecNode>): Split {
+export function planSplit(spec: SpecFolder, request: SplitRequest, nodes: ReadonlyMap<string, SpecNode>, source?: SpecSource): Split {
   const state = loadSpecStateFromFiles(spec);
   const phase = findPhase(state, request.id);
   if (typeof phase === "string") return invalid(phase);
@@ -51,20 +55,22 @@ export function planSplit(spec: SpecFolder, request: SplitRequest, nodes: Readon
   const taken = takeOpenItems(phase.entry ?? "", [...request.items.values()].flat());
   if (taken.kind === "invalid") return invalid(taken.reason);
 
+  if (taken.moved.size && pendingDesign(phase, entryTasks(phase.entry ?? ""))) return invalid(DESIGN_MOVE);
   const familyPointers = state.phases.filter((p) => familyOf(phase.id, ids).includes(p.id)).map((p) => p.pointer);
   const progressBefore = read("progress.md") ?? "";
   const progressTicked = allTasksDone(entryTaskCount(taken.remaining)) ? tickPhaseLine(progressBefore, phase.pointer) : progressBefore;
   const progress = insertAfterPhases(progressTicked, familyPointers, parts.map((part) => progressLine(part.id, part.title, part.pointer)));
 
+  const edges = copiedEdges(phase, phaseNeeds(state, phase, state.phases.indexOf(phase)));
   const edits: FileEdit[] = [
     { file: join(spec.dir, phase.pointer), text: taken.remaining },
     ...parts.map((part, index) => ({
       file: join(spec.dir, part.pointer),
-      text: phaseFileText({ ...part, edges: copiedEdges(phase), items: movedLines(request.items.get(index), taken.moved) }),
+      text: phaseFileText({ ...part, edges, items: movedLines(request.items.get(index), taken.moved) }),
     })),
     { file: join(spec.dir, "progress.md"), text: progress },
   ];
-  const introduced = issuesIntroducedBy(spec, edits, nodes);
+  const introduced = issuesIntroducedBy(spec, edits, nodes, source);
   if (introduced.length > 0) return invalid(introduced.map((issue) => issue.problem).join("; "));
   return { kind: "ok", plan: { kind: "ok", edits }, original: phase, parts };
 }
@@ -76,9 +82,9 @@ function splitRefusal(phase: PhaseState): string | undefined {
   return undefined;
 }
 
-function copiedEdges(phase: PhaseState): PhaseFileEdges {
-  const { needs, needsMerged, needsDeployed, sameFilesAs, pr } = phase.edges;
-  return { needs, needsMerged, needsDeployed, sameFilesAs, pr, code: phase.code ? undefined : false };
+function copiedEdges(phase: PhaseState, needs: string[]): PhaseFileEdges {
+  const { needsMerged, needsDeployed, sameFilesAs, pr } = phase.edges;
+  return { needs, needsMerged, needsDeployed, sameFilesAs, pr, code: phase.code, work: phase.work, why: phase.why, gate: phase.gate };
 }
 
 function movedLines(items: readonly number[] | undefined, moved: ReadonlyMap<number, string[]>): string[] {

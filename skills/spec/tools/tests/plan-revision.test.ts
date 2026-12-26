@@ -21,10 +21,7 @@ import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree(); });
-afterEach(() => {
-  forgetClaims(gitAt(tree.root, fixture().runner));
-  tree.cleanup();
-});
+afterEach(() => { forgetClaims(gitAt(tree.root, fixture().runner)); tree.cleanup(); });
 
 function fixture() {
   withSettings(tree);
@@ -97,7 +94,7 @@ test("one preview resolves the actual tasks and checks only the final graph with
     { setPhase: { phase: "2", fields: { needs: ["1"] } } },
     { setPhase: { phase: "1", fields: { needs: [] } } },
     { moveRemainingTasks: { fromPhase: "2", toPhase: "1" } },
-    { addPhase: { title: "Host", tasks: ["Deploy"], edges: { needs: ["1"] } } },
+    { addPhase: { title: "Host", tasks: ["Deploy"], edges: { work: "setup", needs: ["1"] } } },
   ];
   const preview = (edits: object[]) => run("revise", "alpha", "--file",
     tree.write("changes.json", JSON.stringify({ planVersion: 1, changes: edits })));

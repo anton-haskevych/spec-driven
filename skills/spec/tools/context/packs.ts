@@ -40,7 +40,7 @@ export interface PackInput extends WorkflowEntry {
 
 const SMALL_FILE_LIMIT = 3000;
 const DELIVERY_CHECK = "Check for the closing spec-pack tag and host truncation warnings. If cut, recover the full result before trusting coverage.";
-const TASK_PHASE_NOTE = "Task phase (code: false): follow execute.md → Task phases. No recon, preflight or TDD; tick each item with its evidence.";
+const EVIDENCE_NOTE = "Follow execute.md → Work without code. Skip recon, preflight and TDD. Record evidence for every tick.";
 
 function phaseStatus(phase: PhaseState, ready: ReadySet) {
   if (phase.done) return "complete";
@@ -122,7 +122,7 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
     ...parkLine(state, phase.id, worker),
     ...staleLine(input.stale),
     ...optionalLine(input.settings),
-    ...(phase.code ? [] : [TASK_PHASE_NOTE]),
+    ...(phase.code ? [] : [EVIDENCE_NOTE]),
     ...(worker ? [
       [phase.edges.pr && "Group " + phase.edges.pr, status, ...waiting?.reasons ?? [], holder && "Held by " + holder].filter(Boolean).join(" · "),
       input.startup,

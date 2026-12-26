@@ -8,7 +8,7 @@ import { joinedCheckout, phaseDeps } from "./command-deps";
 import { planning } from "../plan/intents";
 import { sendGroup, type SendPorts } from "../sync/send";
 import { sendPlanning } from "../sync/sender-ports";
-import { stepTo, storedTip, storeStep } from "../record/confirmed";
+import { confirmedIn, stepTo, storedTip, storeStep } from "../record/confirmed";
 
 export const close = { action: "close", id: "c1", status: "done", by: "Anton", at: "2026-12-26", why: "delivered" } as const;
 
@@ -30,7 +30,8 @@ export function computer(coveredBy = ["alpha"]) {
   refresh();
   const ports: SendPorts = { ...sendPlanning, hub, project, record, history: () => historyOf(record), now: Date.now,
     refresh: async () => record.offline ? "offline" : void refresh(), bringOlder: async () => new Map(), bring: () => ({ kind: "pushed" }) };
-  const read = { ...fakeRecordReadPort(record), unsent: waiting };
+  const read = { ...fakeRecordReadPort(record), unsent: waiting,
+    shared: () => ({ readAt: Date.now(), view: confirmedIn(hub.db, project), unsent: waiting() }) };
   const deps = phaseDeps({ runner: checkout.runner, env: {}, seams: { recordPorts: () => ({ port: record, read, changes }) } });
   const save = (args: CardIntent) => changes.save({ command: "card", args }, cardIntentPlan(args), planning);
   return { home, hub, tree, deps, record, waiting, starts, ports, save, refresh, send: () => sendGroup(ports),

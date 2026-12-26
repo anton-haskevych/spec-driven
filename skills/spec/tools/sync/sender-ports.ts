@@ -41,7 +41,7 @@ export const sendPlanning: Pick<SendPorts, "planners" | "validate" | "stamp" | "
   complete: coverageDelivery(() => undefined),
   dependency: cardDependency,
   validate: validateRecordDoc,
-  planners: { ...changePlanners, tick: deliveredTick },
+  planners: { ...changePlanners, tick: deliveredTick, tickWork: deliveredTick },
   stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
 };
 

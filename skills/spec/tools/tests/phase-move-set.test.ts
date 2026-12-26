@@ -90,7 +90,35 @@ describe("phase set --needs-deployed / --same-files-as on a spec in files", () =
 describe("phase add --task on a spec in files", () => {
   test("writes each task as a deliverable", () => {
     const spec = checkout();
-    phase(["add", "checkout", "Polish", "--task", "copy", "--task", "icons"]);
+    phase(["add", "checkout", "Polish", "--work", "code", "--task", "copy", "--task", "icons"]);
     expect(read(spec.dir, "phases/phase-6-polish.md")).toContain("## Deliverables\n\n- [ ] copy\n- [ ] icons\n");
   });
+});
+
+test("a kind correction rewrites both file fields and leaves completed proof intact on refusal", () => {
+  const spec = checkout();
+  expect(phase(["set", "checkout", "3", "--work", "setup"])).toContain("completed");
+  expect(read(spec.dir, "phases/phase-3-sync.md")).toBe(SYNC);
+  expect(phase(["set", "checkout", "5", "--work", "setup"])).toContain("work setup");
+  expect(read(spec.dir, "phases/phase-5-ship.md")).toContain("work: setup\ncode: false");
+});
+
+test("file edits keep one reason per reference until the last wait goes", () => {
+  const spec = checkout();
+  expect(phase(["set", "checkout", "5", "--needs", "3,4", "--why", "3=use a=b", "--why", "4=totals"])).toContain("set: phase 5");
+  const why = () => loadSpecStateFromFiles(spec).phases.at(-1)?.why;
+  expect(why()).toEqual({ "3": "use a=b", "4": "totals" });
+  phase(["set", "checkout", "5", "--needs", "4", "--needs-merged", "3"]);
+  expect(why()?.["3"]).toBe("use a=b");
+  phase(["set", "checkout", "5", "--needs-merged", "none"]);
+  expect(why()).toEqual({ "4": "totals" });
+});
+
+test("a file wait on setup needs a reason and cannot demand a merge", () => {
+  const spec = checkout();
+  phase(["set", "checkout", "5", "--work", "setup", "--needs", "none"]);
+  expect(phase(["set", "checkout", "3", "--needs", "5"])).toContain("why");
+  expect(phase(["set", "checkout", "3", "--needs-merged", "5"])).toContain("use needs");
+  expect(read(spec.dir, "phases/phase-3-sync.md")).toBe(SYNC);
+  expect(phase(["set", "checkout", "3", "--needs", "5", "--why", "5=account"])).toContain("set: phase 3");
 });

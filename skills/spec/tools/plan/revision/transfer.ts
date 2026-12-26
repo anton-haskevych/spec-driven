@@ -1,6 +1,7 @@
+import { reconcileReasons } from "./reasons";
 import { isPlainObject } from "../../record/document";
 import { aboutOf, aboutPhase, nextQuestionId } from "../../questions/question-doc";
-import { phasesInRef } from "../../core/phase-ref";
+import { normalizedRef, phasesInRef } from "../../core/phase-ref";
 import { isGateItem } from "../../core/gate";
 import { newTasks } from "../ops/add";
 import type { JoinedPlan } from "../state-source";
@@ -103,7 +104,7 @@ function redirect(plans: Plans, plan: JoinedPlan, phase: PhaseDoc, key: "needs" 
   });
 }
 
-function finish(plans: Plans, plan: JoinedPlan) {
+function finish(plans: Plans, plan: JoinedPlan, original: JoinedPlan) {
   const open = new Set<string>();
   for (const q of plan.questions ?? []) {
     if (q.answer) continue;
@@ -115,10 +116,17 @@ function finish(plans: Plans, plan: JoinedPlan) {
   }
   for (const p of plan.phases) {
     if (p.retired) continue;
+    const redirects = new Map<string, string[]>();
     for (const key of ["needs", "needsMerged", "needsDeployed", "sameFilesAs"] as const) {
       const refs = p[key];
-      if (refs) p[key] = [...new Set(refs.flatMap(ref => redirect(plans, plan, p, key, ref)))];
+      if (refs) p[key] = [...new Set(refs.flatMap(raw => {
+        const ref = normalizedRef(raw);
+        const replacements = redirect(plans, plan, p, key, ref);
+        if (key !== "sameFilesAs") redirects.set(ref, replacements);
+        return replacements;
+      }))];
     }
+    reconcileReasons(plans, plan.spec.name, p, redirects, original.phases.find(old => old.id === p.id)?.why);
   }
 }
 
@@ -166,6 +174,6 @@ export function revise(plans: Plans, spec: string, changes: unknown[]) {
     }
   }
   checkDisposition(plans, next);
-  for (const plan of next.values()) finish(next, plan);
+  for (const plan of next.values()) finish(next, plan, within(plans, plan.spec.name));
   return next;
 }

@@ -36,7 +36,7 @@ export interface Group {
   drop: { change: UnsentChange; reason?: string; recover?: true }[];
 }
 
-const UNKNOWN = "this version doesn't know it, a newer one sends it";
+export const UNKNOWN_COMMAND = "this version doesn't know it, a newer one sends it";
 const TOO_EARLY = "older changes of the version before this one are still in files here and go first, but ";
 const BEHIND = "an earlier change of the same phase or plan waits";
 
@@ -110,7 +110,7 @@ function planForGroup(change: UnsentChange, { planners, tooEarly }: GroupPorts, 
     group.drop.push({ change, reason: checked.reason, recover: true });
     return;
   }
-  if (checked.kind === "unknown") group.wait.push({ id: change.id, reason: UNKNOWN, behind: "board" });
+  if (checked.kind === "unknown") group.wait.push({ id: change.id, reason: UNKNOWN_COMMAND, behind: "board" });
   else {
     const early = tooEarly?.(change);
     if (early === undefined) return checked.plan;

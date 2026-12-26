@@ -13,10 +13,10 @@ import { planSplit, type Split } from "../phases/split";
 import { planTask } from "../phases/task";
 import { planTick } from "../phases/tick";
 import type { PhaseDeps, PhaseOutcome, PhaseWriter } from "./phase-writer";
-import { specStatesAt } from "./read-plans";
+import { type PlanSource, specStatesAt } from "./read-plans";
 
 // A spec on files: today's planners, each validated before applyEdits writes it.
-export function fileWriter(projectDir: string, spec: SpecFolder, deps: PhaseDeps): PhaseWriter {
+export function fileWriter(projectDir: string, spec: SpecFolder, plans: PlanSource, deps: PhaseDeps): PhaseWriter {
   return {
     tick(request) {
       const result = planTick(spec, request);
@@ -46,39 +46,7 @@ export function fileWriter(projectDir: string, spec: SpecFolder, deps: PhaseDeps
       applyEdits(result.plan);
       return landed(`Phase ${result.phaseId} marked deployed ${request.day}`);
     },
-    add(request) {
-      const result = planAdd(spec, request, loadNodes(projectDir));
-      if (result.plan.kind !== "ok") return { kind: "invalid", reason: result.plan.reason };
-      applyEdits(result.plan);
-      return landed(`added Phase ${result.phaseId} — ${request.title} → ${result.pointer}\nFill in its Goal, Outcome, files and deliverables.`);
-    },
-    split(request) {
-      const nodes = loadNodes(projectDir);
-      const result = planSplit(spec, request, nodes);
-      if (result.kind === "invalid") return { kind: "invalid", reason: result.reason };
-      applyEdits(result.plan);
-      const refs = refsToPhase(loadSpecStateFromFiles(spec), result.original.id, nodes, specStatesAt(projectDir, deps, deps.now()));
-      return landed(splitLine(result, refs));
-    },
-    move(request) {
-      const result = planMove(spec, request, loadNodes(projectDir));
-      if (result.kind === "invalid") return { kind: "invalid", reason: result.reason };
-      applyEdits(result.plan);
-      return landed(`move: ${result.count} ${result.count === 1 ? "item" : "items"} from Phase ${result.from} → Phase ${result.to}`);
-    },
-    set(request) {
-      const result = planSet(spec, request, loadNodes(projectDir));
-      if (result.kind === "invalid") return { kind: "invalid", reason: result.reason };
-      if (result.kind === "unchanged") return { kind: "unchanged", line: result.reason };
-      applyEdits(result.plan);
-      return landed(`set: phase ${result.phaseId} · ${result.said.join(" · ")}`);
-    },
-    task(request) {
-      const result = planTask(spec, request, loadNodes(projectDir));
-      if (result.kind === "invalid") return { kind: "invalid", reason: result.reason };
-      applyEdits(result.plan);
-      return landed(result.line);
-    },
+    ...fileEdits(projectDir, spec, plans, deps),
     note(request) {
       const result = planNote(spec, request);
       if (result.plan.kind === "invalid") return { kind: "invalid", reason: result.plan.reason };
@@ -99,4 +67,42 @@ function splitLine(result: Exclude<Split, { kind: "invalid" }>, refs: readonly s
   const added = result.parts.map((part) => `${part.id} — ${part.title} → ${part.pointer}`).join(", ");
   const review = refs.length === 0 ? "" : `\nThese still point at Phase ${kept}; keep them, or retarget to a new part:\n${refs.map((ref) => `- ${ref}`).join("\n")}`;
   return `split Phase ${kept}: kept ${kept}, added ${added}${review}`;
+}
+
+function fileEdits(projectDir: string, spec: SpecFolder, plans: PlanSource, deps: PhaseDeps): Pick<PhaseWriter, "add" | "split" | "move" | "set" | "task"> {
+  return {
+    add(request) {
+      const result = planAdd(spec, request, loadNodes(projectDir, plans), plans.state);
+      if (result.plan.kind !== "ok") return { kind: "invalid", reason: result.plan.reason };
+      applyEdits(result.plan);
+      return landed(`added Phase ${result.phaseId} — ${request.title} → ${result.pointer}\nFill in its Goal, Outcome, files and deliverables.`);
+    },
+    split(request) {
+      const nodes = loadNodes(projectDir, plans);
+      const result = planSplit(spec, request, nodes, plans.state);
+      if (result.kind === "invalid") return { kind: "invalid", reason: result.reason };
+      applyEdits(result.plan);
+      const refs = refsToPhase(loadSpecStateFromFiles(spec), result.original.id, nodes, specStatesAt(projectDir, deps, deps.now()));
+      return landed(splitLine(result, refs));
+    },
+    move(request) {
+      const result = planMove(spec, request, loadNodes(projectDir, plans));
+      if (result.kind === "invalid") return { kind: "invalid", reason: result.reason };
+      applyEdits(result.plan);
+      return landed(`move: ${result.count} ${result.count === 1 ? "item" : "items"} from Phase ${result.from} → Phase ${result.to}`);
+    },
+    set(request) {
+      const result = planSet(spec, request, loadNodes(projectDir, plans), plans.state);
+      if (result.kind === "invalid") return { kind: "invalid", reason: result.reason };
+      if (result.kind === "unchanged") return { kind: "unchanged", line: result.reason };
+      applyEdits(result.plan);
+      return landed(`set: phase ${result.phaseId} · ${result.said.join(" · ")}`);
+    },
+    task(request) {
+      const result = planTask(spec, request, loadNodes(projectDir, plans));
+      if (result.kind === "invalid") return { kind: "invalid", reason: result.reason };
+      applyEdits(result.plan);
+      return landed(result.line);
+    },
+  };
 }

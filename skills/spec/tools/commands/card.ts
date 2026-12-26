@@ -11,10 +11,10 @@ import { systemPhaseDeps } from "./phase/context";
 const QUOTE = '--quote "<their exact words>" --app <app> [--person <name>] [--at <when>] [--ref <ref>] [--ref-url <url>]';
 
 export const CARD_USAGE = [
-  `card add "<title>" ${QUOTE} [--commitment promised|asked|idea] [--priority p0-p3] [--due YYYY-MM-DD] [--assignee <name>] [--tag <name>]… [--cover <spec | spec#phases>]… [--if-uncovered] [--note "<text>"]`,
+  `card add "<title>" ${QUOTE} [--work design|code|setup] [--commitment promised|asked|idea] [--priority p0-p3] [--due YYYY-MM-DD] [--assignee <name>] [--tag <name>]… [--cover <spec | spec#phases>]… [--if-uncovered] [--note "<text>"]`,
   "import <backlog-slug> [--cover <spec | spec#phases>]…",
   "load --file <docs.json> [--move-taken]",
-  'update <id> [--title "<text>"] [--commitment …] [--status open|doing] [--priority p0-p3|none] [--due YYYY-MM-DD|none] [--assignee <name>|none] [--note "<text>"|none] [--if-version <v>]',
+  'update <id> [--work design|code|setup] [--title "<text>"] [--commitment …] [--status open|doing] [--priority p0-p3|none] [--due YYYY-MM-DD|none] [--assignee <name>|none] [--note "<text>"|none] [--if-version <v>]',
   `source <id> ${QUOTE} [--role mention|evidence|origin]`,
   "cover <id> <spec | spec#phases>… [--remove <ref>]…",
   'close <id> "<evidence: a merged commit, a data check, the assignee\'s word>"',

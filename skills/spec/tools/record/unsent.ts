@@ -1,3 +1,4 @@
+import { UNKNOWN_COMMAND } from "./next-group";
 import type { Database } from "bun:sqlite";
 import type { Result } from "../core/result";
 import { change } from "../hub/change";
@@ -59,7 +60,8 @@ export function bringIn(db: Database, { project, commonDir }: { project: string;
 // Whether somebody has to try. One that waits for something on the board is tried again when the board moved.
 export function isLeftToSend(db: Database, project: string): boolean {
   return db.query(`SELECT 1 FROM unsent WHERE project = ?1
-    AND (judged_tip IS NULL OR judged_tip IS NOT (SELECT record_tip FROM synced WHERE project = ?1))`).get(project) !== null;
+    AND (judged_tip IS NULL OR judged_tip IS NOT (SELECT record_tip FROM synced WHERE project = ?1)
+      OR (last_error = ?2 AND kind IN ('addWork', 'setWork', 'tickWork', 'splitWork', 'moveWork', 'cardWork')))`).get(project, UNKNOWN_COMMAND) !== null;
 }
 
 // True when it waited here.

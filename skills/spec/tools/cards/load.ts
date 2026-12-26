@@ -1,3 +1,5 @@
+import { readCardDoc } from "./card-doc";
+import { workOf } from "./work-tag";
 import { counted } from "../core/counted";
 import { serializeDoc } from "../record/document";
 import type { RecordOp } from "../record/plan-writes";
@@ -29,7 +31,11 @@ export function loadPlan(docs: LoadDocs, options: { moveTaken: boolean }, see: S
     const end = new Map<string, unknown>();
     const moves = moveTaken(view, taken, firstFreeNumber(view, docs), end);
     const freed = new Set(end.keys());
-    for (const { id, doc } of docs.cards) end.set(cardDocPath(id), doc);
+    for (const { id, doc } of docs.cards) {
+      const { problem } = workOf(readCardDoc(doc).doc?.tags ?? []);
+      if (problem) return { refused: `${id}: ${problem}` };
+      end.set(cardDocPath(id), doc);
+    }
     for (const { card, letter, doc } of docs.sources) end.set(sourceDocPath(card, letter), doc);
     for (const doc of docs.tags) end.set(tagDocPath(String(doc.name)), doc);
     const problems = [...quotesInTheWay(view, docs, freed), ...boardProblems(view, end)].toSorted();
