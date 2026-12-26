@@ -1,6 +1,7 @@
 import { samePhase } from "../../core/phase-title";
 import { realpathSync } from "node:fs";
 import type { Entering } from "../../claims/phase-places";
+import { takingPhase, WORKER_CHOICE_REFUSAL } from "../../claims/request";
 import { gitAt, gitCommonDir } from "../../core/git";
 import type { Result } from "../../core/result";
 import { lookAfterOne } from "../../crew/actions/tick";
@@ -62,15 +63,12 @@ function nameOf(session: string, { liveSessions }: CrewDeps): string | undefined
   return sessions.ok ? sessions.value.find(({ sessionId }) => sessionId === session)?.name : undefined;
 }
 
-// Whoever starts somebody shares the six slots with every clone.
-const STARTS = [["launch", "execute"], ["claim", "take"]];
-
 // They write to the clone, but what they need from its crews they can do without.
 const READS = ["context", "lessons"];
 
 export function reachOf(args: readonly string[]): Reach {
   const [command = "", action] = args;
-  if ((command === "crew" && crewAction(action)?.facts.startsWork) || STARTS.some(([starts, by]) => command === starts && action === by)) return "every clone";
+  if ((command === "crew" && crewAction(action)?.facts.startsWork) || (command === "launch" && action === "execute") || takingPhase(args)) return "every clone";
   const looks = onlyLooks(args) || (READS.includes(command) && !startsOn(args)) || (command === "crew" && action === undefined);
   return looks ? "nothing" : "own clone";
 }
@@ -102,12 +100,15 @@ export async function dispatchWithCrews(crews: ProjectCrews, cwd: string, args: 
   const session = ownSessionId(deps.env), own = session === undefined ? undefined : sessionRefOf(session);
   const reads = { runner: deps.runner, workers: () => ({ ok: true, value: store.read().workers.filter((worker) => worker.project === project) } as const) };
   const givenUp = ownEndInTheWay(cwd, firstWriteOf(args), own, reads)(realpathSync.native(crews.commonDir)) ?? (session && leftHere(store.read().workers, session, cwd, args));
-  if (session && givenUp) await lookAfterOne({ store, by: session, workers: crewWorkers(crews, cwd, deps) }, givenUp);
-  const unknown = session && await turnUnknown(crews, session, cwd, deps);
+  const choice = takingPhase(args)?.word;
+  if (session && givenUp && !choice) await lookAfterOne({ store, by: session, workers: crewWorkers(crews, cwd, deps) }, givenUp);
+  const unknown = session && !choice && await turnUnknown(crews, session, cwd, deps);
   if (unknown) throw Error(`writer protection: ${args.slice(0, 2).join(" ")} · ${unknown}`);
   const arrival = arrivingWorker(crews, cwd, args, deps);
   const refuses = ownershipCheck(cwd, args, own, reads);
   return dispatchGuarded(cwd, args, deps.runner, async () => {
+    if (choice && session && (arrival || store.read().workers.some(worker =>
+      worker.run !== undefined && occupies(worker) && isTheirs(worker, { session, cwd, host: appOf(session) })))) return WORKER_CHOICE_REFUSAL;
     const entered = await arrival?.enter();
     if (entered && !entered.ok) throw Error(`writer protection: ${args.slice(0, 2).join(" ")} · ${entered.reason}`);
     return act({ ...(arrival && { assignment: arrival.assignment }), async ended() { if (session) await saveEndProof(crews, session, deps); } });

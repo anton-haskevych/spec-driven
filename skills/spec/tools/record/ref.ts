@@ -112,10 +112,10 @@ function listBlobIds(git: Git, tip: string): Result<Map<string, string>> {
 }
 
 // One spawn for every document: `<id> blob <bytes>\n<content>\n` per blob, sizes in bytes, not characters.
-function readBlobBatch(git: Git, versions: readonly string[]): Result<Map<string, string>> {
+export function readBlobBatch(git: Git, versions: readonly string[], env?: Record<string, string>): Result<Map<string, string>> {
   const texts = new Map<string, string>();
   if (versions.length === 0) return { ok: true, value: texts };
-  const read = git.run(["cat-file", "--batch"], { stdin: `${versions.join("\n")}\n` });
+  const read = git.run(["cat-file", "--batch"], { stdin: `${versions.join("\n")}\n`, env });
   if (read.code !== 0) return { ok: false, reason: `can't read the record's documents: ${read.stderr.trim()}` };
   const bytes = Buffer.from(read.stdout, "utf8");
   let at = 0;
