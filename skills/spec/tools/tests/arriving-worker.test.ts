@@ -1,4 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
+import { claimsOf } from "../claims/claim-store";
+import { putClaim } from "./claims-in-hub";
+import { claim } from "./factories";
+import { valueOf } from "./hub-fixture";
 import { crewWorkers } from "../commands/crew/crew-workers";
 import { prCommand } from "../commands/pr";
 import { lookAfterAll } from "../crew/actions/tick";
@@ -32,6 +36,27 @@ test("a worker whose start was never confirmed enters with its first command", a
     return "";
   });
   expect(await worker.run("claim take alpha 2", async ({ assignment }) => String(assignment))).toBe("undefined");
+});
+
+test("personal claim choices never enter an arriving worker or change the competing claim", async () => {
+  const f = await newCrew();
+  f.state.lost = true;
+  await f.tick();
+  const worker = f.session(FULL, f.lane, TITLE);
+  const { hub, project } = f.crews;
+  putClaim(hub, project, claim(), { host: "other", user: "Taras" });
+  const snapshot = () => ({ claims: valueOf(claimsOf(hub, project)), workers: f.workers(), queue: f.crews.store.read().queue });
+  const held = snapshot();
+  for (const word of ["--continue", "--take-over"]) {
+    for (const command of [`claim take alpha 1 ${word}`, `claim take ${word} alpha 1`, `claim ${word} take alpha 1`, `claim take alpha ${word} 1`]) {
+      expect(await worker.run(command), command).toContain("only a person");
+      expect(snapshot()).toEqual(held);
+    }
+  }
+  expect(await worker.run("context execute alpha 1", async ({ assignment }) => assignment?.phase ?? "")).toBe("1");
+  expect(f.workers()).toMatchObject([{ state: "started", session: FULL, slot: 1 }]);
+  expect(await worker.run("claim take --continue alpha 1")).toContain("only a person");
+  expect(await f.session("person", f.root).run("claim take --take-over alpha 1")).toBe("ran");
 });
 
 const WRITES = ["claim take alpha 1", "claim take alpha 1 --take-over", "push", "merge-back alpha --push"];

@@ -12,6 +12,8 @@ import type { ReadSpecFile } from "../core/spec-docs";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import { crewId } from "../runtime/identity";
+import { lostPhaseOf } from "../sessions/phase-folders";
+import { fromHub } from "../workspaces/clone-hub";
 import { sameActor, type SessionActor } from "../sessions/session-doc";
 import type { PlanSource } from "../plan/read-plans";
 import { branchOf, specLayout } from "../pr/groups";
@@ -154,7 +156,8 @@ function lastWorkOn(phase: PhaseState, from: Facts, { copies, activity }: Return
     now,
   };
   if (remote?.holder) {
-    const holder = { who: remote.holder.user, host: remote.holder.host };
+    const lost = observer && fromHub(git, (hub, project) => lostPhaseOf(hub, project, crewId(observer.ref), remote.claim));
+    const holder = { who: remote.holder.user, host: remote.holder.host, displaced: !!lost };
     const sign = holderSign(source, { claim: remote.claim, holder: remote.holder }, activity);
     return lastWorkLine({ ...facts, holder, sign: { who: holder.who, at: sign.at } });
   }

@@ -9,7 +9,7 @@ export interface LastWork {
   // The last tick or hand-off note of this phase, by person.
   sign?: { who: string; at: string };
   // Someone else's claim on it. `who` is a session's name when it runs on this machine.
-  holder?: { who: string; host?: string };
+  holder?: { who: string; host?: string; displaced?: boolean };
   // What that person's session last said it held that no remote has.
   left?: { host: string; ahead?: number; edited?: number };
   // Whether the claims of other machines could be read. Without them nobody can say that work stopped.
@@ -30,7 +30,9 @@ export function lastWorkLine(work: LastWork): string | undefined {
     const recent = sign !== undefined && isRecent(sign, now);
     const holds = isMe(holder.who) ? "You hold" : `${holder.who} ${recent ? "holds" : "still holds"}`;
     const state = [`${holds} phase ${phase}${holder.host ? ` on ${holder.host}` : ""}${recent ? " and may still be working" : ""}`, age && `last sign ${age}`];
-    return sentence(state.filter(Boolean).join(", "), progress, [...rest, recent ? 'Ask first, or say "take it over" to take it anyway.' : 'Say "continue" to go on where it stopped.']);
+    const advice = !holder.host ? undefined : recent || holder.displaced
+      ? 'Ask first, or say "take it over" to take it anyway.' : 'Say "continue" to go on where it stopped.';
+    return sentence(state.filter(Boolean).join(", "), progress, [...rest, advice]);
   }
   if (!sign) return undefined;
   const verb = claimsRead ? "stopped" : "last worked";

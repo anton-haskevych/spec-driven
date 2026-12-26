@@ -1,5 +1,6 @@
 import { hostname } from "node:os";
 import { withLeftWork } from "../claims/left-behind";
+import { claimRequest } from "../claims/request";
 import { describeLeft } from "../claims/release-rules";
 import { claimStatus, holderName } from "../claims/rules";
 import type { PhasePlaces } from "../claims/phase-places";
@@ -13,9 +14,6 @@ import { placesInHub } from "./crew/phase-places";
 import { executionDeps } from "./crew/runtime";
 import { releaseCommand } from "./release-claim";
 import { takeCommand } from "./take-claim";
-
-// What a person said. An older hand-off still passes the first one to `release`, where it means nothing.
-const WORDS: Record<string, "continue" | "take it over"> = { "--continue": "continue", "--take-over": "take it over" };
 
 export const CLAIM_USAGE = "claim take <spec> <phase> [--continue | --take-over] | claim release <spec> [<phase>] | claim list";
 
@@ -34,11 +32,9 @@ export function systemClaimDeps(root: string, { crews, deps = executionDeps() }:
 }
 
 export async function claimCommand(projectDir: string, args: readonly string[], deps: ClaimDeps = systemClaimDeps(projectDir)): Promise<string> {
-  const said = args.flatMap((arg) => WORDS[arg] ?? []), word = said.find((each) => each === "take it over") ?? said[0];
-  const [action, spec, phase, ...extra] = args.filter((arg) => !WORDS[arg]);
-  const list = action === "list" && !spec;
-  const valid = spec && !extra.length && ((action === "take" && phase) || (action === "release" && word !== "take it over"));
-  if (!action || (!list && !valid)) return `usage: ${CLAIM_USAGE}`;
+  const request = claimRequest(args);
+  if (!request) return `usage: ${CLAIM_USAGE}`;
+  const { action, spec, phase, word } = request;
   const refused = action === "take" ? "claim refused: " : "claim: ";
   const hub = openHub();
   if (!hub.ok) return refused + hub.reason;

@@ -3,9 +3,11 @@ import { claimsOf } from "../claims/claim-store";
 import { contextPack } from "../commands/context";
 import { takeCommand, type Taking } from "../commands/take-claim";
 import { gitAt } from "../core/git";
+import { change } from "../hub/change";
 import { phaseDocPath } from "../plan/kinds";
 import { blobVersion, serializeDoc } from "../record/document";
 import { legacyClaudeRef } from "../sessions/own";
+import { workHere } from "../sessions/phase-folders";
 import { savedMessage } from "../sessions/saved-copy";
 import { sessionDocPath } from "../sessions/session-doc";
 import { specFixture } from "./board-factories";
@@ -40,10 +42,31 @@ function delivery(when: string, clear = false) {
   return { log: "\x1ePat\0" + recent + "\0record: note alpha 1\0\n" + raw, blobs };
 }
 
-function scenario(signs: Signs) {
+function historyRunner(dir: string, signs: Signs) {
+  const copy = savedMessage({ spec, phase }, { person: holder.user, host: holder.host, session: signs.copySession ?? actor.ref.id, at: signs.copy ?? old, cwd: "/there", files: 2, commits: 0, leftOut: [] });
+  const stub = stubRunner([...publishedBranch(branch, tip),
+    [["git", "cat-file", "--batch"], { stdout: signs.history?.blobs ?? "" }],
+    [["git", "fetch"], {}], [["git", "log", "-1", "--format=%B"], { stdout: copy }],
+    [["git", "ls-remote", "origin"], { stdout: signs.copy ? "saved\trefs/spec-saved/alpha/1/key" : "" }],
+  ]);
+  return { run(argv: readonly string[], options?: { cwd?: string }) {
+    if (argv[1] !== "log" || argv.includes("--format=%B")) return stub.run(argv);
+    const file = argv.at(-1) === "in-flight/phase-1.md" && options?.cwd === dir + "/docs/specs/alpha";
+    const at = file ? signs.fileNote : signs.commit;
+    const newer = signs.fileNote && !file ? "Pat\0" + recent + "\n" : "";
+    const stdout = argv.includes(tip) ? newer + (at ? "Taras\0" + at : "") : signs.history?.log ?? "";
+    return { code: 0, stdout, stderr: "" };
+  } };
+}
+
+function scenario(signs: Signs, local = false) {
   const tree = createTree(), home = hubFolder(), hub = home.open(), dir = tree.root;
-  const held = { holder, claim: claim({ sessionId: actor.ref.id, claimedAt: signs.taken ?? old, branch }), sha: "b".repeat(40) };
-  putClaim(hub, project, held.claim, { ...holder, sha: held.sha });
+  valueOf(change(hub, db => {
+    db.run("INSERT INTO projects (id) VALUES (?)", [project]);
+    return { ok: true, value: undefined, events: "bookkeeping" };
+  }));
+  const held = { holder: local ? { ...holder, host: me.host } : holder, claim: claim({ sessionId: actor.ref.id, claimedAt: signs.taken ?? old, branch }), sha: "b".repeat(40) };
+  putClaim(hub, project, held.claim, { ...held.holder, sha: held.sha });
   const remote = fakeRemote([held], [branch]);
   const writer = signs.otherNote ? { ref: legacyClaudeRef(session), host: me.host } : actor;
   const note = signs.otherNote ?? signs.note;
@@ -53,21 +76,7 @@ function scenario(signs: Signs) {
   if (signs.stamp) seedRecord(checkout.record, { [sessionDocPath(actor.ref)]: sessionDoc({ ...actor, spec, who: holder.user, lastWriteAt: signs.stamp }) });
   if (signs.fileNote) tree.spec(spec, { "progress.md": "- [ ] Phase 1 — Work → `phases/phase-1.md`\n", "phases/phase-1.md": "- [ ] work\n" });
   const seams = signs.fileNote ? { recordPorts: () => undefined } : checkout.seams;
-  const copy = savedMessage({ spec, phase }, { person: holder.user, host: holder.host, session: signs.copySession ?? actor.ref.id, at: signs.copy ?? old, cwd: "/there", files: 2, commits: 0, leftOut: [] });
-  const stub = stubRunner([...publishedBranch(branch, tip),
-    [["git", "remote", "get-url"], { stdout: "/origin" }],
-    [["git", "cat-file", "--batch"], { stdout: signs.history?.blobs ?? "" }],
-    [["git", "fetch"], {}], [["git", "log", "-1", "--format=%B"], { stdout: copy }],
-    [["git", "ls-remote", "origin"], { stdout: signs.copy ? "saved\trefs/spec-saved/alpha/1/key" : "" }],
-  ]);
-  const runner = { run(argv: readonly string[], options?: { cwd?: string }) {
-    if (argv[1] !== "log" || argv.includes("--format=%B")) return stub.run(argv);
-    const file = argv.at(-1) === "in-flight/phase-1.md" && options?.cwd === dir + "/docs/specs/alpha";
-    const at = file ? signs.fileNote : signs.commit;
-    const newer = signs.fileNote && !file ? "Pat\0" + recent + "\n" : "";
-    const stdout = argv.includes(tip) ? newer + (at ? "Taras\0" + at : "") : signs.history?.log ?? "";
-    return { code: 0, stdout, stderr: "" };
-  } };
+  const runner = historyRunner(dir, signs);
   const deps = { seams, runner, env: { CLAUDE_CODE_SESSION_ID: session }, now, claudeHome: dir, host: me.host, asyncRunner: { run: async (argv: readonly string[]) => runner.run(argv) } };
   const baseStates = new Map([[spec, specFixture(spec, { phases: [phaseState({ id: phase })] }).state]]);
   const claims = () => valueOf(claimsOf(hub, project));
@@ -78,9 +87,10 @@ function scenario(signs: Signs) {
       branch: async () => ({ ok: true, value: tip }),
       copies: async () => ({ ok: true, value: signs.copy ? [{ phase, sha: "saved" }] : [] }),
     } })),
+    displaced() { valueOf(workHere(hub, { project, session, spec, phase, person: me.user, host: me.host, folder: dir })); },
     take: (word: Taking["word"]) => takeCommand(dir, {
-      git: gitAt(dir, runner), hub, project, remote, claims: claims(), previous: [], activity: new Map(), currentPath: dir, holder: me, now,
-      context: { baseStates, sessions: { ok: true, value: [] }, unlistedMayRun: false, worktrees: new Set() },
+      git: gitAt(dir, runner), hub, project, remote, claims: claims(), previous: local ? [held.claim] : [], activity: new Map(), currentPath: dir, holder: me, now,
+      context: { baseStates, sessions: { ok: true, value: [] }, unlistedMayRun: local, worktrees: new Set() },
     }, { spec, phase, session, word }, deps),
     owners: () => [claims()[0]?.session, remote.refs.get("alpha/1")?.claim.sessionId],
   };
@@ -105,13 +115,37 @@ test.each(["taken", "commit", "tick", "note", "copy"])("%s alone prompts a quest
 
 test("a later writer cannot hide a holder tick or turn unrelated activity into phase work", async () => {
   await check({ tick: recent, otherNote: now.toISOString() }, true);
-  await check({ tick: old, otherNote: recent, stamp: recent, copy: recent, copySession: "someone" }, false);
+  await check({ stamp: recent }, false);
+  await check({ tick: old, otherNote: recent, copy: recent, copySession: "someone" }, false);
 });
 
 test("a later delivery preserves the original time of an overwritten note or clear", async () => {
   await check({ history: delivery(recent), otherNote: now.toISOString() }, true);
   await check({ history: delivery(recent, true) }, true);
   await check({ history: delivery(old) }, false);
+});
+
+test("continue after displacement leaves a quiet successor in place until a person insists", async () => {
+  using scene = scenario({});
+  scene.displaced();
+  expect(await scene.take("continue")).toMatch(/^claim refused: .*Taras.*take it over/);
+  expect(scene.owners()).toEqual(["worker", "worker"]);
+  expect(await scene.take("take it over")).toContain("took over");
+  expect(scene.owners()).toEqual([session, session]);
+});
+
+test("a plain refusal cannot promise continuation on the age of the claim alone", async () => {
+  using scene = scenario({ note: recent });
+  const reply = await scene.take(undefined);
+  expect(reply).toContain("claimed by Taras");
+  expect(reply).not.toContain('say "continue" to go on');
+  expect(scene.owners()).toEqual(["worker", "worker"]);
+});
+
+test("even a person cannot displace an unobservable local holder", async () => {
+  using scene = scenario({}, true);
+  expect(await scene.take("take it over")).toContain("Cannot tell whether");
+  expect(scene.owners()).toEqual(["worker", "worker"]);
 });
 
 test("a file handoff still counts behind another author's commit on the claimed branch", () => check({ fileNote: recent }, true));
