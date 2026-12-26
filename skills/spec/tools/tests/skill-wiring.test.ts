@@ -1,16 +1,52 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import GithubSlugger from "github-slugger";
+import { instructionFiles } from "./instructions";
 import { PHASE_USAGE } from "../commands/phase";
 import { hasEvidence } from "../core/checkbox";
 import { SHIP_MODES } from "../core/spec-meta";
 import { ON_BOARD, phaseFileText } from "../phases/template";
 import { manualReadLine } from "../plan/banner";
 
-const read = (file: string) => readFileSync(join(import.meta.dir, "../..", file), "utf8");
+const packaged = (file: string) => readFileSync(join(import.meta.dir, "../../../..", file), "utf8");
+const read = (file: string) => packaged("skills/spec/" + file);
 const skill = read("SKILL.md");
 const execute = read("execute.md");
 const section = (heading: string) => skill.split(`\n## ${heading}\n`)[1]?.split("\n## ")[0] ?? "";
+
+function navigation(markdown: string) {
+  const slugger = new GithubSlugger();
+  const topics: string[] = [];
+  const anchors = new Set<string>();
+  const links: string[] = [];
+  Bun.markdown.render(markdown, {
+    heading(text, { level }) {
+      const id = slugger.slug(text);
+      anchors.add(id);
+      if (level === 2) topics.push(id);
+      return text;
+    },
+    link(label, { href }) {
+      if (!/^[a-z]+:/i.test(href)) links.push(href);
+      return label;
+    },
+  });
+  return { anchors, links, topics };
+}
+
+test("guide links and heading fragments resolve from the file containing the link", () => {
+  const guides = new Map(instructionFiles().map(file => [file, navigation(packaged(file))]));
+  for (const [file, { links }] of guides) {
+    for (const link of links) {
+      const [path, fragment] = link.split("#");
+      const target = path ? join(dirname(file), path) : file;
+      expect(target, file).toStartWith("skills/");
+      const page = guides.get(target) ?? navigation(packaged(target));
+      if (fragment) expect(page.anchors, file + " → " + link).toContain(decodeURIComponent(fragment));
+    }
+  }
+});
 
 test.each(["execute.md", "handoff.md", "babysit.md"])("%s reads both spec and project ship modes at the PR decision", (file) => {
   const decision = read(file).split("PR <group> is ready")[0]?.split(/\n\s*\n/).find(block => block.includes("`pr.ship`"));

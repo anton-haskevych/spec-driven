@@ -1,4 +1,5 @@
 import { table } from "./parity-table";
+import { instructionFiles } from "./instructions";
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -105,7 +106,7 @@ function instructionScripts(file: string, text: string) {
 }
 
 test("Claude and Codex instructions invoke the packaged entry scripts", () => {
-  const scripts = new Set(files("skills/spec/*.md").flatMap(file => instructionScripts(file, read(file))));
+  const scripts = new Set(instructionFiles().flatMap(file => instructionScripts(file, read(file))));
   expect([...scripts].sort()).toEqual([...entryScripts.values()].sort());
   for (const path of scripts) expect(read(path).trim(), path).not.toBeEmpty();
 });
