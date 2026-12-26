@@ -103,6 +103,21 @@ Four council reports came in with three helper slots. Before specialist launch, 
 
 **Publication.** The clean fixture HEAD and the bare origin's main both ended at `63cb7fd`. One review commit changed eight files under `docs/specs/cart-discount/`, including the review, decision ledger and phase guidance. Its single board task was unchanged. This run exercised a prose correction, not a board task revision. The lead read the spec metadata before registration, then registered before loading the plan and convening the panel. This observation covers the candidate, not an installed release.
 
+### Phase 3 measurements and evidence
+
+Using the same files and full-guide accounting as phase 1, candidate `d2be5d09` has a 71,325-byte main skill. These totals include the new openings. Automatic delivery belongs to phase 5.
+
+| Job | Claude Code bytes | Codex bytes |
+| --- | ---: | ---: |
+| Completed status | 81,791 | 79,485 |
+| Review registration | 104,192 | 111,533 |
+| Placement | 133,935 | 139,328 |
+| Crew briefing | 131,364 | 136,757 |
+
+All twelve parser modes have a title, a single Overview with one or two plain paragraphs, and a following procedure. The check caught a horizontal rule left in resume. The review opening distinguishes the sender, registration, council decisions, corrections and refreshed inputs before the five specialists. Existing checks still follow the alias, command, link and specialist routes.
+
+The Codex entry fixture used the real context parser, pack and instruction assembly with simulated Git and a temporary project. A bare name led to routing for a brief and provisional resume context for a plan. Empty execute pointed to the top ready row. Explicit destination calls selected the project reviewer and taxonomy. Broken TOML produced a prep warning and a review refusal. The guide checks cover the choice of destination, confirmed resume versus context-only and limited worker duties. These checks do not establish compliance by a live agent. No new live panel was launched.
+
 ### Later groups
 
 Compare the main skill and the text actually needed before the first action for review, ordinary execution and crew succession. Record bytes and files, separately from workflow outcomes. A smaller main file with an equally large mandatory preload fails the purpose. Keep the earlier 10–20 KB suggestion aspirational. Avoid a size threshold that encourages dropping instructions.

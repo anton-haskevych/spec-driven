@@ -6,7 +6,8 @@
 
 **Files to touch:**
 - skills/spec/{idea,prep,create,review,resume,execute,update,handoff,babysit,oversee-crew,status,list}.md
-- skills/spec/{SKILL,native-entry}.md and skills/spec/tools/tests/{skill-wiring,skill-startup,workflow-parity}.test.ts
+- skills/spec/{SKILL,native-entry}.md and skills/spec/tools/tests/{skill-wiring,skill-startup,workflow-parity,codex-entry}.test.ts
+- skills/spec/tools/runtime/codex/personas.ts for the sender and independent lead wording
 
 ## Implementation guidance
 
