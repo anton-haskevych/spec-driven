@@ -37,7 +37,21 @@
     {
       "id": "5.2",
       "text": "One \"left\" line by kind, used by the status table, resume, list and the board's focus rows",
-      "done": false
+      "done": true,
+      "evidence": "9e22837c9392d5c767d0e2650c4fe9c6155fa12e on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T15:51:20.750Z",
+      "doneBy": "cloud-2ab1395a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-2ab1395a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     },
     {
       "id": "5.3",
