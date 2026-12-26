@@ -2,6 +2,7 @@ import type { Tip } from "../core/land-on-ref";
 import { read, type Hub } from "../hub/open";
 import { storeWrite } from "../record/confirm-write";
 import { confirmedIn, type RecordHistory } from "../record/confirmed";
+import { ALL_OF_IT_IS_HERE } from "../sessions/dropped-changes";
 import { withMarker } from "../record/event-rules";
 import { changeWords } from "../record/change-words";
 import { nextGroup, type Group, type GroupPorts } from "../record/next-group";
@@ -10,6 +11,7 @@ import { giveUp, noteWaiting, unsentChanges, unsentIn, type UnsentChange } from 
 import type { RecordView } from "../record/view";
 import { withBoardLayout } from "../record/write";
 import { crewId } from "../runtime/identity";
+import { noteStands } from "./note-stands";
 
 export interface SendPorts extends Omit<GroupPorts, "tooEarly"> {
   hub: Hub;
@@ -54,7 +56,8 @@ function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): Sent | 
   const { board, unsent } = seen.value;
   if (!unsent.length) return { kind: "nothing" };
   if (board.tip.kind === "absent") return { kind: "problem", reason: "the board can't be read" };
-  const group = nextGroup(board, unsent, { ...ports, tooEarly: ({ commonDir }) => stuck.get(commonDir) });
+  const { sha } = board.tip, bring: SendPorts["bring"] = (change, view) => noteStands(change, { tip: sha, unsent, history }) ?? ports.bring(change, view);
+  const group = nextGroup(board, unsent, { ...ports, bring, tooEarly: ({ commonDir }) => stuck.get(commonDir) });
   const settled = settle(ports, group, board.tip.sha);
   if (settled !== undefined) return { kind: "problem", reason: settled };
   const silent = group.wait.find(({ behind }) => behind === "remote"), early = group.wait.find(({ behind }) => behind === "older changes");
@@ -82,7 +85,7 @@ function commitAll({ commit }: SendPorts["record"], board: RecordView, { send }:
 
 // Writes down what doesn't go now, before anything is sent. Answers with why that failed.
 function settle({ hub, project }: SendPorts, { wait, drop }: Group, tip: string): string | undefined {
-  const dropped = drop.map(({ change, reason }) => ({ id: change.id, ...(reason !== undefined && { news: droppedNews(project, change, reason) }) }));
+  const dropped = drop.map(({ change, reason }) => ({ id: change.id, ...(reason !== undefined && { news: droppedNews(project, change, reason), ...(KEPT_WHOLE.has(change.command) && { keptBecause: reason }) }) }));
   const steps = [
     ...(dropped.length ? [giveUp(hub, dropped)] : []),
     noteWaiting(hub, wait.filter(({ behind }) => behind === "board"), tip),
@@ -91,9 +94,12 @@ function settle({ hub, project }: SendPorts, { wait, drop }: Group, tip: string)
   return steps.flatMap((step) => step.ok ? [] : [step.reason])[0];
 }
 
+// What these say is often written nowhere else, and news about them is cut and heard once.
+const KEPT_WHOLE = new Set(["note"]);
+
 function droppedNews(project: string, change: UnsentChange, reason: string) {
   const { args, actor, facts } = change;
   const { spec, phase } = (args ?? {}) as Partial<Record<"spec" | "phase", string>>;
-  return { project, kind: "change-dropped" as const, text: `${changeWords(change)} was not kept: ${reason}.`,
+  return { project, kind: "change-dropped" as const, text: KEPT_WHOLE.has(change.command) ? `${changeWords(change)} is not on the board: ${reason}. ${ALL_OF_IT_IS_HERE}` : `${changeWords(change)} was not kept: ${reason}.`,
     ...(spec && { spec }), ...(phase && { phase }), ...(facts && { person: facts.who }), ...(actor && { toSession: crewId(actor.ref) }) };
 }

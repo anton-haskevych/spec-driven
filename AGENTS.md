@@ -68,6 +68,7 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 | What sessions that closed still have on the remote: phases they gave back and their document on the board | The hub (`sessions/closings.ts`). Closing only notes it. The sender gives it back, after everything the session saved (`sync/give-back.ts`) |
 | How far publishing a branch's documents got | The hub (`publish/publications.ts`) |
 | Board changes of this computer that are not sent yet | The hub (`record/unsent.ts`). Commands save them through `record/changes-here.ts`, and `sync/sender-main.ts` sends them |
+| Hand-off notes that lost to a newer one, whole | The hub (`record/displaced.ts`). `sync/note-stands.ts` decides by the note an edit was made on (`plan/ops/note-baseline.ts`), never by the clock. `record status` prints them |
 | What versions up to 2.101 kept in `spec-board/` | Files, brought into the hub once by the first changing command (`crew/move/`, `old-files/`) and kept in `spec-board/moved-to-hub/`. Nothing else reads them |
 | Worker briefs and caches | `spec-board/` in the Git common directory, shared by all worktrees of a clone |
 

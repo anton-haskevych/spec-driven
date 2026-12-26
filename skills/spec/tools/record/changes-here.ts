@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import { bookkeeping } from "../hub/change";
@@ -6,11 +7,12 @@ import { droppedOf, droppedOfClosed } from "../sessions/dropped-changes";
 import { listenerIn } from "../sessions/listeners";
 import type { OpenSessions } from "../sessions/open-sessions";
 import { projectHere } from "../workspaces/clone-hub";
+import { displacedChanges, markShown, settle, type DisplacedChange } from "./displaced";
 import type { ChangePlanners } from "./next-group";
 import type { Validate } from "./plan-writes";
 import { saveChange, type Saved } from "./save-change";
 import { takeSendingWhenLeft, type SenderStart } from "./sending-turn";
-import { giveUp, unsentChanges, type SavedChange, type UnsentChange } from "./unsent";
+import { giveUp, unsentChanges, type SavedChange, type Saving, type UnsentChange } from "./unsent";
 import type { RecordPlan } from "./write";
 
 export interface Planning {
@@ -19,15 +21,20 @@ export interface Planning {
 }
 
 // `send` starts who sends it. Absent: somebody does already.
-export type SavedHere = Exclude<Saved, { kind: "saved" }> | (Omit<Extract<Saved, { kind: "saved" }>, "send"> & { send?: () => void | Promise<void> });
+export type SavedHere = Exclude<Saved, { kind: "saved" }> | (Omit<Extract<Saved, { kind: "saved" }>, "send" | "others"> & { send?: () => void | Promise<void> });
 
 // What this computer changed on a project's board, as a command in one of its clones uses it.
 export interface ChangesHere {
   // Planned on what people see now and saved.
-  save(change: SavedChange, plan: RecordPlan, planning: Planning): SavedHere;
+  save(change: SavedChange, plan: RecordPlan, planning: Planning, saving?: Saving): SavedHere;
   // What the remote doesn't have yet, in order.
   waiting(): Result<readonly UnsentChange[]>;
   giveUp(id: number): void;
+  // What the board had no place for and is kept here whole.
+  displaced(): Result<readonly DisplacedChange[]>;
+  // That session has read all of these.
+  markShown(ids: readonly number[], session: string): void;
+  settle(ids: readonly number[]): void;
   // For whoever must not overtake these: waits until they left. Answers with those that stay.
   letLeave(these: (change: UnsentChange) => boolean): Promise<readonly UnsentChange[]>;
   // What was not kept of a session's changes, and of those whose session is closed. `tell`: the session reads it now, so
@@ -43,6 +50,8 @@ export interface ChangesPlace {
   on<T>(work: (hub: Hub) => Result<T>): Result<T>;
   start(start: SenderStart): void | Promise<void>;
   pause(ms: number): Promise<void>;
+  // Whether that clone still exists.
+  isThere(commonDir: string): boolean;
 }
 
 // The sender waits ten seconds between pushes, and one push takes a few.
@@ -51,19 +60,25 @@ const LOOK_AGAIN_MS = 200;
 // A remote that didn't answer is asked again after this.
 const SILENT_MS = 60_000;
 
-export function changesAt({ project, commonDir, on, start, pause }: ChangesPlace): ChangesHere {
+export function changesAt({ project, commonDir, on, start, pause, isThere }: ChangesPlace): ChangesHere {
   const waiting = () => on((hub): Result<readonly UnsentChange[]> => unsentChanges(hub, project));
   return {
     waiting,
-    save(change, plan, planning) {
-      const saved = on((hub) => ({ ok: true, value: saveChange({ hub, project, commonDir, ...planning }, change, plan) }));
+    save(change, plan, planning, saving) {
+      const saved = on((hub) => ({ ok: true, value: saveChange({ hub, project, commonDir, ...planning }, { ...change, ...saving }, plan) }));
       if (!saved.ok) return { kind: "refused", reason: saved.reason };
       const { value } = saved;
       if (value.kind !== "saved") return value;
-      const { send: turn, ...rest } = value;
-      return { ...rest, ...(turn && { send: () => start({ project, commonDir, turn }) }) };
+      const { send: turn, others, ...rest } = value;
+      // Whoever still sends here can be of a version that was just stopped, so somebody waits for its turn.
+      const starts: SenderStart[] = [...turn ? [{ project, commonDir, turn }] : others ? [{ project, commonDir }] : [],
+        ...(others ?? []).flatMap((each) => each.commonDirs.filter(isThere).slice(0, 1).map((there) => ({ project: each.project, commonDir: there })))];
+      return { ...rest, ...(starts.length && { send: async () => { for (const each of starts) await start(each); } }) };
     },
     giveUp: (id) => void on((hub) => giveUp(hub, [{ id }])),
+    displaced: () => on((hub): Result<readonly DisplacedChange[]> => displacedChanges(hub, project)),
+    markShown: (ids, session) => void on((hub) => ids.length ? markShown(hub, ids, session) : { ok: true, value: undefined }),
+    settle: (ids) => void on((hub) => ids.length ? settle(hub, ids) : { ok: true, value: undefined }),
     async letLeave(these) {
       const turn = on((hub) => ({ ok: true, value: takeSendingWhenLeft(hub, project, Date.now()) }));
       if (turn.ok && turn.value) await start({ project, commonDir, turn: turn.value });
@@ -95,7 +110,7 @@ export function changesAt({ project, commonDir, on, start, pause }: ChangesPlace
 // Undefined: this clone has no origin, so it has no board.
 export function changesHere(git: Git, start: ChangesPlace["start"]): ChangesHere | undefined {
   const here = projectHere(git);
-  return here && changesAt({ ...here, start, pause: (ms) => Bun.sleep(ms), on: inHub });
+  return here && changesAt({ ...here, start, pause: (ms) => Bun.sleep(ms), on: inHub, isThere: existsSync });
 }
 
 // Empty for a clone without an origin.

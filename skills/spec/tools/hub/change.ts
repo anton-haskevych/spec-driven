@@ -13,6 +13,8 @@ export interface Unsent {
   args: unknown;
   actor: string;
   marker: string;
+  // The first version that can read it. Older ones are stopped with it, on the whole computer.
+  needsWriter?: number;
 }
 
 export interface FolderRow {
@@ -227,12 +229,15 @@ function changesOf(db: Database): number {
   return db.query<{ n: number }, []>("SELECT total_changes() AS n").get()?.n ?? 0;
 }
 
+export const stopsOlder = (db: Database, needsWriter: number): boolean => Number(readMeta(db, "min_writer")) < needsWriter;
+
 function addEvent(db: Database, event: NewEvent, at: number): void {
   db.run("INSERT INTO events (at, project, spec, phase, kind, person, by_session, to_session, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     [at, event.project, event.spec ?? null, event.phase ?? null, event.kind, event.person ?? null, event.bySession ?? null, event.toSession ?? null, event.text]);
 }
 
 function addUnsent(db: Database, row: Unsent, at: number): void {
-  db.run("INSERT INTO unsent (project, common_dir, kind, args, actor, made_at, marker) VALUES (?, ?, ?, ?, ?, ?, ?)",
-    [row.project, row.commonDir, row.kind, JSON.stringify(row.args), row.actor, at, row.marker]);
+  db.run("INSERT INTO unsent (project, common_dir, kind, args, actor, made_at, marker, needs_writer) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    [row.project, row.commonDir, row.kind, JSON.stringify(row.args), row.actor, at, row.marker, row.needsWriter ?? null]);
+  if (row.needsWriter !== undefined && stopsOlder(db, row.needsWriter)) writeMeta(db, "min_writer", String(row.needsWriter));
 }

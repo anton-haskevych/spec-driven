@@ -94,6 +94,14 @@ Omit subsections that have nothing to report. Err on the side of writing too muc
 
 The session ends at a **clean boundary** when every task of the phase is done, no spec change waits for a commit, and nothing is open: no blocker from this session and no unanswered question (the pack's `Parked:` line). Then nothing is pending, so clear the note with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase note <spec> <phase> --clear` (for `in-flight/pr-<group>.md`, `git rm` it). Only a note that must outlive the phase stays, such as a deploy still to do.
 
+What the answer means on the board:
+
+- `saved here, not sent yet`: it is on this computer and goes by itself. Carry on, and don't repeat it. Never report it as delivered.
+- `has no hand-off note`: nothing to clear. When it adds that an earlier edit is not sent yet, that one is on its way.
+- **No answer, or you are not sure that it ran**: a new command starts from the note that is there now, which can be somebody else's. First run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts record status` and read the phase's note and questions again (`context status <spec>`). Repeat the command only when the note is still the one you meant.
+- `the newer note stays`: somebody changed the note after you read it. Read theirs. Then decide what is still open, and write one note that says both, or leave theirs. Never clear it just because your first try was a clear.
+- `Kept on this computer and not on the board`: an earlier edit lost to a newer note. `record status` prints all of it. What still counts goes into your note. The kept text is private to this computer until then.
+
 #### Reconcile the docs
 
 Before the commit, fix the facts this session changed, so the next session reads docs that agree with what this one learned. Walk what this session did (the ledger entries you wrote above, each `spec.ts phase` command you ran, each decision with the user), not the whole spec:

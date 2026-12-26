@@ -1,3 +1,4 @@
+import { displacedLines } from "../plan/displaced-notes";
 import { planProblem } from "../plan/progress";
 import type { Assignment } from "../crew/assignment";
 import { workerStartup } from "../context/worker-startup";
@@ -176,7 +177,7 @@ export function withBoardLines(plans: PlanSource, spec: AnySpec, body: string, d
   const lines = [
     boardLine(plans.record, joined, plans.pending),
     joined && history ? planAuthorLine(history.dir, history.runner, plans, spec.name) : undefined,
-    ...(history && !deps.readOnly ? notKept(history, deps.env) : []),
+    ...(history && !deps.readOnly ? [...notKept(history, deps.env), ...displacedLines(recordPortsOf(gitAt(history.dir, history.runner), {})?.changes, spec.name)] : []),
     joined ? treeAheadLine(joined, docsOf(spec).read, !!deps.readOnly) : undefined,
   ].filter((line) => line !== undefined);
   const details = [...cardLinesFor(plans, spec.name), ...sessionLinesFor(plans, spec.name, deps)];

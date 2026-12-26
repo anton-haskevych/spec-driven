@@ -88,6 +88,7 @@ export function fakeOrigin() {
           return text === undefined ? { path } : { path, text, version: blobVersion(text) };
         }) };
       },
+      versions: () => { throw Error("nobody sends a note through this origin"); },
     };
     const knows = (at: string | undefined) => chain(at).forEach((each) => here.add(each));
     return {

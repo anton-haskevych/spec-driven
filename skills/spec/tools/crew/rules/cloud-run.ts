@@ -1,3 +1,4 @@
+import type { BasedOn } from "../../plan/ops/note-baseline";
 import { cloudLaunch } from "../../runtime/identity";
 
 // What only a worker in Claude's cloud has.
@@ -50,10 +51,24 @@ export interface CloudRun {
   secondChanceAt?: number;
   // Its newest commit when it left, which is on its own branch only. The phase's note says so.
   stayed?: string;
+  // Saved before they are written, so a tick that has to do it again says the same after the same note.
+  lastWords?: LastWords;
   // It left, and its branch was looked at for the last time.
   swept?: true;
   // It is to end, whatever it does. What it pushes until then still counts.
   leaves?: Leaving;
+}
+
+// What the note of its phase is to say when it ends.
+export interface LastWords {
+  // The newest commit they are about.
+  tip?: string;
+  // Absent: it has nothing to say.
+  text?: string;
+  at: string;
+  // The note that they were written after.
+  basedOn?: BasedOn;
+  isWritten?: true;
 }
 
 // Which cloud run an id stands for, also when its row is gone.

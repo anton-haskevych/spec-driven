@@ -4,6 +4,7 @@ import { executePack, resumePack, type PackInput } from "../context/packs";
 import { loadPackReferences } from "../context/references";
 import { changePlanners } from "../plan/intents";
 import { validateRecordDoc } from "../plan/kinds";
+import { noteDigest } from "../plan/ops/note-baseline";
 import { joinedSpecState, readJoinedPlan } from "../plan/state-source";
 import type { SavedChange } from "../record/unsent";
 import { withUnsent } from "../record/with-unsent";
@@ -16,8 +17,10 @@ const references = loadPackReferences(() => undefined);
 const frozen = "---\ngate: design\ncode: false\n---\n## Deliverables\n- [ ] local task\n";
 const edit = { command: "task", args: { ...target, action: "edit", task: "1.1", text: "queued change" } };
 
+const before = (note: string) => ({ note, by: "s0", at: "2026-11-10T00:00:00Z" });
+
 function joined(prose?: string, intents: SavedChange[] = [], handoff?: string) {
-  const doc = phaseDoc({ handoff: handoff ? { note: handoff, by: "s0", at: "2026-11-10T00:00:00Z" } : undefined, gate: "outward", playbook: "release", tasks: [task({ text: "tracking task" })] });
+  const doc = phaseDoc({ handoff: handoff ? before(handoff) : undefined, gate: "outward", playbook: "release", tasks: [task({ text: "tracking task" })] });
   const view = viewOf(joinedDocs(spec.name, [doc], { layout: 4 }));
   const plan = readJoinedPlan(withUnsent(view, [edit, ...intents], changePlanners, validateRecordDoc), spec.name);
   if (!plan) throw new Error("Missing joined plan");
@@ -66,7 +69,8 @@ test("a cut after live tasks only needs the remaining local prose", () => {
 });
 
 const authored = { ...target, by: "s1", at: "2026-12-11T12:00:00Z" };
-const replacement = { command: "note", args: { ...authored, note: "queued replacement " + "x".repeat(8000) } };
+const replacing = (note?: string) => ({ basedOn: { note: noteDigest(note === undefined ? undefined : before(note)), tip: "t1" } });
+const replacement = { command: "note", args: { ...authored, note: "queued replacement " + "x".repeat(8000), ...replacing("stale tracking note") } };
 const ask = { command: "ask", args: { ...authored, question: "Proceed?" } };
 const answer = { command: "answer", args: { ...authored, text: "approved by team" } };
 
@@ -114,7 +118,7 @@ test("inventory gets the CI boundary, hosting and its consumer get the complete 
   const note = "Rehearsal " + "n".repeat(9000) + " pending review";
   const question = "Can we proceed? " + "q".repeat(8100);
   const queued = [
-    { ...replacement, args: { ...replacement.args, phase: "8b", note } },
+    { ...replacement, args: { ...replacement.args, phase: "8b", note, ...replacing() } },
     { ...ask, args: { ...ask.args, phase: "8b", question } },
     { ...answer, args: { ...answer.args, phase: "8b" } },
   ];

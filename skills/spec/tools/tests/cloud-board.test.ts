@@ -24,7 +24,7 @@ function board({ passes = "", answered = false, inWorkersFolder = "" }: { passes
   const question = questionDoc({ id: "q1", about: "alpha#2:2.2", kind: "gate", answer: { text: "go", by: "Anton", at: "T1" } });
   const plan = readJoinedPlan(viewOf({ ...docs, ...(answered && { "specs/alpha/questions/q1.json": question }) }), "alpha"), did: string[] = [], said: string[] = [];
   const main = `${tree.root}/main`;
-  const ports = cloudBoard({ deps: { runner: stubRunner([]), now: () => new Date("2026-12-24T10:00:00Z") }, planOf: () => plan, mainFolder: () => main, report: (_, line) => void said.push(line), writerFor: () => ({ ...refusingWriter(""),
+  const ports = cloudBoard({ deps: { runner: stubRunner([]), now: () => new Date("2026-12-24T10:00:00Z") }, planOf: () => plan, boardSeen: () => undefined, changes: () => undefined, mainFolder: () => main, report: (_, line) => void said.push(line), writerFor: () => ({ ...refusingWriter(""),
     tick: ({ selector, evidence }) => { did.push(`tick ${selector} ${evidence ?? "its answer"}`); return { kind: "saved", line: "" }; },
     park: ({ question: text }) => { did.push(`ask ${text}`); return { kind: "saved", line: "" }; } }) });
   return { did, said, deliver: async () => { await ports.passGates(worker); await ports.askApproval(worker); } };

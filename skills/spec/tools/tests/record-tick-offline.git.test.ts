@@ -164,7 +164,7 @@ describe("handoff reads the published plan (real git)", () => {
       return phaseCommand(reader.dir, ["note", "alpha", "1", "--file", file], phaseDeps({ runner: isolatedRunner, env: ENV, now: () => NOW }));
     };
     await roundFor(reader.dir, new Date());
-    expect(await note("Earlier note")).toContain("hand-off note on the board");
+    expect(await note("Earlier note")).toContain("hand-off note (1 line)");
     const before = remoteTip();
     renameSync(repo.origin, repo.origin + ".away");
     await note("Resume from here");

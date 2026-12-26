@@ -16,6 +16,7 @@ import { readCrews } from "../crew/crew-store";
 import { isSession, occupies, type Worker } from "../crew/rules/crews";
 import { bookkeeping, change } from "../hub/change";
 import { read, type Hub } from "../hub/open";
+import { plannersOfOldVersions } from "../plan/intents";
 import { bringIn, unsentIn } from "../record/unsent";
 import type { AskRemote } from "./ask-remote";
 import { landedAmong, type BoardHistory, type Planning } from "./landed";
@@ -139,7 +140,7 @@ async function moveClone({ hub, planning, runner, self, ask }: RestPorts, clone:
     history = board.value;
   }
   const changes = oldChanges(of("outbox").map(({ path, text }) => ({ name: path, text })), commonDir, planning.planners,
-    (each) => history ? landedAmong(history, each, planning) : new Set());
+    (each) => history ? landedAmong(history, each, { ...planning, planners: plannersOfOldVersions }) : new Set());
   const saved = change(hub, (db) => {
     // By one that this one waited for.
     if (isMovedIn(db, commonDir, MOVE)) return { ok: true, value: undefined, events: "bookkeeping" };
