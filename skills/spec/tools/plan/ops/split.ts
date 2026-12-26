@@ -3,6 +3,7 @@ import { phasePointer } from "../../phases/template";
 import type { PhaseDoc, Task } from "../docs/phase-doc";
 import { phaseDocDone, type JoinedPlan } from "../state-source";
 import { findPhaseDoc, insertAfter, type Edit, type PlanChange } from "./change";
+import { newPhase } from "./add";
 import { listIds } from "./id-list";
 
 // `items[i]` are the open-task positions (1-based, as `#N` in tick) part i takes.
@@ -44,6 +45,5 @@ function takeTasks(phase: PhaseDoc, items: readonly number[][]): Task[][] | stri
 }
 
 function partOf(phase: PhaseDoc, id: string, title: string, tasks: Task[]): PhaseDoc {
-  const { needs, needsMerged, needsDeployed, sameFilesAs, pr, code } = phase;
-  return { id, title, outcome: "", file: phasePointer(id, title), needs, ...(needsMerged ? { needsMerged } : {}), ...(needsDeployed ? { needsDeployed } : {}), ...(sameFilesAs ? { sameFilesAs } : {}), ...(pr ? { pr } : {}), code, tasks };
+  return newPhase(id, title, phasePointer(id, title), phase, tasks);
 }

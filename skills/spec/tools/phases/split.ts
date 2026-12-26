@@ -78,7 +78,7 @@ function splitRefusal(phase: PhaseState): string | undefined {
 
 function copiedEdges(phase: PhaseState): PhaseFileEdges {
   const { needs, needsMerged, needsDeployed, sameFilesAs, pr } = phase.edges;
-  return { needs, needsMerged, needsDeployed, sameFilesAs, pr, code: phase.code ? undefined : false };
+  return { needs, needsMerged, needsDeployed, sameFilesAs, pr, code: phase.code, work: phase.work, why: phase.why, gate: phase.gate };
 }
 
 function movedLines(items: readonly number[] | undefined, moved: ReadonlyMap<number, string[]>): string[] {

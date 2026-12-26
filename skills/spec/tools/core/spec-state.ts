@@ -1,3 +1,4 @@
+import { readReasons, type WaitReasons } from "./wait-reasons";
 import { readWork, type WorkKind } from "./work-kind";
 import { fileHistory } from "../plan/revision/history";
 import { isGateKind, type GateKind } from "./gate";
@@ -32,6 +33,7 @@ export interface PhaseState {
   readonly summary?: PhaseEntrySummary;
   schedule: Schedule;
   work?: WorkKind;
+  why?: WaitReasons;
   code: boolean;
   playbook?: string;
   // Metadata like code and playbook, never an edge: it doesn't decide whether a spec uses declared edges.
@@ -84,6 +86,7 @@ function loadPhase(read: ReadSpecFile, line: PhaseLine, index: number): PhaseSta
     entry,
     get summary() { return summary(); },
     schedule: data ? readSchedule(data) : { problems: [] },
+    why: readReasons(data?.why),
     ...readWork(data?.work, data?.code !== false),
     playbook: data ? stringField(data, "playbook") : undefined,
     ...(isGateKind(data?.gate) ? { gate: data.gate } : {}),

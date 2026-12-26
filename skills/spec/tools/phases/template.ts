@@ -1,4 +1,11 @@
+import type { GateKind } from "../core/gate";
+import { isCode, type WorkKind } from "../core/work-kind";
+import type { WaitReasons } from "../core/wait-reasons";
+
 export interface PhaseFileEdges {
+  work?: WorkKind;
+  why?: WaitReasons;
+  gate?: GateKind;
   needs?: readonly string[];
   needsMerged?: readonly string[];
   needsDeployed?: readonly string[];
@@ -65,7 +72,10 @@ function frontmatter(edges: PhaseFileEdges): string {
   if (edges.needsDeployed?.length) lines.push(`needs-deployed: ${idList(edges.needsDeployed)}`);
   if (edges.sameFilesAs?.length) lines.push(`same-files-as: ${idList(edges.sameFilesAs)}`);
   if (edges.pr) lines.push(`pr: ${edges.pr}`);
-  if (edges.code === false) lines.push("code: false");
+  if (edges.why) lines.push(`why: ${JSON.stringify(edges.why)}`);
+  if (edges.gate) lines.push(`gate: ${edges.gate}`);
+  if (edges.work) lines.push(`work: ${edges.work}`, `code: ${isCode(edges.work)}`);
+  else if (edges.code === false) lines.push("code: false");
   return ["---", ...lines, "---"].join("\n");
 }
 

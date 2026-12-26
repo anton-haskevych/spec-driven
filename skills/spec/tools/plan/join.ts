@@ -136,6 +136,7 @@ function phaseDocOf(copies: PhaseCopies, needs: string[], tasks: PhaseDoc["tasks
     pr: edges.pr,
     due: phase.schedule.due,
     work: phase.work,
+    why: phase.why,
     code: phase.code,
     playbook: phase.playbook,
     gate: phase.gate,

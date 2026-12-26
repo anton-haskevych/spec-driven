@@ -20,6 +20,9 @@ const SYNC = [
   "---",
   "needs: [6]",
   "pr: B",
+  "work: code",
+  "gate: design",
+  'why: {"6":"Use schema"}',
   "---",
   "# Phase 7 — Sync",
   "",
@@ -60,7 +63,8 @@ describe("phase split", () => {
     expect(read(spec.dir, "phases/phase-7-sync.md")).toBe(SYNC.replace("- [ ] write path\n- [ ] audit log\n", ""));
 
     const part = read(spec.dir, "phases/phase-7b-write-path.md");
-    expect(part).toStartWith("---\nneeds: [6]\npr: B\n---\n");
+    expect(part).toStartWith("---\nneeds: [6]\npr: B\n");
+    expect(loadSpecStateFromFiles(spec).phases.find(p => p.id === "7b")).toMatchObject({ work: "code", gate: "design", why: { "6": "Use schema" } });
     expect(part).toContain("## Deliverables\n\n- [ ] write path\n");
 
     expect(loadSpecStateFromFiles(spec).phases.map((phase) => phase.id)).toEqual(["6", "7", "7a", "7b", "7c", "8", "9"]);

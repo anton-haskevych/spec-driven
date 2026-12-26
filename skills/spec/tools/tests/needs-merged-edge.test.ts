@@ -1,3 +1,4 @@
+import { historyText, fileHistory } from "../plan/revision/history";
 import { expect, test } from "bun:test";
 import { parsePhaseEdges } from "../core/phase-edges";
 import { parseFrontmatter } from "../core/frontmatter";
@@ -83,4 +84,16 @@ test("this version reads and writes a spec at the raised layout", () => {
   expect(planSourceOf({ kind: "read", view, live: true }).marks("checkout")).toHaveLength(2);
   const tick = tickPlan({ spec: "checkout", phase: "1", task: "1.1", evidence: "abc1234", at: "2026-12-22T09:00:00Z", tree: "t" })(view);
   expect(tick).toMatchObject({ ops: [{ path: phaseDocPath("checkout", "1") }] });
+});
+
+test("split, export and revision history retain wait reasons, work and gate", () => {
+  const original = phaseDoc({ id: "2", work: "design", code: false, gate: "design", needs: ["1"], why: { "1": "schema" } });
+  const phases = phasesAfter(splitEdit({ spec: "checkout", id: "2", titles: ["Mockup"], items: [[1]] })(plan([phaseDoc(), original])));
+  const part = phases.at(-1)!;
+  const expected = { work: "design", code: false, gate: "design", why: { "1": "schema" } };
+  expect(part).toMatchObject(expected);
+  const revised = plan(phases);
+  const files = planExport(revised, { progress: "", phases: [{ pointer: part.file, text: "# Part\n" }] }, false).files;
+  expect(parseFrontmatter(files.find(f => f.pointer === part.file)!.text)).toMatchObject({ data: expected });
+  expect(fileHistory(() => historyText(revised))?.phases.at(-1)).toMatchObject(expected);
 });

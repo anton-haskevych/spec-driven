@@ -42,6 +42,9 @@ export function newPhase(id: string, title: string, file: string, edges: PhaseFi
     sameFilesAs: edges.sameFilesAs?.length ? [...edges.sameFilesAs] : undefined,
     pr: edges.pr,
     code: edges.code ?? true,
+    work: edges.work,
+    gate: edges.gate,
+    why: edges.why,
     tasks,
   });
 }
