@@ -18,7 +18,21 @@
     {
       "id": "5.1",
       "text": "One stage function says merged, live or done; the two copies of \"finished\" on the board and the page are gone",
-      "done": false
+      "done": true,
+      "evidence": "490d318b70c1bf46ba7655c373866eb4820b8cc3 on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T15:48:21.761Z",
+      "doneBy": "cloud-2ab1395a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-2ab1395a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     },
     {
       "id": "5.2",
