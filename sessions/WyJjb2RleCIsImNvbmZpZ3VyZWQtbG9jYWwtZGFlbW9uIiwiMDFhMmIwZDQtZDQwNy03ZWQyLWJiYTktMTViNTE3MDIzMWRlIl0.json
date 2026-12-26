@@ -1,0 +1,20 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a2b0d4-d407-7ed2-bba9-15b5170231de"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "review",
+  "lastWriteAt": "2026-12-25T21:31:33-08:00",
+  "spec": "cloud-worker-choice",
+  "branch": "main",
+  "title": "review cloud-worker-choice",
+  "planVersion": 2,
+  "ahead": 0,
+  "edited": 2
+}
