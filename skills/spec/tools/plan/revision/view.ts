@@ -18,7 +18,8 @@ import type { Task } from "../docs/phase-doc";
 import { entryTasks } from "../entry-tasks";
 import { keepingStates, sourceProblem, readPlansAt, type PlanReadDeps, type PlanSource } from "../read-plans";
 import type { JoinedPlan } from "../state-source";
-import { readAssignments } from "./assignments";
+import { sameSession } from "../../runtime/identity";
+import { readAssignments, type Assignment } from "./assignments";
 import { fileHistory, restoreIds } from "./history";
 
 export async function showPlan(root: string, name: string, args: string[], deps: PlanReadDeps,
@@ -108,7 +109,7 @@ function planView(root: string, folder: SpecFolder, plans: PlanSource, nodes: No
     return {
       id: phase.id, title: phase.name, done: phase.done, gate: phase.gate, edges: phase.edges,
       blockers: waiting.find(w => w.phase === phase)?.reasons ?? [], incoming,
-      assignments: rows.filter(r => r.spec === name && r.phase === phase.id).map(r => r.holder),
+      assignments: assignmentLabels(rows.filter(r => r.spec === name && r.phase === phase.id)),
       question: parkOf(state.inFlight ?? [], phase.id)?.question,
       approvals: tasks.flatMap(t => t.approval ? [t.id + " " + t.approval] : []),
       open: tasks.filter(t => !t.done).length, tasks: selected ? tasks : undefined,
@@ -126,4 +127,15 @@ function render(view: ReturnType<typeof planView>) {
     p.id + " " + p.title, p.done ? "done" : p.open + " open", ...p.blockers, ...p.assignments, ...p.approvals,
     p.question, ...p.incoming, ...p.tasks?.map(t => "\n  " + t.id + " " + (t.done ? "[x] " : "[ ] ") + t.text) ?? [],
   ].filter(Boolean).join(" · "))].join("\n");
+}
+
+function assignmentLabels(rows: Assignment[]): string[] {
+  return rows.flatMap(({ holder, display }) => {
+    if (!display || display.kind === "claim") return [holder];
+    const { ref, person } = display;
+    if (!ref) return [holder];
+    const match = rows.find(({ display: claim }) => claim?.kind === "claim" && claim.local && claim.ref
+      && sameSession(ref, claim.ref) && (!person || person === claim.person));
+    return match ? [] : [holder];
+  });
 }

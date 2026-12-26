@@ -1,5 +1,5 @@
-import { sessionKey } from "../runtime/identity";
-import { isRecent } from "../sessions/list";
+import { appName } from "../runtime/identity";
+import type { SessionEvidence } from "./session-evidence";
 import { sameHost } from "../sessions/session-doc";
 import type { RuntimeSession, SessionRef } from "../runtime/sessions";
 import type { PhaseActivity } from "./activity";
@@ -17,18 +17,12 @@ export interface ObservedBoard extends RuntimeBoardInputs {
   own?: SessionRef;
   attribution: SessionAttribution<RuntimeSession>;
   health: Health;
+  evidence: SessionEvidence[];
 }
 
 export type BoardView = BoardInputs | ObservedBoard;
 
-function missingCodex(inputs: RuntimeBoardInputs, attribution: ObservedBoard["attribution"], now: Date): boolean {
-  const seen = new Set([...attribution.unattributed, ...Array.from(attribution.bySpec.values()).flat()].map(s => sessionKey(s.ref)));
-  const missing = (ref: SessionRef) => ref.source.runtime === "codex" && !seen.has(sessionKey(ref));
-  return inputs.claims.some(({ claim, status }) => (status === "unknown" || status === "live") && missing(claim.ref))
-    || inputs.sessionDocs.some(doc => sameHost(doc.host, inputs.thisHost) && isRecent(doc, now) && missing(doc.ref));
-}
-
-export function observationHealth(inputs: RuntimeBoardInputs, attribution: ObservedBoard["attribution"], now: Date): Health {
+export function observationHealth(inputs: RuntimeBoardInputs, evidence: SessionEvidence[]): Health {
   const { snapshot, plans: { record, pending } } = inputs;
   const warnings: string[] = [];
   if (record.kind === "read" && !record.live) {
@@ -39,7 +33,7 @@ export function observationHealth(inputs: RuntimeBoardInputs, attribution: Obser
   const missing = snapshot.coverage.flatMap(({ source, ...coverage }) =>
     coverage.state === "unavailable" ? [`${source.runtime}/${source.key}: ${coverage.reason}`] : []);
   if (inputs.prs !== "local") {
-    if (missingCodex(inputs, attribution, now)) missing.push("Some local Codex sessions could not be checked. Parallel work is unconfirmed.");
+    if (evidence.some(e => !e.observed && e.ref.source.runtime === "codex" && sameHost(e.host, inputs.thisHost) && e.held?.status !== "remote")) missing.push("Some local Codex sessions could not be checked. Parallel work is unconfirmed.");
     if (!snapshot.coverage.length) missing.push("no participating sources");
     if (!inputs.remoteDocuments) warnings.push("Remote claims not checked");
   }
@@ -50,6 +44,9 @@ export function observedFlights(inputs: ObservedBoard, activity: ReadonlyMap<str
   const flights = attachRuntimePrs(runtimeFlightRows(activity, inputs), inputs);
   return flights.map(({ row, session, claim }): FlightRow => {
     if (inputs.prs === "local" || session.kind === "unobserved") return row;
+    const worker = claim && inputs.evidence.find(e => e.held === claim);
+    const ref = claim?.claim.ref ?? (session.kind === "observed" ? session.observation.ref : undefined);
+    if (ref) row = { ...row, app: appName(ref), ...(worker && { person: worker.person, host: worker.host }) };
     if (session.kind === "observed") {
       const { status, changedAt } = session.observation;
       return { ...row, session: { status, since: changedAt } };

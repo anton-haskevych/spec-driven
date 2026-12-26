@@ -1,3 +1,6 @@
+import { appName } from "../runtime/identity";
+import { evidenceCell } from "./observed-sessions";
+import { sameHost } from "../sessions/session-doc";
 import { ownerOf, samePerson } from "../core/people";
 import { cloudLaunch } from "../runtime/identity";
 import { isFinished, type SpecNode } from "../graph/nodes";
@@ -17,13 +20,18 @@ export function personWork(inputs: BoardView, board: Board, who: string): Person
   const person = mine ? board.me : who;
   const local = "snapshot" in inputs ? inputs.prs === "local" : inputs.sessions === "local";
   const theirs: Matches = (name) => person !== undefined && name !== undefined && samePerson(name, person);
+  const sessions = mine ? mySessions(inputs) : [];
+  if (!local && "evidence" in inputs) for (const e of inputs.evidence) {
+    if ((e.held?.status === "remote" || !sameHost(e.host, inputs.thisHost)) && theirs(e.person))
+      sessions.push({ ...evidenceCell(e), spec: e.spec });
+  }
   return {
     person: person ?? ME,
     mine,
     owns: ownedSpecs(inputs, board, theirs),
     onNow: liveClaims(inputs, theirs, mine),
     prs: authoredPrs(inputs, theirs),
-    ...(mine && !local ? { sessions: mySessions(inputs) } : {}),
+    ...(!local && (mine || sessions.length) ? { sessions } : {}),
     ...(inputs.prs === "local" ? { local: true as const } : {}),
   };
 }
@@ -50,7 +58,7 @@ function liveClaims({ claims, states }: BoardView, theirs: Matches, mine: boolea
     const here = mine && (status === "live" || status === "unknown");
     const elsewhere = status === "remote" && theirs(holder?.user);
     if (!(here || elsewhere) || doneOnBase(claim.spec, claim.phase)) return [];
-    return [{ spec: claim.spec, phase: claim.phase, since: claim.claimedAt, ...(elsewhere && holder ? { host: holder.host } : {}), ...(cloudLaunch(sessionOf(claim)) !== undefined && { cloud: true as const }) }];
+    return [{ spec: claim.spec, phase: claim.phase, since: claim.claimedAt, ...("ref" in claim && { app: appName(claim.ref) }), ...(elsewhere && holder ? { host: holder.host } : {}), ...(cloudLaunch(sessionOf(claim)) !== undefined && { cloud: true as const }) }];
   });
 }
 

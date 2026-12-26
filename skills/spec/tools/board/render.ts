@@ -31,7 +31,7 @@ export function renderBoard(board: Board, options: { lane?: Lane; who?: string; 
     blocked: lane("BLOCKED", capped(blockedCells(board), BLOCKED_CAP, "blocked", options.lane)),
     you: lane("NEEDS YOU", alignColumns(board.lanes.needsYou.map((row) => attentionCells(row, now, options.readOnly)))),
   };
-  const shown = LANES.filter((name) => name !== "focus" || board.lanes.focus.length > 0 || options.who !== undefined);
+  const shown = LANES.filter((name) => name !== "focus" || board.lanes.focus.length > 0 || board.footer.otherSessions?.length || options.who !== undefined);
   const body = options.lane ? [sections[options.lane]] : [...shown.map((name) => sections[name]), footer(board)];
   const unknown = board.who?.unknown ? ["Can't tell who you are (no git user.name): showing everyone's work, owners marked."] : [];
   const people = options.lane ? [] : (board.people ?? []).map((work) => personSection(work, now));
@@ -57,10 +57,16 @@ function capped(rows: ReadonlyArray<readonly string[]>, cap: number, name: Lane,
 }
 
 function flightCells(board: Board, now: Date): string[][] {
-  return board.lanes.inFlight.map((row) => row.cloud ? cloudCells(row, row.cloud, now) : [rowName(row), row.workspace ? workspaceCell(row.workspace, board) : (row.holder ?? workspaceCell(row.workspace, board)), sessionCell(row.session, now), prCell(row.pr), flightNext(row, board)]);
+  return board.lanes.inFlight.map((row) => row.cloud ? cloudCells(row, row.cloud, now) : [rowName(row), flightHolder(row, board), sessionCell(row.session, now), prCell(row.pr), flightNext(row, board)]);
 }
 
-// Its folder here only takes the work home.
+function flightHolder(row: FlightRow, board: Board): string {
+  const workspace = workspaceCell(row.workspace, board);
+  if (!row.app) return row.workspace ? workspace : row.holder ?? workspace;
+  const holder = row.person ? [row.person, row.host].filter(Boolean).join("@") : row.holder;
+  return [row.workspace && workspace, holder, row.app, !row.person && row.host].filter(Boolean).join(" · ");
+}
+
 function cloudCells(row: FlightRow, { done, of, lastPush }: CloudCell, now: Date): string[] {
   const next = row.next === "executing" && of !== undefined ? `${done} of ${of} tasks done` : row.next;
   return [`☁ ${rowName(row)}`, "in the cloud", lastPush ? `pushed ${ago(new Date(lastPush), now)} ago` : EMPTY, prCell(row.pr), next];

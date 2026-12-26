@@ -54,6 +54,9 @@ export type FlightNext =
 export interface CloudCell { done?: number; of?: number; lastPush?: string }
 
 export interface FlightRow extends RowBase {
+  app?: string;
+  person?: string;
+  host?: string;
   cloud?: CloudCell;
   prGroup?: string;
   workspace?: string;
@@ -116,14 +119,20 @@ export type FocusNow =
 
 // A session on this machine, in this repo. `sub` and `phase` come from a launch title naming the row's spec.
 export interface FocusSession {
+  app?: string;
+  host?: string;
+  person?: string;
+  reported?: true;
   label: string;
   sub?: string;
   phase?: string;
-  status: SessionStatus;
+  status: SessionStatus | "unknown";
   since: string;
 }
 
 export interface FocusClaim {
+  app?: string;
+  host?: string;
   phase: string;
   since: string;
 }
@@ -139,6 +148,7 @@ export interface FocusWork {
 }
 
 export interface FocusRemoteSession {
+  app?: string;
   mode: string;
   host: string;
   tree: string;
@@ -173,6 +183,7 @@ export interface OwnedSpec {
 
 // A live claim; `host` names another machine, absent for this one.
 export interface PersonClaim {
+  app?: string;
   spec: string;
   phase: string;
   since: string;

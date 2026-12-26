@@ -82,7 +82,7 @@ test("a remote session matches only its machine, holder, source, id and spec", (
   expect(rendered).toContain("Anton@desktop");
   expect(rendered).not.toMatch(/take it over|\/spec execute/);
   for (const other of [{ ref: collision }, { host: "elsewhere" }, { who: "Taras" }, { spec: "beta" }]) {
-    expect(build(other).lanes.focus[0]?.work[0]?.claims).toEqual([{ phase: "1", since: before }]);
+    expect(build(other).lanes.focus[0]?.work[0]?.claims).toEqual([{ phase: "1", since: before, host: "desktop", app: "Codex" }]);
   }
 });
 
@@ -182,4 +182,25 @@ test("a complete daemon list cannot clear missing Desktop evidence on this compu
   const sessionDocs = [{ ...doc, lastWriteAt: new Date(+NOW - 86_400_000).toISOString() }];
   expect(betaSafe(view({ sessionDocs }))).toBe(true);
   expect(betaSafe(view({ sessionDocs, claims: [held("unknown")] }))).toBe(false);
+});
+
+test("holders outrank stale titles and unmatched reports never imply activity", () => {
+  const report = sessionDoc({ host: "laptop", spec: "alpha", ref: collision, mode: "review", lastWriteAt: NOW.toISOString() });
+  const inputs = observation({
+    snapshot: { coverage, sessions: [runtimeSession(claimant, { name: "alpha execute 1", status: "busy" })] },
+    claims: [held("live", { phase: "2" })], sessionDocs: [report],
+  });
+  const board = buildRuntimeBoard(inputs, NOW, "Anton", undefined, "me");
+  expect(board.people?.[0]?.sessions).toMatchObject([
+    { app: "Codex", phase: "2", status: "busy" },
+    { app: "Codex", sub: "review", status: "unknown" },
+  ]);
+  expect(board.people?.[0]?.sessions?.[1]?.phase).toBeUndefined();
+  const text = renderBoard(board);
+  expect(text).toContain("execute 2");
+  expect(text).not.toContain("execute 1");
+  expect(text).toContain("last reported");
+  expect(renderBoard(board, { lane: "flight" })).toContain("Codex");
+  const withoutFocus = { ...inputs, nodes: new Map(), workspaces: [], claims: [], claimsByPhase: new Map() };
+  expect(renderBoard(buildRuntimeBoard(withoutFocus, NOW))).toContain("review");
 });
