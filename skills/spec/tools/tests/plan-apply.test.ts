@@ -46,3 +46,10 @@ test("builders explain setup waits and cannot wait for its release, including ra
   expect(build({ needsDeployed: ["1"] })).toEqual({ problems: [expect.stringContaining("use needs")] });
   expect(build({ needs: ["1"] }, "ask")).toHaveProperty("spec");
 });
+
+test("a new check must decide another phase, not merely share its files", () => {
+  const check = phase({ work: "check", tasks: ["Identify source"] });
+  const draft = (edges: object) => planApply("alpha", { phases: [check, phase({ id: "2", ...edges })] }, AT);
+  expect(draft({ sameFilesAs: ["1"] })).toEqual({ problems: [expect.stringContaining("answer changes nothing")] });
+  expect(draft({ needs: ["1"], why: { "1": "source" } })).toHaveProperty("spec");
+});

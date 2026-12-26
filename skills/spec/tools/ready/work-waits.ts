@@ -66,3 +66,24 @@ export function changedWaits(before: WaitGraph, edits: WaitGraph): string[] {
   }
   return [...problems];
 }
+
+export function unusedChecks(graph: WaitGraph, name: string) {
+  const checks = new Set(graph.get(name)?.filter(p => p.work === "check" && !p.retired).map(p => p.id));
+  if (!checks.size) return [];
+  for (const [owner, phases] of graph) {
+    for (const phase of phases) {
+      if (phase.retired) continue;
+      for (const { ref } of prerequisites(phase)) {
+        const { target, matches } = waitTargets(graph, owner, ref);
+        if (target !== name) continue;
+        for (const match of matches) if (name !== owner || match.id !== phase.id) checks.delete(match.id);
+      }
+    }
+  }
+  return [...checks].map(id => ({ id, problem: `phase ${id} is a check whose answer changes nothing here: drop it, or let the phase it decides wait for it` }));
+}
+
+export function draftWaitProblems(graph: WaitGraph, name: string, phases: readonly WorkPhase[]) {
+  const checks = unusedChecks(new Map(graph).set(name, phases), name);
+  return [...changedWaits(graph, new Map([[name, phases]])), ...checks.map(c => c.problem)];
+}

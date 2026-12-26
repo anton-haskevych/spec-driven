@@ -1,4 +1,4 @@
-import { fileWaits, waitIssues, type WaitGraph } from "../ready/work-waits";
+import { fileWaits, unusedChecks, waitIssues, type WaitGraph } from "../ready/work-waits";
 import { join } from "node:path";
 import { hasEvidence, tickedItemText } from "../core/checkbox";
 import { parseFrontmatter } from "../core/frontmatter";
@@ -12,7 +12,7 @@ const SELF_CHECK = /\b(verif\w*|qa|manual test\w*|smoke test\w*|open (a )?pr|pul
 export function taskPhaseIssues(state: SpecState<SpecFolder>, onlyPointer?: string, outside?: WaitGraph): Issue[] {
   const { name, dir } = state.spec;
   const graph = new Map(outside).set(name, fileWaits(state));
-  const warnings = waitIssues(graph, name).flatMap(({ id, problem }) => {
+  const warnings = [...waitIssues(graph, name), ...unusedChecks(graph, name)].flatMap(({ id, problem }) => {
     const phase = state.phases.find(p => p.id === id);
     return phase && (!onlyPointer || phase.pointer === onlyPointer) ? [warning(join(dir, phase.pointer), problem)] : [];
   });
