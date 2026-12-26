@@ -7,7 +7,7 @@ import type { CommittedDocs } from "../core/spec-docs";
 export const BACKLOG_DIR = join("docs", "specs", "_backlog");
 export const CLOSED_DIR = "_closed";
 
-// A backlog file, or with the board on an open card that nothing covers (`card` is its id, `file` empty).
+// A backlog file, or with the board on an open card (`card` is its id, `file` empty).
 export interface BacklogItem {
   file: string;
   card?: string;

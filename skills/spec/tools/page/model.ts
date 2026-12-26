@@ -186,6 +186,7 @@ function buildPageWithSessions(
   };
   const cardAsking = (question: PageQuestion) => cards.find((card) => card.question?.id === question.id && card.question.spec === question.spec)?.id;
   const needs = needRows(board, questions, { specOwner, cardAssignee: (id) => cards.find((card) => card.id === id)?.assignee, cardAsking, now });
+  const folded = new Set(board.cards?.unranked);
   const live = cards.filter((card) => card.status !== "dropped");
   return {
     version: PAGE_VERSION,
@@ -199,7 +200,7 @@ function buildPageWithSessions(
     cards,
     moving: live.filter((card) => card.stage === "moving").map((card) => card.id),
     finishedToday: live.filter((card) => card.status === "done" && card.closed && sameDay(card.closed.at, now)).map((card) => card.id),
-    plan: view ? planRows(live, readTags(view), { now }) : [],
+    plan: view ? planRows(live.filter(card => !folded.has(card.id)), readTags(view), { now }) : [],
     totals: { done: live.filter((card) => card.stage === "done").length, all: live.length },
     board,
   };

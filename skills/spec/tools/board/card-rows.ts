@@ -1,3 +1,4 @@
+import { selectCards } from "../portfolio/cards";
 import { cardAttention, type CardAttention, type CoveredPhase } from "../cards/attention";
 import { hasFinishedStatus } from "../graph/nodes";
 import { SPEC_APP } from "../cards/spec-card";
@@ -5,6 +6,15 @@ import { originOf, readCards } from "../cards/read";
 import { joinedCoverage } from "../cards/coverage";
 import { recordViewOf } from "../record/read";
 import type { BoardInputs } from "./inputs";
+
+export function boardCards({ plans, cardFiles }: Pick<BoardInputs, "plans" | "cardFiles">) {
+  const view = cardFiles?.boardOn === false ? undefined : recordViewOf(plans.record);
+  const { backlog, unranked, warnings } = selectCards({ view, files: cardFiles?.files ?? [], projectDir: cardFiles?.projectDir ?? "" });
+  if (!backlog.length && !unranked.length) return {};
+  if (!view && cardFiles?.boardOn) warnings.push("Board coverage unknown. Showing local files only.");
+  const open = backlog.map(({ slug, title, priority, due }) => ({ slug, title, priority, due }));
+  return { cards: { open, unranked, warnings } };
+}
 
 export function cardRows(inputs: Pick<BoardInputs, "plans" | "prDocs" | "nodes">): CardAttention[] {
   const view = recordViewOf(inputs.plans.record);

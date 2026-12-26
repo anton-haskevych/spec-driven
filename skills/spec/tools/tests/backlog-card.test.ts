@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { BacklogItem } from "../backlog/items";
-import { backlogCardIntent, cardItems, backlogOrigins, importCardPlan, remainingFiles } from "../cards/backlog-card";
+import { backlogCardIntent, backlogOrigins, importCardPlan, remainingFiles } from "../cards/backlog-card";
 import type { RecordPlan } from "../record/write";
 import { viewOf } from "./fake-record";
 import { cardDoc, sourceDoc } from "./record-factories";
@@ -60,15 +60,6 @@ describe("importCardPlan", () => {
 });
 
 describe("the card table", () => {
-  test("open cards that cover nothing have their own rows; a covered, closed or dropped one doesn't", () => {
-    const view = viewOf({
-      "cards/0/c1.json": cardDoc({ id: "c1", title: "Loose", priority: "p1", tags: ["x"] }),
-      "cards/0/c2.json": cardDoc({ id: "c2", coveredBy: ["some-spec"] }),
-      "cards/0/c3.json": cardDoc({ id: "c3", status: "dropped", closed: { at: "2026-11-13", by: "Anton", why: "no" } }),
-    });
-    expect(cardItems(view)).toEqual([{ file: "", card: "c1", slug: "c1", title: "Loose", body: "", tags: ["x"], priority: "p1" }]);
-  });
-
   test("a file some card came from is no longer listed", () => {
     const view = viewOf({ "cards/0/c4.json": cardDoc({ id: "c4" }), "sources/c4/a.json": sourceDoc({ card: "c4", app: "backlog", ref: REF, quote: ITEM.body }) });
     const other = { ...ITEM, slug: "other", file: "/repo/docs/specs/_backlog/other.md" };

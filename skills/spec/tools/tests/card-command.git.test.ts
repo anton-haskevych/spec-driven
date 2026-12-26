@@ -71,7 +71,7 @@ describe("card add, source, update, list and check (real git)", () => {
     expect(await card(b, "tag", "Academy Ballroom", "--kind", "customer", "--priority", "p0")).toBe("tag: Academy Ballroom · customer · p0 · saved here, not sent yet");
     expect(await card(b, "tag", "Academy Ballroom", "--kind", "studio")).toBe('card tag: refused, nothing written. --kind must be customer, area or other, not "studio"');
     const heads = (await card(a, "list")).split("\n").filter((line) => !line.startsWith(" "));
-    expect(heads).toEqual(["Academy Ballroom · customer · p0", "Schedule", "No tag", "card: 3 open cards"]);
+    expect(heads).toEqual(["Academy Ballroom · customer · p0", "Schedule", "Not ranked (2) ▸ card list --unranked", "card: 3 open cards"]);
   }, REAL_GIT_MS);
 
   test("a card ends with why: closed with evidence or dropped with a reason, and leaves the open list", async () => {

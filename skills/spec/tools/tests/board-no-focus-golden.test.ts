@@ -45,10 +45,10 @@ BLOCKED
 NEEDS YOU
   none
 
-1 paused · 0 backlog ideas → /spec list table`;
+1 paused`;
 
 describe("no focus set", () => {
-  test("the built and rendered board is the one 2.36.7 printed", () => {
+  test("the full board shows phase lanes and paused work", () => {
     expect(renderBoard(buildBoard(busyRepo(), NOW))).toBe(GOLDEN);
   });
 });

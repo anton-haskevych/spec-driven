@@ -21,7 +21,7 @@ export const CARD_USAGE = [
   'drop <id> "<reason>"',
   "tag <id> <tag>… [--remove <tag>]…",
   'tag <tag> [--kind customer|area|other] [--priority p0-p3|none] [--summary "<text>"|none]',
-  "list [--all] [--tag <name>] [--json]",
+  "list [--all] [--unranked] [--tag <name>] [--json]",
   "check",
 ].join(" | ");
 

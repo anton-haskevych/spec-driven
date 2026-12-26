@@ -160,8 +160,10 @@ test("work-only and conflicting cards remain visible outside reserved groups in 
     "cards/0/c2.json": cardDoc({ id: "c2", tags: legacy }),
     "cards/0/c3.json": cardDoc({ id: "c3", tags: ["Area", "work: ask"] }),
   });
-  const text = await card("list");
-  expect(text.split("\n").filter(line => !line.startsWith(" "))).toEqual(["Area", "No tag", "card: 3 open cards"]);
+  const grouped = await card("list", "--all");
+  expect(grouped.split("\n").filter(line => !line.startsWith(" "))).toEqual(["Area", "No tag", "card: 3 cards"]);
+  const text = await card("list", "--unranked");
+  expect(text).toContain("card: 3 open cards");
   expect(text).toMatch(/c1 .*work: setup/);
   expect(text).toMatch(/c2 .*one work kind.*Work: design, WORK: code/);
   expect(text).toMatch(/c3 .*work: ask.*idea.md/);
@@ -204,6 +206,7 @@ test("prep links an imported card once and can still find it by its old filename
     if (!result.ok) throw Error(result.reason);
     return JSON.parse(result.value).backlog.map((item: { slug: string }) => item.slug);
   };
+  expect(table()).toMatchObject({ value: expect.stringContaining("Not ranked (1)") });
   expect(find("invoices")).toEqual(["c1"]);
   tree.write("docs/specs/_backlog/invoices.md", "---\ntitle: New wording\n---\nPrint three copies\n");
   expect(table("invoices")).toMatchObject({ value: expect.stringContaining("differs from c1") });

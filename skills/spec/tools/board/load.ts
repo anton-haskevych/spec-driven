@@ -1,3 +1,4 @@
+import { loadBacklog } from "../backlog/items";
 import { localGitReaders } from "../core/local-git";
 import { planProblem } from "../plan/progress";
 import { basename, dirname } from "node:path";
@@ -188,6 +189,7 @@ async function projectInputs({ projectDir, git, mainline, shared, lists: asked, 
     worktreePaths: paths ?? workspaces.map((workspace) => workspace.path),
     counts: { ...counts, duplicates },
     backlogCount: backlog.length,
+    cardFiles: { files: settings.board.record && plans.record.kind === "none" ? loadBacklog(projectDir) : backlog, boardOn: settings.board.record, projectDir },
     prs, prDocs, owedMerges: prs === "local" ? [] : merged, ...(lists?.note !== undefined && { prsNote: lists.note }),
     prLinks: prLinks(states, workspaces, (spec) => (prDocs.get(spec) ?? plans.prs(spec))?.filter((doc) => !isArchivedPr(doc))),
     sessionDocs: trees ? sessionDocs : recentSessionDocs(plans, now),
