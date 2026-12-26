@@ -1,5 +1,7 @@
 import { cardAttention, type CardAttention, type CoveredPhase } from "../cards/attention";
-import { readCards } from "../cards/read";
+import { hasFinishedStatus } from "../graph/nodes";
+import { SPEC_APP } from "../cards/spec-card";
+import { originOf, readCards } from "../cards/read";
 import { phaseStage } from "../plan/phase-stage";
 import { recordViewOf } from "../record/read";
 import type { BoardInputs } from "./inputs";
@@ -8,7 +10,12 @@ const FINISHED = new Set(["merged", "deployed", "done"]);
 
 export function cardRows(inputs: Pick<BoardInputs, "plans" | "prDocs" | "nodes">): CardAttention[] {
   const view = recordViewOf(inputs.plans.record);
-  return view ? cardAttention(readCards(view), (spec) => coveredPhasesOf(inputs, spec)) : [];
+  if (!view) return [];
+  return cardAttention(readCards(view), spec => coveredPhasesOf(inputs, spec), (id, spec) => {
+    const node = inputs.nodes.get(spec);
+    const origin = originOf(view, id);
+    return !!node && !hasFinishedStatus(node) && origin?.app === SPEC_APP && origin.ref === `${SPEC_APP}:${spec}`;
+  });
 }
 
 // A joined phase by its stage; a phase in files by its mark on the default branch, where a tick lands at merge.

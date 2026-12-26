@@ -38,7 +38,7 @@ export function missingSpecCards(view: RecordView, specs: ReadonlyMap<string, { 
   return [...specs].flatMap(([name, spec]) => !hasFinishedStatus(spec) && !covered.has(name) ? [name] : []);
 }
 
-function openTargets(card: CardDoc): string[] {
+export function openTargets(card: CardDoc): string[] {
   if (card.status !== "open" && card.status !== "doing") return [];
   return [...new Set(card.coveredBy.map(ref => parseRef(ref).target))];
 }
