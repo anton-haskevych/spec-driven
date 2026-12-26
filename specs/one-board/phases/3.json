@@ -86,7 +86,21 @@
     {
       "id": "3.5",
       "text": "It starts with the first change in a project and reports once what moved and what stayed",
-      "done": false
+      "done": true,
+      "evidence": "9852f2cac6ec624d4720c9a68edbf5c21bfdcd90 on origin/feat/one-board-pr-a",
+      "doneAt": "2026-12-26T13:15:18.047Z",
+      "doneBy": "cloud-de56f0fc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-de56f0fc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-a"
     },
     {
       "id": "3.6",
