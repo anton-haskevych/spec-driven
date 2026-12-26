@@ -6,7 +6,7 @@ import type { RecordView } from "../record/view";
 import { cardDocPath } from "./paths";
 import { isoTimestamp } from "../core/schedule";
 import type { FileChange } from "../core/land-on-ref";
-import { FIELD_COMMAND, readFieldIntent, setsOpenStatus } from "../plan/ops/field";
+import { EXPLICIT_STATUS, FIELD_COMMAND, readFieldIntent, setsOpenStatus } from "../plan/ops/field";
 import { readSpecDoc } from "../plan/docs/spec-doc";
 import { specDocPath, validateRecordDoc } from "../plan/kinds";
 import { FIELDS_LAYOUT, supportsSpecLayout } from "../record/layout";
@@ -28,7 +28,7 @@ export function cardDependency(change: UnsentChange): string | undefined {
 
 export function coverageDelivery(published: PublishedSpecs): NonNullable<GroupPorts["complete"]> {
   return (change, before, after) => {
-    const field = change.command === FIELD_COMMAND && readFieldIntent(change.args);
+    const field = (change.command === FIELD_COMMAND || change.command === EXPLICIT_STATUS) && readFieldIntent(change.args);
     if (field && setsOpenStatus(field)) return restoreCoverage(after, [field.spec], published, isoTimestamp(new Date(change.madeAt)));
     const intent = isCardCommand(change.command) && readCardIntent(change.args);
     if (!intent || !canRemoveCoverage(intent)) return;

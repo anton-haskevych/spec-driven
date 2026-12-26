@@ -8,6 +8,7 @@ import { docOf, seedRecord } from "./fake-record";
 import { endCard } from "../commands/card/close";
 import { expect, test } from "bun:test";
 import { listCards } from "../commands/card/list";
+import { LIVE_LAYOUT } from "../record/layout";
 import { specDocPath } from "../plan/kinds";
 import { specStatusCommand } from "../commands/spec-status";
 
@@ -132,12 +133,21 @@ test("a close behind a work edit announces only confirmed coverage and inherits 
 test.each(["none", "covered", "conflict"])("a delayed joined reopen rechecks status and coverage on a race: %s", async rival => {
   using mac = computer([]);
   const path = specDocPath("alpha");
-  const spec = docOf(mac.record, path) as object;
+  const spec = { ...docOf(mac.record, path) as object, layout: LIVE_LAYOUT };
   const before = seedRecord(mac.record, { [path]: { ...spec, status: "done" } });
   mac.refresh();
   const result = await specStatusCommand(mac.tree.root, ["alpha", "active"], mac.deps.runner, mac.deps);
   expect(result).toContain("saved here");
   expect(mac.record.tip).toBe(before);
+  if (rival === "none") {
+    expect(mac.waiting()).toMatchObject([{ command: "explicit-status", args: { key: "status", expected: "done", value: "active" } }]);
+    expect(mac.hub.db.query("SELECT value FROM meta WHERE key='min_writer'").get()).toEqual({ value: "7" });
+    expect(mac.starts).toEqual(["crm"]);
+    const { "explicit-status": _status, ...planners } = mac.ports.planners;
+    await sendGroup({ ...mac.ports, planners });
+    expect(mac.record.tip).toBe(before);
+    expect(isLeftToSend(mac.hub.db, mac.ports.project)).toBeTrue();
+  }
   if (rival === "covered") mac.record.racerBeforeNextPush = () => seedRecord(mac.record, { "cards/0/c2.json": cardDoc({ id: "c2", coveredBy: ["alpha#2"] }) });
   if (rival === "conflict") mac.record.racerBeforeNextPush = () => seedRecord(mac.record, { [path]: { ...spec, status: "abandoned" } });
   await mac.send();

@@ -19,7 +19,7 @@ export type CardAttention =
 // The board proposes a close; Claude closes it with evidence, since merged isn't always live or told.
 // A card marked done while a phase it names is open is flagged (wave 1: c38 read as open after its demo).
 export function cardAttention(cards: readonly CardDoc[], phasesOf: (spec: string) => readonly CoveredPhase[] | undefined,
-  generatedForOpenSpec?: (id: string, spec: string) => boolean): CardAttention[] {
+  generatedForOpenSpec?: (id: string, spec: string) => "waiting" | "finished" | undefined): CardAttention[] {
   const coverage = Map.groupBy(cards.flatMap(openTargets), name => name);
   return cards.flatMap((card): CardAttention[] => {
     const covered = card.coveredBy.flatMap((ref) => coveredPhases(ref, phasesOf));
@@ -27,8 +27,12 @@ export function cardAttention(cards: readonly CardDoc[], phasesOf: (spec: string
     const open = covered.filter(({ phase }) => !phase.finished);
     if (open.length === 0 && (card.status === "open" || card.status === "doing")) {
       const [spec] = card.coveredBy;
-      if (spec && coverage.get(spec)?.length === 1 && generatedForOpenSpec?.(card.id, spec))
-        return [{ kind: "spec-complete", card: card.id, spec }];
+      if (spec && coverage.get(spec)?.length === 1) {
+        // A merged request can close while the spec still awaits release.
+        const progress = generatedForOpenSpec?.(card.id, spec);
+        if (progress === "waiting") return [];
+        if (progress === "finished") return [{ kind: "spec-complete", card: card.id, spec }];
+      }
       return [{ kind: "card-close", card: card.id, title: card.title, covers: card.coveredBy }];
     }
     if (card.status !== "done") return [];

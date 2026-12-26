@@ -1,6 +1,6 @@
 import { selectCards } from "../portfolio/cards";
 import { cardAttention, type CardAttention, type CoveredPhase } from "../cards/attention";
-import { hasFinishedStatus } from "../graph/nodes";
+import { hasFinishedStatus, isFinished } from "../graph/nodes";
 import { SPEC_APP } from "../cards/spec-card";
 import { originOf, readCards } from "../cards/read";
 import { joinedCoverage } from "../cards/coverage";
@@ -22,7 +22,8 @@ export function cardRows(inputs: Pick<BoardInputs, "plans" | "prDocs" | "nodes">
   return cardAttention(readCards(view), spec => coveredPhasesOf(inputs, spec), (id, spec) => {
     const node = inputs.nodes.get(spec);
     const origin = originOf(view, id);
-    return !!node && !hasFinishedStatus(node) && origin?.app === SPEC_APP && origin.ref === `${SPEC_APP}:${spec}`;
+    if (!node || hasFinishedStatus(node) || origin?.app !== SPEC_APP || origin.ref !== `${SPEC_APP}:${spec}`) return;
+    return isFinished(node) ? "finished" : "waiting";
   });
 }
 

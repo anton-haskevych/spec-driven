@@ -1,9 +1,8 @@
 import { prClaimGroup } from "../claims/pr-claim";
 import { phaseInFlightFile } from "../core/in-flight";
 import type { SpecState } from "../core/spec-state";
-import type { PrDoc } from "../plan/docs/pr-doc";
-import { phasesToShip } from "../plan/delivery-history";
-import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
+import { tracksReleases } from "../plan/live-candidates";
+import { completePlan, phaseComplete, type JoinedPlan } from "../plan/state-source";
 import { openQuestionOn } from "../questions/on-phase";
 import type { RemoteFacts, WorkedPhase } from "./facts";
 
@@ -32,15 +31,12 @@ export function workedPhases(spec: string, state: SpecState, plan: JoinedPlan | 
   });
 }
 
-const NOT_STARTED = [undefined, "prep", "draft", "in-progress"];
-
-// `done` only when nothing finished waits for a PR, because a crew drops a finished spec. Every other status is a person's.
-// A plan in files can't say that a PR was merged, so nobody asks this for one.
-export function statusDue({ spec, phases: all }: JoinedPlan, prs: readonly PrDoc[] | undefined, allowed: readonly string[]): RemoteFacts["statusDue"] {
-  const phases = all.filter(({ retired }) => !retired), isStarted = phases.some(({ tasks }) => tasks.some(({ done }) => done));
+export function statusDue(plan: JoinedPlan, allowed: readonly string[]): RemoteFacts["statusDue"] {
+  const { spec } = plan;
+  if (!completePlan(plan, spec.name) || !tracksReleases(plan)) return undefined;
+  const phases = plan.phases.filter(({ retired }) => !retired);
+  if (!phases.some(({ tasks }) => tasks.some(({ done }) => done))) return undefined;
   const isAllowed = (status: string) => !allowed.length || allowed.includes(status);
-  if (!isStarted || !(NOT_STARTED.includes(spec.status) || spec.status === "active")) return undefined;
-  const isDone = phases.every(phaseDocDone) && phasesToShip(phases.filter(({ code }) => code), { phases }, prs).length === 0;
-  if (isDone && isAllowed("done")) return "done";
+  if (phases.every(phaseComplete) && isAllowed("done")) return "done";
   return spec.status !== "active" && isAllowed("active") ? "active" : undefined;
 }

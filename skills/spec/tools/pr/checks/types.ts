@@ -25,6 +25,7 @@ export interface PrView {
   url: string;
   mergeCommit?: string;
   closedAt?: string;
+  mergedAt?: string;
   checks: Check[];
 }
 

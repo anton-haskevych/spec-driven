@@ -25,6 +25,7 @@ function contentOf(name: string, value: unknown): string[] {
 }
 
 export function phaseCommandName(command: string) {
+  if (command === "confirm-release") return "deployed";
   if (command === "tickWork") return "tick";
   if (command === "setWork") return "set";
   if (command === "splitWork") return "split";

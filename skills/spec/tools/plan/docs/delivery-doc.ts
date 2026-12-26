@@ -22,6 +22,7 @@ export interface PhaseMerge {
   number: number;
   head: string;
   mergedSha: string;
+  passedGate?: string;
   tasks: string[];
 }
 
@@ -61,6 +62,7 @@ export function readMerges(value: unknown, problems: string[]): PhaseMerge[] | u
     return {
       number: wholeNumber(fields.number, "merge number", problems, 1) ?? 0,
       head: requiredText(fields.head, "merge head", problems) ?? "",
+      ...(fields.passedGate !== undefined && { passedGate: requiredText(fields.passedGate, "merge gate", problems) ?? "" }),
       mergedSha: requiredText(fields.mergedSha, "merge mergedSha", problems) ?? "",
       tasks: stringArray(fields.tasks, "merge tasks", problems, "1.1"),
     };

@@ -1,7 +1,6 @@
 export const RECORD_REF = "refs/spec-board/record";
 export const RECORD_TRACKING_REF = "refs/spec-board-remote/record";
-// The board's own, in meta.json. A version that reads fewer neither reads nor writes the board. It is above every spec's,
-// because the versions before this one compared both with the same number.
+// The board's own, in meta.json. A version that reads fewer neither reads nor writes the board. Spec writer floors are independent.
 export const BOARD_LAYOUT = 7;
 // A spec below this one still keeps something in its files.
 export const RECORD_LAYOUT = 4;
@@ -17,8 +16,11 @@ export const RELEASE_LAYOUT = 6;
 // A queued evidence tick can no longer close a task converted to code.
 export const WORK_PROOF_LAYOUT = 7;
 
+// Older writers can close a merged spec or give one gate credit for several PRs.
+export const LIVE_LAYOUT = 8;
+
 export function supportsSpecLayout(layout: number): boolean {
-  return layout <= WORK_PROOF_LAYOUT;
+  return layout <= LIVE_LAYOUT;
 }
 
 // Every home the record has for a spec's data is in use, so nothing is read from its files.

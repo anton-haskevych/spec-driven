@@ -8,6 +8,7 @@ import type { UnparkRequest } from "../phases/park";
 import { openQuestionOn } from "../questions/on-phase";
 import { answererOf, askerOf, overseersWords } from "../questions/who";
 import { diskReader } from "../core/spec-docs";
+import { releaseCoverage } from "./ops/confirm-release";
 import { takeTasks } from "./ops/split";
 import { findPhaseDoc } from "./ops/change";
 import { openRecordPark } from "./ops/phase-state";
@@ -39,8 +40,10 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
     ...planEdits(name, joined, send),
     deployed(request) {
       if (!isCalendarDay(request.day)) return { kind: "invalid", reason: `--date "${request.day}" is not a date; use YYYY-MM-DD` };
-      const intent = { spec: name, phase: request.phase, day: request.day };
-      return send("deployed", intent, (see) => PLAN_INTENTS.deployed.plan(intent, see));
+      const phase = findPhaseDoc(joined, request.phase);
+      if (typeof phase === "string") return { kind: "invalid", reason: phase };
+      const intent = { ...request, spec: name, phase: phase.id, coverage: releaseCoverage(phase) };
+      return send("confirm-release", intent, (see) => PLAN_INTENTS["confirm-release"].plan(intent, see));
     },
     park(request) {
       const inFile = fileParkOf(spec, joined, request.phase);

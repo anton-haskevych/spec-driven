@@ -60,8 +60,14 @@ test("after closing a request the last generated card asks about the spec until 
   const show = (status: string, phase?: ReturnType<typeof phaseDoc>) => {
     const view = viewOf({ ...cards, ...(phase && joinedDocs("alpha", [phase])) });
     const alpha = specFixture("alpha", { status, phases: [phaseState({ id: "1", done: true })] });
-    return renderBoard(buildBoard(boardInputs([alpha], { plans: planSourceOf({ kind: "read", view, live: true }) }), NOW));
+    const plans = planSourceOf({ kind: "read", view, live: true });
+    alpha.node.phases = plans.marks("alpha") ?? alpha.node.phases;
+    return renderBoard(buildBoard(boardInputs([alpha], { plans }), NOW));
   };
+  const merged = phaseDoc({ work: "code", tasks: [task({ done: true, evidence: "abc1234" })],
+    merges: [{ number: 1, head: "a".repeat(40), mergedSha: "b".repeat(40), tasks: ["1.1"] }] });
+  expect(show("active", merged)).not.toMatch(/Is the spec complete|Card c2 can close/);
+  expect(show("active", { ...merged, deployed: "2026-12-27" })).toContain("Is the spec complete?");
   // A joined gate takes precedence over a finished mark in files.
   expect(show("active", design(false))).not.toContain("Is the spec complete?");
   expect(show("active", design(true))).toContain("Is the spec complete?");

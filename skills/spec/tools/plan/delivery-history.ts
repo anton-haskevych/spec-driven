@@ -25,8 +25,8 @@ export function uncoveredTasks(phase: PhaseDoc): Task[] {
 
 // Merged for a dependent: the phase is finished and verified merges carried all its work. A task added later has no credit.
 export function phaseMerged(phase: PhaseDoc): boolean {
-  if (!phase.tasks.every((task) => task.done)) return false;
-  if (!phase.code) return !phase.retired && phase.tasks.length > 0;
+  if (phase.retired || !phase.tasks.every((task) => task.done && !task.unpushed)) return false;
+  if (!phase.code) return phase.tasks.length > 0;
   return !!phase.merges?.length && uncoveredTasks(phase).length === 0;
 }
 
@@ -76,7 +76,8 @@ export function mergeProofs(phases: readonly PhaseDoc[], docs: readonly PrDoc[],
   const proofs = owed.flatMap((phase) => {
     const covered = coveredIds(phase);
     const carried = delivery?.phases.find(({ id }) => id === phase.id);
-    const submitted = carried && delivery && stillHolds(carried, delivery, head, contained) ? carried.tasks : [];
+    const submitted = carried && delivery && stillHolds(carried, delivery, head, contained)
+      ? carried.tasks.filter(id => matchesSubmission(phase, id, carried)) : [];
     const own = groups.has(prGroupOf(phase)) ? uncoveredTasks(phase).filter((task) => closedBefore(task, endedAt) && holdsTask(task, contained)).map(({ id }) => id) : [];
     const tasks = [...new Set([...submitted, ...own])].filter((id) => !covered.has(id));
     return tasks.length ? [{ phase: phase.id, merge: { number, head, mergedSha, tasks } }] : [];
@@ -98,6 +99,13 @@ export function unprovenShipped(phase: PhaseDoc, docs: readonly PrDoc[], endedAt
   if (!phase.code || phase.retired || phase.deployed !== undefined || !phase.tasks.every((task) => task.done) || uncoveredTasks(phase).length === 0) return false;
   const later = phase.tasks.some((task) => endedAt !== undefined && task.doneAt !== undefined && Date.parse(task.doneAt) >= Date.parse(endedAt));
   return !later && phaseShipped(phase, docs);
+}
+
+function matchesSubmission(phase: PhaseDoc, id: string, carried: DeliveredPhase): boolean {
+  const task = phase.tasks.find(task => task.id === id);
+  if (!task?.done || task.unpushed) return false;
+  const commit = taskCommit(task);
+  return task.gate || isGateItem(task.text) || (commit !== undefined && carried.commits.includes(commit));
 }
 
 function stillHolds(carried: DeliveredPhase, delivery: Delivery, head: string, contained: (sha: string) => boolean): boolean {
