@@ -66,7 +66,9 @@ For PR targets and command options see [Remote](references/tools/publication.md#
 2. **Verified existing PR?** Pin its number as above and skip opening it. Otherwise **verify this PR head before opening.** Read the group's pre-PR checks in `pr-opening.md`, including named gates.
    Compare the actual branch and full HEAD with the preparing worker's or CI's passing evidence. Run missing checks
    here, including checks on the combined integration head. Reuse a pass recorded for this same HEAD. A checked box or task commit alone cannot certify a pass.
-   Keep a failed or unknown required check visible and stop before opening. Recheck HEAD after checks and repeat
+   Never open with a failed or unknown required check. **A failed one is yours to fix first**, the way *Red* → *Ours* (§2)
+   says: a lint error, a wrong character or a missing import is work, no reason to stop. Commit, `spec.ts push` and check
+   again. Stop (§4) only where §2 says to, or when an assignment of a crew forbids the fix. Recheck HEAD after checks and repeat
    for a changed commit. Preserve existing approval and review holds.
 
    **Open only when needed**: `pr open <spec> <group>` (ready, never draft). Pin `<n>` from `PR: #<n> …`.
