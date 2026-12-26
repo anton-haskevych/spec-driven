@@ -28,7 +28,21 @@
     {
       "id": "1a.2",
       "text": "With the original workflow-context phase 2 owner, record the actual handoff outcome, preserved work and approval, eventual return of the right claim and exactly one intended babysitter transition. Reconcile any prior completion first.",
-      "done": false
+      "done": true,
+      "evidence": "2026-12-25: original workflow-context phase 2 chat 01a2b0c5 finished on installed 2.109.0. No earlier completion found, work kept at fada4573, no refusal, phase claim back and absent from origin, one babysitter 01a2b143-9ed3 started under the approval already given, PR #158 merged as e0b5bffa",
+      "doneAt": "2026-12-26T07:40:03.787Z",
+      "doneBy": "49260df8-7ec5-4ee3-8db1-63099a2426e6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "49260df8-7ec5-4ee3-8db1-63099a2426e6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-a"
     }
   ],
   "needsMerged": [
