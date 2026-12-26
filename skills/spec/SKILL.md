@@ -132,6 +132,8 @@ Fix blocking edit feedback before continuing. During prep and create check every
 
 Before acting, read only the section for the operation you need. Follow links relative to the guide that contains them. Keep project paths relative to the working directory.
 
+With `origin`, the board is on by default and docs live on main, even with existing settings or file plans. The default branch’s playbook settings govern board writes. Explicit `board.record: off` or `docs: branch` keeps the board off. Without `origin`, plans stay in files.
+
 Use the board for joined plans. Keep contact details out of cards and quotes. Using `--take-over`, opening the board page and changing focus, owner or ship mode require the user’s word. Keep release and publication decisions with the selected mode.
 
 - **Session activity** · [Sessions](references/tools/sessions.md#sessions) · [Context pack (at load)](references/tools/sessions.md#context-pack-at-load) · [News (hook)](references/tools/sessions.md#news-hook)
@@ -154,7 +156,7 @@ Join before individual phase changes in execute, review, update or handoff. Revi
 
 ### Old plans
 
-With the board on and docs on main, the first project change starts a background check. Later changes can start another after an hour. It moves whole open plans, then adds frozen-list banners together on the default branch. The next human pack or list reports moves, pending banners and skips once. Use the board as soon as the record is confirmed, even while its banner is pending.
+With the board on and docs on main, the first project change starts a background check. Later changes can start another after an hour. It moves eligible open plans and gives uncovered open specs a card, including prep, plans that stay in files and previously joined specs. It then adds frozen-list banners together on the default branch. The next human pack or list reports moves, pending banners and skips once. Use the board as soon as the record is confirmed, even while its banner is pending.
 
 Leave [inline and mixed plans](legacy-layout.md) intact when a join cannot account for every obligation. Respect deliberate exports until an explicit rejoin. Never rebuild a missing board record from a frozen list or stub.
 

@@ -14,7 +14,7 @@ For an approved reorganization use [revision](#revise-existing-work-together). F
 | Park, answer | `phase park` / `phase unpark` (or `question answer <spec> <q-id>`) |
 | Hand-off note | `phase note <spec> <phase> --file <note.md> \| --clear` |
 
-- **Join first.** Execute, review, update and handoff run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` before their first plan change. When the default branch's settings say `board.record: on`, it puts the spec on the board; pass its `join:` line on in one line. `already on the board` and `The board is off here` mean there is nothing to do. An unresolved refusal stops the operation. Never treat a frozen file as a fallback.
+- **Join first.** Execute, review, update and handoff run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` before their first plan change. The board defaults to on with `origin`. The published [playbook](tools/checks.md#playbook) controls whether a spec can join. Pass on the `join:` line. `already on the board` and `The board is off here` mean there is nothing to do. An unresolved refusal stops the operation. Never treat a frozen file as a fallback.
 - **Read it the same way.** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <spec>` (the phase table) and `context execute <spec> <phase>` (one phase with its tasks, ids and evidence) read either home. A joined spec's files hold no boxes, so never read its progress from them.
 - **Name a task as the pack shows it**: by its id (`2.3`) on the board, by its text or `#N` in files (`#N` counts open tasks only: `#1` is the first one not yet ticked).
 - **Report what the command printed.** Its line is the report line (plan version, ids, what moved); don't re-derive it from files, which a joined spec no longer updates.
