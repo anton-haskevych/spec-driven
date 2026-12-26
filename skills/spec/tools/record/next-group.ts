@@ -17,7 +17,7 @@ export type Brought = { kind: "pushed" } | { kind: "offline" | "waits" | "gone";
 export interface GroupPorts {
   planners: ChangePlanners;
   validate: Validate;
-  bring(change: UnsentChange, view: RecordView): Brought;
+  bring(change: UnsentChange, view: RecordView, accepted: Readonly<Group["send"]>): Brought;
   // Why older ones of the same clone, which go first, are not here yet.
   tooEarly?(change: UnsentChange): string | undefined;
   // What the session says about itself in the same commit. It is left out when the board has something newer.
@@ -75,7 +75,7 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
     };
     if (touched.some(({ path }) => heldPaths.has(path))) {
       // Its commit doesn't have to wait as well.
-      const brought = bring(change, board);
+      const brought = bring(change, board, group.send);
       if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
       else if (brought.kind === "offline") wait(brought.reason, "remote");
       else wait(BEHIND, "board");
@@ -91,7 +91,7 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       else if (written.kind === "conflict") refuse(`${written.path} changed since it was read`);
       else if (!written.changes.length) group.drop.push({ change });
       else {
-        const brought = bring(change, board);
+        const brought = bring(change, board, group.send);
         if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
         else if (brought.kind !== "pushed") wait(brought.reason, brought.kind === "waits" ? "board" : "remote");
         else {

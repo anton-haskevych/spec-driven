@@ -56,7 +56,14 @@ function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): Sent | 
   const { board, unsent } = seen.value;
   if (!unsent.length) return { kind: "nothing" };
   if (board.tip.kind === "absent") return { kind: "problem", reason: "the board can't be read" };
-  const { sha } = board.tip, bring: SendPorts["bring"] = (change, view) => noteStands(change, { tip: sha, unsent, history }) ?? ports.bring(change, view);
+  const { sha } = board.tip;
+  const bring: SendPorts["bring"] = (change, view, accepted) => {
+    if (change.command === "note") {
+      const stopped = noteStands(change, { tip: sha, unsent: accepted.map((item) => item.change), history });
+      if (stopped) return stopped;
+    }
+    return ports.bring(change, view, accepted);
+  };
   const group = nextGroup(board, unsent, { ...ports, bring, tooEarly: ({ commonDir }) => stuck.get(commonDir) });
   const settled = settle(ports, group, board.tip.sha);
   if (settled !== undefined) return { kind: "problem", reason: settled };
