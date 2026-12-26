@@ -26,7 +26,21 @@
     {
       "id": "4.3",
       "text": "Rank design and code first using phase 1’s implicit predecessors. Preserve explicit waits, claims and file conflicts",
-      "done": false
+      "done": true,
+      "evidence": "fcdebb81a2e2f351c05ff4a642bd8e3da42f0631 on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T15:21:19.408Z",
+      "doneBy": "cloud-257efb87",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-257efb87"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     },
     {
       "id": "4.4",
