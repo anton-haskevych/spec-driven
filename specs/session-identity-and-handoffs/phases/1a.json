@@ -9,7 +9,21 @@
     {
       "id": "1a.1",
       "text": "Record the selected installed Codex package and an ordinary joined handoff through that package on a disposable board, with the result read back.",
-      "done": false
+      "done": true,
+      "evidence": "2026-12-25: installed Codex 2.109.0 (60ff9781f066), disposable joined board with a folder as origin. Chat 01a2b149-6240 cleared an empty note, ticked, wrote and updated the note and gave the claim back; origin held the note once under that author. Chat 01a2b14a-1634 read it back, cleared it, repeat clear said no note; origin has no note, everything sent. finish there stopped only because the origin is not on GitHub",
+      "doneAt": "2026-12-26T07:40:00.864Z",
+      "doneBy": "49260df8-7ec5-4ee3-8db1-63099a2426e6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "49260df8-7ec5-4ee3-8db1-63099a2426e6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-a"
     },
     {
       "id": "1a.2",
