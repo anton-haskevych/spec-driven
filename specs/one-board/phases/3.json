@@ -48,7 +48,21 @@
     {
       "id": "3.3",
       "text": "Batch whole plans up to the operation limit, then land their banners together on the default branch.",
-      "done": false
+      "done": true,
+      "evidence": "02060c7791008442227a7d4cd7ecc5f844a18b3c on origin/feat/one-board-pr-a",
+      "doneAt": "2026-12-26T13:08:02.604Z",
+      "doneBy": "cloud-de56f0fc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-de56f0fc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-a"
     },
     {
       "id": "3.4",
