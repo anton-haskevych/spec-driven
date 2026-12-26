@@ -7,5 +7,6 @@
   "coveredBy": [
     "session-identity-and-handoffs"
   ],
-  "createdAt": "2026-12-25T22:00:59-08:00"
+  "createdAt": "2026-12-25T22:00:59-08:00",
+  "note": "First release and standalone PR A: session-identity-and-handoffs#1 only. Restore Codex board notes (save, update, clear, repeat clear) and protect a successor's replacement across retries, including within one second. Include only required compatibility and correctness work. Verify the installed release and normal handoff with the original owner after publication. Cloud-worker-choice depends only on that phase's release. No discovery, visibility or later identity phase is required."
 }
