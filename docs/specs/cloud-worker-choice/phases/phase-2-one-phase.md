@@ -37,3 +37,5 @@ The tasks are on the board: `phase tick cloud-worker-choice 2 <task-id>` closes 
 ## Phase-local notes
 
 Follow the [routing research](../research/2026-12-25-wave-1-where-cloud-means-claude.md). Check the current opt-in crew guide location after workflow-context. Keep release notes clear about the temporary refill limit.
+
+The [disposable crew trial](../research/phase-2/2026-12-26-2.7-trial.md) records the verified route and its limits. The cloud guide is now [references/crew/cloud.md](../../../../skills/spec/references/crew/cloud.md).
