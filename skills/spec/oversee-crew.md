@@ -79,7 +79,7 @@ A takeover works from either app, with workers running. Workers, limits, instruc
 ## 1. Start
 
 1. **Main checkout only.** `git rev-parse --git-dir` must equal `git rev-parse --git-common-dir`. Otherwise say `Type /spec oversee-crew in the main checkout` and stop.
-2. **`crew overseer`.** A crew that is there already: *Taking over a crew*, then §6 when it is paused, else §3. Skip the rest of this list.
+2. **Read the live `crew overseer` briefing.** Use the briefing supplied on entry when present. A successor follows its named start, preserving scope, workers, instructions and pause. A late or superseded chat stops. A crew that is there already: *Taking over a crew*, then §6 when it is paused, else §3. Skip the rest of this list.
 3. **Read** `crew board --for me --json`, `claim list` and `settings`.
 4. **Plan the slots.** Limits come from settings `crew:`, else 3 workers and 2 babysitters. Ship mode per spec: its `ship:` field, else settings `pr.ship`. Only a spec with neither is open.
 5. **One message.** Ask only what settings leave open.

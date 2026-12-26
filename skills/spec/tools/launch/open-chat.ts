@@ -37,7 +37,7 @@ export function chatMessage({ subCommand, spec, target, hold }: Pick<LaunchReque
 function firstMessage({ subCommand, spec, target, hold }: LaunchRequest, { prompt, context }: AuthorWords): string {
   return [
     chatMessage({ subCommand, spec, target, hold }),
-    ...(subCommand === "review" ? ["You are the independent reviewer. Launch no other review."] : []),
+    ...(subCommand === "review" ? ["Lead this independent review here. Run the persona council first, then delegate to all five specialists. Open no other top-level review chat."] : []),
     ...(prompt ? ["User guidance:", ...prompt] : []),
     ...(context ? ["Author context:", ...context] : []),
   ].join("\n");

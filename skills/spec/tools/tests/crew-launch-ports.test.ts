@@ -55,7 +55,22 @@ test("a worker for a held PR keeps the hold and the review it is sent for", asyn
   expect(saved().launch).toMatchObject({ hold: true, review: "7 of #12" });
   expect(sent()).toContain("/spec-driven:spec babysit tags B hold");
   expect(readdirSync(briefs)).toEqual(["tags#pr-B.md"]);
-  expect(readFileSync(join(briefs, "tags#pr-B.md"), "utf8")).toContain("Ship mode for this spec: hold-for-review. ");
+  const brief = readFileSync(join(briefs, "tags#pr-B.md"), "utf8");
+  expect(brief).toContain("hold-for-review");
+  expect(brief).toContain("babysit.md");
+  expect(brief).not.toMatch(/execute\.md|overseer handles the PR/);
+});
+
+test("a new sitter after approval can receive the configured default without a launch hold", async () => {
+  const at = starting({ kind: "babysit", target: "B", told: { notes: ["Reviewer approved #12: merge on green"] } });
+  folder!.write("tree/docs/specs/_playbook/settings.md", "---\npr:\n  ship: hold-for-review\n---\n");
+  await at.start();
+  expect(at.sent()).toContain("/spec-driven:spec babysit tags B");
+  expect(at.saved().launch?.hold).toBeUndefined();
+  const brief = readFileSync(join(at.briefs, "tags#pr-B.md"), "utf8");
+  expect(brief).toContain("hold-for-review (settings pr.ship)");
+  expect(brief).toContain("Reviewer approved #12");
+  expect(brief).toContain("babysit.md");
 });
 
 test("the brief has the spec's ship mode, else the project's, and the folder is asked for in the name of the crew's person", async () => {
