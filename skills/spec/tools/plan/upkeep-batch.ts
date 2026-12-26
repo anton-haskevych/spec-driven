@@ -1,3 +1,4 @@
+import { UPKEEP_SUBJECT } from "../record/event-rules";
 import { planWrites, type RecordOp } from "../record/plan-writes";
 import { viewWith, type RecordView } from "../record/view";
 import type { JoinPlan } from "./join";
@@ -28,5 +29,5 @@ export function upkeepBatch(view: RecordView, joins: readonly JoinPlan[], limit 
     ops.push(...edit.ops);
     joined.push(spec);
   }
-  return { ops, joined, stayed, message: "record: moved file plans to the board" };
+  return { ops, joined, stayed, message: UPKEEP_SUBJECT };
 }

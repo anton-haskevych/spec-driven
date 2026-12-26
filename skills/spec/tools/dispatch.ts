@@ -1,3 +1,4 @@
+import { withUpkeepNotice } from "./plan/upkeep-notice";
 import { questionCommand, QUESTION_USAGE } from "./commands/question";
 import { CARD_USAGE, cardCommand } from "./commands/card";
 import { crewAction } from "./crew/crew-actions";
@@ -71,7 +72,8 @@ export const COMMANDS: Record<string, Command> = {
       const isPersons = !assignment && CONTINUING_MODES.has(request.mode);
       if (isPersons) await releaseLeftClaims(dir, given);
       const pack = await contextPack(dir, request, { ...systemContextDeps(), onWorkflow: given.onWorkflow, ...(assignment && { worker: assignment }) });
-      return pack && isPersons ? [pack, ...keptForPerson(dir, given)].join("\n") : pack;
+      const text = pack && isPersons ? [pack, ...keptForPerson(dir, given)].join("\n") : pack;
+      return !assignment && pack.includes("</spec-pack>") ? withUpkeepNotice(text, dir, given.deps ?? executionDeps()) : text;
     },
   },
   lessons: { usage: "lessons …", run: lessonsCommand },
