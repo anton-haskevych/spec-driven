@@ -70,7 +70,21 @@
     {
       "id": "6.4",
       "text": "Create and update: every wait on setup, a check or a question says what the code takes from it",
-      "done": false
+      "done": true,
+      "evidence": "a3d2331e9735e9a79932a631d90eba368ddeeb7d on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T14:35:42.219Z",
+      "doneBy": "cloud-a6eba940",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-a6eba940"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     },
     {
       "id": "6.5",
