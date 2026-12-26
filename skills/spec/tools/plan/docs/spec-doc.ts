@@ -33,6 +33,8 @@ export interface SpecDoc {
   layout: number;
   // From layout 2: the spec's stage, as CLAUDE.md's `status:` held it before.
   status?: string;
+  // Only automatic closure leaves named follow-ups executable.
+  followUps?: string[];
   focus?: FocusBand;
   owner?: string;
   ship?: ShipMode;
@@ -64,6 +66,7 @@ function readSpecFields(fields: FrontmatterData, problems: string[]): SpecDoc {
     joinedFrom: requiredText(fields.joinedFrom, "joinedFrom", problems) ?? "",
     layout: wholeNumber(fields.layout, "layout", problems) ?? 0,
     status: optionalText(fields.status, "status", problems),
+    followUps: fields.followUps === undefined ? undefined : stringArray(fields.followUps, "followUps", problems),
     focus: focus.focus,
     owner: focus.owner,
     ship: ship.ship,

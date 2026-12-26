@@ -10,6 +10,11 @@ import { CONTINUE, normalizePhaseHint } from "./request";
 
 type SelectionInput = Pick<PackInput, "state" | "ready" | "held">;
 
+export function namedFollowUp(phase: PhaseState, hint?: string, followUps?: string[]) {
+  return !!hint && samePhase(phase.id, normalizePhaseHint(hint)) && followUps?.includes(phase.id)
+    && !phase.done && (phase.work === "ask" || phase.work === "check");
+}
+
 function uniquePhase(phases: readonly PhaseState[], id: string): Result<PhaseState> {
   const matches = phases.filter((phase) => samePhase(phase.id, id));
   if (!matches[0]) return { ok: false, reason: `no Phase ${id}` };

@@ -39,7 +39,7 @@ import { specsInFlight } from "../context/held-phases";
 import { defaultClaudeHome } from "../sessions/live";
 import { systemClaimsHere, type ClaimsHereReader } from "../context/claims-here";
 import { loadPackReferences } from "../context/references";
-import { phaseInView, selectExecutePhase } from "../context/select-phase";
+import { namedFollowUp, phaseInView, selectExecutePhase } from "../context/select-phase";
 import { coverLines, coveringCards } from "../cards/cover";
 import type { Env } from "../core/env";
 import { sessionLine, sessionsOnSpec } from "../sessions/list";
@@ -171,6 +171,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const selected = selectExecutePhase(common, request.hint);
   if (!selected.ok) return block(unpickedPack({ ...common, playbooks: [], lessons: [] }, selected.reason, picked.elsewhere));
   const { phase } = selected.value;
+  if (lifecycle?.status === "done" && namedFollowUp(phase, request.hint, plans.joined(name)?.spec.followUps)) lifecycle.stopped = false;
   listen({ spec: state.spec.name, phase: phase.id });
   const startup = deps.worker && await workerStartup(projectDir, deps.runner, deps.worker, plans, state, phase);
   if (deps.worker && deps.origin) common.pickedUp.push(...savedWork(before, [phase], await deps.origin.copies(projectDir, state.spec.name)).lines);

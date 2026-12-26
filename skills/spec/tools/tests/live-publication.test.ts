@@ -1,3 +1,7 @@
+import { createContextFixture, contextDeps } from "./context-fixture";
+import { contextPack } from "../commands/context";
+import { fakeChanges, fakeRecordReadPort } from "./fake-record";
+import { fieldPlan } from "../plan/ops/field";
 import { specFiles } from "./join-fixtures";
 import { expect, test } from "bun:test";
 import { publishLive } from "../sync/publish-live";
@@ -71,4 +75,24 @@ test("a published file consumer still needs the check on the board", () => {
   const texts = specFiles([{ id: "1", edges: "needs: [x#2]", tasks: ["Read result"] }]);
   const files = [{ name: "y", path: "docs/specs/y", read: (path: string) => texts.get(path), has: (path: string) => texts.has(path) }];
   expect(livePlan(view, ready, day, () => ({ ...current(), files }))(view)).toEqual({ unchanged: true });
+});
+
+test("only automatic closure leaves the named ask executable, until a status edit", async () => {
+  const fixture = createContextFixture();
+  try {
+    fixture.write("../_playbook/settings.md", "---\ndocs: main\nboard:\n  record: on\n---\n");
+    const record = fakeRecord();
+    const deps = contextDeps({ seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } });
+    const ask = phaseDoc({ id: "2", work: "ask", code: false });
+    const initial = joinedDocs("checkout", [{ ...phase, deployed: day }, ask], { layout: 8, status: "active" });
+    seedRecord(record, initial);
+    await publishLive(record, viewOf(initial), new Map(), day, current, "checkout");
+    const show = () => contextPack(fixture.project, { mode: "execute", name: "checkout", hint: "2" }, deps);
+    expect(docOf(record, specDocPath("checkout"))).toMatchObject({ status: "done" });
+    expect(await show()).not.toContain("Inspection only");
+    for (const value of ["active", "done"]) {
+      await writeRecord(record, fieldPlan({ spec: "checkout", key: "status", value }), { validate: validateRecordDoc });
+    }
+    expect(await show()).toContain("Stop execution: spec is done");
+  } finally { fixture.cleanup(); }
 });

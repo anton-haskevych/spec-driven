@@ -2,7 +2,7 @@ import { requiredChecks } from "../../core/spec-completion";
 import type { SpecDocs } from "../../core/spec-docs";
 import { specStateFrom } from "../../core/spec-state";
 import { stateMarks, type PhaseMark } from "../../graph/nodes";
-import { joinedPhaseMarks, readJoinedPlan } from "../state-source";
+import { joinedPhaseMarks, phaseComplete, readJoinedPlan } from "../state-source";
 import { statusDue } from "../../close/plan-facts";
 import type { RecordOp } from "../../record/plan-writes";
 import type { RecordView } from "../../record/view";
@@ -66,8 +66,10 @@ export function livePlan(observed: RecordView, proofs: ReadonlyMap<string, Relea
         ops.push({ op: "update", path: phaseDocPath(name, phase.id), patch: { deployed: day } });
         return { ...phase, deployed: day };
       });
-      if (statusDue({ ...plan, phases }, fresh.allowed, checks.get(name) ?? new Set()) === "done")
-        ops.push({ op: "update", path: specDocPath(name), patch: { status: "done" } });
+      if (statusDue({ ...plan, phases }, fresh.allowed, checks.get(name) ?? new Set()) === "done") {
+        const followUps = phases.filter(p => !p.retired && !phaseComplete(p)).map(p => p.id);
+        ops.push({ op: "update", path: specDocPath(name), patch: { status: "done", ...(followUps.length && { followUps }) } });
+      }
     }
     protectTracking(view, tracking, ops);
     return ops.length ? { ops, message: "record: confirm releases and finish completed specs" } : { unchanged: true };
