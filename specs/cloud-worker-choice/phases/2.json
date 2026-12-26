@@ -69,7 +69,21 @@
     {
       "id": "2.4",
       "text": "Use the selected host for a targeted launch or delayed move. Preserve branch and claim ownership across ambiguous sends and prevent the next tick from silently rerouting failed work.",
-      "done": false
+      "done": true,
+      "evidence": "d9ca86f9ca08c0421f5e3090e8e03d112d72f33e on origin/feat/cloud-worker-choice-pr-d · d9ca86f9 · 16/16 real local Git cases including a saved move at zero counts, pre-issue cancellation, deliberate retry and lost reply. Hub and simulator tests cover refusal and rerouting.",
+      "doneAt": "2026-12-26T08:49:09.715Z",
+      "doneBy": "01a2b179-3e00-77f3-829b-e0d832dd023d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b179-3e00-77f3-829b-e0d832dd023d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-d"
     },
     {
       "id": "2.5",
