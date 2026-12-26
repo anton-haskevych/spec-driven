@@ -126,7 +126,21 @@
     {
       "id": "2.7",
       "text": "Exercise the real crew entry through handoff with a disposable Codex phase. Cover the remaining routes with isolated hosts and update the overseer guide, package assets and release declarations.",
-      "done": false
+      "done": true,
+      "evidence": "813fedd6e8e93f6d30b017001ed7be44a398110b on origin/feat/cloud-worker-choice-pr-d · 813fedd6 · Candidate 2.111.0. One named Codex Cloud launch, one same-thread resume, message 1 acknowledged, one delivered file and task, claim released, mirror removed and independently checked. Zero Claude calls. Isolated board and mirrored worker branch. 282 gate tests and 16 real Git cases passed.",
+      "doneAt": "2026-12-26T09:24:20.865Z",
+      "doneBy": "01a2b199-cad6-74b1-9a9b-ecb0c67fe01a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b199-cad6-74b1-9a9b-ecb0c67fe01a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-d"
     },
     {
       "id": "2.8",
