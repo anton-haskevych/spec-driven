@@ -1,0 +1,17 @@
+{
+  "id": "9",
+  "title": "Keep the original claim through a delayed simulator takeover",
+  "outcome": "",
+  "file": "phases/phase-9-keep-the-original-claim-through-a-delayed-simulator-takeover.md",
+  "needs": [],
+  "pr": "D",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "9.1",
+      "text": "Correct the delayed takeover in tests/simulator/computer.ts and add a focused regression for the #176 nine-step counterexample. Match the real observed claim and worker across retries. Verify seed 503005978 and both safety invariants with no changes to production, timeouts or test coverage.",
+      "done": false
+    }
+  ]
+}
