@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../../core/git";
 import { defaultBranch } from "../../core/run";
+import type { PhaseState } from "../../core/spec-state";
+import { cloudPhaseObjection } from "../../crew/cloud-brief";
 import type { CrewDeps } from "../../crew/deps";
 import { unseenInCloud } from "../../crew/left-work";
 import type { ProjectCrews } from "../../crew/project-crews";
@@ -29,22 +31,23 @@ export function noCloudSetup(root: string, deps: CrewDeps): string | undefined {
 type Going = Parameters<typeof briefFor>[2];
 
 // Asked for every phase that is to go there, also one that is still being built here.
-export function blockedThere(root: string, { hub, project }: ProjectCrews, deps: CrewDeps, going: Going, notes: readonly string[]): string | undefined {
+export function blockedThere(root: string, { hub, project }: ProjectCrews, deps: CrewDeps, going: Going, phase?: PhaseState): string | undefined {
   const { branch = "" } = going, main = defaultBranch(root, deps.runner);
   if (!gitAt(root, deps.runner).out(["remote", "get-url", "origin"]).ok || !main) return "this project has no origin that a cloud worker could push to";
   const closed = closedBranch(hub, project, branch, main);
   if (closed) return closed;
-  const brief = briefFor(root, deps, going, { notes, instructions: [] });
+  if (phase) return cloudPhaseObjection(going.spec, phase);
+  const brief = briefFor(root, deps, going, { notes: [], instructions: [] });
   return brief.ok ? undefined : brief.reason;
 }
 
-interface Asked { root: string; crews: ProjectCrews; deps: CrewDeps; request: CrewLaunchRequest; selection: Selection }
+interface Asked { root: string; crews: ProjectCrews; deps: CrewDeps; request: CrewLaunchRequest; selection: Selection & { phase?: PhaseState } }
 
-export function cloudObjection({ root, crews, deps, request: { spec, target, notes }, selection: { branch, tree, mergeBack } }: Asked): string | undefined {
+export function cloudObjection({ root, crews, deps, request: { spec, target }, selection: { branch, tree, mergeBack, phase } }: Asked): string | undefined {
   if (mergeBack) return `${spec} ${target} only has to be merged back, which is done on this computer. Launch it without --cloud`;
   const trees = loadWorkspaces(gitAt(root, deps.runner));
   if (!trees.ok) return trees.reason;
   const folder = tree ?? trees.value.find((each) => each.branch === branch)?.path;
-  const why = (folder && unseenInCloud(folder, deps.runner)) || blockedThere(root, crews, deps, { spec, target, branch }, notes);
+  const why = (folder && unseenInCloud(folder, deps.runner)) || blockedThere(root, crews, deps, { spec, target, branch }, phase);
   return why ? `${spec} ${target} can't go to the cloud: ${why}` : undefined;
 }

@@ -2,8 +2,9 @@ import { allTasksDone, countTasks } from "../../core/phase-entry";
 import { noteBody } from "../../core/handoff-note";
 import type { ParkEntry } from "../../core/park";
 import { sameActor, type SessionActor } from "../../sessions/session-doc";
-import type { PhaseDoc } from "../docs/phase-doc";
+import type { Handoff, PhaseDoc } from "../docs/phase-doc";
 import type { Edit, PhaseStateChange } from "./change";
+import { noteDigest, type BasedOn } from "./note-baseline";
 
 export interface DeployedIntent {
   spec: string;
@@ -33,6 +34,8 @@ export interface NoteIntent {
   note?: string;
   at: string;
   by: string;
+  // Absent: a version before 2.109 saved it.
+  basedOn?: BasedOn;
 }
 
 export function deployedEdit(intent: DeployedIntent): (phase: PhaseDoc) => Edit<PhaseStateChange> {
@@ -65,22 +68,42 @@ export function unparkEdit(intent: UnparkIntent): (phase: PhaseDoc) => Edit<Phas
   };
 }
 
-export function noteEdit(intent: NoteIntent, actor?: SessionActor): (phase: PhaseDoc) => Edit<PhaseStateChange> {
+type NoteEdit = (phase: PhaseDoc) => Edit<PhaseStateChange>;
+type Standing = (phase: PhaseDoc) => { refused: string; final?: true } | undefined;
+
+export const noteEdit = (intent: NoteIntent, actor?: SessionActor): NoteEdit => editNote(intent, actor, (phase) => {
+  if (intent.basedOn) return intent.basedOn.note === noteDigest(phase.handoff) ? undefined : { refused: noteChanged(phase.id), final: true };
+  // Nobody knows which note such an edit was made on. Only its own author's is surely not somebody else's.
+  return newerNote(intent, phase) ?? (phase.handoff && isOwn(phase.handoff, intent, actor) ? undefined : { refused: `an older version saved it, and nobody can tell whether Phase ${phase.id}'s note changed since`, final: true });
+});
+
+// As versions before 2.109 wrote it, to find in the board's history what they wrote. Never to write now.
+export const noteEditOfOldVersions = (intent: NoteIntent, actor?: SessionActor): NoteEdit => editNote(intent, actor, (phase) => newerNote(intent, phase));
+
+export const noteChanged = (phase: string): string => `Phase ${phase}'s note changed. The newer note stays`;
+
+const newerNote = ({ at }: NoteIntent, { id, handoff }: PhaseDoc): { refused: string; final: true } | undefined =>
+  handoff && Date.parse(handoff.at) > Date.parse(at) ? { refused: `Phase ${id} already has a newer hand-off note`, final: true } : undefined;
+
+const isOwn = (note: Handoff, { by }: NoteIntent, actor: SessionActor | undefined): boolean =>
+  actor && note.actor ? sameActor(note.actor, actor) : !actor && !note.actor && note.by === by;
+
+function editNote(intent: NoteIntent, actor: SessionActor | undefined, standing: Standing): NoteEdit {
   return (phase) => {
-    if (actor && actor.ref.id !== intent.by) return { refused: "conflicting hand-off attribution" };
-    if (phase.handoff && Date.parse(phase.handoff.at) > Date.parse(intent.at)) return { refused: `Phase ${phase.id} already has a newer hand-off note` };
-    const note = intent.note === undefined ? "" : noteBody(intent.note);
+    if (actor && actor.ref.id !== intent.by) return { refused: `Phase ${phase.id} has conflicting writer details. Nothing was sent for this change`, final: true };
+    const note = intent.note === undefined ? "" : noteBody(intent.note), previous = phase.handoff;
+    if (note === "" && !previous) return { unchanged: `note: phase ${phase.id} has no hand-off note` };
+    if (previous?.note === note && (!actor || (previous.actor && sameActor(previous.actor, actor))))
+      return { unchanged: `note: phase ${phase.id} already has this hand-off note` };
+    const refusal = standing(phase);
+    if (refusal) return refusal;
     if (note === "") {
-      if (!phase.handoff) return { unchanged: `note: phase ${phase.id} has no hand-off note` };
       const { handoff: _cleared, ...rest } = phase;
       return { phase: rest, line: `note: phase ${phase.id} · hand-off note cleared` };
     }
-    const previous = phase.handoff;
-    if (previous?.note === note && (!actor || (previous.actor && sameActor(previous.actor, actor))))
-      return { unchanged: `note: phase ${phase.id} · the board already has this note` };
     const lines = note.trimEnd().split("\n").length;
     const handoff = { at: intent.at, by: intent.by, note, ...(actor && { actor }) };
-    return { phase: { ...phase, handoff }, line: `note: phase ${phase.id} · hand-off note on the board (${lines} ${lines === 1 ? "line" : "lines"})` };
+    return { phase: { ...phase, handoff }, line: `note: phase ${phase.id} · hand-off note (${lines} ${lines === 1 ? "line" : "lines"})` };
   };
 }
 

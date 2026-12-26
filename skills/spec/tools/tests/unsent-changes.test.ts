@@ -16,9 +16,10 @@ const PROJECT = "crm", LIST = "specs/tags/list.json", OTHER = "specs/search/list
 // Adds a line. Done twice, it is there twice.
 const planners = {
   line: (args: unknown): RecordPlan => (view) => {
-    const { to, text, needs } = args as { to: string; text: string; needs?: string };
+    const { to, text, needs, last } = args as { to: string; text: string; needs?: string; last?: string };
     const { lines } = view.doc(to) as { lines: string[] };
     if (needs && !(view.doc(LIST) as { lines: string[] }).lines.includes(needs)) return { refused: `there is no ${needs}` };
+    if (last !== undefined && lines.at(-1) !== last) return { refused: `the last one is no longer ${last}`, final: true };
     if (lines.includes("closed")) return { refused: "Taras closed it at 10:20" };
     return { ops: [{ op: "update", path: to, patch: { lines: [...lines, text] } }], message: `record: line ${text}` };
   },
@@ -37,7 +38,7 @@ function computer(record: FakeRecord, home: ReturnType<typeof hubFolder>) {
   read();
   return {
     hub, ports, read,
-    save: (text: string, more: { to?: string; needs?: string } = {}, commonDir = "/crm/.git") => {
+    save: (text: string, more: { to?: string; needs?: string; last?: string } = {}, commonDir = "/crm/.git") => {
       const args = { to: LIST, text, spec: more.to === OTHER ? "search" : "tags", ...more };
       return saveChange({ hub, project: PROJECT, commonDir, planners, validate: () => [] }, { command: "line", args }, planners.line(args));
     },
@@ -168,4 +169,24 @@ test("a change that can't hold is refused when it is saved, against what others 
   mac.save("one");
   expect(mac.save("two", { needs: "one" }).kind).toBe("saved");
   expect(mac.waiting()).toEqual(["one", "two"]);
+});
+
+test("a change that can never fit leaves at once, unless what it goes on from was not even planned yet", async () => {
+  using home = hubFolder();
+  const record = board(), mac = computer(record, home);
+  mac.save("one");
+  mac.save("after one", { last: "one" }, "/second/.git");
+  mac.ports.bringOlder = async () => new Map([["/crm/.git", "5.json can't be read"]]);
+  await mac.send();
+  expect(mac.waiting()).toEqual(["one", "after one"]);
+  mac.ports.bringOlder = async () => new Map();
+  await mac.send();
+  expect(linesOf(record)).toEqual(["one", "after one"]);
+
+  mac.save("commit elsewhere", { to: NOTES });
+  mac.save("too late", { last: "after one" });
+  record.landFromAnotherMachine([{ path: LIST, text: serializeDoc({ lines: ["theirs"] }) }]);
+  mac.ports.bring = ({ args }) => (args as { text: string }).text === "commit elsewhere" ? { kind: "waits", reason: "a release is under way" } : { kind: "pushed" };
+  await mac.send();
+  expect([mac.waiting(), linesOf(record)]).toEqual([["commit elsewhere"], ["theirs"]]);
 });

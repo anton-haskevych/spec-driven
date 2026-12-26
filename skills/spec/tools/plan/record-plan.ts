@@ -4,6 +4,7 @@ import type { SpecFolder } from "../core/spec-folders";
 import { phaseFileText } from "../phases/template";
 import { serializeDoc } from "../record/document";
 import { viewOfTexts } from "../record/view";
+import type { Saving } from "../record/unsent";
 import type { RecordPlan } from "../record/write";
 import type { PhaseDoc } from "./docs/phase-doc";
 import { phaseDocPath, questionDocPath, specDocPath } from "./kinds";
@@ -17,6 +18,7 @@ import type { JoinedPlan } from "./state-source";
 export interface PlannedIntent {
   command: PlanCommand;
   args: object;
+  saving?: Saving;
   plan(see: (seen: ChangeSeen) => void): RecordPlan;
 }
 
@@ -28,7 +30,7 @@ export async function recordPlanCommand(world: RecordWorld, spec: SpecFolder, jo
   const dryRun = intent.plan((seen) => (local = seen))(viewOfPlan(joined));
   if ("refused" in dryRun) return { kind: "invalid", reason: dryRun.refused };
   let seen: ChangeSeen | undefined;
-  const written = await saveRecordChange(world, command, intent.args, intent.plan((each) => (seen = each)));
+  const written = await saveRecordChange(world, command, intent.args, intent.plan((each) => (seen = each)), intent.saving);
   if (!written) return NO_ORIGIN;
   switch (written.kind) {
     case "saved":

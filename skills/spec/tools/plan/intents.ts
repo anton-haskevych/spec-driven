@@ -3,7 +3,9 @@ import type { Planning } from "../record/changes-here";
 import type { ChangePlanners } from "../record/next-group";
 import { validateRecordDoc } from "./kinds";
 import { pushedCommit, readTickIntent, tickPlan } from "./ops/tick";
-import { PLAN_INTENTS, planIntentPlanner, type PlanCommand } from "./plan-intents";
+import { phaseStatePlan } from "./ops/change";
+import { noteEditOfOldVersions } from "./ops/phase-state";
+import { PLAN_INTENTS, planIntentPlanner, readNoteIntent, type PlanCommand } from "./plan-intents";
 import { FIELD_COMMAND, fieldPlan, readFieldIntent } from "./ops/field";
 import { CARD_COMMAND, cardIntentPlan, readCardIntent } from "../cards/intents";
 
@@ -21,6 +23,15 @@ export const changePlanners: ChangePlanners = {
   tick: (args) => {
     const intent = readTickIntent(args);
     return intent && isDeepStrictEqual(intent, args) && (!intent.unpushed || pushedCommit(intent.evidence)) ? tickPlan(intent) : undefined;
+  },
+};
+
+// For what versions before 2.109 may have written already. It proves what landed and permits nothing.
+export const plannersOfOldVersions: ChangePlanners = {
+  ...changePlanners,
+  note: (args, actor) => {
+    const intent = readNoteIntent(args);
+    return intent && phaseStatePlan(intent.spec, "note", intent.phase, noteEditOfOldVersions(intent, actor));
   },
 };
 

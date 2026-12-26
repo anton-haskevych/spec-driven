@@ -42,12 +42,14 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
   const group: Group = { send: [], wait: [], drop: [] };
   // With everything that waits as well, to see what a later change would touch.
   let withWaiting = confirmed, board = confirmed;
-  const heldPaths = new Set<string>(), heldSpecs = new Set<unknown>();
+  // What a change does that nobody could plan is unknown to those after it.
+  const heldPaths = new Set<string>(), heldSpecs = new Set<unknown>(), unplannedSpecs = new Set<unknown>();
   for (const change of unsent) {
     const planner = planners[change.command], plan = planner?.(change.args, change.actor);
     if (!planner) {
       group.wait.push({ id: change.id, reason: UNKNOWN, behind: "board" });
       heldSpecs.add(specOf(change));
+      unplannedSpecs.add(specOf(change));
       continue;
     }
     if (!plan) {
@@ -59,6 +61,7 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       // Those of the same clone are too early as well. Others may go first, except what needs this one.
       group.wait.push({ id: change.id, reason: TOO_EARLY + early, behind: "older changes" });
       heldSpecs.add(specOf(change));
+      unplannedSpecs.add(specOf(change));
       continue;
     }
     const later = plan(withWaiting), touched = "ops" in later ? later.ops : [];
@@ -77,11 +80,10 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       else wait(BEHIND, "board");
       continue;
     }
-    const isBehind = heldSpecs.has(specOf(change));
-    const refuse = (reason: string) => isBehind ? wait(BEHIND, "board") : void group.drop.push({ change, reason });
+    const refuse = (reason: string, isFinal = false) => (isFinal ? unplannedSpecs : heldSpecs).has(specOf(change)) ? wait(BEHIND, "board") : void group.drop.push({ change, reason });
     const planned = plan(board);
     if ("unchanged" in planned) group.drop.push({ change });
-    else if ("refused" in planned) refuse(planned.refused);
+    else if ("refused" in planned) refuse(planned.refused, planned.final);
     else {
       const written = planWrites(board, planned.ops, validate, stamp(change, board, planned.ops));
       if (written.kind === "invalid") refuse(written.problems.join("; "));

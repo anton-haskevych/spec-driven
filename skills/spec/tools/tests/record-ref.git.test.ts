@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import type { FileChange } from "../core/land-on-ref";
 import { serializeDoc } from "../record/document";
+import { gitHistory } from "../record/git-history";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
 import { gitRecordReadPort, readRecord } from "../record/read";
 import { fetchRecordTip, gitRecordPort, type RecordPort } from "../record/ref";
@@ -221,4 +222,20 @@ describe("gitRecordPort adapter", () => {
     expect(plain.git("for-each-ref", "--format=%(refname)", "refs/spec-board-remote", "refs/spec-board")).toBe("");
     expect(repo.git("--git-dir", repo.origin, "for-each-ref", "--format=%(refname)", RECORD_REF)).toBe(RECORD_REF);
   });
+});
+
+test("the versions of one document come from another clone's commits, each with the change that made it, and a replaced record says so", () => {
+  resetRecord();
+  const at = (text: string | undefined, path = "notes.json") => landElsewhere([{ path, text }]);
+  const own = () => gitHistory(laptopGit(), portAt(repo.dir)), first = at("one");
+  const port = portAt(desktop.dir), marked = port.commit({ kind: "at", sha: first }, [{ path: "notes.json", text: "two" }], "note\n\nSpec-Change: m1");
+  if (!marked.ok) throw new Error(marked.reason);
+  expect(port.push(marked.value, { kind: "at", sha: first })).toEqual({ kind: "pushed" });
+  at("not this one", "other.json");
+  at(undefined);
+  const tip = at("one");
+  // This clone read none of them yet.
+  expect(own().versions("notes.json", first, tip)).toEqual({ ok: true, value: [{ text: "one" }, { text: "two", marker: "m1" }, {}, { text: "one" }] });
+  expect(own().versions("notes.json", tip, first)).toEqual({ ok: true, value: "replaced" });
+  expect(own().versions("notes.json", first, "f".repeat(40)).ok).toBe(false);
 });

@@ -9,6 +9,7 @@ import { addEdit, type AddIntent } from "./ops/add";
 import { planChangePlan, phaseStatePlan, type ChangeSeen } from "./ops/change";
 import { moveEdit, type MoveIntent } from "./ops/move";
 import { deployedEdit, noteEdit, parkEdit, unparkEdit, type DeployedIntent, type NoteIntent, type ParkIntent, type UnparkIntent } from "./ops/phase-state";
+import { readBasedOn } from "./ops/note-baseline";
 import type { PhaseFields } from "../phases/set";
 import { setEdit, type SetIntent } from "./ops/set";
 import { splitEdit, type SplitIntent } from "./ops/split";
@@ -83,7 +84,7 @@ export const PLAN_INTENTS: PlanIntents = {
     plan: (i, see) => answerPlan(i, see),
   },
   note: {
-    read: (a) => withSpec(a, { phase: text(a.phase), note: optional(a.note, text), at: text(a.at), by: text(a.by) }),
+    read: (a) => withSpec(a, { phase: text(a.phase), note: optional(a.note, text), at: text(a.at), by: text(a.by), basedOn: optional(a.basedOn, (value) => readBasedOn(value) ?? MISSING) }),
     plan: (i, see, actor) => phaseStatePlan(i.spec, "note", i.phase, noteEdit(i, actor), see),
   },
   pushed: {
@@ -99,6 +100,11 @@ export function planIntentPlanner(command: PlanCommand): ChangePlanners[string] 
     const intent = isPlainObject(args) ? row.read(args) : undefined;
     return intent === undefined || !isDeepStrictEqual(intent, args) ? undefined : row.plan(intent, undefined, actor);
   };
+}
+
+export function readNoteIntent(args: unknown): NoteIntent | undefined {
+  const intent = isPlainObject(args) ? PLAN_INTENTS.note.read(args) : undefined;
+  return isDeepStrictEqual(intent, args) ? intent : undefined;
 }
 
 const MISSING = Symbol("missing");

@@ -18,6 +18,8 @@ import { loadSettings, type ProjectSettings } from "../playbook/settings";
 // file outside the project's checkout.
 
 export interface CloudAssignment {
+  base?: string;
+  preparedLane?: true;
   // The launch's own branch, and the phase's, which gets the work.
   branch: string;
   phaseBranch: string;
@@ -38,7 +40,7 @@ const ownFile = (name: string) => readFileSync(join(import.meta.dir, "../..", na
 const READ_FIRST = ["CLAUDE.md", "product-brief.md", "design.md", "technical.md", "code-map.md"];
 
 export function cloudBrief(tree: string, { state, phase, assignment }: CloudWork): Result<string> {
-  const spec = state.spec.name, refusal = cannotTell(spec, phase);
+  const spec = state.spec.name, refusal = cloudPhaseObjection(spec, phase);
   if (refusal) return { ok: false, reason: refusal };
   const settings = loadSettings(tree), docs = docsOf(state.spec), folder = relative(tree, state.spec.dir);
   return { ok: true, value: [
@@ -64,14 +66,16 @@ const isOpenGate = (line: string) => line.startsWith("- [ ]") && gateItemText(li
 export const OFF_CLOUD = "its file says cloud: false";
 
 // Its commits name tasks by their ids on the board, and it can't go and get what is missing here.
-function cannotTell(spec: string, { id, done, liveTasks, cloud }: PhaseState): string | undefined {
+export function cloudPhaseObjection(spec: string, { id, done, liveTasks, cloud }: PhaseState): string | undefined {
   if (cloud === false) return OFF_CLOUD;
   if (!liveTasks) return `${spec} is not on the board, so its tasks have no ids a cloud worker could name`;
   if (!liveTasks.lines?.length || liveTasks.prose === undefined) return `the text or the tasks of phase ${id} can't be read here`;
   return done ? `phase ${id} has nothing left to build` : undefined;
 }
 
-function branchBlock({ branch, phaseBranch, sharedBranch }: CloudAssignment): string {
+function branchBlock({ branch, phaseBranch, sharedBranch, base, preparedLane }: CloudAssignment): string {
+  const check = base ? `\nBefore the arrival push, confirm that \`git rev-parse HEAD\` gives \`${base}\`. If it differs, stop without pushing.\n` : "";
+  const merge = preparedLane ? "Run the merge checks on this prepared lane after setup, even on a retry where there is nothing left to merge.\n" : "";
   return `## Your branch
 
 \`${branch}\`, which exists on origin. The clone starts with a part of the history, and without the rest a merge can be refused.
@@ -81,7 +85,7 @@ git fetch --unshallow origin || git fetch origin
 git fetch origin +refs/heads/${branch}:refs/remotes/origin/${branch}
 git switch -c ${branch} --track origin/${branch}
 \`\`\`
-
+${check}${merge}
 Push, whatever branch your session was set up with:
 
 \`\`\`bash

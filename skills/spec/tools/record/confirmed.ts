@@ -33,6 +33,15 @@ export interface RecordHistory {
   commits(from: string | undefined, tip: string): Result<readonly RecordCommit[]>;
   // Without `from`, every document at the tip.
   documents(from: string | undefined, tip: string): Result<readonly DocumentChange[]>;
+  // One document at `from`, then after each commit that changed it. "replaced": the way to this tip doesn't pass `from`.
+  versions(path: string, from: string, tip: string): Result<readonly DocumentVersion[] | "replaced">;
+}
+
+export interface DocumentVersion {
+  // Absent: it isn't there.
+  text?: string;
+  // Of the saved change that made it.
+  marker?: string;
 }
 
 // `older`: the hub already has more. `same`: there is nothing to do. A command only goes forward (`reload: false`). A

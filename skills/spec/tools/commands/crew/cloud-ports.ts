@@ -18,7 +18,9 @@ import { waitingLine } from "../../crew/tick-step";
 import { bookkeeping } from "../../hub/change";
 import type { Hub } from "../../hub/open";
 import type { PhaseDeps, PhaseWriter } from "../../plan/phase-writer";
-import { readLocalPlans } from "../../plan/read-plans";
+import { readLocalPlans, readPlansAt } from "../../plan/read-plans";
+import { boardSeen } from "../../plan/record-note";
+import { recordPortsOf } from "../../core/git-seams";
 import { madeBy, sendFirst } from "../../plan/send-first";
 import { guardedWrite } from "../../runtime/write-guard";
 import { pushedBranch } from "../../sync/cloud-tips";
@@ -119,7 +121,9 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
       const commits = readCloudBranch(git, { base, tip });
       return commits.ok ? { ok: true, value: { tip, commits: commits.value } } : commits;
     },
-    ...cloudBoard({ deps, planOf, writerFor, mainFolder: folderOf, report: say }),
+    ...cloudBoard({ deps, planOf, writerFor, mainFolder: folderOf, report: say,
+      boardSeen: (worker) => boardSeen(readPlansAt(folder(worker), deps, deps.now()), worker.spec),
+      changes: (worker) => recordPortsOf(gitAt(folder(worker), deps.runner), deps)?.changes }),
     lastRound({ project, cloud }) {
       const round = cloud && pushedBranch(hub, project, cloud.branch);
       return round?.ok ? round.value : undefined;

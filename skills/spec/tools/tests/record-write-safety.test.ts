@@ -53,14 +53,6 @@ test("a conflicting runtime cannot become an anonymous writer of direct plans or
   expect(deps.record.tip).toBe(deps.tip);
 });
 
-test("a newer phase note cannot be cleared or replaced by an older queued edit", async () => {
-  const handoff = { at: "2026-12-11T18:00:00Z", by: "another", note: "Keep me" };
-  const deps = fixture({ ...docs, [path]: phaseDoc({ handoff }) });
-  const line = await phaseCommand(tree.root, ["note", spec, "1", "--clear"], phaseDeps(deps));
-  expect(line).toContain("newer");
-  expect(deps.record.tip).toBe(deps.tip);
-});
-
 test("join from a tree binds imported ticks to the verified writer", async () => {
   const deps = fixture();
   tree.write("docs/specs/alpha/phases/phase-1.md", "## Deliverables\n\n- [x] Do the thing\n");

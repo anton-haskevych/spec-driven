@@ -77,6 +77,11 @@ export function historyOf(record: FakeRecord): RecordHistory {
         return text === undefined ? { path } : { path, text, version: blobVersion(text) };
       }) };
     },
+    versions: (path, from, tip) => ({ ok: true, value: !chain(tip).includes(from) ? "replaced" : [from, ...chain(tip).slice(0, chain(tip).indexOf(from)).reverse()]
+      .flatMap((sha, index) => {
+        const text = record.filesAt(sha).get(path), { marker } = commitAt(sha);
+        return index > 0 && text === record.filesAt(record.commits.get(sha)?.parent).get(path) ? [] : [{ ...(text !== undefined && { text }), ...(index > 0 && marker && { marker }) }];
+      }) }),
   };
 }
 
@@ -107,7 +112,7 @@ export function fakeChanges(record: FakeRecord, commonDir = "/fake/.git"): Chang
       if (turn) change(hub, (db) => (giveBack(db, turn), { ok: true, value: undefined, events: "bookkeeping" }));
     } finally { hub.close(); }
   };
-  const changes = changesAt({ project, commonDir, on, start, pause: async () => {} });
+  const changes = changesAt({ project, commonDir, on, start, pause: async () => {}, isThere: () => false });
   return { ...changes, save: (...asked) => (on((hub) => ({ ok: true, value: read(hub) })), changes.save(...asked)),
     letLeave: async (these) => (on((hub) => ({ ok: true, value: read(hub) })), await start({ project, commonDir, turn: { name: "", holder: "", epoch: 0 } }), valueOf(changes.waiting()).filter(these)) };
 }

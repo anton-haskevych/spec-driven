@@ -11,6 +11,8 @@ export type RecordPlan = (view: RecordView) => { ops: RecordOp[]; alongside?: Re
 interface Refusal {
   refused: string;
   waits?: true;
+  // Nothing that still waits on this computer could change it.
+  final?: true;
 }
 
 type Interrupted = { kind: "failed"; reason: string } | { kind: "offline"; reason: string };
