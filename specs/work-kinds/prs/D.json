@@ -1,5 +1,9 @@
 {
   "group": "D",
   "branch": "feat/work-kinds-pr-d",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 177,
+  "mergedAt": "2026-12-26",
+  "mergedSha": "c2a9f27fc287289c0e500271c04d8ae5c2e4e85e",
+  "method": "squash"
 }
