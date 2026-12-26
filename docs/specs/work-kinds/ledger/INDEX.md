@@ -4,6 +4,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-old-sender-recovery.md` — [phase 1, 3, 7] — A spec layout protects the board while the sending computer owns recovery
 - `gotcha-release-evidence.md` — [phase 3, 7] — One green gate proves only its own merge
 
 ## Principles

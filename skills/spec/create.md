@@ -106,10 +106,11 @@ Draft the implementation phases, **then stop and agree on them with the user bef
 
 **Every phase ships something — a hard rule:**
 
-- A **code phase** (the default) is a unit of *code that ships* — a change set that leaves the codebase functional and tested at its end.
+- Choose a [work kind](references/layout.md#work-kinds) for each phase. Include `work` in the [draft](references/templates.md) or file. Explain each design or code wait on setup, check or ask in `why`.
+- A **code phase** is a unit of *code that ships* — a change set that leaves the codebase functional and tested at its end.
 - A **task phase** (`code: false`) is work outside the repo that produces something real: a published page or post, a recorded video, sent emails, a signed agreement. Use it when the spec's value depends on that work (record the interview → build the page → publish and distribute). Its sub-checkboxes are concrete actions with a visible result, not TDD commits. If a task needs code, that part is its own code phase, linked by `needs`.
 - **Never create a "Verification" phase, a "Manual QA" phase, or an "Open PR" phase.** Checks the branch can run stay with the phase that builds the thing or in `pr-opening.md` (scaffolded below; [PR checks](references/writing.md#pr-openingmd-semantics)). If you're about to write "Phase N — Verification," stop: that content is `pr-opening.md`'s pre-PR checks.
-- **For every check, ask what has to exist before it can pass.** Local Playwright or a sandbox that runs the branch: keep it in the phase. This change merged, published or deployed: it becomes a follow-up task phase that waits for the release, never a deliverable of the phase that ships it ([Per-phase entry rules](references/layout.md#per-phase-entry-rules)).
+- **For every check, ask what has to exist before it can pass.** Local Playwright or a sandbox that runs the branch: keep it in the phase. This change merged, published or deployed: use a follow-up `check` only when its answer decides another phase, and make that phase wait for it ([Per-phase entry rules](references/layout.md#per-phase-entry-rules)).
 
 For each planned phase, prepare:
 - **Phase goal** — what ships at the end of this phase

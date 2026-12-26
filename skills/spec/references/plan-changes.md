@@ -6,14 +6,15 @@ For an approved reorganization use [revision](#revise-existing-work-together). F
 |---|---|
 | Tick a task | `phase tick <spec> <phase> "<prefix>"\|#N\|<task-id> [--evidence …]` |
 | A phase is deployed | `phase deployed <spec> <phase> [--date YYYY-MM-DD]` |
-| A new phase | `phase add <spec> "<title>" [--after <id>] [--needs …] [--pr X] [--code false] [--task "<text>"]…` |
+| A new phase | `phase add <spec> "<title>" --work <kind> [--after <id>] [--needs …] [--why "ref=reason"]… [--pr X] [--task "<text>"]…` |
 | A phase with two jobs | `phase split <spec> <id> "<title>"… [--items "b:1,2"]` |
 | Tasks to another phase | `phase move <spec> <task>… --to <phase> [--from <phase>]` |
-| Edges, PR group, gate, title, Outcome | `phase set <spec> <phase> [--needs …] [--needs-merged …] [--needs-deployed …] [--same-files-as …] [--pr X] [--gate …] [--title …] [--outcome …]` |
+| Kind, edges, PR group, gate, title, Outcome | `phase set <spec> <phase> [--work <kind>] [--why "ref=reason"]… [--needs …] [--needs-merged …] [--needs-deployed …] [--same-files-as …] [--pr X] [--gate …] [--title …] [--outcome …]` |
 | Add, reword or drop a task | `phase task <spec> <phase> --add "<text>"… \| --edit <task> "<text>" \| --drop <task>` |
 | Park, answer | `phase park` / `phase unpark` (or `question answer <spec> <q-id>`) |
 | Hand-off note | `phase note <spec> <phase> --file <note.md> \| --clear` |
 
+- Choose a [kind](layout.md#work-kinds) from `design`, `code`, `setup`, `check` or `ask`. For a new code or design wait on setup, check or ask, repeat `--why "1=CSV headers"` once per reference. Use release waits only for code. A split inherits kind, reasons and gate. A correction must preserve shipped work, completed evidence and approvals.
 - **Join first.** Execute, review, update and handoff run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` before their first plan change. When the default branch's settings say `board.record: on`, it puts the spec on the board; pass its `join:` line on in one line. `already on the board` and `The board is off here` mean there is nothing to do. An unresolved refusal stops the operation. Never treat a frozen file as a fallback.
 - **Read it the same way.** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <spec>` (the phase table) and `context execute <spec> <phase>` (one phase with its tasks, ids and evidence) read either home. A joined spec's files hold no boxes, so never read its progress from them.
 - **Name a task as the pack shows it**: by its id (`2.3`) on the board, by its text or `#N` in files (`#N` counts open tasks only: `#1` is the first one not yet ticked).
@@ -44,6 +45,8 @@ For an agreed reorganization, use the agent's ordinary update workflow. During d
 
 An earlier group wins among eligible phases. A group can tie several items. Omit the order to keep it, or pass an empty list to clear it. Do not invent dependencies for priority.
 
-Each change has one operation. Use `fromSpec` for another authorized plan, `toSpec` for transfers and `spec#phase` for a successor in another plan. The source and destination of `moveTasks` take the same fields as `moveRemainingTasks` plus a list of `tasks` by exact ID. Other operations are `addPhase` (title, tasks, optional after and edges), `setPhase` (phase and fields), `splitPhase` (id, titles and matching items lists of open positions starting at 1) and `changeTask` (phase, action and texts for add, or task, ifText and replacement text for edit, or task and ifText for drop). Include the reviewed wording for corrections.
+Each change has one operation. Use `fromSpec` for another authorized plan, `toSpec` for transfers and `spec#phase` for a successor in another plan. The source and destination of `moveTasks` take the same fields as `moveRemainingTasks` plus a list of `tasks` by exact ID. Other operations are `addPhase` (title, tasks, required `edges.work`, optional `after` and other edge fields), `setPhase` (phase and fields), `splitPhase` (id, titles and matching items lists of open positions starting at 1) and `changeTask` (phase, action and texts for add, or task, ifText and replacement text for edit, or task and ifText for drop). Include the reviewed wording for corrections.
+
+For example, add work with `{"addPhase":{"title":"Sample","edges":{"work":"setup"},"tasks":["Get CSV"]}}`. Correct a phase with `{"setPhase":{"phase":"2","fields":{"work":"code","needs":["1"],"why":{"1":"CSV headers"}}}}`. Keep design approval upstream of its implementation, moving the open gate task and its question together. When redirects combine incompatible reasons, supply a fresh `why` for the destination.
 
 File plans retain identity and retirement history in `revision.json`. Keep it with the plan. A revision with file changes prepares a scoped commit on the current published branch and sends the documents and board together. Use the project's publication checkout. A refusal leaves the original scope in place. Never copy a pending plan into frozen files.

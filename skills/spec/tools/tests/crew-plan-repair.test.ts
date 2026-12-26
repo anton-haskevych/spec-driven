@@ -202,3 +202,10 @@ test("a revision can split a mixed external release range in either edit order",
   }
   expect(record.tip).toBe(before);
 });
+
+test("phase add sends the kind and the reason for a setup wait together", async () => {
+  const { runner, seams, root, phase } = crew([phaseDoc({ work: "setup", code: false })], {});
+  const args = ["add", "alpha", "Import", "--work", "code", "--needs", "1", "--why", "1=CSV headers", "--task", "Read rows"];
+  expect(await phaseCommand(root, args, phaseDeps({ runner, seams, env: {} }))).toContain("saved here");
+  expect(phase("2")).toMatchObject({ code: true, work: "code", needs: ["1"], why: { "1": "CSV headers" } });
+});
