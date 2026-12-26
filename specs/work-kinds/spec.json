@@ -16,53 +16,5 @@
   "layout": 8,
   "status": "active",
   "lastRevision": "1acf4c0e0fad0a1b29f0dd906058ad8ed4b34e76d7fbda27c7e71dce070bf2d7",
-  "ship": "auto",
-  "specBranch": {
-    "shipAlone": [
-      "A",
-      "B"
-    ],
-    "isolated": true,
-    "cutFrom": "306042ea481ba50649aef11b6f83c7474d5c663b",
-    "cutAt": "2026-12-26T14:13:00.410Z",
-    "pushes": [
-      {
-        "from": "306042ea481ba50649aef11b6f83c7474d5c663b",
-        "to": "af759572995e399ac5b14f44ec441886c0bfbcef",
-        "by": {
-          "lane": "C",
-          "phase": "4"
-        }
-      },
-      {
-        "from": "af759572995e399ac5b14f44ec441886c0bfbcef",
-        "to": "12633db96cd9980755126c953b91704d33e862b5",
-        "by": {
-          "lane": "C",
-          "phase": "4"
-        }
-      },
-      {
-        "from": "12633db96cd9980755126c953b91704d33e862b5",
-        "to": "8075fc7e3a7b5d8d555d2841a2bd8adfd211839b",
-        "by": {
-          "lane": "C",
-          "phase": "5"
-        }
-      },
-      {
-        "from": "8075fc7e3a7b5d8d555d2841a2bd8adfd211839b",
-        "to": "4979996cfbbe3029cac1f2b84a05ef996f484f68",
-        "by": {
-          "lane": "C",
-          "phase": "5"
-        }
-      },
-      {
-        "from": "4979996cfbbe3029cac1f2b84a05ef996f484f68",
-        "to": "cc4bc987b5d1554c222caf94fb456862621afec3",
-        "by": "sitter"
-      }
-    ]
-  }
+  "ship": "auto"
 }

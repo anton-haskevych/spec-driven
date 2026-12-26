@@ -1,8 +1,8 @@
 {
   "group": "default",
   "branch": "crew/work-kinds-306042ea481b",
-  "state": "open",
   "number": 176,
+  "state": "merged",
   "headRefOid": "cc4bc987b5d1554c222caf94fb456862621afec3",
   "delivery": {
     "number": 176,
@@ -50,5 +50,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-26",
+  "mergedSha": "f8aca0398a65d0bfb49a235bb65a70fdeb508047",
+  "method": "squash"
 }
