@@ -119,6 +119,12 @@ If only a release exposes the answer, give the check `needs-merged` or `needs-de
 
 Never plan elapsed time, a count of clean runs or repeated monitoring. If ongoing detection is itself the agreed goal, build a test or alert as code.
 
+### Which phase waits
+
+For every new or changed wait, ask what the consumer cannot build without the result. When code or design needs setup, a check or an answer, use `needs` and put the specific input or decision in `why` under the exact reference, including any spec name or range. Drop the wait if the answer changes nothing. Recheck consumers when a target changes kind.
+
+If only the release depends on the result, put the wait on the setup phase that releases or activates the work. Leave the build free to proceed. Only shipping code can satisfy a new merge or deployment wait. Separate mixed ranges into ordinary and release waits.
+
 ## Phase edges
 
 Each phase file starts with frontmatter that holds only hard constraints:
@@ -141,7 +147,7 @@ cloud: false                # optional; needs a deploy, a tunnel or a person's c
 
 - **Keep the kinds separate.** A logic dependency is `needs`. "Wait for the merge" is `needs-merged`: a green, held or closed PR does not end it, and the board records the proof itself when the PR merges. "Wait for the deploy" is `needs-deployed`. "Both touch `UserController.java`" is `same-files-as`, which is not a dependency. Soft preferences ("nicer if 5 lands first") stay as prose in the body.
 - **Write `needs: []` for a phase with no dependencies.** Without declared edges, a phase follows the previous phase in a linear plan or all earlier phases in a partially declared plan. For design and code, skip setup, check and ask when inferring predecessors. Explicit waits and file conflicts still count.
-- **Explain a wait** when design or code needs setup, a check or an answer. Put one line in `why` under the exact reference, including any spec name or range. Only code can satisfy a new release wait. Split mixed ranges into ordinary and release waits.
+- [Place and explain each wait](#which-phase-waits) on the phase that uses its result.
 - **Deployed** is a marker right after the pointer on the ticked phase line in `progress.md`: ``- [x] Phase 2 — Aggregate → `phases/…` · deployed 2026-09-20``. `update` adds it with `spec.ts phase deployed` once the user confirms the deploy.
 - **Parallelism is computed.** `spec.ts ready <name>` prints the ready set, the waiting phases with reasons, and the PR groups. `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts ready <name> --order` prints the build order instead, read-only: batches that run side by side, the longest chain, the lanes (PR groups, ship-alone ones marked), `Ships alone?` suggestions, phases with no lane, same-files pairs and what waits on other specs.
 - **A whole spec** (`needs: [gift-cards]`) works even before that spec has phases, e.g. a spec still in prep: the phase waits until the spec is finished (status `done`, `good-enough` or `abandoned`, or every phase ticked). Once its phases exist, narrow the ref to `<spec>#<phase>` when only part of it is needed.

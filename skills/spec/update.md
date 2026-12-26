@@ -67,14 +67,15 @@ When a managed tick reports a pending receipt, keep the claim and use the offere
 
 ### New work → add or split a phase
 
-Keep one kind per phase. Sort legacy no-code work when touched. Phase ids never change or disappear: `spec#7` refs, `[phase 7]` ledger scopes and `research/phase-7/` all depend on them.
+Keep one kind per phase. Sort legacy no-code work when touched. For adds, splits, kind changes and redirects, recheck [which phase waits](references/layout.md#which-phase-waits). On code or design, repeat `--why "ref=reason"` for each setup, check or ask input. Put release-only waits on setup. Phase ids never change or disappear: `spec#7` refs, `[phase 7]` ledger scopes and `research/phase-7/` all depend on them.
 
 - **Work that deserves its own phase:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase add <spec> "<title>" --work <kind> [--after <id>] [--needs a,b] [--why "ref=reason"]… [--pr X] [--task "<deliverable>"]…`. It takes the next integer, or with `--after 7` the next free letter (`7a`), writes the phase file from the template and the phase line. Give its deliverables as `--task`; then fill in its Goal, Outcome and files in the phase file.
 - **Work that is its own spec** (a dependency with its own phases, a system other specs will use, another owner): spin it off (prep.md → *Spin-off*) and give the waiting phase the edge with `phase set <spec> <phase> --needs <its needs>,<new spec>`.
 - **A [kind](references/layout.md#work-kinds), edge, PR group or gate that changed** uses `phase set <spec> <phase> --work <kind> | --why "ref=reason" | --needs … | --needs-merged … | --needs-deployed … | --same-files-as … | --pr X | --gate …` (`none` clears).
 - **A newly discovered check** must [decide later work in one look](references/layout.md#when-a-check-earns-a-phase). Keep branch QA with the build. Leave routine release confirmation to the babysitter. For a real decision after release use one [revision](references/plan-changes.md#revise-existing-work-together) to separate the check, its wait on shipping code and the consumer's wait on the result. Preserve approvals separately.
-- **A phase that grew two jobs:** `phase split <spec> <id> "<title>"… [--items "b:1,2 c:3"]`. The original keeps its id, file and ticked items; each title becomes a lettered part (`b` = first title) and takes the open items listed by `#N`. The output lists every ref that still points at the original: keep each one or retarget it to a part.
-- **Without Bun:** do the same by hand, following the same id rules. Copy the flat template from `create.md`, and put the `progress.md` line after the last line of that id's family. Never write a nested `- [ ] Phase …` line: the tools can't see it, and the doctor warns.
+- **More work of the same kind** can use `phase split <spec> <id> "<title>"… [--items "b:1,2 c:3"]`. The original keeps its id, file and ticked items; each title becomes a lettered part (`b` = first title) and takes the open items listed by `#N`. The output lists every ref that still points at the original: keep each one or retarget it to a part.
+- **Mixed kinds or linked corrections** need a single revision. Give each destination its kind, move the open work and update affected waits and reasons together. Keep design approval before implementation and outward approval with setup. Preserve each bound question and verify the approval remains pending.
+- **Without Bun** on a file plan, follow the same id rules for independent changes. Copy the [flat template](references/templates.md), and put the `progress.md` line after the last line of that id's family. Never write a nested `- [ ] Phase …` line: the tools can't see it, and the doctor warns.
 
 ### Add supplementary files to a folder-shape phase if warranted
 

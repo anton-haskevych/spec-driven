@@ -64,6 +64,13 @@ test("the board draft in the authoring template applies as written", async () =>
   const importer = result.phases.find(phase => phase.work === "code");
   const design = result.phases.find(phase => phase.work === "design");
   expect(design).toMatchObject({ gate: "design", tasks: expect.arrayContaining([expect.objectContaining({ gate: true, done: false })]) });
+  const sample = result.phases.find(phase => phase.work === "setup" && !phase.gate);
+  const pilot = result.phases.find(phase => phase.work === "ask");
+  if (!sample || !pilot) throw Error("Show a build input and a release-only answer");
+  expect(design?.needs).toContain(sample.id);
+  expect(design?.why?.[sample.id]).toMatch(/columns/i);
+  expect(result.phases.find(phase => phase.gate === "outward")?.needs).toContain(pilot.id);
+  expect(importer?.needs).not.toContain(pilot.id);
   expect(importer?.needs).toContain(design?.id);
   expect(importer?.tasks.some(task => task.gate)).toBe(false);
   expect(result.phases.find(phase => phase.gate === "outward")).toMatchObject({ work: "setup", needsDeployed: [importer?.id] });

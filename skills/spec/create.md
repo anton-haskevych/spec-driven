@@ -104,7 +104,7 @@ Mirror the project's patterns — don't impose new ones.
 
 Draft the implementation phases, **then stop and agree on them with the user before writing any spec file.** Phasing is the skeleton the whole spec hangs on — cheap to reshape now, expensive later. Present the phase list and the sequencing; if the user says "your judgment," proceed without further questions. **Each phase becomes its own entry inside `phases/`** — not a section in `progress.md`.
 
-**Plan one result at a time.** Choose one [work kind](references/layout.md#work-kinds) per phase and put `work` in the [draft](references/templates.md) or file. For example, getting the sample, building the importer and telling the owner are separate phases. Explain each design or code wait on setup, check or ask in `why`.
+**Plan one result at a time.** Choose one [work kind](references/layout.md#work-kinds) per phase and put `work` in the [draft](references/templates.md) or file. For example, getting the sample, building the importer and telling the owner are separate phases. Decide [which phase waits](references/layout.md#which-phase-waits) before agreeing the order. For each design or code wait on setup, check or ask, name the input in `why`. If only release needs it, let setup wait and keep building.
 
 Apply the [check rule](references/layout.md#when-a-check-earns-a-phase) before proposing phases. Keep branch QA with implementation or in [PR checks](references/writing.md#pr-openingmd-semantics). Omit waiting periods. For each proposed observation name the later phase and the choice it makes from the answer.
 

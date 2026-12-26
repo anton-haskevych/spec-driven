@@ -141,8 +141,8 @@ One file per phase that chose flat-file shape in the approved plan. The **Outcom
 ```markdown
 ---
 needs: [<phase ids, spec#phase, or a whole spec (also one still in prep) that must land first; [] if none>]
-needs-merged: [<phases whose merge must be proven first; omit if none>]
-needs-deployed: [<phases that must be deployed first; omit if none>]
+needs-merged: [<code phases whose merge must be proven first; omit if none>]
+needs-deployed: [<code phases that must be deployed first; omit if none>]
 same-files-as: [<phases editing the same files; omit if none>]
 pr: <PR group label; code only>
 shape: <archetype name from archetypes.md; omit if none fits>
@@ -199,15 +199,17 @@ When `spec.ts settings` says `board record on`, the plan is written in one batch
      { "id": "2", "title": "Identify dates", "outcome": "We know which date parser to build.", "file": "phases/phase-2-dates.md",
        "work": "check", "needs": ["1"], "tasks": ["Read one unambiguous date in the sample and record whether day or month comes first"] },
      { "id": "3", "title": "Import preview", "outcome": "The owner agrees on the preview.", "file": "phases/phase-3-preview.md",
-       "work": "design", "gate": "design", "needs": [], "tasks": ["Draft the preview", "Gate: owner approves the preview"] },
+       "work": "design", "gate": "design", "needs": ["1"], "why": { "1": "Sample columns for the preview layout" }, "tasks": ["Draft the preview", "Gate: owner approves the preview"] },
      { "id": "4", "title": "Importer", "outcome": "The importer previews the sample.", "file": "phases/phase-4-import.md",
        "work": "code", "needs": ["1", "2", "3"], "why": { "1": "CSV headers for the importer", "2": "Date format for the parser" },
        "pr": "A", "tasks": ["Read rows by column name", "Parse dates in the recorded order", "Show the approved preview"] },
+     { "id": "4a", "title": "Pilot team", "outcome": "We know who gets access first.", "file": "phases/phase-4a-team.md",
+       "work": "ask", "needs": [], "tasks": ["Ask the owner which team gets the pilot"] },
      { "id": "5", "title": "Enable imports", "outcome": "The team can import files.", "file": "phases/phase-5-enable.md",
-       "work": "setup", "gate": "outward", "needs": [], "needsDeployed": ["4"], "tasks": ["Gate: owner approves activation", "Enable imports"] }
+       "work": "setup", "gate": "outward", "needs": ["4a"], "needsDeployed": ["4"], "tasks": ["Gate: owner approves activation", "Enable imports for the pilot team"] }
    ] }
    ```
-   Give every phase [its kind](layout.md#work-kinds) and explicit `needs` (`[]` when independent). The tool derives `code` if omitted. Use `needsMerged`, `needsDeployed`, `sameFilesAs`, `pr` and `gate` where applicable. For `"gate": "design"` include a task like `"Gate: design agreed with the owner"`. The tool assigns task ids `<phase>.<n>`.
+   Give every phase [its kind](layout.md#work-kinds) and explicit `needs` (`[]` when independent). The tool derives `code` if omitted. Use `needsMerged`, `needsDeployed`, `sameFilesAs`, `pr` and `gate` where applicable. Here only activation needs the pilot team’s name. The importer can ship before that answer. The tool assigns task ids `<phase>.<n>`.
 4. **[Apply the plan](tools/plans.md#join)** with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts plan apply <name> --file <draft.json>`. It checks the draft as the doctor checks a plan (edges that resolve, no `needs` cycle, each phase file present), writes it to the record and writes the stub `progress.md`. Pass its line on. Correct a rejected draft or a missing file before trying again. If a board send is uncertain, inspect the original plan and local progress file first. Preserve both and report any conflict. Never switch a board plan to files because origin is unreachable.
 
 #### `docs/specs/$ARGUMENTS/ledger/INDEX.md`

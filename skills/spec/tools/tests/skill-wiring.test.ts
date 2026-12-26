@@ -62,6 +62,12 @@ test("phase authors, reviewers and executors use the same work kinds", () => {
   }
 });
 
+test("create and update route dependency edits to the wait decision", () => {
+  for (const mode of ["create", "update"]) {
+    expect(navigation(read(mode + ".md")).links, mode).toContain("references/layout.md#which-phase-waits");
+  }
+});
+
 test("crew and PR openings keep ownership and holds through interruptions", () => {
   const crew = overview("oversee-crew");
   expect(crew).toMatch(/briefing.*successor.*pause/i);
