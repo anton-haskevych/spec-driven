@@ -173,3 +173,11 @@ describe("listIds", () => {
     expect([[], ["3.4"], ["3.4", "3.5"], ["3.1", "3.2", "3.3"], ["2.1", "3.4", "3.5"]].map(listIds)).toEqual(["no tasks", "3.4", "3.4 and 3.5", "3.1–3.3", "2.1, 3.4 and 3.5"]);
   });
 });
+
+test("deleting a wait removes just its nested reason on the stored record", () => {
+  const consumer = phaseDoc({ id: "3", needs: ["1", "2"], why: { "1": "header", "2": "footer" } });
+  const update = (needs: string[], phases: PhaseDoc[]) => run(change(setEdit({ spec: SPEC, phase: "3", fields: { needs } })), record(phases)).after!;
+  const removed = update(["2"], [phaseDoc(), phaseDoc({ id: "2" }), consumer]);
+  expect(removed.phases[2]?.why).toEqual({ "2": "footer" });
+  expect(update(["1", "2"], removed.phases).phases[2]?.why).toEqual({ "2": "footer" });
+});
