@@ -19,6 +19,8 @@ Follow [the handover decision](../../fast-spec-operations/technical.md#L273). Pr
 
 Exercise each recent phase signal alone, just inside the hour and at the boundary. Include an unrelated stamp, a person insisting and an unobservable local holder. Check both flag positions through `dispatchWithCrews`. Refusal must leave claims and slots intact.
 
+Compare pickup advice with claim behavior for a recent holder tick followed by another author's note, an old action delivered now by a different sender, and a file-backed holder note followed by somebody else's branch commit. Keep the original action time and the explicit override in each applicable case.
+
 Extend the existing two-machine case for actual branch and saved-copy transfer. Run `bun test ./skills/spec/tools/tests/handover.git.test.ts` once. Use fakes for timing and authorization differences.
 
 ## Deliverables

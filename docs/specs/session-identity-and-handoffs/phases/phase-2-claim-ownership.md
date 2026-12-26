@@ -10,6 +10,7 @@
 **Files to touch** under `skills/spec/tools/` unless noted
 
 - claims/claim-row.ts, claims/on-this-computer.ts, sessions/phase-folders.ts, sessions/closings.ts, sync/give-back.ts and sync/why-commits-wait.ts
+- plan/record-tick.ts, plan/push-gate.ts, sync/send-work.ts and commands/take-claim.ts
 - sessions/board-now.ts, sessions/listeners.ts, sessions/news-rules.ts, sync/sender-ports.ts and close/origin-seen.ts
 - tests/give-back.test.ts, tests/lost-phase.test.ts, tests/send-work.test.ts, tests/news-rules.test.ts and tests/simulator/
 
@@ -20,6 +21,8 @@ Reproduce [the refreshed claim collision](../research/2026-12-25-wave-2-recovery
 Use stored folder and closing evidence before choosing the claim to remove. Retain the lease for movement after selection. Distinguish voluntary return with a local successor from active displacement. Preserve existing retake, fast finish, notifications and copies. Old events with no machine cannot establish one.
 
 Use the production crew key in the simulator. Break the changed rule once to verify the simulator notices, then restore it.
+
+Combine offline code tick, voluntary close, foreign takeover, refresh and delivery. Cover equal and distinct tokens with the folder released or gone. Check no old branch push or tick, preserved copy and unchanged successor ref. Retain the local continuation control. Retake the same folder under a different person and verify the next saved copy through pickup without relabeling older work.
 
 ## Deliverables
 

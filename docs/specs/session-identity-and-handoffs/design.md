@@ -13,14 +13,14 @@ Worker saves or clears a phase note
   └─ save locally with author       → close normally, send in background
        ├─ same note still current   → apply once, then give back the claim
        ├─ change already arrived    → acknowledge once
-       └─ someone changed the note  → preserve their note and report the conflict
+       └─ someone changed the note  → keep their note and retain our draft locally
 ```
 
 | Situation | What the agent sees and does |
 | --- | --- |
-| Clean boundary, including a second clear | “Phase 2 has no hand-off note.” Continue to finish. |
-| A successor updates or clears the previous note | “Phase 2 · hand-off note on the board” or “Phase 2 · hand-off note cleared”. Include “saved here, not sent yet” while delivery is pending. |
-| Replacement arrives during retry | “Phase 2’s note changed. The newer note stays. Read it before updating it.” The next session sees the surviving note and can reconcile the saved work. |
+| Clean boundary, including a second clear | “Phase 2 has no hand-off note.” If a clear still awaits delivery, show that too. Continue to finish without queueing a second clear. |
+| A successor updates or clears the previous note | “Phase 2 · note saved here, not sent yet” or “Phase 2 · cleared here, waiting to update the board.” Report delivery only on confirmation. |
+| Replacement arrives during retry | “Phase 2’s note changed. The newer note stays. Your draft is saved on this computer.” For a clear, explain that it did not apply. The next session can recover the full change through local record status. |
 | Author evidence conflicts | “Phase 2 has conflicting writer details. Nothing was sent for this change.” Preserve the original work, identify the affected change and surface it through ordinary status. |
 | A genuine version mismatch | “This session runs an older plugin. Restart it to continue.” Never name an unrelated current worker based on its ID format. |
 
@@ -42,9 +42,9 @@ A recent change on another spec can appear as session activity. It supplies no e
 ## Board
 
 ```text
-Working now
+Phase holders
   Labels · phase 2 · Taras · Claude Code · other computer
-  Receipts · phase 1 · Anton · Codex · last wrote 4m ago · activity unknown
+  Receipts · phase 1 · Anton · Codex · last reported 4m ago · current activity unknown
 
 Ready
   Prices · phase 3 · shares files with Labels

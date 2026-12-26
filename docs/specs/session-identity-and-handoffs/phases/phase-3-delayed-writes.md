@@ -25,4 +25,4 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
-Keep phase 1's note format and writer protection. Do not disguise an identity conflict as a board hold. Held changes can allow a claim to go back.
+Reuse phase 1's local conflict recovery and keep its note format and writer protection. Verify malformed author data cannot replace the row ID or marker and cause disposal of another edit. Do not disguise an identity conflict as a board hold. Held changes can allow a claim to go back.

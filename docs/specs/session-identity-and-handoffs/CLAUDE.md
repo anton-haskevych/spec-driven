@@ -1,6 +1,6 @@
 ---
 created: 2026-12-25T22:00:48-08:00
-updated: 2026-12-25T22:22:05-08:00
+updated: 2026-12-25T22:34:00-08:00
 status: draft
 area: [codex, tools]
 domain: [spec-workflow, runtime-integration]
