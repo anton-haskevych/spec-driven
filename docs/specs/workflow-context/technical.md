@@ -80,6 +80,29 @@ The Codex entry unit exercised local status and ordinary review. A direct check 
 
 During development a temporary nested guide with a broken anchor, missing script, quoted unknown command and invalid second phase action failed each corresponding check. Removing publication.md from a copy originally passed inspection. Candidate 2.108.3 rejects each missing reference. The focused selector covers an absent guide alone and alongside an edited test.
 
+### Phase 2 measurements and evidence
+
+Using the phase 1 accounting above, the candidate at `c16e5b9a` has a 70,691-byte main skill. The first action uses the same guide files as in A.
+
+| Job | Claude Code bytes | Codex bytes |
+| --- | ---: | ---: |
+| Completed status | 80,821 | 77,431 |
+| Review registration | 103,389 | 109,607 |
+| Placement | 132,014 | 136,284 |
+| Crew briefing | 129,581 | 133,851 |
+
+**Delivery checks.** The old Codex opener failed both guided and unguided cases with “Launch no other review.” The updated launcher assigns one lead, the council and five specialists. The documented shell example produced one captured request with literal leading bullets, apostrophes, line breaks, `--quiet` and `$HOME` in the correct blocks. Claude coverage used the slash command, rejection of forwarding flags and a captured brief file. No live Claude session was launched.
+
+**Continuity.** The host fixtures checked held and approved sitter launches, the original assignment header, held merge refusal, continuation, successful rotation with a pause, failed transfer with the original owner, late arrival and explicit ownerless handoff. An interrupted wait keeps its claim and clock. An authorized restart after §4 takes a new claim and clock without lifting the hold.
+
+**Missing report model.** A separate read-only exercise supplied three council reports and four specialist reports including explicit clean verdicts. Prior art ended without output. The generated review excerpt credited four specialists. Both replies reported incomplete participation, retained the verified corrections and distinguished publication from the board offering execution. This modeled reporting only.
+
+**Numbered handoff on Codex.** Both chats used `workflow-context-b.c2jkI1ph/candidate/skills/spec/SKILL.md` from a disposable source checkout of 2.108.4, with the same package fingerprint as the branch and its own hub. The shop had only a local folder origin. The create chat published `cart-discount` at `df2215a`. A fixture commit `b6a9c87` moved the checkout code into `pricing/` and extracted the subtotal. Replying only `1` to the actual menu launched one lead. Its first message carried “For review, please pay attention to empty carts.” separately from the author context. The record shows registration at `aa0c013`.
+
+Four council reports came in with three helper slots. Before specialist launch, the lead verified and corrected paths and the TypeScript check, kept the shared subtotal helper and added repeated-call expectations of 80, 80 and 90 cents. All five distinct specialists read the revised phase and returned explicit sound verdicts. The immutable review credited principal engineering, integration, adversarial testing, code quality and prior art. The lead and observing author both reported four council and five specialist reports with no gaps.
+
+**Publication.** The clean fixture HEAD and the bare origin's main both ended at `63cb7fd`. One review commit changed eight files under `docs/specs/cart-discount/`, including the review, decision ledger and phase guidance. Its single board task was unchanged. This run exercised a prose correction, not a board task revision. The lead read the spec metadata before registration, then registered before loading the plan and convening the panel. This observation covers the candidate, not an installed release.
+
 ### Later groups
 
 Compare the main skill and the text actually needed before the first action for review, ordinary execution and crew succession. Record bytes and files, separately from workflow outcomes. A smaller main file with an equally large mandatory preload fails the purpose. Keep the earlier 10–20 KB suggestion aspirational. Avoid a size threshold that encourages dropping instructions.

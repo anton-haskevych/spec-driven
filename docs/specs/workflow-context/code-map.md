@@ -14,16 +14,17 @@ Load-bearing files this spec depends on or introduces.
 | File | Why we care | Ledger |
 |------|-------------|--------|
 | `skills/spec/SKILL.md` | Hooks, interpolation, Tools index, routing and numbered menus | |
-| `skills/spec/native-entry.md` | Author handoff and panel lead | |
-| `skills/spec/create.md` | Author handoff and panel lead | |
-| `skills/spec/review.md` | Author handoff and panel lead | |
+| `skills/spec/native-entry.md` | Literal review arguments, assignment and continuation prefixes | `ledger/decision-review-handoff.md` |
+| `skills/spec/create.md` | First review choice and author boundary | |
+| `skills/spec/review.md` | Council corrections, specialist reports and actual credits | `ledger/decision-review-handoff.md` |
+| `skills/spec/babysit.md` | Checked PR opening, existing PRs, interrupted waits and holds | |
 | `skills/spec/execute.md` | Entry paths that skip sections or change ownership | |
 | `skills/spec/resume.md` | Entry paths that skip sections or change ownership | |
 | `skills/spec/handoff.md` | Entry paths that skip sections or change ownership | |
 | `skills/spec/oversee-crew.md` | Entry paths that skip sections or change ownership | |
 | `skills/spec/tools/commands/launch.ts` | Host selection and first message | |
 | `skills/spec/tools/launch/open-chat.ts` | Host selection and first message | |
-| `skills/spec/tools/crew/brief.ts` | Worker pointers and rotation prompts | |
+| `skills/spec/tools/crew/brief.ts` | Phase and PR group instructions for both hosts | |
 | `skills/spec/tools/crew/start-request.ts` | Worker pointers and rotation prompts | |
 | `skills/spec/tools/runtime/package/candidate.ts` | Required files, aliases and personas | |
 | `skills/spec/tools/runtime/package/contents.ts` | Required files, aliases and personas | |
