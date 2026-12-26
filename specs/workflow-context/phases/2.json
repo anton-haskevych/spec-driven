@@ -10,7 +10,21 @@
     {
       "id": "2.1",
       "text": "Reproduce the ambiguous launch and repair the review lead’s first message. Verify literal multiline guidance, including leading bullets, and preserve non-review requests.",
-      "done": false
+      "done": true,
+      "evidence": "3906cc31f186a91863f4014d6f43c7e2853b82dd on origin/feat/workflow-context-pr-b",
+      "doneAt": "2026-12-26T05:21:08.673Z",
+      "doneBy": "01a2b0c5-bd7e-77f3-8e33-6109a32e0dc7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b0c5-bd7e-77f3-8e33-6109a32e0dc7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-b"
     },
     {
       "id": "2.2",
