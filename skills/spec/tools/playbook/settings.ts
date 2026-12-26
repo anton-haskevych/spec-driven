@@ -52,6 +52,7 @@ export interface DeploySetting {
 
 export interface ParsedSettings {
   settings: ProjectSettings;
+  boardOff?: string;
   problems: string[];
 }
 
@@ -105,8 +106,9 @@ function settingsFrom(data: FrontmatterData, origin: boolean | undefined): Parse
   const checks = section("checks");
   const gates = section("gates");
   const deploy = deploySetting(section("deploy"), data.deploy !== undefined, problems);
+  const { boardOff, docs, board } = boardHome(data, origin, problems);
   const settings: ProjectSettings = {
-    ...boardHome(data, origin, problems),
+    docs, board,
     pr: {
       draft: draftFlag(pr.draft, problems),
       ...optional("merge", oneOf(pr.merge, MERGE_METHODS, "pr.merge", problems)),
@@ -127,7 +129,7 @@ function settingsFrom(data: FrontmatterData, origin: boolean | undefined): Parse
     ...optional("cloud", cloudSetting(section("cloud"), problems)),
   };
   problems.push(...Object.keys(data).filter((key) => !TOP_KEYS.has(key)).map((key) => `unknown key: ${key}`));
-  return { settings, problems };
+  return { settings, problems, ...optional("boardOff", boardOff) };
 }
 
 export function describeSettings(settings: ProjectSettings): string {
@@ -174,7 +176,7 @@ export function selfApproveKinds(words: readonly string[]): { kinds: GateKind[];
   return { kinds: words.filter(isGateKind), unknown: words.filter((word) => !isGateKind(word)) };
 }
 
-function boardHome(data: FrontmatterData, origin: boolean | undefined, problems: string[]): Pick<ProjectSettings, "docs" | "board"> {
+function boardHome(data: FrontmatterData, origin: boolean | undefined, problems: string[]) {
   const issues: string[] = [];
   const docs = oneOf(data.docs, DOCS_HOMES, "docs", issues);
   const board = sectionOf(data, "board", issues);
@@ -182,9 +184,12 @@ function boardHome(data: FrontmatterData, origin: boolean | undefined, problems:
   const people = stringArray(board.people, "board.people", issues);
   problems.push(...issues);
   // Parsing a declaration alone can show an explicit request. Only a known origin enables the default.
-  const requested = setting === "on" ? origin !== false : setting === undefined && origin === true;
-  const record = requested && docs !== "branch" && !issues.length;
-  return { docs: docs ?? (record ? "main" : DEFAULT_SETTINGS.docs), board: { record, people } };
+  let boardOff: string | undefined;
+  if (setting === "off") boardOff = "board.record: off";
+  else if (docs === "branch") boardOff = setting === "on" ? "docs: branch overrides board.record: on" : "docs: branch";
+  const record = (origin ?? setting === "on") && !boardOff && !issues.length;
+  const home: ProjectSettings["docs"] = docs ?? (record ? "main" : DEFAULT_SETTINGS.docs);
+  return { docs: home, board: { record, people }, boardOff };
 }
 
 function cloudSetting({ ready }: FrontmatterData, problems: string[]): CloudSetting | undefined {

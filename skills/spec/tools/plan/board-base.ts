@@ -17,11 +17,10 @@ export function boardBase(git: Git, branch: string, neverQueued: string): Result
   if (!tip.ok) return { ok: false, reason: `Can't reach origin (${tip.reason}); ${neverQueued} is never queued, so run it again when origin answers.` };
   const docs = documentsAt(git, tip.value);
   if (!docs.ok) return docs;
-  const { settings, problems } = publishedSettings(docs.value);
+  const { settings, problems, boardOff } = publishedSettings(docs.value);
   if (!settings.board.record) {
-    if (problems.length) return { ok: false, reason: `Invalid ${SETTINGS_FILE} on ${branch}: ${problems.join("; ")}` };
-    const reason = settings.docs === "branch" ? "docs: branch keeps plans in files" : "board.record: off keeps plans in files";
-    return { ok: false, reason: `The board is off here: ${reason} (${SETTINGS_FILE} on ${branch}).` };
+    if (!boardOff) return { ok: false, reason: `Invalid ${SETTINGS_FILE} on ${branch}: ${problems.join("; ")}` };
+    return { ok: false, reason: `The board is off here: ${boardOff} (${SETTINGS_FILE} on ${branch}).` };
   }
   return { ok: true, value: { tip: tip.value, docs: docs.value, settings } };
 }

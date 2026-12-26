@@ -40,7 +40,7 @@ describe("parseSettings", () => {
   });
 
   test("missing keys take the defaults", () => {
-    expect(parseSettings("---\ndocs: branch\n---\n")).toEqual({ settings: DEFAULT_SETTINGS, problems: [] });
+    expect(parseSettings("---\npr: {}\n---\n")).toEqual({ settings: DEFAULT_SETTINGS, problems: [] });
     expect(DEFAULT_SETTINGS).toEqual({ docs: "branch", pr: { draft: true }, checks: { external: [], infraSignatures: [] }, gates: {}, crew: { workers: 3, babysitters: 2, selfApprove: [] }, board: { record: false, people: [] } });
   });
 

@@ -17,7 +17,7 @@ export function settingsFileIssues(projectDir: string, gates: Gates): Issue[] {
 export function checkSettings(file: string, text: string, gates: Gates): Issue[] {
   const frontmatter = parseFrontmatter(text);
   if (frontmatter.kind === "invalid") return [error(file, frontmatter.error)];
-  const { settings, problems } = parseSettings(text);
+  const { settings, problems, boardOff } = parseSettings(text);
   const { afterMergeMain, bootstrap, perCommit, ciTriage } = settings.gates;
   const gateKeys = {
     "gates.after-merge-main": afterMergeMain,
@@ -32,11 +32,9 @@ export function checkSettings(file: string, text: string, gates: Gates): Issue[]
     ...problems.map((problem) => warning(file, problem)),
     ...gateNameIssues(file, named, gates),
     ...selfApproveIssues(file, crew),
-    ...(settings.board.record && settings.docs !== "main" ? [warning(file, BOARD_NEEDS_DOCS_MAIN)] : []),
+    ...(boardOff ? [warning(file, boardOff + ". The board is off and plans stay in files.")] : []),
   ];
 }
-
-const BOARD_NEEDS_DOCS_MAIN = "board.record is on, but the board needs docs: main in this version; no spec can join";
 
 // A misspelt kind would make a gate the user meant to wave through park instead, silently.
 function selfApproveIssues(file: string, crew: unknown): Issue[] {
