@@ -56,7 +56,21 @@
     {
       "id": "5.3",
       "text": "Board ready rows name the kind. The no-code lane keeps outstanding asks and checks actionable after automatic closure",
-      "done": false
+      "done": true,
+      "evidence": "aa01c3bce415bf0204f86eb446e1bc2437aabeb5 on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T15:54:09.965Z",
+      "doneBy": "cloud-2ab1395a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-2ab1395a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     },
     {
       "id": "5.4",
