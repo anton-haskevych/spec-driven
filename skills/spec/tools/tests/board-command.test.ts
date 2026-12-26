@@ -12,7 +12,7 @@ import { asyncStubRunner, strictRunner, stubRunner } from "./stub-runner";
 
 test("invalid board and claim arguments stop before any checkout reads", async () => {
   const deps = { runner: strictRunner([]), asyncRunner: asyncStubRunner([]), claudeHome: "/unused", now: NOW, env: {} };
-  expect(await boardCommand("/unused", ["soon"], deps)).toBe("board: unknown lane soon (focus, flight, ready, blocked, you)");
+  expect(await boardCommand("/unused", ["soon"], deps)).toBe("board: unknown lane soon (focus, flight, ready, noCode, blocked, you)");
   for (const args of [["--fast"], ["ready", "--who", "taras"], ["focus", "--who"], ["flight", "--for", "me"], ["ready", "--keep", "mine"]]) {
     expect(await boardCommand("/unused", args, deps)).toBe(`usage: ${BOARD_USAGE}`);
   }

@@ -1,4 +1,12 @@
 import { createContextFixture, contextDeps } from "./context-fixture";
+import { boardOutput, parseBoardArgs } from "../commands/board";
+import { buildRuntimeBoard } from "../board/runtime-board";
+import { loadNodes } from "../graph/nodes";
+import { planSourceOf } from "../plan/read-plans";
+import { tickPlan } from "../plan/ops/tick";
+import { boardInputs, NOW } from "./board-factories";
+import { runtimeBoardClaim, runtimeInputs } from "./board-runtime-factories";
+import { viewOfTexts, type FakeRecord } from "./fake-record";
 import { contextPack } from "../commands/context";
 import { fakeChanges, fakeRecordReadPort } from "./fake-record";
 import { fieldPlan } from "../plan/ops/field";
@@ -77,6 +85,14 @@ test("a published file consumer still needs the check on the board", () => {
   expect(livePlan(view, ready, day, () => ({ ...current(), files }))(view)).toEqual({ unchanged: true });
 });
 
+function freshBoard(project: string, record: FakeRecord, held = false) {
+  const plans = planSourceOf({ kind: "read", view: viewOfTexts(record.filesAt(record.tip), { kind: "at", sha: record.tip! }), live: true });
+  const nodes = loadNodes(project, plans);
+  const states = new Map([...nodes].map(([name, node]) => [name, plans.state(node.spec)]));
+  const claims = held ? [runtimeBoardClaim("remote", { spec: "checkout", phase: "2" })] : [];
+  return buildRuntimeBoard(runtimeInputs(boardInputs([], { plans, nodes, states }), { claims }), NOW);
+}
+
 test("only automatic closure leaves the named ask executable, until a status edit", async () => {
   const fixture = createContextFixture();
   try {
@@ -84,15 +100,32 @@ test("only automatic closure leaves the named ask executable, until a status edi
     const record = fakeRecord();
     const deps = contextDeps({ seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } });
     const ask = phaseDoc({ id: "2", work: "ask", code: false });
-    const initial = joinedDocs("checkout", [{ ...phase, deployed: day }, ask], { layout: 8, status: "active" });
+    const check = phaseDoc({ id: "3", work: "check", code: false });
+    const initial = joinedDocs("checkout", [{ ...phase, deployed: day }, ask, check], { layout: 8, status: "active" });
     seedRecord(record, initial);
     await publishLive(record, viewOf(initial), new Map(), day, current, "checkout");
-    const show = () => contextPack(fixture.project, { mode: "execute", name: "checkout", hint: "2" }, deps);
+    const show = (hint = "2") => contextPack(fixture.project, { mode: "execute", name: "checkout", hint }, deps);
     expect(docOf(record, specDocPath("checkout"))).toMatchObject({ status: "done" });
+    const loaded = { ok: true, value: freshBoard(fixture.project, record) } as const;
+    const args = parseBoardArgs(["noCode"]);
+    if (typeof args === "string") throw Error(args);
+    const text = boardOutput(loaded, args);
+    expect(text).toContain("SETUP, CHECKS AND QUESTIONS");
+    expect(text).toMatch(/ask +checkout · 2 +Phase 2/);
+    expect(text).toMatch(/check +checkout · 3 +Phase 3/);
+    const { lanes } = JSON.parse(boardOutput(loaded, { ...args, json: true })).board;
+    expect(lanes.ready).toBeEmpty();
+    expect(lanes.noCode).toMatchObject([{ work: "ask", phase: "2" }, { work: "check", phase: "3" }]);
+    expect(freshBoard(fixture.project, record, true).lanes.noCode.map(r => r.phase)).toEqual(["3"]);
     expect(await show()).not.toContain("Inspection only");
+    const tick = tickPlan({ spec: "checkout", phase: "2", task: "2.1", evidence: "Reply received on Dec 12", at: NOW.toISOString(), tree: "here" });
+    await writeRecord(record, tick, { validate: validateRecordDoc });
+    expect(docOf(record, specDocPath("checkout"))).toMatchObject({ status: "done" });
+    expect(freshBoard(fixture.project, record).lanes.noCode.map(r => r.phase)).toEqual(["3"]);
     for (const value of ["active", "done"]) {
       await writeRecord(record, fieldPlan({ spec: "checkout", key: "status", value }), { validate: validateRecordDoc });
     }
-    expect(await show()).toContain("Stop execution: spec is done");
+    expect(freshBoard(fixture.project, record).lanes.noCode).toBeEmpty();
+    expect(await show("3")).toContain("Stop execution: spec is done");
   } finally { fixture.cleanup(); }
 });

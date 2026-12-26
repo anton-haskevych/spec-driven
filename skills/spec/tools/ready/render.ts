@@ -1,4 +1,5 @@
-import { builds } from "../core/work-kind";
+import { phaseWork } from "../plan/phase-stage";
+import { readyLabel } from "../plan/work-left";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
@@ -7,7 +8,7 @@ import type { ShipAloneSuggestion } from "./independent-groups";
 import { isWip, type ReadySet } from "./ready-set";
 
 export function renderReadySet(set: ReadySet): string {
-  const ready = set.ready.map((phase) => `${phase.id} ${phase.name}${builds(phase) ? "" : ` (${phase.work ?? "no code"})`}${isWip(phase) ? " (in progress)" : ""}`);
+  const ready = set.ready.map((phase) => `${phase.id} ${phase.name}${phase.code ? "" : ` (${readyLabel(phaseWork(phase))})`}${isWip(phase) ? " (in progress)" : ""}`);
   const head = `Ready now: ${ready.length > 0 ? ready.join(" · ") : "none"}`;
   if (!set.edgesDeclared) {
     const rest = set.waiting.length > 0 ? `\nWaiting: the other ${set.waiting.length} open phases, in progress.md order` : "";

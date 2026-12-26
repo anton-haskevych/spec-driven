@@ -1,3 +1,4 @@
+import { readyLabel } from "../plan/work-left";
 import { counted } from "../core/counted";
 import { alignColumns } from "../core/columns";
 import { INVALID_OWNER } from "../core/people";
@@ -7,8 +8,8 @@ import { mainBehindText } from "./main-behind";
 import { focusSection } from "./render-focus";
 import { personSection } from "./render-person";
 
-export type Lane = "focus" | "flight" | "ready" | "blocked" | "you";
-export const LANES: readonly Lane[] = ["focus", "flight", "ready", "blocked", "you"];
+export type Lane = "focus" | "flight" | "ready" | "noCode" | "blocked" | "you";
+export const LANES: readonly Lane[] = ["focus", "flight", "ready", "noCode", "blocked", "you"];
 
 export const READY_CAP = 8;
 export const BLOCKED_CAP = 5;
@@ -28,10 +29,12 @@ export function renderBoard(board: Board, options: { lane?: Lane; who?: string; 
     focus: focusSection(board, now, options.who),
     flight: lane("IN FLIGHT", alignColumns(flightCells(board, now))),
     ready: lane("READY   ★ = shares no files with anything in flight", capped(readyCells(board, options.readOnly), READY_CAP, "ready", options.lane)),
+    noCode: lane("SETUP, CHECKS AND QUESTIONS", alignColumns(board.lanes.noCode.map(row =>
+      [readyLabel(row.work), rowName(row), row.title, row.blocks?.map(text => "blocks " + text).join(", ") ?? "", readyNote(row, board)]))),
     blocked: lane("BLOCKED", capped(blockedCells(board), BLOCKED_CAP, "blocked", options.lane)),
     you: lane("NEEDS YOU", alignColumns(board.lanes.needsYou.map((row) => attentionCells(row, now, options.readOnly)))),
   };
-  const shown = LANES.filter((name) => name !== "focus" || board.lanes.focus.length > 0 || board.footer.otherSessions?.length || options.who !== undefined);
+  const shown = LANES.filter(name => name !== "noCode" || board.lanes.noCode.length).filter((name) => name !== "focus" || board.lanes.focus.length > 0 || board.footer.otherSessions?.length || options.who !== undefined);
   const body = options.lane ? [sections[options.lane]] : [...shown.map((name) => sections[name]), footer(board)];
   const unknown = board.who?.unknown ? ["Can't tell who you are (no git user.name): showing everyone's work, owners marked."] : [];
   const people = options.lane ? [] : (board.people ?? []).map((work) => personSection(work, now));
@@ -45,9 +48,9 @@ function header(board: Board, now: Date): string {
   const read = readAt && `read ${agoInSeconds(new Date(readAt), now)} ago`;
   const freshness =
     mode === "fetched" ? `origin/${branch} ${sha} · ${read ?? `fetched ${clock(now)}`}` : `${STALE_BASE[mode]}, origin/${branch} as of ${sha} ${stamp(new Date(date))}${read ? ` · ${read}` : ""}`;
-  const { focus, inFlight, ready, blocked, needsYou } = board.lanes;
+  const { focus, inFlight, ready, noCode, blocked, needsYou } = board.lanes;
   const inCloud = inFlight.filter(({ cloud }) => cloud).length;
-  const counts = `${focus.length > 0 ? `${focus.length} focus · ` : ""}${inFlight.length - inCloud} in flight · ${inCloud ? `${inCloud} in the cloud · ` : ""}${ready.length} ready · ${blocked.length} blocked · ${needsYou.length} ${needsYou.length === 1 ? "needs" : "need"} you`;
+  const counts = `${focus.length > 0 ? `${focus.length} focus · ` : ""}${inFlight.length - inCloud} in flight · ${inCloud ? `${inCloud} in the cloud · ` : ""}${ready.length} ready · ${noCode.length ? noCode.length + " no code · " : ""}${blocked.length} blocked · ${needsYou.length} ${needsYou.length === 1 ? "needs" : "need"} you`;
   return `spec board · ${board.repo} · ${freshness}\n${counts}`;
 }
 
@@ -81,7 +84,7 @@ function flightNext(row: FlightRow, board: Board): string {
 function readyCells(board: Board, readOnly = false): string[][] {
   return board.lanes.ready.map((row, index) => [
     `${index + 1} ${row.safe ? "★" : " "}`,
-    rowName(row),
+    [rowName(row), row.work && readyLabel(row.work)].filter(Boolean).join("  "),
     readOnly ? row.next : NEXT_COMMAND[row.next],
     row.priority ?? "",
     row.overdue ? "⚠ overdue" : row.due ? monthDay(row.due) : "",

@@ -16,8 +16,12 @@ export function stagesOf(name: string, plans?: DisplaySource, observed?: readonl
 
 const ORDER = ["code", "design", "setup", "check", "ask", undefined] as const;
 
-export function workLabel(kind: WorkKind | undefined) {
+export function workLabel(kind: WorkKind | "no code" | undefined) {
   return kind === "setup" ? "set up" : kind ?? "no code";
+}
+
+export function readyLabel(kind: WorkKind | "no code" | undefined) {
+  return kind === "design" ? "design · interactive" : workLabel(kind);
 }
 
 export function workLeft(phases: readonly PhaseMark[], stages?: Stages): string {

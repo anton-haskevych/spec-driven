@@ -186,6 +186,6 @@ test("a held design does not make setup the automatic choice", () => {
   const pick = selectExecutePhase(selection);
   expect(pick.ok).toBeFalse();
   expect(!pick.ok && pick.reason).toContain("Taras");
-  expect(!pick.ok && pick.reason).toContain("4 Enable (setup)");
+  expect(!pick.ok && pick.reason).toContain("4 Enable (set up)");
   expect(selectExecutePhase({ ...selection, held: new Map() }, "next")).toMatchObject({ ok: true, value: { phase: design } });
 });

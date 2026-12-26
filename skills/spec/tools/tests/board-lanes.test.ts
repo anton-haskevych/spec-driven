@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { renderBoard } from "../board/render";
 import { buildBoard } from "../board/lanes";
 import { BOARD_VERSION } from "../board/model";
 import { heldClaim, liveSession, phaseEdges, phaseState } from "./factories";
@@ -7,6 +8,32 @@ import { baseRef, boardInputs, NOW, specFixture, workspaceView } from "./board-f
 const done = (id: string, overrides = {}) => phaseState({ id, name: `P${id}`, done: true, edges: phaseEdges({ declared: true }), ...overrides });
 const open = (id: string, needs: string[] = [], overrides = {}) =>
   phaseState({ id, name: `P${id}`, edges: phaseEdges({ declared: true, needs }), ...overrides });
+
+test("an optional ask in an otherwise finished file plan stays visible only while active", () => {
+  const fixtures = ["active", "paused", "done", "abandoned", "good-enough"].map(status => {
+    const fixture = specFixture(status, { status, phases: [phaseState({ code: false, work: "ask" })] });
+    fixture.node.phases[0]!.work = "ask";
+    return fixture;
+  });
+  const board = buildBoard(boardInputs(fixtures), NOW);
+  expect(board.lanes.noCode.map(row => row.spec)).toEqual(["active"]);
+  expect(board.lanes.ready).toBeEmpty();
+});
+
+test("ready builders keep rank while setup shows the code it blocks and why", () => {
+  const phases = [
+    phaseState({ id: "1", code: false, work: "setup", edges: phaseEdges({ declared: true }) }),
+    phaseState({ id: "2", edges: phaseEdges({ declared: true, needs: ["1"] }), why: { "1": "needs the header row" } }),
+    phaseState({ id: "3", code: false, work: "design", edges: phaseEdges({ declared: true }) }),
+    phaseState({ id: "4", edges: phaseEdges({ declared: true }), schedule: { priority: "p0", problems: [] } }),
+  ];
+  const board = buildBoard(boardInputs([specFixture("tags", { phases })]), NOW);
+  expect(board.lanes.ready.map(r => r.work)).toEqual(["code", "design"]);
+  expect(board.lanes.noCode).toMatchObject([{ work: "setup", phase: "1", blocks: ["tags #2 · needs the header row"] }]);
+  const text = renderBoard(board);
+  expect(text).toContain("design · interactive");
+  expect(text).toContain("blocks tags #2 · needs the header row");
+});
 
 describe("buildBoard", () => {
   test("puts every open phase in ready or blocked, with readySet's reasons", () => {

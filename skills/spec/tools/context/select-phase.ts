@@ -1,3 +1,4 @@
+import { openFollowUp } from "../plan/remaining";
 import { builds } from "../core/work-kind";
 import { rowKey } from "../core/row-key";
 import { samePhase } from "../core/phase-title";
@@ -11,8 +12,7 @@ import { CONTINUE, normalizePhaseHint } from "./request";
 type SelectionInput = Pick<PackInput, "state" | "ready" | "held">;
 
 export function namedFollowUp(phase: PhaseState, hint?: string, followUps?: string[]) {
-  return !!hint && samePhase(phase.id, normalizePhaseHint(hint)) && followUps?.includes(phase.id)
-    && !phase.done && (phase.work === "ask" || phase.work === "check");
+  return !!hint && samePhase(phase.id, normalizePhaseHint(hint)) && openFollowUp(phase, followUps);
 }
 
 function uniquePhase(phases: readonly PhaseState[], id: string): Result<PhaseState> {

@@ -30,12 +30,12 @@ function observation(overrides: Partial<RuntimeBoardInputs> = {}): RuntimeBoardI
   return runtimeInputs(base, { snapshot: { sessions: [], coverage }, ...overrides });
 }
 
-test("complete reads keep the same v3 board, ranking and text on either host", () => {
+test("complete reads keep the same v4 board, ranking and text on either host", () => {
   const legacy = buildBoard(base, NOW, "Anton");
   const actual = buildRuntimeBoard(observation(), NOW, "Anton");
   expect(JSON.parse(JSON.stringify(actual))).toEqual(JSON.parse(JSON.stringify(legacy)));
   expect(renderBoard(actual)).toBe(renderBoard(legacy));
-  expect(actual.version).toBe(3);
+  expect(actual.version).toBe(4);
   expect(offerFor(actual, "me").lanes.ready.map(({ spec }) => spec)).toEqual(["alpha", "alpha", "alpha"]);
 });
 

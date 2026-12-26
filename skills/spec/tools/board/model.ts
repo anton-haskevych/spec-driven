@@ -6,10 +6,8 @@ import type { FocusBand } from "../core/spec-meta";
 import type { SessionStatus } from "../sessions/live";
 import type { SpecStage } from "./inputs";
 
-export const BOARD_VERSION = 3;
-
+export const BOARD_VERSION = 4;
 export type Target = { workspace: string } | { newWorktree: string };
-
 interface RowBase {
   spec: string;
   phase?: string;
@@ -73,6 +71,8 @@ export interface FlightRow extends RowBase {
 export type NextStep = "prep" | "create" | "review" | "execute";
 
 export interface ReadyRow extends RowBase {
+  work?: import("../core/work-kind").WorkKind | "no code";
+  blocks?: string[];
   next: NextStep;
   // The phase's title; for a row without a phase, the spec's title, else its name.
   title: string;
@@ -227,7 +227,7 @@ export interface Board {
   people?: PersonWork[];
   mainCheckout?: string;
   base: { branch: string; sha: string; date: string; mode: BaseMode; reason?: string; readAt?: string };
-  lanes: { focus: FocusRow[]; inFlight: FlightRow[]; ready: ReadyRow[]; blocked: BlockedRow[]; needsYou: AttentionRow[] };
+  lanes: { focus: FocusRow[]; inFlight: FlightRow[]; ready: ReadyRow[]; noCode: ReadyRow[]; blocked: BlockedRow[]; needsYou: AttentionRow[] };
   footer: {
     merged: number;
     unknownBase: number;

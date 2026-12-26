@@ -68,7 +68,7 @@ describe("board and list commands (real git)", () => {
 
   test("board --json prints the versioned model for agents", async () => {
     const { board } = JSON.parse(await boardCommand(repo.dir, ["--json", "--local"], deps));
-    expect(board.version).toBe(3);
+    expect(board.version).toBe(4);
     expect(board.base.mode).toBe("local");
     expect(board.lanes.ready.map((row: { spec: string; phase: string; title: string }) => `${row.spec}#${row.phase} ${row.title}`)).toEqual(["a#1 One"]);
     expect(board.lanes.blocked).toEqual([{ spec: "a", phase: "2", reasons: ["needs 1"] }]);

@@ -167,8 +167,8 @@ describe("loadBoard with worktrees (real git)", () => {
 
   test("shows branch ticks in flight, their dependents ready there, and branch-only specs", () => {
     expect(fromMain).toMatch(/alpha · 2 +alpha-2 +— +— +ticked on branch, not merged/);
-    expect(fromMain).toMatch(/alpha · 3 +\/spec execute +in alpha-2 \(needs 2, ticked there\)/);
-    expect(fromMain).toMatch(/fresh · 1 +\/spec execute +only on feat\/fresh/);
+    expect(fromMain).toMatch(/alpha · 3 +code +\/spec execute +in alpha-2 \(needs 2, ticked there\)/);
+    expect(fromMain).toMatch(/fresh · 1 +code +\/spec execute +only on feat\/fresh/);
   });
 
   test("joins the worktree's PR and live session onto its in-flight row", async () => {

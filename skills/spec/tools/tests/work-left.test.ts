@@ -56,6 +56,7 @@ test("one board snapshot gives status, resume, focus and list the same remaining
       expect(pack).toContain("✅ live");
       expect(pack).toContain("🟣 merged · awaiting release");
     }
+    expect(renderBoard(board, { lane: "blocked" })).toMatch(/checkout · 6 +merged · awaiting release/);
     expect(renderBoard(board, { lane: "focus" })).toContain(expected);
     expect(portfolioTable(fixture.project, [], day, plans)).toContain(expected);
     expect(JSON.parse(portfolioTable(fixture.project, ["--json"], day, plans)).specs[0].left).toBe(expected);

@@ -116,7 +116,7 @@ describe("the page model", () => {
   });
 
   test("the board rides along untouched", () => {
-    expect(model.board.version).toBe(3);
+    expect(model.board.version).toBe(4);
     expect(model.tip).toBe("t1");
     expect(model.notice).toBeUndefined();
   });
