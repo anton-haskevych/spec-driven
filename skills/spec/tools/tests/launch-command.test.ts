@@ -131,10 +131,28 @@ describe("launchCommand of a Codex session", () => {
     expect(runner.calls.some(([program]) => program === "tmux")).toBeFalse();
   });
 
-  test("a review carries the author's words, and no other launch does", async () => {
+  test("a plain review assigns one panel lead and still requires delegation", async () => {
+    const { host, requests } = codex(started);
+    const report = await launchCommand("/w", ["review", "alpha"], { place, env, runner: stubRunner([]), codex: host });
+    expect(report).toBe(`Launched: Codex — alpha review · codex://threads/${THREAD}`);
+    expect(requests).toHaveLength(1);
+    const { prompt, skill } = requests[0]!;
+    expect(prompt).toStartWith(`Use ${skill} and the native-entry.md beside it. Request: review alpha\n`);
+    expect(prompt).toMatch(/lead.*persona council.*delegat.*five specialists/i);
+    expect(prompt).toContain("no other top-level review chat");
+    expect(prompt).not.toContain("User guidance:");
+  });
+
+  test("only a Codex review forwards literal guidance and separate author context", async () => {
     const { host, requests } = codex(started), deps = { place, env, runner: stubRunner([]), codex: host };
-    await launchCommand("/w", ["review", "alpha", "--prompt", "Is it --overbuilt?\nSay so.", "--context", "The layout is agreed."], deps);
-    expect(requests[0]!.prompt).toContain("User guidance:\nIs it --overbuilt?\nSay so.\nAuthor context:\nThe layout is agreed.");
+    const guidance = "- Check Sam's $HOME\n- Keep --quiet";
+    const context = "- The layout's agreed.\n- $HOME is literal.";
+    const args = ["review", "alpha", "--prompt=" + guidance, "--context=" + context];
+    await launchCommand("/w", args, deps);
+    expect(requests[0]!.prompt).toMatch(/persona council.*five specialists.*\nUser guidance:/);
+    expect(requests[0]!.prompt).toEndWith(`User guidance:\n${guidance}\nAuthor context:\n${context}`);
+    expect(await launchCommand("/w", args, { ...deps, env: {} })).toContain("only reach a reviewer");
+    expect(await launchCommand("/w", ["review", "alpha"], { ...deps, env: {} })).toEndWith("'/spec-driven:spec review alpha'");
     expect(await launchCommand("/w", ["execute", "alpha", "6", "--prompt", "x"], deps)).toContain("usage");
     expect(requests).toHaveLength(1);
   });

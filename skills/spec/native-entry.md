@@ -25,11 +25,17 @@ Commands work without Codex's own server. It is asked who is still at work, whet
 
 Follow the mode file. A confirmed resume and a direct execute load [Stage B](resume.md#stage-b--deep-context-load). `launch` opens a new Codex chat in the right folder and answers with its `codex://threads/…` link. When it says the start isn't confirmed, look at that chat before you start anything again.
 
-**Independent review.** If this conversation prepped or created the plan, launch the reviewer and pass the user's words on unchanged. Then follow its chat to the result.
+### Sending a review
+
+Launch once. Omit absent options. Pass each value as one literal argument including the equals sign, even when the first line starts with a dash. Keep the user's guidance verbatim and author context separate. In a shell use single quotes, writing each embedded apostrophe as `'\''`. For example:
 
 ```sh
-bun <plugin-root>/skills/spec/tools/codex.ts launch review <spec> --prompt "<the user's guidance>" --context "<what the reviewer should know>"
+bun <plugin-root>/skills/spec/tools/codex.ts launch review <spec> --prompt='- Check Sam'\''s $HOME
+- Keep --quiet' --context='- The layout'\''s agreed.
+- $HOME is literal.'
 ```
+
+Pass on the launch result and chat link. Follow that chat to its result when available. After an interruption or uncertain send, inspect the same chat. Never launch a second one to check. If you cannot observe the result, say what you could verify and leave completion unconfirmed.
 
 ## Ordinary planning
 
