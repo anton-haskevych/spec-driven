@@ -1,3 +1,4 @@
+import type { WorkKind } from "../core/work-kind";
 import { parsePhaseTitle } from "../core/phase-title";
 import { parsePhaseLines } from "../core/progress";
 import { docsOf, type AnySpec } from "../core/spec-docs";
@@ -9,6 +10,10 @@ import type { Relation } from "./relations";
 import { specFieldsFrom, type RecordFields } from "./spec-fields";
 
 export interface PhaseMark {
+  work?: WorkKind;
+  waits?: string[];
+  required?: boolean;
+  incomplete?: boolean;
   retired?: true;
   id: string;
   done: boolean;
@@ -105,5 +110,5 @@ export function hasFinishedStatus(node: Pick<SpecNode, "status">): boolean {
 
 export function isFinished(node: SpecNode): boolean {
   if (hasFinishedStatus(node)) return true;
-  return node.phases.length > 0 && node.phases.every((phase) => phase.done && !phase.unfinished);
+  return node.phases.length > 0 && node.phases.every((phase) => phase.done && !phase.unfinished && !phase.incomplete);
 }

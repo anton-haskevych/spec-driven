@@ -1,3 +1,4 @@
+import { prerequisiteRefs } from "../core/phase-edges";
 import { parseFrontmatter } from "../core/frontmatter";
 import { onDemand } from "../core/on-demand";
 import { allTasksDone, countTasks, summarizePhaseEntry, type PhaseEntrySummary } from "../core/phase-entry";
@@ -67,7 +68,9 @@ export function joinedSpecState<S extends Spec>(spec: S, read: ReadSpecFile, pla
 
 export function joinedPhaseMarks(plan: JoinedPlan): PhaseMark[] {
   const complete = completePlan(plan, plan.spec.name);
-  return plan.phases.map((doc) => ({ ...(!complete || (!doc.retired && !phaseComplete(doc)) ? { unfinished: true } : {}), id: doc.id, done: !!doc.retired || phaseDocDone(doc), deployed: doc.deployed !== undefined,
+  return plan.phases.map((doc) => ({
+    ...(!complete && { incomplete: true }), ...(!doc.retired && !phaseComplete(doc) && { unfinished: true }),
+    ...(doc.work && { work: doc.work }), waits: prerequisiteRefs(doc), id: doc.id, done: !!doc.retired || phaseDocDone(doc), deployed: doc.deployed !== undefined,
     ...(phaseMerged(doc) && { merged: true }), ...(awaitsNextRelease(doc) && { unshipped: true }), ...(openAfterDeploy(doc) && { openAfterDeploy: true }), ...(doc.retired && { retired: true as const }) }));
 }
 
