@@ -10,7 +10,21 @@
     {
       "id": "4.1",
       "text": "Separate overseer startup, succession, rotation, one-spec and cloud procedures. Preserve authority and ordinary operations. Follow generated recovery pointers to their destinations.",
-      "done": false
+      "done": true,
+      "evidence": "1bf0c6324d300b56a855050cc4b42df85053ecdf on origin/feat/workflow-context-pr-d",
+      "doneAt": "2026-12-26T08:36:55.854Z",
+      "doneBy": "01a2b177-669d-7810-b4d0-84a0d39d0a9a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b177-669d-7810-b4d0-84a0d39d0a9a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-d"
     },
     {
       "id": "4.2",
