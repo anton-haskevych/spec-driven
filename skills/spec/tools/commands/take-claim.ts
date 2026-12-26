@@ -80,7 +80,7 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
   // Nobody could tell, and the work may already be under way.
   if (held) return `claim refused: ${spec} phase ${phase}: ${held.reason}. Your claim stays. Don't start or go on until it answers.`;
   // Only an admitted claim is noted.
-  listen(world.hub, world.project, session, { spec, phase });
+  listen(world.hub, world.project, session, { spec, phase }, deps.now.getTime(), deps.host);
   const owner = pushed?.claim.holder ?? (isOwn ? holderOfRow(had) : world.holder);
   workHere(world.hub, { project: world.project, spec, phase, session, folder: world.currentPath, person: owner.user, host: owner.host });
   const noted = places?.claimed(who);

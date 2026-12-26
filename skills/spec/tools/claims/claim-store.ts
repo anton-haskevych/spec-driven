@@ -100,8 +100,8 @@ export function storeReleased(hub: Hub, claim: ClaimRow, since: number): Result<
 }
 
 // What a session gave back, also when the command that did it died before it could say so.
-export const releasedBy = (hub: Hub, project: string, session: string): Result<{ spec: string; phase: string }[]> => read(hub, (db) => db.query<{ spec: string; phase: string }, [string, string]>(
-  "SELECT spec, phase FROM events WHERE project = ? AND by_session = ? AND kind = 'claim-released' AND spec IS NOT NULL AND phase IS NOT NULL GROUP BY spec, phase ORDER BY max(seq)").all(project, session));
+export const releasedBy = (hub: Hub, project: string, session: string, host: string): Result<{ spec: string; phase: string }[]> => read(hub, (db) => db.query<{ spec: string; phase: string }, [string, string, string]>(
+  "SELECT spec, phase FROM events WHERE project = ? AND by_session = ? AND machine = ? COLLATE NOCASE AND kind = 'claim-released' AND spec IS NOT NULL AND phase IS NOT NULL GROUP BY spec, phase ORDER BY max(seq)").all(project, session, host));
 
 export const claimKey = ({ spec, phase }: { spec: string; phase: string }) => `${spec}#${phase}`;
 
@@ -126,11 +126,11 @@ function drop(db: Database, { project, spec, phase, sha }: ClaimRow): void {
 
 function taken(project: string, { claim, holder }: RemoteClaim, before: ClaimRow | undefined): NewEvent {
   const from = before && before.person !== holder.user ? ` from ${before.person}` : "";
-  return { project, kind: "claim-taken", spec: claim.spec, phase: claim.phase, person: holder.user, bySession: claim.sessionId,
+  return { project, kind: "claim-taken", spec: claim.spec, phase: claim.phase, person: holder.user, machine: holder.host, bySession: claim.sessionId,
     text: `${holder.user} took phase ${claim.phase} of ${claim.spec}${from} on ${holder.host}.` };
 }
 
-function released({ project, spec, phase, person, session }: ClaimRow): NewEvent {
-  return { project, kind: "claim-released", spec, phase, ...(person && { person }), ...(session && { bySession: session }),
+function released({ project, spec, phase, person, session, machine }: ClaimRow): NewEvent {
+  return { project, kind: "claim-released", spec, phase, machine, ...(person && { person }), ...(session && { bySession: session }),
     text: `Phase ${phase} of ${spec} is free.${person ? ` ${person} held it.` : ""}` };
 }

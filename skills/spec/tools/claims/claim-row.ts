@@ -1,4 +1,4 @@
-import { sameHost } from "../sessions/session-doc";
+import { sameHost } from "../sessions/same-host";
 import type { Claim } from "./claim";
 import type { Holder } from "./holder";
 
