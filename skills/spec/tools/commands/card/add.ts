@@ -1,3 +1,4 @@
+import { isCardWork, workRefusal, workTag } from "../../cards/work-tag";
 import { originOf as cardOrigin, readCards } from "../../cards/read";
 import { loadNodes } from "../../graph/nodes";
 import type { PhaseDeps } from "../../plan/phase-writer";
@@ -55,6 +56,7 @@ export function coverProblems(projectDir: string, refs: readonly string[]): stri
 
 function addIntent(title: string, flags: CardFlags, origin: AddCardIntent["origin"], people: readonly string[], at: string): AddCardIntent | { refused: string } {
   const { values } = flags;
+  if (values.work !== undefined && !isCardWork(values.work)) return { refused: workRefusal(values.work) };
   const chosen = choices(values);
   if (typeof chosen === "string") return { refused: chosen };
   const assignee = values.assignee === undefined ? undefined : resolveAssignee(values.assignee, people);
@@ -65,7 +67,7 @@ function addIntent(title: string, flags: CardFlags, origin: AddCardIntent["origi
     ...(chosen.priority ? { priority: chosen.priority } : {}),
     ...(values.due ? { due: values.due } : {}),
     ...(assignee ? { assignee: assignee.name } : {}),
-    tags: values.tag ?? [],
+    tags: values.work ? [...(values.tag ?? []), workTag(values.work)] : values.tag ?? [],
     ...(values.cover?.length ? { coveredBy: values.cover } : {}),
     ...(values.note ? { note: values.note } : {}),
     at,

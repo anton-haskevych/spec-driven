@@ -33,7 +33,7 @@ export async function updateCard(projectDir: string, args: readonly string[], de
 export async function addSource(projectDir: string, args: readonly string[], deps: PhaseDeps, usage: string): Promise<string> {
   const flags = cardFlags(args);
   const card = flags?.positionals[0];
-  if (!flags || flags.positionals.length !== 1 || !card) return `usage: ${usage}`;
+  if (!flags || flags.positionals.length !== 1 || !card || flags.values.work !== undefined) return `usage: ${usage}`;
   const problems: string[] = [];
   const role: SourceRole = oneOf(flags.values.role, SOURCE_ROLES, "--role", problems) ?? "mention";
   if (problems.length > 0) return refusedLine("source", problems.join("; "));

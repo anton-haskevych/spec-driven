@@ -1,3 +1,4 @@
+import { workOf } from "./work-tag";
 import { withoutUndefined } from "../core/read-fields";
 import type { Priority } from "../core/schedule";
 import type { RecordOp } from "../record/plan-writes";
@@ -80,6 +81,8 @@ export function findCard(view: RecordView, id: string): CardDoc | string {
 }
 
 export function addCardEdit(view: RecordView, intent: AddCardIntent): CardEdit {
+  const { problem } = workOf(intent.tags);
+  if (problem) return { refused: problem };
   const id = nextCardId(view);
   const { origin, at, ...fields } = intent;
   const card: CardDoc = withoutUndefined({ id, title: fields.title, status: "open" as const, commitment: fields.commitment, priority: fields.priority, due: fields.due, assignee: fields.assignee, tags: fields.tags, coveredBy: fields.coveredBy ?? [], note: fields.note, createdAt: at });
