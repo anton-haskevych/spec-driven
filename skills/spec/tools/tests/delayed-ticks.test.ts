@@ -221,3 +221,17 @@ test("a concurrent tick cannot change the item selected for an offline split", a
   await mac.send();
   expect(recordPhaseOf(mac.record, "alpha", "1a")).toMatchObject({ tasks: [{ id: "1.2" }] });
 });
+
+test("moving setup into code preserves the displaced proof and the open task at its destination", async () => {
+  using mac = computer();
+  const { unpushed: _, ...proof } = tick("1.1");
+  const evidence = "Account connected on Dec 25";
+  const setup = phaseDoc({ work: "setup", code: false });
+  seedRecord(mac.record, joinedDocs("alpha", [setup, phaseDoc({ id: "2" })], { layout: 4 }));
+  mac.queue("before", { ...proof, evidence });
+  expect(await phaseCommand(mac.tree.root, ["move", "alpha", "1.1", "--to", "2"], phaseDeps(mac.checkout))).toContain("saved here");
+  await mac.send();
+  expect(docOf(mac.record, specDocPath("alpha"))).toMatchObject({ layout: 7 });
+  expect(recordPhaseOf(mac.record, "alpha", "2")).toMatchObject({ tasks: [{ id: "2.1" }, { id: "1.1", done: false }] });
+  expect(valueOf(mac.changes.displaced())[0]?.args).toContain(evidence);
+});

@@ -55,7 +55,7 @@ export interface PhaseDeps extends Seamed {
 export function phaseWriterFor(projectDir: string, spec: SpecFolder, plans: PlanSource, deps: PhaseDeps): PhaseWriter {
   const problem = planWriteProblem(projectDir, plans, spec.name);
   if (problem) return refusingWriter(problem);
-  const files = fileWriter(projectDir, spec, plans);
+  const files = fileWriter(projectDir, spec, plans, deps);
   const seen = boardSeen(plans, spec.name);
   return seen ? recordWriter(projectDir, spec, { ...seen, files }, deps) : files;
 }

@@ -220,3 +220,14 @@ test("a file phase validates release waits against current joined work", async (
   expect(await set("alpha#1")).toContain("use needs");
   expect(await set("alpha#2")).toContain("needs alpha#2 merged");
 });
+
+test("a confirmed revision protects a setup task newly requiring a commit in the same write", async () => {
+  const { revise, apply, record, phase } = crew([phaseDoc({ work: "setup", code: false })], {});
+  const before = record.tip;
+  const preview = await revise([{ setPhase: { phase: "1", fields: { work: "code" } } }]);
+  expect(record.tip).toBe(before);
+  expect(await apply(preview)).toContain("confirmed");
+  expect(docOf(record, specDocPath("alpha"))).toMatchObject({ layout: 7, planVersion: 2 });
+  expect(phase("1")).toMatchObject({ work: "code", code: true, tasks: [{ id: "1.1", done: false }] });
+  expect(docOf(record, META_PATH)).toEqual({ layout: BOARD_LAYOUT });
+});
