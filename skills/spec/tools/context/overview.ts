@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SUB_COMMANDS } from "./request";
+import { guideFile, SUB_COMMANDS } from "./request";
 
 export interface WorkflowEntry {
   onWorkflow?(mode: string): void;
@@ -30,7 +30,7 @@ export function openingOf(markdown: string): string | undefined {
 
 export function workflowGuide(skill: string, mode: string): string {
   if (!SUB_COMMANDS.has(mode)) return "";
-  const file = join(skill, mode + ".md");
+  const file = join(skill, guideFile(mode));
   const pointer = `Workflow: ${mode}. Follow ${file}.`;
   try {
     return [pointer, openingOf(readFileSync(file, "utf8"))].filter(Boolean).join("\n\n");

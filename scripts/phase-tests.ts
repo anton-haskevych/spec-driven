@@ -28,10 +28,10 @@ function instructionChecks(path: string) {
   if (/\/(oversee-crew|execute|worker|handoff|babysit|pr-gate)\.md$|\/references\/crew\//.test(path)) checks.push("crew-one-spec-wiring");
   if (/\/(oversee-crew|rotation)\.md$/.test(path)) checks.push("crew-rotation-due");
   if (/\/(oversee-crew|cloud)\.md$/.test(path)) checks.push("cloud-arrivals");
-  if (/\/(SKILL|review|prep|create|handoff|send)\.md$/.test(path)) checks.push("skill-send-wiring");
+  if (/\/(SKILL|review|prep|create|handoff|card|send)\.md$/.test(path)) checks.push("skill-send-wiring");
   if (/\/(SKILL|native-entry)\.md$/.test(path)) checks.push("native-guidance", "skill-hook-wiring");
   if (/\/(execute|resume|native-entry)\.md$/.test(path)) checks.push("skill-startup");
-  if (/\/(SKILL|prep|create|handoff|review|idea|update|resume|babysit|ledger)\.md$/.test(path)) checks.push("skill-close-wiring");
+  if (/\/(SKILL|prep|create|handoff|review|card|update|resume|babysit|ledger)\.md$/.test(path)) checks.push("skill-close-wiring");
   return checks;
 }
 

@@ -43,7 +43,7 @@ test("add stores the kind as one tag readable by the strict card reader", async 
 
 test("questions, checks and conflicting tags never create a card or origin", async () => {
   const { card, record } = board();
-  for (const kind of ["check", "ask"]) expect(await card(...add, "--work", kind)).toContain("idea.md");
+  for (const kind of ["check", "ask"]) expect(await card(...add, "--work", kind)).toContain("card.md");
   expect(await card(...add, "--tag", "wOrK: design", "--work", "setup")).toContain("one work kind");
   expect(record.tip).toBeUndefined();
 });
@@ -51,7 +51,7 @@ test("questions, checks and conflicting tags never create a card or origin", asy
 test("ordinary tag edits validate the final set after removals", async () => {
   const { card, record } = board();
   await card(...add, "--work", "code");
-  expect(await card("tag", "c1", "Work: check")).toContain("idea.md");
+  expect(await card("tag", "c1", "Work: check")).toContain("card.md");
   expect(await card("tag", "c1", "WORK: setup")).toContain("one work kind");
   expect(docOf(record, path)).toMatchObject({ tags: ["Work: code"] });
   await card("tag", "c1", "Work: setup", "--remove", "work: code");
@@ -62,7 +62,7 @@ test("a mixed edit repairs legacy tags atomically and respects versions and clos
   const { card, record } = board();
   await card(...add);
   seedRecord(record, { [path]: { ...readCardDoc(docOf(record, path)).doc, tags: ["Work: code", "Area", "WORK: ask"] } });
-  expect(await card("update", "c1", "--work", "ask")).toContain("idea.md");
+  expect(await card("update", "c1", "--work", "ask")).toContain("card.md");
   expect(await card("update", "c1", "--work", "code", "--if-version", "old")).toContain("changed");
   expect(await card("update", "c1", "--work", "design", "--note", "Draft")).toContain("updated");
   expect(readCardDoc(docOf(record, path)).doc).toMatchObject({ tags: ["Area", "Work: design"], note: "Draft" });
@@ -166,7 +166,7 @@ test("work-only and conflicting cards remain visible outside reserved groups in 
   expect(text).toContain("card: 3 open cards");
   expect(text).toMatch(/c1 .*work: setup/);
   expect(text).toMatch(/c2 .*one work kind.*Work: design, WORK: code/);
-  expect(text).toMatch(/c3 .*work: ask.*idea.md/);
+  expect(text).toMatch(/c3 .*work: ask.*card.md/);
   expect(await card("list", "--tag", "area")).toContain("work: ask");
   const rows = JSON.parse(await card("list", "--json")).cards;
   expect(rows[0]).toMatchObject({ work: ["setup"], card: { tags: ["Work: setup"] } });

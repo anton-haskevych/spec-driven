@@ -47,10 +47,10 @@ test("create sends only its spec before the verdict and next sessions", () => {
   expect(after).toContain("never a bare `git commit`");
 });
 
-test("a board-off idea commits just its file and includes it in the verdict", () => {
-  const idea = read("idea.md");
-  expectInOrder(idea, 'git commit -m "[idea] <slug>" -- <file>`', SEND, CLOSE_CHECK + " --also <file>");
-  expect(idea).toContain("never a bare `git commit`");
+test("a board-off card commits just its file and includes it in the verdict", () => {
+  const card = read("card.md");
+  expectInOrder(card, 'git commit -m "[card] <slug>" -- <file>`', SEND, CLOSE_CHECK + " --also <file>");
+  expect(card).toContain("never a bare `git commit`");
 });
 
 test("handoff reconciles changed facts after the note and before committing", () => {

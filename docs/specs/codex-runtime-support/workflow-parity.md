@@ -59,7 +59,7 @@ Compare with the dispatcher in `skills/spec/SKILL.md`. Each mode owns one `skill
 
 | Mode | Phases | Required behavior | Installed checks still due |
 |---|---|---|---|
-| idea | 2e, 4a, 4e, 4j, 6a | Capture clear ideas once, distinguish close and drop, and promote explicitly from files or cards with correct origin and coverage | Partial I, O, X · Packaged CLI covered idea promotion. Verify installed capture, promotion and drop on both hosts. |
+| card, idea | 2e, 4a, 4e, 4j, 6a | Capture cards once through either spelling, distinguish close and drop, and promote explicitly from files or cards with correct origin and coverage | Partial I, O, X · Packaged CLI covered promotion. Verify installed capture, promotion and drop on both hosts. |
 | prep | 4a, 4b, 3a, 4e, 3n, 4j, 4l, 6a | Product brief, research waves, overlap checks, approval stops, seed and inherited evidence | Partial I, X · [Installed 2.93.3](research/phase-6a/2026-12-15-6a.4-results.md) preserved corrections, stopped after research and recovered from unknown ownership. Verify spin-offs and live transfer. |
 | create | 2e, 4a, 4b, 4f, 4g, 3o, 4l, 2v, 6a | Stay in prep session, create a valid file or board plan, publish as authorized, invite fresh review | Partial I, O, X · One plan per origin. Installed 2.93.3 recovered a lost reply. The 2.93.4 candidate completed the interrupted guide. Verify clean installation and host compatibility. |
 | review | 4b, 3a, 4h, 4i, 3o, 4k, 6b | Fresh author-independent council then five reviewers, synthesis, genuine forks, immutable findings, scoped changes and commit | Partial J, Y · A fresh Codex reviewer loaded the revised plan and corrected the live task. Verify installed delivery, forks and missing-role recovery. |
