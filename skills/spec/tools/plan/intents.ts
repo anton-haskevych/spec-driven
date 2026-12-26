@@ -8,7 +8,7 @@ import { pushedCommit, readTickIntent, tickPlan, type TickIntent } from "./ops/t
 import { phaseStatePlan } from "./ops/change";
 import { noteEditOfOldVersions } from "./ops/phase-state";
 import { PLAN_INTENTS, planIntentPlanner, readNoteIntent, type PlanCommand } from "./plan-intents";
-import { FIELD_COMMAND, fieldPlan, readFieldIntent } from "./ops/field";
+import { EXPLICIT_STATUS, FIELD_COMMAND, fieldPlan, readFieldIntent } from "./ops/field";
 import { CARD_COMMAND, cardIntentPlan, readCardIntent } from "../cards/intents";
 
 function savedTick(args: unknown, actor?: SessionActor) {
@@ -32,9 +32,13 @@ function deliveredPlan({ unpushed: _pending, ...sent }: TickIntent) {
 // How every saved change becomes a plan again, to show it and to send it.
 export const changePlanners: ChangePlanners = {
   ...Object.fromEntries((Object.keys(PLAN_INTENTS) as PlanCommand[]).map((command) => [command, planIntentPlanner(command)])),
+  [EXPLICIT_STATUS]: (args) => {
+    const intent = readFieldIntent(args);
+    return intent?.key === "status" && isDeepStrictEqual(intent, args) ? fieldPlan(intent) : undefined;
+  },
   [FIELD_COMMAND]: (args) => {
     const intent = readFieldIntent(args);
-    return intent && isDeepStrictEqual(intent, args) ? fieldPlan(intent) : undefined;
+    return intent && isDeepStrictEqual(intent, args) ? fieldPlan(intent, FIELD_COMMAND) : undefined;
   },
   [CARD_COMMAND]: (args) => {
     const intent = readCardIntent(args);

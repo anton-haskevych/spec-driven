@@ -14,8 +14,11 @@ export const MERGE_WAIT_LAYOUT = 5;
 // A sealed release. A plugin that doesn't know the hold refuses that spec.
 export const RELEASE_LAYOUT = 6;
 
+// Older writers can close a merged spec or give one gate credit for several PRs.
+export const LIVE_LAYOUT = 7;
+
 export function supportsSpecLayout(layout: number): boolean {
-  return layout <= RELEASE_LAYOUT;
+  return layout <= LIVE_LAYOUT;
 }
 
 // Every home the record has for a spec's data is in use, so nothing is read from its files.

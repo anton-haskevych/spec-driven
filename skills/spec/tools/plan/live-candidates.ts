@@ -1,5 +1,7 @@
 import { fullCommit } from "../core/commit";
-import { currentSpecLayout } from "../record/layout";
+import { LIVE_LAYOUT, currentSpecLayout } from "../record/layout";
+import type { RecordOp } from "../record/plan-writes";
+import { specDocPath } from "./kinds";
 import type { RecordView } from "../record/view";
 import { phaseMerged } from "./delivery-history";
 import type { PhaseMerge } from "./docs/delivery-doc";
@@ -36,4 +38,16 @@ export function releaseCandidates(view: RecordView): ReleaseCandidate[] {
       && merge.tasks.length && merge.tasks.every(id => tasks.has(id)));
     return valid && tasks.size === phase.tasks.length ? [{ spec: spec.name, phase: phase.id, merges: phase.merges }] : [];
   }));
+}
+
+export function protectTracking(view: RecordView, names: Iterable<string>, ops: RecordOp[]): void {
+  for (const name of new Set(names)) {
+    const plan = readWritablePlan(view, name);
+    if (!plan || !tracksReleases(plan) || plan.spec.layout >= LIVE_LAYOUT || !plan.phases.some(awaitsRelease)) continue;
+    if (plan.spec.release && !plan.spec.release.sealed) continue;
+    const path = specDocPath(name);
+    const existing = ops.find(op => op.path === path);
+    if (existing?.op === "update") existing.patch.layout = LIVE_LAYOUT;
+    else ops.push({ op: "update", path, patch: { layout: LIVE_LAYOUT } });
+  }
 }

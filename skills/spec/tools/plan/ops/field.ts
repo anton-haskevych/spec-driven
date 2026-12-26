@@ -1,4 +1,4 @@
-import { supportsSpecLayout } from "../../record/layout";
+import { LIVE_LAYOUT, supportsSpecLayout } from "../../record/layout";
 import { isPlainObject } from "../../record/document";
 import type { RecordPlan } from "../../record/write";
 import { readSpecDoc, type SpecDoc } from "../docs/spec-doc";
@@ -16,6 +16,7 @@ export interface FieldIntent {
   focus?: "add" | "move" | "drop";
 }
 
+export const EXPLICIT_STATUS = "explicit-status";
 export const FIELD_COMMAND = "field";
 
 export function staleField(spec: string, key: SpecFieldKey) {
@@ -26,7 +27,7 @@ export function missingFocus(spec: string) {
   return `${spec} is not in focus`;
 }
 
-export function fieldPlan(intent: FieldIntent): RecordPlan {
+export function fieldPlan(intent: FieldIntent, source = EXPLICIT_STATUS): RecordPlan {
   return (view) => {
     const spec = readSpecDoc(view.doc(specDocPath(intent.spec))).doc;
     if (!spec || spec.name !== intent.spec || !supportsSpecLayout(spec.layout)) return { refused: `${intent.spec} is not on the board` };
@@ -34,6 +35,8 @@ export function fieldPlan(intent: FieldIntent): RecordPlan {
     const refusal = intent.focus ? focusRefusal(intent, spec) : undefined;
     if (refusal) return { refused: refusal };
     if ((current ?? null) === intent.value) return { unchanged: true };
+    if (source === FIELD_COMMAND && spec.layout >= LIVE_LAYOUT && intent.key === "status" && intent.value === "done")
+      return { refused: "this older completion cannot confirm the current release", final: true };
     if (intent.expected !== undefined && (current ?? null) !== intent.expected) return { refused: staleField(intent.spec, intent.key) };
     return { ops: [{ op: "update", path: specDocPath(intent.spec), patch: { [intent.key]: intent.value } }], message: `record: ${intent.key} ${intent.spec} ${intent.value ?? "none"}` };
   };

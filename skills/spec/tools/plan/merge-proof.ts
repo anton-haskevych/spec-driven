@@ -8,7 +8,7 @@ import type { RecordPlan } from "../record/write";
 import { mergeProofs, type MergeEvidence } from "./delivery-history";
 import type { PrDoc } from "./docs/pr-doc";
 import { phaseDocPath } from "./kinds";
-import { awaitsRelease, tracksReleases } from "./live-candidates";
+import { awaitsRelease, protectTracking, tracksReleases } from "./live-candidates";
 import { docsAfterMerge, readSpecPrDocs } from "./pr-sync";
 import { phaseDocDone, readWritablePlan, type JoinedPlan } from "./state-source";
 
@@ -33,6 +33,7 @@ export function mergeProofPlan(merged: readonly MergedPr[], evidence: MergeEvide
         if (proven.length) ops.push({ op: "update", path: phaseDocPath(spec, phase.id), patch: { merges: [...(phase.merges ?? []), ...proven] } });
       }
     }
+    if (ops.length) protectTracking(view, merged.map(pr => pr.spec), ops);
     return ops.length ? { ops, message: `record: merge of ${merged.map((pr) => `${pr.spec} #${pr.number}`).join(", ")} verified` } : { unchanged: true };
   };
 }

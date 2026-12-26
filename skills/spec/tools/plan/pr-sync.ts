@@ -6,6 +6,7 @@ import type { MergeMethod } from "../playbook/settings";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
+import { protectTracking } from "./live-candidates";
 import { withDelivery } from "./delivery-history";
 import type { Delivery } from "./docs/delivery-doc";
 import { readPrDoc, type PrDoc, type PrState } from "./docs/pr-doc";
@@ -153,6 +154,7 @@ export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAnces
       ended ||= modeEnd.length > 0;
       ops.push(...modeEnd);
     }
+    protectTracking(view, sightings.filter(({ seen }) => seen.state === "merged").map(({ spec }) => spec), ops);
     return ops.length === 0 ? { unchanged: true } : { ops: ops.map((op) => withPrExtensions(view, op)), message: `${messageOf(sightings)}${ended ? " · spec-branch mode ended" : ""}` };
   };
 }
