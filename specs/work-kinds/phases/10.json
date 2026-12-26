@@ -1,0 +1,17 @@
+{
+  "id": "10",
+  "title": "Distinguish an interrupted takeover from a fresh claim retry",
+  "outcome": "",
+  "file": "phases/phase-10-distinguish-an-interrupted-takeover-from-a-fresh-claim-retry.md",
+  "needs": [],
+  "pr": "E",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "10.1",
+      "text": "Match production claim retry and worker placement in the simulator, preserving exclusive ownership and handover assertions. Reproduce #177 case 288 and adjacent retry states, verify both original seeds 448840156 and 503005978. Change only simulator fixtures and focused tests.",
+      "done": false
+    }
+  ]
+}
