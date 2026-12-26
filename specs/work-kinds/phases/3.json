@@ -29,12 +29,12 @@
     },
     {
       "id": "3.5",
-      "text": "The same round closes a spec with nothing left, and `finish` uses the same rule",
+      "text": "Sync and `finish` close a joined spec only after all its code is live, keeping the last merge eligible for later rounds",
       "done": false
     },
     {
       "id": "3.6",
-      "text": "A check ticked after the merge no longer keeps `needs-merged` waiting",
+      "text": "A proven post-merge check no longer holds `needs-merged`. Missing commit evidence alone never exempts code",
       "done": false
     },
     {

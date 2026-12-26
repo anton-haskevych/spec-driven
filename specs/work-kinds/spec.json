@@ -1,6 +1,6 @@
 {
   "name": "work-kinds",
-  "planVersion": 3,
+  "planVersion": 4,
   "phases": [
     "1",
     "2",
@@ -13,5 +13,6 @@
   "joinedAt": "2026-12-25T15:27:57-08:00",
   "joinedFrom": "fbe9a77765304e16f8c7c7cbc00d108aab15e920",
   "layout": 5,
-  "status": "draft"
+  "status": "draft",
+  "lastRevision": "4d9ed3e25fc9d6f2e7cf798cd7675c8a342d85f467aac3b8d8429619993fac9b"
 }

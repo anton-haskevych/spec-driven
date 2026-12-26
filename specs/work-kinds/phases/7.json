@@ -13,7 +13,7 @@
   "tasks": [
     {
       "id": "7.1",
-      "text": "`deploy.paths` in CRM's settings lists what is released by hand, on CRM's main",
+      "text": "Verify CRM main carries the manual `deploy.paths` list staged before PR B ships, before the first automatic write",
       "done": false
     },
     {
