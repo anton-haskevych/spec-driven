@@ -31,7 +31,10 @@ export function claudeOn(runner: Runner, env: Env, background: AsyncRunner = { r
 export const claudeAt = (home: string) => claudeOn(systemRunner, process.env, systemAsyncRunner, home);
 export const cloudAt = (home: string) => cloudOn(process.env, systemTerminal, systemAsyncRunner, home);
 
-export const workerHosts: WorkerHosts = { claude: claudeOn(systemRunner, process.env, systemAsyncRunner), codex: codexHost(), "claude-cloud": cloudOn(process.env) };
+const codex = codexHost();
+export const codexSessions = codex.sessions;
+
+export const workerHosts: WorkerHosts = { claude: claudeOn(systemRunner, process.env, systemAsyncRunner), codex, "claude-cloud": cloudOn(process.env) };
 
 export const overseerChat: ChatOf = (session, home = defaultClaudeHome(process.env)) => {
   const app = appOf(session);

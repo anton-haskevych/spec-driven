@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { indexBoardClaims } from "../board/claim-index";
 import { buildBoard } from "../board/lanes";
 import type { RuntimeBoardInputs } from "../board/load";
 import { boardFor, offerFor } from "../board/people";
@@ -9,7 +8,7 @@ import type { RuntimeBoardClaim } from "../board/runtime-claim-inputs";
 import { planSourceOf } from "../plan/read-plans";
 import { viewOfTexts } from "../record/view";
 import { boardInputs, NOW, specFixture, workspaceView } from "./board-factories";
-import { runtimeBoardClaim as held } from "./board-runtime-factories";
+import { runtimeBoardClaim as held, runtimeInputs } from "./board-runtime-factories";
 import { phaseEdges, phaseState } from "./factories";
 import { sessionDoc, phaseDoc, task, joinedDocs } from "./record-factories";
 import { viewOf } from "./fake-record";
@@ -28,12 +27,7 @@ const collision = { source: otherCodexSource, id: claimant.id };
 const before = "2026-09-20T12:00:00.000Z";
 
 function observation(overrides: Partial<RuntimeBoardInputs> = {}): RuntimeBoardInputs {
-  const { sessions, claims: _claims, ownSessionId, ...project } = base;
-  return {
-    ...project, snapshot: { sessions: [], coverage }, claims: [], documents: [], remoteDocuments: [],
-    claimsByPhase: indexBoardClaims(overrides.claims ?? []), worktrees: [], claimedWorktreePaths: new Set(),
-    baseStates: base.states, local: [], remote: [], ...overrides,
-  };
+  return runtimeInputs(base, { snapshot: { sessions: [], coverage }, ...overrides });
 }
 
 test("complete reads keep the same v3 board, ranking and text on either host", () => {
@@ -76,13 +70,17 @@ test("a remote session matches only its machine, holder, source, id and spec", (
   }), NOW, "Anton");
   const view = build();
   expect(view.lanes.focus[0]?.work[0]).toMatchObject({ claims: [], sessions: [{ phase: "1", host: "desktop" }] });
+  const withTree = buildRuntimeBoard(observation({ claims: [remote], sessionDocs: [doc],
+    joinedActivity: new Map([["alpha#1", { wipIn: ["/wt"], tickedIn: [] }]]) }), NOW, "Anton", undefined, "me");
+  expect(renderBoard(withTree, { lane: "flight" })).toMatch(/wt.*Anton@desktop.*Codex/);
+  expect(withTree.people?.[0]?.sessions).toMatchObject([{ app: "Codex", status: "unknown", phase: "1", host: "desktop" }]);
   expect(view.lanes.inFlight[0]?.session).toEqual({ status: "remote", since: before });
   expect(view.lanes.needsYou).toContainEqual(expect.objectContaining({ kind: "remote-claim", holder: "Anton@desktop" }));
   const rendered = renderBoard(view, { readOnly: true });
   expect(rendered).toContain("Anton@desktop");
   expect(rendered).not.toMatch(/take it over|\/spec execute/);
   for (const other of [{ ref: collision }, { host: "elsewhere" }, { who: "Taras" }, { spec: "beta" }]) {
-    expect(build(other).lanes.focus[0]?.work[0]?.claims).toEqual([{ phase: "1", since: before }]);
+    expect(build(other).lanes.focus[0]?.work[0]?.claims).toEqual([{ phase: "1", since: before, host: "desktop", app: "Codex" }]);
   }
 });
 
@@ -167,4 +165,40 @@ test("a phase in the cloud has a mark, its tasks and its last push, and is count
 
 test("without a cloud worker the head of the board says nothing about the cloud", () => {
   expect(renderBoard(buildRuntimeBoard(observation({ claims: [held("live", { ref: claimant, phase: "2" })] }), NOW))).not.toContain("cloud");
+});
+
+test("a complete daemon list cannot clear missing Desktop evidence on this computer", () => {
+  const doc = sessionDoc({ host: "Laptop", spec: "alpha", ref: claimant, lastWriteAt: NOW.toISOString() });
+  const view = (overrides: Partial<RuntimeBoardInputs>) => buildRuntimeBoard(observation({ sessionDocs: [doc], ...overrides }), NOW);
+  const betaSafe = (board: ReturnType<typeof view>) => board.lanes.ready.find(row => row.spec === "beta")?.safe;
+  const empty = view({});
+  expect(betaSafe(empty)).toBe(false);
+  expect(empty.footer.sessions).toContain("Codex");
+  expect(betaSafe(view({ snapshot: { coverage, sessions: [runtimeSession(claimant, { cwd: "/other" })] } }))).toBe(false);
+  expect(betaSafe(view({ snapshot: { coverage, sessions: [runtimeSession()] } }))).toBe(true);
+  expect(betaSafe(view({ sessionDocs: [{ ...doc, host: "elsewhere" }] }))).toBe(true);
+  const sessionDocs = [{ ...doc, lastWriteAt: new Date(+NOW - 86_400_000).toISOString() }];
+  expect(betaSafe(view({ sessionDocs }))).toBe(true);
+  expect(betaSafe(view({ sessionDocs, claims: [held("unknown")] }))).toBe(false);
+});
+
+test("holders outrank stale titles and unmatched reports never imply activity", () => {
+  const report = sessionDoc({ host: "laptop", spec: "alpha", ref: collision, mode: "review", lastWriteAt: NOW.toISOString() });
+  const inputs = observation({
+    snapshot: { coverage, sessions: [runtimeSession(claimant, { name: "alpha execute 1", status: "busy" })] },
+    claims: [held("live", { phase: "2", sessionName: "alpha execute 1" })], sessionDocs: [report],
+  });
+  const board = buildRuntimeBoard(inputs, NOW, "Anton", undefined, "me");
+  expect(board.people?.[0]?.sessions).toMatchObject([
+    { app: "Codex", phase: "2", status: "busy" },
+    { app: "Codex", sub: "review", status: "unknown" },
+  ]);
+  expect(board.people?.[0]?.sessions?.[1]?.phase).toBeUndefined();
+  const text = renderBoard(board);
+  expect(text).toContain("execute 2");
+  expect(text).not.toContain("execute 1");
+  expect(text).toContain("last reported");
+  expect(renderBoard(board, { lane: "flight" })).toContain("Codex");
+  const withoutFocus = { ...inputs, nodes: new Map(), workspaces: [], claims: [], claimsByPhase: new Map() };
+  expect(renderBoard(buildRuntimeBoard(withoutFocus, NOW))).toContain("review");
 });

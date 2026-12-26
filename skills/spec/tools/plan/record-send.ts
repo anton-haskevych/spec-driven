@@ -11,6 +11,8 @@ import { boardWriter } from "../sessions/facts";
 import type { SessionActor } from "../sessions/session-doc";
 import type { SessionFacts } from "../sessions/stamp";
 import { planning } from "./intents";
+import { corrections } from "./displaced-changes";
+import { crewId } from "../runtime/identity";
 import type { PhaseDeps, PhaseOutcome } from "./phase-writer";
 
 export type RecordWrite = SavedHere;
@@ -60,8 +62,11 @@ export async function saveRecordChange(world: RecordWorld, command: string, args
 // Undefined: this repository has no origin.
 export function saveChangeOf(world: RecordWorld, command: string, args: unknown, plan: RecordPlan, saving?: Saving): RecordWrite | undefined {
   if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
-  const { actor } = world, facts = world.changes && world.sessionFacts();
-  return world.changes?.save({ command, args, ...(actor && { actor }), ...(facts && { facts }) }, plan, planning, saving);
+  const { actor, changes } = world;
+  if (!changes) return;
+  const facts = world.sessionFacts(), reader = actor ? crewId(actor.ref) : `tree ${world.tree}`;
+  const settles = saving?.settles ?? corrections(changes, command, args, reader);
+  return changes.save({ command, args, ...(actor && { actor }), ...(facts && { facts }) }, plan, planning, { ...saving, settles });
 }
 
 export const NOT_SENT = "saved here, not sent yet";

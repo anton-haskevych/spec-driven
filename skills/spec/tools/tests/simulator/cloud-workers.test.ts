@@ -27,6 +27,28 @@ test("a cloud worker that waits for an answer keeps its phase and its claim for 
   expect(it.store.read().workers.filter(({ slot, state }) => state === "started" && slot !== undefined).map(nameOf)).toHaveLength(6);
 });
 
+test("a paused answer stays on its claim until resume, even if the worker disappeared", async () => {
+  const it = story(), cloud = workerInTheCloud(it, BETA, "1");
+  it.cloud.act(cloud.itself, "asks");
+  await it.happens({ what: "pause", crew: BETA });
+  it.cloud.act(cloud.itself, "leaves edits");
+  await it.tick(BETA);
+  it.cloud.questions.answer(it.cloud.questions.open()[0]!);
+  await it.wait(3600);
+  await it.tick(BETA);
+  expect(cloud.itself.told).toEqual([]);
+  expect(cloud.isClaimed()).toBeTrue();
+  await it.happens({ what: "resume", crew: BETA });
+  await it.tick(BETA);
+  expect(cloud.itself.told).toEqual([expect.stringContaining("Message 1")]);
+  for (const seconds of [2800, 1900, 1900]) {
+    await it.wait(seconds);
+    await it.tick(ALPHA);
+    await it.tick(BETA);
+  }
+  expect(cloud.isClaimed()).toBeFalse();
+});
+
 test("nobody has its row any more: the claim alone keeps its phase", async () => {
   const it = computer(), cloud = workerInTheCloud(it, ALPHA, "1");
   it.store.change((crews) => ({ ok: true, value: { ...crews, workers: [] } }));

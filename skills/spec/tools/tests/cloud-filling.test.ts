@@ -2,6 +2,9 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { roomInCloud, stayLine, whyHere } from "../commands/crew/cloud-filling";
+import { crewWorkers } from "../commands/crew/crew-workers";
+import { launchInCloud } from "../commands/crew/launch-in-cloud";
+import { RESTART_THEM } from "../commands/crew/cloud-steps";
 import { startOrTakeOver } from "../commands/crew/start-crew";
 import { closedWork } from "../crew/closed-work";
 import { lookIn } from "../crew/last-look";
@@ -52,6 +55,30 @@ async function withNumber(cloudWorkers: number, usedPercent: number) {
   f.change({ cloudWorkers });
   return { ...f, uses };
 }
+
+test("a pause after the writer check prevents placement, issue and usage refresh", async () => {
+  const f = crew = await crewInHub();
+  const { crews, root, deps } = f, { store } = crews, { change } = store;
+  const workers = crewWorkers(crews, root, deps), run = f.runs()[0]!;
+  const start = { id: "1234abcd-1", run: run.id, project: crews.project, host: "claude", kind: "execute", spec: "alpha",
+    target: "1", title: "alpha execute 1", sender: workers.me, previous: undefined, cloud: true } as const;
+  const calls: string[] = [];
+  workers.place = async () => { calls.push("place"); return { ok: false, reason: "unexpected" }; };
+  deps.hosts["claude-cloud"] = { ...deps.hosts["claude-cloud"], start: async () => {
+    calls.push("start");
+    return { kind: "not-started", reason: "unexpected" };
+  } };
+  deps.asyncRunner = { run: async () => { calls.push("usage"); return { code: 1, stdout: "", stderr: "" }; } };
+  store.change = edit => {
+    store.change = change;
+    f.change({ state: "paused" });
+    return change(edit);
+  };
+  const result = await launchInCloud({ root, crews, deps, by: run.overseer!, workers, start });
+  expect(result).toBe(RESTART_THEM + "\ncrew launch: this crew is paused");
+  expect(store.read()).toMatchObject({ workers: [], claims: [], queue: { places: [] } });
+  expect(calls).toEqual([]);
+});
 
 test("from 90% of the week there is no room in the cloud, below it there is", async () => {
   const f = await withNumber(3, 89), room = () => roomInCloud(f.workers(), f.runs()[0]!, f.deps);

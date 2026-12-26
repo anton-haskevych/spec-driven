@@ -4,6 +4,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { executionDeps } from "../commands/crew/runtime";
 import { finishCommand } from "../commands/finish";
+import { claimsOf } from "../claims/claim-store";
 import { bookkeeping, change } from "../hub/change";
 import { openHub, type Hub } from "../hub/open";
 import { noteWaiting, unsentChanges } from "../record/unsent";
@@ -93,6 +94,14 @@ async function finish({ unpushed = 0, edited = "" } = {}) {
 const saveTick = () => valueOf(change(hub, () => ({ ok: true, value: undefined, events: [event("saved", { project })], unsent: [{ project, commonDir: join(tree.root, ".git"), kind: "tick", marker: "m",
   args: { ...ON, task: "1.1", evidence: "x", at: NOTE.at, session: SESSION, tree: "alpha" }, actor: "{}" }] })));
 const closings = () => valueOf(closingsOf(hub, project));
+
+test("finish leaves a matching session on another computer alone even with commits still here", async () => {
+  putClaim(hub, project, claim({ ...ON, sessionId: SESSION, workspace: folder }), { sha: "abc123", user: "spec-tests", host: "elsewhere" });
+  const { said } = await finish({ unpushed: 1 });
+  expect(said).toContain("no longer has phase 1 of alpha");
+  expect(closings().flatMap(({ phase }) => phase ?? [])).toEqual([]);
+  expect(valueOf(claimsOf(hub, project)).map(({ sha }) => sha)).toEqual(["abc123"]);
+});
 
 test("it ends at once, keeps the change, starts who sends it and says that it is being sent", async () => {
   saveTick();

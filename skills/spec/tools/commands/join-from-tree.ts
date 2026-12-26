@@ -25,7 +25,7 @@ export async function joinFromTree(projectDir: string, spec: string, deps: JoinD
   const { ref } = boardWriter(deps);
   const now = deps.now();
   const stamp = stampedBy(git, deps.env, projectDir, now);
-  const author = ref ? { session: ref.id, actor: { ref, host: hostname() } } : {};
+  const author = ref ? { actor: { ref, host: hostname() } } : {};
   let ticked: string[] = [];
   const copy = { spec, read: diskReader(folder.dir), tree, head: head.value, at: now.toISOString(), ...author };
   const written = await writeRecord(port, stamp(fromTreePlan(copy, (ids) => (ticked = ids))), { validate: validateRecordDoc });

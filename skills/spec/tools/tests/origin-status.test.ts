@@ -226,3 +226,15 @@ test("late claims, origin movement and queued changes require a refresh", async 
   saveUnsent(git, { command: "field", args: { spec: "alpha" } });
   try { expect(await status()).toMatchObject({ ok: false, reason: expect.stringContaining("board change #") }); } finally { clearUnsent(git); }
 });
+
+test("published status retains its claim judge even when a Codex thread is loaded", async () => {
+  const id = "0f523e63-82dd-41d2-bcd0-6be322900207";
+  const git = gitAt(cwd, deps.runner);
+  holdInHub(git, claim({ sessionId: "codex-" + id, workspace: cwd }));
+  inputs.documents = valueOf(claimDocumentsHere(git, CLAUDE_CODE_SOURCE));
+  inputs.snapshot = observations(cwd, { source: LOCAL_CODEX, id }).snapshot;
+  deps.judge = async claims => new Map(claims.map(c => [c.sessionId, { kind: "unknown", reason: "turn unread" }]));
+  const result = await status();
+  if (!result.ok) throw Error(result.reason);
+  expect(result.value).toMatch(/Claim: alpha#1 · unknown .*\(codex\)/);
+});

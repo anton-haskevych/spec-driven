@@ -1,3 +1,4 @@
+import { heldBy } from "../claims/claim-row";
 import { claimsIn } from "../claims/claim-store";
 import { read, type Hub } from "../hub/open";
 import { seenPulls } from "../pr/seen-pulls";
@@ -10,10 +11,10 @@ export interface Leaving { branch: string; held?: Held }
 
 // Why the commits of a folder don't go to their branch by themselves, by what the hub knows. Whoever sends them asks this, and
 // so does closing before it leaves them to the sender. "quiet": nobody has to hear it.
-export function whyCommitsWait(hub: Hub, project: string, row: Pick<PhaseFolder, "spec" | "phase" | "session" | "isReleased">, { branch, held }: Partial<Leaving>): InTheWay | "quiet" | undefined {
+export function whyCommitsWait(hub: Hub, project: string, row: PhaseFolder, { branch, held }: Partial<Leaving>): InTheWay | "quiet" | undefined {
   const pulls = seenPulls(hub, project), main = storedMain(hub, project);
-  const holder = read(hub, (db) => claimsIn(db, project).find(({ spec, phase }) => spec === row.spec && phase === row.phase)?.session);
+  const holder = read(hub, (db) => claimsIn(db, project).find(({ spec, phase }) => spec === row.spec && phase === row.phase));
   if (!pulls.ok || !main.ok || !holder.ok) return "quiet";
-  const pull = pullOf(pulls.value, branch), isYours = holder.value === row.session || (row.isReleased && holder.value === undefined);
+  const pull = pullOf(pulls.value, branch), isYours = holder.value ? heldBy(holder.value, row) : row.isReleased;
   return whyCommitsStay({ isYours, ...(branch && { branch }), ...(main.value && { main: main.value.name }), ...(pull && { pull }), ...(held && { held }) });
 }

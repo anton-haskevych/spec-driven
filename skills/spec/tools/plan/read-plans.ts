@@ -83,8 +83,9 @@ export function readPlans(git: Git, options: RecordReadOptions & { fetchTimeoutM
   const port = options.read ?? gitRecordReadPort(git, options.fetchTimeoutMs);
   const read: RecordRead = port ? readRecord(port, options) : { kind: "none" };
   if (read.kind !== "read" || !read.unsent?.length) return planSourceOf(read);
-  const view = withUnsent(read.view, read.unsent, planning.planners, planning.validate);
-  return { ...planSourceOf({ ...read, view }, read.unsent.length), published: planSourceOf(read) };
+  const applied: (typeof read.unsent)[number][] = [];
+  const view = withUnsent(read.view, read.unsent, planning.planners, planning.validate, (change) => applied.push(change));
+  return { ...planSourceOf({ ...read, view, unsent: applied }, read.unsent.length), published: planSourceOf(read) };
 }
 
 export function planSourceOf(record: RecordRead, pending = 0): PlanSource {

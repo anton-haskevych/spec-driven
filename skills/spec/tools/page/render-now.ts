@@ -1,4 +1,4 @@
-import { coverStrip, disc, due, esc, pri, sessionChip, since } from "./marks";
+import { coverStrip, disc, due, esc, pri, sessionAge, sessionChip, since } from "./marks";
 import type { NeedRow, PageCard, PageModel, PageQuestion } from "./model";
 import { isMine } from "./needs";
 import { personOf } from "./people";
@@ -49,7 +49,9 @@ export function answerForm(question: PageQuestion): string {
 
 function sessionsLane(model: PageModel, now: Date): string {
   const chips = model.sessions.map((session) => sessionChip(model.people, session, now)).join("");
-  return `<div class="lane"><div class="h">Sessions <span class="more">${model.sessions.length} in the last day</span></div><div class="fleet">${chips || `<p class="empty">No session wrote to the board today.</p>`}</div></div>`;
+  const warning = model.board.footer.sessions;
+  const notice = warning ? `<p class="notice">Activity unconfirmed · ${esc(warning)}</p>` : "";
+  return `${notice}<div class="lane"><div class="h">Sessions <span class="more">${model.sessions.length} observed or reported</span></div><div class="fleet">${chips || `<p class="empty">No recent sessions to show.</p>`}</div></div>`;
 }
 
 function movingLane(model: PageModel, now: Date, snapshot = false): string {
@@ -62,7 +64,7 @@ function movingLane(model: PageModel, now: Date, snapshot = false): string {
 
 export function cardRow(model: PageModel, card: PageCard, now: Date): string {
   const latest = card.sessions[0];
-  const age = latest ? (latest.state === "writing" ? `<span class="age2 now">now</span>` : `<span class="age2">${since(latest.lastWriteAt, now)}</span>`) : `<span class="age2"></span>`;
+  const age = latest ? (latest.state === "writing" ? `<span class="age2 now">now</span>` : `<span class="age2">${sessionAge(latest, now)}</span>`) : `<span class="age2"></span>`;
   const dueChip = card.due.kind === "none" ? "" : due(card.due, true);
   const sub = `<span class="sub">${esc(card.tags.join(", "))}${dueChip}</span>`;
   const p0 = card.priority === "p0" ? " p0" : "";

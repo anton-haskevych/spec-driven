@@ -232,8 +232,8 @@ function changesOf(db: Database): number {
 export const stopsOlder = (db: Database, needsWriter: number): boolean => Number(readMeta(db, "min_writer")) < needsWriter;
 
 function addEvent(db: Database, event: NewEvent, at: number): void {
-  db.run("INSERT INTO events (at, project, spec, phase, kind, person, by_session, to_session, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [at, event.project, event.spec ?? null, event.phase ?? null, event.kind, event.person ?? null, event.bySession ?? null, event.toSession ?? null, event.text]);
+  db.run("INSERT INTO events (at, project, spec, phase, kind, person, by_session, to_session, text, machine) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [at, event.project, event.spec ?? null, event.phase ?? null, event.kind, event.person ?? null, event.bySession ?? null, event.toSession ?? null, event.text, event.machine ?? null]);
 }
 
 function addUnsent(db: Database, row: Unsent, at: number): void {

@@ -1,4 +1,4 @@
-import { displacedLines } from "../plan/displaced-notes";
+import { displacedLines } from "../plan/displaced-changes";
 import { planProblem } from "../plan/progress";
 import type { Assignment } from "../crew/assignment";
 import { workerStartup } from "../context/worker-startup";

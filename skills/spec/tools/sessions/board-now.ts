@@ -20,7 +20,7 @@ export function boardNow(db: Database, project: string, { spec, phase }: Listene
   const specs: Heard["specs"] = Object.fromEntries([...plan ? [[spec, specHeard(plan)] as const] : [], ...others.map((other) => [other.spec.name, onlyNeeded(specHeard(other), waitsFor.filter((need) => need.spec === other.spec.name))] as const)]);
   const plans = new Map([...plan ? [plan] : [], ...others].map((each) => [each.spec.name, each]));
   return {
-    heard: { specs, ...(holder && { holder: holder.session }) }, waitsFor, ...(holder && { holder }),
+    heard: { specs, ...(holder && { holder: holder.session, holderMachine: holder.machine }) }, waitsFor, ...(holder && { holder }),
     words(name, id) {
       const at = plans.get(name), answer = at?.questions?.find((question) => question.id === id)?.answer;
       return answer ?? at?.phases.flatMap(({ tasks }) => tasks).find((task) => task.id === id);
@@ -41,8 +41,8 @@ function relationsOf(db: Database, project: string, spec: string) {
 }
 
 function holderOf(db: Database, project: string, spec: string, phase: string): Now["holder"] {
-  const row = db.query<{ session: string; person: string; takenAt: string }, [string, string, string]>("SELECT session, person, taken_at AS takenAt FROM claims WHERE project = ? AND spec = ? AND phase = ?").get(project, spec, phase);
-  return row ? { session: row.session, person: row.person, at: whenTaken(new Date(row.takenAt), new Date()) } : undefined;
+  const row = db.query<{ session: string; machine: string; person: string; takenAt: string }, [string, string, string]>("SELECT session, machine, person, taken_at AS takenAt FROM claims WHERE project = ? AND spec = ? AND phase = ?").get(project, spec, phase);
+  return row ? { session: row.session, machine: row.machine, person: row.person, at: whenTaken(new Date(row.takenAt), new Date()) } : undefined;
 }
 
 const whenTaken = (at: Date, now: Date) => `${at.toDateString() === now.toDateString() ? "" : `on ${at.toLocaleDateString("en", { month: "long", day: "numeric" })} `}at ${at.toTimeString().slice(0, 5)}`;

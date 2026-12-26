@@ -83,10 +83,11 @@ export function importTold(db: Database, run: string, told: string): void {
 }
 
 // Its worker is gone, so no answer could reach it, and an open question holds its phase.
-export function closeQuestion(hub: Hub, run: string, number: number, now: number): Result<void> {
+export function closeQuestion(hub: Hub, run: string, number: number, now: number): Result<{ text: string; answer: string } | null> {
   return change(hub, (db) => {
     db.run("UPDATE crew_questions SET answer = ?, answered_at = ? WHERE run = ? AND number = ? AND answer IS NULL", [NOBODY_ASKS, now, run, number]);
-    return { ok: true, value: undefined, events: "bookkeeping" };
+    const value = db.query<{ text: string; answer: string }, [string, number]>("SELECT text, answer FROM crew_questions WHERE run = ? AND number = ?").get(run, number);
+    return { ok: true, value, events: "bookkeeping" };
   });
 }
 

@@ -31,6 +31,7 @@ export interface CloudAssignment {
 }
 
 interface CloudWork {
+  provider: string;
   state: SpecState<SpecFolder>;
   phase: PhaseState;
   assignment: CloudAssignment;
@@ -39,12 +40,13 @@ interface CloudWork {
 const ownFile = (name: string) => readFileSync(join(import.meta.dir, "../..", name), "utf8").trim();
 const READ_FIRST = ["CLAUDE.md", "product-brief.md", "design.md", "technical.md", "code-map.md"];
 
-export function cloudBrief(tree: string, { state, phase, assignment }: CloudWork): Result<string> {
+export function cloudBrief(tree: string, { state, phase, assignment, provider }: CloudWork): Result<string> {
   const spec = state.spec.name, refusal = cloudPhaseObjection(spec, phase);
   if (refusal) return { ok: false, reason: refusal };
   const settings = loadSettings(tree), docs = docsOf(state.spec), folder = relative(tree, state.spec.dir);
   return { ok: true, value: [
     `You are a cloud worker. Build phase ${phase.id} (${phase.name}) of the spec ${spec} by the rules below.`,
+    "## Provider instructions\n\n" + provider,
     ownFile("cloud-worker.md"),
     "# Your assignment",
     ...(assignment.notes.length ? ["## Notes from the overseer\n\n" + assignment.notes.map((note) => `- ${note}`).join("\n")] : []),

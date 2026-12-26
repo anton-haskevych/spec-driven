@@ -106,6 +106,27 @@ test("whatever two people save and claim lands once, in order, and nobody is tol
 
 const [ANTON, other, TARAS] = SESSIONS, ALPHA = { spec: "alpha", phase: "1" } as const, BETA = { spec: "beta", phase: "1" } as const;
 
+test.each([false, true])("one phase copies a commit before another pushes it from the same folder (lost edit: %s)", async (lostEdit) => {
+  const world = await started(), { origin, computers: [mac] } = world;
+  await world.take(other, { spec: "alpha", phase: "2" }, false);
+  await world.take(other, ALPHA, false);
+  origin.release("sealed");
+  await world.take(other, ALPHA, false);
+  expect(origin.holderOf(ALPHA)).toBeUndefined();
+  if (lostEdit) mac.folders.edit(other.id, "b");
+  mac.folders.commit(other.id, false, "a");
+  const folder = mac.folders.of(other.id), unsaved = { ...folder.edits };
+  if (lostEdit) {
+    mac.endTurn(other.id);
+    for (let step = 0; step < 6 && !origin.copies.size; step++) await play(world, { does: "goes on", which: 0 });
+    expect(origin.copies.size).toBe(1);
+    mac.folders.throwAway(other.id);
+  }
+  expect(await calmDown(world)).toEqual([]);
+  expect(origin.branches.get(folder.branch)).toEqual(folder.commits);
+  expect([...origin.copies.values()].map(({ edits }) => edits)).toEqual(lostEdit ? [unsaved] : []);
+});
+
 const inFolder = fc.oneof(
   { weight: 8, arbitrary: fc.constantFrom("edits" as const, "edits another file" as const, "commits one file" as const, "commits" as const, "commits a key" as const, "throws its edits away" as const, "loses its folder" as const) },
   { weight: 7, arbitrary: fc.constantFrom("ends a turn" as const, "all go on" as const) },

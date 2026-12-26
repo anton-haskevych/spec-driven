@@ -6,7 +6,7 @@ import { phaseDocDone, readJoinedPlan } from "../plan/state-source";
 import type { CommitPush } from "../publish/push-commit";
 import { confirmedIn } from "../record/confirmed";
 import type { RecordView } from "../record/view";
-import { forgetAside, forgetFolder, noteTold, phaseFolders, phaseFoldersIn, setAside, settleFolder, type PhaseFolder } from "../sessions/phase-folders";
+import { forgetAside, forgetFolder, noteTold, phaseFolders, phaseFoldersIn, recheckCopies, setAside, settleFolder, stillWorkingIn, type PhaseFolder } from "../sessions/phase-folders";
 import type { Copy, OwnCopy } from "../sessions/saved-copy";
 import { lostWords, mustStay, SAFE, whatToTell, type InTheWay, type Looked } from "../sessions/saved-edits-rules";
 import type { Whereabouts } from "./left-copies";
@@ -44,6 +44,9 @@ export async function sendWork(ports: WorkPorts, goesOn: () => boolean): Promise
   let count = 0;
   for (const row of asked.value) {
     if (!goesOn()) break;
+    const current = read(hub, (db) => stillWorkingIn(db, row));
+    if (!current.ok) return { kind: "problem", reason: current.reason };
+    if (!current.value) continue;
     const sent = await sendFolder(ports, row);
     // The next folder has the same remote.
     if (sent.kind === "problem") return sent;
@@ -61,9 +64,14 @@ async function sendFolder(ports: WorkPorts, row: PhaseFolder): Promise<Sent> {
   if (!look.ok) return settled(ports, row, { problem: { reason: look.reason } }, row.copy, 0);
   const moved = look.value.ahead ? await moveBranch(ports, row, folder, look.value) : { count: 0 };
   if ("offline" in moved) return tooLate(ports, row, moved.offline);
+  if ("reassigned" in moved) return { kind: "nothing" };
   // Asking the remote took a while, and meanwhile the folder can be another one.
   const now = look.value.ahead ? ports.folder(row.folder) : folder, seen = now === folder ? look : now?.look();
   if (!now || !seen) return done(settleFolder(hub, row, { copy: row.copy, told: row.told }), moved.count);
+  if (moved.count && seen.ok && !seen.value.ahead) {
+    const asked = recheckCopies(hub, row);
+    if (!asked.ok) return { kind: "problem", reason: asked.reason };
+  }
   return seen.ok ? copyFolder(ports, row, now, seen.value, moved) : settled(ports, row, { problem: { reason: seen.reason } }, row.copy, moved.count);
 }
 
@@ -113,11 +121,13 @@ function lostOf(folder: FolderPorts, copy: Copy, { edited, during }: FolderLook)
   return mustStay(found.value, { isSameFolder, isClean: !edited.length }) ? found.value.lost : undefined;
 }
 
-async function moveBranch(ports: WorkPorts, row: PhaseFolder, folder: FolderPorts, { head, branch, held }: FolderLook): Promise<Moved | { offline: string }> {
+async function moveBranch(ports: WorkPorts, row: PhaseFolder, folder: FolderPorts, { head, branch, held }: FolderLook): Promise<Moved | { offline: string } | { reassigned: true }> {
   const { hub, project } = ports, problem = await ports.refresh();
   if (problem !== undefined) return { offline: problem };
-  const board = read(hub, (db) => confirmedIn(db, project)), why = whyCommitsWait(hub, project, row, { ...(branch && { branch }), ...(held && { held }) });
-  if (!board.ok) return { count: 0 };
+  const board = read(hub, (db) => stillWorkingIn(db, row) ? confirmedIn(db, project) : undefined);
+  if (!board.ok) return { offline: board.reason };
+  if (!board.value) return { reassigned: true };
+  const why = whyCommitsWait(hub, project, row, { ...(branch && { branch }), ...(held && { held }) });
   if (why || !branch) return { count: 0, ...(why && why !== "quiet" && { stays: why }) };
   const pushed = folder.push(head, branch, board.value);
   if (pushed.kind === "pushed") return { count: 1 };

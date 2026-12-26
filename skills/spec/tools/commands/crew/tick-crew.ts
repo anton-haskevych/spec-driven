@@ -225,7 +225,7 @@ function startReport(tried: readonly Tried[], own: readonly Worker[], deps: Crew
     if (row?.state === "started") {
       const { id } = knownWorker(row);
       result.started.push({ id, title });
-      result.done.push(row.cloud ? startedInCloud(row) : launchedLine(id, title));
+      result.done.push(row.cloud ? startedInCloud(row, deps) : launchedLine(id, title));
     } else if (ran.kind === "waits") {
       result.capacity = true;
       result.done.push(`${spec} ${target} waits for a slot: ${ran.reason}`);

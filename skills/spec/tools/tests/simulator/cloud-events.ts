@@ -118,7 +118,7 @@ function wrong(world: Computer): string[] {
   const hasClaim = (session: string | undefined) => claims.some((claim) => claim.session === session);
   if (rows.some((row) => cloud.lineOf(row).mind.answers.size)) reached.add("a worker acted on its answer");
   if (rows.some(({ leftWhy }) => leftWhy === QUIET)) reached.add("a quiet worker was closed");
-  if (rows.some(({ leftWhy }) => leftWhy === "was stopped")) reached.add("a stopped worker left");
+  if (rows.some(({ closing, cloud }) => closing?.stoodDown && cloud?.leaves?.why === "stopped")) reached.add("a stopped worker left");
   if (rows.some(({ leftWhy }) => leftWhy === "was brought back to this computer")) reached.add("a phase was brought back");
   if (store.read().workers.some((worker, at, all) => worker.moveToCloud && !occupies(worker) && all.slice(at + 1).some((other) => sameWork(other, worker) && other.cloud && other.state === "started"))) reached.add("a phase moved to the cloud");
   if (cloud.late.size) reached.add("a closed launch pushed");

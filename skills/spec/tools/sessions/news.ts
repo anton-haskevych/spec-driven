@@ -1,3 +1,4 @@
+import { hostname } from "node:os";
 import type { Result } from "../core/result";
 import { eventsAfter } from "../hub/events";
 import { read, type Hub } from "../hub/open";
@@ -16,7 +17,7 @@ export interface News {
 }
 
 // Undefined: this session follows no spec.
-export async function newsOf(hub: Hub, session: string, now = Date.now()): Promise<Result<News | undefined>> {
+export async function newsOf(hub: Hub, session: string, now = Date.now(), host = hostname()): Promise<Result<News | undefined>> {
   const quick = read(hub, (db) => {
     const listener = listenerIn(db, session);
     return listener && { listener, seen: seenBy(db, hub.id, listener), dropped: [...droppedOf(db, listener.project, session), ...savedEditsNews(db, listener.project, session)] };
@@ -29,7 +30,7 @@ export async function newsOf(hub: Hub, session: string, now = Date.now()): Promi
   const [{ newsFor }, { placeOf }] = await Promise.all([import("./news-rules"), import("./listen")]);
   return read(hub, (db) => {
     const { place, board } = placeOf(hub, db, listener), { told } = listener;
-    const lines = told ? newsFor({ self: session, listener, heard: told.heard, now: board, who: whoSince(hub, listener.project, session, told) }) : [];
+    const lines = told ? newsFor({ self: session, host, listener, heard: told.heard, now: board, who: whoSince(hub, listener.project, session, told) }) : [];
     return newsWith(hub, listener, lines, place, dropped, now);
   });
 }

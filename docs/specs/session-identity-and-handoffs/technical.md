@@ -83,6 +83,8 @@ At the command boundary use the actor for tick and tree-import authors. Keep que
 
 Reject contradictions before a new save. For an existing contradictory row, preserve its full original payload, marker and reason outside the active send set, with no branch send, stamp or visible overlay for that change. Use the existing hub transaction, record status and notice delivery. A truncated notice alone loses the work. Avoid a permanent retry with no way out. The next ordinary correction must allow recovery without replaying the rejected row. Independent changes proceed. Keep valid board holds, remote retries, marker reconciliation, release ordering and quick close intact.
 
+Local `record status` shows the original task evidence, writer data, reason and marker of a retained tick. After a session reads it, a new tick for the same spec, phase and task links that recovery to the correction's marker. Confirmation retires the matching recovery even after a lost reply. An unrelated tick or a correction that fails leaves the original available.
+
 Old import checks historical landing before inferring a missing legacy actor. Retain the moved files. A malformed supplied actor is different from an omitted one. Keep valid session-only Claude ticks and older tree-only records readable. Use `crewId` when comparing current unsent writers to worker rows during migration. Do not infer that a worker must restart from the token's spelling.
 
 ## 4. Pickup and deliberate continuation
@@ -109,3 +111,9 @@ Inject configured readers into ordinary display, crew board, page JSON and serve
 - Combine qualified observations with recent registrations and current claims. Show app, person, phase when held, machine and freshness. The claim outranks a stale title. Label registration-only activity as last reported. Keep unobserved local Codex sessions unknown when a Claude list is empty. Preserve remote-only reports and deduplicate only exact matches. Apply to focus, person, crew display, page chips and revision assignment summaries. Keep page input limited to answers.
 - Keep the existing conservative `safe` decision. Compute display reasons even when a row already lacks a star. Carry known overlaps in `sharesWith` and expose sibling or tree reasons alongside the existing coverage warning. Preserve them in ordinary single-lane text and filtered JSON. Do not set crew `coordination` merely to explain an overlap. Compare `selectionWorld`, preview and launch outcomes with the same inputs. Keep local-only reads free of connections and preserve published status's separate claim judge.
 - Use [the board examples](design.md#board) for the normal surface. A complete roster of Desktop chats, new background services, new prompts, cloud selection and scheduling changes are outside this work.
+
+### Display fields
+
+Board version 3 keeps `sharesWith` and adds `overlaps` with the shared paths and `sharesWithPhase` for a sibling conflict. A missing star alone says nothing about the files. The crew still receives `coordination` only when overlap is the sole obstacle. Session rows include the app. An unobserved report has unknown status and its last write time.
+
+Page sessions carry `activity` and `since`. The age refers to the observed state, report or claim as labelled. Only a report supplies `lastWriteAt`. The writing indicator requires a busy observation and, for a phase-specific card, a matching phase. Unclaimed reviews remain visible on the board.

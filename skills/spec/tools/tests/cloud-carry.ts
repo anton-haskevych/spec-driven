@@ -19,7 +19,6 @@ export function crewWithCloudWorkers(dir: string, at: { branch: string; now: Dat
   const root = realpathSync(dir), told: string[] = [], hub = valueOf(openHub());
   const deps = { ...crewDepsOn(isolatedRunner, { now: () => at.now, env: { CLAUDE_CODE_SESSION_ID: "s-overseer" } }), seams: sendsHere(isolatedRunner) };
   deps.hosts = { ...deps.hosts, "claude-cloud": { ...forbiddenCloud,
-    list: async (known) => known.map(({ id }) => ({ id, facts: { runtime: "claude-cloud", pushes: { unread: "nobody asked" } } })),
     async send(_, { text, resume }, gate) {
       const sent = await sendThrough(gate, { resume, turns: "", boundary: "", input: digest(text) }, async () => void told.push(text));
       return "refused" in sent ? { kind: "not-delivered", reason: sent.refused } : { kind: "delivered", turn: "sent" };

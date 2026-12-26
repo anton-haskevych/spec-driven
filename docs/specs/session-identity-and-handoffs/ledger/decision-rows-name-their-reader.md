@@ -13,5 +13,6 @@ starts a sender for every project with something left. The hub learns a number a
 It stops every older session on the computer until it restarts, so give it only to a change that an older sender would drop.
 A renamed command is no way around that: older senders keep it waiting and let later changes of the phase pass.
 
-Contradictory changes of other kinds can use `record/displaced.ts` as it is: name the command in `KEPT_WHOLE` (`sync/send.ts`).
-Checked against the real 2.108.3 sender in a throwaway hub: it pushed nothing and dropped nothing.
+Phase 1 checked the real 2.108.3 sender in a throwaway hub. It pushed nothing and dropped nothing.
+
+Phase 3 keeps the existing stored shape. `record/replay.ts` classifies contradictory changes for recovery before any sender callback. `sync/send.ts` retains these and rejected notes through `record/displaced.ts`.

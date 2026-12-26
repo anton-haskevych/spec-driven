@@ -1,3 +1,4 @@
+import { sameHost } from "../sessions/same-host";
 import type { Claim } from "./claim";
 import type { Holder } from "./holder";
 
@@ -29,3 +30,7 @@ export const RELEASE_MS = 45_000;
 export const releaseOf = ({ project, spec, phase }: Pick<ClaimRow, "project" | "spec" | "phase">) => `release ${project} ${spec} ${phase}`;
 
 export const holderOfRow = ({ person, machine }: ClaimRow): Holder => ({ user: person, host: machine });
+
+export function heldBy(claim: Pick<ClaimRow, "session" | "machine" | "person">, owner: { session: string; host: string; person?: string }): boolean {
+  return claim.session === owner.session && sameHost(claim.machine, owner.host) && (owner.person === undefined || claim.person === owner.person);
+}

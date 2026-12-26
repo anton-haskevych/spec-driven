@@ -1,7 +1,5 @@
-import { boardMe, loadBoardInputs } from "../board/load";
-import { buildBoard } from "../board/lanes";
+import { displayBoard } from "./display-board";
 import type { CrewDeps } from "../crew/deps";
-import { ownSessionId } from "../sessions/own";
 import { boardOutput, parseBoardArgs } from "./board";
 import { crewsCommand } from "./crew/crew-commands";
 import { inCrews, type CrewsAtHand } from "./crew/open-crews";
@@ -20,7 +18,6 @@ export async function crewCommand(projectDir: string, args: readonly string[], e
 async function observeBoard(root: string, args: string[], deps: CrewDeps): Promise<string> {
   const parsed = parseBoardArgs(args, true);
   if (typeof parsed === "string") return parsed;
-  const now = deps.now();
-  const read = await loadBoardInputs(root, { local: parsed.local, ownSessionId: ownSessionId(deps.env) }, deps, now);
-  return boardOutput(read.ok ? { ok: true, value: buildBoard(read.value, now, boardMe(root, deps.runner)) } : read, parsed, true);
+  const read = await displayBoard(root, parsed, { ...deps, now: deps.now(), codexReader: deps.hosts.codex.sessions });
+  return boardOutput(read, parsed, true);
 }

@@ -111,6 +111,6 @@ export function briefFor(tree: string, deps: CrewDeps, { spec, target, branch = 
   const lane = layout && laneSpecBranch(layout, branch);
   const sharedBranch = lane ?? defaultBranch(tree, deps.runner);
   if (!phase || !sharedBranch) return refuse(phase ? "nobody can tell the default branch" : `phase ${target} is not in ${spec}`);
-  return cloudBrief(tree, { state, phase, assignment: { branch: cloud?.branch ?? "", phaseBranch: branch, sharedBranch,
+  return cloudBrief(tree, { provider: deps.hosts["claude-cloud"].instructions, state, phase, assignment: { branch: cloud?.branch ?? "", phaseBranch: branch, sharedBranch,
     ...(base && { base }), ...(lane && { preparedLane: true }), ...said } });
 }
