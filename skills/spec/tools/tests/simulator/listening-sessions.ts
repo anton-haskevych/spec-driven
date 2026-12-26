@@ -155,7 +155,7 @@ export function listeningSessions(folder: string, reached = new Set<Moment>()) {
       if (!tip()) return;
       const actor = { ref: legacyClaudeRef(session), host: computer.host }, text = `words ${++changes}`, at = new Date(now()).toISOString(), who = { ...actor, who: "anton", tree: "anton" }, about = { spec: "alpha", phase };
       const change: SavedChange = { actor, facts: who, ...{ rewords: { command: "task", args: { ...about, action: "edit", task: `${phase}.${n}`, text } }, adds: { command: "task", args: { ...about, action: "add", texts: [text] } },
-        ticks: { command: "tick", args: { ...about, task: `${phase}.${n}`, evidence: "c".repeat(40), at, session, actor, tree: "anton" } } }[what] };
+        ticks: { command: "tick", args: { ...about, task: `${phase}.${n}`, evidence: "c".repeat(40) + " on origin/feat/test", at, session, actor, tree: "anton" } } }[what] };
       const outcome = computer.save(change);
       if (outcome.kind === "saved") saved.push({ session, marker: valueOf(unsentChanges(hub, PROJECT)).find(({ id }) => id === outcome.id)!.marker });
     },

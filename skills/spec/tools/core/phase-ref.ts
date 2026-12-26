@@ -16,3 +16,7 @@ export function phasesInRef(ref: string, phaseIds: readonly string[]): string[] 
   const [, from = "", to = ""] = range;
   return phaseIds.filter((id) => phaseInRange(id, from, to));
 }
+
+export function normalizedRef(raw: string): string {
+  return raw.trim().replace(/^phase\s+/i, "").replace(/\s*#\s*/g, "#");
+}

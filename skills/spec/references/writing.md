@@ -18,7 +18,7 @@
   - **Spec state** (< 20 lines) — the suggested PR split (from the phases' `pr:` fields, listed by `spec.ts ready <name>`), one `PR #<n> · <branch>` line per PR, added once by the session that opens it ([execute §10](pr-gate.md)), and pr-babysit's merge records. A joined spec has neither line: its PR documents hold them ([Spec fields on the board](tools/plans.md#spec-fields-on-the-board)). Phases done / left are not hand-written here: `progress.md`, status and the board show them, and a per-session refresh collided between parallel sessions.
   - **Pre-PR checks** — checkboxes scoped to the subprojects the spec touches (derive from `code-map.md`). Ticked before the PR opens: a draft unless project settings say `pr.draft: false`. Never straight to `main`.
 - **Project-scoped checks.** The concrete checks depend on which build targets the spec touches. If the project defines canonical checks (a `.claude/` convention, a CI manifest), use those; otherwise default, per touched module, to: tests pass · lint + typecheck/compile · any feature-specific e2e.
-- **Scaffolded by create; written at the PR moment.** Not immutable — it's a live gate, edited in place when a PR opens or merges and when pre-PR checks are ticked. A spec whose phases are all task phases opens no PR and has no `pr-opening.md`.
+- **Scaffolded by create; written at the PR moment.** Not immutable — it's a live gate, edited in place when a PR opens or merges and when pre-PR checks are ticked. A spec without code opens no PR and has no `pr-opening.md`.
 
 ## reviews/ and research/ semantics
 

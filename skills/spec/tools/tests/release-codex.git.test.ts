@@ -56,7 +56,7 @@ describe("an existing mixed plan ships on request from Codex (real git)", () => 
 
     // The open task can only pass after the release, so finishing first would never end. The overseer moves it behind.
     expect(await here.release()).toContain("phase 5 is finished first");
-    expect(await here.direct("phase", "add", "mixed", "Verify the reader", "--after", "5", "--needs-merged", "5", "--code", "false", "--task", "Verify it on the merged release")).toContain("5a");
+    expect(await here.direct("phase", "add", "mixed", "Verify the reader", "--after", "5", "--needs-merged", "5", "--work", "setup", "--task", "Verify it on the merged release")).toContain("5a");
     expect(await here.direct("phase", "task", "mixed", "5", "--drop", "5.3")).toContain("5.3");
     expect(await here.tick()).toContain("crew launch babysit mixed default");
     expect(sealedPhases(crew)).toEqual(["1", "2", "5"]);

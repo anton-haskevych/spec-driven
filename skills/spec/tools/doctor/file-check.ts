@@ -1,3 +1,4 @@
+import { projectWaits } from "../plan/wait-graph";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { readTextIfExists } from "../core/files";
@@ -137,7 +138,7 @@ function phaseFileIssues(location: SpecFileLocation, check: FileCheck): Issue[] 
   return [
     ...phaseEdgeIssues(state, check.phaseNodes(), pointer),
     ...phaseScheduleIssues(state, check.today, pointer),
-    ...taskPhaseIssues(state, pointer),
+    ...taskPhaseIssues(state, pointer, projectWaits(check.phaseNodes(), check.plans().state)),
     ...phaseGateIssues(state, pointer),
     ...phasePlaybookIssues(state, check.playbooks(), pointer),
   ];

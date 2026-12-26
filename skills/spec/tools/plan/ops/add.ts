@@ -1,3 +1,4 @@
+import { newWorkProblem, readWork } from "../../core/work-kind";
 import { isGateItem } from "../../core/gate";
 import { withoutUndefined } from "../../core/read-fields";
 import { familyOf, nextIntegerId, nextLetterIds } from "../../phases/ids";
@@ -14,10 +15,12 @@ export interface AddIntent {
   tasks: string[];
 }
 
-export function addEdit(intent: AddIntent): (plan: JoinedPlan) => Edit<PlanChange> {
+export function addEdit(intent: AddIntent, source: "new" | "legacy" = "new"): (plan: JoinedPlan) => Edit<PlanChange> {
   return (plan) => {
     const placed = placement(plan, intent.after);
     if (typeof placed === "string") return { refused: placed };
+    const problem = newWorkProblem(placed.id, intent.edges);
+    if (problem && source === "new") return { refused: problem };
     const file = phasePointer(placed.id, intent.title);
     const owner = plan.phases.find((phase) => phase.file === file);
     if (owner) return { refused: `${file} already belongs to phase ${owner.id}` };
@@ -41,7 +44,9 @@ export function newPhase(id: string, title: string, file: string, edges: PhaseFi
     needsDeployed: edges.needsDeployed?.length ? [...edges.needsDeployed] : undefined,
     sameFilesAs: edges.sameFilesAs?.length ? [...edges.sameFilesAs] : undefined,
     pr: edges.pr,
-    code: edges.code ?? true,
+    ...readWork(edges.work, edges.code ?? true),
+    gate: edges.gate,
+    why: edges.why,
     tasks,
   });
 }

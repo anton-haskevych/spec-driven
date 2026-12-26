@@ -1,3 +1,5 @@
+import { readPlansAt } from "../../plan/read-plans";
+import { isCardWork, workRefusal, workTag } from "../../cards/work-tag";
 import { originOf as cardOrigin, readCards } from "../../cards/read";
 import { loadNodes } from "../../graph/nodes";
 import type { PhaseDeps } from "../../plan/phase-writer";
@@ -18,7 +20,7 @@ export async function addCard(projectDir: string, args: readonly string[], deps:
   if (!flags || flags.positionals.length !== 1 || !title?.trim()) return `usage: ${usage}`;
   const origin = originOf(flags, deps);
   if (typeof origin === "string") return refusedLine("add", origin);
-  const covers = coverProblems(projectDir, flags.values.cover ?? []);
+  const covers = coverProblems(projectDir, deps, flags.values.cover ?? []);
   if (covers) return refusedLine("add", covers);
   return landNewCard(projectDir, deps, "add", (people, at) => addIntent(title, flags, origin, people, at),
     (intent, see) => view => {
@@ -46,15 +48,16 @@ export async function landNewCard(projectDir: string, deps: PhaseDeps, action: s
 }
 
 // Checked against this checkout: prep covers a spec whose folder isn't on the default branch yet.
-export function coverProblems(projectDir: string, refs: readonly string[]): string | undefined {
+export function coverProblems(projectDir: string, deps: PhaseDeps, refs: readonly string[]): string | undefined {
   if (refs.length === 0) return undefined;
-  const nodes = loadNodes(projectDir);
+  const nodes = loadNodes(projectDir, readPlansAt(projectDir, deps, deps.now()));
   const problems = refs.flatMap((ref) => coverRefProblem(ref, nodes) ?? []);
   return problems.length > 0 ? problems.join("; ") : undefined;
 }
 
 function addIntent(title: string, flags: CardFlags, origin: AddCardIntent["origin"], people: readonly string[], at: string): AddCardIntent | { refused: string } {
   const { values } = flags;
+  if (values.work !== undefined && !isCardWork(values.work)) return { refused: workRefusal(values.work) };
   const chosen = choices(values);
   if (typeof chosen === "string") return { refused: chosen };
   const assignee = values.assignee === undefined ? undefined : resolveAssignee(values.assignee, people);
@@ -65,7 +68,7 @@ function addIntent(title: string, flags: CardFlags, origin: AddCardIntent["origi
     ...(chosen.priority ? { priority: chosen.priority } : {}),
     ...(values.due ? { due: values.due } : {}),
     ...(assignee ? { assignee: assignee.name } : {}),
-    tags: values.tag ?? [],
+    tags: values.work ? [...(values.tag ?? []), workTag(values.work)] : values.tag ?? [],
     ...(values.cover?.length ? { coveredBy: values.cover } : {}),
     ...(values.note ? { note: values.note } : {}),
     at,

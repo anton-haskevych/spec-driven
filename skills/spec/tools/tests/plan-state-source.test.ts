@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { copyOf, specFiles } from "./join-fixtures";
 import { parkEntries, parkOf } from "../core/park";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { joinedSpecState, stateSourceFor, composePhase, taskLine } from "../plan/state-source";
@@ -176,4 +177,15 @@ describe("stateSourceFor", () => {
       expect(state.phases[0]?.entry).toContain("file task");
     }
   });
+});
+
+test("files and board use a known kind and fall back to code for future kinds", () => {
+  for (const [work, code, expected] of [["setup", true, false], ["code", false, true], ["future", false, false], ["future", true, true]] as const) {
+    const files = specFiles([{ id: "1", edges: `work: ${work}\ncode: ${code}`, tasks: ["Build"] }]);
+    const view = viewOf({ [specDocPath("checkout")]: specDoc(), [phaseDocPath("checkout", "1")]: { ...phaseDoc(), work, code } });
+    const joined = stateSourceFor(view)(SPEC, () => undefined);
+    for (const state of [copyOf("main", "base", files).state, joined]) {
+      expect(state.phases.map(p => [p.id, p.work, p.code])).toEqual([["1", work === "future" ? undefined : work, expected]]);
+    }
+  }
 });

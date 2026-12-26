@@ -1,3 +1,4 @@
+import { historyText, fileHistory } from "../plan/revision/history";
 import { expect, test } from "bun:test";
 import { parsePhaseEdges } from "../core/phase-edges";
 import { parseFrontmatter } from "../core/frontmatter";
@@ -37,12 +38,12 @@ test("a queued change keeps the merge wait it asked for", () => {
   const set = { spec: "checkout", phase: "1", fields: { needsMerged: ["2"] } };
   expect(PLAN_INTENTS.set.read(set)).toEqual(set);
   const add = PLAN_INTENTS.add.read({ spec: "checkout", title: "Verify", tasks: [], edges: { needsMerged: ["1"], code: false } });
-  expect(add && phasesAfter(addEdit(add)(plan())).at(-1)).toMatchObject({ needsMerged: ["1"], code: false });
+  expect(add && phasesAfter(addEdit(add, "legacy")(plan())).at(-1)).toMatchObject({ needsMerged: ["1"], code: false });
 });
 
 test("a draft and an export carry the wait between the board and the files", () => {
-  const draft = { phases: [{ id: "1", title: "Build", file: "phases/1.md", needs: [], tasks: ["Build"] },
-    { id: "1a", title: "Check", file: "phases/1a.md", needs: [], needsMerged: ["1"], code: false, tasks: ["Read the installed version"] }] };
+  const draft = { phases: [{ id: "1", work: "code", title: "Build", file: "phases/1.md", needs: [], tasks: ["Build"] },
+    { id: "1a", work: "setup", title: "Check", file: "phases/1a.md", needs: [], needsMerged: ["1"], code: false, tasks: ["Read the installed version"] }] };
   const applied = planApply("checkout", draft, { joinedAt: "2026-12-22T09:00:00-08:00", joinedFrom: "base" });
   if ("problems" in applied) throw Error(applied.problems.join());
   const exported = planExport(applied, { progress: "# Checkout\n", phases: [{ pointer: "phases/1a.md", text: "# Phase 1a — Check\n" }] }, false);
@@ -81,6 +82,23 @@ test("only the spec that waits for a merge moves above the layout older plugins 
 test("this version reads and writes a spec at the raised layout", () => {
   const view = viewOf(joinedDocs("checkout", [phaseDoc(), phaseDoc({ id: "2", needsMerged: ["1"] })], { layout: 5 }));
   expect(planSourceOf({ kind: "read", view, live: true }).marks("checkout")).toHaveLength(2);
-  const tick = tickPlan({ spec: "checkout", phase: "1", task: "1.1", evidence: "abc1234", at: "2026-12-22T09:00:00Z", tree: "t" })(view);
+  const tick = tickPlan({ spec: "checkout", phase: "1", task: "1.1", evidence: "c".repeat(40) + " on origin/feat/test", at: "2026-12-22T09:00:00Z", tree: "t" })(view);
   expect(tick).toMatchObject({ ops: [{ path: phaseDocPath("checkout", "1") }] });
+});
+
+test("split, export and revision history retain wait reasons, work and gate", () => {
+  const original = phaseDoc({ id: "2", work: "design", code: false, gate: "design", needs: ["1"], why: { "1": "schema" } });
+  const phases = phasesAfter(splitEdit({ spec: "checkout", id: "2", titles: ["Mockup"], items: [[1]] })(plan([phaseDoc(), original])));
+  const part = phases.at(-1)!;
+  const expected = { work: "design", code: false, gate: "design", why: { "1": "schema" } };
+  expect(part).toMatchObject(expected);
+  const revised = plan(phases);
+  const files = planExport(revised, { progress: "", phases: [{ pointer: part.file, text: "# Part\n" }] }, false).files;
+  expect(parseFrontmatter(files.find(f => f.pointer === part.file)!.text)).toMatchObject({ data: expected });
+  expect(fileHistory(() => historyText(revised))?.phases.at(-1)).toMatchObject(expected);
+});
+
+test("moving an open setup task into code raises only that spec's writer floor", () => {
+  const phases = [phaseDoc({ work: "setup", code: false }), phaseDoc({ id: "2" })];
+  expect(specPatch({ spec: "checkout", tasks: ["1.1"], to: "2" }, phases)).toMatchObject({ patch: { layout: 7 } });
 });

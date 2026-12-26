@@ -1,3 +1,4 @@
+import { reserved, withWork, workOf, type CardWork } from "./work-tag";
 import { withoutUndefined } from "../core/read-fields";
 import type { Priority } from "../core/schedule";
 import type { RecordView } from "../record/view";
@@ -35,24 +36,31 @@ export function spellingOf(view: RecordView, name: string): string {
   return known.find((each) => each.toLowerCase() === name.trim().toLowerCase()) ?? name.trim();
 }
 
-export function tagCardPlan(intent: TagCardIntent, see?: See): RecordPlan {
+export function tagCardPlan(intent: TagCardIntent | { id: string; work: CardWork }, see?: See): RecordPlan {
   return cardPlan((view) => {
     const card = openCard(view, intent.id);
     if (typeof card === "string") return { refused: card };
-    const removed = new Set(intent.remove.map((name) => name.toLowerCase()));
-    const kept = card.tags.filter((tag) => !removed.has(tag.toLowerCase()));
-    const added = intent.add.map((name) => spellingOf(view, name)).filter((name, index, all) => all.indexOf(name) === index && !kept.includes(name));
-    const tags = [...kept, ...added];
+    const tags = "work" in intent ? withWork(card.tags, intent.work) : editedTags(view, card.tags, intent);
+    const { problem } = workOf(tags);
+    if (problem) return { refused: problem };
     const line = `card: ${card.id} tags ${tags.join(", ") || "none"}`;
-    if (tags.join("\n") === card.tags.join("\n")) return { unchanged: line };
+    if (tags.length === card.tags.length && tags.every((tag, index) => tag === card.tags[index])) return { unchanged: line };
     return { ops: [{ op: "update", path: cardDocPath(card.id), patch: { tags } }], line, message: `record: card tag ${card.id}` };
   }, see);
+}
+
+function editedTags(view: RecordView, tags: string[], intent: TagCardIntent): string[] {
+  const removed = new Set(intent.remove.map((name) => name.toLowerCase()));
+  const kept = tags.filter((tag) => !removed.has(tag.toLowerCase()));
+  const added = intent.add.map((name) => spellingOf(view, name)).filter((name, index, all) => all.indexOf(name) === index && !kept.includes(name));
+  return [...kept, ...added];
 }
 
 // A tag's details: its kind, a priority on the one p0–p3 scale, a summary. `null` removes a field.
 export function setTagPlan(intent: SetTagIntent, see?: See): RecordPlan {
   return cardPlan((view) => {
     const name = spellingOf(view, intent.name);
+    if (reserved(name)) return { refused: workOf([name]).problem ?? "Work tags are reserved for card kinds." };
     const path = tagDocPath(name);
     const current = readTagDoc(view.doc(path)).doc;
     const next: TagDoc = withoutUndefined({ name, kind: intent.fields.kind ?? current?.kind ?? "other", priority: valueOf(intent.fields.priority, current?.priority), summary: valueOf(intent.fields.summary, current?.summary) });

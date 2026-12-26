@@ -1,0 +1,32 @@
+export const WORK_KINDS = ["design", "code", "setup", "check", "ask"] as const;
+export type WorkKind = (typeof WORK_KINDS)[number];
+
+export function isWorkKind(value: unknown): value is WorkKind {
+  return typeof value === "string" && (WORK_KINDS as readonly string[]).includes(value);
+}
+
+export const isCode = (kind: WorkKind): boolean => kind === "code";
+
+export function readWork(work: unknown, code: boolean): { work?: WorkKind; code: boolean } {
+  return isWorkKind(work) ? { work, code: isCode(work) } : { code };
+}
+
+export function needsReason(target: WorkKind | undefined): boolean {
+  return target === "setup" || target === "check" || target === "ask";
+}
+
+export function builds(phase: { work?: WorkKind; code: boolean }): boolean {
+  return phase.code || phase.work === "design";
+}
+
+export function newWorkProblem(id: string, { work, code }: { work?: unknown; code?: unknown }): string | undefined {
+  if (!isWorkKind(work)) return `phase ${id}: say what kind of work it is: design, code, setup, check or ask`;
+  if (code !== undefined && code !== isCode(work)) return `phase ${id}: work ${work} requires code: ${isCode(work)}`;
+  return undefined;
+}
+
+export function implicitPredecessors<T extends { code: boolean; work?: WorkKind }>(phases: readonly T[], index: number): T[] {
+  const phase = phases[index];
+  const earlier = phases.slice(0, index);
+  return phase && builds(phase) ? earlier.filter(p => !needsReason(p.work)) : earlier;
+}

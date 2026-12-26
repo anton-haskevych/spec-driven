@@ -1,9 +1,10 @@
+import { phaseCommandName } from "../record/change-words";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { SpecFolder } from "../core/spec-folders";
 import { phaseFileText } from "../phases/template";
 import { serializeDoc } from "../record/document";
-import { viewOfTexts } from "../record/view";
+import { viewOfTexts, type RecordView } from "../record/view";
 import type { Saving } from "../record/unsent";
 import type { RecordPlan } from "../record/write";
 import type { PhaseDoc } from "./docs/phase-doc";
@@ -24,10 +25,10 @@ export interface PlannedIntent {
 
 // A plan change or a phase's state. It is first planned against the record this command read, so a request that can't
 // hold says so (`phase <action>: …`) before anything is saved.
-export async function recordPlanCommand(world: RecordWorld, spec: SpecFolder, joined: JoinedPlan, intent: PlannedIntent): Promise<PhaseOutcome> {
+export async function recordPlanCommand(world: RecordWorld, spec: SpecFolder, joined: JoinedPlan, intent: PlannedIntent, view?: RecordView): Promise<PhaseOutcome> {
   const { command } = intent;
   let local: ChangeSeen | undefined;
-  const dryRun = intent.plan((seen) => (local = seen))(viewOfPlan(joined));
+  const dryRun = intent.plan((seen) => (local = seen))(view ?? viewOfPlan(joined));
   if ("refused" in dryRun) return { kind: "invalid", reason: dryRun.refused };
   let seen: ChangeSeen | undefined;
   const written = await saveRecordChange(world, command, intent.args, intent.plan((each) => (seen = each)), intent.saving);
@@ -38,7 +39,7 @@ export async function recordPlanCommand(world: RecordWorld, spec: SpecFolder, jo
     case "unchanged":
       return { kind: "unchanged", line: (seen ?? local)?.line ?? `${command}: nothing to change` };
     default:
-      return storeRefusal(written, `run phase ${command} again`);
+      return storeRefusal(written, `run phase ${phaseCommandName(command)} again`);
   }
 }
 
@@ -64,7 +65,6 @@ function writeProse(spec: SpecFolder, phase: PhaseDoc): boolean {
   const file = join(spec.dir, phase.file);
   if (existsSync(file)) return false;
   mkdirSync(dirname(file), { recursive: true });
-  const edges = { needs: phase.needs, needsMerged: phase.needsMerged, needsDeployed: phase.needsDeployed, sameFilesAs: phase.sameFilesAs, pr: phase.pr, code: phase.code ? undefined : false };
-  writeFileSync(file, phaseFileText({ id: phase.id, title: phase.title, edges, onBoard: true }));
+  writeFileSync(file, phaseFileText({ id: phase.id, title: phase.title, edges: phase, onBoard: true }));
   return true;
 }

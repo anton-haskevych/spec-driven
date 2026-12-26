@@ -1,3 +1,4 @@
+import { approvalTask } from "../../core/gate";
 import { ago } from "../../board/cells";
 import { allTasksDone, countTasks } from "../../core/phase-entry";
 import { isPlainObject } from "../../record/document";
@@ -6,7 +7,7 @@ import type { PhaseDoc, Task } from "../docs/phase-doc";
 import { waitsForRelease } from "../docs/release-checks";
 import { phaseDocPath } from "../kinds";
 import { readWritablePlan, type JoinedPlan } from "../state-source";
-import { approvalOps } from "../../questions/gate";
+import { approvalOps, approvalEvidence, approvalOf } from "../../questions/gate";
 import type { QuestionAnswer } from "../../questions/question-doc";
 import { sameSource } from "../../runtime/identity";
 import { CLAUDE_CODE_SOURCE, readActor, sameActor, type SessionActor } from "../../sessions/session-doc";
@@ -43,10 +44,19 @@ export function pushedCommit(evidence: string): { sha: string; branch: string } 
 }
 
 // A commit closes code work. It says nothing about a release check, even when the task was code when it was made.
-export function obligationProblem(phase: PhaseDoc, task: Task, tick: Pick<TickIntent, "phase" | "evidence" | "text">): string | undefined {
+function obligationProblem(plan: JoinedPlan, phase: PhaseDoc, task: Task, tick: TickIntent): string | undefined {
   if (pushedCommit(tick.evidence) && (!phase.code || (phase.id !== tick.phase && waitsForRelease(phase))))
     return `${task.id} is now in phase ${phase.id}, which a commit can't close; tick it there with --evidence "<what was checked, when>"`;
   if (tick.text !== undefined && tick.text !== task.text) return `${task.id} now reads "${task.text}"; check the work against that, then tick it again`;
+  if (approvalTask(task)) {
+    if (tick.phase !== phase.id) return `approval ${task.id} moved to phase ${phase.id}; confirm it there`;
+    const approved = approvalOf(plan, phase.id, task.id);
+    if (approved && tick.approval && approved.answer?.text !== tick.evidence)
+      return `${task.id} has a different recorded answer; review it before ticking again`;
+    const expected = tick.approval?.text ?? (approved && approvalEvidence(approved));
+    if (!expected || expected !== tick.evidence) return `${task.id} requires its own approval`;
+  } else if (tick.approval) return `${task.id} is not an approval`;
+  else if (phase.code && !pushedCommit(tick.evidence)) return `${task.id} in phase ${phase.id} now requires a pushed commit`;
   return undefined;
 }
 
@@ -66,7 +76,7 @@ export function tickPlan(intent: TickIntent, see: (seen: TickSeen) => void = () 
       return { unchanged: true };
     }
     if (task.done) return { refused: closedLine(task, intent.at) };
-    const problem = obligationProblem(phase, task, intent);
+    const problem = obligationProblem(plan, phase, task, intent);
     if (problem) return { refused: problem };
     const tasks = phase.tasks.map((each) => (each.id === task.id ? closeTask(each, intent) : each));
     see({ kind: "ticked", phase: phase.id, task: task.id, phaseComplete: allTasksDone(countTasks(tasks)) });

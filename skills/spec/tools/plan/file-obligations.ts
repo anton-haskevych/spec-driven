@@ -1,3 +1,4 @@
+import { implicitPredecessors } from "../core/work-kind";
 import { parseFrontmatter } from "../core/frontmatter";
 import { outlineMarkdown } from "../core/markdown";
 import { EDGE_KEYS } from "../core/phase-edges";
@@ -12,11 +13,10 @@ import { phaseDocDone } from "./state-source";
 
 // A completed phase can break the chain of direct waits in a linear plan.
 export function keepLinearWaits(phases: PhaseDoc[]) {
-  let open: string | undefined;
-  for (const phase of phases) {
+  for (const [index, phase] of phases.entries()) {
     if (phaseDocDone(phase)) continue;
-    if (open && !phase.needs.includes(open)) phase.needs.push(open);
-    open = phase.id;
+    const open = implicitPredecessors(phases, index).findLast(p => !phaseDocDone(p));
+    if (open && !phase.needs.includes(open.id)) phase.needs.push(open.id);
   }
 }
 

@@ -1,3 +1,5 @@
+import { approvalTask } from "../core/gate";
+import type { PhaseDoc } from "./docs/phase-doc";
 import type { Task } from "./docs/phase-doc";
 import { taskKey, type EntryTask } from "./entry-tasks";
 
@@ -61,4 +63,23 @@ function recordedLine(phaseId: string, ticked: readonly string[], tasks: readonl
   const outcome = `recorded as done (${other.head.slice(0, 7)})`;
   if (tasks.every((task) => task.done)) return `phase ${phaseId} is done ${other.where} and open ${primary.where}; ${outcome}`;
   return `phase ${phaseId}: ${ticked.join(", ")} done ${other.where} and open ${primary.where}; ${outcome}`;
+}
+
+type Obligations = Pick<PhaseDoc, "work" | "code" | "gate">;
+
+export function incompatibleCopy(primary: Obligations, other: Obligations, tasks: readonly Pick<Task, "text" | "gate">[], entries: readonly EntryTask[]) {
+  const kind = (p: Obligations) => p.work ?? (p.code ? "code" : "no code");
+  if (primary.code !== other.code || (primary.work && other.work && primary.work !== other.work))
+    return `different work (${kind(other)} vs ${kind(primary)})`;
+  if (primary.gate !== other.gate) return "different approval requirement";
+  const keys = tasks.map(task => taskKey(task.text));
+  const unmatched = new Set(tasks.flatMap((task, index) => approvalTask(task) ? [index] : []));
+  for (const entry of entries) {
+    const matches = matchingIndexes(keys, entry);
+    if (entry.gate) {
+      if (matches.length !== 1 || !unmatched.delete(matches[0]!)) return "different Gate: task";
+    } else if (matches.some(i => approvalTask(tasks[i]!))) return "different Gate: task";
+  }
+  if (unmatched.size) return "missing Gate: task";
+  return undefined;
 }

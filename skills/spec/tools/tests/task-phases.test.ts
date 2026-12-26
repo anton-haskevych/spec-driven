@@ -65,12 +65,12 @@ describe("taskPhaseIssues", () => {
   test("warns when a task phase is really verification or a PR step", () => {
     for (const name of ["Manual QA", "Verification", "Open PR", "Smoke testing"]) {
       expect(check({ code: false, name, entry: "---\ncode: false\n---\n" })).toEqual([
-        `warning: task phase "${name}" looks like checking our own work; that belongs in pr-opening.md, not a phase. A check that only the release makes possible waits for it: needs-merged or needs-deployed`,
+        expect.stringMatching(/warning: .*pr-opening\.md.*one observation.*later phase/),
       ]);
     }
   });
 
-  test("a check only the release makes possible is a real phase", () => {
+  test("a legacy release wait alone cannot tell the doctor what the observation decides", () => {
     for (const edges of [phaseEdges({ needsDeployed: ["11"] }), phaseEdges({ needsMerged: ["11"] })]) {
       expect(check({ code: false, name: "Verify the deployed reader", edges, entry: "---\ncode: false\n---\n" })).toEqual([]);
     }
@@ -78,7 +78,7 @@ describe("taskPhaseIssues", () => {
 
   test("warns about a pr group on a task phase, and rejects a code value that is not true or false", () => {
     expect(check({ code: false, name: "Record", edges: phaseEdges({ pr: "A" }), entry: "---\ncode: false\npr: A\n---\n" })).toEqual([
-      "warning: task phase has pr: A, but task phases open no PR; drop the field",
+      expect.stringMatching(/warning: .*code.*pr: A/),
     ]);
     expect(check({ name: "Build", entry: "---\ncode: no\n---\n" })).toEqual(['error: code must be true or false, not "no"']);
   });
@@ -86,4 +86,26 @@ describe("taskPhaseIssues", () => {
   test("ignores code phases", () => {
     expect(check({ name: "Manual QA", entry: "- [x] untested claim\n" })).toEqual([]);
   });
+});
+
+test("doctor names the exact legacy wait without guessing a known kind from its title", () => {
+  const phases = [
+    phaseState({ id: "1", work: "setup", code: false, name: "Manual QA" }),
+    phaseState({ id: "2", work: "design", code: false, edges: phaseEdges({ needs: ["1"] }) }),
+    phaseState({ id: "3", edges: phaseEdges({ needsDeployed: ["1"] }) }),
+  ];
+  const issues = taskPhaseIssues({ spec: { name: "site", dir: "/site" }, phases, hasProgress: true });
+  expect(issues.map(i => [i.severity, i.problem])).toEqual([
+    ["warning", expect.stringContaining("phase 2 waits for 1 (setup)")],
+    ["warning", expect.stringContaining("phase 3 waits for a release of 1 (setup)")],
+  ]);
+});
+
+test("doctor warns only about checks without a waiting phase, including external consumers", () => {
+  const phases = [phaseState({ id: "1", work: "check", code: false }), phaseState({ id: "2", work: "check", code: false })];
+  const state = { spec: { name: "site", dir: "/site" }, phases, hasProgress: true };
+  const graph = new Map([["client", [{ id: "1", code: true, needs: ["site#2"] }]]]);
+  expect(taskPhaseIssues(state, undefined, graph)).toEqual([
+    expect.objectContaining({ severity: "warning", problem: expect.stringContaining("phase 1 is a check") }),
+  ]);
 });

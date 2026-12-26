@@ -1,3 +1,5 @@
+import type { WorkKind } from "../core/work-kind";
+import { reserved, workOf } from "./work-tag";
 import { compareSchedule, priorityRank } from "../core/schedule";
 import { readTags, tagLabel } from "./tags";
 import type { RecordView } from "../record/view";
@@ -7,12 +9,14 @@ import { originOf, readCards } from "./read";
 import type { SourceDoc } from "./source-doc";
 
 export interface CardRow {
+  work?: WorkKind[];
+  workProblem?: string;
   card: CardDoc;
   origin?: SourceDoc;
 }
 
 // Open cards (all with `all`), most urgent first; `tag` keeps one tag's cards, matched without case.
-export function cardRows(view: RecordView, options: { all?: boolean; tag?: string } = {}): CardRow[] {
+export function cardRows(view: RecordView, options: { inherit?: (refs: readonly string[]) => WorkKind[]; all?: boolean; tag?: string } = {}): CardRow[] {
   const tag = options.tag?.toLowerCase();
   return readCards(view)
     .filter((card) => options.all || card.status === "open" || card.status === "doing")
@@ -20,7 +24,11 @@ export function cardRows(view: RecordView, options: { all?: boolean; tag?: strin
     .toSorted((a, b) => compareSchedule(a, b) || (cardNumber(a.id) ?? 0) - (cardNumber(b.id) ?? 0))
     .map((card) => {
       const origin = originOf(view, card.id);
-      return origin ? { card, origin } : { card };
+      const row = origin ? { card, origin } : { card };
+      const { work, problem } = workOf(card.tags);
+      if (problem) return { ...row, workProblem: problem };
+      const kinds = work ? [work] : options.inherit?.(card.coveredBy);
+      return kinds?.length ? { ...row, work: kinds } : row;
     });
 }
 
@@ -30,23 +38,25 @@ export interface TagGroup {
 }
 
 const NO_TAG = "No tag";
+const ordinaryTags = (card: CardDoc) => card.tags.filter(tag => !reserved(tag));
 
 // The list by tag: a card sits under each of its tags; tags by their priority, then name; untagged last.
 export function groupByTag(rows: readonly CardRow[], view: RecordView): TagGroup[] {
   const details = new Map(readTags(view).map((tag) => [tag.name.toLowerCase(), tag]));
-  const names = [...new Set(rows.flatMap((row) => row.card.tags))];
+  const names = [...new Set(rows.flatMap((row) => ordinaryTags(row.card)))];
   const ranked = names.toSorted((a, b) => priorityRank(details.get(a.toLowerCase())?.priority) - priorityRank(details.get(b.toLowerCase())?.priority) || a.localeCompare(b));
   const groups = ranked.map((name) => {
     const tag = details.get(name.toLowerCase());
     return { heading: tag ? tagLabel(tag) : name, rows: rows.filter((row) => row.card.tags.includes(name)) };
   });
-  const untagged = rows.filter((row) => row.card.tags.length === 0);
+  const untagged = rows.filter((row) => ordinaryTags(row.card).length === 0);
   return untagged.length > 0 ? [...groups, { heading: NO_TAG, rows: untagged }] : groups;
 }
 
-export function cardLine({ card, origin }: CardRow): string {
+export function cardLine({ card, origin, work, workProblem }: CardRow): string {
   const facts = [
-    card.tags.length > 0 ? card.tags.join(", ") : undefined,
+    workProblem ?? (work ? `work: ${work.join(", ")}` : undefined),
+    ordinaryTags(card).join(", "),
     card.assignee,
     card.due ? `due ${card.due}` : undefined,
     card.coveredBy.length > 0 ? `covered by ${card.coveredBy.join(", ")}` : "nothing covers it",
