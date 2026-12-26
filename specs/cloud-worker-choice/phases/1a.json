@@ -1,0 +1,28 @@
+{
+  "id": "1a",
+  "title": "Implement Codex Cloud against the shared host",
+  "outcome": "One disposable Codex Cloud worker exercises the same workflow as Claude. It uses cloud time and a temporary branch. Normal launches stay unchanged.",
+  "file": "phases/phase-1a-implement-codex-cloud-against-the-shared-host.md",
+  "needs": [
+    "1"
+  ],
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.3",
+      "text": "Implement and register Codex Cloud through the same WorkerHost composition and contract cases as Claude. Stream an early receipt through startSession into the matching uncertain attempt without resending or breaking rotation.",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Drive one disposable Codex assignment through the host. Capture redacted evidence of project selection, branch arrival, busy and idle replies, interruption and reconnect. Use the results to finish turn handling and clean up only trial resources.",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "Prove the same observer can recover progress, confirm the numbered answer and carry the final commit for both hosts without calling the other provider. Keep selection inactive until the caller is ready.",
+      "done": false
+    }
+  ],
+  "pr": "A"
+}

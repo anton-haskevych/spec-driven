@@ -1,7 +1,7 @@
 {
   "id": "1",
-  "title": "One worker interface for both clouds",
-  "outcome": "A disposable Codex worker demonstrates what the crew can rely on. It uses cloud time and a temporary branch. Normal crew launches stay unchanged.",
+  "title": "Refactor Claude Cloud behind the shared worker interface",
+  "outcome": "Claude workers keep the same workflow. The crew reports unreadable progress and unconfirmed stops honestly, and a bad acknowledgment cannot hide a question.",
   "file": "phases/phase-1-cloud-hosts.md",
   "needs": [],
   "pr": "A",
@@ -9,27 +9,32 @@
   "tasks": [
     {
       "id": "1.1",
-      "text": "Run the existing Claude host through shared WorkerHost behavior cases with injected I/O, including gate refusal and uncertain delivery. Keep live clients out of tests.",
+      "text": "Characterize the current Claude Cloud path through the real crew composition with injected I/O. Reuse these cases as the WorkerHost contract, including zero calls on refusal, lost starts and branch recovery.",
       "done": false
     },
     {
       "id": "1.2",
-      "text": "Move Claude identity conversion, quota facts and provider-specific instructions behind the existing host boundary. Preserve the shared branch observer and current Claude behavior.",
+      "text": "Compose Claude through one shared cloud observer. Keep native operations, identity conversion, links, quota readings and provider instructions in the adapter. Preserve the current Claude launch and reply behavior.",
       "done": false
     },
     {
-      "id": "1.3",
-      "text": "Register a Codex Cloud host and exhaustive traits with a scripted stream and the same contract cases. Preserve a partial thread receipt without claiming turn acceptance or resending.",
+      "id": "1.6",
+      "text": "Validate acknowledgments once for observation, questions and carry. Reject future or stale evidence, preserve earlier valid confirmations and keep an unanswered question pending through retry.",
       "done": false
     },
     {
-      "id": "1.4",
-      "text": "Drive one disposable Codex assignment through the host. Capture redacted evidence of project selection, branch arrival, busy and idle replies, interruption and reconnect. Use the results to finish turn handling and clean up only trial resources.",
+      "id": "1.7",
+      "text": "Separate a busy worker from manual delivery. Keep a pending answer under one number, and distinguish a stop request, confirmed remote end and local handover when a stop message fails.",
       "done": false
     },
     {
-      "id": "1.5",
-      "text": "Prove the same observer can recover progress, confirm the numbered answer and carry the final commit for both hosts without calling the other provider. Keep selection inactive until the caller is ready.",
+      "id": "1.8",
+      "text": "Render each status line from one observation, preserving an unreadable branch as unknown. Share the session reference renderer across launch, status and failure output.",
+      "done": false
+    },
+    {
+      "id": "1.9",
+      "text": "Share admission and launch execution across named local, named cloud and automatic starts. Preserve the distinct checks, queue order, release of failed claims and user-facing results.",
       "done": false
     }
   ]

@@ -4,14 +4,14 @@
   "outcome": "Ask either app to send one phase to its own cloud or the one you name. You can see the destination, answer questions and bring the work back without spending the other provider’s allowance.",
   "file": "phases/phase-2-one-phase.md",
   "needs": [
-    "1"
+    "1a"
   ],
   "pr": "A",
   "code": true,
   "tasks": [
     {
       "id": "2.1",
-      "text": "Resolve the destination once from the caller and explicit request. Cover both defaults, both overrides, local calls and invalid input without changing crew state on refusal.",
+      "text": "Resolve a new request once for named launches and automatic selection. Prove both defaults, both overrides, local calls and invalid input through actual callers with zero unintended provider operations.",
       "done": false
     },
     {
@@ -31,7 +31,7 @@
     },
     {
       "id": "2.5",
-      "text": "Route progress, replies, stop and return through the shared observer and carry path. Reject conflicting thread evidence and keep late pushes recoverable.",
+      "text": "Exercise progress, busy replies, stop and return through the shared path. Bind outbound actions to the verified native session, reject conflicting evidence and keep late pushes recoverable.",
       "done": false
     },
     {

@@ -21,7 +21,7 @@
     },
     {
       "id": "3.3",
-      "text": "Recheck the provider at issue even for a same-count change. Simulate takeover, changed policies, lost receipts and independent provider cooldowns without duplicate starts or wrong-provider retries.",
+      "text": "Recheck the provider at issue even for a same-count change. Simulate takeover and lost receipts. Count all active cloud workers together while isolating destination cooldowns and account quotas, including successful recovery on the other cloud.",
       "done": false
     },
     {
