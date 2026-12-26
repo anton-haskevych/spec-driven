@@ -1,3 +1,4 @@
+import { projectChanged } from "../core/command-change";
 import { change, stopsOlder } from "../hub/change";
 import type { Lease } from "../hub/lease";
 import type { Hub } from "../hub/open";
@@ -60,5 +61,6 @@ export function saveChange({ hub, project, commonDir, planners, validate }: Plac
     return { ok: true, value: { kind: "saved", id, view: viewWith(visible, written.changes), ...(send && { send }), ...(others && { others }) }, events,
       unsent: [{ project, commonDir, kind: saved.command, args: saved.args, actor: authorOf(saved), marker, ...(needsWriter !== undefined && { needsWriter }) }] };
   });
+  if (result.ok && result.value.kind === "saved") projectChanged();
   return result.ok ? result.value : refused ?? { kind: "refused", reason: result.reason };
 }

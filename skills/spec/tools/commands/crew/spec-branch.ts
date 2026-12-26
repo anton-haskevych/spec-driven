@@ -9,7 +9,8 @@ import { ghClient } from "../../pr/gh";
 import { pinDefault } from "../../publish/snapshot";
 import type { RecordPort } from "../../record/ref";
 import { openRecordView } from "../../record/view";
-import { JOIN_MAX_OPS, newSpecPlan, previewJoin } from "../join";
+import { previewJoin } from "../join";
+import { JOIN_MAX_OPS, newSpecPlan } from "../../plan/new-spec";
 import { gitAt, type Git } from "../../core/git";
 import { recordPortsOf } from "../../core/git-seams";
 import { defaultBranch } from "../../core/run";
@@ -73,21 +74,19 @@ async function ensurePlan(
   if (hasBoardBanner(folders[0].read("progress.md") ?? "")) return { tip: base.tip, lines: [] };
   const { prior } = request;
   if (prior && prior.spec.joinedFrom !== base.tip) return { reason: "Board and file plan diverged. Preserve both copies." };
-  let date = prior?.spec.joinedAt;
   if (!prior && history) {
-    const preview = await previewJoin({ git, branch, spec, gh: ghClient(projectDir, deps.runner), landed: history.landed }, { ...deps, asyncRunner: systemAsyncRunner });
+    const preview = await previewJoin({ git, branch, spec, gh: ghClient(projectDir, deps.runner), landed: history.landed }, { ...deps, asyncRunner: systemAsyncRunner }, base);
     if (!preview.ok) return { reason: preview.reason };
     const { planned } = preview.value;
     if (planned.spec.joinedFrom !== base.tip || planned.left.length)
       return { reason: planned.left.join("; ") || "The default branch moved during enrollment." };
     const reason = specBranchRefusal({ spec, plan: planned, existing, graph: request.graph, specBranch: { cutFrom: base.tip, shipAlone, isolated: history.isolated } });
     if (reason) return { reason };
-    const write = stampedBy(git, deps.env, projectDir, deps.now())(newSpecPlan(planned, "join", () => {}));
+    const write = stampedBy(git, deps.env, projectDir, deps.now())(newSpecPlan(planned, "join"));
     const result = await writeRecord(port, write, { validate: validateRecordDoc, maxOps: JOIN_MAX_OPS });
     if (result.kind !== "landed") return { reason: result.kind === "unchanged" ? "Concurrent join. Read back the plan before starting." : notWritten(result) };
-    date = planned.spec.joinedAt;
   }
-  const banner = await landBanner(git, branch, spec, { day: date!.slice(0, 10), expectedTip: base.tip });
+  const banner = await landBanner(git, branch, spec, port, base.tip);
   if (banner.kind !== "landed") return { reason: banner.reason };
   return { tip: banner.sha, lines: ["Joined " + spec + " to the project board."] };
 }

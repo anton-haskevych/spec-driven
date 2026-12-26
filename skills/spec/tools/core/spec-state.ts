@@ -1,4 +1,4 @@
-import { fileHistory } from "../plan/revision/history";
+import { historyFrom, HISTORY } from "../plan/revision/history";
 import { isGateKind, type GateKind } from "./gate";
 import { readInFlight, type InFlightNote } from "./in-flight";
 import { parseFrontmatter, stringField, type FrontmatterData } from "./frontmatter";
@@ -43,7 +43,9 @@ export interface PhaseState {
 export const phaseFinished = ({ done, pendingPush }: Pick<PhaseState, "done" | "pendingPush">): boolean => done && !pendingPush;
 
 export interface SpecState<S extends Spec = Spec> {
-  fileRevision?: NonNullable<ReturnType<typeof fileHistory>>;
+  fileProgress?: string;
+  unreadableHistory?: true;
+  fileRevision?: NonNullable<ReturnType<typeof historyFrom>>;
   preferredOrder?: string[][];
   spec: S;
   hasProgress: boolean;
@@ -61,8 +63,10 @@ export function loadSpecStateFromFiles<S extends AnySpec>(spec: S, read?: ReadSp
 export function specStateFrom<S extends Spec>(spec: S, read: ReadSpecFile): SpecState<S> {
   const progress = read("progress.md");
   const phases = parsePhaseLines(progress ?? "").map((line, index) => loadPhase(read, line, index));
-  const fileRevision = fileHistory(read);
-  return { spec, hasProgress: progress !== undefined, phases, inFlight: readInFlight(read, phases),
+  const history = read(HISTORY);
+  const fileRevision = historyFrom(history);
+  return { spec, fileProgress: progress, hasProgress: progress !== undefined, phases, inFlight: readInFlight(read, phases),
+    ...(history !== undefined && !fileRevision && { unreadableHistory: true }),
     ...(fileRevision && { fileRevision, preferredOrder: fileRevision.order }) };
 }
 

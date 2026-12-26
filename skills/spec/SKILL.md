@@ -152,6 +152,12 @@ Before a plan edit or manual board read, open [plan changes and sources](referen
 
 Join before individual phase changes in execute, review, update or handoff. Revisions preserve each plan’s original home. Read live progress with `context status <spec>` or `context execute <spec> <phase>`. Keep joined progress, questions and handoffs on the board, even when origin is unavailable. Use the phase writers and report their actual result. Preserve all gate and evidence requirements. Only a file plan can be changed by hand without Bun.
 
+### Old plans
+
+With the board on and docs on main, the first project change starts a background check. Later changes can start another after an hour. It moves whole open plans, then adds frozen-list banners together on the default branch. The next human pack or list reports moves, pending banners and skips once. Use the board as soon as the record is confirmed, even while its banner is pending.
+
+Leave [inline and mixed plans](legacy-layout.md) intact when a join cannot account for every obligation. Respect deliberate exports until an explicit rejoin. Never rebuild a missing board record from a frozen list or stub.
+
 ## Routing
 
 For a bare name, use the conversation and folder to choose the mode, then follow [Changing modes in this chat](#changing-modes-in-this-chat). A provisional resume pack cannot decide intent.
@@ -174,7 +180,7 @@ Every mode that works on an existing spec (`resume`, `execute`, `review`, `updat
 
 1. **Missing folder** → print `Spec '<name>' not found at docs/specs/<name>/.` and stop. Never offer to create — that is `create`'s job.
 2. **Prep stage** (folder exists, no `progress.md` — only `seed.md` / `product-brief.md` / `research/`) → the spec body isn't written yet. Take the mode's prep-stage action from the table and stop.
-3. **Legacy layout** (has `progress.md`, no `ledger/INDEX.md`) → read [legacy-layout.md](legacy-layout.md) and apply the section for this mode wherever the mode file targets files the spec doesn't have.
+3. **Legacy layout** (has `progress.md` and either lacks `ledger/INDEX.md` or still has inline work) → read [legacy-layout.md](legacy-layout.md) and apply the section for this mode wherever the mode file targets files the spec doesn't have.
 4. Otherwise → current layout; continue with the mode.
 
 Check prep stage **before** legacy: a prep-stage folder also lacks `ledger/INDEX.md` and must not be misread as legacy.

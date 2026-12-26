@@ -10,13 +10,17 @@ export const HISTORY = "revision.json";
 
 export function fileHistory(read: ReadSpecFile) {
   const text = read(HISTORY);
+  return historyFrom(text);
+}
+
+export function historyFrom(text: string | undefined) {
   if (!text) return;
   const doc = parseJson(text);
   if (!isPlainObject(doc) || !Array.isArray(doc.phases) || !Number.isSafeInteger(doc.version)) return;
   const phases = doc.phases.flatMap(p => readPhaseDoc(p).doc ?? []);
   const problems: string[] = [];
   const order = preferredGroups(doc.preferredOrder, phases.map(p => p.id), problems);
-  if (problems.length || phases.length !== doc.phases.length) return;
+  if (problems.length || Number(doc.version) < 1 || new Set(phases.map(p => p.id)).size !== doc.phases.length) return;
   return { phases, order, version: Number(doc.version) };
 }
 

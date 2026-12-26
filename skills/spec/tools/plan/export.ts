@@ -2,7 +2,7 @@ import { isTopLevelItem } from "../core/checkbox";
 import { removeFrontmatterLine, setFrontmatterLine } from "../core/frontmatter-patch";
 import { deployedMarker, PHASE_POINTER } from "../core/progress";
 import type { PhaseDoc, Task } from "./docs/phase-doc";
-import { withoutBoardLines } from "./banner";
+import { EXPORTED, withoutBoardLines } from "./banner";
 import { linesOutsideFences, replaceTaskLines } from "./deliverables";
 import { phaseDocDone, type JoinedPlan } from "./state-source";
 import type { SpecPlanFiles, TidiedFile } from "./tidy";
@@ -18,7 +18,8 @@ export interface ExportPlan {
 export function planExport(plan: JoinedPlan, files: SpecPlanFiles, unjoin: boolean, frozen?: string): ExportPlan {
   const texts = new Map(files.phases.map(({ pointer, text }) => [pointer, text]));
   const base = frozen !== undefined && !hasPhaseLines(files.progress) ? frozen : files.progress;
-  const progress = progressText(unjoin ? withoutBoardLines(base) : base, plan.phases);
+  const list = progressText(unjoin ? withoutBoardLines(base) : base, plan.phases);
+  const progress = unjoin && !list.split("\n").includes(EXPORTED) ? list.trimEnd() + "\n\n" + EXPORTED + "\n" : list;
   const phases = plan.phases.flatMap((doc) => {
     const text = texts.get(doc.file);
     return text === undefined ? [] : [{ pointer: doc.file, before: text, text: phaseText(text, doc) }];

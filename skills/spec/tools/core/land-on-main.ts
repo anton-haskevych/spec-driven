@@ -19,10 +19,12 @@ export type MainLanding<T> =
   | { kind: "landed"; sha: string; landed: T }
   | { kind: "unchanged" | "refused" | "failed"; reason: string };
 
+type MainPlanner<T> = (docs: CommittedDocs) => MainEditPlan<T> | Promise<MainEditPlan<T>>;
+
 type Stop = Exclude<MainLanding<never>, { kind: "landed" }>;
 
 // A scratch index: the session's checkout and index stay untouched.
-export async function landOnMain<T>(git: Git, branch: string, plan: (docs: CommittedDocs) => MainEditPlan<T>): Promise<MainLanding<T>> {
+export async function landOnMain<T>(git: Git, branch: string, plan: MainPlanner<T>): Promise<MainLanding<T>> {
   const port = branchPort(git, branch);
   const landing = await landOnRef<T, Stop>(port, (tip) => planAt(git, tip, plan), { name: branch });
   if (landing.kind === "stopped") return landing.outcome;
@@ -46,11 +48,11 @@ function branchPort(git: Git, branch: string): RefPort {
   };
 }
 
-function planAt<T>(git: Git, tip: Tip, plan: (docs: CommittedDocs) => MainEditPlan<T>): RefEdit<T, Stop> {
+async function planAt<T>(git: Git, tip: Tip, plan: MainPlanner<T>): Promise<RefEdit<T, Stop>> {
   if (tip.kind !== "at") return { kind: "stop", outcome: { kind: "failed", reason: "the default branch has no commits on origin; nothing written" } };
   const docs = documentsAt(git, tip.sha);
   if (!docs.ok) return { kind: "stop", outcome: { kind: "failed", reason: docs.reason } };
-  const edit = plan(docs.value);
+  const edit = await plan(docs.value);
   if (edit.kind !== "write") return { kind: "stop", outcome: edit };
   const files = "files" in edit ? edit.files : [edit];
   const changes = files.map(({ file, text }) => ({ path: docs.value.prefix + file, text }));

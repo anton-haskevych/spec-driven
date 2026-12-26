@@ -15,6 +15,7 @@ beforeAll(() => {
   repo = repoWithOrigin("spec-main-documents-");
   repo.write("docs/specs/a/CLAUDE.md", "# a — “quoted” →\n");
   repo.write("docs/specs/a/progress.md", "- [ ] One\n");
+  repo.write("docs/specs/a/revision.json", "first");
   repo.write("docs/specs/a/research/wave.md", "big\n");
   repo.write("docs/specs/a/reviews/panel.md", "long review\n");
   repo.write("landing/docs/specs/b/CLAUDE.md", "# b\n");
@@ -62,7 +63,7 @@ test("main's documents are read once per tip, and the next tip costs what is dif
   // Sessions of an older version still read this one.
   mkdirSync(join(repo.dir, ".git/spec-board/base/old"), { recursive: true });
   const { at, asked } = reading();
-  at(first);
+  expect(at(first).read("docs/specs/a/revision.json")).toBe("first");
   expect(asked).toEqual(["ls-tree", "cat-file"]);
   expect(existsSync(join(repo.dir, ".git/spec-board/base/old"))).toBeTrue();
   at(first);
@@ -71,6 +72,7 @@ test("main's documents are read once per tip, and the next tip costs what is dif
   repo.git("mv", "docs/specs/a", "docs/specs/moved");
   repo.git("rm", "-qf", "docs/specs/moved/reviews/panel.md");
   repo.write("docs/specs/moved/progress.md", "- [x] One\n");
+  repo.write("docs/specs/moved/revision.json", "second");
   repo.commitAll("moved");
   const second = repo.git("rev-parse", "HEAD");
   asked.length = 0;
@@ -86,6 +88,7 @@ test("main's documents are read once per tip, and the next tip costs what is dif
   expect(expected()).toEqual(moved);
   asked.length = 0;
   expect(expected()).toEqual(moved);
+  expect(at(second).read("docs/specs/moved/revision.json")).toBe("second");
   expect(asked).toEqual([]);
 });
 

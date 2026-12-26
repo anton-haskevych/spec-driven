@@ -1,3 +1,4 @@
+import { projectChanged } from "../core/command-change";
 import { fastForward } from "../core/fast-forward";
 import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
@@ -55,6 +56,7 @@ export function authorSave(git: Git, main: string, command: string, gate: PushGa
       lines.push("publish-docs: on " + main + " — the push published the docs");
     if (command === "publish-docs" && branch !== main) finishFeature(save, lines, base);
     save.finish();
+    if (first.commits || state.snapshot) projectChanged();
   } catch (error) {
     if (save && !save.state.pending && !save.state.accepted) {
       try { save.finish(); } catch { lines.push("Publication evidence changed. Preserve the original save."); }

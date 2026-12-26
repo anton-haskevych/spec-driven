@@ -1,19 +1,25 @@
 # Legacy Layout — Reference
 
-Read this only when a spec folder does not match the [current layout](references/layout.md). The one signal that matters: **`docs/specs/<name>/ledger/INDEX.md` is absent.** Everything else about a legacy spec follows from that.
-
-Do not load this file for new-layout specs. Nothing here applies to them.
+Use this reference for an old [layout](references/layout.md) that lacks a ledger or still carries work inline. Check the board first. A confirmed board plan owns progress even if the files still look active. A frozen checklist or stub without its record is unavailable. Leave it intact and report the missing record.
 
 ## What a legacy spec looks like
 
 - No `ledger/`, usually no `code-map.md`, no `phases/`, no `pr-opening.md`.
 - `progress.md` holds **everything inline**: every phase block with its sub-checkboxes, plus accreted `## Implementation Notes`, session logs, and handoff blocks.
 - `CLAUDE.md` frontmatter may be missing or partial; `status` may use the retired value `in-progress` (= `active`).
-- A spec may be **mixed**: legacy `progress.md` plus a `ledger/` created later by `update` (see below). Once `ledger/INDEX.md` exists it is treated as new layout — the inline `progress.md` still parses because the new-layout reader tolerates it.
+- A spec may be **mixed**: legacy `progress.md` plus a `ledger/` created later by `update` (see below). Look for unlinked or nested checkboxes even beside valid phase pointers. Adding a ledger leaves the plan where it was.
 
-## Policy
+## When an old plan moves
 
-- **No migration script, no auto-migration.** Legacy content is never rewritten, archived, or moved. The user hand-migrates when they choose.
+With the board enabled and docs on main, the first project change starts upkeep in the background. Later changes can retry after an hour. Reading or previewing a plan leaves it alone.
+
+- Upkeep joins whole open plans from the default branch. It preserves task IDs from revisions, ticks, evidence, deployment status, gates, dependencies and PR groups. Claims, live sessions, changes in worktrees or pushed branches, and unreadable copies defer the move.
+- Unmatched boxes, conditions or missing phase files keep the entire plan in files. Report the file and the work that could not be carried across. Preserve inline work and use the fallbacks below to read it. Never tick around a refused join.
+- A confirmed join freezes the list. Upkeep retries missing banners against the original source. A later tidy removes only verified plan content and leaves held files alone. The next human pack or list reports moves, pending banners and skips once.
+- A deliberate `record export --unjoin` protects the restored plan before and after publication. Leave it in files until an explicit rejoin clears the marker.
+
+## While the plan stays in files
+
 - **The new rules still apply to new writes.** Nothing appends session logs, handoff blocks, or "Implementation Notes" to a legacy `progress.md`. New durable learnings go to a `ledger/` — created on request (below).
 - **One notice, once per session:** `(legacy layout detected — reading progress.md as the phase source)`. Print it at first detection, never again.
 
@@ -41,9 +47,9 @@ Then continue at status.md → *Compute status per phase*. The rendered table is
 
 ### `update`
 
-- **Check off boxes** wherever they live in `progress.md` (all checklists are inline).
+- Follow the plan-change rules in SKILL.md. Keep inline checklists intact when the board cannot represent them.
 - **Never append a session log.** The old "Implementation Notes" section is left alone and never grown.
-- **Offer `ledger/` creation** when durable learnings emerged: `This spec uses the legacy layout. Create a ledger/ folder to capture these learnings going forward? [y/N]`. On yes, scaffold `ledger/INDEX.md` and write the entries per update.md → *Capture learnings into the ledger*. The spec is now mixed-layout; future sessions detect the ledger and use the new path.
+- **Offer `ledger/` creation** when durable learnings emerged: `This spec uses the legacy layout. Create a ledger/ folder to capture these learnings going forward? [y/N]`. On yes, scaffold `ledger/INDEX.md` and write the entries per update.md → *Capture learnings into the ledger*. Use the ledger for lessons and keep reading inline work here.
 - **`code-map.md`** — likewise offer to scaffold if the session introduced load-bearing files. Don't force it.
 - Everything else in update.md that targets `phases/`, `code-map.md`, or `pr-opening.md` is skipped when the file doesn't exist.
 

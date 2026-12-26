@@ -1,3 +1,6 @@
+import { afterChange } from "./core/command-change";
+import { upkeepSoon } from "./plan/upkeep-soon";
+import { withUpkeepNotice } from "./plan/upkeep-notice";
 import { questionCommand, QUESTION_USAGE } from "./commands/question";
 import { CARD_USAGE, cardCommand } from "./commands/card";
 import { crewAction } from "./crew/crew-actions";
@@ -71,7 +74,8 @@ export const COMMANDS: Record<string, Command> = {
       const isPersons = !assignment && CONTINUING_MODES.has(request.mode);
       if (isPersons) await releaseLeftClaims(dir, given);
       const pack = await contextPack(dir, request, { ...systemContextDeps(), onWorkflow: given.onWorkflow, ...(assignment && { worker: assignment }) });
-      return pack && isPersons ? [pack, ...keptForPerson(dir, given)].join("\n") : pack;
+      const text = pack && isPersons ? [pack, ...keptForPerson(dir, given)].join("\n") : pack;
+      return !assignment && pack.includes("</spec-pack>") ? withUpkeepNotice(text, dir, given.deps ?? executionDeps()) : text;
     },
   },
   lessons: { usage: "lessons …", run: lessonsCommand },
@@ -126,7 +130,10 @@ export async function run(argv: readonly string[], projectDir: string, deps: Com
   if (!command) return USAGE;
   if (asksHow(args)) return `usage: bun spec.ts ${command.usage}`;
   if (command.board?.(args) && !args.includes("--local")) await bringUpToDate(projectDir);
-  return command.run(projectDir, args, deps);
+  const act = async () => command.run(projectDir, args, deps);
+  const { crews } = deps;
+  if (!crews || crews.notMoved || name === "context" || name === "session") return act();
+  return afterChange(act, () => upkeepSoon(crews.hub, crews.project, projectDir, Date.now(), undefined, deps.deps?.runner));
 }
 
 const asksHow = (args: readonly string[]) => args.slice(0, 2).includes("--help");
