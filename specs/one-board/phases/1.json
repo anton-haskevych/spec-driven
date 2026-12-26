@@ -21,7 +21,21 @@
     {
       "id": "1.2",
       "text": "An explicit `off` or `docs: branch` keeps the board off, and the doctor says what that means",
-      "done": false
+      "done": true,
+      "evidence": "3859b1453c486d9c15b3a58a6951c3ca8ae9ebf2 on origin/feat/one-board-pr-b",
+      "doneAt": "2026-12-26T14:08:36.047Z",
+      "doneBy": "cloud-7b9b61f3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-7b9b61f3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-b"
     },
     {
       "id": "1.3",
