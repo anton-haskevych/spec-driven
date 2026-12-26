@@ -6,6 +6,11 @@ These are the planned edit points shared by the workflows. Each phase lists its 
 
 | File | Role | Phase |
 | --- | --- | --- |
+| `skills/spec/tools/plan/ops/note-baseline.ts` | Which note an edit was made on | 1 |
+| `skills/spec/tools/plan/record-note.ts` | The note command on the board | 1 |
+| `skills/spec/tools/sync/note-stands.ts` | Whether somebody else was there since | 1 |
+| `skills/spec/tools/record/displaced.ts` | Kept changes, reused by phase 3 | 1, 3 |
+| `skills/spec/tools/plan/displaced-notes.ts` | How they are shown | 1 |
 
 ## Existing files touched
 
