@@ -1,11 +1,16 @@
 {
   "id": "c5",
   "title": "Fast, reliable parallel crews in Claude Code and Codex",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [],
   "coveredBy": [
     "fast-reliable-crews"
   ],
-  "createdAt": "2026-12-18T14:20:21-08:00"
+  "createdAt": "2026-12-18T14:20:21-08:00",
+  "closed": {
+    "at": "2026-12-26T01:02:09-08:00",
+    "by": "anton-haskevych",
+    "why": "PRs #95 and #96 (f3527bd6, 4d4e6cbf) shipped both hosts’ short commands, parallel launch recovery and handoffs based on verified work. All 8 phases complete."
+  }
 }
