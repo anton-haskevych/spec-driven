@@ -1,3 +1,6 @@
+import { specFiles } from "./join-fixtures";
+import { joinedDocs, phaseDoc, task, cardDoc } from "./record-factories";
+import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { readCardDoc } from "../cards/card-doc";
@@ -7,7 +10,7 @@ import { fakeCheckout, phaseDeps } from "./command-deps";
 import { withCommits } from "./committed-tree";
 import { docOf, fakeChanges, seedRecord } from "./fake-record";
 import { fetchMain } from "./pin-default";
-import { createTree, withSettings, type Tree } from "./tree";
+import { createTree, JOINED_STUB, withSettings, type Tree } from "./tree";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree(); });
@@ -100,4 +103,43 @@ test("an empty version cannot silently unguard a mixed edit", async () => {
   await card(...add);
   expect(await card("update", "c1", "--work", "code", "--title", "Wrong", "--if-version", "")).toContain("refused");
   expect(docOf(record, path)).toMatchObject({ title: "Switch on", tags: [] });
+});
+
+test("add accepts a phase that exists only on the joined plan", async () => {
+  const { card, record } = board();
+  tree.spec("alpha", { "progress.md": "" });
+  seedRecord(record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", [phaseDoc({ work: "design", code: false })], { layout: RECORD_LAYOUT }) });
+  expect(await card(...add, "--cover", "alpha#1")).toContain("c1 added");
+  expect(JSON.parse(await card("list", "--json")).cards[0].work).toEqual(["design"]);
+});
+
+test("list derives distinct open work across joined ranges and file covers without changing tags", async () => {
+  const { card, record } = board();
+  tree.spec("beta", Object.fromEntries(specFiles([
+    { id: "1", edges: "work: setup", tasks: ["Enable"] },
+    { id: "2", edges: "work: design", done: true, tasks: [["Agree", true]] },
+  ])));
+  const phases = [
+    phaseDoc({ work: "code", tasks: [task({ done: true, evidence: "built" })] }),
+    phaseDoc({ id: "2", work: "design", code: false, retired: { reason: "obsolete" } }),
+    phaseDoc({ id: "3", work: "design", code: false }),
+  ];
+  const coveredBy = ["alpha#1-2", "alpha#1", "beta", "unknown"];
+  seedRecord(record, {
+    [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT }),
+    [path]: cardDoc({ id: "c1", coveredBy }),
+    "cards/0/c2.json": cardDoc({ id: "c2", coveredBy, tags: ["work: DESIGN"] }),
+  });
+  const rows = async () => JSON.parse(await card("list", "--json")).cards;
+  expect(await rows()).toMatchObject([{ work: ["code", "setup"], card: { tags: [] } }, { work: ["design"] }]);
+  seedRecord(record, { ...joinedDocs("alpha", [{ ...phases[0]!, deployed: "2026-12-01" }], { layout: RECORD_LAYOUT }) });
+  expect((await rows())[0].work).toEqual(["setup"]);
+});
+
+test("a frozen file list without its board cannot supply a kind", async () => {
+  const { card, record } = board();
+  const files = specFiles([{ id: "1", tasks: ["Frozen"] }]);
+  tree.spec("beta", { ...Object.fromEntries(files), "progress.md": JOINED_STUB + files.get("progress.md") });
+  seedRecord(record, { [META_PATH]: { layout: BOARD_LAYOUT }, [path]: cardDoc({ id: "c1", coveredBy: ["beta"] }) });
+  expect(JSON.parse(await card("list", "--json")).cards[0]).not.toHaveProperty("work");
 });

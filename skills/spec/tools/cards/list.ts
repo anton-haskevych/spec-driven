@@ -1,3 +1,5 @@
+import type { WorkKind } from "../core/work-kind";
+import { workOf } from "./work-tag";
 import { compareSchedule, priorityRank } from "../core/schedule";
 import { readTags, tagLabel } from "./tags";
 import type { RecordView } from "../record/view";
@@ -7,12 +9,14 @@ import { originOf, readCards } from "./read";
 import type { SourceDoc } from "./source-doc";
 
 export interface CardRow {
+  work?: WorkKind[];
+  workProblem?: string;
   card: CardDoc;
   origin?: SourceDoc;
 }
 
 // Open cards (all with `all`), most urgent first; `tag` keeps one tag's cards, matched without case.
-export function cardRows(view: RecordView, options: { all?: boolean; tag?: string } = {}): CardRow[] {
+export function cardRows(view: RecordView, options: { inherit?: (refs: readonly string[]) => WorkKind[]; all?: boolean; tag?: string } = {}): CardRow[] {
   const tag = options.tag?.toLowerCase();
   return readCards(view)
     .filter((card) => options.all || card.status === "open" || card.status === "doing")
@@ -20,7 +24,11 @@ export function cardRows(view: RecordView, options: { all?: boolean; tag?: strin
     .toSorted((a, b) => compareSchedule(a, b) || (cardNumber(a.id) ?? 0) - (cardNumber(b.id) ?? 0))
     .map((card) => {
       const origin = originOf(view, card.id);
-      return origin ? { card, origin } : { card };
+      const row = origin ? { card, origin } : { card };
+      const { work, problem } = workOf(card.tags);
+      if (problem) return { ...row, workProblem: problem };
+      const kinds = work ? [work] : options.inherit?.(card.coveredBy);
+      return kinds?.length ? { ...row, work: kinds } : row;
     });
 }
 
