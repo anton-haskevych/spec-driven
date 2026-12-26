@@ -4,9 +4,7 @@
   "outcome": "New plans keep building, setting up and asking apart, without \"watch it for a week\" phases. Review corrects a wrong kind without asking you.",
   "file": "phases/phase-6-written-right-the-first-time.md",
   "needs": [
-    "1"
-  ],
-  "sameFilesAs": [
+    "1",
     "2"
   ],
   "pr": "A",
