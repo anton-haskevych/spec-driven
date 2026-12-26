@@ -44,7 +44,7 @@ export async function calmDown(computer: Computer, { eachRound = async () => {},
   return problems.length ? problems : finishEverything(computer, round, 5 + rounds);
 }
 
-// Every worker does its job from now on. Then every phase gets done, except one that waits for a person.
+// Every worker does its job from now on. Then every code phase gets done.
 async function finishEverything(computer: Computer, round: () => Promise<void>, most: number): Promise<string[]> {
   const { hosts, plan, runOf } = computer;
   for (const phase of plan) Object.assign(phase, { asked: false, edits: 0 });
@@ -58,6 +58,6 @@ async function finishEverything(computer: Computer, round: () => Promise<void>, 
     for (const session of hosts.sessions.filter(hosts.alive)) act(computer, session, "finishes");
     await round();
   }
-  const open = plan.filter(({ done }) => !done).map(({ spec, id }) => `${spec} ${id} is never finished`);
+  const open = plan.filter(({ done, work = "code" }) => !done && work === "code").map(({ spec, id }) => `${spec} ${id} is never finished`);
   return [...wrongNow(computer), ...open, ...["alpha", "beta"].filter((spec) => !open.length && runOf(spec).state !== "finished").map((spec) => `the PR of ${spec} never gets a babysitter`)];
 }

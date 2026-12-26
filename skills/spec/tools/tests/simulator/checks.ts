@@ -57,7 +57,7 @@ export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
   };
   // The crew has just tried it in the cloud. The next tick starts it here.
   const wasRefused = (phase: Phase) => { const last = crews.workers.findLast(({ spec, target }) => spec === phase.spec && target === phase.id); return last?.state === "withdrawn" && last.cloud?.filled; };
-  const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked && !isTheirs(phase) && !wasRefused(phase)
+  const lost = plan.filter((phase) => phase.spec === run.spec && (phase.work ?? "code") === "code" && !phase.done && !phase.asked && !isTheirs(phase) && !wasRefused(phase)
     && phase.needs.every((need) => plan.some(({ spec, id, done }) => spec === phase.spec && id === need && done))
     && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)
     && !folders.includes(`/trees/${phase.spec}-${phase.group}`)

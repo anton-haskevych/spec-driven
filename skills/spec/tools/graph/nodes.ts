@@ -1,7 +1,6 @@
 import type { WorkKind } from "../core/work-kind";
 import { specStateFrom, type SpecState } from "../core/spec-state";
-import { needsOf } from "../core/phase-needs";
-import { prerequisiteRefs } from "../core/phase-edges";
+import { waitsOf } from "../core/phase-needs";
 import { holdsSpecOpen, requiredChecks } from "../core/spec-completion";
 import { hasBoardBanner } from "../plan/banner";
 import { docsOf, type AnySpec } from "../core/spec-docs";
@@ -96,7 +95,7 @@ function withoutSchedule({ priority: _priority, due: _due, ...rest }: SpecMeta):
 export function stateMarks(state: Pick<SpecState, "phases" | "fileProgress" | "unreadableHistory">): PhaseMark[] {
   const incomplete = state.unreadableHistory || hasBoardBanner(state.fileProgress ?? "");
   return state.phases.map(phase => {
-    const waits = prerequisiteRefs(phase.edges, needsOf(state, phase));
+    const waits = waitsOf(state, phase);
     return { id: phase.id, done: phase.done, deployed: phase.deployed,
       ...(phase.work && { work: phase.work }), ...(waits.length && { waits }), ...(incomplete && { incomplete: true }) };
   });
