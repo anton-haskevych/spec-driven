@@ -14,7 +14,7 @@ import { projectLessonsBlock } from "./project-lessons";
 import { fileBlock, kilobytes } from "./text";
 import type { HeldPhases } from "../claims/live";
 import { exactPhase } from "./select-phase";
-import { firstUnheld } from "./held-phases";
+import { firstUnheldBuilder } from "./held-phases";
 import { workerReferences, locationOf, type PackReferences } from "./references";
 import { phaseBlock, phaseDelivered } from "./phase-block";
 import { inFlightBlock, workerNotes, wholeNotes } from "./in-flight";
@@ -66,7 +66,7 @@ function nextChunk({ state, ready, held, lifecycle, managedPhase }: PackInput): 
     ].join("\n");
   }
   if (lifecycle?.stopped) return "";
-  const { phase: next, skipped } = firstUnheld(state.spec.name, ready.ready, held);
+  const { phase: next, skipped } = firstUnheldBuilder(state.spec.name, ready.ready, held);
   const skippedLine = skipped.length > 0 ? `\nSkipped: ${skipped.join(", ")}` : "";
   return next
     ? `### Next chunk: Phase ${next.id} — ${next.name}\n${[...parkLine(state, next.id), ...(next.summary?.nextRun ?? []).map((item) => `- ${item}`)].join("\n")}${skippedLine}`
@@ -154,6 +154,7 @@ function pickedUpBlock({ pickedUp }: PackInput): string[] {
 }
 
 function nextChunkAbsent(ready: ReadySet, skipped: readonly string[]): string {
+  if (ready.ready.length > skipped.length) return "No unclaimed design or code is ready. Name a phase from the ready set to work on it.";
   if (skipped.length > 0) return `Every ready phase is in flight in another session: ${skipped.join(", ")}.`;
   return ready.waiting.length > 0 ? "No phase is ready; see the ready set." : "All phases complete — see pr-opening.md for the PR gate.";
 }

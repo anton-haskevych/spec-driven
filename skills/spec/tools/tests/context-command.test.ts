@@ -116,7 +116,10 @@ describe("contextPack", () => {
   test.each([["work: ask", "ask"], ["code: false", "no code"]])("execute routes %s to evidence with its effective kind", async (fields, kind) => {
     write("phases/phase-2.md", `---\n${fields}\n---\n## Deliverables\n- [ ] Confirm the column names\n`);
     try {
-      const pack = await contextPack(project, { mode: "execute", name: "checkout" }, contextDeps());
+      const automatic = await contextPack(project, { mode: "execute", name: "checkout" }, contextDeps());
+      expect(automatic).not.toContain("Picked: Phase");
+      expect(automatic).toContain(`2 Aggregate (${kind})`);
+      const pack = await contextPack(project, { mode: "execute", name: "checkout", hint: "2" }, contextDeps());
       expect(pack).toContain(`Phase 2 · ${kind}`);
       expect(pack).toContain("execute.md → Work without code");
     } finally {
