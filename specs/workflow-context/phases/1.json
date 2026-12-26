@@ -48,7 +48,21 @@
     {
       "id": "1.3",
       "text": "Check nested reference links, anchors, entry scripts, commands and phase actions. Prove missing assets fail and guide-only edits select the relevant checks. Record startup savings.",
-      "done": false
+      "done": true,
+      "evidence": "2b41dd61c1dcd56e2608eb9fd773b7ea4dacba5d on origin/feat/workflow-context-pr-a",
+      "doneAt": "2026-12-26T05:04:50.569Z",
+      "doneBy": "01a2b0b1-4c1e-7753-9dcb-64fce578edc0",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b0b1-4c1e-7753-9dcb-64fce578edc0"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-a"
     }
   ]
 }
