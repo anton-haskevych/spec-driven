@@ -172,6 +172,7 @@ export interface WorkerHost {
 export interface CloudNative extends Pick<WorkerHost, "stop"> {
   start(request: StartRequest, gate: SendGate<StartIdentity>, receipt?: Receipt, approval?: Approval): Promise<StartOutcome>;
   send(worker: KnownWorker, message: Message, gate: SendGate<SendAttempt>, approval?: Approval): Promise<SendOutcome>;
+  unavailable?: string;
   trailer?: (raw: string) => string | undefined;
   name: Exclude<HostKey, RuntimeId>;
   session(raw: string): string | undefined;

@@ -5,7 +5,7 @@ import { factsOf } from "../../crew/crew-facts";
 import type { CrewDeps } from "../../crew/deps";
 import type { LaunchWorld, Told } from "../../crew/launch-ports";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
-import { occupies, sameWork, type CrewRun } from "../../crew/rules/crews";
+import { cloudKey, occupies, sameWork, type CrewRun } from "../../crew/rules/crews";
 import { lastOn } from "../../crew/rules/slots";
 import { startRefusal } from "../../crew/rules/takeover";
 import { releaseEndedClaims, removeEndedSessions } from "../../crew/settle-ended";
@@ -29,10 +29,10 @@ import { finalPrReview, unfinishedFinal } from "./unfinished-final";
 // `crew launch`: one worker the overseer names.
 
 export async function launchWorker(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, observe: ObserveBoard = crewBoards(root, deps).observe): Promise<string> {
-  const parsed = parseLaunch(args);
+  const by = ownSessionId(deps.env) ?? "";
+  const parsed = parseLaunch(args, by);
   if (!parsed.ok) return parsed.reason;
   const request = { ...parsed.value, ...(parsed.value.subCommand === "execute" && { target: normalizePhaseHint(parsed.value.target) }) };
-  const by = ownSessionId(deps.env) ?? "";
   // A spec with a crew of its own is that crew's, also when nobody said so.
   const rows = crews.store.read();
   const own = crewOn(rows, crews, request.spec);
@@ -69,11 +69,13 @@ async function launchNamed(named: Named): Promise<string> {
   const workers = crewWorkers(crews, root, deps, launches);
   await settleFirst(named, workers);
   const there = kind === "execute" ? store.read().workers.find((worker) => occupies(worker) && worker.run === run.id && sameWork(worker, { project, kind, spec, target })) : undefined;
-  const changed = there && await changePlace({ root, crews, deps, by, workers, notes }, there, request.cloud === true);
+  const unavailable = request.cloud && deps.hosts[cloudKey(request.cloud)].unavailable;
+  if (unavailable) return `crew launch: ${unavailable}`;
+  const changed = there && await changePlace({ root, crews, deps, by, workers, notes }, there, !!request.cloud);
   if (changed) return changed;
   const notReady = request.cloud && noCloudSetup(root, deps);
   if (notReady) return `crew launch: ${notReady}`;
-  const moved = kind === "execute" ? afterMove(crews, by, { spec, phase: target }, request.cloud === true) : undefined;
+  const moved = kind === "execute" ? afterMove(crews, by, { spec, phase: target }, !!request.cloud) : undefined;
   if (moved && !moved.ok) return `crew launch: ${moved.reason}`;
   told = { ...told, notes: [...moved?.value ?? [], ...notes] };
   // Before the board: whoever finishes this phase in between is then somebody new on it.
@@ -88,7 +90,7 @@ async function launchNamed(named: Named): Promise<string> {
     const review = finalPrReview(root, request, deps);
     if (review) told = { ...told, review };
   }
-  const choice: Choice = { project, host: request.cloud ? "claude" : appOf(by), kind, spec, target, title: launchTitle(spec, kind, target), ...(request.cloud && { cloud: true }) };
+  const choice: Choice = { project, host: request.cloud ?? appOf(by), kind, spec, target, title: launchTitle(spec, kind, target), ...(request.cloud && { cloud: true }) };
   const start = { ...choice, id: crypto.randomUUID(), run: run.id, sender: workers.me, previous: lastOn(seen, choice) };
   if (request.cloud) return launchInCloud({ root, crews, deps, by, start, workers });
   const admission = admitAndLaunch({ store, by, workers }, () => start);

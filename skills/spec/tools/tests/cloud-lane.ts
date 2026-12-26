@@ -12,7 +12,8 @@ import { projectCrews } from "../crew/project-crews";
 import type { CrewRun } from "../crew/rules/crews";
 import { placeTree } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
-import { crewDepsOn } from "./crew-fake-deps";
+import { codexCloudHost } from "../runtime/codex/cloud-host";
+import { crewDepsOn, forbiddenCloud } from "./crew-fake-deps";
 import { isolatedAsyncRunner, isolatedRunner, workingCopy } from "./git-repo";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { joinedRepo } from "./joined-repo";
@@ -101,7 +102,7 @@ export function arrival(it: ReturnType<typeof cloudLane>, branch: string) {
   };
 }
 
-export function cloudLane(lostReply = false) {
+export function cloudLane(lostReply = false, codex = false) {
   const { repo, shared } = staleIntegration();
   const home = hubFolder(), saved = process.env.SPEC_HUB;
   process.env.SPEC_HUB = home.root;
@@ -110,7 +111,7 @@ export function cloudLane(lostReply = false) {
   const hub = home.open();
   valueOf(takeTurn(hub, "test", Date.now() + 86400000));
   const crews = valueOf(projectCrews(hub, root, isolatedRunner, Date.now));
-  const run: CrewRun = { id: "crew", project: crews.project, commonDir: crews.commonDir, spec: "alpha", overseer: "s-overseer",
+  const run: CrewRun = { id: "crew", project: crews.project, commonDir: crews.commonDir, spec: "alpha", overseer: codex ? "codex-lead" : "s-overseer",
     runner: "spec-tests", state: "running", workers: 0, babysitters: 0, startedAt: 0 };
   valueOf(crews.store.change(all => ({ ok: true, value: { ...all, runs: [run] } })));
   const rows = () => crews.store.read().workers.filter(w => w.cloud);
@@ -130,11 +131,11 @@ export function cloudLane(lostReply = false) {
   const git = cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]);
   const asyncRunner: AsyncRunner = { run: async (args, options) => args[0] === "claude" ? runner.run(args, options) : git.run(args, options) };
   const world = { runner, claudeHome, asyncRunner };
-  const deps = Object.assign(crewDepsOn(runner, { ...world, now: () => new Date(), env: { CLAUDE_CODE_SESSION_ID: run.overseer },
+  const deps = Object.assign(crewDepsOn(runner, { ...world, now: () => new Date(), env: codex ? { CODEX_THREAD_ID: "lead", CODEX_HOME: repo.root } : { CLAUDE_CODE_SESSION_ID: run.overseer },
     place: (spec, target, options) => placeTree({ spec, phase: target, ...options }, placeDepsFor(root, { ...world, env: {}, home: repo.root })) }), { seams: sendsHere(runner) });
   deps.hosts = { ...deps.hosts, "claude-cloud": cloud };
-  return { repo, shared, rows, claims, remote, sent, deps, messages,
-    launch: () => launchWorker(root, ["execute", "alpha", "2", "--cloud"], crews, deps),
+  return { repo, shared, crews, rows, claims, remote, sent, deps, messages,
+    launch: (...extra: string[]) => launchWorker(root, ["execute", "alpha", "2", "--cloud", ...extra], crews, deps),
     fill: () => valueOf(crews.store.change(all => ({ ok: true, value: { ...all, runs: all.runs.map(r => ({ ...r, cloudWorkers: 1 })) } }))),
     async tick(from = root) {
       await lookHere(from, runner);
@@ -142,4 +143,17 @@ export function cloudLane(lostReply = false) {
       return tickCrew(from, ["--spec", "alpha"], crews, deps);
     },
     [Symbol.dispose]() { home[Symbol.dispose](); process.env.SPEC_HUB = saved; repo.cleanup(); } };
+}
+
+export function captureCodex({ deps }: ReturnType<typeof cloudLane>) {
+  const thread = "0194b080-915a-7d57-a528-98717d2de633", calls: string[] = [];
+  const wrong = (): never => { calls.push("claude"); throw Error("unrequested Claude operation"); };
+  deps.hosts["claude-cloud"] = { ...forbiddenCloud, start: wrong, usage: { label: "Claude", read: wrong, refresh: wrong, line: wrong } };
+  deps.hosts["codex-cloud"] = codexCloudHost((args) => {
+    calls.push(args.join(" "));
+    const events = JSON.stringify({ type: "thread.started", thread_id: thread }) + '\n{"type":"turn.started"}\n';
+    return { stdout: new Blob([events]).stream(), stderr: new Blob([]).stream(),
+      exited: Promise.resolve(0), interrupt() {}, disconnect() {} };
+  });
+  return { thread, calls };
 }
