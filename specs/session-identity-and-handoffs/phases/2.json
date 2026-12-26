@@ -13,7 +13,21 @@
     {
       "id": "2.1",
       "text": "Match the machine and session in active loss checks for ticks, pushes and finish. Prove same-ID displacement with the same and different people while keeping local retake valid.",
-      "done": false
+      "done": true,
+      "evidence": "f389c9eac45424206eb5992ba4b3b278a69ffa9f on origin/feat/session-identity-and-handoffs-pr-b",
+      "doneAt": "2026-12-26T07:49:09.578Z",
+      "doneBy": "01a2b14d-c929-7a51-bc63-176337b3ba28",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b14d-c929-7a51-bc63-176337b3ba28"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-b"
     },
     {
       "id": "2.2",
