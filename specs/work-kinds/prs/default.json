@@ -1,57 +1,5 @@
 {
   "group": "default",
-  "branch": "crew/work-kinds-306042ea481b",
-  "number": 176,
-  "state": "merged",
-  "headRefOid": "cc4bc987b5d1554c222caf94fb456862621afec3",
-  "delivery": {
-    "number": 176,
-    "base": "main",
-    "head": "cc4bc987b5d1554c222caf94fb456862621afec3",
-    "phases": [
-      {
-        "id": "4",
-        "tasks": [
-          "4.1",
-          "4.2",
-          "4.3",
-          "4.4",
-          "4.5",
-          "4.6",
-          "4.7"
-        ],
-        "commits": [
-          "6b194a2780c7958c0f8350262fd69982c9241e86",
-          "3da9d126dd5643669cbeb56de79de1cda578d1f8",
-          "fcdebb81a2e2f351c05ff4a642bd8e3da42f0631",
-          "2b2423828bd89a8ecbdab25c8abbc11c50b5b3af",
-          "9ecd91467ed4314658249cd5dc6647704d173722",
-          "a3dc81f06f716cb36eb15e2daef5120ca358a909",
-          "b14862b4da0739b26b7d3951a7e8319a2cb1450a"
-        ]
-      },
-      {
-        "id": "5",
-        "tasks": [
-          "5.1",
-          "5.2",
-          "5.3",
-          "5.4",
-          "5.5",
-          "5.6"
-        ],
-        "commits": [
-          "490d318b70c1bf46ba7655c373866eb4820b8cc3",
-          "9e22837c9392d5c767d0e2650c4fe9c6155fa12e",
-          "aa01c3bce415bf0204f86eb446e1bc2437aabeb5",
-          "cfcd38c742ab9619b482c92899e24c2f007665f1",
-          "61c6def82088f9a1abae89438072efb7407df1e5",
-          "89f8d34e0ea08d3a831c4d001a6287cee68cdacb"
-        ]
-      }
-    ]
-  },
-  "mergedAt": "2026-12-26",
-  "mergedSha": "f8aca0398a65d0bfb49a235bb65a70fdeb508047",
-  "method": "squash"
+  "branch": "crew/work-kinds-5c8c64b91909",
+  "state": "not-opened"
 }

@@ -17,5 +17,11 @@
   "layout": 8,
   "status": "active",
   "lastRevision": "1acf4c0e0fad0a1b29f0dd906058ad8ed4b34e76d7fbda27c7e71dce070bf2d7",
-  "ship": "auto"
+  "ship": "auto",
+  "specBranch": {
+    "cutFrom": "5c8c64b91909a8cdca12ef2dbd84cec1895b6fda",
+    "cutAt": "2026-12-26T16:55:44.167Z",
+    "shipAlone": [],
+    "isolated": true
+  }
 }
