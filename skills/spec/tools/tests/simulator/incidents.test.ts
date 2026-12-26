@@ -105,12 +105,13 @@ describe("a crew that got stuck", () => {
 describe("a phase that a person took over", () => {
   // CI seed 616752778 of 2.103.0, without the steps that change nothing.
   test("the person's command died before the rows changed: the old worker is not woken beside them", async () => {
-    const { tick, happens, until, rows, running } = story();
+    const { tick, happens, until, rows, running, hosts, takeClaim } = story();
     await tick(BETA);
     await happens({ what: "take away", crew: BETA });
     const taking = await until(/^change the rows/);
     taking.dies();
-    await happens({ what: "session", which: 0, does: "asks" }, { what: "pause", crew: ALPHA }, { what: "wait", seconds: 130 });
+    const original = hosts.sessions[0]!, person = hosts.sessions.find(session => session.id.startsWith("own"))!;
+    await happens({ what: "session", which: 0, does: "dies" }, { what: "pause", crew: ALPHA }, { what: "wait", seconds: 130 });
     // The other crew only looks, so its place is still free.
     await tick(ALPHA);
     expect(rows("1", "beta")).toEqual(["ended"]);
@@ -118,6 +119,8 @@ describe("a phase that a person took over", () => {
     const waking = await until(/^answer to wake/);
     await waking.finish();
     expect(rows("1", "beta")).toEqual(["ended"]);
+    expect(hosts.alive(original)).toBeFalse();
+    expect(takeClaim(person)).toBeTrue();
     expect(running("beta").filter((title) => title === "beta execute 1")).toHaveLength(1);
   });
 

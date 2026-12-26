@@ -103,7 +103,7 @@ export function act(computer: Computer, session: Session, does: Extract<Event, {
   // It can only push.
   if (session.host === "claude-cloud") return computer.cloud.act(session, does);
   const { store } = computer;
-  const phase = computer.phaseOf(session.title);
+  const phase = computer.workOf(session);
   const settle = (life: Session["life"]) => { Object.assign(session, { life, changedAt: computer.now() }); delete session.byHand; };
   if (does === "dies" || does === "leaves edits") {
     if (phase && does === "leaves edits" && computer.takeClaim(session)) {

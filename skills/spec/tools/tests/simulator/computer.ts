@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
 import { claimOfRow, type ClaimRow } from "../../claims/claim-row";
 import { releaseOfEnded } from "../../claims/release-rules";
 import { releaseOnRemote } from "../../claims/release";
@@ -13,8 +12,8 @@ import { take as takePlace, tick as tickOf, type Choice } from "../../crew/actio
 import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
 import { claimantOf } from "../../crew/claimant";
 import { holderOf, waitsForBoard } from "../../crew/rules/claim-holder";
-import { hostKey, isSession, nameOf, occupies, sameWork, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
-import { claimed, enter, enterInstead, takenOver, type Entrant } from "../../crew/rules/entering";
+import { hostKey, nameOf, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { enterInstead, takenOver, type Entrant } from "../../crew/rules/entering";
 import { livenessOfWorker } from "../../crew/worker-liveness";
 import { appOf } from "../../runtime/identity";
 import type { Liveness } from "../../runtime/liveness";
@@ -26,7 +25,8 @@ import { overseerAsks } from "./overseer-asks";
 import { cloudPorts } from "./cloud-ports";
 import { cloudWorld } from "./cloud-world";
 import { crewsInMemory } from "./crews-in-memory";
-import { fakeHosts, names, type Session } from "./fake-hosts";
+import { claimPlaces, otherWorker } from "./claim-places";
+import { fakeHosts, type Session } from "./fake-hosts";
 import { editsIn, folderOf, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
 import { fillingChoices } from "./filling-choices";
 import { processes, type Luck, type Process } from "./processes";
@@ -165,43 +165,27 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   const entrantOf = (session: Session, { spec, id }: Phase): Entrant =>
     ({ project: PROJECT, kind: "execute", spec, target: id, id: `w${++made}`, host: appOf(session.id), title: titleOf({ spec, id }), listedAs: session.title, session: session.id, cwd: session.cwd });
 
-  function finishTakeover(session: Session) {
-    if (!session.halfWay) return;
-    const { from, by, sha } = session.halfWay;
-    const entered = take(crews => {
-      if (!crews.claims.some(claim => claim.session === by.session && claim.sha === sha && !claim.releasing)) return { kind: "refused", reason: "the claim changed during takeover" };
-      const last = crews.workers.find(worker => worker.id === from.id);
-      if (last && !occupies(last)) return enter(crews, by, now);
-      if (!isDeepStrictEqual(last, from)) return { kind: "refused", reason: "the worker changed during takeover" };
-      return enterInstead(crews, takenOver(from, {}, now), by, now);
-    });
-    if (entered.kind !== "admitted") return;
-    delete session.halfWay;
-    for (const other of hosts.sessions) if (names(from.session, other.id)) other.gaveBack = true;
-    return entered;
-  }
+  const places = claimPlaces(store, hosts, () => now);
+  const workOf = (session: Session) => session.pendingPhase ?? phaseOf(session.title);
 
   // A person tells a session to take a phase over from one that runs. Its process can die at every step.
   const takeAway = (session: Session, phase: Phase) => jobs.start(session.id, async (self) => {
     const by = entrantOf(session, phase);
-    const from = store.read().workers.find(worker => occupies(worker) && sameWork(worker, by) && !isSession(worker, by.session));
+    const from = otherWorker(store.read(), by);
     const observed = claims.find((claim) => claim.spec === phase.spec && claim.phase === phase.id)?.sha;
     if (from?.state !== "started" || (await liveness(self, from)).kind !== "running" || enterInstead(store.read(), takenOver(from, {}, now), by, now).kind !== "admitted") return;
     if (await self.outside(`take ${titleOf(phase)} away`) !== "good" || origin.offline) return;
     const sha = pushWithLease(session, phase, observed ? { kind: "at", sha: observed } : { kind: "absent" });
     if (!sha) return;
-    hosts.tookPhase(session, { from, by, sha });
+    session.pendingPhase = phase;
     await self.outside("change the rows");
-    finishTakeover(session);
+    places.complete(session, by, from, sha);
   });
 
   function takeClaim(session: Session): boolean {
-    const phase = phaseOf(session.title);
+    const phase = workOf(session);
     if (!phase || origin.offline) return false;
-    const entered = session.halfWay ? finishTakeover(session) : take((crews) => enter(crews, entrantOf(session, phase), now));
-    if (entered?.kind !== "admitted" || !pushClaim(session, phase)) return false;
-    store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((each) => each.id === entered.worker.id ? claimed(each, now) : each) } }));
-    return true;
+    return places.request(session, entrantOf(session, phase), () => pushClaim(session, phase));
   }
 
   const pushClaim = (session: Claimant, phase: Phase): boolean =>
@@ -225,7 +209,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   }
 
   return {
-    plan, store, origin, cloud, jobs, hosts, violations, reached, runOf, phaseOf, take, tick, ...asks, named, message, takeClaim, claimFor: pushClaim, takeAway, giveClaimBack,
+    plan, store, origin, cloud, jobs, hosts, violations, reached, runOf, workOf, take, tick, ...asks, named, message, takeClaim, claimFor: pushClaim, takeAway, giveClaimBack,
     now: () => now,
     pass(ms: number) {
       now += ms;
