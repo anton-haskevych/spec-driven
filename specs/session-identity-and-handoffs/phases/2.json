@@ -70,7 +70,21 @@
     {
       "id": "2.4",
       "text": "Carry the machine through holder notification and listener comparison. Prove one notice on displacement and conservative handling of older evidence, including simulator coverage.",
-      "done": false
+      "done": true,
+      "evidence": "c611fc21ac91c3bceb402afb77a741da842671ce on origin/feat/session-identity-and-handoffs-pr-b",
+      "doneAt": "2026-12-26T07:54:28.215Z",
+      "doneBy": "01a2b14d-c929-7a51-bc63-176337b3ba28",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b14d-c929-7a51-bc63-176337b3ba28"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-b"
     }
   ]
 }
