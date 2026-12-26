@@ -27,7 +27,7 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
   const name = spec.name;
   const noticed = (write: (world: RecordWorld) => PhaseOutcome | Promise<PhaseOutcome>) => withWriteNotice(projectDir, joined, deps, write);
   const send = (command: PlannedIntent["command"], args: object, plan: PlannedIntent["plan"]) =>
-    noticed((world) => recordPlanCommand(world, spec, joined, { command, args, plan }));
+    noticed((world) => recordPlanCommand(world, spec, joined, { command, args, plan }, view));
   // A park left on the phase document before questions moved to their own documents.
   const sendUnpark = (request: UnparkRequest) => {
     const intent = { spec: name, phase: request.phase, answer: request.asOverseer ? overseersWords(request.answer) : request.answer, at: request.at };

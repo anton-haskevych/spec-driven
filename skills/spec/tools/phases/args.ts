@@ -1,3 +1,4 @@
+import { normalizedRef } from "../core/phase-ref";
 import { readReasons, type WaitReasons } from "../core/wait-reasons";
 import { isWorkKind, WORK_KINDS } from "../core/work-kind";
 import { GATE_KINDS, isGateKind } from "../core/gate";
@@ -21,7 +22,7 @@ export function parseCodeFlag(raw: string | undefined): boolean | undefined | st
 }
 
 export function idList(raw: string | undefined): string[] {
-  return (raw ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+  return (raw ?? "").split(",").map(normalizedRef).filter(Boolean);
 }
 
 export const SET_USAGE = 'phase set <spec> <phase> [--work design|code|setup|check|ask] [--why "ref=reason"]… [--needs a,b|none] [--needs-merged a,b|none] [--needs-deployed a,b|none] [--same-files-as a,b|none] [--pr X|none] [--gate design|outward|none] [--title "<title>"] [--outcome "<sentence>"]';
@@ -71,7 +72,7 @@ export function parseWhy(values: readonly string[] | undefined): WaitReasons | s
   const reasons = new Map<string, string>();
   for (const pair of values) {
     const at = pair.indexOf("=");
-    const ref = pair.slice(0, at).replace(/^phase\s+/i, "").trim();
+    const ref = normalizedRef(pair.slice(0, at));
     const reason = pair.slice(at + 1).trim();
     if (at < 1 || !ref || !reason || /[\r\n]/.test(pair) || reasons.has(ref)) return 'use --why "ref=one line" once per wait';
     reasons.set(ref, reason);

@@ -1,3 +1,5 @@
+import { boardWaits } from "../plan/wait-graph";
+import { changedWaits, type WaitGraph } from "../ready/work-waits";
 import type { Env } from "../core/env";
 import { gitAt, type Git } from "../core/git";
 import { NO_DEFAULT_BRANCH, defaultBranch, systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
@@ -110,13 +112,17 @@ export interface NewSpec {
 
 // `spec.json` is a create: of two machines writing a spec at once, the second finds it and changes nothing.
 // The spec's card lands in the same batch when no card covers it, so a spec on layout 4 always has one.
-export function newSpecPlan({ spec, phases, prs, questions, card }: NewSpec, verb: string, seen: (doc: unknown) => void): RecordPlan {
+export function newSpecPlan({ spec, phases, prs, questions, card }: NewSpec, verb: "plan" | "join", seen: (doc: unknown) => void, files?: WaitGraph): RecordPlan {
   return (view) => {
     const current = view.doc(specDocPath(spec.name));
     seen(current);
     if (view.version(specDocPath(spec.name)) !== undefined) {
       if (!readWritablePlan(view, spec.name)) return { refused: `cannot verify the existing board plan for ${spec.name}` };
       return { unchanged: true };
+    }
+    if (verb === "plan") {
+      const problems = changedWaits(boardWaits(view, files), new Map([[spec.name, phases]]));
+      if (problems.length) return { refused: problems.join("; ") };
     }
     return {
       ops: [
