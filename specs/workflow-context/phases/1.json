@@ -10,7 +10,21 @@
     {
       "id": "1.1",
       "text": "Move the detailed tool catalog into packaged topic references, keeping an index and the rules needed before choosing a tool.",
-      "done": false
+      "done": true,
+      "evidence": "67e73b90e0364063278ac9845291ea6a1c805124 on origin/feat/workflow-context-pr-a",
+      "doneAt": "2026-12-26T05:00:32.554Z",
+      "doneBy": "01a2b0b1-4c1e-7753-9dcb-64fce578edc0",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b0b1-4c1e-7753-9dcb-64fce578edc0"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-a"
     },
     {
       "id": "1.2",
