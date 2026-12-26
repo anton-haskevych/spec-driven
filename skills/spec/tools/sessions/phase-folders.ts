@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { heldBy } from "../claims/claim-row";
 import { prClaimGroup } from "../claims/pr-claim";
 import type { Result } from "../core/result";
 import { change } from "../hub/change";
@@ -128,13 +129,17 @@ export const forgetFolder = (hub: Hub, row: PhaseFolder): Result<void> => quietl
 // Why this session can't go on with a phase it had here: somebody else has it now, or nobody. Undefined: it still has it, or
 // never had it. After a rebuild the claims are empty until they were read again.
 export function lostPhaseOf(hub: Hub, project: string, session: string, { spec, phase }: Place): string | undefined {
-  const found = read(hub, (db) => db.query<{ session: string | null; by: string | null }, [string, string, string, string]>(`SELECT claims.session, claims.person AS by
+  type Seen = { session: string | null; machine: string | null; person: string | null; host: string; owner: string | null };
+  const found = read(hub, (db) => db.query<Seen, [string, string, string, string]>(`SELECT claims.session, claims.machine, claims.person, mine.host,
+      CASE WHEN mine.session = ?4 THEN mine.person END AS owner
     FROM phase_folders AS mine JOIN projects ON projects.id = mine.project LEFT JOIN synced ON synced.project = mine.project
       LEFT JOIN claims ON claims.project = mine.project AND claims.spec = mine.spec AND claims.phase = mine.phase
     WHERE mine.project = ?1 AND mine.spec = ?2 AND mine.phase = ?3 AND (remote IS NULL OR claims_at > 0)
-      AND ((mine.session = ?4 AND NOT released) OR EXISTS (SELECT 1 FROM json_each(mine.lost) WHERE value = ?4))`).get(project, spec, phase, session));
-  if (!found.ok || !found.value || found.value.session === session) return undefined;
-  const { by } = found.value;
+      AND ((mine.session = ?4 AND NOT released) OR EXISTS (SELECT 1 FROM json_each(mine.lost) WHERE value = ?4))
+    ORDER BY mine.session = ?4 DESC`).get(project, spec, phase, session));
+  if (!found.ok || !found.value) return undefined;
+  const { session: token, machine, person: by, host, owner } = found.value;
+  if (token && machine && by !== null && heldBy({ session: token, machine, person: by }, { session, host, ...(owner !== null && { person: owner }) })) return undefined;
   return `this session no longer has phase ${phase} of ${spec}, ${by === null ? "and nobody has it now. Read who went on with it, then take it again" : `${by} does. What is in this folder stays, and is copied to origin`}`;
 }
 
