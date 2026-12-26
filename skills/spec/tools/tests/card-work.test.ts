@@ -5,7 +5,7 @@ import { cardCommand } from "../commands/card";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { fakeCheckout, phaseDeps } from "./command-deps";
 import { withCommits } from "./committed-tree";
-import { docOf } from "./fake-record";
+import { docOf, fakeChanges, seedRecord } from "./fake-record";
 import { fetchMain } from "./pin-default";
 import { createTree, withSettings, type Tree } from "./tree";
 
@@ -37,4 +37,67 @@ test("questions, checks and conflicting tags never create a card or origin", asy
   for (const kind of ["check", "ask"]) expect(await card(...add, "--work", kind)).toContain("idea.md");
   expect(await card(...add, "--tag", "wOrK: design", "--work", "setup")).toContain("one work kind");
   expect(record.tip).toBeUndefined();
+});
+
+test("ordinary tag edits validate the final set after removals", async () => {
+  const { card, record } = board();
+  await card(...add, "--work", "code");
+  expect(await card("tag", "c1", "Work: check")).toContain("idea.md");
+  expect(await card("tag", "c1", "WORK: setup")).toContain("one work kind");
+  expect(docOf(record, path)).toMatchObject({ tags: ["Work: code"] });
+  await card("tag", "c1", "Work: setup", "--remove", "work: code");
+  expect(docOf(record, path)).toMatchObject({ tags: ["Work: setup"] });
+});
+
+test("a mixed edit repairs legacy tags atomically and respects versions and closure", async () => {
+  const { card, record } = board();
+  await card(...add);
+  seedRecord(record, { [path]: { ...readCardDoc(docOf(record, path)).doc, tags: ["Work: code", "Area", "WORK: ask"] } });
+  expect(await card("update", "c1", "--work", "ask")).toContain("idea.md");
+  expect(await card("update", "c1", "--work", "code", "--if-version", "old")).toContain("changed");
+  expect(await card("update", "c1", "--work", "design", "--note", "Draft")).toContain("updated");
+  expect(readCardDoc(docOf(record, path)).doc).toMatchObject({ tags: ["Area", "Work: design"], note: "Draft" });
+  await card("close", "c1", "Approved");
+  expect(await card("update", "c1", "--work", "code")).toContain("closed card");
+});
+
+test("a delayed kind change preserves intervening tags and precedes a queued close", async () => {
+  const { card, record } = board();
+  await card(...add, "--work", "code");
+  const original = readCardDoc(docOf(record, path)).doc;
+  await card("list");
+  await fakeChanges(record).letLeave(() => true);
+  record.offline = true;
+  expect(await card("update", "c1", "--work", "setup")).toContain("saved here");
+  expect(await card("close", "c1", "Enabled")).toContain("saved here");
+  const changes = fakeChanges(record);
+  expect(changes.waiting()).toMatchObject({ value: [{ command: "cardWork" }, { command: "cardWork" }] });
+  record.offline = false;
+  seedRecord(record, { [path]: { ...original, tags: ["Area", "Work: design"] } });
+  await changes.letLeave(() => true);
+  expect(readCardDoc(docOf(record, path)).doc).toMatchObject({ tags: ["Area", "Work: setup"], status: "done" });
+});
+
+test("a concurrent kind blocks both a delayed ordinary tag and a mixed edit", async () => {
+  const { card, record } = board();
+  await card(...add);
+  const original = readCardDoc(docOf(record, path)).doc;
+  await card("list");
+  const changes = fakeChanges(record);
+  await changes.letLeave(() => true);
+  record.offline = true;
+  expect(await card("tag", "c1", "Work: code")).toContain("saved here");
+  expect(await card("update", "c1", "--work", "setup", "--title", "Changed")).toContain("saved here");
+  record.offline = false;
+  const concurrent = { ...original, tags: ["Area", "Work: design"] };
+  seedRecord(record, { [path]: concurrent });
+  await changes.letLeave(() => true);
+  expect(docOf(record, path)).toEqual(concurrent);
+});
+
+test("an empty version cannot silently unguard a mixed edit", async () => {
+  const { card, record } = board();
+  await card(...add);
+  expect(await card("update", "c1", "--work", "code", "--title", "Wrong", "--if-version", "")).toContain("refused");
+  expect(docOf(record, path)).toMatchObject({ title: "Switch on", tags: [] });
 });

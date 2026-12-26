@@ -9,7 +9,7 @@ import { phaseStatePlan } from "./ops/change";
 import { noteEditOfOldVersions } from "./ops/phase-state";
 import { PLAN_INTENTS, planIntentPlanner, readNoteIntent, type PlanCommand } from "./plan-intents";
 import { FIELD_COMMAND, fieldPlan, readFieldIntent } from "./ops/field";
-import { CARD_COMMAND, cardIntentPlan, readCardIntent } from "../cards/intents";
+import { CARD_COMMAND, CARD_WORK_COMMAND, cardIntentPlan, readCardIntent } from "../cards/intents";
 
 function savedTick(args: unknown, actor?: SessionActor) {
   const intent = readTickIntent(args);
@@ -34,6 +34,11 @@ function queuedTick(args: unknown, actor?: SessionActor) {
   return intent && tickPlan(intent);
 }
 
+function queuedCard(args: unknown) {
+  const intent = readCardIntent(args);
+  return intent && isDeepStrictEqual(intent, args) ? cardIntentPlan(intent) : undefined;
+}
+
 // How every saved change becomes a plan again, to show it and to send it.
 export const changePlanners: ChangePlanners = {
   ...Object.fromEntries((Object.keys(PLAN_INTENTS) as PlanCommand[]).map((command) => [command, planIntentPlanner(command)])),
@@ -41,10 +46,8 @@ export const changePlanners: ChangePlanners = {
     const intent = readFieldIntent(args);
     return intent && isDeepStrictEqual(intent, args) ? fieldPlan(intent) : undefined;
   },
-  [CARD_COMMAND]: (args) => {
-    const intent = readCardIntent(args);
-    return intent && isDeepStrictEqual(intent, args) ? cardIntentPlan(intent) : undefined;
-  },
+  [CARD_COMMAND]: queuedCard,
+  [CARD_WORK_COMMAND]: queuedCard,
   tick: queuedTick,
   tickWork: queuedTick,
 };

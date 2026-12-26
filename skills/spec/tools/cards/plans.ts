@@ -1,4 +1,4 @@
-import { workOf } from "./work-tag";
+import { withWork, workOf, type CardWork } from "./work-tag";
 import { withoutUndefined } from "../core/read-fields";
 import type { Priority } from "../core/schedule";
 import type { RecordOp } from "../record/plan-writes";
@@ -39,6 +39,7 @@ export interface CardFields {
 export interface UpdateCardIntent {
   id: string;
   fields: CardFields;
+  work?: CardWork;
   ifVersion?: string;
 }
 
@@ -102,6 +103,8 @@ function updateEdit(view: RecordView, intent: UpdateCardIntent): CardEdit {
   if (typeof card === "string") return { refused: card };
   const current: { [K in keyof CardFields]?: unknown } = card;
   const patch = Object.fromEntries(Object.entries(intent.fields).filter(([key, value]) => value !== undefined && current[key as keyof CardFields] !== (value ?? undefined)));
+  const tags = intent.work ? withWork(card.tags, intent.work) : card.tags;
+  if (tags !== card.tags) patch.tags = tags;
   if (Object.keys(patch).length === 0) return { unchanged: `card: ${card.id} already has those values` };
   const op: RecordOp = { op: "update", path: cardDocPath(card.id), patch, ...(intent.ifVersion ? { ifVersion: intent.ifVersion } : {}) };
   const changes = Object.entries(patch).map(([key, value]) => (value === null ? `${key} removed` : `${key} ${String(value)}`));

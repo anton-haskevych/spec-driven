@@ -1,3 +1,4 @@
+import { isCardWork, workRefusal } from "../../cards/work-tag";
 import { coverRefProblem } from "../../cards/cover";
 import { cardDocPath } from "../../cards/paths";
 import { loadNodes } from "../../graph/nodes";
@@ -21,10 +22,16 @@ export async function updateCard(projectDir: string, args: readonly string[], de
   if (!flags || flags.positionals.length !== 1 || !id) return `usage: ${usage}`;
   const fields = fieldsOf(flags, loadSettings(projectDir).board.people);
   if (typeof fields === "string") return refusedLine("update", fields);
-  if (Object.keys(fields).length === 0) return `usage: ${usage}`;
+  const { work } = flags.values;
+  if (work !== undefined && !isCardWork(work)) return refusedLine("update", workRefusal(work));
+  const onlyWork = Object.keys(fields).length === 0;
+  if (onlyWork && !work) return `usage: ${usage}`;
   const named = flags.values["if-version"];
+  if (named !== undefined && !named.trim()) return refusedLine("update", "--if-version needs a version");
   return sendCardIntent(projectDir, deps, "update", (view) => {
+    if (work && onlyWork && named === undefined) return { action: "work", id, fields, work };
     const ifVersion = named ?? view.version(cardDocPath(id));
+    if (work) return { action: "work", id, fields, work, ...(ifVersion ? { ifVersion } : {}) };
     return { action: "update", id, fields, ...(ifVersion ? { ifVersion } : {}) };
   });
 }
