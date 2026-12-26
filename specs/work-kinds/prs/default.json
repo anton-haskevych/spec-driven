@@ -1,9 +1,9 @@
 {
   "group": "default",
   "branch": "crew/work-kinds-0268247debc0",
-  "state": "open",
   "number": 178,
-  "headRefOid": "e5a7ed673d6ac62f0f054becda5a58f0a33bbe32",
+  "state": "open",
+  "headRefOid": "fc1c58c993997a699a8a9fa277ed65ecc55e9d9c",
   "delivery": {
     "number": 178,
     "base": "main",
