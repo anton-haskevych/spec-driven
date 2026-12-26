@@ -1,3 +1,4 @@
+import { readWork, type WorkKind } from "../../core/work-kind";
 import { isDeepStrictEqual } from "node:util";
 import type { FrontmatterData } from "../../core/frontmatter";
 import { GATE_KINDS, type GateKind } from "../../core/gate";
@@ -39,6 +40,7 @@ export interface PhaseDoc {
   sameFilesAs?: string[];
   pr?: string;
   due?: string;
+  work?: WorkKind;
   code: boolean;
   playbook?: string;
   gate?: GateKind;
@@ -76,7 +78,7 @@ function readPhaseFields(fields: FrontmatterData, problems: string[]): PhaseDoc 
     needsDeployed: optionalList(fields.needsDeployed, "needsDeployed", problems),
     sameFilesAs: optionalList(fields.sameFilesAs, "sameFilesAs", problems),
     pr: optionalText(fields.pr, "pr", problems),
-    code: flag(fields.code, "code", problems) ?? true,
+    ...readWork(fields.work, flag(fields.code, "code", problems) ?? true),
     due: dueDay(fields, problems),
     playbook: optionalText(fields.playbook, "playbook", problems),
     gate: oneOf(fields.gate, GATE_KINDS, "gate", problems),
