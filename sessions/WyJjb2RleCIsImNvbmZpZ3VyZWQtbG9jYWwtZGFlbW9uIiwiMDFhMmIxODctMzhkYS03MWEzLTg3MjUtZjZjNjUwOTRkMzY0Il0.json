@@ -1,0 +1,20 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a2b187-38da-71a3-8725-f6c65094d364"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "review",
+  "lastWriteAt": "2026-12-26T00:46:39-08:00",
+  "spec": "work-kinds",
+  "branch": "main",
+  "title": "review work-kinds",
+  "planVersion": 3,
+  "ahead": 0,
+  "edited": 4
+}
