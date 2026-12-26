@@ -12,7 +12,21 @@
     {
       "id": "4.1",
       "text": "Use the full writer and machine to exclude only this session. Match registered holders and saved copies without losing another computer’s edits or duplicating the summary.",
-      "done": false
+      "done": true,
+      "evidence": "992d0a85bdb6134b37bf7863b551b91e57572e55 on origin/feat/session-identity-and-handoffs-pr-c",
+      "doneAt": "2026-12-26T08:03:17.276Z",
+      "doneBy": "01a2b15b-0fe4-7042-bd77-a1afee62aa09",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b15b-0fe4-7042-bd77-a1afee62aa09"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "session-identity-and-handoffs-pr-c"
     },
     {
       "id": "4.2",
