@@ -16,6 +16,9 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/SKILL.md` | Hooks, interpolation, Tools index, routing and numbered menus | |
 | `skills/spec/native-entry.md` | Literal review arguments, assignment and continuation prefixes | `ledger/decision-review-handoff.md` |
 | `skills/spec/create.md` | First review choice and author boundary | |
+| `skills/spec/idea.md`, `skills/spec/prep.md` | Capture and brief decisions before planning | |
+| `skills/spec/update.md` | Phase closure versus full handoff | |
+| `skills/spec/status.md`, `skills/spec/list.md` | Report-only requests and source limits | |
 | `skills/spec/review.md` | Council corrections, specialist reports and actual credits | `ledger/decision-review-handoff.md` |
 | `skills/spec/babysit.md` | Checked PR opening, existing PRs, interrupted waits and holds | |
 | `skills/spec/execute.md` | Entry paths that skip sections or change ownership | |
@@ -44,6 +47,8 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/tests/commands-table.test.ts` | Focused selection, commands and packaged instructions | |
 | `skills/spec/tools/tests/workflow-parity.test.ts` | Focused selection, commands and packaged instructions | |
 | `skills/spec/tools/tests/skill-wiring.test.ts` | Relative links, anchors and topic coverage | `ledger/principle-guide-checks.md` |
+| `skills/spec/tools/tests/skill-startup.test.ts` | Same-chat transitions and Stage B | `ledger/principle-startup-results.md` |
+| `skills/spec/tools/tests/codex-entry.test.ts` | Reviewer override validation on the destination request | `ledger/principle-startup-results.md` |
 | `skills/spec/tools/tests/codex-candidate.test.ts` | Missing guide checks in a package copy | |
 | `skills/spec/tools/context/babysit-pack.ts` | Group readiness and hold | |
 | `skills/spec/tools/graph/spec-fields.ts` | Effective field precedence | |
