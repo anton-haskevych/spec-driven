@@ -10,7 +10,21 @@
     {
       "id": "3.1",
       "text": "Join and tidy preserve tasks, evidence, dependencies and PR groups, including mixed plans. Leave unmatched work intact.",
-      "done": false
+      "done": true,
+      "evidence": "544256e1ae61c52c28b4e22ac8b5f90e2c749b1e on origin/feat/one-board-pr-a",
+      "doneAt": "2026-12-26T13:02:43.492Z",
+      "doneBy": "cloud-de56f0fc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-de56f0fc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-a"
     },
     {
       "id": "3.2",
