@@ -12,7 +12,21 @@
     {
       "id": "2.1",
       "text": "Resolve a new request once for named launches and automatic selection. Prove both defaults, both overrides, local calls and invalid input through actual callers with zero unintended provider operations.",
-      "done": false
+      "done": true,
+      "evidence": "9e2909a2a943834d2e05806206b14cc07b0a913f on origin/feat/cloud-worker-choice-pr-d · 9e2909a2 · Real local Git dispatch with injected providers, both defaults and overrides, local and invalid requests, unsupported refill leaves policy unchanged. Live Codex activation still gated.",
+      "doneAt": "2026-12-26T08:38:26.063Z",
+      "doneBy": "01a2b179-3e00-77f3-829b-e0d832dd023d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b179-3e00-77f3-829b-e0d832dd023d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-d"
     },
     {
       "id": "2.2",
