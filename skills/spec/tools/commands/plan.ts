@@ -85,7 +85,7 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   if (missing.length > 0) return refused(`Write the phase files first: ${missing.join(", ")}.`);
   const claudeMd = readTextIfExists(join(folder.dir, "CLAUDE.md")) ?? "";
   const spec = { ...planned.spec, ...specFieldsFromFiles(claudeMd) };
-  const written = await writeRecord(confirmedByReading(port), stamp(newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", () => {})), { validate: validateRecordDoc });
+  const written = await writeRecord(confirmedByReading(port), stamp(newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name, readTextIfExists(join(folder.dir, "product-brief.md"))) }, "plan", () => {})), { validate: validateRecordDoc });
   if (written.kind !== "landed") return writtenRefusal(folder.name, written);
   try {
     writeFileSync(join(folder.dir, "progress.md"), progressStub("", folder.name, isoTimestamp(now).slice(0, 10)), { flag: "wx" });

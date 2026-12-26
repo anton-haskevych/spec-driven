@@ -118,13 +118,15 @@ export function newSpecPlan({ spec, phases, prs, questions, card }: NewSpec, ver
       if (!readWritablePlan(view, spec.name)) return { refused: `cannot verify the existing board plan for ${spec.name}` };
       return { unchanged: true };
     }
+    const made = card && specCard(view, spec.name, card, spec.joinedAt, spec);
+    if (made && "refused" in made) return made;
     return {
       ops: [
         { op: "create", path: specDocPath(spec.name), doc: spec },
         ...phases.map((phase) => ({ op: "create" as const, path: phaseDocPath(spec.name, phase.id), doc: phase })),
         ...(prs ?? missingPrDocs(spec.name, phases, () => false)).map((doc) => ({ op: "create" as const, path: prDocPath(spec.name, doc.group), doc })),
         ...(questions ?? []).map((doc) => ({ op: "create" as const, path: questionDocPath(spec.name, doc.id), doc })),
-        ...(card ? (specCard(view, spec.name, card, spec.joinedAt)?.ops ?? []) : []),
+        ...(made?.ops ?? []),
       ],
       message: `record: ${verb} ${spec.name}`,
     };

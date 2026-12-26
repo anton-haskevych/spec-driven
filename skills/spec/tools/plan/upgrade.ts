@@ -102,9 +102,10 @@ export function upgradePlan(spec: string, copied: CopiedFromFiles, at: string): 
     const fields = layout < FIELDS_LAYOUT ? copied.fields : {};
     const prs: RecordOp[] = layout < FIELDS_LAYOUT ? copied.prs.filter((doc) => view.doc(prDocPath(spec, doc.group)) === undefined).map((doc) => ({ op: "create", path: prDocPath(spec, doc.group), doc })) : [];
     const notes = layout < NOTES_LAYOUT ? notesStepOps(plan, copied.notes ?? NO_NOTES, at) : [];
-    const card = layout < CARDS_LAYOUT && copied.card ? (specCard(view, spec, copied.card, at)?.ops ?? []) : [];
+    const made = layout < CARDS_LAYOUT && copied.card ? specCard(view, spec, copied.card, at, { ...plan.spec, ...fields }) : undefined;
+    if (made && "refused" in made) return made;
     return {
-      ops: [{ op: "update", path: specDocPath(spec), patch: { ...fields, layout: RECORD_LAYOUT } }, ...prs, ...notes, ...card],
+      ops: [{ op: "update", path: specDocPath(spec), patch: { ...fields, layout: RECORD_LAYOUT } }, ...prs, ...notes, ...(made?.ops ?? [])],
       message: `record: upgrade ${spec} to layout ${RECORD_LAYOUT}`,
     };
   };

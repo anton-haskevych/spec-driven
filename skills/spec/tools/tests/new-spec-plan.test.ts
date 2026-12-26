@@ -5,6 +5,12 @@ import { viewOf } from "./fake-record";
 import { cardDoc, phaseDoc, prDoc, specDoc } from "./record-factories";
 
 describe("newSpecPlan", () => {
+  test("an unsafe origin stops a new open plan, while terminal work needs no card", () => {
+    const plan = (status: string) => newSpecPlan({ spec: specDoc({ status }), phases: [], card: { title: "Test", createdAt: "bad date" } }, "join", () => {})(viewOf({}));
+    expect(plan("draft")).toMatchObject({ refused: expect.stringContaining("checkout") });
+    expect(plan("done")).toMatchObject({ ops: [{ path: "specs/checkout/spec.json" }] });
+  });
+
   test("a joining spec gets one not-opened PR document per code group, in the same batch", () => {
     const phases = [phaseDoc({ id: "1", pr: "A" }), phaseDoc({ id: "2", pr: "B" }), phaseDoc({ id: "3", pr: "B" }), phaseDoc({ id: "4", code: false, tasks: [] })];
     const planned = newSpecPlan({ spec: specDoc({ phases: ["1", "2", "3", "4"] }), phases }, "join", () => {})(viewOf({}));
