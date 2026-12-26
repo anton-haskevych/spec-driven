@@ -164,7 +164,7 @@ export function describeSettings(settings: ProjectSettings): string {
     ...(gates.afterMergeMain ? [`after merging main: gate ${gates.afterMergeMain}`] : []),
     ...(gates.bootstrap ? [`fresh worktree: gate ${gates.bootstrap}`] : []),
     ...(gates.ciTriage ? [`CI triage: gate ${gates.ciTriage}`] : []),
-    ...(deploy ? [`deploy: gate ${deploy.gate} for ${deploy.paths.length} ${deploy.paths.length === 1 ? "path" : "paths"}`] : []),
+    ...(deploy ? [`deploy: ${deploy.gate ? `gate ${deploy.gate}` : "manual"} for ${deploy.paths.length} ${deploy.paths.length === 1 ? "path" : "paths"}`] : []),
     ...(settings.cloud ? [`cloud ready with ${settings.cloud.ready}`] : []),
     ...(settings.board.record ? ["board record on"] : []),
     ...(settings.board.people.length > 0 ? [`people ${settings.board.people.join(", ")}`] : []),

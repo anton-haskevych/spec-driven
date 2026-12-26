@@ -1,17 +1,17 @@
 import type { FrontmatterData } from "../core/frontmatter";
 import { stringArray } from "../core/read-fields";
 
-// Only infra deploys are babysat: a merged PR touching `paths` goes through the `gate` section.
+// Matching paths without a gate are released by hand.
 export interface DeploySetting {
   paths: string[];
-  gate: string;
+  gate?: string;
 }
 
 export function deploySetting(section: FrontmatterData, present: boolean, problems: string[]): DeploySetting | undefined {
   const paths = stringArray(section.paths, "deploy.paths", problems);
   const gate = gateName(section.gate, "deploy.gate", problems);
-  if (paths.length > 0 && gate) return { paths, gate };
-  if (present) problems.push("deploy needs both paths and gate");
+  if (paths.length && paths.every(path => path.trim())) return { paths, ...(gate && { gate }) };
+  if (present) problems.push("deploy needs paths");
   return undefined;
 }
 

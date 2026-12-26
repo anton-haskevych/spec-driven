@@ -113,9 +113,12 @@ describe("deploy setting", () => {
     expect(describeSettings(parseSettings(INFRA).settings)).toBe("docs on branch · PRs draft · merge: ask the user · deploy: gate crm-prod for 2 paths");
   });
 
-  test("half a deploy setting is a problem and no deploy", () => {
-    expect(parseSettings("---\ndeploy:\n  paths: [\"infra/**\"]\n---\n")).toEqual({ settings: DEFAULT_SETTINGS, problems: ["deploy needs both paths and gate"] });
-    expect(parseSettings("---\ndeploy:\n  gate: crm-prod\n  when: always\n---\n").problems).toEqual(["deploy has an unknown key: when", "deploy needs both paths and gate"]);
+  test("paths alone require a manual release, while a gate still needs paths", () => {
+    const manual = parseSettings("---\ndeploy:\n  paths: [\"infra/**\"]\n---\n");
+    expect(manual).toEqual({ settings: { ...DEFAULT_SETTINGS, deploy: { paths: ["infra/**"] } }, problems: [] });
+    expect(describeSettings(manual.settings)).toContain("deploy: manual for 1 path");
+    expect(parseSettings("---\ndeploy:\n  gate: crm-prod\n  when: always\n---\n").problems).toEqual(["deploy has an unknown key: when", "deploy needs paths"]);
+    expect(parseSettings("---\ndeploy:\n  paths: [' ']\n---\n").problems).not.toBeEmpty();
   });
 });
 
