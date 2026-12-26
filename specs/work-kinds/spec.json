@@ -22,6 +22,16 @@
     "shipAlone": [
       "A",
       "B"
+    ],
+    "pushes": [
+      {
+        "from": "93c3d22c490ec8d54b6fc501dffc3c9cdafd5db0",
+        "to": "30b1f0d8fd4e1312968aacb1953ea577851d837a",
+        "by": {
+          "lane": "R",
+          "phase": "8"
+        }
+      }
     ]
   },
   "ship": "auto"
