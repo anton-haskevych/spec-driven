@@ -109,6 +109,35 @@ describe("spec.ts join (real git)", () => {
     expect(repo.git("write-tree")).toBe(index);
   });
 
+  test("a protected branch leaves one recoverable banner, a late change stays visible", async () => {
+    const blocked: Runner = { run(argv, options) {
+      if (argv[1] === "push" && argv.at(-1)?.endsWith(":refs/heads/main"))
+        return { code: 1, stdout: "!\tHEAD:refs/heads/main\t[remote rejected] (protected)\n", stderr: "" };
+      return isolatedRunner.run(argv, options);
+    } };
+    const first = await upkeep(blocked);
+    expect(first.moved).toEqual([SPEC]);
+    expect(first.pending.map(item => item.spec)).toEqual([SPEC]);
+    const other = repo.clone("other");
+    const path = SPEC_DIR + "/phases/phase-2.md";
+    other.write(path, "- [ ] New late work\n");
+    other.commitAll("late work");
+    other.git("push", "-q", "origin", "main");
+    expect((await upkeep()).pending[0]?.reason).toContain("phase-2.md");
+    expect(progressOnMain()).not.toContain("On the board");
+    other.write(path, specFiles(PHASES).get("phases/phase-2.md")!);
+    other.commitAll("restore");
+    other.git("push", "-q", "origin", "main");
+    const recovered = await upkeep();
+    expect(recovered.moved).toEqual([]);
+    expect(recovered.finished).toEqual([SPEC]);
+    expect(recovered.pending).toEqual([]);
+    expect(progressOnMain()).toContain(bannerLine("2026-11-11"));
+    expect((await upkeep()).moved).toEqual([]);
+    expect(recordLog()).toHaveLength(1);
+    expect(onRecord("cards/0/c1.json").coveredBy).toEqual([SPEC]);
+  }, 15000);
+
   test("writes the spec and its phases in one record commit, then lands the banner on main", async () => {
     const head = repo.git("rev-parse", "HEAD");
     const output = await joinIn(repo);

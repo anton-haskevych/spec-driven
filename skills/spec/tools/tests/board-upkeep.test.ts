@@ -11,7 +11,7 @@ import { validateRecordDoc } from "../plan/kinds";
 import { writeRecord } from "../record/write";
 import { fakeRecord, viewOf, viewOfTexts } from "./fake-record";
 import { specFiles } from "./join-fixtures";
-import { sessionDoc } from "./record-factories";
+import { cardDoc, sessionDoc } from "./record-factories";
 
 const now = new Date("2026-11-13T18:00:00Z");
 
@@ -76,4 +76,25 @@ test("a full batch carries notes and questions, then resumes with distinct card 
     expect(current().doc("cards/0/" + id + ".json")).toMatchObject({ coveredBy: [spec] });
     expect(current().doc("sources/" + id + "/a.json")).toMatchObject({ ref: "spec:" + spec });
   }
+});
+
+test("replay respects a competing allocation and the winner of an export race", async () => {
+  const { docs } = project(["alpha", "beta"]);
+  const record = fakeRecord();
+  record.racerBeforeNextPush = () => {
+    record.landFromAnotherMachine([
+      { path: "cards/0/c1.json", text: JSON.stringify(cardDoc({ id: "c1" })) },
+      { path: "unjoined/alpha.json", text: JSON.stringify("alpha") },
+    ]);
+  };
+  const run = () => writeRecord(record, view => upkeepBatch(view, upkeepChoices(docs, view, new Map(), now).joins),
+    { validate: validateRecordDoc });
+  expect((await run()).kind).toBe("landed");
+  const tip = record.tip;
+  const files = record.filesAt(tip);
+  expect(files.has("specs/alpha/spec.json")).toBeFalse();
+  expect(JSON.parse(files.get("cards/0/c1.json")!).coveredBy).toEqual([]);
+  expect(JSON.parse(files.get("cards/0/c2.json")!).coveredBy).toEqual(["beta"]);
+  expect((await run()).kind).toBe("unchanged");
+  expect(record.tip).toBe(tip);
 });

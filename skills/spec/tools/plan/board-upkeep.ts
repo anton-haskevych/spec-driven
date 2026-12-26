@@ -29,6 +29,7 @@ interface Upkeep {
 
 export interface UpkeepReport {
   moved: string[];
+  finished: string[];
   stayed: Stayed[];
   pending: Stayed[];
   problem?: string;
@@ -36,8 +37,9 @@ export interface UpkeepReport {
 
 export async function boardUpkeep(input: Upkeep): Promise<UpkeepReport> {
   const { git, port, branch, authorized } = input;
-  const report: UpkeepReport = { moved: [], stayed: [], pending: [] };
+  const report: UpkeepReport = { moved: [], finished: [], stayed: [], pending: [] };
   let attempted: string[] = [];
+  let needsBanners = false;
   const result = await writeRecord(port, async view => {
     const base = boardBase(git, branch, "board upkeep");
     if (!base.ok || !enabled(base.value.docs) || !authorized()) return { refused: "upkeep unavailable" };
@@ -47,6 +49,7 @@ export async function boardUpkeep(input: Upkeep): Promise<UpkeepReport> {
     const choices = upkeepChoices(docs, view, held.value, input.now());
     const batch = upkeepBatch(view, choices.joins);
     attempted = batch.joined;
+    needsBanners = choices.banners.length > 0 || attempted.length > 0;
     report.stayed = [...choices.stayed, ...batch.stayed];
     if (!batch.ops.length) return { unchanged: true };
     const latest = pinDefault(git, branch);
@@ -56,11 +59,16 @@ export async function boardUpkeep(input: Upkeep): Promise<UpkeepReport> {
   if (result.kind === "landed") report.moved = attempted;
   if (result.kind === "refused" || result.kind === "failed") return { ...report, problem: result.reason };
   if (result.kind === "invalid" || result.kind === "conflict") return { ...report, problem: "board write rejected" };
+  if (!needsBanners) return report;
   const landing = await landOnMain<string[]>(git, branch, docs => bannerEdits(input, docs, report));
+  if (landing.kind === "failed") {
+    const latest = boardBase(git, branch, "banner recovery");
+    if (latest.ok) await bannerEdits(input, latest.value.docs, report);
+  }
   if (landing.kind === "failed" || landing.kind === "refused") report.problem = landing.reason;
   if (landing.kind === "landed") {
     report.pending = report.pending.filter(item => !landing.landed.includes(item.spec));
-    report.moved = [...new Set([...report.moved, ...landing.landed])];
+    report.finished = landing.landed.filter(name => !report.moved.includes(name));
   }
   return report;
 }

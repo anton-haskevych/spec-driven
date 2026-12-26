@@ -1,3 +1,4 @@
+import { phaseInFlightFile } from "../core/in-flight";
 import type { Git } from "../core/git";
 import { landOnMain, type MainLanding } from "../core/land-on-main";
 import type { SpecDocs } from "../core/spec-docs";
@@ -11,6 +12,9 @@ export function checkedBanner(folder: SpecDocs, plan: JoinedPlan, original: Spec
   const progress = folder.read("progress.md");
   if (progress === undefined) return { reason: "Missing progress.md" };
   if (!original || progressChanged(original, folder)) return { reason: "progress.md changed since join" };
+  const copied = ["CLAUDE.md", "pr-opening.md", ...plan.phases.map(phase => phaseInFlightFile(phase.id))];
+  const changed = copied.find(path => original.read(path) !== folder.read(path));
+  if (changed) return { reason: changed + " changed since join" };
   const reason = snapshotProblem(original, folder, plan);
   if (reason) return { reason };
   return planBanner(progress, plan.spec.joinedAt.slice(0, 10));
