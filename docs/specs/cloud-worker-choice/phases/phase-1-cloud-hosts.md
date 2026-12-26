@@ -9,6 +9,7 @@
 Relative to `skills/spec/tools/`. Follow actual callers and keep edits to the portions that own these decisions.
 
 - runtime/{worker-host,claude/cloud-host}.ts, crew/{cloud-observer,worker-ports,host-traits,cloud-brief,cloud-standing}.ts, ../cloud-worker.md
+- crew/deps.ts, crew/actions/{launch,tell-instructions,deliver-cloud}.ts, crew/rules/{cloud-times,worker-life}.ts, crew/{message-text,watch-crew}.ts, commands/crew/{crew-workers,arriving-worker,cloud-ports,leave-cloud-worker,tick-crew}.ts and tests/cloud-worker-claims.test.ts. Reuse the save contract in core/run-action.ts.
 - crew/rules/{cloud-report,cloud-step,writing-to-cloud}.ts, crew/actions/{carry-cloud,message,talk-to-cloud,leave-cloud,tick}.ts
 - commands/crew/{worker-hosts,launch-worker,launch-in-cloud,known-limit,confirmed-by,show-crew,cloud-filling,message-worker,tell-workers,give-up-worker}.ts
 - tests/{cloud-host,cloud-observer,cloud-report,cloud-commands,cloud-brief,cloud-filling}.test.ts, tests/crew-fake-deps.ts, tests/simulator/cloud-talk.test.ts
@@ -21,6 +22,12 @@ Use [the shared contract](../technical.md#shared-behavior-before-codex) and [the
 2. Fix the shared acknowledgment, busy, stop and status cases. Prove the [reported failures](../technical.md#regressions-to-reproduce) through their actual callers before and after each correction. Retain valid cumulative confirmations and late pushes.
 3. Share the narrow admission and launch operation where it repeats. Keep eligibility, ownership checks, the older-writer check, claim cleanup and queue order intact. A concurrent refusal must issue nothing.
 4. Hand phase 1a a working Claude path and reusable cases that exercise a composed host. Show that local Claude and Codex still behave as before. Do not change destination defaults here.
+
+Extend the existing cases through the actual callers.
+
+- Exercise missing sight and changing branch readings through `showCrew`. Skip the unused cloud liveness read in `seenNow` for this display or share that observation with the renderer. Keep later action reads fresh.
+- Drive busy through `carryAll`. Allow one attempt per pass while another worker progresses. Check retry without a push, a false acknowledgment before delivery was possible, then a genuine confirmation. In the stop variant, acknowledge only the later stop and recover the undelivered answer at handover.
+- Use two runs with question 1 in the same hub. Have the second settle the first's overdue stop and assert both records. Exercise turn continuation under pause, stop and release through the shared send rule.
 
 ## Deliverables
 

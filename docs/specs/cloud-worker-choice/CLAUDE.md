@@ -1,6 +1,6 @@
 ---
 created: 2026-12-25T20:50:13-08:00
-updated: 2026-12-25T21:13:47-08:00
+updated: 2026-12-25T21:45:28-08:00
 status: draft
 area: [tools, sub-commands, tests]
 domain: [spec-workflow, runtime-integration]
@@ -40,6 +40,7 @@ The board enforces **1 → 1a → 2 → 3**. The [architecture decision](ledger/
 | [PR opening](pr-opening.md) | Release order and checks |
 | [Code map](code-map.md) | Files confirmed during implementation |
 | [Research](research/) | Routing, provider evidence and test fixtures |
+| [Independent review](reviews/2026-12-25-shared-cloud-lifecycle.md) | Caller evidence, decisions and applied corrections |
 
 ## Relationship to code
 
