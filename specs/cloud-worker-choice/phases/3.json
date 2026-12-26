@@ -31,7 +31,21 @@
     {
       "id": "3.2",
       "text": "Start every eligible phase on the chosen cloud as it becomes ready, even with no local slots. Use the same rule in preview, foreground and detached passes. Respect dependencies, conflicts and provider capacity. Preserve delayed moves, one-off overrides and local overflow.",
-      "done": false
+      "done": true,
+      "evidence": "7ae4f20bba59081de7335cef39753c621100198d on origin/feat/cloud-worker-choice-pr-b",
+      "doneAt": "2026-12-26T10:13:54.743Z",
+      "doneBy": "01a2b1cb-6550-7d13-9195-290e9f912f7c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b1cb-6550-7d13-9195-290e9f912f7c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-b"
     },
     {
       "id": "3.3",
