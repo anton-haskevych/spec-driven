@@ -30,7 +30,21 @@
     {
       "id": "1.4",
       "text": "Drive one disposable Codex assignment through the host. Capture redacted evidence of project selection, branch arrival, busy and idle replies, interruption and reconnect. Use the results to finish turn handling and clean up only trial resources.",
-      "done": false
+      "done": true,
+      "evidence": "e36313d30970ccbfae669b3d6123eb0dc039a1f7 on origin/feat/cloud-worker-choice-pr-d · 2026-12-26. One Codex Cloud thread, busy and idle resume, numbered acknowledgment after disconnect, interrupt confirmed on reconnect, temporary branch removed. See research/phase-1a/2026-12-26-1.3-trial.md.",
+      "doneAt": "2026-12-26T08:26:44.220Z",
+      "doneBy": "01a2b166-79f0-7372-9e50-c71e1675c4dc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b166-79f0-7372-9e50-c71e1675c4dc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-d"
     },
     {
       "id": "1.5",
