@@ -57,6 +57,11 @@ Start here for each phase.
 | `skills/spec/tools/plan/merge-proof.ts` | Eligibility of all-ticked producers | |
 | `skills/spec/tools/plan/record-seen-prs.ts` | Repeatable guarded record writes | |
 | `skills/spec/tools/commands/finish.ts` | Inferred closure | |
+| `skills/spec/references/layout.md` | Phase kinds, approval placement and waits | |
+| `skills/spec/tools/doctor/phase-gates.ts` | Approval warnings from file and live tasks | |
+| `skills/spec/tools/context/phase-block.ts` | Effective work kind in the execution pack | |
+| `skills/spec/tools/plan/revision/view.ts` | Live tasks and legacy code flag for review | |
+| `skills/spec/references/specialists.md` | Integration architect’s phase checks | |
 | `skills/spec/review.md` | Kind and dependency corrections | |
 
 ## External references

@@ -4,6 +4,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-retire-open-checks.md` — [phase 6, 7] — Retirement accounts for work open before the revision
 - `gotcha-card-groups.md` — [phase 5] — Filter work names before building page groups
 - `gotcha-old-sender-recovery.md` — [phase 1, 3, 7] — A spec layout protects the board while the sending computer owns recovery
 - `gotcha-rebased-paths.md` — [phase 3, 7] — A rebased PR can change a manual path before its last commit
