@@ -5,7 +5,7 @@ import { crewsThatFill, FILLING_MOMENTS, fillingEvents, unfilled, withFilling, w
 import { computer } from "./computer";
 import { play } from "./play";
 import { holdsInEveryOrder, LONG_SEARCH_MS, sameOrdersEveryTime } from "./random-orders";
-import { ALPHA } from "./story";
+import { ALPHA, BETA } from "./story";
 
 // A crew keeps the number of cloud workers busy that a person gave it, and one without a number is what it was.
 
@@ -118,6 +118,27 @@ test("no machine there comes up: two die, nobody follows for an hour, then one i
   await tick(world);
   expect(there().filter((each) => each.endsWith("started"))).toHaveLength(2);
   expect(world.violations).toEqual([]);
+});
+
+test.each([ALPHA, BETA])("cloud starts tied on time wait one hour from the first stored worker's closure (%s closes first)", async (first) => {
+  const world = withMorePhases(crewsThatFill());
+  const fill = (crew: string) => withFilling.apply(world, { what: "whole tick", crew });
+  await fill(ALPHA);
+  await fill(BETA);
+  for (const crew of [first, first === ALPHA ? BETA : ALPHA]) await withFilling.apply(world, { what: "setup breaks", crew });
+
+  const rows = world.cloud.rows(), alpha = rows[0]!, beta = rows.find((row) => row.run === BETA)!;
+  expect(alpha.madeAt).toBe(beta.madeAt);
+  expect(alpha.leftAt! < beta.leftAt!).toBe(first === ALPHA);
+  await withFilling.apply(world, { what: "setup works" });
+  world.pass(alpha.leftAt! + 60 * 60_000 - world.now() - 1);
+  await fill(ALPHA);
+  expect(world.cloud.rows()).toHaveLength(rows.length);
+  world.pass(1);
+  await fill(ALPHA);
+  expect(world.cloud.rows().slice(rows.length).map(({ run, state }) => [run, state])).toEqual([[ALPHA, "started"]]);
+  expect(world.violations).toEqual([]);
+  expect(world.cloud.trouble(world.now()).dead?.id).toBe(alpha.id);
 });
 
 test("whatever happens in whatever order, no crew sends more than its number, no phase goes there twice by itself, and everything gets done", async () => {
