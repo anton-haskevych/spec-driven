@@ -53,7 +53,21 @@
     {
       "id": "2.4",
       "text": "`missingSpecCards` covers every open spec including prep and reopened work. Recheck actual coverage on replay and after file publication.",
-      "done": false
+      "done": true,
+      "evidence": "399ecbfac2703119c48ab64f5a0a970acf29e2b4 on origin/feat/one-board-pr-b",
+      "doneAt": "2026-12-26T13:06:23.703Z",
+      "doneBy": "cloud-75e44457",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-75e44457"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-b"
     }
   ]
 }
