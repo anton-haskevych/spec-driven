@@ -1,0 +1,20 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a2b106-c7fb-78a1-9cc5-7a9c6c0ca330"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "review",
+  "lastWriteAt": "2026-12-25T22:26:12-08:00",
+  "spec": "session-identity-and-handoffs",
+  "branch": "main",
+  "title": "review session-identity-and-handoffs",
+  "planVersion": 2,
+  "ahead": 0,
+  "edited": 4
+}
