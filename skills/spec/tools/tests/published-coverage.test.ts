@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { addCard } from "../commands/card/add";
 import { specStatusCommand } from "../commands/spec-status";
 import { fakeCheckout, fieldWriteDeps } from "./command-deps";
 import { withCommits } from "./committed-tree";
@@ -13,7 +14,7 @@ const path = "docs/specs/prep/CLAUDE.md";
 function project(status = "active") {
   const tree = createTree();
   withSettings(tree);
-  tree.spec("prep", { "CLAUDE.md": "---\nstatus: done\n---" });
+  tree.spec("prep", { "CLAUDE.md": "---\nstatus: draft\n---" });
   const { runner, write } = withCommits(stubRunner([
     ...publishedBranch("main", tip),
     [["git", "hash-object"], { stdout: "blob" }],
@@ -24,7 +25,7 @@ function project(status = "active") {
     [["git", "rev-parse", "--show-prefix"], {}],
   ]));
   withSettings({ write: (path, text) => write(tip, path, text) });
-  write(tip, path, `---\nstatus: ${status}\n---\n# Published`);
+  if (status) write(tip, path, `---\nstatus: ${status}\n---\n# Published`);
   const { seams, record } = fakeCheckout({ commonDir: tree.root });
   seedRecord(record, { "cards/0/c1.json": cardDoc({ id: "c1", status: "done", coveredBy: ["prep"], closed: { by: "A", at: "2026-12-26", why: "sent" } }) });
   const publishing = { run: (...args: Parameters<typeof runner.run>) => {
@@ -33,8 +34,17 @@ function project(status = "active") {
     return result;
   } };
   const deps = fieldWriteDeps({ runner: publishing, seams });
-  return { record, reopen: () => specStatusCommand(tree.root, ["prep", "active"], publishing, deps), [Symbol.dispose]: tree.cleanup };
+  const prep = () => addCard(tree.root, ["Work", "--quote", "My request", "--app", "codex", "--cover", "prep", "--if-uncovered"], deps, "card add");
+  return { record, prep, reopen: () => specStatusCommand(tree.root, ["prep", "active"], publishing, deps), [Symbol.dispose]: tree.cleanup };
 }
+
+test("prep replaces ended coverage once, even before its folder is published", async () => {
+  using mac = project("");
+  expect(await mac.prep()).toContain("c2 added");
+  expect(docOf(mac.record, "sources/c2/a.json")).toMatchObject({ quote: "My request" });
+  expect(await mac.prep()).toContain("c2");
+  expect(docOf(mac.record, "cards/0/c3.json")).toBeUndefined();
+});
 
 test("reopening a file plan checks coverage after main accepts the change", async () => {
   using mac = project("done");
