@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { doctorReport } from "../commands/doctor";
+import { planSourceOf } from "../plan/read-plans";
+import { createTree } from "./tree";
+import { notARepoRunner } from "./stub-runner";
 import { cardProblems } from "../cards/check";
 import { readCards, readSources } from "../cards/read";
 import { cardIssues } from "../doctor/cards";
@@ -45,6 +49,18 @@ describe("cardProblems", () => {
 });
 
 describe("cardIssues", () => {
+  test("a single-spec doctor run names only that spec's gap", () => {
+    const tree = createTree();
+    try {
+      tree.spec("prep", {});
+      tree.spec("other", {});
+      const plans = planSourceOf({ kind: "read", view: viewOf({}), live: true });
+      const report = doctorReport(tree.root, "prep", notARepoRunner, { plans });
+      expect(report).toContain("prep has no open card");
+      expect(report).not.toContain("other has no open card");
+    } finally { tree.cleanup(); }
+  });
+
   test("doctor names uncovered prep and ignores terminal specs", () => {
     const specs = new Map(["draft", "abandoned"].map(status => [status, { status, phases: [] }]));
     const issues = cardIssues("/repo", viewOf({}), specs);

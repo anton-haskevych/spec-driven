@@ -30,8 +30,12 @@ export function cardProblems(view: RecordView, specs?: Phased): CardProblem[] {
     const problem = coverRefProblem(ref, specs);
     return problem ? [{ path: cardDocPath(card.id), problem: `covered by ${ref}: ${problem}` }] : [];
   })) : [];
-  const missing = specs ? missingSpecCards(view, specs).map(name => ({ path: CARDS_FOLDER, problem: `${name} has no open card` })) : [];
+  const missing = specs ? missingCardProblems(view, specs) : [];
   return [...problems, ...originProblems, ...coverProblems, ...missing].toSorted((a, b) => a.path.localeCompare(b.path));
+}
+
+export function missingCardProblems(view: RecordView, specs: Phased): CardProblem[] {
+  return missingSpecCards(view, specs).map(name => ({ path: CARDS_FOLDER, problem: `${name} has no open card` }));
 }
 
 function documentProblems(view: RecordView, path: string, cards: ReadonlySet<string>, origins: Map<string, number>): CardProblem[] {
