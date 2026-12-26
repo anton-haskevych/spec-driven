@@ -164,6 +164,7 @@ describe("portfolioTable", () => {
     const output = portfolioTable(project, ["growth"], TODAY, undefined, cards);
     expect(output).toContain("## Backlog (2)");
     expect(output.indexOf("| c7 | p0 | — | growth | Loose idea |")).toBeLessThan(output.indexOf("| organizer-accounts |"));
+    expect(portfolioTable(project, ["Already"], TODAY, undefined, cards)).toContain("| c8 |");
     expect(portfolioTable(project, ["Already"], TODAY, undefined, cards)).not.toContain("| imported |");
     expect(portfolioTable(project, ["Already"], TODAY)).toContain("| imported |");
     const [card] = JSON.parse(portfolioTable(project, ["growth", "--json"], TODAY, undefined, cards)).backlog;

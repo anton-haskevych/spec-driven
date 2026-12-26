@@ -1,9 +1,10 @@
-import { relative } from "node:path";
+import { isAbsolute, relative } from "node:path";
 import type { BacklogItem } from "../backlog/items";
 import { withoutUndefined } from "../core/read-fields";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
 import { addCardEdit, cardPlan, type AddCardIntent, type See } from "./plans";
+import type { SourceDoc } from "./source-doc";
 import { readCards, readSources } from "./read";
 
 export const BACKLOG_APP = "backlog";
@@ -26,24 +27,26 @@ export function backlogCardIntent(item: BacklogItem, ref: string, at: string, co
 // Planned at the tip: of two sessions importing the same file, the second finds the first's card.
 export function importCardPlan(intent: AddCardIntent, see?: See): RecordPlan {
   return cardPlan((view) => {
-    const card = cardFrom(view, intent.origin.ref);
+    const card = backlogOrigins(view).get(intent.origin.ref)?.card;
     return card ? { refused: `${intent.origin.ref} is already card ${card}` } : addCardEdit(view, intent);
   }, see);
 }
 
-// The list's ideas on the board: open cards that nothing covers. A covered card shows through its spec.
-export function cardIdeas(view: RecordView): BacklogItem[] {
+export function cardItems(view: RecordView, includeLinked = false): BacklogItem[] {
   return readCards(view)
-    .filter((card) => (card.status === "open" || card.status === "doing") && card.coveredBy.length === 0)
+    .filter((card) => (card.status === "open" || card.status === "doing") && (includeLinked || !card.coveredBy.length))
     .map((card) => withoutUndefined({ file: "", card: card.id, slug: card.id, title: card.title, body: card.note ?? "", tags: card.tags, priority: card.priority, due: card.due }));
 }
 
-// Backlog files no card came from yet.
-export function remainingFiles(items: readonly BacklogItem[], view: RecordView, projectDir: string): BacklogItem[] {
-  const imported = new Set(readCards(view).flatMap((card) => readSources(view, card.id).map((source) => source.ref)));
-  return items.filter((item) => !imported.has(relative(projectDir, item.file)));
+export function backlogOrigins(view: RecordView): Map<string, SourceDoc> {
+  const origins = new Map<string, SourceDoc>();
+  for (const card of readCards(view)) {
+    const source = readSources(view, card.id).find(source => source.role === "origin" && source.app === BACKLOG_APP);
+    if (source && !origins.has(source.ref)) origins.set(source.ref, source);
+  }
+  return origins;
 }
 
-function cardFrom(view: RecordView, ref: string): string | undefined {
-  return readCards(view).find((card) => readSources(view, card.id).some((source) => source.ref === ref))?.id;
+export function remainingFiles(items: readonly BacklogItem[], origins: ReadonlyMap<string, SourceDoc>, projectDir: string): BacklogItem[] {
+  return items.filter(item => !origins.has(isAbsolute(item.file) ? relative(projectDir, item.file) : item.file));
 }

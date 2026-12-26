@@ -4,6 +4,8 @@ import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { readCardDoc } from "../cards/card-doc";
+import { checkedTable } from "../commands/list";
+import { readPlansAt } from "../plan/read-plans";
 import { cardCommand } from "../commands/card";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { fakeCheckout, phaseDeps } from "./command-deps";
@@ -29,7 +31,8 @@ function board() {
     args[0][1] === "remote" ? checkout.runner.run(args[0]) : committed.run(...args) };
   write(tip, SETTINGS_FILE, "---\ndocs: main\nboard: { record: on }\n---\n");
   const deps = phaseDeps({ ...checkout, runner, env: {} });
-  return { record: checkout.record, card: (...args: string[]) => cardCommand(tree.root, args, deps) };
+  const table = (...args: string[]) => checkedTable(tree.root, args, "2026-12-26", readPlansAt(tree.root, deps, deps.now()), runner);
+  return { table, record: checkout.record, card: (...args: string[]) => cardCommand(tree.root, args, deps) };
 }
 
 test("add stores the kind as one tag readable by the strict card reader", async () => {
@@ -189,4 +192,27 @@ test("retrying an old Codex capture finds its card without rewriting it", async 
   expect(record.tip).toBe(tip);
   expect(await card("list")).toContain("c1 · p2 · open — Switch on");
   expect(JSON.parse(await card("list", "--json")).cards[0].card.commitment).toBe("idea");
+});
+
+test("prep links an imported card once and can still find it by its old filename, title or number", async () => {
+  const { card, table, record } = board();
+  tree.write("docs/specs/_backlog/invoices.md", "---\ntitle: Receipts\n---\nPrint two copies\n");
+  tree.spec("billing", { "CLAUDE.md": "---\nstatus: prep\n---\n" });
+  expect(await card("import", "invoices")).toContain("c1 added");
+  const find = (term: string) => {
+    const result = table(term, "--json");
+    if (!result.ok) throw Error(result.reason);
+    return JSON.parse(result.value).backlog.map((item: { slug: string }) => item.slug);
+  };
+  expect(find("invoices")).toEqual(["c1"]);
+  const tip = record.tip;
+  expect(await card("import", "invoices")).toContain("already card c1");
+  expect(record.tip).toBe(tip);
+  expect(await card("cover", "c1", "billing")).toContain("covered by billing");
+  expect(await card("add", "Billing", "--app", "codex", "--quote", "Print", "--if-uncovered", "--cover", "billing")).toContain("c1 already covers");
+  for (const term of ["invoices", "Receipts", "c1"]) {
+    expect(find(term)).toEqual(["c1"]);
+    expect(table(term)).toMatchObject({ value: expect.stringContaining("| c1 |") });
+  }
+  expect(JSON.parse(await card("list", "--json")).cards).toMatchObject([{ card: { id: "c1", coveredBy: ["billing"] }, origin: { quote: "Print two copies" } }]);
 });
