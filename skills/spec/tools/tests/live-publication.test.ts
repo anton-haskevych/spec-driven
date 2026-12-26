@@ -1,3 +1,4 @@
+import { specFiles } from "./join-fixtures";
 import { expect, test } from "bun:test";
 import { publishLive } from "../sync/publish-live";
 import { livePlan } from "../plan/ops/live";
@@ -50,4 +51,24 @@ test("finish replans already released work when a new phase arrives during the p
   record.racerBeforeNextPush = () => record.landFromAnotherMachine(Object.entries(next).map(([path, doc]) => ({ path, text: serializeDoc(doc) })));
   await publishLive(record, viewOf(done), new Map(), day, current, "x");
   expect(docOf(record, spec)).toMatchObject({ status: "active", phases: ["1", "2"] });
+});
+
+test("a check gains a named consumer at publication without losing the release", () => {
+  const check = phaseDoc({ id: "2", work: "check", code: false });
+  const before = viewOf(joinedDocs("x", [phase, check], { layout: 4, status: "active" }));
+  const publish = livePlan(before, ready, day, current);
+  const after = (ref: string) => viewOf({ ...joinedDocs("x", [phase, check], { layout: 4, status: "active" }),
+    ...joinedDocs("y", [phaseDoc({ needs: [ref] })], { layout: 4 }) });
+  const result = publish(after("x#1-2"));
+  expect("ops" in result && result.ops.filter(op => op.op === "update" && op.patch.status)).toEqual([]);
+  expect("ops" in result && result.ops[0]).toMatchObject({ path, patch: { deployed: day } });
+  expect(publish(after("x"))).toMatchObject({ ops: [{ path }, { path: spec, patch: { status: "done" } }] });
+});
+
+test("a published file consumer still needs the check on the board", () => {
+  const check = phaseDoc({ id: "2", work: "check", code: false });
+  const view = viewOf(joinedDocs("x", [{ ...phase, deployed: day }, check], { layout: 8, status: "active" }));
+  const texts = specFiles([{ id: "1", edges: "needs: [x#2]", tasks: ["Read result"] }]);
+  const files = [{ name: "y", path: "docs/specs/y", read: (path: string) => texts.get(path), has: (path: string) => texts.has(path) }];
+  expect(livePlan(view, ready, day, () => ({ ...current(), files }))(view)).toEqual({ unchanged: true });
 });

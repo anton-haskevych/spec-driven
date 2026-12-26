@@ -78,11 +78,13 @@ function scopePlan(projectDir: string, folder: SpecFolder, branch: string, { pla
     ...(lane ? { lane } : {}),
     readWork() {
       const now = shown.state(folder), plan = shown.joined(folder.name), held = claims();
-      const due = plan && statusDue(plan, allowedStatuses(projectDir));
+      const context = doctorContext(projectDir, shown);
+      const checks = context.nodes.get(folder.name)?.phases.filter(p => p.required).map(p => p.id);
+      const due = plan && statusDue(plan, allowedStatuses(projectDir), checks && new Set(checks));
       return {
         worked: held.ok ? { ok: true, value: workedPhases(folder.name, now, plan, held.value) } : held,
         elsewhere: held.ok ? held.value.held.filter(({ spec }) => spec !== folder.name) : [],
-        doctor: runDoctor(folder, doctorContext(projectDir, shown)).filter(({ severity }) => severity === "error").map(({ file, problem }) => `${relative(folder.dir, file)}: ${problem}`),
+        doctor: runDoctor(folder, context).filter(({ severity }) => severity === "error").map(({ file, problem }) => `${relative(folder.dir, file)}: ${problem}`),
         isJoined: plan !== undefined,
         ...(due && { statusDue: due }),
       };

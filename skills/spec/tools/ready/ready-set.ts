@@ -1,4 +1,6 @@
-import { builds, implicitPredecessors, linearPredecessors } from "../core/work-kind";
+import { phaseNeeds } from "../core/phase-needs";
+export { phaseNeeds, needsOf } from "../core/phase-needs";
+import { builds, implicitPredecessors } from "../core/work-kind";
 import { prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
@@ -38,13 +40,6 @@ function linearReasons(state: SpecState, index: number): string[] {
   return earlier ? [`after phase ${earlier.id} (no edges declared, so order follows progress.md)`] : [];
 }
 
-// Linear specs list only the previous phase: the direct dependency, which is what "unblocks" counts.
-export function phaseNeeds(state: SpecState, phase: PhaseState, index: number): string[] {
-  if (phase.edges.declared) return phase.edges.needs;
-  const earlier = implicitPredecessors(state.phases, index);
-  return (state.phases.some(p => p.edges.declared) ? earlier : earlier.slice(-1)).map(p => p.id);
-}
-
 function declaredReasons(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, phase: PhaseState, index: number): string[] {
   return [
     ...prerequisites(phase.edges, phaseNeeds(state, phase, index)).flatMap(({ ref, until }) => unmet(ref, until, state, nodes)),
@@ -71,11 +66,4 @@ export function sameFileBlockers(state: SpecState, phase: PhaseState, index: num
     if (!shareFiles(phase, other) || other.done || other === phase) return [];
     return isWip(other) || otherIndex < index ? [other.id] : [];
   });
-}
-
-// A completed predecessor can hide an earlier open one.
-export function needsOf(state: SpecState, phase: PhaseState): string[] {
-  const index = state.phases.indexOf(phase);
-  if (state.phases.some((candidate) => candidate.edges.declared)) return phaseNeeds(state, phase, index);
-  return linearPredecessors(state.phases, index, p => !p.done).map(p => p.id);
 }

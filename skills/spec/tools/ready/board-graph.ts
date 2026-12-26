@@ -1,4 +1,4 @@
-import type { SpecNode } from "../graph/nodes";
+import { markRequiredChecks, type SpecNode } from "../graph/nodes";
 import { specBranchStartProblems } from "../plan/ops/spec-branch";
 import { joinedPhaseMarks, joinedSpecState, readWritablePlan, type JoinedPlan } from "../plan/state-source";
 import { specLayout } from "../pr/groups";
@@ -21,6 +21,7 @@ export function boardGraph(view: RecordView): BoardGraph {
     return plan ? [[name, plan] as const] : [];
   }));
   const nodes = new Map([...plans].map(([name, plan]) => [name, nodeOf(plan)]));
+  markRequiredChecks(nodes);
   return { nodes, neighbors: (name) => {
     const plan = plans.get(name);
     return plan && { state: stateOf(plan), layout: specLayout(stateOf(plan), plan.spec.specBranch) };

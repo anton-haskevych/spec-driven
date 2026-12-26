@@ -1,3 +1,4 @@
+import { holdsSpecOpen } from "../core/spec-completion";
 import type { WaitsUntil } from "../core/phase-edges";
 import type { SpecState } from "../core/spec-state";
 import { hasFinishedStatus, isFinished, type SpecNode } from "../graph/nodes";
@@ -38,7 +39,9 @@ export function resolvePhaseRef(rawRef: string, state: SpecState, nodes: Readonl
   const node = nodes.get(target);
   if (!node) return { kind: "unknown", reason: `no spec named ${target}` };
   if (!phases && (node.phases.length === 0 || hasFinishedStatus(node))) return { kind: "ok", phases: [wholeSpecMark(node)] };
-  const marks = phases ? node.phases.filter((mark) => phasesInRef(phases, node.phases.map((m) => m.id)).includes(mark.id)) : node.phases;
+  if (!phases && node.phases.some(p => p.incomplete)) return { kind: "unknown", reason: "incomplete plan" };
+  const marks = phases ? node.phases.filter((mark) => phasesInRef(phases, node.phases.map((m) => m.id)).includes(mark.id)) : node.phases.filter(holdsSpecOpen);
+  if (!phases && !marks.length) return { kind: "ok", phases: [] };
   if (phases && marks.some(mark => mark.retired)) return { kind: "unknown", reason: "Retired phase, check the successor of " + ref };
   if (marks.length === 0) return { kind: "unknown", reason: `${target} has no phase ${phases ?? ""}`.trim() };
   return { kind: "ok", phases: marks.map((mark) => credited(`${target}#${mark.id}`, mark)) };
@@ -47,7 +50,7 @@ export function resolvePhaseRef(rawRef: string, state: SpecState, nodes: Readonl
 // A spec with no phases yet (still in prep), or closed by its status, is met as a whole once it is finished.
 function wholeSpecMark(node: SpecNode): ResolvedPhase {
   const finished = isFinished(node);
-  return { label: node.spec.name, done: finished, deployed: finished, merged: node.phases.length > 0 && node.phases.every((phase) => phase.merged) };
+  return { label: node.spec.name, done: finished, deployed: finished, merged: node.phases.length > 0 && node.phases.filter(holdsSpecOpen).every((phase) => phase.merged) };
 }
 
 function resolveLocal(ref: string, state: SpecState): Resolution {

@@ -32,14 +32,14 @@ export function workedPhases(spec: string, state: SpecState, plan: JoinedPlan | 
   });
 }
 
-export function statusDue(plan: JoinedPlan, allowed: readonly string[]): RemoteFacts["statusDue"] {
+export function statusDue(plan: JoinedPlan, allowed: readonly string[], checks?: ReadonlySet<string>): RemoteFacts["statusDue"] {
   const { spec } = plan;
   if (!completePlan(plan, spec.name) || !tracksReleases(plan)) return undefined;
   const phases = plan.phases.filter(({ retired }) => !retired);
   if (!phases.some(({ tasks }) => tasks.some(({ done }) => done))) return undefined;
   const isAllowed = (status: string) => !allowed.length || allowed.includes(status);
   const marks = joinedPhaseMarks(plan);
-  const required = requiredChecks(new Map([[spec.name, marks]])).get(spec.name);
+  const required = checks ?? requiredChecks(new Map([[spec.name, marks]])).get(spec.name);
   if (!marks.some(p => p.unfinished && holdsSpecOpen({ ...p, required: required?.has(p.id) })) && isAllowed("done")) return "done";
   return spec.status !== "active" && isAllowed("active") ? "active" : undefined;
 }
