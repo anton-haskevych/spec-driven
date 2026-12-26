@@ -34,5 +34,11 @@
       }
     ]
   },
-  "ship": "auto"
+  "ship": "auto",
+  "release": {
+    "id": "368e8a79-fd0b-4874-ac2b-b6b3c944f86b",
+    "askedBy": "anton-haskevych",
+    "askedAt": "2026-12-26T05:44:24-08:00",
+    "finish": []
+  }
 }
