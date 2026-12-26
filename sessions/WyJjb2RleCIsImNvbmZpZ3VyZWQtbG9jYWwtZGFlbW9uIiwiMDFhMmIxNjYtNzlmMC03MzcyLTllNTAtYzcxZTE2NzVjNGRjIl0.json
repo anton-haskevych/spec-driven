@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a2b166-79f0-7372-9e50-c71e1675c4dc"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "cloud-worker-choice-pr-d",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-26T00:26:24-08:00",
+  "spec": "cloud-worker-choice",
+  "branch": "feat/cloud-worker-choice-pr-d",
+  "planVersion": 6,
+  "ahead": 1,
+  "edited": 6
+}

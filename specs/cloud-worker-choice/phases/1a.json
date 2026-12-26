@@ -11,7 +11,21 @@
     {
       "id": "1.3",
       "text": "Implement and register Codex Cloud through the same WorkerHost composition and contract cases as Claude. Stream an early receipt through startSession into the matching uncertain attempt without resending or breaking rotation.",
-      "done": false
+      "done": true,
+      "evidence": "f48b63d9896f81a6a295c941933c756211bb6b10 on origin/feat/cloud-worker-choice-pr-d · f48b63d9. Split receipt before acceptance, stale and concurrent saves, rotation and shared contract passed.",
+      "doneAt": "2026-12-26T08:26:24.753Z",
+      "doneBy": "01a2b166-79f0-7372-9e50-c71e1675c4dc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b166-79f0-7372-9e50-c71e1675c4dc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-d"
     },
     {
       "id": "1.4",
