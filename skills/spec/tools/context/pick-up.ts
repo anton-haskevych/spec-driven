@@ -11,15 +11,17 @@ import type { AsyncRunner, Runner } from "../core/run";
 import type { ReadSpecFile } from "../core/spec-docs";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
-import type { PhaseDoc } from "../plan/docs/phase-doc";
+import { crewId } from "../runtime/identity";
+import { sameActor, type SessionActor } from "../sessions/session-doc";
 import type { PlanSource } from "../plan/read-plans";
 import { branchOf, specLayout } from "../pr/groups";
 import { pinDefault, type Pin } from "../publish/snapshot";
 import { listCopies, type CopyRef, type FoundCopy } from "../sync/read-copies";
 import { branchDocuments, type BranchDocuments } from "./branch-documents";
-import { holderSign, noteSign, recordSign, sessionOf } from "./last-sign";
+import { holderSign, noteSign, recordSign } from "./last-sign";
+import { actionsOf, holderActor, registeredWriter } from "./phase-work";
 import { lastWorkLine, type LastWork } from "./last-work";
-import { copiesFor, copyLine } from "./saved-edits";
+import { copiesFor, copyLine, copyOf } from "./saved-edits";
 import type { SpecFolder } from "../core/spec-folders";
 
 // What a pack asks origin. A route that must stay offline has none.
@@ -59,7 +61,7 @@ export interface Before {
   state: SpecState<SpecFolder>;
   // What other sessions of this machine hold.
   held: HeldPhases;
-  ownSession?: string;
+  observer?: SessionActor;
   now: Date;
 }
 
@@ -117,16 +119,18 @@ function claimOn({ claims }: ClaimsElsewhere, spec: string, phase: string): Held
 }
 
 function lastWorkOn(phase: PhaseState, from: Facts, tip?: string): string | undefined {
-  const { projectDir, runner, plans, state, claims, held, ownSession, now, copies = [] } = from;
+  const { projectDir, runner, plans, state, claims, held, observer, now, copies = [] } = from;
   const spec = state.spec.name;
   if (phase.done) return undefined;
   const git = gitAt(projectDir, runner);
   const doc = plans.joined(spec)?.phases.find(({ id }) => id === phase.id);
   const remote = claimOn(claims, spec, phase.id);
-  const worker = remote ? { session: remote.claim.sessionId, host: remote.holder?.host } : doc && lastWorker(doc);
-  if (worker && worker.session === ownSession) return undefined;
-  const sign = doc ? recordSign(git, plans, spec, phase.id) : noteSign(gitAt(state.spec.dir, runner), phase.id, tip);
-  const session = worker && sessionOf(plans, worker);
+  const last = doc && actionsOf(doc)[0];
+  const actor = remote?.holder ? holderActor(remote.claim, remote.holder) : last?.actor;
+  if (actor && observer && sameActor(actor, observer) && !held.has(rowKey({ spec, phase: phase.id }))) return undefined;
+  const session = actor && registeredWriter(plans, spec, actor, remote?.holder?.user);
+  const sign = !doc ? noteSign(gitAt(state.spec.dir, runner), phase.id, tip)
+    : last && session && !remote ? { who: session.who, at: last.at } : recordSign(git, plans, spec, phase.id);
   const label = held.get(rowKey({ spec, phase: phase.id }));
   const holder = remote?.holder ? { who: remote.holder.user, host: remote.holder.host } : label === undefined ? undefined : { who: label };
   const counts = phase.summary?.deliverables;
@@ -135,25 +139,11 @@ function lastWorkOn(phase: PhaseState, from: Facts, tip?: string): string | unde
     ...(counts && { tasks: { done: counts.checked, total: counts.checked + counts.unchecked } }),
     ...(phase.summary?.nextRun[0] && { next: phase.summary.nextRun[0].replace(/\.$/, "") }),
     // A copy says it better.
-    ...(session && !copies.some((copy) => copy.phase === phase.id && copy.session === session.ref.id) && { left: session }),
+    ...(session && !copies.some((copy) => copyOf(copy, { phase: phase.id, session: crewId(session.ref), host: session.host, person: session.who })) && { left: session }),
     claimsRead: claims.checked,
     me: authorName(git),
     now,
   };
   if (!remote?.holder) return lastWorkLine({ ...facts, ...(sign && { sign }), ...(holder && { holder }) });
   return lastWorkLine({ ...facts, holder, sign: { who: remote.holder.user, at: holderSign(git, plans, { claim: remote.claim, holder: remote.holder }, copies, sign).at } });
-}
-
-interface Worker {
-  session: string;
-  host?: string;
-}
-
-// The session of the newest tick or note on this phase.
-function lastWorker({ handoff, tasks }: PhaseDoc): Worker | undefined {
-  const stamps = [
-    ...(handoff ? [{ at: handoff.at, session: handoff.by, host: handoff.actor?.host }] : []),
-    ...tasks.flatMap(({ doneAt, doneBy, doneBySession }) => doneAt && doneBy ? [{ at: doneAt, session: doneBy, host: doneBySession?.host }] : []),
-  ];
-  return stamps.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
 }

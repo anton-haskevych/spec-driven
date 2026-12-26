@@ -29,6 +29,10 @@ export function copiesFor(git: Git, phases: readonly string[], listed: Result<Co
   return { copies: read.value.filter((copy) => !settled.has(copy.sha) && !isInHere(copy)) };
 }
 
+export function copyOf(copy: FoundCopy, { phase, session, host, person }: Pick<FoundCopy, "phase" | "session" | "host" | "person">): boolean {
+  return copy.phase === phase && copy.session === session && copy.person === person && sameHost(copy.host, host);
+}
+
 export function copyLine(spec: string, copy: FoundCopy, me: string | undefined, now: Date): string {
   const { phase, person, host, cwd, at, files, commits, leftOut, during } = copy, when = new Date(at);
   const what = [...(files ? [counted(files, "edited file")] : []), ...(commits ? [`${counted(commits, "commit")} that ${commits === 1 ? "is" : "are"} not on the branch`] : [])].join(" and ") || "nothing that could be copied";

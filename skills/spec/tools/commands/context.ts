@@ -47,7 +47,7 @@ import { boardWriter } from "../sessions/facts";
 import { crewId } from "../runtime/identity";
 import { gitAt } from "../core/git";
 import { recordPortsOf } from "../core/git-seams";
-import type { SessionRef } from "../runtime/sessions";
+import type { SessionActor } from "../sessions/session-doc";
 import { recordViewOf } from "../record/read";
 
 const DOCTOR_LINES = 6;
@@ -142,7 +142,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   if ("ok" in heldHere) return `context: ${heldHere.reason}`;
   // An assigned worker's folder was brought up to date at launch, and its phase is its own.
   const origin = CONTINUING_MODES.has(request.mode) && !deps.worker ? deps.origin : undefined;
-  const before = { projectDir, runner: deps.runner, plans, state: found, held: heldHere, ownSession: ownRef(deps)?.id, now: deps.now?.() ?? new Date() };
+  const before = { projectDir, runner: deps.runner, plans, state: found, held: heldHere, observer: observerOf(deps), now: deps.now?.() ?? new Date() };
   const picked: PickedUp = !CONTINUING_MODES.has(request.mode) ? { state: found, held: heldHere, lines: [], elsewhere: [] }
     : await pickUp(before, (state, held) => phaseInView({ state, held, ready: readySet(state, nodes) }, mode === "execute" ? request.hint : undefined), origin);
   const { state, held } = picked;
@@ -203,13 +203,13 @@ function sessionLinesFor(plans: PlanSource, spec: string, deps: BoardLineDeps): 
   const view = recordViewOf(plans.record);
   if (!view) return [];
   const now = deps.now?.() ?? new Date();
-  const own = ownRef(deps);
   const planVersion = plans.joined(spec)?.spec.planVersion;
-  return sessionsOnSpec(view, spec, own && { ref: own, host: hostname() }, now).map((doc) => sessionLine(doc, now, planVersion));
+  return sessionsOnSpec(view, spec, observerOf(deps), now).map((doc) => sessionLine(doc, now, planVersion));
 }
 
-function ownRef({ env }: Pick<ContextDeps, "env">): SessionRef | undefined {
-  return env && ownSession(env);
+function observerOf({ env }: Pick<ContextDeps, "env">): SessionActor | undefined {
+  const ref = env && ownSession(env);
+  return ref && { ref, host: hostname() };
 }
 
 function packBlock(spec: string, mode: string, inferredFrom: string | undefined, body: string): string {
