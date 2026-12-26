@@ -21,3 +21,5 @@ Refresh each group against main before landing, including the version declaratio
 Group A passed `bun run verify` on 2.108.3 with 172 tests in 27 files. Group B passed on 2.108.4 at `c16e5b9a` with 199 tests in 31 files. See [phase 2 evidence](technical.md#phase-2-measurements-and-evidence) for the independent review run. Each later group runs the gate for its own candidate.
 
 Group C passed `bun run verify` on 2.110.6 at `7b401762` after incorporating PR #164, with 190 tests in 27 files. See [phase 3 evidence](technical.md#phase-3-measurements-and-evidence) for guide and transition coverage.
+
+Group D passed `bun run verify` on 2.110.7 at `064e33cd` with 240 tests in 33 files. See [phase 4 evidence](technical.md#phase-4-measurements-and-evidence) for instruction sizes, crew recovery and PR decisions.

@@ -118,6 +118,25 @@ All twelve parser modes have a title, a single Overview with one or two plain pa
 
 The Codex entry fixture used the real context parser, pack and instruction assembly with simulated Git and a temporary project. A bare name led to routing for a brief and provisional resume context for a plan. Empty execute pointed to the top ready row. Explicit destination calls selected the project reviewer and taxonomy. Broken TOML produced a prep warning and a review refusal. The guide checks cover the choice of destination, confirmed resume versus context-only and limited worker duties. These checks do not establish compliance by a live agent. No new live panel was launched.
 
+### Phase 4 measurements and evidence
+
+The main skill fell from 71,325 bytes at `a2d1c014` to 32,058 in candidate 2.110.7. The table uses phase 1's full-file accounting, including shared guides and host-specific inputs. The first four rows use the same paths as before. The final two also charge the full succession procedure and, when named, the one-spec guide.
+
+| Job | Claude Code before | After | Codex before | After |
+|---|---:|---:|---:|---:|
+| Completed status | 81,791 | 42,579 | 79,485 | 40,218 |
+| Review through registration | 104,192 | 60,516 | 111,533 | 67,857 |
+| Execution through placement | 133,935 | 84,558 | 139,328 | 89,892 |
+| Local crew through briefing | 131,364 | 65,617 | 136,757 | 70,951 |
+| Local board successor through takeover | 131,364 | 67,967 | 136,757 | 73,301 |
+| Local named successor through takeover | 131,364 | 80,093 | 136,757 | 85,427 |
+
+A local successor without cloud work skips board startup, rotation, cloud setup and every authoring reference. An inherited cloud event opens recovery without authorizing launches. The generated rotation and cloud messages still reach §§6 and 8. Worker briefs and handoff still use the Crew worker heading. The five role prompts load after council corrections. The output contract stayed byte-identical.
+
+**PR choice.** Ordinary live named status and babysit now expose `Standing ship mode: <mode> (spec)`, `(settings)` or `unset`. Execute and handoff use live status at the PR decision. Local and published status retain their own paths. Graph nodes and worker briefs use plan-backed fields, then the same project fallback. A cleared board field ignores file auto. A missing frozen plan stops the decision. An explicit launch hold remains separate from a standing setting, including after approval.
+
+**Coverage.** Fake records exercised the source change, stale file, clear and project fallback. Tests followed both displayed orders to the named actions and parsed the launch arguments. A stubbed host captured held and approved launches. These are checks of instructions and callers. They do not measure runtime tokens or prove compliance in a live crew or review.
+
 ### Later groups
 
 Compare the main skill and the text actually needed before the first action for review, ordinary execution and crew succession. Record bytes and files, separately from workflow outcomes. A smaller main file with an equally large mandatory preload fails the purpose. Keep the earlier 10–20 KB suggestion aspirational. Avoid a size threshold that encourages dropping instructions.
