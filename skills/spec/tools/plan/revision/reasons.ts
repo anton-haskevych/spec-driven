@@ -21,7 +21,7 @@ function equivalent(plans: Plans, owner: string, ref: string, target: string) {
   return old && next && old.code === next.code && kind(old) === kind(next) && old.gate === next.gate;
 }
 
-export function reconcileReasons(plans: Plans, name: string, phase: PhaseDoc, redirects: ReadonlyMap<string, string[]>) {
+export function reconcileReasons(plans: Plans, name: string, phase: PhaseDoc, redirects: ReadonlyMap<string, string[]>, original: PhaseDoc["why"]) {
   if (!phase.why) return;
   const candidates = new Map<string, Set<string>>();
   for (const [ref, targets] of redirects) {
@@ -33,7 +33,7 @@ export function reconcileReasons(plans: Plans, name: string, phase: PhaseDoc, re
   }
   const kept = new Map<string, string>();
   for (const target of new Set([...redirects.values()].flat())) {
-    const supplied = !redirects.has(target) && phase.why[target];
+    const supplied = phase.why[target] !== original?.[target] && phase.why[target];
     const options = candidates.get(target);
     if (supplied) kept.set(target, supplied);
     else if (options && options.size > 1) throw Error(`phase ${phase.id}: conflicting reasons for ${target}, supply a fresh why`);

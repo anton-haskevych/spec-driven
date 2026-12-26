@@ -11,7 +11,7 @@ export function fileWaits(state: SpecState): WorkPhase[] {
   return state.phases.map(({ id, code, work, why, edges }) => ({ id, code, work, why, ...edges }));
 }
 
-export function waitTargets(graph: WaitGraph, owner: string, raw: string) {
+function waitTargets(graph: WaitGraph, owner: string, raw: string) {
   const ref = normalizedRef(raw);
   const { target, phases } = ref.includes("#") || graph.has(ref) ? parseRef(ref) : { target: owner, phases: ref };
   const all = graph.get(target) ?? [];
