@@ -1,0 +1,26 @@
+{
+  "id": "1",
+  "title": "Move the tool catalog out of the main skill",
+  "outcome": "Every session starts with a shorter guide and can still find the right tool before acting.",
+  "file": "phases/phase-1-tools.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Move the detailed tool catalog into packaged topic references, keeping an index and the rules needed before choosing a tool.",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Link callers to the relevant topic, fixing moved anchors and checking worktree, claim, session and board examples.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Extend package and workflow checks to cover missing reference files and commands in nested Markdown. Record actual startup savings.",
+      "done": false
+    }
+  ]
+}

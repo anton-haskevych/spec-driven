@@ -1,0 +1,15 @@
+{
+  "name": "workflow-context",
+  "planVersion": 1,
+  "phases": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5"
+  ],
+  "joinedAt": "2026-12-25T20:32:02-08:00",
+  "joinedFrom": "03be1efa2d57c83449a137b22f86dd96b621a6fc",
+  "layout": 4,
+  "status": "draft"
+}

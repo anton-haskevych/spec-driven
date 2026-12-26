@@ -1,0 +1,36 @@
+{
+  "id": "5",
+  "title": "Supply the selected overview automatically",
+  "outcome": "Both apps show the right workflow essentials before background material without another user instruction.",
+  "file": "phases/phase-5-delivery.md",
+  "needs": [
+    "3"
+  ],
+  "sameFilesAs": [
+    "4"
+  ],
+  "pr": "E",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Read the recognized mode's single opening section from the active package, preserving Markdown boundaries and fallback when the overview alone is absent.",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "Supply that section once in Codex before background material for bare and alias workflows while preserving crew briefing, reports, refusals and raw commands.",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Supply the same section in Claude skill interpolation ahead of bulk context, preserving quoted arguments, fallback and existing direct command output.",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "Verify both startup paths, transitions and actual numbered review delivery with isolated fixtures, reporting observed workflow outcomes separately.",
+      "done": false
+    }
+  ]
+}

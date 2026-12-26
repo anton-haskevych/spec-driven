@@ -1,0 +1,31 @@
+{
+  "id": "2",
+  "title": "Give each launched session one clear job",
+  "outcome": "Choosing review opens one independent panel lead who knows to bring in the council and all five specialists.",
+  "file": "phases/phase-2-launch.md",
+  "needs": [],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Reproduce the ambiguous review launch with ordinary author guidance, fix the first message and preserve verbatim forwarding and non-review requests.",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Align author and lead instructions on ownership, council order, missing reports and recovery in the original chat.",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Check real worker, babysitter and successor launch requests, resolving any conflicting role instructions while retaining assignments, holds and authority.",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Exercise the numbered review handoff against a disposable candidate and record observed panel participation, corrections and publication separately from prompt coverage.",
+      "done": false
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "3",
+  "title": "Put the job first in every mode",
+  "outcome": "An agent can see its job, required order and stopping point before reading the detailed procedure.",
+  "file": "phases/phase-3-overviews.md",
+  "needs": [
+    "2"
+  ],
+  "sameFilesAs": [
+    "1"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Add opening overviews for idea, prep, create and review including author independence, same-session continuation and existing user decisions.",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Cover resume, execute, update and handoff including explicit targets, context-only stops and pending work.",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Cover babysit, oversight, status and list including holds, successor ownership and report-only behavior.",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Check overview coverage against the existing mode set and keep detailed workflow and alias checks meaningful.",
+      "done": false
+    }
+  ]
+}

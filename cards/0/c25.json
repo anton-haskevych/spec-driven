@@ -1,0 +1,11 @@
+{
+  "id": "c25",
+  "title": "Give each session the instructions for its job",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [],
+  "coveredBy": [
+    "workflow-context"
+  ],
+  "createdAt": "2026-12-25T20:32:02-08:00"
+}
