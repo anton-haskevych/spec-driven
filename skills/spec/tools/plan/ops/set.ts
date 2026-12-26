@@ -29,7 +29,7 @@ function withFields(phase: PhaseDoc, fields: PhaseFields): PhaseDoc {
   const { pr: _pr, gate: _gate, needsMerged: _merged, needsDeployed: _deployed, sameFilesAs: _same, ...rest } = phase;
   const next = withPlanFields(planFieldsOf(phase), fields);
   const list = (ids: string[]) => (ids.length === 0 ? undefined : ids);
-  return withoutUndefined({ ...rest, ...readWork(next.work, phase.code), needs: next.needs, needsMerged: list(next.needsMerged), needsDeployed: list(next.needsDeployed), sameFilesAs: list(next.sameFilesAs), title: next.title, outcome: next.outcome, pr: next.pr, gate: next.gate });
+  return withoutUndefined({ ...rest, why: next.why, ...readWork(next.work, phase.code), needs: next.needs, needsMerged: list(next.needsMerged), needsDeployed: list(next.needsDeployed), sameFilesAs: list(next.sameFilesAs), title: next.title, outcome: next.outcome, pr: next.pr, gate: next.gate });
 }
 
 // A record phase leaves an empty edge list out; the planner compares lists.

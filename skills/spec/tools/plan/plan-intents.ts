@@ -1,3 +1,4 @@
+import { validReasons } from "../core/wait-reasons";
 import { isWorkKind } from "../core/work-kind";
 import { isDeepStrictEqual } from "node:util";
 import type { ChangePlanners } from "../record/next-group";
@@ -162,12 +163,14 @@ function edgesOf(value: unknown): Read<AddIntent["edges"]> {
   if (!isPlainObject(value)) return MISSING;
   const lists = ["needs", "needsMerged", "needsDeployed", "sameFilesAs"].map((key) => [key, optional(value[key], texts)] as const);
   const pr = optional(value.pr, text);
+  const why = value.why;
+  if (why !== undefined && !validReasons(why)) return MISSING;
   const work = value.work;
   if (work !== undefined && !isWorkKind(work)) return MISSING;
   if (value.gate !== undefined && !isGateKind(value.gate)) return MISSING;
   const code = value.code === undefined || typeof value.code === "boolean" ? value.code : MISSING;
   if (pr === MISSING || code === MISSING || lists.some(([, list]) => list === MISSING)) return MISSING;
-  return Object.fromEntries([...lists, ["pr", pr], ["code", code], ["work", work], ["gate", value.gate]].filter(([, field]) => field !== undefined));
+  return Object.fromEntries([...lists, ["pr", pr], ["code", code], ["work", work], ["why", why], ["gate", value.gate]].filter(([, field]) => field !== undefined));
 }
 
 function fieldsOf(value: unknown): Read<PhaseFields> {
@@ -180,9 +183,11 @@ function fieldsOf(value: unknown): Read<PhaseFields> {
   const gate = value.gate === null || value.gate === undefined || isGateKind(value.gate) ? value.gate : MISSING;
   const title = optional(value.title, text);
   const outcome = value.outcome === undefined || typeof value.outcome === "string" ? value.outcome : MISSING;
+  const why = value.why;
+  if (why !== undefined && !validReasons(why)) return MISSING;
   const work = value.work;
   if (work !== undefined && !isWorkKind(work)) return MISSING;
-  const fields = { work, needs, needsMerged, needsDeployed, sameFilesAs, pr, gate, title, outcome };
+  const fields = { work, why, needs, needsMerged, needsDeployed, sameFilesAs, pr, gate, title, outcome };
   if (Object.values(fields).some((field) => field === MISSING)) return MISSING;
   return Object.fromEntries(Object.entries(fields).filter(([, field]) => field !== undefined));
 }

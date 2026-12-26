@@ -102,3 +102,14 @@ test("a kind correction rewrites both file fields and leaves completed proof int
   expect(phase(["set", "checkout", "5", "--work", "setup"])).toContain("work setup");
   expect(read(spec.dir, "phases/phase-5-ship.md")).toContain("work: setup\ncode: false");
 });
+
+test("file edits keep one reason per reference until the last wait goes", () => {
+  const spec = checkout();
+  expect(phase(["set", "checkout", "5", "--needs", "3,4", "--why", "3=use a=b", "--why", "4=totals"])).toContain("set: phase 5");
+  const why = () => loadSpecStateFromFiles(spec).phases.at(-1)?.why;
+  expect(why()).toEqual({ "3": "use a=b", "4": "totals" });
+  phase(["set", "checkout", "5", "--needs", "4", "--needs-merged", "3"]);
+  expect(why()?.["3"]).toBe("use a=b");
+  phase(["set", "checkout", "5", "--needs-merged", "none"]);
+  expect(why()).toEqual({ "4": "totals" });
+});
