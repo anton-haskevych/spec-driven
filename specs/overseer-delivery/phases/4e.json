@@ -47,5 +47,16 @@
       "doneIn": "overseer-delivery-pr-c"
     }
   ],
-  "pr": "C"
+  "pr": "C",
+  "merges": [
+    {
+      "number": 93,
+      "head": "f5c08f901615ec96b4bbcfb36b900952c4227be6",
+      "mergedSha": "3eefbc21cede77dae5c7813193c074f167691237",
+      "tasks": [
+        "4.6",
+        "4.7"
+      ]
+    }
+  ]
 }

@@ -123,5 +123,20 @@
       },
       "doneIn": "overseer-delivery-pr-b"
     }
+  ],
+  "merges": [
+    {
+      "number": 93,
+      "head": "f5c08f901615ec96b4bbcfb36b900952c4227be6",
+      "mergedSha": "3eefbc21cede77dae5c7813193c074f167691237",
+      "tasks": [
+        "2.1",
+        "2.2",
+        "2.3",
+        "2.4",
+        "2.5",
+        "2.6"
+      ]
+    }
   ]
 }
