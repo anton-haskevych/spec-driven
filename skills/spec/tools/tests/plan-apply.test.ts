@@ -62,6 +62,11 @@ test("the board draft in the authoring template applies as written", async () =>
   const check = result.phases.find(phase => phase.work === "check");
   if (!check) throw Error("Show which observation decides the importer");
   const importer = result.phases.find(phase => phase.work === "code");
+  const design = result.phases.find(phase => phase.work === "design");
+  expect(design).toMatchObject({ gate: "design", tasks: expect.arrayContaining([expect.objectContaining({ gate: true, done: false })]) });
+  expect(importer?.needs).toContain(design?.id);
+  expect(importer?.tasks.some(task => task.gate)).toBe(false);
+  expect(result.phases.find(phase => phase.gate === "outward")).toMatchObject({ work: "setup", needsDeployed: [importer?.id] });
   expect(importer?.needs).toContain(check.id);
   expect(importer?.why?.[check.id]).toMatch(/date format/i);
 });

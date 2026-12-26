@@ -43,5 +43,5 @@ Give each step one [work kind](references/layout.md#work-kinds). Each shape list
 ## design-lock
 
 **When:** UI work follows an approved visual design.
-**Shape:** a folder-shape phase that stores the approved snapshot and the vocabulary it uses, before the UI phases (`needs:` it).
+**Shape:** a `work: design` folder with the snapshot and vocabulary, `gate: design` and a `Gate:` task for approval. UI code lists that phase in `needs`.
 **Traps:** snapshot wording drifts from the domain's words, so declare overrides in the phase instead of in reviewers' heads. Verify rendered output at the widths that matter, and keep the evidence in the spec, not in `/tmp`.

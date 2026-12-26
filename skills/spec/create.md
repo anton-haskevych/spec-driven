@@ -111,7 +111,7 @@ Apply the [check rule](references/layout.md#when-a-check-earns-a-phase) before p
 For each planned phase, prepare:
 - **Phase goal** — what this phase delivers
 - **Edges** — `needs`, `needs-merged`, `needs-deployed`, `same-files-as`, and (for code only) a `pr` group, in the phase file's frontmatter ([Phase edges](references/layout.md#phase-edges)), or in the draft when the board is on ([board draft](references/templates.md#with-the-board-on)). Parallelism is computed from these; don't list it by hand.
-- **Gate** — `gate: design` when the user must agree a design before it's built, `gate: outward` when the phase publishes, sends or deploys on their word ([Phase edges](references/layout.md#phase-edges)). Add a `- [ ] Gate: <what is approved, by whom>` deliverable at the point the approval is needed. Most phases have no gate.
+- **Approval** — follow [Phase edges](references/layout.md#phase-edges). Put a `Gate:` task naming the decision and approver in design before implementation or setup before the outward action. Give the phase the matching `gate`. Keep code free of approval tasks.
 - **Shape** — read [archetypes.md](archetypes.md), plus `docs/specs/_playbook/archetypes.md` if the project has one. When a phase follows a known shape (harness-first, guardrail-alone, expand-bake-contract, …), set `shape: <name>` in its frontmatter and apply that shape's edges and traps.
 - **Files to touch** — paths that will be edited or created
 - **Implementation guidance** — prose: how to approach the work, how the files relate, phase-specific nuances

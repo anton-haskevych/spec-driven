@@ -149,7 +149,7 @@ shape: <archetype name from archetypes.md; omit if none fits>
 work: <one work kind from the phase layout>
 code: <true for code, false for every other kind>
 why: { "2": "CSV headers for the importer" }  # one line per explained wait, omit when unused
-gate: <design | outward; omit unless a person must approve>
+gate: <design on design or outward on setup, only with an approval task>
 ---
 
 # Phase <N> — <Name>
@@ -198,9 +198,13 @@ When `spec.ts settings` says `board record on`, the plan is written in one batch
        "work": "setup", "code": false, "needs": [], "tasks": ["Get a sample export"] },
      { "id": "2", "title": "Identify dates", "outcome": "We know which date parser to build.", "file": "phases/phase-2-dates.md",
        "work": "check", "needs": ["1"], "tasks": ["Read one unambiguous date in the sample and record whether day or month comes first"] },
-     { "id": "3", "title": "Importer", "outcome": "The importer reads the sample.", "file": "phases/phase-3-import.md",
-       "work": "code", "needs": ["1", "2"], "why": { "1": "CSV headers for the importer", "2": "Date format for the parser" },
-       "pr": "A", "tasks": ["Read rows by column name", "Parse dates in the recorded order"] }
+     { "id": "3", "title": "Import preview", "outcome": "The owner agrees on the preview.", "file": "phases/phase-3-preview.md",
+       "work": "design", "gate": "design", "needs": [], "tasks": ["Draft the preview", "Gate: owner approves the preview"] },
+     { "id": "4", "title": "Importer", "outcome": "The importer previews the sample.", "file": "phases/phase-4-import.md",
+       "work": "code", "needs": ["1", "2", "3"], "why": { "1": "CSV headers for the importer", "2": "Date format for the parser" },
+       "pr": "A", "tasks": ["Read rows by column name", "Parse dates in the recorded order", "Show the approved preview"] },
+     { "id": "5", "title": "Enable imports", "outcome": "The team can import files.", "file": "phases/phase-5-enable.md",
+       "work": "setup", "gate": "outward", "needs": [], "needsDeployed": ["4"], "tasks": ["Gate: owner approves activation", "Enable imports"] }
    ] }
    ```
    Give every phase [its kind](layout.md#work-kinds) and explicit `needs` (`[]` when independent). The tool derives `code` if omitted. Use `needsMerged`, `needsDeployed`, `sameFilesAs`, `pr` and `gate` where applicable. For `"gate": "design"` include a task like `"Gate: design agreed with the owner"`. The tool assigns task ids `<phase>.<n>`.
@@ -208,26 +212,7 @@ When `spec.ts settings` says `board record on`, the plan is written in one batch
 
 #### `docs/specs/$ARGUMENTS/ledger/INDEX.md`
 
-Scaffold with header only:
-
-```markdown
-# Ledger Index (layout v1)
-
-Warm cache for forward-propagating learnings. One row per ledger entry with its
-`[applies-to]` scope tag. See the spec skill's `references/ledger.md` for entry format and filtering rules.
-
-## Gotchas
-
-## Principles
-
-## Domain
-
-## Decisions
-
-## Workarounds
-```
-
-Section headings are free-form — add new ones (e.g., `## Research findings`) as new kinds of entries emerge during execution.
+Start with `# Ledger Index (layout v1)` and a reminder to give each entry its own row and `[applies-to]` scope ([format](ledger.md)). Add empty level-two sections for Gotchas, Principles, Domain, Decisions and Workarounds. Add other headings as needed.
 
 #### `.gitattributes` (repo root)
 
