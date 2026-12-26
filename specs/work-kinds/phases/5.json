@@ -113,7 +113,21 @@
     {
       "id": "5.6",
       "text": "`status.md`, `list.md`, `resume.md` and handoff's `Left:` line match",
-      "done": false
+      "done": true,
+      "evidence": "89f8d34e0ea08d3a831c4d001a6287cee68cdacb on origin/feat/work-kinds-pr-c",
+      "doneAt": "2026-12-26T16:06:34.142Z",
+      "doneBy": "cloud-2ab1395a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-2ab1395a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-c"
     }
   ]
 }
