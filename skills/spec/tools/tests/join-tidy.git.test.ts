@@ -68,6 +68,26 @@ describe("spec.ts join --tidy (real git)", () => {
     expect(said).toContain(path);
   });
 
+  test("a later board phase cannot authorize deleting boxes outside the joined snapshot", async () => {
+    const path = "phases/phase-3.md";
+    const head = repo.git("rev-parse", "HEAD");
+    seedRecord(record, {
+      [META_PATH]: { layout: BOARD_LAYOUT },
+      ...joinedDocs(SPEC, [
+        phaseDoc({ tasks: [task({ text: "One", done: true })] }),
+        phaseDoc({ id: "2", needs: ["1"], pr: "B", tasks: [task({ id: "2.1", text: "Alpha" }), task({ id: "2.2", text: "Beta" })] }),
+        phaseDoc({ id: "3" }),
+      ], { layout: RECORD_LAYOUT, joinedFrom: head }),
+    });
+    repo.write(SPEC_DIR + "/" + path, "# New phase\n\n- [ ] Keep the unpublished work\n");
+    repo.commitAll("more work");
+    repo.git("push", "-q", "origin", "main");
+    const before = repo.git("ls-remote", "origin", "main");
+    const said = await tidy();
+    expect(repo.git("ls-remote", "origin", "main")).toBe(before);
+    expect(said).toContain(path);
+  });
+
   test("one commit on main leaves the stub and phase files without boxes or edges; the checkout is untouched", async () => {
     const head = repo.git("rev-parse", "HEAD");
     expect(await tidy()).toMatch(new RegExp(`^join: tidied ${SPEC} on main \\([0-9a-f]{7}\\): 3 files$`));

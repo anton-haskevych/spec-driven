@@ -65,7 +65,7 @@ function tidyEdit(git: Git, docs: CommittedDocs, tidying: Tidying): MainEditPlan
   const held = planned.filter((file) => tidying.holders.has(file.pointer)).map((file) => file.pointer);
   if (free.length === 0) return { kind: "unchanged", reason: planned.length === 0 ? `${tidying.spec} is already tidy` : `nothing tidied${heldPart(held, tidying)}` };
   const original = joinSnapshot(git, tidying.plan);
-  const problem = snapshotProblem(original, folder, tidying.plan);
+  const problem = snapshotProblem(original, folder, tidying.plan, free);
   if (problem) return { kind: "refused", reason: problem };
   if (original && planned.some(file => file.pointer === "progress.md") && progressChanged(original, folder))
     return { kind: "refused", reason: "progress.md changed since join" };

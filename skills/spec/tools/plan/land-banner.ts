@@ -12,7 +12,7 @@ export function checkedBanner(folder: SpecDocs, plan: JoinedPlan, original: Spec
   const progress = folder.read("progress.md");
   if (progress === undefined) return { reason: "Missing progress.md" };
   if (!original || progressChanged(original, folder)) return { reason: "progress.md changed since join" };
-  const copied = ["CLAUDE.md", "pr-opening.md", ...plan.phases.map(phase => phaseInFlightFile(phase.id))];
+  const copied = ["CLAUDE.md", "pr-opening.md", ...plan.phases.flatMap(phase => [phase.file, phaseInFlightFile(phase.id)])];
   const changed = copied.find(path => original.read(path) !== folder.read(path));
   if (changed) return { reason: changed + " changed since join" };
   const reason = snapshotProblem(original, folder, plan);

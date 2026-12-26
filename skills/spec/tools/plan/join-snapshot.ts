@@ -32,7 +32,7 @@ function removedContent(text: string) {
 }
 
 // A held file can outlive the rest of a tidy. Recover the original order from the join commit.
-export function snapshotProblem(original: SpecDocs | undefined, folder: SpecDocs, plan: JoinedPlan): string | undefined {
+export function snapshotProblem(original: SpecDocs | undefined, folder: SpecDocs, plan: JoinedPlan, edits: readonly { pointer: string }[] = []): string | undefined {
   if (!original || original.path !== folder.path) return "Cannot verify the original file plan for " + folder.name;
   if (original.read(HISTORY) !== folder.read(HISTORY)) return HISTORY + " changed since join";
   const state = loadSpecStateFromFiles(original);
@@ -41,6 +41,9 @@ export function snapshotProblem(original: SpecDocs | undefined, folder: SpecDocs
   const expected = planJoin({ spec: folder.name, joinedAt: plan.spec.joinedAt, trees: [], onBase: original.has,
     base: { tree: "original", head: plan.spec.joinedFrom, state } });
   if ("refused" in expected) return expected.refused;
+  const outside = edits.find(edit => edit.pointer !== "progress.md" &&
+    !expected.phases.some(phase => !phase.retired && phase.file === edit.pointer));
+  if (outside) return outside.pointer + ": outside the joined file plan";
   for (const phase of expected.phases) {
     const doc = plan.phases.find(p => p.id === phase.id);
     if (!doc || phase.file !== doc.file) return phase.file + ": missing board phase";
