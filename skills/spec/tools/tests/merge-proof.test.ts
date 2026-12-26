@@ -100,3 +100,14 @@ test("an open phase of another spec asks for the proof an older plugin didn't wr
   const [proven] = prove([producer()], [landed(submitted())]);
   expect(proven && board(proven)).toEqual([]);
 });
+
+test("a deploy waiter alone gets proof for a ticked producer without saved delivery", () => {
+  const view = viewOf({ ...joinedDocs("checkout", [producer()], { layout: 4 }),
+    ...joinedDocs("billing", [phaseDoc({ needsDeployed: ["checkout#1"] })], { layout: 4 }),
+    [prDocPath("checkout", "A")]: landed(prDoc({ number: 7, headRefOid: head })) });
+  const plans = planSourceOf({ kind: "read", view, live: true });
+  const states = new Map(["checkout", "billing"].map(name => [name, plans.state({ name, dir: "/nowhere" })]));
+  const owed = (when: string) => owedMerges({ states, nodes: new Map(), joined: plans.joined, prs: plans.prs }, evidence(), () => when);
+  expect(owed("2026-12-19T00:00:00Z")).toEqual([]);
+  expect(owed("2026-12-21T00:00:00Z")).toMatchObject([{ spec: "checkout", number: 7, phases: ["1"] }]);
+});

@@ -8,6 +8,7 @@ import type { RecordPlan } from "../record/write";
 import { mergeProofs, type MergeEvidence } from "./delivery-history";
 import type { PrDoc } from "./docs/pr-doc";
 import { phaseDocPath } from "./kinds";
+import { awaitsRelease, tracksReleases } from "./live-candidates";
 import { docsAfterMerge, readSpecPrDocs } from "./pr-sync";
 import { phaseDocDone, readWritablePlan, type JoinedPlan } from "./state-source";
 
@@ -77,7 +78,7 @@ export function owedMerges({ states, nodes, joined, prs }: MergeWorld, evidence:
     const plan = joined(spec);
     if (!plan) return [];
     const docs = docsAfterMerge(plan.spec, prs(spec) ?? []);
-    const open = waited.has(spec) || plan.phases.some((phase) => !phase.retired && !phaseDocDone(phase));
+    const open = waited.has(spec) || (tracksReleases(plan) && plan.phases.some(awaitsRelease)) || plan.phases.some((phase) => !phase.retired && !phaseDocDone(phase));
     return docs.filter((doc) => open || doc.delivery).flatMap((doc) => {
       if (doc.number === undefined) return [];
       const ended = endedAt(doc.number);
