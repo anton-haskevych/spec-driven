@@ -51,7 +51,21 @@
     {
       "id": "6.3",
       "text": "Approvals sit in design or setup phases; the doctor warns about a `Gate:` box in a new code phase",
-      "done": false
+      "done": true,
+      "evidence": "b53412d0f663ecc0768ab7347ca9420420232e3b on origin/feat/work-kinds-pr-a",
+      "doneAt": "2026-12-26T14:34:44.049Z",
+      "doneBy": "cloud-a6eba940",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-a6eba940"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-kinds-pr-a"
     },
     {
       "id": "6.4",
