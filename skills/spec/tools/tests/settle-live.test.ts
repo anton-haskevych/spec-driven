@@ -1,3 +1,4 @@
+import { releaseLines } from "../context/release-lines";
 import { expect, test } from "bun:test";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { phaseStage } from "../plan/phase-stage";
@@ -72,6 +73,7 @@ test("writable refresh releases a waiter only after both PRs qualify and the wri
   f.state.result = "failure";
   await f.refresh();
   expect(valueOf(releaseChecks(f.hub, project)).get(first.mergedSha)?.reason).toContain("Publish");
+  expect(releaseLines(readWritablePlan(f.view(), "x")!, valueOf(releaseChecks(f.hub, project)))).toEqual(["Phase 1 · merged · #1 release failed: Publish"]);
   expect(f.waiter()).toBeFalse();
   f.state.result = "success";
   f.record.offline = true;
