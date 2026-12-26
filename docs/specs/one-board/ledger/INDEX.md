@@ -4,6 +4,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-file-reopen.md` — [phase 1, 2, 3] — Recheck file status across the record push
 - `gotcha-archive-identity.md` — [phase 5] — Verify source bytes and archive names
 
 ## Principles
