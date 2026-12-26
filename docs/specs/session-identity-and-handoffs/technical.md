@@ -71,6 +71,10 @@ Carry enough holder evidence through `sessions/board-now.ts`, `listeners.ts` and
 
 Check delayed code ticks at the branch callback even when the original folder was released or removed. A missing active loss row cannot prove permission. Compare the saved writer and available closing evidence to the refreshed claim. Keep a valid local continuation distinct from a foreign takeover. On folder reassignment update session, person and host together. Keep the previous copies' authors, references and outstanding work intact.
 
+Hub schema 23 adds nullable `events.machine` for claim events. A release counts for a session only on a matching machine. Legacy rows remain readable and supply no machine evidence. Listener JSON keeps the string `holder` and adds `holderMachine`. Only a confirmed local retake resets that phase's baseline before a notice. The remote claim format and minimum writer stay unchanged.
+
+The Git sender and simulator share `sync/tick-commit.ts` before either can move a branch. A closing retains the person and machine of each selected claim even if Git identity changes. A different person taking the same folder gets a separate saved ref. Pickup can still read the previous copy with its original author.
+
 ## 3. Save once and replay as the original writer
 
 At the queue boundary preserve the database row's identity. Read the author column as actor and facts only. Never spread it over the row. A malformed envelope naming an adjacent ID, command, arguments or marker must leave that neighbor untouched. Preserve original bytes for recovery before any lossy decoding.
