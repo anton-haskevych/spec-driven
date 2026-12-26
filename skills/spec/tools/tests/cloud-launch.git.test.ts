@@ -21,7 +21,7 @@ import { hubFolder, valueOf } from "./hub-fixture";
 import { ALPHA_PHASES, joinedRepo } from "./joined-repo";
 import { sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
-import { cloudLane, integration } from "./cloud-lane";
+import { cloudLane, existingLane, integration, lane } from "./cloud-lane";
 
 // `crew launch execute … --cloud` as the overseer types it, up to the terminal that Claude is started in.
 
@@ -39,6 +39,30 @@ test("a new lane from stale integration gets main's prerequisite and phase befor
   expect(row.launch?.head).toBe(base);
   for (const tip of [main, shared]) expect(it.repo.git("merge-base", tip, base)).toBe(tip);
   expect(it.repo.git("show", base + ":prerequisite")).toBe("ready");
+}, REAL_GIT_MS);
+
+for (const recreate of [false, true]) test(`a ${recreate ? "recreated" : "reused"} cloud lane preserves local and published work`, async () => {
+  using it = cloudLane();
+  const folder = existingLane(it), shared = it.remote(integration);
+  const tips = [folder.git("rev-parse", "HEAD"), it.remote(lane), shared, it.remote("main")];
+  if (recreate) it.repo.git("worktree", "remove", folder.dir);
+  expect(await it.launch()).toContain("In the cloud: alpha 2");
+  const base = it.remote(lane);
+  for (const tip of tips) expect(it.repo.git("merge-base", tip, base)).toBe(tip);
+  expect(it.sent).toMatchObject([{ cloud: base, phase: base, shared }]);
+  expect(it.remote(integration)).toBe(shared);
+}, REAL_GIT_MS);
+
+test("a dirty or conflicting lane stays recoverable without moving either published branch", async () => {
+  using it = cloudLane();
+  const folder = existingLane(it), shared = it.remote(integration), published = it.remote(lane);
+  folder.write("prerequisite", "local");
+  expect(await it.launch()).toContain("unsaved edits");
+  folder.commitAll("local prerequisite");
+  const local = folder.git("rev-parse", "HEAD");
+  expect(await it.launch()).toContain("Conflicts in prerequisite");
+  expect([folder.git("status", "--porcelain"), folder.git("rev-parse", "HEAD"), it.remote(lane), it.remote(integration)]).toEqual(["", local, published, shared]);
+  expect([it.sent, it.claims()]).toEqual([[], []]);
 }, REAL_GIT_MS);
 
 describe("a phase goes to Claude's cloud (real git)", () => {

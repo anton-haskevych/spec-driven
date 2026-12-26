@@ -13,8 +13,9 @@ export function prepareCloudBranch(git: Git, branch: string, sources: string[]):
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return head;
   let base = head.value;
-  for (const name of sources) {
+  for (const name of sources.length ? [branch, ...sources] : []) {
     const tip = pinDefault(git, name);
+    if (!tip.ok && tip.absent && name === branch) continue;
     if (!tip.ok) return tip;
     const next = mergeSource(git, base, name, tip.value);
     if (!next.ok) return next;
@@ -27,7 +28,7 @@ export function prepareCloudBranch(git: Git, branch: string, sources: string[]):
   return { ok: true, value: base };
 }
 
-// Build both merges before moving the lane. Keep the lane as first parent for worker attribution.
+// Keep the lane as first parent for worker attribution.
 function mergeSource(git: Git, base: string, name: string, tip: string): Result<string> {
   const held = contains(git, base, tip);
   if (held === "unknown") return refuse(`cannot check whether the lane contains origin/${name}`);

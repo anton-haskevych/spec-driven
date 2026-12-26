@@ -11,7 +11,7 @@ import type { CrewRun } from "../crew/rules/crews";
 import { placeTree } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
 import { crewDepsOn } from "./crew-fake-deps";
-import { isolatedAsyncRunner, isolatedRunner } from "./git-repo";
+import { isolatedAsyncRunner, isolatedRunner, workingCopy } from "./git-repo";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { joinedRepo } from "./joined-repo";
 import { phaseDoc } from "./record-factories";
@@ -38,6 +38,23 @@ function staleIntegration() {
   repo.commitAll("complete prerequisite and add phase two");
   repo.git("push", "-q", "origin", "main");
   return { repo, shared };
+}
+
+export function existingLane({ repo, shared }: ReturnType<typeof cloudLane>) {
+  const dir = join(repo.root, "saved");
+  repo.git("worktree", "add", "-q", "-b", lane, dir, integration);
+  const folder = workingCopy(dir);
+  folder.write("local", "keep");
+  folder.commitAll("local work");
+  const other = repo.clone("other");
+  other.git("checkout", "-q", "-b", lane, "origin/" + integration);
+  other.write("remote", "keep");
+  other.commitAll("remote work");
+  other.git("push", "-q", "origin", lane);
+  shared.write("later", "keep");
+  shared.commitAll("new integration work");
+  shared.git("push", "-q", "origin", integration);
+  return folder;
 }
 
 export function cloudLane() {
