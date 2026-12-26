@@ -29,12 +29,12 @@ Before saving each set of edits, [check the changed files together](references/t
 Resolve the target folder `docs/specs/<name>/` in this order. If board authority or an existing plan is uncertain, preserve the work and stop before writing.
 
 - **Exists as a full spec** (has `progress.md` or `phases/`) → not a prep target. Print `Spec '<name>' already exists at docs/specs/<name>/. Use /spec <name> to resume or /spec <name> review.` and stop.
-- **Does not exist** → fresh prep. Start at Stage 0 (Frame). If `docs/specs/_backlog/<name>.md` exists, or the user names an idea from the backlog (a file, or with the board on an idea card: `spec.ts card list`), that idea is the starting ask: read it first and frame from its title and body or quote.
-- **Exists, seeded** (has `seed.md`, no `product-brief.md`) → another session spun this spec off. Read `seed.md`, every file under its *Evidence*, and `research/*-wave-0-*.md`. The seed replaces Stages 0–1: state the real change in one sentence, then write the brief (Stage 2.2) from the seed, using the user's quoted words and the recorded decisions rather than re-asking them. Keep the existing stub `CLAUDE.md` (refresh it with `spec-bump.sh <name>`). Stop at 2.3 as usual, listing the seed's *Open questions* under the brief path. After the brief is confirmed, wave 0 counts as recon: Wave 1 aims only at what it left open. `seed.md` stays as the origin record.
-- **Research without a brief** → read the saved snapshots and preserve the user's original words and decisions. If an idea also exists, resolve its ownership before proceeding. Draft only the missing brief in Stage 2.2, keep the stub and snapshots intact, and stop at 2.3 for approval.
+- **Does not exist** → fresh prep. Start at Stage 0 (Frame). Check for a saved card matching the proposed name, including `docs/specs/_backlog/<name>.md`. When the user names a card, look it up by ID, title or original file slug with `spec.ts list <filter> --json`. With the board on, check `spec.ts card list --json` for its original quote, version and links, including folded cards. Read any matching open file in `docs/specs/_backlog/`. Reuse existing work, including a previous link to the intended spec. Frame the ask from the saved words.
+- **Exists, seeded** (has `seed.md`, no `product-brief.md`) → another session spun this spec off. Read `seed.md`, every file under its *Evidence*, and `research/*-wave-0-*.md`. Recheck the open card as in Stage 2.1 before continuing. The seed replaces Stages 0–1: state the real change in one sentence, then write the brief (Stage 2.2) from the seed, using the user's quoted words and the recorded decisions rather than re-asking them. Keep the existing stub `CLAUDE.md` (refresh it with `spec-bump.sh <name>`). Stop at 2.3 as usual, listing the seed's *Open questions* under the brief path. After the brief is confirmed, wave 0 counts as recon: Wave 1 aims only at what it left open. `seed.md` stays as the origin record.
+- **Research without a brief** → read the saved snapshots and preserve the user's original words and decisions. If a card also exists, resolve its ownership before proceeding. Draft only the missing brief in Stage 2.2, keep the stub and snapshots intact, and stop at 2.3 for approval.
 - **Saved brief** → read it and the snapshots. Report `prep in progress — brief ✓, N research snapshot(s)`. Confirm the exact brief in this session before continuing. Reuse completed research and fill only the gaps. Start at Stage 3 for missing implementation waves, Stage 5 for missing craft findings, or Stage 6 when both lenses are covered. Creation requires a separate decision on the design and phases.
 
-**Explicit saved-idea prep.** The request identifies the source. Recheck the original wording, version, actor and destination before promotion. Ask only about real ambiguity. Keep the brief stop in §2.3.
+**Explicit saved card prep.** The request identifies the source. Recheck the original wording, version, actor and destination before promotion. Ask only about real ambiguity. Keep the brief stop in §2.3.
 
 ## Stage 0 — Frame the ask
 
@@ -91,17 +91,17 @@ Reconnaissance in progress. See `product-brief.md` for the business intent and
 body once recon is locked, and finalizes this metadata.
 ```
 
-`area`/`domain`/`scope` are best-guess at this stage; `create.md` finalizes them. Board off: carry an idea's `priority` and `due` into the stub when prep started from one (board on, they live on the spec's card, below).
+`area`/`domain`/`scope` are best-guess at this stage; `create.md` finalizes them. Board off: carry the card's `priority` and `due` into the stub when prep started from one (board on, they live on the spec's card, below).
 
 **[Project playbooks](references/tools/checks.md#tag-playbooks).** With the stub written, run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts playbooks <name>`. If it prints playbooks, they are the project's rules for this kind of work: follow them for the brief and aim recon at what they make load-bearing. Fix the stub's tags first if the wrong playbook (or none) comes back.
 
-**Started from a backlog idea?** Board off: close it now: add `resolution: promoted → docs/specs/<name>/` to its frontmatter and `git mv` it into `docs/specs/_backlog/_closed/` (idea.md → *Close or drop a file*). Run `bash ${CLAUDE_SKILL_DIR}/scripts/spec-bump.sh <name>` any time you re-touch the stub to refresh `updated`.
+**Started from a card file?** Board off: close it now: add `resolution: promoted → docs/specs/<name>/` to its frontmatter and `git mv` it into `docs/specs/_backlog/_closed/` (card.md → *Close or drop a file*). Run `bash ${CLAUDE_SKILL_DIR}/scripts/spec-bump.sh <name>` any time you re-touch the stub to refresh `updated`.
 
-**[The spec's card](references/tools/board.md#cards) (board on).** Every spec has a card: the reason for the work, in the asker's words, and the one place its priority and due date are set. With the stub written, give it one, once:
+**[The spec's card](references/tools/board.md#cards) (board on).** Every spec has a card: the reason for the work, in the asker's words, and the one place its priority and due date are set. With the stub written, and when resuming prep, check for an open or doing card covering the spec or any of its phases. Reuse that link. A closed or dropped card is history. If coverage is missing, give the spec a card once.
 
-- Started from an idea card: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card cover <id> <name>`, then `card update <id> --commitment asked`.
-- Started from an idea file: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card import <slug> --cover <name>`, then move the file as idea.md → *Touching an idea file* says.
-- Otherwise: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card add "<one-line title>" --quote "<the user's ask, verbatim>" --app <host> --cover <name> [--priority p0-p3] [--due YYYY-MM-DD]`. Use `codex` in Codex and `claude-code` in Claude Code.
+- Started from an existing board card: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card cover <id> <name>`. Keep the commitment, including any customer promise.
+- Started from a card file: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card import <slug> --cover <name>`. Leave the file for automatic archival as card.md → *Using a card file on the board* says. If already imported, link the existing open card as above. If it ended, keep its evidence there and use the next step.
+- Otherwise: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card add "<one-line title>" --quote "<the user's ask, verbatim>" --app <host> --cover <name> --if-uncovered [--priority p0-p3] [--due YYYY-MM-DD]`. Use `codex` in Codex and `claude-code` in Claude Code.
 
 Print its `card:` line. From here the spec's priority and due date are read from its cards: change them with `card update`, and leave them out of the stub. If publication is uncertain, check the existing card and its quote before continuing. Preserve the ask and report any unresolved send. Board off: nothing here; the stub carries `priority` and `due` as before.
 
@@ -120,6 +120,7 @@ Template:
 
 ## Who & what
 <who asked / who feels the pain> wants <the capability, in plain product terms>.
+> <optional single line of verified verbatim words from the requester, without contact details>
 
 ## Why
 <why it matters — the cost of the status quo, the moment it bites>
@@ -299,11 +300,11 @@ Then offer create — a soft offer, not a gate: *"Ready to write the spec? I'll 
 
 ## Spin-off — a new spec from another spec's session
 
-A session works one spec (SKILL.md → *Session lifecycle*). When it needs a new spec B (prep asked for B here, `create` needs a spec that doesn't exist, or execute/update finds work that is its own spec), it hands B to a fresh session instead of prepping it on a full context. Work that can wait goes to `/spec idea`; spin off what should be prepped now. When the user asks for B ("make a spec for X"), that is not a spin-off: prep and write B here (SKILL.md → *Session lifecycle*).
+A session works one spec (SKILL.md → *Session lifecycle*). When it needs a new spec B (prep asked for B here, `create` needs a spec that doesn't exist, or execute/update finds work that is its own spec), it hands B to a fresh session instead of prepping it on a full context. Work that can wait goes to `/spec card`; spin off what should be prepped now. When the user asks for B ("make a spec for X"), that is not a spin-off: prep and write B here (SKILL.md → *Session lifecycle*).
 
-1. **Name and check.** Kebab-case name for the intent (Stage 2.1). Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <key words>`; if an open spec or idea already covers it, point there instead. Without Bun, list `docs/specs/` and `docs/specs/_backlog/`.
+1. **Name and check.** Kebab-case name for the intent (Stage 2.1). Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <key words>`; if an open spec or card already covers it, point there instead. Without Bun, list `docs/specs/` and `docs/specs/_backlog/`.
 2. **Stub.** `mkdir -p docs/specs/<B>` and write the Stage 2.1 stub `CLAUDE.md`, with the body line `Seeded from <A>: see seed.md. /spec prep <B> continues.` and a `related:` entry `- <A>: <what A needs from it>`. Carry `priority`; add `due:` only when A's date really binds B.
-3. **Seed.** Write `docs/specs/<B>/seed.md` from the template below, at most 60 lines. It carries what a fresh session can't recover: quote the user, don't paraphrase; name rejected options; point at files, not memories.
+3. **Seed.** Follow the Stage 2.1 card step for B before sending the folder. Write `docs/specs/<B>/seed.md` from the template below, at most 60 lines. It carries what a fresh session can't recover: quote the user, don't paraphrase; name rejected options; point at files, not memories.
 4. **Wave 0.** If this session's agents already ran recon that bears on B, write it as `research/<YYYY-MM-DD>-wave-0-<slug>.md`: the Stage 4.1 format with `wave: 0`, `lens: inherited`, `from: <A>`, keeping `file:line` refs and noting what you spot-checked or corrected. Findings only, never the transcript.
 5. **Link.** When A waits on B, declare it on A, not in prose: the waiting phase gets the edge with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase set <A> <phase> --needs <its needs>,<B>` (a whole spec resolves before it has phases; [Plan changes](references/plan-changes.md); without Bun, `needs: [<B>]` in its frontmatter), or A's `CLAUDE.md` gets `needs: [<B>]` when all of A waits. Narrow to `<B>#<N>` once B's phases exist.
 6. **Commit** B's folder and A's edge (`[seed] <B>: from <A>`), then send it as [*Send to origin*](references/send.md) says (for B), so B's prep session, in a fresh tree or on main, reads the seed. A refusal still standing after it goes to the user as is.

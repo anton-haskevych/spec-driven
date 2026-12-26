@@ -1,9 +1,12 @@
+import { blobVersion } from "../record/document";
 import { specFiles } from "./join-fixtures";
-import { joinedDocs, phaseDoc, task, cardDoc } from "./record-factories";
+import { joinedDocs, phaseDoc, task, cardDoc, sourceDoc } from "./record-factories";
 import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { readCardDoc } from "../cards/card-doc";
+import { checkedTable } from "../commands/list";
+import { readPlansAt } from "../plan/read-plans";
 import { cardCommand } from "../commands/card";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { fakeCheckout, phaseDeps } from "./command-deps";
@@ -23,10 +26,23 @@ function board() {
   withSettings(tree);
   const tip = "a".repeat(40);
   const checkout = fakeCheckout({ commonDir: join(tree.root, ".git"), answers: [...fetchMain(tip), [["git", "rev-parse", "--show-prefix"], {}]] });
-  const { runner, write } = withCommits(checkout.runner);
+  const { runner: committed, write } = withCommits(checkout.runner);
+  // The committed files helper hides origin. This checkout reads the shared board.
+  const runner = { run(...args: Parameters<typeof committed.run>) {
+    if (args[0][1] === "log" && args[0].includes("--diff-filter=A")) {
+      const added = [...checkout.record.commits.values()].find(c => c.message.startsWith("record: card add c1"));
+      if (added) {
+        const trailer = added.message.split("Backlog-Blob: ")[1] ?? "";
+        const rows = [...added.files].map(([file, text]) => ":000000 100644 " + "0".repeat(40) + " " + blobVersion(text) + " A\0" + file + "\0");
+        return { code: 0, stdout: "\x1erecord: card add c1\x1f" + trailer + "\0\n" + rows.join(""), stderr: "" };
+      }
+    }
+    return args[0][1] === "remote" ? checkout.runner.run(args[0]) : committed.run(...args);
+  } };
   write(tip, SETTINGS_FILE, "---\ndocs: main\nboard: { record: on }\n---\n");
   const deps = phaseDeps({ ...checkout, runner, env: {} });
-  return { record: checkout.record, card: (...args: string[]) => cardCommand(tree.root, args, deps) };
+  const table = (...args: string[]) => checkedTable(tree.root, args, "2026-12-26", readPlansAt(tree.root, deps, deps.now()), runner);
+  return { table, record: checkout.record, card: (...args: string[]) => cardCommand(tree.root, args, deps) };
 }
 
 test("add stores the kind as one tag readable by the strict card reader", async () => {
@@ -37,7 +53,7 @@ test("add stores the kind as one tag readable by the strict card reader", async 
 
 test("questions, checks and conflicting tags never create a card or origin", async () => {
   const { card, record } = board();
-  for (const kind of ["check", "ask"]) expect(await card(...add, "--work", kind)).toContain("idea.md");
+  for (const kind of ["check", "ask"]) expect(await card(...add, "--work", kind)).toContain("card.md");
   expect(await card(...add, "--tag", "wOrK: design", "--work", "setup")).toContain("one work kind");
   expect(record.tip).toBeUndefined();
 });
@@ -45,7 +61,7 @@ test("questions, checks and conflicting tags never create a card or origin", asy
 test("ordinary tag edits validate the final set after removals", async () => {
   const { card, record } = board();
   await card(...add, "--work", "code");
-  expect(await card("tag", "c1", "Work: check")).toContain("idea.md");
+  expect(await card("tag", "c1", "Work: check")).toContain("card.md");
   expect(await card("tag", "c1", "WORK: setup")).toContain("one work kind");
   expect(docOf(record, path)).toMatchObject({ tags: ["Work: code"] });
   await card("tag", "c1", "Work: setup", "--remove", "work: code");
@@ -56,7 +72,7 @@ test("a mixed edit repairs legacy tags atomically and respects versions and clos
   const { card, record } = board();
   await card(...add);
   seedRecord(record, { [path]: { ...readCardDoc(docOf(record, path)).doc, tags: ["Work: code", "Area", "WORK: ask"] } });
-  expect(await card("update", "c1", "--work", "ask")).toContain("idea.md");
+  expect(await card("update", "c1", "--work", "ask")).toContain("card.md");
   expect(await card("update", "c1", "--work", "code", "--if-version", "old")).toContain("changed");
   expect(await card("update", "c1", "--work", "design", "--note", "Draft")).toContain("updated");
   expect(readCardDoc(docOf(record, path)).doc).toMatchObject({ tags: ["Area", "Work: design"], note: "Draft" });
@@ -154,14 +170,68 @@ test("work-only and conflicting cards remain visible outside reserved groups in 
     "cards/0/c2.json": cardDoc({ id: "c2", tags: legacy }),
     "cards/0/c3.json": cardDoc({ id: "c3", tags: ["Area", "work: ask"] }),
   });
-  const text = await card("list");
-  expect(text.split("\n").filter(line => !line.startsWith(" "))).toEqual(["Area", "No tag", "card: 3 open cards"]);
+  const grouped = await card("list", "--all");
+  expect(grouped.split("\n").filter(line => !line.startsWith(" "))).toEqual(["Area", "No tag", "card: 3 cards"]);
+  const text = await card("list", "--unranked");
+  expect(text).toContain("card: 3 open cards");
   expect(text).toMatch(/c1 .*work: setup/);
   expect(text).toMatch(/c2 .*one work kind.*Work: design, WORK: code/);
-  expect(text).toMatch(/c3 .*work: ask.*idea.md/);
+  expect(text).toMatch(/c3 .*work: ask.*card.md/);
   expect(await card("list", "--tag", "area")).toContain("work: ask");
   const rows = JSON.parse(await card("list", "--json")).cards;
   expect(rows[0]).toMatchObject({ work: ["setup"], card: { tags: ["Work: setup"] } });
   expect(rows[1]).toMatchObject({ workProblem: expect.stringContaining("one work kind"), card: { tags: legacy } });
   expect(rows[2].workProblem).toContain("work: ask");
+});
+
+test("a legacy capture flag writes asked and keeps a promise distinct", async () => {
+  const { card, record } = board();
+  expect(await card(...add, "--commitment", "idea")).toContain("c1 added (asked)");
+  expect(docOf(record, path)).toMatchObject({ commitment: "asked" });
+  await card(...add, "--commitment", "promised");
+  expect(docOf(record, "cards/0/c2.json")).toMatchObject({ commitment: "promised" });
+});
+
+test("retrying an old Codex capture finds its card without rewriting it", async () => {
+  const { card, record } = board();
+  const ref = "session codex-original";
+  const tip = seedRecord(record, {
+    [META_PATH]: { layout: BOARD_LAYOUT },
+    [path]: cardDoc({ id: "c1", title: "Switch on", commitment: "idea", priority: "p2" }),
+    "sources/c1/a.json": sourceDoc({ card: "c1", app: "codex", ref, quote: "Enable it" }),
+  });
+  expect(await card(...add, "--ref", ref)).toContain("already has card c1");
+  expect(record.tip).toBe(tip);
+  expect(await card("list")).toContain("c1 · p2 · open — Switch on");
+  expect(JSON.parse(await card("list", "--json")).cards[0].card.commitment).toBe("idea");
+});
+
+test("prep links an imported card once and can still find it by its old filename, title or number", async () => {
+  const { card, table, record } = board();
+  tree.write("docs/specs/_backlog/invoices.md", "---\ntitle: Receipts\n---\nPrint two copies\n");
+  tree.spec("billing", { "CLAUDE.md": "---\nstatus: prep\n---\n" });
+  expect(await card("import", "invoices")).toContain("c1 added");
+  const find = (term: string) => {
+    const result = table(term, "--json");
+    if (!result.ok) throw Error(result.reason);
+    return JSON.parse(result.value).backlog.map((item: { slug: string }) => item.slug);
+  };
+  expect(table()).toMatchObject({ value: expect.stringContaining("Not ranked (1)") });
+  expect(find("invoices")).toEqual(["c1"]);
+  tree.write("docs/specs/_backlog/invoices.md", "---\ntitle: Receipts\ndue: 2026-12-31\n---\nPrint two copies\n");
+  expect(find("invoices").sort()).toEqual(["c1", "invoices"]);
+  tree.write("docs/specs/_backlog/invoices.md", "---\ntitle: New wording\n---\nPrint three copies\n");
+  expect(table("invoices")).toMatchObject({ value: expect.stringContaining("differs from c1") });
+  expect(find("invoices").sort()).toEqual(["c1", "invoices"]);
+  tree.write("docs/specs/_backlog/invoices.md", "---\ntitle: Receipts\n---\nPrint two copies\n");
+  const tip = record.tip;
+  expect(await card("import", "invoices")).toContain("already card c1");
+  expect(record.tip).toBe(tip);
+  expect(await card("cover", "c1", "billing")).toContain("covered by billing");
+  expect(await card("add", "Billing", "--app", "codex", "--quote", "Print", "--if-uncovered", "--cover", "billing")).toContain("c1 already covers");
+  for (const term of ["invoices", "Receipts", "c1"]) {
+    expect(find(term)).toEqual(["c1"]);
+    expect(table(term)).toMatchObject({ value: expect.stringContaining("| c1 |") });
+  }
+  expect(JSON.parse(await card("list", "--json")).cards).toMatchObject([{ card: { id: "c1", coveredBy: ["billing"] }, origin: { quote: "Print two copies" } }]);
 });

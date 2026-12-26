@@ -3,15 +3,18 @@ import { withoutUndefined } from "../core/read-fields";
 import { compareDue, priorityRank, readSchedule, type Priority } from "../core/schedule";
 import { parseRef } from "../core/phase-ref";
 import { validateRecordDoc } from "../plan/kinds";
+import { contactDetailsIn } from "./contact";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
-import { refsTo } from "./cover";
-import { addCardEdit, nextCardId } from "./plans";
+import { hasFinishedStatus } from "../graph/nodes";
+import { addCardEdit } from "./plans";
+import type { CardDoc } from "./card-doc";
 import { readCards } from "./read";
 
 // What a spec's own files say about it, for the card that will carry it.
 export interface SpecCardSeed {
   title: string;
+  quote?: string;
   priority?: Priority;
   due?: string;
   createdAt?: string;
@@ -25,17 +28,35 @@ export interface CardSchedule {
 export const SPEC_APP = "spec";
 const H1 = /^#[ \t]+(.+?)\s*$/m;
 
-export function specCardSeed(claudeMd: string, spec: string): SpecCardSeed {
+export function specCardSeed(claudeMd: string, spec: string, brief = ""): SpecCardSeed {
   const parsed = parseFrontmatter(claudeMd);
-  if (parsed.kind !== "ok") return { title: H1.exec(claudeMd)?.[1] ?? spec };
-  const { priority, due } = readSchedule(parsed.data);
-  return withoutUndefined({ title: H1.exec(parsed.body)?.[1] ?? spec, priority, due, createdAt: stringField(parsed.data, "created") });
+  const data = parsed.kind === "ok" ? parsed.data : {};
+  const heading = H1.exec(parsed.kind === "ok" ? parsed.body : claudeMd)?.[1];
+  const title = heading && !contactDetailsIn(heading).length ? heading : spec;
+  const quote = /^> ([^\r\n]+)/m.exec(brief)?.[1]?.trim();
+  const { priority, due } = readSchedule(data);
+  return withoutUndefined({ title, quote: quote && !contactDetailsIn(quote).length ? quote : undefined,
+    priority, due, createdAt: stringField(data, "created") });
 }
 
-// Every spec has a card: planned at the tip, a spec some card already covers (open or closed) gets none.
-// A seed the card rules refuse makes no card rather than refusing the batch it rides in.
-export function specCard(view: RecordView, spec: string, seed: SpecCardSeed, at: string): { id: string; ops: RecordOp[] } | undefined {
-  if (readCards(view).some((card) => card.status !== "dropped" && refsTo(card.coveredBy, spec).length > 0)) return undefined;
+export function missingSpecCards(view: RecordView, specs: ReadonlyMap<string, { status?: string }>): string[] {
+  const covered = new Set(readCards(view).flatMap(openTargets));
+  return [...specs].flatMap(([name, spec]) => !hasFinishedStatus(spec) && !covered.has(name) ? [name] : []);
+}
+
+export function openTargets(card: CardDoc): string[] {
+  if (card.status !== "open" && card.status !== "doing") return [];
+  return [...new Set(card.coveredBy.map(ref => parseRef(ref).target))];
+}
+
+type Generated = { id: string; ops: RecordOp[] } | { refused: string };
+
+export function specCard(view: RecordView, spec: string, seed: SpecCardSeed, at: string, fields: { status?: string } = {}): Generated | undefined {
+  if (!missingSpecCards(view, new Map([[spec, fields]])).length) return undefined;
+  return generateCard(view, spec, seed, at);
+}
+
+function generateCard(view: RecordView, spec: string, seed: SpecCardSeed, at: string): Generated {
   const edit = addCardEdit(view, {
     ...withoutUndefined({ priority: seed.priority, due: seed.due }),
     title: seed.title,
@@ -43,19 +64,19 @@ export function specCard(view: RecordView, spec: string, seed: SpecCardSeed, at:
     tags: [],
     coveredBy: [spec],
     at,
-    origin: { app: SPEC_APP, occurredAt: seed.createdAt ?? at, quote: seed.title, ref: `${SPEC_APP}:${spec}` },
+    origin: { app: SPEC_APP, occurredAt: seed.createdAt ?? at, quote: seed.quote ?? seed.title, ref: `${SPEC_APP}:${spec}` },
   });
-  if (!("ops" in edit)) return undefined;
+  const refused = `Cannot make a valid card and origin for ${spec}. Check its title, schedule and creation date.`;
+  if (!edit.id) return { refused };
   const readable = edit.ops.every((op) => op.op !== "create" || validateRecordDoc(op.path, op.doc).length === 0);
-  return readable ? { id: nextCardId(view), ops: edit.ops } : undefined;
+  return readable ? { id: edit.id, ops: edit.ops } : { refused };
 }
 
 // A spec's priority and due date as its open covering cards give them: the best priority, the earliest day.
 export function cardSchedules(view: RecordView): Map<string, CardSchedule> {
   const schedules = new Map<string, CardSchedule>();
   for (const card of readCards(view)) {
-    if (card.status !== "open" && card.status !== "doing") continue;
-    for (const spec of new Set(card.coveredBy.map((ref) => parseRef(ref).target))) {
+    for (const spec of openTargets(card)) {
       const current = schedules.get(spec) ?? {};
       const priority = priorityRank(card.priority) < priorityRank(current.priority) ? card.priority : current.priority;
       const due = compareDue(card.due, current.due) < 0 ? card.due : current.due;

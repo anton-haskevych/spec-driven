@@ -1,6 +1,6 @@
 ---
 name: spec-list
-description: "Open specs and backlog ideas, sorted by priority and due date."
+description: "Open specs and cards, sorted by priority and due date."
 argument-hint: "[all] [filter]"
 disable-model-invocation: true
 ---

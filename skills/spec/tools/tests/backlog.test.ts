@@ -62,7 +62,7 @@ describe("checkBacklogItem", () => {
 
   test("warns when the description outgrows an idea", () => {
     const long = ITEM.replace("Organizers log", `${"word ".repeat(130)}Organizers log`);
-    expect(problems(long)).toEqual(["warning: description is 140 words; keep an idea under 120, or prep a spec"]);
+    expect(problems(long)).toEqual(["warning: description is 140 words; keep a card under 120, or prep a spec"]);
   });
 });
 

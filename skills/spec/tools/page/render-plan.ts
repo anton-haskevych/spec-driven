@@ -1,4 +1,5 @@
 import { workText } from "./cards";
+import { pileLabel } from "../cards/ranking";
 import { samePerson } from "../core/people";
 import { PRIORITIES } from "../core/schedule";
 import { coverStrip, disc, discs, due, esc, pbar, pcount, pri, sessionChip, waits } from "./marks";
@@ -16,10 +17,18 @@ export function planView(model: PageModel, now: Date, snapshot = false): string 
     if (rows.length === 0) return [];
     return [`<div class="gh" data-rank="${rank++}">${priority ? priority.toUpperCase() : "No priority"} <span class="more">${rows.length} ${rows.length === 1 ? "project" : "projects"}</span></div>`, ...rows.map((row) => planRow(model, row, rank++, now))];
   });
+  const pile = unrankedFold(model, rank++);
   const closedFold = closed.length > 0 ? `<details class="folded" data-id="closed-projects" data-rank="${rank}"><summary class="fold">Closed · ${closed.length}<i class="chev"></i></summary><div class="plan">${closed.map((row) => planRow(model, row, rank, now)).join("")}</div></details>` : "";
-  const body = groups.length + closed.length > 0 ? groups.join("") + closedFold : `<p class="empty">No projects yet: a project is a tag on a card.</p>`;
+  const body = groups.length || pile || closedFold ? groups.join("") + pile + closedFold : `<p class="empty">No projects yet: a project is a tag on a card.</p>`;
   const controls = snapshot ? "" : `<div class="chips">${SORT_CHIPS}${SHOW_CHIPS}</div>`;
   return `${controls}<div class="plan" id="plan">${body}</div>`;
+}
+
+function unrankedFold(model: PageModel, rank: number): string {
+  const ids = new Set(model.board.cards?.unranked);
+  if (!ids.size) return "";
+  const cards = model.cards.filter(card => ids.has(card.id)).map(card => panelCard(card, false));
+  return `<details class="folded" data-id="unranked" data-rank="${rank}" data-nobody="1"><summary class="fold">${pileLabel(cards.length)}<i class="chev"></i></summary><div class="panel">${cards.join("")}</div></details>`;
 }
 
 function planRow(model: PageModel, row: PlanRow, rank: number, now: Date): string {

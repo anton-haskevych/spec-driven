@@ -54,7 +54,7 @@ export function upkeepChoices(docs: CommittedDocs, view: RecordView, held: Reado
       else joins.push(plan);
     }
   }
-  return { joins, banners, stayed, pending };
+  return { joins, banners, stayed, pending, docs, at: isoTimestamp(now) };
 }
 
 function publishedJoin(folder: SpecDocs, head: string, now: Date) {

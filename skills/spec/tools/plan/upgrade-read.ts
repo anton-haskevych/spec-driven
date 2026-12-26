@@ -15,5 +15,5 @@ export function copyFromFiles(read: ReadSpecFile, spec: string, phases: readonly
     return view?.ok ? prSeenOf(view.value) : undefined;
   };
   const { prs, left } = prDocsFromFiles(spec, phases, read("pr-opening.md") ?? "", seen);
-  return { fields, prs, notes: notesFromFiles(read, phases), card: specCardSeed(claudeMd, spec), left };
+  return { fields, prs, notes: notesFromFiles(read, phases), card: specCardSeed(claudeMd, spec, read("product-brief.md")), left };
 }

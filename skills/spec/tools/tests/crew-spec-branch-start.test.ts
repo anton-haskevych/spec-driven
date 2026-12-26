@@ -159,7 +159,9 @@ describe("startSpecBranch", () => {
   });
 
   test.each([
-    ["the board is off", { settings: "docs: main" }, "The board is off here"],
+    ["the board is off", { settings: "docs: main\nboard: { record: off }" }, "The board is off here"],
+    ["published docs stay on the branch", { settings: "docs: branch\nboard: { record: on }" }, "docs: branch"],
+    ["published board settings are invalid", { settings: "board: { record: invalid }" }, "board.record"],
     ["the record can't be read", { offline: true }, "origin unreachable"],
     ["an old lane is there", { old: "aaa\trefs/heads/feat/checkout-pr-a\n" }, "feat/checkout-pr-a already exists (origin)"],
   ])("refuses and changes nothing when %s", async (_, given, reason) => {

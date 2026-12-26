@@ -71,7 +71,7 @@ describe("card add, source, update, list and check (real git)", () => {
     expect(await card(b, "tag", "Academy Ballroom", "--kind", "customer", "--priority", "p0")).toBe("tag: Academy Ballroom · customer · p0 · saved here, not sent yet");
     expect(await card(b, "tag", "Academy Ballroom", "--kind", "studio")).toBe('card tag: refused, nothing written. --kind must be customer, area or other, not "studio"');
     const heads = (await card(a, "list")).split("\n").filter((line) => !line.startsWith(" "));
-    expect(heads).toEqual(["Academy Ballroom · customer · p0", "Schedule", "No tag", "card: 3 open cards"]);
+    expect(heads).toEqual(["Academy Ballroom · customer · p0", "Schedule", "Not ranked (2) ▸ card list --unranked", "card: 3 open cards"]);
   }, REAL_GIT_MS);
 
   test("a card ends with why: closed with evidence or dropped with a reason, and leaves the open list", async () => {
@@ -82,15 +82,15 @@ describe("card add, source, update, list and check (real git)", () => {
     expect((await card(a, "list")).split("\n").at(-1)).toBe("card: 1 open card");
   }, REAL_GIT_MS);
 
-  test("a backlog file becomes an idea card once; prep's card covers the spec it starts", async () => {
+  test("a backlog file becomes a card once; prep's card covers the spec it starts", async () => {
     a.write("docs/specs/_backlog/organizer-accounts.md", "---\ntitle: Organizer accounts\ntags: [directory]\npriority: p2\ncreated: 2026-09-23T19:00:00-07:00\n---\nOrganizers manage their own listing.\n");
     a.write("docs/specs/directory/CLAUDE.md", "---\nstatus: prep\n---\n# Directory\n");
-    expect(await card(a, "import", "organizer-accounts", "--cover", "directory")).toBe("card: c4 added (idea · p2 · tags: directory)");
+    expect(await card(a, "import", "organizer-accounts", "--cover", "directory")).toBe("card: c4 added (asked · p2 · tags: directory)");
     expect(await card(a, "import", "organizer-accounts.md")).toBe("card import: refused, nothing written. docs/specs/_backlog/organizer-accounts.md is already card c4");
     expect(await card(a, "import", "missing")).toBe("card import: refused, nothing written. No backlog file docs/specs/_backlog/missing.md in this checkout.");
     expect(await card(a, "add", "Lost", ...QUOTE, "--cover", "nowhere")).toBe("card add: refused, nothing written. no spec named nowhere");
     expect(await card(a, "list", "--tag", "directory")).toBe(
-      "c4 · p2 · idea · open — Organizer accounts · directory · covered by directory\n  “Organizers manage their own listing.” — backlog, 2026-09-23\ncard: 1 open card",
+      "c4 · p2 · asked · open — Organizer accounts · directory · covered by directory\n  “Organizers manage their own listing.” — backlog, 2026-09-23\ncard: 1 open card",
     );
   }, REAL_GIT_MS);
 });

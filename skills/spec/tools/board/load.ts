@@ -1,3 +1,5 @@
+import { fileEvidence } from "../portfolio/cards";
+import { loadBacklog } from "../backlog/items";
 import { localGitReaders } from "../core/local-git";
 import { planProblem } from "../plan/progress";
 import { basename, dirname } from "node:path";
@@ -178,6 +180,8 @@ async function projectInputs({ projectDir, git, mainline, shared, lists: asked, 
   const lists = await asked;
   const prs = lists ? prRows(lists, settings.checks.external) : "local";
   const { docs: prDocs, merged } = unrecordedPrs({ states, nodes, plans, rows: prs !== "local" && prs.ok ? prs.value : [], defaultBranch: base.branch }, gitAncestry(git), gitMergeEvidence(git, base.branch, true));
+  const files = settings.board.record && plans.record.kind === "none" ? loadBacklog(projectDir) : backlog;
+  const evidence = settings.board.record && plans.record.kind === "read" ? fileEvidence(git, plans.record.view, files, projectDir) : undefined;
   const behind = mainBehind(git, shared?.mainFolder, trees ?? [], base.branch);
   return {
     repo: repoName(commonDir),
@@ -188,6 +192,7 @@ async function projectInputs({ projectDir, git, mainline, shared, lists: asked, 
     worktreePaths: paths ?? workspaces.map((workspace) => workspace.path),
     counts: { ...counts, duplicates },
     backlogCount: backlog.length,
+    cardFiles: { files, evidence, boardOn: settings.board.record, projectDir },
     prs, prDocs, owedMerges: prs === "local" ? [] : merged, ...(lists?.note !== undefined && { prsNote: lists.note }),
     prLinks: prLinks(states, workspaces, (spec) => (prDocs.get(spec) ?? plans.prs(spec))?.filter((doc) => !isArchivedPr(doc))),
     sessionDocs: trees ? sessionDocs : recentSessionDocs(plans, now),

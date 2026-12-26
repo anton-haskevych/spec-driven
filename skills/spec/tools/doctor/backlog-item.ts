@@ -1,11 +1,12 @@
-import { parseFrontmatter, stringField } from "../core/frontmatter";
+import { backlogFrontmatter } from "../backlog/items";
+import { stringField } from "../core/frontmatter";
 import { readSchedule } from "../core/schedule";
 import { error, warning, type Issue } from "./issue";
 
 const WORD_LIMIT = 120;
 
 export function checkBacklogItem(file: string, text: string, closed: boolean): Issue[] {
-  const parsed = parseFrontmatter(text);
+  const parsed = backlogFrontmatter(text);
   if (parsed.kind === "none") return [error(file, "backlog item has no frontmatter (needs at least title)")];
   if (parsed.kind === "invalid") return [error(file, parsed.error)];
 
@@ -18,6 +19,6 @@ export function checkBacklogItem(file: string, text: string, closed: boolean): I
   if (!closed && resolution) issues.push(warning(file, "has a resolution but sits with open items; move it to _backlog/_closed/"));
 
   const words = parsed.body.split(/\s+/).filter(Boolean).length;
-  if (words > WORD_LIMIT) issues.push(warning(file, `description is ${words} words; keep an idea under ${WORD_LIMIT}, or prep a spec`));
+  if (words > WORD_LIMIT) issues.push(warning(file, `description is ${words} words; keep a card under ${WORD_LIMIT}, or prep a spec`));
   return issues;
 }

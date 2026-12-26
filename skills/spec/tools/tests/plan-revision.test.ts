@@ -27,7 +27,6 @@ function fixture() {
   withSettings(tree);
   tree.write(".git/HEAD", "");
   const commonDir = join(realpathSync(tree.root), ".git");
-  // What origin has. Another machine's claim is a commit of its own there.
   const onOrigin = { listed: "", commits: "", asked: 0 };
   const checkout = fakeCheckout({ commonDir, answers: [
     [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { code: 1 }],
@@ -68,13 +67,13 @@ test("show distinguishes answered and pending gates and finds incoming deploymen
 });
 
 test("the other specs come from main, and one that main doesn't have yet from this folder", async () => {
-  const { runner, seams } = fixture();
+  const { runner, seams, record } = fixture();
+  record.tracking = record.tip;
   const needing = (phase: string) => `---\nneeds: [alpha#${phase}]\n---\n# Beta\n`, plain = "---\nstatus: active\n---\n# Beta\n";
   for (const [spec, claudeMd] of [["beta", plain], ["gamma", needing("1")]] as const) tree.write(`docs/specs/${spec}/CLAUDE.md`, claudeMd);
   const main = "c".repeat(40);
   const git = withCommits({ run: (argv, options) => argv.join(" ").endsWith("--quiet refs/remotes/origin/main^{commit}") ? { code: 0, stdout: main, stderr: "" }
     : argv.join(" ") === "git rev-parse --show-prefix" ? { code: 0, stdout: "\n", stderr: "" } : runner.run(argv, options) });
-  // Main also has the spec that is asked about, older than it is here.
   for (const [path, text] of [["beta/CLAUDE.md", needing("1")], ["alpha/CLAUDE.md", needing("2")]] as const) git.write(main, `docs/specs/${path}`, text);
   const shown = JSON.parse(await planCommand(tree.root, ["show", "alpha", "--phase", "1", "--json"], joinDeps({ runner: git.runner, seams })));
   expect(shown.phases[0].incoming).toEqual(["beta CLAUDE.md needs alpha#1", "gamma CLAUDE.md needs alpha#1"]);
@@ -111,12 +110,10 @@ test("one preview resolves the actual tasks and checks only the final graph with
 });
 
 test("transfer keeps original gate identity and redirects a deployment wait without granting approval", async () => {
-  const checkout = fixture();
-  const { run, record } = checkout;
-  const target = phaseDoc();
-  const consumer = phaseDoc({ id: "2", needsDeployed: ["alpha#1"] });
-  joinedFiles(tree, [target, consumer], "beta");
-  const tip = seedRecord(record, { ...joinedDocs("beta", [target, consumer], { layout: RECORD_LAYOUT }),
+  const { run, record, ...checkout } = fixture();
+  const beta = [phaseDoc(), phaseDoc({ id: "2", needsDeployed: ["alpha#1"] })];
+  joinedFiles(tree, beta, "beta");
+  const tip = seedRecord(record, { ...joinedDocs("beta", beta, { layout: RECORD_LAYOUT }),
     [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#1:1.1" }) });
   const changes = [
     { moveRemainingTasks: { fromPhase: "1", toSpec: "beta", toPhase: "1" } },

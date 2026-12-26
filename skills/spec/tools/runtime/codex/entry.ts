@@ -3,7 +3,7 @@ import { readTextIfExists } from "../../core/files";
 import { personaBindings } from "./personas";
 import { workflowGuide } from "../../context/overview";
 
-const SPEC_WRITING = new Set(["idea", "prep", "create", "review", "update"]);
+const SPEC_WRITING = new Set(["card", "idea", "prep", "create", "review", "update"]);
 const WITH_REVIEWERS = new Set(["prep", "review"]);
 
 // The answer to a bare request. Claude has just loaded the instructions, with the taxonomy filled in. Here they are named,

@@ -1,5 +1,6 @@
 import { workText } from "./cards";
 import { workLabel } from "../plan/work-left";
+import { commitmentLabel } from "../cards/card-doc";
 import { monthDay } from "./due";
 import { due, esc, pri, sessionChip, since, specBar, waits } from "./marks";
 import type { PageCard, PageModel, PagePhase } from "./model";
@@ -11,7 +12,9 @@ export function cardSheet(model: PageModel, card: PageCard, now: Date, snapshot 
   const dueChip = card.due.kind === "none" && card.closed ? "" : due(card.due);
   const work = workText(card);
   const kind = work ? `<span class="tag">${esc(work)}</span>` : "";
-  const head = `<div class="lane"><h4>${esc(card.title)}</h4>${ended(card)}<div class="kv">${pri(card.priority)}${kind}${card.tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}<span class="tag${card.stage === "done" ? "" : " todo"}">${esc(card.commitment)}</span>${dueChip}</div></div>`;
+  const label = commitmentLabel(card.commitment);
+  const badge = label ? `<span class="tag${card.stage === "done" ? "" : " todo"}">${esc(label)}</span>` : "";
+  const head = `<div class="lane"><h4>${esc(card.title)}</h4>${ended(card)}<div class="kv">${pri(card.priority)}${kind}${card.tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}${badge}${dueChip}</div></div>`;
   const activity = snapshot && !card.sessions.length ? "" : sessions(model, card, now);
   const parts = [head, quote(card), noteOf(card), question(card, now, snapshot), ...coveredBy(card), activity, snapshot ? "" : copy(card)];
   return `<section class="sheet" id="${esc(card.id)}" data-view="card" data-id="${esc(card.id)}" data-kind="card" data-stage="${card.stage}"${snapshot ? "" : " hidden"}>${parts.join("")}</section>`;

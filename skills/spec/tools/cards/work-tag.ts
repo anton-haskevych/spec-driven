@@ -19,7 +19,7 @@ export function isCardWork(value: unknown): value is CardWork {
 }
 
 export function workRefusal(value: string): string {
-  return `"${value}" cannot be a card kind. Choose design, code or setup. Run checks now and ask or send messages directly. See idea.md, What is a card.`;
+  return `"${value}" cannot be a card kind. Choose design, code or setup. Run checks now and ask or send messages directly. See card.md, What is a card.`;
 }
 
 export function workTag(work: CardWork): string {

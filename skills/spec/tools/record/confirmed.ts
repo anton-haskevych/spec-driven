@@ -5,7 +5,8 @@ import { isHeld, LEASE_LOST, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import type { Result } from "../core/result";
 import { recordEvents, type RecordCommit } from "./event-rules";
-import { stopWaiting } from "./unsent";
+import { replacementEvents } from "../cards/confirmed";
+import { stopWaiting, unsentIn } from "./unsent";
 import { viewOfTexts, type RecordView } from "./view";
 
 export interface DocumentChange {
@@ -24,6 +25,7 @@ export interface RecordStep {
   events: readonly NewEvent[];
   // The markers of changes that were saved first on some computer.
   landed: readonly string[];
+  marked?: readonly RecordCommit[];
 }
 
 // A clone that has the commits. The hub itself knows no Git.
@@ -54,7 +56,7 @@ export function stepTo(history: RecordHistory, project: string, from: string | u
     if (!commits.ok) return commits;
     const changes = history.documents(from, tip);
     if (!changes.ok) return changes;
-    return { ok: true, value: { from, tip, documents: { all: false, changes: changes.value }, landed: commits.value.flatMap(({ marker }) => marker ?? []),
+    return { ok: true, value: { from, tip, documents: { all: false, changes: changes.value }, marked: commits.value, landed: commits.value.flatMap(({ marker }) => marker ?? []),
       events: commits.value.flatMap((commit) => recordEvents(project, commit)) } };
   }
   // A read that began earlier, or a server that is behind.
@@ -65,7 +67,7 @@ export function stepTo(history: RecordHistory, project: string, from: string | u
   if (!commits.ok) return commits;
   const landed = commits.value.flatMap(({ marker }) => marker && waiting.has(marker) ? [marker] : []);
   const text = from === undefined ? "The board was read for the first time." : "The board was replaced on the remote and read again.";
-  return { ok: true, value: { from, tip, documents: { all: true, changes: all.value }, landed, events: [{ project, kind: "board-loaded", text }] } };
+  return { ok: true, value: { from, tip, documents: { all: true, changes: all.value }, landed, marked: commits.value, events: [{ project, kind: "board-loaded", text }] } };
 }
 
 export function storedTip(hub: Hub, project: string): Result<string | undefined> {
@@ -73,8 +75,8 @@ export function storedTip(hub: Hub, project: string): Result<string | undefined>
 }
 
 export function freshEvents(db: Database, events: readonly NewEvent[]) {
-  return events.filter(event => event.kind !== "plan-moved" || !event.spec ||
-    !db.query("SELECT 1 FROM events WHERE project = ? AND kind = 'plan-moved' AND spec = ? LIMIT 1").get(event.project, event.spec));
+  return events.filter(event => (event.kind !== "plan-moved" && event.kind !== "backlog-imported") || !event.spec ||
+    !db.query("SELECT 1 FROM events WHERE project = ? AND kind = ? AND spec = ? LIMIT 1").get(event.project, event.kind, event.spec));
 }
 
 export const TIP_MOVED = "the hub's copy of the board moved meanwhile";
@@ -82,7 +84,7 @@ export const TIP_MOVED = "the hub's copy of the board moved meanwhile";
 // Refused when the hub's tip is no longer the one the step starts from: whoever moved it stored those events. A change of
 // this computer that landed stops waiting with the version that has it. Every version is stored with who made it, so news
 // about it can name them.
-export function storeStep(hub: Hub, project: string, { from, tip, documents, events, landed }: RecordStep, lease?: Lease): Result<void> {
+export function storeStep(hub: Hub, project: string, { from, tip, documents, events, landed, marked }: RecordStep, lease?: Lease): Result<void> {
   return change(hub, (db): Edit<void> => {
     if (lease && !isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };
     db.run("INSERT INTO synced (project) VALUES (?) ON CONFLICT (project) DO NOTHING", [project]);
@@ -94,8 +96,10 @@ export function storeStep(hub: Hub, project: string, { from, tip, documents, eve
       if (text === undefined || version === undefined) db.run("DELETE FROM documents WHERE project = ? AND path = ?", [project, path]);
       else put.run(project, path, version, text);
     }
+    const notices = marked && landed.length ? replacementEvents(project, marked, documents.changes, unsentIn(db, project)) : [];
     for (const marker of landed) stopWaiting(db, project, marker);
     const fresh = freshEvents(db, events);
+    fresh.push(...notices);
     return { ok: true, value: undefined, events: fresh.length ? fresh : "bookkeeping" };
   });
 }

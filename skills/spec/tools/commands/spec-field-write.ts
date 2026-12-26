@@ -1,7 +1,8 @@
 import type { Env } from "../core/env";
 import type { Seamed } from "../core/git-seams";
 import type { Runner } from "../core/run";
-import { EXPLICIT_STATUS, FIELD_COMMAND, fieldPlan, type FieldIntent } from "../plan/ops/field";
+import { COVERAGE_WRITER } from "../hub/schema";
+import { EXPLICIT_STATUS, FIELD_COMMAND, fieldPlan, setsOpenStatus, type FieldIntent } from "../plan/ops/field";
 import { readPlansAt, planWriteProblem } from "../plan/read-plans";
 import { currentSpecLayout, FIELDS_LAYOUT } from "../record/layout";
 import { asSaved, recordWorld, saveRecordChange, storeRefusal } from "../plan/record-send";
@@ -41,7 +42,9 @@ export async function writeJoinedField(projectDir: string, intent: FieldIntent, 
   const notes = await upgradeIfBehind(world, projectDir, joined, deps.runner);
   const change = intent.expected !== undefined || joined.spec.layout < FIELDS_LAYOUT
     ? intent : { ...intent, expected: joined.spec[intent.key] ?? null };
-  const written = await saveRecordChange(world, intent.key === "status" ? EXPLICIT_STATUS : FIELD_COMMAND, change, fieldPlan(change));
+  const saving = setsOpenStatus(change) ? { needsWriter: COVERAGE_WRITER } : undefined;
+  const command = change.key === "status" ? EXPLICIT_STATUS : FIELD_COMMAND;
+  const written = await saveRecordChange(world, command, change, fieldPlan(change, command), saving);
   if (!written) return { kind: "refused", reason: "this repo has no origin; the board's record lives there", notes };
   if (written.kind === "saved" || written.kind === "unchanged") return { kind: written.kind, notes };
   return { kind: "refused", reason: storeRefusal(written, "run it again").reason, notes };

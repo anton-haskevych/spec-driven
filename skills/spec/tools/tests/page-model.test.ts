@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { cardSheet } from "../page/render-card";
 import { renderPage } from "../page/render";
 import { runtimeSession, claimant } from "./runtime-claim-factories";
 import { runtimeInputs } from "./board-runtime-factories";
@@ -97,15 +98,22 @@ describe("the page model", () => {
   test("reserved tags give cards their own kind without creating projects or losing unranked cards", () => {
     const docs = { ...pageDocs(),
       [tagDocPath("Work: setup")]: tagDoc({ name: "Work: setup", priority: "p0" }),
-      [cardDocPath("c95")]: cardDoc({ id: "c95", tags: ["WORK: setup"] }),
+      [cardDocPath("c95")]: cardDoc({ id: "c95", tags: ["WORK: setup"], commitment: "promised" }),
       [cardDocPath("c96")]: cardDoc({ id: "c96", tags: ["Area", "Work: design", "Work: code"] }),
       [cardDocPath("c97")]: cardDoc({ id: "c97", tags: ["Area", "Work: setup"], coveredBy: ["schedule-fixes#2"] }),
-      [cardDocPath("c98")]: cardDoc({ id: "c98", tags: ["Work: code"] }),
+      [cardDocPath("c98")]: cardDoc({ id: "c98", tags: ["Work: code"], commitment: "promised" }),
+      [cardDocPath("c99")]: cardDoc({ id: "c99", tags: ["Work: setup"] }),
+      [cardDocPath("c100")]: cardDoc({ id: "c100", tags: ["Work: code"], commitment: "idea" }),
     };
     const model = pageModel(pageInputs(docs));
     const card = (id: string) => model.cards.find(c => c.id === id);
     expect(model.plan.map(r => r.tag)).toEqual(["Schedule fixes", "Area", "No tag"]);
     expect(model.plan.at(-1)).toMatchObject({ open: ["c93", "c95", "c98"], counts: { code: 1, noCode: 1, unknown: 1 } });
+    expect(model.board.cards?.unranked).toEqual(["c96", "c99", "c100"]);
+    expect(model.totals).toEqual({ done: 1, all: 10 });
+    const sheet = cardSheet(model, card("c100")!, PAGE_NOW);
+    expect(sheet).toContain('class="tag">code</span>');
+    expect(sheet).not.toContain(">idea</span>");
     expect(card("c95")?.work).toEqual(["setup"]);
     expect(card("c96")?.workProblem).toContain("Choose only one");
     expect(card("c97")?.work).toEqual(["setup"]);
@@ -113,6 +121,12 @@ describe("the page model", () => {
     expect(card("c92")?.work).toBeUndefined();
     const html = renderPage(model);
     expect(html).not.toMatch(/data-(filter|id)="(?:tag:)?work:/i);
+    expect(html).toContain('class="total" title="1 done, 2 moving, 2 code, 2 no code, 3 unclassified"');
+    const fold = html.match(/<details [^>]*data-id="unranked"[^>]*>.*?<\/details>/)?.[0] ?? "";
+    expect(fold).toContain("Not ranked (3)");
+    expect(fold).toContain("Choose only one");
+    expect(fold).toContain(">code</span>");
+    expect(fold).toContain(">set up</span>");
     expect(html).toContain(">1 code</span>");
     expect(html).toContain(">1 no code</span>");
     expect(html).toContain(">set up</span>");
@@ -177,4 +191,11 @@ test("recent reports alone never light up a card or another phase", () => {
   }), { now: PAGE_NOW, people: [] });
   expect(review.sessions[0]).toMatchObject({ mode: "review", state: "writing" });
   expect(review.cards.some(c => c.who.some(w => w.writing))).toBeFalse();
+});
+
+test("the sheet keeps a legacy card without a commitment badge", () => {
+  const model = pageModel(pageInputs({ [cardDocPath("c8")]: cardDoc({ id: "c8", title: "Renewals", commitment: "idea" }) }));
+  const html = cardSheet(model, model.cards[0]!, PAGE_NOW);
+  expect(html).toContain("Renewals");
+  expect(html).not.toContain('class="tag');
 });

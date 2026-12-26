@@ -30,10 +30,10 @@ export function rehearse(root: string, main: string, record: string, now: Date) 
   const view = read.value;
   if (view.version(META_PATH) && (recordLayout(view) ?? Infinity) > BOARD_LAYOUT) throw Error("Unsupported record layout");
   const choices = upkeepChoices(docs, view, new Map(), now);
-  const batch = upkeepBatch(view, choices.joins);
+  const batch = upkeepBatch(view, choices);
   return {
     move: batch.joined, operations: batch.ops.length,
-    stay: [...choices.stayed, ...batch.stayed].map(({ spec, reason }) => ({ spec, reason: reason.split("“")[0]!.trim() })),
+    stay: batch.stayed.map(({ spec, reason }) => ({ spec, reason: reason.split("“")[0]!.trim() })),
     pending: choices.pending, checkBanner: choices.banners.map(plan => plan.spec.name),
   };
 }

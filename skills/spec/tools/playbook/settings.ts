@@ -1,17 +1,15 @@
 import { deploySetting, gateName, type DeploySetting } from "./deploy";
 export type { DeploySetting } from "./deploy";
-import { existsSync, statSync } from "node:fs";
 import { gitAt } from "../core/git";
 import { systemRunner, type Runner } from "../core/run";
-import { listSpecs } from "../core/spec-folders";
-import { hasBoardBanner } from "../plan/banner";
+import { gitRoot } from "../core/spec-folders";
 import { isAbsolute, join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { count, oneOf, stringArray } from "../core/read-fields";
 import { isRecord, parseFrontmatter, type FrontmatterData } from "../core/frontmatter";
 import { isGateKind, type GateKind } from "../core/gate";
 import { SHIP_MODES, type ShipMode } from "../core/spec-meta";
-import { docsOf, type AnySpec, type CommittedDocs } from "../core/spec-docs";
+import type { CommittedDocs } from "../core/spec-docs";
 
 export const SETTINGS_FILE = join("docs", "specs", "_playbook", "settings.md");
 
@@ -50,6 +48,7 @@ export interface CloudSetting { ready: string }
 
 export interface ParsedSettings {
   settings: ProjectSettings;
+  boardOff?: string;
   problems: string[];
 }
 
@@ -74,56 +73,38 @@ const SECTION_KEYS: Record<string, readonly string[]> = {
 const TOP_KEYS = new Set(["docs", ...Object.keys(SECTION_KEYS)]);
 
 export function loadSettings(projectDir: string, runner: Runner = systemRunner): ProjectSettings {
-  return readProjectSettings(projectDir, runner).settings;
-}
-
-// What origin's default branch says.
-export function publishedSettings(docs: CommittedDocs): ParsedSettings {
-  const text = docs.read(SETTINGS_FILE);
-  return text === undefined ? { settings: hasFilePlans(docs.specs()) ? DEFAULT_SETTINGS : ON_THE_BOARD, problems: [] } : parseSettings(text);
-}
-
-function readProjectSettings(projectDir: string, runner: Runner): ParsedSettings {
   const file = join(projectDir, SETTINGS_FILE);
   const text = readTextIfExists(file);
-  if (text === undefined) return { settings: projectDefaults(projectDir, runner), problems: [] };
-  const { settings, problems } = parseSettings(text);
-  return { settings: { ...settings, file }, problems };
+  const root = gitRoot(projectDir);
+  if (!root && text === undefined) return DEFAULT_SETTINGS;
+  const origin = gitAt(root ?? projectDir, runner).out(["remote", "get-url", "origin"]);
+  const { settings } = parseSettings(text, origin.ok);
+  return text === undefined ? settings : { ...settings, file };
 }
 
-const ON_THE_BOARD: ProjectSettings = { ...DEFAULT_SETTINGS, docs: "main", board: { record: true, people: [] } };
-
-// Existing file plans keep their policy even when a project adds a remote.
-function hasFilePlans(specs: readonly AnySpec[]): boolean {
-  return specs.some((spec) => {
-    const progress = docsOf(spec).read("progress.md");
-    return progress !== undefined && !hasBoardBanner(progress);
-  });
+export function publishedSettings(docs: CommittedDocs): ParsedSettings {
+  return parseSettings(docs.read(SETTINGS_FILE), true);
 }
 
-function projectDefaults(projectDir: string, runner: Runner): ProjectSettings {
-  // A linked worktree uses a gitfile. A state directory alone is not a checkout.
-  const metadata = join(projectDir, ".git");
-  if (!existsSync(join(metadata, "config")) && !statSync(metadata, { throwIfNoEntry: false })?.isFile())
-    return DEFAULT_SETTINGS;
-  if (hasFilePlans(listSpecs(projectDir)) || !gitAt(projectDir, runner).out(["remote", "get-url", "origin"]).ok) return DEFAULT_SETTINGS;
-  return ON_THE_BOARD;
-}
-
-export function parseSettings(text: string): ParsedSettings {
+export function parseSettings(text: string | undefined, origin?: boolean): ParsedSettings {
+  if (text === undefined) return settingsFrom({}, origin);
   const parsed = parseFrontmatter(text);
   if (parsed.kind === "none") return withProblem("settings.md has no frontmatter; put the settings between --- lines");
   if (parsed.kind === "invalid") return withProblem(parsed.error);
 
+  return settingsFrom(parsed.data, origin);
+}
+
+function settingsFrom(data: FrontmatterData, origin: boolean | undefined): ParsedSettings {
   const problems: string[] = [];
-  const data = parsed.data;
   const section = (key: string) => sectionOf(data, key, problems);
   const pr = section("pr");
   const checks = section("checks");
   const gates = section("gates");
   const deploy = deploySetting(section("deploy"), data.deploy !== undefined, problems);
+  const { boardOff, docs, board } = boardHome(data, origin, problems);
   const settings: ProjectSettings = {
-    docs: oneOf(data.docs, DOCS_HOMES, "docs", problems) ?? DEFAULT_SETTINGS.docs,
+    docs, board,
     pr: {
       draft: draftFlag(pr.draft, problems),
       ...optional("merge", oneOf(pr.merge, MERGE_METHODS, "pr.merge", problems)),
@@ -141,11 +122,10 @@ export function parseSettings(text: string): ParsedSettings {
     },
     ...optional("deploy", deploy),
     crew: crewSetting(section("crew"), problems),
-    board: boardSetting(section("board"), problems),
     ...optional("cloud", cloudSetting(section("cloud"), problems)),
   };
   problems.push(...Object.keys(data).filter((key) => !TOP_KEYS.has(key)).map((key) => `unknown key: ${key}`));
-  return { settings, problems };
+  return { settings, problems, ...optional("boardOff", boardOff) };
 }
 
 export function describeSettings(settings: ProjectSettings): string {
@@ -184,8 +164,20 @@ export function selfApproveKinds(words: readonly string[]): { kinds: GateKind[];
   return { kinds: words.filter(isGateKind), unknown: words.filter((word) => !isGateKind(word)) };
 }
 
-function boardSetting(section: FrontmatterData, problems: string[]): BoardSetting {
-  return { record: oneOf(section.record, SWITCH, "board.record", problems) === "on", people: stringArray(section.people, "board.people", problems) };
+function boardHome(data: FrontmatterData, origin: boolean | undefined, problems: string[]) {
+  const issues: string[] = [];
+  const docs = oneOf(data.docs, DOCS_HOMES, "docs", issues);
+  const board = sectionOf(data, "board", issues);
+  const setting = oneOf(board.record, SWITCH, "board.record", issues);
+  const people = stringArray(board.people, "board.people", issues);
+  problems.push(...issues);
+  // Parsing a declaration alone can show an explicit request. Only a known origin enables the default.
+  let boardOff: string | undefined;
+  if (setting === "off") boardOff = "board.record: off";
+  else if (docs === "branch") boardOff = setting === "on" ? "docs: branch overrides board.record: on" : "docs: branch";
+  const record = (origin ?? setting === "on") && !boardOff && !issues.length;
+  const home: ProjectSettings["docs"] = docs ?? (record ? "main" : DEFAULT_SETTINGS.docs);
+  return { docs: home, board: { record, people }, boardOff };
 }
 
 function cloudSetting({ ready }: FrontmatterData, problems: string[]): CloudSetting | undefined {

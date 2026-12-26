@@ -1,4 +1,5 @@
 import { markRequiredChecks, type SpecNode } from "../graph/nodes";
+import { recordSpecNames } from "../plan/kinds";
 import { specBranchStartProblems } from "../plan/ops/spec-branch";
 import { joinedPhaseMarks, joinedSpecState, readWritablePlan, type JoinedPlan } from "../plan/state-source";
 import { specLayout } from "../pr/groups";
@@ -15,7 +16,7 @@ const stateOf = (plan: JoinedPlan) => joinedSpecState({ name: plan.spec.name, di
 
 // Every plan on this record as it stands at the tip. A spec still in files is unknown here.
 export function boardGraph(view: RecordView): BoardGraph {
-  const names = view.paths().flatMap((path) => /^specs\/([^/]+)\/spec\.json$/.exec(path)?.[1] ?? []);
+  const names = recordSpecNames(view.paths());
   const plans = new Map(names.flatMap((name) => {
     const plan = readWritablePlan(view, name);
     return plan ? [[name, plan] as const] : [];

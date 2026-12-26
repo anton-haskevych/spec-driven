@@ -1,10 +1,12 @@
+import { captureCommitment } from "../../cards/card-doc";
 import { readPlansAt } from "../../plan/read-plans";
 import { isCardWork, workRefusal, workTag } from "../../cards/work-tag";
 import { originOf as cardOrigin, readCards } from "../../cards/read";
 import { loadNodes } from "../../graph/nodes";
 import type { PhaseDeps } from "../../plan/phase-writer";
 import type { RecordPlan } from "../../record/write";
-import { coverRefProblem } from "../../cards/cover";
+import { missingSpecCards } from "../../cards/spec-card";
+import { coverRefProblem, coveringCards } from "../../cards/cover";
 import { resolveAssignee } from "../../cards/people";
 import { addCardPlan, type AddCardIntent, type See } from "../../cards/plans";
 import { cardFlags, choices, isSupportCase, originOf, type CardFlags } from "./flags";
@@ -20,15 +22,23 @@ export async function addCard(projectDir: string, args: readonly string[], deps:
   if (!flags || flags.positionals.length !== 1 || !title?.trim()) return `usage: ${usage}`;
   const origin = originOf(flags, deps);
   if (typeof origin === "string") return refusedLine("add", origin);
+  const prep = flags.values["if-uncovered"] ? flags.values.cover?.[0] : undefined;
+  if (flags.values["if-uncovered"] && (!prep || prep.includes("#") || flags.values.cover?.length !== 1))
+    return refusedLine("add", "--if-uncovered needs one whole spec with --cover");
   const covers = coverProblems(projectDir, deps, flags.values.cover ?? []);
   if (covers) return refusedLine("add", covers);
   return landNewCard(projectDir, deps, "add", (people, at) => addIntent(title, flags, origin, people, at),
     (intent, see) => view => {
+      if (prep && !missingSpecCards(view, new Map([[prep, {}]])).length) {
+        see(`card: ${coveringCards(view, prep, intent.at.slice(0, 10))[0]!.card.id} already covers ${prep}`);
+        return { unchanged: true };
+      }
       const support = isSupportCase(origin.ref) && (origin.app === "codex" || origin.app === "claude-code");
       if (support || (origin.app === "codex" && origin.ref.startsWith("session codex-"))) {
         const existing = readCards(view).find(card => {
+          if (prep && (card.status === "done" || card.status === "dropped")) return false;
           if (support) return cardOrigin(view, card.id)?.ref === origin.ref;
-          if (card.title !== intent.title || card.commitment !== intent.commitment ||
+          if (card.title !== intent.title || captureCommitment(card.commitment) !== intent.commitment ||
             card.coveredBy.join() !== (intent.coveredBy ?? []).join()) return false;
           const source = cardOrigin(view, card.id);
           return source?.ref === origin.ref && source.app === origin.app && source.quote === origin.quote;

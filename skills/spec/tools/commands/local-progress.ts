@@ -95,5 +95,5 @@ async function localBoard(cwd: string, args: BoardArgs, { runner, asyncRunner, e
 }
 
 function localTable(cwd: string, args: string[], deps: LocalReader): Result<string> {
-  return checkedTable(cwd, args, isoDay(deps.now()), readLocalPlans(cwd, { ...deps, runner: localGit(deps.runner) }, deps.now()));
+  return checkedTable(cwd, args, isoDay(deps.now()), readLocalPlans(cwd, { ...deps, runner: localGit(deps.runner) }, deps.now()), deps.runner);
 }

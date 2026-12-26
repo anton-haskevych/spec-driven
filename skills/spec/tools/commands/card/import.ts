@@ -1,6 +1,5 @@
-import { relative } from "node:path";
 import { loadBacklog } from "../../backlog/items";
-import { backlogCardIntent, importCardPlan } from "../../cards/backlog-card";
+import { backlogCardIntent, backlogRef, importCardPlan } from "../../cards/backlog-card";
 import type { PhaseDeps } from "../../plan/phase-writer";
 import { parseFlags } from "../../phases/args";
 import { coverProblems, landNewCard } from "./add";
@@ -15,8 +14,10 @@ export async function importCard(projectDir: string, args: readonly string[], de
   const slug = name.replace(/^.*\//, "").replace(/\.md$/, "");
   const item = loadBacklog(projectDir).find((each) => each.slug === slug);
   if (!item) return refusedLine("import", `No backlog file docs/specs/_backlog/${slug}.md in this checkout.`);
+  if (item.importProblem) return refusedLine("import", item.importProblem);
   const covers = parsed.values.cover ?? [];
   const problem = coverProblems(projectDir, deps, covers);
   if (problem) return refusedLine("import", problem);
-  return landNewCard(projectDir, deps, "import", (_people, at) => backlogCardIntent(item, relative(projectDir, item.file), at, covers), importCardPlan);
+  return landNewCard(projectDir, deps, "import", (_people, at) => backlogCardIntent(item, backlogRef(item, projectDir), at, covers),
+    (intent, see) => importCardPlan(intent, see, item.version));
 }

@@ -159,8 +159,6 @@ test.each([false, true])("published manual paths keep a merged phase waiting unt
   const published = (gate?: string) => {
     const tip = (gate ? "e" : "f").repeat(40);
     repo.write(tip, SETTINGS_FILE, `---
-docs: main
-board: { record: on }
 deploy:
   paths: ["ops/**", "infra/**"]
 ${gate ? "  gate: " + gate : ""}
@@ -185,6 +183,7 @@ ${gate ? "  gate: " + gate : ""}
   expect(valueOf(releaseChecks(f.hub, project)).get(second.mergedSha)?.reason).toBe("awaiting gate replacement");
   f.state.settings = published();
   expect(f.state.settings.problems).toEqual([]);
+  expect(f.state.settings.settings).toMatchObject({ docs: "main", board: { record: true } });
   expect(f.state.settings.settings.deploy).toEqual({ paths: ["ops/**", "infra/**"] });
   await f.refresh();
   const checks = valueOf(releaseChecks(f.hub, project));

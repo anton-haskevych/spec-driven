@@ -1,3 +1,4 @@
+import { commitmentLabel } from "./card-doc";
 import { parseRef, phasesInRef } from "../core/phase-ref";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
@@ -35,8 +36,8 @@ export function coverPlan(intent: CoverIntent, see?: See): RecordPlan {
   }, see);
 }
 
-export function coveringCards(view: RecordView, spec: string): CardRow[] {
-  return cardRows(view).filter((row) => refsTo(row.card.coveredBy, spec).length > 0);
+export function coveringCards(view: RecordView, spec: string, today: string): CardRow[] {
+  return cardRows(view, today).filter((row) => refsTo(row.card.coveredBy, spec).length > 0);
 }
 
 // What a pack shows: each open card that covers the spec, with the customer's words (a spec's own card
@@ -45,9 +46,9 @@ export function coverLines(rows: readonly CardRow[], spec: string): string[] {
   return rows.flatMap(({ card, origin }) => {
     const phases = refsTo(card.coveredBy, spec).map((ref) => parseRef(ref).phases);
     const scope = phases.includes(undefined) ? "the whole spec" : `${phases.length === 1 && !phases[0]?.includes("-") ? "phase" : "phases"} ${phases.join(", ")}`;
-    const label = [card.priority, card.commitment].filter(Boolean).join(" · ");
+    const label = [card.priority, commitmentLabel(card.commitment)].filter(Boolean).join(" · ");
     const quote = origin && origin.quote !== card.title ? [`  ${quoteLine(origin)}`] : [];
-    return [`Card ${card.id} (${label}) covers ${scope}: ${card.title}`, ...quote];
+    return [`Card ${card.id}${label ? ` (${label})` : ""} covers ${scope}: ${card.title}`, ...quote];
   });
 }
 

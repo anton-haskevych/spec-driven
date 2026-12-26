@@ -7,6 +7,7 @@ import { stagesOf } from "../plan/work-left";
 import { displayLanes, remainingFollowUps } from "./no-code";
 import { readySet } from "../ready/ready-set";
 import { phaseActivity, type PhaseActivity } from "./activity";
+import { boardCards } from "./card-rows";
 import { needsYou } from "./attention";
 import { flightRows, isOnBoard, readyInWorkspaces } from "./flight";
 import { focusLane, focusOrder, withFocusPositions } from "./focus";
@@ -83,6 +84,7 @@ export function buildBoard(inputs: BoardView, now: Date, me?: string): Board {
     here: inputs.currentPath,
     ...(me ? { me } : {}),
     ...mainCheckout(inputs.workspaces),
+    ...boardCards(inputs, isoDay(now)),
     base: baseHeader(inputs.base),
     lanes: { focus: focus.rows, inFlight, ready, noCode, blocked, needsYou: needsYou(active, inputs, now, inFlight, parked.values()) },
     footer: {

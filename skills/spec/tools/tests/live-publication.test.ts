@@ -8,6 +8,7 @@ import { boardInputs, NOW } from "./board-factories";
 import { runtimeBoardClaim, runtimeInputs } from "./board-runtime-factories";
 import { viewOfTexts, type FakeRecord } from "./fake-record";
 import { contextPack } from "../commands/context";
+import { STUB_ORIGIN, stubRunner } from "./stub-runner";
 import { fakeChanges, fakeRecordReadPort } from "./fake-record";
 import { fieldPlan } from "../plan/ops/field";
 import { specFiles } from "./join-fixtures";
@@ -18,7 +19,7 @@ import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { writeRecord } from "../record/write";
 import { serializeDoc } from "../record/document";
 import { docOf, fakeRecord, seedRecord, viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc, task } from "./record-factories";
+import { cardDoc, joinedDocs, phaseDoc, sourceDoc, task } from "./record-factories";
 
 const first = { number: 1, head: "a".repeat(40), mergedSha: "b".repeat(40), tasks: ["1.1"] };
 const second = { number: 2, head: "c".repeat(40), mergedSha: "d".repeat(40), tasks: ["1.2"], passedGate: "publish" };
@@ -98,11 +99,21 @@ test("only automatic closure leaves the named ask executable, until a status edi
   try {
     fixture.write("../_playbook/settings.md", "---\ndocs: main\nboard:\n  record: on\n---\n");
     const record = fakeRecord();
-    const deps = contextDeps({ seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } });
+    const runner = stubRunner([[["git", "remote", "get-url", "origin"], { stdout: STUB_ORIGIN }]]);
+    const deps = contextDeps({ runner, seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } });
     const ask = phaseDoc({ id: "2", work: "ask", code: false });
     const check = phaseDoc({ id: "3", work: "check", code: false });
-    const initial = joinedDocs("checkout", [{ ...phase, deployed: day }, ask, check], { layout: 8, status: "active" });
+    const initial = {
+      ...joinedDocs("checkout", [{ ...phase, deployed: day }, ask, check], { layout: 8, status: "active" }),
+      "cards/0/c1.json": cardDoc({ id: "c1", coveredBy: ["checkout"] }),
+      "sources/c1/a.json": sourceDoc({ card: "c1", app: "spec", ref: "spec:checkout" }),
+      "cards/0/c2.json": cardDoc({ id: "c2", coveredBy: ["checkout#2-3"], status: "done", closed: { at: day, by: "A", why: "sent" } }),
+      "cards/0/c3.json": cardDoc({ id: "c3", tags: ["Work: setup"] }),
+    };
     seedRecord(record, initial);
+    const before = freshBoard(fixture.project, record);
+    expect(before.lanes.needsYou).toContainEqual({ kind: "spec-complete", card: "c1", spec: "checkout", hasFollowUps: true });
+    expect(boardOutput({ ok: true, value: before }, { local: true, json: false })).toContain("All required phases finished. Is the spec complete?");
     await publishLive(record, viewOf(initial), new Map(), day, current, "checkout");
     const show = (hint = "2") => contextPack(fixture.project, { mode: "execute", name: "checkout", hint }, deps);
     expect(docOf(record, specDocPath("checkout"))).toMatchObject({ status: "done" });
@@ -113,15 +124,27 @@ test("only automatic closure leaves the named ask executable, until a status edi
     expect(text).toContain("SETUP, CHECKS AND QUESTIONS");
     expect(text).toMatch(/ask +checkout · 2 +Phase 2/);
     expect(text).toMatch(/check +checkout · 3 +Phase 3/);
-    const { lanes } = JSON.parse(boardOutput(loaded, { ...args, json: true })).board;
+    const full = boardOutput(loaded, { ...args, lane: undefined });
+    expect(full).toContain("Not ranked (1)");
+    expect(full).toContain("verify the request and close with evidence");
+    expect(full).not.toContain("Is the spec complete?");
+    expect(text).not.toContain("Not ranked");
+    const { lanes, cards } = JSON.parse(boardOutput(loaded, { ...args, json: true })).board;
+    expect(cards.unranked).toEqual(["c3"]);
+    expect(lanes.needsYou).toContainEqual(expect.objectContaining({ kind: "card-open", card: "c2", open: ["checkout#2 is open", "checkout#3 is open"] }));
     expect(lanes.ready).toBeEmpty();
     expect(lanes.noCode).toMatchObject([{ work: "ask", phase: "2" }, { work: "check", phase: "3" }]);
     expect(freshBoard(fixture.project, record, true).lanes.noCode.map(r => r.phase)).toEqual(["3"]);
-    expect(await show()).not.toContain("Inspection only");
+    const pack = await show();
+    expect(pack).toContain("Phase 2 · ask");
+    expect(pack).not.toContain("Inspection only");
+    expect(pack).not.toContain("Stop execution: spec is done");
     const tick = tickPlan({ spec: "checkout", phase: "2", task: "2.1", evidence: "Reply received on Dec 12", at: NOW.toISOString(), tree: "here" });
     await writeRecord(record, tick, { validate: validateRecordDoc });
     expect(docOf(record, specDocPath("checkout"))).toMatchObject({ status: "done" });
-    expect(freshBoard(fixture.project, record).lanes.noCode.map(r => r.phase)).toEqual(["3"]);
+    const after = freshBoard(fixture.project, record).lanes;
+    expect(after.noCode.map(r => r.phase)).toEqual(["3"]);
+    expect(after.needsYou).toContainEqual(expect.objectContaining({ kind: "card-open", card: "c2", open: ["checkout#3 is open"] }));
     for (const value of ["active", "done"]) {
       await writeRecord(record, fieldPlan({ spec: "checkout", key: "status", value }), { validate: validateRecordDoc });
     }

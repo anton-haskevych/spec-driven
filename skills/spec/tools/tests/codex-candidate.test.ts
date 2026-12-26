@@ -2,9 +2,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { cpSync, existsSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { syncVersions } from "../../../../scripts/version";
-import { SUB_COMMANDS } from "../context/request";
 import { inspectCandidate } from "../runtime/package/candidate";
-import { PERSONAS } from "../runtime/package/contents";
+import { GUIDES, PERSONAS } from "../runtime/package/contents";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { createTree, type Tree } from "./tree";
 
@@ -91,7 +90,7 @@ test("the installed workflow requires its instructions, agents, handlers and pla
   const files = [
     ...new Bun.Glob("skills/*/SKILL.md").scanSync({ cwd: source }),
     ...new Bun.Glob("skills/spec/references/**/*.md").scanSync({ cwd: source }),
-    ...[...SUB_COMMANDS].map(mode => `skills/spec/${mode}.md`),
+    ...GUIDES,
     ...PERSONAS.map(role => `agents/${role}.md`),
     ...handlers.map(name => `skills/spec/tools/hooks/${name}.ts`),
     "hooks/hooks.json", "codex-hooks/hooks.json",

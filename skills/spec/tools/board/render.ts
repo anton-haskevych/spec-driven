@@ -1,4 +1,5 @@
 import { readyLabel } from "../plan/work-left";
+import { pileLine } from "../cards/ranking";
 import { counted } from "../core/counted";
 import { alignColumns } from "../core/columns";
 import { INVALID_OWNER } from "../core/people";
@@ -35,7 +36,7 @@ export function renderBoard(board: Board, options: { lane?: Lane; who?: string; 
     you: lane("NEEDS YOU", alignColumns(board.lanes.needsYou.map((row) => attentionCells(row, now, options.readOnly)))),
   };
   const shown = LANES.filter(name => name !== "noCode" || board.lanes.noCode.length).filter((name) => name !== "focus" || board.lanes.focus.length > 0 || board.footer.otherSessions?.length || options.who !== undefined);
-  const body = options.lane ? [sections[options.lane]] : [...shown.map((name) => sections[name]), footer(board)];
+  const body = options.lane ? [sections[options.lane]] : [...shown.map((name) => sections[name]), ...cardSection(board), footer(board)].filter(Boolean);
   const unknown = board.who?.unknown ? ["Can't tell who you are (no git user.name): showing everyone's work, owners marked."] : [];
   const people = options.lane ? [] : (board.people ?? []).map((work) => personSection(work, now));
   const warnings = [...(board.footer.observation ?? []), ...(options.lane ? sourceWarnings(board) : [])];
@@ -156,6 +157,8 @@ export function attentionCells(row: AttentionRow, now: Date, readOnly = false): 
       return [`remote claim ${ago(new Date(row.since), now)} old`, `${rowName(row)}${readOnly ? ` · ${row.holder}` : advice(`ask ${row.holder} or take it over`)}`];
     case "deploy":
       return [`not deployed${advice("deploy")}`, rowName(row), `needed by ${(row.details ?? row.waiting).join(", ")}`];
+    case "spec-complete":
+      return [row.spec, row.hasFollowUps ? "All required phases finished. Is the spec complete?" : "All phases finished. Is the spec complete?"];
     case "card-close":
       return [`Card ${row.card} can close: ${row.covers.join(", ")} complete`, row.title + advice("verify the request and close with evidence")];
     case "card-open":
@@ -169,16 +172,23 @@ function unrendered(row: never): never {
   throw new Error(`no needs-you line for ${JSON.stringify(row)}`);
 }
 
+function cardSection({ cards }: Board): string[] {
+  if (!cards) return [];
+  const lines = cards.open.map(item => [item.slug, item.priority, item.due, item.title].filter(Boolean).join(" · "));
+  if (cards.unranked.length) lines.push(pileLine(cards.unranked.length));
+  return [lane("CARDS", [...lines, ...cards.warnings])];
+}
+
 function footer(board: Board): string {
-  const { unknownBase, unreadable, paused, backlog, duplicates } = board.footer;
+  const { unknownBase, unreadable, paused, duplicates } = board.footer;
   const counts = [
     [unknownBase, "unknown base"],
     [unreadable, "unreadable"],
     [paused, "paused"],
   ] as const;
-  const summary = [...counts.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`), `${backlog} backlog ideas → /spec list table`];
+  const summary = counts.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
   return [
-    summary.join(" · "),
+    ...(summary.length ? [summary.join(" · ")] : []),
     ...(duplicates.length > 0 ? [`duplicate spec names: ${duplicates.join(", ")}`] : []),
     ...sourceWarnings(board),
   ].join("\n");

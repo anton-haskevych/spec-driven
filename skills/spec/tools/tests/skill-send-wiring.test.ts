@@ -22,7 +22,7 @@ test("send follows the named recovery step for up to three rounds and blocks on 
   expect(send).toMatch(/no command.*`Blocked:`/);
 });
 
-test.each(["handoff.md", "review.md", "prep.md", "create.md", "idea.md", "update.md"])("%s uses the shared send rule", file => {
+test.each(["handoff.md", "review.md", "prep.md", "create.md", "card.md", "update.md"])("%s uses the shared send rule", file => {
   expect(read(file)).toContain("(references/send.md)");
 });
 

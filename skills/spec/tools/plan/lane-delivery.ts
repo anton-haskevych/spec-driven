@@ -31,7 +31,7 @@ export async function bringLaneBack(folder: string, spec: string, deps: PhaseDep
   const found = laneIn(folder, deps.runner, spec, deps.now());
   if (!found.ok) return found;
   const { lane } = found, git = gitAt(folder, deps.runner);
-  const publish = loadSettings(folder).docs === "main" ? () => publishDocs(git, { defaultBranch: lane.defaultBranch, spec }) : undefined;
+  const publish = loadSettings(folder, deps.runner).docs === "main" ? () => publishDocs(git, { defaultBranch: lane.defaultBranch, spec }) : undefined;
   const recorder = laneRecorder(folder, lane, deps);
   const value = pushLane(git, lane, pushGate(folder, deps, { runsHooks: false }), publish, recorder?.watch);
   await recorder?.send();
@@ -52,7 +52,7 @@ function laneRecorder(folder: string, { spec, group }: Lane, deps: PhaseDeps): P
 function laneIn(folder: string, runner: Runner, spec: string, now: Date): { ok: true; lane: Lane } | NoLane {
   const main = defaultBranch(folder, runner);
   if (!main) return { ok: false, reason: NO_DEFAULT_BRANCH };
-  const layout = loadSpecLayout(folder, runner, spec, { from: loadSettings(folder).board.record ? "origin" : "clone", now });
+  const layout = loadSpecLayout(folder, runner, spec, { from: loadSettings(folder, runner).board.record ? "origin" : "clone", now });
   if (!layout || layout.mode !== "spec-branch") return noSpecBranch(readLocalPlans(folder, { runner }, now), spec);
   const head = gitAt(folder, runner).out(["symbolic-ref", "--short", "-q", "HEAD"]);
   const branch = head.ok ? head.value : "a detached HEAD";

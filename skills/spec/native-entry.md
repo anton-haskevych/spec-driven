@@ -47,7 +47,7 @@ Pass on the launch result and chat link. Follow that chat to its result when ava
 
 ## Ordinary planning
 
-Idea, prep and create run in this conversation, as their mode files say, with every approval stop. Quote the user with `--app codex`.
+Card capture (including the idea alias), prep and create run in this conversation, as their mode files say, with every approval stop. Quote the user with `--app codex`.
 
 ## Ordinary crew
 

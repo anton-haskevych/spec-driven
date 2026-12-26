@@ -11,6 +11,10 @@ import { cardSourcePlan, updateCardPlan, type CardFields, type See, type UpdateC
 export const CARD_COMMAND = "card";
 export const CARD_WORK_COMMAND = "cardWork";
 
+export function isCardCommand(command: string): boolean {
+  return command === CARD_COMMAND || command === CARD_WORK_COMMAND;
+}
+
 export function commandForCard(intent: CardIntent, pending: readonly SavedChange[] = []): string {
   if (intent.action === "work" || (intent.action === "tag" && [...intent.add, ...intent.remove].some(reserved))) return CARD_WORK_COMMAND;
   // An older sender cannot see which path an unknown command holds. Keep later edits behind it.
@@ -24,6 +28,10 @@ export type CardIntent = ({ action: "update" } & UpdateCardIntent) | { action: "
   | ({ action: "work"; work: CardWork } & UpdateCardIntent)
   | ({ action: "tag" } & TagCardIntent)
   | ({ action: "tag-set" } & SetTagIntent);
+
+export function canRemoveCoverage(intent: CardIntent): intent is Extract<CardIntent, { action: "close" | "cover" }> {
+  return intent.action === "close" || (intent.action === "cover" && intent.remove.length > 0);
+}
 
 export function cardIntentPlan(intent: CardIntent, see?: See): RecordPlan {
   if (intent.action === "work") return intent.ifVersion ? updateCardPlan(intent, see) : tagCardPlan(intent, see);

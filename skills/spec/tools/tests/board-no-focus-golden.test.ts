@@ -44,10 +44,10 @@ BLOCKED
 NEEDS YOU
   none
 
-1 paused · 0 backlog ideas → /spec list table`;
+1 paused`;
 
 describe("no focus set", () => {
-  test("the board shows phase kinds and omits empty optional lanes", () => {
+  test("the board shows phase kinds and paused work and omits empty optional lanes", () => {
     expect(renderBoard(buildBoard(busyRepo(), NOW))).toBe(GOLDEN);
   });
 });

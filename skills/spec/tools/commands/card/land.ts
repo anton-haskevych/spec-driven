@@ -32,7 +32,7 @@ export async function landNow(projectDir: string, deps: PhaseDeps, action: strin
     return plan(view);
   };
   const written = await writeRecord(port, stampedBy(git, deps.env, projectDir, deps.now())(atTip), { validate: validateRecordDoc, ...(maxOps ? { maxOps } : {}) });
-  if (written.kind === "landed") return lines.join("\n");
+  if (written.kind === "landed" || (written.kind === "unchanged" && lines.length)) return lines.join("\n");
   if (written.kind === "offline") return `card ${action}: publication unconfirmed (${written.reason}). Check the board before retrying. No card was queued.`;
   return refusedLine(action, written.kind === "unchanged" ? "nothing to write" : writtenReason(written, action));
 }

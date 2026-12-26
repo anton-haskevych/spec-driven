@@ -1,5 +1,10 @@
+import { gitAt } from "../core/git";
+import { recordPortsOf } from "../core/git-seams";
+import { isoTimestamp } from "../core/schedule";
+import { hasFinishedStatus } from "../graph/nodes";
+import { coverPublishedSpec } from "../plan/published-coverage";
 import { landSpecField, type SpecFieldEdit } from "../core/land-spec-field";
-import { systemRunner, type Runner } from "../core/run";
+import { defaultBranch, systemRunner, type Runner } from "../core/run";
 import { allowedStatuses } from "../core/taxonomy";
 import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps, shaPart } from "./spec-field-write";
 
@@ -16,5 +21,11 @@ export async function specStatusCommand(projectDir: string, args: readonly strin
   const joined = await writeJoinedField(projectDir, { spec, key: "status", value }, deps);
   if (joined) return fieldLine("spec-status", joined, landed, edit.already);
   const outcome = await landSpecField(projectDir, runner, edit);
-  return outcome.kind === "landed" ? landed(outcome.sha.slice(0, 7)) : `spec-status: ${outcome.reason}`;
+  const line = outcome.kind === "landed" ? landed(outcome.sha.slice(0, 7)) : `spec-status: ${outcome.reason}`;
+  if (hasFinishedStatus({ status: value }) || (outcome.kind !== "landed" && outcome.kind !== "unchanged")) return line;
+  const git = gitAt(projectDir, runner), branch = defaultBranch(projectDir, runner);
+  const port = recordPortsOf(git, deps)?.port;
+  if (!branch || !port) return `${line}\nCard coverage for ${spec} is unconfirmed.`;
+  const coverage = await coverPublishedSpec(git, branch, port, spec, isoTimestamp(deps.now()));
+  return coverage ? `${line}\n${coverage}` : line;
 }

@@ -41,7 +41,7 @@ describe("a check that needs the merge", () => {
   test("holds every consumer until the merge is proven and never the independent phase", () => {
     const ready = (state: SpecState) => readySet(state, noNodes).ready.map(p => p.id);
     expect(ready(release())).toEqual(["14"]);
-    expect(ready(release({ done: true, merged: true }))).toEqual(["11a", "13", "14"]);
+    expect(ready(release({ done: true, merged: true }))).toEqual(["13", "14", "11a"]);
     expect(readySet(release(), noNodes).waiting.find(w => w.phase.id === "13")?.reasons).toEqual(["needs merged 11"]);
   });
 });

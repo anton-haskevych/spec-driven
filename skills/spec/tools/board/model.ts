@@ -225,6 +225,7 @@ export interface Board {
   // `--for me` with no runner name: the ready lane is everyone's, owners marked.
   who?: { unknown: true };
   people?: PersonWork[];
+  cards?: { open: { slug: string; title: string; priority?: Priority; due?: string }[]; unranked: string[]; warnings: string[] };
   mainCheckout?: string;
   base: { branch: string; sha: string; date: string; mode: BaseMode; reason?: string; readAt?: string };
   lanes: { focus: FocusRow[]; inFlight: FlightRow[]; ready: ReadyRow[]; noCode: ReadyRow[]; blocked: BlockedRow[]; needsYou: AttentionRow[] };

@@ -126,11 +126,11 @@ describe("spec.ts plan apply (real git)", () => {
     expect(await apply()).toBe("plan: refused, nothing written. The draft has problems: phase 1 needs 7, which is not a phase of beta.");
     writeFileSync(draftFile, JSON.stringify({ phases: [{ ...DRAFT.phases[0], file: "phases/phase-1-other.md" }] }));
     expect(await apply()).toBe("plan: refused, nothing written. Write the phase files first: phases/phase-1-other.md.");
-    repo.write(SETTINGS, "---\ndocs: main\n---\n");
+    repo.write(SETTINGS, "---\ndocs: main\nboard: { record: off }\n---\n");
     repo.commitAll("board off");
     repo.git("push", "-q", "origin", "main");
     writeFileSync(draftFile, JSON.stringify(DRAFT));
-    expect(await apply()).toBe(`plan: refused, nothing written. The board is off here: ${SETTINGS} on main doesn't say board.record: on.`);
+    expect(await apply()).toContain("board.record: off");
     expect(repo.git("--git-dir", repo.origin, "for-each-ref", "refs/spec-board")).toBe("");
   });
 

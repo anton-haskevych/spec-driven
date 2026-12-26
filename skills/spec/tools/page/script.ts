@@ -29,7 +29,7 @@ export const PAGE_SCRIPT = `(() => {
       nodes.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : Number(a.dataset.rank) - Number(b.dataset.rank)));
       nodes.forEach((node) => { if (node.classList.contains("gh")) node.hidden = state.sort !== "rank"; plan.appendChild(node); });
     }
-    all("details.proj").forEach((node) => { node.hidden = (state.show === "mine" && node.dataset.mine !== "1") || (state.show === "nobody" && node.dataset.nobody !== "1"); });
+    all("details[data-nobody]").forEach((node) => { node.hidden = (state.show === "mine" && node.dataset.mine !== "1") || (state.show === "nobody" && node.dataset.nobody !== "1"); });
     all("#moving [data-tags]").forEach((node) => { node.hidden = state.filter !== "" && !node.dataset.tags.split("|").includes(state.filter); });
     all("[data-sort]").forEach((node) => node.classList.toggle("on", node.dataset.sort === state.sort));
     all("[data-show]").forEach((node) => node.classList.toggle("on", node.dataset.show === state.show));

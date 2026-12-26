@@ -29,7 +29,7 @@ export function planRows(cards: readonly PageCard[], tags: readonly TagDoc[], co
 }
 
 function planRow(name: string, tag: TagDoc | undefined, cards: readonly PageCard[], context: PlanContext): PlanRow {
-  const open = cards.filter((card) => card.stage !== "done").toSorted(byMovingThenDue);
+  const open = cards.filter((card) => card.stage !== "done");
   const due = nearestDue(open, context.now);
   const waits = open.filter((card) => card.question).length;
   return {
@@ -46,11 +46,6 @@ function planRow(name: string, tag: TagDoc | undefined, cards: readonly PageCard
     open: open.filter((card) => card.covers.length === 0).map((card) => card.id),
     done: cards.filter((card) => card.stage === "done").map((card) => card.id),
   };
-}
-
-function byMovingThenDue(a: PageCard, b: PageCard): number {
-  const moving = Number(b.stage === "moving") - Number(a.stage === "moving");
-  return moving || (a.due.day ?? "9999").localeCompare(b.due.day ?? "9999");
 }
 
 function nearestDue(cards: readonly PageCard[], now: Date): DueWord {

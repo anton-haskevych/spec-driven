@@ -1,10 +1,24 @@
 import { describe, expect, test } from "bun:test";
 import { newSpecPlan } from "../plan/new-spec";
 import { prDocPath } from "../plan/kinds";
-import { viewOf } from "./fake-record";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { planCommand } from "../commands/plan";
+import { fakeCheckout, joinDeps } from "./command-deps";
+import { withCommits } from "./committed-tree";
+import { fetchMain } from "./pin-default";
+import { createTree } from "./tree";
+import { specFiles } from "./join-fixtures";
+import { docOf, viewOf } from "./fake-record";
 import { joinedDocs, cardDoc, phaseDoc, prDoc, specDoc } from "./record-factories";
 
 describe("newSpecPlan", () => {
+  test("an unsafe origin stops a new open plan, while terminal work needs no card", () => {
+    const plan = (status: string) => newSpecPlan({ spec: specDoc({ status }), phases: [], card: { title: "Test", createdAt: "bad date" } }, "join")(viewOf({}));
+    expect(plan("draft")).toMatchObject({ refused: expect.stringContaining("checkout") });
+    expect(plan("done")).toMatchObject({ ops: [{ path: "specs/checkout/spec.json" }] });
+  });
+
   test("a joining spec gets one not-opened PR document per code group, in the same batch", () => {
     const phases = [phaseDoc({ id: "1", pr: "A" }), phaseDoc({ id: "2", pr: "B" }), phaseDoc({ id: "3", pr: "B" }), phaseDoc({ id: "4", code: false, tasks: [] })];
     const planned = newSpecPlan({ spec: specDoc({ phases: ["1", "2", "3", "4"] }), phases }, "join")(viewOf({}));
@@ -34,4 +48,41 @@ test("fresh drafts validate current external release targets without blocking le
   const external = viewOf(joinedDocs("other", [phaseDoc(), phaseDoc({ id: "2", code: false, work: "setup" })]));
   expect(plan(external)).toMatchObject({ refused: expect.stringContaining("other#1-2 (setup)") });
   expect(newSpecPlan(draft, "join")(external)).toHaveProperty("ops");
+});
+
+test("plan apply checks file waits and the card origin before publishing either", async () => {
+  const tree = createTree();
+  try {
+    tree.spec("input", Object.fromEntries(specFiles([{ id: "1", edges: "work: setup", tasks: ["Collect sample"] }])));
+    const file = "phases/phase-1.md";
+    const beta = tree.spec("beta", { [file]: "# Design", "product-brief.md": "> Match the sample" });
+    const head = "a".repeat(40);
+    const { runner, seams, record } = fakeCheckout({ head, commonDir: join(tree.root, ".git"), answers: [
+      ...fetchMain(head), [["git", "rev-parse", "--show-prefix"], {}],
+      [["git", "diff", "--quiet", head + "..." + head, "--", beta.dir], {}],
+    ] });
+    const git = withCommits(runner);
+    git.write(head, "docs/specs/input/CLAUDE.md", "# Input");
+    const deps = joinDeps({ runner: git.runner, seams });
+    const apply = (why?: Record<string, string>) => {
+      const phase = { id: "1", file, title: "Design", work: "design", gate: "design", needs: ["input#1"], why, tasks: ["Gate: Approve design"] };
+      const draft = tree.write("draft.json", JSON.stringify({ phases: [phase] }));
+      return planCommand(tree.root, ["apply", "beta", "--file", draft], deps);
+    };
+    const progress = join(beta.dir, "progress.md");
+    expect(await apply()).toContain("say what the design takes");
+    expect(record.tip).toBeUndefined();
+    expect(existsSync(progress)).toBeFalse();
+    const why = { "input#1": "Sample headers" };
+    tree.write("docs/specs/beta/CLAUDE.md", "---\ncreated: invalid\n---\n# Design");
+    expect(await apply(why)).toContain("Cannot make a valid card and origin");
+    expect(record.tip).toBeUndefined();
+    expect(existsSync(progress)).toBeFalse();
+    tree.write("docs/specs/beta/CLAUDE.md", "# Design");
+    expect(await apply(why)).toContain("beta is on the board");
+    expect(existsSync(progress)).toBeTrue();
+    expect(docOf(record, "specs/beta/phases/1.json")).toMatchObject({ work: "design", why, gate: "design", tasks: [{ id: "1.1", gate: true, done: false }] });
+    expect(docOf(record, "cards/0/c1.json")).toMatchObject({ title: "Design", coveredBy: ["beta"] });
+    expect(docOf(record, "sources/c1/a.json")).toMatchObject({ card: "c1", quote: "Match the sample" });
+  } finally { tree.cleanup(); }
 });

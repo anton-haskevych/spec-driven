@@ -54,7 +54,7 @@ export function closeScope(projectDir: string, request: ScopeRequest, deps: Scop
   const top = git.out(["rev-parse", "--show-toplevel"]);
   if (!top.ok) return top.reason;
 
-  const settings = loadSettings(projectDir), root = realpathSync(top.value);
+  const settings = loadSettings(projectDir, runner), root = realpathSync(top.value);
   const plan = readClosePlan(git, { projectDir, spec: folder.name, fetch: settings.board.record, now });
   return {
     spec: folder.name,

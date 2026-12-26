@@ -4,7 +4,7 @@ import type { Priority } from "../core/schedule";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
-import { readCardDoc, type CardDoc, type Commitment } from "./card-doc";
+import { commitmentLabel, readCardDoc, type CardDoc, type Commitment } from "./card-doc";
 import { cardDocPath, cardNumber, nextSourceLetter, sourceDocPath, sourcesFolder } from "./paths";
 import { cardPaths, readSourceEntries } from "./read";
 import { sourceQuoteKey, type SourceDoc } from "./source-doc";
@@ -81,7 +81,7 @@ export function findCard(view: RecordView, id: string): CardDoc | string {
   return readCardDoc(view.doc(cardDocPath(id))).doc ?? `no card ${id} on the board`;
 }
 
-export function addCardEdit(view: RecordView, intent: AddCardIntent): CardEdit {
+export function addCardEdit(view: RecordView, intent: AddCardIntent) {
   const { problem } = workOf(intent.tags);
   if (problem) return { refused: problem };
   const id = nextCardId(view);
@@ -91,11 +91,11 @@ export function addCardEdit(view: RecordView, intent: AddCardIntent): CardEdit {
     { op: "create", path: cardDocPath(id), doc: card },
     { op: "create", path: sourceDocPath(id, "a"), doc: { card: id, role: "origin", ...origin } },
   ];
-  return { ops, line: `card: ${id} added (${cardSummary(card)})`, message: `record: card add ${id}` };
+  return { id, ops, line: `card: ${id} added (${cardSummary(card)})`, message: `record: card add ${id}` };
 }
 
 export function cardSummary(card: Pick<CardDoc, "commitment" | "priority" | "tags">): string {
-  return [card.commitment, card.priority, card.tags.length > 0 ? `tags: ${card.tags.join(", ")}` : undefined].filter(Boolean).join(" · ");
+  return [commitmentLabel(card.commitment), card.priority, card.tags.length > 0 ? `tags: ${card.tags.join(", ")}` : undefined].filter(Boolean).join(" · ");
 }
 
 function updateEdit(view: RecordView, intent: UpdateCardIntent): CardEdit {
