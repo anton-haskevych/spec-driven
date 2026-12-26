@@ -41,12 +41,21 @@ export function snapshotProblem(original: SpecDocs | undefined, folder: SpecDocs
   const expected = planJoin({ spec: folder.name, joinedAt: plan.spec.joinedAt, trees: [], onBase: original.has,
     base: { tree: "original", head: plan.spec.joinedFrom, state } });
   if ("refused" in expected) return expected.refused;
+  if (state.fileRevision && (plan.spec.planVersion < expected.spec.planVersion ||
+    (plan.spec.planVersion === expected.spec.planVersion && !isDeepStrictEqual(plan.spec.preferredOrder, expected.spec.preferredOrder))))
+    return HISTORY + ": unmatched version or order";
   const outside = edits.find(edit => edit.pointer !== "progress.md" &&
     !expected.phases.some(phase => !phase.retired && phase.file === edit.pointer));
   if (outside) return outside.pointer + ": outside the joined file plan";
   for (const phase of expected.phases) {
     const doc = plan.phases.find(p => p.id === phase.id);
     if (!doc || phase.file !== doc.file) return phase.file + ": missing board phase";
+    if (state.fileRevision) {
+      if (!!phase.retired !== !!doc.retired || phase.transferred?.some(id => !doc.transferred?.includes(id)))
+        return phase.file + ": unmatched phase history";
+      const missing = phase.tasks.find(task => !doc.tasks.some(t => t.id === task.id && t.text === task.text));
+      if (missing) return phase.file + ": unmatched revised task " + missing.id;
+    }
     if (phase.retired) continue;
     const edges = ["needs", "needsMerged", "needsDeployed", "sameFilesAs"] as const;
     if (doc.gate !== phase.gate || doc.pr !== phase.pr || edges.some(key => phase[key]?.some(ref => !doc[key]?.includes(ref))))

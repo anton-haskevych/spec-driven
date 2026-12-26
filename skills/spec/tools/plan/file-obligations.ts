@@ -1,7 +1,7 @@
 import { parseFrontmatter } from "../core/frontmatter";
 import { outlineMarkdown } from "../core/markdown";
 import { EDGE_KEYS } from "../core/phase-edges";
-import { PHASE_POINTER } from "../core/progress";
+import { PHASE_POINTER, unparsedPhaseTail } from "../core/progress";
 import type { SpecState } from "../core/spec-state";
 import { ON_BOARD } from "../phases/template";
 import { deliverablesSection, isCheckboxLine, linesOutsideFences, taskLineIndexes } from "./deliverables";
@@ -27,6 +27,10 @@ export function filePlanProblem(state: SpecState, phases: readonly PhaseDoc[]): 
   if (!state.phases.length) return state.spec.name + " stays in files: its plan has " + boxes.length +
     " boxes but no phases the board can hold. Nothing was changed. See progress.md.";
   if (unmatched) return "progress.md: unmatched work “" + unmatched.text + "”";
+  for (const box of boxes) {
+    const extra = unparsedPhaseTail(box.text, box.checked);
+    if (extra) return "progress.md: unmatched text “" + extra + "”";
+  }
   const lines = progress.split("\n");
   const indexes = linesOutsideFences(lines).filter(index => isCheckboxLine(lines[index]!));
   if (indexes.length !== state.phases.length || boxes.length !== indexes.length ||

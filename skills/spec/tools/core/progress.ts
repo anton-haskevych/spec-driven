@@ -22,6 +22,13 @@ export interface CheckboxCount {
 export const PHASE_POINTER = /phases\/\S+?\.md/;
 const TOP_LEVEL = 0;
 
+export function unparsedPhaseTail(text: string, checked: boolean) {
+  const match = PHASE_POINTER.exec(text);
+  if (!match) return text;
+  const tail = text.slice(match.index + match[0].length);
+  return (checked ? tail.replace(DEPLOYED_SUFFIX, "") : tail).trim().replace(/^\)$/, "");
+}
+
 export function parsePhaseLines(progress: string): PhaseLine[] {
   return outlineMarkdown(progress).tasks.flatMap((task) => {
     const match = PHASE_POINTER.exec(task.text);

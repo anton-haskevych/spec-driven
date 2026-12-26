@@ -48,6 +48,13 @@ describe("file obligations", () => {
     expect(attempt(files)).toHaveProperty("refused");
   });
 
+  test("a phase pointer cannot hide an extra condition or evidence beside a deployment", () => {
+    const files = specFiles([{ id: "1", done: true, deployed: "2026-11-01", tasks: [["Ship", true]] }]);
+    expect(attempt(files)).toMatchObject({ phases: [{ deployed: "2026-11-01" }] });
+    files.set("progress.md", files.get("progress.md")!.trimEnd() + " — staff sign-off required\n");
+    expect(attempt(files)).toMatchObject({ refused: expect.stringContaining("staff sign-off") });
+  });
+
   test("a checked phase with open work cannot silently reopen", () => {
     expect(attempt(specFiles([{ id: "1", done: true, tasks: ["Ship"] }]))).toHaveProperty("refused");
   });

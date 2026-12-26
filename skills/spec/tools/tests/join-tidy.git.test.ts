@@ -68,6 +68,25 @@ describe("spec.ts join --tidy (real git)", () => {
     expect(said).toContain(path);
   });
 
+  test("matching words cannot stand in for a transferred task id", async () => {
+    repo.write(SPEC_DIR + "/revision.json", JSON.stringify({ version: 2, phases: [
+      phaseDoc({ tasks: [task({ id: "4.1", text: "One" })] }),
+    ] }));
+    repo.commitAll("revised before join");
+    repo.git("push", "-q", "origin", "main");
+    seedRecord(record, {
+      [META_PATH]: { layout: BOARD_LAYOUT },
+      ...joinedDocs(SPEC, [
+        phaseDoc({ tasks: [task({ text: "One", done: true })] }),
+        phaseDoc({ id: "2", needs: ["1"], pr: "B", tasks: [task({ id: "2.1", text: "Alpha" }), task({ id: "2.2", text: "Beta" })] }),
+      ], { layout: RECORD_LAYOUT, joinedFrom: repo.git("rev-parse", "HEAD"), planVersion: 2 }),
+    });
+    const before = repo.git("ls-remote", "origin", "main");
+    const said = await tidy();
+    expect(repo.git("ls-remote", "origin", "main")).toBe(before);
+    expect(said).toContain("4.1");
+  });
+
   test("a later board phase cannot authorize deleting boxes outside the joined snapshot", async () => {
     const path = "phases/phase-3.md";
     const head = repo.git("rev-parse", "HEAD");
