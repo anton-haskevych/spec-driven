@@ -1,7 +1,7 @@
 {
   "id": "c13",
   "title": "Make everyday spec operations faster in CRM and the plugin repo",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [
     "Performance"
@@ -9,5 +9,10 @@
   "coveredBy": [
     "fast-spec-operations"
   ],
-  "createdAt": "2026-12-20T22:50:56-08:00"
+  "createdAt": "2026-12-20T22:50:56-08:00",
+  "closed": {
+    "at": "2026-12-26T01:02:10-08:00",
+    "by": "anton-haskevych",
+    "why": "PRs #144, #145 and #147 (9c30362d) shipped shared hub reads, local saves and crew coordination. All 24 phases complete. Phase 5a recorded real crews finishing in CRM and the plugin repo."
+  }
 }
