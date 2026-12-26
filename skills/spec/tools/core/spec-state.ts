@@ -43,6 +43,7 @@ export interface PhaseState {
 export const phaseFinished = ({ done, pendingPush }: Pick<PhaseState, "done" | "pendingPush">): boolean => done && !pendingPush;
 
 export interface SpecState<S extends Spec = Spec> {
+  fileProgress?: string;
   fileRevision?: NonNullable<ReturnType<typeof fileHistory>>;
   preferredOrder?: string[][];
   spec: S;
@@ -62,7 +63,7 @@ export function specStateFrom<S extends Spec>(spec: S, read: ReadSpecFile): Spec
   const progress = read("progress.md");
   const phases = parsePhaseLines(progress ?? "").map((line, index) => loadPhase(read, line, index));
   const fileRevision = fileHistory(read);
-  return { spec, hasProgress: progress !== undefined, phases, inFlight: readInFlight(read, phases),
+  return { spec, fileProgress: progress, hasProgress: progress !== undefined, phases, inFlight: readInFlight(read, phases),
     ...(fileRevision && { fileRevision, preferredOrder: fileRevision.order }) };
 }
 

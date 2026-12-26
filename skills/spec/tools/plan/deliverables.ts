@@ -49,7 +49,7 @@ export function replaceTaskLines(body: string, replacement: readonly string[]): 
   return `${body.replace(/\n+$/, "")}\n\n## Deliverables\n\n${replacement.join("\n")}\n`;
 }
 
-function taskLineIndexes(lines: readonly string[], section: LineRange | undefined): number[] {
+export function taskLineIndexes(lines: readonly string[], section: LineRange | undefined): number[] {
   const candidates = section ? linesOutsideFences(lines, section.start + 1, section.end) : linesOutsideFences(lines);
   const removed: number[] = [];
   for (const index of candidates) {

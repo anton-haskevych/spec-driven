@@ -40,6 +40,18 @@ describe("spec.ts join (real git)", () => {
 
   afterEach(() => repo.cleanup());
 
+  test("a mixed plan stays intact on both refs", async () => {
+    repo.write(SPEC_DIR + "/progress.md", progressOnMain() + "\n- [ ] Collect approval\n");
+    repo.commitAll("unlinked obligation");
+    repo.git("push", "-q", "origin", "main");
+    const refs = () => repo.git("ls-remote", "origin", "main", RECORD_REF);
+    const before = refs();
+    const output = await joinIn(repo);
+    expect(refs()).toBe(before);
+    expect(output).toContain("progress.md");
+    expect(output).toContain("Collect approval");
+  });
+
   test("writes the spec and its phases in one record commit, then lands the banner on main", async () => {
     const head = repo.git("rev-parse", "HEAD");
     const output = await joinIn(repo);

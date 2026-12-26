@@ -1,3 +1,4 @@
+import { filePlanProblem, keepLinearWaits } from "./file-obligations";
 import { firstSentence } from "../core/phase-entry";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { RECORD_LAYOUT } from "../record/layout";
@@ -69,6 +70,9 @@ export function planJoin(input: JoinInput): JoinPlan | { refused: string } {
     left.push(...matched.left);
     return phaseDocOf(copies, phaseNeeds(order, primary.phase, index), matched.tasks, input.joinedAt);
   });
+  if (!order.phases.some(phase => phase.edges.declared)) keepLinearWaits(phases);
+  const refused = filePlanProblem(input.base.state, phases);
+  if (refused) return { refused };
   const history = input.base.state.fileRevision;
   if (history) {
     try {
