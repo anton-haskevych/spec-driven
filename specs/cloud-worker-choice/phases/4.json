@@ -47,7 +47,21 @@
     {
       "id": "4.3",
       "text": "Recheck the selected revision before dispatch. Exercise missing phase text, a moving remote, failed checks and a competing claim. Send no worker from an unverified base and preserve the existing owner and work.",
-      "done": false
+      "done": true,
+      "evidence": "25e4d05e939d3b5b49be3d9b34eb4d53917fcf61 on origin/feat/cloud-worker-choice-pr-c",
+      "doneAt": "2026-12-26T06:57:07.026Z",
+      "doneBy": "01a2b119-1288-7b02-b40a-e2f6c093ab8a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b119-1288-7b02-b40a-e2f6c093ab8a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "cloud-worker-choice-pr-c"
     },
     {
       "id": "4.4",
