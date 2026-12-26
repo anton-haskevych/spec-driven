@@ -14,6 +14,7 @@ export interface PhaseMark {
   done: boolean;
   deployed: boolean;
   merged?: boolean;
+  unfinished?: boolean;
   unshipped?: boolean;
   openAfterDeploy?: boolean;
 }
@@ -104,5 +105,5 @@ export function hasFinishedStatus(node: Pick<SpecNode, "status">): boolean {
 
 export function isFinished(node: SpecNode): boolean {
   if (hasFinishedStatus(node)) return true;
-  return node.phases.length > 0 && node.phases.every((phase) => phase.done);
+  return node.phases.length > 0 && node.phases.every((phase) => phase.done && !phase.unfinished);
 }
