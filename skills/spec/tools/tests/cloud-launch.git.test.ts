@@ -18,15 +18,96 @@ import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { crewDepsOn, type FakeCrewDeps } from "./crew-fake-deps";
 import { isolatedAsyncRunner, isolatedRunner, type TestRepo, type WorkingCopy } from "./git-repo";
 import { hubFolder, valueOf } from "./hub-fixture";
-import { ALPHA_PHASES, joinedRepo } from "./joined-repo";
+import { ALPHA_PHASES, joinedRepo, recordPhase } from "./joined-repo";
 import { sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
-
-// `crew launch execute … --cloud` as the overseer types it, up to the terminal that Claude is started in.
+import { arrival, changeAtCut, cloudLane, existingLane, integration, lane, phase } from "./cloud-lane";
 
 const REAL_GIT_MS = 30_000, LANE = "feat/alpha";
 const SAID = "Created cloud session: alpha\nView: https://claude.ai/code/session_01AbC?from=cli&m=0\n";
 const SETTINGS = (more: string) => `---\ndocs: main\nboard:\n  record: on\n${more}---\n`;
+
+test("a new lane from stale integration gets main's prerequisite and phase before cloud dispatch", async () => {
+  using it = cloudLane();
+  const shared = it.remote(integration), main = it.remote("main");
+  expect(await it.launch()).toContain("In the cloud: alpha 2");
+  const row = it.rows().at(-1)!, base = row.cloud!.base!;
+  expect(it.sent).toEqual([{ phase: base, cloud: base, shared, owner: row.session, prompt: expect.stringContaining("build on the new prerequisite") }]);
+  expect(it.sent[0]!.prompt).toContain("integration guidance");
+  expect(row.launch?.head).toBe(base);
+  for (const tip of [main, shared]) expect(it.repo.git("merge-base", tip, base)).toBe(tip);
+  expect(it.repo.git("show", base + ":prerequisite")).toBe("ready");
+}, REAL_GIT_MS);
+
+for (const recreate of [false, true]) test(`a ${recreate ? "recreated" : "reused"} cloud lane preserves local and published work`, async () => {
+  using it = cloudLane();
+  const folder = existingLane(it), shared = it.remote(integration);
+  const tips = [folder.git("rev-parse", "HEAD"), it.remote(lane), shared, it.remote("main")];
+  if (recreate) it.repo.git("worktree", "remove", folder.dir);
+  expect(await it.launch()).toContain("In the cloud: alpha 2");
+  const base = it.remote(lane);
+  for (const tip of tips) expect(it.repo.git("merge-base", tip, base)).toBe(tip);
+  expect(it.sent).toMatchObject([{ cloud: base, phase: base, shared }]);
+  expect(it.remote(integration)).toBe(shared);
+}, REAL_GIT_MS);
+
+test("a dirty or conflicting lane stays recoverable without moving either published branch", async () => {
+  using it = cloudLane();
+  const folder = existingLane(it), shared = it.remote(integration), published = it.remote(lane);
+  folder.write("prerequisite", "local");
+  expect(await it.launch()).toContain("unsaved edits");
+  folder.commitAll("local prerequisite");
+  const local = folder.git("rev-parse", "HEAD");
+  expect(await it.launch()).toContain("Conflicts in prerequisite");
+  expect([folder.git("status", "--porcelain"), folder.git("rev-parse", "HEAD"), it.remote(lane), it.remote(integration)]).toEqual(["", local, published, shared]);
+  expect([it.sent, it.claims()]).toEqual([[], []]);
+}, REAL_GIT_MS);
+
+for (const change of ["owner", "integration", "unreadable"] as const) test(`cloud dispatch stops on a late change: ${change}`, async () => {
+  using it = cloudLane();
+  changeAtCut(it, change);
+  const result = await it.launch();
+  expect(it.sent, result).toHaveLength(0);
+  expect(result).toContain(change === "unreadable" ? "connection lost" : change === "owner" ? "refs/spec-claims" : integration);
+  expect(it.rows()).toMatchObject([{ state: "withdrawn" }]);
+  expect(it.remote(integration)).toBe(it.shared.git("rev-parse", "HEAD"));
+  if (change === "owner") expect(it.repo.git("--git-dir", it.repo.origin, "log", "-1", "--format=%B", "refs/spec-claims/alpha/2")).toContain("new-owner");
+}, REAL_GIT_MS);
+
+test("missing phase text in a committed lane prevents dispatch", async () => {
+  using it = cloudLane();
+  const folder = it.repo.addWorktree("existing", lane);
+  folder.git("rm", "-q", phase);
+  folder.commitAll("remove phase text");
+  expect(await it.launch()).toContain("can't be read");
+  expect([it.sent, it.claims()]).toEqual([[], []]);
+}, REAL_GIT_MS);
+
+test("automatic retry after withdrawal keeps one claim and reconciles a lost reply on its own branch", async () => {
+  using it = cloudLane(true);
+  changeAtCut(it, "integration");
+  expect(await it.launch()).toContain("changed on origin");
+  expect(it.claims()).toHaveLength(0);
+  it.fill();
+  const result = await it.tick(it.shared.dir);
+  expect(it.rows().map(w => w.state), result).toEqual(["withdrawn", "uncertain"]);
+  const retry = it.rows()[1]!, base = it.remote(lane);
+  expect(it.sent).toMatchObject([{ phase: base, cloud: base, owner: retry.session, shared: it.remote(integration) }]);
+  expect(it.claims()).toMatchObject([{ session: retry.session }]);
+  expect(await it.launch()).toContain("held");
+  const finish = arrival(it, retry.cloud!.branch);
+  const settled = await it.tick();
+  expect(it.rows().map(w => w.state), settled).toEqual(["withdrawn", "started"]);
+  expect(it.rows()[1]?.cloud).toMatchObject({ base, filled: true, session: "session_Lane" });
+  expect(it.remote(integration)).toBe(it.sent[0]!.shared);
+  const done = await finish();
+  expect(it.rows()[1]?.state, done.result).toBe("ended");
+  expect([done.held, it.messages]).toEqual([it.sent[0]!.shared, [expect.stringContaining("decision-lane.md")]]);
+  expect(recordPhase(it.repo, "2").tasks).toMatchObject([{ done: true, evidence: done.task + " on origin/" + lane }]);
+  expect([it.repo.git("merge-base", it.remote(integration), done.tip), it.sent.length]).toEqual([done.tip, 1]);
+  expect(it.sent[0]!.prompt).toContain("Run the merge checks on this prepared lane");
+  expect(it.sent[0]!.prompt).toContain(base);
+}, 60_000);
 
 describe("a phase goes to Claude's cloud (real git)", () => {
   let repo: TestRepo, folder: WorkingCopy, crews: ProjectCrews, deps: FakeCrewDeps, root: string, seat: string, home: ReturnType<typeof hubFolder>;

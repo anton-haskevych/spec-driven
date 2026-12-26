@@ -13,7 +13,7 @@ async function launching(until: RegExp) {
 
 test("a cloud launch takes the claim and makes the branch before anybody starts, and takes no slot", async () => {
   const it = await launching(/^start .* in the cloud$/);
-  expect(it.row()).toMatchObject({ state: "starting", cloud: { base: "c0ffee" }, claimedAt: it.now() });
+  expect(it.row()).toMatchObject({ state: "starting", launch: { head: "c0ffee" }, cloud: { base: "c0ffee" }, claimedAt: it.now() });
   expect([it.isClaimed(), it.cloud.branches.get(it.row().cloud!.branch), it.row().slot]).toEqual([true, "c0ffee", undefined]);
   await it.finish();
   expect(it.row()).toMatchObject({ state: "started", cloud: { session: "session_01Claude" } });
