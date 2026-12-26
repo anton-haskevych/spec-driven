@@ -15,7 +15,21 @@
     {
       "id": "4.1",
       "text": "Hide the legacy `idea` label in human views, read it in existing data and write `asked` for new captures.",
-      "done": false
+      "done": true,
+      "evidence": "ac76b82a8a7fc2922ed60a5735b12aa01d31b327 on origin/feat/one-board-pr-c",
+      "doneAt": "2026-12-26T15:09:24.183Z",
+      "doneBy": "cloud-5d767a80",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-5d767a80"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-c"
     },
     {
       "id": "4.2",
