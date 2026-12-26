@@ -67,7 +67,21 @@
     {
       "id": "4.4",
       "text": "Move layout, writing and conditional publication details to the steps that need them. Keep universal rules visible, verify packaged references and measure what ordinary sessions skip.",
-      "done": false
+      "done": true,
+      "evidence": "064e33cd2fb5be70bd215e1098fddadcad906627 on origin/feat/workflow-context-pr-d",
+      "doneAt": "2026-12-26T08:45:37.775Z",
+      "doneBy": "01a2b177-669d-7810-b4d0-84a0d39d0a9a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2b177-669d-7810-b4d0-84a0d39d0a9a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-context-pr-d"
     }
   ],
   "needsMerged": [
