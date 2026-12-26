@@ -14,7 +14,7 @@ export function phaseEdgeIssues(state: SpecState<SpecFolder>, nodes: ReadonlyMap
 // The deployment is history and stays. The open work never went out with it, so nothing that waits on the phase may start.
 function openAfterDeploy(state: SpecState<SpecFolder>, phase: PhaseState): Issue[] {
   if (!phase.openAfterDeploy) return [];
-  const next = `phase add ${state.spec.name} "<title>" --after ${phase.id}, then phase move ${state.spec.name} <task> --to <new phase> --from ${phase.id}`;
+  const next = `phase add ${state.spec.name} "<title>" --work <kind> --after ${phase.id}, then phase move ${state.spec.name} <task> --to <new phase> --from ${phase.id}`;
   return [warning(join(state.spec.dir, phase.pointer), `phase ${phase.id} is marked deployed${phase.deployedOn ? ` (${phase.deployedOn})` : ""} but has open tasks, so what waits on it is held. Move them to a follow-up: ${next}`)];
 }
 

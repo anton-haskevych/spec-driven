@@ -10,7 +10,7 @@ import { newIssues, type Issue } from "../doctor/issue";
 import type { SpecNode } from "../graph/nodes";
 import { phaseEdgeIssues } from "../doctor/phase-edges";
 import { checkPhases } from "../doctor/phases";
-import { taskPhaseIssues } from "../doctor/task-phases";
+import { taskContentIssues } from "../doctor/task-phases";
 
 type Nodes = ReadonlyMap<string, SpecNode>;
 
@@ -36,7 +36,7 @@ function phaseIssues(spec: SpecFolder, read: ReadSpecFile, nodes: Nodes): Issue[
   const state = specStateFrom(spec, read);
   return [
     ...checkPhases(join(spec.dir, "progress.md"), lines, read),
-    ...taskPhaseIssues(state),
+    ...taskContentIssues(state),
     ...phaseEdgeIssues(state, nodes),
   ];
 }

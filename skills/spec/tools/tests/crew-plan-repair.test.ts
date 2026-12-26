@@ -184,3 +184,21 @@ test("a producer kind edit rechecks incoming cross-spec ranges on the final grap
   expect(phase("2").why).toEqual({ "beta#1": "recipient" });
   expect(await edit("set", "alpha", "2", "--needs", "missing#1")).toContain("unresolved");
 });
+
+test("a revision can split a mixed external release range in either edit order", async () => {
+  const { runner, seams, record, root } = crew([phaseDoc(), phaseDoc({ id: "2" })], {});
+  const beta = [phaseDoc({ needsMerged: ["alpha#1-2"] })];
+  joinedFiles(tree, beta, "beta");
+  const before = seedRecord(record, joinedDocs("beta", beta, { layout: 4 }));
+  const change = { setPhase: { phase: "2", fields: { work: "setup" } } };
+  const explain = { setPhase: { fromSpec: "beta", phase: "1", fields: {
+    needsMerged: ["alpha#1"], needs: ["alpha#2"], why: { "alpha#2": "account" },
+  } } };
+  const preview = (changes: object[]) => planCommand(root, ["revise", "alpha", "--file", tree.write("c.json", JSON.stringify({ planVersion: 1, changes })), "--also", "beta"], joinDeps({ runner, seams }));
+  expect(await preview([change])).toContain("use needs");
+  for (const edits of [[change, explain], [explain, change]]) {
+    const result = JSON.parse(await preview(edits));
+    expect(result.affected[1].after).toMatchObject(explain.setPhase.fields);
+  }
+  expect(record.tip).toBe(before);
+});

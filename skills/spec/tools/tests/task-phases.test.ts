@@ -87,3 +87,16 @@ describe("taskPhaseIssues", () => {
     expect(check({ name: "Manual QA", entry: "- [x] untested claim\n" })).toEqual([]);
   });
 });
+
+test("doctor names the exact legacy wait without guessing a known kind from its title", () => {
+  const phases = [
+    phaseState({ id: "1", work: "setup", code: false, name: "Manual QA" }),
+    phaseState({ id: "2", work: "design", code: false, edges: phaseEdges({ needs: ["1"] }) }),
+    phaseState({ id: "3", edges: phaseEdges({ needsDeployed: ["1"] }) }),
+  ];
+  const issues = taskPhaseIssues({ spec: { name: "site", dir: "/site" }, phases, hasProgress: true });
+  expect(issues.map(i => [i.severity, i.problem])).toEqual([
+    ["warning", expect.stringContaining("phase 2 waits for 1 (setup)")],
+    ["warning", expect.stringContaining("phase 3 waits for a release of 1 (setup)")],
+  ]);
+});
