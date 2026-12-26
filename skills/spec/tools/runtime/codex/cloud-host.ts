@@ -15,7 +15,7 @@ export function codexCloudHost(open: OpenCloud = openCloud, environment?: string
     ? "interrupt requested, remote stop unconfirmed" : "no attached Codex Cloud turn, remote stop unconfirmed";
   const bound = (home?: string): CloudNative => ({
     forHome: bound,
-    name: "codex-cloud", session: threadId, reference: id => "Codex Cloud " + id, instructions,
+    name: "codex-cloud", session: threadId, reference: id => `Codex Cloud codex://threads/${id}?hostId=durable`, instructions,
     usage: { label: "Codex Cloud", read: () => undefined, line: () => "Codex Cloud usage unknown" },
     async start({ title, cwd, prompt }, gate, receipt, approval) {
       const key = crypto.randomUUID();

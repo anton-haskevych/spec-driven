@@ -4,7 +4,7 @@ Use this guide for a cloud request or to recover inherited work and respond to e
 
 For a new cloud request, use the directing app's cloud. Add `--cloud-provider claude` or `--cloud-provider codex` only when the user names the provider. A retry without an override keeps its saved destination and profile. Name the destination as you act. Never substitute another account, another provider or a local worker after a refusal.
 
-Codex Cloud starts are currently unavailable because the crew cannot yet track approval changes after the client disconnects. Automatic Codex refills also refuse and preserve any previous policy. Tell the user what is still configured. A Claude Cloud request from Codex works with an explicit override. With no cloud request keep new work local.
+Codex Cloud is available for a phase the user names, including a move from this computer. Automatic Codex refills refuse and preserve any previous policy. Tell the user what is still configured. Keep new work local unless the user requests cloud work.
 
 A cloud worker builds one phase on a machine of its own. It takes none of the six slots and doesn't count for the crew's limit, and nothing limits how many run but the number the user gave. Name the place with every count: `4 of 6 slots busy · 9 in the cloud`. It can only push its own branch. Each tick reads that, ticks its tasks, frees the phase at the end and prints what needs you.
 
@@ -13,9 +13,10 @@ For a lane, the launch brings in its published work, the shared branch and the d
 | They say | Do |
 |---|---|
 | "run 9.2 in the cloud" | `crew launch execute <spec> <phase> --cloud [--note <text>]…` |
+| "move 9.2 to Codex Cloud" | `crew launch execute <spec> <phase> --cloud --cloud-provider codex` |
 | "use Claude Cloud for 9.2" | `crew launch execute <spec> <phase> --cloud --cloud-provider claude` |
 | "use up to ten in the cloud", "keep two going in the cloud" | `crew start [--spec <spec>] --cloud-workers <n>`, on a new crew or one that runs. Claude refills keep that many busy beside the workers here. Include the provider override when named |
-| "put two in the cloud" | Two phases, once: take the first two ready code phases that can go there, launch each, and name them. When it could mean "always two", ask |
+| "put two in the cloud" | For Codex Cloud, ask which phases if unnamed. For Claude Cloud, take the first two eligible phases once. When it could mean "always two", ask |
 | "my Mac is struggling, move this to the cloud" | The same command for the phase that runs here. When it prints a `SendMessage` line, send that text word for word. That worker saves and hands off, and a tick starts the phase there, never here. When "this" could be several, ask which |
 | "bring it back here" | `crew launch execute <spec> <phase>` without `--cloud`. It has five minutes for a last push, then the phase goes on here from everything that was pushed, once a slot is free. Only when they say so: the same command would call back any phase that runs there |
 | "stop it" | `crew give-up execute <spec> <phase>`. It gets five minutes for a last push, then a tick closes it, up to five minutes later when that push can't land. In a crew without an overseer it is closed at once. What it pushed stays, and nobody starts the phase again until the user says so |
@@ -32,12 +33,13 @@ For a lane, the launch brings in its published work, the shared branch and the d
 - **Provider approval** · Show the verified reference. Only the provider session can resolve its approval. Keep the assignment and wait. Board questions follow §5.
 - **Which environment:** Claude takes the account's default one. For another, the person's own id goes into `.claude/settings.local.json` in the project's main folder, as `{ "remote": { "defaultEnvironmentId": "<id>" } }`. Every cloud worker of the clone is started from that folder. The id belongs to one account, so never commit it.
 - **`Open sessions here with an older plugin can't use the board any more …`** comes once, with the first cloud start on a computer. Tell the user both steps: restart each, then load `/spec` again.
-- **`… nobody knows yet whether … started in the cloud …`:** don't launch it again. Its first push shows that it runs. Without one the ticks close that start after 15 minutes.
+- **Unconfirmed start** · Don't launch it again. Its first push shows that it runs. Only Claude Cloud closes an unconfirmed start after 15 minutes.
 - **Refused:** say the reason in one line. The project gets its setup with `cloud: { ready: <file> }` in its settings, once a machine there can build it. `This project has no cloud setup yet, so nothing was started there. Start it here instead?` is their choice. `its file says cloud: false` means that the phase needs something a machine there lacks: say what, and start it here if they want. Never start it here by yourself.
 - **Its question** is on the board like any other: §5. Record the answer there, wherever they gave it, and the tick sends it. Never answer through `crew message`: the question would stay open. An approval has to quote the person, with `--their-words`. What it asks after its last task comes as a question of the crew, answered with `crew answer`.
 - **A word to it:** `crew message <id> "<text>"`, once. `not sent` means that an earlier message is still open: try again after a later tick. SendMessage, `claude attach` and `Hand off now` don't reach it.
 - **It never began:** Claude says "started" before the machine's setup runs, and one that comes up pushes within a minute or two. Without a first push the ticks tell it after 15 minutes to begin, which can wake it, and close it 15 minutes later.
-- **It went quiet:** after 45 minutes without a push the ticks write to it once, and 30 minutes later they close tracking. A named assignment waits for a deliberate retry or return. Tell the user when that happens. While its question is open it isn't quiet, and while the weekly limit is known to be used up nobody is closed.
+- **Codex Cloud** · After about 20 quiet minutes, pass the notice and chat link to the user once. A disconnected client can miss an approval. Never infer a specific approval, send another turn, release the claim, move the work or replace the worker from silence. The next sign clears the alert. If the launch has no verified link yet, say so. Keep watching until a handoff, a confirmed end or the user's instruction.
+- **Claude Cloud** · After 45 minutes without a push the ticks write to it once, and 30 minutes later they close tracking. A named assignment waits for a deliberate retry or return. Tell the user when that happens. While its question is open it isn't quiet, and while the weekly limit is known to be used up nobody is closed.
 - **A moved phase whose cloud start came to nothing** starts nowhere by itself. Ask the user: there again, or here.
 - **A stop can't be proven.** Say that its launch is closed and that later pushes stay on its own branch, not that it has ended.
 
@@ -47,6 +49,7 @@ Use these responses before the [ordinary tick rows](../../oversee-crew.md#3-wait
 
 | Line | Do |
 |---|---|
+| `Needs you: … has been quiet … It may need you.` | Send the user this notice with its Codex Cloud chat link once. Leave the assignment in place |
 | `Stopped: <spec> <phase> · …` | A cloud worker that the user stopped. Say it. Nobody starts the phase again until they say so |
 | `Back from the cloud: …`, `… went quiet in the cloud, so …`, `… never began in the cloud, so …` | Tell the user where the phase goes on. `it isn't started here by itself` means two tries without progress: read the last words first |
 | `Needs you: <spec> <phase> runs nowhere …`, `Needs you: … was moved to the cloud and can't start there: <reason> …` | *Needs you*, with the reason and both commands. The ticks try the second one again by themselves |

@@ -10,8 +10,6 @@ import { OWN } from "./crew-tick-fast";
 import { fakeOrigin, originPorts } from "./fake-origin";
 import { valueOf } from "./hub-fixture";
 
-// A crew waits while a worker of it is in Claude's cloud, and the only thing it can hear is a push.
-
 const BRANCH = "cloud/alpha-1-1a2b3c4d", MINUTE = 60_000;
 let crew: CrewInHub | undefined;
 afterEach(() => { crew?.cleanup(); crew = undefined; });
@@ -24,8 +22,11 @@ async function waiting(row: Partial<Worker>, tip?: string) {
   await f.tick("--no-launch");
   f.add({ workers: [{ ...worker, sentAt: f.now() }] });
   // As a tick leaves it that carried this commit. The board is not on this origin.
-  const { seen } = valueOf(notesOf(hub, run));
-  valueOf(remember(hub, OWN, run, { seen: JSON.stringify({ ...JSON.parse(seen!), board: {}, tips: tip === undefined ? {} : { [worker.id]: tip } }) }));
+  const withoutBoard = () => {
+    const { seen } = valueOf(notesOf(hub, run));
+    valueOf(remember(hub, OWN, run, { seen: JSON.stringify({ ...JSON.parse(seen!), board: {}, tips: tip === undefined ? {} : { [worker.id]: tip } }) }));
+  };
+  withoutBoard();
   const { run: git } = f.deps.runner;
   f.deps.runner.run = (argv, options) => argv[1] === "cat-file" ? { code: 0, stdout: "", stderr: "" }
     : argv[1] === "log" ? { code: 0, stdout: "\x1ec1\x1fStart\x1f\x1fSpec-Session: cse_01", stderr: "" } : git(argv, options);
@@ -39,7 +40,7 @@ async function waiting(row: Partial<Worker>, tip?: string) {
   // The launch looked at origin before.
   const upkeep = f.waiting.upkeep("", f.deps.runner, f.deps.asyncRunner);
   await valueOf(upkeep).refresh({ every: 0 });
-  return { ...f, origin, pushes: (at: number, pushed: string) => void later.push({ at, tip: pushed }) };
+  return { ...f, origin, withoutBoard, pushes: (at: number, pushed: string) => void later.push({ at, tip: pushed }) };
 }
 
 test("a push to its branch ends the wait within a round, and the commit that was brought home doesn't", async () => {
@@ -71,6 +72,20 @@ test("a tick says that a start never came, also when it starts the phase again a
   const said = await f.tick();
   expect(said).toContain("alpha execute 1 came to nothing: nothing came from the cloud within 15 minutes");
   expect(f.workers().map(({ state, session }) => [state, session])).toEqual([["withdrawn", "cloud-1a2b3c4d"], ["started", "dead0001"]]);
+});
+
+test("a lost Codex launch wakes at twenty minutes and stays held without a receipt", async () => {
+  const f = await waiting({ host: "codex", state: "uncertain" });
+  f.later(19);
+  expect(await f.wait("--timeout", "2m")).toContain("quiet");
+  expect(f.clock.now()).toBeGreaterThanOrEqual(MINUTE);
+  f.later(2);
+  const notice = await f.tick("--no-launch");
+  expect(notice).toContain("may need you");
+  expect(notice).not.toContain("codex://");
+  expect(f.workers()[0]?.state).toBe("uncertain");
+  f.withoutBoard();
+  expect(await f.wait("--timeout", "2m")).toBe("heartbeat");
 });
 
 test("a look of an older version knows no commits", () => {

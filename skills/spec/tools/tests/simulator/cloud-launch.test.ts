@@ -76,6 +76,21 @@ test("somebody takes the phase while its folder is made: nothing is claimed or s
   expect(it.store.read().claims.map(({ session }) => session)).toEqual(["tab9"]);
 });
 
+test("a new parked commit after a disconnected approval reaches the crew without releasing the claim", async () => {
+  const it = await launching(/^start .* in the cloud$/);
+  await it.finish();
+  it.store.change(all => ({ ok: true, value: { ...all, workers: all.workers.map(w =>
+    w.id === it.row().id ? { ...w, cloud: { ...w.cloud!, waitingFor: "approval" } } : w) } }));
+  await it.wait(90 * 60);
+  await it.tick(ALPHA);
+  expect(it.row().cloud?.waitingFor).toBe("approval");
+  it.cloud.act(it.itself()!, "asks");
+  await it.tick(ALPHA);
+  expect(it.cloud.questions.open()).toHaveLength(1);
+  expect(it.row().cloud?.waitingFor).toBeUndefined();
+  expect(it.isClaimed()).toBeTrue();
+});
+
 test("provider approval holds the launch past arrival until resolution and a fresh push", async () => {
   const it = await launching(/^start .* in the cloud$/);
   await it.goesOn("answer lost");

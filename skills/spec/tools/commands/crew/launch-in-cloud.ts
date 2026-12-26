@@ -8,6 +8,7 @@ import { releaseEndedClaims } from "../../crew/settle-ended";
 import { bookkeeping } from "../../hub/change";
 import { APP_NAMES } from "../../runtime/identity";
 import { cloudReference } from "../../crew/cloud-observer";
+import { reportsSilence } from "../../crew/rules/cloud-times";
 import { RESTART_THEM } from "./cloud-steps";
 import type { CrewWorkers } from "./crew-workers";
 import { limitLine, renewLimit } from "./known-limit";
@@ -59,5 +60,6 @@ function outcome(ran: Ran<Worker>, { title, host, profile }: Start, deps: CrewDe
   if (row?.state === "started") return [startedInCloud(row, deps), limitLine(deps, host, profile?.home)];
   if (ran.kind === "finished") return [`crew launch: ${row?.leftWhy} · ${APP_NAMES[cloudKey(host)]}`];
   const reference = row && cloudAddress(row, deps);
-  return [`crew launch: nobody knows yet whether ${title} started in the cloud (${ran.reason})${reference ? ` · ${reference}` : ""}. Its phase is kept, and the ticks look for its first push for 15 minutes. Don't launch it again`, limitLine(deps, host, profile?.home)];
+  const wait = reportsSilence({ host }) ? "Its phase stays claimed until handoff, a confirmed end or your instruction." : "Its phase is kept, and the ticks look for its first push for 15 minutes.";
+  return [`crew launch: nobody knows yet whether ${title} started in the cloud (${ran.reason})${reference ? ` · ${reference}` : ""}. ${wait} Don't launch it again`, limitLine(deps, host, profile?.home)];
 }

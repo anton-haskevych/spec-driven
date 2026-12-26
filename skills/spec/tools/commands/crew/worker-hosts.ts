@@ -35,8 +35,10 @@ export const cloudAt = (home: string) => cloudOn(process.env, systemTerminal, sy
 const codex = codexHost();
 export const codexSessions = codex.sessions;
 
-export const workerHosts: WorkerHosts = { claude: claudeOn(systemRunner, process.env, systemAsyncRunner), codex, "claude-cloud": cloudOn(process.env), "codex-cloud": { ...codexCloudHost(),
-  unavailable: "Codex Cloud is unavailable because the crew cannot track approvals after disconnect. Nothing was sent." } };
+export const workerHosts: WorkerHosts = {
+  claude: claudeOn(systemRunner, process.env, systemAsyncRunner), codex,
+  "claude-cloud": cloudOn(process.env), "codex-cloud": codexCloudHost(),
+};
 
 export const overseerChat: ChatOf = (session, home = defaultClaudeHome(process.env)) => {
   const app = appOf(session);

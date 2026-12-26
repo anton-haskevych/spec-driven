@@ -71,6 +71,46 @@ test("late approval during a numbered reply wakes the overseer on entry and reso
   expect(f.told).toEqual([]);
 });
 
+test("silence after an answer wakes once per quiet spell without repeating the turn or giving up the claim", async () => {
+  const f = await answering();
+  await f.resolve();
+  const claims = () => f.crews.store.read().claims;
+  const held = claims();
+  expect(held).toHaveLength(1);
+  f.later(21);
+  f.round();
+  await f.pass();
+  expect(f.heard()?.news).toBeTrue();
+  const notice = await f.tick("--no-launch");
+  expect(notice).toContain("may need you");
+  expect(notice).toContain("codex://threads/" + id + "?hostId=durable");
+  f.later(90);
+  f.round();
+  await f.pass();
+  expect(f.heard()?.news).toBeUndefined();
+  expect(await f.tick("--no-launch")).not.toContain("may need you");
+  expect(f.row().message?.number).toBe(1);
+  expect(f.messages).toHaveLength(1);
+  f.origin.tip = "c2";
+  f.origin.log += "\x1ec2\x1fWorking\x1f\x1fSpec-Ack: 1";
+  f.round();
+  expect(await f.tick("--no-launch")).not.toContain("may need you");
+  expect(f.row().message).toBeUndefined();
+  f.later(21);
+  f.round();
+  await f.pass();
+  expect(f.heard()?.news).toBeTrue();
+  f.origin.tip = "c3";
+  f.origin.log += "\x1ec3\x1fProgress\x1f\x1f";
+  f.round();
+  expect(await f.tick("--no-launch")).not.toContain("may need you");
+  f.later(21);
+  f.round();
+  expect(await f.tick("--no-launch")).toContain("may need you");
+  expect(f.row().state).toBe("started");
+  expect(claims()).toEqual(held);
+});
+
 test("return interrupts only the attached answer turn and preserves the deadline and unconfirmed answer", async () => {
   const f = await answering();
   await f.giveUp();

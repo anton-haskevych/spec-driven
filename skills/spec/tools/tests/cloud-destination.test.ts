@@ -88,11 +88,11 @@ test("a missing setup holds only the requested phase across foreground and coord
   expect(await f.launch("execute", "alpha", "1")).toContain("Launched:");
 });
 
-test("the installed Codex host holds the phase without asking Claude when approval observation is unavailable", async () => {
+test("a named request reaches the project setup check with the registered Codex host", async () => {
   const f = await directedByCodex();
   f.deps.hosts["codex-cloud"] = { ...f.deps.hosts["codex-cloud"], unavailable: workerHosts["codex-cloud"].unavailable };
   const said = await f.launch("execute", "alpha", "1", "--cloud");
-  expect(said).toContain("approval");
+  expect(said).toContain("no cloud setup");
   expect(f.workers()).toMatchObject([{ target: "1", closing: { stoodDown: true } }]);
   expect(f.crews.store.read().claims).toEqual([]);
 });

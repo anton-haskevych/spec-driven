@@ -48,9 +48,10 @@ Pass the first point on to every helper you start, word for word.
 
 Commit after every unit and push after every commit, with the command under *Your branch*. Only its exit code counts: a refused push can end with `Everything up-to-date`.
 
-**Push your first commit within 15 minutes of your start**, or the overseer takes the machine for dead, writes to you once and closes this launch 15 minutes later.
+**Push your first commit within 15 minutes of your start.** While reading or planning, push notes or an empty commit that says what you are doing. Pause these updates while waiting for an answer.
 
-**Push at least every 30 minutes**, also while you read or plan: your notes, or an empty commit that says what you are at. After 45 minutes without one the overseer writes to you once. Without a push in the 30 minutes after that your launch is closed and somebody else goes on from your last push. While you wait for an answer nobody counts.
+- **Codex Cloud** · Push at least every 15 minutes. After 20 quiet minutes the overseer alerts the user and keeps your assignment.
+- **Claude Cloud** · Push at least every 30 minutes. Without the first push the overseer writes to you once and closes this launch 15 minutes later. After arrival the overseer writes after 45 quiet minutes and closes tracking 30 minutes later without a push.
 
 When the push is refused because the branch moved, fetch it and merge it into yours. Never push past it.
 
