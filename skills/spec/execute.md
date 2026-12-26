@@ -2,7 +2,7 @@
 
 ## Overview
 
-Verify the target and authority in Stage B. Stop on a refusal or unresolved blocker. Keep the confirmed phase. A verified merge-back-only worker may recover edits, claim, merge back, run gates and hand off even with all tasks done. Start no implementation on that brief. For task phases, do only authorized work, refer human actions to the user or park them as a worker and record evidence for every tick.
+Verify the target and authority in Stage B. Stop on a refusal or unresolved blocker. Keep the confirmed phase. A verified merge-back-only worker may recover edits, claim, merge back, run gates and hand off even with all tasks done. Start no implementation on that brief. For tasks without code, do only authorized work, refer human actions to the user or park them as a worker and record evidence for every tick.
 
 For code work, verify checkout and claim ownership. Run recon, preflight and the code council in order, resolving forks as they arise. Start each behavior change with a failing test. Implement it, pass the required checks, commit and record progress. Hand off at the stopping rule. Workers leave PR decisions to the overseer.
 
@@ -78,7 +78,7 @@ At every change of checkout or plan (including placement, joining, takeover and 
 
 **[Unsaved work that was left](references/tools/worktrees.md#unsaved-work).** It can be yours, from a folder that is gone. When `### Picked up from` lists some, ask the user once, before the first edit, whether to restore it. On yes run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts edits restore <spec> <phase>` after the claim, and read what it brought before you build on it. It never overwrites anything: when something is in the way it uses a folder of its own and says why. On no, run `edits discard <spec> <phase>`, so nobody is asked again. Another person's copy and folder stay. A crew worker restores it without asking.
 
-**Task phase?** If the picked phase has `code: false` (the execute pack says so under `Picked:`), skip to *Task phases* below; §1–§7 are for code.
+For `code: false` skip to [Work without code](#work-without-code). The pack names the effective kind or says `no code` for unsorted work.
 
 Read [principles.md](principles.md) once at the start of execution. These rules govern every code change you produce.
 
@@ -203,16 +203,16 @@ Only for a session whose first message begins with `You are a cloud worker`. Its
 | §8 and handoff.md | writes the hand-off into its last commit |
 | §9 and §10, the PR and *Next sessions* | does none of it |
 
-## Task phases
+## Work without code
 
-A task phase (`code: false`) delivers work outside the repo. No recon waves, no preflight, no TDD, no commits of production code.
+Follow the selected [work kind](references/layout.md#work-kinds). Use the deliverables for legacy no-code work. Skip recon, preflight, TDD and production commits.
 
 1. **Load what the spec points at.** The phase entry, plus any skill or playbook the spec's `CLAUDE.md` or the phase names for this kind of work. Follow its rules.
 2. **Split the open items by who can do them.**
    - **Items you can do here** (draft the copy, write the brief, prepare the run of show, build a shareable page): do them, save the result where the project keeps it, and tick each with that file or link.
    - **Items a person must do** (record, meet, send, publish from their account): tell the user what each needs from them, in one short list. Tick an item only when they report it done, with the evidence they give.
 3. **Tick with evidence**, always: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase tick <spec> <phase> <task> --evidence "<link, date or file>"` records the task done with that evidence and refuses anything that isn't evidence. Without Bun, write that line by hand. The doctor warns about ticks with nothing after them.
-4. **Found code work?** It doesn't belong in a task phase. Add a code phase with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase add <spec> "<title>" --work code` (update.md → *New work → add or split a phase*) and link the two with `needs`.
+4. **Found code work?** Use [update](update.md#new-work--add-or-split-a-phase) to separate it. Add a wait only for a required input.
 5. The stopping rule (§8), end-of-chunk (§9) and handoff apply as for code phases.
 
 ## Notes

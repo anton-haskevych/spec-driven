@@ -84,7 +84,7 @@ Describe API contracts (endpoints and request/response shapes), data models, sch
 
 #### `docs/specs/$ARGUMENTS/pr-opening.md`
 
-The PR-readiness gate — **not a phase**. Two sections only; keep the whole file tight. Skip this file when every phase is a task phase: nothing opens a PR.
+The PR-readiness gate — **not a phase**. Two sections only; keep the whole file tight. Skip this file when no phase builds code.
 
 ```markdown
 # PR Opening — [Feature Name]
@@ -144,9 +144,9 @@ needs: [<phase ids, spec#phase, or a whole spec (also one still in prep) that mu
 needs-merged: [<phases whose merge must be proven first; omit if none>]
 needs-deployed: [<phases that must be deployed first; omit if none>]
 same-files-as: [<phases editing the same files; omit if none>]
-pr: <PR group label; omit for a task phase>
+pr: <PR group label; code only>
 shape: <archetype name from archetypes.md; omit if none fits>
-work: <design | code | setup | check | ask>
+work: <one work kind from the phase layout>
 code: <true for code, false for every other kind>
 why: { "2": "CSV headers for the importer" }  # one line per explained wait, omit when unused
 gate: <design | outward; omit unless a person must approve>

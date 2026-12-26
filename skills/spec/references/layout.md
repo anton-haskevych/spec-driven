@@ -92,13 +92,15 @@ docs/specs/<name>/
 - **Supplementary files inside a phase folder are NOT read by default.** Only `plan.md` is the entry point. If a supplementary file holds critical context, `plan.md` must explicitly link to it so resume picks it up.
 - **Slugs must be unique across phases.** Agent proposes slugs and asks the user when two are similar.
 - **Ids never change or disappear.** New phases come from `spec.ts phase add` (next integer, or `--after 7` → `7a`); `phase split` keeps the original id and adds lettered parts. Phase lines in `progress.md` are top-level only: a nested `- [ ] Phase …` line is invisible to the tools, and the doctor warns about it.
-- **Give each phase a [work kind](#work-kinds).** Size each code task to one tested commit. Tick work outside the repo with evidence such as a link, date or file.
+- **Give each phase a [work kind](#work-kinds).** Size each code task to one tested commit. Tick non-code deliverables with evidence such as a link, date or file.
 - **Keep branch checks with the work.** Run local tests, Playwright and previews in the implementation phase or at PR opening. Never create a phase to open a PR or watch a release.
 - **A decision that needs a release** can be a `check`. Give it the acceptance criteria, who records the result and `needs-merged: [11]` or `needs-deployed: [11]` on the shipping code. Move any approval with it. Make the phase that acts on the answer wait for the check.
 - **Record ordering edges** in the phase file's frontmatter ([Phase edges](#phase-edges)). Never hand-write "parallelizable with"; it is computed.
 - **On the board**, a phase's tasks, edges, PR group and deployed day live in its record document; the phase file keeps the goal, Outcome, guidance, files to touch and notes, with one sentence where the Deliverables were. Task ids are `<phase>.<n>` and stay with a task that moves.
 
 ## Work kinds
+
+Choose exactly one kind per phase by its result. Every task inherits it. Separate different kinds even when the same person does both. Link them only where one needs the other.
 
 | `work` | Result |
 |---|---|
@@ -108,7 +110,7 @@ docs/specs/<name>/
 | `check` | One observation that decides what to build next |
 | `ask` | Someone answers a question or receives a message |
 
-Write `code: true` for `work: code` and `code: false` for the other four. Older plans with absent or unknown `work` still use `code`. An approval needs a gate and its task even on a design phase. A new plan must name a phase that waits for each check. The doctor warns about unused checks in existing plans.
+Write `code: true` for `work: code` and `code: false` for the other four. Read an absent or unknown `work` through `code`. Sort legacy no-code work by its deliverables when editing or reviewing it. An approval needs a gate and its task even on a design phase. A new plan must name a phase that waits for each check. The doctor warns about unused checks in existing plans.
 
 ## Phase edges
 

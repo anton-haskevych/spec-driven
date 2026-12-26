@@ -135,7 +135,7 @@ Before sending or resolving a conflict, follow [publication and recovery](refere
 
 ## Plan changes
 
-Choose a [work kind](references/layout.md#work-kinds) for every new phase. Before a plan edit or manual board read, open [plan changes and sources](references/plan-changes.md). Use [revision](references/plan-changes.md#revise-existing-work-together) for agreed reorganizations. A preview never grants approval. Never recreate an existing plan with `plan apply`.
+Give each phase exactly one [work kind](references/layout.md#work-kinds). Separate different results before writing tasks. Before a plan edit or manual board read, open [plan changes and sources](references/plan-changes.md). Use [revision](references/plan-changes.md#revise-existing-work-together) for agreed reorganizations. A preview never grants approval. Never recreate an existing plan with `plan apply`.
 
 Join before individual phase changes in execute, review, update or handoff. Revisions preserve each plan’s original home. Read live progress with `context status <spec>` or `context execute <spec> <phase>`. Keep joined progress, questions and handoffs on the board, even when origin is unavailable. Use the phase writers and report their actual result. Preserve all gate and evidence requirements. Only a file plan can be changed by hand without Bun.
 
@@ -175,7 +175,7 @@ For an existing spec resolve `docs/specs/<name>/` and check in order. Prep folde
 
 Deterministic. Used by `resume` (to suggest) and `execute` (to pick when no chunk hint is given). The packs and `spec.ts ready <name>` compute it; without Bun, apply it by hand.
 
-1. **Ready set** = every open phase whose edges are satisfied ([Phase edges](references/layout.md#phase-edges)): each `needs` phase is ticked, each `needs-merged` phase is proven merged on the default branch, each `needs-deployed` phase is ticked and marked deployed, and no `same-files-as` sibling is in progress or ahead of it in `progress.md` order. A phase already in progress (some sub-items ticked) comes first. When no phase file declares edges, the ready set is just the first unchecked phase, as before.
+1. **Ready set** = every open phase whose edges are satisfied ([Phase edges](references/layout.md#phase-edges)): each `needs` phase is ticked, each `needs-merged` phase is proven merged on the default branch, each `needs-deployed` phase is ticked and marked deployed, and no `same-files-as` sibling is in progress or ahead of it in `progress.md` order. A phase already in progress (some sub-items ticked) comes first. For undeclared edges use the implicit predecessors in the linked rules.
 2. **Active phase** = the first phase in the ready set that no other live session on this machine, and nobody on another machine, has claimed ([Claims](references/tools/worktrees.md#claims)); the packs name the claimed phases they skip. The rest of the set are phases that can run in parallel, for example in another worktree and session.
 3. **Next chunk** = the first contiguous run of `- [ ]` lines under the same heading in that phase's entry, capped at 5 items. If the unchecked items span sub-headings or are split by checked items, take the first contiguous run.
 4. **Nothing ready but phases still open** → the spec is blocked. Say what blocks it (the waiting reasons) and stop.
@@ -228,7 +228,7 @@ One rule for every mode: when to decide and when to ask.
 - **Decide, then list it.** A choice with a sound answer that stays inside the work and can be undone: a mechanism where either option meets every concern, a name, where a file splits, which of two equivalent tools to use. Make it, then list it under `Say if wrong:` in the next report, all on one line: `Say if wrong: in-flight notes per phase file, not sections (git test showed sections conflict) · lessons as one-line pointers`.
 - **Ask.** The answer changes what the work is (a deliverable cut or added, the phase Goal or Outcome), moves scope between specs or reorders another spec's phases, deletes or migrates data, changes an external contract, or two sound positions genuinely contradict. Give your recommendation with each. Having a recommendation never turns a fork into a default.
 
-Always asked, whatever the recommendation: the prep brief stop, review's forks, claim take-over, opening a PR (execute.md §10's question, unless the spec's `ship:` or settings `pr.ship` answers it) and the merge method when `pr.merge` is unset, merging, deploy confirmation, create's phasing gate, task-phase items only a person can do, and preflight's and the persona council's *Forks for you*. A crew worker parks the phase on them instead of asking (`phase park`, execute.md → *Crew worker*).
+Always asked, whatever the recommendation: the prep brief stop, review's forks, claim take-over, opening a PR (execute.md §10's question, unless the spec's `ship:` or settings `pr.ship` answers it) and the merge method when `pr.merge` is unset, merging, deploy confirmation, create's phasing gate, tasks only a person can do, and preflight's and the persona council's *Forks for you*. A crew worker parks the phase on them instead of asking (`phase park`, execute.md → *Crew worker*).
 
 ## Spec layout and writing
 

@@ -162,7 +162,9 @@ raised it, and recommendation per finding>
 
 The forks were answered in §4; nothing else waits for confirmation. No per-finding prompts. Process every finding that entered the verdict by its shape:
 
-### Spec corrections → edit the spec files directly
+### Spec corrections
+
+Check each phase against the [work kinds](references/layout.md#work-kinds). Correct wrong kinds and separate mixed deliverables within the agreed scope yourself.
 
 For a task edit or drop, pass `--if-text` with the exact original wording you reviewed (omit the checkbox, ID and evidence). Supply it yourself. On a conflict, reread the task and reconsider the finding against the new wording. Never silently overwrite a different correction.
 
@@ -170,7 +172,7 @@ Concrete changes to `design.md`, `technical.md`, a phase entry's prose, or `code
 
 Changes to the plan itself go through the commands ([Plan changes](references/plan-changes.md)), after `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` (pass on its line when it joins): a deliverable reworded, dropped or added is `phase task`; an edge, PR group, gate, title or Outcome is `phase set`; a new phase is `phase add`, a phase with two jobs `phase split`, tasks that belong elsewhere `phase move`. Report each command's line.
 
-A task phase (`code: false`) that only checks our own work — QA, verification, opening a PR — is a spec correction too, unless it has `needs-merged` or `needs-deployed`: a check only the release makes possible is a real phase, so keep it, its criteria and its waits ([Per-phase entry rules](references/layout.md#per-phase-entry-rules)). The reverse is a correction as well: a deliverable that needs this phase merged, published or deployed moves to such a follow-up in one `plan revise`, with its approval and the phases that relied on it. Otherwise move its content into `pr-opening.md` and delete the phase. On the board no command removes a phase yet: drop its open tasks with `phase task --drop` and retitle it with `phase set --title "Dropped: <why>"`.
+A phase without code that only checks our own work — QA, verification, opening a PR — is a spec correction too, unless it has `needs-merged` or `needs-deployed`: a check only the release makes possible is a real phase, so keep it, its criteria and its waits ([Per-phase entry rules](references/layout.md#per-phase-entry-rules)). The reverse is a correction as well: a deliverable that needs this phase merged, published or deployed moves to such a follow-up in one `plan revise`, with its approval and the phases that relied on it. Otherwise move its content into `pr-opening.md` and delete the phase. On the board no command removes a phase yet: drop its open tasks with `phase task --drop` and retitle it with `phase set --title "Dropped: <why>"`.
 
 Respect supersession annotations: when a substitution finding replaces or deletes a component, apply the substitution and skip the mitigation findings marked `superseded-if-accepted` for that component (they stay preserved in the review file).
 

@@ -55,7 +55,7 @@ When a managed tick reports a pending receipt, keep the claim and use the offere
 ### Check off sub-checkboxes inside the phase entry
 
 - Tick each completed sub-item with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase tick <spec> <phase> <task>`, naming the task as the pack shows it (its id on the board, its text or `#N` in files). Without Bun, change `- [ ]` to `- [x]` in the phase's flat file or folder `plan.md`.
-- **Task phase (`code: false`)?** Git can't prove these items, so each tick carries its evidence: `phase tick … --evidence "2026-09-24, Drive/Recordings/ballroom.mp4"` writes `- [x] Record the interview — 2026-09-24, Drive/Recordings/ballroom.mp4`. A link to the published page works too. No evidence from the user or the session, no tick.
+- **Work without code?** Git can't prove these items, so each tick carries its evidence: `phase tick … --evidence "2026-09-24, Drive/Recordings/ballroom.mp4"` writes `- [x] Record the interview — 2026-09-24, Drive/Recordings/ballroom.mp4`. A link to the published page works too. No evidence from the user or the session, no tick.
 - **A deliverable that changed** (reworded, no longer needed, newly found inside this phase): `phase task <spec> <phase> --edit <task> "<text>"`, `--drop <task>` or `--add "<text>"`. A done task stays as it is.
 - **Do NOT check off or modify anything in `progress.md`** except in the narrow case below.
 
@@ -67,7 +67,7 @@ When a managed tick reports a pending receipt, keep the claim and use the offere
 
 ### New work → add or split a phase
 
-Phase ids never change or disappear: `spec#7` refs, `[phase 7]` ledger scopes and `research/phase-7/` all depend on them.
+Keep one kind per phase. Sort legacy no-code work when touched. Phase ids never change or disappear: `spec#7` refs, `[phase 7]` ledger scopes and `research/phase-7/` all depend on them.
 
 - **Work that deserves its own phase:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase add <spec> "<title>" --work <kind> [--after <id>] [--needs a,b] [--why "ref=reason"]… [--pr X] [--task "<deliverable>"]…`. It takes the next integer, or with `--after 7` the next free letter (`7a`), writes the phase file from the template and the phase line. Give its deliverables as `--task`; then fill in its Goal, Outcome and files in the phase file.
 - **Work that is its own spec** (a dependency with its own phases, a system other specs will use, another owner): spin it off (prep.md → *Spin-off*) and give the waiting phase the edge with `phase set <spec> <phase> --needs <its needs>,<new spec>`.

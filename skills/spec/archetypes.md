@@ -2,7 +2,7 @@
 
 Recurring phase shapes, taken from how real specs ended up being built. `create` offers them while splitting work into phases, and a phase names the one it follows in its frontmatter (`shape: <name>`). They are offers, not requirements; a phase that fits none is fine. A project can add its own in `docs/specs/_playbook/archetypes.md`.
 
-Each shape lists when it fits, how its edges usually look ([Phase edges](references/layout.md#phase-edges)), and the traps that specs following it kept rediscovering.
+Give each step one [work kind](references/layout.md#work-kinds). Each shape lists when it fits, how its edges usually look ([Phase edges](references/layout.md#phase-edges)), and the traps that specs following it kept rediscovering.
 
 ## harness-first
 
@@ -37,7 +37,7 @@ Each shape lists when it fits, how its edges usually look ([Phase edges](referen
 ## cutover-and-runbook
 
 **When:** traffic moves from an old path to a new one (a new stack, a new pipeline, a replaced integration).
-**Shape:** build the new path dark → cut over (`needs-deployed` on the build) → replay/backfill plus a runbook phase that writes the operational docs.
+**Shape:** build the new path dark (code) → cut over (setup with `needs-deployed` on the build) → replay data (setup). Write the operational runbook with the code.
 **Traps:** deploy order between separately deployed parts; an unsynthesised or stale infrastructure template; resource limits in a shared stack.
 
 ## design-lock

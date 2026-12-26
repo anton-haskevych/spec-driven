@@ -56,6 +56,12 @@ function navigation(markdown: string) {
   return { anchors, links, topics };
 }
 
+test("phase authors, reviewers and executors use the same work kinds", () => {
+  for (const mode of ["SKILL", "create", "update", "execute", "review", "archetypes"]) {
+    expect(navigation(read(mode + ".md")).links, mode).toContain("references/layout.md#work-kinds");
+  }
+});
+
 test("crew and PR openings keep ownership and holds through interruptions", () => {
   const crew = overview("oversee-crew");
   expect(crew).toMatch(/briefing.*successor.*pause/i);
