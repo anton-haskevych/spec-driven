@@ -67,7 +67,21 @@
     {
       "id": "3.4",
       "text": "Interrupted or run on two computers, it finishes without doubles",
-      "done": false
+      "done": true,
+      "evidence": "511184f7f9283b4f48ef8e2c076fcd7deb6548c7 on origin/feat/one-board-pr-a",
+      "doneAt": "2026-12-26T13:09:26.444Z",
+      "doneBy": "cloud-de56f0fc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-de56f0fc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-a"
     },
     {
       "id": "3.5",
