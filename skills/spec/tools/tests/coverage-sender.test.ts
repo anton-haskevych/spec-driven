@@ -183,3 +183,30 @@ test.each([false, true])("list announces the confirmed replacement once after a 
   expect(list()).toContain(notice);
   expect(list()).not.toContain(notice);
 });
+
+test("a size failure names the pending close and never commits a partial batch", async () => {
+  using mac = computer(Array.from({ length: 25 }, (_, index) => "item-" + index));
+  mac.ports.complete = coverageDelivery(() => ({ claude: "# Item" }));
+  mac.ports.record = { commit: () => ({ ok: false, reason: "commit too large" }), push: mac.record.push };
+  const before = mac.record.tip;
+  mac.save(close);
+  expect(await mac.send()).toMatchObject({ kind: "problem", reason: expect.stringContaining("too large") });
+  expect(mac.record.tip).toBe(before);
+  expect(mac.waiting()).toMatchObject([{ held: false, problem: expect.stringContaining("too large") }]);
+});
+
+test("unlink ignores a nonexistent extra removal but repairs links lost on the actual board", async () => {
+  using mac = computer();
+  mac.save({ action: "cover", id: "c1", add: [], remove: ["alpha", "typo"] });
+  expect((await mac.send()).kind).toBe("sent");
+  expect(docOf(mac.record, "cards/0/c2.json")).toMatchObject({ coveredBy: ["alpha"] });
+});
+
+test("a legacy writer that already ended the card leaves its missing coverage to replay", async () => {
+  using mac = computer();
+  mac.save(close);
+  seedRecord(mac.record, { "cards/0/c1.json": cardDoc({ id: "c1", status: "done", closed: { by: "Other", at: "2026-12-26", why: "finished" }, coveredBy: ["alpha"] }) });
+  await mac.send();
+  expect(docOf(mac.record, "cards/0/c1.json")).toMatchObject({ closed: { by: "Other" } });
+  expect(docOf(mac.record, "cards/0/c2.json")).toMatchObject({ coveredBy: ["alpha"] });
+});

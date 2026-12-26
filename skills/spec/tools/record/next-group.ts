@@ -26,7 +26,7 @@ export interface GroupPorts {
   stamp?(change: UnsentChange, view: RecordView, ops: readonly RecordOp[]): RecordOp[];
 }
 
-type Completion = { changes: FileChange[]; message?: string } | { wait: string };
+type Completion = { changes: FileChange[] } | { wait: string };
 
 export interface Group {
   send: { change: UnsentChange; changes: FileChange[]; message: string }[];
@@ -48,17 +48,21 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
   let withWaiting = confirmed, board = confirmed;
   const heldPaths = new Set<string>(), heldSpecs = new Set<unknown>(), unplannedSpecs = new Set<unknown>();
   for (const change of unsent) {
+    const dependency = ports.dependency?.(change);
     const plan = planForGroup(change, ports, group, unplannedSpecs);
-    if (!plan) continue;
+    if (!plan) {
+      if (dependency) heldPaths.add(dependency);
+      continue;
+    }
     const later = plan(withWaiting), touched = "ops" in later ? later.ops : [];
     const wait = (reason: string, behind: "remote" | "publication" | "board") => {
       group.wait.push({ id: change.id, reason, behind });
       for (const { path } of touched) heldPaths.add(path);
+      if (dependency) heldPaths.add(dependency);
       heldSpecs.add(specOf(change));
       const written = planWrites(withWaiting, touched, validate);
       if (written.kind === "planned") withWaiting = viewWith(withWaiting, written.changes);
     };
-    const dependency = ports.dependency?.(change);
     if ((dependency && heldPaths.has(dependency)) || touched.some(({ path }) => heldPaths.has(path))) {
       const brought = bring(change, board, group.send);
       if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
@@ -96,7 +100,7 @@ function forDelivery(change: UnsentChange, board: RecordView, planned: ReturnTyp
   if (written.kind === "conflict") return { refused: `${written.path} changed since it was read` };
   const extra = ports.complete?.(change, board, viewWith(board, written.changes));
   if (extra && "wait" in extra) return extra;
-  const message = extra?.message ?? ("message" in planned ? planned.message : undefined) ?? `record: ${change.command}`;
+  const message = ("message" in planned ? planned.message : undefined) ?? `record: ${change.command}`;
   return { changes: written.changes.concat(extra?.changes ?? []), message };
 }
 

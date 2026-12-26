@@ -71,12 +71,19 @@ function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): Sent | 
   if (!group.send.length) return silent ? { kind: "problem", reason: silent.reason } : early ? { kind: "blocked", reason: early.reason } : { kind: "nothing" };
   const began = now();
   const tip = commitAll(record, board, group);
-  if (!tip.ok) return { kind: "problem", reason: tip.reason };
+  if (!tip.ok) return stillQueued(ports, group, tip.reason);
   const pushed = record.push(tip.value, board.tip);
   if (pushed.kind === "refused") return { kind: "raced" };
-  if (pushed.kind !== "pushed") return { kind: "problem", reason: pushed.reason };
+  if (pushed.kind !== "pushed") return stillQueued(ports, group, pushed.reason);
   storeWrite(hub, project, history(), tip.value, began);
   return silent ? { kind: "problem", reason: silent.reason } : { kind: "sent", count: group.send.length };
+}
+
+function stillQueued({ hub }: SendPorts, { send }: Group, reason: string): Sent {
+  const noted = noteWaiting(hub, send.map(({ change, changes }) => ({
+    id: change.id, reason: `${changeWords(change)} remains pending (${changes.length} files). ${reason}`,
+  })));
+  return { kind: "problem", reason: noted.ok ? reason : noted.reason };
 }
 
 function commitAll({ commit }: SendPorts["record"], board: RecordView, { send }: Group) {

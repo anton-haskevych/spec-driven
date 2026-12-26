@@ -15,7 +15,7 @@ import { planWrites } from "../record/plan-writes";
 import { viewWith } from "../record/view";
 import { CARD_COMMAND, canRemoveCoverage, readCardIntent } from "./intents";
 import { findCard } from "./plans";
-import { missingSpecCards, openTargets, specCard, specCardSeed } from "./spec-card";
+import { missingSpecCards, specCard, specCardSeed } from "./spec-card";
 
 export type PublishedSpec = { claude: string; brief?: string } | "deleted" | undefined;
 export type PublishedSpecs = (name: string) => PublishedSpec;
@@ -34,7 +34,8 @@ export function coverageDelivery(published: PublishedSpecs): NonNullable<GroupPo
     if (!intent || !canRemoveCoverage(intent)) return;
     const original = findCard(before, intent.id);
     if (typeof original === "string") return;
-    const affected = intent.action === "close" ? openTargets(original) : intent.remove.map(ref => parseRef(ref).target);
+    const removed = original.coveredBy.filter(ref => intent.action === "close" || intent.remove.includes(ref));
+    const affected = removed.map(ref => parseRef(ref).target);
     return restoreCoverage(after, affected, published, isoTimestamp(new Date(change.madeAt)));
   };
 }
