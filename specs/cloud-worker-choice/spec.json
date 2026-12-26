@@ -1,6 +1,6 @@
 {
   "name": "cloud-worker-choice",
-  "planVersion": 2,
+  "planVersion": 3,
   "phases": [
     "1",
     "1a",
@@ -11,5 +11,5 @@
   "joinedFrom": "c195e191dc049d66305098c53485d02748856b60",
   "layout": 4,
   "status": "draft",
-  "lastRevision": "87271a74ecc49f6ba2a7eff330026f5e0f5461f115ffeb77a0c51ede3b5d747f"
+  "lastRevision": "3b14669f2ec2cff480c15df11c05780c0fca69acbbe9d9cd694db24dc1f86247"
 }

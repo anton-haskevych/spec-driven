@@ -37,5 +37,8 @@
       "text": "Share admission and launch execution across named local, named cloud and automatic starts. Preserve the distinct checks, queue order, release of failed claims and user-facing results.",
       "done": false
     }
+  ],
+  "needsDeployed": [
+    "session-identity-and-handoffs#1"
   ]
 }
