@@ -16,7 +16,21 @@
     {
       "id": "1.1",
       "text": "A missing `board.record` defaults to on with an origin, including settings and file plans. Upkeep repairs uncovered prep, file and joined specs when enabled.",
-      "done": false
+      "done": true,
+      "evidence": "1ac7c7a807406003748da73e652754385075db99 on origin/feat/one-board-pr-b",
+      "doneAt": "2026-12-26T14:12:06.329Z",
+      "doneBy": "cloud-7b9b61f3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-7b9b61f3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "one-board-pr-b"
     },
     {
       "id": "1.2",
