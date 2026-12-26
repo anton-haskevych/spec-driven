@@ -29,6 +29,10 @@ overseer request
 
 Keep native commands and format parsing under `runtime/{claude,codex}/`. Route through `commands/crew/worker-hosts.ts`. Reuse the host trait table for static facts. Expose native facts via the existing host when it needs I/O. Do not create another host hierarchy, dispatch loop, persistent queue or board. Shared code must have no Claude-only strings, commands, ID coercion or quota assumptions for a generic cloud request. Keep the existing local host behavior intact.
 
+## Preparing a cloud lane
+
+Both named and automatic launches use the same branch preparation before provider dispatch. The [launch decision](ledger/decision-cloud-launch-base.md) describes which commit the assignment uses and how a retry keeps its work. This applies to lanes of a shared spec branch. A group that ships alone keeps its own base.
+
 ## Shared behavior before Codex
 
 **Phase 1 owns the common behavior.** Use the existing Claude implementation as the first consumer. Run the same contract cases against Codex in phase 1a. Expose that choice in phase 2. The dependency is on working code, with no separate deployment between these phases.
