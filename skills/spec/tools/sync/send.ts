@@ -23,6 +23,7 @@ export interface SendPorts extends Omit<GroupPorts, "tooEarly"> {
   bringOlder(commonDirs: ReadonlySet<string>): Promise<ReadonlyMap<string, string>>;
   // Reads the remote now. Answers with why it couldn't.
   refresh(): Promise<string | undefined>;
+  recheck?(specs: readonly string[]): Promise<void>;
 }
 
 // `blocked`: by something on this computer, so waiting for the remote doesn't help.
@@ -42,13 +43,13 @@ export async function sendGroup(ports: SendPorts): Promise<Sent> {
     const stuck = await ports.bringOlder(new Set(waiting.value.map(({ commonDir }) => commonDir)));
     const problem = await ports.refresh();
     if (problem !== undefined) return { kind: "problem", reason: problem };
-    const sent = sendOnce(ports, stuck);
+    const sent = await sendOnce(ports, stuck);
     if (sent.kind !== "raced") return sent;
   }
   return { kind: "problem", reason: "the board moved each time a change was sent" };
 }
 
-function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): Sent | { kind: "raced" } {
+async function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): Promise<Sent | { kind: "raced" }> {
   const { hub, project, record, history, now } = ports;
   // One look: the push goes on top of exactly the board it was planned on.
   const seen = read(hub, (db) => ({ board: confirmedIn(db, project), unsent: unsentIn(db, project) }));
@@ -76,6 +77,8 @@ function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): Sent | 
   if (pushed.kind === "refused") return { kind: "raced" };
   if (pushed.kind !== "pushed") return stillQueued(ports, group, pushed.reason);
   storeWrite(hub, project, history(), tip.value, began);
+  const specs = new Set(group.send.flatMap(item => item.recheck ?? []));
+  if (specs.size) await ports.recheck?.([...specs]);
   return silent ? { kind: "problem", reason: silent.reason } : { kind: "sent", count: group.send.length };
 }
 

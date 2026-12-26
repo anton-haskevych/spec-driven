@@ -1,4 +1,4 @@
-import { publishedSpecs } from "./published-specs";
+import { publishedSpecs, recheckPublished } from "./published-specs";
 import { cardDependency, coverageDelivery } from "../cards/delivery";
 import { existsSync } from "node:fs";
 import { bringCommit } from "../core/bring-commit";
@@ -51,6 +51,7 @@ export function senderPorts(upkeep: Upkeep, commonDir: string, { runner, asyncRu
   if (!record) return undefined;
   return {
     ...sendPlanning, complete: coverageDelivery(publishedSpecs(git, upkeep)), hub: upkeep.hub, project: upkeep.project, now,
+    recheck: recheckPublished(git, upkeep, record, now),
     history: () => gitHistory(git, record),
     record: {
       push: record.push,

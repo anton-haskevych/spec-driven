@@ -42,20 +42,24 @@ export function coverageDelivery(published: PublishedSpecs): NonNullable<GroupPo
 
 function restoreCoverage(after: RecordView, affected: string[], published: PublishedSpecs, at: string) {
   const changes: FileChange[] = [];
+  const recheck: string[] = [];
   const targets = new Map(affected.map(name => [name, {}]));
   for (const name of missingSpecCards(after, targets)) {
     const facts = effectiveSpec(after, name, published);
     if (!facts) return { wait: `Waiting for published status of ${name}` };
     if (facts === "deleted") continue;
     const made = specCard(after, name, facts.seed, at, facts.fields);
-    if (!made) continue;
+    if (!made) {
+      if (!facts.joined) recheck.push(name);
+      continue;
+    }
     if ("refused" in made) return { wait: made.refused };
     const pair = planWrites(after, made.ops, validateRecordDoc);
     if (pair.kind !== "planned") return { wait: `Cannot add a replacement for ${name}` };
     changes.push(...pair.changes);
     after = viewWith(after, pair.changes);
   }
-  return { changes };
+  return { changes, ...(recheck.length && { recheck }) };
 }
 
 export function effectiveSpec(view: RecordView, name: string, published: PublishedSpecs) {
@@ -65,7 +69,7 @@ export function effectiveSpec(view: RecordView, name: string, published: Publish
   const joined = spec && spec.layout >= FIELDS_LAYOUT ? spec : undefined;
   const file = published(name);
   if (file === "deleted" && !spec) return "deleted";
-  if (!file || file === "deleted") return joined && { fields: joined, seed: { title: name } };
+  if (!file || file === "deleted") return joined && { joined: true, fields: joined, seed: { title: name } };
   if (!joined && parseFrontmatter(file.claude).kind === "invalid") return;
-  return { fields: specFieldsFrom(file.claude, joined), seed: specCardSeed(file.claude, name, file.brief) };
+  return { joined: !!joined, fields: specFieldsFrom(file.claude, joined), seed: specCardSeed(file.claude, name, file.brief) };
 }

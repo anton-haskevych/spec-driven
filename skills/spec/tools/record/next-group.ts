@@ -26,10 +26,10 @@ export interface GroupPorts {
   stamp?(change: UnsentChange, view: RecordView, ops: readonly RecordOp[]): RecordOp[];
 }
 
-type Completion = { changes: FileChange[] } | { wait: string };
+type Completion = { changes: FileChange[]; recheck?: string[] } | { wait: string };
 
 export interface Group {
-  send: { change: UnsentChange; changes: FileChange[]; message: string }[];
+  send: { change: UnsentChange; changes: FileChange[]; message: string; recheck?: string[] }[];
   // `behind`: the remote didn't answer, something on the board is in the way, or older changes that aren't here yet.
   wait: { id: number; reason: string; behind: "remote" | "publication" | "board" | "older changes" }[];
   // Without a reason it was on the board already.
@@ -101,7 +101,7 @@ function forDelivery(change: UnsentChange, board: RecordView, planned: ReturnTyp
   const extra = ports.complete?.(change, board, viewWith(board, written.changes));
   if (extra && "wait" in extra) return extra;
   const message = ("message" in planned ? planned.message : undefined) ?? `record: ${change.command}`;
-  return { changes: written.changes.concat(extra?.changes ?? []), message };
+  return { changes: written.changes.concat(extra?.changes ?? []), message, ...(extra?.recheck && { recheck: extra.recheck }) };
 }
 
 function planForGroup(change: UnsentChange, { planners, tooEarly }: GroupPorts, group: Group, unplanned: Set<unknown>): RecordPlan | undefined {

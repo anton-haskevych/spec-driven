@@ -1,3 +1,7 @@
+import { isoTimestamp } from "../core/schedule";
+import { change } from "../hub/change";
+import { coverPublishedSpec } from "../plan/published-coverage";
+import type { RecordPort } from "../record/ref";
 import type { PublishedSpecs } from "../cards/delivery";
 import { bringCommit } from "../core/bring-commit";
 import type { Git } from "../core/git";
@@ -28,6 +32,18 @@ export function publishedSpecs(git: Git, { hub, project }: Pick<Upkeep, "hub" | 
     const claude = file?.read("CLAUDE.md");
     if (!file || matches.length !== 1 || claude === undefined) return;
     return withoutUndefined({ claude, brief: file.read("product-brief.md") });
+  };
+}
+
+// A simultaneous file reopen may have checked the record while the old card was still open.
+export function recheckPublished(git: Git, { hub, project }: Pick<Upkeep, "hub" | "project">, record: RecordPort, now: () => number) {
+  return async (specs: readonly string[]) => {
+    const main = storedMain(hub, project);
+    if (!main.ok || !main.value) return;
+    for (const spec of specs) {
+      const text = await coverPublishedSpec(git, main.value.name, record, spec, isoTimestamp(new Date(now())));
+      if (text) change(hub, () => ({ ok: true, value: undefined, events: [{ project, spec, kind: "card-replaced", text }] }));
+    }
   };
 }
 
