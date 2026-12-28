@@ -1,0 +1,29 @@
+{
+  "id": "3",
+  "title": "Prevent concurrent writers from colliding on main",
+  "outcome": "Two sessions can publish different plans without making each other start over.",
+  "file": "phases/phase-3-coordinate-main-writes.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "C",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Coordinate the final main update across document, lane and field writers while keeping hooks and expected-tip protection.",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Classify ref races, unknown responses and terminal refusals consistently. Rebuild only stale proposals and reconcile uncertain delivery.",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Report the current result once and prevent finish from replaying terminal failures.",
+      "done": false
+    }
+  ]
+}

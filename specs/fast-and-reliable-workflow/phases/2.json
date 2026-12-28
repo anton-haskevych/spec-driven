@@ -1,0 +1,22 @@
+{
+  "id": "2",
+  "title": "Read only the work a spec needs",
+  "outcome": "A session can join or tidy a plan without reading every other plan in every folder.",
+  "file": "phases/phase-2-narrow-worktree-reads.md",
+  "needs": [],
+  "pr": "B",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Replace whole-project discovery in named join with target-specific reads that preserve dirty, merged and nested copies.",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Compute cleanup candidates first, skip empty work and reuse narrow holder checks for the remaining files.",
+      "done": false
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "fast-and-reliable-workflow",
+  "planVersion": 1,
+  "phases": [
+    "1",
+    "2",
+    "3",
+    "4"
+  ],
+  "joinedAt": "2026-12-27T19:06:39-08:00",
+  "joinedFrom": "e9afbf78584deeb155b5d1c98202bd0310cc88d2",
+  "layout": 4,
+  "status": "draft"
+}

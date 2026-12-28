@@ -1,0 +1,29 @@
+{
+  "id": "4",
+  "title": "Close safely while publication continues",
+  "outcome": "Once a save is secure, the author can close the session and the next agent gets the intended version.",
+  "file": "phases/phase-4-durable-handoff.md",
+  "needs": [
+    "3"
+  ],
+  "pr": "D",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Persist independently recoverable named saves with reachable Git inputs and safe handling of older attempts.",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Wake and resume delivery outside the author session without occupying the board sender during slow hooks.",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Link close, release, cleanup and dependent starts to the correct saved version. Explain pending and confirmed results to both hosts.",
+      "done": false
+    }
+  ]
+}

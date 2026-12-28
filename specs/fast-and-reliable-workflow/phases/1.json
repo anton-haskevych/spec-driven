@@ -1,0 +1,27 @@
+{
+  "id": "1",
+  "title": "Publish one spec from a shared checkout",
+  "outcome": "A session can publish its plan even when a neighbour has unpublished work.",
+  "file": "phases/phase-1-publish-one-spec.md",
+  "needs": [],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Select the committed delta of the named spec and permitted companions, including deletions and nested roots.",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Publish that delta from mixed main without moving the checkout or leaking local ancestry, preserving content checks and conflict handling.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Use the same scope and accepted baseline for resolution, close and subsequent edits. Update the shared send instructions.",
+      "done": false
+    }
+  ]
+}
