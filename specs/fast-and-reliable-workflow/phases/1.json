@@ -15,7 +15,7 @@
     },
     {
       "id": "1.2",
-      "text": "Publish that delta from mixed main without moving the checkout or leaking local ancestry, preserving content checks and conflict handling.",
+      "text": "Implement three-way delivery from a mixed checkout with content checks and conflict handling. Keep unrelated history out and leave the local index and files untouched.",
       "done": false
     },
     {
