@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "Replace whole-project discovery in named join with target-specific reads that preserve dirty, merged and nested copies.",
+      "text": "Limit join queries to the requested plan across root and nested folders. Retain uncommitted edits even when the branch is already part of main.",
       "done": false
     },
     {
