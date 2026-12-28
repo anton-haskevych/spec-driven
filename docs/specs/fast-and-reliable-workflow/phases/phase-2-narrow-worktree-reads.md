@@ -1,0 +1,32 @@
+---
+work: code
+code: true
+---
+
+# Phase 2 — Read only the work a spec needs
+
+**Goal:** Make the cost of joining and tidying follow the size of the requested plan.
+
+**Outcome:** A session can join or tidy a plan without reading every other plan in every folder. The risk is overlooking an uncommitted change in another folder.
+
+**Files to touch:**
+- `skills/spec/tools/commands/join.ts`
+- `skills/spec/tools/commands/join-tidy.ts`
+- `skills/spec/tools/plan/join-copies.ts`
+- `skills/spec/tools/plan/tidy-holders.ts`
+- `skills/spec/tools/plan/tidy.ts`
+- `skills/spec/tools/workspaces/folders.ts`
+- `skills/spec/tools/tests/join-command.git.test.ts`
+- `skills/spec/tools/tests/plan-tidy.test.ts`
+
+## Implementation guidance
+
+Follow [the read contract](../technical.md#reading-one-plan). Check the requested plan at known roots and possible alternate roots. Preserve the difference between an untouched old copy and work done since its branch point. Look for local changes even on a merged branch. Reuse scoped answers when checking which files are held. Keep broad reads available for callers that really need the full project.
+
+Calculate cleanup edits before asking who holds them. An empty edit set ends the operation. Keep blocker detection for files that would actually change. If a specific read is uncertain, protect the affected work and identify the failed operation accurately.
+
+**Regression.** Extend one existing join scenario with an unrelated folder that rejects broad status, plus a merged folder with a changed task in the target. Assert that the task survives, unrelated roots never reach Git and no full scan runs. Use the existing runner to count requests. Reuse current cleanup coverage for protected files.
+
+## Deliverables
+
+The tasks are on the board: `phase tick fast-and-reliable-workflow 2 <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
