@@ -1,6 +1,6 @@
 ---
 name: explore-waves
-description: "Run sequential waves of parallel, read-only codebase exploration. Use only for an explicit Explore Waves or wave exploration request, or when spec-driven calls this skill for prep framing or code execution. Generic requests to explore, map a system, debug, or check blast radius do not trigger it."
+description: "Structured wave-based codebase exploration using parallel read-only explorer subagents. Default 3 waves x 2 agents, sequential between waves with synthesis at the parent level. Use when mapping an unfamiliar system, tracing a bug across components, or checking the blast radius of a change. Also used by spec-driven during prep and code execution."
 argument-hint: '<focus area, optional wave and agent counts such as "5 waves of 3">'
 allowed-tools: Agent, Read, Glob, Grep, Bash, AskUserQuestion
 ---
@@ -11,11 +11,11 @@ Use parallel read-only explorers to answer a focused question. The parent checks
 
 ## Entry and scope
 
-- **Direct request** — `/spec-driven:explore-waves`, `$spec-driven:explore-waves`, `/explore-waves`, `$explore-waves` or a request for Explore Waves or wave exploration by name. Infer the focus from the request and recent conversation. Default to **3 waves of 2 agents**. Honor explicit overrides in the request or `$ARGUMENTS`, including wave count, width and agent type.
+- **General exploration** — Choose Explore Waves when parallel investigations can inform the next round of questions. Users can also request it by name or via `/spec-driven:explore-waves`, `$spec-driven:explore-waves`, `/explore-waves` or `$explore-waves`. Infer the focus from the request and recent conversation. Default to **3 waves of 2 agents**. Honor explicit overrides in the request or `$ARGUMENTS`, including wave count, width and agent type.
 - **[Prep Stage 0](../spec/prep.md#stage-0--frame-the-ask)** — use `spec-prep` for one wave of 1–2 explorers. Return just enough evidence to frame the ask. Leave implementation and craft research to prep after brief confirmation.
 - **[Execute §2](../spec/execute.md#2-recon-the-phase-seam--before-any-decomposition)** — use `phase-exec` for the selected code chunk, including after confirmed resume. Use up to three waves of two. Stop after one if Stage B and the first wave settle the scope, reuse and testing questions. Always return the testing estimate. Execute saves the note and runs preflight.
 
-Only these callers start exploration. Preserve the calling workflow's permissions and project guidance. A lens describes how to investigate once invoked.
+Preserve the calling workflow's permissions and project guidance. A lens describes how to investigate once invoked.
 
 ## Running a wave
 
