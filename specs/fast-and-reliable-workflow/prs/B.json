@@ -4,6 +4,9 @@
   "number": 179,
   "state": "merged",
   "headRefOid": "8e61d4caff5b0f3484c5f8cf1bf1724ad94d9a3a",
+  "mergedAt": "2026-12-28",
+  "mergedSha": "093609d2ab4353168e53345c0c43108e2fe0d12f",
+  "method": "squash",
   "delivery": {
     "number": 179,
     "base": "main",
@@ -20,8 +23,5 @@
         ]
       }
     ]
-  },
-  "mergedAt": "2026-12-27",
-  "mergedSha": "093609d2ab4353168e53345c0c43108e2fe0d12f",
-  "method": "squash"
+  }
 }
