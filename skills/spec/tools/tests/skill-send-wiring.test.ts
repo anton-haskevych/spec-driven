@@ -26,9 +26,9 @@ test.each(["handoff.md", "review.md", "prep.md", "create.md", "card.md", "update
   expect(read(file)).toContain("(references/send.md)");
 });
 
-test.each(["review.md", "prep.md", "create.md"])("%s handles sync conflicts using the published recovery step", file => {
+test.each(["review.md", "prep.md", "create.md"])("%s keeps registration warnings separate from named publication conflicts", file => {
   const sync = read(file).split(/\n\s*\n/).find(block => block.includes("spec.ts session register "));
   expect(sync).toContain("`main folder:`");
-  expect(sync).toContain(`— ${RESOLVE_DOCS_STEP}`);
+  expect(sync).not.toContain(RESOLVE_DOCS_STEP);
   expect(sync).toContain("(references/send.md)");
 });

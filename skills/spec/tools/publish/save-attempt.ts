@@ -1,3 +1,5 @@
+import type { CapturedDocs } from "./scoped-docs";
+import type { Receipt } from "./doc-receipts";
 import type { Git } from "../core/git";
 import { waitForMainFolder } from "../workspaces/main-folder-turn";
 import { begin, isMine, leave, note, OCCUPIED } from "./publications";
@@ -13,12 +15,14 @@ export interface Proposal {
   expected: string;
   commit: string;
   paths: string[];
+  documents?: CapturedDocs;
 }
 
 export interface Progress {
   source: string;
   pending?: Proposal;
   accepted?: Step;
+  receipt?: Receipt;
   first?: Pushed;
   snapshot?: Omit<Extract<Published, { kind: "published" }>, "snapshotMerged">;
   merge?: string;
@@ -44,17 +48,17 @@ export interface Save {
   close(): void;
 }
 
-export function openSave(git: Git, main: string, command: string, gate: PushGate, spec?: string, { adopts = false } = {}): Save {
+export function openSave(git: Git, main: string, command: string, gate: PushGate, spec?: string, { adopts = false, capture }: { adopts?: boolean; capture?: CapturedDocs } = {}): Save {
   const scope = publicationScope(git, main, command, spec);
   const publishing = { commonDir: scope.common, branch: scope.branch, key: scope.key };
   // A round could move the folder between two steps otherwise.
-  const folder = scope.branch === main ? requireValue(waitForMainFolder(scope.common)) : undefined;
+  const folder = !capture && scope.branch === main ? requireValue(waitForMainFolder(scope.common)) : undefined;
   const begun = begin(publishing, { adopts });
   if (!begun.ok) {
     folder?.();
     throw Error(begun.reason);
   }
-  const fresh = (): Progress => ({ source: commitAt(git), warnings: [] });
+  const fresh = (): Progress => ({ source: capture?.source ?? commitAt(git), warnings: [] });
   const { prior, isForeign } = begun.value;
   const save: Save = {
     git, scope, gate, isForeign, state: prior ?? fresh(),

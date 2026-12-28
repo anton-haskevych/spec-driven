@@ -1,3 +1,4 @@
+import { creditDocuments } from "./doc-receipts";
 import { fullCommit } from "../core/commit";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
@@ -45,7 +46,7 @@ export function begin({ commonDir, branch, key }: Publishing, { adopts = false, 
 
 // Without progress everything it began is done, or nothing was sent.
 export const note = (publishing: Publishing, progress: Progress | undefined, now = Date.now(), sender = processHolder(process.pid)): Result<void> =>
-  edit(publishing, sender, "progress = ?, at = ?", [progress === undefined ? null : JSON.stringify(progress), now]);
+  edit(publishing, sender, "progress = ?, at = ?", [progress === undefined ? null : JSON.stringify(progress), now], progress);
 
 // The next command may go on with it.
 export const leave = (publishing: Publishing, sender = processHolder(process.pid)): Result<void> => edit(publishing, sender, "sender = ?", [null]);
@@ -55,15 +56,23 @@ export function isMine({ commonDir, branch, key }: Publishing, sender = processH
   return mine.ok && mine.value;
 }
 
-export function isUnfinished({ commonDir, branch }: Omit<Publishing, "key">): boolean {
-  const found = inHub((hub) => read(hub, (db) => db.query("SELECT 1 FROM publications WHERE common_dir = ? AND branch = ? AND progress IS NOT NULL").get(commonDir, branch) !== null));
+export function isUnfinished({ commonDir, branch }: Omit<Publishing, "key">, owns?: (path: string) => boolean): boolean {
+  const found = inHub((hub) => read(hub, (db) => db.query<{ progress: string }, [string, string]>(
+    "SELECT progress FROM publications WHERE common_dir = ? AND branch = ? AND progress IS NOT NULL").get(commonDir, branch)));
   if (!found.ok) throw Error(found.reason);
-  return found.value;
+  if (!found.value || !owns) return !!found.value;
+  const progress = parseJson(found.value.progress);
+  if (!isProgress(progress)) throw Error("unreadable publication progress");
+  const documents = progress.pending?.documents ?? progress.receipt;
+  return !documents || documents.paths.some(owns);
 }
 
-function edit({ commonDir, branch, key }: Publishing, sender: string, set: string, values: (string | number | null)[]): Result<void> {
-  return inHub((hub) => change(hub, (db) => db.run(`UPDATE publications SET ${set} WHERE common_dir = ? AND branch = ? AND key = ? AND sender = ?`, [...values, commonDir, branch, key, sender]).changes
-    ? { ok: true, value: undefined, events: "bookkeeping" } : { ok: false, reason: OCCUPIED }));
+function edit({ commonDir, branch, key }: Publishing, sender: string, set: string, values: (string | number | null)[], progress?: Progress): Result<void> {
+  return inHub((hub) => change(hub, (db) => {
+    if (!db.run(`UPDATE publications SET ${set} WHERE common_dir = ? AND branch = ? AND key = ? AND sender = ?`, [...values, commonDir, branch, key, sender]).changes) return { ok: false, reason: OCCUPIED };
+    if (progress?.receipt) creditDocuments(db, commonDir, branch, progress.receipt);
+    return { ok: true, value: undefined, events: "bookkeeping" };
+  }));
 }
 
 const isProgress = (value: unknown): value is Progress =>

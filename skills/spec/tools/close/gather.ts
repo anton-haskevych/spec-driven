@@ -5,6 +5,9 @@ import { isJournalPath, isSpecDocPath } from "../core/spec-folders";
 import { laneOf, laneSpecBranch, phasesOnBranch } from "../pr/groups";
 import { HELD_COMMITS } from "../publish/held-commits";
 import { isUnfinished } from "../publish/publications";
+import { documentDelta } from "../publish/doc-receipts";
+import { verifyCompanions } from "../publish/scoped-docs";
+import { requireValue } from "../publish/save-scope";
 import { originTip, pendingSpecDocs } from "../publish/snapshot";
 import { whyItStays } from "../sync/outgoing-commits";
 import { laneTreeFacts } from "../trees/lane-facts";
@@ -25,7 +28,7 @@ export function gatherCloseFacts(deps: CloseDeps, scope: CloseScope): CloseFacts
   const place = branch === defaultBranch ? "main" : lane === undefined ? "branch" : "lane";
   const remote = !origin.ok ? { kind: "offline", reason: origin.reason } as const : !plan.ok ? { kind: "unreadable", reason: plan.reason } as const : remoteFacts(git, origin.value, scope, plan.value, place);
   // Last, because the rest takes a while and somebody can write here meanwhile.
-  return { spec, specDir, also, branch, defaultBranch, docs, place, remote, uncommitted: uncommittedHere(git), unfinishedSave: unfinishedSave(git, branch) };
+  return { spec, specDir, also, branch, defaultBranch, docs, place, remote, uncommitted: uncommittedHere(git), unfinishedSave: unfinishedSave(git, scope) };
 }
 
 function remoteFacts(git: Git, origin: OriginSeen, scope: CloseScope, plan: ScopePlan, place: CloseFacts["place"]): RemoteFacts {
@@ -42,7 +45,7 @@ function remoteFacts(git: Git, origin: OriginSeen, scope: CloseScope, plan: Scop
     ...plan.readWork(),
     unpushed: unpushed(git, scope, place, { origin, excluded: excludedRefs(scope, [...onOrigin, ...shared], pr) }),
     ...(pr ? { pr: pr.fact } : {}),
-    ...(place !== "main" && scope.docs === "main" ? { pendingDocs: pendingDocs(git, defaultBranch) } : {}),
+    ...(scope.docs === "main" ? { pendingDocs: place === "main" ? pendingHere(git, scope) : pendingDocs(git, defaultBranch) } : {}),
     ...(lane && { lane }),
     // Late, so that a change that was saved meanwhile is seen.
     board: plan.readBoard(),
@@ -50,10 +53,11 @@ function remoteFacts(git: Git, origin: OriginSeen, scope: CloseScope, plan: Scop
   };
 }
 
-function unfinishedSave(git: Git, branch: string): Result<boolean> {
+function unfinishedSave(git: Git, { branch, defaultBranch, specDir, also, docs }: CloseScope): Result<boolean> {
   const common = gitCommonDir(git);
   if (!common.ok) return common;
-  try { return { ok: true, value: isUnfinished({ commonDir: common.value, branch }) }; }
+  const owns = branch === defaultBranch && docs === "main" ? (path: string) => path.startsWith(specDir) || also.includes(path) : undefined;
+  try { return { ok: true, value: isUnfinished({ commonDir: common.value, branch }, owns) }; }
   catch (error) { return { ok: false, reason: error instanceof Error ? error.message : "the hub can't be read" }; }
 }
 
@@ -105,7 +109,21 @@ function excludedRefs(scope: CloseScope, onOrigin: readonly string[], pr: ReadPr
   ];
 }
 
-function unpushed(git: Git, { branch }: CloseScope, place: CloseFacts["place"], { origin, excluded }: { origin: OriginSeen; excluded: string[] }): RemoteFacts["unpushed"] {
+function pendingHere(git: Git, { branch, specDir, also }: CloseScope): Result<string[]> {
+  try {
+    const tip = requireValue(originTip(git, branch));
+    const source = requireValue(git.out(["rev-parse", "HEAD"]));
+    const base = requireValue(git.out(["--no-replace-objects", "merge-base", source, tip]));
+    const delta = documentDelta(git, branch, tip, source, base, path => path.startsWith(specDir) || also.includes(path));
+    verifyCompanions(git, delta, [...also]);
+    return { ok: true, value: delta.paths };
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : "cannot verify publication" };
+  }
+}
+
+function unpushed(git: Git, { branch, docs }: CloseScope, place: CloseFacts["place"], { origin, excluded }: { origin: OriginSeen; excluded: string[] }): RemoteFacts["unpushed"] {
+  if (place === "main" && docs === "main") return { ok: true, value: { commits: 0, code: [] } };
   const commits = commitsNotOn(git, excluded);
   if (!commits.ok) return commits;
   if (commits.value === 0) return { ok: true, value: { commits: 0, code: [] } };

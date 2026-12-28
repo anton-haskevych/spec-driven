@@ -3,16 +3,47 @@ import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../
 import { pushGate } from "../plan/push-gate";
 import { loadSettings } from "../playbook/settings";
 import { laneRefusal } from "../pr/load-layout";
+import { captureDocs } from "../publish/scoped-docs";
+import { namedSave } from "../publish/named-save";
 import { authorSave } from "../publish/save";
+import { closeRequest } from "./close-check";
 
-export const PUBLISH_DOCS_USAGE = "publish-docs [<spec-name>]";
+export const PUBLISH_DOCS_USAGE = "publish-docs [<spec-name> [--also <path>]…]";
 
-export function publishDocsReport(projectDir: string, args: readonly string[], runner: Runner = systemRunner): string {
-  if (loadSettings(projectDir).docs !== "main") return "publish-docs: docs: branch — spec docs ride the feature PR; use spec.ts push";
-  const branch = defaultBranch(projectDir, runner);
-  if (!branch) return `publish-docs: ${NO_DEFAULT_BRANCH}`;
-  const lane = laneRefusal(projectDir, runner, "publish-docs");
-  if (lane) return lane;
+export function prepareDocs(projectDir: string, args: readonly string[], runner: Runner = systemRunner): () => string {
+  try {
+    const request = args.length ? closeRequest(args, PUBLISH_DOCS_USAGE) : undefined;
+    if (typeof request === "string") return () => request;
+    if (loadSettings(projectDir).docs !== "main") return () => "publish-docs: docs: branch — spec docs ride the feature PR; use spec.ts push";
+    const main = defaultBranch(projectDir, runner);
+    if (!main) return () => "publish-docs: " + NO_DEFAULT_BRANCH;
+    const capture = request && captureDocs(projectDir, runner, main, request.spec, request.also);
+    let result: string | undefined;
+    return () => {
+      if (result !== undefined) return result;
+      const lane = laneRefusal(projectDir, runner, "publish-docs");
+      if (lane) return lane;
+      const git = gitAt(capture?.scope.top ?? projectDir, runner);
+      const gate = pushGate(projectDir, { runner });
+      if (capture) {
+        if (defaultBranch(projectDir, runner) !== main || loadSettings(projectDir).docs !== "main") return "publish-docs: destination changed";
+        result = namedSave(git, capture, gate);
+        return result;
+      }
+      if (request) {
+        const current = git.out(["symbolic-ref", "-q", "HEAD"]);
+        if (!current.ok || current.value === "refs/heads/" + main) return "publish-docs: checkout changed";
+      }
+      return authorSave(git, main, "publish-docs", gate, request?.spec);
+    };
+  } catch (error) {
+    return () => "publish-docs: " + (error instanceof Error ? error.message : "publication unavailable");
+  }
+}
 
-  return authorSave(gitAt(projectDir, runner), branch, "publish-docs", pushGate(projectDir, { runner }), args[0]);
+export function publishDocsReport(projectDir: string, args: readonly string[], runner?: Runner): string;
+export function publishDocsReport(projectDir: string, args: readonly string[], runner: Runner | undefined, refresh: () => Promise<boolean>): Promise<string>;
+export function publishDocsReport(projectDir: string, args: readonly string[], runner: Runner = systemRunner, refresh?: () => Promise<boolean>) {
+  const publish = prepareDocs(projectDir, args, runner);
+  return refresh ? refresh().then(publish) : publish();
 }

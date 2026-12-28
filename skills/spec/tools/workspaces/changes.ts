@@ -1,3 +1,4 @@
+import { uncredited } from "../publish/doc-receipts";
 import { gitFailureReason, type Git } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
 import type { Result } from "../core/result";
@@ -83,7 +84,8 @@ export function unsavedPaths(git: Git, paths: readonly string[]): Result<string[
 function commitsOnNoRemotePaths(git: Git, paths: readonly string[]): Result<string[]> {
   const log = git.run(["--no-optional-locks", "log", "--cc", "--format=", "--name-only", "-z", "HEAD", "--not", ...ON_A_REMOTE, "--", ...paths]);
   if (log.code !== 0) return { ok: false, reason: `git log failed: ${gitFailureReason(log.stderr) || `exit ${log.code}`}` };
-  return { ok: true, value: splitTrimmedZ(log.stdout) };
+  try { return { ok: true, value: uncredited(git, splitTrimmedZ(log.stdout)) }; }
+  catch (error) { return { ok: false, reason: error instanceof Error ? error.message : "cannot read publication receipts" }; }
 }
 
 function splitTrimmedZ(output: string): string[] {

@@ -89,7 +89,10 @@ export const COMMANDS: Record<string, Command> = {
   settings: { usage: "settings", run: (dir) => settingsReport(dir) },
   pr: { board: always, usage: PR_USAGE, run: (dir, args, given) => prCommand(dir, args, given) },
   push: { board: always, usage: PUSH_USAGE, run: (dir, args) => pushCommand(dir, args) },
-  "publish-docs": { board: always, usage: PUBLISH_DOCS_USAGE, run: (dir, args) => publishDocsReport(dir, args) },
+  "publish-docs": {
+    usage: PUBLISH_DOCS_USAGE,
+    run: (dir, args, { deps }) => publishDocsReport(dir, args, deps?.runner, () => bringUpToDate(dir, deps)),
+  },
   "resolve-docs": { board: (args) => args.includes("--push"), usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
   "merge-back": { board: (args) => args.includes("--push"), usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
   "close-check": { board: always, usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckReport(dir, args) },
@@ -98,8 +101,7 @@ export const COMMANDS: Record<string, Command> = {
   crew: { board: ([action]) => !crewAction(action)?.facts.needsNoBoard, usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
   focus: { board: always, usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },
   ship: { board: always, usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
-  // It asks nobody, because a person waits for it.
-  finish: { usage: FINISH_USAGE, run: (dir, args, given) => finishCommand(dir, args, given) },
+  finish: { usage: FINISH_USAGE, run: (dir, args, given) => finishCommand(dir, args, given, given.deps) },
   session: {
     usage: SESSION_USAGE,
     async run(dir, args, given) {
