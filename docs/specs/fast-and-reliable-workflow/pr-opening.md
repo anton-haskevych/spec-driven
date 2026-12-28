@@ -11,6 +11,9 @@ Four code releases. Start A and B together and ship each as soon as it passes, i
 | C | `feat/fast-and-reliable-workflow-pr-c` | Prevent competing local writes |
 | D | `feat/fast-and-reliable-workflow-pr-d` | Recoverable asynchronous close |
 
+Group B targets 2.118.3. Check the published version on main before merging to avoid a collision with A. Ship B locally as a ready PR, squash on green, and verify Claude and Codex installation from the signed release. Use the signed updater for Codex so open sessions keep their pinned versions.
+
 ## Pre-PR checks
 
-- [ ] gate: pre-pr
+- [x] gate: pre-pr
+  B passed `bun run verify` at `b851df6` and five focused Git cases. Each other group runs its own gate before opening.
