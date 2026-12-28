@@ -1,0 +1,32 @@
+{
+  "id": "1",
+  "title": "Recover a delayed handoff",
+  "outcome": "The overseer picks up a delayed handoff without another request. A short wait can delay that handoff while other eligible work continues. A conflicting result stays protected.",
+  "file": "phases/phase-1-recover-handoff.md",
+  "needs": [],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Keep publication reasons through direct continuation and requested releases. Distinguish an unsent change with its number and last error from an unreadable, stale, paused or finished plan. Verify that no held outcome reports success.",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Exercise a delayed completion through the real continuation caller. Give the sender a bounded chance, recheck the published task and evidence, and recover the original lane exactly once. Keep release-dependent waits exempt and rejected or missing evidence protected.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Recheck the running owner and current plan across recovery. Cover pause, takeover and uncertain branch publication without duplicating a push, changing assignments or awarding unverified credit.",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Align both overseer entries and their action tables. Exercise a delayed update, a correctable startup cycle and a repeated failed start. Keep supervising independent work, investigate uncertain sends and retain genuine stops, approval gates and review holds.",
+      "done": false
+    }
+  ]
+}

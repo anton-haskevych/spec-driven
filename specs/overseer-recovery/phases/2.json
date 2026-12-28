@@ -1,0 +1,32 @@
+{
+  "id": "2",
+  "title": "Resume before regrouping",
+  "outcome": "The crew keeps useful review groups after an earlier batch ships. It checks the previous delivery first and leaves uncertain or independent work intact.",
+  "file": "phases/phase-2-resume-before-regrouping.md",
+  "needs": [
+    "1"
+  ],
+  "sameFilesAs": [
+    "1"
+  ],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Surface a possible missing shared branch on a named crew's first scheduling pass after a merge, including assigned, unfinished and done-but-unshipped work. Keep recorded releases first and exclude unrelated crews and independent delivery.",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Route confirmed shared work through phase 1 before regrouping or clearing dependencies. Refresh the board and resume the existing handoff with group identities and ship-alone choices intact. Protect unknown layouts and avoid recurring prompts.",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Replay both starting states with isolated hosts, a local origin and the original single request. Verify one branch and handoff, unchanged cloud choice and review holds, no rescue prompt, duplicate launch or unauthorized plan change. Record observed agent behavior separately from caller tests.",
+      "done": false
+    }
+  ]
+}
