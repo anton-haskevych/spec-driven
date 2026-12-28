@@ -1,3 +1,4 @@
+import { versionProblem, type WaitingStart } from "../../launch/document-starts";
 import { NETWORK } from "../../core/remote-push";
 import { systemAsyncRunner } from "../../core/run";
 import { branchHistory, type BranchHistory } from "../../crew/branch-history";
@@ -28,7 +29,7 @@ export type SpecBranchStarter = (projectDir: string, spec: string, shipAlone: st
 export const systemSpecBranchStarter = (deps: PhaseDeps): SpecBranchStarter => (projectDir, spec, shipAlone) => startSpecBranch(projectDir, deps, spec, shipAlone);
 
 // For crew start --spec: `ok: false` means the run must not start.
-export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec: string, shipAlone: string[]): Promise<{ ok: boolean; lines: string[] }> {
+export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec: string, shipAlone: string[], waiting?: WaitingStart): Promise<{ ok: boolean; lines: string[] }> {
   const refused = (reason: string) => ({ ok: false, lines: [reason] });
   const branch = defaultBranch(projectDir, deps.runner);
   if (!branch) return refused("no default branch (origin/HEAD is unset)");
@@ -37,6 +38,8 @@ export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec:
   if (!port) return refused("this repo has no origin; spec-branch mode needs the board's record");
   const base = boardBase(git, branch, "spec-branch mode");
   if (!base.ok) return refused(base.reason);
+  const problem = waiting && versionProblem(waiting.versions, projectDir, deps.runner, base.value.tip);
+  if (problem) return refused(problem);
   const existing = existingSpecBranches(git, spec);
   if (!existing.ok) return refused(existing.reason);
   const current = port.fetchTip();

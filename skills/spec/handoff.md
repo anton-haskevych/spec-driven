@@ -137,6 +137,8 @@ Next: <what the next agent should pick up>
 
 ## 3b. Finish
 
+On Claude and Codex, report local safety, remote delivery and checkout freshness separately. A recoverable named save lets you leave when `finish` says so. Its claim and cleanup can still be waiting for publication. Never report them as completed early or start a second worker to check a pending start.
+
 For how the session closes and when the claim returns, see [Finish](references/tools/publication.md#finish).
 
 `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts finish <spec-name>` (repeat `--also <path>` for each companion this session committed, including both paths of a card move and any project lesson) does the rest, in this order: the spec's status, the send, the leftovers of a frozen `progress.md`, then giving the phase back, ending the session and removing finished folders. It checks before each of them, and gives the phase back only when nothing is left that needs this session. What is saved here leaves by itself afterwards, so never wait for it or check on it: `goes back by itself` and `being sent` are final answers. Never run those steps yourself.

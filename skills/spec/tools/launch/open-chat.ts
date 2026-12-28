@@ -13,11 +13,12 @@ export interface AuthorWords {
 }
 
 // A new Codex chat. Nobody sees a terminal that shows whether it opened, so a lost answer is looked up once.
-export async function openChat(host: Pick<WorkerHost, "start" | "find">, cwd: string, request: LaunchRequest, words: AuthorWords = {}): Promise<Opened> {
+export async function openChat(host: Pick<WorkerHost, "start" | "find">, cwd: string, request: LaunchRequest, words: AuthorWords = {}, record?: (identity: StartIdentity) => boolean): Promise<Opened> {
   const { spec, subCommand, target } = request;
   const title = launchTitle(spec, subCommand, target);
   let sent: StartIdentity | undefined;
   const outcome = await host.start({ cwd, title, skill: SKILL, prompt: firstMessage(request, words) }, async (about, issue) => {
+    if (record && !record(about)) return "another sender already issued this start";
     sent = about;
     issue();
     return undefined;
@@ -25,8 +26,8 @@ export async function openChat(host: Pick<WorkerHost, "start" | "find">, cwd: st
   if (outcome.kind === "not-started") return { line: `launch: ${outcome.reason}`, notStarted: outcome.reason };
   const lookup = outcome.kind === "uncertain" && sent ? await host.find(sent, false) : undefined;
   const chat = `codex://threads/${sent?.thread?.id}`;
-  if (outcome.kind === "started" || lookup?.kind === "found") return { line: `Launched: Codex — ${title} · ${chat}` };
-  return { line: `launch: the start of ${title} isn't confirmed. Look at ${chat} before you start it again.` };
+  if (outcome.kind === "started" || lookup?.kind === "found") return { confirmed:true, line: `Launched: Codex — ${title} · ${chat}` };
+  return { uncertain:true, line: `launch: the start of ${title} isn't confirmed. Look at ${chat} before you start it again.` };
 }
 
 // How a Codex chat that a person can open is told what it is for.

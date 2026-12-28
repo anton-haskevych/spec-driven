@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { RELEASE_MS, releaseOf, type ClaimRow } from "../claims/claim-row";
 import type { Result } from "../core/result";
+import { waitingForDocuments } from "../hub/document-tables";
 import { change } from "../hub/change";
 import { holding, take, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
@@ -16,6 +17,8 @@ export interface Closing extends Closed {
   phase?: { spec: string; phase: string };
   // The newest commit that has to be on origin first. Absent: they were all there.
   head?: string;
+  revision?: string;
+  saves?: string[];
   askedAt: number;
 }
 
@@ -23,9 +26,9 @@ interface Stored extends Closed { spec: string; phase: string; head: string | nu
 
 export function closingsIn(db: Database, project: string, session?: string): Closing[] {
   // The session itself comes after its phases.
-  return db.query<Stored, [string, string | null]>(`SELECT project, session, spec, phase, common_dir AS commonDir, person, host, head, asked_at AS askedAt FROM closings
+  return db.query<Stored & { revision: string | null; saves: string | null }, [string, string | null]>(`SELECT project, session, spec, phase, common_dir AS commonDir, person, host, head, revision, saves, asked_at AS askedAt FROM closings
     WHERE project = ?1 AND (?2 IS NULL OR session = ?2) ORDER BY phase = '', asked_at`).all(project, session ?? null)
-    .map(({ spec, phase, head, ...row }) => ({ ...row, ...(phase && { phase: { spec, phase } }), ...(head !== null && { head }) }));
+    .map(({ spec, phase, head, revision, saves, ...row }) => ({ ...row, ...(revision && { revision }), ...(saves && { saves: JSON.parse(saves) }), ...(phase && { phase: { spec, phase } }), ...(head !== null && { head }) }));
 }
 
 export const closingsOf = (hub: Hub, project: string, session?: string): Result<Closing[]> => read(hub, (db) => closingsIn(db, project, session));
@@ -34,10 +37,11 @@ export const isClosing = (db: Database, project: string): boolean => db.query("S
 
 // The phases of a session that go back. Its folders are looked after once more, in the same change: from here on it gave
 // them back, whenever its process dies.
-export function givePhasesBack(hub: Hub, commonDir: string, claims: readonly ClaimRow[], head: string | undefined, now: number): Result<void> {
+export function givePhasesBack(hub: Hub, commonDir: string, claims: readonly ClaimRow[], head: string | undefined, now: number, saves?: string[]): Result<void> {
   return change(hub, (db) => {
     for (const claim of claims) {
-      put(db, { ...claim, commonDir, host: claim.machine, head: head ?? null, askedAt: now });
+      if (holding(db, releaseOf(claim), now)) return { ok: false, reason: "claim return in progress" };
+      put(db, { ...claim, commonDir, host: claim.machine, head: head ?? null, askedAt: now }, saves);
       leaveFolderIn(db, claim, now);
     }
     return { ok: true, value: undefined, events: "bookkeeping" };
@@ -49,13 +53,17 @@ export function endLater(hub: Hub, closed: Closed, now: number): Result<void> {
 }
 
 // A second `finish` doesn't know the commits of the first one any more.
-function put(db: Database, { project, session, spec, phase, commonDir, person, host, head, askedAt }: Stored): void {
-  db.run(`INSERT INTO closings (project, session, spec, phase, common_dir, person, host, head, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT DO UPDATE SET asked_at = excluded.asked_at, head = coalesce(excluded.head, head)`, [project, session, spec, phase, commonDir, person, host, head, askedAt]);
+function put(db: Database, { project, session, spec, phase, commonDir, person, host, head, askedAt }: Stored, linked: string[] = []): void {
+  const saves = db.query<{id:string}, [string,string,string]>(`SELECT id FROM document_saves WHERE project=? AND session=? AND (?3='' OR spec=?3) AND landed IS NULL`)
+    .all(project, session, spec).map(row => row.id);
+  for (const id of linked) if (!saves.includes(id)) saves.push(id);
+  db.run(`INSERT INTO closings (project, session, spec, phase, common_dir, person, host, head, asked_at, revision, saves) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT DO UPDATE SET asked_at=excluded.asked_at, head=coalesce(excluded.head, head), revision=excluded.revision, saves=excluded.saves`,
+    [project, session, spec, phase, commonDir, person, host, head, askedAt, crypto.randomUUID(), saves.length ? JSON.stringify(saves) : null]);
 }
 
 export function forgetClosing(hub: Hub, closing: Closing): Result<void> {
-  return change(hub, (db) => (drop(db, closing), { ok: true, value: undefined, events: "bookkeeping" }));
+  return change(hub, (db) => (db.run(`DELETE FROM closings WHERE ${HERE} AND revision IS ?`, [...keyOf(closing), closing.revision ?? null]), { ok: true, value: undefined, events: "bookkeeping" }));
 }
 
 const HERE = "project = ? AND session = ? AND spec = ? AND phase = ?";
@@ -66,6 +74,7 @@ const drop = (db: Database, closing: Pick<Closing, "project" | "session" | "phas
 // one change each, so one of the two always sees the other.
 export function keepPhase(hub: Hub, { project, session, ...phase }: { project: string; session: string; spec: string; phase: string }, now: number): Result<void> {
   return change(hub, (db) => {
+    if (waitingForDocuments(db, project, phase.spec)) return { ok: false, reason: "saved documents are still being published" };
     const isGoing = db.query(`SELECT 1 FROM closings WHERE ${HERE}`).get(...keyOf({ project, session, phase })) !== null;
     if (isGoing && holding(db, releaseOf({ project, ...phase }), now)) return { ok: false, reason: "you gave it back, and that is under way. Try again in a moment" };
     if (isGoing) drop(db, { project, session, phase });
@@ -73,10 +82,31 @@ export function keepPhase(hub: Hub, { project, session, ...phase }: { project: s
   });
 }
 
-// Undefined: the session took it again, or somebody else is at it.
+export function currentClosing(db: Database, closing: Closing) {
+  const { project, phase, session } = closing;
+  if (!db.query(`SELECT 1 FROM closings WHERE ${HERE} AND revision IS ?`).get(...keyOf(closing), closing.revision ?? null)) return false;
+  if (phase ? waitingForDocuments(db, project, phase.spec, session) :
+    db.query("SELECT 1 FROM document_saves WHERE project=? AND session=? AND landed IS NULL").get(project,session)) return false;
+  return !closing.saves?.some(id => !db.query("SELECT 1 FROM document_saves WHERE id=? AND landed IS NOT NULL").get(id));
+}
+
+export function holdsDocuments(hub: Hub, project: string, spec: string) {
+  const result = read(hub, db => waitingForDocuments(db, project, spec));
+  return !result.ok || result.value;
+}
+
+export function reserveReturn(hub: Hub, claim: ClaimRow, now: number) {
+  return change(hub, db => {
+    if (waitingForDocuments(db, claim.project, claim.spec) || db.query(`SELECT 1 FROM closings WHERE ${HERE}`)
+      .get(...keyOf({ ...claim, phase: claim }))) return { ok: false, reason: "waiting for saved work" };
+    const lease = take(db, releaseOf(claim), claim.session, now, RELEASE_MS);
+    return lease ? { ok: true, value: lease, events: "bookkeeping" } : { ok: false, reason: "claim return in progress" };
+  });
+}
+
 export function beginGivingBack(hub: Hub, closing: Closing, claim: ClaimRow, by: string, now: number): Result<Lease | undefined> {
   return change(hub, (db) => {
-    const isWanted = db.query(`SELECT 1 FROM closings WHERE ${HERE}`).get(...keyOf(closing)) !== null;
+    const isWanted = currentClosing(db, closing);
     return { ok: true, value: isWanted ? take(db, releaseOf(claim), by, now, RELEASE_MS) : undefined, events: "bookkeeping" };
   });
 }

@@ -9,6 +9,7 @@ import { changeRun, onTheBoardsCrew, startCrew } from "../../crew/rules/starting
 import { takeOverCrew } from "../../crew/rules/rotation";
 import { handOff, pause, resumeCrew, resumeStep } from "../../crew/rules/takeover";
 import { whoDirects } from "../../crew/who-directs";
+import { deferStart } from "../../launch/document-starts";
 import { SPEC_NAME } from "../../launch/title";
 import type { Liveness } from "../../runtime/liveness";
 import type { LiveSession } from "../../sessions/live";
@@ -36,7 +37,7 @@ interface Wanted {
   limits: Partial<Pick<CrewRun, "workers" | "babysitters" | "cloudWorkers" | "cloudRefill">>;
 }
 
-export async function startOrTakeOver(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, cutBranch: SpecBranchStarter = systemSpecBranchStarter(deps)): Promise<string> {
+export async function startOrTakeOver(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, cutBranch: SpecBranchStarter = systemSpecBranchStarter(deps), resuming = false): Promise<string> {
   const wanted = parseStart(args);
   if (!wanted) return "usage: " + START_CREW_USAGE;
   const own = ownSessionId(deps.env);
@@ -56,6 +57,10 @@ export async function startOrTakeOver(root: string, args: readonly string[], cre
   const chat = await chatStartedFor(crews, own, deps);
   const refused = notForThisChat(chat, open);
   if (refused) return "crew start: " + refused;
+  if (!resuming && wanted.spec && (!open || open.state === "finished")) {
+    const waiting = deferStart(crews.project, wanted.spec, deps.env, {kind:"crew",root,args});
+    if (waiting) return waiting;
+  }
   const started = open && open.state !== "finished" ? lead(crews, open, own, { ...wanted, ...(chat?.kind === "next" && { rotation: chat.rotation.id }) }, deps) : await startNew(root, crews, own, wanted, deps, cutBranch);
   if (started.ok && wanted.spec !== undefined) listenHere(gitAt(root, deps.runner), own, { spec: wanted.spec });
   return started.ok ? started.value : "crew start: " + started.reason;

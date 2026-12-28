@@ -10,6 +10,7 @@ import { checkScope, commitAt, publicationScope, requireValue, type SaveScope } 
 import { originTip } from "./snapshot";
 
 export interface CapturedDocs extends DocumentDelta {
+  requestId?: string;
   scope: SaveScope;
   folder: string;
   also: string[];

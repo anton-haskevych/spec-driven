@@ -38,6 +38,7 @@ function initial(save: Save, lines: string[]) {
 }
 
 export interface SendResult {
+  retry?: boolean;
   kind: "sent" | "recovered" | "stopped";
   report: string;
 }

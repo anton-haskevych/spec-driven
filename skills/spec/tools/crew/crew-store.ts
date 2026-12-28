@@ -1,3 +1,4 @@
+import { waitingForDocuments } from "../hub/document-tables";
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
@@ -60,6 +61,8 @@ export function holdForRelease(hub: Hub, claim: ClaimRow, by: string, now: numbe
   return change(hub, (db) => {
     const { workers } = readCrews(db, now);
     if (workers.some((worker) => occupies(worker) && isSession(worker, claim.session))) return { ok: false, reason: "its worker has its place again" };
+    if (waitingForDocuments(db, claim.project, claim.spec) || db.query("SELECT 1 FROM closings WHERE project=? AND session=? AND spec=? AND phase=?")
+      .get(claim.project, claim.session, claim.spec, claim.phase)) return { ok: false, reason: "waiting for saved work" };
     const lease = take(db, releaseOf(claim), by, now, RELEASE_MS);
     return lease ? { ok: true, value: lease, events: "bookkeeping" } : { ok: false, reason: "somebody releases it already" };
   });

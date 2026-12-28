@@ -66,13 +66,22 @@ export function isUnfinished({ commonDir, branch }: Omit<Publishing, "key">, own
   const progress = parseJson(found.value.progress);
   if (!isProgress(progress)) throw Error("unreadable publication progress");
   const documents = progress.pending?.documents ?? progress.receipt;
+  if (documents?.requestId && requireValueForRequest(documents.requestId, commonDir)) return false;
   return !documents || documents.paths.some(owns);
+}
+
+function requireValueForRequest(id: string, common: string) {
+  const row = inHub(hub => read(hub, db => db.query("SELECT 1 FROM document_saves WHERE id=? AND common_dir=?").get(id, common)));
+  return row.ok && !!row.value;
 }
 
 function edit({ commonDir, branch, key, lease }: Publishing, sender: string, set: string, values: (string | number | null)[], progress?: Progress): Result<void> {
   return inHub((hub) => change(hub, (db) => {
     if (lease && !isHeld(db, lease)) return { ok: false, reason: OCCUPIED };
     if (!db.run(`UPDATE publications SET ${set} WHERE common_dir = ? AND branch = ? AND key = ? AND sender = ?`, [...values, commonDir, branch, key, sender]).changes) return { ok: false, reason: OCCUPIED };
+    const attempt = progress?.pending;
+    if (attempt?.documents?.requestId) db.run("UPDATE document_saves SET expected=?, proposal=? WHERE id=?",
+      [attempt.expected, attempt.commit, attempt.documents.requestId]);
     if (progress?.receipt) creditDocuments(db, commonDir, branch, progress.receipt);
     return { ok: true, value: undefined, events: "bookkeeping" };
   }));

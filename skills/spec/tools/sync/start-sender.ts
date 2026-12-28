@@ -1,3 +1,4 @@
+import { wakeDocuments } from "./start-documents";
 import { join } from "node:path";
 import { backgroundEnv } from "../core/background-env";
 import { isOffLimits } from "../core/off-limits";
@@ -17,6 +18,7 @@ export function startSender(start: SenderStart): void {
 // For whoever looks at a project: its last sender can have died, or given up while the remote was away. So can a
 // command in the middle of a claim.
 export function sendWhatIsLeft(hub: Hub, project: string, commonDir: string, now: number, start: (start: SenderStart) => void = startSender): void {
+  wakeDocuments(project);
   const left = read(hub, (db) => isSomethingLeft(db, project, now));
   const turn = left.ok && left.value ? takeSendingWhenLeft(hub, project, now) : undefined;
   if (turn) start({ project, commonDir, turn });

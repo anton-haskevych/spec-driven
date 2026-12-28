@@ -12,11 +12,17 @@ export interface DocumentDelta {
 }
 
 export interface Receipt extends DocumentDelta {
+  requestId?: string;
   origin: string;
   landed: string;
 }
 
 export function creditDocuments(db: Database, common: string, branch: string, receipt: Receipt) {
+  if (receipt.requestId) {
+    const credited = db.run(`UPDATE document_saves SET landed=?, reason=NULL, held=0, cleanup=coalesce(cleanup,'pins')
+      WHERE id=? AND common_dir=? AND (landed IS NULL OR landed=?)`, [receipt.landed, receipt.requestId, common, receipt.landed]);
+    if (!credited.changes) throw Error("document request changed");
+  }
   const write = db.query("INSERT OR REPLACE INTO doc_receipts (common_dir, origin, branch, path, base, source, landed) VALUES (?, ?, ?, ?, ?, ?, ?)");
   for (const path of receipt.paths)
     write.run(common, receipt.origin, branch, path, receipt.bases[path] ?? receipt.base, receipt.source, receipt.landed);

@@ -3,6 +3,7 @@ import { gitAt } from "../../core/git";
 import { factsOf, specCrewsBeside } from "../../crew/crew-facts";
 import { tick, type Looked, type Tried } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
+import { waitingForDocuments } from "../../hub/document-tables";
 import { endLine } from "../../crew/ended-work";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
 import { nameOf, occupies, startsAtOnce, takesSlot, type Worker } from "../../crew/rules/crews";
@@ -103,7 +104,11 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
       report.done.push(...released.done);
       report.forYou.push(...released.waiting, ...stoppedFor(crews, pass.run, released));
     },
-    choose: (rows) => board.choose(rows, { seen: workers.seen, wordsOf }),
+    choose: async (rows) => {
+      const choices = await board.choose(rows, { seen: workers.seen, wordsOf });
+      return Iterator.from(choices).filter(({spec}) => !waitingForDocuments(crews.hub.db, crews.project, spec)
+        && !crews.hub.db.query("SELECT 1 FROM document_starts WHERE project=? AND spec=? AND result IS NULL").get(crews.project,spec));
+    },
   }, pass.run);
   const about = tickAnswer(await tellWorkers({ crews, deps, by, run: factsOf(crews, pass.run).run, workers }), deps.now().getTime());
   report.done.push(...about.done);

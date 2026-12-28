@@ -27,16 +27,20 @@ export function rememberConflict(owner: string, capture?: CapturedDocs) {
   })));
 }
 
+class RetryDelivery extends Error {}
+
 function publish(save: Save, capture: CapturedDocs) {
   const { git, scope: { main, spec } } = save;
-  const owner = publicationScope(git, main, "resolve-docs", spec).key;
+  const owner = capture.requestId ?? publicationScope(git, main, "resolve-docs", spec).key;
   const outcome = reconcile(save);
   const prior = save.state.receipt;
   const covered = prior?.source === capture.source && capture.paths.every(path => prior.paths.includes(path));
   if (save.isForeign || outcome === "never arrived" || (save.state.accepted && !covered)) save.restart();
   if (!save.state.accepted) {
     for (let attempt = 0; attempt < 2; attempt++) {
-      const tip = requireValue(pinDefault(git, main));
+      const pinned = pinDefault(git, main);
+      if (!pinned.ok) throw new RetryDelivery(pinned.reason);
+      const tip = pinned.value;
       const result = propose(git, capture, tip);
       if (result.conflict) {
         rememberConflict(owner, capture);
@@ -47,7 +51,7 @@ function publish(save: Save, capture: CapturedDocs) {
     }
   }
   const receipt = save.state.receipt;
-  if (!receipt) throw Error("cannot confirm delivery of the requested documents");
+  if (!receipt) throw new RetryDelivery("cannot confirm delivery of the requested documents");
   rememberConflict(owner);
   save.finish();
   if (receipt.paths.length) projectChanged();
@@ -58,13 +62,14 @@ function publish(save: Save, capture: CapturedDocs) {
 export function namedSave(git: Git, capture: CapturedDocs, gate: PushGate): SendResult {
   let kind: SendResult["kind"] = "stopped";
   let save: Save | undefined;
-  let report: string;
+  let report: string, retry = false;
   try {
     const { main, spec } = capture.scope;
     save = openSave(git, main, "publish-docs", gate, spec, { adopts: true, capture });
     report = publish(save, capture);
     kind = "sent";
   } catch (error) {
+    retry = error instanceof RetryDelivery || !!save?.state.pending;
     report = "publish-docs: " + (error instanceof Error ? error.message : "publication unavailable");
     if (save && !save.state.pending && !save.state.accepted) {
       try { save.finish(); } catch { report += " Preserve the original save."; }
@@ -72,5 +77,5 @@ export function namedSave(git: Git, capture: CapturedDocs, gate: PushGate): Send
   } finally {
     save?.close();
   }
-  return { kind, report: [report, ...save?.state.warnings ?? []].join("\n") };
+  return { kind, ...(retry && { retry }), report: [report, ...save?.state.warnings ?? []].join("\n") };
 }

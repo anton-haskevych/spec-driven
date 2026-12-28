@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { stateDirIn } from "../../core/git";
 import type { Result } from "../../core/result";
+import { waitingForDocuments } from "../../hub/document-tables";
 import { read } from "../../hub/open";
 import type { LookAfterPorts } from "../../crew/actions/look-after";
 import { cloudLaunch } from "../../crew/actions/launch-cloud";
@@ -32,8 +33,12 @@ const never = () => { throw Error("this command starts nobody"); };
 export function crewWorkers(crews: ProjectCrews, root: string, deps: CrewDeps, launches: Pick<LaunchWorld, "toldTo" | "objection"> = { toldTo: never, objection: never }): CrewWorkers {
   const { store, commonDir } = crews;
   const world = workerWorld(crews, deps), asked = workerPorts(world);
-  const starts = launchPorts({ deps, store, ...launches, placeTree: guardedPlace(root, deps), briefs: join(stateDirIn(commonDir, "crew"), "briefs") });
-  const inCloud = cloudLaunch(cloudSteps({ crews, root, mainFolder: world.folderOf, deps, folder: folderForCloud(starts, deps, store), ...launches }), asked.now);
+  const checked = {...launches, async objection(worker:Worker) {
+    const reason = await launches.objection(worker);
+    return reason ?? (waitingForDocuments(crews.hub.db,crews.project,worker.spec) ? "waiting for publication" : undefined);
+  }};
+  const starts = launchPorts({ deps, store, ...checked, placeTree: guardedPlace(root, deps), briefs: join(stateDirIn(commonDir, "crew"), "briefs") });
+  const inCloud = cloudLaunch(cloudSteps({ crews, root, mainFolder: world.folderOf, deps, folder: folderForCloud(starts, deps, store), ...checked }), asked.now);
   return Object.assign(asked, starts, {
     place: (worker: Worker) => (worker.cloud ? inCloud : starts).place(worker),
     request: (worker: Worker, instructions: readonly string[]) => (worker.cloud ? inCloud : starts).request(worker, instructions),

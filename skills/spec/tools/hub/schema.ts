@@ -1,10 +1,11 @@
+import { DOCUMENT_WRITER, documentTables } from "./document-tables";
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 26;
+export const SCHEMA = 27;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
-export const WRITER = 7;
+export const WRITER = DOCUMENT_WRITER;
 export const COVERAGE_WRITER = 7;
 export const REFILL_WRITER = 6;
 export const DESTINATION_WRITER = 5;
@@ -18,7 +19,6 @@ export const BASED_ON_WRITER = 4;
 
 interface Table {
   columns: string;
-  // Limits across rows, by name.
   indexes?: Record<string, string>;
   // What is saved together with a change of this table, also by an older version that doesn't know of it.
   triggers?: Record<string, string>;
@@ -26,7 +26,7 @@ interface Table {
   comesBackFrom: "a new hub" | "the remote" | "the sessions" | "the folders" | "the damaged file";
 }
 
-type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "displaced_changes" | "claim_attempts"
+type TableName = keyof typeof documentTables | "meta" | "projects" | "clones" | "events" | "unsent" | "displaced_changes" | "claim_attempts"
   | "release_checks" | "doc_conflicts" | "doc_receipts" | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "main_folders" | "folders" | "kept_folders" | "main_documents"
   | "listeners" | "phase_folders" | "closings" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "rotations" | "moves";
 
@@ -40,6 +40,7 @@ const nextOverseer = (run: "NEW" | "runs", at: string) => `INSERT INTO run_overs
     (SELECT noted_through FROM run_overseers WHERE session = ${run}.overseer AND noted_through IS NOT NULL ORDER BY rowid DESC LIMIT 1)`;
 
 const TABLES: Record<TableName, Table> = {
+  ...documentTables,
   meta: { comesBackFrom: "a new hub", columns: "key TEXT PRIMARY KEY, value TEXT NOT NULL" },
   projects: { comesBackFrom: "the sessions", columns: "id TEXT PRIMARY KEY, remote TEXT" },
   clones: { comesBackFrom: "the sessions", columns: "common_dir TEXT PRIMARY KEY, project TEXT NOT NULL, main_dir TEXT NOT NULL" },
@@ -63,8 +64,6 @@ const TABLES: Record<TableName, Table> = {
     columns: `id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, common_dir TEXT NOT NULL, kind TEXT NOT NULL, args TEXT NOT NULL,
       actor TEXT NOT NULL, made_at INTEGER NOT NULL, marker TEXT, reason TEXT NOT NULL, displaced_at INTEGER NOT NULL, shown_to TEXT NOT NULL, settled_by TEXT`,
   },
-  // How far publishing the documents of a branch got, saved by publish/publications.ts. `sender` is the process that is at it,
-  // `at` when it last wrote. Without `progress` nothing is unfinished.
   publications: {
     comesBackFrom: "the damaged file",
     columns: "common_dir TEXT, branch TEXT, key TEXT NOT NULL, sender TEXT, progress TEXT, at INTEGER NOT NULL, PRIMARY KEY (common_dir, branch)",
@@ -149,7 +148,7 @@ const TABLES: Record<TableName, Table> = {
   closings: {
     comesBackFrom: "the damaged file",
     columns: `project TEXT, session TEXT, spec TEXT, phase TEXT, common_dir TEXT NOT NULL, person TEXT NOT NULL, host TEXT NOT NULL, head TEXT,
-      asked_at INTEGER NOT NULL, PRIMARY KEY (project, session, spec, phase)`,
+      asked_at INTEGER NOT NULL, revision TEXT, saves TEXT, PRIMARY KEY (project, session, spec, phase)`,
   },
   // Every session that ran a crew, in order, written by the triggers of `runs`. `noted_through` is the last message of that chat
   // that was dealt with, saved by crew/overseer/instruction-store.ts. It stands before `runs`, so after damage it is copied first.

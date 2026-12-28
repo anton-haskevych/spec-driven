@@ -23,7 +23,7 @@ export function closeVerdict(facts: CloseFacts): CloseVerdict {
   return { kind: "safe", where: whereOf(facts), isLeaving: isLeaving(remote), worked: remote.worked.value, open, ...(remote.followUps?.length && { followUps: remote.followUps }) };
 }
 
-const isLeaving = ({ board, unpushed }: RemoteFacts): boolean => (board.ok && board.value?.state === "unsent") || (unpushed.ok && unpushed.value.leaves !== undefined);
+const isLeaving = ({ board, unpushed, publishing }: RemoteFacts): boolean => !!publishing?.length || (board.ok && board.value?.state === "unsent") || (unpushed.ok && unpushed.value.leaves !== undefined);
 
 // What this session worked on, once it has nothing of the spec any more.
 export const handedOff = ({ remote }: CloseFacts): WorkedPhase[] =>

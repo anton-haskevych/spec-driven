@@ -1,3 +1,6 @@
+import { documentNotice } from "./publish/doc-queue";
+import { projectHere } from "./workspaces/clone-hub";
+import { gitAt } from "./core/git";
 import { afterChange } from "./core/command-change";
 import { upkeepSoon } from "./plan/upkeep-soon";
 import { withUpkeepNotice } from "./plan/upkeep-notice";
@@ -22,7 +25,8 @@ import { dispatchForSession, type Dispatched } from "./commands/crew/arriving-wo
 import type { CrewsAtHand } from "./commands/crew/open-crews";
 import { executionDeps } from "./commands/crew/runtime";
 import { keptForPerson, releaseLeftClaims } from "./commands/crew/release-left";
-import { FINISH_USAGE, finishCommand } from "./commands/finish";
+import { ownSessionId } from "./sessions/own";
+import { hasCloseEvidence, FINISH_USAGE, finishCommand } from "./commands/finish";
 import { FOCUS_USAGE, focusCommand } from "./commands/focus";
 import { LIST_USAGE, listCommand } from "./commands/list";
 import { localProgressOr } from "./commands/local-progress";
@@ -74,7 +78,9 @@ export const COMMANDS: Record<string, Command> = {
       const isPersons = !assignment && CONTINUING_MODES.has(request.mode);
       if (isPersons) await releaseLeftClaims(dir, given);
       const pack = await contextPack(dir, request, { ...systemContextDeps(), onWorkflow: given.onWorkflow, ...(assignment && { worker: assignment }) });
-      const text = pack && isPersons ? [pack, ...keptForPerson(dir, given)].join("\n") : pack;
+      const project = given.crews?.project ?? (given.deps && request.name && projectHere(gitAt(dir,given.deps.runner))?.project);
+      const notices = project && request.name ? documentNotice(project,request.name) : [];
+      const text = [pack, ...pack && isPersons ? keptForPerson(dir,given) : [], ...notices].join("\n");
       return !assignment && pack.includes("</spec-pack>") ? withUpkeepNotice(text, dir, given.deps ?? executionDeps()) : text;
     },
   },
@@ -91,11 +97,14 @@ export const COMMANDS: Record<string, Command> = {
   push: { board: always, usage: PUSH_USAGE, run: (dir, args) => pushCommand(dir, args) },
   "publish-docs": {
     usage: PUBLISH_DOCS_USAGE,
-    run: (dir, args, { deps }) => publishDocsReport(dir, args, deps?.runner, () => bringUpToDate(dir, deps)),
+    run: (dir, args, { deps }) => publishDocsReport(dir, args, deps?.runner, () => bringUpToDate(dir, deps), ownSessionId(deps?.env ?? process.env)),
   },
   "resolve-docs": { board: (args) => args.includes("--push"), usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
   "merge-back": { board: (args) => args.includes("--push"), usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
-  "close-check": { board: always, usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckReport(dir, args) },
+  "close-check": { usage: CLOSE_CHECK_USAGE, async run(dir, args, { deps }) {
+    if (!hasCloseEvidence(dir, deps?.runner)) await bringUpToDate(dir, deps);
+    return closeCheckReport(dir, args, deps?.runner, deps?.now(), deps?.env);
+  } },
   claim: { board: always, usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment !== undefined }) },
   edits: { usage: EDITS_USAGE, run: (dir, args) => editsCommand(dir, args) },
   crew: { board: ([action]) => !crewAction(action)?.facts.needsNoBoard, usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },

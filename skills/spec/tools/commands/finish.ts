@@ -1,3 +1,4 @@
+import { tidyAfterPublication } from "../publish/doc-queue";
 import { claimsHere } from "../claims/on-this-computer";
 import { alsoHere } from "../close/also-here";
 import type { CloseFacts } from "../close/facts";
@@ -7,7 +8,7 @@ import { closeLine, closeSentence, folderGoes, openLines } from "../close/senten
 import { readSessionClaims } from "../close/session-claims";
 import type { Step } from "../close/step-rules";
 import { gitAt, gitCommonDir, stateDir, type Git } from "../core/git";
-import { systemAsyncRunner, type AsyncRunner } from "../core/run";
+import { systemAsyncRunner, systemRunner, type AsyncRunner } from "../core/run";
 import { ownershipCheck } from "../crew/ownership-check";
 import { workersOf } from "../crew/read-workers";
 import { isSession } from "../crew/rules/crews";
@@ -53,8 +54,8 @@ export async function finishCommand(projectDir: string, args: readonly string[],
   if (typeof request === "string") return request;
   const deps = { ...asked, runner: askOriginOnce(asked.runner) };
   const git = gitAt(projectDir, deps.runner), { spec } = request, env = deps.env ?? process.env, session = ownSessionId(env);
-  const publish = prepareDocs(projectDir, args, deps.runner);
-  if (!wasRead(git)) await bringUpToDate(projectDir, deps);
+  const publish = prepareDocs(projectDir, args, deps.runner, session);
+  if (!hasCloseEvidence(projectDir, deps.runner)) await bringUpToDate(projectDir, deps);
   const finished = await finishWork({
     async look() {
       return readCloseFacts(projectDir, request, { runner: deps.runner, now: deps.now(), env });
@@ -73,8 +74,11 @@ export async function finishCommand(projectDir: string, args: readonly string[],
     ...isCrewWorker(git, session) ? [] : [closeSentence(verdict, { folderGoes: folderGoes(facts) })]].join("\n");
 }
 
-const wasRead = (git: Git): boolean => fromHub(git, (hub, project) => {
-  const seen = read(hub, (db) => db.query("SELECT 1 FROM synced WHERE project = ? AND record_at > 0 AND claims_at > 0 AND main_at > 0 AND prs_at > 0").get(project) !== null);
+export const hasCloseEvidence = (dir: string, runner = systemRunner): boolean => fromHub(gitAt(dir, runner), (hub, project) => {
+  const git = gitAt(dir, runner);
+  const head = git.out(["symbolic-ref", "-q", "HEAD"]), origin = git.out(["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]);
+  const main = head.ok && origin.ok && origin.value === head.value.replace("refs/heads/", "refs/remotes/origin/");
+  const seen = read(hub, (db) => db.query("SELECT 1 FROM synced WHERE project = ? AND record_at > 0 AND claims_at > 0 AND main_at > 0 AND (prs_at > 0 OR ?)").get(project, Number(main)) !== null);
   return seen.ok && seen.value;
 }) ?? false;
 
@@ -89,8 +93,11 @@ async function runStep(step: Step, facts: CloseFacts, { projectDir, given, deps,
       if (command === "merge-back") return sendLane(projectDir, spec, deps);
       return command === "publish-docs" ? publish() : sendBranch(projectDir, deps);
     }
-    case "tidy": return tidyLater(projectDir, spec, runner);
-    case "give-back": return claimCommand(projectDir, ["release", spec], { ...systemClaimDeps(projectDir, given), ...deps, env, now: deps.now(), later: remote.kind === "read" && remote.unpushed.ok && remote.unpushed.value.leaves !== undefined ? { head: remote.unpushed.value.leaves } : {} });
+    case "tidy": return remote.kind === "read" && remote.publishing && tidyAfterPublication(remote.publishing) ? "Tidying after publication" : tidyLater(projectDir, spec, runner);
+    case "give-back": {
+      const later = remote.kind === "read" ? { saves: remote.publishing, head: remote.unpushed.ok ? remote.unpushed.value.leaves : undefined } : {};
+      return claimCommand(projectDir, ["release", spec], { ...systemClaimDeps(projectDir, given), ...deps, env, now: deps.now(), later });
+    }
     case "end-session": {
       const line = await endSession(projectDir, deps, { later: true });
       await given.ended?.();

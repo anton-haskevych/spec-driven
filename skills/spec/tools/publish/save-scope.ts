@@ -1,6 +1,6 @@
 import { claimOriginKey } from "../claims/managed-store";
 import { fullCommit } from "../core/commit";
-import { checkoutPaths, type Git } from "../core/git";
+import { gitCommonDir, checkoutPaths, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { isSpecDocPath } from "../core/spec-folders";
 import { ownSessionId } from "../sessions/own";
@@ -34,6 +34,12 @@ export function publicationScope(git: Git, main: string, command: string, spec?:
 }
 
 export type SaveScope = ReturnType<typeof publicationScope>;
+
+export function checkDestination(git: Git, scope: SaveScope) {
+  if (requireValue(gitCommonDir(git)) !== scope.common || requireValue(claimOriginKey(git)) !== scope.origin ||
+    requireValue(git.out(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])) !== "origin/" + scope.main)
+    throw Error("document destination changed");
+}
 
 export function checkScope(git: Git, scope: SaveScope, head?: string) {
   const current = publicationScope(git, scope.main, scope.command, scope.spec);

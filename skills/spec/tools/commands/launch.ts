@@ -3,6 +3,10 @@ import type { OpeningTab, TabPlaces } from "../claims/phase-places";
 import type { Env } from "../core/env";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
+import { gitAt } from "../core/git";
+import { projectHere } from "../workspaces/clone-hub";
+import { deferStart, localReviewMatches } from "../launch/document-starts";
+import type { StartIdentity } from "../runtime/worker-host";
 import { openChat, type AuthorWords } from "../launch/open-chat";
 import { openTerminal } from "../launch/open-terminal";
 import type { Opened } from "../launch/opened";
@@ -25,6 +29,12 @@ import { systemPlaceDeps } from "./trees";
 export { LAUNCH_USAGE } from "../launch/request";
 
 interface LaunchDeps {
+  project?: string;
+  deferred?: {
+    check(cwd:string): string | undefined;
+    record(identity:StartIdentity): boolean;
+    result(opened:Opened): void;
+  };
   place: PlaceFn;
   tabs?: TabPlaces;
   env: Env;
@@ -35,7 +45,7 @@ interface LaunchDeps {
 export function systemLaunchDeps(projectDir: string, { crews, deps = executionDeps() }: CrewsAtHand = {}): LaunchDeps {
   const place: PlaceFn = (spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps()));
   const { env, runner, hosts } = deps;
-  return { place: deps.place ?? place, env, runner, codex: hosts.codex, ...(crews && { tabs: tabsInHub(crews, projectDir, deps) }) };
+  return { project: crews?.project ?? projectHere(gitAt(projectDir,runner))?.project, place: deps.place ?? place, env, runner, codex: hosts.codex, ...(crews && { tabs: tabsInHub(crews, projectDir, deps) }) };
 }
 
 export async function launchCommand(projectDir: string, args: readonly string[], deps: LaunchDeps = systemLaunchDeps(projectDir)): Promise<string> {
@@ -46,7 +56,18 @@ export async function launchCommand(projectDir: string, args: readonly string[],
   if (!request.ok) return `launch: ${request.reason}`;
   const opener = openerFor(request.value, words, deps);
   if (!opener.ok) return `launch: ${opener.reason}`;
-  const open = opener.value, { place, runner } = deps;
+  const { place, runner, deferred } = deps;
+  if (deps.project && !deferred && !(request.value.subCommand === "review" && localReviewMatches(deps.project,request.value.spec,projectDir,runner))) {
+    const waiting = deferStart(deps.project, request.value.spec, deps.env, {kind:"launch",root:projectDir,args});
+    if (waiting) return waiting;
+  }
+  const open = async (cwd:string): Promise<Opened> => {
+    const problem = deferred?.check(cwd);
+    if (problem) return {line:problem, notStarted:problem};
+    const result = await opener.value(cwd);
+    deferred?.result(result);
+    return result;
+  };
   const { subCommand, spec, target } = request.value;
   if (target === undefined) return (await open(projectDir)).line;
 
@@ -65,12 +86,16 @@ export async function launchCommand(projectDir: string, args: readonly string[],
 }
 
 // A new session opens in the app of whoever asks.
-function openerFor(request: LaunchRequest, words: AuthorWords, { env, runner, codex = workerHosts.codex }: LaunchDeps): Result<(cwd: string) => Promise<Opened>> {
+function openerFor(request: LaunchRequest, words: AuthorWords, { env, runner, deferred, codex = workerHosts.codex }: LaunchDeps): Result<(cwd: string) => Promise<Opened>> {
   const asks = ownSessionId(env);
-  if (asks !== undefined && appOf(asks) === "codex") return { ok: true, value: (cwd) => openChat(codex, cwd, request, words) };
+  if (asks !== undefined && appOf(asks) === "codex") return { ok: true, value: (cwd) => openChat(codex, cwd, request, words, deferred?.record) };
   if (words.prompt || words.context) return { ok: false, reason: "--prompt and --context only reach a reviewer that a Codex session launches" };
   const launch = prepareClaude(request, env);
-  return launch.ok ? { ok: true, value: async (cwd) => openTerminal(inCheckout(cwd, launch.value), env, runner) } : launch;
+  return launch.ok ? { ok: true, value: async (cwd) => {
+    if (deferred && !deferred.record({cwd,title:launch.value.title,sentAt:new Date().toISOString()}))
+      return {line:"launch: this start is already pending"};
+    return openTerminal(inCheckout(cwd, launch.value), env, runner);
+  } } : launch;
 }
 
 async function givenUp(tab: OpeningTab | undefined, reason: string): Promise<string> {

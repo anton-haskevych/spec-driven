@@ -6,7 +6,7 @@ import { bookkeeping } from "../hub/change";
 import { read, type Hub } from "../hub/open";
 import { unsentIn, type UnsentChange } from "../record/unsent";
 import { crewId } from "../runtime/identity";
-import { beginGivingBack, closingsOf, forgetClosing, type Closing } from "../sessions/closings";
+import { beginGivingBack, closingsOf, currentClosing, forgetClosing, type Closing } from "../sessions/closings";
 import { phaseFoldersIn } from "../sessions/phase-folders";
 import type { Sent } from "./send";
 
@@ -46,12 +46,14 @@ export async function giveBack(ports: GiveBackPorts, goesOn: () => boolean): Pro
 async function giveOneBack(ports: GiveBackPorts, closing: Closing): Promise<Step> {
   const { hub, project, now } = ports, seen = read(hub, (db) => ({
     // One that waits for something on the board can take days, and that hold keeps others out as well.
+    current: currentClosing(db, closing),
     unsent: unsentIn(db, project).filter((change) => !change.held && isOf(closing, change)).length,
     folders: phaseFoldersIn(db, project).filter((row) => row.session === closing.session && isOn(closing, row)),
     asked: phaseFoldersIn(db, project, true).some((row) => row.session === closing.session && isOn(closing, row)),
     claim: claimsIn(db, project).find((row) => isOn(closing, row) && heldBy(row, closing)),
   }));
   if (!seen.ok) return { problem: seen.reason };
+  if (!seen.value.current) return { waits: "waiting for the current document save" };
   const { unsent, folders, asked, claim } = seen.value;
   if (unsent) return { waits: `${unsent} of its changes ${unsent === 1 ? "is" : "are"} not on the board yet` };
   if (!closing.phase) {

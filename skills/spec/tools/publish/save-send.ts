@@ -1,3 +1,4 @@
+import { pinProposal } from "./doc-pins";
 import { fullCommit } from "../core/commit";
 import type { Git } from "../core/git";
 import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, rejectionReason, reply } from "../core/remote-push";
@@ -24,7 +25,7 @@ const isWithout = (git: Git, base: string, commit: string) =>
 function credit(save: Save, { step, documents, commit }: Proposal) {
   if (documents) {
     const { source, base, paths, bases, scope } = documents;
-    save.state.receipt = { source, base, paths, bases, origin: scope.origin, landed: commit };
+    save.state.receipt = { source, base, paths, bases, origin: scope.origin, landed: commit, requestId: documents.requestId };
   }
   save.state.accepted = step;
   delete save.state.pending;
@@ -73,6 +74,7 @@ export function send(save: Save, proposal: Proposal, head: string | undefined) {
   const hold = save.gate(branch, step === "snapshot" || step === "final" ? undefined : commit);
   if (hold) throw Error(hold.reason);
   const watch = branch === save.scope.branch ? save.watch : undefined;
+  if (proposal.documents?.requestId) pinProposal(save.git, proposal.documents.requestId, commit);
   save.state.pending = proposal;
   save.record();
   watch?.before(expected, commit);
@@ -82,7 +84,10 @@ export function send(save: Save, proposal: Proposal, head: string | undefined) {
     "--force-with-lease=" + ref + ":" + expected, "origin", commit + ":" + ref], noHooks ? NETWORK : PUSH_WITH_HOOKS);
   const outcome = reply(result, ref);
   if (outcome === "unknown") {
-    if (reconcile(save) === "never arrived") throw Error("the push to " + branch + " didn't arrive. Run this again");
+    if (reconcile(save) === "never arrived") {
+      if (proposal.documents?.requestId) return "race";
+      throw Error("the push to " + branch + " didn't arrive. Run this again");
+    };
   } else if (outcome === "accepted") {
     save.check();
     credit(save, proposal);

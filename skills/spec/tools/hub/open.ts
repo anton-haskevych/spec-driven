@@ -1,3 +1,4 @@
+import { DOCUMENT_WRITER } from "./document-tables";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import type { Result } from "../core/result";
@@ -85,6 +86,7 @@ function bringUpToDate(db: Database, folder: string, number: number): void {
   if (bound && Number(readMeta(db, "min_writer")) < DESTINATION_WRITER) writeMeta(db, "min_writer", String(DESTINATION_WRITER));
   if (db.query("SELECT 1 FROM runs WHERE cloud_refill IS NOT NULL").get() && Number(readMeta(db, "min_writer")) < REFILL_WRITER)
     writeMeta(db, "min_writer", String(REFILL_WRITER));
+  if (db.query("SELECT 1 FROM document_saves").get() && Number(readMeta(db, "min_writer")) < DOCUMENT_WRITER) writeMeta(db, "min_writer", String(DOCUMENT_WRITER));
   const needed = db.query<{ writer: number | null }, []>("SELECT max(needs_writer) AS writer FROM unsent").get()?.writer ?? 0;
   if (Number(readMeta(db, "min_writer")) < needed) writeMeta(db, "min_writer", String(needed));
 }
