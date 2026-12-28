@@ -8,23 +8,12 @@ import { gitRecordPort } from "../record/ref";
 import { heldPlans } from "../plan/upkeep-holders";
 import { RECORD_REF } from "../record/layout";
 import { bannerLine } from "../plan/banner";
+import { SETTINGS_FILE as SETTINGS } from "../playbook/settings";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
-import { specFiles, SPEC, type PhaseSpec } from "./join-fixtures";
+import { specFiles, SPEC } from "./join-fixtures";
+import { BOARD_ON, checkAmbiguousCopies, mergedEdits, PHASES, SPEC_DIR, traceJoinReads, writeSpec } from "./join-read-fixture";
 
-const SETTINGS = "docs/specs/_playbook/settings.md";
-const BOARD_ON = "---\ndocs: main\nboard:\n  record: on\n---\n";
-const SPEC_DIR = `docs/specs/${SPEC}`;
-const PHASES: PhaseSpec[] = [
-  { id: "1", done: true, tasks: [["One", true]] },
-  { id: "2", tasks: ["Alpha", "Beta"] },
-];
 const NOW = new Date("2026-11-11T12:00:00Z");
-
-function writeSpec(copy: WorkingCopy, settings: string, phases: readonly PhaseSpec[] = PHASES): void {
-  copy.write(SETTINGS, settings);
-  copy.write(`${SPEC_DIR}/CLAUDE.md`, "---\nstatus: active\n---\n# Spec\n");
-  for (const [path, text] of specFiles(phases)) copy.write(`${SPEC_DIR}/${path}`, text);
-}
 
 describe("spec.ts join (real git)", () => {
   let repo: TestRepo;
@@ -70,6 +59,10 @@ describe("spec.ts join (real git)", () => {
   test("a complete joined plan remains readable after tidy", async () => {
     await joinIn(repo);
     expect(await joinCommand(repo.dir, [SPEC, "--tidy"], deps())).toContain("tidied");
+    const { traced, calls } = traceJoinReads(deps());
+    const repeat = await joinCommand(repo.dir, [SPEC, "--tidy"], traced);
+    expect(calls.filter(call => /worktree list|\bstatus\b|refs\/heads\/feat\//.test(call))).toEqual([]);
+    expect(repeat).toContain("already tidy");
     expect(await joinIn(repo)).toBe("join: " + SPEC + " is already on the board");
     expect(recordLog()).toHaveLength(1);
   });
@@ -155,22 +148,29 @@ describe("spec.ts join (real git)", () => {
 
   test("a tick made in a worktree is recorded as done with that tree's head", async () => {
     const tree = repo.addWorktree("pr-a", "feat/pr-a");
-    writeSpec(tree, BOARD_ON, [PHASES[0] as PhaseSpec, { id: "2", tasks: [["Alpha", true], "Beta"] }]);
-    tree.commitAll("tick Alpha");
+    mergedEdits(repo, tree);
+    await checkAmbiguousCopies(repo, tree, () => joinIn(repo));
     const treeHead = tree.git("rev-parse", "HEAD");
-
-    const output = await joinIn(repo);
+    const { traced, wide } = traceJoinReads(deps());
+    const output = await joinCommand(repo.dir, [SPEC], traced);
+    expect(wide).toEqual([]);
     expect(output.split("\n")).toEqual([
-      `join: phase 2: 2.1 done in tree pr-a and open on main; recorded as done (${treeHead.slice(0, 7)})`,
+      `join: phase 2: 2.2 done in tree pr-a and open on main; recorded as done (${treeHead.slice(0, 7)})`,
       expect.stringMatching(new RegExp(`^join: ${SPEC} is on the board \\(2 phases, 3 tasks, 1 worktree read\\)`)),
     ]);
-    expect(onRecord(`specs/${SPEC}/phases/2.json`).tasks[0]).toEqual({ id: "2.1", text: "Alpha", done: true, evidence: treeHead });
+    expect(onRecord(`specs/${SPEC}/phases/2.json`).tasks).toEqual([
+      { id: "2.1", text: "Alpha", done: false },
+      { id: "2.2", text: "Beta", done: true, evidence: "2026-11-11" },
+    ]);
   });
 
   test("--from-tree adds this tree's ticks made after the join, matched by text, with its head", async () => {
+    writeSpec(repo, BOARD_ON, [PHASES[0]!, { id: "2", tasks: [["Alpha", true], "Beta"] }]);
+    repo.commitAll("tick Alpha");
     await joinIn(repo);
+    expect(onRecord(`specs/${SPEC}/phases/2.json`).tasks[0]).toEqual({ id: "2.1", text: "Alpha", done: true, evidence: repo.git("rev-parse", "HEAD") });
     const tree = repo.addWorktree("pr-b", "feat/pr-b");
-    writeSpec(tree, BOARD_ON, [PHASES[0] as PhaseSpec, { id: "2", tasks: ["Alpha", ["Beta", true]] }]);
+    writeSpec(tree, BOARD_ON, [PHASES[0]!, { id: "2", tasks: [["Alpha", true], ["Beta", true]] }]);
     tree.commitAll("tick Beta");
     const treeHead = tree.git("rev-parse", "HEAD");
 
@@ -226,7 +226,6 @@ describe("spec.ts join (real git)", () => {
   test("two clones joining at once leave one record", async () => {
     const a = repo.clone("a");
     const b = repo.clone("b");
-    // Exercise the same join command in both clones, independent of the host CLI guard.
     const module = import.meta.resolve("../commands/join.ts");
     const joinOther = `import { joinCommand, systemJoinDeps } from ${JSON.stringify(module)}; console.log(await joinCommand(process.cwd(), Bun.argv.slice(1), { ...systemJoinDeps(), env: {} }))`;
     let raced = "";

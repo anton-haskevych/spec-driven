@@ -10,8 +10,7 @@ import { missingPrDocs, type PrDoc } from "./docs/pr-doc";
 import type { SpecDoc } from "./docs/spec-doc";
 import { guardedSpec } from "./docs/release-checks";
 import { specPlanProblems } from "./docs/spec-plan";
-import { entryTasks } from "./entry-tasks";
-import { incompatibleCopy, matchPhaseTasks, type TaskCopy } from "./join-tasks";
+import { incompatibleCopy, matchPhaseTasks, tasksSince, type TaskCopy } from "./join-tasks";
 import { restoreIds } from "./revision/history";
 import type { CopiedFromFiles } from "./upgrade";
 import { notesStep } from "./upgrade-notes";
@@ -23,6 +22,7 @@ export interface JoinCopy {
   tree: string;
   head: string;
   state: SpecState;
+  baseline?: SpecState;
 }
 
 export interface JoinInput {
@@ -59,14 +59,29 @@ interface PhaseCopy {
 // Every copy of one phase; the first is the one ids and prose come from (main's when main has it).
 type PhaseCopies = [PhaseCopy, ...PhaseCopy[]];
 
-export function planJoin(input: JoinInput): JoinPlan | { refused: string } {
+function freshMarks(copy: JoinCopy): JoinCopy {
+  if (!copy.baseline) return copy;
+  const phases = copy.state.phases.map(phase => {
+    const prior = copy.baseline?.phases.find(p => p.id === phase.id);
+    if (!prior) return phase;
+    const deployed = phase.deployed && (!prior.deployed || phase.deployedOn !== prior.deployedOn);
+    return { ...phase, done: phase.done && !prior.done, deployed, deployedOn: deployed ? phase.deployedOn : undefined };
+  });
+  return { ...copy, state: { ...copy.state, phases } };
+}
+
+export function planJoin(request: JoinInput): JoinPlan | { refused: string } {
+  const input = { ...request, trees: request.trees.map(freshMarks) };
   const { merged, left } = mergePhaseLists(input);
   const where = (copy: JoinCopy) => (copy === input.base ? `on ${copy.tree}` : `in tree ${copy.tree}`);
   const order: SpecState = { ...input.base.state, phases: merged.map(([primary]) => primary.phase) };
   const recorded: string[] = [];
   const phases = merged.map((copies, index) => {
     const [primary, ...others] = copies;
-    const taskCopy = ({ copy, phase }: PhaseCopy): TaskCopy => ({ where: where(copy), head: copy.head, tasks: entryTasks(phase.entry ?? "") });
+    const taskCopy = ({ copy, phase }: PhaseCopy): TaskCopy => ({
+      where: where(copy), head: copy.head,
+      tasks: tasksSince(phase.entry ?? "", copy.baseline?.phases.find(p => p.id === phase.id)?.entry).entries,
+    });
     const first = taskCopy(primary);
     const compatible = others.map(candidate => ({ candidate, other: taskCopy(candidate) })).filter(({ candidate, other }) => {
       const problem = incompatibleCopy(primary.phase, candidate.phase, first.tasks, other.tasks);
@@ -82,7 +97,7 @@ export function planJoin(input: JoinInput): JoinPlan | { refused: string } {
   const refused = filePlanProblem(input.base.state, phases);
   if (refused) return { refused };
   if (!left.length) for (const tree of input.trees) {
-    const problem = filePlanProblem(tree.state, phases, "tree");
+    const problem = filePlanProblem(tree.state, phases, "tree", tree.baseline);
     if (problem) return { refused: where(tree) + ": " + problem };
   }
   const history = input.base.state.fileRevision;
@@ -118,6 +133,7 @@ function mergePhaseLists(input: JoinInput): { merged: PhaseCopies[]; left: strin
     copy.state.phases.forEach((phase, position) => {
       const at = indexOf(phase.id);
       if (at !== -1) merged[at]?.push({ copy, phase });
+      else if (copy.baseline?.phases.some(old => old.id === phase.id)) left.push(`phase ${phase.id} in tree ${copy.tree} was removed on ${input.base.tree}`);
       else if (!input.onBase(phase.pointer)) left.push(`phase ${phase.id} is only in tree ${copy.tree} and its file is not on ${input.base.tree}; not added`);
       else merged.splice(indexAfter(copy.state.phases.slice(0, position), indexOf), 0, [{ copy, phase }]);
     });

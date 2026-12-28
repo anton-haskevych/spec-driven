@@ -7,8 +7,8 @@ import type { SpecState } from "../core/spec-state";
 import { ON_BOARD } from "../phases/template";
 import { deliverablesSection, isCheckboxLine, linesOutsideFences, taskLineIndexes } from "./deliverables";
 import type { PhaseDoc } from "./docs/phase-doc";
-import { entryTasks, taskKey } from "./entry-tasks";
-import { matchingIndexes } from "./join-tasks";
+import { taskKey } from "./entry-tasks";
+import { matchingIndexes, tasksSince } from "./join-tasks";
 import { phaseDocDone } from "./state-source";
 
 // A completed phase can break the chain of direct waits in a linear plan.
@@ -21,7 +21,7 @@ export function keepLinearWaits(phases: PhaseDoc[]) {
   }
 }
 
-export function filePlanProblem(state: SpecState, phases: readonly PhaseDoc[], source: "tree" | "main" = "main"): string | undefined {
+export function filePlanProblem(state: SpecState, phases: readonly PhaseDoc[], source: "tree" | "main" = "main", baseline?: SpecState): string | undefined {
   if (state.unreadableHistory) return "Unreadable file history in revision.json";
   const progress = state.fileProgress ?? "";
   const boxes = outlineMarkdown(progress).tasks;
@@ -51,12 +51,13 @@ export function filePlanProblem(state: SpecState, phases: readonly PhaseDoc[], s
     if (phase.gate !== doc.gate || phase.edges.pr !== doc.pr ||
       edges.some(key => phase.edges[key].some(ref => !doc[key]?.includes(ref))))
       return phase.pointer + ": unmatched dependencies, approval or PR group";
-    const problem = phaseFileProblem(phase.entry, doc, source);
+    const original = baseline?.phases.find(p => p.id === phase.id)?.entry;
+    const problem = phaseFileProblem(phase.entry, doc, source, original);
     if (problem) return phase.pointer + ": " + problem;
   }
 }
 
-export function phaseFileProblem(text: string, phase: PhaseDoc, source: "tree" | "main" = "main"): string | undefined {
+export function phaseFileProblem(text: string, phase: PhaseDoc, source: "tree" | "main" = "main", original?: string): string | undefined {
   const parsed = parseFrontmatter(text);
   if (parsed.kind === "invalid") return "unreadable frontmatter";
   if (parsed.kind === "ok") {
@@ -73,15 +74,18 @@ export function phaseFileProblem(text: string, phase: PhaseDoc, source: "tree" |
     const line = lines[index]!;
     if (!isCheckboxLine(line) && line !== ON_BOARD) return "unmatched condition “" + line.trim() + "”";
   }
-  const entries = entryTasks(text);
+  const { entries, problem } = tasksSince(text, original);
+  if (problem) return problem;
   if (outlineMarkdown(parsed.body).tasks.length > entries.length) return "unmatched checklist outside the plan";
   const remaining = [...phase.tasks];
   for (const entry of entries) {
     const index = source === "tree" ? matchingIndexes(remaining.map(t => taskKey(t.text)), entry)[0] ?? -1
       : remaining.findIndex(t => taskKey(t.text) === taskKey(entry.text));
     const task = remaining[index];
-    if (!task || (entry.done && (!task.done || task.unpushed)) || (entry.evidence && entry.evidence !== task.evidence)
-      || (entry.gate && !task.gate)) return "unmatched task “" + entry.text + "”";
+    const fresh = entry.done && !entry.inherited;
+    if (!task || (entry.reopened && task.done) || (entry.gate && !task.gate) ||
+      (fresh && (!task.done || task.unpushed || (entry.evidence && entry.evidence !== task.evidence))))
+      return "unmatched task “" + entry.text + "”";
     remaining.splice(index, 1);
   }
 }

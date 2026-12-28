@@ -28,9 +28,10 @@ interface Entry {
 }
 
 // Every spec document of a commit.
-export function filesAt(git: Git, sha: string): Result<CommittedFiles> {
+export function filesAt(git: Git, sha: string, folder?: string): Result<CommittedFiles> {
   if (!fullCommit(sha)) return unsafe;
-  const listing = git.run(["ls-tree", "-r", "--full-tree", "-z", sha], PUBLISHED_OBJECTS);
+  const scope = folder ? ["--", ":(literal)" + folder] : [];
+  const listing = git.run(["ls-tree", "-r", "--full-tree", "-z", sha, ...scope], PUBLISHED_OBJECTS);
   const rows = listing.stdout.split("\0");
   if (listing.code || listing.stderr || rows.pop() !== "") return unsafe;
   const entries: Entry[] = [];

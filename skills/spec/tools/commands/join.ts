@@ -90,7 +90,7 @@ export async function previewJoin(joining: Pick<Joining, "git" | "branch" | "spe
   if (folders.length > 1) return { ok: false, reason: `${folders.length} specs are named ${spec} on origin/${branch}.` };
   const state = loadSpecStateFromFiles(folder);
   if (!state.hasProgress) return { ok: false, reason: `${spec} is still in prep; it has no phases to put on the board.` };
-  const trees = await readTreeCopies(git, deps.asyncRunner, tip, spec, joining.landed);
+  const trees = await readTreeCopies(git, deps.asyncRunner, tip, { spec, published: docs.prefix + folder.path }, joining.landed);
   if (!trees.ok) return trees;
   const { gh } = joining;
   const planned = planJoin({
