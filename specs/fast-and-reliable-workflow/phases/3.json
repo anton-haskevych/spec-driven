@@ -13,7 +13,21 @@
     {
       "id": "3.1",
       "text": "Coordinate the final main update across document, lane and field writers while keeping hooks and expected-tip protection.",
-      "done": false
+      "done": true,
+      "evidence": "cd6e0c93a18d599bb17130e1484d0812d3b1b5a2 on origin/feat/fast-and-reliable-workflow-pr-c · cd6e0c93. Separate processes shared a hub during a paused push. Two saves and a field edit each used the accepted tip and an unrelated destination progressed. Hook and lease arguments checked by a simulated Git runner.",
+      "doneAt": "2026-12-28T04:20:49.729Z",
+      "doneBy": "01a2bad4-9293-7253-96c7-ea34dbf8819d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bad4-9293-7253-96c7-ea34dbf8819d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-and-reliable-workflow-pr-c"
     },
     {
       "id": "3.2",
