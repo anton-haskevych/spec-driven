@@ -25,6 +25,19 @@ See [technical boundaries](technical.md) for the starting points. Record the fil
 |---|---|---|
 | `skills/spec/tools/publish/destination-turn.ts` | Wait for one project and destination ref, renew ownership before sending and release on exit. | phase 3 |
 
+### Closing with publication pending
+
+| File | Role | Phase |
+| --- | --- | --- |
+| `skills/spec/tools/hub/document-tables.ts` | Store named saves and requested starts independently of the board sender. | phase 4 |
+| `skills/spec/tools/publish/doc-queue.ts` | Compare against earlier saves and bind the source and scope. | phase 4 |
+| `skills/spec/tools/publish/doc-pins.ts` | Keep Git inputs and proposals reachable through recovery. | phase 4 |
+| `skills/spec/tools/publish/delivery.ts` | Deliver in path order and retain holds. | phase 4 |
+| `skills/spec/tools/sync/start-documents.ts` | Wake the detached process on save and normal recovery. | phase 4 |
+| `skills/spec/tools/commands/document-main.ts` | Run delivery and resume requested starts outside the author session. | phase 4 |
+| `skills/spec/tools/launch/document-starts.ts` | Bind authorized starts to exact versions and host identities. | phase 4 |
+| `skills/spec/tools/commands/resume-starts.ts` | Resume placement and reconcile lost start replies. | phase 4 |
+
 ## Existing files touched
 
 ### Publishing one plan
@@ -51,6 +64,13 @@ See [technical boundaries](technical.md) for the starting points. Record the fil
 | `skills/spec/tools/core/land-on-main.ts` | Let field writers wait asynchronously and reconcile uncertain pushes. | `ledger/decision-destination-turn.md` |
 | `skills/spec/tools/core/remote-push.ts` | Classify the requested ref for every main writer. | |
 | `skills/spec/tools/close/finish.ts` | Keep the current send result and stop on refusal. | `ledger/decision-deferred-release.md` |
+
+### Closing with publication pending
+
+| File | Why we care | Ledger |
+| --- | --- | --- |
+| `skills/spec/tools/sessions/closings.ts` | Recheck the revision and exact saves before returning a claim. | `ledger/decision-deferred-release.md` |
+| `skills/spec/tools/close/gather.ts` | Verify pins and distinguish later edits from queued work. | `ledger/decision-scoped-receipts.md` |
 
 ## External references
 
