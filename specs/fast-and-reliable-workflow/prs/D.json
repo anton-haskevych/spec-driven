@@ -1,8 +1,8 @@
 {
   "group": "D",
   "branch": "feat/fast-and-reliable-workflow-pr-d",
-  "state": "open",
   "number": 182,
+  "state": "merged",
   "headRefOid": "6391bffe0a03aabb4fecd9ffc58015fcf1e5bb02",
   "delivery": {
     "number": 182,
@@ -21,5 +21,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-27",
+  "mergedSha": "cf829a8fa5953f854171cf84542f435fe119f456",
+  "method": "squash"
 }
