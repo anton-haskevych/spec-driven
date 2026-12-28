@@ -19,4 +19,4 @@ export const tidies = ({ remote }: CloseFacts): Step[] => remote.kind === "read"
 
 // Once the phase is somebody else's or free. A session with work on another spec goes on.
 export const stepsAfter = ({ remote }: CloseFacts): Step[] =>
-  [...remote.kind === "read" && remote.elsewhere.length > 0 ? [] : ["end-session" as const], "clean-up"];
+  [...remote.kind === "read" && remote.elsewhere.length > 0 ? [] : ["end-session" as const], ...remote.kind === "read" && remote.publishing ? [] : ["clean-up" as const]];

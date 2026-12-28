@@ -18,7 +18,7 @@ import { startHold } from "../plan/release-request";
 import { isRecent, lastSignOf } from "../context/last-sign";
 import { readPlansAt } from "../plan/read-plans";
 import { takeSendingWhenLeft } from "../record/sending-turn";
-import { closingsOf, keepPhase } from "../sessions/closings";
+import { closingsOf, holdsDocuments, keepPhase } from "../sessions/closings";
 import { listen } from "../sessions/listen";
 import { lostPhaseOf, workHere } from "../sessions/phase-folders";
 import { cloneHere } from "../workspaces/clone-hub";
@@ -68,6 +68,7 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
   if (entered && !entered.ok) return "claim refused: " + entered.reason;
   const refuse = async (line: string) => !places || await places.leave(session, spec, [phase]) ? line : `${line}\n${STILL_IN_PLACE}`;
 
+  if (replaces && holdsDocuments(world.hub, world.project, spec)) return refuse("claim refused: saved documents are still being published");
   const taken = take(world, newClaim(world, spec, phase, session), { had, isOwn }, deps);
   if (!taken.ok) {
     await settleLater(world, deps);

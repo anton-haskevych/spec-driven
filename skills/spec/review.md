@@ -219,7 +219,7 @@ Never sweep unrelated working-tree changes into the review commit — stage only
 **Then send it to origin, every time.** A review never hands off, so nothing after it would. `spec.ts settings` says where spec docs live:
 
 ```bash
-bun ${CLAUDE_SKILL_DIR}/tools/spec.ts publish-docs <spec-name>   # docs: main — lands the spec docs on origin's default branch
+bun ${CLAUDE_SKILL_DIR}/tools/spec.ts publish-docs <spec-name>   # docs: main — saves for publication on the default branch
 bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push                       # docs: branch
 ```
 
@@ -233,11 +233,13 @@ A refusal from §7 or §0's registration comes first, alone on its line: `⚠ No
 Review: reviews/YYYY-MM-DD-<slug>.md (immutable)
 Panel: <council and specialist reports received by role, any limits and missing roles>
 Committed: <hash> — [review] <spec-name>: <slug> — …
-Remote: <the Remote: / published … line from §7>
+Remote: <the saved, published or held result from §7>
 Findings: <N> total — <X> applied to spec, <Y> ledgered, <Z> review-file only, <W> unverified
 Forks: <K> answered by you (ledger slugs), <J> resolved by me, <L> left open
 ```
 
 If any report is missing, say **Review incomplete** and identify the gap even if publication succeeded. When the board offers execution despite a gap, flag the discrepancy beside the menu. Leave board readiness unchanged.
+
+For both hosts, keep any `main folder:` warning separate from delivery. A saved local version can still be publishing. A requested session waiting for that version starts automatically when eligible. Preserve a pending start and its original host. Never infer a start from a save.
 
 Follow with 2–5 bullet highlights of the most consequential changes applied, then the close sentence from `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>` (SKILL.md → *Reports*; after a `⚠ Not on origin` it says `Not yet:`), then SKILL.md → *Next sessions*, with this spec's first ready phase at 1. Then stop: do not ask whether to address findings or propose anything outside that block.

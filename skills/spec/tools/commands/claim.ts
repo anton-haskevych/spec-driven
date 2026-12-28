@@ -23,7 +23,7 @@ export interface ClaimDeps extends BoardDeps, Seamed {
   places?: PhasePlaces;
   assigned?: boolean;
   // For a release that waits for nothing. `head`: a commit that goes to origin before the claim does.
-  later?: { head?: string };
+  later?: { head?: string; saves?: string[] };
 }
 
 export function systemClaimDeps(root: string, { crews, deps = executionDeps() }: CrewsAtHand = {}): ClaimDeps {

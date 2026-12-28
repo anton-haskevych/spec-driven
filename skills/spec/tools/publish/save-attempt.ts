@@ -7,7 +7,7 @@ import { waitForDestination, type DestinationTurn } from "./destination-turn";
 import type { Published } from "./publish";
 import type { Pushed, PushGate } from "./push";
 import type { PushWatch } from "./push-watch";
-import { checkScope, commitAt, publicationScope, requireValue, type SaveScope } from "./save-scope";
+import { checkDestination, checkScope, commitAt, publicationScope, requireValue, type SaveScope } from "./save-scope";
 
 export type Step = "branch" | "snapshot" | "final" | "resolution" | "catch-up";
 export interface Proposal {
@@ -53,14 +53,16 @@ export interface Save {
 
 export function openSave(git: Git, main: string, command: string, gate: PushGate, spec?: string, { adopts = false, capture }: { adopts?: boolean; capture?: CapturedDocs } = {}): Save {
   const scope = capture && command === "publish-docs" ? capture.scope : publicationScope(git, main, command, spec);
-  const publishing = { commonDir: scope.common, branch: scope.branch, key: scope.key };
+  const detached = command === "publish-docs" && capture?.requestId;
+  const publishing = { commonDir: scope.common, branch: scope.branch, key: detached || scope.key };
+  const check = (head?: string) => detached ? checkDestination(git, scope) : checkScope(git, scope, head);
   const fresh = (): Progress => ({ source: capture?.source ?? commitAt(git), warnings: [] });
   let turn = scope.branch === main || command === "resolve-docs" || command === "lane-docs" ? waitForDestination(git, main) : undefined;
   let folder: (() => void) | undefined;
   let begun = false;
   try {
     if (!capture && scope.branch === main) folder = requireValue(waitForMainFolder(scope.common));
-    if (turn) checkScope(git, scope);
+    if (turn) check();
     const { prior, isForeign } = requireValue(begin(publishing, { adopts }));
     begun = true;
     const state = prior ?? fresh();
@@ -74,7 +76,7 @@ export function openSave(git: Git, main: string, command: string, gate: PushGate
         save.record();
       },
       check(head) {
-        checkScope(git, scope, head);
+        check(head);
         if (!isMine(publishing)) throw Error(OCCUPIED);
       },
       record: () => requireValue(note(evidence(), save.state)),

@@ -2,6 +2,13 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
+import { resumeStarts } from "../commands/resume-starts";
+import { launchCommand } from "../commands/launch";
+import { run } from "../dispatch";
+import { jobsIn, documentNotice } from "../publish/doc-queue";
+import { deliverDocuments } from "../publish/delivery";
+import { wakeDocuments } from "../sync/start-documents";
+import { documents } from "./document-runner";
 import { executionDeps } from "../commands/crew/runtime";
 import { finishCommand } from "../commands/finish";
 import { claimsOf } from "../claims/claim-store";
@@ -22,7 +29,7 @@ import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { HELD_COMMITS } from "../publish/held-commits";
 import { ADDED_LINES } from "../sync/added-lines";
 import { ON_ORIGIN, UNCOMMITTED } from "../workspaces/changes";
-import { gitStub, STUB_ORIGIN } from "./stub-runner";
+import { gitStub, stubRunner, STUB_ORIGIN } from "./stub-runner";
 import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
 
 // `finish` where origin never answers. Git answers only what it knows without the network, and any other question throws, so
@@ -57,7 +64,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   valueOf(change(hub, (db) => {
-    for (const table of ["synced", "branches", "documents", "claims", "unsent", "closings", "phase_folders", "leases"]) db.run(`DELETE FROM ${table}`);
+    for (const table of ["document_saves", "document_starts", "doc_receipts", "publications", "synced", "branches", "documents", "claims", "unsent", "closings", "phase_folders", "leases"]) db.run(`DELETE FROM ${table}`);
     return { ok: true, value: undefined, events: "bookkeeping" };
   }));
   hub.close();
@@ -91,8 +98,99 @@ async function finish({ unpushed = 0, edited = "" } = {}) {
   return { said: await finishCommand(tree.root, ["alpha"], { deps: { ...executionDeps(), claudeHome: tree.root } }, deps), started };
 }
 
+test.each(["publish-docs", "finish"])("%s saves named main documents offline and protects their inputs", async first => {
+  const { runner, network, refs, delivery, pushes, reconnect } = documents(folder, HEAD, TIP);
+  valueOf(change(hub, db => ({ ok: true, value: db.run("UPDATE synced SET main_at=1, prs_at=NULL"), events: "bookkeeping" })));
+  const deps = { ...executionDeps(), runner, env: { CLAUDE_CODE_SESSION_ID: SESSION }, claudeHome: tree.root,
+    asyncRunner: { run: async (argv: readonly string[]) => runner.run(argv) } };
+  const ask = (command: string) => run([command, "alpha"], tree.root, { deps });
+  const said = await ask(first);
+  expect(network).toEqual([]);
+  expect(said).toContain("saved on this computer");
+  expect([...refs.values()]).toContain(HEAD);
+  expect(await ask("close-check")).toContain("Yes, you can close.");
+  if (first !== "finish") expect(await ask("finish")).toContain("being sent");
+  expect(closings().map(c => c.phase)).toEqual([ON, undefined]);
+  expect(network).toEqual([]);
+  const wakes: string[] = [];
+  wakeDocuments(project, next => wakes.push(next));
+  expect(wakes).toEqual([project]);
+  if (first === "finish") {
+    refs.clear();
+    expect(await ask("close-check")).toContain("Not yet");
+    return;
+  }
+  expect(deliverDocuments(hub, project, delivery), JSON.stringify(hub.db.query("SELECT reason FROM document_saves").all())).toBeTrue();
+  expect(pushes).toEqual([HEAD + ":refs/heads/main"]);
+  expect(closings()[0]?.saves).toHaveLength(1);
+  expect(hub.db.query("SELECT cleanup FROM document_saves").get()).toEqual({cleanup:"tidy"});
+  expect(hub.db.query("SELECT * FROM document_starts").all()).toEqual([]);
+  reconnect();
+  wakeDocuments(project, next => deliverDocuments(hub, next, delivery));
+  expect(pushes).toHaveLength(1);
+  expect(hub.db.query("SELECT source, landed FROM doc_receipts").all()).toEqual([{source:HEAD, landed:HEAD}]);
+  expect(refs.size).toBe(0);
+});
+
+test("a requested Codex start follows publication once even when the first answer is lost", async () => {
+  const { runner, delivery, pushes, reconnect } = documents(folder, HEAD, TIP);
+  const env = { CODEX_THREAD_ID: "019c0000-0000-7000-8000-00000000000a" };
+  let issues = 0, finds = 0;
+  const deps = { ...executionDeps(), runner, env };
+  deps.hosts = { ...deps.hosts, codex: { ...deps.hosts.codex,
+    async start({cwd,title}, gate) {
+      const problem = await gate({cwd,title,thread:{id:"thread",digest:"first"}}, () => { issues++; });
+      return problem ? {kind:"not-started", reason:problem} : {kind:"uncertain", reason:"lost reply"};
+    },
+    async find(identity) {
+      expect(identity.thread?.id).toBe("thread");
+      return ++finds === 1 ? {kind:"unknown",reason:"offline"} : {kind:"found",worker:{id:"codex-thread"}};
+    },
+  }};
+  expect(await run(["publish-docs","alpha"],tree.root,{deps})).toContain("saved on this computer");
+  const place = async () => ({ok:true as const,value:{kind:"found" as const,path:folder,branch:"feat/alpha"}});
+  const answer = await launchCommand(folder, ["execute","alpha","1"], {runner:stubRunner([]),place,env,codex:deps.hosts.codex,project});
+  expect(issues).toBe(0);
+  expect(answer).toContain("waiting for publication");
+  deliverDocuments(hub,project,delivery);
+  reconnect();
+  deliverDocuments(hub,project,delivery);
+  expect(pushes).toHaveLength(1);
+  const stale = ["git","--literal-pathspecs","diff","--quiet",HEAD,"HEAD","--","docs/specs/alpha/"];
+  const status = ["git","--literal-pathspecs","status","--porcelain","-z","--","docs/specs/alpha/"];
+  const resume = (code:number) => resumeStarts(hub,project,{...deps,place,env:{CLAUDE_CODE_SESSION_ID:"other"},
+    runner:stubRunner([[stale,{code}],[status,{}]])});
+  await resume(1);
+  expect(issues).toBe(0);
+  await resume(0);
+  expect([issues,finds]).toEqual([1,1]);
+  expect(await resume(0)).toBeFalse();
+  expect([issues,finds]).toEqual([1,2]);
+});
+
+test("a revert before delivery still follows its predecessor, past another plan on hold", async () => {
+  const {runner, reverted, revert, path, delivery, reconnect, pushes, contents} = documents(folder,HEAD,TIP);
+  const save = (git: typeof runner) => run(["publish-docs","alpha"],tree.root,{deps:{...executionDeps(),runner:git,env:{CLAUDE_CODE_SESSION_ID:SESSION}}});
+  expect(await save(runner)).toContain("saved on this computer");
+  expect(await save(reverted)).toContain("saved on this computer");
+  const [first,second] = jobsIn(hub.db, project);
+  expect(second?.capture).toMatchObject({source:revert, paths:[path], bases:{[path]:HEAD}});
+  const other = { ...first!.capture, paths:["docs/specs/beta/design.md"] };
+  valueOf(change(hub,db => ({ok:true,events:"bookkeeping",value:db.run(
+    "INSERT INTO document_saves(seq,id,project,common_dir,spec,session,capture,held,reason) VALUES (0,'hold',?,?,'beta','another',?,1,'policy')",
+    [project,folder+"/.git",JSON.stringify(other)])})));
+  expect(documentNotice(project,"beta").join(" ")).toContain("beta publication held for the author: policy");
+  deliverDocuments(hub,project,delivery);
+  expect(pushes).toEqual([HEAD + ":refs/heads/main"]);
+  reconnect();
+  deliverDocuments(hub,project,delivery);
+  expect(contents()).toBe(TIP);
+  expect(pushes).toHaveLength(2);
+  expect(hub.db.query("SELECT landed FROM document_saves WHERE id=?").get(first!.id)).toEqual({landed:HEAD});
+});
+
 const saveTick = () => valueOf(change(hub, () => ({ ok: true, value: undefined, events: [event("saved", { project })], unsent: [{ project, commonDir: join(tree.root, ".git"), kind: "tick", marker: "m",
-  args: { ...ON, task: "1.1", evidence: "x", at: NOTE.at, session: SESSION, tree: "alpha" }, actor: "{}" }] })));
+  args: { ...ON, task: "1.1", evidence: HEAD + " on origin/" + BRANCH, at: NOTE.at, session: SESSION, tree: "alpha" }, actor: "{}" }] })));
 const closings = () => valueOf(closingsOf(hub, project));
 
 test("finish leaves a matching session on another computer alone even with commits still here", async () => {

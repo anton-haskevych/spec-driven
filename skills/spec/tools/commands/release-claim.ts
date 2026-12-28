@@ -11,7 +11,8 @@ import { madeBy } from "../plan/send-first";
 import { seamsOf } from "../core/git-seams";
 import { takeSendingWhenLeft } from "../record/sending-turn";
 import { unsentChanges } from "../record/unsent";
-import { givePhasesBack } from "../sessions/closings";
+import { bookkeeping } from "../hub/change";
+import { givePhasesBack, holdsDocuments, reserveReturn } from "../sessions/closings";
 import { leavePhase } from "../sessions/listeners";
 import { leaveFolder, workHere } from "../sessions/phase-folders";
 import { cloneHere } from "../workspaces/clone-hub";
@@ -27,13 +28,18 @@ export async function releaseCommand(world: ClaimWorld, { spec, phase, session }
   const about = (claim: { spec: string; phase: string }) => claim.spec === spec && (phase === undefined || claim.phase === phase);
   const own = world.claims.filter((claim) => about(claim) && claim.session === session && isHere(claim, deps.host));
   if (places && !(phase && prClaimGroup(phase)) && own.some(({ cwd }) => cwd !== world.currentPath)) return "claim refused: use the original checkout";
-  if (own.length && world.remote && (deps.later || hasOwnChangesLeft(world, spec, session))) return giveBackLater(world, own, about, session, deps);
+  if (own.length && world.remote && (deps.later || holdsDocuments(world.hub, world.project, spec) || hasOwnChangesLeft(world, spec, session))) return giveBackLater(world, own, about, session, deps);
 
   const released: string[] = [], refused: string[] = [];
   for (const claim of own) {
     // Noted first. A process that dies once the claim is gone would leave a session that seems to have lost its phase.
-    leaveFolder(world.hub, claim, deps.now.getTime());
-    const outcome = releaseClaim(world.hub, world.remote, claim);
+    const lease = reserveReturn(world.hub, claim, deps.now.getTime());
+    if (!lease.ok) { refused.push("claim refused: " + lease.reason); continue; }
+    let outcome;
+    try {
+      leaveFolder(world.hub, claim, deps.now.getTime());
+      outcome = releaseClaim(world.hub, world.remote, claim);
+    } finally { bookkeeping.giveBackLease(world.hub, lease.value); }
     if (outcome.kind === "gone") {
       released.push(claim.phase);
       continue;
@@ -63,7 +69,7 @@ async function giveBackLater(world: ClaimWorld, own: readonly ClaimRow[], about:
   const { hub, project, git } = world, here = cloneHere(git), [{ spec }] = own as [ClaimRow], phases = own.map(({ phase }) => phase);
   const stays = (reason: string) => `claim refused: ${spec} phase ${phases.join(", ")} stays yours, because this computer could not note that you give it back (${reason}). Run claim release again.`;
   if (!here.ok) return stays(here.reason);
-  const { commonDir } = here.value, noted = givePhasesBack(hub, commonDir, own, deps.later?.head, deps.now.getTime());
+  const { commonDir } = here.value, noted = givePhasesBack(hub, commonDir, own, deps.later?.head, deps.now.getTime(), deps.later?.saves);
   if (!noted.ok) return stays(noted.reason);
   for (const phase of phases) leavePhase(hub, session, spec, phase);
   await giveUpAttempts(world, about, session, deps);

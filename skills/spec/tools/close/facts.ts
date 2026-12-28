@@ -46,6 +46,7 @@ export interface RemoteFacts {
   // `leaves`: the newest of them, when the sender brings them all to their branch.
   unpushed: Result<{ commits: number; code: string[]; leaves?: string; held?: string; journals?: string[] }>;
   // Not for the main folder, and not when documents stay on their branch.
+  publishing?: string[];
   pendingDocs?: Result<string[]>;
   // `isMergedUp`: it has everything its shared branch has.
   lane?: Result<{ specBranch: string; mergedBack: boolean; isMergedUp: boolean }>;

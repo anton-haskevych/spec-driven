@@ -10,6 +10,7 @@ import { admit, lastOn, type Start } from "../../crew/rules/slots";
 import { startRefusal } from "../../crew/rules/takeover";
 import { releaseEndedClaims, removeEndedSessions } from "../../crew/settle-ended";
 import { knownWorker } from "../../crew/worker-ports";
+import { deferStart, versionProblem, type WaitingStart } from "../../launch/document-starts";
 import { launchRequest } from "../../launch/request";
 import { launchedLine, launchTitle } from "../../launch/title";
 import { appOf } from "../../runtime/identity";
@@ -29,7 +30,7 @@ import { finalPrReview, unfinishedFinal } from "./unfinished-final";
 
 // `crew launch`: one worker the overseer names.
 
-export async function launchWorker(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, observe: ObserveBoard = crewBoards(root, deps).observe): Promise<string> {
+export async function launchWorker(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, observe: ObserveBoard = crewBoards(root, deps).observe, saved?: WaitingStart): Promise<string> {
   const by = ownSessionId(deps.env) ?? "";
   const parsed = parseLaunch(args, by);
   if (!parsed.ok) return parsed.reason;
@@ -38,15 +39,19 @@ export async function launchWorker(root: string, args: readonly string[], crews:
   const rows = crews.store.read();
   const own = crewOn(rows, crews, request.spec);
   const run = own && own.state !== "finished" ? own : crewOn(rows, crews, undefined);
+  if (saved && saved.request.run !== run?.id) return "crew launch: crew changed";
   const refused = run ? startRefusal(run, by) : "there is no crew for this spec or for the whole board. Next: crew start";
   if (!run || refused) return `crew launch: ${refused}`;
   if (crews.heldUp !== undefined) return `crew launch: ${crews.heldUp}`;
   const valid = launchRequest([request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])]);
   if (!valid.ok) return `crew launch: ${valid.reason}`;
-  return unfinishedFinal(root, request, deps) ?? launchNamed({ root, crews, deps, observe, by, run, request });
+  return unfinishedFinal(root, request, deps)
+    ?? (saved ? undefined : deferStart(crews.project, request.spec, deps.env, {kind:"worker",root,args,run:run.id}))
+    ?? launchNamed({ root, crews, deps, observe, by, run, request, saved });
 }
 
 interface Named {
+  saved?: WaitingStart;
   root: string;
   crews: ProjectCrews;
   deps: CrewDeps;
@@ -65,7 +70,10 @@ async function launchNamed(named: Named): Promise<string> {
   const since = deps.now().getTime();
   const launches: Pick<LaunchWorld, "toldTo" | "objection"> = {
     toldTo: () => told,
-    objection: async (worker) => kind === "execute" ? secondLook({ root, crews, deps, observe, check, since }, worker) : undefined,
+    async objection(worker) {
+      const reason = kind === "execute" ? await secondLook({ root, crews, deps, observe, check, since }, worker) : undefined;
+      return reason ?? (named.saved && versionProblem(named.saved.versions, worker.cwd ?? root, deps.runner));
+    },
   };
   const workers = crewWorkers(crews, root, deps, launches);
   const placing = store.read().workers.find(w => w.state === "starting" && w.run === run.id && sameWork(w, { project, kind, spec, target }));
@@ -79,7 +87,7 @@ async function launchNamed(named: Named): Promise<string> {
   told = { ...told, notes: [...moved?.notes ?? [], ...notes] };
   const choice: Choice = { project, host: selected?.host ?? appOf(by), kind, spec, target, named: true,
     title: launchTitle(spec, kind, target), ...(selected && { cloud: true, profile: { home: selected.home } }) };
-  const start = { ...choice, id: crypto.randomUUID(), run: run.id, sender: workers.me, previous: lastOn(seen, choice) };
+  const start = { ...choice, id: named.saved?.id ?? crypto.randomUUID(), run: run.id, sender: workers.me, previous: lastOn(seen, choice) };
   if (kind === "execute") {
     const first = await firstLook(named, check, workers);
     if (typeof first === "string") return `crew launch: ${first}`;

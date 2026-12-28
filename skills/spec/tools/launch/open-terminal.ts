@@ -15,8 +15,8 @@ type InTerminal =
 export function openTerminal(launch: SessionLaunch, env: Env, runner: Runner): Opened {
   const { title, shellLine } = launch, opened = inTerminal(terminalPlan(launch, env), env, runner);
   switch (opened.kind) {
-    case "opened": return { line: `Launched: ${opened.where} — ${title}` };
-    case "unclear": return { line: `launch: ${opened.terminal} outcome unknown. Check for ${title} before retrying.` };
+    case "opened": return { confirmed:true, line: `Launched: ${opened.where} — ${title}` };
+    case "unclear": return { uncertain:true, line: `launch: ${opened.terminal} outcome unknown. Check for ${title} before retrying.` };
     case "not opened": return { line: `launch: run this in a new terminal: ${shellLine}${opened.reason === undefined ? "" : ` (${opened.reason})`}` };
   }
 }

@@ -5,6 +5,7 @@ import { isJournalPath, isSpecDocPath } from "../core/spec-folders";
 import { laneOf, laneSpecBranch, phasesOnBranch } from "../pr/groups";
 import { HELD_COMMITS } from "../publish/held-commits";
 import { isUnfinished } from "../publish/publications";
+import { afterQueued, pendingFor } from "../publish/doc-queue";
 import { documentDelta } from "../publish/doc-receipts";
 import { verifyCompanions } from "../publish/scoped-docs";
 import { requireValue } from "../publish/save-scope";
@@ -45,7 +46,7 @@ function remoteFacts(git: Git, origin: OriginSeen, scope: CloseScope, plan: Scop
     ...plan.readWork(),
     unpushed: unpushed(git, scope, place, { origin, excluded: excludedRefs(scope, [...onOrigin, ...shared], pr) }),
     ...(pr ? { pr: pr.fact } : {}),
-    ...(scope.docs === "main" ? { pendingDocs: place === "main" ? pendingHere(git, scope) : pendingDocs(git, defaultBranch) } : {}),
+    ...(scope.docs === "main" ? (place === "main" ? pendingHere(git, scope) : { pendingDocs: pendingDocs(git, defaultBranch) }) : {}),
     ...(lane && { lane }),
     // Late, so that a change that was saved meanwhile is seen.
     board: plan.readBoard(),
@@ -109,16 +110,20 @@ function excludedRefs(scope: CloseScope, onOrigin: readonly string[], pr: ReadPr
   ];
 }
 
-function pendingHere(git: Git, { branch, specDir, also }: CloseScope): Result<string[]> {
+function pendingHere(git: Git, { branch, specDir, also }: CloseScope): Pick<RemoteFacts, "pendingDocs" | "publishing"> {
   try {
     const tip = requireValue(originTip(git, branch));
     const source = requireValue(git.out(["rev-parse", "HEAD"]));
     const base = requireValue(git.out(["--no-replace-objects", "merge-base", source, tip]));
-    const delta = documentDelta(git, branch, tip, source, base, path => path.startsWith(specDir) || also.includes(path));
+    const owns = (path: string) => path.startsWith(specDir) || also.includes(path);
+    const rows = pendingFor(git, branch, owns);
+    const held = rows.find(row => row.held);
+    if (held) throw Error(held.reason ?? "publication held");
+    const delta = afterQueued(git, documentDelta(git, branch, tip, source, base, owns), rows, owns);
     verifyCompanions(git, delta, [...also]);
-    return { ok: true, value: delta.paths };
+    return { pendingDocs: { ok: true, value: delta.paths }, ...(rows.length && { publishing: rows.map(r => r.id) }) };
   } catch (error) {
-    return { ok: false, reason: error instanceof Error ? error.message : "cannot verify publication" };
+    return { pendingDocs: { ok: false, reason: error instanceof Error ? error.message : "cannot verify publication" } };
   }
 }
 

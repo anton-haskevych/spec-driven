@@ -17,6 +17,9 @@ import { containsCommit, reconcile, send } from "./save-send";
 import { pinDefault } from "./snapshot";
 import { captureDocs } from "./scoped-docs";
 import { proposalFromTree, sides } from "./doc-proposal";
+import { wakeDocuments } from "../sync/start-documents";
+import { projectHere } from "../workspaces/clone-hub";
+import { heldConflict } from "./doc-queue";
 import { conflictFor, rememberConflict } from "./named-save";
 
 export const MAX_ROUNDS = 3;
@@ -82,7 +85,7 @@ function startResolution(setup: ResolveSetup): Resolution {
   if (standing) return whereItStands(tree, standing);
 
   const capture = setup.spec && scope.branch === scope.main
-    ? conflictFor(scope.key) ?? captureDocs(setup.clone, setup.runner, scope.main, setup.spec, []) : undefined;
+    ? conflictFor(scope.key) ?? heldConflict(scope) ?? captureDocs(setup.clone, setup.runner, scope.main, setup.spec, []) : undefined;
   if (capture) {
     checkScope(setup.git, capture.scope);
     if (!capture.paths.length) throw Error("no committed changes to resolve");
@@ -134,6 +137,8 @@ export function pushResolution(setup: ResolveSetup): Resolution {
     if (commitAt(tree.git) !== head || notCommitted(tree, round.tip)) throw Error("resolution tree changed");
     save.finish();
     if (capture) rememberConflict(round.owner);
+    const project = capture?.requestId && projectHere(setup.git);
+    if (project) wakeDocuments(project.project);
     const stays = removeTree(setup, tree);
     if (stays) writeRound(tree.git, { ...round, isLanded: true });
     // The shell that pushes can still be in it. The next resolution or the next day takes it then.
