@@ -11,7 +11,21 @@
     {
       "id": "2.1",
       "text": "Limit join queries to the requested plan across root and nested folders. Retain uncommitted edits even when the branch is already part of main.",
-      "done": false
+      "done": true,
+      "evidence": "b851df6b2925e22c943ec2fd9162504ad7630b96 on origin/feat/fast-and-reliable-workflow-pr-b",
+      "doneAt": "2026-12-28T03:37:23.892Z",
+      "doneBy": "01a2baae-d223-76b0-94ed-1bc3d12076de",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2baae-d223-76b0-94ed-1bc3d12076de"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-and-reliable-workflow-pr-b"
     },
     {
       "id": "2.2",
