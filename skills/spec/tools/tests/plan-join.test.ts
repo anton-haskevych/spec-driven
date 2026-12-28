@@ -190,6 +190,33 @@ test("implicit order skips setup for builders before and after join, explicit wa
   }
 });
 
+test("a worktree cannot silently drop an obligation or reopen a completed task during join", () => {
+  const base = copyOf("main", "base", specFiles([{ id: "1", tasks: [["A", true], "B"] }]));
+  for (const tasks of [["B"], ["A", "B"]]) {
+    const tree = { ...copyOf("tree", "head", specFiles([{ id: "1", tasks }])), baseline: base.state };
+    const result = planJoin({ spec: SPEC, base, trees: [tree], joinedAt: JOINED_AT, onBase: () => true });
+    expect(result).toMatchObject({ refused: expect.stringContaining("A") });
+  }
+});
+
+test("an inherited release cannot close reopened work or mask competing fresh evidence", () => {
+  const base = copyOf("main", "base", specFiles([{ id: "1", tasks: ["A", "B"] }]));
+  const released = { id: "1", done: true, deployed: "2026-12-24" };
+  const baseline = copyOf("old", "old", specFiles([{ ...released, tasks: [["A — 2026-12-24", true], ["B", true]] }])).state;
+  const edit = (day: string) => ({ baseline, ...copyOf("branch", day, specFiles([
+    { ...released, tasks: [[`B — ${day}`, true], ["A — 2026-12-24", true]] },
+  ])) });
+  const first = edit("2026-12-25");
+  const phase = joined({ base, trees: [first] }).phases[0]!;
+  expect(phase.deployed).toBeUndefined();
+  expect(phase.tasks).toEqual([
+    { id: "1.1", text: "A", done: false },
+    { id: "1.2", text: "B", done: true, evidence: "2026-12-25" },
+  ]);
+  const conflict = planJoin({ spec: SPEC, base, trees: [first, edit("2026-12-26")], joinedAt: JOINED_AT, onBase: () => true });
+  expect(conflict).toMatchObject({ refused: expect.stringContaining("B") });
+});
+
 test("join leaves incompatible ticks and deployment marks in their own tree", () => {
   for (const [primary, other] of [["code", "setup"], ["setup", "code"], ["check", "ask"], ["design\ngate: design", "design\ngate: outward"]]) {
     const base = copyOf("main", "base", specFiles([{ id: "1", edges: "work: " + primary, tasks: ["Prepare"] }]));
