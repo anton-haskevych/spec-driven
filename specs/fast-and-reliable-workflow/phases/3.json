@@ -67,5 +67,17 @@
       },
       "doneIn": "fast-and-reliable-workflow-pr-c"
     }
+  ],
+  "merges": [
+    {
+      "number": 181,
+      "head": "b042c206c8e7d868dbe40987cfe0e488897533a3",
+      "mergedSha": "ba5bc802025dfbe3af9ac0708ecb7e63cdbcf721",
+      "tasks": [
+        "3.1",
+        "3.2",
+        "3.3"
+      ]
+    }
   ]
 }
