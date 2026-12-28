@@ -11,22 +11,28 @@ code: true
 
 **Files to touch:**
 - `skills/spec/tools/dispatch.ts`
-- `skills/spec/tools/commands/session.ts`
+- `skills/spec/tools/publish/bring-main-folder.ts`
+- `skills/spec/tools/commands/close-check.ts`
 - `skills/spec/tools/commands/publish-docs.ts`
-- `skills/spec/tools/publish/save.ts`
+- `skills/spec/tools/publish/scoped-docs.ts`
+- `skills/spec/tools/publish/doc-proposal.ts`
+- `skills/spec/tools/publish/doc-receipts.ts`
+- `skills/spec/tools/publish/named-save.ts`
+- `skills/spec/tools/hub/schema.ts`
 - `skills/spec/tools/publish/save-attempt.ts`
 - `skills/spec/tools/publish/save-send.ts`
 - `skills/spec/tools/publish/publications.ts`
 - `skills/spec/tools/commands/finish.ts`
-- `skills/spec/tools/publish/snapshot.ts`
-- `skills/spec/tools/publish/commit-onto.ts`
-- `skills/spec/tools/publish/resolve-docs-sides.ts`
+- `skills/spec/tools/publish/resolve-docs-render.ts`
 - `skills/spec/tools/publish/resolve-docs.ts`
 - `skills/spec/tools/publish/resolve-docs-tree.ts`
 - `skills/spec/tools/workspaces/changes.ts`
 - `skills/spec/tools/close/gather.ts`
 - `skills/spec/tools/close/points.ts`
 - `skills/spec/tools/tests/publish-commands.git.test.ts`
+- `skills/spec/tools/tests/scoped-publication.ts`
+- `skills/spec/tools/tests/resolution-cases.ts`
+- `skills/spec/tools/tests/skill-send-wiring.test.ts`
 - `skills/spec/tools/tests/publish.git.test.ts`
 - `skills/spec/tools/tests/close-gather.test.ts`
 - `skills/spec/prep.md`, `skills/spec/create.md`, `skills/spec/review.md` and `skills/spec/handoff.md`
