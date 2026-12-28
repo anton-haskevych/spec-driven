@@ -1,0 +1,20 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a2ba80-8d0c-72c1-8222-c3545b01c0e8"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "fast-and-reliable-workflow-author",
+  "mode": "overseer",
+  "lastWriteAt": "2026-12-27T20:05:46-08:00",
+  "spec": "fast-and-reliable-workflow",
+  "branch": "main",
+  "title": "oversee fast-and-reliable-workflow",
+  "planVersion": 4,
+  "ahead": 0,
+  "edited": 0
+}
