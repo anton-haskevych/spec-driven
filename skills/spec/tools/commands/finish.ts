@@ -27,10 +27,10 @@ import { closeRequest, readCloseFacts } from "./close-check";
 import type { Dispatched } from "./crew/arriving-worker";
 import type { CrewsAtHand } from "./crew/open-crews";
 import { tidyLater } from "../plan/tidy-later";
-import { mergeBackReport } from "./merge-back";
+import { sendLane } from "./merge-back";
 import { systemPhaseDeps } from "./phase/context";
 import { prepareDocs } from "./publish-docs";
-import { pushCommand } from "./push";
+import { sendBranch } from "./push";
 import { endSession } from "./session";
 import { specStatusCommand } from "./spec-status";
 import { systemPlaceDeps, treesCommand } from "./trees";
@@ -78,16 +78,16 @@ const wasRead = (git: Git): boolean => fromHub(git, (hub, project) => {
   return seen.ok && seen.value;
 }) ?? false;
 
-interface Running { projectDir: string; given: Given; deps: FinishDeps; publish: () => string }
+interface Running { projectDir: string; given: Given; deps: FinishDeps; publish: ReturnType<typeof prepareDocs> }
 
-async function runStep(step: Step, facts: CloseFacts, { projectDir, given, deps, publish }: Running): Promise<string> {
+async function runStep(step: Step, facts: CloseFacts, { projectDir, given, deps, publish }: Running) {
   const { spec, remote } = facts, { runner } = deps, env = deps.env ?? process.env;
   switch (step) {
     case "set-status": return specStatusCommand(projectDir, [spec, "active"], runner, { ...deps, env });
     case "send": {
-      const [command, ...rest] = sendArgs(facts);
-      if (command === "merge-back") return mergeBackReport(projectDir, rest, deps);
-      return command === "publish-docs" ? publish() : pushCommand(projectDir, rest, deps);
+      const [command] = sendArgs(facts);
+      if (command === "merge-back") return sendLane(projectDir, spec, deps);
+      return command === "publish-docs" ? publish() : sendBranch(projectDir, deps);
     }
     case "tidy": return tidyLater(projectDir, spec, runner);
     case "give-back": return claimCommand(projectDir, ["release", spec], { ...systemClaimDeps(projectDir, given), ...deps, env, now: deps.now(), later: remote.kind === "read" && remote.unpushed.ok && remote.unpushed.value.leaves !== undefined ? { head: remote.unpushed.value.leaves } : {} });

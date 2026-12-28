@@ -5,8 +5,6 @@ import type { Step } from "../close/step-rules";
 import { closeSentence } from "../close/sentence";
 import { failed, ok, onBranch, worked } from "./close-facts";
 
-// A computer and its origin as far as closing sees them. Every step changes them in small effects, and the process can die
-// before or after each one.
 function world({ dies = {}, there = {} }: { dies?: { at?: number; done?: boolean }; there?: Partial<RemoteFacts> } = {}) {
   const now = { statusDue: true, commits: 2, docs: true, isStarted: false, held: ["4"], hasSession: true, isTidy: false, pruned: 0 };
   let effects = 0, lives = 1;
@@ -80,14 +78,37 @@ test("what the agent or the remote still owes is told at once, and nothing is be
 test("a step that comes to nothing keeps the phase, and the finish says what is left", async () => {
   const w = world();
   const run = w.closing.run;
-  const refusing = (refused: Step): Closing => ({ ...w.closing, run: async (step, facts) => step === refused ? `${step}: refused` : run(step, facts) });
+  let sends = 0;
+  const refusing = (refused: Step): Closing => ({ ...w.closing, async run(step, facts) {
+    if (step !== refused) return run(step, facts);
+    if (step === "send") {
+      sends++;
+      return { report: "send: refused", kind: "stopped" as const };
+    }
+    return `${step}: refused`;
+  } });
   const unsent = await finishWork(refusing("send"));
-  expect(unsent).toMatchObject({ verdict: { kind: "blocked" }, said: expect.arrayContaining(["send: refused"]) });
+  expect(sends).toBe(1);
+  expect(unsent).toMatchObject({ verdict: { kind: "blocked" }, said: ["set-status", "send: refused"] });
+  expect(typeof unsent === "string" ? [] : unsent.verdict.open.map(point => point.code)).not.toContain("status");
   expect(w.now).toMatchObject({ held: ["4"], hasSession: true, commits: 2 });
   expect(await sentenceOf(refusing("give-back"))).toBe("Not yet: this session still has phase 4.");
   expect(w.now).toMatchObject({ hasSession: true, pruned: 0 });
   expect(await finishWork({ ...w.closing, stillHeld: () => failed("the hub is locked") })).toMatchObject({ verdict: { kind: "blocked" } });
   expect(w.now.hasSession, "nobody could tell whether it went").toBe(true);
+});
+
+test("settling a previous send allows the newer work to leave before release", async () => {
+  const w = world();
+  w.now.isStarted = true;
+  const result = await finishWork({ ...w.closing, async run(step, facts) {
+    if (step === "send" && w.now.isStarted) {
+      w.now.isStarted = false;
+      return { kind: "recovered" as const, report: "previous send confirmed" };
+    }
+    return w.closing.run(step, facts);
+  } });
+  expect(result).toMatchObject({ verdict: { kind: "safe" }, said: ["set-status", "send", "give-back", "tidy", "end-session", "clean-up"] });
 });
 
 test("whoever lost the phase only ends the session, also when that happens on the way", async () => {

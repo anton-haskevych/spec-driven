@@ -37,15 +37,33 @@ export function pushOutcome(result: RunResult, ref: string, upToDate: "pushed" |
 
 // Lost races read as refused and are tried again; a server rule or hook that turns the push down would only
 // say the same thing five times.
-const LOST_RACE = /^\[rejected\]|\((failed to update ref|incorrect old value provided)\)/;
+const LOST_RACE = /^(?:\[rejected\] \((?:stale info|non-fast-forward|fetch first)\)|\[remote rejected\] \((?:failed to update ref|incorrect old value provided)\))$/;
 const REMOTE_REJECTED = /^\[remote rejected\] \((.+)\)$/;
+
+export function reply(result: RunResult, ref: string) {
+  const line = refLine(result, ref);
+  if (line?.startsWith("!")) {
+    const summary = line.split("\t")[2]?.trim() ?? "";
+    if (LOST_RACE.test(summary)) return "race";
+    return /^\[(remote )?rejected\]/.test(summary) ? "rejected" : "unknown";
+  }
+  if (line && /^[ =*+]/.test(line)) return "accepted";
+  if (result.code === 1 && !result.stdout && /^error: failed to push some refs/m.test(result.stderr)
+    && !/^fatal:|^remote:|disconnect|timed out/im.test(result.stderr)) return "rejected";
+  return "unknown";
+}
 
 export function pushDeclined(result: RunResult, ref: string): string | undefined {
   const line = refLine(result, ref);
   if (!line?.startsWith("!")) return undefined;
   const summary = line.split("\t")[2]?.trim() ?? "";
-  if (LOST_RACE.test(summary)) return undefined;
+  if (reply(result, ref) === "race") return undefined;
   return REMOTE_REJECTED.exec(summary)?.[1];
+}
+
+export function rejectionReason(result: RunResult, ref: string): string {
+  const remote = result.stderr.split("\n").find(line => line.startsWith("remote: ") && line.trim() !== "remote:");
+  return remote?.trim() || pushDeclined(result, ref) || gitFailureReason(result.stderr) || "rejected";
 }
 
 export function refLine(result: RunResult, ref: string): string | undefined {

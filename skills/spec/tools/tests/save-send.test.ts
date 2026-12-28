@@ -2,15 +2,21 @@ import { expect, test } from "bun:test";
 import { gitAt } from "../core/git";
 import type { Save } from "../publish/save-attempt";
 import { stubRunner } from "./stub-runner";
-import { reconcile, reply } from "../publish/save-send";
+import { reconcile } from "../publish/save-send";
+import { reply } from "../core/remote-push";
 
 const ref = "refs/heads/main";
 test("only an explicit stale destination permits rebuilding a proposal", () => {
   const rejected = (reason: string, target = ref) =>
     reply({ code: 1, stdout: "!\tlocal:" + target + "\t" + reason + "\n", stderr: "" }, ref);
   expect(rejected("[rejected] (stale info)")).toBe("race");
+  expect(rejected("[remote rejected] (incorrect old value provided)")).toBe("race");
+  expect(rejected("[remote rejected] (failed to update ref)")).toBe("race");
+  expect(rejected("[rejected] (protected branch)")).toBe("rejected");
+  expect(reply({ code: 0, stdout: "!\tlocal:" + ref + "\t[remote rejected] (policy)\n", stderr: "" }, ref)).toBe("rejected");
   expect(rejected("[rejected] (fetch first)", "refs/heads/peer")).toBe("unknown");
   expect(rejected("[remote rejected] (protected branch)")).toBe("rejected");
+  expect(rejected("[remote failure] (remote failed to report status)")).toBe("unknown");
   expect(reply({ code: 1, stdout: "", stderr: "error: failed to push some refs to origin" }, ref)).toBe("rejected");
   expect(reply({ code: 1, stdout: "", stderr: "fatal: disconnected\nerror: failed to push some refs" }, ref)).toBe("unknown");
 });

@@ -31,9 +31,11 @@ export async function bringLaneBack(folder: string, spec: string, deps: PhaseDep
   const found = laneIn(folder, deps.runner, spec, deps.now());
   if (!found.ok) return found;
   const { lane } = found, git = gitAt(folder, deps.runner);
-  const publish = loadSettings(folder, deps.runner).docs === "main" ? () => publishDocs(git, { defaultBranch: lane.defaultBranch, spec }) : undefined;
+  const gate = pushGate(folder, deps, { runsHooks: false });
+  const publish = loadSettings(folder, deps.runner).docs === "main"
+    ? (source: string) => publishDocs(git, { defaultBranch: lane.defaultBranch, spec, source }, () => gate(lane.specBranch, undefined)) : undefined;
   const recorder = laneRecorder(folder, lane, deps);
-  const value = pushLane(git, lane, pushGate(folder, deps, { runsHooks: false }), publish, recorder?.watch);
+  const value = pushLane(git, lane, gate, publish, recorder?.watch);
   await recorder?.send();
   return { ok: true, lane, value };
 }

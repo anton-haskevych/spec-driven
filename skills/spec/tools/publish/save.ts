@@ -3,11 +3,11 @@ import { fastForward } from "../core/fast-forward";
 import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import { codeOnDefaultBranch, countCommits, type PushGate } from "./push";
-import { preparePublication } from "./publish";
+import { publishSnapshot } from "./publish";
 import type { PushWatch } from "./push-watch";
 import { publishLines, remoteLine } from "./render";
-import { openSave, type Save } from "./save-attempt";
-import { changedPaths, checkOnlyDocs, commitAt, requireValue } from "./save-scope";
+import { openSave, releaseSnapshotTurn, type Save } from "./save-attempt";
+import { changedPaths, commitAt, requireValue } from "./save-scope";
 import { advertised, containsCommit, reconcile, send, trackBranch } from "./save-send";
 import { pinDefault } from "./snapshot";
 import { syncLine, syncMain } from "./sync-main";
@@ -35,10 +35,17 @@ function initial(save: Save, lines: string[]) {
     behind: branch === main ? 0 : countCommits(git, [state.source + ".." + base]) };
   if (send(save, { step: "branch", branch, expected, commit: state.source, paths }, state.source) === "race")
     throw Error("origin/" + branch + " changed before " + command);
-  return base;
 }
 
-export function authorSave(git: Git, main: string, command: string, gate: PushGate, spec?: string, watch?: PushWatch) {
+export interface SendResult {
+  kind: "sent" | "recovered" | "stopped";
+  report: string;
+}
+
+export const stopped = (report: string): SendResult => ({ kind: "stopped", report });
+
+export function authorSave(git: Git, main: string, command: string, gate: PushGate, spec?: string, watch?: PushWatch): SendResult {
+  let kind: SendResult["kind"] = "stopped";
   let save: Save | undefined;
   const lines: string[] = [];
   try {
@@ -47,16 +54,19 @@ export function authorSave(git: Git, main: string, command: string, gate: PushGa
     const hold = gate(save.scope.branch, undefined);
     if (hold?.lost) throw Error(hold.reason);
     if (reconcile(save) === "never arrived" || save.isForeign) save.restart();
-    const base = save.state.accepted ? undefined : initial(save, lines);
+    releaseSnapshotTurn(save);
+    const recovered = !!save.state.accepted;
+    if (!recovered) initial(save, lines);
     const { scope: { branch }, state } = save;
     const first = state.first!;
     lines.push(remoteLine(first, main));
     if (state.accepted === "branch" && commitAt(git) === state.source) trackBranch(git, branch);
     if (command === "publish-docs" && branch === main)
       lines.push("publish-docs: on " + main + " — the push published the docs");
-    if (command === "publish-docs" && branch !== main) finishFeature(save, lines, base);
+    if (command === "publish-docs" && branch !== main) finishFeature(save, lines);
     save.finish();
     if (first.commits || state.snapshot) projectChanged();
+    kind = recovered ? "recovered" : "sent";
   } catch (error) {
     if (save && !save.state.pending && !save.state.accepted) {
       try { save.finish(); } catch { lines.push("Publication evidence changed. Preserve the original save."); }
@@ -65,27 +75,13 @@ export function authorSave(git: Git, main: string, command: string, gate: PushGa
   } finally {
     save?.close();
   }
-  return [...lines, ...save?.state.warnings ?? []].join("\n");
+  return { kind, report: [...lines, ...save?.state.warnings ?? []].join("\n") };
 }
 
-function snapshot(save: Save, base?: string) {
-  const { git, state, scope: { main, spec } } = save;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const tip = !attempt && base ? base : requireValue(pinDefault(git, main, NETWORK));
-    const prepared = preparePublication(git, { defaultBranch: main, spec, source: state.source }, tip);
-    if (!prepared.ok) {
-      if (prepared.diverged) save.finish();
-      throw Error(prepared.reason);
-    }
-    const value = prepared.value;
-    if (value.kind === "nothing") return value;
-    checkOnlyDocs([...value.files, ...value.deleted]);
-    const paths = changedPaths(git, tip, value.sha);
-    state.snapshot = value;
-    const outcome = send(save, { step: "snapshot", branch: main, expected: tip, commit: value.sha, paths }, state.source);
-    if (outcome === "accepted") return value;
-  }
-  throw Error("main moved twice while publishing. Branch preserved.");
+function snapshot(save: Save) {
+  const result = publishSnapshot(save);
+  if (!result.ok && result.diverged) save.finish();
+  return requireValue(result);
 }
 
 export function mergeIntoCheckout(save: Save, target: string) {
@@ -99,10 +95,11 @@ export function mergeIntoCheckout(save: Save, target: string) {
   save.check(target);
 }
 
-function finishFeature(save: Save, lines: string[], base?: string) {
+function finishFeature(save: Save, lines: string[]) {
   const { scope: { branch, main }, state, git } = save;
   const first = state.first!;
-  const published = state.accepted === "branch" ? snapshot(save, base) : state.snapshot!;
+  const published = state.accepted === "branch" ? snapshot(save) : state.snapshot!;
+  releaseSnapshotTurn(save);
   if (published.kind === "nothing") {
     lines.push(...publishLines(published, main));
     return;

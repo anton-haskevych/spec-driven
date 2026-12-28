@@ -3,6 +3,7 @@ import type { Receipt } from "./doc-receipts";
 import type { Git } from "../core/git";
 import { waitForMainFolder } from "../workspaces/main-folder-turn";
 import { begin, isMine, leave, note, OCCUPIED } from "./publications";
+import { waitForDestination, type DestinationTurn } from "./destination-turn";
 import type { Published } from "./publish";
 import type { Pushed, PushGate } from "./push";
 import type { PushWatch } from "./push-watch";
@@ -19,6 +20,7 @@ export interface Proposal {
 }
 
 export interface Progress {
+  ownerKey?: string;
   source: string;
   pending?: Proposal;
   accepted?: Step;
@@ -31,6 +33,7 @@ export interface Progress {
 }
 
 export interface Save {
+  turn?: DestinationTurn;
   git: Git;
   scope: SaveScope;
   state: Progress;
@@ -49,34 +52,50 @@ export interface Save {
 }
 
 export function openSave(git: Git, main: string, command: string, gate: PushGate, spec?: string, { adopts = false, capture }: { adopts?: boolean; capture?: CapturedDocs } = {}): Save {
-  const scope = publicationScope(git, main, command, spec);
+  const scope = capture && command === "publish-docs" ? capture.scope : publicationScope(git, main, command, spec);
   const publishing = { commonDir: scope.common, branch: scope.branch, key: scope.key };
-  // A round could move the folder between two steps otherwise.
-  const folder = !capture && scope.branch === main ? requireValue(waitForMainFolder(scope.common)) : undefined;
-  const begun = begin(publishing, { adopts });
-  if (!begun.ok) {
-    folder?.();
-    throw Error(begun.reason);
-  }
   const fresh = (): Progress => ({ source: capture?.source ?? commitAt(git), warnings: [] });
-  const { prior, isForeign } = begun.value;
-  const save: Save = {
-    git, scope, gate, isForeign, state: prior ?? fresh(),
-    restart() {
-      save.state = { ...fresh(), warnings: save.state.warnings };
-      save.isForeign = false;
-      save.record();
-    },
-    check(head) {
-      checkScope(git, scope, head);
-      if (!isMine(publishing)) throw Error(OCCUPIED);
-    },
-    record: () => requireValue(note(publishing, save.state)),
-    finish: () => requireValue(note(publishing, undefined)),
-    close() {
-      leave(publishing);
-      folder?.();
-    },
-  };
-  return save;
+  let turn = scope.branch === main || command === "resolve-docs" || command === "lane-docs" ? waitForDestination(git, main) : undefined;
+  let folder: (() => void) | undefined;
+  let begun = false;
+  try {
+    if (!capture && scope.branch === main) folder = requireValue(waitForMainFolder(scope.common));
+    if (turn) checkScope(git, scope);
+    const { prior, isForeign } = requireValue(begin(publishing, { adopts }));
+    begun = true;
+    const state = prior ?? fresh();
+    if (state.pending?.branch === main) turn ??= waitForDestination(git, main);
+    const evidence = () => ({ ...publishing, lease: save.turn?.lease });
+    const save: Save = {
+      git, scope, gate, isForeign, state, turn,
+      restart() {
+        save.state = { ...fresh(), warnings: save.state.warnings };
+        save.isForeign = false;
+        save.record();
+      },
+      check(head) {
+        checkScope(git, scope, head);
+        if (!isMine(publishing)) throw Error(OCCUPIED);
+      },
+      record: () => requireValue(note(evidence(), save.state)),
+      finish: () => requireValue(note(evidence(), undefined)),
+      close() {
+        leave(publishing);
+        folder?.();
+        save.turn?.release();
+      },
+    };
+    return save;
+  } catch (error) {
+    if (begun) leave(publishing);
+    folder?.();
+    turn?.release();
+    throw error;
+  }
+}
+
+export function releaseSnapshotTurn(save: Save) {
+  if (save.scope.branch === save.scope.main) return;
+  save.turn?.release();
+  delete save.turn;
 }

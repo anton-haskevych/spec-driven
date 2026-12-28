@@ -44,7 +44,7 @@ export function mergeLane(git: Git, lane: LaneRef): LaneMerge {
 
 // The lane goes to its own name first, so nothing is lost when the spec branch moved. The lease is a forced push;
 // checking HEAD holds the fetched tip first is what keeps it a fast-forward.
-export function pushLane(git: Git, lane: LaneRef, gate: PushGate, publish?: () => Publication, watch?: PushWatch): LanePush {
+export function pushLane(git: Git, lane: LaneRef, gate: PushGate, publish?: (source: string) => Publication, watch?: PushWatch): LanePush {
   const blocked = notReady(git);
   if (blocked) return { kind: "refused", reason: blocked };
   const fetched = git.out(["fetch", "-q", "origin", lane.specBranch], NETWORK);
@@ -63,9 +63,10 @@ export function pushLane(git: Git, lane: LaneRef, gate: PushGate, publish?: () =
   }
   if (!publish) return { kind: "pushed", commits };
   const landedHead = git.out(["rev-parse", "HEAD"]);
-  const docs = publish();
+  if (!landedHead.ok) return { kind: "pushed", commits, docs: { ok: false, reason: landedHead.reason } };
+  const docs = publish(landedHead.value);
   if (!docs.ok || docs.value.kind !== "published") return { kind: "pushed", commits, docs };
-  if (!landedHead.ok) return { kind: "pushed", commits, docs, unsaved: landedHead.reason };
+  if (!docs.value.snapshotMerged.ok) return { kind: "pushed", commits, docs, unsaved: docs.value.snapshotMerged.reason };
   return { kind: "pushed", commits, docs, ...savedAgain(git, lane, landedHead.value, gate, watch) };
 }
 

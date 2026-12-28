@@ -4,10 +4,11 @@ import { change } from "../hub/change";
 import { inHub, read } from "../hub/open";
 import { propose } from "./doc-proposal";
 import { divergedIn } from "./publish";
+import type { SendResult } from "./save";
 import type { PushGate } from "./push";
 import { RESOLVE_DOCS_STEP } from "./render";
 import { openSave, type Save } from "./save-attempt";
-import { checkScope, publicationScope, requireValue } from "./save-scope";
+import { publicationScope, requireValue } from "./save-scope";
 import { reconcile, send } from "./save-send";
 import type { CapturedDocs } from "./scoped-docs";
 import { pinDefault } from "./snapshot";
@@ -30,7 +31,9 @@ function publish(save: Save, capture: CapturedDocs) {
   const { git, scope: { main, spec } } = save;
   const owner = publicationScope(git, main, "resolve-docs", spec).key;
   const outcome = reconcile(save);
-  if (save.isForeign || outcome === "never arrived" || (save.state.accepted && !save.state.receipt)) save.restart();
+  const prior = save.state.receipt;
+  const covered = prior?.source === capture.source && capture.paths.every(path => prior.paths.includes(path));
+  if (save.isForeign || outcome === "never arrived" || (save.state.accepted && !covered)) save.restart();
   if (!save.state.accepted) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const tip = requireValue(pinDefault(git, main));
@@ -52,14 +55,15 @@ function publish(save: Save, capture: CapturedDocs) {
     : "No new documents to publish for " + spec + ".";
 }
 
-export function namedSave(git: Git, capture: CapturedDocs, gate: PushGate) {
+export function namedSave(git: Git, capture: CapturedDocs, gate: PushGate): SendResult {
+  let kind: SendResult["kind"] = "stopped";
   let save: Save | undefined;
   let report: string;
   try {
-    checkScope(git, capture.scope);
     const { main, spec } = capture.scope;
     save = openSave(git, main, "publish-docs", gate, spec, { adopts: true, capture });
     report = publish(save, capture);
+    kind = "sent";
   } catch (error) {
     report = "publish-docs: " + (error instanceof Error ? error.message : "publication unavailable");
     if (save && !save.state.pending && !save.state.accepted) {
@@ -68,5 +72,5 @@ export function namedSave(git: Git, capture: CapturedDocs, gate: PushGate) {
   } finally {
     save?.close();
   }
-  return [report, ...save?.state.warnings ?? []].join("\n");
+  return { kind, report: [report, ...save?.state.warnings ?? []].join("\n") };
 }
