@@ -30,7 +30,21 @@
     {
       "id": "1.2",
       "text": "Implement three-way delivery from a mixed checkout with content checks and conflict handling. Keep unrelated history out and leave the local index and files untouched.",
-      "done": false
+      "done": true,
+      "evidence": "5dbfa2dc9c1e22d1ff343ed931e57198a20dc4f1 on origin/feat/fast-and-reliable-workflow-pr-a",
+      "doneAt": "2026-12-28T03:42:01.412Z",
+      "doneBy": "01a2baae-7e09-70e1-a340-5094f8a5bd88",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2baae-7e09-70e1-a340-5094f8a5bd88"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-and-reliable-workflow-pr-a"
     },
     {
       "id": "1.3",
