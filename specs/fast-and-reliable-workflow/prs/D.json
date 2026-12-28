@@ -1,5 +1,25 @@
 {
   "group": "D",
   "branch": "feat/fast-and-reliable-workflow-pr-d",
-  "state": "not-opened"
+  "state": "open",
+  "number": 182,
+  "headRefOid": "6391bffe0a03aabb4fecd9ffc58015fcf1e5bb02",
+  "delivery": {
+    "number": 182,
+    "base": "main",
+    "head": "6391bffe0a03aabb4fecd9ffc58015fcf1e5bb02",
+    "phases": [
+      {
+        "id": "4",
+        "tasks": [
+          "4.1",
+          "4.2",
+          "4.3"
+        ],
+        "commits": [
+          "be080c30218b9a8555f4715afba9d52d8458ee62"
+        ]
+      }
+    ]
+  }
 }
