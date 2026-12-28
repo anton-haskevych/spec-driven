@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
+import { publishDocsReport } from "../commands/publish-docs";
 import type { Runner } from "../core/run";
 import { pushResolution, resolveDocs, type Resolution } from "../publish/resolve-docs";
 import { branchSide, mainSide } from "../publish/resolve-docs-sides";
@@ -94,7 +95,7 @@ export function resolutionCases(realGitWithHook: (matches: (argv: readonly strin
 
       expect(pushResolution(setup())).toEqual({ kind: "refused", reason: `the resolution changes src.ts, outside spec docs — nothing pushed; take that out in ${tree}, commit, then spec.ts resolve-docs --push` });
       expect(originMain()).toBe(before);
-      // Nobody else has the resolution, and a day later it still is somebody's.
+
       expect(conflictIn(resolveDocs(setup()))).toMatchObject({ tree });
       resolveDocs({ ...setup(), session: "s2", now: new Date(Date.now() + 25 * 60 * 60_000) });
       expect(readFileSync(join(tree, DESIGN), "utf8")).toBe("budget 135\n");
@@ -123,15 +124,34 @@ export function resolutionCases(realGitWithHook: (matches: (argv: readonly strin
       expect(repo.git("--git-dir", repo.origin, "show", `main:${DESIGN}`)).toBe("budget 130");
     });
 
-    test("main checkout: local main's docs commit is the side; the checkout fast-forwards after", () => {
+    test("main checkout: a named conflict keeps its original scope and leaves shared main alone", () => {
       repo.write(DESIGN, "budget 110\n");
+      repo.write("code.ts", "local");
+      const companion = "docs/specs/_ledger/lesson.md";
+      repo.write(companion, "keep this");
       repo.commitAll("[review] a");
-      const { tree } = conflictIn(resolveDocs(setup()));
+      const tip = originMain(), named = () => ({ ...setup(), spec: "a" });
+      expect(publishDocsReport(repo.dir, ["a", "--also", companion], isolatedRunner)).toContain("diverged");
+      repo.write(companion, "later");
+      repo.commitAll("newer lesson");
+      const { tree } = conflictIn(resolveDocs(named()));
+      const extra = "docs/specs/b.md";
+      writeFileSync(join(tree, extra), "other");
+      repo.git("-C", tree, "add", extra);
       resolveWith(tree, "budget 110 (was 150)\n");
-
-      expect(pushResolution(setup())).toMatchObject({ kind: "pushed", caughtUp: { ok: true, value: { checkout: "main" } } });
-      expect(repo.git("rev-parse", "HEAD")).toBe(originMain());
-    });
+      expect(pushResolution(named())).toMatchObject({ kind: "refused" });
+      expect(originMain()).toBe(tip);
+      repo.git("-C", tree, "rm", extra);
+      repo.git("-C", tree, "commit", "-m", "remove unrelated edit");
+      repo.write(DESIGN, "later");
+      repo.commitAll("later");
+      const local = repo.git("rev-parse", "HEAD");
+      expect(pushResolution(named())).toMatchObject({ kind: "pushed", sha: originMain() });
+      expect(repo.git("show", "origin/main:" + DESIGN)).toBe("budget 110 (was 150)");
+      expect(repo.git("show", "origin/main:" + companion)).toBe("keep this");
+      expect(repo.git("show", "-s", "--format=%P", "origin/main")).toBe(tip);
+      expect(repo.git("rev-parse", "HEAD")).toBe(local);
+    }, 30000);
 
     test("main checkout with code on main is refused before any tree is cut", () => {
       repo.write("src/app.ts", "code on main\n");

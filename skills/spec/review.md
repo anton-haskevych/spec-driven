@@ -16,7 +16,7 @@ Authors follow [Sending a review](SKILL.md#sending-a-review) even if delivery fa
 
 For ordinary plan review, include the readiness line from `plan show <name>` in the panel’s context. Check a reported overlap against the actual edits and a release wait against the group that must ship first. Use the revised prediction when applying a checked correction. Preserve ownership and approvals.
 
-**[Register the session](references/tools/sessions.md#sessions)** once you know which spec it is (§1), and before you read it, so the sessions executing it hear that a review is about to change its plan: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as [*Send to origin*](references/send.md) step 3 says, then go on. Any other `main folder:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
+**[Register the session](references/tools/sessions.md#sessions)** once you know which spec it is (§1), and before you read it, so the sessions executing it hear that a review is about to change its plan: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line warns that files here may be stale. Report it and check this plan against origin before relying on it. Leave other plans alone. Follow [Send to origin](references/send.md) for a conflict reported by this plan's publication. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
 
 Then run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `legacy-layout.md` → `create`, `prep`, `review`, `handoff` (offer to create the ledger before writing entries).
 
@@ -223,7 +223,7 @@ bun ${CLAUDE_SKILL_DIR}/tools/spec.ts publish-docs <spec-name>   # docs: main �
 bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push                       # docs: branch
 ```
 
-Follow [*Send to origin*](references/send.md), including its retry for a refusal that names a command. Keep its lines for §8. A refusal still standing after it means the review is committed here and **not on origin**; §8 leads with it.
+Include each project lesson changed by this review in the scoped commit and pass its path with `--also <path>` to publication and close. Follow [*Send to origin*](references/send.md), including its retry for a refusal that names a command. Keep its lines for §8. A refusal still standing after it means the review is committed here and **not on origin**; §8 leads with it.
 
 ## 8. Report and stop
 

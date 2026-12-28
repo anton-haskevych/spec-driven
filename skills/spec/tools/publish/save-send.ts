@@ -1,6 +1,6 @@
 import { fullCommit } from "../core/commit";
 import { gitFailureReason, type Git } from "../core/git";
-import { NETWORK, PUSH_WITH_HOOKS, refLine } from "../core/remote-push";
+import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, refLine } from "../core/remote-push";
 import type { RunResult } from "../core/run";
 import type { Proposal, Save } from "./save-attempt";
 import { checkOnlyDocs, requireValue } from "./save-scope";
@@ -33,7 +33,11 @@ export function reply(result: RunResult, ref: string) {
   return "unknown";
 }
 
-function credit(save: Save, step: Proposal["step"]) {
+function credit(save: Save, { step, documents, commit }: Proposal) {
+  if (documents) {
+    const { source, base, paths, bases, scope } = documents;
+    save.state.receipt = { source, base, paths, bases, origin: scope.origin, landed: commit };
+  }
   save.state.accepted = step;
   delete save.state.pending;
   save.record();
@@ -44,7 +48,8 @@ function credit(save: Save, step: Proposal["step"]) {
 export function reconcile(save: Save): "settled" | "never arrived" {
   const { pending } = save.state;
   if (!pending) return "settled";
-  const { branch, commit, paths, step } = pending;
+  const { branch, commit, paths, documents } = pending;
+  if (documents && documents.scope.origin !== save.scope.origin) throw Error("publication destination changed");
   const short = commit.slice(0, 7);
   const unknown = "publication unconfirmed for " + short + " on origin/" + branch + ". Preserve the attempt. Do not resend.";
   save.check();
@@ -61,11 +66,11 @@ export function reconcile(save: Save): "settled" | "never arrived" {
   save.check();
   const outcome = diff === 1 ? "newer edits superseded the saved content" : "saved content still current";
   save.state.warnings.push("Verified " + short + " on origin/" + branch + " without resending. " + outcome + ".");
-  credit(save, step);
+  credit(save, pending);
   return "settled";
 }
 
-export function send(save: Save, proposal: Proposal, head: string) {
+export function send(save: Save, proposal: Proposal, head: string | undefined) {
   const { branch, expected, commit, step, paths } = proposal;
   const ref = "refs/heads/" + branch;
   if (save.state.pending || !fullCommit(commit) || (expected && !containsCommit(save.git, commit, expected)))
@@ -73,7 +78,7 @@ export function send(save: Save, proposal: Proposal, head: string) {
   if (step === "snapshot" || step === "resolution" || branch === save.scope.main) checkOnlyDocs(paths);
   save.check(head);
   if (expected === commit) {
-    credit(save, step);
+    credit(save, proposal);
     return "accepted";
   }
   // A snapshot has what the branch brought to origin just before.
@@ -83,15 +88,15 @@ export function send(save: Save, proposal: Proposal, head: string) {
   save.state.pending = proposal;
   save.record();
   watch?.before(expected, commit);
-  const noHooks = step === "resolution" || step === "catch-up";
-  const result = save.git.run(["push", "--porcelain", ...(noHooks ? ["--no-verify"] : []),
+  const noHooks = !proposal.documents && (step === "resolution" || step === "catch-up");
+  const result = save.git.run(["push", "--porcelain", ...(proposal.documents ? NOTHING_ELSE : []), ...(noHooks ? ["--no-verify"] : []),
     "--force-with-lease=" + ref + ":" + expected, "origin", commit + ":" + ref], noHooks ? NETWORK : PUSH_WITH_HOOKS);
   const outcome = reply(result, ref);
   if (outcome === "unknown") {
     if (reconcile(save) === "never arrived") throw Error("the push to " + branch + " didn't arrive. Run this again");
   } else if (outcome === "accepted") {
     save.check();
-    credit(save, step);
+    credit(save, proposal);
   } else {
     watch?.refused(expected, commit);
     delete save.state.pending;

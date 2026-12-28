@@ -1,3 +1,4 @@
+import { scopedPublication } from "./scoped-publication";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { closeAfterLook } from "./close-after-look";
@@ -25,6 +26,7 @@ describe("push and publish-docs commands (real git)", () => {
 
   afterEach(() => repo.cleanup());
 
+  scopedPublication(() => repo);
   saveRecovery(() => repo, isolatedRunner);
 
   const sha = () => repo.git("--git-dir", repo.origin, "rev-parse", "--short=7", "main");
@@ -79,7 +81,7 @@ describe("push and publish-docs commands (real git)", () => {
     repo.git("push", "-q", "origin", "main");
     const runner: Runner = {
       run(argv, options) {
-        if (argv[1] === "rev-list") saveUnsent(gitAt(repo.dir, isolatedRunner), { command: "field", args: { spec: "a", key: "status", value: "active" } });
+        if (argv.includes("merge-base")) saveUnsent(gitAt(repo.dir, isolatedRunner), { command: "field", args: { spec: "a", key: "status", value: "active" } });
         return isolatedRunner.run(argv, options);
       },
     };
@@ -150,7 +152,7 @@ describe("push and publish-docs commands (real git)", () => {
     expect(publishDocsReport(repo.dir, [], isolatedRunner)).toBe("Remote: pushed main (+1)\npublish-docs: on main — the push published the docs");
   });
 
-  test("a review on a main that origin moved past merges origin, then publishes", () => {
+  test("a review publishes over a newer main without advancing the checkout", () => {
     repo.git("checkout", "-q", "main");
     const other = repo.clone("other");
     other.write("src/x.ts", "x\n");
@@ -159,9 +161,9 @@ describe("push and publish-docs commands (real git)", () => {
     repo.write("docs/specs/a/progress.md", "- [ ] Phase 1 (reviewed)\n");
     repo.commitAll("[review] a");
 
-    const report = publishDocsReport(repo.dir, ["a"], isolatedRunner).split("\n");
-    expect(report[0]).toBe("Synced: main merged with origin/main (+1 commit)");
-    expect(report[1]).toBe("Remote: pushed main (+1)");
+    const before = repo.git("rev-parse", "HEAD");
+    expect(publishDocsReport(repo.dir, ["a"], isolatedRunner)).toContain("published");
+    expect(repo.git("rev-parse", "HEAD")).toBe(before);
     expect(repo.git("--git-dir", repo.origin, "show", "main:docs/specs/a/progress.md")).toBe("- [ ] Phase 1 (reviewed)");
   });
 

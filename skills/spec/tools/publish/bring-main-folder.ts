@@ -7,7 +7,9 @@ import { syncLine, syncMain, type MainSync } from "./sync-main";
 // (sync/main-folder.ts). What it says is for the person. Undefined: this folder doesn't have the default branch.
 export function bringMainFolder(projectDir: string, runner: Runner): string | undefined {
   const branch = defaultBranch(projectDir, runner);
-  return branch && syncLine(broughtMain(gitAt(projectDir, runner), branch));
+  if (!branch) return;
+  const result = broughtMain(gitAt(projectDir, runner), branch);
+  return syncLine(result.kind === "refused" ? { ...result, next: undefined } : result);
 }
 
 function broughtMain(git: Git, branch: string): MainSync {

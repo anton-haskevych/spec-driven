@@ -105,9 +105,9 @@ function noPr({ pr }: RemoteFacts, { spec }: CloseFacts) {
 }
 
 // How everything here gets to the remote.
-export function sendArgs({ place, docs, spec }: CloseFacts): ["merge-back", string, "--push"] | ["publish-docs", string] | ["push"] {
+export function sendArgs({ place, docs, spec, also }: CloseFacts): ["merge-back", string, "--push"] | ["publish-docs", string, ...string[]] | ["push"] {
   if (place === "lane") return ["merge-back", spec, "--push"];
-  return docs === "main" ? ["publish-docs", spec] : ["push"];
+  return docs === "main" ? ["publish-docs", spec, ...also.flatMap(path => ["--also", path])] : ["push"];
 }
 
 const sendCommand = (facts: CloseFacts): string => `spec.ts ${sendArgs(facts).join(" ")}`;

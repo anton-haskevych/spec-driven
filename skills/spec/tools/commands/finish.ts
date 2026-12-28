@@ -29,7 +29,7 @@ import type { CrewsAtHand } from "./crew/open-crews";
 import { tidyLater } from "../plan/tidy-later";
 import { mergeBackReport } from "./merge-back";
 import { systemPhaseDeps } from "./phase/context";
-import { publishDocsReport } from "./publish-docs";
+import { prepareDocs } from "./publish-docs";
 import { pushCommand } from "./push";
 import { endSession } from "./session";
 import { specStatusCommand } from "./spec-status";
@@ -47,14 +47,13 @@ export interface FinishDeps extends PhaseDeps {
 const systemFinishDeps = (): FinishDeps => ({ ...systemPhaseDeps(), asyncRunner: systemAsyncRunner });
 
 // Ends a session's work on a spec: does what is left to do, gives the phase back and says whether the session can close.
-// Nobody waits for the remote here. What is saved leaves by itself, and the phase goes back after it (sync/give-back.ts).
 // What only the agent can do, like the note and the commits, is named, and nothing is begun before it is there.
 export async function finishCommand(projectDir: string, args: readonly string[], given: Given = {}, asked: FinishDeps = systemFinishDeps()): Promise<string> {
   const request = closeRequest(args, FINISH_USAGE);
   if (typeof request === "string") return request;
   const deps = { ...asked, runner: askOriginOnce(asked.runner) };
   const git = gitAt(projectDir, deps.runner), { spec } = request, env = deps.env ?? process.env, session = ownSessionId(env);
-  // Only where nobody has looked at origin yet, there is nothing to judge by without asking it.
+  const publish = prepareDocs(projectDir, args, deps.runner);
   if (!wasRead(git)) await bringUpToDate(projectDir, deps);
   const finished = await finishWork({
     async look() {
@@ -65,7 +64,7 @@ export async function finishCommand(projectDir: string, args: readonly string[],
       const claims = readSessionClaims(git, session);
       return claims.ok ? { ok: true, value: claims.value.held.filter((claim) => claim.spec === spec).map(({ phase }) => phase) } : claims;
     },
-    run: (step, facts) => runStep(step, facts, { projectDir, given, deps }),
+    run: (step, facts) => runStep(step, facts, { projectDir, given, deps, publish }),
   });
   if (typeof finished === "string") return `finish: ${finished}`;
   const { facts, verdict, said } = finished;
@@ -79,16 +78,16 @@ const wasRead = (git: Git): boolean => fromHub(git, (hub, project) => {
   return seen.ok && seen.value;
 }) ?? false;
 
-interface Running { projectDir: string; given: Given; deps: FinishDeps }
+interface Running { projectDir: string; given: Given; deps: FinishDeps; publish: () => string }
 
-async function runStep(step: Step, facts: CloseFacts, { projectDir, given, deps }: Running): Promise<string> {
+async function runStep(step: Step, facts: CloseFacts, { projectDir, given, deps, publish }: Running): Promise<string> {
   const { spec, remote } = facts, { runner } = deps, env = deps.env ?? process.env;
   switch (step) {
     case "set-status": return specStatusCommand(projectDir, [spec, "active"], runner, { ...deps, env });
     case "send": {
       const [command, ...rest] = sendArgs(facts);
       if (command === "merge-back") return mergeBackReport(projectDir, rest, deps);
-      return command === "publish-docs" ? publishDocsReport(projectDir, rest, runner) : pushCommand(projectDir, rest, deps);
+      return command === "publish-docs" ? publish() : pushCommand(projectDir, rest, deps);
     }
     case "tidy": return tidyLater(projectDir, spec, runner);
     case "give-back": return claimCommand(projectDir, ["release", spec], { ...systemClaimDeps(projectDir, given), ...deps, env, now: deps.now(), later: remote.kind === "read" && remote.unpushed.ok && remote.unpushed.value.leaves !== undefined ? { head: remote.unpushed.value.leaves } : {} });

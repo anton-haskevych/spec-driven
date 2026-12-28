@@ -140,16 +140,19 @@ describe("gatherCloseFacts", () => {
     checkReadFailures(runner, script, seen, { plan: planOf({ layout, lane }) });
   });
 
-  test.each([["src/app.ts\0docs/specs/x/design.md\0", "code-on-main"], ["docs/journals/a.md\0docs/specs/x/design.md\0", "code-on-main"], ["docs/journals/a.md\0", undefined]])("the main checkout names what it won't push, and journals alone keep nobody: %j", (paths, open) => {
-    const runner = scripted((command) => {
-      if (command === COMMON_DIR) return { stdout: "/repo/.git\n" };
-      if (command.startsWith("git --no-optional-locks status")) return { stdout: "" };
-      if (command.startsWith("git rev-list --count HEAD --not refs/remotes/origin/main")) return { stdout: "1" };
-      if (command === "git rev-parse HEAD" || command.startsWith(PATCHES)) return { stdout: "" };
-      if (command.startsWith("git log --no-merges")) return { stdout: paths };
-      return undefined;
-    });
-    expect<unknown>(verdictOf(runner, {}, { branch: "main" })).toEqual(open === undefined ? { kind: "main" } : { kind: "blocked", open: [open] });
+  test("mixed commits on main block only for this plan and explicitly requested companions", () => {
+    const main = { branch: "main" };
+    const script: Script = (command, argv) => {
+      if (command === "git rev-parse HEAD") return { stdout: "h1" };
+      if (command === "git --no-replace-objects merge-base h1 m1") return { stdout: "b1" };
+      if (command.startsWith("git --literal-pathspecs ls-tree")) return { stdout: "100644 blob id\tdocs/specs/y/design.md\0" };
+      if (command.startsWith("git --no-replace-objects diff")) return { stdout: "src/app.ts\0docs/specs/y/design.md\0" };
+      return branchRepo(command, argv);
+    };
+    const runner = scripted(script);
+    expect(verdictOf(runner, {}, main).kind).toBe("main");
+    checkReadFailures(runner, script, {}, main);
+    expect(verdictOf(scripted(script), {}, { ...main, also: ["docs/specs/y/design.md"] })).toEqual({ kind: "blocked", open: ["pending-docs"] });
   });
 });
 

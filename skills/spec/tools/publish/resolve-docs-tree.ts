@@ -7,9 +7,11 @@ import { noteKept } from "../workspaces/kept-folders";
 import type { Stays } from "../workspaces/stays";
 import { removeFolder, whyFolderStays } from "../workspaces/why-folder-stays";
 import { isUnfinished } from "./publications";
+import type { CapturedDocs } from "./scoped-docs";
 import { parseWorktreeList, RESOLVE_DOCS_BRANCH_PREFIX } from "../workspaces/list";
 
 export interface Round {
+  capture?: CapturedDocs;
   source: string;
   owner: string;
   branch: string;

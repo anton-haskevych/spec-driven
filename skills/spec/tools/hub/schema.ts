@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 25;
+export const SCHEMA = 26;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 7;
 export const COVERAGE_WRITER = 7;
@@ -27,7 +27,7 @@ interface Table {
 }
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "displaced_changes" | "claim_attempts"
-  | "release_checks" | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "main_folders" | "folders" | "kept_folders" | "main_documents"
+  | "release_checks" | "doc_conflicts" | "doc_receipts" | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "main_folders" | "folders" | "kept_folders" | "main_documents"
   | "listeners" | "phase_folders" | "closings" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "rotations" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
@@ -68,6 +68,11 @@ const TABLES: Record<TableName, Table> = {
   publications: {
     comesBackFrom: "the damaged file",
     columns: "common_dir TEXT, branch TEXT, key TEXT NOT NULL, sender TEXT, progress TEXT, at INTEGER NOT NULL, PRIMARY KEY (common_dir, branch)",
+  },
+  doc_conflicts: { comesBackFrom: "the damaged file", columns: "owner TEXT PRIMARY KEY, capture TEXT NOT NULL" },
+  doc_receipts: {
+    comesBackFrom: "the damaged file",
+    columns: "common_dir TEXT, origin TEXT, branch TEXT, path TEXT, base TEXT NOT NULL, source TEXT NOT NULL, landed TEXT NOT NULL, PRIMARY KEY (common_dir, origin, branch, path)",
   },
   release_checks: { comesBackFrom: "the remote", columns: `project TEXT, sha TEXT, number INTEGER, head TEXT, checked INTEGER, merged TEXT,
     settled INTEGER, runs TEXT, reason TEXT, files TEXT, PRIMARY KEY (project, sha)` },

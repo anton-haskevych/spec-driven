@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import type { Env } from "../core/env";
 import { gitAt } from "../core/git";
+import { gitRoot } from "../core/spec-folders";
 import { systemRunner, type Runner } from "../core/run";
 import { alsoHere } from "../close/also-here";
 import type { CloseFacts } from "../close/facts";
@@ -29,7 +30,8 @@ export function closeCheckReport(projectDir: string, args: readonly string[], ru
 
 export function readCloseFacts(projectDir: string, request: ScopeRequest, { runner, now, env }: { runner: Runner; now: Date; env: Env }): CloseFacts | string {
   const git = gitAt(projectDir, runner), scope = closeScope(projectDir, request, { git, runner, now, env });
-  return typeof scope === "string" ? scope : gatherCloseFacts({ git, origin: originSeen(git, ownSessionId(env)) }, scope);
+  const root = gitRoot(projectDir) ?? projectDir;
+  return typeof scope === "string" ? scope : gatherCloseFacts({ git: gitAt(root, runner), origin: originSeen(git, ownSessionId(env)) }, scope);
 }
 
 function parseRequest(args: readonly string[]): CloseRequest | string {

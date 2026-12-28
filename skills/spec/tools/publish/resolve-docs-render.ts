@@ -15,7 +15,8 @@ export function resolutionLines(resolution: Resolution): string[] {
       const landed = `Resolved: docs on main (${resolution.sha.slice(0, SHORT_SHA)})`;
       const { caughtUp } = resolution;
       if (!caughtUp.ok) return [landed, `resolve-docs: this checkout didn't catch up: ${caughtUp.reason}`];
-      return [`${landed} · ${caughtUp.value.checkout} caught up`, ...caughtUp.value.lines];
+      const checkout = caughtUp.value.checkout;
+      return [landed + (checkout ? " · " + checkout + " caught up" : " · checkout unchanged"), ...caughtUp.value.lines];
     }
   }
 }
