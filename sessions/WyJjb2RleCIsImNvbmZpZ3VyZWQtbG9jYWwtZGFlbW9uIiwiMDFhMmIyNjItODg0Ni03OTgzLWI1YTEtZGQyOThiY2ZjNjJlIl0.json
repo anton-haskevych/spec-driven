@@ -9,11 +9,11 @@
   "who": "anton-haskevych",
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
-  "mode": "prep",
-  "lastWriteAt": "2026-12-27T18:39:15-08:00",
+  "mode": "create",
+  "lastWriteAt": "2026-12-27T23:05:15-08:00",
   "spec": "overseer-recovery",
   "branch": "main",
-  "title": "prep overseer-recovery",
-  "ahead": 0,
-  "edited": 13
+  "title": "create overseer-recovery",
+  "ahead": 2,
+  "edited": 11
 }
