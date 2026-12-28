@@ -10,6 +10,16 @@ code: true
 **Outcome:** Two sessions can publish different plans without making each other start over. A slow write must not hold up unrelated destinations.
 
 **Files to touch:**
+- `skills/spec/tools/publish/destination-turn.ts`
+- `skills/spec/tools/publish/named-save.ts`
+- `skills/spec/tools/publish/resolve-docs.ts`
+- `skills/spec/tools/publish/merge-back.ts`
+- `skills/spec/tools/publish/merge-back-render.ts`
+- `skills/spec/tools/crew/deliver-lane.ts`
+- `skills/spec/tools/commands/publish-docs.ts`
+- `skills/spec/tools/commands/push.ts`
+- `skills/spec/tools/commands/merge-back.ts`
+- `skills/spec/tools/commands/join-tidy.ts`
 - `skills/spec/tools/publish/save.ts`
 - `skills/spec/tools/publish/save-send.ts`
 - `skills/spec/tools/publish/publish.ts`
@@ -20,7 +30,9 @@ code: true
 - `skills/spec/tools/core/remote-push.ts`
 - `skills/spec/tools/plan/lane-delivery.ts`
 - `skills/spec/tools/close/finish.ts`
-- `skills/spec/tools/hub/lease.ts`
+- `skills/spec/tools/close/points.ts`
+- `skills/spec/tools/tests/main-writer.ts`
+- `skills/spec/tools/tests/main-writers.test.ts`
 - `skills/spec/tools/tests/save-send.test.ts`
 - `skills/spec/tools/tests/close-finish.test.ts`
 
