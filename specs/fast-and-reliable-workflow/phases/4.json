@@ -3,9 +3,7 @@
   "title": "Close safely while publication continues",
   "outcome": "Once a save is secure, the author can close the session and the next agent gets the intended version.",
   "file": "phases/phase-4-durable-handoff.md",
-  "needs": [
-    "3"
-  ],
+  "needs": [],
   "pr": "D",
   "work": "code",
   "code": true,
@@ -25,5 +23,8 @@
       "text": "Connect safe closure, claim return, cleanup and dependent starts to the exact saved version. Update the instructions for both hosts.",
       "done": false
     }
+  ],
+  "needsMerged": [
+    "3"
   ]
 }
