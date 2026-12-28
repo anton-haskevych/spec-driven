@@ -5,13 +5,14 @@ import { parseJson } from "../core/json";
 import { processGone, processHolder } from "../core/pid-file";
 import type { Result } from "../core/result";
 import { change } from "../hub/change";
+import { isHeld, type Lease } from "../hub/lease";
 import { inHub, read } from "../hub/open";
 import type { Progress } from "./save-attempt";
 
 // How far publishing a branch's documents got, so that whoever tries again after a lost answer checks the remote and doesn't
 // send twice. One command at a time per branch.
 
-export interface Publishing { commonDir: string; branch: string; key: string }
+export interface Publishing { commonDir: string; branch: string; key: string; lease?: Lease }
 
 export const OCCUPIED = "publication in progress or ownership changed. Preserve the original save.";
 const RESOLVING = "resolved documents are on main and not in this folder yet. Run spec.ts resolve-docs --push.";
@@ -35,11 +36,12 @@ export function begin({ commonDir, branch, key }: Publishing, { adopts = false, 
     const row = db.query<Row, [string, string]>("SELECT key, sender, progress, at FROM publications WHERE common_dir = ? AND branch = ?").get(commonDir, branch);
     const isBusy = row?.sender != null && row.sender !== sender && !processGone(row.sender) && now - row.at < LONGEST_MS;
     const saved = row?.progress == null ? undefined : parseJson(row.progress), prior = isProgress(saved) ? saved : undefined;
-    const isForeign = prior !== undefined && row?.key !== key;
+    const isForeign = prior !== undefined && (prior.ownerKey ?? row?.key) !== key;
     if (isBusy || (row?.progress != null && !prior) || (isForeign && !adopts)) return { ok: false, reason: OCCUPIED };
     if (isForeign && prior.resolution && now - row!.at < LONGEST_MS) return { ok: false, reason: RESOLVING };
+    if (isForeign && (prior.pending || prior.accepted)) prior.ownerKey ??= row!.key;
     db.run("INSERT OR REPLACE INTO publications (common_dir, branch, key, sender, progress, at) VALUES (?, ?, ?, ?, ?, ?)",
-      [commonDir, branch, key, sender, row?.progress ?? null, now]);
+      [commonDir, branch, key, sender, prior ? JSON.stringify(prior) : null, now]);
     return { ok: true, value: { isForeign, ...(prior && { prior }) }, events: "bookkeeping" };
   }));
 }
@@ -67,8 +69,9 @@ export function isUnfinished({ commonDir, branch }: Omit<Publishing, "key">, own
   return !documents || documents.paths.some(owns);
 }
 
-function edit({ commonDir, branch, key }: Publishing, sender: string, set: string, values: (string | number | null)[], progress?: Progress): Result<void> {
+function edit({ commonDir, branch, key, lease }: Publishing, sender: string, set: string, values: (string | number | null)[], progress?: Progress): Result<void> {
   return inHub((hub) => change(hub, (db) => {
+    if (lease && !isHeld(db, lease)) return { ok: false, reason: OCCUPIED };
     if (!db.run(`UPDATE publications SET ${set} WHERE common_dir = ? AND branch = ? AND key = ? AND sender = ?`, [...values, commonDir, branch, key, sender]).changes) return { ok: false, reason: OCCUPIED };
     if (progress?.receipt) creditDocuments(db, commonDir, branch, progress.receipt);
     return { ok: true, value: undefined, events: "bookkeeping" };

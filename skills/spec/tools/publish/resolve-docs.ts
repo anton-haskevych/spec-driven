@@ -11,7 +11,7 @@ import { staysBecause } from "../workspaces/stays";
 import { pathsOutsideSpecDocs, type PushGate } from "./push";
 import { readRound, reapStaleTrees, removeTree, writeRound, type Round } from "./resolve-docs-tree";
 import { isUnfinished } from "./publications";
-import { openSave, type Save } from "./save-attempt";
+import { openSave, releaseSnapshotTurn, type Save } from "./save-attempt";
 import { changedPaths, checkScope, commitAt, publicationScope } from "./save-scope";
 import { containsCommit, reconcile, send } from "./save-send";
 import { pinDefault } from "./snapshot";
@@ -127,6 +127,7 @@ export function pushResolution(setup: ResolveSetup): Resolution {
       const stopped = landResolution(setup, save, tree, round, head);
       if (stopped) return stopped;
     }
+    releaseSnapshotTurn(save);
     const caught: CaughtUp = capture ? { checkout: "", lines: [] } : setup.side.catchUp(save, head, round.docs);
     caught.lines.push(...save.state.warnings);
     save.check();

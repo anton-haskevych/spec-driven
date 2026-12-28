@@ -1,7 +1,6 @@
 import { fullCommit } from "../core/commit";
-import { gitFailureReason, type Git } from "../core/git";
-import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, refLine } from "../core/remote-push";
-import type { RunResult } from "../core/run";
+import type { Git } from "../core/git";
+import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, rejectionReason, reply } from "../core/remote-push";
 import type { Proposal, Save } from "./save-attempt";
 import { checkOnlyDocs, requireValue } from "./save-scope";
 import { pinDefault } from "./snapshot";
@@ -21,17 +20,6 @@ export function containsCommit(git: Git, commit: string, base: string) {
 
 const isWithout = (git: Git, base: string, commit: string) =>
   git.run(["--no-replace-objects", "merge-base", "--is-ancestor", base, commit]).code === 1;
-
-export function reply(result: RunResult, ref: string) {
-  if (result.code === 0) return "accepted";
-  const line = refLine(result, ref);
-  if (line?.startsWith("!")) {
-    return /\[rejected\] \((stale info|non-fast-forward|fetch first)\)/.test(line) ? "race" : "rejected";
-  }
-  if (result.code === 1 && !result.stdout && /^error: failed to push some refs/m.test(result.stderr)
-    && !/^fatal:|^remote:|disconnect|timed out/im.test(result.stderr)) return "rejected";
-  return "unknown";
-}
 
 function credit(save: Save, { step, documents, commit }: Proposal) {
   if (documents) {
@@ -88,6 +76,7 @@ export function send(save: Save, proposal: Proposal, head: string | undefined) {
   save.state.pending = proposal;
   save.record();
   watch?.before(expected, commit);
+  save.turn?.check();
   const noHooks = !proposal.documents && (step === "resolution" || step === "catch-up");
   const result = save.git.run(["push", "--porcelain", ...(proposal.documents ? NOTHING_ELSE : []), ...(noHooks ? ["--no-verify"] : []),
     "--force-with-lease=" + ref + ":" + expected, "origin", commit + ":" + ref], noHooks ? NETWORK : PUSH_WITH_HOOKS);
@@ -102,7 +91,7 @@ export function send(save: Save, proposal: Proposal, head: string | undefined) {
     delete save.state.pending;
     save.record();
     if (outcome === "race") return outcome;
-    throw Error("git push failed: " + (gitFailureReason(result.stderr) || "rejected"));
+    throw Error("git push failed: " + rejectionReason(result, ref));
   }
   return "accepted";
 }

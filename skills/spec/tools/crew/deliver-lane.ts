@@ -48,6 +48,9 @@ function shipAlone(folder: string, spec: string, at: PhaseBranch, deps: PhaseDep
   if (loadSettings(folder).docs !== "main") return DONE;
   const why = at.closed();
   if (why) return waits(why);
-  const git = gitAt(folder, deps.runner), docs = afterDocs(publishDocs(git, { defaultBranch: at.main, spec }));
+  const git = gitAt(folder, deps.runner), docs = afterDocs(publishDocs(git, { defaultBranch: at.main, spec }, () => {
+    const reason = at.closed();
+    return reason ? { reason } : at.gate(at.branch, undefined);
+  }));
   return docs.kind !== "done" || isAt(git, at.branch) ? docs : push(git, at);
 }

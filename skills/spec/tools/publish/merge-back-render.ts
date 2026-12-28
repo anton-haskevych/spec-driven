@@ -34,7 +34,8 @@ export function lanePushLines(lane: LaneRef, pushed: LanePush): string[] {
 }
 
 // A lane can't use resolve-docs: main reaches it through merge-back, which brings the conflict here to resolve.
-function docsRefusal(spec: string, { reason, diverged }: NotPublished): string {
+function docsRefusal(spec: string, { reason, diverged, unconfirmed }: NotPublished): string {
+  if (unconfirmed) return "merge-back: " + reason;
   if (!diverged) return `merge-back: docs not published (${reason}); the next merge-back ${spec} --push retries it`;
   return `merge-back: docs not published (${divergedIn(diverged)}) — run spec.ts merge-back ${spec}, resolve the conflict it shows, then merge-back ${spec} --push`;
 }

@@ -45,7 +45,7 @@ export async function joinTidy(projectDir: string, spec: string, deps: JoinDeps)
     return tidyEdit(git, folder, { spec, planned, plan, holders: holders.value });
   });
   if (landing.kind === "landed") return `join: tidied ${spec} on ${branch} (${landing.sha.slice(0, 7)}): ${countOf(landing.landed.files.length, "file")}${landing.landed.held}`;
-  if (landing.kind === "unchanged") return `join: ${landing.reason}`;
+  if (landing.kind === "unchanged" || landing.unconfirmed) return `join: ${landing.reason}`;
   return `join: refused, nothing written. ${landing.reason}`;
 }
 

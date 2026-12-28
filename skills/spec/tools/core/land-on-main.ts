@@ -3,9 +3,10 @@ import { commitChanges } from "../publish/commit-onto";
 import { pinDefault } from "../publish/snapshot";
 import type { FileEdit } from "./apply-edits";
 import type { Git } from "./git";
+import { awaitDestination, type DestinationTurn } from "../publish/destination-turn";
 import type { CommittedDocs } from "./spec-docs";
 import { landOnRef, type FileChange, type RefEdit, type RefPort, type Tip } from "./land-on-ref";
-import { leasePushRun, NETWORK, pushDeclined, pushOutcome } from "./remote-push";
+import { leasePushRun, NETWORK, rejectionReason, reply } from "./remote-push";
 
 // `plan` gets the documents at the freshly fetched tip, not the checkout. A write names one file as they do, relative to
 // the project, or several that land in one commit.
@@ -16,7 +17,7 @@ export type MainEditPlan<T> =
 // `refused`: the edit itself can't apply; `unchanged`: the tip already says it; `failed`: git or origin said no.
 export type MainLanding<T> =
   | { kind: "landed"; sha: string; landed: T }
-  | { kind: "unchanged" | "refused" | "failed"; reason: string };
+  | { kind: "unchanged" | "refused" | "failed"; reason: string; unconfirmed?: true };
 
 type MainPlanner<T> = (docs: CommittedDocs) => MainEditPlan<T> | Promise<MainEditPlan<T>>;
 
@@ -24,14 +25,20 @@ type Stop = Exclude<MainLanding<never>, { kind: "landed" }>;
 
 // A scratch index: the session's checkout and index stay untouched.
 export async function landOnMain<T>(git: Git, branch: string, plan: MainPlanner<T>): Promise<MainLanding<T>> {
-  const port = branchPort(git, branch);
-  const landing = await landOnRef<T, Stop>(port, (tip) => planAt(git, tip, plan), { name: branch });
-  if (landing.kind === "stopped") return landing.outcome;
-  if (landing.kind === "offline") return { kind: "failed", reason: `can't reach origin for ${branch}: ${landing.reason}; nothing written` };
-  return landing;
+  let turn: DestinationTurn | undefined;
+  try {
+    turn = await awaitDestination(git, branch);
+    const port = branchPort(git, branch, turn);
+    const landing = await landOnRef<T, Stop>(port, (tip) => planAt(git, tip, plan), { name: branch });
+    if (landing.kind === "stopped") return landing.outcome;
+    if (landing.kind === "offline") return { kind: "failed", reason: landing.reason, unconfirmed: true };
+    return landing;
+  } catch (error) {
+    return { kind: "failed", reason: error instanceof Error ? error.message : "cannot publish to " + branch };
+  } finally { turn?.release(); }
 }
 
-function branchPort(git: Git, branch: string): RefPort {
+function branchPort(git: Git, branch: string, turn: DestinationTurn): RefPort {
   const ref = `refs/heads/${branch}`;
   return {
     fetchTip: () => {
@@ -40,9 +47,20 @@ function branchPort(git: Git, branch: string): RefPort {
     },
     commit: (base, changes, message) => commitChanges(git, base, changes, message),
     push: (commit, lease) => {
+      turn.check();
       const result = leasePushRun(git, ref, lease.kind === "at" ? lease.sha : "", `${commit}:${ref}`);
-      const declined = pushDeclined(result, ref);
-      return declined ? { kind: "failed", reason: `push to ${branch} refused: ${declined}` } : pushOutcome(result, ref);
+      const outcome = reply(result, ref);
+      if (outcome === "race") return { kind: "refused" };
+      if (outcome === "rejected") return { kind: "failed", reason: `push to ${branch} refused: ${rejectionReason(result, ref)}` };
+      const uncertain = { kind: "offline" as const, reason: `publication unconfirmed for ${commit} on origin/${branch}` };
+      try {
+        if (outcome === "unknown") {
+          const tip = pinDefault(git, branch);
+          if (!tip.ok || (tip.value !== commit && git.run(["--no-replace-objects", "merge-base", "--is-ancestor", commit, tip.value]).code !== 0)) return uncertain;
+        }
+        turn.check();
+      } catch { return uncertain; }
+      return { kind: "pushed" };
     },
   };
 }

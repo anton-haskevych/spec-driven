@@ -110,7 +110,7 @@ export function sendArgs({ place, docs, spec, also }: CloseFacts): ["merge-back"
   return docs === "main" ? ["publish-docs", spec, ...also.flatMap(path => ["--also", path])] : ["push"];
 }
 
-const sendCommand = (facts: CloseFacts): string => `spec.ts ${sendArgs(facts).join(" ")}`;
+export const sendCommand = (facts: CloseFacts): string => `spec.ts ${sendArgs(facts).join(" ")}`;
 
 // Giving the phase back came to nothing.
 export function stillClaimed(held: Result<string[]>, { spec }: CloseFacts): OpenPoint {

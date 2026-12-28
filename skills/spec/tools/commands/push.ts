@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { gitAt, type Git } from "../core/git";
 import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
 import { laneRefusal } from "../pr/load-layout";
-import { authorSave } from "../publish/save";
+import { authorSave, stopped, type SendResult } from "../publish/save";
 import { sharedBranchSpec } from "../trees/naming";
 import { needsHooks } from "../sync/outgoing-commits";
 import { pushGate, sitsOn } from "../plan/push-gate";
@@ -16,12 +16,16 @@ import { systemPhaseDeps } from "./phase/context";
 export const PUSH_USAGE = "push [--cleared <commit>]…";
 
 export function pushReport(projectDir: string, args: readonly string[], runner: Runner = systemRunner, watch?: PushWatch, env = process.env): string {
+  return pushResult(projectDir, args, runner, watch, env).report;
+}
+
+function pushResult(projectDir: string, args: readonly string[], runner: Runner, watch?: PushWatch, env = process.env): SendResult {
   const branch = defaultBranch(projectDir, runner), git = gitAt(projectDir, runner), cleared = clearedCommits(git, args);
-  if (typeof cleared === "string") return cleared;
-  if (!branch) return "push: " + NO_DEFAULT_BRANCH;
+  if (typeof cleared === "string") return stopped(cleared);
+  if (!branch) return stopped("push: " + NO_DEFAULT_BRANCH);
   const refusal = cleared.length ? undefined : laneRefusal(projectDir, runner, "push");
   // A lane has no other way for these, and its own branch takes them.
-  if (refusal && !needsHooks(git, "HEAD")) return refusal;
+  if (refusal && !needsHooks(git, "HEAD")) return stopped(refusal);
   return authorSave(git, branch, "push", pushGate(projectDir, { runner, env }, { fix: true, cleared }), undefined, watch);
 }
 
@@ -37,8 +41,16 @@ function clearedCommits(git: Git, args: readonly string[]): string[] | string {
 }
 
 export async function pushCommand(projectDir: string, args: readonly string[], deps: PhaseDeps = systemPhaseDeps()): Promise<string> {
+  return withRecorder(projectDir, deps, watch => pushReport(projectDir, args, deps.runner, watch, deps.env));
+}
+
+export function sendBranch(projectDir: string, deps: PhaseDeps) {
+  return withRecorder(projectDir, deps, watch => pushResult(projectDir, [], deps.runner, watch, deps.env));
+}
+
+async function withRecorder<T>(projectDir: string, deps: PhaseDeps, send: (watch?: PushWatch) => T) {
   const recorder = sitterRecorder(projectDir, deps);
-  const report = pushReport(projectDir, args, deps.runner, recorder?.watch, deps.env);
+  const report = send(recorder?.watch);
   await recorder?.send();
   return report;
 }
