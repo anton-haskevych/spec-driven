@@ -49,7 +49,21 @@
     {
       "id": "4.3",
       "text": "Connect safe closure, claim return, cleanup and dependent starts to the exact saved version. Update the instructions for both hosts.",
-      "done": false
+      "done": true,
+      "evidence": "be080c30218b9a8555f4715afba9d52d8458ee62 on origin/feat/fast-and-reliable-workflow-pr-d",
+      "doneAt": "2026-12-28T04:46:28.840Z",
+      "doneBy": "01a2bae5-6713-7223-91f4-82295ff2a069",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bae5-6713-7223-91f4-82295ff2a069"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-and-reliable-workflow-pr-d"
     }
   ],
   "needsMerged": [
