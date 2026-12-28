@@ -21,12 +21,16 @@ The first release can wait for delivery. The final release adds a safe local sto
 |---|---|
 | Another session has other work | “Directory published. Other local changes stayed here.” |
 | Saved and recoverable, with delivery pending | “Directory saved on this computer. You can close this session. Publishing continues.” |
-| Remote confirms acceptance | “Directory published. The next session can start.” |
+| Remote confirms acceptance | “Directory published.” |
+| The same plan changed after capture | “Directory published. Your newer edits are still here.” |
+| A requested start needs the remote copy | “Directory is saved here. You can close. Your requested worker is waiting for publication.” |
 | A competing edit changes the same decision | “Both versions of the booking rule are saved. They disagree about the cutoff. Other plans are continuing.” |
 | Remote reply missing | “Checking whether Directory arrived. No action needed.” |
 | Local persistence failed | “Directory is still in this checkout. Keep this session open while I secure the save.” |
 
 A recovered attempt has one current result. Keep technical details with the attempt. Preserve a real partial result such as documents already published while the branch still needs reconciliation. Never report that a claim was released or a worker started without that evidence.
+
+Report a stale checkout separately from the send. Keep the close warning for newer unsaved work on this plan. If delivery stops after the author leaves, show the affected plan, reason and who can resolve it in the next ordinary status or session view. Keep automatic recovery quiet.
 
 ## Decisions
 

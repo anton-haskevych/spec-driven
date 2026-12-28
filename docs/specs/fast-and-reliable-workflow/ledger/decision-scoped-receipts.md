@@ -1,0 +1,11 @@
+---
+kind: decision
+applies-to: [phase 1, 3, 4]
+created: 2026-12-27T19:22:31-08:00
+---
+
+# Keep the accepted local and remote versions together
+
+An isolated commit deliberately omits unrelated local history. Its remote ID alone cannot tell a later author which local edits have already landed.
+
+Carry the exact authorized paths and deletions from capture through resolution. Save the local version and accepted destination commit for each covered path before clearing progress. Use the local version as the next comparison base. Credit only those edits in close and unsaved warnings. A later local change stays visible even when the previous delivery succeeded.

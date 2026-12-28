@@ -13,6 +13,8 @@ code: true
 - `skills/spec/tools/commands/join.ts`
 - `skills/spec/tools/commands/join-tidy.ts`
 - `skills/spec/tools/plan/join-copies.ts`
+- `skills/spec/tools/plan/join.ts`
+- `skills/spec/tools/plan/join-tasks.ts`
 - `skills/spec/tools/plan/tidy-holders.ts`
 - `skills/spec/tools/plan/tidy.ts`
 - `skills/spec/tools/workspaces/folders.ts`
@@ -25,7 +27,7 @@ Follow [the read contract](../technical.md#reading-one-plan). Check the requeste
 
 Calculate cleanup edits before asking who holds them. An empty edit set ends the operation. Keep blocker detection for files that would actually change. If a specific read is uncertain, protect the affected work and identify the failed operation accurately.
 
-**Regression.** Extend one existing join scenario with an unrelated folder that rejects broad status, plus a merged folder with a changed task in the target. Assert that the task survives, unrelated roots never reach Git and no full scan runs. Use the existing runner to count requests. Reuse current cleanup coverage for protected files.
+**Regression.** Extend the existing join scenario with an unrelated folder that rejects broad status and a merged folder where Beta was just checked and Alpha still shows an old tick. Main reopened Alpha. Require Alpha open and Beta done with its evidence. Record both runners and reject broad or unrelated status. Repeat tidy in the joined-plan case and require zero holder scans and zero remote holder fetches. Reuse current cleanup coverage for protected files.
 
 ## Deliverables
 

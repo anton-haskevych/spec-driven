@@ -2,7 +2,7 @@
 
 ## Spec state
 
-Four code releases. A and B can start together. Ship each as soon as it passes. Prefer both before starting C. C consumes A's scoped proposal and D uses C's destination coordination. A slow B must not block an otherwise ready C.
+Four code releases. Start A and B together and ship each as soon as it passes, in either order. Both ship before C. C can start building against A's scoped proposal while B finishes. D uses C's destination coordination and ships last. Keep this order when handing PRs to the release owner. Reuse the passing gate for an unchanged candidate.
 
 | Group | Branch | Result |
 |---|---|---|

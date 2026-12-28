@@ -1,6 +1,6 @@
 ---
 created: 2026-12-27T19:06:17-08:00
-updated: 2026-12-27T19:06:17-08:00
+updated: 2026-12-27T19:22:48-08:00
 status: draft
 area: [tools, skills]
 domain: [spec-workflow, board]

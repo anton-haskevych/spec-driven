@@ -14,6 +14,8 @@ code: true
 - `skills/spec/tools/publish/save-send.ts`
 - `skills/spec/tools/publish/publish.ts`
 - `skills/spec/tools/publish/save-attempt.ts`
+- `skills/spec/tools/publish/publications.ts`
+- `skills/spec/tools/commands/finish.ts`
 - `skills/spec/tools/core/land-on-main.ts`
 - `skills/spec/tools/core/remote-push.ts`
 - `skills/spec/tools/plan/lane-delivery.ts`
@@ -28,7 +30,7 @@ Use [the destination rule](../technical.md#coordinating-main). Prepare independe
 
 Share classification of Git replies. Reconcile ambiguity against the original proposal. A policy refusal ends that attempt. A stale destination can be recomputed without starting the entire handoff over. Keep any remaining catch-up visible and report the current outcome once.
 
-**Regression.** In an existing fake-remote fixture interleave a named save and an unrelated field edit from the same base. Both changes must land with one successful write each, no local stale-tip rejection and no repeated hook. Feed known server race replies and a genuine policy rejection through the shared classifier as cases of the same check.
+**Regression.** Give contenders distinct sender identities. Pause at a resumable hook boundary and interleave another named save from the same checkout and an unrelated field edit. A nested synchronous call shares the process ID and cannot model this wait. Check that the waiter preserves the first attempt and builds from the accepted tip. Each change lands once with no busy refusal or repeated hook. Extend existing reply cases for server races. In the finish refusal case count one send, one terminal result and no release.
 
 ## Deliverables
 
