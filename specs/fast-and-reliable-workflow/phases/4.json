@@ -30,7 +30,21 @@
     {
       "id": "4.2",
       "text": "Wake and resume delivery outside the author session without occupying the board sender during slow hooks.",
-      "done": false
+      "done": true,
+      "evidence": "be080c30218b9a8555f4715afba9d52d8458ee62 on origin/feat/fast-and-reliable-workflow-pr-d",
+      "doneAt": "2026-12-28T04:46:24.843Z",
+      "doneBy": "01a2bae5-6713-7223-91f4-82295ff2a069",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bae5-6713-7223-91f4-82295ff2a069"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-and-reliable-workflow-pr-d"
     },
     {
       "id": "4.3",
