@@ -35,15 +35,24 @@ function destinations(root: string, edited: string[]) {
   return [...paths];
 }
 
-function lintErrors(root: string, paths: string[]) {
-  const result = Bun.spawnSync([process.execPath, "lint", "--no-script", "--no-type-aware", "--quiet",
-    "--format=unix", "--no-color", ...paths.map(path => "./" + path)], {
+function lintEdited(root: string, paths: string[]) {
+  // Bun's JSON report echoes the entire source of files with findings, exhausting the hook buffer.
+  const result = Bun.spawnSync([process.execPath, "lint", "--no-script", "--no-type-aware",
+    "--format=unix", "--no-color", "--", ...paths], {
     cwd: root, timeout: 1800, maxBuffer: 128 * 1024,
   });
-  if (result.exitCode === 0) return [];
-  const output = result.stdout.toString() + result.stderr.toString();
-  const errors = output.split("\n").filter(line => line.includes("[Error")).map(line => line.replace(root + sep, ""));
-  return errors.length ? errors.slice(0, MAX_LINES) : ["Lint did not complete. Run bun lint on the edited destinations."];
+  const edited = new Set(paths);
+  const errors: string[] = [], warnings: string[] = [];
+  for (const line of result.stdout.toString().split("\n")) {
+    if (!line.startsWith(root + sep)) continue;
+    const diagnostic = line.slice(root.length + 1);
+    const match = /^(.+?):\d+:\d+: .*\[(Error|Warning)(?:\/[^\]]+)?\]$/.exec(diagnostic);
+    if (!match?.[1] || !edited.has(match[1])) continue;
+    (match[2] === "Error" ? errors : warnings).push(diagnostic);
+  }
+  if (result.exitCode !== 0 && !errors.length)
+    errors.push("Lint did not complete. Run bun lint --no-script -- on the edited destinations.");
+  return [...errors, ...warnings].slice(0, MAX_LINES);
 }
 
 async function addHints(lines: string[], root: string, paths: string[], deadline: number) {
@@ -65,12 +74,12 @@ export async function feedback(root: string, event: unknown): Promise<string | u
   if (gitRoot(cwd) !== root) return;
   const paths = destinations(root, editedFiles(event.tool_name, event.tool_input, cwd));
   if (!paths.length) return;
-  const lines = lintErrors(root, paths);
+  const lines = lintEdited(root, paths);
   if (lines.length < MAX_LINES) {
     try {
       await addHints(lines, root, paths, deadline);
     } catch {
-      // Missing optional development dependencies must not discard lint errors.
+      // Missing optional development dependencies must not discard lint findings.
     }
   }
   const additionalContext = lines.join("\n").slice(0, 1500);
@@ -79,11 +88,8 @@ export async function feedback(root: string, event: unknown): Promise<string | u
 
 if (import.meta.main) {
   try {
-    const input = await Bun.stdin.text();
-    if (input.length <= 512 * 1024) {
-      const response = await feedback(dirname(import.meta.dir), parseJson(input));
-      if (response) console.log(response);
-    }
+    const response = await feedback(dirname(import.meta.dir), parseJson(await Bun.stdin.text()));
+    if (response) console.log(response);
   } catch {
     // Editor feedback is optional. The suite enforces these rules even without trusted hooks.
   }

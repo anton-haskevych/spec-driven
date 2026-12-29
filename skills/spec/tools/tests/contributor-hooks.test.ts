@@ -11,7 +11,7 @@ test("project edit hooks report changed destinations only, from nested directori
     const root = realpathSync(tree.root);
     const folder = "skills/spec/tools/core";
     const cwd = join(root, folder);
-    const bad = "function parse(s: string) { try { return JSON.parse(s) } catch { return undefined } }";
+    const bad = "export function parse(s: string) { try { return JSON.parse(s) } catch { return undefined } }";
     tree.write(folder + "/moved.ts", bad);
     tree.write(folder + "/old.ts", "debugger;");
     const event = { cwd, hook_event_name: "PostToolUse" };
@@ -78,7 +78,7 @@ test("registered Claude and Codex commands report configured lint on a tenth mov
   try {
     const root = project(tree);
     const moved = tools + "crew/rules/moved.ts";
-    const source = tree.write(moved, badRule);
+    const source = realpathSync(tree.write(moved, badRule));
     const first = Array.from({ length: 9 }, (_, i) => {
       const file = i % 2 ? "scripts/task" + i + ".ts" : tools + "tests/unit" + i + ".test.ts";
       tree.write(file, "export const n = 1;");
@@ -95,6 +95,29 @@ test("registered Claude and Codex commands report configured lint on a tenth mov
     expect(registered(root, "MultiEdit", { file_path: "fixable.ts", edits: [] })).toContain("no-debugger");
     expect(readFileSync(join(root, "scripts/fixable.ts"), "utf8")).toBe("debugger;");
     expect(registered(root, "Write", { file_path: "task1.ts" })).toBe("");
+  } finally { tree.cleanup(); }
+});
+
+test("configured warnings reach the editor after errors, even in a large patch with unrelated files nearby", () => {
+  const tree = createTree();
+  try {
+    const root = project(tree);
+    tree.write("bunfig.toml", '[lint.rules]\n"no-console" = "warn"\n');
+    tree.write("scripts/unrelated.ts", "debugger;");
+    const content = 'console.log("one"); console.log("two"); console.log("three"); //' + "x".repeat(512 * 1024);
+    tree.write("scripts/edited file.ts", content);
+    const warnings = registered(root, "MultiEdit", { file_path: "edited file.ts", edits: [] });
+    expect(warnings).toContain("no-console");
+    expect(warnings).not.toContain("unrelated.ts");
+    tree.write("scripts/last.test.ts", "debugger;");
+    const mixed = registered(root, "apply_patch", {
+      command: `*** Begin Patch\n*** Update File: edited file.ts\n@@\n+${content}\n*** Add File: last.test.ts\n+debugger;\n*** End Patch`,
+    });
+    const lines = mixed.split("\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain("last.test.ts");
+    expect(lines[1]).toContain("no-console");
+    expect(mixed).not.toContain("unrelated.ts");
   } finally { tree.cleanup(); }
 });
 

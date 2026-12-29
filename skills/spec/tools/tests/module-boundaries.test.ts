@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { createTree } from "./tree";
 import { loadedBy, pureRules, shipped, shippedAt, tools } from "./module-graph";
@@ -26,14 +26,13 @@ test("a helper cannot hide editing with a folded import, or launch with require"
   try {
     const rule = tree.write("rule.ts", 'export { run } from "./helper";');
     tree.write("helper.ts", 'import type { Fact } from "./facts"; export const run = () => [import("./" + "plan/ops/edit"), require("./launch/start")];');
-    const edit = tree.write("plan/ops/edit.ts", "export const edit = 1;");
-    const launch = tree.write("launch/start.ts", "export const launch = 1;");
-    const facts = tree.write("facts.ts", "export type Fact = string;");
-    const reached = loadedBy(rule).map(module => module.file);
-    expect(reached).toContain(edit);
-    expect(reached).toContain(launch);
-    expect(reached).not.toContain(facts);
-    expect(reached.map(file => relative(tree.root, file)).filter(isEffect).sort()).toEqual(["launch/start.ts", "plan/ops/edit.ts"]);
+    tree.write("plan/ops/edit.ts", "export const edit = 1;");
+    tree.write("launch/start.ts", "export const launch = 1;");
+    tree.write("facts.ts", "export type Fact = string;");
+    const root = realpathSync(tree.root);
+    const reached = loadedBy(realpathSync(rule)).map(module => relative(root, module.file));
+    expect(reached).not.toContain("facts.ts");
+    expect(reached.filter(isEffect).sort()).toEqual(["launch/start.ts", "plan/ops/edit.ts"]);
   } finally { tree.cleanup(); }
 });
 
