@@ -1,5 +1,29 @@
 {
   "group": "D",
   "branch": "feat/overseer-recovery-pr-d",
-  "state": "not-opened"
+  "state": "open",
+  "number": 187,
+  "headRefOid": "9d758704c15ba8eb5a1c5e4b1655f5dd19732e19",
+  "delivery": {
+    "number": 187,
+    "base": "main",
+    "head": "9d758704c15ba8eb5a1c5e4b1655f5dd19732e19",
+    "phases": [
+      {
+        "id": "5",
+        "tasks": [
+          "5.1",
+          "5.2",
+          "5.3",
+          "5.4"
+        ],
+        "commits": [
+          "cd8bdf0f9244a3d7a3dd3a0ae4a20245675ece88",
+          "a1c42dc3309c76fce7889790508a53a3b3d0cf20",
+          "a68ff44b530d31c8d089bf408cd94e663f04f3e2",
+          "a1d659eaf79a5de7bd5b7604d563aefadcaa57a0"
+        ]
+      }
+    ]
+  }
 }
