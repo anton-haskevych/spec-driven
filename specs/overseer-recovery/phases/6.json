@@ -62,5 +62,20 @@
   },
   "needsMerged": [
     "4"
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-28T20:25:51-08:00",
+    "by": "cloud-a56335fd",
+    "note": "Checks: Bun 1.5.0 installed. Per-unit types, lint and focused observation, launch, entry, migration and guidance checks passed. Final bun run verify passed types, lint, unused code and Codex startup. 323 tests passed across 42 files, zero failures. The test step took 26.77 s. Slowest was tests/simulator/carrying.test.ts at 18.33 s. The simulator detected the deliberate launch mutation before it was restored. git diff --check passed. Merged main through 1148f5b4.\n\nA directed read formerly entered migration. A projection offered phase 1 before review. Both now preserve the read path and review hold. The import probe observed four host constructions before and zero afterward. Codex was constructed once on two lookups.\n\nThe Claude startup fixture failed here and on main because the npm binary was named bun.exe. A machine-local bun symlink fixed it. Removed an accidentally staged empty test hub in b1a37c29 and fixed the fixture. Two pre-existing launch hold fixtures now supply the fake origin needed by their board.\n\nSay if wrong: Kept phase 3 authority for pending saves on apply. Named reads keep file plans and global conflict and dependency facts. Only an execution checks publication again before acting.\n\nOpen: Five crew-plan-repair.test.ts cases failed separately here and on main at 4157656d. They cover moving a deployed check, correction before start, pending design approval, mixed external release range and setup commit protection. Preview refusal text reached JSON parsing. These were outside the final selected tests. No request for approval.\n\nIts last commits did not fit on the phase's branch. They are on origin/cloud/overseer-recovery-6-a56335fd, up to 2bbe291.",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "cloud-a56335fd"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
