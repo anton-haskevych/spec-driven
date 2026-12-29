@@ -32,7 +32,21 @@
     {
       "id": "2.2",
       "text": "Route confirmed shared work through phase 1 before regrouping or clearing dependencies. Refresh the board and resume the existing handoff with group identities and ship-alone choices intact. Protect unknown layouts and avoid recurring prompts. Ensure the scheduler and lane handoff agree even when the last open task finishes after merge.",
-      "done": false
+      "done": true,
+      "evidence": "418a956adfab5e7bd48fbc4bcfe5f024ecbaf3ba on origin/feat/overseer-recovery-pr-a",
+      "doneAt": "2026-12-29T03:33:43.892Z",
+      "doneBy": "cloud-9789f095",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-9789f095"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-a"
     },
     {
       "id": "2.3",
