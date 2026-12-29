@@ -2,12 +2,12 @@ import type { Git } from "../core/git";
 import { mergeTree } from "../core/merge-tree";
 import { waitForDestination } from "./destination-turn";
 import { openSave, releaseSnapshotTurn, type Save } from "./save-attempt";
-import { changedPaths, checkOnlyDocs, commitAt, requireValue } from "./save-scope";
-import { reconcile, send } from "./save-send";
+import { changedPaths, checkOnlyDocs, commitAt } from "./save-scope";
+import { onLatestMain, reconcile, send } from "./save-send";
 import type { PushGate } from "./push";
 import type { Result } from "../core/result";
 import { RESOLVE_DOCS_STEP } from "./render";
-import { buildSnapshot, pinDefault } from "./snapshot";
+import { buildSnapshot } from "./snapshot";
 
 export interface PublishRequest {
   source?: string;
@@ -67,18 +67,17 @@ export function publishSnapshot(save: Save): { ok: true; value: Prepared } | Not
   const { git, state, scope: { main, spec } } = save;
   save.turn ??= waitForDestination(git, main);
   save.check(state.source);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const tip = requireValue(pinDefault(git, main));
+  const outcome = onLatestMain(save, tip => {
     const prepared = preparePublication(git, { defaultBranch: main, spec, source: state.source }, tip);
     if (!prepared.ok || prepared.value.kind === "nothing") return prepared;
     const value = prepared.value;
     checkOnlyDocs([...value.files, ...value.deleted]);
     const paths = changedPaths(git, tip, value.sha);
     state.snapshot = value;
-    const outcome = send(save, { step: "snapshot", branch: main, expected: tip, commit: value.sha, paths }, state.source);
-    if (outcome === "accepted") return prepared;
-  }
-  return { ok: false, reason: "main moved twice while publishing. Branch preserved." };
+    const sent = send(save, { step: "snapshot", branch: main, expected: tip, commit: value.sha, paths }, state.source);
+    return sent === "accepted" ? prepared : "race";
+  });
+  return outcome === "race" ? { ok: false, reason: "main moved twice while publishing. Branch preserved." } : outcome;
 }
 
 export function mergeSnapshotBack(git: Git, snapshot: string): Result<void> {

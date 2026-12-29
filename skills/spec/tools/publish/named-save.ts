@@ -9,9 +9,8 @@ import type { PushGate } from "./push";
 import { RESOLVE_DOCS_STEP } from "./render";
 import { openSave, type Save } from "./save-attempt";
 import { publicationScope, requireValue } from "./save-scope";
-import { reconcile, send } from "./save-send";
+import { onLatestMain, reconcile, RetryDelivery, send } from "./save-send";
 import type { CapturedDocs } from "./scoped-docs";
-import { pinDefault } from "./snapshot";
 
 export function conflictFor(owner: string): CapturedDocs | undefined {
   const row = requireValue(inHub(hub => read(hub, db => db.query<{ capture: string }, [string]>(
@@ -27,8 +26,6 @@ export function rememberConflict(owner: string, capture?: CapturedDocs) {
   })));
 }
 
-class RetryDelivery extends Error {}
-
 function publish(save: Save, capture: CapturedDocs) {
   const { git, scope: { main, spec } } = save;
   const owner = capture.requestId ?? publicationScope(git, main, "resolve-docs", spec).key;
@@ -37,18 +34,16 @@ function publish(save: Save, capture: CapturedDocs) {
   const covered = prior?.source === capture.source && capture.paths.every(path => prior.paths.includes(path));
   if (save.isForeign || outcome === "never arrived" || (save.state.accepted && !covered)) save.restart();
   if (!save.state.accepted) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const pinned = pinDefault(git, main);
-      if (!pinned.ok) throw new RetryDelivery(pinned.reason);
-      const tip = pinned.value;
+    const sent = onLatestMain(save, tip => {
       const result = propose(git, capture, tip);
       if (result.conflict) {
         rememberConflict(owner, capture);
         throw Error(divergedIn(result.conflict) + " — " + RESOLVE_DOCS_STEP);
       }
       const proposal = { step: "branch" as const, branch: main, expected: tip, commit: result.commit, paths: capture.paths, documents: capture };
-      if (send(save, proposal, undefined) === "accepted") break;
-    }
+      return send(save, proposal, undefined);
+    });
+    if (sent === "race") throw new RetryDelivery("main moved twice while publishing");
   }
   const receipt = save.state.receipt;
   if (!receipt) throw new RetryDelivery("cannot confirm delivery of the requested documents");

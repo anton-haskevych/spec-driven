@@ -21,14 +21,16 @@ test("only an explicit stale destination permits rebuilding a proposal", () => {
   expect(reply({ code: 1, stdout: "", stderr: "fatal: disconnected\nerror: failed to push some refs" }, ref).kind).toBe("unknown");
 });
 
-test.each([1, 128])("only an origin that surely lacks the commit lets it go out again, status %s", code => {
+test.each(["unchanged", "unreadable", "deleted", "rewritten"])("resolve a pending write with %s history", history => {
   const expected = "a".repeat(40);
+  const tip = history === "deleted" ? "" : history === "rewritten" ? "c".repeat(40) : expected;
+  const code = history === "unreadable" ? 128 : 1;
   const commit = "b".repeat(40);
   const runner = stubRunner([
     [["git", "check-ref-format"], {}],
     [["git", "symbolic-ref"], { code: 1 }],
-    [["git", "rev-parse"], { stdout: expected }],
-    [["git", "ls-remote"], { stdout: expected + "\t" + ref }],
+    [["git", "rev-parse"], { stdout: tip }],
+    [["git", "ls-remote"], { stdout: tip && tip + "\t" + ref }],
     [["git", "fetch"], {}],
     [["git", "update-ref"], {}],
     [["git", "--no-replace-objects", "merge-base"], { code }],
@@ -42,9 +44,9 @@ test.each([1, 128])("only an origin that surely lacks the commit lets it go out 
     state: { source: commit, pending, warnings: [] },
     gate: () => undefined, isForeign: false, restart() {}, check() {}, record() { saved++; }, finish() { throw Error("unexpected completion"); }, close() {},
   };
-  if (code === 1) expect(reconcile(save)).toBe("never arrived");
+  if (history === "unchanged") expect(reconcile(save)).toBe("never arrived");
   else expect(() => reconcile(save)).toThrow("unconfirmed");
-  expect([save.state.pending, saved]).toEqual(code === 1 ? [undefined, 1] : [pending, 0]);
-  expect(runner.calls.some(call => call.includes("merge-base"))).toBeTrue();
+  expect([save.state.pending, saved]).toEqual(history === "unchanged" ? [undefined, 1] : [pending, 0]);
+  if (tip) expect(runner.calls.some(call => call.includes("merge-base"))).toBeTrue();
   expect(runner.calls.some(call => call.includes("push"))).toBeFalse();
 });
