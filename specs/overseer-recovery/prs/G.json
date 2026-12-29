@@ -1,8 +1,8 @@
 {
   "group": "G",
   "branch": "feat/overseer-recovery-pr-g",
-  "state": "open",
   "number": 191,
+  "state": "merged",
   "headRefOid": "33ef3a10a2f3059de134323570a3e3112763505e",
   "delivery": {
     "number": 191,
@@ -23,5 +23,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-28",
+  "mergedSha": "c4f00925590f7db26b94bdeb93573e0f8aa30c6d",
+  "method": "squash"
 }
