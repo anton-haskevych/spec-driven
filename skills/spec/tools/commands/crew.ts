@@ -22,6 +22,10 @@ export async function crewCommand(projectDir: string, args: readonly string[], e
 async function observeBoard(root: string, args: string[], deps: CrewDeps): Promise<string> {
   const parsed = parseBoardArgs(args, true);
   if (typeof parsed === "string") return parsed;
-  const read = await displayBoard(root, parsed, { ...deps, now: deps.now(), codexReader: deps.hosts.codex.sessions });
+  const { runner, asyncRunner, claudeHome, env } = deps;
+  const read = await displayBoard(root, parsed, {
+    runner, asyncRunner, claudeHome, env, now: deps.now(),
+    get codexReader() { return deps.hosts.codex.sessions; },
+  });
   return boardOutput(read, parsed, true);
 }
