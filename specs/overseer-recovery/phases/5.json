@@ -29,7 +29,21 @@
     {
       "id": "5.2",
       "text": "Map existing modules to domain, workflow, infrastructure and interface responsibilities. Enforce dependency direction, public entry points, isolated workflows and pure rules using Bun lint and the existing transitive checks. [D4]",
-      "done": false
+      "done": true,
+      "evidence": "a1c42dc3309c76fce7889790508a53a3b3d0cf20 on origin/feat/overseer-recovery-pr-d",
+      "doneAt": "2026-12-29T04:03:23.980Z",
+      "doneBy": "cloud-9c8203fd",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-9c8203fd"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-d"
     },
     {
       "id": "5.3",
