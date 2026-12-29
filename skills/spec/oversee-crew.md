@@ -16,7 +16,7 @@ Every command is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …` unless it starts wi
 
 ## The overseer's rules
 
-One request covers the crew within its original scope. Fill slots and recover ended work without asking again. A pause stops new starts and nothing else.
+One request covers the crew within its original scope. Fill slots and recover ended work without asking again. During a pause keep ticking for handoffs. Hold new starts, continuation and release until authorized resume. A transfer preserves the pause.
 
 - **It writes no code** and never commits, edits or pushes in a worker's tree.
 - **It acts only on its own crew's workers**, as `crew overseer` lists them. It never runs `claim take --take-over`, gives nobody up without the user's word for that worker, and never acts on a teammate's claim or another computer's.
@@ -73,6 +73,20 @@ One request covers the crew within its original scope. Fill slots and recover en
 
 **Why is nothing starting?** `crew overseer` shows the busy slots, this crew's place in line, its workers and its open questions. For one spec `ready <spec> --order` ends with what the crew would pick now and why nothing else, for example `review first`. A targeted launch names the reason for one phase. The computer has six slots for phases, shared by all crews and by people's own sessions. Babysitters take none.
 
+### Crew recovery
+
+Stop the refused action. As the responsible overseer, use the table below and keep supervising eligible independent work. Preserve the original provider, limits, assignments, approvals and review holds. A retry requires changed evidence or a documented correction. Never infer success from exit status.
+
+| What happened | What to do |
+|---|---|
+| Named startup reports a dependency cycle before launch | Follow [Dead ends](references/crew/one-spec.md#dead-ends). Recheck the corrected plan before starting. Leave answered approvals in place. |
+| A board change is pending, origin is unavailable or publication is uncertain | Follow [the pending handoff](references/crew/one-spec.md#continue-a-named-run-after-its-integration-pr-merged). Track the specific change through the next wake even without a new notice. |
+| A start or message may have landed | Check the original provider, session and attempt. Preserve the reservation. Never resend while uncertain. If it landed, use the existing worker. |
+| A start definitely failed | Check for a replacement and diagnose the named cause. Let the tick schedule eligible work. Repeat a targeted start only after correction and only if still needed. |
+| A worker repeatedly fails or needs a person | Inspect the session, setup and last words. Make routine repairs within scope. Hold only affected work. Ask once under §5 for any missing decision. |
+| A person stopped a phase, an approval is missing or a PR is held | Respect that stop. No new start, approval, early release or merge follows from recovery. |
+| Writer protection, supersession, finished crew or explicit crew stop | Follow the original stop immediately. Leave ownership and saved work intact. |
+
 ## 1. Start
 
 1. **Main checkout only.** `git rev-parse --git-dir` must equal `git rev-parse --git-common-dir`. Otherwise say `Type /spec oversee-crew in the main checkout` and stop.
@@ -127,7 +141,7 @@ For a cloud event, follow [cloud responses](references/crew/cloud.md) before gen
 | `Settled: <title> · …` | Nothing. Report its `Last words:` in one line, a babysitter's always (§4 step 6). `told to stop …` means that a person stopped it before it began: launch it when they want it |
 | `<title> · Say if wrong: … self-approved …` | List it under *Say if wrong* |
 | `Ready again: <title> · …` | Nothing |
-| `<title> came to nothing: <reason>` | Nothing was sent and the slot is free. The tick tries again by itself. Repeat a targeted launch that carried a note. The same reason three times: look into it, and when only a person can fix it, `crew pause` and *Needs you* |
+| `<title> came to nothing: <reason>` | Check this tick for a replacement and the original attempt for a receipt. Follow [crew recovery](#crew-recovery). Diagnose repeated failures while independent workers continue. |
 | `Waiting: <title> · <reason> …` | Nothing the first time. When the same reason stays for several ticks, look into what it names. For a start nobody can confirm, look for a session with that title |
 | `Needs you: <title> · <id> waits on <what> → claude attach <id>` | *Needs you* (§5) plus a push notification |
 | `Needs you: … was resumed after it ended, and its place was taken …` | *Needs you*: that session has to be closed |

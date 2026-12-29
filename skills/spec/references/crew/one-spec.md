@@ -33,12 +33,12 @@ A PR can wait for a check that itself waits for that PR to merge. Nobody can fin
 
 1. **Read the open tasks, not just the edges.** For each check ask what has to exist before it can pass. Local Playwright or a sandbox that runs the branch stays in its phase. "Verify on production after the PR merges" can't.
 2. **Unsure about one chain?** Give a fresh read-only agent the phases, their tasks and acceptance criteria. Ask what each check needs before it can pass. Don't suggest an answer.
-3. **Repair it yourself in one revision**: `crew direct --spec <spec> plan show <spec>`, then `plan revise <spec> --file <changes.json>` the same way, then the saved preview with `--apply` ([Revise existing work together](../plan-changes.md#revise-existing-work-together)). Move only the outstanding check to a `code: false` follow-up that `needs-merged` or `needs-deployed` the phase, with its pending approval, and point the phases that relied on it at the follow-up. Done tasks, tests and acceptance criteria stay. An assigned phase is handed off first. An answered approval never moves: ask. Run `session register overseer <spec>` before the preview: it brings this checkout up to origin, and `crew start` itself moves the default branch. For phase 3 with the check in task 3.2 and phase 4 behind it (`planVersion` comes from `plan show --json`):
+3. **Repair it yourself in one revision.** Run `session register overseer <spec>` before preview. Read `crew direct --spec <spec> plan show <spec> --json`, preview `plan revise <spec> --file <changes.json>` the same way and apply the [saved preview](../plan-changes.md#revise-existing-work-together). Move the outstanding observation to a `work: check` follow-up waiting on merge or deployment. Redirect its consumers with their reasons. Preserve every other dependency, completed task, test and acceptance criterion. Hand off assigned phases first. Keep pending approvals with their gates in the permitted work kind. Never move an answered approval. In this example phase 4 needs the result of production check 3.2. Use the actual plan version and next available phase ID.
    ```json
    { "planVersion": 7, "changes": [
-     { "addPhase": { "title": "Read the live page", "after": "3", "tasks": [], "edges": { "code": false, "needs": ["3"], "needsMerged": ["3"] } } },
+     { "addPhase": { "title": "Read the live page", "after": "3", "tasks": [], "edges": { "work": "check", "needsDeployed": ["3"] } } },
      { "moveTasks": { "fromPhase": "3", "toPhase": "3a", "tasks": ["3.2"] } },
-     { "setPhase": { "phase": "4", "fields": { "needs": ["3a"] } } }
+     { "setPhase": { "phase": "4", "fields": { "needs": ["3a"], "why": { "3a": "The live response determines which fallback to build" } } } }
    ] }
    ```
 4. **Look again.** Another phase id or lane alone fixes nothing when both still ship in one PR. If the groups are already frozen and no lane can ship first, report that obstacle. Never open an early PR to get around it. Only the user asks for one (*Ship what is finished*).
@@ -66,7 +66,17 @@ From then on no new phase of the spec starts. Running workers go on to their han
 
 ### Continue a named run after its integration PR merged
 
-When work remains after a merged integration PR, run `crew continue --spec <spec>` in the main checkout. It checks the merge on the default branch and makes a fresh integration branch together with the board change. It launches nobody, changes no plan and touches no lane, folder or claim. Running workers and unsaved edits never stop it. On a refusal settle what it names and run it again. After a lost reply run it again too: it reports the published branch.
+When work remains after a merged integration PR, run `crew continue --spec <spec>` in the main checkout. It verifies the merge and publishes the new integration branch and board change together. Workers keep their assignments. Use [crew recovery](../../oversee-crew.md#crew-recovery) on both hosts.
+
+| Result | Next action for the running owner |
+|---|---|
+| Waiting for a board change | Keep its number, task and expected commit from the worker. Service independent work with `crew tick --spec <spec>`. Use one short `crew wait --spec <spec> --timeout 20s` while pending. On every wake, including heartbeat, tick and revisit the outstanding `crew continue --spec <spec>` even without another notice. For a requested release the foreground tick already performs that check. |
+| The same change stays pending or the board is unavailable | Inspect `record status`, the last error and the saved work. Respect sender backoff. Keep the short wait and tick cycle until the evidence changes or a concrete decision is needed. Never enqueue the completion again. |
+| Publication unconfirmed | Check the original branch and board through continuation readback before launching. Keep the same lanes and claims. Never repeat a raw push, start or message. |
+| The change disappeared or was rejected | Compare the published task and evidence with the assignment, retained commit, branch and displaced change in `record status`. Absence alone proves nothing. Hold conflicting work for reconciliation. No speculative tick, discard or regrouping. |
+| Verified branch or nothing left | Confirm the published task and commit before credit. Resume normal handoff on the verified branch or finish the settled release. Tick again under the existing ship mode. |
+
+While paused, supervise handoffs only. On takeover the previous owner stops. The new owner checks the live plan and outstanding work before continuing. Keep explicit stops and approval gates.
 
 Running workers keep their assignments. Tell them the new branch, which their merge-back at handoff uses. After a squash it starts with a commit that has the default branch's content and knows the shipped commits, so old lanes merge without old conflicts. Those commits show in the next PR's commit list and not in its diff.
 
