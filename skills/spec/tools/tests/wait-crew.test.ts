@@ -246,3 +246,12 @@ test("one overseer waits once at a time", async () => {
   expect(await f.wait()).toBe("crew wait: already waiting for this overseer");
   expect(await first).toBe("heartbeat");
 });
+
+test("a review on a different spec leaves the crew waiting for its own PR", async () => {
+  using f = await heldPr();
+  const other = { ...review("elsewhere"), number: 42, headRefName: "feat/beta" };
+  f.shared.after(10_000, () => f.shared.origin.pulls.set(42, { ...toPrRows([], [other], [])[0]!, repository: "o/r" }));
+  f.shared.after(40_000, () => f.github("second"));
+  expect(await f.wait()).toBe("PR #41 review changed");
+  expect(f.clock.now()).toBeGreaterThanOrEqual(40_000);
+});
