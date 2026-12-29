@@ -49,6 +49,7 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | `plan/revision/{preview,save,publication}.ts`, `record/git-history.ts` | Keep the proposal fixed and prove paired writes even after later pushes | [Revision identity](ledger/decision-revision-identity.md) |
 | `claims/take-claim.ts`, `plan/release-request.ts` | A claimant can replace a published marker and must recheck the work it selected | [Revision identity](ledger/decision-revision-identity.md) |
 | `cards/{confirmed,source-doc,spec-card,read}.ts`, `board/card-rows.ts` | Source documents own SPEC_APP. Coverage sender tests catch a lost or repeated replacement notice. | [Card readers](ledger/gotcha-card-reads.md) |
+| Repository root `scripts/phase-tests.ts`, `tests/{phase-tests,host-decisions}.test.ts` | Every verify includes architecture and the simulator. Migration code keeps only six counted legacy host comparisons. | |
 | Repository root `scripts/contributor-checks.ts`, `AGENTS.md` and `tests/contributor-hooks.test.ts` | Project hook replays catch an omitted tenth path and preserve lint errors ahead of runtime suggestions | |
 | `tests/runtime-boundaries.test.ts`, `bunfig.toml` | No impure rule exemptions. Keep the exact launch and close imports at crew port assembly until those ports split in phase 6. | [Host entries](research/phase-5/2026-12-29-host-entries.md) |
 

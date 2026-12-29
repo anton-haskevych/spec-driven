@@ -36,7 +36,9 @@ candidate. Older specs ask for full, fast or wide Git suites. Those lines no lon
 `bun run verify` runs `bun check`, `bun lint`, `bun run unused` (Knip), the Codex startup check and focused `bun test`. It runs six test files at a time and should finish
 within ten seconds. If it takes longer, say so and name the slowest file. It selects edited unit tests, otherwise
 direct unit test callers of changed files, otherwise the playbook and settings smoke tests. It includes
-uncommitted and untracked changes. The crew simulator (`tests/simulator/`) always runs with them, within 3 seconds and with
+uncommitted and untracked changes. Every selection also runs runtime and module boundaries, configured lint examples,
+host decisions, contributor checks, both project hook replays and the selector test, even for configuration-only edits.
+The crew simulator (`tests/simulator/`) always runs with them, within 3 seconds and with
 the same orders every time. CI also tries new ones. A failure there prints its seed: rerun it with `SIM_SEED=<seed>`, and
 keep the shortest steps as a named case. For a different starting commit set `VERIFY_BASE` to that commit.
 For a caller reached only through a subprocess or fixture, choose the relevant small test during implementation.

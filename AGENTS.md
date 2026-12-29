@@ -88,6 +88,8 @@ A spec's plan is either in files or on the board (*joined*). Code that reads or 
 
 **Git goes through a runner.** Code receives a `Runner` (`core/run.ts`) instead of starting processes, and tests pass a stub or a fake. The fakes for the record and claims are `tests/fake-record.ts`, `tests/fake-ref.ts` and `tests/fake-remote.ts`. Keep decisions in pure functions like `advanceQueue` in `crew/rules/slot-queue.ts`, so they can be tested without Git.
 
+**Verification always runs the architecture tests.** The final set in `scripts/phase-tests.ts` includes module, runtime, host and contributor checks alongside the simulator, even for a configuration change. CI uses the same verify step. Normal lint checks production switches and promises. The project hooks run the direct rules without type analysis.
+
 **Crew rules are tried in random orders.** `tests/simulator/` plays crews with crashes, lost answers and takeovers against `crew/rules/` and `crew/actions/`, two people who save, send and claim (`two-people.test.ts`), and sessions that are told news (`news.test.ts`). `verify` always runs it. When you change a rule there, break it on purpose once and see that the simulator notices.
 
 **Real Git tests** are named `*.git.test.ts` and listed in `tests/real-git/allowlist.ts`. Use one only when the code under test runs Git itself.

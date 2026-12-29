@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { phaseTests } from "../../../../scripts/phase-tests";
+import { focusedTests, phaseTests } from "../../../../scripts/phase-tests";
 
 test("a phase runs its edited units or the direct unit callers of changed code", () => {
   const index = {
@@ -10,9 +10,9 @@ test("a phase runs its edited units or the direct unit callers of changed code",
       ["push.ts", new Set(["save.test.ts"])],
     ]),
   };
-  expect(phaseTests(["save.ts", "edit.test.ts"], index)).toEqual(["edit.test.ts"]);
-  expect(phaseTests(["save.ts", "push.ts", "save.git.test.ts"], index)).toEqual(["save.test.ts"]);
-  expect(phaseTests(["deleted.test.ts"], index)).toEqual([]);
+  expect(focusedTests(["save.ts", "edit.test.ts"], index)).toEqual(["edit.test.ts"]);
+  expect(focusedTests(["save.ts", "push.ts", "save.git.test.ts"], index)).toEqual(["save.test.ts"]);
+  expect(focusedTests(["deleted.test.ts"], index)).toEqual([]);
 });
 
 test("a guide missing from the import index still selects its checks alongside edited units", () => {
@@ -21,13 +21,28 @@ test("a guide missing from the import index still selects its checks alongside e
   const assets = files(...checks, "codex-candidate");
   const index = { tests: new Set([...assets, ...files("skill-send-wiring", "skill-close-wiring", "save")]), reverse: new Map() };
   const deleted = "skills/spec/references/tools/deleted.md";
-  expect(phaseTests([deleted], index)).toEqual(assets);
-  expect(phaseTests([deleted, ...files("save", "commands-table")], index)).toEqual([...assets, ...files("save")].sort());
+  expect(focusedTests([deleted], index)).toEqual(assets);
+  expect(focusedTests([deleted, ...files("save", "commands-table")], index)).toEqual([...assets, ...files("save")].sort());
   for (const path of ["oversee-crew.md", "references/crew/rotation.md", "references/worker.md"]) {
-    expect(phaseTests(["skills/spec/" + path, ...files("save")], index)).toContain(files("crew-one-spec-wiring")[0]!);
+    expect(focusedTests(["skills/spec/" + path, ...files("save")], index)).toContain(files("crew-one-spec-wiring")[0]!);
   }
-  expect(phaseTests(["skills/spec/references/send.md"], index)).toContain(files("skill-send-wiring")[0]!);
-  expect(phaseTests(["skills/spec/references/ledger.md"], index)).toContain(files("skill-close-wiring")[0]!);
-  expect(phaseTests(["skills/spec/prep.md"], index)).toEqual(files(...checks, "skill-send-wiring", "skill-close-wiring"));
-  expect(phaseTests(["skills/spec/tools/tests/fixtures/runtime-2.51.0/README.md"], index)).toEqual([]);
+  expect(focusedTests(["skills/spec/references/send.md"], index)).toContain(files("skill-send-wiring")[0]!);
+  expect(focusedTests(["skills/spec/references/ledger.md"], index)).toContain(files("skill-close-wiring")[0]!);
+  expect(focusedTests(["skills/spec/prep.md"], index)).toEqual(files(...checks, "skill-send-wiring", "skill-close-wiring"));
+  expect(focusedTests(["skills/spec/tools/tests/fixtures/runtime-2.51.0/README.md"], index)).toEqual([]);
+});
+
+test("verification keeps architecture and the simulator with empty, config-only or unrelated selections", () => {
+  const root = "skills/spec/tools/tests/";
+  const suite = (name: string) => root + name + ".test.ts";
+  const required = ["runtime-boundaries", "module-boundaries", "lint-boundaries", "host-decisions",
+    "contributor-hooks", "contributor-checks", "phase-tests", "simulator/crew"].map(suite);
+  const smoke = ["playbook", "settings"].map(suite);
+  const unrelated = suite("save");
+  const index = { tests: new Set([...required, ...smoke, unrelated]), reverse: new Map() };
+  for (const changed of [[], ["bunfig.toml"], [".codex/hooks.json"], [".claude/settings.json"], ["scripts/phase-tests.ts"], [unrelated], [suite("host-decisions")]]) {
+    const focused = changed.some(path => index.tests.has(path)) ? changed : smoke;
+    const expected = [...new Set([...required, ...focused])].sort();
+    expect(phaseTests(changed, index).sort(), changed.join(", ")).toEqual(expected);
+  }
 });
