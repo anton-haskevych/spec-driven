@@ -21,7 +21,7 @@
     },
     {
       "id": "10.2",
-      "text": "Recognize a delivered commit after a peer advances the destination. Reconcile remaining board, document, claim and checkout obligations independently, preserving real divergence, atomic updates and uncertain starts. [D10]",
+      "text": "Recognize a delivered commit after a peer advances the destination. Reconcile remaining board, document, claim and checkout obligations independently, preserving real divergence, atomic updates and uncertain starts. Keep failed commit counts distinct from zero before credit or cleanup. [D10]",
       "done": false
     },
     {

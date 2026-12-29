@@ -24,7 +24,7 @@
     },
     {
       "id": "5.4",
-      "text": "Run architectural checks on every verify and PR. Add exhaustive outcome and async checks where they prevent missed states. Keep exceptions specific and shrinking and prove each restriction against a violation and a valid near miss. [D4] [D5]",
+      "text": "Run architectural checks on every verify and PR. Add exhaustive outcome and async checks where they prevent missed states. Keep exceptions specific and shrinking and prove each restriction against a violation and a valid near miss. Exercise configuration-only changes and a second violation in an exempt file. [D4] [D5]",
       "done": false
     }
   ],

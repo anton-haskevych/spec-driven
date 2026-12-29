@@ -19,7 +19,7 @@
     },
     {
       "id": "3.3",
-      "text": "Recognize an accepted revision after a lost reply, reordered JSON keys and a later revision. Reuse the accepted commit, preserve older receipts and reconcile uncertain file and board results without replaying a write. [D2] [D10]",
+      "text": "Recognize an accepted revision after a lost reply, reordered JSON keys and a later revision. Reuse the accepted commit, preserve older receipts and reconcile uncertain file and board results without replaying a write. Distinguish a retry from a later separately authorized identical addition. [D2] [D10]",
       "done": false
     },
     {

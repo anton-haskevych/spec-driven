@@ -20,7 +20,7 @@
     },
     {
       "id": "2.2",
-      "text": "Route confirmed shared work through phase 1 before regrouping or clearing dependencies. Refresh the board and resume the existing handoff with group identities and ship-alone choices intact. Protect unknown layouts and avoid recurring prompts.",
+      "text": "Route confirmed shared work through phase 1 before regrouping or clearing dependencies. Refresh the board and resume the existing handoff with group identities and ship-alone choices intact. Protect unknown layouts and avoid recurring prompts. Ensure the scheduler and lane handoff agree even when the last open task finishes after merge.",
       "done": false
     },
     {

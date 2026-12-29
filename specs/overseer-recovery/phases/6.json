@@ -3,14 +3,9 @@
   "title": "Separate observation from execution",
   "outcome": "Showing a plan or previewing the next worker cannot launch a worker, drain saves or create a checkout.",
   "file": "phases/phase-6-separate-observation-from-execution.md",
-  "needs": [
-    "5"
-  ],
+  "needs": [],
   "work": "code",
   "code": true,
-  "why": {
-    "5": "The module checks protect the observation boundary as callers migrate."
-  },
   "tasks": [
     {
       "id": "6.1",
@@ -34,7 +29,6 @@
     }
   ],
   "sameFilesAs": [
-    "3",
     "4"
   ],
   "pr": "E"

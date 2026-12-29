@@ -4,6 +4,7 @@
   "outcome": "The normal Bun gate prevents future code from bypassing the shared decisions and the simulator reproduces the original failures.",
   "file": "phases/phase-11-retire-obsolete-paths-and-enforce-ownership.md",
   "needs": [
+    "5",
     "7",
     "8",
     "10"
@@ -11,6 +12,7 @@
   "work": "code",
   "code": true,
   "why": {
+    "5": "Tighten the import zones and remove exceptions from the configured architecture checks.",
     "7": "Protect the final dependency and authorization decisions.",
     "8": "Protect partial-scan and pre-send recovery.",
     "10": "Check all consequential outcomes and their recovered paths."
