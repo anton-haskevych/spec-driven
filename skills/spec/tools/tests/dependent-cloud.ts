@@ -42,3 +42,25 @@ test("dependent cloud work reuses an independent lane with its local, published 
   for (const tip of [local, remote, main]) expect(it.repo.git("merge-base", tip, base)).toBe(tip);
   expect(it.repo.git("show", base + ":prerequisite")).toBe("ready");
 }, 30_000);
+
+test.each(["claim", "cut"])("dependent cloud work stops when its producer reopens at %s", async point => {
+  using it = cloudLane();
+  const { reopen, remote } = dependency(it);
+  const { runner } = it.deps;
+  const destination = point === "claim" ? ":refs/spec-claims/alpha/2" : ":refs/heads/cloud/";
+  let reopened = false;
+  it.deps.runner = { run(args, options) {
+    const result = runner.run(args, options);
+    if (!reopened && args.includes("push") && args.some(arg => arg.includes(destination)) && !result.code) {
+      reopened = true;
+      reopen();
+    }
+    return result;
+  } };
+  const result = await it.launch();
+  expect(reopened, result).toBeTrue();
+  expect(it.sent.length, result).toBe(0);
+  expect(it.claims()).toBeEmpty();
+  expect(it.rows()).toMatchObject([{ state: "withdrawn" }]);
+  if (point === "claim") expect(it.remote(lane)).toBe(remote);
+}, 30_000);

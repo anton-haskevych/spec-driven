@@ -45,7 +45,7 @@ export function avoidableLoop(plan: JoinedPlan, shipAlone: readonly string[], { 
 }
 
 function nodeOf(plan: JoinedPlan): SpecNode {
-  const { name, status, specBranch } = plan.spec;
-  return { spec: { name, dir: "" }, phases: joinedPhaseMarks(plan), codeMapPaths: [], relations: [], meta: { area: [], domain: [], scope: [] },
+  const { name, status, specBranch, owner } = plan.spec;
+  return { spec: { name, dir: "" }, phases: joinedPhaseMarks(plan), codeMapPaths: [], relations: [], meta: { area: [], domain: [], scope: [], ...(owner && { owner }) },
     ...(status && { status }), ...(specBranch && { specBranch }) };
 }
