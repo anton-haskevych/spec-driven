@@ -5,9 +5,12 @@ One row per lesson with its applicability. See the spec skill's `references/ledg
 ## Gotchas
 
 ## Principles
+- `principle-procedure-delivery.md` — [general] — Keep the original result intact
 
 ## Domain
 
 ## Decisions
+- `decision-worker-limits.md` — [phase 2, 3] — Keep verified worker limits
+- `decision-review-inputs.md` — [phase 1, 4, 5] — Preserve each seat’s inputs
 
 ## Workarounds

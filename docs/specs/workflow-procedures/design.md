@@ -11,7 +11,7 @@ People should be able to start a job themselves, choose it from a menu or have a
 ```text
 Independent chat                         Author finishing create
 /spec review checkout                    1 on Next sessions
-         |                                 | send once, preserve guidance
+         |                                 | send once, follow host rules
          |                                 v
          +------------------------> Independent lead in the project
                                     1. Register and gather inputs
@@ -24,7 +24,7 @@ Independent chat                         Author finishing create
 
 The lead sees the actual registration instructions and required inputs, the exact question from the review guide, the council skill and invocation, and what to do with its findings. The specialist instructions include how to build each brief and gather the reports. Ordinary steps require no search through the main skill. The council owns how it chooses and briefs seats. Each specialist receives its own lens, relevant user guidance, shared inputs and output requirements. A specialist cannot start another top-level review.
 
-If the author types review in the authoring chat, the author sends once and stays out of the panel. An independent chat can lead directly. The launch must distinguish a new top-level chat from delegates within that chat. Keep author context separate from the user's exact words. An uncertain launch calls for inspecting the existing chat before any retry.
+If the author types review in the authoring chat, the author sends once and stays out of the panel. An independent chat can lead directly. The launch must distinguish a new top-level chat from delegates within that chat. Codex forwards the user's exact words separately from author context and follows the result when observable. Claude Code sends without forwarding flags and reports the launch only. Never claim guidance arrived or a review finished without evidence. An uncertain launch calls for inspecting the existing chat before any retry.
 
 Examples of honest results, using only verified facts:
 

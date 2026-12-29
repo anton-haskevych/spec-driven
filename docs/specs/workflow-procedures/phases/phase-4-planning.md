@@ -17,11 +17,11 @@ code: true
 
 ## Implementation guidance
 
-Use equivalent starting facts for direct create, alias and the handoff from prep. Keep the original ask, existing decisions and requested technical deliverables. Deliver the cold and prepared paths with their correct next action. Preserve the brief stop before research and agreement on design and phases before writing. Opening a completed plan must route to the existing update decision without overwriting it.
+Use equivalent starting facts for direct create, alias and the handoff from prep. Keep the original ask, existing decisions and requested technical deliverables. Deliver the cold and prepared paths with their correct next action. Preserve the brief stop before research and agreement on design and phases before writing. For a plan with progress.md, direct create and its alias must give the main skill's existing refusal and resume guidance before registration or writes. Only a separately authorized revision enters update.
 
 Supply the correct investigation mode, what to pass to each helper and how to verify the result. Include applicable templates and the actual write and publication procedure when needed. Retain the board-backed and file-backed choices. Cover a seeded plan and an existing card without silently moving or duplicating either. A request to create a plan grants no implementation permission.
 
-Follow the real menu into the sender path from phase 1. Check pending publication, a deferred launch and uncertain delivery. Confirm one eligible independent launch and preserve user guidance separately. Keep the lead's panel procedure out of ordinary creation. Use an isolated local project for writes and compare the approved plan and saved artifacts.
+Follow the real menu into the sender path from phase 1. Check pending publication, a deferred launch and uncertain delivery. Confirm one eligible independent launch and check the sender's host-specific result and forwarding rules in the technical plan. Keep the lead's panel procedure out of ordinary creation. Use an isolated local project for writes and compare the approved plan and saved artifacts.
 
 Use the [shared entry and evidence rules](../technical.md). Record actual outcomes separately for Codex and Claude Code.
 
