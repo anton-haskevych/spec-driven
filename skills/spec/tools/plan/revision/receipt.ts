@@ -2,9 +2,12 @@ import { fullCommit } from "../../core/commit";
 import type { RecordHistory } from "../../record/confirmed";
 import { isPlainObject, parseDoc } from "../../record/document";
 import type { RecordPort } from "../../record/ref";
-import { readRecordSnapshot, type RecordView } from "../../record/view";
-import { specDocPath } from "../kinds";
+import { openRecordView, type RecordView } from "../../record/view";
+import { phaseDocPath, specDocPath, questionsFolder } from "../kinds";
 import { readWritablePlan } from "../state-source";
+import { readPhaseDoc } from "../docs/phase-doc";
+import { aboutOf } from "../../questions/question-doc";
+import { readQuestionDoc } from "../../questions/question-doc";
 import { stable } from "./authority";
 
 export interface Receipt { tip: string; documents?: string }
@@ -36,14 +39,21 @@ export function acceptance(port: RecordPort, history: RecordHistory, names: stri
     if (!found.some(Boolean)) return;
     const saved = found[0];
     if (!saved || !found.every(row => row?.tip === saved.tip && row.documents === saved.documents)) return unknown();
-    const accepted = readRecordSnapshot(port, saved.tip);
+    const accepted = openRecordView(port, { kind: "at", sha: saved.tip });
     if (!accepted.ok) return unknown();
     for (const name of names) {
-      const plan = readWritablePlan(accepted.value, name);
-      if (!plan) return unknown();
-      for (const row of affected.filter(row => row.spec === name)) {
-        if (stable(plan.phases.find(p => p.id === row.phase)) !== stable(row.after)) return unknown();
+      const rows = affected.filter(row => row.spec === name);
+      const spec = accepted.value.doc(specDocPath(name));
+      if (!isPlainObject(spec) || spec.lastRevision !== (saved.documents ? key + ":" + saved.documents : key)) return unknown();
+      for (const row of rows) {
+        const phase = readPhaseDoc(accepted.value.doc(phaseDocPath(name, row.phase))).doc;
+        if (stable(phase) !== stable(row.after)) return unknown();
       }
+      const questions = accepted.value.paths().filter(path => path.startsWith(questionsFolder(name))).map(path =>
+        readQuestionDoc(accepted.value.doc(path)).doc ?? unknown()).filter(q => rows.some(row => row.phase === aboutOf(q.about)?.phase));
+      const source = Array.isArray(preview.sources) && preview.sources.find(s => s.name === name);
+      if (!source || stable(questions) !== stable(source.questions)) return unknown();
+      if (source.order && stable(spec.preferredOrder ?? null) !== stable(source.order[1])) return unknown();
     }
     return saved;
   };

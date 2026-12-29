@@ -14,7 +14,7 @@ import { pendingView, revisionKey, verify } from "./authority";
 import { changes } from "./record-ops";
 import { acceptance, type Receipt } from "./receipt";
 import { prepareRevision } from "./preview";
-import { checkout, publish, reconcile, stage } from "./publication";
+import { checkout, destinationOf, publish, reconcile, stage } from "./publication";
 
 type Dependencies = PlanReadDeps & { env?: Env };
 type Preview = Record<string, unknown>;
@@ -22,6 +22,7 @@ type Preview = Record<string, unknown>;
 function documents(git: Git, preview: Preview, key: string, commit?: string) {
   const base = checkout(git), shown = preview.publication;
   if (!isPlainObject(shown) || typeof shown.head !== "string" ||
+    (preview.dependencies !== undefined && shown.destination !== base.destination) ||
     shown.branch !== base.branch || shown.remote !== base.remote) throw Error("Checkout changed");
   return reconcile(git, { ...base, head: shown.head }, key, preview.outputs, commit);
 }
@@ -31,6 +32,7 @@ export async function saveRevision(root: string, spec: string, input: unknown, d
   const { readiness: _advice, ...preview } = input;
   if (preview.spec !== spec || !isPlainObject(preview.draft)) throw Error("Apply requires the resolved preview");
   const git = gitAt(root, deps.runner);
+  if (preview.dependencies !== undefined && preview.destination !== destinationOf(git)) throw Error("Origin changed");
   const ports = recordPortsOf(git, deps);
   const key = revisionKey(preview);
   if (!Array.isArray(preview.sources) || !isDeepStrictEqual(preview.sources.map(s => s?.name), [spec, ...also])) throw Error("Scope changed");
@@ -76,6 +78,7 @@ async function saveBoard({ git, ports, prepare, prepareFiles, stamp }: BoardSave
   let saved: Receipt | undefined, docs: ReturnType<typeof stage> | undefined;
   let targets: ReturnType<typeof prepareRevision>["claims"] = [];
   const destination = { ...port, push(commit: string, lease: Parameters<typeof port.push>[1]) {
+    if (destinationOf(git) !== preview.destination) throw Error("Origin changed");
     return targets.length || docs ? publish(git, docs, targets, { commit, lease }) : port.push(commit, lease);
   } };
   const result = await writeRecord(destination, stamp(view => {

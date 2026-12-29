@@ -114,6 +114,7 @@ test("transfer keeps original gate identity and redirects a deployment wait with
   const receipt = tree.write("preview.json", JSON.stringify({ ...result, readiness: "capacity has changed" }));
   expect(await run("revise", "alpha", "--file", receipt, "--also", "beta", "--apply")).toContain("confirmed");
   const saved = record.tip;
+  expect(await run("revise", "alpha", "--file", receipt, "--also", "beta", "--apply")).toBe("plan: revision confirmed at " + saved);
   expect(record.commits.get(saved!)?.parent).toBe(tip);
   expect(await phaseCommand(tree.root, ["tick", "beta", "1", "1.2"], phaseDeps({ ...checkout, env: {} }))).toContain("approval");
   expect(record.tip).toBe(saved);

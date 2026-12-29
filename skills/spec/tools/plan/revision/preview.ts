@@ -13,7 +13,7 @@ import { sourceProblem, type PlanReadDeps, type PlanSource } from "../read-plans
 import type { JoinedPlan } from "../state-source";
 import { readAssignments } from "./assignments";
 import { loadNodes } from "../../graph/nodes";
-import { checkout } from "./publication";
+import { checkout, destinationOf } from "./publication";
 import { publicationFiles } from "./files";
 import { decideRevision } from "./decision";
 import { aboutOf } from "../../questions/question-doc";
@@ -105,7 +105,8 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
   const files = publication ? publicationFiles(root, { inputs, after }) : [];
   const outputs = files.map(f => ({ path: f.path, hash: blobVersion(f.text ?? "") }));
   const base = view?.tip.kind === "at" ? view.tip.sha : undefined;
-  const preview = { spec, draft, sources, dependencies, base, assignments, warnings, pending: plans.pending, summary, affected, questions, preferredOrder, publication, outputs };
+  const destination = publication ? publication.destination : destinationOf(gitAt(root, deps.runner));
+  const preview = { spec, draft, destination, sources, dependencies, base, assignments, warnings, pending: plans.pending, summary, affected, questions, preferredOrder, publication, outputs };
   const claims = affected.map(({ spec, phase }) => previous.find(p => p.spec === spec && p.phase === phase) ?? { spec, phase });
   return { preview, before, after, inputs, files, claims };
 }

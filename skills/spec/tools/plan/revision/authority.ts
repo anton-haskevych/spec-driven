@@ -12,8 +12,8 @@ export function stable(value: unknown) {
     ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
 }
 
-function authority({ spec, draft, affected, sources, dependencies, publication, outputs }: Record<string, unknown>) {
-  return { spec, draft, affected, sources, dependencies, publication, outputs };
+function authority({ spec, draft, destination, affected, sources, dependencies, publication, outputs }: Record<string, unknown>) {
+  return { spec, draft, destination, affected, sources, dependencies, publication, outputs };
 }
 
 export function revisionKey(preview: Record<string, unknown>) {

@@ -1,10 +1,10 @@
-import { RECORD_REF } from "../record/layout";
+import { STUB_ORIGIN } from "./stub-runner";
 import type { ReadClaim } from "../claims/claim-store";
 import { fakeRemote } from "./fake-remote";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { planCommand } from "../commands/plan";
-import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
+import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { fakeCheckout, joinDeps } from "./command-deps";
 import { seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
@@ -15,7 +15,11 @@ export function revisionFixture(tree: Tree) {
   tree.write(".git/HEAD", "");
   const commonDir = join(realpathSync(tree.root), ".git");
   const onOrigin = { listed: "", commits: "", asked: 0 };
+  const origin = { url: STUB_ORIGIN };
   const checkout = fakeCheckout({ commonDir, answers: [
+    [["git", "remote", "get-url", "--all", "origin"], { get stdout() { return origin.url; } }],
+    [["git", "remote", "get-url", "--push", "--all", "origin"], { get stdout() { return origin.url; } }],
+    [["git", "config", "--get-all", "remote.origin.url"], { get stdout() { return origin.url; } }],
     [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { code: 1 }],
     [["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], { get stdout() { onOrigin.asked++; return onOrigin.listed; } }],
     [["git", "fetch", "-q", "--stdin", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin"], {}],
@@ -68,5 +72,5 @@ export function revisionFixture(tree: Tree) {
     return ok();
   };
   const run = (...args: string[]) => planCommand(tree.root, args, joinDeps(checkout));
-  return { ...checkout, claims, race, run, phases, commonDir, onOrigin };
+  return { ...checkout, origin, claims, race, run, phases, commonDir, onOrigin };
 }
