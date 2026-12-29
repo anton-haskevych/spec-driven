@@ -86,6 +86,7 @@ function saveLane(git: Git, lane: LaneRef, from: string, head: string, gate: Pus
   if (landed.kind === "pushed" || confirmed(git, lane.specBranch, head)) return { kind: "pushed", commits };
   if (landed.kind === "offline") return refused(landed.reason);
   watch?.refused(from, head);
+  if (landed.kind === "failed") return refused(landed.reason);
   return { kind: "moved" };
 }
 

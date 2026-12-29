@@ -121,7 +121,7 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
       if (!current.ok) return current;
       if (current.value !== start.shared) return refuse("the shared branch changed during cloud launch");
       const ref = `refs/heads/${branch}`, made = leasePush(git, ref, "", `${base}:${ref}`);
-      if (made.kind !== "pushed") return refuse(`${branch} could not be made on origin${made.kind === "offline" ? ` (${made.reason})` : ""}`);
+      if (made.kind !== "pushed") return refuse(`${branch} could not be made on origin${made.kind !== "refused" ? ` (${made.reason})` : ""}`);
       const retry = worker.cloud?.retryOf;
       const old = retry && crews.store.read().workers.find(row => row.id === retry)?.cloud;
       if (retry && !old) return refuse("the previous cloud assignment is missing");

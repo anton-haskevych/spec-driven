@@ -85,7 +85,7 @@ export function publish(git: Git, docs: Stage | undefined, targets: Target[], bo
     clearPublished(git, claims);
     return { kind: "pushed" };
   }
-  if (claims.some(({ ref }) => reply(sent, ref) === "race")) return { kind: "failed", reason: "Work assigned during publication" };
+  if (claims.some(({ ref }) => reply(sent, ref).kind === "conflict")) return { kind: "failed", reason: "Work assigned during publication" };
   return board && staleSpecLease(sent, refs, RECORD_REF) ? { kind: "refused" } : unknown;
 }
 

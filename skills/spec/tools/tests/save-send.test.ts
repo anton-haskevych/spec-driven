@@ -8,17 +8,17 @@ import { reply } from "../core/remote-push";
 const ref = "refs/heads/main";
 test("only an explicit stale destination permits rebuilding a proposal", () => {
   const rejected = (reason: string, target = ref) =>
-    reply({ code: 1, stdout: "!\tlocal:" + target + "\t" + reason + "\n", stderr: "" }, ref);
-  expect(rejected("[rejected] (stale info)")).toBe("race");
-  expect(rejected("[remote rejected] (incorrect old value provided)")).toBe("race");
-  expect(rejected("[remote rejected] (failed to update ref)")).toBe("race");
-  expect(rejected("[rejected] (protected branch)")).toBe("rejected");
-  expect(reply({ code: 0, stdout: "!\tlocal:" + ref + "\t[remote rejected] (policy)\n", stderr: "" }, ref)).toBe("rejected");
+    reply({ code: 1, stdout: "!\tlocal:" + target + "\t" + reason + "\n", stderr: "" }, ref).kind;
+  expect(rejected("[rejected] (stale info)")).toBe("conflict");
+  expect(rejected("[remote rejected] (incorrect old value provided)")).toBe("conflict");
+  expect(rejected("[remote rejected] (failed to update ref)")).toBe("conflict");
+  expect(rejected("[rejected] (protected branch)")).toBe("denied");
+  expect(reply({ code: 0, stdout: "!\tlocal:" + ref + "\t[remote rejected] (policy)\n", stderr: "" }, ref).kind).toBe("denied");
   expect(rejected("[rejected] (fetch first)", "refs/heads/peer")).toBe("unknown");
-  expect(rejected("[remote rejected] (protected branch)")).toBe("rejected");
+  expect(rejected("[remote rejected] (protected branch)")).toBe("denied");
   expect(rejected("[remote failure] (remote failed to report status)")).toBe("unknown");
-  expect(reply({ code: 1, stdout: "", stderr: "error: failed to push some refs to origin" }, ref)).toBe("rejected");
-  expect(reply({ code: 1, stdout: "", stderr: "fatal: disconnected\nerror: failed to push some refs" }, ref)).toBe("unknown");
+  expect(reply({ code: 1, stdout: "", stderr: "error: failed to push some refs to origin" }, ref).kind).toBe("denied");
+  expect(reply({ code: 1, stdout: "", stderr: "fatal: disconnected\nerror: failed to push some refs" }, ref).kind).toBe("unknown");
 });
 
 test.each([1, 128])("only an origin that surely lacks the commit lets it go out again, status %s", code => {

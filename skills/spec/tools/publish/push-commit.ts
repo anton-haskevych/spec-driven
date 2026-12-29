@@ -1,6 +1,6 @@
 import type { Git } from "../core/git";
 import { gitFailureReason } from "../core/git";
-import { NETWORK, NOTHING_ELSE, pushDeclined, pushOutcome } from "../core/remote-push";
+import { NETWORK, NOTHING_ELSE, pushOutcome } from "../core/remote-push";
 import type { PushGate } from "./push";
 
 export type CommitPush = { kind: "pushed" } | { kind: "offline" | "waits"; reason: string }
@@ -30,10 +30,9 @@ export function pushCommit(git: Git, sha: string, branch: string, gate: PushGate
   if (branchIsHere && !isHere(sha, ref)) return stillOn();
   if (isHere(sha, `refs/remotes/origin/${branch}`)) return { kind: "pushed" };
   const result = git.run(["push", "--porcelain", "--no-verify", ...NOTHING_ELSE, "origin", `${sha}:${ref}`], NETWORK);
-  if (result.code === 0) return { kind: "pushed" };
-  const rule = pushDeclined(result, ref);
-  if (rule !== undefined) return { kind: "gone", reason: `the remote turned ${name} down (${rule})` };
-  if (pushOutcome(result, ref).kind === "offline") return { kind: "offline", reason: gitFailureReason(result.stderr) || `exit ${result.code}` };
+  const outcome = pushOutcome(result, ref);
+  if (outcome.kind === "pushed" || outcome.kind === "offline") return outcome;
+  if (outcome.kind === "failed") return { kind: "gone", reason: `the remote turned ${name} down (${outcome.reason})` };
   const now = stillOn();
   return now.kind === "gone" ? { ...now, isBehind: true } : now;
 }

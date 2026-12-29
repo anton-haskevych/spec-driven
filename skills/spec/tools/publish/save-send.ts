@@ -1,7 +1,7 @@
 import { pinProposal } from "./doc-pins";
 import { fullCommit } from "../core/commit";
 import type { Git } from "../core/git";
-import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, rejectionReason, reply } from "../core/remote-push";
+import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, reply } from "../core/remote-push";
 import type { Proposal, Save } from "./save-attempt";
 import { checkOnlyDocs, requireValue } from "./save-scope";
 import { pinDefault } from "./snapshot";
@@ -83,20 +83,20 @@ export function send(save: Save, proposal: Proposal, head: string | undefined) {
   const result = save.git.run(["push", "--porcelain", ...(proposal.documents ? NOTHING_ELSE : []), ...(noHooks ? ["--no-verify"] : []),
     "--force-with-lease=" + ref + ":" + expected, "origin", commit + ":" + ref], noHooks ? NETWORK : PUSH_WITH_HOOKS);
   const outcome = reply(result, ref);
-  if (outcome === "unknown") {
+  if (outcome.kind === "unknown") {
     if (reconcile(save) === "never arrived") {
       if (proposal.documents?.requestId) return "race";
       throw Error("the push to " + branch + " didn't arrive. Run this again");
     };
-  } else if (outcome === "accepted") {
+  } else if (outcome.kind === "confirmed") {
     save.check();
     credit(save, proposal);
   } else {
     watch?.refused(expected, commit);
     delete save.state.pending;
     save.record();
-    if (outcome === "race") return outcome;
-    throw Error("git push failed: " + rejectionReason(result, ref));
+    if (outcome.kind === "conflict") return "race";
+    throw Error("git push failed: " + outcome.reason);
   }
   return "accepted";
 }

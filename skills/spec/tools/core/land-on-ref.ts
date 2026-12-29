@@ -13,7 +13,7 @@ export interface FileChange {
 }
 
 // `failed`: origin turned the push down for a reason a retry can't change.
-export type RefPush = PushOutcome | { kind: "failed"; reason: string };
+export type RefPush = PushOutcome;
 
 export interface RefPort {
   fetchTip(): TipRead;

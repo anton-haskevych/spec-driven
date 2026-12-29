@@ -52,6 +52,10 @@ export function takeOnRemote({ hub, project, remote, pid, now }: Taker, payload:
     const taken = { kind: "taken", claim: ready.value, since, ...(from && { from }) } as const;
     const pushed = remote.push(ready.value, there ? { kind: "at", sha: there.sha } : { kind: "absent" });
     if (pushed.kind === "pushed") return taken;
+    if (pushed.kind === "failed") {
+      forgetAttempt(hub, project, sha);
+      return nothing(pushed.reason);
+    }
     const claims = remote.fetch();
     if (!claims.ok) {
       if (pushed.kind === "refused") forgetAttempt(hub, project, sha);
