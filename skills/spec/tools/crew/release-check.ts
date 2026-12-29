@@ -12,6 +12,7 @@ import { describeLoop, releaseLoops } from "../ready/release-graph";
 import type { Hold } from "./holds";
 
 export interface ReleaseWorld {
+  gap?: import("../plan/previous-delivery").DeliveryGap;
   states: ReadonlyMap<string, SpecState>;
   layouts: ReadonlyMap<string, SpecLayout>;
   nodes?: ReadonlyMap<string, SpecNode>;
@@ -34,8 +35,9 @@ export function releaseLoopLines(world: ReleaseWorld, spec: string, holds: reado
     const own = world.layouts.get(name);
     return other && own ? { state: other, layout: own } : undefined;
   };
-  return releaseLoops(state, world.nodes, layout, neighbors).map((loop) => {
+  return releaseLoops(state, world.nodes, layout, neighbors).flatMap((loop) => {
     const involved = new Set([...loop.phases, ...loop.producers]);
+    if (world.gap?.spec === spec && [...involved].some(id => world.gap?.phases.has(id))) return [];
     const assigned = [...involved].filter((id) => holds.some(({ target }) => target.kind === "execute" && target.spec === spec && target.id === id));
     const first = assigned.length ? ` Phase ${assigned.join(", ")} is assigned, so ask for its handoff first.` : "";
     return { phases: new Set(loop.phases), line: `${spec} · ${describeLoop(loop)}${first} Next: correct the plan with crew direct, plan revise ${spec}` };
@@ -58,7 +60,8 @@ function readyLine(spec: string, phase: PhaseState, owner: string, { plans }: Re
 }
 
 // An open PR is an ordinary wait and says nothing. Once it merged, waiting alone may never end.
-function mergeWaitLine(spec: string, wait: ReturnType<typeof mergeWaits>[number], { plans, owedMerges }: ReleaseWorld): string[] {
+function mergeWaitLine(spec: string, wait: ReturnType<typeof mergeWaits>[number], { plans, owedMerges, gap }: ReleaseWorld): string[] {
+  if (gap?.spec === wait.spec && gap.phases.has(wait.id)) return [];
   const producer = plans?.joined(wait.spec)?.phases.find(({ id }) => id === wait.id);
   const pr = producer?.code ? plans?.prs(wait.spec)?.find((doc) => doc.group === prGroupOf(producer) && doc.state === "merged") : undefined;
   const owed = owedMerges?.find((merged) => merged.spec === wait.spec && merged.phases.includes(wait.id));

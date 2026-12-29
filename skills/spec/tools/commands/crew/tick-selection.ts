@@ -110,7 +110,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
   const held = paused || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
   if (held === "no runner") reasons.push(NO_RUNNER);
   if (held && !(paused && run.state === "running")) reasons.push(...relaunches.map(r => `Relaunch held (${held}): ${r.spec} ${r.phase}`));
-  const busy = new Set(executePicks(holds).map(work => workKey(work, world.states, world.layouts)));
+  const busy = new Set(executePicks(holds).map(work => workKey(work, world.states, world.layouts, world.gap)));
   const offers = held || runner === undefined ? undefined : { ...eligible, busy, awaited,
     continuations: relaunches, accept: available, ...(target && { passedOver }), unanswered: run.unanswered, slots, me: runner };
   const queue = offers && (places ? placedPicks(offers, places) : eligiblePicks(offers));
@@ -120,7 +120,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
     for (const row of world.ready) {
       if (!inScope(row.spec, scope) || !row.phase || !row.coordination) continue;
       const work = { spec: row.spec, phase: row.phase };
-      if (busy.has(workKey(work, world.states, world.layouts)) || !eligible.available(work, true) || !release(work)) continue;
+      if (busy.has(workKey(work, world.states, world.layouts, world.gap)) || !eligible.available(work, true) || !release(work)) continue;
       const advice = coordinationAdvice(row);
       if (advice) reasons.push(advice);
     }
@@ -190,6 +190,7 @@ function eligibleWorld(world: TickWorld, run: CrewTerms, closed: ClosedWork, ret
   const parked = phasesHeldByQuestions(askedPhases(run, world.questions), states);
   const available = (work: Pick, advise = false) => {
     const { spec } = work;
+    if (world.gap?.spec === spec && world.gap.phases.has(work.phase)) return false;
     if (!open(spec) || parked.has(rowKey(work))) return false;
     if (!exceptional && (closed.stoodDown(work) || (closed.movesToCloud(work) && !(work as Pick).mergeBack))) return false;
     if (world.handoffs?.has(rowKey(work))) return (run.spec === spec || retries.some(own => rowKey(own) === rowKey(work))) && (advise || canContinue(world, work));

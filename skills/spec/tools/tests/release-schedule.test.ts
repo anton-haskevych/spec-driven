@@ -1,3 +1,4 @@
+import { resumedCrew } from "./resume-board";
 import { describe, expect, test } from "bun:test";
 import type { Hold } from "../crew/holds";
 import { crewChoices } from "./crew-choices";
@@ -92,4 +93,86 @@ test("an empty crew wakes for each move of a release another machine made", () =
 test("a push onto the shared branch alone doesn't wake an empty crew", () => {
   const facts = (...pushes: { from: string; to: string; by: "sitter" }[]) => boardFacts(planned([build, check], ["A"], [], pushes).plans, { specs: new Set([SPEC]), producers: new Map(), excluded: new Set() });
   expect(facts({ from: "base", to: "next", by: "sitter" })).toEqual(facts());
+});
+
+describe("the first pass after a shared PR merged", () => {
+  test.each(["background", "foreground"])("%s holds the reused lane before placement and asks once", async mode => {
+    const f = await resumedCrew();
+    try {
+      f.show(["B"]);
+      if (mode === "background") {
+        await f.pass();
+        expect(f.heard()?.news).toBe(true);
+      }
+      const first = await f.tick();
+      expect(f.placed).toEqual([]);
+      expect(first).toContain("crew continue --spec alpha");
+      expect(await f.tick()).not.toContain("crew continue");
+      expect(f.sent()).toBe(0);
+    } finally { f.cleanup(); }
+  });
+
+  test("a late producer keeps its merge wait and the independent lane starts", async () => {
+    const f = await resumedCrew();
+    try {
+      f.show(["A", "B", "C"]);
+      f.assign();
+      const line = await f.tick();
+      expect(line).toContain("crew continue --spec alpha");
+      expect(line).not.toMatch(/clear the wait|PR group ready|plan revise/);
+      expect(f.placed).toEqual(["1"]);
+      expect(f.sent()).toBe(1);
+      expect(f.workers().find(w => w.id === "assigned")).toMatchObject({ target: "2", state: "started" });
+    } finally { f.cleanup(); }
+  });
+});
+
+test("a merge while placing a worker cancels the start even in the same checkout", async () => {
+  const f = await resumedCrew();
+  try {
+    f.show(["B"], "open", true);
+    const place = f.deps.place!;
+    f.deps.place = async (...args) => {
+      const result = await place(...args);
+      f.show(["B"]);
+      return result.ok ? { ...result, value: { ...result.value, branch: "feat/alpha-pr-b" } } : result;
+    };
+    expect(await f.tick()).toContain("next shared branch");
+    expect(f.placed).toEqual(["1"]);
+    expect(f.sent()).toBe(0);
+  } finally { f.cleanup(); }
+});
+
+test("missing history leaves the lane alone and reports uncertainty once", async () => {
+  const f = await resumedCrew();
+  try {
+    f.history.kind = "unknown";
+    f.show(["B"]);
+    expect(await f.tick()).toContain("cannot verify the previous layout");
+    expect(await f.tick()).not.toContain("crew continue");
+    expect(f.placed).toEqual([]);
+  } finally { f.cleanup(); }
+});
+
+test.each(["paused", "closed", "independent", "ship-alone"])("%s keeps its ordinary scheduling path", async kind => {
+  const f = await resumedCrew();
+  try {
+    if (kind === "independent") f.history.kind = kind;
+    if (kind === "paused") f.change({ state: "paused" });
+    f.show([kind === "paused" ? "B" : "A"], kind === "closed" ? "closed" : "merged");
+    expect(await f.tick()).not.toContain("crew continue");
+    expect(f.sent()).toBe(kind === "paused" ? 0 : 1);
+  } finally { f.cleanup(); }
+});
+
+test.each([true, false])("the last closed task alone can keep a crew open (contained %s)", async contained => {
+  const f = await resumedCrew();
+  try {
+    f.git.merged = contained;
+    f.show(["C"]);
+    const first = await f.tick();
+    expect(first.includes("crew continue")).toBe(!contained);
+    expect(first).not.toContain("PR group ready");
+    expect(f.runs()[0]?.state).toBe(contained ? "finished" : "running");
+  } finally { f.cleanup(); }
 });

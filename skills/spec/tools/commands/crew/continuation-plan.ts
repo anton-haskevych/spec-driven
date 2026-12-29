@@ -34,13 +34,14 @@ export type Held = { kind: "held"; action: PublicationHold["action"] | "stop" | 
 export const held = (text: string, action: Held["action"] = "inspect"): Held => ({ kind: "held", text, action });
 
 export function eligibility(plan: JoinedPlan, crew: ReleasingCrew): string | undefined {
-  const { spec } = plan;
-  const stopped = crew.stopped();
-  if (stopped) return stopped;
+  return crew.stopped() ?? planHold(plan, crew.runner);
+}
+
+export function planHold({ spec }: JoinedPlan, runner: string): string | undefined {
   if (spec.status === "paused") return spec.name + " is paused";
   if (hasFinishedStatus(spec)) return spec.name + " is finished";
   if (spec.stale) return spec.name + " has a stale plan: " + spec.stale;
-  if (!isOffered(spec.owner, crew.runner)) return spec.name + " belongs to " + spec.owner + ". Their crew continues it";
+  if (!isOffered(spec.owner, runner)) return spec.name + " belongs to " + spec.owner + ". Their crew continues it";
 }
 
 const unavailable = (why: string) => held("Board unavailable: " + why + ". Check record status and recheck when origin answers.", "read");

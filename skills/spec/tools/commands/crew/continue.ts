@@ -1,7 +1,7 @@
 import { fullCommit } from "../../core/commit";
 import { gitAt, type Git } from "../../core/git";
 import { isRecord, stringField } from "../../core/frontmatter";
-import { parseJson } from "../../core/json";
+import { priorCut } from "../../plan/previous-delivery";
 import { recordPortsOf } from "../../core/git-seams";
 import { NETWORK } from "../../core/remote-push";
 import { defaultBranch } from "../../core/run";
@@ -11,11 +11,9 @@ import { keptWorkLines, readKeptWork } from "../../crew/kept-work";
 import { whileRunning, type ReleasingCrew } from "./releasing-crew";
 import { afterSender, currentPlan, held, type Continuation, type Held, type Snapshot } from "./continuation-plan";
 import { boardBase } from "../../plan/board-base";
-import { deliveryBranch, prBranch, readPrDoc, type PrDoc } from "../../plan/docs/pr-doc";
-import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
+import { deliveryBranch, prBranch, type PrDoc } from "../../plan/docs/pr-doc";
 import { shipsAloneIn } from "../../plan/docs/spec-branch-rules";
-import { readSpecDoc } from "../../plan/docs/spec-doc";
-import { prDocPath, specDocPath, validateRecordDoc } from "../../plan/kinds";
+import { validateRecordDoc } from "../../plan/kinds";
 import { continuePlan, unchangedDelivery, unfinishedGroups } from "../../plan/ops/continue-branch";
 import { gitMergeEvidence, mergeProofPlan } from "../../plan/merge-proof";
 import { prObservedOf } from "../../plan/pr-observed";
@@ -33,20 +31,6 @@ import { writeRecord } from "../../record/write";
 import { stampedBy } from "../../sessions/facts";
 
 const uncertain = "Publication unconfirmed. Recheck this run with crew continue before launching.";
-
-// The merge removes specBranch. Recover its actual ship-alone choices from
-// the transition in record history, including for pre-upgrade runs.
-function priorCut(git: Git, spec: string, tip: string, merged: PrDoc) {
-  const path = specDocPath(spec);
-  const end = git.out(["--no-replace-objects", "log", "-1", "--format=%H", "-S", '"specBranch"', tip, "--", path]);
-  if (!end.ok || !fullCommit(end.value)) return;
-  const old = git.out(["--no-replace-objects", "show", end.value + "^:" + path]);
-  const result = git.out(["--no-replace-objects", "show", end.value + ":" + prDocPath(spec, DEFAULT_PR_GROUP)]);
-  const cut = old.ok && readSpecDoc(parseJson(old.value)).doc?.specBranch;
-  const doc = result.ok && readPrDoc(parseJson(result.value)).doc;
-  if (cut && doc && doc.state === "merged" && doc.number === merged.number && doc.mergedSha === merged.mergedSha
-    && deliveryBranch(spec, cut) === merged.branch) return cut;
-}
 
 // The new integration ref and the board change are one Git transaction. Main may have moved since: any main that holds
 // the merge is a valid start.
@@ -144,7 +128,7 @@ async function publishNext(run: Run, before: Snapshot, expected?: Transition): P
   if (last.state !== "merged" || !last.number || !last.mergedSha || !fullCommit(last.mergedSha))
     return held("crew continue: no merged integration PR");
   const cut = priorCut(git, spec, tip, last);
-  if (!cut || (expected?.previous && cut.cutFrom !== expected.previous)) return held("crew continue: cannot verify the previous integration layout");
+  if (!cut || cut === "independent" || (expected?.previous && cut.cutFrom !== expected.previous)) return held("crew continue: cannot verify the previous integration layout");
   const base = boardBase(git, branch, "crew continue");
   if (!base.ok) return held(base.reason);
   const pr = ghClient(root, deps.runner).prView(last.number);
