@@ -3,6 +3,7 @@
 One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Gotchas
+- `gotcha-merged-lane-head.md` — [phase 2, 7, 9, 10] — Match a merged lane to its own PR before checking commits
 - `gotcha-concurrent-collection.md` — [phase 4, 9, 10] — Start the five-worker proof before admission
 ## Principles
 - `principle-confirmed-transition.md` — [phase 1, 2, 7, 10] — Tie progress to the requested transition
