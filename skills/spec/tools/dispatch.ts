@@ -165,7 +165,7 @@ async function sayingWhichHub(argv: readonly string[], act: () => Promise<string
 }
 
 // A command as a session types it, in either app.
-export async function runForSession(argv: readonly string[], projectDir: string, givenDeps: CrewDeps | undefined = undefined, { hold = false, onWorkflow, ...options }: Options = {}): Promise<string> {
+export async function runForSession(argv: readonly string[], projectDir: string, givenDeps?: CrewDeps, { hold = false, onWorkflow, ...options }: Options = {}): Promise<string> {
   if (printsUsage(argv)) return run(argv, projectDir);
   const deps = givenDeps ?? executionDeps();
   const ordinary = () => sayingWhichHub(argv, () => dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, { ...given, hold, onWorkflow }), deps, options));

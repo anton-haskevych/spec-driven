@@ -89,11 +89,8 @@ export function systemContextDeps(): ContextDeps {
   };
 }
 
-export async function contextPack(
-  projectDir: string,
-  request: ContextRequest & { inferredFrom?: string },
-  deps: ContextDeps = systemContextDeps(),
-): Promise<string> {
+export async function contextPack(projectDir: string, request: ContextRequest & { inferredFrom?: string },
+  deps: ContextDeps = systemContextDeps()): Promise<string> {
   if (!PACK_MODES.has(request.mode) || request.mode === "route") deps.onWorkflow?.(request.mode);
   if (!PACK_MODES.has(request.mode)) return "";
   const target = request.name ? { name: request.name, hint: request.hint, inferredFrom: request.inferredFrom } : inferContextTarget(projectDir, request, deps);

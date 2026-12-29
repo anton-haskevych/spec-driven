@@ -14,12 +14,14 @@ import { inspectCandidate } from "./runtime/package/candidate";
 import { ownSessionId } from "./sessions/own";
 
 // Codex's way to the same commands as spec.ts. It says who asks, and what Claude learns while it loads the skill.
-export async function runCodexCommand(argv: readonly string[], project: string, deps: CrewDeps = executionDeps(), run = runForSession): Promise<string> {
-  const session = callerOf(deps.env);
+export async function runCodexCommand(argv: readonly string[], project: string, deps?: CrewDeps, run = runForSession): Promise<string> {
+  const session = callerOf(deps?.env ?? process.env);
   const root = realpathSync(join(import.meta.dir, "../../.."));
   const { command, isBare, revision, hold } = parseInvocation(argv, root);
-  if (revision !== undefined) checkRevision(revision, deps);
-  if (!printsUsage(command) && reachOf(command) !== "nothing") await refuseHelper(session, command, deps);
+  if (revision !== undefined) checkRevision(revision, deps ??= executionDeps());
+  if (printsUsage(command)) return run(command, project, deps, { hold });
+  deps ??= executionDeps();
+  if (reachOf(command) !== "nothing") await refuseHelper(session, command, deps);
   if (!isBare) return run(command, project, deps, { hold });
   let mode: string | undefined;
   const said = await run(command, project, deps, { hold, onWorkflow(selected) { mode = selected; } });
