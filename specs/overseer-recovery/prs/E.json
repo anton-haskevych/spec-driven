@@ -2,7 +2,7 @@
   "group": "E",
   "branch": "feat/overseer-recovery-pr-e",
   "number": 189,
-  "state": "green",
+  "state": "merged",
   "headRefOid": "0bd1db201bf45e0c99c132f0570657b12ef4e5d2",
   "delivery": {
     "number": 189,
@@ -25,5 +25,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-28",
+  "mergedSha": "83380aa950e4288457bb548d3ceea9e9bcd28293",
+  "method": "squash"
 }
