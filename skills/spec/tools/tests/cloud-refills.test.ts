@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { changeCrew } from "../commands/crew/start-crew";
-import { refillWorld } from "./refill-world";
+import { connectedOrigin, refillWorld } from "./refill-world";
 
 let fixture: Awaited<ReturnType<typeof refillWorld>> | undefined;
 afterEach(() => { fixture?.cleanup(); fixture = undefined; });
@@ -171,13 +171,7 @@ test("a dead sender retries only on its bound profile after origin clears the ol
 test("a failed observation after placement is retried without relaxing dispatch checks", async () => {
   const f = await refills(1);
   await f.start("--cloud", "--cloud-provider", "codex");
-  const { run } = f.deps.runner;
-  f.deps.runner.run = (args, opts) => {
-    if (args.includes("ls-remote")) return { code: 0, stdout: "", stderr: "" };
-    if (args.includes("get-url")) return { code: 0, stdout: "origin", stderr: "" };
-    if (args.includes("symbolic-ref")) return { code: 0, stdout: "origin/main", stderr: "" };
-    return run(args, opts);
-  };
+  connectedOrigin(f);
   f.controls.observe = async () => ({ ok: false, reason: "cannot refresh workspace" });
   await f.dispatch();
   expect(f.workers()).toMatchObject([{ state: "withdrawn", leftWhy: expect.stringContaining("cannot refresh workspace") }]);

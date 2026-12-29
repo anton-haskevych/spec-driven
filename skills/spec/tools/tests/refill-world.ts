@@ -54,7 +54,7 @@ export async function refillWorld(count: number) {
     const workers = crewLauncher(crews, root, deps, picker.starting);
     workers.place = async w => ({ ok: true, value: { cwd: root + "/" + w.target } });
     workers.request = async w => ({ ok: true, value: { title: w.title, cwd: w.cwd!, prompt: "assigned" } });
-    if (controls.observe) Object.assign(workers, checkedPlacement(f, picker.starting.objection));
+    if (controls.observe) Object.assign(workers, checkedPlacement(f, workers.folder, picker.starting.objection));
     return tick({ by, store: crews.store, workers, carry: async () => {}, settle: async () => {},
       atOnce: startsAtOnce(current), newId: () => crypto.randomUUID(),
       choose: rows => picker.choose(rows, { seen: workers.seen, wordsOf: async () => undefined }) }, run);
@@ -78,13 +78,25 @@ function lanesOf(f: CrewInHub, count: number) {
   };
 }
 
-function checkedPlacement(f: CrewInHub, objection: ReturnType<typeof crewBoard>["starting"]["objection"]) {
+function checkedPlacement(f: CrewInHub, folder: ReturnType<typeof crewLauncher>["folder"], objection: ReturnType<typeof crewBoard>["starting"]["objection"]) {
   return cloudLaunch({
-    async folder(w) { return { ok: true, value: { cwd: f.root + "/" + w.target, branch: "feat/alpha-pr-l" + w.target } }; },
+    folder,
     objection,
     async claim() { return { ok: true, value: undefined }; },
     async publish() { return { ok: true, value: f.git.head }; },
     async brief(w) { return { ok: true, value: { title: w.title, cwd: w.cwd!, prompt: "assigned" } }; },
     async cut() { return { ok: true, value: undefined }; },
   }, f.now);
+}
+
+export function connectedOrigin(f: CrewInHub) {
+  f.deps.place = async (_, phase) => ({ ok: true, value: { kind: "found", branch: "feat/alpha-pr-l" + phase, path: f.root + "/" + phase } });
+  const { run } = f.deps.runner;
+  f.deps.runner.run = (args, opts) => {
+    if (args.includes("status")) return { code: 0, stdout: "", stderr: "" };
+    if (args.includes("ls-remote")) return { code: 0, stdout: "", stderr: "" };
+    if (args.includes("get-url")) return { code: 0, stdout: "origin", stderr: "" };
+    if (args.includes("symbolic-ref")) return { code: 0, stdout: "origin/main", stderr: "" };
+    return run(args, opts);
+  };
 }

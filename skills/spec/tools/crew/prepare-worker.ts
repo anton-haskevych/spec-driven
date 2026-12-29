@@ -41,10 +41,10 @@ export async function placeWorker(deps: Deps, work: Work & Pick<Worker, "host" |
   const placed = await placeForLaunch({ subCommand: kind, spec, target, onlyFor: work.runner }, place);
   if (!placed.ok) return placed;
   const { path: tree, branch } = placed.value;
-  const edits = uncommitted(gitAt(tree, deps.runner));
-  if (!edits.ok) return edits;
+  const edits = work.cloud ? undefined : uncommitted(gitAt(tree, deps.runner));
+  if (edits && !edits.ok) return edits;
   const placement = renderPlacement(placed);
-  const notes = [...freshTreeNotes(placement), recreatedNotice(placed.value), unsavedNotice(edits.value.paths)].filter((note) => note !== undefined);
+  const notes = [...freshTreeNotes(placement), recreatedNotice(placed.value), edits && unsavedNotice(edits.value.paths)].filter((note) => note !== undefined);
   const found: PlacedWorker = { tree, branch, placement, notes };
   if (!traitsOf(work).needsHead && !(kind === "execute" && existsSync(join(tree, ".git")))) return { ok: true, value: found };
   const head = gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]);

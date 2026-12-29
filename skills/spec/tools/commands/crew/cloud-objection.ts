@@ -48,6 +48,6 @@ export function cloudObjection({ root, crews, deps, request: { spec, target }, s
   const trees = loadWorkspaces(gitAt(root, deps.runner));
   if (!trees.ok) return trees.reason;
   const folder = tree ?? trees.value.find((each) => each.branch === branch)?.path;
-  const why = (folder && unseenInCloud(folder, deps.runner)) || blockedThere(root, crews, deps, { spec, target, branch }, phase);
+  const why = (folder && existsSync(folder) && unseenInCloud(folder, deps.runner)) || blockedThere(root, crews, deps, { spec, target, branch }, phase);
   return why ? `${spec} ${target} can't go to the cloud: ${why}` : undefined;
 }
