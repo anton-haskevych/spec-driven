@@ -19,6 +19,16 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
   // The gate of every push asks this: somebody else can have the phase by now.
   const isOut = ({ id }: Worker) => store.read().workers.some((worker) => worker.id === id && ["uncertain", "started"].includes(worker.state));
   const trouble = (worker: Worker, tip: string) => { const { wrong } = cloud.lineOf(worker); return wrong?.tip === tip ? wrong.what : undefined; };
+  const phases = ({ spec }: Worker, published = false) => {
+    const ticks = cloud.ticks();
+    return plan.filter(phase => phase.spec === spec).map(phase => phaseDoc({
+      id: phase.id,
+      tasks: tasksOf(phase).map(id => task({
+        id,
+        done: cloud.isDone(phase, id) && !(published && ticks.some(t => t.at === "here" && t.spec === spec && t.task === id)),
+      })),
+    }));
+  };
   return {
     ...workers,
     takeTurn({ id }) {
@@ -33,9 +43,8 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       const tip = branches.get(worker.cloud!.branch);
       return { ok: true, value: { commits: [...cloud.lineOf(worker).commits], ...(tip !== undefined && { tip }) } };
     },
-    phases: ({ spec }) => plan.filter((phase) => phase.spec === spec).map((phase) => phaseDoc({ id: phase.id, tasks: tasksOf(phase).map((id) => task({ id, done: cloud.isDone(phase, id) })) })),
-    publishedPhases: ({ spec }) => plan.filter(phase => phase.spec === spec).map(phase => phaseDoc({ id: phase.id,
-      tasks: tasksOf(phase).map(id => task({ id, done: cloud.isDone(phase, id) && !cloud.unsent().some(t => t.spec === spec && t.task === id) })) })),
+    phases,
+    publishedPhases: worker => phases(worker, true),
     async land(worker, tip) {
       const luck = await self.outside(`land ${worker.title}`);
       if (luck === "refused" || !isOut(worker)) return waits;
