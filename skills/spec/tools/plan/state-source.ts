@@ -1,3 +1,5 @@
+import { phaseDocDone } from "./docs/phase-completion";
+export { phaseDocDone } from "./docs/phase-completion";
 import { prerequisiteRefs } from "../core/phase-edges";
 import { parseFrontmatter } from "../core/frontmatter";
 import { onDemand } from "../core/on-demand";
@@ -91,10 +93,6 @@ function openAfterDeploy(doc: PhaseDoc): boolean {
 
 export function phaseComplete(doc: PhaseDoc): boolean {
   return (!doc.code || !!doc.deployed) && allTasksDone(countTasks(doc.tasks)) && !doc.tasks.some(task => task.unpushed);
-}
-
-export function phaseDocDone(doc: PhaseDoc): boolean {
-  return doc.deployed !== undefined || (!doc.tasks.some(t => t.unpushed) && allTasksDone(countTasks(doc.tasks)));
 }
 
 function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseState {

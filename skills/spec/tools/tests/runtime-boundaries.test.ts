@@ -91,19 +91,27 @@ function impurities(source: string): string[] {
   return patterns.flatMap((pattern) => root.findAll(pattern).map((node) => node.text()));
 }
 
-// Who may import whom, from technical.md §1 of fast-spec-operations. A list of exceptions only gets shorter: take an entry
-// out when its import is gone.
-const IMPURE_RULES = ["plan/docs/spec-branch-rules.ts", "trees/prune-rules.ts"];
+function ruleLeaks(rule: string, source = (file: string) => readFileSync(file, "utf8")) {
+  return loadedBy(rule).flatMap(({ file, imports }) => [
+    ...imports.filter(path => !path.startsWith(".")).map(path => relative(tools, file) + " imports " + path),
+    ...impurities(source(file)).map(use => relative(tools, file) + " uses " + use),
+  ]).map(leak => relative(tools, rule) + " → " + leak);
+}
 
 test("a rule decides from its arguments: no package, Git, file, process, host, clock or random id, through any import", () => {
   const rules = shippedAt(/(^|\/)(rules\/.+|rules|[^/]+-rules)\.\w+$/);
-  const leaks = (rule: string) => loadedBy(rule).flatMap(({ file, imports }) => [
-    ...imports.filter((path) => !path.startsWith(".")).map((path) => relative(tools, file) + " imports " + path),
-    ...impurities(readFileSync(file, "utf8")).map((use) => relative(tools, file) + " uses " + use),
-  ]);
-  expect(rules.some((file) => file.includes("/crew/rules/"))).toBeTrue();
-  expect(rules.filter((rule) => !IMPURE_RULES.includes(relative(tools, rule))).flatMap(leaks)).toEqual([]);
-  expect(rules.filter((rule) => leaks(rule).length).map((file) => relative(tools, file)).sort()).toEqual(IMPURE_RULES);
+  expect(rules.some(file => file.includes("/crew/rules/"))).toBeTrue();
+  expect(rules.flatMap(rule => ruleLeaks(rule))).toEqual([]);
+});
+
+test("a second forbidden call in a previously exempt rule is a separate violation", () => {
+  const path = "plan/docs/spec-branch-rules.ts";
+  const rule = join(tools, path);
+  const calls = (extra: string) => ruleLeaks(rule, file => readFileSync(file, "utf8") + (file === rule ? extra : ""));
+  const site = path + " → " + path + " uses Date.now()";
+  expect(calls("Date.now();")).toEqual([site]);
+  expect(calls("Date.now(); Date.now();")).toEqual([site, site]);
+  expect(calls("new Date(given);")).toEqual([]);
 });
 
 const HOST = /^runtime\/(claude|codex)\//;

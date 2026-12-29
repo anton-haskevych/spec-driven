@@ -1,4 +1,4 @@
-import { phaseDocDone } from "../state-source";
+import { phaseDocDone } from "./phase-completion";
 import type { PhaseDoc } from "./phase-doc";
 import { DEFAULT_PR_GROUP } from "./default-pr-group";
 import type { SpecBranch, SpecDoc } from "./spec-doc";

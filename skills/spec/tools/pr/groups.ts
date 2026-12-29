@@ -1,3 +1,5 @@
+import { laneOf } from "./lane";
+export { laneOf } from "./lane";
 import type { Result } from "../core/result";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { deliveryBranch, prBranch } from "../plan/docs/pr-doc";
@@ -94,12 +96,6 @@ export function groupBranch(layout: SpecLayout, group: PrGroup): string {
 export function phasesOnBranch(layout: SpecLayout, branch: string): PhaseState[] {
   if (layout.finalPr?.head === branch) return layout.finalPr.phases;
   return [...layout.groups.values()].find((group) => group.branch === branch)?.phases ?? [];
-}
-
-// The group whose branch this is, when it is a lane: spec-branch mode, cut from feat/<spec>, not shipping alone.
-export function laneOf(layout: SpecLayout, branch: string): string | undefined {
-  if (layout.mode !== "spec-branch") return undefined;
-  return [...layout.groups].find(([, group]) => group.branch === branch && group.base.kind === "spec-branch")?.[0];
 }
 
 // The spec branch a lane merges back into; undefined for a ship-alone group, a branch that isn't a lane, or no mode.
