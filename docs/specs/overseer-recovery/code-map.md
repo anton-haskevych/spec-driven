@@ -13,7 +13,8 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | Which facts are confirmed and which are pending? | `sync/{fetch,round}.ts`, `record/{read,ref,confirmed}.ts`, `plan/read-plans.ts` | 4 |
 | What enforces the dependency rules? | Repository root `bunfig.toml`, `scripts/{contributor-checks,phase-tests}.ts`, `tests/runtime-boundaries.test.ts` | 5, 11 |
 | Is a read capable of starting work? | `commands/crew/{worker-observation,observe-plans,preview-crew,crew-launcher}.ts`, `runtime/write-guard.ts`, `dispatch.ts` | 6 |
-| Can this worker safely start? | `ready/refs.ts`, `commands/crew/{tick-selection,second-look,cloud-steps}.ts`, `crew/claim-for-worker.ts` | 7 |
+| Which prerequisite or approval is missing? | `ready/{refs,ready-set}.ts`, `crew/start-approval.ts`, `commands/crew/{tick-selection,before-start}.ts` | 7 |
+| Can this worker still start? | `commands/crew/{start-check,second-look,cloud-steps}.ts`, `commands/take-claim.ts`, `crew/{claim-for-worker,start-evidence,verify-start,required-code,prepare-cloud-branch}.ts` | 7 |
 | What does an interrupted folder or launch check mean? | `workspaces/scan.ts`, `hub/change.ts`, `crew/rules/cloud-destination.ts` | 8 |
 | Which work can proceed and what landed? | `crew/{scope,pick}.ts`, `sync/cloud-tips.ts`, `crew/actions/{tick,carry-cloud,deliver-cloud}.ts`, `publish/merge-back.ts`, `core/remote-push.ts` | 9, 10 |
 | What proves each behavior? | Existing caller tests, `tests/fake-record.ts` and `tests/simulator/`. See [enforcement](architecture.md#seven-enforcement-commitments). | All |
@@ -61,6 +62,7 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | `tests/runtime-boundaries.test.ts`, `bunfig.toml` | No impure rule or private workflow exemptions. Preview checks follow the full import graph. | [Host entries](research/phase-5/2026-12-29-host-entries.md) |
 | `mainline/{load,main-documents,committed-files}.ts`, `plan/state-source.ts` | Select peer documents by plan source and defer joined phase prose. Only complete reads update the document cache. | |
 | `dispatch.ts`, `runtime/write-guard.ts`, `commands/crew/{open-crews,worker-hosts}.ts` | Help leaves worker services unopened. Plan queries leave old files and queued saves in place. | [Directed reads](ledger/gotcha-directed-reads.md) |
+| `tests/{start-evidence.test,assigned-claim.test,dependent-cloud}.ts` | Reopen a producer at placement, claim and branch creation. Check the worker, remote claim and ancestry of the dispatched commit. | [Placement scan](ledger/gotcha-placement-scan.md) |
 
 ## External references
 
