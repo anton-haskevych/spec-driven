@@ -19,7 +19,8 @@ export function cloudReader({ hub, project }: ProjectCrews, deps: CrewDeps, fold
     const clones = new Map<string, History[]>();
     for (const worker of workers) {
       const { id, cloud } = worker, { base, branch } = cloud!, cwd = folderOf(worker);
-      const tip = seen.ok ? seen.value.get(branch) : undefined;
+      const observed = seen.ok ? seen.value.get(branch) : undefined;
+      const tip = observed === null && cloud?.delivered ? cloud.delivered : observed;
       if (!base && isLeavingDue(worker, deps.now().getTime())) results.set(id, { ok: true, value: { commits: [] } });
       else if (!cwd || !base || tip === undefined) results.set(id, { ok: false, reason: seen.ok ? "no current observation of this branch in its clone" : seen.reason });
       else if (tip === null || tip === base) results.set(id, { ok: true, value: { commits: [], ...(tip && { tip }) } });

@@ -6,7 +6,7 @@ import { isLeavingDue, nextCloudStep, type CloudSeen, type CloudStep } from "../
 import type { CloudRun, Leaving } from "../rules/cloud-run";
 import { hadSecondChance, isUnheard, silenceOf, type PushedBranch } from "../rules/cloud-times";
 import { occupies, type Crews, type CrewRun, type Worker } from "../rules/crews";
-import { deliver, handOver, type Brought, type EndPorts } from "./deliver-cloud";
+import { deliver, handOver, type Brought, type DeliveryPorts } from "./deliver-cloud";
 import { askFor, latestAnswer, nudge, passOnAnswer, turnBack, withoutChance, type CameBack, type TalkPorts, type Talking } from "./talk-to-cloud";
 import { requestStop } from "./leave-cloud";
 import { workerRow, type CrewStore } from "./worker-row";
@@ -22,7 +22,7 @@ export interface CloudBranch {
 
 type Phases = readonly Pick<PhaseDoc, "id" | "tasks">[];
 
-export interface CarryPorts extends TalkPorts, EndPorts {
+export interface CarryPorts extends TalkPorts, DeliveryPorts {
   // One process at a time for each worker. Undefined: another one is at it.
   takeTurn(worker: Worker): { giveBack(): void } | undefined;
   readBranches(workers: readonly Worker[]): Promise<ReadonlyMap<string, Result<CloudBranch>>>;
@@ -36,7 +36,6 @@ export interface CarryPorts extends TalkPorts, EndPorts {
   land(worker: Worker, tip: string): Promise<Brought>;
   // Answers with why it was not ticked.
   tick(worker: Worker, task: CloudReport["tasks"][number]): Promise<string | undefined>;
-  removeBranch(worker: Worker, at: string): Promise<Result<void>>;
 }
 
 export interface Carried {
@@ -91,6 +90,7 @@ const next = (row: Worker) => ({ kind: "next", row } as const);
 
 // Its branch goes, unless something was pushed since it was brought home.
 async function sweep({ removeBranch }: Pick<CarryPorts, "removeBranch">, worker: Worker, cloud: CloudRun): Promise<Answer<Worker>> {
+  if (cloud.stayed) return next({ ...worker, cloud: { ...cloud, swept: true } });
   const at = cloud.carried ?? cloud.base, removed = at === undefined ? undefined : await removeBranch(worker, at);
   return removed && !removed.ok ? wait(removed.reason) : next({ ...worker, cloud: { ...cloud, swept: true } });
 }
@@ -152,7 +152,7 @@ async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: 
   switch (step.kind) {
     case "land": return orBack(await land(ports, worker, step.tip, seen), step.tip);
     case "deliver": {
-      if (pass.delivered) return wait("another one was delivered in this tick, and the next tick delivers it");
+      if (pass.delivered && worker.cloud?.delivered !== step.tip) return wait("another one was delivered in this tick, and the next tick delivers it");
       const end = await deliver(ports, worker, step.tip, isLanded);
       pass.delivered = end.kind !== "wait";
       return orBack(end, step.tip);

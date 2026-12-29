@@ -48,6 +48,8 @@ export function nextCloudStep(worker: Worker, seen: CloudSeen, now: number): Clo
   const { cloud } = worker;
   if (!cloud || !occupies(worker)) return undefined;
   const { tip, report } = seen, isNew = tip !== undefined && tip !== cloud.base;
+  if (cloud.delivered && tip !== cloud.delivered && cloud.leaves?.why === "stopped")
+    return isLeavingDue(worker, now) ? { kind: "hand over", why: "stopped" } : undefined;
   if (isNew && (tip !== cloud.carried || openTasksIn(seen).length) && !cameBack(cloud, tip, "moved", "key")) return { kind: "land", tip };
   if (isNew && report.state.kind === "done" && !cameBack(cloud, tip, "moved", "key", "conflict", "doctor")) return { kind: "deliver", tip };
   if (cloud.leaves) {

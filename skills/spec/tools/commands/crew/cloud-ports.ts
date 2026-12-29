@@ -157,11 +157,12 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     async removeBranch(worker, at): Promise<Result<void>> {
       const main = folderOf(worker), ref = `refs/heads/${worker.cloud?.branch}`;
       if (main === undefined) return { ok: false, reason: "its clone is gone" };
-      // Refused: something was pushed after that, or it is gone already. Either way nobody looks again.
       const removed = leasePush(gitAt(main, deps.runner), ref, at, `:${ref}`);
-      if (removed.kind === "offline") return { ok: false, reason: removed.reason };
-      const listed = removed.kind === "refused" ? gitAt(main, deps.runner).out(["ls-remote", "origin", ref], NETWORK) : undefined;
-      if (listed?.ok && listed.value && !listed.value.startsWith(worker.cloud?.stayed ?? "\t")) say(worker, `it pushed after it was closed. Nobody read those commits, and they are on origin/${worker.cloud?.branch}`);
+      if (removed.kind !== "pushed") {
+        const listed = gitAt(main, deps.runner).out(["ls-remote", "origin", ref], NETWORK);
+        if (!listed.ok) return listed;
+        if (listed.value) return { ok: false, reason: "the worker branch still exists. Check its latest push before closing" };
+      }
       return { ok: true, value: undefined };
     },
   };

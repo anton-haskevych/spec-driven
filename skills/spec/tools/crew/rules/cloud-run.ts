@@ -51,6 +51,8 @@ export interface CloudRun {
   base?: string;
   // Its newest commit that is on the phase's branch, with its tasks ticked.
   carried?: string;
+  // Integrated and confirmed. Its deletion lease still has to settle before the claim can leave.
+  delivered?: string;
   returned?: readonly Returned[];
   // Of the last message it was sent. Numbers never start again: it takes one that it knows for something it did already.
   lastNumber?: number;

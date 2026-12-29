@@ -161,7 +161,7 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
         if (tip !== undefined && saved.get(cloud!.branch)?.tip !== tip) saved.set(cloud!.branch, { tip, since: readAt });
       }
     },
-    plan, branches, violations, questions, has, phaseOf, isDone, lineOf, act,
+    plan, branches, violations, questions, has, phaseOf, isDone, lineOf, act, push,
     // Which process is at a worker, by its turn and in truth.
     turns: new Map<string, string>(),
     delivering: new Map<string, string>(),
