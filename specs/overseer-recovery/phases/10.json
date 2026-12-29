@@ -34,7 +34,21 @@
     {
       "id": "10.2",
       "text": "After a peer advances the destination, reconcile remaining board, document, claim and checkout obligations independently. Preserve real divergence, atomic updates and uncertain starts. Reuse phase 9’s count and containment decision without repeating delivery. [D10]",
-      "done": false
+      "done": true,
+      "evidence": "1fc61404f76ba9acdace5ddf8e0c53444873f981 on origin/feat/overseer-recovery-pr-i",
+      "doneAt": "2026-12-29T06:25:54.382Z",
+      "doneBy": "cloud-052cd3d6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-052cd3d6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-i"
     },
     {
       "id": "10.3",
