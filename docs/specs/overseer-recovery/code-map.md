@@ -22,11 +22,15 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 
 | File | Role | Phase |
 | --- | --- | --- |
+| `crew/publication.ts` | Attribute pending changes, recognize release waits and compare completion evidence | 1 |
+| `commands/crew/continuation-plan.ts` | Check the owner, wait once for selected changes and recheck the published plan | 1 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 | --- | --- | --- |
+| `commands/crew/{continue,advance-release,crew-board}.ts` | Prove the predecessor and successor, then refresh scheduling after possible writes | [Confirmed transition](ledger/principle-confirmed-transition.md) |
+| `plan/intents.ts` | Keep conflicting same-session ticks available for reconciliation | [Confirmed transition](ledger/principle-confirmed-transition.md) |
 
 ## External references
 
