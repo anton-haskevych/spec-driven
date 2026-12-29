@@ -84,5 +84,18 @@
       },
       "doneIn": "overseer-recovery-pr-a"
     }
+  ],
+  "merges": [
+    {
+      "number": 186,
+      "head": "6bede143ea75eaccfa4e0d8e9390d38511b8a961",
+      "mergedSha": "4157656dbd6d862878196908b30fe23e8b699075",
+      "tasks": [
+        "1.1",
+        "1.2",
+        "1.3",
+        "1.4"
+      ]
+    }
   ]
 }
