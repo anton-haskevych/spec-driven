@@ -11,7 +11,7 @@ import { releaseClaim, releaseOnRemote } from "../claims/release";
 import { claimStatus, isStale, takeRefusal } from "../claims/rules";
 import { takeOnRemote } from "../claims/take-claim";
 import type { ClaimWorld } from "../claims/world";
-import { seamsOf } from "../core/git-seams";
+import { senderOf } from "../sync/write-ports";
 import type { Result } from "../core/result";
 import type { Held, Start } from "../crew/rules/release-hold";
 import { startHold } from "../plan/release-request";
@@ -144,7 +144,7 @@ async function refuseHeld(world: ClaimWorld, held: Held, { spec, phase, had, pus
 // Starts who looks after claims without an answer, unless somebody does already.
 export async function settleLater({ git, hub, project }: ClaimWorld, deps: ClaimDeps): Promise<void> {
   const here = cloneHere(git), turn = takeSendingWhenLeft(hub, project, Date.now());
-  if (here.ok && turn) await seamsOf(deps).startSender({ project, commonDir: here.value.commonDir, turn });
+  if (here.ok && turn) await senderOf(deps)({ project, commonDir: here.value.commonDir, turn });
 }
 
 function phaseRefusal(world: ClaimWorld, spec: string, phase: string, takeOver: boolean): string | undefined {

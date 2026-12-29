@@ -41,7 +41,7 @@ import { leaderlessLines } from "./leaderless-crews";
 import { standstillLine } from "./standstill-line";
 import { tellWorkers, tickAnswer } from "./tell-workers";
 import type { Report } from "./tick-world";
-import { crewBoards } from "./tick-ports";
+import { crewBoards } from "./observe-board";
 import { renderTick, unavailable, type SchedulingResult } from "./tick-result";
 
 // `crew tick`: looks after every worker, starts what can start and tells the overseer what it needs to know.

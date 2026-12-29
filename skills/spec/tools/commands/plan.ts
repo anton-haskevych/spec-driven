@@ -15,7 +15,7 @@ import { validateRecordDoc } from "../plan/kinds";
 import { specFieldsFromFiles } from "../plan/upgrade";
 import { specCardSeed } from "../cards/spec-card";
 import { stampedBy } from "../sessions/facts";
-import { recordPortsOf } from "../core/git-seams";
+import { recordPortsOf } from "../sync/write-ports";
 import type { RecordPort } from "../record/ref";
 import { writeRecord, type StoreWrite } from "../record/write";
 import { newSpecPlan } from "../plan/new-spec";

@@ -12,7 +12,7 @@ import type { RecordView } from "../record/view";
 import { planWriteProblem, readPlansWith } from "../plan/read-plans";
 import { aboutSpec, sendFirst } from "../plan/send-first";
 import type { JoinedPlan } from "../plan/state-source";
-import { recordPortsOf } from "../core/git-seams";
+import { recordPortsOf } from "../sync/write-ports";
 import { writeRecord, type RecordPlan, type StoreWrite } from "../record/write";
 import type { RecordDeps } from "./record";
 

@@ -20,7 +20,7 @@ import type { Hub } from "../../hub/open";
 import type { PhaseDeps, PhaseWriter } from "../../plan/phase-writer";
 import { planWriteProblem, publishedPlansNow, readPlansAt } from "../../plan/read-plans";
 import { boardSeen } from "../../plan/record-note";
-import { recordPortsOf } from "../../core/git-seams";
+import { recordPortsOf } from "../../sync/write-ports";
 import { madeBy, sendFirst } from "../../plan/send-first";
 import { guardedWrite } from "../../runtime/write-guard";
 import { pushedBranch } from "../../sync/cloud-tips";

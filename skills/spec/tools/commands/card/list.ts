@@ -1,7 +1,7 @@
 import { isUnranked, pileLine } from "../../cards/ranking";
 import { isoDay } from "../../core/schedule";
 import { gitAt } from "../../core/git";
-import { recordPortsOf } from "../../core/git-seams";
+import { recordPortsOf } from "../../sync/write-ports";
 import { openCoverWork } from "../../cards/coverage";
 import { cardProblems } from "../../cards/check";
 import { cardDocPath } from "../../cards/paths";

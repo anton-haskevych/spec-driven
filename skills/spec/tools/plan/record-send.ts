@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
 import { gitAt, type Git } from "../core/git";
-import { recordPortsOf } from "../core/git-seams";
+import { recordPortsOf } from "../sync/write-ports";
 import { defaultBranch } from "../core/run";
 import type { ChangesHere, SavedHere } from "../record/changes-here";
 import type { RecordPort } from "../record/ref";

@@ -16,7 +16,7 @@ import { startOrTakeOver } from "../commands/crew/start-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
 import type { TickBoards, TickWorld } from "../commands/crew/tick-world";
 import { notesOf } from "../crew/run-notes";
-import { crewBoards } from "../commands/crew/tick-ports";
+import { crewBoards } from "../commands/crew/observe-board";
 import { crewPass, tickCrew } from "../commands/crew/tick-crew";
 import { projectCrews } from "../crew/project-crews";
 import { heardIn } from "../crew/heard-note";

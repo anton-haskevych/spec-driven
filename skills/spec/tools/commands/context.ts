@@ -51,7 +51,7 @@ import { ownSession, ownSessionId } from "../sessions/own";
 import { boardWriter } from "../sessions/facts";
 import { crewId } from "../runtime/identity";
 import { gitAt } from "../core/git";
-import { recordPortsOf } from "../core/git-seams";
+import { recordPortsOf } from "../sync/write-ports";
 import type { SessionActor } from "../sessions/session-doc";
 import { recordViewOf } from "../record/read";
 

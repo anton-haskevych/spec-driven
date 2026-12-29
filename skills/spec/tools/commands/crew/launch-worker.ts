@@ -25,7 +25,7 @@ import { cloudObjection, noCloudSetup } from "./cloud-objection";
 import { launchInCloud } from "./launch-in-cloud";
 import { changePlace, afterMove } from "./other-place";
 import type { ObserveBoard } from "./tick-world";
-import { boardObserver } from "./tick-ports";
+import { boardObserver } from "./observe-board";
 import { finalPrReview, unfinishedFinal } from "./unfinished-final";
 
 // `crew launch`: one worker the overseer names.

@@ -5,7 +5,7 @@ import { directWork } from "../commands/crew/direct-crew";
 import { launchWorker } from "../commands/crew/launch-worker";
 import { continueShipping, releaseFinished } from "../commands/crew/ship-crew";
 import { changeCrew, startOrTakeOver } from "../commands/crew/start-crew";
-import { crewBoards } from "../commands/crew/tick-ports";
+import { crewBoards } from "../commands/crew/observe-board";
 import { crewPass, tickCrew } from "../commands/crew/tick-crew";
 import { renderTick } from "../commands/crew/tick-result";
 import { waitForCrew } from "../commands/crew/wait-crew";

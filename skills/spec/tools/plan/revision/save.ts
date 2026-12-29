@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { gitAt } from "../../core/git";
-import { recordPortsOf } from "../../core/git-seams";
+import { recordPortsOf } from "../../sync/write-ports";
 import type { Env } from "../../core/env";
 import { isPlainObject } from "../../record/document";
 import type { RecordOp } from "../../record/plan-writes";

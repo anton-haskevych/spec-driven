@@ -1,12 +1,12 @@
 import type { Env } from "../core/env";
-import type { Git } from "../core/git";
+import { gitAncestry } from "./git-ancestry";
 import type { Runner } from "../core/run";
 import { writeRecord, type StoreWrite } from "../record/write";
 import { guardedWrite } from "../runtime/write-guard";
 import type { Delivery } from "./docs/delivery-doc";
 import { validateRecordDoc } from "./kinds";
 import { gitMergeEvidence, mergeProofPlan } from "./merge-proof";
-import { prSyncPlan, type IsAncestor, type PrObserved } from "./pr-sync";
+import { prSyncPlan, type PrObserved } from "./pr-sync";
 import type { JoinedPlan } from "./state-source";
 import { recordWorld } from "./record-send";
 import { upgradeIfBehind } from "./upgrade-send";
@@ -40,10 +40,6 @@ export async function recordPr(projectDir: string, joined: JoinedPlan, seen: PrO
     return notes;
   });
   return result.ok ? result.value : [`${command}: PR #${seen.number} not recorded on the board: ${result.reason}`];
-}
-
-export function gitAncestry(git: Git): IsAncestor {
-  return (sha, of) => git.run(["merge-base", "--is-ancestor", sha, of]).code === 0;
 }
 
 export function failureOf(written: StoreWrite): string | undefined {

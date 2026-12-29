@@ -18,7 +18,7 @@ import { claudeHomeEnv } from "../../sessions/live";
 import { withCrews } from "./open-crews";
 import { executionDeps } from "./runtime";
 import { isCloudHeld } from "./cloud-filling";
-import { crewBoards } from "./tick-ports";
+import { crewBoards } from "./observe-board";
 import { crewPass } from "./tick-crew";
 
 // The coordinator as a process of its own: who starts it, what it asks, and the ticks it starts.

@@ -1,6 +1,6 @@
 import { withUpkeepNotice } from "../plan/upkeep-notice";
 import { gitAt } from "../core/git";
-import { recordPortsOf } from "../core/git-seams";
+import { recordPortsOf } from "../sync/write-ports";
 import type { Runner } from "../core/run";
 import type { Result } from "../core/result";
 import { localGit } from "../core/local-git";

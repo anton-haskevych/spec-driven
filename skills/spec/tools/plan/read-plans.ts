@@ -3,7 +3,7 @@ import { findSpecs } from "../core/spec-folders";
 import { OLDER_PLUGIN } from "../record/write";
 import { hasBoardBanner } from "./banner";
 import { gitAt, type Git } from "../core/git";
-import { recordPortsOf, type Seamed } from "../core/git-seams";
+import { recordReaderOf, type Seamed } from "../core/git-seams";
 import type { Runner } from "../core/run";
 import { loadSettings } from "../playbook/settings";
 import type { SpecState } from "../core/spec-state";
@@ -138,15 +138,15 @@ export function keepingStates(plans: PlanSource): PlanSource {
 
 // Through the command's seams: a checkout they give no record port reads its files only.
 export function readPlansWith(git: Git, deps: Seamed, options: RecordReadOptions): PlanSource {
-  const ports = recordPortsOf(git, deps);
-  return ports ? readPlans(git, { ...options, read: ports.read }) : FILES_ONLY;
+  const read = recordReaderOf(git, deps);
+  return read ? readPlans(git, { ...options, read }) : FILES_ONLY;
 }
 
 // A command in a checkout whose settings turn the board on reads what every session here shares.
 export function readPlansAt(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
-  const git = gitAt(projectDir, deps.runner), ports = recordPortsOf(git, deps);
-  if (!ports) return FILES_ONLY;
-  return readPlans(git, { from: loadSettings(projectDir, deps.runner).board.record ? "hub" : "clone", now, read: ports.read });
+  const git = gitAt(projectDir, deps.runner), read = recordReaderOf(git, deps);
+  if (!read) return FILES_ONLY;
+  return readPlans(git, { from: loadSettings(projectDir, deps.runner).board.record ? "hub" : "clone", now, read });
 }
 
 // As origin has them right now, for what a release or a pull request is decided by.

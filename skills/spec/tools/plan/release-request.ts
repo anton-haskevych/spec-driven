@@ -1,7 +1,7 @@
 import { prClaimGroup } from "../claims/pr-claim";
 import { gitAt, type Git } from "../core/git";
 import type { Runner } from "../core/run";
-import { recordPortsOf, type Seamed } from "../core/git-seams";
+import { recordReaderOf, type Seamed } from "../core/git-seams";
 import { mayStart, type Held, type ReleaseReading, type Start } from "../crew/rules/release-hold";
 import { loadSettings } from "../playbook/settings";
 import { supportsSpecLayout } from "../record/layout";
@@ -26,7 +26,7 @@ const BUSY_TRIES = 3;
 // Always from origin: a copy can be older than the request. Without an answer only a spec that is known to have a
 // shared branch or a release is held.
 export function readRelease(projectDir: string, git: Git, deps: Seamed & { runner?: Runner }, spec: string): ReleaseRead {
-  const read = recordPortsOf(git, deps)?.read;
+  const read = recordReaderOf(git, deps);
   if (!read || (!loadSettings(projectDir, deps.runner).board.record && read.trackingTip() === undefined && read.shared()?.view?.tip.kind !== "at")) return NOTHING;
   const plans = readPlans(git, { from: "origin", now: new Date(), read: patient(read) });
   const { record, joined, prs } = plans.published ?? plans;

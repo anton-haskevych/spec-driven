@@ -34,7 +34,7 @@ import type { BoardInputs, WorkspaceView } from "./inputs";
 import { stamp } from "./cells";
 import { joinedActivity } from "./joined-activity";
 import { isArchivedPr } from "../plan/pr-sync";
-import { gitAncestry } from "../plan/pr-sync-send";
+import { gitAncestry } from "../plan/git-ancestry";
 import { gitMergeEvidence } from "../plan/merge-proof";
 import { unrecordedPrs } from "../plan/seen-prs";
 import { docsOf, type AnySpec } from "../core/spec-docs";
