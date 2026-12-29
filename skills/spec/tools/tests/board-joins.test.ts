@@ -8,7 +8,7 @@ import { BUCKETS } from "../pr/checks/types";
 import type { LiveSession } from "../sessions/live";
 import { boardInputs, flightRow, prRow, workspaceView } from "./board-factories";
 import { heldClaim, liveSession } from "./factories";
-import { check } from "./pr-factories";
+import { check, rules } from "./pr-factories";
 
 function session(cwd: string, overrides: Partial<LiveSession> = {}): LiveSession {
   return liveSession({ sessionId: cwd, cwd, status: "busy", ...overrides });
@@ -16,7 +16,7 @@ function session(cwd: string, overrides: Partial<LiveSession> = {}): LiveSession
 
 function checks(counts: Partial<CheckSummary["counts"]>): CheckSummary {
   const rows = BUCKETS.flatMap((bucket) => Array.from({ length: counts[bucket] ?? 0 }, (_, index) => check({ name: `${bucket} ${index}`, bucket })));
-  return summarizeChecks(rows, []);
+  return summarizeChecks(rows, rules());
 }
 
 function pr(number: number, branch: string, overrides: Partial<PrRow> = {}): PrRow {

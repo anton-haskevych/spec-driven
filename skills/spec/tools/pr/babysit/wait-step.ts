@@ -1,13 +1,13 @@
 import { clockDuration, shortDuration, spanMs } from "../durations";
 import type { Bucket, Check, PrView } from "../checks/types";
-import { checksVerdict } from "../checks/verdict";
+import { checksVerdict, unmetText, type CheckRules, type Verdict } from "../checks/verdict";
 import type { EventKind } from "./log";
 
 export interface WaitContext {
   sha?: string;
   // A failure that completed before this ISO time is from before the last push or re-run.
   since?: string;
-  isExternal: (check: Check) => boolean;
+  rules: CheckRules;
   startedMs: number;
 }
 
@@ -35,23 +35,31 @@ export function waitStep(view: PrView, context: WaitContext, nowMs: number): Wai
   if (isConflicting(view)) return { settle: { event: "conflicting" } };
 
   const checks = withoutStaleFailures(view.checks, context.since);
-  const verdict = checksVerdict(checks, context.isExternal);
-  const inGrace = nowMs - context.startedMs < NO_CHECKS_GRACE_MS;
-  const head = short(view.headRefOid);
+  const verdict = checksVerdict(checks, context.rules);
   switch (verdict.kind) {
     case "waiting":
       return { waiting: pendingSummary(verdict.running, verdict.queued, nowMs) };
     case "green":
-      return { settle: { event: "green", detail: greenDetail(verdict.passed, verdict.skipped, checks.filter(context.isExternal)) } };
+      return { settle: { event: "green", detail: greenDetail(verdict.passed, verdict.skipped, checks.filter(context.rules.isExternal)) } };
     case "red":
       return { settle: { event: "red", detail: listed(verdict.failed.map(failedText)) } };
     case "cancelled":
       return { settle: { event: "cancelled", detail: `${names(verdict.cancelled)} cancelled, no newer run` } };
     case "none":
-      if (verdict.reason === "no-checks") {
-        return inGrace ? { waiting: `no checks yet on ${head}` } : { settle: { event: "none", detail: `no checks on ${head} after ${shortDuration(nowMs - context.startedMs)}` } };
-      }
-      return inGrace ? { waiting: `CI skipped itself so far on ${head}` } : { settle: { event: "none", detail: `CI skipped itself on ${head} — push a new commit` } };
+      return noneStep(verdict, short(view.headRefOid), nowMs - context.startedMs);
+  }
+}
+
+function noneStep(verdict: Extract<Verdict, { kind: "none" }>, head: string, waitedMs: number): WaitStep {
+  const inGrace = waitedMs < NO_CHECKS_GRACE_MS;
+  const none = (detail: string): WaitStep => ({ settle: { event: "none", detail } });
+  switch (verdict.reason) {
+    case "required":
+      return inGrace ? { waiting: `required checks not passed yet on ${head}: ${unmetText(verdict.unmet)}` } : none(`required checks not passed on ${head}: ${unmetText(verdict.unmet)}`);
+    case "no-checks":
+      return inGrace ? { waiting: `no checks yet on ${head}` } : none(`no checks on ${head} after ${shortDuration(waitedMs)}`);
+    case "skipped":
+      return inGrace ? { waiting: `CI skipped itself so far on ${head}` } : none(`CI skipped itself on ${head} — push a new commit`);
   }
 }
 

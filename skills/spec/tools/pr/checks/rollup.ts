@@ -1,6 +1,7 @@
 import { booleanField, isRecord, numberField, stringField, type FrontmatterData } from "../../core/frontmatter";
 import { actionsJob, summarizeChecks, type CheckSummary } from "./checks";
 import type { Bucket, Check } from "./types";
+import type { CheckRules } from "./verdict";
 
 // `pr hold` sets it: green, and a person reviews before the merge.
 export const HOLD_LABEL = "hold-for-review";
@@ -85,11 +86,12 @@ function timestamps(startedAt: string, completedAt: string | undefined): Pick<Ch
   return { ...(started ? { startedAt: started } : {}), ...(completed ? { completedAt: completed } : {}) };
 }
 
-export function toPrRows(open: unknown, recent: unknown, externalPatterns: readonly string[]): PrRow[] {
+// Without the project's rules nobody can say what is green, so the rows carry no checks.
+export function toPrRows(open: unknown, recent: unknown, rules?: CheckRules): PrRow[] {
   const rows = new Map<number, PrRow>();
   for (const record of records(open)) {
     const row = toPrRow({ ...record, state: "OPEN" });
-    if (row) rows.set(row.number, { ...row, checks: summarizeChecks(rollupToChecks(record.statusCheckRollup), externalPatterns) });
+    if (row) rows.set(row.number, rules ? { ...row, checks: summarizeChecks(rollupToChecks(record.statusCheckRollup), rules) } : row);
   }
   for (const record of records(recent)) {
     const row = toPrRow(record);

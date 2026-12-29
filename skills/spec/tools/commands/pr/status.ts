@@ -4,6 +4,7 @@ import { loadSettings } from "../../playbook/settings";
 import { jobLogDir, savedJobLogs } from "../../pr/failures/job-logs";
 import { ghClient } from "../../pr/gh";
 import { renderReport } from "../../pr/render";
+import { checkRules } from "../../pr/checks/verdict";
 import { buildReport, type PrReport } from "../../pr/report";
 import { resolvePr, specOfTarget } from "../../pr/resolve";
 import { plansOnDemandAt } from "../../plan/read-plans";
@@ -22,7 +23,7 @@ export async function prStatus(projectDir: string, args: readonly string[], runn
   const { view, otherPrs } = resolved.value;
   const settings = loadSettings(projectDir);
   const report = buildReport(gh, view, {
-    externalPatterns: settings.checks.external,
+    rules: checkRules(settings.checks),
     infraSignatures: settings.checks.infraSignatures,
     defaultBranch: defaultBranch(projectDir, runner),
     otherPrs,

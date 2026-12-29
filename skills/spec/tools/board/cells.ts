@@ -72,7 +72,7 @@ export function prCell(pr: PrCell | "unknown" | undefined): string {
   if (pr.babysitting) return `${number} babysitting`;
   if (pr.failing) return `${number} ✗ ${pr.failing}`;
   if (pr.pending) return `${number} … ${pr.pending}`;
-  return pr.passing ? `${number} ✓` : number;
+  return pr.verdict === "green" ? `${number} ✓` : number;
 }
 
 function twoDigits(value: number): string {

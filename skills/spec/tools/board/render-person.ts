@@ -30,8 +30,8 @@ function claimText(claim: PersonClaim, now: Date): string {
   return `${claim.spec} ${claim.phase} · claimed ${ago(new Date(claim.since), now)} ago ${claim.cloud ? "in " + (claim.app ?? "Cloud · provider unknown") : claim.host ? `on ${claim.host}` : "here"}${claim.app && !claim.cloud ? " · " + claim.app : ""}`;
 }
 
-// Spec PR branches read `feat/<spec>-pr-<group>` (trees/naming.ts). `none` (CI never ran) is
-// dropped: between the row's `·` separators it read as an item of its own.
+// Spec PR branches read `feat/<spec>-pr-<group>` (trees/naming.ts). `none` (CI never ran, or a required check
+// did not) is dropped: between the row's `·` separators it read as an item of its own.
 function prText({ branch, cell }: PersonPr): string {
   const name = branch.replace(/^feat\//, "").replace(/-pr-([^-]+)$/, " pr-$1");
   const verdict = cell.verdict && cell.verdict !== "none" ? ` · ${cell.verdict}` : "";

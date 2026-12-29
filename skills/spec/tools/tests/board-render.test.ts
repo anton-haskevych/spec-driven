@@ -87,7 +87,7 @@ describe("renderBoard", () => {
           inFlight: [
             flightRow({ phase: "8", prGroup: "D", workspace: "/w/alpha-pr-d", session: { status: "busy", since: "2026-10-01T19:58:00Z" } }),
             flightRow({ phase: "4", workspace: "/w/alpha-pr-b", session: { status: "idle", since: "2026-10-01T17:00:00Z" }, pr: { number: 881, listed: true, draft: true, failing: 2 }, next: "fix CI" }),
-            flightRow({ phase: "3", session: { status: "closed" }, pr: { number: 861, listed: true, failing: 0, pending: 0, passing: 3 }, next: "merge" }),
+            flightRow({ phase: "3", session: { status: "closed" }, pr: { number: 861, listed: true, failing: 0, pending: 0, passing: 3, verdict: "green" }, next: "merge" }),
             flightRow({ phase: "1", session: { status: "unknown" }, pr: "unknown" }),
             flightRow({ phase: "2", pr: { number: 12, listed: false }, next: "ticked on branch, not merged" }),
           ],

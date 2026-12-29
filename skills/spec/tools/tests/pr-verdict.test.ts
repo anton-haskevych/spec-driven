@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { checksVerdict, externalMatcher, type Verdict } from "../pr/checks/verdict";
+import { checksVerdict, type Verdict } from "../pr/checks/verdict";
 import type { Check } from "../pr/checks/types";
 import { toPrView } from "../pr/gh-records";
-import { check } from "./pr-factories";
+import { check, rules } from "./pr-factories";
 
 const rollupChecks = async (name: string): Promise<Check[]> =>
   toPrView(await Bun.file(join(import.meta.dir, "fixtures", `gh-pr-view-rollup-${name}.json`)).json())?.checks ?? [];
-const VERCEL = externalMatcher(["Vercel*"]);
+const VERCEL = rules({ external: ["Vercel*"] });
 const names = (checks: readonly Check[]) => checks.map((one) => one.name);
 
 describe("checksVerdict over real rollup shapes", () => {
@@ -29,7 +29,7 @@ describe("checksVerdict over real rollup shapes", () => {
 
 describe("checksVerdict precedence", () => {
   const of = (...buckets: Check["bucket"][]) => buckets.map((bucket, index) => check({ name: `c${index}`, bucket }));
-  const none = () => false;
+  const none = rules();
 
   test("red > cancelled > waiting > green", () => {
     expect(checksVerdict(of("pass", "running", "cancel", "fail"), none).kind).toBe("red");
@@ -50,10 +50,39 @@ describe("checksVerdict precedence", () => {
   });
 });
 
-describe("externalMatcher", () => {
-  test("matches check names against any glob; no globs match nothing", () => {
-    expect(VERCEL(check({ name: "Vercel – crm-dance-landing" }))).toBe(true);
-    expect(VERCEL(check({ name: "Backend Tests" }))).toBe(false);
-    expect(externalMatcher([])(check({ name: "Vercel – a" }))).toBe(false);
+describe("checksVerdict with required checks", () => {
+  const verdict = (rows: Partial<Check>[], names: Parameters<typeof rules>[0] = { required: ["Build"] }) => checksVerdict(rows.map((row) => check(row)), rules(names));
+  const unmet = (state: "missing" | "skipped"): Verdict => ({ kind: "none", reason: "required", unmet: [{ name: "Build", state }] });
+
+  test("green once every required check passed", () => {
+    expect(verdict([{ name: "Build" }, { name: "Docs", bucket: "skipping" }])).toEqual({ kind: "green", passed: 1, skipped: 1 });
+  });
+
+  test("missing or skipped is not green and is named, also when nothing else ran", () => {
+    expect(verdict([{ name: "Docs" }])).toEqual(unmet("missing"));
+    expect(verdict([{ name: "Docs" }, { name: "Build", bucket: "skipping" }])).toEqual(unmet("skipped"));
+    expect(verdict([{ name: "Build", bucket: "skipping" }])).toEqual(unmet("skipped"));
+    expect(verdict([])).toEqual(unmet("missing"));
+  });
+
+  test("a name two workflows share has to pass in both", () => {
+    expect(verdict([{ name: "Build", workflow: "CI" }, { name: "Build", workflow: "E2E", bucket: "skipping" }])).toEqual(unmet("skipped"));
+  });
+
+  test("a failed or unfinished check is still the first thing to say", () => {
+    expect(verdict([{ name: "Docs", bucket: "fail" }]).kind).toBe("red");
+    expect(verdict([{ name: "Docs", bucket: "running" }]).kind).toBe("waiting");
+  });
+
+  test("required wins over external", () => {
+    expect(verdict([{ name: "Docs" }, { name: "Vercel – a", bucket: "fail" }], { external: ["Vercel*"], required: ["Vercel – a"] }).kind).toBe("red");
+  });
+});
+
+describe("checkRules", () => {
+  test("external matches check names against any glob; no globs match nothing", () => {
+    expect(VERCEL.isExternal(check({ name: "Vercel – crm-dance-landing" }))).toBe(true);
+    expect(VERCEL.isExternal(check({ name: "Backend Tests" }))).toBe(false);
+    expect(rules().isExternal(check({ name: "Vercel – a" }))).toBe(false);
   });
 });

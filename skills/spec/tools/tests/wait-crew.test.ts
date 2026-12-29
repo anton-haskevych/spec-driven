@@ -180,8 +180,8 @@ function sharedBoard(f: CrewInHub) {
 async function heldPr() {
   const f = await ticked();
   const shared = sharedBoard(f);
-  const see = (id: string) => { f.extra.prs = toPrRows([review(id)], [], []); return f.tick(); };
-  const github = (id: string, state: "OPEN" | "MERGED" = "OPEN") => shared.origin.pulls.set(41, { ...toPrRows([], [{ ...review(id), state }], [])[0]!, repository: "o/r" });
+  const see = (id: string) => { f.extra.prs = toPrRows([review(id)], []); return f.tick(); };
+  const github = (id: string, state: "OPEN" | "MERGED" = "OPEN") => shared.origin.pulls.set(41, { ...toPrRows([], [{ ...review(id), state }])[0]!, repository: "o/r" });
   await see("first");
   github("first");
   f.waiting.upkeep = shared.upkeep(f.clock);

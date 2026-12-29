@@ -23,7 +23,7 @@ test("several PRs take one limited request, and a number GitHub doesn't know lea
   expect(calls).toHaveLength(1);
   expect(calls[0]?.options).toMatchObject({ cwd: "/repo", timeoutMs: expect.any(Number) });
   // The held-PR wait compares a reading with a row of the board's list, so both must say the same.
-  const [listed] = toPrRows([], [merged], []);
+  const [listed] = toPrRows([], [merged]);
   expect(seen.get(7)).toMatchObject({ kind: "read", pr: { ...listed!, repository: "acme/app" } });
   expect(seen.get(9)).toEqual({ kind: "missing" });
 });

@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { NO_CHECKS_GRACE_MS, settleLine, waitStep, type WaitContext } from "../pr/babysit/wait-step";
 import type { Check } from "../pr/checks/types";
-import { check, prView } from "./pr-factories";
+import { check, prView, rules } from "./pr-factories";
 
 const START = Date.parse("2026-10-10T21:00:00Z");
 const at = (minutes: number) => START + minutes * 60_000;
 const iso = (minutes: number) => new Date(at(minutes)).toISOString();
-const context = (overrides: Partial<WaitContext> = {}): WaitContext => ({ isExternal: (row) => row.name.startsWith("Vercel"), startedMs: START, ...overrides });
+const context = (overrides: Partial<WaitContext> = {}): WaitContext => ({ rules: rules({ external: ["Vercel*"] }), startedMs: START, ...overrides });
 const step = (checks: Check[], overrides: Partial<WaitContext> = {}, now = at(1), view = {}) => waitStep(prView({ checks, ...view }), context(overrides), now);
 
 describe("waitStep", () => {
@@ -56,6 +56,12 @@ describe("waitStep", () => {
     const skipped = [check({ bucket: "skipping" })];
     expect(step(skipped, {}, at(1), { headRefOid: "1a2b3c4d5e" })).toEqual({ waiting: "CI skipped itself so far on 1a2b3c4" });
     expect(step(skipped, {}, at(3), { headRefOid: "1a2b3c4d5e" })).toEqual({ settle: { event: "none", detail: "CI skipped itself on 1a2b3c4 — push a new commit" } });
+  });
+
+  test("a required check still missing is named while there is time for it to start", () => {
+    const rows = [check({ name: "Docs" }), check({ name: "E2E Selection", bucket: "skipping" })];
+    expect(step(rows, { rules: rules({ required: ["Detect Changes", "E2E Selection"] }) }, at(1), { headRefOid: "1a2b3c4d5e" }))
+      .toEqual({ waiting: "required checks not passed yet on 1a2b3c4: Detect Changes missing, E2E Selection skipped" });
   });
 
   test("only external checks count as no checks", () => {

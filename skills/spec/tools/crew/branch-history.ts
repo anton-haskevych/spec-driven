@@ -26,7 +26,7 @@ export async function branchHistory(git: Git, cwd: string, runner: AsyncRunner, 
   if (!old) return { landed: head => ancestor(head, base) };
   const lists = await fetchPrLists(cwd, runner);
   if (!lists.ok) return { reason: "Cannot verify prior PRs for " + branch };
-  const rows = toPrRows(lists.value.open, lists.value.recent, []);
+  const rows = toPrRows(lists.value.open, lists.value.recent);
   if (rows.some(row => row.branch === branch && row.state === "OPEN"))
     return { reason: "An open PR still uses " + branch };
   const merged = rows.filter(row => row.state === "MERGED" && (row.branch === branch || row.branch.startsWith(branch + "-pr-")));

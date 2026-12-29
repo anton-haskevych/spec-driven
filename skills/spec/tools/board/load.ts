@@ -12,6 +12,7 @@ import { fetchPrLists, type PrLists } from "../pr/gh-lists";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { linkedPrNumbers } from "../pr/resolve";
 import { toPrRows, type PrRow } from "../pr/checks/rollup";
+import { checkRules, type CheckRules } from "../pr/checks/verdict";
 import { heldClaims, knownElsewhere } from "../claims/held";
 import { withLeftWork } from "../claims/left-behind";
 import type { StoredRuntimeClaimDeps } from "../claims/read-stored-runtime";
@@ -178,7 +179,7 @@ async function projectInputs({ projectDir, git, mainline, shared, lists: asked, 
   const workspaces = loadWorkspaceViews(scans, nodes, plans.isJoined);
   const paths = trees?.map((tree) => tree.path);
   const lists = await asked;
-  const prs = lists ? prRows(lists, settings.checks.external) : "local";
+  const prs = lists ? prRows(lists, checkRules(settings.checks)) : "local";
   const { docs: prDocs, merged } = unrecordedPrs({ states, nodes, plans, rows: prs !== "local" && prs.ok ? prs.value : [], defaultBranch: base.branch }, gitAncestry(git), gitMergeEvidence(git, base.branch, true));
   const files = settings.board.record && plans.record.kind === "none" ? loadBacklog(projectDir) : backlog;
   const evidence = settings.board.record && plans.record.kind === "read" ? fileEvidence(git, plans.record.view, files, projectDir) : undefined;
@@ -207,8 +208,8 @@ function recentSessionDocs(plans: PlanSource, now: Date): SessionDoc[] {
   return view ? readSessions(view).filter((doc) => now.getTime() - Date.parse(doc.lastWriteAt) < SESSION_KEPT_DAYS * 24 * 60 * 60_000) : [];
 }
 
-function prRows(lists: Result<PrLists>, externalPatterns: readonly string[]): Result<PrRow[]> {
-  return lists.ok ? { ok: true, value: toPrRows(lists.value.open, lists.value.recent, externalPatterns) } : lists;
+function prRows(lists: Result<PrLists>, rules: CheckRules): Result<PrRow[]> {
+  return lists.ok ? { ok: true, value: toPrRows(lists.value.open, lists.value.recent, rules) } : lists;
 }
 
 // A branch's pr-opening.md often links its PR before the docs reach main; a spec on layout 2 links its PR documents.

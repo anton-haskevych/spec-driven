@@ -13,6 +13,7 @@ pr:
   merge: squash
 checks:
   external: ["Vercel*"]
+  required: [Build, Type check]
   infra-signatures: ["Stripe sandbox unavailable:"]
 gates:
   after-merge-main: merge-main
@@ -30,7 +31,7 @@ describe("parseSettings", () => {
       settings: {
         docs: "main",
         pr: { draft: false, merge: "squash" },
-        checks: { external: ["Vercel*"], infraSignatures: ["Stripe sandbox unavailable:"] },
+        checks: { external: ["Vercel*"], required: ["Build", "Type check"], infraSignatures: ["Stripe sandbox unavailable:"] },
         gates: { afterMergeMain: "merge-main", bootstrap: "bootstrap", perCommit: "quick", ciTriage: "ci-triage" },
         crew: DEFAULT_SETTINGS.crew,
         board: { record: false, people: [] },
@@ -41,7 +42,7 @@ describe("parseSettings", () => {
 
   test("missing keys take the defaults", () => {
     expect(parseSettings("---\npr: {}\n---\n")).toEqual({ settings: DEFAULT_SETTINGS, problems: [] });
-    expect(DEFAULT_SETTINGS).toEqual({ docs: "branch", pr: { draft: true }, checks: { external: [], infraSignatures: [] }, gates: {}, crew: { workers: 3, babysitters: 2, selfApprove: [] }, board: { record: false, people: [] } });
+    expect(DEFAULT_SETTINGS).toEqual({ docs: "branch", pr: { draft: true }, checks: { external: [], required: [], infraSignatures: [] }, gates: {}, crew: { workers: 3, babysitters: 2, selfApprove: [] }, board: { record: false, people: [] } });
   });
 
   test("wrong types and unknown keys become problems and fall back to defaults", () => {
@@ -57,6 +58,12 @@ describe("parseSettings", () => {
       "unknown key: nudge-at",
       "unknown key: color",
     ].toSorted());
+  });
+
+  test("a required check written without brackets still counts, and is reported", () => {
+    const { settings, problems } = parseSettings("---\nchecks:\n  required: Detect Changes\n---\n");
+    expect(settings.checks.required).toEqual(["Detect Changes"]);
+    expect(problems).toEqual(['checks.required must be a list of strings, e.g. checks.required: ["Build"]']);
   });
 
   test("infra signatures drop blank and * entries, which would match every log or nothing", () => {
@@ -144,7 +151,7 @@ describe("loadSettings", () => {
 describe("describeSettings", () => {
   test("one line, unset parts left out", () => {
     expect(describeSettings(parseSettings(CRM).settings)).toBe(
-      "docs on main · PRs ready · merge squash · external checks Vercel* · 1 infra signature · each commit: gate quick · after merging main: gate merge-main · fresh worktree: gate bootstrap · CI triage: gate ci-triage",
+      "docs on main · PRs ready · merge squash · external checks Vercel* · required checks Build, Type check · 1 infra signature · each commit: gate quick · after merging main: gate merge-main · fresh worktree: gate bootstrap · CI triage: gate ci-triage",
     );
     expect(describeSettings(DEFAULT_SETTINGS)).toBe("docs on branch · PRs draft · merge: ask the user");
   });

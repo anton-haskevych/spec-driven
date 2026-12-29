@@ -3,21 +3,21 @@ import { join } from "node:path";
 import { actionsJob, failedOrCancelled, prState, summarizeChecks } from "../pr/checks/checks";
 import { toPrView } from "../pr/gh-records";
 import type { Check } from "../pr/checks/types";
-import { check, prView } from "./pr-factories";
+import { check, prView, rules } from "./pr-factories";
 
 const CHECKS = toPrView(await Bun.file(join(import.meta.dir, "fixtures", "gh-pr-view-rollup-states.json")).json())?.checks ?? [];
 const OPEN = prView();
 
 describe("summarizeChecks", () => {
   test("counts buckets and sets external checks apart", () => {
-    const summary = summarizeChecks(CHECKS, ["Vercel*"]);
+    const summary = summarizeChecks(CHECKS, rules({ external: ["Vercel*"] }));
     expect(summary.counts).toEqual({ pass: 2, fail: 2, queued: 1, running: 1, skipping: 1, cancel: 1 });
     expect(summary.external).toBe(2);
     expect(summary.failing.map((check) => check.name)).toEqual(["Backend Tests", "Backend Test Results"]);
   });
 
   test("without external patterns every check counts", () => {
-    expect(summarizeChecks(CHECKS, []).counts.fail).toBe(3);
+    expect(summarizeChecks(CHECKS, rules()).counts.fail).toBe(3);
   });
 });
 
@@ -29,7 +29,7 @@ describe("failedOrCancelled", () => {
 });
 
 describe("prState", () => {
-  const summary = (...buckets: Check["bucket"][]) => summarizeChecks(buckets.map((bucket, index) => check({ name: `c${index}`, bucket })), []);
+  const summary = (...buckets: Check["bucket"][]) => summarizeChecks(buckets.map((bucket, index) => check({ name: `c${index}`, bucket })), rules());
 
   test("PR-level states first, then the checks verdict", () => {
     expect(prState({ ...OPEN, state: "MERGED", mergeable: "CONFLICTING" }, summary("fail"))).toBe("merged");

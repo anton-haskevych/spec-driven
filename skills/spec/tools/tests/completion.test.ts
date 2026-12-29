@@ -11,7 +11,7 @@ import { RECORD_REF } from "../record/layout";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { claim } from "./factories";
 import { viewOf } from "./fake-record";
-import { check } from "./pr-factories";
+import { check, rules } from "./pr-factories";
 import { joinedDocs, phaseDoc, prDoc, questionDoc, task } from "./record-factories";
 import { gitAt } from "../core/git";
 import { gitStub } from "./stub-runner";
@@ -72,10 +72,10 @@ test("finished code has to be delivered first", () => {
 test("review delivery needs green checks on the recorded held head", () => {
   const doc = prDoc({ state: "open", number: 5, branch: "feat/alpha", headRefOid: head });
   const row = { number: 5, branch: doc.branch, url: "url", draft: false, state: "OPEN" as const, headRefOid: head,
-    labels: ["hold-for-review"], checks: summarizeChecks([check()], []) };
+    labels: ["hold-for-review"], checks: summarizeChecks([check()], rules()) };
   expect(delivered(doc, [row])).toBeTrue();
   for (const change of [{ headRefOid: "b".repeat(40) }, { checks: undefined }, { labels: [] }, { review: "approved" as const }, { review: "changes-requested" as const },
-    { checks: summarizeChecks([check({ bucket: "fail" })], []) }])
+    { checks: summarizeChecks([check({ bucket: "fail" })], rules()) }])
     expect(delivered(doc, [{ ...row, ...change }])).toBeFalse();
   expect(delivered(doc, [row], "auto")).toBeFalse();
 });

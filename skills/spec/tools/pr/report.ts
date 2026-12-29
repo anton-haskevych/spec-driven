@@ -7,7 +7,7 @@ import { compareOnMain, type MainComparison } from "./failures/main-compare";
 import { infraFromLog, type InfraFact } from "./failures/triage";
 import type { Check, PrView } from "./checks/types";
 import { withUnlistedRuns } from "./checks/unlisted-runs";
-import { externalMatcher } from "./checks/verdict";
+import type { CheckRules } from "./checks/verdict";
 
 export interface FailedCheckReport {
   check: Check;
@@ -22,14 +22,14 @@ export interface PrReport {
   view: PrView;
   state: PrState;
   summary: CheckSummary | undefined;
-  externalPatterns: readonly string[];
+  rules: CheckRules;
   failures: FailedCheckReport[];
   otherPrs: readonly number[];
   triageGate?: string;
 }
 
 export interface ReportOptions {
-  externalPatterns: readonly string[];
+  rules: CheckRules;
   infraSignatures: readonly string[];
   defaultBranch: string | undefined;
   otherPrs?: readonly number[];
@@ -38,20 +38,20 @@ export interface ReportOptions {
 }
 
 export function buildReport(gh: GhClient, firstView: PrView, options: ReportOptions): PrReport {
-  const isExternal = externalMatcher(options.externalPatterns);
-  const view = withUnlistedRuns(settledView(gh, firstView), isExternal, gh.commitRuns);
+  const { rules } = options;
+  const view = withUnlistedRuns(settledView(gh, firstView), rules, gh.commitRuns);
   const base = {
     view,
-    externalPatterns: options.externalPatterns,
+    rules,
     otherPrs: options.otherPrs ?? [],
     failures: [],
     ...(options.triageGate ? { triageGate: options.triageGate } : {}),
   };
   if (view.state !== "OPEN") return { ...base, state: prState(view, undefined), summary: undefined };
 
-  const summary = summarizeChecks(view.checks, options.externalPatterns);
+  const summary = summarizeChecks(view.checks, rules);
   const jobLogs = options.jobLogs ?? savedJobLogs(gh.jobLog, undefined);
-  const failures = failedOrCancelled(view.checks, isExternal).map((check) => failedCheck(gh, jobLogs, check, options));
+  const failures = failedOrCancelled(view.checks, rules.isExternal).map((check) => failedCheck(gh, jobLogs, check, options));
   return { ...base, state: prState(view, summary), summary, failures };
 }
 
