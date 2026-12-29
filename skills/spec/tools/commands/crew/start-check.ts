@@ -2,6 +2,8 @@ import { isDeepStrictEqual } from "node:util";
 import type { BoardInputs } from "../../board/inputs";
 import { parkedPhases } from "../../board/parked";
 import { normalizePhaseHint } from "../../context/request";
+import type { LaunchObjection } from "../../crew/actions/launch-cloud";
+import { workspaceProblem } from "../../crew/workspace-overlap";
 import { startFacts, type StartFacts } from "../../crew/start-evidence";
 import type { Result } from "../../core/result";
 import { rowKey } from "../../core/row-key";
@@ -54,14 +56,17 @@ const heldOf = ({ spec, phase }: Work) => (reason: string) => spec + " " + phase
 export function startCheck({ root, deps, request }: StartOf) {
   const work = { spec: request.spec, phase: normalizePhaseHint(request.target) };
   const held = heldOf(work);
+  const unverified = (reason: string) => ({ kind: "workspace", reason: held(reason) } as const);
   let prior: Selection | undefined;
-  return (read: Result<BoardInputs>, crew: AskingCrew, placed?: string): string | { world: SelectionWorld; decide(others: AtWork): Checked } => {
-    if (!read.ok) return held("cannot read the board: " + read.reason);
+  return (read: Result<BoardInputs>, crew: AskingCrew, placed?: string): LaunchObjection | { world: SelectionWorld; decide(others: AtWork): Checked } => {
+    if (!read.ok) return unverified("cannot read the board: " + read.reason);
     const { fetch } = read.value.base;
-    if (fetch === "local" || !fetch.ok) return held("the published board could not be fetched");
+    if (fetch === "local" || !fetch.ok) return unverified("the published board could not be fetched");
     const found = evidence(read.value, work, crew, { root, deps, request });
     if (typeof found === "string") return held(found);
     const { world } = found;
+    const issue = workspaceProblem(world, work, placed ?? found.selection.tree);
+    if (issue) return unverified(issue);
     if (request.picked && (!isDeepStrictEqual(request.picked.facts, found.selection.facts) || request.picked.handoff !== world.handoffs.get(rowKey(work))))
       return held("its dependencies or handoff changed since it was picked. Tried again on the next tick");
     const scope = crew.scope(world);

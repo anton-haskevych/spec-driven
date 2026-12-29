@@ -2,7 +2,7 @@ import type { Result } from "../../core/result";
 import type { Liveness } from "../../runtime/liveness";
 import type { FoundStart, SendLookup } from "../../runtime/worker-host";
 import { claimedBy, clashWith, fullCloud, fullCrew, nameOf, occupies, releasing, withWorker, type Closing, type Crews, type Worker, type WorkerState } from "./crews";
-import { moveProblem } from "./cloud-destination";
+import { moveProblem, retryCheckout } from "./cloud-destination";
 import { changedRefill } from "./refill";
 import { canStillArrive, type StartFate } from "./start-fate";
 import { startRefusal, strangerRefusal } from "./takeover";
@@ -31,7 +31,7 @@ export function changeWorker(crews: Crews, by: string, from: Worker, to: Worker)
     // What it holds already is a fact. Only taking something new can clash.
     ?? (returns || to.cwd !== from.cwd ? clashWith(crews, to) : undefined);
   if (refused) return refuse(refused);
-  if (from.state === "starting" && to.state === "withdrawn" && to.cloud?.filled) {
+  if (from.state === "starting" && to.state === "withdrawn" && to.cloud?.filled && !to.cloud.interrupted) {
     const run = crews.runs.find(r => r.id === to.run);
     if (!run || startRefusal(run, by) || changedRefill(run, to) || fullCloud(crews, run, 0))
       to = { ...to, cloud: { ...to.cloud, superseded: true } };
@@ -41,7 +41,8 @@ export function changeWorker(crews: Crews, by: string, from: Worker, to: Worker)
 
 function sendRefusal(crews: Crews, by: string, from: Worker, to: Worker): string | undefined {
   if (from.state === "starting" && to.state === "uncertain" && to.cloud?.profile) {
-    const problem = moveProblem(crews, to, to.cloud.profile) ?? claimedBy(crews, to);
+    const problem = retryCheckout(crews, to)
+      ?? moveProblem(crews, to, to.cloud.profile) ?? claimedBy(crews, to);
     if (problem) return problem;
   }
   if (from.cloud && to.message && !from.message) {
@@ -57,6 +58,12 @@ function sendRefusal(crews: Crews, by: string, from: Worker, to: Worker): string
   return startRefusal(run, by) ?? (run && !occupies(from) ? fullCrew(crews, run, to) : undefined)
     // Its folder took a while, and "no more cloud today" can have come meanwhile.
     ?? (run && from.state === "starting" && to.cloud?.filled ? fullCloud(crews, run, 0) ?? changedRefill(run, to) : undefined);
+}
+
+export function interrupted(worker: Worker, cause: "workspace" | "sender", why: string, now: number): Worker {
+  const row = withdrawn(worker, why, now);
+  return worker.cloud && worker.sender && worker.state === "starting"
+    ? { ...row, cloud: { ...worker.cloud, interrupted: cause } } : row;
 }
 
 export function withdrawn(worker: Worker, why: string, now: number): Worker {

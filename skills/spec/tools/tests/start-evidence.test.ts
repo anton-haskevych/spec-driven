@@ -197,3 +197,19 @@ test("a reopened phase in an explicit range is still owed after deployment", asy
   two.tasks[0]!.done = true;
   expect(await f.start()).toContain("Launched:");
 });
+
+test("an unresolved checkout cannot be cleared by a coordination note or a clean first look", async () => {
+  const f = await dependent({});
+  const board = f.board();
+  const workspace = { path: f.lane, branch: "feat/alpha-pr-a", head: f.git.head, prunable: false, detached: false, locked: false, isMain: false };
+  const failed = { ...board, incomplete: [{ workspace, kind: "timeout" as const, reason: "status timed out", specs: [] }] };
+  f.deps.observeBoard = async () => ({ ok: true, value: failed });
+  const result = await f.launch("execute", "alpha", "1", "--note", "coordinated");
+  expect(result).toContain("status timed out");
+  expect(result).toContain(f.lane);
+  expect(f.workers()).toBeEmpty();
+  f.deps.observeBoard = async since => ({ ok: true, value: since === undefined ? board : failed });
+  await f.schedule();
+  expect(f.sent()).toBe(0);
+  expect(f.workers()).toMatchObject([{ state: "withdrawn" }]);
+});

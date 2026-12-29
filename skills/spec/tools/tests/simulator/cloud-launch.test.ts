@@ -109,3 +109,24 @@ test("provider approval holds the launch past arrival until resolution and a fre
   await it.tick(ALPHA);
   expect(it.row()).toMatchObject({ state: "started", cloud: { session: "session_01Claude" } });
 });
+
+test("a second crew recovers a dead sender but a changed branch keeps the original refill waiting", async () => {
+  const it = story();
+  it.editRun(ALPHA, run => ({ ok: true, value: { ...run, workers: 0, cloudRefill: { host: "claude", home: "/first", limit: "uncapped" } } }));
+  await it.happens({ what: "tick", crew: ALPHA });
+  const at = await it.until(/^start .* in the cloud$/);
+  const first = it.store.read().workers.find(w => w.cloud)!;
+  expect(first).toMatchObject({ state: "starting", cloud: { base: "c0ffee", filled: true } });
+  at.dies();
+  await it.tick(BETA);
+  const branch = first.cloud!.branch;
+  it.cloud.branches.set(branch, "someone else's work");
+  await it.tick(ALPHA);
+  expect(it.cloud.branches.get(branch)).toBe("someone else's work");
+  expect(it.rows(first.target)).toEqual(["withdrawn"]);
+  it.cloud.branches.delete(branch);
+  await it.tick(ALPHA);
+  await it.tick(ALPHA);
+  expect(it.rows(first.target)).toEqual(["withdrawn", "started"]);
+  expect(it.running().filter(title => title === first.title)).toEqual([first.title]);
+});

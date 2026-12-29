@@ -2,12 +2,15 @@ import type { StartFacts } from "./start-evidence";
 import type { Result } from "../core/result";
 import { launchRequest } from "../launch/request";
 import type { PlaceFn } from "../launch/place-for-launch";
+import type { LaunchObjection } from "./actions/launch-cloud";
 import type { LaunchPorts } from "./actions/tick";
 import type { CrewStore } from "./actions/worker-row";
 import type { CrewDeps } from "./deps";
 import { traitsOf } from "./host-traits";
 import { placeWorker, writeBrief, type Assignment, type PlacedWorker } from "./prepare-worker";
-import type { Worker } from "./rules/crews";
+import { clashWith, type Worker } from "./rules/crews";
+import { retryCheckout } from "./rules/cloud-destination";
+import { unseenInCloud } from "./left-work";
 import { workerStart } from "./start-request";
 
 // How a new worker gets its folder and its first message. Only the process that took the slot knows what it is told, so
@@ -27,7 +30,7 @@ export interface LaunchWorld {
   briefs: string;
   toldTo(worker: Worker): Told;
   // Looks at the board again, now that the folder is there. Says why it should not start after all.
-  objection(worker: Worker, remember?: (facts: StartFacts) => void): Promise<string | undefined>;
+  objection(worker: Worker, remember?: (facts: StartFacts) => void): Promise<LaunchObjection | undefined>;
 }
 
 export type PlacementsOf = Pick<LaunchPorts, "place" | "request"> & {
@@ -49,6 +52,14 @@ export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection 
     if (!plugin.ok) return plugin;
     const placed = await placeWorker(deps, { ...worker, runner: crew.runner }, placeTree);
     if (!placed.ok) return placed;
+    if (worker.cloud) {
+      const rows = store.read(), checkout = { cwd: placed.value.tree, branch: placed.value.branch };
+      const there = { ...worker, ...checkout };
+      const changed = retryCheckout(rows, there) ?? clashWith(rows, there);
+      if (changed) return refuse(changed);
+      const edits = unseenInCloud(checkout.cwd, deps.runner);
+      if (edits) return { ok: false, reason: edits, interrupted: checkout };
+    }
     folders.set(worker.id, placed.value);
     const { tree, branch, head, progress } = placed.value;
     const { hold, review } = toldTo(worker);
@@ -70,7 +81,7 @@ export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection 
       const plugin = deps.plugin();
       if (!plugin.ok) return plugin;
       const against = await objection(worker);
-      if (against !== undefined) return refuse(against);
+      if (against !== undefined) return refuse(typeof against === "string" ? against : against.reason);
       const brief = writeBrief(deps, briefs, worker, folder, { ...told, overseer, instructions });
       return { ok: true, value: workerStart({ runtime: host, cwd: folder.tree, title, request: words.value, brief, revision: plugin.value.revision }) };
     },
