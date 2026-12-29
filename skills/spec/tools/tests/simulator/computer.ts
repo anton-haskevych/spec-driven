@@ -79,6 +79,12 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     return {
       me: self.id, hostOf: (worker) => hostOf(self, worker), isGone: jobs.isGone, now: () => now, crews: () => store.read(),
       liveness: (worker) => liveness(self, worker),
+      reconcile({ spec, target, cloud: attempt, branch }) {
+        if (origin.offline || origin.refs.has(spec + "/" + target) || !attempt || cloud.branches.has(attempt.branch)
+          || (attempt.base && (!branch || cloud.branches.get(branch) !== attempt.base)))
+          return { ok: false, reason: "origin has not cleared the launch" };
+        return { ok: true, value: undefined };
+      },
       async measure({ title }) {
         await self.outside(`measure ${title}`);
         return { doneTasks: phaseOf(title)?.done ? ["1"] : [] };
