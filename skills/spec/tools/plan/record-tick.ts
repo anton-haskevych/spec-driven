@@ -102,7 +102,9 @@ function outcomeOf(written: RecordWrite, seen: TickSeen | undefined, intent: Tic
       return { kind: "saved", line: seen?.kind === "ticked" ? tickedLine(seen, intent, tail) : `tick: ${intent.task} done` };
     case "unchanged":
       return { kind: "unchanged", line: `tick: ${intent.task} is already done (${evidenceLabel(seen?.kind === "already" ? seen.task.evidence : intent.evidence)})` };
-    default:
+    case "conflict":
+    case "invalid":
+    case "refused":
       return storeRefusal(written, "tick again");
   }
 }

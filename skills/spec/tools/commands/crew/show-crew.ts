@@ -16,7 +16,8 @@ import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crew
 import { cloudKey, inTheCloud, limitsText, occupies, ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { freeSlots } from "../../crew/rules/slots";
 import { MACHINE_WORKERS } from "../../crew/machine";
-import { knownWorker, type Seen } from "../../crew/worker-ports";
+import { knownWorker } from "../../crew/worker-identity";
+import { type Seen } from "../../crew/worker-observer";
 import { readPlansAt } from "../../plan/read-plans";
 import { stopStatus } from "../../crew/rules/cloud-run";
 import { APP_NAMES, appOf } from "../../runtime/identity";

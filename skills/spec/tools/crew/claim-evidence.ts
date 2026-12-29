@@ -8,7 +8,7 @@ import { claimantOf } from "./claimant";
 import type { CrewDeps } from "./deps";
 import { projectCrews, type ProjectCrews } from "./project-crews";
 import type { Worker } from "./rules/crews";
-import { workerObserver } from "./worker-ports";
+import { workerObserver } from "./worker-observer";
 
 export type Claimed = Pick<Claim, "spec" | "phase" | "sessionId" | "workspace">;
 

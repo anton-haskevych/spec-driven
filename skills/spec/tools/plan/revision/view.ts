@@ -11,7 +11,6 @@ import { diskReader, docsOf, type AnySpec } from "../../core/spec-docs";
 import type { PhaseState } from "../../core/spec-state";
 import { markRequiredChecks, nodesFromSpecs, type SpecNode } from "../../graph/nodes";
 import { mainDocuments } from "../../mainline/load";
-import type { SpecState } from "../../core/spec-state";
 import { refsToPhase } from "../../phases/review-refs";
 import { approvalOf } from "../../questions/gate";
 import { phaseNeeds, readySet } from "../../ready/ready-set";
@@ -69,21 +68,6 @@ function nodesAround(root: string, folder: SpecFolder, plans: PlanSource, deps: 
   return nodes;
 }
 
-export function wholeSpecRefs<S extends AnySpec>(name: string, nodes: ReadonlyMap<string, SpecNode<S>>, state: (spec: S) => SpecState) {
-  const refs: string[] = [];
-  for (const [other, node] of nodes) {
-    if (other === name) continue;
-    for (const p of state(node.spec).phases) {
-      if (p.edges.needs.includes(name)) refs.push(other + " Phase " + p.id + " needs " + name);
-      if (p.edges.needsMerged.includes(name)) refs.push(other + " Phase " + p.id + " needs-merged " + name);
-      if (p.edges.needsDeployed.includes(name)) refs.push(other + " Phase " + p.id + " needs-deployed " + name);
-    }
-    if (node.relations.some(r => r.type === "needs" && r.target === name && !r.phases))
-      refs.push(other + " CLAUDE.md needs " + name);
-  }
-  return refs;
-}
-
 function planView(root: string, folder: SpecFolder, plans: PlanSource, nodes: Nodes, deps: PlanReadDeps, selected?: string, claims?: readonly ClaimRow[]) {
   const { name } = folder;
   const plan = plans.joined(name);
@@ -107,7 +91,7 @@ function planView(root: string, folder: SpecFolder, plans: PlanSource, nodes: No
     }
   }
   const stateFor = plans.state;
-  const whole = wholeSpecRefs(name, nodes, stateFor);
+  const whole = refsToPhase(state, undefined, nodes, stateFor);
   const phases = state.phases.filter(p => !selected || p.id === selected).map(phase => {
     const tasks = phaseTasks(phase, plan, stored?.phases);
     const incoming = refsToPhase(state, phase.id, nodes, stateFor);

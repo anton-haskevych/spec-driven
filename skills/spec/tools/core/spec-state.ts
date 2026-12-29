@@ -42,9 +42,7 @@ export interface PhaseState {
   cloud?: false;
 }
 
-// Whether nothing of a phase is left to do or to send. Merged, shipped and landed are other questions (plan/delivery-history.ts,
-// crew/landed-work.ts).
-export const phaseFinished = ({ done, pendingPush }: Pick<PhaseState, "done" | "pendingPush">): boolean => done && !pendingPush;
+export { phaseFinished } from "./spec-completion";
 
 export interface SpecState<S extends Spec = Spec> {
   fileProgress?: string;

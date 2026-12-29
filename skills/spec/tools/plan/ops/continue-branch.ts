@@ -2,36 +2,53 @@ import { isDeepStrictEqual } from "node:util";
 import { notOpenedPrDoc, prBranch, type PrDoc } from "../docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../docs/default-pr-group";
 import { shipsAloneIn } from "../docs/spec-branch-rules";
-import { phaseShipped, unprovenShipped } from "../delivery-history";
+import { shipment, unprovenShipped, type HeadEvidence } from "../delivery-history";
 import type { PhaseDoc } from "../docs/phase-doc";
 import { prDocPath } from "../kinds";
 import { phaseDocDone, readWritablePlan, type JoinedPlan } from "../state-source";
 import { isArchivedPr, readSpecPrDocs } from "../pr-sync";
 import { specBranchPlan, type SpecBranchIntent } from "./spec-branch";
 import type { RecordPlan } from "../../record/write";
+import type { RecordView } from "../../record/view";
 
 // Lanes with work no PR has shipped: open phases, and phases finished after the merge.
-export function unfinishedGroups(plan: JoinedPlan, docs: readonly PrDoc[]) {
-  return new Set(plan.phases.flatMap(p => p.code && !p.retired && p.pr && (!phaseDocDone(p) || !phaseShipped(p, docs)) ? [p.pr] : []));
+export function unfinishedGroups(plan: JoinedPlan, docs: readonly PrDoc[], evidence?: HeadEvidence) {
+  const groups = new Set<string>(), unknown = new Set<string>(), phases = new Set<string>();
+  for (const phase of plan.phases) {
+    if (!phase.code || phase.retired || !phase.pr) continue;
+    const credit = phaseDocDone(phase) ? shipment(phase, docs, evidence) : "owed";
+    if (credit === "shipped") continue;
+    if (credit === "unknown") unknown.add(phase.pr);
+    groups.add(phase.pr);
+    phases.add(phase.id);
+  }
+  return { groups, unknown, phases };
+}
+
+export function unchangedDelivery(view: RecordView, before: JoinedPlan, docs: PrDoc[]) {
+  const spec = before.spec.name;
+  return isDeepStrictEqual(readWritablePlan(view, spec), before) && isDeepStrictEqual(readSpecPrDocs(view, spec), docs);
 }
 
 // Continue a merged delivery without rewriting any task, approval or assignment.
 // Keep the original PR under its own group. Only unfinished lanes need a new delivery. A shipped phase whose merge can't
 // be proven stays with the original PR, because its lane's document starts over.
-export function continuePlan(intent: SpecBranchIntent, before: JoinedPlan, docs: PrDoc[], endedAt?: string): RecordPlan {
+export function continuePlan(intent: SpecBranchIntent, before: JoinedPlan, docs: PrDoc[], endedAt?: string, evidence?: HeadEvidence): RecordPlan {
   return view => {
     const { spec } = intent;
-    const plan = readWritablePlan(view, spec);
-    if (!plan || !isDeepStrictEqual(plan, before) || !isDeepStrictEqual(readSpecPrDocs(view, spec), docs))
+    const plan = before;
+    if (spec !== before.spec.name || !unchangedDelivery(view, before, docs))
       return { refused: "The spec changed. Check current work before continuing." };
     const prior = docs.find(d => d.group === DEFAULT_PR_GROUP);
-    const groups = unfinishedGroups(plan, docs);
+    const { groups, unknown } = unfinishedGroups(plan, docs, evidence);
+    const unread = [...unknown].find(group => !shipsAloneIn(intent, group));
+    if (unread) return { refused: "Cannot verify the merged commits for lane " + unread };
     if (!intent.isolated || plan.spec.specBranch || !prior?.number || prior.state !== "merged" || !prior.mergedSha
       || !groups.size || plan.phases.some(p => p.code && !p.retired && !p.pr))
       return { refused: "Expected a merged integration PR with unfinished named lanes." };
     const filed = plan.phases.filter(p => p.pr && groups.has(p.pr) && docs.some(d => d.group === p.pr && isArchivedPr(d) && d.branch !== prBranch(spec, d.group)));
     if (filed.length) return { refused: filed.map(p => "phase " + p.id + " has new work but is filed with a shipped PR. Give it a lane: phase set " + spec + " " + p.id + " --pr <group>").join("; ") };
-    const stays = (p: PhaseDoc) => !!p.pr && groups.has(p.pr) && !shipsAloneIn(intent, p.pr) && unprovenShipped(p, docs, endedAt);
+    const stays = (p: PhaseDoc) => !!p.pr && groups.has(p.pr) && !shipsAloneIn(intent, p.pr) && unprovenShipped(p, docs, endedAt, evidence);
     const next = specBranchPlan(intent, { stays, branch: prior.branch, endsRelease: true })(view);
     if (!("ops" in next)) return next;
     for (const group of groups) {

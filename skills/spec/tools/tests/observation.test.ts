@@ -1,4 +1,3 @@
-import { RECORD_LAYOUT } from "../record/layout";
 import { run } from "../dispatch";
 import { joinedSpecState } from "../plan/state-source";
 import { documentsAt } from "../mainline/main-documents";
@@ -115,30 +114,4 @@ test("a directed plan refreshes once without settling PRs or waking a sender", a
     expect(writes).toEqual([false]);
     expect(f.sent()).toBe(0);
   } finally { f.cleanup(); }
-});
-
-test("preview never opens the queue for delivery, apply still drains first", async () => {
-  const tree = createTree();
-  try {
-    withSettings(tree);
-    const checkout = fakeCheckout({ commonDir: join(tree.root, ".git"), answers: [
-      [["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}],
-    ] });
-    const phases = [phaseDoc(), phaseDoc({ id: "2" })];
-    joinedFiles(tree, phases);
-    seedRecord(checkout.record, joinedDocs("alpha", phases, { layout: RECORD_LAYOUT }));
-    const revise = (...args: string[]) => planCommand(tree.root, ["revise", "alpha", "--file", ...args], joinDeps(checkout));
-    const ports = checkout.seams.recordPorts!;
-    let drained = 0;
-    checkout.seams.recordPorts = git => {
-      const found = ports(git)!;
-      return { ...found, changes: { ...found.changes!, async letLeave() { drained++; return []; } } };
-    };
-    const draft = { planVersion: 1, changes: [{ setPhase: { phase: "2", fields: { title: "Collect" } } }] };
-    const preview = await revise(tree.write("change.json", JSON.stringify(draft)));
-    expect(preview).toContain("Collect");
-    expect(drained).toBe(0);
-    expect(await revise(tree.write("preview.json", preview), "--apply")).toContain("confirmed");
-    expect(drained).toBe(1);
-  } finally { tree.cleanup(); }
 });

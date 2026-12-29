@@ -1,7 +1,7 @@
 import type { Result } from "../core/result";
 import { launchRequest } from "../launch/request";
 import type { PlaceFn } from "../launch/place-for-launch";
-import type { LaunchPorts } from "./actions/launch";
+import type { LaunchPorts } from "./actions/tick";
 import type { CrewStore } from "./actions/worker-row";
 import type { CrewDeps } from "./deps";
 import { traitsOf } from "./host-traits";

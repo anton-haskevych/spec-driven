@@ -5,7 +5,7 @@ import { indexSources } from "../skills/spec/tools/tests/real-git/debt-scan-impo
 
 type TestIndex = Pick<ReturnType<typeof indexSources>, "tests" | "reverse">;
 
-export function phaseTests(changed: string[], { tests, reverse }: TestIndex) {
+export function focusedTests(changed: string[], { tests, reverse }: TestIndex) {
   const unit = (path: string) => tests.has(path) && !path.endsWith(".git.test.ts");
   const edited = changed.filter(unit);
   const guides = changed.filter(isInstruction);
@@ -35,21 +35,24 @@ function instructionChecks(path: string) {
   return checks;
 }
 
-// A change anywhere can break a crew's rules, so these always run. Together they stay within 3 seconds.
-const SIMULATOR = "skills/spec/tools/tests/simulator/";
+const TESTS = "skills/spec/tools/tests/";
+const ARCHITECTURE = ["runtime-boundaries", "module-boundaries", "lint-boundaries", "host-decisions",
+  "contributor-checks", "contributor-hooks", "phase-tests"];
+
+export function phaseTests(changed: string[], index: TestIndex) {
+  const selected = focusedTests(changed, index);
+  if (!selected.length) selected.push(TESTS + "playbook.test.ts", TESTS + "settings.test.ts");
+  const mandatory = ARCHITECTURE.map(name => TESTS + name + ".test.ts");
+  const simulator = [...index.tests].filter(path => path.startsWith(TESTS + "simulator/"));
+  return [...new Set([...mandatory, ...simulator, ...selected])];
+}
 
 if (import.meta.main) {
   const base = process.env.VERIFY_BASE || (await $`git merge-base HEAD origin/main`.quiet().nothrow()).text().trim() || "HEAD";
   const diff = await $`git diff --name-only -z ${base} -- skills`.quiet();
   const added = await $`git ls-files --others --exclude-standard -z -- skills`.quiet();
   const changed = (diff.text() + added.text()).split("\0").filter(Boolean);
-  const index = indexSources(process.cwd());
-  const files = phaseTests(changed, index);
-  if (!files.length) {
-    console.log("No matching unit tests. Running project gate and settings smoke tests.");
-    files.push("skills/spec/tools/tests/playbook.test.ts", "skills/spec/tools/tests/settings.test.ts");
-  }
-  const all = new Set([...files, ...[...index.tests].filter((path) => path.startsWith(SIMULATOR))]);
+  const all = phaseTests(changed, indexSources(process.cwd()));
   // More than the machine has cores only makes each test slower, up to its time limit.
-  await $`bun test --parallel=${Math.min(6, availableParallelism())} --bail ${[...all].map(path => "./" + path)}`;
+  await $`bun test --parallel=${Math.min(6, availableParallelism())} --bail ${all.map(path => "./" + path)}`;
 }

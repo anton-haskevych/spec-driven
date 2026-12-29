@@ -1,15 +1,14 @@
 import { parseFrontmatter, stringField } from "../core/frontmatter";
 import { withoutUndefined } from "../core/read-fields";
 import { compareDue, priorityRank, readSchedule, type Priority } from "../core/schedule";
-import { parseRef } from "../core/phase-ref";
+import { SPEC_APP } from "./source-doc";
 import { validateRecordDoc } from "../plan/kinds";
 import { contactDetailsIn } from "./contact";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
 import { hasFinishedStatus } from "../graph/nodes";
 import { addCardEdit } from "./plans";
-import type { CardDoc } from "./card-doc";
-import { readCards } from "./read";
+import { openTargets, readCards } from "./read";
 
 // What a spec's own files say about it, for the card that will carry it.
 export interface SpecCardSeed {
@@ -25,7 +24,6 @@ export interface CardSchedule {
   due?: string;
 }
 
-export const SPEC_APP = "spec";
 const H1 = /^#[ \t]+(.+?)\s*$/m;
 
 export function specCardSeed(claudeMd: string, spec: string, brief = ""): SpecCardSeed {
@@ -42,11 +40,6 @@ export function specCardSeed(claudeMd: string, spec: string, brief = ""): SpecCa
 export function missingSpecCards(view: RecordView, specs: ReadonlyMap<string, { status?: string }>): string[] {
   const covered = new Set(readCards(view).flatMap(openTargets));
   return [...specs].flatMap(([name, spec]) => !hasFinishedStatus(spec) && !covered.has(name) ? [name] : []);
-}
-
-export function openTargets(card: CardDoc): string[] {
-  if (card.status !== "open" && card.status !== "doing") return [];
-  return [...new Set(card.coveredBy.map(ref => parseRef(ref).target))];
 }
 
 type Generated = { id: string; ops: RecordOp[] } | { refused: string };

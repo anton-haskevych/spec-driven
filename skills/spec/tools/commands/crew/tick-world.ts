@@ -12,6 +12,8 @@ import type { LiveSession } from "../../sessions/live";
 // The board and GitHub as one tick reads them, and what it tells.
 
 export interface TickWorld {
+  previousCut?: import("../../plan/docs/spec-doc").SpecBranch;
+  gap?: import("../../plan/previous-delivery").DeliveryGap;
   knownClaims?: BoardInputs["knownClaims"];
   prFailure?: string;
   // Merges a waiting phase needs that this read could prove but did not write: a background pass writes nothing.
@@ -33,12 +35,12 @@ export interface TickWorld {
 }
 
 export interface TickBoards {
-  world(spec?: string): Promise<Result<TickWorld>>;
+  world(spec?: string, refresh?: true): Promise<Result<TickWorld>>;
   lookup?(branch: string): import("../../pr/gh").PrLookup;
 }
 
 // `after`: it confirms a look from then, so it is refused when nobody could read the remote since.
-export type ObserveBoard = (after?: number) => Promise<Result<BoardInputs>>;
+export type ObserveBoard = (after?: number, refresh?: true) => Promise<Result<BoardInputs>>;
 
 export interface Report {
   done: string[];

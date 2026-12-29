@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { cloudOn } from "../commands/crew/worker-hosts";
-import { knownWorker, workerPorts } from "../crew/worker-ports";
+import { knownWorker } from "../crew/worker-identity";
+import { workerPorts } from "../crew/worker-ports";
 import { arrived } from "../crew/rules/worker-life";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { crewsInMemory } from "./simulator/crews-in-memory";

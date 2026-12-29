@@ -122,7 +122,8 @@ export interface Worker {
   astray?: true;
   // It runs in the cloud. Without it, on this computer.
   cloud?: CloudRun;
-  moveToCloud?: { notes: readonly string[]; destination?: CloudDestination };
+  // A resumed worker can predate another attempt. In that case the move follows that attempt.
+  moveToCloud?: { notes: readonly string[]; destination?: CloudDestination; after?: string };
 }
 
 // One that is on no board. The overseer asked it for its crew.

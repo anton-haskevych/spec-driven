@@ -23,6 +23,12 @@ export interface ImportScanner {
   reaches(file: string, targets: readonly string[]): boolean;
 }
 
+export function runtimeImports(file: string, text = readFileSync(file, "utf8")) {
+  const source = text.replace(SHEBANG, "");
+  const loader = importLoader(file);
+  return [...new Set([...loader.scanImports(source), ...loader.scan(source).imports].map(edge => edge.path))];
+}
+
 export function importScanner(projectRoot: string): ImportScanner {
   const root = realpathSync(projectRoot);
   const importsCache = new Map<string, string[]>();
@@ -38,10 +44,7 @@ export function importScanner(projectRoot: string): ImportScanner {
   const importsOf = (file: string): string[] => {
     const cached = importsCache.get(file);
     if (cached) return cached;
-    const source = readFileSync(file, "utf8").replace(SHEBANG, "");
-    const loader = importLoader(file);
-    const paths = new Set([...loader.scanImports(source), ...loader.scan(source).imports].map(edge => edge.path));
-    const resolved = [...paths].flatMap(path => resolveInside(root, path, dirname(file)));
+    const resolved = runtimeImports(file).flatMap(path => resolveInside(root, path, dirname(file)));
     importsCache.set(file, resolved);
     return resolved;
   };

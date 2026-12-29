@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import type { BacklogItem } from "../backlog/items";
-import { backlogIndex, backlogRef, remainingFiles } from "../cards/backlog-card";
+import { backlogIndex, backlogRef, remainingFiles } from "../cards/backlog-origin";
 import { importHistory, type ImportEvidence } from "../record/import-history";
 import type { Git } from "../core/git";
 import { isUnranked } from "../cards/ranking";

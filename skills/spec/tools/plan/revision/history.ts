@@ -3,8 +3,8 @@ import type { ReadSpecFile } from "../../core/spec-docs";
 import { isPlainObject, serializeDoc } from "../../record/document";
 import { readPhaseDoc, type PhaseDoc } from "../docs/phase-doc";
 import type { JoinedPlan } from "../state-source";
-import { preferredGroups } from "./priority";
-import { newTasks } from "../ops/add";
+import { preferredGroups } from "../docs/preferred-groups";
+import { newTasks } from "../docs/new-tasks";
 
 export const HISTORY = "revision.json";
 

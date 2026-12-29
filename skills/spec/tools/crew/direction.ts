@@ -1,5 +1,5 @@
 import { SPEC_NAME } from "../launch/title";
-import { revisionScope } from "../plan/revision/scope";
+import { revisionOptions } from "../plan/revision-scope";
 
 const THEIR_WORDS = "--their-words";
 
@@ -23,7 +23,8 @@ export function direction(args: readonly string[]): Direction | undefined {
   const command = VERBS.includes(words[0] ?? "") ? words : words.slice(1);
   const [verb = "", action = "", name] = command;
   const target = verb === "ship" || verb === "spec-status" ? action : name;
-  const isPlan = spec !== undefined && revisionScope("update", [spec], command);
+  const isPlan = spec !== undefined && verb === "plan" && (action === "show"
+    || (action === "revise" && command[3] === "--file" && !!command[4] && revisionOptions(command.slice(5)).also?.length === 0));
   const isAllowed = isPlan || verb === "ship" || verb === "spec-status" || (verb === "question" && action === "answer") || (verb === "phase" && PHASE_CHANGES.includes(action));
   if (!isAllowed || !target || !SPEC_NAME.test(target) || (spec !== undefined && spec !== target)) return undefined;
   return { ...(spec !== undefined && { spec }), command: withAnswerer(command), target, isPlan };

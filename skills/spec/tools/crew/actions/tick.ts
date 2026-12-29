@@ -9,6 +9,7 @@ import { workerRow, type CrewStore } from "./worker-row";
 // What one crew does each time it looks: finds out what became of every worker, gives back what ended sessions hold, and
 // starts what can start. Two of these at once do no harm, because every step is saved against what it was decided from.
 
+export type { LaunchPorts } from "./launch";
 export type Choice = Omit<Start, "id" | "run" | "previous" | "sender">;
 
 export interface TickPorts {

@@ -3,7 +3,7 @@ import { rowKey } from "../core/row-key";
 import { attemptsWithoutProgress, TRIES } from "./attempts";
 import type { UnlandedPhase } from "./landed-work";
 import type { Pick } from "./pick";
-import { heldDestination } from "./rules/cloud-destination";
+import { heldDestination, latestOnPhase } from "./rules/cloud-destination";
 import { neverArrived } from "./rules/cloud-arrivals";
 import { isSession, occupies, sameWork, type Worker } from "./rules/crews";
 
@@ -47,13 +47,14 @@ function newestFirst(workers: readonly Worker[]): Worker[] {
 
 // Who was on each phase last. A start that came to nothing changes nothing about its phase.
 function latestOnPhases(workers: readonly Worker[]): Worker[] {
-  const phases = workers.filter(({ kind, state }) => kind === "execute" && state !== "withdrawn");
-  return [...new Map(phases.map((worker) => [rowKey({ spec: worker.spec, phase: worker.target }), worker])).values()];
+  const phases = Map.groupBy(workers.filter(row => row.kind === "execute"), row => rowKey({ spec: row.spec, phase: row.target }));
+  return [...phases.values()].map(latestOnPhase).filter(row => row !== undefined);
 }
 
 function moving(workers: readonly Worker[], worker: Worker | undefined): Moving | undefined {
   if (!worker?.moveToCloud || occupies(worker)) return undefined;
-  const since = workers.slice(workers.indexOf(worker) + 1);
+  const after = worker.moveToCloud.after ?? worker.id;
+  const since = workers.slice(workers.findLastIndex(row => row.id === after) + 1);
   return { worker, notes: worker.moveToCloud.notes, isHeld: since.some((other) => sameWork(other, worker) && other.cloud && other.sentAt !== undefined) };
 }
 

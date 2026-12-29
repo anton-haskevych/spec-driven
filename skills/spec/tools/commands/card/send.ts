@@ -1,3 +1,4 @@
+import { cardIntentPlan } from "../../cards/intent-plan";
 import { COVERAGE_WRITER } from "../../hub/schema";
 import { findCard } from "../../cards/plans";
 import { isoTimestamp } from "../../core/schedule";
@@ -9,7 +10,7 @@ import { planWrites } from "../../record/plan-writes";
 import { recordViewOf } from "../../record/read";
 import type { RecordView } from "../../record/view";
 import { OLDER_PLUGIN, type RecordPlan } from "../../record/write";
-import { commandForCard, canRemoveCoverage, cardIntentPlan, type CardIntent } from "../../cards/intents";
+import { commandForCard, canRemoveCoverage, type CardIntent } from "../../cards/intents";
 import { ownSessionId } from "../../sessions/own";
 import type { Env } from "../../core/env";
 

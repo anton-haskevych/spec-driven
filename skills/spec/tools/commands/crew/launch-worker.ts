@@ -9,7 +9,7 @@ import { withWorker, occupies, sameWork, type CrewRun } from "../../crew/rules/c
 import { admit, lastOn, type Start } from "../../crew/rules/slots";
 import { startRefusal } from "../../crew/rules/takeover";
 import { releaseEndedClaims, removeEndedSessions } from "../../crew/settle-ended";
-import { knownWorker } from "../../crew/worker-ports";
+import { knownWorker } from "../../crew/worker-identity";
 import { deferStart, versionProblem, type WaitingStart } from "../../launch/document-starts";
 import { launchRequest } from "../../launch/request";
 import { launchedLine, launchTitle } from "../../launch/title";

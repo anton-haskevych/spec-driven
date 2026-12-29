@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { CrewDeps } from "../../crew/deps";
-import { heldDestination, type CloudDestination } from "../../crew/rules/cloud-destination";
+import { heldDestination, latestOnPhase, type CloudDestination } from "../../crew/rules/cloud-destination";
 import { cloudKey, type Worker } from "../../crew/rules/crews";
 import type { CrewLaunchRequest } from "./launch-request";
 import type { RuntimeId } from "../../runtime/sessions";
@@ -10,7 +10,7 @@ export function requestedDestination(request: CrewLaunchRequest, deps: CrewDeps,
   if (!request.cloud) return;
   const held = heldDestination(history);
   const profile = held?.cloud?.profile ?? held?.closing?.declined;
-  const prior = history.findLast(row => row.state !== "withdrawn")?.moveToCloud;
+  const prior = latestOnPhase(history)?.moveToCloud;
   const saved = held && profile ? { host: held.host, home: profile.home }
     : prior && (prior.destination ?? destination("claude", deps));
   return saved && (!request.explicitProvider || saved.host === request.cloud) ? saved : destination(request.cloud, deps);

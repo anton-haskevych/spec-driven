@@ -13,6 +13,7 @@ const PLACES = Object.keys(TRAITS);
 const isPlace = (node: SgNode | null | undefined) => node?.kind() === "string" && PLACES.includes(node.text().slice(1, -1));
 
 function guesses(source: string): string[] {
+  if (!source.includes("hosts") && !PLACES.some(place => source.includes(place))) return [];
   const root = parse(Lang.TypeScript, source).root();
   const compared = root.findAll({ rule: { kind: "binary_expression" } })
     .filter((node) => /^[!=]==?$/.test(node.field("operator")?.text() ?? "") && (isPlace(node.field("left")) || isPlace(node.field("right"))));
@@ -24,10 +25,18 @@ function guesses(source: string): string[] {
 }
 
 test("nothing in the crew guesses where a worker runs", () => {
-  // Files from before the hub know two apps and nothing else (crew/move/).
-  const files = ["crew/**/*.ts", "commands/crew/**/*.ts"].flatMap((pattern) => [...new Bun.Glob(pattern).scanSync({ cwd: tools, absolute: true })]).filter((file) => !relative(tools, file).startsWith("crew/move/"));
+  // Remove with the two-host file migration. Repeated comparisons count separately.
+  const files = ["crew/**/*.ts", "commands/crew/**/*.ts"].flatMap((pattern) => [...new Bun.Glob(pattern).scanSync({ cwd: tools, absolute: true })]);
   expect(files.length).toBeGreaterThan(100);
-  expect(files.flatMap((file) => guesses(readFileSync(file, "utf8")).map((guess) => `${relative(tools, file)}: ${guess}`))).toEqual([]);
+  const found = files.flatMap(file => guesses(readFileSync(file, "utf8")).map(guess => relative(tools, file) + ": " + guess));
+  expect(found.sort()).toEqual([
+    'crew/move/old-crews.ts: worker.host === "claude"',
+    'crew/move/old-reservations.ts: runtime !== "claude"',
+    'crew/move/old-reservations.ts: runtime !== "codex"',
+    'crew/move/old-reservations.ts: work.host === "claude"',
+    'crew/move/old-reservations.ts: work.host === "codex"',
+    'crew/move/settle.ts: worker.host === "codex"',
+  ]);
 });
 
 test("each shape of a guess is seen, and what the compiler checks is let through", () => {

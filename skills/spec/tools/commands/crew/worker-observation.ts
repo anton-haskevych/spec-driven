@@ -6,7 +6,8 @@ import { doneTaskIds } from "../../crew/finished-work";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { readPlansAt } from "../../plan/read-plans";
 import type { Worker } from "../../crew/rules/crews";
-import { workerObserver, type Seen, type WorkerWorld } from "../../crew/worker-ports";
+import { workerObserver, type Seen } from "../../crew/worker-observer";
+import { type WorkerWorld } from "../../crew/worker-ports";
 
 // What the hosts say about these workers, for whoever only looks.
 export async function seenNow(crews: ProjectCrews, deps: WorkerWorld["deps"], workers: readonly Worker[]): Promise<ReadonlyMap<string, Seen>> {

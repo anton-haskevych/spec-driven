@@ -1,6 +1,7 @@
+import { startOf } from "../worker-identity";
 import type { Action, Answer, Gate } from "../../core/run-action";
 import type { Result } from "../../core/result";
-import type { StartIdentity, StartRequest, WorkerHost } from "../../runtime/worker-host";
+import type { StartRequest, WorkerHost } from "../../runtime/worker-host";
 import type { Worker } from "../rules/crews";
 import { afterStart, afterTabOpened, arrived, withdrawn } from "../rules/worker-life";
 import { settleStart, startSession } from "./start-session";
@@ -93,12 +94,4 @@ async function lookUp({ hostOf, isGone, now }: RecoveryPorts, worker: Worker): P
   const fate = await settleStart(hostOf(worker), startOf(worker), worker.sender === undefined || isGone(worker.sender), now);
   const after = afterStart(worker, fate, now());
   return after ? next(after) : wait(fate.kind === "unknown" ? fate.reason : "somebody stopped it meanwhile");
-}
-
-// What its host needs to find a start again.
-export function startOf({ title, cwd, sentAt, thread, digest }: Worker): StartIdentity {
-  return {
-    title, cwd: cwd ?? "", ...(sentAt !== undefined && { sentAt: new Date(sentAt).toISOString() }),
-    ...(thread !== undefined && digest !== undefined && { thread: { id: thread, digest } }),
-  };
 }

@@ -20,7 +20,8 @@ import { hasItsPlace, holderOf, waitsForBoard } from "./rules/claim-holder";
 import { occupies } from "./rules/crews";
 import { leaveFolder } from "../sessions/phase-folders";
 import { waitingLine } from "./tick-step";
-import { knownWorker, type WorkerPorts } from "./worker-ports";
+import { knownWorker } from "./worker-identity";
+import { type WorkerPorts } from "./worker-ports";
 
 // What sessions that ended still hold: the claims of this clone, and at Claude a place in its list with an idle process.
 

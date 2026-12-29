@@ -31,7 +31,7 @@ hooks:
 - [Planning](native-entry.md#ordinary-planning) for card capture, prep or create in this conversation.
 - [Daily work](native-entry.md#ordinary-daily-work) for other modes and bare spec names.
 
-Follow the selected mode and pack. Skip Claude interpolation and no-Bun fallbacks. All hosts follow [capabilities.md](capabilities.md) and stop on refusal.
+Follow the selected mode and pack. Skip Claude interpolation and no-Bun fallbacks. All hosts follow [capabilities.md](capabilities.md). Stop on refusal except for the overseer's [documented crew recovery](oversee-crew.md#crew-recovery).
 
 !`bun "${CLAUDE_SKILL_DIR}/tools/spec.ts" context - 2>/dev/null <<'SPEC_ARGS'
 $ARGUMENTS
@@ -64,7 +64,7 @@ With Bun, `spec.ts context` applies these rules and a pack's `spec=` wins. Witho
 
 If `feature` is empty after extraction, resolve it as in the no-spec rule above. **Exceptions:** for `list`, the remaining text is an optional filter; do not infer from context. For `card` or `idea`, use the remaining original text as the card request. Preserve punctuation and spacing. `oversee-crew` takes an optional spec, only when named: never infer one.
 
-**Dispatch:** Start with the selected guide's Overview and follow the applicable procedure. A completed report, refusal or stop ends the request first. An overview grants no authority.
+**Dispatch:** Start with the selected guide's Overview and follow the applicable procedure. A completed report, refusal or stop ends the request first, subject to the same overseer exception. An overview grants no authority.
 
 | Token | Action |
 |-------|--------|
@@ -112,7 +112,7 @@ Worktrees change nothing here. Execute §1 puts the session in its spec PR group
 
 ## Tools
 
-Agents run the Bun scripts in `${CLAUDE_SKILL_DIR}/tools/`. The user never runs them. Use the loaded package and the host entry above. Where the mode permits a fallback without Bun or skill hooks, do the check from files. Read the last line even on exit zero. Stop on refusal.
+Agents run the Bun scripts in `${CLAUDE_SKILL_DIR}/tools/`. The user never runs them. Use the loaded package and the host entry above. Where the mode permits a fallback without Bun or skill hooks, do the check from files. Read the last line even on exit zero. Stop on refusal except for [crew recovery](oversee-crew.md#crew-recovery) by the overseer.
 
 Use the supplied context pack for the reads it covers. A completed status needs no lookup. Treat `spec-driven news:` as facts and reread a changed phase before proceeding. Matching project playbooks take precedence over plugin defaults within the host’s limits.
 

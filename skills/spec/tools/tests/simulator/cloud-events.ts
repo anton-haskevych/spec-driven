@@ -1,4 +1,5 @@
 import * as fc from "fast-check";
+import { workerRow } from "../../crew/actions/worker-row";
 import { closedWork } from "../../crew/closed-work";
 import { occupies, sameWork, type Worker } from "../../crew/rules/crews";
 import type { Calm } from "./calm";
@@ -43,13 +44,14 @@ export const cloudEvents: fc.Arbitrary<CloudEvent[]> = fc.array(fc.oneof(...clou
 
 const cloudRows = ({ store }: Computer) => store.read().workers.filter(({ cloud }) => cloud);
 
-const saveRow = ({ store }: Computer, { id }: Worker, change: (worker: Worker) => Worker) =>
-  store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((worker) => worker.id === id ? change(worker) : worker) } }));
-
 // The overseer asks for the cloud, and a crew's worker is on that phase here.
 function moves(world: Computer, which: number): void {
-  const row = pick(world.store.read().workers.filter(({ kind, state, cloud, run }) => kind === "execute" && state === "started" && !cloud && run !== undefined), which);
-  if (row) saveRow(world, row, (worker) => ({ ...worker, moveToCloud: { notes: [] } }));
+  const { workers, runs } = world.store.read();
+  const row = pick(workers.filter(({ kind, state, cloud, run }) => kind === "execute" && state === "started" && !cloud && run !== undefined), which);
+  if (!row || row.moveToCloud) return;
+  const by = runs.find(run => run.id === row.run)?.overseer;
+  if (by && workerRow(world.store, by, row.id).save(row, { ...row, moveToCloud: { notes: [] } }) === undefined)
+    world.cloud.movedAt.set(row.id, workers.length);
 }
 
 const waitsForPerson = ({ store, plan }: Computer) => {
@@ -120,7 +122,7 @@ function wrong(world: Computer): string[] {
   if (rows.some(({ leftWhy }) => leftWhy === QUIET)) reached.add("a quiet worker was closed");
   if (rows.some(({ closing, cloud }) => closing?.stoodDown && cloud?.leaves?.why === "stopped")) reached.add("a stopped worker left");
   if (rows.some(({ leftWhy }) => leftWhy === "was brought back to this computer")) reached.add("a phase was brought back");
-  if (store.read().workers.some((worker, at, all) => worker.moveToCloud && !occupies(worker) && all.slice(at + 1).some((other) => sameWork(other, worker) && other.cloud && other.state === "started"))) reached.add("a phase moved to the cloud");
+  if (store.read().workers.some((worker, at, all) => worker.moveToCloud && !occupies(worker) && all.slice(cloud.movedAt.get(worker.id) ?? at + 1).some((other) => sameWork(other, worker) && other.cloud && other.state === "started"))) reached.add("a phase moved to the cloud");
   if (cloud.late.size) reached.add("a closed launch pushed");
   if (rows.some(({ leftWhy }) => leftWhy?.startsWith("nothing came from the cloud"))) reached.add("a cloud start never arrived");
   return [
@@ -144,12 +146,12 @@ const QUIET = "went quiet in the cloud";
 const isParked = ({ cloud }: Computer, row: Worker) => cloud.lineOf(row).commits.at(-1)?.notes.some(({ value }) => value === "parked") === true;
 
 // After a stop nobody starts the phase unless a person asks. After a move nobody starts it here, and in the cloud once.
-function startedUnasked({ store, named }: Computer): string[] {
+function startedUnasked({ store, named, cloud }: Computer): string[] {
   const { workers } = store.read();
   return workers.flatMap((worker, at) => {
     const isStopped = worker.closing?.stoodDown && worker.cloud, isMoved = worker.moveToCloud && !occupies(worker) && !worker.closing?.takenOver;
     if (!isStopped && !isMoved) return [];
-    const later = workers.slice(at + 1).filter((other) => sameWork(other, worker)), first = later.findIndex(({ id, state, run }) => named.has(id) || run === undefined || state !== "withdrawn");
+    const later = workers.slice(cloud.movedAt.get(worker.id) ?? at + 1).filter((other) => sameWork(other, worker)), first = later.findIndex(({ id, state, run }) => named.has(id) || run === undefined || state !== "withdrawn");
     const tried = first < 0 ? later : later.slice(0, first + 1), byItself = tried.filter(({ id, run }) => run !== undefined && !named.has(id));
     if (isStopped) return byItself.map(({ title }) => `${title} was started again after a person stopped it`);
     return [...byItself.filter(({ cloud }) => !cloud).map(({ title }) => `${title} was started here after it moved to the cloud`),

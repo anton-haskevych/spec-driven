@@ -1,7 +1,7 @@
 import type { NotMoved } from "../project-crews";
 import { nameOf, type Worker } from "../rules/crews";
 import type { Need } from "../rules/worker-need";
-import { knownWorker } from "../worker-ports";
+import { knownWorker } from "../worker-identity";
 
 // The workers of the older version a clone waits for, and what its reader can do about them.
 

@@ -1,5 +1,6 @@
 import { cardDoc, sourceDoc } from "./record-factories";
-import { cardIntentPlan, type CardIntent } from "../cards/intents";
+import { cardIntentPlan } from "../cards/intent-plan";
+import type { CardIntent } from "../cards/intents";
 import { changesAt } from "../record/changes-here";
 import { createTree } from "./tree";
 import { fakeRecordReadPort, historyOf, seedRecord } from "./fake-record";

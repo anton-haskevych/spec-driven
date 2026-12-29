@@ -14,7 +14,8 @@ import type { Watch, Workers } from "./wait-loop";
 import { sharedWatch, type SharedWatch } from "./wait-shared";
 import { changeReason } from "./wait-state";
 import type { WatchedWorker } from "./watched-workers";
-import { knownWorker, workerObserver, type Seen } from "./worker-ports";
+import { knownWorker } from "./worker-identity";
+import { workerObserver, type Seen } from "./worker-observer";
 
 // Compares what is true now with a crew's last look. Whoever finds a difference looks again as a whole.
 

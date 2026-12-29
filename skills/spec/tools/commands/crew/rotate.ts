@@ -12,7 +12,8 @@ import { beginRotation, counts, openRotation, type Rotation } from "../../crew/r
 import { strangerRefusal } from "../../crew/rules/takeover";
 import { overseerStart } from "../../crew/start-request";
 import { asksBeforeItsFirstStep, livenessOfStarted } from "../../crew/worker-liveness";
-import { lookAt, isGone, thisProcess } from "../../crew/worker-ports";
+import { lookAt } from "../../crew/worker-observer";
+import { isGone, thisProcess } from "../../crew/worker-ports";
 import { inCheckout } from "../../launch/command-line";
 import { openTab } from "../../launch/open-terminal";
 import { overseerTitle, SPEC_NAME } from "../../launch/title";

@@ -3,7 +3,7 @@ import { isPlainObject } from "../../record/document";
 import { aboutOf, aboutPhase, nextQuestionId } from "../../questions/question-doc";
 import { normalizedRef, phasesInRef } from "../../core/phase-ref";
 import { isGateItem } from "../../core/gate";
-import { newTasks } from "../ops/add";
+import { newTasks } from "../docs/new-tasks";
 import type { JoinedPlan } from "../state-source";
 import type { PhaseDoc, Task } from "../docs/phase-doc";
 import { applyEdit } from "./changes";
