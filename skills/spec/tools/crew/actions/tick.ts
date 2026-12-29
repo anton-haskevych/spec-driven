@@ -1,7 +1,8 @@
 import type { Result } from "../../core/result";
 import { runAction, type Ran } from "../../core/run-action";
-import { fullCrew, occupies, type Crews, type Worker } from "../rules/crews";
-import { admit, lastOn, type Admission, type Start } from "../rules/slots";
+import { interruptedLaunch } from "../rules/cloud-destination";
+import { fullCrew, occupies, sameWork, type Crews, type Worker } from "../rules/crews";
+import { admit, type Admission, type Start } from "../rules/slots";
 import { launch, type LaunchPorts } from "./launch";
 import { lookAfter, type LookAfterPorts } from "./look-after";
 import { workerRow, type CrewStore } from "./worker-row";
@@ -9,15 +10,16 @@ import { workerRow, type CrewStore } from "./worker-row";
 // What one crew does each time it looks: finds out what became of every worker, gives back what ended sessions hold, and
 // starts what can start. Two of these at once do no harm, because every step is saved against what it was decided from.
 
-export type Choice = Omit<Start, "id" | "run" | "previous" | "sender">;
+export type { LaunchPorts } from "./launch";
+export type Choice = Omit<Start, "id" | "run" | "previous" | "sender" | "retryOf">;
 
 export interface TickPorts {
   // The overseer this tick speaks for. One that was replaced meanwhile starts nothing more.
   by: string;
   store: CrewStore;
-  workers: LookAfterPorts;
+  workers: LookAfterPorts & LaunchPorts;
   // Brings home what this crew's cloud workers pushed.
-  carry(): Promise<void>;
+  carry(onClosed: () => Promise<void>): Promise<void>;
   // Gives back what the sessions that ended still hold.
   settle(looked: readonly Looked[]): Promise<void>;
   // Reads the board now and says what this crew would start, best first, given the crews as they were a moment ago.
@@ -31,21 +33,28 @@ export interface Looked { worker: Worker; ran: Ran<Worker> | { kind: "failed"; r
 export interface Tried { choice: Choice; ran: Ran<Worker> | { kind: "waits" | "not taken"; reason: string } }
 
 export async function tick(ports: TickPorts, run: string): Promise<{ looked: Looked[]; tried: Tried[] }> {
-  // First: whoever finished ends with its tasks ticked, before anybody is chosen for them.
-  await ports.carry();
+  const tried: Tried[] = [];
+  const schedule = async (looked: Looked[]) => {
+    await ports.settle(looked);
+    const seen = ports.store.read();
+    const choices = await ports.choose(seen);
+    const fresh = Iterator.from(choices).filter(choice => !tried.some(previous => sameWork(previous.choice, choice) && previous.ran.kind !== "waits" && previous.ran.kind !== "not taken"));
+    tried.push(...await startChoices(ports, run, seen, fresh));
+  };
+  await ports.carry(() => schedule([]));
   const looked = await lookAfterAll(ports);
-  await ports.settle(looked);
-  // Before the board: whoever finishes a phase in between is then somebody new on it, and it isn't started again.
-  const seen = ports.store.read();
-  return { looked, tried: await startChoices(ports, run, seen, await ports.choose(seen)) };
+  await schedule(looked);
+  return { looked, tried };
 }
 
 // Somebody may have resumed one that left, or its start arrives late.
 const LEFT_LATELY_MS = 60 * 60_000;
 
+interface LookingAfter { store: CrewStore; by: string; workers: LookAfterPorts }
+
 // Every worker of this computer, also those of other crews and of nobody. A crew without an overseer would keep its slots
 // otherwise. One that can't be looked at stops none of the others.
-export async function lookAfterAll(ports: Pick<TickPorts, "store" | "by" | "workers">): Promise<Looked[]> {
+export async function lookAfterAll(ports: LookingAfter): Promise<Looked[]> {
   const now = ports.workers.now();
   const looked: Looked[] = [];
   for (const worker of ports.store.read().workers)
@@ -53,7 +62,7 @@ export async function lookAfterAll(ports: Pick<TickPorts, "store" | "by" | "work
   return looked;
 }
 
-export async function lookAfterOne({ store, by, workers }: Pick<TickPorts, "store" | "by" | "workers">, worker: Worker): Promise<Looked> {
+export async function lookAfterOne({ store, by, workers }: LookingAfter, worker: Worker): Promise<Looked> {
   const ran = await runAction(workerRow(store, by, worker.id), lookAfter(workers)).catch((error: unknown) => ({ kind: "failed", reason: String(error) } as const));
   return { worker, ran };
 }
@@ -68,7 +77,16 @@ async function startChoices(ports: TickPorts, id: string, seen: Crews, choices: 
       const now = store.read();
       const run = now.runs.find((each) => each.id === id);
       if (!run || (!value.cloud && fullCrew(now, run, { kind: value.kind }))) return;
-      const taken = admitAndLaunch(ports, () => ({ ...value, id: newId(), run: id, sender: workers.me, previous: lastOn(seen, value) }));
+      const prior = seen.workers.findLast(row => sameWork(row, value));
+      const retry = prior && interruptedLaunch(prior) ? prior : undefined;
+      if (retry) {
+        const checked = workers.reconcile?.(retry);
+        if (!checked?.ok) {
+          tried.push({ choice: value, ran: { kind: "not taken", reason: checked?.reason ?? "cannot verify the interrupted launch" } });
+          continue;
+        }
+      }
+      const taken = admitAndLaunch(ports, () => ({ ...value, id: newId(), run: id, sender: workers.me, previous: prior?.id, retryOf: retry?.id }));
       if (taken.kind !== "admitted") {
         tried.push({ choice: value, ran: { kind: taken.kind === "waits" ? "waits" : "not taken", reason: taken.reason } });
         if (taken.kind === "waits") return;

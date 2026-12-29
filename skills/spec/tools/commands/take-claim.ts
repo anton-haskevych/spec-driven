@@ -11,9 +11,10 @@ import { releaseClaim, releaseOnRemote } from "../claims/release";
 import { claimStatus, isStale, takeRefusal } from "../claims/rules";
 import { takeOnRemote } from "../claims/take-claim";
 import type { ClaimWorld } from "../claims/world";
-import { seamsOf } from "../core/git-seams";
+import { senderOf } from "../sync/write-ports";
 import type { Result } from "../core/result";
 import type { Held, Start } from "../crew/rules/release-hold";
+import { verifyStart } from "../crew/verify-start";
 import { startHold } from "../plan/release-request";
 import { isRecent, lastSignOf } from "../context/last-sign";
 import { readPlansAt } from "../plan/read-plans";
@@ -75,7 +76,7 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
     return refuse(taken.reason);
   }
   const { kind, pushed, line } = taken.value;
-  const held = startHold(projectDir, deps, { spec, phase, claim: kind });
+  const held = claimHold(projectDir, deps, world, taking, taken.value);
   if (held && !(held.unread && kind !== "new")) return refuseHeld(world, held, { spec, phase, had, pushed: pushed?.claim }, deps, refuse);
   if (pushed) {
     const stored = storeTaken(world.hub, world.project, pushed.claim, pushed.since, pushed.isOwn);
@@ -91,6 +92,15 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
   const noted = places?.claimed(who);
   const notes = noted && !noted.ok ? [`claim: this computer could not note that you have it (${noted.reason}). Run claim take again`] : [];
   return pushAfterTake(projectDir, deps.runner, [line, ...notes].join("\n"), world);
+}
+
+function claimHold(projectDir: string, deps: ClaimDeps, world: ClaimWorld, { spec, phase }: Taking, { pushed, kind }: Taken) {
+  const { assigned, runner } = deps;
+  const fresh = pushed && !pushed.isOwn;
+  return startHold(projectDir, deps, { spec, phase, claim: kind,
+    ...(fresh && { selected: world.selected, fileBase: world.fileBase }),
+    verify: fresh && assigned && !assigned.hasClaimed
+      ? plans => verifyStart(projectDir, runner, plans, { ...assigned, spec, phase, local: true }) : undefined });
 }
 
 function take(world: ClaimWorld, claim: Claim, { had, isOwn: isAlready }: { had: ClaimRow | undefined; isOwn: boolean }, deps: ClaimDeps): Result<Taken> {
@@ -144,7 +154,7 @@ async function refuseHeld(world: ClaimWorld, held: Held, { spec, phase, had, pus
 // Starts who looks after claims without an answer, unless somebody does already.
 export async function settleLater({ git, hub, project }: ClaimWorld, deps: ClaimDeps): Promise<void> {
   const here = cloneHere(git), turn = takeSendingWhenLeft(hub, project, Date.now());
-  if (here.ok && turn) await seamsOf(deps).startSender({ project, commonDir: here.value.commonDir, turn });
+  if (here.ok && turn) await senderOf(deps)({ project, commonDir: here.value.commonDir, turn });
 }
 
 function phaseRefusal(world: ClaimWorld, spec: string, phase: string, takeOver: boolean): string | undefined {

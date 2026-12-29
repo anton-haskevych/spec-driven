@@ -4,6 +4,7 @@ import { parsePhaseLines } from "../core/progress";
 import { specStateFrom, type SpecState } from "../core/spec-state";
 import { phaseEdgeIssues } from "../doctor/phase-edges";
 import type { SpecNode } from "../graph/nodes";
+import { buildOrder } from "../ready/build-order";
 import { phaseNeeds, readySet } from "../ready/ready-set";
 import { phaseState, specNode } from "./factories";
 import type { SpecFolder } from "../core/spec-folders";
@@ -118,8 +119,35 @@ describe("readySet", () => {
 
 describe("whole-spec needs", () => {
   const giftCards = specNode({ spec: { name: "gift-cards", dir: "/specs/gift-cards" }, status: "prep" });
-  const waitsOn = (node: SpecNode, field: "needs" | "needs-deployed" = "needs") =>
+  const waitsOn = (node: SpecNode, field: "needs" | "needs-merged" | "needs-deployed" = "needs") =>
     readySet(state([phaseState({ id: "14", edges: edges({ [field]: [node.spec.name] }) })]), new Map([[node.spec.name, node]]));
+
+  test.each(["active", "done", "abandoned"])("%s without a producer only satisfies completion", status => {
+    const node: SpecNode = { ...safety, status, phases: [
+      { id: "1", done: true, deployed: true, merged: true, retired: true },
+      { id: "2", done: false, deployed: false, code: false, work: "check" },
+      { id: "3", done: false, deployed: false, code: false, work: "ask" },
+    ] };
+    const nodes = new Map([["safety", node]]);
+    const consumer = state(["needs", "needs-merged", "needs-deployed"].map(id =>
+      phaseState({ id, edges: edges({ [id]: ["safety"] }) })));
+    expect(readySet(consumer, nodes).ready.map(p => p.id)).toEqual(["needs"]);
+    expect(buildOrder(consumer, nodes).waiting.map(w => w.phase.id)).toEqual(["needs-merged", "needs-deployed"]);
+  });
+
+  test("closed status cannot supply release evidence or hide a required check", () => {
+    const code = { id: "1", done: true, merged: true, deployed: false };
+    const check = { id: "2", done: false, deployed: false, work: "check" as const, code: false, required: true };
+    const node = { ...safety, status: "done", phases: [code, check] };
+    expect(waitsOn(node).ready).toHaveLength(1);
+    expect(waitsOn(node, "needs-merged").ready).toBeEmpty();
+    check.done = true;
+    expect(waitsOn(node, "needs-merged").ready).toHaveLength(1);
+    expect(waitsOn(node, "needs-deployed").ready).toBeEmpty();
+    code.deployed = true;
+    expect(waitsOn(node, "needs-deployed").ready).toHaveLength(1);
+    expect(waitsOn({ ...node, status: "abandoned" }, "needs-deployed").ready).toBeEmpty();
+  });
 
   test("a spec with no phases yet resolves, and the phase waits until that spec is finished", () => {
     expect(waitsOn(giftCards).waiting[0]?.reasons).toEqual(["needs gift-cards"]);

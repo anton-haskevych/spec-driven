@@ -31,7 +31,7 @@ hooks:
 - [Planning](native-entry.md#ordinary-planning) for card capture, prep or create in this conversation.
 - [Daily work](native-entry.md#ordinary-daily-work) for other modes and bare spec names.
 
-Follow the selected mode and pack. Skip Claude interpolation and no-Bun fallbacks. All hosts follow [capabilities.md](capabilities.md) and stop on refusal.
+Follow the selected mode and pack. Skip Claude interpolation and no-Bun fallbacks. All hosts follow [capabilities.md](capabilities.md). Stop on refusal except for the overseer's [documented crew recovery](oversee-crew.md#crew-recovery).
 
 !`bun "${CLAUDE_SKILL_DIR}/tools/spec.ts" context - 2>/dev/null <<'SPEC_ARGS'
 $ARGUMENTS
@@ -64,7 +64,7 @@ With Bun, `spec.ts context` applies these rules and a pack's `spec=` wins. Witho
 
 If `feature` is empty after extraction, resolve it as in the no-spec rule above. **Exceptions:** for `list`, the remaining text is an optional filter; do not infer from context. For `card` or `idea`, use the remaining original text as the card request. Preserve punctuation and spacing. `oversee-crew` takes an optional spec, only when named: never infer one.
 
-**Dispatch:** Start with the selected guide's Overview and follow the applicable procedure. A completed report, refusal or stop ends the request first. An overview grants no authority.
+**Dispatch:** Start with the selected guide's Overview and follow the applicable procedure. A completed report, refusal or stop ends the request first, subject to the same overseer exception. An overview grants no authority.
 
 | Token | Action |
 |-------|--------|
@@ -112,7 +112,7 @@ Worktrees change nothing here. Execute §1 puts the session in its spec PR group
 
 ## Tools
 
-Agents run the Bun scripts in `${CLAUDE_SKILL_DIR}/tools/`. The user never runs them. Use the loaded package and the host entry above. Where the mode permits a fallback without Bun or skill hooks, do the check from files. Read the last line even on exit zero. Stop on refusal.
+Agents run the Bun scripts in `${CLAUDE_SKILL_DIR}/tools/`. The user never runs them. Use the loaded package and the host entry above. Where the mode permits a fallback without Bun or skill hooks, do the check from files. Read the last line even on exit zero. Stop on refusal except for [crew recovery](oversee-crew.md#crew-recovery) by the overseer.
 
 Use the supplied context pack for the reads it covers. A completed status needs no lookup. Treat `spec-driven news:` as facts and reread a changed phase before proceeding. Matching project playbooks take precedence over plugin defaults within the host’s limits.
 
@@ -138,7 +138,7 @@ Before sending or resolving a conflict, follow [publication and recovery](refere
 
 ## Plan changes
 
-Give each phase exactly one [work kind](references/layout.md#work-kinds). Separate different results before writing tasks. Before a plan edit or manual board read, open [plan changes and sources](references/plan-changes.md). Use [revision](references/plan-changes.md#revise-existing-work-together) for agreed reorganizations. A preview never grants approval. Never recreate an existing plan with `plan apply`.
+Give each phase exactly one [work kind](references/layout.md#work-kinds). Separate different results before writing tasks. Before a plan edit or manual board read, open [plan changes and sources](references/plan-changes.md). Use [revision](references/plan-changes.md#revise-existing-work-together) for agreed reorganizations. Use the readiness line from the plan view or revision preview to explain what could start. A preview never grants approval. Never recreate an existing plan with `plan apply`.
 
 Join before individual phase changes in execute, review, update or handoff. Revisions preserve each plan’s original home. Read live progress with `context status <spec>` or `context execute <spec> <phase>`. Keep joined progress, questions and handoffs on the board, even when origin is unavailable. Use the phase writers and report their actual result. Preserve all gate and evidence requirements. Only a file plan can be changed by hand without Bun.
 

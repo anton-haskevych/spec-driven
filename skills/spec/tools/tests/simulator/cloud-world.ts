@@ -24,6 +24,7 @@ export const tasksOf = ({ id }: Pick<Phase, "id">) => [`${id}.1`, `${id}.2`];
 export const laneOf = ({ spec, group }: Pick<Phase, "spec" | "group">) => `feat/${spec}-${group}`;
 
 export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worker[], violations: string[], now: () => number) {
+  const writes: { worker: string; tip: string; destination: string }[] = [];
   const lines = new Map<string, Line>();
   // Which commits each commit has, itself included.
   const holds = new Map<string, ReadonlySet<string>>([[BASE, new Set([BASE])]]);
@@ -96,8 +97,8 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
 
   // The newest worker whose machine really never came up, as of then, unless one that was made after it did. `tried`: who
   // was sent since and shows nothing yet.
-  function trouble(at: number) {
-    const there = workers().filter(({ cloud, madeAt, sentAt }) => cloud && sentAt !== undefined && madeAt <= at), hasPushed = (row: Worker) => { const { at: first } = lineOf(row); return first !== undefined && first <= (row.leftAt ?? Infinity); };
+  function trouble(at: number, reservedBy = at) {
+    const there = workers().filter(({ cloud, madeAt, sentAt }) => cloud && sentAt !== undefined && madeAt <= reservedBy), hasPushed = (row: Worker) => { const { at: first } = lineOf(row); return first !== undefined && first <= (row.leftAt ?? Infinity); };
     const isDead = (row: Worker) => (row.leftAt ?? Infinity) <= at && !hasPushed(row) && (row.state === "withdrawn" || row.cloud?.leaves?.why === "silent");
     // For starts at the same time, the first in stored order sets the hour.
     const dead = there.filter(isDead).toSorted((a, b) => b.madeAt - a.madeAt)[0], later = there.filter(({ madeAt }) => dead && madeAt > dead.madeAt);
@@ -115,6 +116,8 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
 
   return {
     late, sight, stuck, woken, machines,
+    // Number of rows already present when the overseer requested each move.
+    movedAt: new Map<string, number>(),
     rows: () => workers().filter(({ cloud }) => cloud),
     // A start without an answer never arrived, from now on.
     losesStarts: false,
@@ -142,7 +145,7 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
       const own = workers().filter(({ cloud, run, state }) => cloud && run === row.run && LIVE.includes(state)).length;
       const run = runs.find(({ id }) => id === row.run), refill = run?.cloudRefill;
       const limit = refill === "invalid" ? 0 : refill?.limit ?? run?.cloudWorkers ?? 0;
-      const { dead, isPaused, tried } = trouble(row.madeAt), before = workers().filter(({ id, spec, target, kind }) => id !== row.id && kind === "execute" && spec === row.spec && target === row.target);
+      const { dead, isPaused, tried } = trouble(now(), row.madeAt), before = workers().filter(({ id, spec, target, kind }) => id !== row.id && kind === "execute" && spec === row.spec && target === row.target);
       return [
         ...limit !== "uncapped" && own > limit ? [`${row.title} is number ${own} in the cloud, and a person said ${limit}`] : [],
         ...refill && refill !== "invalid" && (row.host !== refill.host || row.cloud.profile?.home !== refill.home) ? [`${row.title} went to the wrong account`] : [],
@@ -159,17 +162,34 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
         if (tip !== undefined && saved.get(cloud!.branch)?.tip !== tip) saved.set(cloud!.branch, { tip, since: readAt });
       }
     },
-    plan, branches, violations, questions, has, phaseOf, isDone, lineOf, act,
+    unreadable: new Set<string>(),
+    pulls: new Map<string, import("../../pr/pull-event-rules").SeenPull>(),
+    shared: new Set<string>(),
+    merge(worker: Worker, destination: string) {
+      branches.set("main", commit(branches.get("main") ?? BASE, branches.get(destination)!));
+      phaseOf(worker).merged = true;
+    },
+    prepare(worker: Worker) {
+      const phase = phaseOf(worker), lane = laneOf(phase), head = branches.get(lane), main = branches.get("main");
+      if (phase.needsMerged?.length && head && main && !has(head, main)) branches.set(lane, commit(head, main));
+      return branches.get(lane);
+    },
+    plan, branches, violations, questions, has, phaseOf, isDone, lineOf, act, push,
     // Which process is at a worker, by its turn and in truth.
     turns: new Map<string, string>(),
     delivering: new Map<string, string>(),
     // By worker and commit.
-    delivered: new Set<string>(),
+    writes,
+    snapshots: new Set<string>(),
+    sharedPushes: [] as string[],
+    get delivered() { return new Set(writes.map(({ worker, tip }) => worker + " " + tip)); },
     notes: new Map<string, string>(),
+    tickAttempts: [] as string[],
     ticks: () => ticks,
     unsent: () => ticks.filter(({ at }) => at === "here").map((tick) => ({ ...tick, held: false })),
     // The board as this computer shows it, also with what is only saved here.
     tick(tick: Tick) {
+      this.tickAttempts.push(tick.task);
       const phase = phaseOf({ spec: tick.spec, target: tick.phase });
       if (!isDone(phase, tick.task)) ticks.push(tick);
       phase.done = tasksOf(phase).every((task) => isDone(phase, task));
@@ -179,7 +199,8 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
       ticks = ticks.filter((each) => each !== tick);
       phaseOf({ spec: tick.spec, target: tick.phase }).done = false;
     },
-    laneMoves(row: Worker) { const lane = laneOf(phaseOf(row)); branches.set(lane, commit(branches.get(lane)!)); },
+    advance(branch: string) { branches.set(branch, commit(branches.get(branch)!)); },
+    laneMoves(row: Worker) { this.advance(laneOf(phaseOf(row))); },
     goesWrong(row: Worker, what: Wrong) { const tip = lineOf(row).commits.at(-1)?.sha; if (tip) lineOf(row).wrong = { tip, what }; },
   };
 }

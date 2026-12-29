@@ -97,3 +97,28 @@ describe("lanes in spec-branch mode", () => {
     expect(pick(on, [], [])).toContain("3");
   });
 });
+
+test("the board admits only independent checkouts and publications on joined specs", () => {
+  const phases = ["A", "B", "C"].map((pr, i) => phaseState({ id: String(i + 1),
+    edges: { declared: true, needs: [], needsMerged: [], needsDeployed: [], pr, sameFilesAs: i === 2 ? ["1"] : [] } }));
+  const state = { spec: { name: "alpha", dir: "/a" }, phases, hasProgress: true };
+  const layout = specLayout(state);
+  const ready = phases.map(({ id }) => readyRow({ phase: id, target: { workspace: "/" + id } }));
+  const pick = (active: { spec: string; phase: string; cwd?: string }[] = [], joined = ["alpha"]) => pickRows({
+    ready, states: new Map([["alpha", state]]), layouts: new Map([["alpha", layout]]), busy: new Set(active.map(w => w.spec)),
+    board: { active, joined: new Set(joined) }, awaited: [], unanswered: [], me: "anton", slots: 5,
+  }).map(w => w.phase);
+  expect(pick()).toEqual(["1", "2"]);
+  expect(pick([], [])).toEqual(["1"]);
+  expect(pick([{ spec: "alpha", phase: "1" }])).toEqual([]);
+  expect(pick([{ spec: "alpha", phase: "1", cwd: "/1" }])).toEqual(["2"]);
+  layout.groups.get("B")!.branch = layout.groups.get("A")!.branch;
+  expect(pick()).toEqual(["1"]);
+  layout.groups.get("B")!.branch = "other";
+  ready[1]!.target = { workspace: "/1" };
+  expect(pick()).toEqual(["1"]);
+  ready[1]!.target = { newWorktree: "1" };
+  expect(pick()).toEqual(["1"]);
+  delete ready[1]!.target;
+  expect(pick()).toEqual(["1"]);
+});

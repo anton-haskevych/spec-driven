@@ -56,12 +56,10 @@ interface MergeWait {
 
 export function mergeWaits(state: SpecState, nodes: ReadonlyMap<string, SpecNode>): MergeWait[] {
   return state.phases.filter((phase) => !phase.done).flatMap((phase) => phase.edges.needsMerged.flatMap((ref) => {
-    const resolved = resolvePhaseRef(ref, state, nodes);
-    return resolved.kind === "unknown" ? [] : resolved.phases.filter(({ merged }) => !merged).map(({ label }) => {
-      const at = label.indexOf("#");
-      const detail = waitDetail(phase, ref);
-      return { ...(detail && { detail }), phase: phase.id, spec: at < 0 ? state.spec.name : label.slice(0, at), id: label.slice(at + 1) };
-    });
+    const resolved = resolvePhaseRef(ref, state, nodes, "merged");
+    const detail = waitDetail(phase, ref);
+    return resolved.kind === "unknown" ? [] : resolved.phases.flatMap(({ spec, id, met, until }) =>
+      !met && id && until === "merged" ? [{ ...(detail && { detail }), phase: phase.id, spec, id }] : []);
   }));
 }
 
@@ -95,12 +93,17 @@ export function owedMerges({ states, nodes, joined, prs }: MergeWorld, evidence:
   });
 }
 
+function containment(git: Git, sha: string, tip: string) {
+  const { code } = git.run(["--no-replace-objects", "merge-base", "--is-ancestor", sha, tip]);
+  return code === 0 ? "yes" : code === 1 ? "no" : "unknown";
+}
+
+export function localHeads(git: Git): Pick<MergeEvidence, "inHead"> {
+  return { inHead: (sha, { head }) => containment(git, sha, head) };
+}
+
 // `fetched`: the caller has just brought the default branch up to date.
 export function gitMergeEvidence(git: Git, branch: string, fetched = false): MergeEvidence {
-  const contains = (sha: string, tip: string) => {
-    const { code } = git.run(["--no-replace-objects", "merge-base", "--is-ancestor", sha, tip]);
-    return code === 0 ? "yes" : code === 1 ? "no" : "unknown";
-  };
   const fetchedRefs = new Set(fetched ? [branch] : []);
   const fetchOnce = (ref: string) => {
     if (fetchedRefs.has(ref)) return false;
@@ -110,14 +113,14 @@ export function gitMergeEvidence(git: Git, branch: string, fetched = false): Mer
   return {
     onDefault(sha) {
       const tip = `refs/remotes/origin/${branch}`;
-      const known = contains(sha, tip);
-      return known !== "yes" && fetchOnce(branch) ? contains(sha, tip) : known;
+      const known = containment(git, sha, tip);
+      return known !== "yes" && fetchOnce(branch) ? containment(git, sha, tip) : known;
     },
     // A squash merge leaves the PR's own commits on no branch; GitHub keeps them under refs/pull. With the head here
     // a commit this clone lacks isn't in it, so asking again would never help.
     inHead(sha, { number, head }) {
-      const known = contains(sha, head);
-      return known === "unknown" && contains(head, head) !== "yes" && fetchOnce(`refs/pull/${number}/head`) ? contains(sha, head) : known;
+      const known = containment(git, sha, head);
+      return known === "unknown" && containment(git, head, head) !== "yes" && fetchOnce(`refs/pull/${number}/head`) ? containment(git, sha, head) : known;
     },
   };
 }

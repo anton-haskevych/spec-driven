@@ -8,7 +8,7 @@ import { isHere } from "../claims/on-this-computer";
 import { releaseClaim } from "../claims/release";
 import type { ClaimWorld } from "../claims/world";
 import { madeBy } from "../plan/send-first";
-import { seamsOf } from "../core/git-seams";
+import { senderOf } from "../sync/write-ports";
 import { takeSendingWhenLeft } from "../record/sending-turn";
 import { unsentChanges } from "../record/unsent";
 import { bookkeeping } from "../hub/change";
@@ -75,7 +75,7 @@ async function giveBackLater(world: ClaimWorld, own: readonly ClaimRow[], about:
   await giveUpAttempts(world, about, session, deps);
   // Whoever sends now can be an older version, which leaves this. So without a turn the new process waits for one.
   const turn = takeSendingWhenLeft(hub, project, Date.now());
-  await seamsOf(deps).startSender({ project, commonDir, ...(turn && { turn }) });
+  await senderOf(deps)({ project, commonDir, ...(turn && { turn }) });
   const line = `claim: ${spec} phase ${phases.join(", ")} goes back by itself, once what this session saved is on origin`;
   return !deps.places || await deps.places.leave(session, spec, phases) ? line : `${line}\n${STILL_IN_PLACE}`;
 }

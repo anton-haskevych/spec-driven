@@ -29,11 +29,11 @@ import { phaseDoc, specDoc, task } from "./record-factories";
 const NOW = new Date("2026-11-11T20:00:00Z");
 const STUB = "> On the board since 2026-11-11. This list is frozen; the board is the source.\n";
 
-function counting(): Runner & { recordFetches: number } {
+function counting(): Runner & { recordListings: number } {
   const runner = {
-    recordFetches: 0,
+    recordListings: 0,
     run: (argv: readonly string[], options?: Parameters<Runner["run"]>[1]) => {
-      if (argv.includes("fetch") && argv.some((arg) => arg.includes(RECORD_REF))) runner.recordFetches += 1;
+      if (argv.includes("ls-remote") && argv.some((arg) => arg.includes(RECORD_REF))) runner.recordListings += 1;
       return isolatedRunner.run(argv, options);
     },
   };
@@ -174,7 +174,7 @@ describe("one-spec readers of a joined spec (real git)", () => {
     expect(pack).toContain("- [ ] 2.1 second");
     expect(pack).not.toContain("frozen two");
     expect(pack.split("\n")[1]).toBe("Board: live · plan v1");
-    expect(runner.recordFetches).toBe(0);
+    expect(runner.recordListings).toBe(0);
   });
 
   test("ready reads the joined spec's phases from the record", async () => {
@@ -185,7 +185,7 @@ describe("one-spec readers of a joined spec (real git)", () => {
     const runner = counting();
     const report = doctorReport(repo.dir, "alpha", runner);
     expect(issuesForWrittenFile(spec("phases/phase-2.md"), repo.dir, runner)).toEqual([]);
-    expect(runner.recordFetches).toBe(0);
+    expect(runner.recordListings).toBe(0);
     expect(report).not.toContain("progress.md");
   });
 
@@ -274,7 +274,7 @@ describe("explicit local file status", () => {
     expect(await read("status alpha")).toContain("Build");
     for (const request of ["status safe-to-close", "list table all", "list flight"]) await expect(read(request)).rejects.toThrow("frozen");
     await expect(read("status missing")).rejects.toThrow("missing");
-    expect(runner.recordFetches).toBe(0);
+    expect(runner.recordListings).toBe(0);
     expect(repo.git("status", "--porcelain")).toBe("");
     repo.write("nested/docs/specs/alpha/CLAUDE.md", "# Duplicate");
     await expect(read("status alpha")).rejects.toThrow("2 specs");

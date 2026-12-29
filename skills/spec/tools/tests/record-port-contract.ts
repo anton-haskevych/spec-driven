@@ -89,7 +89,7 @@ export function recordPortContract(name: string, make: () => RecordPortHarness):
     });
 
     test("a fetch that fails while origin still lists the record is failed, with a reason", () => {
-      world.landElsewhere([{ path: PHASE, text: "{}\n" }]);
+      world.landElsewhere([{ path: PHASE, text: serializeDoc({ missing: true }) }]);
       world.breakFetch();
       const tip = world.port.fetchTip();
       expect(tip.kind).toBe("failed");

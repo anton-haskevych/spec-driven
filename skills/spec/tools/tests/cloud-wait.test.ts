@@ -31,6 +31,7 @@ async function waiting(row: Partial<Worker>, tip?: string) {
   f.deps.runner.run = (argv, options) => argv[1] === "cat-file" ? { code: 0, stdout: "", stderr: "" }
     : argv[1] === "log" ? { code: 0, stdout: "\x1ec1\x1fStart\x1f\x1fSpec-Session: cse_01", stderr: "" } : git(argv, options);
   const origin = fakeOrigin(), began = f.now(), later: { at: number; tip: string }[] = [];
+  origin.watched.add(BRANCH);
   origin.cloud.set(BRANCH, tip ?? "c0");
   const ports = originPorts(origin, () => began + 1 + f.clock.now());
   f.waiting.upkeep = () => ({ ok: true, value: { ...upkeepOn(hub, project, { ...ports, async remote(known) {

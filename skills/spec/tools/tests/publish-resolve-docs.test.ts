@@ -18,7 +18,7 @@ describe("resolutionLines", () => {
   });
 
   test("a clean re-merge after a lost lease says to push again", () => {
-    expect(resolutionLines({ kind: "conflict", tree: TREE, paths: [], round: 2 })[0]).toEndWith("then spec.ts resolve-docs --push");
+    expect(resolutionLines({ kind: "conflict", tree: TREE, paths: [], round: 2 }, "alpha")[0]).toEndWith("then spec.ts resolve-docs alpha --push");
   });
 
   test("out of rounds says to stop", () => {

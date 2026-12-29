@@ -47,7 +47,9 @@ test("resolved documents wait for their own command first, and for nobody after 
   valueOf(begin(at, { now: HOUR }));
   valueOf(note(at, { ...sent, resolution: "b".repeat(40) }, HOUR));
   valueOf(leave(at));
-  expect(begin(other, { adopts: true, now: HOUR + 1 })).toMatchObject({ ok: false, reason: expect.stringContaining("resolve-docs --push") });
+  const blocked = begin(other, { adopts: true, now: HOUR + 1 });
+  expect(blocked).toMatchObject({ ok: false, reason: expect.stringContaining("original session") });
+  expect(!blocked.ok && blocked.reason).not.toContain("resolve-docs --push");
   expect(begin(other, { adopts: true, now: 2 * HOUR }).ok).toBe(true);
 });
 

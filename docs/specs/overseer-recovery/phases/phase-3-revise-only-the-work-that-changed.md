@@ -36,3 +36,7 @@ The tasks are on the board: `phase tick overseer-recovery 3 <task-id>` closes on
 ## Phase-local notes
 
 Apply the [shared architecture and enforcement rules](../architecture.md) to this change. Preserve the [original recovery contract](../technical.md). Record the removed path, the surviving owner and the failure the caller test catches.
+
+The caller replay failed on whole-preview equality after another phase completed. The revised caller preserves that evidence, rejects overlapping edits and can recover the original commit after a later addition. The two host tests use simulated runners and the shared dispatcher. They retain eight report files through a successful correction and a contradictory deadline. Live hosted publication was outside this check.
+
+Phase 5 can use the existing leaves `plan/docs/preferred-groups.ts` and `plan/docs/new-tasks.ts`. Their imports moved here so the revision and history readers avoid the scheduler and edit workflow. Phase 5 still owns cycle enforcement and task 5.1.

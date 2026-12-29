@@ -1,5 +1,5 @@
 import { gitAt } from "../core/git";
-import { recordPortsOf } from "../core/git-seams";
+import { recordPortsOf } from "../sync/write-ports";
 import { isoTimestamp } from "../core/schedule";
 import { hasFinishedStatus } from "../graph/nodes";
 import { coverPublishedSpec } from "../plan/published-coverage";

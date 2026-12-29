@@ -1,8 +1,11 @@
 import { projectChanged } from "./command-change";
 import { gitFailureReason, type Git } from "./git";
 import type { RunOptions, RunResult } from "./run";
+import type { OperationOutcome } from "./operation-outcome";
 
-export type PushOutcome = { kind: "pushed" } | { kind: "refused" } | { kind: "offline"; reason: string };
+type PushReply = Exclude<OperationOutcome, { kind: "never" | "outstanding" }>;
+
+export type PushOutcome = { kind: "failed"; reason: string } | { kind: "pushed" } | { kind: "refused" } | { kind: "offline"; reason: string };
 
 export const REMOTE_TIMEOUT_MS = 10_000;
 
@@ -26,46 +29,36 @@ export function leasePushRun(git: Git, ref: string, expected: string, refspec: s
   return git.run(["push", "--porcelain", "--no-verify", `--force-with-lease=${ref}:${expected}`, ...(destination ? ["--", destination] : ["origin"]), refspec], NETWORK);
 }
 
-// `git push --porcelain` prints one `<flag>\t<from>:<to>\t<summary>` line per ref it got an answer for;
-// `!` is a refusal, whether from the client's lease check or the server's old-value check.
+// Keep the leased ref port's vocabulary. Only a lost comparison permits replanning.
 export function pushOutcome(result: RunResult, ref: string, upToDate: "pushed" | "refused" = "pushed"): PushOutcome {
-  const line = refLine(result, ref);
-  if (!line) return { kind: "offline", reason: gitFailureReason(result.stderr) || `exit ${result.code}` };
-  if (line.startsWith("=")) return { kind: upToDate };
-  return line.startsWith("!") ? { kind: "refused" } : { kind: "pushed" };
-}
-
-// Lost races read as refused and are tried again; a server rule or hook that turns the push down would only
-// say the same thing five times.
-const LOST_RACE = /^(?:\[rejected\] \((?:stale info|non-fast-forward|fetch first)\)|\[remote rejected\] \((?:failed to update ref|incorrect old value provided)\))$/;
-const REMOTE_REJECTED = /^\[remote rejected\] \((.+)\)$/;
-
-export function reply(result: RunResult, ref: string) {
-  const line = refLine(result, ref);
-  if (line?.startsWith("!")) {
-    const summary = line.split("\t")[2]?.trim() ?? "";
-    if (LOST_RACE.test(summary)) return "race";
-    return /^\[(remote )?rejected\]/.test(summary) ? "rejected" : "unknown";
+  const outcome = reply(result, ref, upToDate);
+  switch (outcome.kind) {
+    case "confirmed": return { kind: "pushed" };
+    case "conflict": return { kind: "refused" };
+    case "denied": return { kind: "failed", reason: outcome.reason };
+    case "unknown": return { kind: "offline", reason: outcome.reason };
   }
-  if (line && /^[ =*+]/.test(line)) return "accepted";
-  if (result.code === 1 && !result.stdout && /^error: failed to push some refs/m.test(result.stderr)
-    && !/^fatal:|^remote:|disconnect|timed out/im.test(result.stderr)) return "rejected";
-  return "unknown";
 }
 
-export function pushDeclined(result: RunResult, ref: string): string | undefined {
-  const line = refLine(result, ref);
-  if (!line?.startsWith("!")) return undefined;
-  const summary = line.split("\t")[2]?.trim() ?? "";
-  if (reply(result, ref) === "race") return undefined;
-  return REMOTE_REJECTED.exec(summary)?.[1];
-}
+const LOST_RACE = /^(?:\[rejected\] \((?:stale info|non-fast-forward|fetch first)\)|\[remote rejected\] \((?:failed to update ref|incorrect old value provided)\))$/;
 
-export function rejectionReason(result: RunResult, ref: string): string {
-  const remote = result.stderr.split("\n").find(line => line.startsWith("remote: ") && line.trim() !== "remote:");
-  return remote?.trim() || pushDeclined(result, ref) || gitFailureReason(result.stderr) || "rejected";
-}
-
-export function refLine(result: RunResult, ref: string): string | undefined {
-  return result.stdout.split("\n").find((candidate) => candidate.split("\t")[1]?.endsWith(`:${ref}`));
+export function reply(result: RunResult, ref: string, upToDate: "pushed" | "refused" = "pushed"): PushReply {
+  const { stdout, stderr, code } = result;
+  const rows = stdout.split("\n").filter(line => line.split("\t")[1]?.endsWith(":" + ref));
+  const reason = gitFailureReason(stderr) || "exit " + code;
+  const unknown = { kind: "unknown", reason } as const;
+  if (code === 1 && !stdout && /^error: failed to push some refs/m.test(stderr)
+    && !/^fatal:|^remote:|disconnect|timed out/im.test(stderr)) return { kind: "denied", reason };
+  if (rows.length !== 1) return unknown;
+  const [flag, , summary, ...extra] = rows[0]!.split("\t");
+  if (summary === undefined || extra.length) return unknown;
+  if (flag === "=" && upToDate === "refused") return { kind: "conflict" };
+  if (flag && /^[ =*+-]$/.test(flag)) return { kind: "confirmed" };
+  if (flag !== "!") return unknown;
+  if (LOST_RACE.test(summary)) return { kind: "conflict" };
+  if (summary === "[rejected] (atomic push failed)") return unknown;
+  const denial = /^\[(?:remote )?rejected\] \((.+)\)$/.exec(summary);
+  if (!denial) return unknown;
+  const remote = stderr.split("\n").find(line => line.startsWith("remote: ") && line.trim() !== "remote:");
+  return { kind: "denied", reason: remote?.trim() || denial[1]! };
 }

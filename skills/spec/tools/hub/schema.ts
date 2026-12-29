@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 27;
+export const SCHEMA = 28;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = DOCUMENT_WRITER;
 export const COVERAGE_WRITER = 7;
@@ -27,7 +27,7 @@ interface Table {
 }
 
 type TableName = keyof typeof documentTables | "meta" | "projects" | "clones" | "events" | "unsent" | "displaced_changes" | "claim_attempts"
-  | "release_checks" | "doc_conflicts" | "doc_receipts" | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "main_folders" | "folders" | "kept_folders" | "main_documents"
+  | "release_checks" | "doc_conflicts" | "doc_receipts" | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "cloud_observations" | "main_folders" | "folders" | "kept_folders" | "main_documents"
   | "listeners" | "phase_folders" | "closings" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "rotations" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
@@ -107,7 +107,7 @@ const TABLES: Record<TableName, Table> = {
   },
   // `gone`: origin had it once and doesn't any more.
   branches: { comesBackFrom: "the remote", columns: "project TEXT, name TEXT, tip TEXT NOT NULL, gone INTEGER, PRIMARY KEY (project, name)" },
-  // The branches of workers in Claude's cloud, saved by sync/cloud-tips.ts. `seen_at` is when that tip was first seen.
+  cloud_observations: { comesBackFrom: "the remote", columns: "project TEXT, branch TEXT, tip TEXT, read_at INTEGER NOT NULL, PRIMARY KEY (project, branch)" },
   cloud_tips: { comesBackFrom: "the remote", columns: "project TEXT, branch TEXT, tip TEXT NOT NULL, seen_at INTEGER NOT NULL, PRIMARY KEY (project, branch)" },
   // What keeps a clone's main folder behind, and for which commits that was worked out.
   main_folders: { comesBackFrom: "the remote", columns: "common_dir TEXT PRIMARY KEY, judged TEXT NOT NULL, in_the_way TEXT NOT NULL, behind INTEGER NOT NULL" },

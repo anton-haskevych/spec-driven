@@ -1,6 +1,9 @@
+import { aboutOf } from "./phase-about";
 import type { FrontmatterData } from "../core/frontmatter";
 import { oneOf, optionalText, requiredText, withoutUndefined } from "../core/read-fields";
 import { readObject, type DocRead } from "../plan/docs/read";
+
+export { aboutPhase, aboutOf } from "./phase-about";
 
 export const QUESTION_KINDS = ["question", "gate"] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
@@ -25,14 +28,7 @@ export interface QuestionDoc {
   answer?: QuestionAnswer;
 }
 
-export interface PhaseAbout {
-  spec: string;
-  phase: string;
-  task?: string;
-}
-
 const QUESTION_ID = /^q([1-9]\d*)$/;
-const PHASE_ABOUT = /^([^#\s]+)#([^:\s]+)(?::(\S+))?$/;
 const CARD_ABOUT = /^card:\S+$/;
 
 export function readQuestionDoc(value: unknown): DocRead<QuestionDoc> {
@@ -61,7 +57,7 @@ function questionId(value: unknown, problems: string[]): string {
 }
 
 function about(value: unknown, problems: string[]): string {
-  if (typeof value === "string" && (PHASE_ABOUT.test(value) || CARD_ABOUT.test(value))) return value;
+  if (typeof value === "string" && (aboutOf(value) || CARD_ABOUT.test(value))) return value;
   problems.push(`about must be <spec>#<phase>, <spec>#<phase>:<task> or card:<id>, not "${String(value)}"`);
   return "";
 }
@@ -78,16 +74,6 @@ function readAnswer(value: unknown, problems: string[]): QuestionAnswer | undefi
   const answer = { text: requiredText(fields.text, "text", own) ?? "", by: requiredText(fields.by, "by", own) ?? "", at: requiredText(fields.at, "at", own) ?? "" };
   problems.push(...own.map((problem) => `answer: ${problem}`));
   return own.length === 0 ? answer : undefined;
-}
-
-export function aboutPhase(spec: string, phase: string, task?: string): string {
-  return `${spec}#${phase}${task ? `:${task}` : ""}`;
-}
-
-export function aboutOf(about: string): PhaseAbout | undefined {
-  const match = PHASE_ABOUT.exec(about);
-  if (!match?.[1] || !match[2]) return undefined;
-  return withoutUndefined({ spec: match[1], phase: match[2], task: match[3] });
 }
 
 export function questionNumber(id: string): number {

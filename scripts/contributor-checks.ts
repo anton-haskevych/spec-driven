@@ -22,36 +22,74 @@ function projectPath(root: string, file: string): string | undefined {
   return path;
 }
 
+const MAX_LINES = 3;
+
+function destinations(root: string, edited: string[]) {
+  const paths = new Set<string>();
+  for (const file of edited) {
+    if (!/\.[cm]?[jt]sx?$/.test(file)) continue;
+    const path = projectPath(root, file);
+    if (!path || gitRoot(dirname(file)) !== root) continue;
+    if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) paths.add(path);
+  }
+  return [...paths];
+}
+
+function lintEdited(root: string, paths: string[]) {
+  // Bun's JSON report echoes the entire source of files with findings, exhausting the hook buffer.
+  const result = Bun.spawnSync([process.execPath, "lint", "--no-script", "--no-type-aware",
+    "--format=unix", "--no-color", "--", ...paths], {
+    cwd: root, timeout: 1800, maxBuffer: 128 * 1024,
+  });
+  const edited = new Set(paths);
+  const errors: string[] = [], warnings: string[] = [];
+  for (const line of result.stdout.toString().split("\n")) {
+    if (!line.startsWith(root + sep)) continue;
+    const diagnostic = line.slice(root.length + 1);
+    const match = /^(.+?):\d+:\d+: .*\[(Error|Warning)(?:\/[^\]]+)?\]$/.exec(diagnostic);
+    if (!match?.[1] || !edited.has(match[1])) continue;
+    (match[2] === "Error" ? errors : warnings).push(diagnostic);
+  }
+  if (result.exitCode !== 0 && !errors.length)
+    errors.push("Lint did not complete. Run bun lint --no-script -- on the edited destinations.");
+  return [...errors, ...warnings].slice(0, MAX_LINES);
+}
+
+async function addHints(lines: string[], root: string, paths: string[], deadline: number) {
+  const { contributorChecks, runtimeSource } = await import("../skills/spec/tools/tests/contributor-checks");
+  for (const path of paths) {
+    if (performance.now() >= deadline || lines.length >= MAX_LINES) break;
+    if (!runtimeSource(path)) continue;
+    const file = join(root, path);
+    if (lstatSync(file).size > 128 * 1024) continue;
+    const hints = contributorChecks(path, readFileSync(file, "utf8"));
+    lines.push(...hints.slice(0, MAX_LINES - lines.length));
+  }
+}
+
 export async function feedback(root: string, event: unknown): Promise<string | undefined> {
+  const deadline = performance.now() + 2400;
   if (!isRecord(event) || event.hook_event_name !== "PostToolUse" || typeof event.cwd !== "string" || !isAbsolute(event.cwd)) return;
   const cwd = realpathSync(event.cwd);
   if (gitRoot(cwd) !== root) return;
-  const files = editedFiles(event.tool_name, event.tool_input, cwd).filter(file => file.endsWith(".ts")).slice(0, 8);
-  const lines = new Set<string>();
-  for (const file of files) {
-    const path = projectPath(root, file);
-    if (!path || gitRoot(dirname(file)) !== root) continue;
-    const info = lstatSync(file, { throwIfNoEntry: false });
-    if (!info?.isFile() || info.size > 128 * 1024) continue;
-    const { contributorChecks, runtimeSource } = await import("../skills/spec/tools/tests/contributor-checks");
-    if (!runtimeSource(path)) continue;
-    for (const line of contributorChecks(path, readFileSync(file, "utf8"))) {
-      lines.add(line);
-      if (lines.size === 3) break;
+  const paths = destinations(root, editedFiles(event.tool_name, event.tool_input, cwd));
+  if (!paths.length) return;
+  const lines = lintEdited(root, paths);
+  if (lines.length < MAX_LINES) {
+    try {
+      await addHints(lines, root, paths, deadline);
+    } catch {
+      // Missing optional development dependencies must not discard lint findings.
     }
-    if (lines.size === 3) break;
   }
-  const additionalContext = [...lines].join("\n").slice(0, 1500);
+  const additionalContext = lines.join("\n").slice(0, 1500);
   if (additionalContext) return JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext } });
 }
 
 if (import.meta.main) {
   try {
-    const input = await Bun.stdin.text();
-    if (input.length <= 512 * 1024) {
-      const response = await feedback(dirname(import.meta.dir), parseJson(input));
-      if (response) console.log(response);
-    }
+    const response = await feedback(dirname(import.meta.dir), parseJson(await Bun.stdin.text()));
+    if (response) console.log(response);
   } catch {
     // Editor feedback is optional. The suite enforces these rules even without trusted hooks.
   }

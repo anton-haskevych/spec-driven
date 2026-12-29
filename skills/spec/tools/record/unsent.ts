@@ -6,7 +6,7 @@ import { read, type Hub } from "../hub/open";
 import { displace, settledBy } from "./displaced";
 import { readAuthor, type SavedAuthor } from "./saved-author";
 import { UNKNOWN_COMMAND } from "./next-group";
-import { parseDoc } from "./document";
+import { isPlainObject, parseDoc } from "./document";
 
 // The board changes of this computer that the remote doesn't have yet.
 
@@ -24,16 +24,26 @@ export interface UnsentChange extends SavedChange {
   madeAt: number;
   // Why it couldn't be sent when somebody last tried.
   problem?: string;
+  deniedAt?: string;
   // It waits for something on the board, not for the remote.
   held: boolean;
 }
 
 interface Row { id: number; commonDir: string; kind: string; args: string; actor: string; marker: string; madeAt: number; problem: string | null; held: 0 | 1 }
 
+// Older senders must still see a pending change. A judged_tip would let them release its claim.
+function problemOf(text: string | null) {
+  if (!text) return {};
+  const saved = text.startsWith("{") && parseDoc(text);
+  if (isPlainObject(saved) && typeof saved.deniedAt === "string" && typeof saved.reason === "string")
+    return { deniedAt: saved.deniedAt, problem: saved.reason };
+  return { problem: text };
+}
+
 export function unsentIn(db: Database, project: string): UnsentChange[] {
   return db.query<Row, [string]>(`SELECT id, common_dir AS commonDir, kind, args, actor, marker, made_at AS madeAt, last_error AS problem, judged_tip IS NOT NULL AS held
     FROM unsent WHERE project = ? ORDER BY id`).all(project).map(({ kind, args, actor, problem, held, ...row }) =>
-    ({ ...row, command: kind, args: parseDoc(args), ...readAuthor(parseDoc(actor)), held: held === 1, ...(problem !== null && { problem }) }));
+    ({ ...row, command: kind, args: parseDoc(args), ...readAuthor(parseDoc(actor)), held: held === 1, ...problemOf(problem) }));
 }
 
 export const unsentChanges = (hub: Hub, project: string): Result<UnsentChange[]> => read(hub, (db) => unsentIn(db, project));
@@ -59,9 +69,12 @@ export function bringIn(db: Database, { project, commonDir }: { project: string;
 
 // Whether somebody has to try. One that waits for something on the board is tried again when the board moved.
 export function isLeftToSend(db: Database, project: string): boolean {
-  return db.query(`SELECT 1 FROM unsent WHERE project = ?1
-    AND (judged_tip IS NULL OR judged_tip IS NOT (SELECT record_tip FROM synced WHERE project = ?1)
-      OR (last_error = ?2 AND kind IN ('addWork', 'setWork', 'tickWork', 'splitWork', 'moveWork', 'cardWork', 'confirm-release', 'explicit-status')))`).get(project, UNKNOWN_COMMAND) !== null;
+  const waiting = db.query<{ problem: string | null; tip: string | null }, [string, string]>(`SELECT last_error AS problem,
+    (SELECT record_tip FROM synced WHERE project = ?1) AS tip FROM unsent WHERE project = ?1
+    AND (judged_tip IS NULL OR judged_tip IS NOT tip
+      OR (last_error = ?2 AND kind IN ('addWork', 'setWork', 'tickWork', 'splitWork', 'moveWork', 'cardWork', 'confirm-release', 'explicit-status')))`).iterate(project, UNKNOWN_COMMAND);
+  for (const { problem, tip } of waiting) if (problemOf(problem).deniedAt !== tip) return true;
+  return false;
 }
 
 // True when it waited here.
@@ -70,12 +83,15 @@ export function stopWaiting(db: Database, project: string, marker: string): bool
   return db.run("DELETE FROM unsent WHERE project = ? AND marker = ?", [project, marker]).changes > 0;
 }
 
-export interface Waiting { id: number; reason: string }
+export interface Waiting { id: number; reason: string; deniedAt?: string }
 
 // `tip`: the board it was judged by. Absent: nothing on the board holds it, so the next try can work.
 export function noteWaiting(hub: Hub, waiting: readonly Waiting[], tip?: string): Result<void> {
   return change(hub, (db) => {
-    for (const { id, reason } of waiting) db.run("UPDATE unsent SET last_error = ?, judged_tip = ? WHERE id = ?", [reason, tip ?? null, id]);
+    for (const { id, reason, deniedAt } of waiting) {
+      const problem = deniedAt ? JSON.stringify({ deniedAt, reason }) : reason;
+      db.run("UPDATE unsent SET last_error = ?, judged_tip = ? WHERE id = ?", [problem, tip ?? null, id]);
+    }
     return { ok: true, value: undefined, events: "bookkeeping" };
   });
 }

@@ -94,8 +94,8 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
       const upkeep = upkeepOf(self);
       const refresh = async () => await upkeep.refresh({ every: 0, after: now() - 1, patience: 30_000 }) ? undefined : OFFLINE;
       await sendUntilNothingIsLeft({ hub, project, pid: process.pid, now, pause: (ms) => wait(self, ms),
-        send: () => sendGroup({ ...sendPlanning, hub, project, record: board, now, history: () => history,
-          bring: (change, view) => bringTickCommit(hub, project, change, (commit) => bring(commit, view)), bringOlder: async () => new Map(), refresh }),
+        send: goesOn => sendGroup({ ...sendPlanning, hub, project, record: board, now, history: () => history,
+          bring: (change, view) => bringTickCommit(hub, project, change, (commit) => bring(commit, view)), bringOlder: async () => new Map(), refresh }, goesOn),
         sendWork: (goesOn) => sendWork({ hub, project, now, refresh, ...folders.ports }, goesOn),
         giveBack: (goesOn) => giveBack({ hub, project, remote, now, by: self.id, isOnOrigin: (_, sha) => folders.all.some(({ pushed }) => pushed.has(sha)), endSession: async () => undefined }, goesOn),
         settleClaims: () => settleAttempts({ hub, project, remote, now, mayKeep }) }, turn);

@@ -6,7 +6,7 @@ Use the [caller map](research/2026-12-27-wave-1-recovery.md) and [fixture notes]
 
 ## 1. Keep the cause through both callers
 
-`commands/crew/continue.ts` currently collapses several failed reads and plan states into one sentence. Make `currentPlan` return the usable published snapshot or a specific problem. Apply the same distinction at the initial read, merge observation, after merge proof and during final verification. Preserve whether a write could already have happened.
+`commands/crew/continuation-plan.ts` returns the usable published snapshot or a specific hold from `currentPlan`. The same check applies at the initial read, after merge observation, after merge proof and during final verification. `advance-release.ts` carries `needsRefresh` separately so a hold after a possible write still invalidates scheduling choices.
 
 Keep the existing `Continued` alternatives. Carry a reason and the supported next action within `held`. Keep `published` and `nothing-left` as the only successful outcomes. Both direct `ship-crew.ts` and requested-release `advance-release.ts` must handle each result. A hold can never produce “The next branch is ready.” Render an actionable final line for direct commands, which return text. Keep the reason available before rendering so decisions never parse English.
 
@@ -71,6 +71,14 @@ No new user command, stored recovery queue, hub schema, host adapter, timer serv
 Keep delayed delivery and recovery before regrouping in group A. B and C remove the need to start a review over, first by separating reviewed effects and transaction identity and then by fixing the conflicting project observations. D prevents broken imports and accidental capabilities from returning. E separates reads from launches. F and G protect dependent starts and isolate workspace failures. H moves slow delivery out of scheduling. I settles uncertain effects. J removes the old ways around the shared decisions.
 
 Each change must preserve the existing caller's successful route and deliberate holds. Use the normal actor and native command on both hosts. The simulator uses the production decisions and independently advances the local, remote and provider observations. Extend existing coverage when it already models the failure. Keep new infrastructure out of the installed package unless a real runtime dependency requires it.
+
+### Review publication contract
+
+`plan revise` reads the plan in its current home. Preview leaves the sender idle.
+`decideRevision` owns effects and graph validation. `saveRevision` rechecks those effects against each leased board view and checks outstanding edits separately. Only published state supplies the record patches.
+The identity covers the ordered request, original base, destination, reviewed subjects, dependency facts and outputs. Summary and readiness are advisory.
+An accepted board plan stores the key in `lastRevision`. A paired publication appends a colon and the document commit ID.
+Recovery reads older ordered receipts and searches the changed spec documents for a common accepting commit. It verifies the original file output before reporting later edits or a pending checkout.
 
 ## Verification
 

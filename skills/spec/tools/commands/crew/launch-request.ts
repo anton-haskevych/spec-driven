@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import type { PhaseEdges } from "../../core/phase-edges";
+import type { StartFacts } from "../../crew/start-evidence";
 import type { Result } from "../../core/result";
 import { providerFor } from "../../crew/rules/cloud-destination";
 import type { RuntimeId } from "../../runtime/sessions";
@@ -16,7 +16,7 @@ export interface CrewLaunchRequest {
   explicitProvider?: true;
   // The changes request the PR's worker is started for, so it is not started for it twice.
   review?: number;
-  picked?: { edges?: PhaseEdges; original?: string; handoff?: string; mergeBack?: true; toCloud?: true };
+  picked?: { facts?: StartFacts; handoff?: string; mergeBack?: true; toCloud?: true };
 }
 
 export function parseLaunch(args: readonly string[], by: string): Result<CrewLaunchRequest> & { controller?: string } {

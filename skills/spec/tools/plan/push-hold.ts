@@ -18,7 +18,11 @@ export function pushGateOn(view: RecordView): (branch: string) => PushHold | und
 }
 
 export function holdOn({ plan, docs, release }: ReleaseRead, branch: string, who: () => Push["who"]): PushHold | undefined {
-  if (!plan) return undefined;
+  if (!plan) {
+    if (release !== "unread") return undefined;
+    const answer = mayPush(release, { branch, who: "other" });
+    return answer === "yes" ? undefined : answer;
+  }
   const { name, specBranch } = plan.spec;
   const shared = specBranch && deliveryBranch(name, specBranch);
   const shipped = docs.find((doc) => isArchivedPr(doc) && doc.branch === branch);

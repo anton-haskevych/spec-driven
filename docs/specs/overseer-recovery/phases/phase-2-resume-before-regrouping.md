@@ -30,3 +30,11 @@ The tasks are on the board: `phase tick overseer-recovery 2 <task-id>` closes on
 ## Phase-local notes
 
 Run focused unit tests and the affected `bun test ./skills/spec/tools/tests/release-contents.git.test.ts` cases for the final candidate. In the handoff, distinguish the local replay from any actual hosted run. No real cloud start, deployment or merge is required to complete this phase.
+
+## Evidence for later phases
+
+The [two isolated replays](../research/phase-2/2026-12-29-cloud-replay.md)
+each produced one verified successor and one handoff. The delayed case kept
+the same worker. The early case used the configured cloud refill after
+continuation. Both simulated reviews remained held. The same note separates
+fresh agent actions from caller tests and describes the limits of the replay.

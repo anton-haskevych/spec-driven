@@ -13,11 +13,11 @@ const NOW = new Date("2026-11-11T20:00:00Z");
 const SPECS = 40;
 const BOARD_ON = "---\ndocs: main\nboard:\n  record: on\n---\n";
 
-function counting(): Runner & { recordFetches: number } {
+function counting(): Runner & { recordListings: number } {
   const runner = {
-    recordFetches: 0,
+    recordListings: 0,
     run: (argv: readonly string[], options?: Parameters<Runner["run"]>[1]) => {
-      if (argv.includes("fetch") && argv.some((arg) => arg.includes(RECORD_REF))) runner.recordFetches += 1;
+      if (argv.includes("ls-remote") && argv.some((arg) => arg.includes(RECORD_REF))) runner.recordListings += 1;
       return isolatedRunner.run(argv, options);
     },
   };
@@ -62,17 +62,17 @@ describe("the board's base reads joined specs from the record (real git)", () =>
     const runner = counting();
     const result = await loadMainline(gitAt(repo.dir, runner), "main", { timeoutMs: 10_000, from: "origin", now: NOW });
     if (!result.ok) throw new Error(result.reason);
-    expect(runner.recordFetches).toBe(0);
+    expect(runner.recordListings).toBe(0);
     expect(result.value.states.get("s1")?.phases[0]?.done).toBe(true);
   });
 
-  test("board on: one fetch for 40 specs; the joined one reads the record, the rest their files", async () => {
+  test("board on: one listing for 40 specs; the joined one reads the record, the rest their files", async () => {
     setBoard(BOARD_ON);
     const runner = counting();
     const result = await loadMainline(gitAt(repo.dir, runner), "main", { timeoutMs: 10_000, from: "origin", now: NOW });
     if (!result.ok) throw new Error(result.reason);
     const { states, nodes, plans } = result.value;
-    expect(runner.recordFetches).toBe(1);
+    expect(runner.recordListings).toBe(1);
     expect(plans.record.kind).toBe("read");
 
     const joined = states.get("s1")?.phases[0];

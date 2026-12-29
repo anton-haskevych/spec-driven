@@ -11,7 +11,7 @@ import type { CloudDestination } from "../../crew/rules/cloud-destination";
 import { startRefusal } from "../../crew/rules/takeover";
 import { cloudKey, withWorker, type Worker } from "../../crew/rules/crews";
 import { releaseEndedClaims } from "../../crew/settle-ended";
-import { knownWorker } from "../../crew/worker-ports";
+import { knownWorker } from "../../crew/worker-identity";
 import { blockedThere, missingSetup } from "./cloud-objection";
 import type { CrewWorkers } from "./crew-workers";
 import { unavailable } from "./cloud-profile";

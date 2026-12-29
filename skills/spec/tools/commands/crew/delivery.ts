@@ -1,9 +1,14 @@
+import { gitAt } from "../../core/git";
+import type { Runner } from "../../core/run";
+import { planHold } from "./continuation-plan";
+import { previousDelivery, type DeliveryGap } from "../../plan/previous-delivery";
+import { sourceProblem } from "../../plan/read-plans";
 import { phaseFinished } from "../../core/spec-state";
 import { openPark } from "../../core/park";
 import { aboutOf } from "../../questions/question-doc";
 import { prClaimId } from "../../claims/pr-claim";
 import { phaseInFlightFile } from "../../core/in-flight";
-import { phasesToShip } from "../../plan/delivery-history";
+import { phasesToShip, type HeadEvidence } from "../../plan/delivery-history";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { shipsAloneIn } from "../../plan/docs/spec-branch-rules";
 import { isFiledClosedPr } from "../../plan/pr-sync";
@@ -17,6 +22,7 @@ import type { Worker } from "../../crew/rules/crews";
 
 interface PendingDelivery {
   world: TickWorld;
+  evidence?: HeadEvidence;
   run: CrewTerms;
   scope: CrewScope;
   // Who is on something now. Its delivery waits for them.
@@ -25,7 +31,7 @@ interface PendingDelivery {
   lookup?(branch: string): PrLookup;
 }
 
-export function deliveryNotices({ world, run, scope, assigned, unlanded, lookup }: PendingDelivery) {
+export function deliveryNotices({ world, evidence, run, scope, assigned, unlanded, lookup }: PendingDelivery) {
   const notices: string[] = [];
   const plans = world.plans?.published ?? world.plans;
   for (const [spec, layout] of world.layouts) {
@@ -35,9 +41,11 @@ export function deliveryNotices({ world, run, scope, assigned, unlanded, lookup 
     const plan = plans?.joined(spec);
     if (plan && (plans?.record.kind !== "read" || !plans.record.live)) continue;
     const release = plan?.spec.release;
+    const docs = plans?.prs(spec);
     for (const { group, branch, phases, final } of deliveryGroups(layout)) {
       // A requested release speaks for the shared branch and its lanes, also while the merge has taken the branch away.
       if (release && !shipsAloneIn(plan.spec.specBranch ?? release.sealed, group)) continue;
+      if (world.gap?.spec === spec && world.gap.groups.has(group)) continue;
       if (!phases.length || !phases.every(phaseFinished)) continue;
       const phase = (id?: string) => phases.some(p => p.id === id);
       const matches = (id?: string) => group.toLowerCase() === id?.toLowerCase();
@@ -54,12 +62,11 @@ export function deliveryNotices({ world, run, scope, assigned, unlanded, lookup 
         notices.push(...waiting.map(work => "Waiting for merge-back: " + spec + " " + work.phase + " · " + unlandedReason(spec, work.landed)));
         continue;
       }
-      const docs = plans?.prs(spec);
       const doc = docs?.find(p => p.group === group && p.branch === branch);
-      if (groupDelivered(doc, phases, { plan, docs, rows: world.prs ?? [] })) continue;
+      if (groupDelivered(doc, phases, { plan, docs, evidence, rows: world.prs ?? [] })) continue;
       if (doc?.state === "merged") {
         const shared = group !== DEFAULT_PR_GROUP && docs?.some(p => p.group === DEFAULT_PR_GROUP && p.number === doc.number);
-        const left = phasesToShip(phases, plan, docs).map(p => p.id).join(", ");
+        const left = phasesToShip(phases, plan, docs, evidence).map(p => p.id).join(", ");
         notices.push(shared ? spec + " " + group + " · PR #" + doc.number + " did not carry all of phase " + left + ". Next: crew continue --spec " + spec
           : "PR group ready: " + spec + " " + group + " → the PR moment, for what PR #" + doc.number + " did not carry of phase " + left);
         continue;
@@ -76,4 +83,20 @@ export function deliveryNotices({ world, run, scope, assigned, unlanded, lookup 
     }
   }
   return notices;
+}
+
+export function checkPreviousDelivery<T extends TickWorld>(world: T, run: CrewTerms, root: string, runner: Runner): T & { gap?: DeliveryGap } {
+  const { spec } = run;
+  const plans = world.plans?.published ?? world.plans;
+  if (!spec || !run.runner || run.state !== "running" || plans?.record.kind !== "read" || !plans.record.live) return world;
+  const node = world.nodes?.get(spec);
+  if (node && !boardSpecOffered(node, run.runner)) return world;
+  const plan = plans.joined(spec);
+  if (!plan || plan.spec.release || plan.spec.specBranch || planHold(plan, run.runner) || sourceProblem(root, plans, spec)) return world;
+  return { ...world, ...previousDelivery(gitAt(root, runner), plans, spec) };
+}
+
+export function continuationNotice({ spec, number, verifiedLayout, groups }: DeliveryGap) {
+  const reason = verifiedLayout ? "check the next shared branch" : "cannot verify the previous layout here";
+  return spec + " · PR #" + number + " merged, " + reason + " for " + [...groups].join(", ") + " before changing the plan. Next: crew continue --spec " + spec;
 }

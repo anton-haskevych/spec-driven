@@ -21,4 +21,4 @@ const closings = upkeep.ok ? giveBackPorts(upkeep.value, commonDir, systemRunner
 const pause = (ms: number) => Bun.sleep(ms);
 const turn = given ?? (upkeep.ok ? await waitForTurn({ hub: upkeep.value.hub, project, holder: processHolder(process.pid), now: Date.now, pause }) : undefined);
 if (turn && ports && claims && work && closings && ports.project === project)
-  await sendUntilNothingIsLeft({ hub: ports.hub, project, pid: process.pid, send: () => sendGroup(ports), sendWork: (goesOn) => sendWork(work, goesOn), giveBack: (goesOn) => giveBack(closings, goesOn), settleClaims: () => settleAttempts(claims), now: Date.now, pause }, turn);
+  await sendUntilNothingIsLeft({ hub: ports.hub, project, pid: process.pid, send: goesOn => sendGroup(ports, goesOn), sendWork: (goesOn) => sendWork(work, goesOn), giveBack: (goesOn) => giveBack(closings, goesOn), settleClaims: () => settleAttempts(claims), now: Date.now, pause }, turn);

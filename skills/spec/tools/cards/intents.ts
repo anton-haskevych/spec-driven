@@ -1,12 +1,11 @@
 import { isCardWork, reserved, type CardWork } from "./work-tag";
 import type { SavedChange } from "../record/unsent";
 import { isPlainObject } from "../record/document";
-import type { RecordPlan } from "../record/write";
-import { closeCardPlan, type CloseCardIntent } from "./close";
-import { coverPlan, type CoverIntent } from "./cover";
+import type { CloseCardIntent } from "./close";
+import type { CoverIntent } from "./cover";
 import { readSourceDoc, type SourceDoc } from "./source-doc";
-import { setTagPlan, tagCardPlan, type SetTagIntent, type TagCardIntent, type TagFields } from "./tags";
-import { cardSourcePlan, updateCardPlan, type CardFields, type See, type UpdateCardIntent } from "./plans";
+import type { SetTagIntent, TagCardIntent, TagFields } from "./tags";
+import type { CardFields, UpdateCardIntent } from "./plans";
 
 export const CARD_COMMAND = "card";
 export const CARD_WORK_COMMAND = "cardWork";
@@ -31,16 +30,6 @@ export type CardIntent = ({ action: "update" } & UpdateCardIntent) | { action: "
 
 export function canRemoveCoverage(intent: CardIntent): intent is Extract<CardIntent, { action: "close" | "cover" }> {
   return intent.action === "close" || (intent.action === "cover" && intent.remove.length > 0);
-}
-
-export function cardIntentPlan(intent: CardIntent, see?: See): RecordPlan {
-  if (intent.action === "work") return intent.ifVersion ? updateCardPlan(intent, see) : tagCardPlan(intent, see);
-  if (intent.action === "update") return updateCardPlan(intent, see);
-  if (intent.action === "cover") return coverPlan(intent, see);
-  if (intent.action === "close") return closeCardPlan(intent, see);
-  if (intent.action === "tag") return tagCardPlan(intent, see);
-  if (intent.action === "tag-set") return setTagPlan(intent, see);
-  return cardSourcePlan(intent.source, see);
 }
 
 export function readCardIntent(args: unknown): CardIntent | undefined {

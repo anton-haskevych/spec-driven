@@ -149,6 +149,48 @@ describe("merge-back (real git)", () => {
 
   const published = { kind: "published" as const, sha: "m", main: "m", snapshot: "s", files: [], deleted: [], snapshotMerged: { ok: true as const, value: undefined } };
 
+  test("a failed count never proves a merge, initial save or snapshot save", () => {
+    const lane = laneFor("unknown");
+    const base = onOrigin(lane.specBranch);
+    repo.write("work", "lane");
+    repo.commitAll("work");
+    const raw = git();
+    let broken = true;
+    const unread: Git = { ...raw, out: (args, opts) => broken && args.includes("--count") ? { ok: false, reason: "unreadable" } : raw.out(args, opts) };
+    expect(mergeLane(unread, lane).kind).toBe("refused");
+    expect(pushLane(unread, lane, open).kind).toBe("refused");
+    expect(onOrigin(lane.specBranch)).toBe(base);
+    broken = false;
+    const head = repo.git("rev-parse", "HEAD");
+    const result = pushLane(unread, lane, open, () => {
+      repo.write("work", "snapshot");
+      repo.commitAll("snapshot");
+      broken = true;
+      return { ok: true, value: published };
+    });
+    expect(result).toHaveProperty("unsaved");
+    expect(onOrigin(lane.specBranch)).toBe(head);
+  });
+
+  test("a lost lease reply followed by a peer descendant needs no more pushes", () => {
+    const lane = laneFor("peer");
+    repo.write("first", "my work");
+    repo.commitAll("first");
+    const raw = git(), writes: string[] = [];
+    const lost: Git = { ...raw, run(args, opts) {
+      const result = raw.run(args, opts);
+      if (args[0] !== "push") return result;
+      writes.push(args.at(-1)!);
+      if (!args.at(-1)?.endsWith(":" + "refs/heads/" + lane.specBranch)) return result;
+      landOn(lane.specBranch, "peer", "also here");
+      return { code: 128, stdout: "", stderr: "disconnected" };
+    } };
+    expect(pushLane(lost, lane, open).kind).toBe("pushed");
+    expect(pushLane(lost, lane, open)).toEqual({ kind: "pushed", commits: 0 });
+    expect(writes).toHaveLength(2);
+    for (const path of ["first", "peer"]) expect(repo.git("show", onOrigin(lane.specBranch) + ":" + path)).toBe(path === "first" ? "my work" : "also here");
+  });
+
   test("a publish that merged its snapshot back here is saved to the lane's own name and to the spec branch", () => {
     const lane = laneFor("resave");
     repo.write("docs/b.txt", "b\n");
@@ -167,20 +209,25 @@ describe("merge-back (real git)", () => {
     expect(onOrigin("feat/resave")).toBe(head);
   });
 
-  test("a spec branch that moves before the snapshot merge lands keeps the lane saved and says the next --push carries it", () => {
-    const lane = laneFor("resave-race");
+  test.each([false, true])("a peer moves the spec branch during publication, contains snapshot %s", included => {
+    const lane = laneFor("resave-race-" + included);
+    const attempts: string[] = [];
     repo.write("docs/c.txt", "c\n");
     repo.commitAll("phase work");
     const publish = () => {
-      repo.write("docs/specs/resave-race/design.md", "snapshot\n");
+      repo.write("docs/specs/" + lane.spec + "/design.md", "snapshot\n");
       repo.commitAll("merge the snapshot back");
-      landOn("feat/resave-race", "docs/other-lane.txt", "other\n");
+      if (included) repo.git("push", "-q", "origin", "HEAD:refs/heads/" + lane.specBranch);
+      landOn(lane.specBranch, "docs/other-lane.txt", "other\n");
       return { ok: true as const, value: published };
     };
 
-    const result = pushLane(git(), lane, open, publish);
-    expect(result).toMatchObject({ kind: "pushed", commits: 1, unsaved: "feat/resave-race moved" });
-    expect(onOrigin("feat/resave-race-pr-a")).toBe(repo.git("rev-parse", "HEAD"));
+    const result = pushLane(git(), lane, open, publish, { before: (_, to) => attempts.push(to), refused() {} });
+    expect(result).toMatchObject({ kind: "pushed", commits: 1 });
+    expect(result.kind === "pushed" && result.unsaved).toBe(included ? undefined : lane.specBranch + " moved");
+    expect(onOrigin(lane.branch)).toBe(repo.git("rev-parse", "HEAD"));
+    expect(repo.git("show", onOrigin(lane.specBranch) + ":docs/other-lane.txt")).toBe("other");
+    expect(attempts).toEqual([repo.git("rev-parse", "HEAD^")]);
   });
 
 });

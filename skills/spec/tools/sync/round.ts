@@ -47,18 +47,18 @@ export function beginRound(hub: Hub, project: string, lease: Lease, at: number):
   const tips = storedTips(hub, project);
   if (!tips.ok) return tips;
   const claims = read(hub, (db) => new Set(db.query<{ sha: string }, [string]>("SELECT remote_sha AS sha FROM claims WHERE project = ? AND body IS NOT NULL").all(project).map(({ sha }) => sha)));
-  return claims.ok ? { ok: true, value: { project, lease, at, tip: tip.value, event: event.value, known: { claims: claims.value, tips: tips.value } } } : claims;
+  return claims.ok ? { ok: true, value: { project, lease, at, tip: tip.value, event: event.value, known: { record: tip.value, claims: claims.value, tips: tips.value } } } : claims;
 }
 
 export function storeRound(hub: Hub, begun: Begun, state: RemoteState, history: RecordHistory): string | undefined {
   const { project, lease, at, event } = begun;
-  const record = storeRecord(hub, begun, state.record, history);
+  const record = state.transferProblem && !state.record ? { ok: false as const, reason: state.transferProblem } : storeRecord(hub, begun, state.record, history);
   const claims = state.claims.ok ? storeClaims(hub, project, state.claims.value, event, lease) : state.claims;
   const tips = storeTips(hub, project, state, at, lease);
   const cloud = storeCloudTips(hub, project, state.cloud ?? [], at, lease);
   // A part that was skipped keeps its old time, so nobody takes it for current.
-  const marked = bookkeeping.markRead(hub, project, { ...(record.ok && record.value && { record: at }), ...(claims.ok && { claims: at }), ...(tips.ok && cloud.ok && { main: at }) }, lease);
-  return [record, claims, tips, cloud, marked].flatMap((part) => (part.ok ? [] : [part.reason]))[0];
+  const marked = bookkeeping.markRead(hub, project, { ...(record.ok && record.value && { record: at }), ...(claims.ok && { claims: at }), ...(tips.ok && !state.transferProblem && { main: at }) }, lease);
+  return [record, claims, tips, cloud, marked].flatMap((part) => (part.ok ? [] : [part.reason]))[0] ?? state.transferProblem;
 }
 
 // True when the hub now has at least what was read.

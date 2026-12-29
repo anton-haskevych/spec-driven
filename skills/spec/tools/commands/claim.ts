@@ -21,7 +21,7 @@ export interface ClaimDeps extends BoardDeps, Seamed {
   host: string;
   // Without them only the claims themselves count.
   places?: PhasePlaces;
-  assigned?: boolean;
+  assigned?: Pick<import("../crew/assignment").Assignment, "branch" | "head" | "person" | "progress" | "hasClaimed">;
   // For a release that waits for nothing. `head`: a commit that goes to origin before the claim does.
   later?: { head?: string; saves?: string[] };
 }

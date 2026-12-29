@@ -1,9 +1,18 @@
 import { expect, test } from "bun:test";
+import { cloudPorts as productionPorts } from "../commands/crew/cloud-ports";
+import { workerWorld } from "../commands/crew/worker-observation";
+import { planning } from "../plan/intents";
+import { tickPlan } from "../plan/ops/tick";
+import { phaseDocPath } from "../plan/kinds";
+import { fakeChanges, seedRecord } from "./fake-record";
+import { phaseDoc, task } from "./record-factories";
+import { inCloud } from "./cloud-in-hub";
 import { runAction } from "../core/run-action";
 import { launch } from "../crew/actions/launch";
 import { workerRow } from "../crew/actions/worker-row";
 import { carryAll } from "../crew/actions/carry-cloud";
-import { workerPorts, knownWorker } from "../crew/worker-ports";
+import { workerPorts } from "../crew/worker-ports";
+import { knownWorker } from "../crew/worker-identity";
 import { cloudHost } from "../runtime/claude/cloud-host";
 import { codexCloudHost } from "../runtime/codex/cloud-host";
 import { fastCrewDeps } from "./crew-fake-deps";
@@ -11,6 +20,44 @@ import { workerInTheCloud } from "./simulator/cloud";
 import { cloudPorts } from "./simulator/cloud-ports";
 import { tasksOf } from "./simulator/cloud-world";
 import { ALPHA, story } from "./simulator/story";
+
+test("a stale clone never repeats a tick and another session's pending work cannot authorize delivery", async () => {
+  const f = await inCloud();
+  try {
+    const { crews, deps, record } = f, { id: run, overseer: by } = f.runs()[0]!;
+    const tracking = record.tracking;
+    const confirmed = (both: boolean) => seedRecord(record, {
+      [phaseDocPath("alpha", "1")]: phaseDoc({ pr: "A", tasks: [task({ done: true }), task({ id: "1.2", done: both })] }),
+    });
+    confirmed(false);
+    const other = { spec: "alpha", phase: "1", task: "1.2", evidence: "d".repeat(40) + " on origin/feat/test", at: new Date().toISOString(), tree: "other", session: "peer" };
+    expect(fakeChanges(record).save({ command: "tick", args: other }, tickPlan(other), planning).kind).toBe("saved");
+    const ports = productionPorts({ crews, deps, run, by: by! }, { ...workerPorts(workerWorld(crews, deps)), me: by! });
+    const events: string[] = [];
+    ports.readBranches = async () => new Map([[f.row().id, { ok: true, value: { tip: "c1", commits: [{ sha: "c1", subject: "done", body: "tests passed",
+      notes: [{ name: "Spec-Task", value: "1.1" }, { name: "Spec-State", value: "done" }] }] } }]]);
+    ports.land = async () => { events.push("land"); return { kind: "done" }; };
+    ports.tick = async () => { events.push("tick"); return undefined; };
+    ports.deliver = async () => { events.push("deliver"); return { kind: "done" }; };
+    ports.sendSaved = async () => undefined;
+    ports.measure = async () => ({});
+    ports.removeBranch = async () => ({ ok: true, value: undefined });
+    const carry = () => carryAll(ports, { store: crews.store, run, by: by! });
+    expect(ports.phases(f.row())?.[0]?.tasks.map(t => t.done)).toEqual([true, true]);
+    expect((await carry())[0]?.ran.kind).toBe("waiting");
+    expect(events).toEqual([]);
+    expect(f.row().state).toBe("started");
+    expect(record.tracking).toBe(tracking);
+    record.offline = true;
+    record.observed = { tip: confirmed(true) };
+    expect((await carry())[0]?.ran.kind).toBe("waiting");
+    expect(events).toEqual([]);
+    record.offline = false;
+    await carry();
+    expect(events).toEqual(["deliver"]);
+    expect(f.row().state).toBe("ended");
+  } finally { f.cleanup(); }
+});
 
 const thread = "0194b080-915a-7d57-a528-98717d2de633";
 const bytes = (text: string) => new Blob([text]).stream();

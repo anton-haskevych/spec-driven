@@ -1,9 +1,11 @@
+import { revisionOptions } from "../plan/revision-scope";
 import { lstatSync } from "node:fs";
 import type { Claim } from "../claims/claim";
 import { claimsHere } from "../claims/on-this-computer";
 import { gitAt, stateDir } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
+import { direction } from "../crew/direction";
 import { crewAction } from "../crew/crew-actions";
 import { gitRoot } from "../core/spec-folders";
 import { olderThanHub } from "../hub/open";
@@ -30,12 +32,15 @@ export const changesNothing = (cwd: string, args: readonly string[], runner: Run
 export function onlyLooks(args: readonly string[]): boolean {
   const [name, action] = args;
   if (!name || ["doctor", "graph", "ready", "gates", "settings", "playbooks", "board", "list", "close-check"].includes(name)) return true;
-  if (name === "plan" && (action === "show" || (action === "revise" && !args.includes("--apply")))) return true;
+  if (name === "plan" && (action === "show" || (action === "revise" && !revisionOptions(args.slice(5)).apply))) return true;
   if (name === "page") return args.includes("--json") && !args.includes("--serve");
   if (name === "card" && (action === "list" || action === "check")) return true;
   if (name === "question" && action === "list") return true;
   if (name === "claim" && action === "list") return true;
-  if (name === "crew" && action === "direct") return args[2] === "--spec" && args[5] === "plan" && onlyLooks(args.slice(5));
+  if (name === "crew" && action === "direct") {
+    const direct = direction(args.slice(2));
+    return !!direct?.isPlan && onlyLooks(direct.command);
+  }
   if (name === "crew") return crewAction(action)?.facts.changes === false;
   return name === "record" && action === "status";
 }

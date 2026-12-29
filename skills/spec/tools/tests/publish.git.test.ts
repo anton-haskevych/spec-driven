@@ -69,6 +69,29 @@ describe("publishDocs (real git)", () => {
     expect(onOrigin(INDEX).split("\n").sort()).toEqual(["- a", "- b", "- c", "- f"]);
   });
 
+  test("a crash after snapshot checkout leaves only the receipt to finish, even after a peer edits main", () => {
+    repo.write("docs/specs/a/design.md", "budget 120\n");
+    repo.commitAll("budget");
+    const calls: string[] = [];
+    const runner: Runner = { run(args, opts) {
+      const reply = isolatedRunner.run(args, opts);
+      if (args[1] === "push") calls.push("push");
+      if (args[1] === "merge") {
+        calls.push("merge");
+        throw Error("process lost after checkout");
+      }
+      return reply;
+    } };
+    expect(publish(runner)).toMatchObject({ ok: true, value: { snapshotMerged: { ok: false } } });
+    const accepted = originMain(), checkout = repo.git("rev-parse", "HEAD");
+    mainMoves("docs/specs/a/design.md", "budget 140\n");
+    const peer = originMain();
+    expect(publish(runner)).toMatchObject({ ok: true, value: { sha: accepted, snapshotMerged: { ok: true } } });
+    expect(publish(runner)).toMatchObject({ ok: true, value: { kind: "nothing" } });
+    expect([originMain(), repo.git("rev-parse", "HEAD"), calls]).toEqual([peer, checkout, ["push", "merge"]]);
+    expect(onOrigin("docs/specs/a/design.md")).toBe("budget 140");
+  });
+
   test("refuses when main edited the same line (the $150 case) and pushes nothing", () => {
     mainMoves("docs/specs/a/design.md", "budget 150\n");
     repo.write("docs/specs/a/design.md", "budget 120\n");
@@ -76,7 +99,10 @@ describe("publishDocs (real git)", () => {
     const before = originMain();
 
     const outcome = publish();
-    expect(outcome).toEqual({ ok: false, reason: "diverged on main in docs/specs/a/design.md; docs not on main — run spec.ts resolve-docs" });
+    expect(outcome).toEqual({
+      ok: false, diverged: ["docs/specs/a/design.md"],
+      reason: "diverged on main in docs/specs/a/design.md; docs not on main — run spec.ts resolve-docs a",
+    });
     expect(originMain()).toBe(before);
   });
 

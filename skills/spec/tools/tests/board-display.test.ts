@@ -55,6 +55,10 @@ test("list, board, crew board, page JSON and served refresh read the same partia
     const local = JSON.parse(await boardCommand(root, ["--json", "--local"], deps));
     expect(local.error).toBeUndefined();
     expect(reads).toBe(0);
+    const offline = crewDepsOn(runner, { ...deps, now: () => NOW });
+    Object.defineProperty(offline, "hosts", { get() { throw Error("opened worker services"); } });
+    const crewLocal = await crewCommand(root, ["board", "--local", "--json"], async () => "unexpected", { deps: offline });
+    expect(JSON.parse(crewLocal)).toEqual(local);
     const board = JSON.parse(await boardCommand(root, ["--json"], deps));
     expect(board.error).toBeUndefined();
     expect(board.board.lanes.focus[0].sessions).toMatchObject([{ app: "Codex", status: "busy", phase: "1" }]);

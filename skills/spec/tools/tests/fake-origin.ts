@@ -42,6 +42,7 @@ export function fakeOrigin() {
     unlisted: new Set<number>(),
     // The tips of cloud workers' branches.
     cloud: new Map<string, string>(),
+    watched: new Set<string>(),
     claims,
     pulls,
     tip: () => tip,
@@ -98,7 +99,7 @@ export function fakeOrigin() {
       state({ claims: known }: Known): Result<RemoteState> {
         if (origin.offline) return { ok: false, reason: UNREACHABLE };
         knows(tip);
-        return { ok: true, value: { ...(tip && { record: tip }), branches: [], cloud: [...origin.cloud].map(([branch, tip]) => ({ branch, tip })),
+        return { ok: true, value: { ...(tip && { record: tip }), branches: [], cloud: [...origin.watched].map(branch => ({ branch, tip: origin.cloud.get(branch) })),
           claims: { ok: true, value: { shas: new Map([...claims].map(([key, { sha }]) => [key, sha])), read: [...claims.values()].filter(({ sha }) => !known.has(sha)) } } } };
       },
     };

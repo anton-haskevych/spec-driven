@@ -1,7 +1,8 @@
-import { phaseFinished } from "../core/spec-state";
+import { phaseFinished } from "../core/spec-completion";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { continuedSpec } from "./naming";
-import { laneOf, type SpecLayout } from "../pr/groups";
+import { laneOf } from "../pr/lane";
+import type { SpecLayout } from "../pr/groups";
 import type { Workspace } from "../workspaces/list";
 
 export interface TreeFacts {

@@ -1,4 +1,4 @@
-import { importProblem } from "../cards/backlog-card";
+import { importProblem } from "../cards/backlog-origin";
 import type { SourceDoc } from "../cards/source-doc";
 import { BACKLOG_DIR, CLOSED_DIR, type BacklogItem, backlogNewline } from "../backlog/items";
 import type { Git } from "../core/git";

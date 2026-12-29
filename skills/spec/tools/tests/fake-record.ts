@@ -25,7 +25,7 @@ export function viewOf(docs: Record<string, unknown>, tip: Tip = { kind: "at", s
   return viewOfTexts(new Map(Object.entries(docs).map(([path, doc]) => [path, serializeDoc(doc)])), tip);
 }
 
-export type FakeRecord = FakeRef & RecordPort & { fetchedAt: Date | undefined };
+export type FakeRecord = FakeRef & RecordPort & { fetchedAt: Date | undefined; observed?: { tip: string | undefined } };
 
 // The in-memory record every later phase's tests use, held to the same contract as gitRecordPort
 // (record-port-contract.ts): git's lease rules plus offline, busy and failed-fetch switches; absent by default.
@@ -80,7 +80,7 @@ export function historyOf(record: FakeRecord): RecordHistory {
     versions: (path, from, tip) => ({ ok: true, value: !chain(tip).includes(from) ? "replaced" : [from, ...chain(tip).slice(0, chain(tip).indexOf(from)).reverse()]
       .flatMap((sha, index) => {
         const text = record.filesAt(sha).get(path), { marker } = commitAt(sha);
-        return index > 0 && text === record.filesAt(record.commits.get(sha)?.parent).get(path) ? [] : [{ ...(text !== undefined && { text }), ...(index > 0 && marker && { marker }) }];
+        return index > 0 && text === record.filesAt(record.commits.get(sha)?.parent).get(path) ? [] : [{ commit: sha, ...(text !== undefined && { text }), ...(index > 0 && marker && { marker }) }];
       }) }),
   };
 }
@@ -120,13 +120,17 @@ export function fakeChanges(record: FakeRecord, commonDir = "/fake/.git"): Chang
 // Linked to the record as git links a clone's ports: one tracking ref, one fetched stamp.
 export function fakeRecordReadPort(record: FakeRecord): RecordReadPort {
   return {
-    fetchTip: () => record.fetchTip(),
+    fetchTip(shared) {
+      const before = record.tracking, tip = record.fetchTip();
+      if (tip.kind === "at" && tip.sha === shared) record.tracking = before;
+      return tip;
+    },
     // As right after a round, which is what a command begins with.
     shared() {
       const unsent = unsentOf(record);
       const { offline, tracking } = record;
-      if (offline && !tracking) return { readAt: 0, unsent, problem: "origin unreachable" };
-      const sha = offline ? tracking : record.tracking = record.tip;
+      const sha = record.observed ? record.observed.tip : offline ? tracking : record.tip;
+      if (offline && !sha) return { readAt: 0, unsent, problem: "origin unreachable" };
       return { readAt: offline ? 1 : Infinity, unsent, ...(offline && { problem: "origin unreachable" }), view: viewOfTexts(record.filesAt(sha), sha ? { kind: "at", sha } : { kind: "absent" }) };
     },
     unsent: () => unsentOf(record),

@@ -1,3 +1,4 @@
+import { continuationNotice } from "./delivery";
 import { digest } from "../../core/digest";
 import { gitAt } from "../../core/git";
 import { factsOf, specCrewsBeside } from "../../crew/crew-facts";
@@ -14,6 +15,7 @@ import { hear, leftMark, type Findings, type Heard } from "../../crew/rules/hear
 import { freeSlots } from "../../crew/rules/slots";
 import { standstillMark } from "../../crew/rules/standstill";
 import { resumeStep, strangerRefusal } from "../../crew/rules/takeover";
+import { interruptedLaunch } from "../../crew/rules/cloud-destination";
 import { giveUpStep } from "../../crew/rules/worker-life";
 import { needOf } from "../../crew/rules/worker-need";
 import { dropUnsaid, remember, unsaidIn } from "../../crew/run-notes";
@@ -24,12 +26,10 @@ import { needsOf, quietNotices } from "./worker-needs";
 import { watchedOnTick } from "../../crew/watch-crew";
 import { cloudSight } from "../../crew/cloud-sight";
 import { cloudStep } from "../../crew/cloud-standing";
-import { knownWorker } from "../../crew/worker-ports";
-import { loadBoardInputs } from "../../board/load";
+import { knownWorker } from "../../crew/worker-identity";
 import { launchedLine } from "../../launch/title";
 import type { QuestionRow } from "../../questions/list";
 import { ownSessionId } from "../../sessions/own";
-import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { hearKept } from "../../workspaces/kept-folders";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
 import { isCloudHeld } from "./cloud-filling";
@@ -37,32 +37,18 @@ import { heldLine } from "./cloud-moves";
 import { awayLine } from "./away-summary";
 import { cloudAddress, startedInCloud } from "./launch-in-cloud";
 import { carryCloudWork, type BroughtHome } from "./cloud-ports";
-import { crewWorkers, workerWorld, type CrewWorkers } from "./crew-workers";
+import { crewLauncher, type CrewLauncher } from "./crew-launcher";
 import { limitLine } from "./known-limit";
 import { leaderlessLines } from "./leaderless-crews";
 import { standstillLine } from "./standstill-line";
 import { tellWorkers, tickAnswer } from "./tell-workers";
 import type { Report } from "./tick-world";
-import { systemBoards } from "./tick-ports";
+import { crewBoards } from "./observe-board";
 import { renderTick, unavailable, type SchedulingResult } from "./tick-result";
 
 // `crew tick`: looks after every worker, starts what can start and tells the overseer what it needs to know.
 
 type Boards = CrewPass["boards"];
-
-// The folder of a new worker takes a while, and the remote is asked again after it. A session that is asking already can take
-// as long as its lease.
-const PATIENCE_MS = 45_000;
-
-export const crewBoards = (root: string, deps: CrewDeps): Boards => ({
-  ...systemBoards(root, deps),
-  observe: deps.observeBoard ?? (async (after) => {
-    const now = () => deps.now().getTime();
-    const current = await bringUpToDate(root, deps, { now, ...(after !== undefined && { after, patience: PATIENCE_MS }) });
-    if (after !== undefined && !current) return { ok: false, reason: "nobody could read the remote since it was picked" };
-    return loadBoardInputs(root, { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now());
-  }),
-});
 
 export async function tickCrew(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, boards: Partial<Boards> = {}): Promise<string> {
   const flags = parseTickArgs(args);
@@ -91,12 +77,12 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const { store, heldUp } = crews;
   const report: Report = { done: [], forYou: heldUp === undefined ? [] : [heldUp] };
   const board = crewBoard(pass, report);
-  const workers = crewWorkers(crews, root, deps, board.starting);
+  const workers = crewLauncher(crews, root, deps, board.starting);
   const wordsOf = async (worker: Worker) => worker.session === undefined ? undefined : workers.hostOf(worker).lastWords(knownWorker(worker));
   let listed = new Map<string, string>();
   let home: BroughtHome = { waits: false, tips: new Map(), answersWait: () => false };
   const { looked, tried } = await tick({
-    by, store, workers, async carry() { home = await carryCloudWork(pass, workers, report); }, newId: () => crypto.randomUUID(), atOnce: startsAtOnce(factsOf(crews, pass.run).run),
+    by, store, workers, async carry(onClosed) { home = await carryCloudWork(pass, workers, report, onClosed); }, newId: () => crypto.randomUUID(), atOnce: startsAtOnce(factsOf(crews, pass.run).run),
     async settle(looked) {
       listed = await removeEndedSessions(looked, workers);
       const released = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
@@ -115,7 +101,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   report.forYou.push(...about.forYou);
   const decided = board.decided();
   // What ended is told by the next tick then.
-  if (!decided) return unavailable([...report.done, `crew tick: ${board.problem() ?? "the board can't be read"}`].join("\n"));
+  if (!decided) return unavailable([...report.done, ...report.forYou, `crew tick: ${board.problem() ?? "the board can't be read"}`].join("\n"));
   const facts = factsOf(crews, pass.run);
   const { run, notes } = facts;
   const before = heardIn(notes.told);
@@ -142,7 +128,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const starts = startReport(tried, own, deps);
   report.done.push(...starts.done);
   report.forYou.push(...starts.forYou, ...decided.waits());
-  if (starts.capacity) report.forYou.push(...silentElsewhere(looked, run.id, workers.seen, workerWorld(crews, deps).folderOf));
+  if (starts.capacity) report.forYou.push(...silentElsewhere(looked, run.id, workers.seen, workers.folderOf));
   if (run.state === "paused") report.done.push(`This crew is paused, so nothing new starts. ${resumeStep(run)}`);
   if (noLaunch && run.state === "running") report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
   // Said for one time only. A background tick leaves them, and wakes the overseer for them.
@@ -155,6 +141,8 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const mark = standstillMark({ state: run.state, before: workersOfRun(decided.facts.crews, run), now: own, waits: capacity || noLaunch || crews.heldUp !== undefined });
   const standstill = mark === undefined ? undefined : { mark, line: standstillLine(decided, report.forYou.length > 0) };
   const quiet = quietNotices(own, sight, deps, now);
+  const gap = decided.world.gap;
+  if (gap) quiet.set(digest([gap.spec, gap.number, gap.verifiedLayout, ...gap.groups]), continuationNotice(gap));
   const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, own, left, quiet, open: [...report.forYou, ...background ? unsaid : [], ...background ? ends.filter(({ cloud }) => cloud).map((worker) => `left the cloud ${leftMark(worker)}`) : []], standstill, capacity, tips: home.tips, unanswered: about.waits || home.waits || home.answersWait() || own.some(waitsForAnswer), tried, workers });
   if (!background) for (const [key, line] of quiet) if (fresh.has(key)) report.forYou.push(line);
   if (reviewsChanged && !background) report.forYou.push("Held PR review changed. Check the current head and review before acting.");
@@ -188,7 +176,7 @@ interface Telling {
   unanswered: boolean;
   tips: BroughtHome["tips"];
   tried: readonly Tried[];
-  workers: Pick<CrewWorkers, "seen">;
+  workers: Pick<CrewLauncher, "seen">;
 }
 
 function remembered({ crews, deps, by, background, run }: CrewPass, { before, decided, own, left, quiet, open, standstill, capacity, unanswered, tips, tried, workers }: Telling) {
@@ -209,7 +197,7 @@ function remembered({ crews, deps, by, background, run }: CrewPass, { before, de
 }
 
 // They keep slots that this crew waits for, and maybe no crew looks after them.
-function silentElsewhere(looked: readonly Looked[], own: string, seen: CrewWorkers["seen"], folderOf: (worker: Worker) => string | undefined): string[] {
+function silentElsewhere(looked: readonly Looked[], own: string, seen: CrewLauncher["seen"], folderOf: (worker: Worker) => string | undefined): string[] {
   return looked.map(({ worker }) => worker).filter((worker) => occupies(worker) && takesSlot(worker) && worker.run !== own && needOf(seen.get(worker.id) ?? { liveness: { kind: "running" } }).kind === "unknown")
     .map((worker) => `Nobody can tell whether the worker on ${nameOf(worker)} still runs, and it keeps a slot. ${giveUpStep(worker, folderOf(worker))}.`);
 }
@@ -228,11 +216,12 @@ function startReport(tried: readonly Tried[], own: readonly Worker[], deps: Crew
       result.done.push(`${spec} ${target} waits for a slot: ${ran.reason}`);
     } else if (row?.state === "withdrawn" && row.cloud?.filled) {
       const next = own.find(worker => worker.id === row.id)?.cloud?.superseded ? "The next tick checks the current request."
+        : interruptedLaunch(row) ? "The next tick checks the original cloud destination and claim."
         : row.cloud.profile ? "Held for a retry or a return here." : "The crew can try this phase here.";
       result.forYou.push(`${spec} ${target} did not start in the cloud: ${row.leftWhy}. ${cloudAddress(row, deps)} · ${next}`);
     } else if (row?.state === "withdrawn" && row.cloud) {
       const command = `crew launch execute ${spec} ${target}`;
-      result.forYou.push(row.sentAt === undefined ? `Needs you: ${spec} ${target} was moved to the cloud and can't start there: ${row.leftWhy}. The ticks try again. To go on here instead: ${command}` : `${heldLine({ spec, phase: target })}. The reason: ${row.leftWhy}`);
+      result.forYou.push(interruptedLaunch(row) ? `Needs you: ${spec} ${target} was moved to the cloud and can't start there: ${row.leftWhy}. The ticks try again. To go on here instead: ${command}` : `${heldLine({ spec, phase: target })}. The reason: ${row.leftWhy}`);
     } else if (row?.state === "withdrawn") {
       result.forYou.push(`${spec} ${target} not launched: ${row.leftWhy}`);
     } else if (ran.kind === "waiting") {

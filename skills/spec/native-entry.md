@@ -17,7 +17,7 @@ bun <plugin-root>/skills/spec/tools/codex.ts <command> [args…]
 - **Then type commands.** Wherever a mode file says `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts X`, run `codex.ts X`. Every command of `spec.ts` works, with the same rules and the same answers. Read the answer even on exit zero.
 - **Keep the request in front when you babysit**, exactly as it was given: `codex.ts spec "babysit <spec> <group> hold" -- pr merge <n>`. The word `hold` in it stops a merge.
 - **A package revision** (`sha256:…`) that you were given goes after the request, or into `--revision`. Another package than that refuses. Without one, leave it out.
-- **On a refusal stop and report it.** Never run `spec.ts`, another installed version or a copied command instead. An answer that shows a mistake in what you typed, like a missing file, a wrong path or a `usage:` line, is no refusal: correct it and run the command again.
+- **On a refusal stop and report it.** Only the responsible overseer can follow [crew recovery](oversee-crew.md#crew-recovery) for the cases listed there. Never run `spec.ts`, another installed version or a copied command instead. An answer that shows a mistake in what you typed, like a missing file, a wrong path or a `usage:` line, is no refusal: correct it and run the command again.
 
 Commands work without Codex's own server. It is asked who is still at work, whether you are a helper of another thread, and to start chats and workers. When it doesn't answer, nothing is merged or removed on a guess.
 
@@ -48,6 +48,8 @@ Pass on the launch result and chat link. Follow that chat to its result when ava
 ## Ordinary planning
 
 Card capture (including the idea alias), prep and create run in this conversation, as their mode files say, with every approval stop. Quote the user with `--app codex`.
+
+Use the [shared plan checks](references/plan-changes.md#revise-existing-work-together) through the same Codex entry for inspection and preview. Keep the crew scope on a directed command. Only the responsible session applies a revision.
 
 ## Ordinary crew
 

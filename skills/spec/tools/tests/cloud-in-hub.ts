@@ -24,9 +24,9 @@ export async function inCloud(cloud: Partial<CloudRun> = {}, log = "\x1ec1\x1fSt
     return stderr ? { code: 1, stderr, stdout: "" } : { code: 0, stdout: "Sent to cloud session.", stderr: "" };
   } });
   f.deps.runner.run = (argv, options) => {
-    if (argv[1] === "ls-remote" && argv.at(-1) === `refs/heads/${BRANCH}`) return { code: 0, stdout: `${origin.tip}\trefs/heads/${BRANCH}`, stderr: "" };
+    if (argv.join(" ") === "git remote get-url origin") return { code: 0, stdout: "/origin", stderr: "" };
     if (argv[1] === "rev-parse" && argv.at(-1) === "refs/remotes/origin/main^{commit}") return { code: 1, stdout: "", stderr: "" };
-    if (argv[1] === "cat-file") return { code: 0, stdout: "", stderr: "" };
+    if (argv[1] === "cat-file") return { code: 0, stdout: options?.stdin?.replaceAll("\n", " commit 10\n") ?? "", stderr: "" };
     const range = argv.at(-2);
     if (argv[1] !== "log" || !range?.startsWith("c0..")) return git(argv, options);
     const entries = origin.log.split("\x1e"), end = entries.findIndex(entry => entry.startsWith(range.slice(4) + "\x1f"));
@@ -50,5 +50,5 @@ export async function inCloud(cloud: Partial<CloudRun> = {}, log = "\x1ec1\x1fSt
   };
   round();
   const onPhase = () => f.workers().filter(({ target }) => target === "1");
-  return { ...f, told, replies, origin, round, onPhase, row: () => f.workers().find(({ id }) => id === worker.id)!, giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
+  return { ...f, record, told, replies, origin, round, onPhase, row: () => f.workers().find(({ id }) => id === worker.id)!, giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
 }

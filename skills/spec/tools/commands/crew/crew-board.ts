@@ -1,13 +1,15 @@
+import { startFacts, type StartFacts } from "../../crew/start-evidence";
+import { gitAt } from "../../core/git";
+import { localHeads } from "../../plan/merge-proof";
 import { waitingForDocuments } from "../../hub/document-tables";
 import { rowKey } from "../../core/row-key";
 import type { Result } from "../../core/result";
 import { factsOf, scopeOf, termsOf, type CrewFacts } from "../../crew/crew-facts";
-import { atWorkNow } from "../../crew/at-work";
+import { atWorkNow, type AtWork } from "../../crew/at-work";
 import type { Choice } from "../../crew/actions/tick";
 import { closedWork, type ClosedWork } from "../../crew/closed-work";
 import { completionProblem, finishedLine } from "../../crew/completion";
 import type { CrewDeps } from "../../crew/deps";
-import type { AtWork } from "../../crew/at-work";
 import type { LaunchWorld } from "../../crew/launch-ports";
 import type { Pick as Work } from "../../crew/pick";
 import { inspectionLine, recordInspection, uninspected } from "../../crew/plan-inspection";
@@ -20,7 +22,7 @@ import { changeRun } from "../../crew/rules/starting";
 import { finish } from "../../crew/rules/takeover";
 import { remember } from "../../crew/run-notes";
 import { inScope, scopeWorld, type CrewScope } from "../../crew/scope";
-import type { Seen } from "../../crew/worker-ports";
+import type { Seen } from "../../crew/worker-observer";
 import { launchTitle } from "../../launch/title";
 import type { QuestionRow } from "../../questions/list";
 import { appOf } from "../../runtime/identity";
@@ -31,12 +33,11 @@ import { blockedThere, missingSetup } from "./cloud-objection";
 import { unavailable } from "./cloud-profile";
 import { initialPicks, type MovePick } from "./cloud-moves";
 import { renewLimit } from "./known-limit";
-import { deliveryNotices } from "./delivery";
+import { checkPreviousDelivery, deliveryNotices } from "./delivery";
 import { releasingCrew } from "./releasing-crew";
 import { secondLook } from "./second-look";
 import { startCheck } from "./start-check";
-import type { ObserveBoard } from "./tick-world";
-import type { Report, TickBoards, TickWorld } from "./tick-world";
+import type { ObserveBoard, Report, TickBoards, TickWorld } from "./tick-world";
 import { releaseIn, releaseTurn } from "./tick-release";
 import type { selectWork } from "./tick-selection";
 
@@ -56,7 +57,7 @@ export interface CrewPass {
   inspected?: string;
 }
 
-type Picked = Work & { move?: MovePick["move"]; filled?: boolean };
+type Picked = Work & { facts?: StartFacts; move?: MovePick["move"]; filled?: boolean };
 
 const TRY_AGAIN_MS = 5 * 60_000;
 
@@ -86,42 +87,45 @@ export function crewBoard(pass: CrewPass, report: Report) {
   const { root, crews, deps, boards, by, background } = pass;
   const { runner } = deps;
   const picks = new Map<string, Picked>();
+  let releaseTried = false;
   let decided: Decided | undefined;
   let problem: string | undefined;
 
-  async function read(facts: CrewFacts): Promise<TickWorld | undefined> {
-    const loaded = await boards.world(facts.run.spec);
+  async function read(facts: CrewFacts, refresh?: true): Promise<TickWorld | undefined> {
+    const loaded = await boards.world(facts.run.spec, refresh);
     problem = !loaded.ok ? loaded.reason : loaded.value.sessions.ok ? undefined : `can't read sessions (${loaded.value.sessions.reason}); acting on nothing`;
     return loaded.ok && !problem ? loaded.value : undefined;
   }
 
-  // A release the user asked for goes first. It can change the board this tick decides from.
   async function afterRelease(world: TickWorld, facts: CrewFacts): Promise<TickWorld | undefined> {
     const { run } = facts;
-    if (!releaseIn(world, run.spec)) return world;
+    if (releaseTried || !releaseIn(world, run.spec)) return world;
+    releaseTried = true;
     const step = await guardedWrite(() => releaseTurn({ root, spec: run.spec, crew: () => releasingCrew(factsOf(crews, run.id), crews, by), deps, world, running: run.state === "running", background }));
-    if (!step.ok) report.forYou.push(`Release of ${run.spec} · ${step.reason}. The next tick tries again.`);
-    if (!step.ok) return world;
+    if (!step.ok) { problem = step.reason; return; }
     report.done.push(...step.value.done);
     report.forYou.push(...step.value.forYou);
-    return step.value.wrote ? read(facts) : world;
+    return step.value.needsRefresh ? read(facts, true) : world;
   }
 
   async function choose(rows: Crews, { seen, wordsOf }: Asked): Promise<Iterable<Choice>> {
-    const facts = factsOf(crews, pass.run, rows);
-    const { run } = facts;
+    const before = factsOf(crews, pass.run, rows);
     const at = deps.now().getTime();
-    const loaded = await read(facts);
-    const fresh = loaded && await afterRelease(loaded, facts);
+    const loaded = await read(before);
+    const fresh = loaded && await afterRelease(loaded, before);
     if (!fresh) return [];
+    if (releaseIn(loaded, before.run.spec)) rows = crews.store.read();
+    const facts = rows === before.crews ? before : factsOf(crews, pass.run, rows);
+    const { run } = facts;
+    if (run.overseer !== by || run.state === "finished") { problem = "this crew changed during the release"; return []; }
     const scope = scopeOf(facts, fresh.layouts);
-    const world = scopeWorld(fresh, scope);
+    const terms = termsOf(facts);
+    const world = checkPreviousDelivery(scopeWorld(fresh, scope), terms, root, runner);
     const workers = rows.workers.filter(({ project }) => project === run.project);
     const inPlay = [...world.ready, ...closedWork({ ok: true, value: workers }, []).again, ...run.spec === undefined ? [] : [{ spec: run.spec }]].map(({ spec }) => spec).filter((spec) => inScope(spec, scope));
     const others = atWorkNow({ workers, seen, world, specs: inPlay, root, runner });
-    const terms = termsOf(facts);
-    const finished = run.state === "running" && finishIfDone(facts, world, others);
-    if (run.state === "running") report.forYou.push(...deliveryNotices({ world, run: terms, scope, unlanded: others.unlanded, lookup: boards.lookup, assigned: workers.filter(occupies) }));
+    const finished = run.state === "running" && !world.gap && finishIfDone(facts, world, others);
+    if (run.state === "running") report.forYou.push(...deliveryNotices({ world, evidence: localHeads(gitAt(root, runner)), run: terms, scope, unlanded: others.unlanded, lookup: boards.lookup, assigned: workers.filter(occupies) }));
     const { unread, toRead } = inspect(facts, world, others);
     const words = await wordsOfStopped(world, others.closed, wordsOf);
     const paused = pass.noLaunch || crews.heldUp !== undefined || run.state !== "running" || finished;
@@ -172,7 +176,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const binding = pick.filled && decided ? refillDestination(decided.facts.run) : pick.move?.worker.moveToCloud?.destination;
     const host = cloud ? binding?.host ?? "claude" : appOf(by);
     const profile = pick.move ? { home: binding?.home ?? deps.claudeHome, source: pick.move.worker.id } : binding && { home: binding.home };
-    picks.set(rowKey(pick), pick);
+    picks.set(rowKey(pick), { ...pick, facts: decided && startFacts(decided.world, pick) });
     return { project: crews.project, host, ...(profile && { profile }), kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase), ...(cloud && { cloud }) };
   }
 
@@ -189,12 +193,11 @@ export function crewBoard(pass: CrewPass, report: Report) {
     return saved.ok;
   }
 
-  // Only the overseer's own tick says that a plan was read. A background one holds what changed.
   function inspect(facts: CrewFacts, world: TickWorld, { holds }: AtWork) {
     const { run } = facts;
     if (run.spec === undefined) return { unread: [] };
     let seen = inspectionOf(facts);
-    if (!background) {
+    if (!background && !decided) {
       const { note, problem: stale } = recordInspection(seen, world, run.spec, holds, pass.inspected);
       if (stale) report.forYou.push(stale);
       const saved: Result<void> = note === seen.note ? { ok: true, value: undefined } : remember(crews.hub, by, run.id, { plan: note });
@@ -205,14 +208,14 @@ export function crewBoard(pass: CrewPass, report: Report) {
 
   const starting: Pick<LaunchWorld, "toldTo" | "objection"> = {
     toldTo: (worker) => ({ hold: false, notes: notesFor(pickOf(worker)), ...(pickOf(worker)?.mergeBack && { mergeBack: true }) }),
-    async objection(worker) {
+    async objection(worker, remember) {
       const pick = pickOf(worker);
       if (!pick || !decided) return "nobody chose it";
-      const { world, at } = decided, missing = pick.move && (moveProblem(crews.store.read(), worker, worker.cloud?.profile) ?? unavailable(worker.host, deps) ?? missingSetup(root, deps));
+      const { world } = decided, missing = pick.move && (moveProblem(crews.store.read(), worker, worker.cloud?.profile) ?? unavailable(worker.host, deps) ?? missingSetup(root, deps));
       const against = pick.filled ? againstFilling(worker) : missing;
       if (against) return against;
-      return secondLook({ root, crews, deps, since: at, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
-        picked: { edges: world.states.get(pick.spec)?.phases.find(({ id }) => id === pick.phase)?.edges, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }), ...(pick.move && { toCloud: true }) } } }) }, worker);
+      return secondLook({ root, crews, deps, remember, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
+        picked: { facts: pick.facts, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }), ...(pick.move && { toCloud: true }) } } }) }, worker);
     },
   };
   // Its folder took a while. The number can be lower by now, the week's limit near, or somebody never arrived.

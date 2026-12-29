@@ -10,6 +10,10 @@ const NOTES = "%(trailers:key=Spec-Session,key=Spec-Task,key=Spec-State,key=Spec
 export function readCloudBranch(git: Git, { base, tip }: { base: string; tip: string }): Result<CloudCommit[]> {
   const lacking = [base, tip].find((sha) => !bringCommit(git, sha));
   if (lacking) return { ok: false, reason: `${lacking.slice(0, 7)} is not in this clone and the remote gave none` };
+  return localCloudHistory(git, base, tip);
+}
+
+export function localCloudHistory(git: Git, base: string, tip: string): Result<CloudCommit[]> {
   const log = git.out(["log", "--reverse", "--first-parent", `--format=%x1e%H%x1f%s%x1f%b%x1f${NOTES}`, `${base}..${tip}`, "--"]);
   if (!log.ok) return log;
   return { ok: true, value: log.value.split("\x1e").slice(1).map((entry) => {

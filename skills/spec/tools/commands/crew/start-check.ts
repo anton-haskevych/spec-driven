@@ -2,7 +2,9 @@ import { isDeepStrictEqual } from "node:util";
 import type { BoardInputs } from "../../board/inputs";
 import { parkedPhases } from "../../board/parked";
 import { normalizePhaseHint } from "../../context/request";
-import type { PhaseEdges } from "../../core/phase-edges";
+import type { LaunchObjection } from "../../crew/actions/launch-cloud";
+import { workspaceProblem } from "../../crew/workspace-overlap";
+import { startFacts, type StartFacts } from "../../crew/start-evidence";
 import type { Result } from "../../core/result";
 import { rowKey } from "../../core/row-key";
 import type { AtWork } from "../../crew/at-work";
@@ -17,13 +19,14 @@ import { inFlightOverlaps, type Overlap } from "../../graph/overlap";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { HOLD_LABEL } from "../../pr/checks/rollup";
 import type { CrewLaunchRequest } from "./launch-request";
+import { checkPreviousDelivery } from "./delivery";
 import { selectionWorld } from "./tick-ports";
 import { coordinationAdvice, selectWork } from "./tick-selection";
 
 // Whether one phase may start now. Asked when somebody names it, and again once its folder is there.
 
 export type SelectionWorld = ReturnType<typeof selectionWorld>;
-export interface Selection { coordination?: readonly Overlap[]; branch: string; tree?: string; review?: string; mergeBack?: true; edges: PhaseEdges }
+export interface Selection { coordination?: readonly Overlap[]; branch: string; tree?: string; review?: string; mergeBack?: true; facts: StartFacts }
 export interface Work { spec: string; phase: string }
 
 export interface AskingCrew {
@@ -53,15 +56,18 @@ const heldOf = ({ spec, phase }: Work) => (reason: string) => spec + " " + phase
 export function startCheck({ root, deps, request }: StartOf) {
   const work = { spec: request.spec, phase: normalizePhaseHint(request.target) };
   const held = heldOf(work);
+  const unverified = (reason: string) => ({ kind: "workspace", reason: held(reason) } as const);
   let prior: Selection | undefined;
-  return (read: Result<BoardInputs>, crew: AskingCrew, placed?: string): string | { world: SelectionWorld; decide(others: AtWork): Checked } => {
-    if (!read.ok) return held("cannot read the board: " + read.reason);
+  return (read: Result<BoardInputs>, crew: AskingCrew, placed?: string): LaunchObjection | { world: SelectionWorld; decide(others: AtWork): Checked } => {
+    if (!read.ok) return unverified("cannot read the board: " + read.reason);
     const { fetch } = read.value.base;
-    if (fetch === "local" || !fetch.ok) return held("the published board could not be fetched");
+    if (fetch === "local" || !fetch.ok) return unverified("the published board could not be fetched");
     const found = evidence(read.value, work, crew, { root, deps, request });
     if (typeof found === "string") return held(found);
     const { world } = found;
-    if (request.picked && (!isDeepStrictEqual(request.picked.edges, found.selection.edges) || request.picked.handoff !== world.handoffs.get(rowKey(work))))
+    const issue = workspaceProblem(world, work, placed ?? found.selection.tree);
+    if (issue) return unverified(issue);
+    if (request.picked && (!isDeepStrictEqual(request.picked.facts, found.selection.facts) || request.picked.handoff !== world.handoffs.get(rowKey(work))))
       return held("its dependencies or handoff changed since it was picked. Tried again on the next tick");
     const scope = crew.scope(world);
     if (!inScope(work.spec, scope)) return held(crew.run.spec ? "this crew works on " + crew.run.spec + " only" : "its spec has a crew of its own");
@@ -83,7 +89,10 @@ function evidence(board: BoardInputs, work: Work, crew: AskingCrew, { root, deps
   if (!state || !phase) return "it is not on the published board";
   if (!phase.code) return "it is a task phase, which no worker runs";
   if (phase.deployed) return "it is already deployed";
-  const world = selectionWorld(board, deps.now());
+  const world = checkPreviousDelivery(selectionWorld(board, deps.now()), crew.run, root, deps.runner);
+  if (world.gap?.phases.has(work.phase)) return "the next shared branch is unverified";
+  const facts = startFacts(world, work);
+  if (!facts) return "cannot verify the selected phase";
   const group = phase.edges.pr ?? DEFAULT_PR_GROUP;
   const layout = world.layouts.get(work.spec)?.groups.get(group);
   if (!layout) return "PR group " + group + " has no branch";
@@ -103,7 +112,7 @@ function evidence(board: BoardInputs, work: Work, crew: AskingCrew, { root, deps
   const handoff = world.handoffs.get(rowKey(work));
   if (tree && handoff && tree !== handoff) return "it was stood down in " + tree + " but handed off in " + handoff;
   return { world, exceptional: !!(park || stopped || review), finished: phase.done && !review, lane,
-    selection: { branch: layout.branch, tree: tree ?? handoff, review, edges: phase.edges } };
+    selection: { branch: layout.branch, tree: tree ?? handoff, review, facts } };
 }
 
 function reviewFor(root: string, deps: CrewDeps, board: BoardInputs, branch: string, sentFor: SentFor, work: Work) {
@@ -150,7 +159,7 @@ function checkOne({ work, crew, scope, found, others, placed, start }: Question)
   const selection: Selection = { ...found.selection, ...(finished && { mergeBack: true }) };
   if (request.picked && !request.picked.mergeBack !== !finished) return held("its last task was done or reopened since it was picked. Tried again on the next tick");
   const claimed = claims.find(({ target }) => target.spec === work.spec
-    && (target.kind === "execute" ? target.id === work.phase : target.id === (selection.edges.pr ?? DEFAULT_PR_GROUP)));
+    && (target.kind === "execute" ? target.id === work.phase : target.id === (selection.facts.edges.pr ?? DEFAULT_PR_GROUP)));
   if (claimed) return held("claimed by " + describeHold(claimed));
   const row = world.ready.find(candidate => rowKey(candidate) === rowKey(work));
   const noted = !request.picked && request.notes.some(note => note.trim());

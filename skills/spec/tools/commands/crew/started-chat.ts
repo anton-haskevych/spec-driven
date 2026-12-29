@@ -3,17 +3,16 @@ import type { CrewDeps } from "../../crew/deps";
 import type { ProjectCrews } from "../../crew/project-crews";
 import type { CrewRun } from "../../crew/rules/crews";
 import { TOO_LATE } from "../../crew/rules/rotation";
-import { workerPorts } from "../../crew/worker-ports";
+import { isGone } from "../../crew/worker-ports";
 import { appOf, codexThread } from "../../runtime/identity";
-import { workerWorld } from "./crew-workers";
 
 // What the calling chat was started for, and what it is told when it was not for this crew.
 
-export function chatStartedFor(crews: ProjectCrews, session: string, deps: CrewDeps): Promise<StartedChat | undefined> {
+export function chatStartedFor(crews: ProjectCrews, session: string, deps: Pick<CrewDeps, "liveSessions" | "runner" | "hosts" | "now">): Promise<StartedChat | undefined> {
   const sessions = deps.liveSessions();
   const name = sessions.ok ? sessions.value.find(({ sessionId }) => sessionId === session)?.name : undefined;
   return startedChat(crews.store.read(), crews, {
-    session, host: deps.hosts[appOf(session)], isGone: workerPorts(workerWorld(crews, deps)).isGone, now: () => deps.now().getTime(),
+    session, host: deps.hosts[appOf(session)], isGone: sender => isGone(sender, deps.runner), now: () => deps.now().getTime(),
     maybe: ({ title, start }) => start?.thread ? start.thread.id === codexThread(session) : !sessions.ok || name === title,
   });
 }
