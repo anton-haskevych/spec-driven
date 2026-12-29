@@ -4,7 +4,7 @@ import { parseJson } from "../core/json";
 import { DEFAULT_PR_GROUP } from "./docs/default-pr-group";
 import { deliveryBranch, readPrDoc, type PrDoc } from "./docs/pr-doc";
 import { shipsAloneIn } from "./docs/spec-branch-rules";
-import { readSpecDoc } from "./docs/spec-doc";
+import { readSpecDoc, type SpecBranch } from "./docs/spec-doc";
 import { prDocPath, specDocPath } from "./kinds";
 import { localHeads } from "./merge-proof";
 import { unfinishedGroups } from "./ops/continue-branch";
@@ -34,19 +34,24 @@ export interface DeliveryGap {
   verifiedLayout: boolean;
 }
 
-export function deliveryGap(git: Git, plans: PlanSource, spec: string): DeliveryGap | undefined {
+interface PreviousDelivery {
+  previousCut?: SpecBranch;
+  gap?: DeliveryGap;
+}
+
+export function previousDelivery(git: Git, plans: PlanSource, spec: string): PreviousDelivery {
   const plan = plans.joined(spec);
-  if (!plan || plan.spec.specBranch) return;
+  if (!plan || plan.spec.specBranch) return {};
   const docs = plans.prs(spec) ?? [];
   const last = docs.find(doc => doc.group === DEFAULT_PR_GROUP);
-  if (last?.state !== "merged" || !last.number) return;
+  if (last?.state !== "merged" || !last.number) return {};
   const remaining = unfinishedGroups(plan, docs, localHeads(git));
-  if (!remaining.groups.size) return;
+  if (!remaining.groups.size) return {};
   const { record } = plans;
   const tip = record.kind === "read" && record.view.tip;
   const previous = tip && tip.kind === "at" ? priorCut(git, spec, tip.sha, last) : undefined;
   const shared = docs.some(doc => doc !== last && doc.number === last.number && doc.mergedSha === last.mergedSha);
-  if (previous === "independent" && !shared) return;
+  if (previous === "independent" && !shared) return {};
   const cut = previous === "independent" ? undefined : previous;
   const alone = cut ?? plan.spec.release?.sealed;
   const groups = new Set([...remaining.groups].filter(group => {
@@ -54,7 +59,7 @@ export function deliveryGap(git: Git, plans: PlanSource, spec: string): Delivery
     const doc = docs.find(each => each.group === group);
     return !doc?.headRefOid || doc.number === last.number;
   }));
-  if (!groups.size) return;
+  if (!groups.size) return { previousCut: cut };
   const phases = new Set(plan.phases.filter(p => p.pr && groups.has(p.pr) && remaining.phases.has(p.id)).map(p => p.id));
-  return { spec, number: last.number, groups, phases, verifiedLayout: !!cut };
+  return { previousCut: cut, gap: { spec, number: last.number, groups, phases, verifiedLayout: !!cut } };
 }

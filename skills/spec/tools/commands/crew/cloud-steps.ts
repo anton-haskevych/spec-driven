@@ -18,7 +18,7 @@ import { bookkeeping } from "../../hub/change";
 import type { LaunchWorld } from "../../crew/launch-ports";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { cloudKey, type Worker } from "../../crew/rules/crews";
-import { deliveryGap } from "../../plan/previous-delivery";
+import { previousDelivery } from "../../plan/previous-delivery";
 import { readPlansAt, readPlansNow, type PlanSource } from "../../plan/read-plans";
 import { laneSpecBranch } from "../../pr/groups";
 import { layoutIn } from "../../pr/load-layout";
@@ -47,7 +47,7 @@ function cloudLane(root: string, deps: CrewDeps, { spec, target, branch }: Brief
   if (!layout || plans.record.kind !== "read" || !plans.record.live) return refuse("cannot read the current branch layout for " + spec);
   const group = [...layout.groups.values()].find(g => g.phases.some(p => p.id === target));
   if (!group || (branch && branch !== group.branch)) return refuse("the lane for " + spec + " " + target + " changed");
-  const gap = deliveryGap(gitAt(root, deps.runner), plans, spec);
+  const { gap } = previousDelivery(gitAt(root, deps.runner), plans, spec);
   if (gap?.phases.has(target)) return refuse("the next shared branch is unverified");
   return { ok: true, value: laneSpecBranch(layout, group.branch) };
 }

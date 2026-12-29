@@ -1,7 +1,7 @@
 import { gitAt } from "../../core/git";
 import type { Runner } from "../../core/run";
 import { planHold } from "./continuation-plan";
-import { deliveryGap, type DeliveryGap } from "../../plan/previous-delivery";
+import { previousDelivery, type DeliveryGap } from "../../plan/previous-delivery";
 import { sourceProblem } from "../../plan/read-plans";
 import { phaseFinished } from "../../core/spec-state";
 import { openPark } from "../../core/park";
@@ -93,8 +93,7 @@ export function checkPreviousDelivery<T extends TickWorld>(world: T, run: CrewTe
   if (node && !boardSpecOffered(node, run.runner)) return world;
   const plan = plans.joined(spec);
   if (!plan || plan.spec.release || plan.spec.specBranch || planHold(plan, run.runner) || sourceProblem(root, plans, spec)) return world;
-  const gap = deliveryGap(gitAt(root, runner), plans, spec);
-  return gap ? { ...world, gap } : world;
+  return { ...world, ...previousDelivery(gitAt(root, runner), plans, spec) };
 }
 
 export function continuationNotice({ spec, number, verifiedLayout, groups }: DeliveryGap) {

@@ -2,6 +2,7 @@ import { waitDetail } from "../core/wait-reasons";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { Task } from "../plan/docs/phase-doc";
 import { waitsForRelease } from "../plan/docs/release-checks";
+import { shipsAloneIn } from "../plan/docs/spec-branch-rules";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
 import type { Hold } from "./holds";
@@ -11,6 +12,7 @@ import { digest } from "../core/digest";
 // A person has to read wording: "test the preview" can run on the branch, "check the published version" cannot.
 
 export interface PlanView {
+  previousCut?: import("../plan/docs/spec-doc").SpecBranch;
   states: ReadonlyMap<string, SpecState>;
   layouts: ReadonlyMap<string, SpecLayout>;
   phaseTasks?: (spec: string, phase: string) => readonly Task[] | undefined;
@@ -97,7 +99,7 @@ function openPhases({ states }: PlanView, spec: string): PhaseState[] {
 }
 
 // Done tasks stay in, so finishing one is not a change.
-function inputsOf({ layouts, phaseTasks }: PlanView, spec: string, phase: PhaseState): Inputs {
+function inputsOf({ layouts, phaseTasks, previousCut }: PlanView, spec: string, phase: PhaseState): Inputs {
   const { edges } = phase;
   const explain = (ref: string) => ref + waitDetail(phase, ref);
   const group = edges.pr ?? DEFAULT_PR_GROUP;
@@ -108,7 +110,7 @@ function inputsOf({ layouts, phaseTasks }: PlanView, spec: string, phase: PhaseS
     ["needs-deployed", edges.needsDeployed.map(explain).join(", ")],
     ["same-files-as", edges.sameFilesAs.join(", ")],
     ["gate", phase.gate ?? ""],
-    ["ships", phase.code ? `in ${group}${lane?.shipsAlone ? ", alone" : ""}` : "no code"],
+    ["ships", phase.code ? `in ${group}${lane?.shipsAlone || shipsAloneIn(previousCut, group) ? ", alone" : ""}` : "no code"],
     ...(phaseTasks?.(spec, phase.id) ?? []).map((task): [string, string] => [task.id, task.text]),
   ]);
 }

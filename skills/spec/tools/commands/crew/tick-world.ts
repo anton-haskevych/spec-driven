@@ -12,6 +12,7 @@ import type { LiveSession } from "../../sessions/live";
 // The board and GitHub as one tick reads them, and what it tells.
 
 export interface TickWorld {
+  previousCut?: import("../../plan/docs/spec-doc").SpecBranch;
   gap?: import("../../plan/previous-delivery").DeliveryGap;
   knownClaims?: BoardInputs["knownClaims"];
   prFailure?: string;

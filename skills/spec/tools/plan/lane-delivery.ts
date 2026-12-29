@@ -12,7 +12,7 @@ import { pushGate } from "./push-gate";
 import { readLocalPlans, readPlansNow, sourceProblem } from "./read-plans";
 import { pushRecorder, type PushRecorder } from "./record-push";
 import { recordWorld } from "./record-send";
-import { deliveryGap } from "./previous-delivery";
+import { previousDelivery } from "./previous-delivery";
 
 // How a lane's work gets to the spec's shared branch, for the command and for the crew.
 
@@ -66,7 +66,7 @@ function laneIn(folder: string, spec: string, deps: PhaseDeps): { ok: true; lane
   if (!layout || layout.mode !== "spec-branch") {
     if (layout && loadSettings(folder, runner).board.record && (plans.record.kind !== "read" || !plans.record.live))
       return { ok: false, reason: "cannot verify the published layout for " + spec };
-    const gap = deliveryGap(git, plans, spec);
+    const { gap } = previousDelivery(git, plans, spec);
     const group = [...layout?.groups ?? []].find(([, lane]) => lane.branch === branch)?.[0];
     if (gap && (!group || gap.groups.has(group))) {
       const reason = gap.verifiedLayout ? "the next shared branch isn't cut yet" : "the previous layout is unverified";

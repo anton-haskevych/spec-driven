@@ -176,3 +176,17 @@ test.each([true, false])("the last closed task alone can keep a crew open (conta
     expect(f.runs()[0]?.state).toBe(contained ? "finished" : "running");
   } finally { f.cleanup(); }
 });
+
+test.each([true, false])("a surviving crew keeps its inspected ship-alone choice (shared work left %s)", async shared => {
+  const f = await resumedCrew();
+  try {
+    const groups = shared ? ["A", "B"] : ["A"];
+    f.show(groups, "open", true);
+    await f.tick("--no-launch");
+    f.show(groups);
+    const first = await f.tick();
+    expect(first).not.toContain("plan revise");
+    expect(f.placed).toEqual(["1"]);
+    expect(f.sent()).toBe(1);
+  } finally { f.cleanup(); }
+});
