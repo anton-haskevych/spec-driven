@@ -1,11 +1,16 @@
 {
   "id": "c37",
   "title": "Keep the overseer working through recoverable interruptions",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [],
   "coveredBy": [
     "overseer-recovery"
   ],
-  "createdAt": "2026-12-27T18:39:15-08:00"
+  "createdAt": "2026-12-27T18:39:15-08:00",
+  "closed": {
+    "at": "2026-12-28T23:27:08-08:00",
+    "by": "anton-haskevych",
+    "why": "All 38 tasks in overseer-recovery are complete. The board confirms all 11 phases live across PRs #184–187 and #189–194, ending at 2d797340f. The phase 11 results document covers delayed handoff, independent review and five-worker recovery."
+  }
 }
