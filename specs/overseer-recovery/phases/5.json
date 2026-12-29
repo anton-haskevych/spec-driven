@@ -67,7 +67,21 @@
     {
       "id": "5.4",
       "text": "Run architectural checks on every verify and PR. Add exhaustive outcome and async checks where they prevent missed states. Keep exceptions specific and shrinking and prove each restriction against a violation and a valid near miss. Exercise configuration-only changes and a second violation in an exempt file. [D4] [D5]",
-      "done": false
+      "done": true,
+      "evidence": "a1d659eaf79a5de7bd5b7604d563aefadcaa57a0 on origin/feat/overseer-recovery-pr-d",
+      "doneAt": "2026-12-29T04:08:53.318Z",
+      "doneBy": "cloud-9c8203fd",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-9c8203fd"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-d"
     }
   ],
   "sameFilesAs": [
