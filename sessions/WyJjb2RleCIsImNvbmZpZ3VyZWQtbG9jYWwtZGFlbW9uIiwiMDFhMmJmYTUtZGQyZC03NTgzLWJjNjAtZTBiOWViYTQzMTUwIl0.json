@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a2bfa5-dd2d-7583-bc60-e0b9eba43150"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "overseer-recovery-pr-c",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-28T18:44:40-08:00",
+  "spec": "overseer-recovery",
+  "branch": "feat/overseer-recovery-pr-c",
+  "planVersion": 4,
+  "ahead": 3,
+  "edited": 0
+}

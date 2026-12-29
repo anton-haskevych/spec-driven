@@ -10,7 +10,21 @@
     {
       "id": "4.1",
       "text": "Read remote names together and use one advertised commit per observation. Reuse the confirmed hub at that commit, fetch only missing objects for writes and give an actual first history transfer a bounded recovery path. [D3]",
-      "done": false
+      "done": true,
+      "evidence": "144ccd5ef34e37d11b84ce935b6c914f97adc324 on origin/feat/overseer-recovery-pr-c",
+      "doneAt": "2026-12-29T02:44:40.372Z",
+      "doneBy": "01a2bfa5-dd2d-7583-bc60-e0b9eba43150",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bfa5-dd2d-7583-bc60-e0b9eba43150"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-c"
     },
     {
       "id": "4.2",
