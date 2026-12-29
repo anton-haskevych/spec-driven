@@ -18,7 +18,8 @@ import { bookkeeping } from "../../hub/change";
 import type { LaunchWorld } from "../../crew/launch-ports";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { cloudKey, type Worker } from "../../crew/rules/crews";
-import { readPlansAt } from "../../plan/read-plans";
+import { deliveryGap } from "../../plan/previous-delivery";
+import { readPlansAt, readPlansNow, type PlanSource } from "../../plan/read-plans";
 import { laneSpecBranch } from "../../pr/groups";
 import { layoutIn } from "../../pr/load-layout";
 import { phaseBranchOf } from "./in-its-name";
@@ -40,12 +41,25 @@ export const RESTART_THEM = "Open sessions here with an older plugin can't use t
 
 const refuse = (reason: string) => ({ ok: false, reason } as const);
 
-function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | "deps">, worker: Worker): Result<CloudBase> {
+function cloudLane(root: string, deps: CrewDeps, { spec, target, branch }: Briefed, source: PlanSource): Result<string | undefined> {
+  const plans = source.published ?? source;
+  const layout = layoutIn(plans, root, spec);
+  if (!layout || plans.record.kind !== "read" || !plans.record.live) return refuse("cannot read the current branch layout for " + spec);
+  const group = [...layout.groups.values()].find(g => g.phases.some(p => p.id === target));
+  if (!group || (branch && branch !== group.branch)) return refuse("the lane for " + spec + " " + target + " changed");
+  const gap = deliveryGap(gitAt(root, deps.runner), plans, spec);
+  if (gap?.phases.has(target)) return refuse("the next shared branch is unverified");
+  return { ok: true, value: laneSpecBranch(layout, group.branch) };
+}
+
+type Prepared = CloudBase & { shared?: string };
+
+function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | "deps">, worker: Worker): Result<Prepared> {
   const { cwd = root } = worker, git = gitAt(cwd, deps.runner);
   const at = phaseBranchOf(crews, deps, worker, cwd);
-  const layout = layoutIn(readPlansAt(root, deps, deps.now()), root, worker.spec);
-  if (!layout) return refuse(`cannot read the branch layout for ${worker.spec}`);
-  const shared = laneSpecBranch(layout, at.branch);
+  const lane = cloudLane(root, deps, worker, readPlansNow(root, deps, deps.now()));
+  if (!lane.ok) return lane;
+  const shared = lane.value;
   const claims = claimsOf(crews.hub, worker.project);
   if (!claims.ok) return claims;
   const own = claims.value.find(c => c.spec === worker.spec && c.phase === worker.target && c.session === worker.session);
@@ -60,12 +74,12 @@ function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | 
     return reason ? { reason } : at.gate(branch, leaving);
   } }, head);
   if (pushed.kind !== "done") return refuse(pushed.kind === "waits" ? pushed.reason : pushed.text);
-  return result;
+  return { ok: true, value: { ...result.value, shared } };
 }
 
 export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, objection }: Launching): CloudSteps {
   const { hub } = crews;
-  const prepared = new Map<string, CloudBase>();
+  const prepared = new Map<string, Prepared>();
   return {
     folder, objection,
     async claim(worker) {
@@ -82,12 +96,17 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
       return { ok: true, value: result.value.head };
     },
     async brief(worker, instructions) {
-      const { cwd = root, title } = worker, text = briefFor(cwd, deps, worker, { notes: toldTo(worker).notes, instructions });
+      const { cwd = root, title } = worker;
+      const text = briefFor(cwd, deps, worker, { notes: toldTo(worker).notes, instructions }, prepared.get(worker.id));
       return text.ok ? { ok: true, value: { cwd: mainFolder(worker) ?? root, title, prompt: text.value } } : text;
     },
-    async cut({ cwd = root, id, branch: lane }, { branch, base }) {
+    async cut(worker, { branch, base }) {
+      const { cwd = root, id, branch: lane } = worker;
       const start = prepared.get(id), git = gitAt(cwd, deps.runner);
       if (!start || start.head !== base || start.branch !== lane) return refuse("the prepared cloud branch changed");
+      const current = cloudLane(root, deps, worker, readPlansNow(root, deps, deps.now()));
+      if (!current.ok) return current;
+      if (current.value !== start.shared) return refuse("the shared branch changed during cloud launch");
       const ref = `refs/heads/${branch}`, made = leasePush(git, ref, "", `${base}:${ref}`);
       if (made.kind !== "pushed") return refuse(`${branch} could not be made on origin${made.kind === "offline" ? ` (${made.reason})` : ""}`);
       const reason = changedRefs(git, new Map(start.refs).set(ref, base)) ?? changedCheckout(git, lane, base) ?? unseenInCloud(cwd, deps.runner);
@@ -99,16 +118,20 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
 type Briefed = Pick<Worker, "spec" | "target" | "branch" | "cloud"> & Partial<Pick<Worker, "host">>;
 
 // Also asked before anything is taken, to hear whether it refuses.
-export function briefFor(tree: string, deps: CrewDeps, { spec, target, branch = "", cloud, host = "claude" }: Briefed, said: Pick<CloudAssignment, "notes" | "instructions">): Result<string> {
-  const folder = resolveSpec(tree, spec), plans = readPlansAt(tree, deps, deps.now());
+export function briefFor(tree: string, deps: CrewDeps, { spec, target, branch = "", cloud, host = "claude" }: Briefed, said: Pick<CloudAssignment, "notes" | "instructions">, prepared?: Prepared): Result<string> {
+  const folder = resolveSpec(tree, spec), source = readPlansAt(tree, deps, deps.now());
+  const plans = source.published ?? source;
   if (typeof folder === "string") return refuse(folder);
   const file = plans.joined(spec)?.phases.find(p => p.id === target)?.file;
   const base = cloud?.base;
   const text = base && file ? gitAt(folder.dir, deps.runner).out(["show", `${base}:./${file}`]) : undefined;
   if (text && (!text.ok || !text.value)) return refuse(`the text of phase ${target} can't be read at ${base}`);
   const state = plans.state(folder, text ? path => path === file ? text.value : docsOf(folder).read(path) : undefined);
-  const phase = state.phases.find(({ id }) => id === target), layout = layoutIn(plans, tree, spec);
-  const lane = layout && laneSpecBranch(layout, branch);
+  const phase = state.phases.find(({ id }) => id === target);
+  const found = cloudLane(tree, deps, { spec, target, branch }, plans);
+  if (!found.ok) return found;
+  const lane = found.value;
+  if (prepared && lane !== prepared.shared) return refuse("the shared branch changed during cloud launch");
   const sharedBranch = lane ?? defaultBranch(tree, deps.runner);
   if (!phase || !sharedBranch) return refuse(phase ? "nobody can tell the default branch" : `phase ${target} is not in ${spec}`);
   return cloudBrief(tree, { provider: deps.hosts[cloudKey(host)].instructions, state, phase, assignment: { branch: cloud?.branch ?? "", phaseBranch: branch, sharedBranch,
