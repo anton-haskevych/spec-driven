@@ -1,3 +1,4 @@
+import { acceptsDeployment } from "../core/spec-completion";
 import type { WaitsUntil } from "../core/phase-edges";
 import { phasesInRef } from "../core/phase-ref";
 import type { NeededWork } from "../graph/needed-work";
@@ -143,14 +144,19 @@ function arrivals(compared: Comparison): Arrival[] {
   return needsOf(compared).flatMap(({ need, name }): Arrival[] => {
     const { spec, phases, until } = need, was = heard.specs[spec], is = now.heard.specs[spec];
     if (!is) return [];
+    const report = (progress: Progress, closed = false) => {
+      const enough = (until === "completed" && closed) || (isAtLeast(progress, ENOUGH[until])
+        && (until !== "deployed" || acceptsDeployment(is.status)));
+      return enough ? `${name} waited for it.` : `${name} waits until it is ${ENOUGH[until]}.`;
+    };
     if (phases === undefined) {
       const [before, after] = [wholeOf(was), wholeOf(is)];
-      return before.how === after.how ? [] : [{ spec, how: after.how, for: after.isEnded || isAtLeast(after.progress, ENOUGH[until]) ? `${name} waited for it.` : `${name} waits until it is ${ENOUGH[until]}.` }];
+      return before.how === after.how ? [] : [{ spec, how: after.how, for: report(after.progress, after.isEnded) }];
     }
     const moved = phasesInRef(phases, Object.keys(is.phases)).filter((id) => is.phases[id]!.progress !== (was?.phases[id]?.progress ?? "open") && !isOwn(compared, spec, id));
     return moved.map((id) => {
       const { progress } = is.phases[id]!;
-      return { spec, phase: id, how: howFar(is.phases[id]!), for: isAtLeast(progress, ENOUGH[until]) ? `${name} waited for it.` : `${name} waits until it is ${ENOUGH[until]}.` };
+      return { spec, phase: id, how: howFar(is.phases[id]!), for: report(progress) };
     });
   });
 }

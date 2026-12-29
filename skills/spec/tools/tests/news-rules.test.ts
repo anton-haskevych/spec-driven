@@ -57,6 +57,13 @@ describe("work it waits for", () => {
       .toEqual(["Phases 2 and 3 of people-search are deployed. Your phase 7 waited for them."]);
   });
 
+  test.each(["done", "abandoned"])("a %s producer does not announce deployment through closure", status => {
+    const is = spec({ "2": phase({ progress: "on main" }) }, { status });
+    const lines = newsOf({ was: { tags, "people-search": search("open") }, is: { tags, "people-search": is },
+      waitsFor: [{ spec: "people-search", until: "deployed" }] });
+    expect(lines).toEqual([`people-search is marked "${status}". The spec tags waits until it is deployed.`]);
+  });
+
   test("a whole spec arrives with its last phase, or when its status ends it", () => {
     const whole: NeededWork[] = [{ spec: "people-search", until: "completed" }];
     const at = (two: PhaseHeard["progress"], status = "active") => spec({ "1": phase({ progress: "deployed" }), "2": phase({ progress: two }) }, { status });

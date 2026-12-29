@@ -2,6 +2,10 @@ import type { PhaseState } from "./spec-state";
 import { normalizedRef, parseRef, phasesInRef } from "./phase-ref";
 import type { WorkKind } from "./work-kind";
 
+export function acceptsDeployment(status: string | undefined) {
+  return status !== "abandoned";
+}
+
 interface Obligation {
   work?: WorkKind;
   retired?: true;

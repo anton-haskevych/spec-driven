@@ -14,6 +14,7 @@ import type { ClaimWorld } from "../claims/world";
 import { senderOf } from "../sync/write-ports";
 import type { Result } from "../core/result";
 import type { Held, Start } from "../crew/rules/release-hold";
+import { verifyStart } from "../crew/verify-start";
 import { startHold } from "../plan/release-request";
 import { isRecent, lastSignOf } from "../context/last-sign";
 import { readPlansAt } from "../plan/read-plans";
@@ -75,7 +76,7 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
     return refuse(taken.reason);
   }
   const { kind, pushed, line } = taken.value;
-  const held = startHold(projectDir, deps, { spec, phase, claim: kind, ...(pushed && !pushed.isOwn && { selected: world.selected, fileBase: world.fileBase }) });
+  const held = claimHold(projectDir, deps, world, taking, taken.value);
   if (held && !(held.unread && kind !== "new")) return refuseHeld(world, held, { spec, phase, had, pushed: pushed?.claim }, deps, refuse);
   if (pushed) {
     const stored = storeTaken(world.hub, world.project, pushed.claim, pushed.since, pushed.isOwn);
@@ -91,6 +92,15 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
   const noted = places?.claimed(who);
   const notes = noted && !noted.ok ? [`claim: this computer could not note that you have it (${noted.reason}). Run claim take again`] : [];
   return pushAfterTake(projectDir, deps.runner, [line, ...notes].join("\n"), world);
+}
+
+function claimHold(projectDir: string, deps: ClaimDeps, world: ClaimWorld, { spec, phase }: Taking, { pushed, kind }: Taken) {
+  const { assigned, runner } = deps;
+  const fresh = pushed && !pushed.isOwn;
+  return startHold(projectDir, deps, { spec, phase, claim: kind,
+    ...(fresh && { selected: world.selected, fileBase: world.fileBase }),
+    verify: fresh && assigned && !assigned.hasClaimed
+      ? plans => verifyStart(projectDir, runner, plans, { ...assigned, spec, phase, local: true }) : undefined });
 }
 
 function take(world: ClaimWorld, claim: Claim, { had, isOwn: isAlready }: { had: ClaimRow | undefined; isOwn: boolean }, deps: ClaimDeps): Result<Taken> {

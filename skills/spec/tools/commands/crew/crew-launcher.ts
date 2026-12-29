@@ -21,8 +21,8 @@ export type CrewLauncher = CrewWorkers & PlacementsOf;
 export function crewLauncher(crews: ProjectCrews, root: string, deps: CrewDeps, launches: Pick<LaunchWorld, "toldTo" | "objection">): CrewLauncher {
   const { store, commonDir } = crews;
   const asked = crewWorkers(crews, root, deps);
-  const checked = { ...launches, async objection(worker: Worker) {
-    const reason = await launches.objection(worker);
+  const checked: typeof launches = { ...launches, async objection(worker, remember) {
+    const reason = await launches.objection(worker, remember);
     return reason ?? (waitingForDocuments(crews.hub.db, crews.project, worker.spec) ? "waiting for publication" : undefined);
   } };
   const starts = launchPorts({ deps, store, ...checked, placeTree: guardedPlace(root, deps), briefs: join(stateDirIn(commonDir, "crew"), "briefs") });

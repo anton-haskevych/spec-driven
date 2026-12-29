@@ -2,9 +2,8 @@ import { waitDetail } from "../core/wait-reasons";
 import { needsCycle, prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
-import { resolvedPhaseKeys } from "../board/phase-keys";
 import { isWip, needsOf, type Waiting } from "./ready-set";
-import { resolvePhaseRef, satisfies } from "./refs";
+import { resolvePhaseRef } from "./refs";
 
 // "Batch", never "wave": a wave is already a recon wave in this plugin.
 export interface BuildOrder {
@@ -49,14 +48,13 @@ function addOpenNeedsAndListWaits(state: SpecState, nodes: ReadonlyMap<string, S
 type Need = { kind: "edge"; id: string } | { kind: "met" } | { kind: "wait"; reason: string };
 
 function resolveNeed(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, ref: string, until: WaitsUntil): Need[] {
-  const resolution = resolvePhaseRef(ref, state, nodes);
+  const resolution = resolvePhaseRef(ref, state, nodes, until);
   if (resolution.kind === "unknown") return [{ kind: "wait", reason: `needs ${ref} (${resolution.reason})` }];
-  const own = `${state.spec.name}#`;
-  return resolvedPhaseKeys([ref], state, nodes).map((target): Need => {
-    const local = target.key.startsWith(own) ? target.key.slice(own.length) : undefined;
-    if (local !== undefined && !target.done) return { kind: "edge", id: local };
-    if (satisfies(target, until)) return { kind: "met" };
-    const shown = local ?? target.key;
+  return resolution.phases.map((target): Need => {
+    if (target.met) return { kind: "met" };
+    const local = target.spec === state.spec.name && target.id;
+    if (local && !target.done) return { kind: "edge", id: local };
+    const shown = local || target.label;
     return { kind: "wait", reason: until === "completed" || !target.done ? `needs ${shown}` : `needs ${shown} ${until}` };
   });
 }

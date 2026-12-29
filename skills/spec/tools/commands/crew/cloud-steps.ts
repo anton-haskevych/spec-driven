@@ -13,6 +13,8 @@ import type { CrewDeps } from "../../crew/deps";
 import { push } from "../../crew/land-cloud";
 import { unseenInCloud } from "../../crew/left-work";
 import { changedCheckout, changedRefs, prepareCloudBranch, type CloudBase } from "../../crew/prepare-cloud-branch";
+import { verifyStart } from "../../crew/verify-start";
+import type { StartFacts } from "../../crew/start-evidence";
 import { keepUnsaid } from "../../crew/run-notes";
 import { bookkeeping } from "../../hub/change";
 import type { LaunchWorld } from "../../crew/launch-ports";
@@ -51,12 +53,22 @@ function cloudLane(root: string, deps: CrewDeps, { spec, target, branch }: Brief
   return { ok: true, value: laneSpecBranch(layout, group.branch) };
 }
 
+function dispatchProblem({ crews, deps, root }: Pick<Launching, "crews" | "deps" | "root">, worker: Worker, plans: PlanSource, selected?: StartFacts) {
+  if (!selected) return;
+  const run = crews.store.read().runs.find(r => r.id === worker.run);
+  if (!run || run.state !== "running") return "the crew is no longer running";
+  return verifyStart(root, deps.runner, plans, { spec: worker.spec, phase: worker.target, branch: worker.branch, person: run.runner, selected });
+}
+
 type Prepared = CloudBase & { shared?: string };
 
-function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | "deps">, worker: Worker): Result<Prepared> {
+function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | "deps">, worker: Worker, facts?: StartFacts): Result<Prepared> {
   const { cwd = root } = worker, git = gitAt(cwd, deps.runner);
   const at = phaseBranchOf(crews, deps, worker, cwd);
-  const lane = cloudLane(root, deps, worker, publishedPlansNow(root, deps, deps.now()));
+  const plans = publishedPlansNow(root, deps, deps.now());
+  const held = dispatchProblem({ root, deps, crews }, worker, plans, facts);
+  if (held) return refuse(held);
+  const lane = cloudLane(root, deps, worker, plans);
   if (!lane.ok) return lane;
   const shared = lane.value;
   const claims = claimsOf(crews.hub, worker.project);
@@ -64,7 +76,8 @@ function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | 
   const own = claims.value.find(c => c.spec === worker.spec && c.phase === worker.target && c.session === worker.session);
   if (!own?.sha) return refuse("the cloud worker's claim is missing");
   const claim: [string, string] = [claimRef(worker.spec, worker.target), own.sha];
-  const result = prepareCloudBranch(git, at.branch, shared ? [shared, at.main] : [], claim);
+  const sources = shared ? [shared, at.main] : facts?.producers.some(p => p.merges) ? [at.main] : [];
+  const result = prepareCloudBranch(git, at.branch, sources, claim, facts);
   if (!result.ok) return result;
   const { head } = result.value;
   const pushed = push(git, { ...at, gate(branch, leaving) {
@@ -79,8 +92,9 @@ function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | 
 export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, objection }: Launching): CloudSteps {
   const { hub } = crews;
   const prepared = new Map<string, Prepared>();
+  const selected = new Map<string, StartFacts>();
   return {
-    folder, objection,
+    folder, objection: worker => objection(worker, facts => selected.set(worker.id, facts)),
     async claim(worker) {
       // Asked as late as this: from here on an older plugin would take it for a worker that is gone.
       const stopped = bookkeeping.stopPluginsWithoutCloud(hub);
@@ -89,7 +103,7 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
       return claimForWorker({ hub, root, deps }, worker);
     },
     async publish(worker) {
-      const result = publishPhase({ crews, root, deps }, worker);
+      const result = publishPhase({ crews, root, deps }, worker, selected.get(worker.id));
       if (!result.ok) return result;
       prepared.set(worker.id, result.value);
       return { ok: true, value: result.value.head };
@@ -108,7 +122,8 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
       if (current.value !== start.shared) return refuse("the shared branch changed during cloud launch");
       const ref = `refs/heads/${branch}`, made = leasePush(git, ref, "", `${base}:${ref}`);
       if (made.kind !== "pushed") return refuse(`${branch} could not be made on origin${made.kind === "offline" ? ` (${made.reason})` : ""}`);
-      const reason = changedRefs(git, new Map(start.refs).set(ref, base)) ?? changedCheckout(git, lane, base) ?? unseenInCloud(cwd, deps.runner);
+      const reason = changedRefs(git, new Map(start.refs).set(ref, base)) ?? changedCheckout(git, lane, base) ?? unseenInCloud(cwd, deps.runner)
+        ?? dispatchProblem({ root, deps, crews }, worker, publishedPlansNow(root, deps, deps.now()), selected.get(id));
       return reason ? refuse(reason) : { ok: true, value: undefined };
     },
   };

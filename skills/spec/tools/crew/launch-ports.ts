@@ -1,3 +1,4 @@
+import type { StartFacts } from "./start-evidence";
 import type { Result } from "../core/result";
 import { launchRequest } from "../launch/request";
 import type { PlaceFn } from "../launch/place-for-launch";
@@ -26,7 +27,7 @@ export interface LaunchWorld {
   briefs: string;
   toldTo(worker: Worker): Told;
   // Looks at the board again, now that the folder is there. Says why it should not start after all.
-  objection(worker: Worker): Promise<string | undefined>;
+  objection(worker: Worker, remember?: (facts: StartFacts) => void): Promise<string | undefined>;
 }
 
 export type PlacementsOf = Pick<LaunchPorts, "place" | "request"> & {
