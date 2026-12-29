@@ -2,7 +2,7 @@
   "group": "C",
   "branch": "feat/overseer-recovery-pr-c",
   "number": 184,
-  "state": "green",
+  "state": "merged",
   "headRefOid": "7bcbc84aececcfd8c7ed937064aa16469328bed1",
   "delivery": {
     "number": 184,
@@ -24,5 +24,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-28",
+  "mergedSha": "f0bd5b7214f08459bad3ce8b8f934231f63bb392",
+  "method": "squash"
 }
