@@ -6,7 +6,7 @@ Use the [caller map](research/2026-12-27-wave-1-recovery.md) and [fixture notes]
 
 ## 1. Keep the cause through both callers
 
-`commands/crew/continue.ts` currently collapses several failed reads and plan states into one sentence. Make `currentPlan` return the usable published snapshot or a specific problem. Apply the same distinction at the initial read, merge observation, after merge proof and during final verification. Preserve whether a write could already have happened.
+`commands/crew/continuation-plan.ts` returns the usable published snapshot or a specific hold from `currentPlan`. The same check applies at the initial read, after merge observation, after merge proof and during final verification. `advance-release.ts` carries `needsRefresh` separately so a hold after a possible write still invalidates scheduling choices.
 
 Keep the existing `Continued` alternatives. Carry a reason and the supported next action within `held`. Keep `published` and `nothing-left` as the only successful outcomes. Both direct `ship-crew.ts` and requested-release `advance-release.ts` must handle each result. A hold can never produce “The next branch is ready.” Render an actionable final line for direct commands, which return text. Keep the reason available before rendering so decisions never parse English.
 
