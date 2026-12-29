@@ -51,7 +51,7 @@ export const directRecordTip = (git: Git): Tip | undefined => directTip(git, REC
 
 export const FIRST_HISTORY_MS = 30_000;
 
-function hasBoardCommit(git: Git, sha: string): boolean {
+export function hasBoardCommit(git: Git, sha: string): boolean {
   const type = git.out(["cat-file", "-t", sha], { env: { GIT_NO_REPLACE_OBJECTS: "1", GIT_NO_LAZY_FETCH: "1" } });
   return type.ok && type.value === "commit";
 }

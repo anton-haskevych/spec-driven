@@ -136,7 +136,7 @@ function gitPorts(hub: Hub, project: string, clone: Clone, now: () => number): U
       // Without them a worker that pushed would look as if it never came.
       if (!cloud.ok) return cloud;
       const state = await readRemote({ cwd, git, network }, { folders: branches(), cloud: cloud.value }, known);
-      if (state.ok) recordReadPortOn(git, port).markFetched(began);
+      if (state.ok && state.value.tracked) recordReadPortOn(git, port).markFetched(began);
       return state;
     },
     follow: (hub, main) => followMain(hub, project, clone, main),
@@ -165,7 +165,7 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
   }
   async function rounds({ every, after, pulls = PULLS_EVERY_MS, patience = 0 }: Need): Promise<boolean> {
     const began = ports.now();
-    const newEnough = ({ record, claims }: Freshness) => (after === undefined ? Math.min(record, claims) >= began - every : Math.min(record, claims) > after);
+    const newEnough = ({ record, claims }: Freshness) => record > 0 && claims > 0 && (after === undefined ? Math.min(record, claims) >= began - every : Math.min(record, claims) > after);
     for (let done = 0; ;) {
       const seen = freshness();
       if (!seen.ok) return false;

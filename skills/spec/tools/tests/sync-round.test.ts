@@ -190,7 +190,11 @@ test("the tip of a cloud worker's branch is kept with when it was first seen, an
   const { home, hub, origin, whole, begin } = board();
   using _ = home;
   const seen = () => valueOf(pushedBranch(hub, PROJECT, "cloud/tags-4-1a2b3c4d"));
-  expect(seen()).toEqual({ readAt: 1 });
+  expect(seen()).toEqual({ readAt: 0 });
+  const branch = "cloud/tags-4-1a2b3c4d";
+  origin.watched.add(branch);
+  whole(3);
+  expect(seen()).toEqual({ readAt: 3 });
   origin.cloud.set("cloud/tags-4-1a2b3c4d", "c1");
   whole(5);
   whole(9);
@@ -205,4 +209,14 @@ test("the tip of a cloud worker's branch is kept with when it was first seen, an
   whole(100_000);
   expect(seen()).toEqual({ tip: "c2", since: 100_000, readAt: 100_000 });
   expect(eventsOf(hub, before)).toEqual([{ kind: "branch-moved", text: "New commits on cloud/tags-4-1a2b3c4d" }]);
+  origin.cloud.delete(branch);
+  whole(110_000);
+  expect(seen()).toEqual({ readAt: 110_000 });
+  origin.watched.clear();
+  whole(120_000);
+  expect(seen()).toEqual({ readAt: 110_000 });
+  origin.watched.add(branch);
+  origin.cloud.set(branch, "c2");
+  whole(130_000);
+  expect(seen()).toEqual({ tip: "c2", since: 100_000, readAt: 130_000 });
 });
