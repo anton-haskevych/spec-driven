@@ -49,7 +49,21 @@
     {
       "id": "1.3",
       "text": "Recheck the running owner and current plan across recovery. Cover pause, takeover and uncertain branch publication without duplicating a push, changing assignments or awarding unverified credit.",
-      "done": false
+      "done": true,
+      "evidence": "3069b321a2ddaa5777c9350e06cef28a43d1e89f on origin/feat/overseer-recovery-pr-a",
+      "doneAt": "2026-12-29T03:00:57.731Z",
+      "doneBy": "01a2bfa5-dd0c-76f3-9cca-b95572949064",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bfa5-dd0c-76f3-9cca-b95572949064"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-a"
     },
     {
       "id": "1.4",
