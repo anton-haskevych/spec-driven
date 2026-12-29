@@ -1,0 +1,38 @@
+{
+  "id": "10",
+  "title": "Reconcile uncertain operations once",
+  "outcome": "After interruption the next owner can tell what landed, preserve competing work and resume exactly once.",
+  "file": "phases/phase-10-reconcile-uncertain-operations-once.md",
+  "needs": [
+    "3",
+    "9"
+  ],
+  "work": "code",
+  "code": true,
+  "why": {
+    "3": "Reuse the revision receipt and its distinction between uncertain and accepted writes.",
+    "9": "Exercise reconciliation against the independent delivery paths."
+  },
+  "tasks": [
+    {
+      "id": "10.1",
+      "text": "Use one typed outcome vocabulary at Git and host boundaries. Distinguish never issued, outstanding, confirmed, definite conflict or denial, and unknown. Retry only proven recoverable cases and remove duplicated retry loops and final sleeps. [D10]",
+      "done": false
+    },
+    {
+      "id": "10.2",
+      "text": "Recognize a delivered commit after a peer advances the destination. Reconcile remaining board, document, claim and checkout obligations independently, preserving real divergence, atomic updates and uncertain starts. [D10]",
+      "done": false
+    },
+    {
+      "id": "10.3",
+      "text": "Replay dropped replies, process loss, takeover and a later peer commit through the existing simulator and caller fixtures. Preserve assignments, handoffs and holds with no duplicate launch, tick, branch or PR and no rescue prompt. [D10] [D11]",
+      "done": false
+    }
+  ],
+  "sameFilesAs": [
+    "1",
+    "2"
+  ],
+  "pr": "I"
+}

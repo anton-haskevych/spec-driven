@@ -1,0 +1,30 @@
+{
+  "id": "8",
+  "title": "Isolate workspace and launch failures",
+  "outcome": "A slow unrelated folder or a proven pre-send failure cannot strand eligible assignments.",
+  "file": "phases/phase-8-isolate-workspace-and-launch-failures.md",
+  "needs": [],
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "8.1",
+      "text": "Share workspace observations and limit named scans to relevant files. Preserve newer cached facts across partial or out-of-order scans. Distinguish missing, unreadable and removed worktrees and keep unresolved overlap protected. [D8]",
+      "done": false
+    },
+    {
+      "id": "8.2",
+      "text": "Distinguish a transient failure before dispatch from refusal, uncertain acceptance and a deliberate hold. After reconciling branch, destination, claim and worker identity, automatically resume only a proven safe attempt on its chosen provider. [D8]",
+      "done": false
+    },
+    {
+      "id": "8.3",
+      "text": "Replay a timeout with an independent and an overlapping target. Verify progress for the first, protection for the second, no duplicate launch, no lost edits and no unrequested provider fallback. [D8] [D11]",
+      "done": false
+    }
+  ],
+  "sameFilesAs": [
+    "7"
+  ],
+  "pr": "G"
+}

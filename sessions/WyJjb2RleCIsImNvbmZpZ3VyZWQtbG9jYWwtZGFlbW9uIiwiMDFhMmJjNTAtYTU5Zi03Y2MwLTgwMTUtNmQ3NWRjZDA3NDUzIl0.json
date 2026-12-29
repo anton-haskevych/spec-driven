@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a2bc50-a59f-7cc0-8015-6d75dcd07453"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "publish",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-28T17:59:30-08:00",
+  "spec": "overseer-recovery",
+  "branch": "main",
+  "planVersion": 2,
+  "ahead": 0,
+  "edited": 0
+}

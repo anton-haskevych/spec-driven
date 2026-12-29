@@ -1,0 +1,32 @@
+{
+  "id": "4",
+  "title": "Read one coherent project state",
+  "outcome": "Two checkouts can disagree about local objects without giving crews contradictory answers about completed work.",
+  "file": "phases/phase-4-read-one-coherent-project-state.md",
+  "needs": [],
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Read remote names together and use one advertised commit per observation. Reuse the confirmed hub at that commit, fetch only missing objects for writes and give an actual first history transfer a bounded recovery path. [D3]",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Give plan readers and writers consistent confirmed and pending views. Migrate crew and release decisions off clone-only reads. Preserve local diagnostics, unknown state, sealed releases and independent freshness for claims, worker tips and the board. [D3]",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Keep review work in the existing object store. Bind the authorized document destination and base explicitly when files change. Preserve atomic publication, genuine joins and frozen-plan protections. [D3]",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "Separate clone, hub, origin and provider observations in existing fakes. Prove a stale clone cannot repeat a tick, a cold read cannot drop a hold and a concurrent board advance cannot mix snapshots. [D11]",
+      "done": false
+    }
+  ],
+  "pr": "C"
+}

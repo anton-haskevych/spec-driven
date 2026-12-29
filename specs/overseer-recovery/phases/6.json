@@ -1,0 +1,41 @@
+{
+  "id": "6",
+  "title": "Separate observation from execution",
+  "outcome": "Showing a plan or previewing the next worker cannot launch a worker, drain saves or create a checkout.",
+  "file": "phases/phase-6-separate-observation-from-execution.md",
+  "needs": [
+    "5"
+  ],
+  "work": "code",
+  "code": true,
+  "why": {
+    "5": "The module checks protect the observation boundary as callers migrate."
+  },
+  "tasks": [
+    {
+      "id": "6.1",
+      "text": "Split worker observation, folder lookup and placement from the launcher. Give preview and status only the read capabilities they need. Remove throwing placeholder callbacks, repeated worker-world construction and the named launch dependency on the tick command. [D6]",
+      "done": false
+    },
+    {
+      "id": "6.2",
+      "text": "Move adapter wiring out of core readers. Reuse one board observation and expand only relevant plans and documents for named requests. Keep full board queries available and preserve incoming references. [D3] [D6]",
+      "done": false
+    },
+    {
+      "id": "6.3",
+      "text": "Separate typed decisions from rendering. Migrate both hosts and shared instructions. Keep query paths free of hidden publication, repair and dispatch, and prove the same facts produce the same recommendation. [D1] [D6]",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "Review eager entry imports and migration work on the affected route. Remove demonstrated unnecessary initialization without a second registry. Keep help, version checks, old sessions and host startup working. [D6] [D12]",
+      "done": false
+    }
+  ],
+  "sameFilesAs": [
+    "3",
+    "4"
+  ],
+  "pr": "E"
+}

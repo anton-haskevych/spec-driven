@@ -1,0 +1,40 @@
+{
+  "id": "11",
+  "title": "Retire obsolete paths and enforce ownership",
+  "outcome": "The normal Bun gate prevents future code from bypassing the shared decisions and the simulator reproduces the original failures.",
+  "file": "phases/phase-11-retire-obsolete-paths-and-enforce-ownership.md",
+  "needs": [
+    "7",
+    "8",
+    "10"
+  ],
+  "work": "code",
+  "code": true,
+  "why": {
+    "7": "Protect the final dependency and authorization decisions.",
+    "8": "Protect partial-scan and pre-send recovery.",
+    "10": "Check all consequential outcomes and their recovered paths."
+  },
+  "tasks": [
+    {
+      "id": "11.1",
+      "text": "Remove the superseded entry and recovery paths in the migrated workflows. Enforce public module ownership, eliminate remaining raw Git, SQL, host and retry bypasses and retire obsolete exceptions. [D4] [D12]",
+      "done": false
+    },
+    {
+      "id": "11.2",
+      "text": "Protect end-to-end behavior under independent observations and overlapping revisions in the normal gate. Verify the installed source layout and both host guides still use one implementation and development-only checks stay out of customer projects. [D5] [D11]",
+      "done": false
+    },
+    {
+      "id": "11.3",
+      "text": "Compare the existing five-worker and Studio Rentals cases by observable work, commands avoided, first-attempt success and preserved evidence. Keep the proof in existing checks, document residual limits and retire duplicative tests. [D11] [D12]",
+      "done": false
+    }
+  ],
+  "sameFilesAs": [
+    "1",
+    "2"
+  ],
+  "pr": "J"
+}

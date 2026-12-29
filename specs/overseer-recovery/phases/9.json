@@ -1,0 +1,38 @@
+{
+  "id": "9",
+  "title": "Schedule independent deliveries concurrently",
+  "outcome": "Three workers on one spec and two on another can finish together without a slow delivery blocking unrelated work.",
+  "file": "phases/phase-9-schedule-independent-deliveries-concurrently.md",
+  "needs": [
+    "4",
+    "6"
+  ],
+  "work": "code",
+  "code": true,
+  "why": {
+    "4": "Collection needs confirmed progress and separately observed worker tips.",
+    "6": "The scheduler needs read-only worker and project observations."
+  },
+  "tasks": [
+    {
+      "id": "9.1",
+      "text": "Collect changed tips from one project observation. Batch missing worker commits separately from board refresh, isolate unavailable branches and preserve intervening tasks, questions, acknowledgements and unfinished obligations. [D9]",
+      "done": false
+    },
+    {
+      "id": "9.2",
+      "text": "Separate scheduling and settlement from slow Git and host calls. Replace serial collection and the single-delivery switch with fair work by destination, retaining worker ownership, bounded passes and ordered writes to shared branches. [D9]",
+      "done": false
+    },
+    {
+      "id": "9.3",
+      "text": "Wake only affected successors on new evidence. Exercise five simultaneous completions in two crews, one stalled destination, a genuine conflict and an unrelated review. Verify surviving commits, valid starts and exactly one delivery per outcome. [D9] [D11]",
+      "done": false
+    }
+  ],
+  "sameFilesAs": [
+    "7",
+    "8"
+  ],
+  "pr": "H"
+}

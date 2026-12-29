@@ -1,0 +1,32 @@
+{
+  "id": "3",
+  "title": "Revise only the work that changed",
+  "outcome": "A review survives an independent completion and a lost reply without weakening protection for the work under review.",
+  "file": "phases/phase-3-revise-only-the-work-that-changed.md",
+  "needs": [],
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Separate the reviewed change, its relevant inputs, its durable identity and its human report. Use structured incoming references and approval ownership in place of parsing English. [D1]",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Make preview observational. Remove the project-wide drain and whole-preview equality. Recompute the authorized effects against current facts and reject changed claims, transfers, approvals, input text or dependencies that invalidate them. [D2]",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Recognize an accepted revision after a lost reply, reordered JSON keys and a later revision. Reuse the accepted commit, preserve older receipts and reconcile uncertain file and board results without replaying a write. [D2] [D10]",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Exercise the normal linked review through preview and apply on both hosts. Preserve all reports, permit independent progress and refuse contradictory changes without writing. Remove redundant enrollment of an already joined revision. [D2] [D11]",
+      "done": false
+    }
+  ],
+  "pr": "B"
+}

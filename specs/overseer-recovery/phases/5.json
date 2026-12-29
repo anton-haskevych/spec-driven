@@ -1,0 +1,35 @@
+{
+  "id": "5",
+  "title": "Enforce module boundaries on every edit",
+  "outcome": "A dependency that brings editing or launching into a pure rule fails the normal checks before it spreads.",
+  "file": "phases/phase-5-enforce-module-boundaries-on-every-edit.md",
+  "needs": [],
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Separate order validation and task ID allocation from scheduling and phase editing. Move source identity out of card creation and remove the circular imports. Enable import/no-cycle with no surviving production cycle. [D1]",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "Map existing modules to domain, workflow, infrastructure and interface responsibilities. Enforce dependency direction, public entry points, isolated workflows and pure rules using Bun lint and the existing transitive checks. [D4]",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Carry forward the local per-edit hook work for Claude and Codex, including scripts and tests. Exercise configured rules on a multi-file edit. Keep clean edits silent and customer installations independent of development hooks. [D5]",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "Run architectural checks on every verify and PR. Add exhaustive outcome and async checks where they prevent missed states. Keep exceptions specific and shrinking and prove each restriction against a violation and a valid near miss. [D4] [D5]",
+      "done": false
+    }
+  ],
+  "sameFilesAs": [
+    "3"
+  ],
+  "pr": "D"
+}
