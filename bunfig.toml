@@ -5,3 +5,48 @@ pathIgnorePatterns = ["**/fixtures/**"]
 
 [lint.rules]
 "import/no-cycle" = "error"
+"import/no-restricted-paths" = ["error", {
+  basePath = "./skills/spec/tools",
+  zones = [
+    { target = ["commands", "board", "core", "crew", "pr"], from = "plan/revision", except = ["preview.ts", "save.ts", "scope.ts", "view.ts", "history.ts", "priority.ts"], message = "Use a public revision entry." },
+    { target = ["commands", "crew", "plan"], from = "pr/actions", except = ["open.ts", "hold.ts", "merge.ts", "rerun.ts"], message = "Use a public PR entry." },
+    { target = ["commands", "pr", "plan"], from = "crew/actions", except = ["carry-cloud.ts", "deliver-cloud.ts", "launch-cloud.ts", "leave-cloud.ts", "look-after.ts", "message.ts", "rotate.ts", "started-chat.ts", "talk-to-cloud.ts", "tell-instructions.ts", "tick.ts", "worker-row.ts"], message = "Use a public crew entry." },
+    { target = ["pr/actions", "plan/revision"], from = "crew/actions", message = "Do not invoke another workflow. Compose at the entry." },
+    { target = ["crew/actions", "plan/revision"], from = "pr/actions", message = "Do not invoke another workflow. Compose at the entry." },
+    { target = ["crew/actions", "pr/actions"], from = "plan/revision", message = "Do not invoke another workflow. Compose at the entry." },
+    { target = ["**/rules/**", "**/rules.ts", "**/*-rules.ts", "plan/docs/new-tasks.ts", "plan/docs/preferred-groups.ts", "plan/revision/approvals.ts", "core/phase-edges.ts"], from = ["commands", "hooks", "launch", "crew/actions", "pr/actions", "plan/read-plans.ts", "record/read.ts", "record/ref.ts", "sync", "runtime/claude", "runtime/codex"], message = "Pass facts to a pure rule." },
+    { target = ["crew/actions", "plan/ops", "plan/revision/decision.ts"], from = ["plan/read-plans.ts", "record/read.ts", "record/ref.ts", "hub/open.ts"], message = "Leave state selection to the caller." },
+    { target = ["plan/revision"], from = "plan/send-first.ts", message = "Recheck scoped pending changes without a sender wait." },
+    { target = ["commands/crew/preview-crew.ts", "plan/revision/preview.ts"], from = ["launch", "crew/actions", "commands/crew/launch-worker.ts", "plan/revision/save.ts"], message = "Keep launch and apply out of preview." },
+  ],
+}]
+
+[[lint.overrides]]
+files = ["skills/spec/tools/crew/**/*.ts", "skills/spec/tools/commands/crew/**/*.ts", "skills/spec/tools/plan/revision/**/*.ts", "skills/spec/tools/pr/actions/**/*.ts"]
+[lint.overrides.rules]
+no-restricted-imports = ["error", { patterns = [
+  { group = ["**/read-plans", "**/read-plans.ts"], importNames = ["readLocalPlans"], message = "Reserve checkout reads for diagnostics." },
+] }]
+
+[[lint.overrides]]
+files = ["skills/spec/tools/**/rules/**/*.ts", "skills/spec/tools/**/rules.ts", "skills/spec/tools/**/*-rules.ts", "skills/spec/tools/plan/docs/{new-tasks,preferred-groups}.ts", "skills/spec/tools/plan/revision/approvals.ts", "skills/spec/tools/core/phase-edges.ts", "skills/spec/tools/plan/ops/**/*.ts", "skills/spec/tools/crew/actions/**/*.ts"]
+[lint.overrides.rules]
+no-restricted-globals = ["error", { name = "Bun", message = "Supply a capability." }, { name = "process", message = "Supply a capability." }, { name = "fetch", message = "Supply a capability." }, { name = "setTimeout", message = "Use supervised retry." }]
+no-restricted-syntax = ["error",
+  { selector = 'CallExpression[callee.object.name="Date"][callee.property.name="now"], NewExpression[callee.name="Date"][arguments.length=0], CallExpression[callee.object.name="Math"][callee.property.name="random"]', message = "Supply clock and randomness as inputs." },
+  { selector = 'CallExpression[callee.object.name=/^(db|database|sqlite)$/][callee.property.name=/^(query|prepare|exec|run)$/]', message = "Keep SQL inside the store." },
+  { selector = 'CallExpression[callee.object.name="git"]', message = "Keep Git inside the adapter." },
+]
+no-restricted-imports = ["error", { patterns = [
+  { group = ["**/read-plans", "**/read-plans.ts"], importNames = ["readLocalPlans"], message = "Reserve checkout reads for diagnostics." },
+  { group = ["**/hub/**", "**/publish/**", "**/plan/ops/**"], allowTypeImports = true, message = "Pass facts to a pure rule." },
+  { group = ["node:fs*", "fs", "fs/*", "node:child_process", "child_process", "bun:sqlite", "bun"], message = "Keep effects in the adapter." },
+] }]
+
+[[lint.overrides]]
+files = ["skills/spec/tools/plan/revision/{decision,save,preview}.ts"]
+[lint.overrides.rules]
+no-restricted-syntax = ["error",
+  { selector = 'CallExpression[callee.object.name="JSON"][callee.property.name="stringify"][arguments.0.name="preview"]', message = "Use revisionKey for identity." },
+  { selector = 'CallExpression:is([callee.object.name=/^(summary|report|rendered)$/], [callee.object.property.name=/^(summary|report|rendered)$/])[callee.property.name=/^(startsWith|includes|match|endsWith)$/]', message = "Use typed effects instead of rendered prose." },
+]
