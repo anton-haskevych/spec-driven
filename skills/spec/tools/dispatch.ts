@@ -150,7 +150,7 @@ export async function run(argv: readonly string[], projectDir: string, deps: Com
 }
 
 const asksHow = (args: readonly string[]) => args.slice(0, 2).includes("--help");
-const printsUsage = ([name, ...args]: readonly string[]) => name === undefined || !Object.hasOwn(COMMANDS, name) || asksHow(args);
+export const printsUsage = ([name, ...args]: readonly string[]) => name === undefined || !Object.hasOwn(COMMANDS, name) || asksHow(args);
 
 type Options = WorkflowEntry & Pick<CommandDeps, "hold"> & Parameters<typeof dispatchForSession>[4];
 
@@ -165,8 +165,9 @@ async function sayingWhichHub(argv: readonly string[], act: () => Promise<string
 }
 
 // A command as a session types it, in either app.
-export async function runForSession(argv: readonly string[], projectDir: string, deps: CrewDeps = executionDeps(), { hold = false, onWorkflow, ...options }: Options = {}): Promise<string> {
+export async function runForSession(argv: readonly string[], projectDir: string, givenDeps?: CrewDeps, { hold = false, onWorkflow, ...options }: Options = {}): Promise<string> {
   if (printsUsage(argv)) return run(argv, projectDir);
+  const deps = givenDeps ?? executionDeps();
   const ordinary = () => sayingWhichHub(argv, () => dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, { ...given, hold, onWorkflow }), deps, options));
   return publishedOr(projectDir, argv, () => localProgressOr(projectDir, argv, ordinary, deps), deps);
 }

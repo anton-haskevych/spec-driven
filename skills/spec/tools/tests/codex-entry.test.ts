@@ -112,6 +112,7 @@ test("a session of another package stops, and one that names no revision goes on
   const deps = crewDepsOn(stubRunner([]), { env: { CODEX_THREAD_ID: THREAD }, plugin });
   const type = (...argv: string[]) => runCodexCommand(argv, "/work", deps, async () => "ran");
   await expect(type("spec", "status alpha", "sha256:" + "b".repeat(64), "--", "settings")).rejects.toThrow("another package");
+  await expect(type("spec", "status alpha", "sha256:" + "b".repeat(64), "--", "plan", "--help")).rejects.toThrow("another package");
   expect(await type("spec", "status alpha", REVISION, "--", "settings")).toBe("ran");
   expect(await type("spec", "status alpha", "--", "settings")).toBe("ran");
 });
@@ -218,4 +219,30 @@ test("a bare request answers like Claude's skill, with the instructions Claude h
     for (const part of ["review.md", "## Taxonomy", "principal-engineer"]) expect(review).toContain(part);
     expect(asked).toEqual(["context execute alpha 99", "context list ", "context alpha REVIEW!"]);
   } finally { tree.cleanup(); }
+});
+
+test("help keeps Codex identity checks and needs no worker service", async () => {
+  const deps = crewDepsOn(stubRunner([]), { env: { CODEX_THREAD_ID: THREAD } });
+  Object.defineProperty(deps, "hosts", { get() { throw Error("opened worker services"); } });
+  expect(await runCodexCommand(["crew", "launch", "--help"], root, deps)).toStartWith("usage: bun spec.ts crew");
+  await expect(runCodexCommand(["--help"], root, crewDepsOn(stubRunner([]), { env: {} }))).rejects.toThrow("Codex");
+});
+
+test("ordinary Codex help reaches usage without initializing execution dependencies", async () => {
+  const names = ["CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "CODEX_HOME"];
+  const saved = names.map(name => [name, process.env[name]] as const);
+  try {
+    for (const name of names) delete process.env[name];
+    process.env.CODEX_THREAD_ID = THREAD;
+    const answer = await runCodexCommand(["plan", "--help"], root, undefined, async (args, dir, deps) => {
+      expect(deps === undefined).toBeTrue();
+      return runForSession(args, dir, deps);
+    });
+    expect(answer).toStartWith("usage: bun spec.ts plan");
+  } finally {
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
 });
