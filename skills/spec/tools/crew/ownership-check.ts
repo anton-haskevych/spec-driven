@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { claimDocumentsHere } from "../claims/on-this-computer";
 import { gitAt, gitCommonDir } from "../core/git";
 import type { Runner } from "../core/run";
-import { readLocalPlans, type PlanReadDeps, type PlanSource } from "../plan/read-plans";
+import { readPlansAt, type PlanReadDeps, type PlanSource } from "../plan/read-plans";
 import { ghClient } from "../pr/gh";
 import { crewId, sameSession } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
@@ -47,7 +47,7 @@ function prBranch(cwd: string, target: Target | undefined, own: SessionRef, deps
 // The plan as last fetched, read only for a command whose target depends on it.
 function savedPlans(cwd: string, deps: PlanReadDeps): SavedPlans {
   let plans: PlanSource | undefined;
-  const open = () => (plans ??= readLocalPlans(cwd, deps, new Date()));
+  const open = () => (plans ??= readPlansAt(cwd, deps, new Date()));
   return { state: spec => open().state(spec), joined: spec => open().joined(spec) };
 }
 

@@ -10,7 +10,7 @@ describe("readRecord", () => {
   test("a fetch reads the tip live, every document in one go", () => {
     const record = fakeRecord();
     seedRecord(record, { "meta.json": { layout: BOARD_LAYOUT }, [PHASE]: { id: "1", title: "Café — día" } });
-    const read = readRecord(fakeRecordReadPort(record), { from: "origin", now: NOW });
+    const read = readRecord({ ...fakeRecordReadPort(record), shared: () => undefined }, { from: "origin", now: NOW });
     expect(read.kind === "read" && read.live).toBe(true);
     expect(read.kind === "read" ? read.view.doc(PHASE) : undefined).toEqual({ id: "1", title: "Café — día" });
     expect(record.fetches).toBe(1);
@@ -24,7 +24,7 @@ describe("readRecord", () => {
   test("without fetch it never asks origin, and reads the last fetched tip with its age", () => {
     const record = fakeRecord();
     seedRecord(record, { [PHASE]: { id: "1" } });
-    const port = fakeRecordReadPort(record);
+    const port = { ...fakeRecordReadPort(record), shared: () => undefined };
     readRecord(port, { from: "origin", now: new Date(NOW.getTime() - 14 * 60_000) });
     const read = readRecord(port, { from: "clone", now: NOW });
     expect(record.fetches).toBe(1);
@@ -40,11 +40,21 @@ describe("readRecord", () => {
   test("offline falls back to the last fetched tip and says why", () => {
     const record = fakeRecord();
     seedRecord(record, { [PHASE]: { id: "1" } });
-    const port = fakeRecordReadPort(record);
+    const port = { ...fakeRecordReadPort(record), shared: () => undefined };
     readRecord(port, { from: "origin", now: NOW });
     record.offline = true;
     const read = readRecord(port, { from: "origin", now: NOW });
     expect(read.kind === "read" ? [read.live, read.offline] : read).toEqual([false, "origin unreachable"]);
+  });
+
+  test("a cold clone keeps the last confirmed board on timeout without renewing it", () => {
+    const record = fakeRecord();
+    record.observed = { tip: seedRecord(record, { [PHASE]: { done: true } }) };
+    record.offline = true;
+    const read = readRecord(fakeRecordReadPort(record), { from: "origin", now: NOW });
+    expect(read).toMatchObject({ kind: "read", live: false, offline: "origin unreachable" });
+    expect(read.kind === "read" && read.view.doc(PHASE)).toEqual({ done: true });
+    expect(record.tracking).toBeUndefined();
   });
 
   test("a record written by a newer layout reads nothing", () => {

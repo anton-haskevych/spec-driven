@@ -18,7 +18,7 @@ import { waitingLine } from "../../crew/tick-step";
 import { bookkeeping } from "../../hub/change";
 import type { Hub } from "../../hub/open";
 import type { PhaseDeps, PhaseWriter } from "../../plan/phase-writer";
-import { readLocalPlans, readPlansAt } from "../../plan/read-plans";
+import { planWriteProblem, publishedPlansNow, readPlansAt } from "../../plan/read-plans";
 import { boardSeen } from "../../plan/record-note";
 import { recordPortsOf } from "../../core/git-seams";
 import { madeBy, sendFirst } from "../../plan/send-first";
@@ -93,7 +93,7 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     if (cwd === undefined || !existsSync(cwd)) throw Error(`the folder of ${title} is gone`);
     return cwd;
   };
-  const planOf = (worker: Worker) => readLocalPlans(folder(worker), deps, deps.now()).joined(worker.spec);
+  const planOf = (worker: Worker) => readPlansAt(folder(worker), deps, deps.now()).joined(worker.spec);
   const writerFor = (worker: Worker): PhaseWriter => {
     const writer = phaseContext(folder(worker), as(worker)).writerFor(worker.spec);
     if (typeof writer === "string") throw Error(writer);
@@ -122,6 +122,12 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     ...cloudBoard({ deps, planOf, writerFor, mainFolder: folderOf, report: say,
       boardSeen: (worker) => boardSeen(readPlansAt(folder(worker), deps, deps.now()), worker.spec),
       changes: (worker) => recordPortsOf(gitAt(folder(worker), deps.runner), deps)?.changes }),
+    publishedPhases(worker) {
+      const root = folder(worker);
+      const plans = publishedPlansNow(root, deps, deps.now());
+      if (plans.record.kind !== "read" || !plans.record.live || planWriteProblem(root, plans, worker.spec)) return;
+      return plans.joined(worker.spec)?.phases;
+    },
     lastRound({ project, cloud }) {
       const round = cloud && pushedBranch(hub, project, cloud.branch);
       return round?.ok ? round.value : undefined;
