@@ -22,11 +22,15 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 
 | File | Role | Phase |
 | --- | --- | --- |
+| `tests/revision-transport.ts` | Joined review with a peer advance and a changed push destination, called by the record Git test | phase 4 |
+| `tests/sync-observation.test.ts` | Partial transfer failures and missing local board history | phase 4 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 | --- | --- | --- |
+| `record/{ref,read}.ts`, `sync/{fetch,round,cloud-tips}.ts` | One advertised commit per observation. Worker timestamps belong to watched branches. | |
+| `plan/read-plans.ts`, `commands/crew/cloud-ports.ts`, `crew/actions/{carry-cloud,deliver-cloud}.ts` | Shared progress replaces clone tracking. Delivery requires the published report. | [Confirmed delivery](ledger/gotcha-confirmed-delivery.md) |
 
 ## External references
 
