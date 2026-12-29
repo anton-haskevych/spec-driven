@@ -6,7 +6,7 @@ import { executionDeps } from "./commands/crew/runtime";
 import type { Env } from "./core/env";
 import { findProjectDir } from "./core/spec-folders";
 import type { CrewDeps } from "./crew/deps";
-import { runForSession } from "./dispatch";
+import { printsUsage, runForSession } from "./dispatch";
 import { withInstructions } from "./runtime/codex/entry";
 import { parseInvocation } from "./runtime/codex/invocation";
 import { appOf } from "./runtime/identity";
@@ -19,7 +19,7 @@ export async function runCodexCommand(argv: readonly string[], project: string, 
   const root = realpathSync(join(import.meta.dir, "../../.."));
   const { command, isBare, revision, hold } = parseInvocation(argv, root);
   if (revision !== undefined) checkRevision(revision, deps);
-  if (reachOf(command) !== "nothing") await refuseHelper(session, command, deps);
+  if (!printsUsage(command) && reachOf(command) !== "nothing") await refuseHelper(session, command, deps);
   if (!isBare) return run(command, project, deps, { hold });
   let mode: string | undefined;
   const said = await run(command, project, deps, { hold, onWorkflow(selected) { mode = selected; } });

@@ -22,7 +22,7 @@ test("plan and worker readers cannot reach placement or sender setup through hel
   const scanner = importScanner(tools);
   const entry = (name: string) => join(tools, name + ".ts");
   const effects = ["crew/launch-ports", "commands/crew/crew-launcher", "sync/start-sender"].map(entry);
-  for (const reader of ["plan/read-plans", "commands/crew/preview-crew", "commands/crew/show-crew", "commands/crew/check-worker"])
+  for (const reader of ["plan/read-plans", "commands/crew/proposed-readiness", "commands/crew/preview-crew", "commands/crew/show-crew", "commands/crew/check-worker"])
     expect(scanner.reaches(entry(reader), effects), reader).toBeFalse();
   const launch = entry("commands/crew/launch-worker");
   expect(scanner.reaches(launch, [entry("crew/launch-ports")])).toBeTrue();

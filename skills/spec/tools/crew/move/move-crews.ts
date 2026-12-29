@@ -97,12 +97,13 @@ export async function moveCrews(ports: MachinePorts, own: string, which: "own cl
 }
 
 // For whoever only looks. Nothing is moved, put away or written.
-export async function stillInFiles(ports: MachinePorts, own: Clone): Promise<NotMoved | undefined> {
+export async function stillInFiles(ports: Pick<MachinePorts, "hub" | "machineFolder" | "self" | "judge" | "now">, own: Clone): Promise<NotMoved | undefined> {
   const moved = wasMoved(ports.hub, own.commonDir);
   if (moved.ok && moved.value) return undefined;
   try {
-    if (!oldCrewFiles(own.commonDir).size) return undefined;
-    const { running } = await lookInFiles(own, { ...ports, claudeHome: homeOfOlderCrews(ports.machineFolder) });
+    const files = oldCrewFiles(own.commonDir);
+    if (!files.size) return undefined;
+    const { running } = await lookInFiles(own, { ...ports, claudeHome: homeOfOlderCrews(ports.machineFolder) }, files);
     return running.length ? waitingForOlder(running, "here") : { why: STILL_IN_FILES, waits: false };
   } catch (error) {
     return { why: `The old files of the crews here can't be read: ${message(error)}.`, waits: false };

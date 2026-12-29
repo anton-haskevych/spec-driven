@@ -1,3 +1,5 @@
+import { onDemand } from "../../core/on-demand";
+import type { SessionReader } from "../../runtime/read-sessions";
 import type { Env } from "../../core/env";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../../core/run";
 import { claudeVersion } from "../../runtime/claude/background";
@@ -32,12 +34,21 @@ export function claudeOn(runner: Runner, env: Env, background: AsyncRunner = { r
 export const claudeAt = (home: string) => claudeOn(systemRunner, process.env, systemAsyncRunner, home);
 export const cloudAt = (home: string) => cloudOn(process.env, systemTerminal, systemAsyncRunner, home);
 
-const codex = codexHost();
-export const codexSessions = codex.sessions;
+const claude = onDemand(() => claudeOn(systemRunner, process.env, systemAsyncRunner));
+const codex = onDemand(() => codexHost());
+const claudeCloud = onDemand(() => cloudOn(process.env));
+const codexCloud = onDemand(() => codexCloudHost());
+
+export const codexSessions: SessionReader = {
+  get source() { return codex().sessions.source; },
+  read: at => codex().sessions.read(at),
+};
 
 export const workerHosts: WorkerHosts = {
-  claude: claudeOn(systemRunner, process.env, systemAsyncRunner), codex,
-  "claude-cloud": cloudOn(process.env), "codex-cloud": codexCloudHost(),
+  get claude() { return claude(); },
+  get codex() { return codex(); },
+  get "claude-cloud"() { return claudeCloud(); },
+  get "codex-cloud"() { return codexCloud(); },
 };
 
 export const overseerChat: ChatOf = (session, home = defaultClaudeHome(process.env)) => {

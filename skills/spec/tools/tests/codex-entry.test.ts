@@ -218,3 +218,10 @@ test("a bare request answers like Claude's skill, with the instructions Claude h
     expect(asked).toEqual(["context execute alpha 99", "context list ", "context alpha REVIEW!"]);
   } finally { tree.cleanup(); }
 });
+
+test("help keeps Codex identity checks and needs no worker service", async () => {
+  const deps = crewDepsOn(stubRunner([]), { env: { CODEX_THREAD_ID: THREAD } });
+  Object.defineProperty(deps, "hosts", { get() { throw Error("opened worker services"); } });
+  expect(await runCodexCommand(["crew", "launch", "--help"], root, deps)).toStartWith("usage: bun spec.ts crew");
+  await expect(runCodexCommand(["--help"], root, crewDepsOn(stubRunner([]), { env: {} }))).rejects.toThrow("Codex");
+});

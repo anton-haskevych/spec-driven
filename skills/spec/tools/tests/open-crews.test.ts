@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { launchWorker } from "../commands/crew/launch-worker";
-import { withCrews } from "../commands/crew/open-crews";
+import { withCrews } from "../commands/crew/prepare-crews";
 import { placesInHub, tabsInHub } from "../commands/crew/phase-places";
 import { waitForCrew } from "../commands/crew/wait-crew";
 import { takeTurn } from "../crew/coordinator-turn";
@@ -209,4 +209,22 @@ test("nobody new starts while a worker of the older version runs, and its end mo
 
   expect(await during((crews) => crews.heldUp)).toBeUndefined();
   expect(told).toHaveLength(1);
+});
+
+test("inspecting old crews checks liveness without collecting the end of a worker's branch", async () => {
+  const f = await inOldFiles("gone");
+  f.old.close();
+  f.later();
+  const cwd = join(f.root, "elsewhere");
+  mkdirSync(cwd, { recursive: true });
+  const before = f.files(), { run } = f.deps.runner;
+  const measured: string[] = [];
+  f.deps.runner.run = (argv, options) => {
+    if (options?.cwd === cwd && argv.join(" ") === "git rev-parse HEAD") measured.push(cwd);
+    return run(argv, options);
+  };
+  expect(await f.type("crew overseer --spec beta")).toContain("still in the files");
+  expect(await f.type("crew direct --spec beta plan show beta")).toContain("still in the files");
+  expect(measured).toEqual([]);
+  expect(f.files()).toEqual(before);
 });

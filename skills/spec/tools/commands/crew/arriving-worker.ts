@@ -21,7 +21,8 @@ import { appOf } from "../../runtime/identity";
 import { changesNothing, dispatchGuarded, onlyLooks } from "../../runtime/write-guard";
 import { ownSessionId, sessionRefOf } from "../../sessions/own";
 import { crewWorkers } from "./crew-workers";
-import { withCrews, type CrewsAtHand, type Reach } from "./open-crews";
+import type { CrewsAtHand } from "./open-crews";
+import { withCrews, type Reach } from "./prepare-crews";
 import { placesInHub } from "./phase-places";
 import { executionDeps } from "./runtime";
 
