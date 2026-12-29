@@ -22,8 +22,7 @@ export function unsavedNotice(unsaved: readonly string[]): string | undefined {
 }
 
 export function unseenInCloud(cwd: string, runner: Runner): string | undefined {
-  const edits = existsSync(cwd) ? uncommitted(gitAt(cwd, runner)) : undefined;
-  if (!edits) return undefined;
+  const edits = uncommitted(gitAt(cwd, runner));
   const paths = edits.ok ? edits.value.paths.filter((path) => !isJournalPath(path)) : [];
   if (edits.ok && !paths.length) return undefined;
   return edits.ok ? `${files(paths.length)} with unsaved edits in ${cwd} (${paths.slice(0, SHOWN).map(plain).join(", ")}${paths.length > SHOWN ? ", …" : ""}), and nobody there can see them. They have to be committed or dropped first` : edits.reason;

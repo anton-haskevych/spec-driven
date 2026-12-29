@@ -1,5 +1,6 @@
 import { prerequisiteRefs } from "../../core/phase-edges";
 import { rowKey } from "../../core/row-key";
+import { workspaceProblem } from "../../crew/workspace-overlap";
 import { startApproval } from "../../crew/start-approval";
 import { loadSettings } from "../../playbook/settings";
 import { uncommitted } from "../../workspaces/changes";
@@ -99,7 +100,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
     }
     const folder = placed ?? world.handoffs?.get(rowKey(work)) ?? (row?.target && "workspace" in row.target ? row.target.workspace : last?.cwd);
     const own = (path: string, head?: string) => !!last && (closed.lastIn(path) === last || (!!head && last.closing?.endHead === head));
-    const issue = closed.problem ?? handoffProblem(world, work, deps, own, placed)
+    const issue = closed.problem ?? workspaceProblem(world, work, folder) ?? handoffProblem(world, work, deps, own, placed)
       ?? (folder && !noted ? foreignEdits(work, folder, closed, unfinished, deps.runner) : undefined)
       ?? (row && sharedLaneProblem(row, world, deps.runner, projectDir, placed, own));
     if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);

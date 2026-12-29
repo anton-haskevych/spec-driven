@@ -166,15 +166,16 @@ export const bookkeeping = {
       return { ok: true, value: undefined };
     });
   },
-  // All folders of a clone. Of two looks at the same time the later one counts.
-  rememberFolders(hub: Hub, commonDir: string, rows: readonly FolderRow[]): Result<void> {
+  // The listing establishes membership. A failed read contributes no row.
+  rememberFolders(hub: Hub, commonDir: string, scan: Lease, listed: readonly string[], rows: readonly FolderRow[]): Result<void> {
     return write(hub, (db) => {
-      db.run("DELETE FROM folders WHERE common_dir = ? AND path NOT IN (SELECT value FROM json_each(?))", [commonDir, JSON.stringify(rows.map(({ path }) => path))]);
+      if (!isHeld(db, scan)) return { ok: false, reason: LEASE_LOST };
+      db.run("DELETE FROM folders WHERE common_dir = ? AND path NOT IN (SELECT value FROM json_each(?))", [commonDir, JSON.stringify(listed)]);
       for (const { path, head, main, mergeBase, committed, edited, editedSpecs, checkedAt, busy } of rows) db.run(`INSERT INTO folders
         (path, common_dir, head, main, merge_base, committed, edited, edited_specs, checked_at, busy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (path) DO UPDATE SET common_dir = excluded.common_dir, head = excluded.head, main = excluded.main, merge_base = excluded.merge_base,
           committed = excluded.committed, edited = excluded.edited, edited_specs = excluded.edited_specs, checked_at = excluded.checked_at, busy = excluded.busy
-        WHERE coalesce(excluded.checked_at, 0) >= coalesce(checked_at, 0) OR head <> excluded.head`,
+        WHERE common_dir = excluded.common_dir AND (head <> excluded.head OR coalesce(excluded.checked_at, 0) >= coalesce(checked_at, 0))`,
       [path, commonDir, head, main, mergeBase, committed, edited, editedSpecs, checkedAt, busy]);
       return { ok: true, value: undefined };
     });

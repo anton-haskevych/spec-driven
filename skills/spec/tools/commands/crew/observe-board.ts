@@ -11,21 +11,30 @@ import { selectionWorld } from "./tick-ports";
 const PATIENCE_MS = 45_000;
 
 export function boardObserver(root: string, deps: CrewDeps): ObserveBoard {
-  return deps.observeBoard ?? (async (after, refresh) => {
+  const read: ObserveBoard = deps.observeBoard ?? (async (after, refresh, spec) => {
     const now = () => deps.now().getTime();
     const current = await bringUpToDate(root, deps, { now, ...(refresh && { every: 0 }), ...(after !== undefined && { after, patience: PATIENCE_MS }) });
     if (refresh && !current) return { ok: false, reason: "cannot refresh the board after the release step" };
     if (after !== undefined && !current) return { ok: false, reason: "nobody could read the remote since it was picked" };
-    return loadBoardInputs(root, { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now());
+    return loadBoardInputs(root, { local: false, names: spec ? [spec] : [], ownSessionId: ownSessionId(deps.env) }, deps, deps.now());
   });
+  const pending = new Map<string | undefined, { after?: number; result: ReturnType<ObserveBoard> }>();
+  return async (after, refresh, spec) => {
+    const active = pending.get(spec);
+    if (!refresh && active && (after === undefined || (active.after !== undefined && active.after >= after))) return active.result;
+    const result = read(after, refresh, spec);
+    pending.set(spec, { after, result });
+    try { return await result; }
+    finally { if (pending.get(spec)?.result === result) pending.delete(spec); }
+  };
 }
 
 export function crewBoards(root: string, deps: CrewDeps): Required<TickBoards> & { observe: ObserveBoard } {
   const observe = boardObserver(root, deps);
   return {
     observe,
-    async world(_spec, refresh) {
-      const inputs = await observe(undefined, refresh);
+    async world(spec, refresh) {
+      const inputs = await observe(undefined, refresh, spec);
       if (!inputs.ok) return inputs;
       return { ok: true, value: selectionWorld(inputs.value, deps.now()) };
     },

@@ -1,7 +1,8 @@
 import type { Result } from "../../core/result";
 import { runAction, type Ran } from "../../core/run-action";
+import { interruptedLaunch } from "../rules/cloud-destination";
 import { fullCrew, occupies, sameWork, type Crews, type Worker } from "../rules/crews";
-import { admit, lastOn, type Admission, type Start } from "../rules/slots";
+import { admit, type Admission, type Start } from "../rules/slots";
 import { launch, type LaunchPorts } from "./launch";
 import { lookAfter, type LookAfterPorts } from "./look-after";
 import { workerRow, type CrewStore } from "./worker-row";
@@ -10,7 +11,7 @@ import { workerRow, type CrewStore } from "./worker-row";
 // starts what can start. Two of these at once do no harm, because every step is saved against what it was decided from.
 
 export type { LaunchPorts } from "./launch";
-export type Choice = Omit<Start, "id" | "run" | "previous" | "sender">;
+export type Choice = Omit<Start, "id" | "run" | "previous" | "sender" | "retryOf">;
 
 export interface TickPorts {
   // The overseer this tick speaks for. One that was replaced meanwhile starts nothing more.
@@ -76,7 +77,16 @@ async function startChoices(ports: TickPorts, id: string, seen: Crews, choices: 
       const now = store.read();
       const run = now.runs.find((each) => each.id === id);
       if (!run || (!value.cloud && fullCrew(now, run, { kind: value.kind }))) return;
-      const taken = admitAndLaunch(ports, () => ({ ...value, id: newId(), run: id, sender: workers.me, previous: lastOn(seen, value) }));
+      const prior = seen.workers.findLast(row => sameWork(row, value));
+      const retry = prior && interruptedLaunch(prior) ? prior : undefined;
+      if (retry) {
+        const checked = workers.reconcile?.(retry);
+        if (!checked?.ok) {
+          tried.push({ choice: value, ran: { kind: "not taken", reason: checked?.reason ?? "cannot verify the interrupted launch" } });
+          continue;
+        }
+      }
+      const taken = admitAndLaunch(ports, () => ({ ...value, id: newId(), run: id, sender: workers.me, previous: prior?.id, retryOf: retry?.id }));
       if (taken.kind !== "admitted") {
         tried.push({ choice: value, ran: { kind: taken.kind === "waits" ? "waits" : "not taken", reason: taken.reason } });
         if (taken.kind === "waits") return;

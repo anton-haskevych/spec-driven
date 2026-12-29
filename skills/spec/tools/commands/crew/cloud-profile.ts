@@ -1,14 +1,15 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { CrewDeps } from "../../crew/deps";
-import { heldDestination, latestOnPhase, type CloudDestination } from "../../crew/rules/cloud-destination";
+import { heldDestination, interruptedLaunch, latestOnPhase, type CloudDestination } from "../../crew/rules/cloud-destination";
 import { cloudKey, type Worker } from "../../crew/rules/crews";
 import type { CrewLaunchRequest } from "./launch-request";
 import type { RuntimeId } from "../../runtime/sessions";
 
 export function requestedDestination(request: CrewLaunchRequest, deps: CrewDeps, history: readonly Worker[]) {
   if (!request.cloud) return;
-  const held = heldDestination(history);
+  const last = history.at(-1);
+  const held = last && interruptedLaunch(last) ? last : heldDestination(history);
   const profile = held?.cloud?.profile ?? held?.closing?.declined;
   const prior = latestOnPhase(history)?.moveToCloud;
   const saved = held && profile ? { host: held.host, home: profile.home }

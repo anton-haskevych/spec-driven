@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { lookAtFolders, startReads, type SeenSession } from "../board/folder-look";
+import { knownFolders } from "../workspaces/folder-store";
 import { gitAt } from "../core/git";
 import type { AsyncRunner } from "../core/run";
 import type { SessionDoc } from "../sessions/session-doc";
@@ -33,7 +34,7 @@ function clone(names: readonly string[]) {
   ]));
   let now = 1_000_000_000;
   return {
-    folders, asked, slow, later: (minutes: number) => { now += minutes * 60_000; }, now: () => now,
+    git, asyncRunner, folders, asked, slow, later: (minutes: number) => { now += minutes * 60_000; }, now: () => now,
     async look(rest: { sessions?: SeenSession[]; docs?: SessionDoc[]; tips?: string[]; remembers?: boolean; main?: string; own?: string } = {}) {
       asked.length = 0;
       const trees = [...folders].map(([path, { head }]): Workspace => ({ path, head, branch: path, detached: false, locked: false, prunable: false, isMain: path === "/w/main" }));
@@ -137,4 +138,46 @@ test("a session's folder is counted as it is now, also when main has all its com
   expect(others).toEqual(docs.slice(1));
   // Another clone pushed it, or the push got no answer: a round saw the commit.
   expect((await at.look({ docs, tips: ["pushed-elsewhere"] })).sessionDocs[0]).toMatchObject({ ahead: 0 });
+});
+
+test("an older partial scan cannot overwrite a newer head, forget edits or recreate a removed folder", async () => {
+  const at = clone(FOUR);
+  const paused = Promise.withResolvers<void>(), resume = Promise.withResolvers<void>();
+  const run = at.asyncRunner.run;
+  at.asyncRunner.run = async (args, options) => {
+    if (options?.cwd === "/w/b" && args.includes("status")) {
+      at.asyncRunner.run = run;
+      paused.resolve();
+      await resume.promise;
+      return { code: 124, stdout: "", stderr: "timed out after 1 ms" };
+    }
+    return run(args, options);
+  };
+  const older = at.look();
+  await paused.promise;
+  at.later(0.1);
+  at.folders.get("/w/a")!.head = "a-2";
+  at.folders.get("/w/b")!.edits = " M docs/specs/auth/design.md\0";
+  await at.look();
+  at.folders.delete("/w/c");
+  await at.look();
+  resume.resolve();
+  await expect(older).rejects.toThrow("timed out");
+  const known = knownFolders(at.git);
+  expect(known.get("/w/a")?.head).toBe("a-2");
+  expect(known.get("/w/b")?.files?.specs).toEqual(["auth"]);
+  expect(known.has("/w/c")).toBeFalse();
+});
+
+test("a failed refresh retains existing edits until the worktree leaves the list", async () => {
+  const at = clone(FOUR);
+  at.folders.get("/w/b")!.edits = " M docs/specs/auth/design.md\0";
+  await at.look();
+  at.later(2);
+  at.slow.add("b status");
+  await expect(at.look({ own: "/w/b" })).rejects.toThrow("timed out");
+  expect(knownFolders(at.git).get("/w/b")?.files?.specs).toEqual(["auth"]);
+  at.folders.delete("/w/b");
+  await at.look();
+  expect(knownFolders(at.git).has("/w/b")).toBeFalse();
 });

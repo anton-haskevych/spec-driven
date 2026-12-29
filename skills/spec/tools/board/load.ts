@@ -1,3 +1,4 @@
+import { inFlightOverlaps } from "../graph/overlap";
 import { fileEvidence } from "../portfolio/cards";
 import { loadBacklog } from "../backlog/items";
 import { localGitReaders } from "../core/local-git";
@@ -56,6 +57,7 @@ type Lists = Result<PrLists> & { note?: string };
 
 interface BoardBase {
   named: boolean;
+  scanNames?: readonly string[];
   projectDir: string;
   git: Git;
   now: Date;
@@ -68,7 +70,6 @@ interface BoardBase {
 }
 
 const LOCAL_LIVENESS: Result<LiveSession[]> = { ok: false, reason: "--local skips sessions" };
-const NO_FOLDERS: FolderLook = { scans: [], sessionDocs: [], counts: { merged: 0, unknownBase: 0, unreadable: 0 } };
 
 // Board.me: the configured git name, absent when git has none.
 export function boardMe(projectDir: string, runner: Runner): string | undefined {
@@ -123,14 +124,17 @@ async function loadBoardBase(projectDir: string, { local, from: asked, purpose, 
   const branch = defaultBranch(projectDir, runner);
   if (!branch) return { ok: false, reason: local ? "local board requires a cached origin/HEAD" : "no default branch (origin/HEAD is unset and gh did not answer)" };
   const git = gitAt(projectDir, runner);
-  const started = from === "hub" ? startedReads(git, projectDir, localGitReaders({ runner, asyncRunner }).asyncRunner, now) : undefined;
+  const started = from === "hub" && !names ? startedReads(git, projectDir, localGitReaders({ runner, asyncRunner }).asyncRunner, now) : undefined;
   const shared = from === "hub" ? readShared(git) : undefined;
   const lists = local || purpose ? undefined : from === "hub" ? Promise.resolve(sharedLists(shared?.pulls)) : fetchPrLists(projectDir, asyncRunner);
-  const mainline = loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, names, ...(shared && { shared }) });
+  const mainline = loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, names: names?.length ? names : undefined, ...(shared && { shared }) });
   if (!mainline.ok) return mainline;
   // From here on a partial clone would fetch behind everybody's back.
+  const { nodes } = mainline.value;
+  const peers = new Set(nodes.keys());
+  const scanNames = names && [...new Set(names.flatMap(name => [name, ...inFlightOverlaps(nodes, name, peers).map(o => o.other)]))];
   const reading = asked ? git : gitAt(projectDir, localGitReaders({ runner, asyncRunner }).runner);
-  return { ok: true, value: { named: !!names, projectDir, git: reading, now, mainline: mainline.value, ...(started && { started }), ...(shared && { shared }), ...(lists && { lists }) } };
+  return { ok: true, value: { named: !!names?.length, scanNames, projectDir, git: reading, now, mainline: mainline.value, ...(started && { started }), ...(shared && { shared }), ...(lists && { lists }) } };
 }
 
 function startedReads(git: Git, projectDir: string, asyncRunner: AsyncRunner, now: Date): StartedReads | undefined {
@@ -157,9 +161,10 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   const known = shared?.claims.ok ? shared.claims.value : [];
   const forceLive = new Set(local.map((held) => held.claim.workspace));
   const seen = sessions === "local" || !sessions.ok ? undefined : sessions.value.map(({ cwd, status, updatedAt }) => ({ cwd, busy: status === "busy", at: updatedAt.getTime() }));
-  const folders = trees.ok ? await foldersOf(start.value, trees.value, forceLive, seen, asyncRunner) : { ok: true as const, value: NO_FOLDERS };
+  if (!trees.ok) return trees;
+  const folders = await foldersOf(start.value, trees.value, forceLive, seen, asyncRunner);
   if (!folders.ok) return folders;
-  const project = await projectInputs(start.value, folders.value, trees.ok ? trees.value : undefined);
+  const project = await projectInputs(start.value, folders.value, trees.value);
   return { ok: true, value: {
     ...project,
     sessions,
@@ -168,35 +173,34 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   } };
 }
 
-function foldersOf({ git, now, mainline: { base, plans }, shared, started }: BoardBase, trees: readonly Workspace[], forceLive: ReadonlySet<string>, sessions: readonly SeenSession[] | undefined, asyncRunner: AsyncRunner): Promise<Result<FolderLook>> {
-  return lookAtFolders({ git, asyncRunner, now, trees, forceLive, sessions, baseSha: base.sha, thisHost: hostname(),
+function foldersOf({ git, now, scanNames, mainline: { base, plans }, shared, started }: BoardBase, trees: readonly Workspace[], forceLive: ReadonlySet<string>, sessions: readonly SeenSession[] | undefined, asyncRunner: AsyncRunner): Promise<Result<FolderLook>> {
+  return lookAtFolders({ git, asyncRunner, names: scanNames, now, trees, forceLive, sessions, baseSha: base.sha, thisHost: hostname(),
     docs: recentSessionDocs(plans, now), tips: shared?.tips ?? [], ...(started && { started }) });
 }
 
-async function projectInputs({ named, projectDir, git, mainline, shared, lists: asked, now }: BoardBase, { scans, counts, sessionDocs, oldestCheck }: FolderLook, trees: readonly Workspace[] | undefined): Promise<ProjectInputs> {
+async function projectInputs({ named, projectDir, git, mainline, shared, lists: asked }: BoardBase, { scans, counts, sessionDocs, oldestCheck, incomplete }: FolderLook, trees: readonly Workspace[]): Promise<ProjectInputs> {
   const { base, commonDir, nodes, states, stages, backlog, settings, duplicates, plans } = mainline;
   const ahead = !named && mainAhead(git, base);
   const workspaces = loadWorkspaceViews(scans, nodes, plans.isJoined);
-  const paths = trees?.map((tree) => tree.path);
   const lists = await asked;
   const prs = lists ? prRows(lists, settings.checks.external) : "local";
   const { docs: prDocs, merged } = unrecordedPrs({ states, nodes, plans, rows: prs !== "local" && prs.ok ? prs.value : [], defaultBranch: base.branch }, gitAncestry(git), gitMergeEvidence(git, base.branch, true));
   const files = !named && settings.board.record && plans.record.kind === "none" ? loadBacklog(projectDir) : backlog;
   const evidence = !named && settings.board.record && plans.record.kind === "read" ? fileEvidence(git, plans.record.view, files, projectDir) : undefined;
-  const behind = !named && mainBehind(git, shared?.mainFolder, trees ?? [], base.branch);
+  const behind = !named && mainBehind(git, shared?.mainFolder, trees, base.branch);
   return {
     repo: repoName(commonDir),
     currentPath: checkoutRoot(git, projectDir),
     base, nodes, states, stages, plans,
-    joinedActivity: joinedActivity([...states.keys()].flatMap((name) => plans.joined(name) ?? []), trees ?? [], (spec) => prDocs.get(spec), base.branch),
-    workspaces,
-    worktreePaths: paths ?? workspaces.map((workspace) => workspace.path),
+    joinedActivity: joinedActivity([...states.keys()].flatMap((name) => plans.joined(name) ?? []), trees, (spec) => prDocs.get(spec), base.branch),
+    workspaces, incomplete,
+    worktreePaths: trees.map(tree => tree.path),
     counts: { ...counts, duplicates },
     backlogCount: backlog.length,
     cardFiles: { files, evidence, boardOn: settings.board.record, projectDir },
     prs, prDocs, owedMerges: prs === "local" ? [] : merged, ...(lists?.note !== undefined && { prsNote: lists.note }),
     prLinks: named ? new Map() : prLinks(states, workspaces, (spec) => (prDocs.get(spec) ?? plans.prs(spec))?.filter((doc) => !isArchivedPr(doc))),
-    sessionDocs: trees ? sessionDocs : recentSessionDocs(plans, now),
+    sessionDocs,
     thisHost: hostname(),
     ...(ahead ? { mainAhead: ahead } : {}), ...(behind && { mainBehind: behind }), ...(oldestCheck !== undefined && { oldestCheck }),
   };
