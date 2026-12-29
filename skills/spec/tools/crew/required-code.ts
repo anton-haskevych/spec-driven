@@ -1,5 +1,5 @@
 import { fullCommit } from "../core/commit";
-import type { Git } from "../core/git";
+import { branchOrEmpty, headCommit, type Git } from "../core/git";
 import { contains } from "./read-landed-work";
 import type { StartFacts } from "./start-evidence";
 
@@ -12,8 +12,8 @@ export function missingCode(git: Git, head: string, { producers }: StartFacts) {
 }
 
 export function checkoutProblem(git: Git, branch: string, facts: StartFacts, expected?: string) {
-  const actual = git.out(["branch", "--show-current"]);
-  const head = git.out(["rev-parse", "HEAD"]);
+  const actual = branchOrEmpty(git);
+  const head = headCommit(git);
   if (!actual.ok || actual.value !== branch || !head.ok || (expected && head.value !== expected)) return "the prepared checkout changed";
   return missingCode(git, head.value, facts);
 }

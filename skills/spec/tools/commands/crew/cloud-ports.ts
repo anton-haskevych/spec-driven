@@ -1,14 +1,13 @@
 import { existsSync } from "node:fs";
-import { gitAt } from "../../core/git";
+import { originUrl, gitAt } from "../../core/git";
 import type { Seamed } from "../../core/git-seams";
 import { processGone, processHolder } from "../../core/pid-file";
-import { leasePush, NETWORK } from "../../core/remote-push";
 import type { Result } from "../../core/result";
-import { carryAll, cloudWorkersFor, type Carried, type CarryPorts } from "../../crew/actions/carry-cloud";
+import { carryAll, cloudWorkersFor, type Carried, type CarryPorts, type QuestionNow } from "../../crew/actions/carry-cloud";
 import type { MessagePorts } from "../../crew/actions/message";
 import { deliverPhase } from "../../crew/deliver-lane";
 import type { CrewDeps } from "../../crew/deps";
-import { landOnPhaseBranch, type PhaseBranch } from "../../crew/land-cloud";
+import { landOnPhaseBranch, restoreCheckout, deleteCloudBranch, type PhaseBranch } from "../../crew/land-cloud";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { isolatedTurn } from "./isolated-turn";
 import { cloudReader } from "./cloud-reader";
@@ -25,7 +24,6 @@ import { madeBy, sendFirst } from "../../plan/send-first";
 import { guardedWrite } from "../../runtime/write-guard";
 import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { pushedBranch } from "../../sync/cloud-tips";
-import type { QuestionNow } from "../../crew/actions/talk-to-cloud";
 import { cloudBoard, questionOnBoard } from "./cloud-board";
 import { folderFinder } from "./worker-observation";
 import { phaseContext } from "../phase/context";
@@ -72,7 +70,7 @@ export async function carryCloudWork(carrying: Carrying, workers: MessagePorts &
 // Its work comes home through its folder, so without one it could never end.
 function makeFolderAgain({ cwd, branch }: Worker, main: string | undefined, { runner }: CrewDeps): boolean {
   if (cwd === undefined || !branch || main === undefined || existsSync(cwd)) return false;
-  return gitAt(main, runner).out(["worktree", "add", "-q", "--force", cwd, branch], NETWORK).ok;
+  return restoreCheckout(gitAt(main, runner), cwd, branch);
 }
 
 // A message is settled by what a round saw. When carrying was ahead of that, the round that catches up has to be news. One
@@ -139,7 +137,7 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     questionNow: (worker, { on }) => "board" in on ? questionOnBoard(planOf(worker), worker, on.board) : questionOfCrew(hub, worker, on.crew),
     async land(worker, tip) {
       const git = gitAt(folder(worker), deps.runner), at = phaseBranch(worker);
-      const origin = git.out(["remote", "get-url", "origin"]);
+      const origin = originUrl(git);
       const landed = landOnPhaseBranch(git, tip, at);
       if (landed.kind === "done" && !landed.behind && origin.ok) landings.set(worker.id, { tip, branch: at.branch, origin: origin.value });
       if (landed.kind === "done" && landed.behind) say(worker, `its work is on origin and not in ${worker.cwd} (${landed.behind})`);
@@ -168,13 +166,7 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     async removeBranch(worker, at): Promise<Result<void>> {
       const main = folderOf(worker), ref = `refs/heads/${worker.cloud?.branch}`;
       if (main === undefined) return { ok: false, reason: "its clone is gone" };
-      const removed = leasePush(gitAt(main, deps.runner), ref, at, `:${ref}`);
-      if (removed.kind !== "pushed") {
-        const listed = gitAt(main, deps.runner).out(["ls-remote", "origin", ref], NETWORK);
-        if (!listed.ok) return listed;
-        if (listed.value) return { ok: false, reason: "the worker branch still exists. Check its latest push before closing" };
-      }
-      return { ok: true, value: undefined };
+      return deleteCloudBranch(gitAt(main, deps.runner), ref, at);
     },
   };
 }

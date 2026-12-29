@@ -1,4 +1,4 @@
-import { gitAt } from "../core/git";
+import { headCommit, gitAt } from "../core/git";
 import { dropSeal, savePrNumber } from "../plan/ops/release";
 import type { PhaseDeps } from "../plan/phase-writer";
 import { readRelease } from "../plan/release-request";
@@ -32,7 +32,7 @@ export function sealedOpening(projectDir: string, spec: string, given: OpeningDe
       const check = checkReleaseAt(projectDir, spec, deps, now.plans);
       if (!check?.pinned) return `the branch can't be checked (${check?.contents.kind === "reconcile" ? check.contents.reason : "no answer"}). Try again`;
       const { head } = check.pinned;
-      const here = git.out(["rev-parse", "HEAD"]);
+      const here = headCommit(git);
       const known = leadsTo(sealed, { pushes: now.plan?.spec.specBranch?.pushes ?? [], attributed: now.plan?.spec.specBranch?.attributed ?? [] }, head);
       if (known && (!here.ok || here.value !== head)) return `this folder is not at ${head.slice(0, 7)}, where ${sealed.branch} is on origin. Update it, or push the fix with spec.ts push`;
       if (!known && unsentPush(git, spec)) return "the last push isn't on the board yet. It is sent by itself, so try again in a moment";

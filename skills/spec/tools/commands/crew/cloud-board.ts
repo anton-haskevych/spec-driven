@@ -2,9 +2,7 @@ import { SETTINGS_FILE, loadSettings } from "../../playbook/settings";
 import { isoDay, isoTimestamp } from "../../core/schedule";
 import { passedGates } from "../../crew/rules/cloud-question";
 import type { Worker } from "../../crew/rules/crews";
-import type { EndPorts } from "../../crew/actions/deliver-cloud";
-import type { CarryPorts } from "../../crew/actions/carry-cloud";
-import type { QuestionNow } from "../../crew/actions/talk-to-cloud";
+import type { CarryPorts, QuestionNow } from "../../crew/actions/carry-cloud";
 import { displacedNotes, madeIn, SETTLES_IT } from "../../plan/displaced-changes";
 import { basedOn } from "../../plan/ops/note-baseline";
 import type { BoardSeen } from "../../plan/record-note";
@@ -32,7 +30,7 @@ export interface BoardOf {
   report(worker: Worker, line: string): void;
 }
 
-type BoardPorts = Pick<CarryPorts, "phases" | "tick" | "isOnBoard" | "askOnBoard"> & Pick<EndPorts, "passGates" | "askApproval" | "note" | "noteNow" | "tellDisplaced">;
+type BoardPorts = Pick<CarryPorts, "phases" | "tick" | "isOnBoard" | "askOnBoard" | "passGates" | "askApproval" | "note" | "noteNow" | "tellDisplaced">;
 
 const phaseIn = (plan: JoinedPlan | undefined, { target }: Worker) => plan?.phases.find(({ id }) => id === target);
 

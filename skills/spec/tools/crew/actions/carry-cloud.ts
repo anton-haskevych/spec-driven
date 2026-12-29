@@ -9,6 +9,8 @@ import { hadSecondChance, isUnheard, silenceOf, type PushedBranch } from "../rul
 import { MACHINE_WORKERS } from "../machine";
 import { independentWorker } from "../rules/delivery-order";
 import { claimedBy, occupies, type Crews, type CrewRun, type Worker } from "../rules/crews";
+export type { Brought } from "./deliver-cloud";
+export type { QuestionNow } from "./talk-to-cloud";
 import { deliver, handOver, type Brought, type DeliveryPorts } from "./deliver-cloud";
 import { askFor, latestAnswer, nudge, passOnAnswer, turnBack, withoutChance, type CameBack, type TalkPorts, type Talking } from "./talk-to-cloud";
 import { requestStop } from "./leave-cloud";

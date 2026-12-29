@@ -1,5 +1,5 @@
 import { fetchClaims } from "../claims/remote";
-import { gitAt, gitCommonDir, type Git } from "../core/git";
+import { headCommit, gitAt, gitCommonDir, type Git } from "../core/git";
 import { isGateItem } from "../core/gate";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -67,7 +67,7 @@ export function checkReleaseAt(projectDir: string, spec: string, deps: PlanReadD
   if (unshared) return { ...check, contents: { kind: "reconcile", reason: `${unshared}; it is sent by itself, then check again` } };
   const tips = pinTips(git, defaultBranch(projectDir, deps.runner), check.branch, spec);
   if (!tips.ok) return { ...check, contents: { kind: "reconcile", reason: tips.reason } };
-  const here = sends ? git.out(["rev-parse", "HEAD"]) : undefined;
+  const here = sends ? headCommit(git) : undefined;
   if (here && (!here.ok || here.value !== tips.value.head)) return { ...check, contents: { kind: "reconcile", reason: `this folder is not at ${check.branch} on origin; push or update it first` } };
   const facts = readFacts({ git, plan, layout, phases, docs: published.prs(spec) ?? [] }, tips.value);
   const pinned = { ...tips.value, planVersion: plan.spec.planVersion };

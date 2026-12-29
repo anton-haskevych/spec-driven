@@ -7,7 +7,7 @@ import type { PhaseDeps } from "../plan/phase-writer";
 import { loadSettings } from "../playbook/settings";
 import type { LanePush } from "../publish/merge-back";
 import { publishDocs, type Publication } from "../publish/publish";
-import type { Brought } from "./actions/deliver-cloud";
+import type { Brought } from "./actions/carry-cloud";
 import { isAt, landOnPhaseBranch, push, stillLanded, type Landed, type PhaseBranch } from "./land-cloud";
 
 // The checks and the way out of a finished phase, for a worker that can't run them itself.

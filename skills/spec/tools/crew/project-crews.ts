@@ -1,5 +1,5 @@
 import { dirname } from "node:path";
-import { gitAt, gitCommonDir, type Git } from "../core/git";
+import { originUrl, gitAt, gitCommonDir, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { bookkeeping } from "../hub/change";
@@ -43,7 +43,7 @@ export interface CloneFolder { commonDir: string; mainDir: string; origin?: stri
 export function cloneAt(commonDir: string, runner: Runner): CloneFolder {
   // Git answers in the common folder as well, also when every checkout of a bare clone lies elsewhere.
   const git = gitAt(commonDir, runner);
-  const origin = git.out(["remote", "get-url", "origin"]);
+  const origin = originUrl(git);
   return { commonDir, mainDir: mainFolder(commonDir, git), ...(origin.ok && { origin: origin.value }) };
 }
 

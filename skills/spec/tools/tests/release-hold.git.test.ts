@@ -22,6 +22,7 @@ import { projectCrews, type ProjectCrews } from "../crew/project-crews";
 import { occupies } from "../crew/rules/crews";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { prDocPath, specDocPath } from "../plan/kinds";
+import { readPlansNow } from "../plan/read-plans";
 import { pushGate } from "../plan/push-gate";
 import { openPr } from "../pr/actions/open";
 import { NOW } from "./board-factories";
@@ -156,7 +157,7 @@ describe("a release holds its spec (real git)", () => {
 
   const gh = (view: object) => routeGh(sequencedRunner([[["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [view]]]), runner);
   // The opener itself: `pr open` refuses a spec with open phases before it gets here, until 4a lets a release through.
-  const open = (tree: WorkingCopy, spec: string, view: object) => openPr(tree.dir, { spec, draft: false }, { runner: gh(view), now: () => new Date(), clock: fakeClock(), gate: pushGate(tree.dir, { runner }) });
+  const open = (tree: WorkingCopy, spec: string, view: object) => openPr(tree.dir, { spec, draft: false }, { runner: gh(view), now: () => new Date(), clock: fakeClock(), plans: () => readPlansNow(tree.dir, { runner }, new Date()), gate: pushGate(tree.dir, { runner }) });
   // Every command that can move the branch checked out in `tree`.
   const pushesFrom = (tree: WorkingCopy, { spec, deps: at }: ReleaseSpec): Record<string, () => string | Promise<string>> => ({
     push: () => pushReport(tree.dir, [], runner),

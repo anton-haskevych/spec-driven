@@ -6,7 +6,7 @@ import { resolvePr } from "../resolve";
 import { ghWrites } from "./gh-writes";
 import { phasesToShip, uncoveredTasks } from "../../plan/delivery-history";
 import { carriedPhases } from "../../plan/release-phases";
-import { plansOnDemandAt, type SpecPlans } from "../../plan/read-plans";
+import type { SpecPlans } from "../../plan/read-plans";
 import { resolveSpec } from "../../core/spec-folders";
 import { specOfBranch } from "../../trees/naming";
 import { phasesOnBranch, specLayout } from "../groups";
@@ -24,8 +24,7 @@ export interface HoldDeps {
   runner: Runner;
 }
 
-export function holdPr(projectDir: string, request: HoldRequest, deps: HoldDeps): string {
-  const plans = plansOnDemandAt(projectDir, deps, new Date());
+export function holdPr(projectDir: string, request: HoldRequest, deps: HoldDeps, plans: SpecPlans): string {
   const resolved = resolvePr(ghClient(projectDir, deps.runner), projectDir, request.target, plans);
   if (!resolved.ok) return `pr hold: ${resolved.reason}`;
   const { number, state, headRefName } = resolved.value.view;

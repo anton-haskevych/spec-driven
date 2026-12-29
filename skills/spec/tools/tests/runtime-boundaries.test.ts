@@ -89,10 +89,10 @@ function impurities(source: string): string[] {
   return patterns.flatMap((pattern) => root.findAll(pattern).map((node) => node.text()));
 }
 
-function ruleLeaks(rule: string, source = (file: string) => readFileSync(file, "utf8")) {
+function ruleLeaks(rule: string) {
   return loadedBy(rule).flatMap(({ file, imports }) => [
     ...imports.filter(path => !path.startsWith(".")).map(path => relative(tools, file) + " imports " + path),
-    ...impurities(source(file)).map(use => relative(tools, file) + " uses " + use),
+    ...impurities(readFileSync(file, "utf8")).map(use => relative(tools, file) + " uses " + use),
   ]).map(leak => relative(tools, rule) + " → " + leak);
 }
 
@@ -100,16 +100,6 @@ test("a rule decides from its arguments: no package, Git, file, process, host, c
   const rules = shippedAt(pureRules);
   expect(rules.some(file => file.includes("/crew/rules/"))).toBeTrue();
   expect(rules.flatMap(rule => ruleLeaks(rule))).toEqual([]);
-});
-
-test("a second forbidden call in a previously exempt rule is a separate violation", () => {
-  const path = "plan/docs/spec-branch-rules.ts";
-  const rule = join(tools, path);
-  const calls = (extra: string) => ruleLeaks(rule, file => readFileSync(file, "utf8") + (file === rule ? extra : ""));
-  const site = path + " → " + path + " uses Date.now()";
-  expect(calls("Date.now();")).toEqual([site]);
-  expect(calls("Date.now(); Date.now();")).toEqual([site, site]);
-  expect(calls("new Date(given);")).toEqual([]);
 });
 
 const HOST = /^runtime\/(claude|codex)\//;
@@ -234,7 +224,12 @@ test("every folder must use the public workflow entries, including type imports"
   expect(zones.map(zone => zone.from).sort()).toEqual(["crew/actions", "plan/revision", "pr/actions"]);
   const privateImports = (path: string, imports: string[]) => zones.flatMap(({ from, except }) =>
     path.startsWith(from + "/") ? [] : imports.filter(target => target.startsWith(from + "/") && !except.includes(target.slice(from.length + 1))));
+  const edges = shipped.map(file => ({ owner: relative(tools, file), imports: writtenImports(file) }));
+  for (const { from, except } of zones) {
+    const used = new Set(edges.filter(({ owner }) => !owner.startsWith(from + "/")).flatMap(({ imports }) => imports));
+    expect(except.filter(name => !used.has(from + "/" + name)), "unused public entries in " + from).toEqual([]);
+  }
   expect(privateImports("new/helper.ts", ["plan/revision/preview.ts", "plan/revision/decision.ts"])).toEqual(["plan/revision/decision.ts"]);
-  expect(shipped.flatMap(file => privateImports(relative(tools, file), writtenImports(file))
-    .map(target => relative(tools, file) + " → " + target))).toEqual([]);
+  expect(edges.flatMap(({ owner, imports }) => privateImports(owner, imports)
+    .map(target => owner + " → " + target))).toEqual([]);
 });

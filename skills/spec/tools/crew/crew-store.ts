@@ -95,8 +95,14 @@ export const cloudBranches = (hub: Hub, project: string): Result<string[]> => re
 export interface CrewAtWork extends CrewRun { overseer: string; mainDir: string }
 
 // Every crew that starts work by itself, with the main folder of its clone. In one that is gone nobody can work.
+function cloneFolders(db: Database) {
+  return db.query<{ commonDir: string; mainDir: string; project: string }, []>("SELECT common_dir AS commonDir, main_dir AS mainDir, project FROM clones").all();
+}
+
+export const crewClones = (hub: Hub) => read(hub, cloneFolders);
+
 export function crewsAtWork(db: Database): CrewAtWork[] {
-  const folders = new Map(db.query<{ commonDir: string; mainDir: string }, []>("SELECT common_dir AS commonDir, main_dir AS mainDir FROM clones").all().map(({ commonDir, mainDir }) => [commonDir, mainDir]));
+  const folders = new Map(cloneFolders(db).map(({ commonDir, mainDir }) => [commonDir, mainDir]));
   return readCrews(db, 0).runs.flatMap((run) => {
     const { overseer, state, commonDir } = run, mainDir = folders.get(commonDir);
     return state === "running" && overseer !== undefined && mainDir !== undefined && existsSync(commonDir) ? [{ ...run, overseer, mainDir }] : [];

@@ -4,9 +4,8 @@ import type { RunResult } from "../core/run";
 import type { Check, Job, RunDetail } from "../pr/checks/types";
 import { planRerun, rerunLine, type RerunCandidate } from "../pr/actions/rerun-plan";
 import type { InfraFact } from "../pr/failures/triage";
-import { rerunPr } from "../pr/actions/rerun";
 import { prCommand } from "../commands/pr";
-import { PR_RERUN_USAGE } from "../commands/pr/rerun";
+import { prRerun, PR_RERUN_USAGE } from "../commands/pr/rerun";
 import { readEvents } from "../pr/babysit/log";
 import { check, ghPrViewJson } from "./pr-factories";
 import { stubRunner } from "./stub-runner";
@@ -68,7 +67,7 @@ describe("rerunPr", () => {
 
   test("re-runs an infra failure, logs it, and prints the one result line", () => {
     const runner = setup([failed("Backend Tests", 3787, 9921)], { status: "completed", conclusion: "failure", attempt: 1, jobs: [{ id: 9921, name: "Backend Tests", conclusion: "failure" }] }, "The hosted runner: GitHub Actions 2 lost communication with the server.");
-    expect(rerunPr(tree.root, ["921"], { runner, now })).toBe("Rerun: Backend Tests (runner lost) · attempt 2 of 3 · run 3787");
+    expect(prRerun(tree.root, ["921"], { runner, now })).toBe("Rerun: Backend Tests (runner lost) · attempt 2 of 3 · run 3787");
     expect(runner.calls.find((call) => call[2] === "rerun")).toEqual(["gh", "run", "rerun", "3787", "--job", "9921"]);
     const events = readEvents(join(tree.root, ".git", "spec-board", "babysit"), 921).events;
     expect(events).toEqual([{ at: "2026-10-10T21:45:00.000Z", event: "rerun", sha: "1a2b3c4", detail: "Backend Tests (runner lost) · attempt 2 of 3 · run 3787" }]);
@@ -76,7 +75,7 @@ describe("rerunPr", () => {
 
   test("a test failure is refused and nothing is written", () => {
     const runner = setup([failed("E2E Tests", 3788, 9922)], { status: "completed", conclusion: "failure", attempt: 1, jobs: [{ id: 9922, name: "E2E Tests", conclusion: "failure" }] }, "##[error] card-reader.spec.ts:41 Timeout 30000ms exceeded");
-    expect(rerunPr(tree.root, ["921"], { runner, now })).toBe("pr rerun: E2E Tests failed in a test, not infra — fix it");
+    expect(prRerun(tree.root, ["921"], { runner, now })).toBe("pr rerun: E2E Tests failed in a test, not infra — fix it");
     expect(runner.calls.some((call) => call[2] === "rerun")).toBe(false);
   });
 
@@ -90,6 +89,6 @@ describe("rerunPr", () => {
       code: 1,
       stderr: "failed to rerun: HTTP 403: This workflow is already running\n",
     });
-    expect(rerunPr(tree.root, ["921"], { runner, now })).toBe("pr rerun: failed to rerun: HTTP 403: This workflow is already running");
+    expect(prRerun(tree.root, ["921"], { runner, now })).toBe("pr rerun: failed to rerun: HTTP 403: This workflow is already running");
   });
 });
