@@ -14,10 +14,8 @@ export function resolvedPhaseKeys(refs: readonly string[], state: SpecState, nod
   return refs.flatMap((ref) => {
     const resolution = resolvePhaseRef(ref, state, nodes);
     if (resolution.kind !== "ok") return [];
-    return resolution.phases.map(({ label, ...facts }) => ({ key: phaseKey(state.spec.name, label, nodes), ...facts }));
+    return resolution.phases.map(({ spec, id, done, deployed, merged, unshipped }) => ({
+      key: id ? `${spec}#${id}` : spec, done, deployed, merged, ...(unshipped && { unshipped }),
+    }));
   });
-}
-
-function phaseKey(spec: string, label: string, nodes: ReadonlyMap<string, SpecNode>): string {
-  return label.includes("#") || nodes.has(label) ? label : `${spec}#${label}`;
 }

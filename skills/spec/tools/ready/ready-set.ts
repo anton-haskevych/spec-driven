@@ -5,7 +5,7 @@ import { builds, implicitPredecessors } from "../core/work-kind";
 import { prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
-import { resolvePhaseRef, satisfies } from "./refs";
+import { resolvePhaseRef } from "./refs";
 
 export interface Waiting {
   phase: PhaseState;
@@ -51,9 +51,9 @@ function declaredReasons(state: SpecState, nodes: ReadonlyMap<string, SpecNode>,
 const VERBS: Record<WaitsUntil, string> = { completed: "needs", merged: "needs merged", deployed: "needs deployed" };
 
 function unmet(ref: string, until: WaitsUntil, state: SpecState, nodes: ReadonlyMap<string, SpecNode>): string[] {
-  const resolution = resolvePhaseRef(ref, state, nodes);
+  const resolution = resolvePhaseRef(ref, state, nodes, until);
   if (resolution.kind === "unknown") return [`${VERBS[until]} ${ref} (${resolution.reason})`];
-  const open = resolution.phases.filter((phase) => !satisfies(phase, until)).map((phase) => phase.label);
+  const open = resolution.phases.filter((phase) => !phase.met).map((phase) => phase.label);
   return open.length > 0 ? [`${VERBS[until]} ${open.join(", ")}`] : [];
 }
 

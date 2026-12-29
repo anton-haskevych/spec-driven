@@ -5,7 +5,7 @@ import type { SpecNode } from "../graph/nodes";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
 import { needsOf, sameFileBlockers } from "./ready-set";
-import { resolvePhaseRef, satisfies } from "./refs";
+import { resolvePhaseRef } from "./refs";
 
 type Nodes = ReadonlyMap<string, SpecNode>;
 
@@ -61,20 +61,19 @@ export function releaseGraph(state: SpecState, nodes: Nodes, layout: SpecLayout,
     return step;
   }
 
-  function follow(spec: string, own: Neighbor, phase: PhaseState, ref: string, until: WaitsUntil, next: string[]) {
+  function follow(spec: string, own: Neighbor, phase: PhaseState, ref: string, required: WaitsUntil, next: string[]) {
     const id = label(spec, phase.id);
     const detail = waitDetail(phase, ref);
-    const resolved = resolvePhaseRef(ref, own.state, nodes);
+    const resolved = resolvePhaseRef(ref, own.state, nodes, required);
     if (resolved.kind === "unknown") {
       errors.push(id + " → " + ref + " · " + resolved.reason + detail + ". Check the prerequisite.");
       return;
     }
     for (const mark of resolved.phases) {
-      if (satisfies(mark, until)) continue;
-      const at = mark.label.indexOf("#");
-      const target = at < 0 ? spec : mark.label.slice(0, at);
+      if (mark.met) continue;
+      const { spec: target, until } = mark;
       const other = target === spec ? own : target === root ? { state, layout } : neighbors(target);
-      const producer = other?.state.phases.find(p => p.id === mark.label.slice(at + 1));
+      const producer = other?.state.phases.find(p => p.id === mark.id);
       if (target !== spec || !producer) waits.push(id + " → " + mark.label + " · confirm external " + FACT[until] + " with its owner" + detail);
       else if (until !== "completed") waits.push(id + " · confirm " + FACT[until] + " of " + label(spec, producer.id) + " before starting" + detail);
       else if (detail) waits.push(id + " → " + mark.label + detail);

@@ -56,12 +56,10 @@ interface MergeWait {
 
 export function mergeWaits(state: SpecState, nodes: ReadonlyMap<string, SpecNode>): MergeWait[] {
   return state.phases.filter((phase) => !phase.done).flatMap((phase) => phase.edges.needsMerged.flatMap((ref) => {
-    const resolved = resolvePhaseRef(ref, state, nodes);
-    return resolved.kind === "unknown" ? [] : resolved.phases.filter(({ merged }) => !merged).map(({ label }) => {
-      const at = label.indexOf("#");
-      const detail = waitDetail(phase, ref);
-      return { ...(detail && { detail }), phase: phase.id, spec: at < 0 ? state.spec.name : label.slice(0, at), id: label.slice(at + 1) };
-    });
+    const resolved = resolvePhaseRef(ref, state, nodes, "merged");
+    const detail = waitDetail(phase, ref);
+    return resolved.kind === "unknown" ? [] : resolved.phases.flatMap(({ spec, id, met, until }) =>
+      !met && id && until === "merged" ? [{ ...(detail && { detail }), phase: phase.id, spec, id }] : []);
   }));
 }
 
