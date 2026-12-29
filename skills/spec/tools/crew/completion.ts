@@ -8,10 +8,11 @@ import { approvalTask } from "../core/gate";
 import { waitsBySpec } from "../core/phase-needs";
 import { holdsSpecOpen, requiredChecks } from "../core/spec-completion";
 import { phaseFinished, type PhaseState, type SpecState } from "../core/spec-state";
-import { phasesToShip } from "../plan/delivery-history";
+import { phasesToShip, type HeadEvidence } from "../plan/delivery-history";
 import { type PrDoc } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import { specPlanProblems } from "../plan/docs/spec-plan";
+import { localHeads } from "../plan/merge-proof";
 import type { PlanSource } from "../plan/read-plans";
 import { remainingWork } from "../plan/remaining";
 import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
@@ -52,20 +53,20 @@ export function delivered(doc: PrDoc | undefined, rows: readonly PrRow[], ship?:
 const UNDER_WAY: ReadonlySet<string> = new Set(["draft", "open", "green"]);
 
 // Nothing finished in this group is left for another PR. A merged PR delivers what was in it, not what came later.
-export function groupDelivered(doc: PrDoc | undefined, phases: readonly { id: string }[], source: { plan?: JoinedPlan; docs?: readonly PrDoc[]; rows: readonly PrRow[] }) {
+export function groupDelivered(doc: PrDoc | undefined, phases: readonly { id: string }[], source: { evidence?: HeadEvidence; plan?: JoinedPlan; docs?: readonly PrDoc[]; rows: readonly PrRow[] }) {
   const { plan, docs, rows } = source;
   if (!plan || (doc && UNDER_WAY.has(doc.state))) return delivered(doc, rows, plan?.spec.ship);
-  return phasesToShip(phases, plan, docs).length === 0;
+  return phasesToShip(phases, plan, docs, source.evidence).length === 0;
 }
 
-function deliveryProblem(state: SpecState, plans: PlanSource, rows: readonly PrRow[]) {
+function deliveryProblem(state: SpecState, plans: PlanSource, rows: readonly PrRow[], evidence: HeadEvidence) {
   const spec = state.spec.name;
   const plan = plans.joined(spec);
   const layout = specLayout(state, plan?.spec.specBranch);
   const docs = plans.prs(spec);
   for (const { group, branch, phases } of deliveryGroups(layout)) {
     const doc = docs?.find(p => p.group === group && p.branch === branch);
-    if (!groupDelivered(doc, phases, { plan, docs, rows })) return "PR delivery unverified for " + branch;
+    if (!groupDelivered(doc, phases, { plan, docs, rows, evidence })) return "PR delivery unverified for " + branch;
   }
 }
 
@@ -103,7 +104,7 @@ export function completionProblem(spec: string, world: Evidence, root: string, d
   if (plan.questions?.some(q => !q.answer) || plan.phases.some(p => p.parks?.some(q => !q.answer))) return "unanswered question";
   if (plan.phases.some(p => !p.retired && p.tasks.some(t => !t.done && approvalTask(t)))) return "outstanding approval";
   if (plan.phases.some(p => p.tasks.some(t => t.unpushed) || (!p.retired && needsDelivery(p, checks) && !phaseDocDone(p)))) return "unfinished publication";
-  const delivery = deliveryProblem(state, plans, world.prs ?? []);
+  const delivery = deliveryProblem(state, plans, world.prs ?? [], localHeads(git));
   if (delivery) return delivery;
   const known = knownClaims(git);
   if (!known.ok || known.value.some(claim => claim.spec === spec)) return "local ownership unresolved";

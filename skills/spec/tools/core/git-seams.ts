@@ -1,3 +1,4 @@
+import type { RecordHistory } from "../record/confirmed";
 import type { Git } from "./git";
 import type { ChangesHere, ChangesPlace } from "../record/changes-here";
 import { gitRecordReadPort, type RecordReadPort } from "../record/read";
@@ -5,6 +6,7 @@ import type { RecordPort } from "../record/ref";
 
 export interface RecordPorts {
   port: RecordPort;
+  history?: RecordHistory;
   read: RecordReadPort;
   // Undefined where Git can't say which clone this is.
   changes: ChangesHere | undefined;

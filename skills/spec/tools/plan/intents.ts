@@ -4,6 +4,8 @@ import { CLAUDE_CODE_SOURCE, sameActor, type SessionActor } from "../sessions/se
 import type { Planning } from "../record/changes-here";
 import type { ChangePlanners } from "../record/next-group";
 import { validateRecordDoc } from "./kinds";
+import type { Task } from "./docs/phase-doc";
+import type { RecordPlan } from "../record/write";
 import { pushedCommit, readTickIntent, tickPlan, type TickIntent } from "./ops/tick";
 import { phaseStatePlan } from "./ops/change";
 import { noteEditOfOldVersions } from "./ops/phase-state";
@@ -20,9 +22,21 @@ function savedTick(args: unknown, actor?: SessionActor) {
   return intent;
 }
 
-export function deliveredTick(args: unknown, actor?: SessionActor) {
+export function matchesTick(task: Task, tick: TickIntent): boolean {
+  return task.done && !task.unpushed && task.evidence === tick.evidence && (tick.text === undefined || tick.text === task.text);
+}
+
+function deliveredTick(args: unknown, actor?: SessionActor): RecordPlan | undefined {
   const intent = savedTick(args, actor);
-  return intent && deliveredPlan(intent);
+  if (!intent) return;
+  const { unpushed: _pending, ...sent } = intent;
+  return view => {
+    let conflict = false;
+    const result = tickPlan(sent, seen => {
+      if (seen.kind === "already") conflict = !matchesTick(seen.task, intent);
+    })(view);
+    return conflict ? { refused: `Task ${intent.task} has different published evidence`, final: true } : result;
+  };
 }
 
 function deliveredPlan({ unpushed: _pending, ...sent }: TickIntent) {
@@ -55,6 +69,8 @@ export const changePlanners: ChangePlanners = {
   tick: queuedTick,
   tickWork: queuedTick,
 };
+
+export const deliveryPlanners: ChangePlanners = { ...changePlanners, tick: deliveredTick, tickWork: deliveredTick };
 
 // For what versions before 2.109 may have written already. It proves what landed and permits nothing.
 export const plannersOfOldVersions: ChangePlanners = {

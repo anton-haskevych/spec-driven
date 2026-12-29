@@ -4,14 +4,14 @@ import { builds, needsReason } from "../core/work-kind";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { SpecState } from "../core/spec-state";
 
-type WorkPhase = Pick<PhaseDoc, "id" | "work" | "code" | "why" | "needs" | "needsMerged" | "needsDeployed" | "retired">;
+type WorkPhase = Pick<PhaseDoc, "id" | "work" | "code" | "why" | "needs" | "needsMerged" | "needsDeployed" | "sameFilesAs" | "retired">;
 export type WaitGraph = Map<string, readonly WorkPhase[]>;
 
 export function fileWaits(state: SpecState): WorkPhase[] {
   return state.phases.map(({ id, code, work, why, edges }) => ({ id, code, work, why, ...edges }));
 }
 
-function waitTargets(graph: WaitGraph, owner: string, raw: string) {
+export function waitTargets(graph: WaitGraph, owner: string, raw: string) {
   const ref = normalizedRef(raw);
   const { target, phases } = ref.includes("#") || graph.has(ref) ? parseRef(ref) : { target: owner, phases: ref };
   const all = graph.get(target) ?? [];

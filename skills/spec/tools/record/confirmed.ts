@@ -40,6 +40,7 @@ export interface RecordHistory {
 }
 
 export interface DocumentVersion {
+  commit?: string;
   // Absent: it isn't there.
   text?: string;
   // Of the saved change that made it.

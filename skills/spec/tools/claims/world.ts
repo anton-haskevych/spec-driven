@@ -1,3 +1,4 @@
+import type { JoinedPlan } from "../plan/state-source";
 import { phaseActivity, type PhaseActivity } from "../board/activity";
 import { joinedActivity } from "../board/joined-activity";
 import type { Env } from "../core/env";
@@ -36,6 +37,8 @@ interface Readers {
 }
 
 interface ClaimInputs {
+  selected?: JoinedPlan;
+  fileBase?: { branch: string; tip: string };
   baseStates: Map<string, SpecState>;
   activity: ReadonlyMap<string, PhaseActivity>;
   ownState?: SpecState;
@@ -120,14 +123,14 @@ async function claimInputs(checkout: Checkout, deps: Readers, { action, spec }: 
     if (!state) return { ok: false, reason: "missing base spec for " + spec };
     const prs = checkedPrs(plans, spec);
     if (!prs.ok) return prs;
-    return { ok: true, value: { baseStates, layout, activity: joinedActivity([joined], trees, () => prs.value, branch) } };
+    return { ok: true, value: { baseStates, layout, selected: plans.published?.joined(spec) ?? joined, activity: joinedActivity([joined], trees, () => prs.value, branch) } };
   }
   const held = new Set(previous.map(c => c.workspace));
   const scan = await scanListedWorkspaces(deps.asyncRunner, tip.value, held, trees);
   if (!scan.ok) return scan;
   const views = workspaceStates(scan.value.scans, name => name === spec);
   const ownState = views.find(view => view.path === currentPath)?.states.get(spec);
-  return { ok: true, value: { baseStates, layout, ownState, activity: phaseActivity(baseStates, views) } };
+  return { ok: true, value: { baseStates, layout, ownState, fileBase: { branch, tip: tip.value }, activity: phaseActivity(baseStates, views) } };
 }
 
 function checkedPrs(plans: PlanSource, spec: string) {

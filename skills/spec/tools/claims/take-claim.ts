@@ -1,3 +1,4 @@
+import { publishedRevision } from "./claim";
 import { newestEvent } from "../hub/events";
 import type { Hub } from "../hub/open";
 import { forgetAttempt, leaveAttempt, saveAttempt, attemptsOf } from "./claim-attempts";
@@ -42,7 +43,7 @@ export function takeOnRemote({ hub, project, remote, pid, now }: Taker, payload:
     return attempts.ok && attempts.value.some(({ claim }) => claim.sha === sha);
   };
   for (let attempt = 0, there = replaces; attempt < TRIES; attempt++) {
-    const from = there && !isOurs(there) ? there : undefined;
+    const from = there && !publishedRevision(there.claim.sessionId, there.claim.workspace, there.holder) && !isOurs(there) ? there : undefined;
     const ready = remote.prepare(from ? { ...payload, claim: { ...payload.claim, takenFrom: from.claim.sessionId } } : payload);
     if (!ready.ok) return nothing(ready.reason);
     const { sha } = ready.value;
@@ -67,6 +68,10 @@ export function takeOnRemote({ hub, project, remote, pid, now }: Taker, payload:
     }
     forgetAttempt(hub, project, sha);
     if (seen?.sha === there?.sha) return nothing("origin doesn't accept the claim");
+    if (seen && publishedRevision(seen.claim.sessionId, seen.claim.workspace, seen.holder)) {
+      there = seen;
+      continue;
+    }
     if (seen && isOurs(seen) && !isAttempt(seen.sha)) return { kind: "taken", claim: { ...seen, body: encodeRemotePayload(seen.claim, seen.holder) }, since, isOwn: true };
     if (seen && !isOurs(seen)) return { kind: "held", by: seen };
     there = seen;

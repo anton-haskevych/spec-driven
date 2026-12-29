@@ -25,7 +25,6 @@ import { observePlans } from "./crew/observe-plans";
 import { showPlan } from "../plan/revision/view";
 import { prepareRevision } from "../plan/revision/preview";
 import { saveRevision } from "../plan/revision/save";
-import { sendFirst } from "../plan/send-first";
 import { extraSpecs } from "../plan/revision/scope";
 
 export const PLAN_USAGE = "plan apply <spec> --file <draft.json>";
@@ -49,10 +48,7 @@ export async function planCommand(projectDir: string, args: readonly string[], d
     const draft = readDraft(isAbsolute(file) ? file : join(projectDir, file));
     if (!draft.ok) return refused(draft.reason);
     try {
-      if (apply) {
-        const left = await sendFirst(gitAt(projectDir, deps.runner), deps);
-        return left ? refused(left) : await saveRevision(projectDir, spec, draft.value, deps, also);
-      }
+      if (apply) return await saveRevision(projectDir, spec, draft.value, deps, also);
       const observed = await observePlans(projectDir, deps, [spec, ...also]);
       const { after, preview, nodes } = prepareRevision(projectDir, spec, draft.value, deps, also, observed.plans);
       const readiness = await planReadiness(projectDir, spec, observed, after, nodes);
