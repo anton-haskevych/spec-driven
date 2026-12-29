@@ -3,15 +3,13 @@
   "title": "Reconcile uncertain operations once",
   "outcome": "After interruption the next owner can tell what landed, preserve competing work and resume exactly once.",
   "file": "phases/phase-10-reconcile-uncertain-operations-once.md",
-  "needs": [
-    "3",
-    "9"
-  ],
+  "needs": [],
   "work": "code",
   "code": true,
   "why": {
-    "3": "Reuse the revision receipt and its distinction between uncertain and accepted writes.",
-    "9": "Exercise reconciliation against the independent delivery paths."
+    "3": "Reconcile using the durable revision receipt.",
+    "8": "Resolve interrupted launches against the original provider and attempt.",
+    "9": "Reuse the lane containment result and finish outstanding delivery obligations."
   },
   "tasks": [
     {
@@ -21,7 +19,7 @@
     },
     {
       "id": "10.2",
-      "text": "Recognize a delivered commit after a peer advances the destination. Reconcile remaining board, document, claim and checkout obligations independently, preserving real divergence, atomic updates and uncertain starts. Keep failed commit counts distinct from zero before credit or cleanup. [D10]",
+      "text": "After a peer advances the destination, reconcile remaining board, document, claim and checkout obligations independently. Preserve real divergence, atomic updates and uncertain starts. Reuse phase 9’s count and containment decision without repeating delivery. [D10]",
       "done": false
     },
     {
@@ -30,9 +28,10 @@
       "done": false
     }
   ],
-  "sameFilesAs": [
-    "1",
-    "2"
-  ],
-  "pr": "I"
+  "pr": "I",
+  "needsMerged": [
+    "3",
+    "8",
+    "9"
+  ]
 }

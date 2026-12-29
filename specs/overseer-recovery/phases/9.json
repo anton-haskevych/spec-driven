@@ -3,15 +3,13 @@
   "title": "Schedule independent deliveries concurrently",
   "outcome": "Three workers on one spec and two on another can finish together without a slow delivery blocking unrelated work.",
   "file": "phases/phase-9-schedule-independent-deliveries-concurrently.md",
-  "needs": [
-    "4",
-    "6"
-  ],
+  "needs": [],
   "work": "code",
   "code": true,
   "why": {
-    "4": "Collection needs confirmed progress and separately observed worker tips.",
-    "6": "The scheduler needs read-only worker and project observations."
+    "4": "Collect confirmed progress and separately observed worker tips.",
+    "6": "Use the read-only worker and project observations.",
+    "7": "Recheck eligible starts and dependent successors with the shared dispatch decision."
   },
   "tasks": [
     {
@@ -21,18 +19,19 @@
     },
     {
       "id": "9.2",
-      "text": "Separate scheduling and settlement from slow Git and host calls. Replace serial collection and the single-delivery switch with fair work by destination, retaining worker ownership, bounded passes and ordered writes to shared branches. [D9]",
+      "text": "Separate scheduling and settlement from slow Git and host calls. Replace serial collection and the single-delivery switch with fair work by destination, retaining worker ownership, bounded passes and ordered writes to shared branches. Prove lane containment and distinguish failed counts from zero before increasing concurrency. Reconcile a later worker push before closing or sweeping. [D9]",
       "done": false
     },
     {
       "id": "9.3",
-      "text": "Wake only affected successors on new evidence. Exercise five simultaneous completions in two crews, one stalled destination, a genuine conflict and an unrelated review. Verify surviving commits, valid starts and exactly one delivery per outcome. At the production runner boundary prove another delivery and eligible start precede release of the stall. Cover one crew spanning both specs too. [D9] [D11]",
+      "text": "Wake only affected successors on new evidence. Exercise five simultaneous completions in two crews, one stalled destination, a genuine conflict and an unrelated review. Verify surviving commits, valid starts and exactly one delivery per outcome. At the production runner boundary prove another delivery and eligible start precede release of the stall. Cover one crew spanning both specs too. Use the real picker and admit three plus two from eligible work in both runs. Protect shared documents and named ownership. [D9] [D11]",
       "done": false
     }
   ],
-  "sameFilesAs": [
-    "7",
-    "8"
-  ],
-  "pr": "H"
+  "pr": "H",
+  "needsMerged": [
+    "4",
+    "6",
+    "7"
+  ]
 }

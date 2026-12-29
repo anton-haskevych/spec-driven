@@ -19,7 +19,7 @@
     },
     {
       "id": "6.3",
-      "text": "Separate typed decisions from rendering. Migrate both hosts and shared instructions. Keep query paths free of hidden publication, repair and dispatch, and prove the same facts produce the same recommendation. [D1] [D6]",
+      "text": "Separate typed decisions from rendering. Migrate both hosts and shared instructions. Keep query paths free of hidden publication, repair and dispatch, and prove the same facts produce the same recommendation. Keep the review requirement intact when projecting a proposed revision. [D1] [D6]",
       "done": false
     },
     {
@@ -28,8 +28,11 @@
       "done": false
     }
   ],
-  "sameFilesAs": [
+  "pr": "E",
+  "why": {
+    "4": "Read the confirmed and pending views through the shared project reader."
+  },
+  "needsMerged": [
     "4"
-  ],
-  "pr": "E"
+  ]
 }

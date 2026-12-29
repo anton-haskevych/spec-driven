@@ -3,13 +3,12 @@
   "title": "Start only with the required evidence",
   "outcome": "A dependent worker starts with the right code, approval and owner while independent phases remain eligible.",
   "file": "phases/phase-7-start-only-with-the-required-evidence.md",
-  "needs": [
-    "6"
-  ],
+  "needs": [],
   "work": "code",
   "code": true,
   "why": {
-    "6": "Preview and launch need the same observations without importing the executor."
+    "2": "Reuse the continuation decision before dispatching on a shared base.",
+    "6": "Use the read-only observations for preview and final dispatch."
   },
   "tasks": [
     {
@@ -24,12 +23,13 @@
     },
     {
       "id": "7.3",
-      "text": "Exercise cross-spec waits for logical results, merged code and a deployed capability. An abandoned producer cannot satisfy deployment. Preserve legitimate closed-spec completion, pending checks, capacity and provider choices. [D7] [D11]",
+      "text": "Exercise cross-spec waits for logical results, merged code and a deployed capability. An abandoned producer cannot satisfy deployment. Preserve legitimate closed-spec completion, pending checks, capacity and provider choices. Require positive merge or deployment proof even when no qualifying phases remain. [D7] [D11]",
       "done": false
     }
   ],
-  "sameFilesAs": [
-    "2"
-  ],
-  "pr": "F"
+  "pr": "F",
+  "needsMerged": [
+    "2",
+    "6"
+  ]
 }

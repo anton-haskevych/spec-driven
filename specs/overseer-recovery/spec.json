@@ -1,6 +1,6 @@
 {
   "name": "overseer-recovery",
-  "planVersion": 3,
+  "planVersion": 4,
   "phases": [
     "1",
     "2",
@@ -16,7 +16,7 @@
   ],
   "joinedAt": "2026-12-28T00:58:15-08:00",
   "joinedFrom": "7256a9bc119b5347d7772ce539bce246dd947078",
-  "layout": 4,
+  "layout": 5,
   "status": "draft",
   "preferredOrder": [
     [
@@ -25,5 +25,5 @@
       "1"
     ]
   ],
-  "lastRevision": "7296514273a0eede42270d4b84d0a666e61361803789837403345a07db2b4cb0"
+  "lastRevision": "245f149d9be9136972417f44e898add6a8902e150d107e6b5ce7f62ad2bb6c6c"
 }

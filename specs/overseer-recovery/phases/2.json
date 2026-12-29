@@ -6,16 +6,13 @@
   "needs": [
     "1"
   ],
-  "sameFilesAs": [
-    "1"
-  ],
   "pr": "A",
   "work": "code",
   "code": true,
   "tasks": [
     {
       "id": "2.1",
-      "text": "Surface a possible missing shared branch on a named crew's first scheduling pass after a merge, including assigned, unfinished and done-but-unshipped work. Keep recorded releases first and exclude unrelated crews and independent delivery.",
+      "text": "Surface a possible missing shared branch on a named crew's first scheduling pass after a merge, including assigned, unfinished and done-but-unshipped work. Keep recorded releases first and exclude unrelated crews and independent delivery. Hold affected starts in foreground and background until the shared base is verified.",
       "done": false
     },
     {
@@ -28,5 +25,8 @@
       "text": "Replay both starting states with isolated hosts, a local origin and the original single request. Verify one branch and handoff, unchanged cloud choice and review holds, no rescue prompt, duplicate launch or unauthorized plan change. Record observed agent behavior separately from caller tests.",
       "done": false
     }
-  ]
+  ],
+  "why": {
+    "1": "Reuse the verified continuation result from the same recovery branch."
+  }
 }

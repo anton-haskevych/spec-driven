@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "1.1",
-      "text": "Keep publication reasons through direct continuation and requested releases. Distinguish an unsent change with its number and last error from an unreadable, stale, paused or finished plan. Verify that no held outcome reports success.",
+      "text": "Keep publication reasons through direct continuation and requested releases. Distinguish an unsent change with its number and last error from an unreadable, stale, paused or finished plan. Verify that no held outcome reports success. Bind success to the observed merge and successor even if saving the PR and the next lookup fail.",
       "done": false
     },
     {

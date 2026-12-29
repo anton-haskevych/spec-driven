@@ -3,12 +3,7 @@
   "title": "Retire obsolete paths and enforce ownership",
   "outcome": "The normal Bun gate prevents future code from bypassing the shared decisions and the simulator reproduces the original failures.",
   "file": "phases/phase-11-retire-obsolete-paths-and-enforce-ownership.md",
-  "needs": [
-    "5",
-    "7",
-    "8",
-    "10"
-  ],
+  "needs": [],
   "work": "code",
   "code": true,
   "why": {
@@ -34,9 +29,11 @@
       "done": false
     }
   ],
-  "sameFilesAs": [
-    "1",
-    "2"
-  ],
-  "pr": "J"
+  "pr": "J",
+  "needsMerged": [
+    "5",
+    "7",
+    "8",
+    "10"
+  ]
 }

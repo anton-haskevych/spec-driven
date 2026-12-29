@@ -23,8 +23,11 @@
       "done": false
     }
   ],
-  "sameFilesAs": [
+  "pr": "G",
+  "why": {
+    "7": "Resume through the same dispatch and checkout validation after a partial scan or interrupted start."
+  },
+  "needsMerged": [
     "7"
-  ],
-  "pr": "G"
+  ]
 }
