@@ -52,7 +52,21 @@
     {
       "id": "7.3",
       "text": "Exercise cross-spec waits for logical results, merged code and a deployed capability. An abandoned producer cannot satisfy deployment. Preserve legitimate closed-spec completion, pending checks, capacity and provider choices. Require positive merge or deployment proof even when no qualifying phases remain. [D7] [D11]",
-      "done": false
+      "done": true,
+      "evidence": "fcec5f52d280f7db3a8461bf5d5f3c6bda0f5d20 on origin/feat/overseer-recovery-pr-f",
+      "doneAt": "2026-12-29T05:18:11.449Z",
+      "doneBy": "cloud-13351238",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-13351238"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-f"
     }
   ],
   "pr": "F",
