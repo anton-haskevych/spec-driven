@@ -1,0 +1,94 @@
+import { mayStart } from "../../crew/rules/release-hold";
+import { shipsAloneIn } from "../docs/spec-branch-rules";
+import { isDeepStrictEqual } from "node:util";
+import { isGateItem } from "../../core/gate";
+import { prerequisiteRefs } from "../../core/phase-edges";
+import { changedWaits, waitTargets, type WaitGraph } from "../../ready/work-waits";
+import type { SpecNode } from "../../graph/nodes";
+import { describeRef, incomingRefs } from "../../phases/review-refs";
+import { proofProblems } from "../docs/work-proof";
+import { readPhaseDoc } from "../docs/phase-doc";
+import { shipAloneMoves } from "../docs/spec-branch-rules";
+import { specPlanProblems } from "../docs/spec-plan";
+import { preferredGroups } from "../docs/preferred-groups";
+import type { JoinedPlan } from "../state-source";
+import { deployedProblem } from "../ops/edit-guards";
+import { movedApprovals } from "./approvals";
+import { revise, type Plans } from "./transfer";
+
+function validate(before: JoinedPlan, after: JoinedPlan, moved: ReadonlySet<string>) {
+  const problems = [...proofProblems(before.phases, after.phases), ...specPlanProblems(after.spec, after.phases), ...shipAloneMoves(before.spec, before.phases, after.phases)];
+  for (const phase of after.phases) problems.push(...readPhaseDoc(phase).problems);
+  for (const phase of before.phases) {
+    const revised = after.phases.find(p => p.id === phase.id);
+    if (!revised) throw Error("Missing phase " + phase.id);
+    if (before.spec.specBranch && revised.pr !== phase.pr) throw Error("PR layout is frozen");
+    if (phase.gate && !revised.retired && revised.gate !== phase.gate && !moved.has(phase.id)) throw Error("Approval kind must be preserved");
+    const onlyMovedOut = { ...revised, tasks: phase.tasks, transferred: phase.transferred };
+    if (phase.deployed && (deployedProblem(phase, revised).length || !isDeepStrictEqual({ ...phase, transferred: phase.transferred }, onlyMovedOut))) throw Error("Cannot revise deployed work");
+    if (!revised.retired && phase.gate && !moved.has(phase.id) && phase.tasks.some(t => t.gate || isGateItem(t.text)) &&
+      !revised.tasks.some(t => t.gate || isGateItem(t.text))) throw Error("Retire or retain the remaining approval");
+  }
+  for (const phase of after.phases) {
+    if (phase.tasks.some(t => /[\r\n]/.test(t.text)) || /[\r\n]/.test(phase.title)) throw Error("Expected single-line titles and tasks");
+  }
+  if (problems.length) throw Error(problems.join("; "));
+}
+
+function setOrder(target: JoinedPlan, order: unknown) {
+  if (order !== undefined) {
+    if (!Array.isArray(order)) throw Error("Expected order groups");
+    const problems: string[] = [];
+    target.spec.preferredOrder = preferredGroups(order.map(group => group?.phases), target.phases.filter(p => !p.retired).map(p => p.id), problems);
+    if (problems.length) throw Error(problems.join("; "));
+  }
+}
+
+
+function effects(before: JoinedPlan, after: JoinedPlan) {
+  return after.phases.flatMap(phase => {
+    const prior = before.phases.find(p => p.id === phase.id);
+    return isDeepStrictEqual(prior, phase) ? [] : [{ spec: before.spec.name, phase: phase.id, before: prior, after: phase }];
+  });
+}
+
+export function decideRevision(before: Plans, spec: string, { changes, order }: { changes: unknown[]; order: unknown },
+  initial: WaitGraph, nodes: ReadonlyMap<string, SpecNode>) {
+  const after = revise(before, spec, changes);
+  setOrder(after.get(spec)!, order);
+  const graph = new Map(initial);
+  for (const [name, plan] of before) graph.set(name, plan.phases);
+  const edits = new Map([...after].map(([name, plan]) => [name, plan.phases]));
+  const final = new Map([...graph, ...edits]);
+  const affected = [...before].flatMap(([name, plan]) => {
+    const next = after.get(name)!;
+    const outside = (phase: string) => incomingRefs(name, phase, graph, nodes);
+    validate(plan, next, movedApprovals(before, after, name, outside));
+    return effects(plan, next);
+  });
+  const dependencies = affected.map(row => {
+    const { release, specBranch } = before.get(row.spec)!.spec;
+    for (const phase of [row.before, row.after]) {
+      if (!phase || !release) continue;
+      const integrating = phase.code && !shipsAloneIn(specBranch ?? release.sealed, phase.pr);
+      const hold = mayStart(release, { integrating, phase: phase.id, claim: "new", who: "other" });
+      if (hold !== "yes") throw Error(hold.reason);
+    }
+    const incoming = incomingRefs(row.spec, row.phase, graph, nodes);
+    const whole = incomingRefs(row.spec, undefined, graph, nodes);
+    if (row.after.retired && !row.before?.retired) {
+      const consumers = row.after.retired.replacedBy?.includes("#") ? [...incoming, ...whole] : incoming;
+      const conflict = consumers.find(ref => ref.location === "guide" || !before.has(ref.owner));
+      if (conflict) throw Error("Unresolved reference outside revision: " + describeRef(conflict));
+    }
+    const outgoing = [...prerequisiteRefs(row.after), ...row.after.sameFilesAs ?? []].map(ref => {
+      const { target, matches } = waitTargets(final, row.spec, ref);
+      return { target, ref, phases: matches.map(({ id, code, work }) => ({ id, code, work })) };
+    });
+    return { incoming, whole, outgoing };
+  });
+  const problems = changedWaits(graph, edits);
+  if (problems.length) throw Error(problems.join("; "));
+  if (!affected.length && order === undefined) throw Error("No plan changes requested");
+  return { after, affected, dependencies };
+}

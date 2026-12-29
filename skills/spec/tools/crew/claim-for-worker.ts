@@ -1,9 +1,12 @@
+import { readPlansAt } from "../plan/read-plans";
 import { hostname } from "node:os";
 import { leaveAttempt } from "../claims/claim-attempts";
 import { storeTaken } from "../claims/claim-store";
 import { remoteHolderName } from "../claims/holder";
 import { gitRemotePort, readHolder } from "../claims/remote";
 import { takeOnRemote } from "../claims/take-claim";
+import { defaultBranch } from "../core/run";
+import { originTip } from "../publish/snapshot";
 import { gitAt } from "../core/git";
 import type { Seamed } from "../core/git-seams";
 import type { Result } from "../core/result";
@@ -26,6 +29,11 @@ export function claimForWorker({ hub, root, deps }: Claiming, { project, spec, t
   if (session === undefined || cwd === undefined) return refuse("it has no folder yet");
   const holder = readHolder(git, hostname());
   const claim = { spec, phase, sessionId: session, sessionName: title, workspace: cwd, ...(branch !== undefined && { branch }), claimedAt: deps.now().toISOString() };
+  const plans = readPlansAt(root, deps, deps.now());
+  const selected = (plans.published ?? plans).joined(spec);
+  const main = !selected && defaultBranch(root, deps.runner);
+  const tip = main && originTip(git, main);
+  const fileBase = main && tip && tip.ok ? { branch: main, tip: tip.value } : undefined;
   const taken = takeOnRemote({ hub, project, remote, pid: process.pid, now }, { claim, holder });
   switch (taken.kind) {
     case "held": return refuse(`${remoteHolderName(taken.by)} has the phase`);
@@ -38,7 +46,7 @@ export function claimForWorker({ hub, root, deps }: Claiming, { project, spec, t
       const stored = storeTaken(hub, project, taken.claim, taken.since, taken.isOwn);
       if (!stored.ok || !stored.value) return refuse(stored.ok ? "the phase changed hands meanwhile" : stored.reason);
       // A release is written first and reads the claims then, so one of the two sees the other.
-      const held = startHold(root, deps, { spec, phase, claim: "new" });
+      const held = startHold(root, deps, { spec, phase, claim: "new", selected, fileBase });
       if (held) return refuse(held.reason);
       return workHere(hub, { project, spec, phase, session, folder: cwd, person: holder.user, host: holder.host });
     }

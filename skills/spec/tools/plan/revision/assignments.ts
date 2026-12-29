@@ -1,3 +1,5 @@
+import { publishedRevision } from "../../claims/claim";
+import type { Target } from "../../claims/revision-claim";
 import { decodeClaimRecord } from "../../claims/document";
 import type { SessionRef } from "../../runtime/sessions";
 import { existsSync } from "node:fs";
@@ -26,10 +28,10 @@ export interface Assignment {
 // `hub` for showing them. A change to the plan is decided by what origin says now, or it could pass a claim that is
 // seconds old.
 export function readAssignments(git: Git, from: Exclude<ReadFrom, "clone">) {
-  const rows: Assignment[] = [];
+  const rows: Assignment[] = [], previous: Target[] = [];
   const warnings: string[] = [];
   const common = gitCommonDir(git);
-  if (!common.ok) return { rows, warnings: ["Assignments unavailable: " + common.reason] };
+  if (!common.ok) return { rows, previous, warnings: ["Assignments unavailable: " + common.reason] };
   if (existsSync(common.value)) {
     const workers = workersOf(common.value);
     if (!workers.ok) warnings.push("Workers unavailable: " + workers.reason);
@@ -46,6 +48,10 @@ export function readAssignments(git: Git, from: Exclude<ReadFrom, "clone">) {
     const remote = listing.ok ? decodeOriginClaimListing(listing.value, () => CLAUDE_CODE_SOURCE) : listing;
     if (!remote.ok) warnings.push("Remote assignments unavailable: " + remote.reason);
     else for (const { document: { claim }, holder, sha } of remote.value) {
+      if (publishedRevision(claim.ref.id, claim.workspace, holder)) {
+        previous.push({ spec: claim.spec, phase: claim.phase, previous: sha });
+        continue;
+      }
       rows.push({ spec: claim.spec, phase: claim.phase, holder: sessionKey(claim.ref) + " at " + holder.user + "@" + holder.host, version: sha });
     }
     // One of this computer that origin doesn't show counts until a round says that it is gone.
@@ -53,7 +59,7 @@ export function readAssignments(git: Git, from: Exclude<ReadFrom, "clone">) {
     if (!known.ok) warnings.push("Assignments unavailable: " + known.reason);
     else rows.push(...known.value.filter((claim) => isHere(claim) && !seen.has(claim.sha ?? "")).map(assignmentOf));
   }
-  return { rows, warnings };
+  return { rows, previous, warnings };
 }
 
 function workerLabel(worker: Worker) {

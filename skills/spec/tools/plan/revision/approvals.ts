@@ -1,3 +1,4 @@
+import { describeRef, type Incoming } from "../../phases/review-refs";
 import { approvalTask as isGate } from "../../core/gate";
 import { prerequisiteRefs } from "../../core/phase-edges";
 import { parseRef, phasesInRef } from "../../core/phase-ref";
@@ -8,7 +9,7 @@ import type { Plans } from "./transfer";
 
 // A pending approval may follow its work into a release check, whole: with what comes after it, its question, the wait
 // on the phase it left, and everyone who waited for it. Returns the phases that gave theirs up.
-export function movedApprovals(before: Plans, after: Plans, spec: string, outside: (phase: string) => string[]): Set<string> {
+export function movedApprovals(before: Plans, after: Plans, spec: string, outside: (phase: string) => Incoming[]): Set<string> {
   const moved = new Set<string>();
   const plan = before.get(spec);
   const next = after.get(spec);
@@ -53,9 +54,9 @@ function questionProblem(plan: JoinedPlan, source: PhaseDoc): string | undefined
   return open || source.parks?.some((park) => !park.answer) ? `phase ${source.id} has an open question about the whole phase; answer it first` : undefined;
 }
 
-function consumerProblem(before: Plans, after: Plans, spec: string, source: PhaseDoc, target: PhaseDoc, outside: string[]): string | undefined {
-  const unseen = outside.find((line) => !line.startsWith("Phase ") && !before.has(line.split(" ")[0] ?? ""));
-  if (unseen) return `${unseen} would no longer wait for it; revise that plan too`;
+function consumerProblem(before: Plans, after: Plans, spec: string, source: PhaseDoc, target: PhaseDoc, outside: Incoming[]): string | undefined {
+  const unseen = outside.find(ref => ref.location === "guide" || !before.has(ref.owner));
+  if (unseen) return `${describeRef(unseen)} would no longer wait for it; revise that plan too`;
   for (const [name, plan] of before) {
     for (const phase of plan.phases) {
       if (phase.retired || (name === spec && phase.id === target.id) || !prerequisiteRefs(phase).some((ref) => covers(name, ref, spec, source.id))) continue;

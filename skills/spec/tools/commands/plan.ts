@@ -25,7 +25,6 @@ import { readPlansAt } from "../plan/read-plans";
 import { showPlan } from "../plan/revision/view";
 import { prepareRevision } from "../plan/revision/preview";
 import { saveRevision } from "../plan/revision/save";
-import { sendFirst } from "../plan/send-first";
 import { extraSpecs } from "../plan/revision/scope";
 
 export const PLAN_USAGE = "plan apply <spec> --file <draft.json>";
@@ -42,9 +41,6 @@ export async function planCommand(projectDir: string, args: readonly string[], d
     if (!also) return refused("Invalid scope");
     const draft = readDraft(isAbsolute(file) ? file : join(projectDir, file));
     if (!draft.ok) return refused(draft.reason);
-    // Waits: the revision is checked against the plan on origin, and a change that comes after it could undo part of it.
-    const left = await sendFirst(gitAt(projectDir, deps.runner), deps);
-    if (left) return refused(left);
     try {
       if (apply) return await saveRevision(projectDir, spec, draft.value, deps, also);
       const plans = readPlansAt(projectDir, deps, deps.now());

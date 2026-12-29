@@ -166,7 +166,7 @@ The forks were answered in §4; nothing else waits for confirmation. No per-find
 
 ### Spec corrections
 
-Apply verified prose corrections directly to the spec, including guidance and file lists. For a single independent plan edit, follow [Plan changes](references/plan-changes.md) after `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>`. Report the result. For linked changes use one [protected revision](references/plan-changes.md#revise-existing-work-together) in the plan's current home. Use the exact reviewed task wording in `--if-text` or `ifText` for edits and drops. Reread on conflict.
+Apply verified prose corrections directly to the spec, including guidance and file lists. For a single independent plan edit, follow [Plan changes](references/plan-changes.md) after `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>`. Report the result. For linked changes use one [protected revision](references/plan-changes.md#revise-existing-work-together) in the plan's current home. Skip a separate join for this revision. It verifies enrollment itself. Keep every council and specialist report and the original preview through recovery. If publication is uncertain, say “I’m checking whether the correction landed.” Reconcile that preview before reporting success. On a conflict show both wordings and preserve the reports. Use the exact reviewed task wording in `--if-text` or `ifText` for edits and drops. Reread on conflict.
 
 Check every phase yourself against the [work kinds](references/layout.md#work-kinds), even without a finding. Within the agreed scope, correct these without another approval round.
 
