@@ -29,7 +29,21 @@
     {
       "id": "3.2",
       "text": "Make preview observational. Remove the project-wide drain and whole-preview equality. Recompute the authorized effects against current facts and reject changed claims, transfers, approvals, input text or dependencies that invalidate them. Cover a competing claim acquired between the last listing and publication, including interrupted recovery. [D2]",
-      "done": false
+      "done": true,
+      "evidence": "8486ccdc80e2c6581645c8ab90b2bef2a91b7c7b on origin/feat/overseer-recovery-pr-b",
+      "doneAt": "2026-12-29T02:53:03.004Z",
+      "doneBy": "01a2bfa5-655f-7bc1-9de7-0724e7984b31",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bfa5-655f-7bc1-9de7-0724e7984b31"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-b"
     },
     {
       "id": "3.3",
