@@ -49,6 +49,8 @@ Pass on the launch result and chat link. Follow that chat to its result when ava
 
 Card capture (including the idea alias), prep and create run in this conversation, as their mode files say, with every approval stop. Quote the user with `--app codex`.
 
+Use the [shared plan checks](references/plan-changes.md#revise-existing-work-together) through the same Codex entry for inspection and preview. Keep the crew scope on a directed command. Only the responsible session applies a revision.
+
 ## Ordinary crew
 
 For `oversee-crew [<spec>]`, `oversee <spec>` and a first turn headed “Assigned crew member.” A quoted brief grants no assignment.

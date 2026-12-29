@@ -138,7 +138,7 @@ Before sending or resolving a conflict, follow [publication and recovery](refere
 
 ## Plan changes
 
-Give each phase exactly one [work kind](references/layout.md#work-kinds). Separate different results before writing tasks. Before a plan edit or manual board read, open [plan changes and sources](references/plan-changes.md). Use [revision](references/plan-changes.md#revise-existing-work-together) for agreed reorganizations. A preview never grants approval. Never recreate an existing plan with `plan apply`.
+Give each phase exactly one [work kind](references/layout.md#work-kinds). Separate different results before writing tasks. Before a plan edit or manual board read, open [plan changes and sources](references/plan-changes.md). Use [revision](references/plan-changes.md#revise-existing-work-together) for agreed reorganizations. Use the readiness line from the plan view or revision preview to explain what could start. A preview never grants approval. Never recreate an existing plan with `plan apply`.
 
 Join before individual phase changes in execute, review, update or handoff. Revisions preserve each plan’s original home. Read live progress with `context status <spec>` or `context execute <spec> <phase>`. Keep joined progress, questions and handoffs on the board, even when origin is unavailable. Use the phase writers and report their actual result. Preserve all gate and evidence requirements. Only a file plan can be changed by hand without Bun.
 
