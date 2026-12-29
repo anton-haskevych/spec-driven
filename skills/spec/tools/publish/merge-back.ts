@@ -59,9 +59,10 @@ export function pushLane(git: Git, lane: LaneRef, gate: PushGate, publish?: (sou
   if (!docs.value.snapshotMerged.ok) return { ...landed, docs, unsaved: docs.value.snapshotMerged.reason };
   const snapshot = git.out(["rev-parse", "HEAD"]);
   if (!snapshot.ok) return { ...landed, docs, unsaved: snapshot.reason };
-  const saved = saveLane(git, lane, head.value, snapshot.value, gate, watch);
+  const current = pinDefault(git, lane.specBranch);
+  const saved = current.ok ? saveLane(git, lane, current.value, snapshot.value, gate, watch) : refused(current.reason);
   if (saved.kind === "pushed") return { ...landed, docs };
-  return { ...landed, docs, unsaved: saved.kind === "moved" ? lane.specBranch + " moved" : saved.reason };
+  return { ...landed, docs, unsaved: saved.kind === "moved" ? saveOwnBranch(git, lane, snapshot.value, gate) ?? lane.specBranch + " moved" : saved.reason };
 }
 
 function confirmed(git: Git, branch: string, head: string) {

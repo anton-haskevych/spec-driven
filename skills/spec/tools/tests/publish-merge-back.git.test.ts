@@ -209,20 +209,25 @@ describe("merge-back (real git)", () => {
     expect(onOrigin("feat/resave")).toBe(head);
   });
 
-  test("a spec branch that moves before the snapshot merge lands keeps the lane saved and says the next --push carries it", () => {
-    const lane = laneFor("resave-race");
+  test.each([false, true])("a peer moves the spec branch during publication, contains snapshot %s", included => {
+    const lane = laneFor("resave-race-" + included);
+    const attempts: string[] = [];
     repo.write("docs/c.txt", "c\n");
     repo.commitAll("phase work");
     const publish = () => {
-      repo.write("docs/specs/resave-race/design.md", "snapshot\n");
+      repo.write("docs/specs/" + lane.spec + "/design.md", "snapshot\n");
       repo.commitAll("merge the snapshot back");
-      landOn("feat/resave-race", "docs/other-lane.txt", "other\n");
+      if (included) repo.git("push", "-q", "origin", "HEAD:refs/heads/" + lane.specBranch);
+      landOn(lane.specBranch, "docs/other-lane.txt", "other\n");
       return { ok: true as const, value: published };
     };
 
-    const result = pushLane(git(), lane, open, publish);
-    expect(result).toMatchObject({ kind: "pushed", commits: 1, unsaved: "feat/resave-race moved" });
-    expect(onOrigin("feat/resave-race-pr-a")).toBe(repo.git("rev-parse", "HEAD"));
+    const result = pushLane(git(), lane, open, publish, { before: (_, to) => attempts.push(to), refused() {} });
+    expect(result).toMatchObject({ kind: "pushed", commits: 1 });
+    expect(result.kind === "pushed" && result.unsaved).toBe(included ? undefined : lane.specBranch + " moved");
+    expect(onOrigin(lane.branch)).toBe(repo.git("rev-parse", "HEAD"));
+    expect(repo.git("show", onOrigin(lane.specBranch) + ":docs/other-lane.txt")).toBe("other");
+    expect(attempts).toEqual([repo.git("rev-parse", "HEAD^")]);
   });
 
 });
