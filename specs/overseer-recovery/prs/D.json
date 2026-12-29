@@ -2,7 +2,7 @@
   "group": "D",
   "branch": "feat/overseer-recovery-pr-d",
   "number": 187,
-  "state": "green",
+  "state": "merged",
   "headRefOid": "a390e2993f3be6ab047acfb9b373973a2a944213",
   "delivery": {
     "number": 187,
@@ -25,5 +25,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-28",
+  "mergedSha": "de54cbae88293cc15415a105b6f1c1d449fbde56",
+  "method": "squash"
 }
