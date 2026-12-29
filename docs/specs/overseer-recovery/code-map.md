@@ -32,6 +32,9 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | `claims/revision-claim.ts` | Publish recoverable phase markers with the revision | phase 3 |
 | `plan/docs/{preferred-groups,new-tasks}.ts` | Validate order and allocate task IDs without importing scheduling or editing | phase 3 |
 | `tests/revision-{review,publication,hosts}.test.ts` | Race claims and progress, lose replies and exercise the two host entries | phase 3 |
+| `cards/{intent-plan,backlog-origin}.ts` | Separate write planning from decoding and backlog lookup. Confirmation and board rows no longer load creation. | 5 |
+| `core/task-count.ts`, `plan/docs/phase-completion.ts`, `pr/lane.ts`, `questions/phase-about.ts` | Supplying counts, lane and question identity no longer loads state, PR or YAML readers into rules | 5 |
+| `tests/{module-graph,module-boundaries.test,lint-boundaries.test}.ts` | Detect cycles, indirect workflow calls and configured Bun violations | 5 |
 
 ## Existing files touched
 
@@ -45,6 +48,10 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | `plan/read-plans.ts`, `commands/crew/cloud-ports.ts`, `crew/actions/{carry-cloud,deliver-cloud}.ts` | Shared progress replaces clone tracking. Delivery requires the published report. | [Confirmed delivery](ledger/gotcha-confirmed-delivery.md) |
 | `plan/revision/{preview,save,publication}.ts`, `record/git-history.ts` | Keep the proposal fixed and prove paired writes even after later pushes | [Revision identity](ledger/decision-revision-identity.md) |
 | `claims/take-claim.ts`, `plan/release-request.ts` | A claimant can replace a published marker and must recheck the work it selected | [Revision identity](ledger/decision-revision-identity.md) |
+| `cards/{confirmed,source-doc,spec-card,read}.ts`, `board/card-rows.ts` | Source documents own SPEC_APP. Coverage sender tests catch a lost or repeated replacement notice. | [Card readers](ledger/gotcha-card-reads.md) |
+| Repository root `scripts/phase-tests.ts`, `tests/{phase-tests,host-decisions}.test.ts` | Every verify includes architecture and the simulator. Migration code keeps only six counted legacy host comparisons. | |
+| Repository root `scripts/contributor-checks.ts`, `AGENTS.md` and `tests/contributor-hooks.test.ts` | Project hook replays catch an omitted tenth path and preserve lint errors ahead of runtime suggestions | |
+| `tests/runtime-boundaries.test.ts`, `bunfig.toml` | No impure rule exemptions. Keep the exact launch and close imports at crew port assembly until those ports split in phase 6. | [Host entries](research/phase-5/2026-12-29-host-entries.md) |
 
 ## External references
 
