@@ -4,6 +4,7 @@ import { branchHistory } from "../../crew/branch-history";
 import type { CrewDeps } from "../../crew/deps";
 import { existingSpecBranches, specBranchRefusal } from "../../crew/spec-branch-start";
 import { inFlightOverlaps } from "../../graph/overlap";
+import { readySet } from "../../ready/ready-set";
 import { neighborsOf } from "../../ready/neighbors";
 import type { selectionWorld } from "./tick-ports";
 
@@ -25,6 +26,7 @@ export async function branchProblem(root: string, spec: string, inputs: BoardInp
 
 export function firstConflict(world: ReturnType<typeof selectionWorld>, spec: string): string | undefined {
   for (const row of world.ready) {
+    if (row.spec !== spec) continue;
     if (row.next !== "execute") return row.stale ?? row.next + " first";
     if (row.treeBusy) return `${row.phase} tree busy · ${row.treeBusy}`;
     if (row.onlyOn || row.readyIn) return row.phase + " needs publication";
@@ -32,5 +34,8 @@ export function firstConflict(world: ReturnType<typeof selectionWorld>, spec: st
     const clash = inFlightOverlaps(world.nodes, spec, new Set(row.sharesWith))[0];
     return row.phase + (clash ? ` overlaps ${clash.other} on ${clash.shared.join(", ")}. Inspect the edits.` : " waits for shared files");
   }
-  return undefined;
+  const state = world.states.get(spec);
+  if (!state || world.ready.some(row => row.spec === spec)) return;
+  const blocked = readySet(state, world.nodes).waiting.find(w => w.phase.code);
+  if (blocked) return blocked.phase.id + " " + blocked.reasons.join(", ");
 }

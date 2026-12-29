@@ -8,6 +8,7 @@ import { planSourceOf } from "../plan/read-plans";
 import { aboutPhase } from "../questions/question-doc";
 import { boardInputs, specFixture } from "./board-factories";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { heldClaim } from "./factories";
 import { viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
 
@@ -16,13 +17,14 @@ afterEach(() => { crew?.cleanup(); crew = undefined; });
 
 async function dependent(consumer: Partial<PhaseDoc>, producers = [phaseDoc({ tasks: [task({ done: true })] })]) {
   const f = crew = await crewInHub();
+  const peers: PhaseDoc[] = [];
   const target = phaseDoc({ pr: "A", ...consumer });
   const layout = 8, specBranch = { cutFrom: f.git.head, shipAlone: ["A"] };
   const published = { status: "active", owner: f.runs()[0]!.runner as string | undefined, approved: false };
   function board() {
     const approval = questionDoc({ about: aboutPhase("alpha", "1", "1.2"), kind: "gate",
       answer: { text: "Approved", by: "Anton", at: "2026-10-01T00:00:00Z" } });
-    const view = viewOf({ ...joinedDocs("alpha", [target], { layout, specBranch, owner: published.owner }),
+    const view = viewOf({ ...joinedDocs("alpha", [target, ...peers], { layout, specBranch, owner: published.owner }),
       ...joinedDocs("beta", producers, { layout, status: published.status }),
       ...(published.approved && { [questionDocPath("alpha", "q1")]: approval }) });
     const plans = planSourceOf({ kind: "read", live: true, view });
@@ -35,11 +37,12 @@ async function dependent(consumer: Partial<PhaseDoc>, producers = [phaseDoc({ ta
       node.meta.owner = fields.owner;
       return { node, state: { ...plans.state(node.spec, () => undefined), reviewed: true } };
     });
-    markRequiredChecks(new Map(fixtures.map(({ node }) => [node.spec.name, node])));
-    return boardInputs(fixtures, { plans, sessions: { ok: true, value: [] } });
+    const nodes = new Map(fixtures.map(({ node }) => [node.spec.name, node]));
+    markRequiredChecks(nodes);
+    return boardInputs(fixtures, { nodes, plans, sessions: { ok: true, value: [] } });
   }
   f.deps.observeBoard = async () => ({ ok: true, value: board() });
-  return { ...f, target, producers, published, board,
+  return { ...f, peers, target, producers, published, board,
     start: () => f.launch("execute", "alpha", "1"),
     schedule: () => tickCrew(f.root, ["--spec", "alpha"], f.crews, f.deps),
     preview: () => previewCrew(f.root, "alpha", f.crews, f.deps, { board: board() }) };
@@ -88,6 +91,17 @@ test.each(["tick", "named"])("%s requires a scan after placement when a producer
   expect(f.workers()).toMatchObject([{ state: "withdrawn" }]);
 });
 
+test("a second claimant cannot launch even when its producer is ready", async () => {
+  const f = await dependent({ needs: ["beta#1"] });
+  const board = f.board();
+  board.claims = [heldClaim("live", { spec: "alpha", phase: "1", workspace: "/other" })];
+  f.deps.observeBoard = async () => ({ ok: true, value: board });
+  await f.schedule();
+  const result = await f.start();
+  expect(f.sent(), result).toBe(0);
+  expect(f.workers()).toBeEmpty();
+});
+
 const merge = "b".repeat(40);
 const merged = () => phaseDoc({ tasks: [task({ done: true })], merges: [{ number: 10, mergedSha: merge, head: "d".repeat(40), tasks: ["1.1"] }] });
 
@@ -122,4 +136,55 @@ test.each(["target", "merge", "owner", "unrelated"])("selection binds affected f
   await f.schedule();
   expect(f.sent()).toBe(changed === "unrelated" ? 1 : 0);
   expect(f.workers()[0]?.state).toBe(changed === "unrelated" ? "started" : "withdrawn");
+});
+
+test("a named capability needs deployment even after the producer closes", async () => {
+  const f = await dependent({ needsDeployed: ["beta#1"] }, [merged()]);
+  f.published.status = "done";
+  expect(await f.preview()).toContain("needs deployed beta#1");
+  await f.schedule();
+  expect(await f.start()).toContain("needs deployed beta#1");
+  f.producers[0]!.deployed = "2026-12-01";
+  f.published.status = "abandoned";
+  expect(await f.start()).toContain("abandoned producer");
+  expect(f.sent()).toBe(0);
+  f.published.status = "done";
+  expect(await f.start()).toContain("Launched:");
+  expect(f.sent()).toBe(1);
+});
+
+test("deployment of all code leaves a required cross-spec check open", async () => {
+  const check = phaseDoc({ id: "2", code: false, work: "check" });
+  const f = await dependent({ needsDeployed: ["beta"] }, [{ ...merged(), deployed: "2026-12-01" }, check]);
+  f.peers.push(phaseDoc({ id: "2", code: false, work: "check", needs: ["beta#2"] }));
+  expect(await f.start()).toContain("beta#2");
+  expect(f.sent()).toBe(0);
+  check.tasks[0]!.done = true;
+  expect(await f.start()).toContain("Launched:");
+  expect(f.sent()).toBe(1);
+});
+
+test.each(["active", "done", "abandoned"])("only logical completion survives retirement in a %s producer", async status => {
+  const f = await dependent({ needs: ["beta"] }, [
+    { ...merged(), retired: { reason: "removed" }, deployed: "2026-12-01" },
+    phaseDoc({ id: "2", code: false, work: "check" }),
+    phaseDoc({ id: "3", code: false, work: "ask" }),
+  ]);
+  f.published.status = status;
+  f.peers.push(phaseDoc({ id: "2", pr: "B", needsDeployed: ["beta"] }), phaseDoc({ id: "3", pr: "C", needsMerged: ["beta"] }));
+  expect(await f.launch("execute", "alpha", "3")).toContain("needs merged beta");
+  expect(await f.launch("execute", "alpha", "2")).toContain("needs deployed beta");
+  expect(f.sent()).toBe(0);
+  await f.schedule();
+  expect(f.workers().map(w => w.target)).toEqual(["1"]);
+  expect(f.sent()).toBe(1);
+});
+
+test("a reopened phase in an explicit range is still owed after deployment", async () => {
+  const two = phaseDoc({ id: "2", deployed: "2026-12-01" });
+  const f = await dependent({ needsDeployed: ["beta#1-2"] }, [{ ...merged(), deployed: "2026-12-01" }, two]);
+  expect(await f.start()).toContain("needs deployed beta#2");
+  expect(f.sent()).toBe(0);
+  two.tasks[0]!.done = true;
+  expect(await f.start()).toContain("Launched:");
 });
