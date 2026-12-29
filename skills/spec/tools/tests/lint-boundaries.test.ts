@@ -93,3 +93,27 @@ test("public entry points, supplied facts, adapter operations and checkout diagn
   });
   expect(good.status, good.output).toBe(0);
 });
+
+test("normal lint checks publication outcomes and promises without editor hooks", () => {
+  const api = [
+    'type State = "published" | "held";',
+    'declare function publish(): Promise<State>;',
+    'declare function supervise(task: () => void): void;',
+    'declare const state: State;',
+  ].join("\n");
+  const file = "plan/revision/save.ts";
+  const bad = lint({ [file]: api + `
+    switch (state) { case "held": break; default: break; }
+    publish();
+    supervise(async () => { await publish(); });
+  ` });
+  for (const diagnostic of ["switch-exhaustiveness-check", "no-floating-promises", "no-misused-promises"])
+    expect(bad.output).toContain(diagnostic);
+  expect(bad.status).toBe(1);
+  const good = lint({ [file]: api + `
+    switch (state) { case "held": break; case "published": break; }
+    supervise(() => { void publish().catch(report); });
+    declare function report(error: unknown): void;
+  ` });
+  expect(good.status, good.output).toBe(0);
+});

@@ -124,7 +124,8 @@ function notWritten(written: StoreWrite): string {
       return `${written.path} changed while it was written; run it again`;
     case "offline":
       return `Can't reach origin (${written.reason}); spec-branch mode is never queued, so run it again when origin answers.`;
-    default:
+    case "landed":
+    case "unchanged":
       return "nothing written";
   }
 }

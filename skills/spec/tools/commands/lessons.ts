@@ -16,7 +16,7 @@ const USAGE =
 const CLOSE_MATCH = 0.5;
 
 export function lessonsCommand(projectDir: string, args: readonly string[]): string {
-  const [action, ...rest] = args;
+  const [action = "", ...rest] = args;
   switch (action) {
     case "recall":
       return recall(projectDir, rest);

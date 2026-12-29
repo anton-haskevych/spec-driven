@@ -50,3 +50,11 @@ no-restricted-syntax = ["error",
   { selector = 'CallExpression[callee.object.name="JSON"][callee.property.name="stringify"][arguments.0.name="preview"]', message = "Use revisionKey for identity." },
   { selector = 'CallExpression:is([callee.object.name=/^(summary|report|rendered)$/], [callee.object.property.name=/^(summary|report|rendered)$/])[callee.property.name=/^(startsWith|includes|match|endsWith)$/]', message = "Use typed effects instead of rendered prose." },
 ]
+
+[[lint.overrides]]
+files = ["skills/spec/tools/**/*.ts", "scripts/**/*.ts"]
+excludeFiles = ["skills/spec/tools/tests/**"]
+[lint.overrides.rules]
+"typescript/switch-exhaustiveness-check" = "error"
+"typescript/no-floating-promises" = "error"
+"typescript/no-misused-promises" = "error"
