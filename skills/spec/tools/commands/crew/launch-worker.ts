@@ -69,8 +69,8 @@ async function launchNamed(named: Named): Promise<string> {
   let told: Told = { hold, notes };
   const launches: Pick<LaunchWorld, "toldTo" | "objection"> = {
     toldTo: () => told,
-    async objection(worker) {
-      const reason = kind === "execute" ? await secondLook({ root, crews, deps, observe, check }, worker) : undefined;
+    async objection(worker, remember) {
+      const reason = kind === "execute" ? await secondLook({ root, crews, deps, observe, check, remember }, worker) : undefined;
       return reason ?? (named.saved && versionProblem(named.saved.versions, worker.cwd ?? root, deps.runner));
     },
   };

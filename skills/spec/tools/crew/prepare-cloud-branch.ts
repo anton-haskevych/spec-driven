@@ -4,6 +4,8 @@ import { mergeTree } from "../core/merge-tree";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import { pinDefault } from "../publish/snapshot";
+import type { StartFacts } from "./start-evidence";
+import { missingCode } from "./required-code";
 import { contains } from "./read-landed-work";
 
 const refuse = (reason: string) => ({ ok: false, reason } as const);
@@ -32,7 +34,7 @@ export function changedCheckout(git: Git, branch: string, head: string): string 
   if (git.run(["rev-parse", "--verify", "-q", "MERGE_HEAD"]).code !== 1) return "cannot confirm that the previous merge finished";
 }
 
-export function prepareCloudBranch(git: Git, branch: string, sources: string[], claim: [string, string]): Result<CloudBase> {
+export function prepareCloudBranch(git: Git, branch: string, sources: string[], claim: [string, string], facts?: StartFacts): Result<CloudBase> {
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return head;
   const refs = new Map([claim]);
@@ -46,7 +48,7 @@ export function prepareCloudBranch(git: Git, branch: string, sources: string[], 
     if (!next.ok) return next;
     base = next.value;
   }
-  const stopped = changedRefs(git, refs) ?? changedCheckout(git, branch, head.value);
+  const stopped = (facts && missingCode(git, base, facts)) ?? changedRefs(git, refs) ?? changedCheckout(git, branch, head.value);
   if (stopped) return refuse(stopped);
   if (base !== head.value) {
     const moved = fastForward(git, base);

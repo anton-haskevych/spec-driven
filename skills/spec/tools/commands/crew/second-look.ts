@@ -1,6 +1,7 @@
 import { gitAt } from "../../core/git";
 import { checkoutProblem } from "../../crew/required-code";
 import { atWorkNow } from "../../crew/at-work";
+import type { StartFacts } from "../../crew/start-evidence";
 import type { CrewDeps } from "../../crew/deps";
 import { factsOf } from "../../crew/crew-facts";
 import type { ProjectCrews } from "../../crew/project-crews";
@@ -15,10 +16,11 @@ interface Look {
   deps: CrewDeps;
   observe: ObserveBoard;
   check: ReturnType<typeof startCheck>;
+  remember?: (facts: StartFacts) => void;
 }
 
 // Another session may have changed the board while the worker's folder was made. Undefined: it may start.
-export async function secondLook({ root, crews, deps, observe, check }: Look, worker: Worker): Promise<string | undefined> {
+export async function secondLook({ root, crews, deps, observe, check, remember }: Look, worker: Worker): Promise<string | undefined> {
   const { run = "", cwd } = worker;
   const board = await observe(deps.now().getTime()), now = crews.store.read();
   // Its own row says already what it is sent for.
@@ -29,6 +31,7 @@ export async function secondLook({ root, crews, deps, observe, check }: Look, wo
   if (typeof selection === "string") return selection;
   const { branch, tree } = selection;
   if (!cwd || branch !== worker.branch || (tree && tree !== cwd)) return `expected ${branch}${tree ? ` in ${tree}` : ""} but placed ${worker.branch} in ${cwd}`;
+  remember?.(selection.facts);
   if (!worker.cloud && (worker.launch?.head || selection.facts.producers.some(p => p.merges)))
     return checkoutProblem(gitAt(cwd, deps.runner), branch, selection.facts, worker.launch?.head);
 }

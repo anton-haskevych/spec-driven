@@ -208,13 +208,13 @@ export function crewBoard(pass: CrewPass, report: Report) {
 
   const starting: Pick<LaunchWorld, "toldTo" | "objection"> = {
     toldTo: (worker) => ({ hold: false, notes: notesFor(pickOf(worker)), ...(pickOf(worker)?.mergeBack && { mergeBack: true }) }),
-    async objection(worker) {
+    async objection(worker, remember) {
       const pick = pickOf(worker);
       if (!pick || !decided) return "nobody chose it";
       const { world } = decided, missing = pick.move && (moveProblem(crews.store.read(), worker, worker.cloud?.profile) ?? unavailable(worker.host, deps) ?? missingSetup(root, deps));
       const against = pick.filled ? againstFilling(worker) : missing;
       if (against) return against;
-      return secondLook({ root, crews, deps, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
+      return secondLook({ root, crews, deps, remember, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
         picked: { facts: pick.facts, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }), ...(pick.move && { toCloud: true }) } } }) }, worker);
     },
   };

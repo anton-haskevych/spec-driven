@@ -13,6 +13,7 @@ import type { CrewDeps } from "../../crew/deps";
 import { push } from "../../crew/land-cloud";
 import { unseenInCloud } from "../../crew/left-work";
 import { changedCheckout, changedRefs, prepareCloudBranch, type CloudBase } from "../../crew/prepare-cloud-branch";
+import type { StartFacts } from "../../crew/start-evidence";
 import { keepUnsaid } from "../../crew/run-notes";
 import { bookkeeping } from "../../hub/change";
 import type { LaunchWorld } from "../../crew/launch-ports";
@@ -53,7 +54,7 @@ function cloudLane(root: string, deps: CrewDeps, { spec, target, branch }: Brief
 
 type Prepared = CloudBase & { shared?: string };
 
-function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | "deps">, worker: Worker): Result<Prepared> {
+function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | "deps">, worker: Worker, facts?: StartFacts): Result<Prepared> {
   const { cwd = root } = worker, git = gitAt(cwd, deps.runner);
   const at = phaseBranchOf(crews, deps, worker, cwd);
   const lane = cloudLane(root, deps, worker, publishedPlansNow(root, deps, deps.now()));
@@ -64,7 +65,8 @@ function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | 
   const own = claims.value.find(c => c.spec === worker.spec && c.phase === worker.target && c.session === worker.session);
   if (!own?.sha) return refuse("the cloud worker's claim is missing");
   const claim: [string, string] = [claimRef(worker.spec, worker.target), own.sha];
-  const result = prepareCloudBranch(git, at.branch, shared ? [shared, at.main] : [], claim);
+  const sources = shared ? [shared, at.main] : facts?.producers.some(p => p.merges) ? [at.main] : [];
+  const result = prepareCloudBranch(git, at.branch, sources, claim, facts);
   if (!result.ok) return result;
   const { head } = result.value;
   const pushed = push(git, { ...at, gate(branch, leaving) {
@@ -79,8 +81,9 @@ function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | 
 export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, objection }: Launching): CloudSteps {
   const { hub } = crews;
   const prepared = new Map<string, Prepared>();
+  const selected = new Map<string, StartFacts>();
   return {
-    folder, objection,
+    folder, objection: worker => objection(worker, facts => selected.set(worker.id, facts)),
     async claim(worker) {
       // Asked as late as this: from here on an older plugin would take it for a worker that is gone.
       const stopped = bookkeeping.stopPluginsWithoutCloud(hub);
@@ -89,7 +92,7 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
       return claimForWorker({ hub, root, deps }, worker);
     },
     async publish(worker) {
-      const result = publishPhase({ crews, root, deps }, worker);
+      const result = publishPhase({ crews, root, deps }, worker, selected.get(worker.id));
       if (!result.ok) return result;
       prepared.set(worker.id, result.value);
       return { ok: true, value: result.value.head };
