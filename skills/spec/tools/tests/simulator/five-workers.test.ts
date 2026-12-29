@@ -53,7 +53,8 @@ type Five = Awaited<ReturnType<typeof finishFive>>;
 
 function integrated({ world: { cloud, violations }, results }: Five, from = 0) {
   const expected = results.slice(from);
-  expect([...cloud.delivered].sort()).toEqual(expected.map(({ worker, tip }) => worker.id + " " + tip).sort());
+  const actual = cloud.writes.map(w => [w.worker, w.tip, w.destination]);
+  expect(actual.sort()).toEqual(expected.map(({ worker, tip, destination }) => [worker.id, tip, destination]).sort());
   for (const { worker, destination, tip, first, taskTip } of expected) {
     const head = cloud.branches.get(destination)!;
     expect(cloud.has(head, first) && cloud.has(head, tip)).toBeTrue();
@@ -74,14 +75,20 @@ async function reconcile({ world, results, runs }: Five) {
   await pass(world, runs[0]!.id);
 }
 
+async function stallFirst({ world, runs }: Five) {
+  const { jobs } = world;
+  const job = await world.tick(runs[0]!.id), held = "deliver alpha execute 1";
+  while (job.state === "waiting" && job.call !== held) await jobs.advance(job.id);
+  expect(job.call).toBe(held);
+  await jobs.except(job.id, held);
+  return job;
+}
+
 for (const shared of [true, false]) {
   test((shared ? "two crews" : "one crew") + " finish four deliveries during a stall and start B3 only with A1 on main", async () => {
     const five = await finishFive(shared);
     const { world, runs, results } = five, { cloud, jobs, store } = world;
-    const job = await world.tick(runs[0]!.id), held = "deliver alpha execute 1";
-    while (job.state === "waiting" && job.call !== held) await jobs.advance(job.id);
-    expect(job.call).toBe(held);
-    await jobs.except(job.id, held);
+    const job = await stallFirst(five);
     if (shared) await pass(world, runs[1]!.id);
     integrated(five, 1);
     expect(store.read().claims.map(c => c.spec + c.phase)).toEqual(["alpha1"]);
@@ -137,4 +144,19 @@ test("a held PR changes after approval before takeover without blocking unrelate
   expect(cloud.lineOf(worker).commits).toHaveLength(2);
   expect(world.store.read().workers.filter(w => w.title === "beta execute 3")).toBeEmpty();
   expect(pullNews(approved, changed)).toContain("changed after approval");
+});
+
+test("a lost reply before takeover leaves only cleanup to repeat across five completions", async () => {
+  const five = await finishFive(false), { world } = five;
+  const { jobs, store } = world, job = await stallFirst(five);
+  integrated(five, 1);
+  await jobs.advance(job.id, "answer lost");
+  await jobs.finish(job.id);
+  integrated(five);
+  expect(store.read().claims.map(c => c.spec + c.phase)).toEqual(["alpha1"]);
+  await apply(world, { what: "take over", crew: board.id });
+  await pass(world, board.id);
+  integrated(five);
+  expect(world.reached.has("a lost delivery reply was verified")).toBeTrue();
+  expect(store.read().claims).toBeEmpty();
 });

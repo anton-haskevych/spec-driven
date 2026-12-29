@@ -85,7 +85,8 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       return luck === "good" ? undefined : "no answer";
     },
     async deliver(worker, tip) {
-      if (cloud.delivered.has(`${worker.id} ${tip}`)) {
+      const shared = cloud.shared.has(worker.spec), destination = shared ? "feat/" + worker.spec : lane(worker);
+      if (cloud.delivered.has(`${worker.id} ${tip}`) && cloud.has(branches.get(destination)!, tip)) {
         reached.add("a lost delivery reply was verified");
         return { kind: "done" };
       }
@@ -98,13 +99,13 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       if (luck === "refused" || !isOut(worker)) return waits;
       if (wrong === "conflict" || wrong === "doctor") return { kind: "back", about: wrong, text: `${wrong} at ${tip}` };
       if (!cloud.has(branches.get(lane(worker))!, tip)) violations.push(`${tip} was delivered and is not on its branch`);
-      if (cloud.shared.has(worker.spec)) {
-        const destination = "feat/" + worker.spec, head = branches.get(destination);
+      if (shared) {
+        const head = branches.get(destination);
         if (head && !cloud.has(tip, head)) return { kind: "back", about: "moved", text: destination + " moved" };
         branches.set(destination, tip);
       }
       if (cloud.delivered.has(`${worker.id} ${tip}`)) violations.push("duplicate delivery");
-      cloud.delivered.add(`${worker.id} ${tip}`);
+      cloud.writes.push({ worker: worker.id, tip, destination });
       return luck === "good" ? { kind: "done" } : waits;
     },
     leaveQuestion: cloud.questions.leave,

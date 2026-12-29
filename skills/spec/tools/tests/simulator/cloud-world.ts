@@ -24,6 +24,7 @@ export const tasksOf = ({ id }: Pick<Phase, "id">) => [`${id}.1`, `${id}.2`];
 export const laneOf = ({ spec, group }: Pick<Phase, "spec" | "group">) => `feat/${spec}-${group}`;
 
 export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worker[], violations: string[], now: () => number) {
+  const writes: { worker: string; tip: string; destination: string }[] = [];
   const lines = new Map<string, Line>();
   // Which commits each commit has, itself included.
   const holds = new Map<string, ReadonlySet<string>>([[BASE, new Set([BASE])]]);
@@ -178,7 +179,8 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     turns: new Map<string, string>(),
     delivering: new Map<string, string>(),
     // By worker and commit.
-    delivered: new Set<string>(),
+    writes,
+    get delivered() { return new Set(writes.map(({ worker, tip }) => worker + " " + tip)); },
     notes: new Map<string, string>(),
     ticks: () => ticks,
     unsent: () => ticks.filter(({ at }) => at === "here").map((tick) => ({ ...tick, held: false })),

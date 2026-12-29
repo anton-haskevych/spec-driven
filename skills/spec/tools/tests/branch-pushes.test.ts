@@ -1,3 +1,6 @@
+import { gitAt } from "../core/git";
+import { awaitDestination, waitForDestination } from "../publish/destination-turn";
+import { hubFolder } from "./hub-fixture";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { Git } from "../core/git";
 import type { RunResult } from "../core/run";
@@ -138,4 +141,31 @@ describe("who moved the spec branch", () => {
     expect(pushes()).toBeUndefined();
     expect(waiting()).toEqual({ ok: true, value: [] });
   });
+});
+
+test("independent clones share the main document turn and leave a different branch free", async () => {
+  using home = hubFolder();
+  const before = process.env.SPEC_HUB;
+  process.env.SPEC_HUB = home.root;
+  try {
+    const clone = (dir: string) => gitAt(dir, { run: args => ({ code: 0, stdout: args.includes("remote") ? home.root + "/origin" : dir, stderr: "" }) });
+    const own = waitForDestination(clone("/a"), "main"), peer = clone("/b");
+    const order: string[] = [];
+    const save = async (name: string) => {
+      const turn = await awaitDestination(peer, name);
+      try {
+        turn.check();
+        order.push(name);
+      } finally { turn.release(); }
+    };
+    const queued = save("main");
+    try {
+      await save("feat/beta");
+      expect(order).toEqual(["feat/beta"]);
+    } finally { own.release(); await queued; }
+    expect(order).toEqual(["feat/beta", "main"]);
+  } finally {
+    if (before === undefined) delete process.env.SPEC_HUB;
+    else process.env.SPEC_HUB = before;
+  }
 });
