@@ -10,7 +10,21 @@
     {
       "id": "5.1",
       "text": "Separate order validation and task ID allocation from scheduling and phase editing. Move source identity out of card creation and remove the circular imports. Enable import/no-cycle with no surviving production cycle. [D1]",
-      "done": false
+      "done": true,
+      "evidence": "cd8bdf0f9244a3d7a3dd3a0ae4a20245675ece88 on origin/feat/overseer-recovery-pr-d",
+      "doneAt": "2026-12-29T03:54:06.395Z",
+      "doneBy": "cloud-9c8203fd",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-9c8203fd"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-d"
     },
     {
       "id": "5.2",
