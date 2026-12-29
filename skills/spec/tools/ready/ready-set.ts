@@ -1,11 +1,10 @@
 import { waitDetail } from "../core/wait-reasons";
-import { phaseNeeds } from "../core/phase-needs";
 export { phaseNeeds, needsOf } from "../core/phase-needs";
 import { builds, implicitPredecessors } from "../core/work-kind";
-import { prerequisites, type WaitsUntil } from "../core/phase-edges";
+import type { WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
-import { resolvePhaseRef } from "./refs";
+import { requirements } from "./refs";
 
 export interface Waiting {
   phase: PhaseState;
@@ -43,15 +42,14 @@ function linearReasons(state: SpecState, index: number): string[] {
 
 function declaredReasons(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, phase: PhaseState, index: number): string[] {
   return [
-    ...prerequisites(phase.edges, phaseNeeds(state, phase, index)).flatMap(({ ref, until }) => unmet(ref, until, state, nodes).map(line => line + waitDetail(phase, ref))),
+    ...requirements(state, phase, nodes).flatMap(need => unmet(need).map(line => line + waitDetail(phase, need.ref))),
     ...sameFileBlockers(state, phase, index).map(id => `same files as ${id}; lands after it`),
   ];
 }
 
 const VERBS: Record<WaitsUntil, string> = { completed: "needs", merged: "needs merged", deployed: "needs deployed" };
 
-function unmet(ref: string, until: WaitsUntil, state: SpecState, nodes: ReadonlyMap<string, SpecNode>): string[] {
-  const resolution = resolvePhaseRef(ref, state, nodes, until);
+function unmet({ ref, until, resolution }: ReturnType<typeof requirements>[number]): string[] {
   if (resolution.kind === "unknown") return [`${VERBS[until]} ${ref} (${resolution.reason})`];
   const open = resolution.phases.filter((phase) => !phase.met).map((phase) => phase.label);
   return open.length > 0 ? [`${VERBS[until]} ${open.join(", ")}`] : [];

@@ -1,3 +1,5 @@
+import { gitAt } from "../../core/git";
+import { checkoutProblem } from "../../crew/required-code";
 import { atWorkNow } from "../../crew/at-work";
 import type { CrewDeps } from "../../crew/deps";
 import { factsOf } from "../../crew/crew-facts";
@@ -26,5 +28,7 @@ export async function secondLook({ root, crews, deps, observe, check }: Look, wo
   const selection = answer.decide(atWorkNow({ workers: others, seen: new Map(), world: answer.world, specs: [worker.spec], root, runner: deps.runner }));
   if (typeof selection === "string") return selection;
   const { branch, tree } = selection;
-  return branch === worker.branch && (!tree || tree === cwd) ? undefined : `expected ${branch}${tree ? ` in ${tree}` : ""} but placed ${worker.branch} in ${cwd}`;
+  if (!cwd || branch !== worker.branch || (tree && tree !== cwd)) return `expected ${branch}${tree ? ` in ${tree}` : ""} but placed ${worker.branch} in ${cwd}`;
+  if (!worker.cloud && (worker.launch?.head || selection.facts.producers.some(p => p.merges)))
+    return checkoutProblem(gitAt(cwd, deps.runner), branch, selection.facts, worker.launch?.head);
 }

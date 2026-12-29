@@ -18,7 +18,7 @@ async function dependent(consumer: Partial<PhaseDoc>, producers = [phaseDoc({ ta
   const f = crew = await crewInHub();
   const target = phaseDoc({ pr: "A", ...consumer });
   const layout = 8, specBranch = { cutFrom: f.git.head, shipAlone: ["A"] };
-  const published = { status: "active", owner: f.runs()[0]!.runner, approved: false };
+  const published = { status: "active", owner: f.runs()[0]!.runner as string | undefined, approved: false };
   function board() {
     const approval = questionDoc({ about: aboutPhase("alpha", "1", "1.2"), kind: "gate",
       answer: { text: "Approved", by: "Anton", at: "2026-10-01T00:00:00Z" } });
@@ -86,4 +86,40 @@ test.each(["tick", "named"])("%s requires a scan after placement when a producer
   await (path === "tick" ? f.schedule() : f.start());
   expect(f.sent()).toBe(0);
   expect(f.workers()).toMatchObject([{ state: "withdrawn" }]);
+});
+
+const merge = "b".repeat(40);
+const merged = () => phaseDoc({ tasks: [task({ done: true })], merges: [{ number: 10, mergedSha: merge, head: "d".repeat(40), tasks: ["1.1"] }] });
+
+test("a reused independent checkout needs the exact merge that satisfied its wait", async () => {
+  const f = await dependent({ needsMerged: ["beta"] }, [merged()]);
+  const { run } = f.deps.runner;
+  let present = false;
+  f.deps.runner.run = (args, options) => {
+    if (args.includes("merge-base") && options?.cwd === f.lane && args.at(-2) === merge && args.at(-1) === f.git.head)
+      return { code: present ? 0 : 1, stdout: "", stderr: "" };
+    return run(args, options);
+  };
+  expect(await f.preview()).toContain("Crew picks 1");
+  expect(await f.start()).toContain("beta#1");
+  expect(f.sent()).toBe(0);
+  present = true;
+  expect(await f.start()).toContain("Launched:");
+  expect(f.sent()).toBe(1);
+});
+
+test.each(["target", "merge", "owner", "unrelated"])("selection binds affected facts only during placement of %s", async changed => {
+  const f = await dependent({ needsMerged: ["beta#1"] }, [merged(), phaseDoc({ id: "2" })]);
+  f.git.merged = true;
+  const { place } = f.deps;
+  f.deps.place = async (...args) => {
+    if (changed === "target") f.target.tasks[0]!.text = "Different work";
+    if (changed === "merge") f.producers[0]!.merges![0]!.mergedSha = "e".repeat(40);
+    if (changed === "owner") f.published.owner = undefined;
+    if (changed === "unrelated") f.producers[1]!.tasks[0]!.done = true;
+    return place!(...args);
+  };
+  await f.schedule();
+  expect(f.sent()).toBe(changed === "unrelated" ? 1 : 0);
+  expect(f.workers()[0]?.state).toBe(changed === "unrelated" ? "started" : "withdrawn");
 });

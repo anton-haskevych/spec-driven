@@ -1,12 +1,19 @@
 import { holdsSpecOpen } from "../core/spec-completion";
-import type { WaitsUntil } from "../core/phase-edges";
-import type { SpecState } from "../core/spec-state";
+import { needsOf } from "../core/phase-needs";
+import { prerequisites, type WaitsUntil } from "../core/phase-edges";
+import type { PhaseState, SpecState } from "../core/spec-state";
 import { hasFinishedStatus, type PhaseMark, type SpecNode } from "../graph/nodes";
 import { normalizedRef, parseRef, phasesInRef } from "../core/phase-ref";
+
+export function requirements(state: SpecState, phase: PhaseState, nodes: ReadonlyMap<string, SpecNode>) {
+  return prerequisites(phase.edges, needsOf(state, phase)).map(({ ref, until }) =>
+    ({ ref, until, resolution: resolvePhaseRef(ref, state, nodes, until) }));
+}
 
 interface Target {
   spec: string;
   id?: string;
+  code?: boolean;
   label: string;
   until: WaitsUntil;
   met: boolean;
@@ -24,7 +31,7 @@ function credited(spec: string, phase: Facts, until: WaitsUntil, label: string):
   const merged = done && (phase.code === false || !!phase.merged);
   const deployed = done && phase.deployed;
   const met = { completed: done, merged, deployed }[until];
-  return { spec, id: phase.id, label, until, met, done, deployed, merged, ...(phase.unshipped && { unshipped: true }) };
+  return { spec, id: phase.id, code: phase.code !== false, label, until, met, done, deployed, merged, ...(phase.unshipped && { unshipped: true }) };
 }
 
 export function resolvePhaseRef(rawRef: string, state: SpecState, nodes: ReadonlyMap<string, SpecNode>, until: WaitsUntil = "completed"): Resolution {

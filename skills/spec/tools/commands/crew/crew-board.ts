@@ -1,3 +1,4 @@
+import { startFacts, type StartFacts } from "../../crew/start-evidence";
 import { gitAt } from "../../core/git";
 import { localHeads } from "../../plan/merge-proof";
 import { waitingForDocuments } from "../../hub/document-tables";
@@ -56,7 +57,7 @@ export interface CrewPass {
   inspected?: string;
 }
 
-type Picked = Work & { move?: MovePick["move"]; filled?: boolean };
+type Picked = Work & { facts?: StartFacts; move?: MovePick["move"]; filled?: boolean };
 
 const TRY_AGAIN_MS = 5 * 60_000;
 
@@ -174,7 +175,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const binding = pick.filled && decided ? refillDestination(decided.facts.run) : pick.move?.worker.moveToCloud?.destination;
     const host = cloud ? binding?.host ?? "claude" : appOf(by);
     const profile = pick.move ? { home: binding?.home ?? deps.claudeHome, source: pick.move.worker.id } : binding && { home: binding.home };
-    picks.set(rowKey(pick), pick);
+    picks.set(rowKey(pick), { ...pick, facts: decided && startFacts(decided.world, pick) });
     return { project: crews.project, host, ...(profile && { profile }), kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase), ...(cloud && { cloud }) };
   }
 
@@ -214,7 +215,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
       const against = pick.filled ? againstFilling(worker) : missing;
       if (against) return against;
       return secondLook({ root, crews, deps, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
-        picked: { edges: world.states.get(pick.spec)?.phases.find(({ id }) => id === pick.phase)?.edges, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }), ...(pick.move && { toCloud: true }) } } }) }, worker);
+        picked: { facts: pick.facts, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }), ...(pick.move && { toCloud: true }) } } }) }, worker);
     },
   };
   // Its folder took a while. The number can be lower by now, the week's limit near, or somebody never arrived.
