@@ -8,11 +8,11 @@ import { pushBranch, SAVE, type PushHold } from "../publish/push";
 import { send } from "../publish/save-send";
 import type { Save } from "../publish/save-attempt";
 import { gitAt } from "../core/git";
-import { stage } from "../plan/revision/publication";
+import { checkout, stage } from "../plan/revision/publication";
 import { fakeCheckout } from "./command-deps";
 import { seedRecord, viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, prDoc, releaseRequest, sealedRelease, specDoc } from "./record-factories";
-import { stubRunner } from "./stub-runner";
+import { STUB_ORIGIN, stubRunner } from "./stub-runner";
 
 const asked = releaseRequest({ finish: ["4"] });
 const sealed = releaseRequest({ finish: ["4"], pr: 42, sealed: sealedRelease() });
@@ -90,7 +90,12 @@ describe("who may push", () => {
 
 describe("a closed branch gets no push", () => {
   const HEAD = "a".repeat(40);
-  const git = () => stubRunner([[["git", "symbolic-ref"], { stdout: "feat/checkout" }], [["git", "branch"], { stdout: "feat/checkout" }], [["git", "remote"], { stdout: "origin" }], [["git", "rev-parse"], { stdout: HEAD }], [["git"], {}]]);
+  const git = () => stubRunner([
+    [["git", "symbolic-ref"], { stdout: "feat/checkout" }], [["git", "branch"], { stdout: "feat/checkout" }],
+    [["git", "remote", "get-url"], { stdout: STUB_ORIGIN }],
+    [["git", "config", "--get-all", "remote.origin.url"], { stdout: STUB_ORIGIN }],
+    [["git", "remote"], { stdout: "origin" }], [["git", "rev-parse"], { stdout: HEAD }], [["git"], {}],
+  ]);
   const held: PushHold = { reason: "PR #42 is open" };
 
   test("from the current branch; without an answer it counts as offline", () => {
@@ -113,7 +118,9 @@ describe("a closed branch gets no push", () => {
   });
 
   test("from a plan revision with files", () => {
-    expect(() => stage(gitAt("/w", git()), { branch: "feat/checkout", head: HEAD, remote: true }, [{ path: "docs/specs/checkout/x.md", text: "x" }], "k", () => held)).toThrow("PR #42");
+    const runner = git(), repo = gitAt("/w", runner), base = checkout(repo);
+    expect(() => stage(repo, base, [{ path: "docs/specs/checkout/x.md", text: "x" }], "k", () => held)).toThrow("PR #42");
+    expect(runner.calls.some(([, verb]) => verb === "push" || verb === "commit-tree")).toBeFalse();
   });
 });
 

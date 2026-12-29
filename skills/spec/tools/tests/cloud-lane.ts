@@ -18,7 +18,7 @@ import { crewDepsOn, forbiddenCloud } from "./crew-fake-deps";
 import { isolatedAsyncRunner, isolatedRunner, workingCopy } from "./git-repo";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { joinedRepo } from "./joined-repo";
-import { phaseDoc } from "./record-factories";
+import { cardDoc, phaseDoc } from "./record-factories";
 import { lookHere, sendHere, sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
 
@@ -27,7 +27,7 @@ export const phase = "docs/specs/alpha/phases/phase-2.md";
 
 function staleIntegration() {
   const repo = joinedRepo("spec-cloud-lane-", [phaseDoc({ id: "2", pr: "C" })],
-    { layout: 5, specBranch: { cutFrom: "a".repeat(40), shipAlone: [] } });
+    { layout: 5, specBranch: { cutFrom: "a".repeat(40), shipAlone: [] } }, cardDoc({ coveredBy: ["alpha"] }));
   repo.git("rm", "-q", phase);
   repo.write("docs/specs/alpha/reviews/approved.md", "# Review\n");
   repo.write("docs/specs/_playbook/settings.md", "---\ndocs: main\nboard:\n  record: on\ncloud:\n  ready: setup.sh\n---\n");
