@@ -45,7 +45,7 @@ export async function readyCommand(projectDir: string, args: readonly string[], 
   const { plans, board } = await observePlans(projectDir, deps, [spec.name]);
   const order = orderReport(specs, spec, plans);
   const preview = board.ok
-    ? await inCrews(projectDir, { deps }, crews => previewCrew(projectDir, spec.name, crews, deps, { board: board.value.inputs }))
+    ? await inCrews(projectDir, deps, crews => previewCrew(projectDir, spec.name, crews, deps, { board: board.value.inputs }))
     : "Crew conditional · " + board.reason;
   return order + "\n" + preview;
 }

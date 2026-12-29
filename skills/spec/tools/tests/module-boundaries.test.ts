@@ -65,5 +65,6 @@ test("workflows cannot reach one another through a helper", () => {
 test("previews cannot reach launch or apply through a helper", () => {
   const execution = (path: string) => launch.test(path) || path === "plan/revision/save.ts";
   expect(reaches(join(tools, "plan/revision/preview.ts"), execution)).toEqual([]);
-  expect(reaches(join(tools, "commands/crew/preview-crew.ts"), execution)).toEqual([]);
+  for (const entry of ["preview-crew", "proposed-readiness"])
+    expect(reaches(join(tools, "commands/crew/" + entry + ".ts"), execution)).toEqual([]);
 });

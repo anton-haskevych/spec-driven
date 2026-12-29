@@ -7,16 +7,19 @@ import type { ProjectCrews } from "../../crew/project-crews";
 import { readPlansAt } from "../../plan/read-plans";
 import type { Worker } from "../../crew/rules/crews";
 import { workerObserver, type Seen } from "../../crew/worker-observer";
-import { type WorkerWorld } from "../../crew/worker-ports";
+import type { WorkerWorld } from "../../crew/worker-ports";
+
+const observation = (crews: ProjectCrews, deps: WorkerWorld["deps"]) => ({ deps, store: crews.store, sight: cloudSight(crews.hub, deps.runner) });
+export const observeWorkers = (crews: ProjectCrews, deps: WorkerWorld["deps"]) => workerObserver(observation(crews, deps));
 
 // What the hosts say about these workers, for whoever only looks.
 export async function seenNow(crews: ProjectCrews, deps: WorkerWorld["deps"], workers: readonly Worker[]): Promise<ReadonlyMap<string, Seen>> {
-  const ports = workerObserver({ deps, store: crews.store, sight: cloudSight(crews.hub, deps.runner) });
+  const ports = observeWorkers(crews, deps);
   await Promise.all(workers.filter(({ state }) => state === "started").map((worker) => ports.liveness(worker)));
   return ports.seen;
 }
 
-export const workerWorld = (crews: ProjectCrews, deps: WorkerWorld["deps"]): WorkerWorld => ({ deps, store: crews.store, sight: cloudSight(crews.hub, deps.runner), folderOf: folderFinder(crews),
+export const workerWorld = (crews: ProjectCrews, deps: WorkerWorld["deps"]): WorkerWorld => ({ ...observation(crews, deps), folderOf: folderFinder(crews),
   doneTasks: ({ kind, spec, target }, folder) => doneTaskIds(readPlansAt(folder, deps, deps.now()), folder, { kind, spec, target }) });
 
 // The main folder of a worker's own clone. A person's session belongs to no crew, so any clone of its project will do.

@@ -65,7 +65,7 @@ export async function planReadiness(root: string, spec: string, { plans, board: 
     if (!read.ok) return ["Crew conditional · " + read.reason, ...findings].join(" · ");
     const { inputs, crew } = read.value;
     const board = after.size ? proposedBoard(inputs, nodes, states, after) : inputs;
-    const picks = await inCrews(root, { deps: crew }, async (crews) => {
+    const picks = await inCrews(root, crew, async (crews) => {
       const lines = [];
       for (const name of after.size ? after.keys() : [spec])
         lines.push((after.size > 1 ? name + " · " : "") + await previewCrew(root, name, crews, crew, { board, proposed: after }));
