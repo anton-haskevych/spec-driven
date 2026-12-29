@@ -76,6 +76,7 @@ test("a busy stop keeps its deadline and its acknowledgment cannot erase an earl
   expect(f.told.map(text => text.split("\n")[0])).toEqual(["Message 1", "Message 2", "Message 2"]);
   f.origin.log += "\x1ec2\x1fStop\x1f\x1fSpec-Ack: 2";
   f.origin.tip = "c2";
+  f.round();
   valueOf(f.crews.store.change(all => ({ ok: true, value: { ...all, workers: all.workers.map(w => ({ ...w, cloud: { ...w.cloud!, carried: "c2" } })) } })));
   f.later(5);
   expect(await f.tick("--no-launch")).toContain("remote stop unconfirmed");

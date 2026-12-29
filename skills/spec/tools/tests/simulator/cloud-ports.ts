@@ -1,3 +1,4 @@
+import { whyCommitsStay } from "../../publish/branch-rules";
 import type { Brought } from "../../crew/actions/deliver-cloud";
 import type { CarryPorts } from "../../crew/actions/carry-cloud";
 import type { MessagePorts } from "../../crew/actions/message";
@@ -38,10 +39,14 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       turns.set(id, self.id);
       return { giveBack: () => void turns.delete(id) };
     },
-    async readBranch(worker) {
-      if (await self.outside(`read the branch of ${worker.title}`) !== "good") return { ok: false, reason: NO_ANSWER };
-      const tip = branches.get(worker.cloud!.branch);
-      return { ok: true, value: { commits: [...cloud.lineOf(worker).commits], ...(tip !== undefined && { tip }) } };
+    async readBranches(rows) {
+      const online = !rows.length || await self.outside("read the worker branches") === "good";
+      return new Map(rows.map(worker => {
+        const tip = branches.get(worker.cloud!.branch) ?? worker.cloud?.delivered;
+        const commits = tip ? cloud.sight.commits(worker, tip) : { ok: true, value: [] } as const;
+        return [worker.id, online && commits.ok && !cloud.unreadable.has(worker.cloud!.branch) ? { ok: true, value: { commits: commits.value, ...(tip !== undefined && { tip }) } }
+          : { ok: false, reason: NO_ANSWER }];
+      }));
     },
     phases,
     publishedPhases: worker => phases(worker, true),
@@ -49,7 +54,8 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       const luck = await self.outside(`land ${worker.title}`);
       if (luck === "refused" || !isOut(worker)) return waits;
       const there = branches.get(lane(worker))!;
-      if (cloud.isInReview && !cloud.has(there, tip)) return { kind: "waits", reason: "its PR is in review" };
+      const branch = lane(worker), pull = cloud.pulls.get(branch);
+      if ((cloud.isInReview || whyCommitsStay({ branch, isYours: true, ...(pull && { pull }) })) && !cloud.has(there, tip)) return { kind: "waits", reason: "its PR is in review" };
       if (cloud.has(there, tip)) {
         if (worker.cloud?.carried !== tip) reached.add("a landing was found done");
         return { kind: "done" };
@@ -79,6 +85,11 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       return luck === "good" ? undefined : "no answer";
     },
     async deliver(worker, tip) {
+      const shared = cloud.shared.has(worker.spec), destination = shared ? "feat/" + worker.spec : lane(worker);
+      if (cloud.delivered.has(`${worker.id} ${tip}`) && cloud.has(branches.get(destination)!, tip)) {
+        reached.add("a lost delivery reply was verified");
+        return { kind: "done" };
+      }
       const other = cloud.delivering.get(worker.id);
       if (other !== undefined && !jobs.isGone(other)) violations.push(`${worker.title} was delivered by two processes at once`);
       cloud.delivering.set(worker.id, self.id);
@@ -88,8 +99,13 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       if (luck === "refused" || !isOut(worker)) return waits;
       if (wrong === "conflict" || wrong === "doctor") return { kind: "back", about: wrong, text: `${wrong} at ${tip}` };
       if (!cloud.has(branches.get(lane(worker))!, tip)) violations.push(`${tip} was delivered and is not on its branch`);
-      if (cloud.delivered.has(`${worker.id} ${tip}`)) reached.add("a delivery was made again");
-      cloud.delivered.add(`${worker.id} ${tip}`);
+      if (shared) {
+        const head = branches.get(destination);
+        if (head && !cloud.has(tip, head)) return { kind: "back", about: "moved", text: destination + " moved" };
+        branches.set(destination, tip);
+      }
+      if (cloud.delivered.has(`${worker.id} ${tip}`)) violations.push("duplicate delivery");
+      cloud.writes.push({ worker: worker.id, tip, destination });
       return luck === "good" ? { kind: "done" } : waits;
     },
     leaveQuestion: cloud.questions.leave,
@@ -124,8 +140,10 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
     },
     report: () => {},
     async removeBranch({ cloud: run }, at) {
-      if (await self.outside(`remove ${run!.branch}`) === "refused") return { ok: false, reason: NO_ANSWER };
+      const reply = await self.outside(`remove ${run!.branch}`);
+      if (reply === "refused") return { ok: false, reason: NO_ANSWER };
       if (branches.get(run!.branch) === at) branches.delete(run!.branch);
+      if (reply !== "good" || branches.has(run!.branch)) return { ok: false, reason: NO_ANSWER };
       return { ok: true, value: undefined };
     },
   };

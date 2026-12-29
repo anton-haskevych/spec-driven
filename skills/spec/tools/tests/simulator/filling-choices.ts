@@ -24,9 +24,9 @@ interface Filling {
 // What a crew with a number of cloud workers starts, by the real rules, as commands/crew/crew-board.ts asks them. What a
 // person stopped is on nobody's list, and what they moved starts before.
 export function* fillingChoices({ plan, store, cloud, crews, run, moves, now: clock, hostHere }: Filling): Generator<Choice> {
-  const spec = run.spec!, { stoodDown, movesToCloud } = closedWork({ ok: true, value: crews.workers }, []);
+  const { stoodDown, movesToCloud } = closedWork({ ok: true, value: crews.workers }, []);
   const isTheirs = (work: Work) => stoodDown(work) !== undefined || movesToCloud(work) !== undefined;
-  const stayOf = ({ phase }: Pick<Work, "phase">) => plan.find((each) => each.spec === spec && each.id === phase)?.offCloud ? { why: "its file says cloud: false" }
+  const stayOf = ({ spec, phase }: Work) => plan.find((each) => each.spec === spec && each.id === phase)?.offCloud ? { why: "its file says cloud: false" }
     : stayAfter(crews.workers.filter((worker) => worker.kind === "execute" && worker.spec === spec && worker.target === phase));
   const room = (now: Crews): Room => {
     const own = now.runs.find(({ id }) => id === run.id)!;
@@ -37,7 +37,7 @@ export function* fillingChoices({ plan, store, cloud, crews, run, moves, now: cl
   const queue = queueOf(plan, crews, run, { ...places, fits: (work) => !isTheirs(work) && places.fits(work) });
   yield* moves;
   const binding = refillDestination(run);
-  for (const { work: { phase }, place } of startOrder(firstPicks(queue, places.hasRoom), queue, places, () => room(store.read())))
+  for (const { work: { spec, phase }, place } of startOrder(firstPicks(queue, places.hasRoom), queue, places, () => room(store.read())))
     yield { project: PROJECT, spec, kind: "execute", target: phase, title: titleOf({ spec, id: phase }), host: place === "here" ? hostHere() : binding?.host ?? "claude",
       ...(place === "cloud" && { cloud: "filled" as const, ...(binding && { profile: { home: binding.home } }) }) };
 }

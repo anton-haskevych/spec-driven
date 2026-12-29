@@ -87,6 +87,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
   const { root, crews, deps, boards, by, background } = pass;
   const { runner } = deps;
   const picks = new Map<string, Picked>();
+  let releaseTried = false;
   let decided: Decided | undefined;
   let problem: string | undefined;
 
@@ -96,10 +97,10 @@ export function crewBoard(pass: CrewPass, report: Report) {
     return loaded.ok && !problem ? loaded.value : undefined;
   }
 
-  // A release the user asked for goes first. It can change the board this tick decides from.
   async function afterRelease(world: TickWorld, facts: CrewFacts): Promise<TickWorld | undefined> {
     const { run } = facts;
-    if (!releaseIn(world, run.spec)) return world;
+    if (releaseTried || !releaseIn(world, run.spec)) return world;
+    releaseTried = true;
     const step = await guardedWrite(() => releaseTurn({ root, spec: run.spec, crew: () => releasingCrew(factsOf(crews, run.id), crews, by), deps, world, running: run.state === "running", background }));
     if (!step.ok) { problem = step.reason; return; }
     report.done.push(...step.value.done);
@@ -192,12 +193,11 @@ export function crewBoard(pass: CrewPass, report: Report) {
     return saved.ok;
   }
 
-  // Only the overseer's own tick says that a plan was read. A background one holds what changed.
   function inspect(facts: CrewFacts, world: TickWorld, { holds }: AtWork) {
     const { run } = facts;
     if (run.spec === undefined) return { unread: [] };
     let seen = inspectionOf(facts);
-    if (!background) {
+    if (!background && !decided) {
       const { note, problem: stale } = recordInspection(seen, world, run.spec, holds, pass.inspected);
       if (stale) report.forYou.push(stale);
       const saved: Result<void> = note === seen.note ? { ok: true, value: undefined } : remember(crews.hub, by, run.id, { plan: note });

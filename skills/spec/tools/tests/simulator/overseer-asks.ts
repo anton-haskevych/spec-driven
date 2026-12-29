@@ -37,9 +37,11 @@ export function overseerAsks({ store, plan, jobs, cloud, reached, ports, settleC
       await lookAfterAll({ by, store, workers });
       await settleClaims(self);
       const seen = store.read(), run = seen.runs.find(({ id }) => id === runId)!, free = wanted(plan, seen, run);
-      const target = typeof which === "string" ? free.find((id) => id === which) : free[which % Math.max(1, free.length)];
-      if (target === undefined || seen.claims.some((claim) => claim.spec === run.spec && claim.phase === target)) return;
-      const work = { project: PROJECT, kind: "execute", spec: run.spec!, target } as const, id = newId();
+      const choice = typeof which === "string" ? free.find(({ phase }) => phase === which) : free[which % Math.max(1, free.length)];
+      if (!choice) return;
+      const { spec, phase: target } = choice;
+      if (seen.claims.some((claim) => claim.spec === spec && claim.phase === target)) return;
+      const work = { project: PROJECT, kind: "execute", spec, target } as const, id = newId();
       const taken = take(store, (crews) => admit(crews, by, { ...work, id, run: runId, host: "claude", title: titleOf({ spec: work.spec, id: target }), sender: self.id, previous: lastOn(seen, work), named: true, ...(inCloud && { cloud: true as const, profile: { home: "/claude" } }) }, now()));
       named.add(id);
       if (taken.kind === "admitted") await runAction(workerRow(store, by, id), launch(workers));

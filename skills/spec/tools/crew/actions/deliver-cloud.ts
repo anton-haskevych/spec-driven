@@ -1,3 +1,4 @@
+import type { Result } from "../../core/result";
 import type { Answer } from "../../core/run-action";
 import { isoTimestamp } from "../../core/schedule";
 import type { BasedOn } from "../../plan/ops/note-baseline";
@@ -20,7 +21,7 @@ export interface EndPorts extends Pick<MessagePorts, "measure" | "now"> {
   // Asks for an approval that is still open, so that nobody starts the phase only for that. Answers with what is in the way.
   askApproval(worker: Worker): Promise<string | undefined>;
   // Checks the spec and brings the phase's branch to where finished work goes. A second time changes nothing.
-  deliver(worker: Worker, tip: string): Promise<Brought>;
+  deliver(worker: Worker, tip: string, owns: () => boolean): Promise<Brought>;
   // Closes a question that waits for a person and is on no board. Answers with what a person said to it and it did not confirm.
   leaveQuestion(worker: Worker, answerConfirmed?: boolean): string | undefined;
   // The one note of its phase, as it is now.
@@ -42,17 +43,30 @@ const wait = (reason: string) => ({ kind: "wait", reason } as const);
 // Whether everything it finished is ticked, asked of the board as it is after the sending.
 type IsLanded = () => boolean;
 
-export async function deliver(ports: EndPorts, worker: Worker, tip: string, isLanded: IsLanded): Promise<Answer<Worker> | Extract<Brought, { kind: "back" }>> {
+export interface DeliveryPorts extends EndPorts {
+  removeBranch(worker: Worker, at: string): Promise<Result<void>>;
+}
+
+export async function deliver(ports: DeliveryPorts, worker: Worker, tip: string, isLanded: IsLanded, owns: () => boolean): Promise<Answer<Worker> | Extract<Brought, { kind: "back" }>> {
+  if (worker.cloud?.delivered === tip) {
+    const finished = await end(ports, worker, "finished its phase", isLanded);
+    if (finished.kind !== "next" || !finished.row) return finished;
+    if (!owns()) return wait("the cloud assignment changed");
+    const removed = await ports.removeBranch(worker, tip);
+    if (!removed.ok) return wait(removed.reason);
+    ports.leaveQuestion(worker);
+    return { kind: "next", row: { ...finished.row, cloud: { ...worker.cloud, swept: true } } };
+  }
   const unasked = await ports.passGates(worker) ?? await ports.askApproval(worker);
   if (unasked) return wait(unasked);
   const pending = await ports.sendSaved(worker);
   if (pending) return wait(pending);
   if (!isLanded()) return wait("waiting for confirmed task completion on the board");
-  const brought = await ports.deliver(worker, tip);
+  if (!owns()) return wait("the cloud assignment changed");
+  const brought = await ports.deliver(worker, tip, owns);
   if (brought.kind === "waits") return wait(brought.reason);
   if (brought.kind === "back") return brought;
-  ports.leaveQuestion(worker);
-  return end(ports, worker, "finished its phase", isLanded);
+  return { kind: "next", row: { ...worker, cloud: { ...worker.cloud!, delivered: tip } } };
 }
 
 const LEFT: Record<Leaving["why"], string> = { stopped: "stopped tracking the cloud worker", back: "was brought back to this computer", silent: "went quiet in the cloud" };

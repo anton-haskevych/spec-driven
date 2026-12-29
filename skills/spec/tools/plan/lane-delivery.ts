@@ -5,6 +5,7 @@ import { loadSettings } from "../playbook/settings";
 import { branchOf, laneOf } from "../pr/groups";
 import { layoutIn } from "../pr/load-layout";
 import { mergeLane, pushLane, type LaneMerge, type LanePush, type LaneRef } from "../publish/merge-back";
+import { awaitDestination } from "../publish/destination-turn";
 import { publishDocs } from "../publish/publish";
 import { DEFAULT_PR_GROUP } from "./docs/default-pr-group";
 import type { PhaseDeps } from "./phase-writer";
@@ -27,15 +28,25 @@ export function bringIntoLane(folder: string, spec: string, deps: PhaseDeps): On
   return lane.ok ? { ok: true, lane: lane.lane, value: mergeLane(gitAt(folder, deps.runner), lane.lane) } : lane;
 }
 
-export async function bringLaneBack(folder: string, spec: string, deps: PhaseDeps): Promise<OnLane<LanePush>> {
+export async function bringLaneBack(folder: string, spec: string, deps: PhaseDeps, owns?: () => boolean): Promise<OnLane<LanePush>> {
   const found = laneIn(folder, deps, spec);
   if (!found.ok) return found;
   const { lane } = found, git = gitAt(folder, deps.runner);
-  const gate = pushGate(folder, deps, { runsHooks: false });
+  const check = pushGate(folder, deps, { runsHooks: false });
+  const gate: typeof check = (branch, head) => owns && !owns() ? { reason: "the cloud assignment changed" } : check(branch, head);
   const publish = loadSettings(folder, deps.runner).docs === "main"
     ? (source: string) => publishDocs(git, { defaultBranch: lane.defaultBranch, spec, source }, () => gate(lane.specBranch, undefined)) : undefined;
   const recorder = laneRecorder(folder, lane, deps, found.plans);
-  const value = pushLane(git, lane, gate, publish, recorder?.watch);
+  const turn = await awaitDestination(git, lane.specBranch);
+  let value: LanePush;
+  try {
+    turn.check();
+    if (owns && !owns()) return { ok: false, reason: "the cloud assignment changed" };
+    value = pushLane(git, lane, (branch, head) => {
+      turn.check();
+      return gate(branch, head);
+    }, publish, recorder?.watch);
+  } finally { turn.release(); }
   await recorder?.send();
   return { ok: true, lane, value };
 }

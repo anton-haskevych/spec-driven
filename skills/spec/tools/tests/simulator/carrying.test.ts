@@ -218,6 +218,13 @@ const withTwo = () => {
   return world;
 };
 
+test("a lane moves during a competing cloud launch", async () => {
+  await play<CloudEvent>(withTwo(), [
+    { what: "launch in the cloud", crew: ALPHA, which: 0, nth: 0, luck: "good", arrives: false },
+    { what: "lane moves", which: 0 },
+  ], withCloud);
+});
+
 test("whatever happens in whatever order, what cloud workers pushed gets home once and nobody is stuck", async () => {
   const reached = new Set<string>();
   // Half of them begin with two at work, and the others with nobody in the cloud.

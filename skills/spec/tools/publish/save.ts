@@ -31,8 +31,8 @@ function initial(save: Save, lines: string[]) {
     if (refusal) throw Error(refusal);
   }
   const paths = changedPaths(git, expected || base, state.source);
-  state.first = { branch, commits: countCommits(git, ["--first-parent", range]),
-    behind: branch === main ? 0 : countCommits(git, [state.source + ".." + base]) };
+  state.first = { branch, commits: requireValue(countCommits(git, ["--first-parent", range])),
+    behind: branch === main ? 0 : requireValue(countCommits(git, [state.source + ".." + base])) };
   if (send(save, { step: "branch", branch, expected, commit: state.source, paths }, state.source) === "race")
     throw Error("origin/" + branch + " changed before " + command);
 }

@@ -114,8 +114,11 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
   const held = paused || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
   if (held === "no runner") reasons.push(NO_RUNNER);
   if (held && !(paused && run.state === "running")) reasons.push(...relaunches.map(r => `Relaunch held (${held}): ${r.spec} ${r.phase}`));
-  const busy = new Set(executePicks(holds).map(work => workKey(work, world.states, world.layouts, world.gap)));
-  const offers = held || runner === undefined ? undefined : { ...eligible, busy, awaited,
+  const active = executePicks(holds);
+  const busy = new Set(active.map(work => workKey(work, world.states, world.layouts, world.gap)));
+  const joined = () => new Set([...new Set(eligible.ready.map(row => row.spec))].filter(spec => world.plans?.joined(spec)));
+  const board = "overseen" in scope && { active, joined: joined(), handoffs: world.handoffs };
+  const offers = held || runner === undefined ? undefined : { ...eligible, busy, awaited, ...(board && { board }),
     continuations: relaunches, accept: available, ...(target && { passedOver }), unanswered: run.unanswered, slots, me: runner };
   const queue = offers && (places ? placedPicks(offers, places) : eligiblePicks(offers));
   const selection = queue ? firstPicks(queue, places ? places.hasRoom : slots) : [];

@@ -34,7 +34,7 @@ export function specFixture(name: string, options: SpecFixtureOptions = {}): Spe
     node: specNode({
       spec,
       status: options.status ?? "active",
-      phases: phases.map(({ id, done, deployed }) => ({ id, done, deployed })),
+      phases: phases.map(({ id, done, deployed, merged }) => ({ id, done, deployed, ...(merged !== undefined && { merged }) })),
       relations: options.relations ?? [],
       codeMapPaths: options.codeMapPaths ?? [],
       meta: specMeta(options.meta),

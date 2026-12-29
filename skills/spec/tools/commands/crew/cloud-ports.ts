@@ -8,10 +8,10 @@ import { carryAll, cloudWorkersFor, type Carried, type CarryPorts } from "../../
 import type { MessagePorts } from "../../crew/actions/message";
 import { deliverPhase } from "../../crew/deliver-lane";
 import type { CrewDeps } from "../../crew/deps";
-import { landOnPhaseBranch } from "../../crew/land-cloud";
+import { landOnPhaseBranch, type PhaseBranch } from "../../crew/land-cloud";
 import type { ProjectCrews } from "../../crew/project-crews";
-import { readCloudBranch } from "../../crew/read-cloud-branch";
-import { isLeavingDue } from "../../crew/rules/cloud-step";
+import { isolatedTurn } from "./isolated-turn";
+import { cloudReader } from "./cloud-reader";
 import { cloudKey, occupies, type Worker } from "../../crew/rules/crews";
 import { ask, closeQuestion, keepUnsaid, NOBODY_ASKS, questionsOf } from "../../crew/run-notes";
 import { waitingLine } from "../../crew/tick-step";
@@ -23,6 +23,7 @@ import { boardSeen } from "../../plan/record-note";
 import { recordPortsOf } from "../../sync/write-ports";
 import { madeBy, sendFirst } from "../../plan/send-first";
 import { guardedWrite } from "../../runtime/write-guard";
+import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { pushedBranch } from "../../sync/cloud-tips";
 import type { QuestionNow } from "../../crew/actions/talk-to-cloud";
 import { cloudBoard, questionOnBoard } from "./cloud-board";
@@ -53,14 +54,15 @@ export interface BroughtHome {
 }
 
 // Brings home what they pushed. Without a cloud worker nothing is asked and nothing is built.
-export async function carryCloudWork(carrying: Carrying, workers: MessagePorts & { folderOf: ReturnType<typeof folderFinder> }, report: Report): Promise<BroughtHome> {
+export async function carryCloudWork(carrying: Carrying, workers: MessagePorts & { folderOf: ReturnType<typeof folderFinder> }, report: Report, onClosed?: () => Promise<void>): Promise<BroughtHome> {
   const { crews, deps, run, by } = carrying;
   if (!cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).length) return { waits: false, tips: new Map(), answersWait: () => false };
   const folderOf = workers.folderOf;
+  const first = cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).find(occupies);
+  const root = first && folderOf(first);
+  if (root) await bringUpToDate(root, deps, { now: () => deps.now().getTime() });
   const ports = cloudPorts(carrying, workers, folderOf);
-  for (const worker of cloudWorkersFor(crews.store.read(), run, deps.now().getTime())) if (occupies(worker) && makeFolderAgain(worker, folderOf(worker), deps))
-    ports.report(worker, `its folder ${worker.cwd} was gone and was made again from its branch`);
-  const done = await guardedWrite(() => carryAll(ports, { store: crews.store, by, run }));
+  const done = await guardedWrite(() => carryAll(ports, { store: crews.store, by, run }, onClosed));
   const waiting = done.ok ? done.value.flatMap(whatWaits) : [`Nothing of the cloud workers was brought home: ${done.reason}`];
   report.forYou.push(...waiting);
   const isAnswered = (worker: Worker) => { if (worker.cloud?.waitingFor) return false; const question = worker.cloud?.question; return question !== undefined && (question.pending || question.answerNumber === undefined) && ports.questionNow(worker, question).kind === "answered"; };
@@ -101,25 +103,25 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     return writer;
   };
   const say = ({ title }: Worker, line: string) => void keepUnsaid(hub, run, `${title} · ${line}`);
-  const phaseBranch = (worker: Worker) => phaseBranchOf(crews, deps, worker, folder(worker));
+  const landings = new Map<string, NonNullable<PhaseBranch["landed"]>>();
+  const phaseBranch = (worker: Worker) => {
+    const landed = landings.get(worker.id);
+    return { ...phaseBranchOf(crews, deps, worker, folder(worker)), ...(landed && { landed }) };
+  };
   return {
     ...workers,
-    takeTurn({ id }) {
+    ...(deps.carryRunner && { isolatedTurn: isolatedTurn(crews, deps.carryRunner, run, by, folderOf) }),
+    takeTurn(worker) {
+      const { id } = worker;
       const turn = bookkeeping.takeLease(hub, `carry ${id}`, processHolder(process.pid), Date.now(), TURN_MS, processGone);
       if (!turn.ok || !turn.value) return undefined;
       const { value } = turn;
-      return { giveBack: () => void bookkeeping.giveBackLease(hub, value) };
+      const giveBack = () => void bookkeeping.giveBackLease(hub, value);
+      return { giveBack, prepare() {
+        if (occupies(worker) && makeFolderAgain(worker, folderOf(worker), deps)) say(worker, `its folder ${worker.cwd} was gone and was made again from its branch`);
+      } };
     },
-    async readBranch(worker) {
-      const { base, branch } = worker.cloud ?? {}, git = gitAt(folder(worker), deps.runner);
-      // It never got as far as a branch, so there is nothing to bring home.
-      if (!base && isLeavingDue(worker, deps.now().getTime())) return { ok: true, value: { commits: [] } };
-      if (!base || !branch) return { ok: false, reason: "nobody knows where it began" };
-      const listed = git.out(["ls-remote", "origin", `refs/heads/${branch}`], NETWORK), tip = listed.ok ? listed.value.split("\t")[0] : undefined;
-      if (!listed.ok || !tip) return listed.ok ? { ok: true, value: { commits: [] } } : listed;
-      const commits = readCloudBranch(git, { base, tip });
-      return commits.ok ? { ok: true, value: { tip, commits: commits.value } } : commits;
-    },
+    readBranches: cloudReader(crews, deps, folderOf),
     ...cloudBoard({ deps, planOf, writerFor, mainFolder: folderOf, report: say,
       boardSeen: (worker) => boardSeen(readPlansAt(folder(worker), deps, deps.now()), worker.spec),
       changes: (worker) => recordPortsOf(gitAt(folder(worker), deps.runner), deps)?.changes }),
@@ -136,11 +138,14 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     isResting: ({ launch, host, cloud }) => (deps.hosts[cloudKey(host)].usage.read(cloud?.profile?.home ?? launch?.home ?? deps.claudeHome, deps.now().getTime())?.usedPercent ?? 0) >= 100,
     questionNow: (worker, { on }) => "board" in on ? questionOnBoard(planOf(worker), worker, on.board) : questionOfCrew(hub, worker, on.crew),
     async land(worker, tip) {
-      const landed = landOnPhaseBranch(gitAt(folder(worker), deps.runner), tip, phaseBranch(worker));
+      const git = gitAt(folder(worker), deps.runner), at = phaseBranch(worker);
+      const origin = git.out(["remote", "get-url", "origin"]);
+      const landed = landOnPhaseBranch(git, tip, at);
+      if (landed.kind === "done" && !landed.behind && origin.ok) landings.set(worker.id, { tip, branch: at.branch, origin: origin.value });
       if (landed.kind === "done" && landed.behind) say(worker, `its work is on origin and not in ${worker.cwd} (${landed.behind})`);
       return landed;
     },
-    deliver: async (worker, tip) => deliverPhase(folder(worker), worker.spec, tip, phaseBranch(worker), as(worker)),
+    deliver: async (worker, tip, owns) => deliverPhase(folder(worker), worker.spec, tip, phaseBranch(worker), as(worker), owns),
     // Waits: next its claim goes, and its branch is deleted. No person waits for a crew's tick.
     sendSaved: (worker) => sendFirst(gitAt(folder(worker), deps.runner), as(worker), madeBy(worker.session ?? "", worker.spec)),
     ask({ spec, target, run: owner }, text) {
@@ -163,11 +168,12 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     async removeBranch(worker, at): Promise<Result<void>> {
       const main = folderOf(worker), ref = `refs/heads/${worker.cloud?.branch}`;
       if (main === undefined) return { ok: false, reason: "its clone is gone" };
-      // Refused: something was pushed after that, or it is gone already. Either way nobody looks again.
       const removed = leasePush(gitAt(main, deps.runner), ref, at, `:${ref}`);
-      if (removed.kind === "offline") return { ok: false, reason: removed.reason };
-      const listed = removed.kind === "refused" ? gitAt(main, deps.runner).out(["ls-remote", "origin", ref], NETWORK) : undefined;
-      if (listed?.ok && listed.value && !listed.value.startsWith(worker.cloud?.stayed ?? "\t")) say(worker, `it pushed after it was closed. Nobody read those commits, and they are on origin/${worker.cloud?.branch}`);
+      if (removed.kind !== "pushed") {
+        const listed = gitAt(main, deps.runner).out(["ls-remote", "origin", ref], NETWORK);
+        if (!listed.ok) return listed;
+        if (listed.value) return { ok: false, reason: "the worker branch still exists. Check its latest push before closing" };
+      }
       return { ok: true, value: undefined };
     },
   };

@@ -16,8 +16,7 @@ export interface Process {
 
 interface Running extends Process {
   state: Process["state"];
-  call: string;
-  go(luck: Luck): void;
+  pending: { call: string; go(luck: Luck): void }[];
   // Settles when it waits again or finished.
   stopped: PromiseWithResolvers<void>;
 }
@@ -27,11 +26,10 @@ export function processes() {
 
   async function start(by: string, work: (self: Process) => Promise<void>): Promise<Process> {
     const self: Running = {
-      id: `p${all.length + 1}`, by, state: "waiting", call: "", go: () => {}, stopped: Promise.withResolvers<void>(),
+      id: `p${all.length + 1}`, by, state: "waiting", pending: [], get call() { return this.pending[0]?.call ?? ""; }, stopped: Promise.withResolvers<void>(),
       outside(call) {
         const turn = Promise.withResolvers<Luck>();
-        self.call = call;
-        self.go = turn.resolve;
+        self.pending.push({ call, go: turn.resolve });
         self.stopped.resolve();
         return turn.promise;
       },
@@ -45,12 +43,12 @@ export function processes() {
     return self;
   }
 
-  async function advance(id: string, luck: Luck = "good"): Promise<void> {
+  async function advance(id: string, luck: Luck = "good", index = 0): Promise<void> {
     const self = all.find((each) => each.id === id);
     if (self?.state !== "waiting") return;
     self.stopped = Promise.withResolvers<void>();
-    self.go(luck);
-    await self.stopped.promise;
+    self.pending.splice(index, 1)[0]!.go(luck);
+    if (!self.pending.length) await self.stopped.promise;
   }
 
   function kill(id: string): void {
@@ -62,6 +60,15 @@ export function processes() {
 
   return {
     start, advance, kill,
+    async except(id: string, held: string) {
+      const self = all.find(each => each.id === id)!;
+      while (self.state === "waiting") {
+        const free = () => self.pending.findIndex(job => job.call !== held);
+        if (free() < 0) await Bun.sleep(0);
+        if (free() < 0) return;
+        await advance(id, "good", free());
+      }
+    },
     waiting: () => all.filter(({ state }) => state === "waiting"),
     isGone: (id: string) => all.find((each) => each.id === id)?.state !== "waiting",
     async finish(id: string): Promise<void> {

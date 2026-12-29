@@ -19,14 +19,13 @@ import { withCrews } from "./prepare-crews";
 import { executionDeps } from "./runtime";
 import { isCloudHeld } from "./cloud-filling";
 import { crewBoards } from "./observe-board";
+import { TICK_MS } from "./isolated-turn";
 import { crewPass } from "./tick-crew";
 
 // The coordinator as a process of its own: who starts it, what it asks, and the ticks it starts.
 
 const TOOLS = join(import.meta.dir, "../..");
 const ENTRY = join(import.meta.dir, "coordinator-main.ts");
-// It places folders and starts workers. One that hangs holds up only its own crew.
-const TICK_MS = 5 * 60_000;
 
 type Spawn = (args: string[]) => void;
 

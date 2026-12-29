@@ -82,7 +82,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   let listed = new Map<string, string>();
   let home: BroughtHome = { waits: false, tips: new Map(), answersWait: () => false };
   const { looked, tried } = await tick({
-    by, store, workers, async carry() { home = await carryCloudWork(pass, workers, report); }, newId: () => crypto.randomUUID(), atOnce: startsAtOnce(factsOf(crews, pass.run).run),
+    by, store, workers, async carry(onClosed) { home = await carryCloudWork(pass, workers, report, onClosed); }, newId: () => crypto.randomUUID(), atOnce: startsAtOnce(factsOf(crews, pass.run).run),
     async settle(looked) {
       listed = await removeEndedSessions(looked, workers);
       const released = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });

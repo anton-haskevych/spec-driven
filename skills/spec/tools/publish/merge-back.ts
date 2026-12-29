@@ -2,9 +2,11 @@ import { uncommitted } from "../workspaces/changes";
 import type { Git } from "../core/git";
 import { isJournalPath } from "../core/spec-folders";
 import { conflictedPaths } from "../core/git-status";
-import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
+import { leasePush, NETWORK } from "../core/remote-push";
 import type { Publication } from "./publish";
-import { pushBranch, SAVE, type PushGate } from "./push";
+import { pinDefault } from "./snapshot";
+import { containsCommit } from "./save-send";
+import { countCommits, pushBranch, SAVE, type PushGate } from "./push";
 import type { PushWatch } from "./push-watch";
 
 export interface LaneRef {
@@ -42,63 +44,69 @@ export function mergeLane(git: Git, lane: LaneRef): LaneMerge {
   return { kind: "merged", specBranch: counts[0] ?? 0, main: counts[1] ?? 0 };
 }
 
-// The lane goes to its own name first, so nothing is lost when the spec branch moved. The lease is a forced push;
-// checking HEAD holds the fetched tip first is what keeps it a fast-forward.
+const refused = (reason: string) => ({ kind: "refused", reason } as const);
+
 export function pushLane(git: Git, lane: LaneRef, gate: PushGate, publish?: (source: string) => Publication, watch?: PushWatch): LanePush {
   const blocked = notReady(git);
-  if (blocked) return { kind: "refused", reason: blocked };
-  const fetched = git.out(["fetch", "-q", "origin", lane.specBranch], NETWORK);
-  if (!fetched.ok) return { kind: "refused", reason: `fetching ${lane.specBranch} failed (${fetched.reason})` };
-  const tip = git.out(["rev-parse", "--verify", "-q", `refs/remotes/origin/${lane.specBranch}^{commit}`]);
-  if (!tip.ok) return { kind: "refused", reason: `no origin/${lane.specBranch}` };
-  if (git.run(["merge-base", "--is-ancestor", tip.value, "HEAD"]).code !== 0) return { kind: "moved" };
-  const saved = pushBranch(git, { defaultBranch: lane.defaultBranch, base: lane.specBranch }, { ...SAVE, gate });
-  if (saved.kind !== "pushed") return { kind: "refused", reason: `pushing ${lane.branch} failed: ${saved.reason}` };
-  const commits = count(git, `${tip.value}..HEAD`);
-  if (commits > 0) {
-    const landed = moveSpecBranch(git, lane, tip.value, gate, watch);
-    if (landed.kind === "held") return landed;
-    if (landed.kind === "refused") return { kind: "moved" };
-    if (landed.kind === "offline") return { kind: "refused", reason: `pushing to ${lane.specBranch} failed (${landed.reason})` };
-  }
-  if (!publish) return { kind: "pushed", commits };
-  const landedHead = git.out(["rev-parse", "HEAD"]);
-  if (!landedHead.ok) return { kind: "pushed", commits, docs: { ok: false, reason: landedHead.reason } };
-  const docs = publish(landedHead.value);
-  if (!docs.ok || docs.value.kind !== "published") return { kind: "pushed", commits, docs };
-  if (!docs.value.snapshotMerged.ok) return { kind: "pushed", commits, docs, unsaved: docs.value.snapshotMerged.reason };
-  return { kind: "pushed", commits, docs, ...savedAgain(git, lane, landedHead.value, gate, watch) };
+  if (blocked) return refused(blocked);
+  const tip = pinDefault(git, lane.specBranch), head = git.out(["rev-parse", "HEAD"]);
+  if (!tip.ok) return refused(tip.reason);
+  if (!head.ok) return refused(head.reason);
+  const landed = saveLane(git, lane, tip.value, head.value, gate, watch);
+  if (landed.kind !== "pushed" || !publish) return landed;
+  const docs = publish(head.value);
+  if (!docs.ok || docs.value.kind !== "published") return { ...landed, docs };
+  if (!docs.value.snapshotMerged.ok) return { ...landed, docs, unsaved: docs.value.snapshotMerged.reason };
+  const snapshot = git.out(["rev-parse", "HEAD"]);
+  if (!snapshot.ok) return { ...landed, docs, unsaved: snapshot.reason };
+  const saved = saveLane(git, lane, head.value, snapshot.value, gate, watch);
+  if (saved.kind === "pushed") return { ...landed, docs };
+  return { ...landed, docs, unsaved: saved.kind === "moved" ? lane.specBranch + " moved" : saved.reason };
 }
 
-// Publishing merged the snapshot back here: without a second save that merge exists on this machine only. It goes
-// onto the spec branch too, because close-check and prune count a lane merged back only while origin/<lane> is
-// inside origin/feat/<spec>. The lease is the head this call just landed there.
-function savedAgain(git: Git, lane: LaneRef, landedHead: string, gate: PushGate, watch?: PushWatch): { unsaved?: string } {
-  const saved = pushBranch(git, { defaultBranch: lane.defaultBranch, base: lane.specBranch }, { ...SAVE, gate });
-  if (saved.kind !== "pushed") return { unsaved: saved.reason };
-  if (count(git, `${landedHead}..HEAD`) === 0) return {};
-  const landed = moveSpecBranch(git, lane, landedHead, gate, watch);
-  if (landed.kind === "held") return { unsaved: landed.reason };
-  if (landed.kind === "refused") return { unsaved: `${lane.specBranch} moved` };
-  return landed.kind === "offline" ? { unsaved: `pushing to ${lane.specBranch} failed (${landed.reason})` } : {};
+function confirmed(git: Git, branch: string, head: string) {
+  const tip = pinDefault(git, branch);
+  return tip.ok && containsCommit(git, tip.value, head);
 }
 
-function moveSpecBranch(git: Git, lane: LaneRef, from: string, gate: PushGate, watch: PushWatch | undefined): PushOutcome | Extract<LanePush, { kind: "held" }> {
-  const head = git.out(["rev-parse", "HEAD"]);
-  if (!head.ok) return { kind: "offline", reason: head.reason };
-  const hold = gate(lane.specBranch, head.value);
+function saveLane(git: Git, lane: LaneRef, from: string, head: string, gate: PushGate, watch?: PushWatch): LanePush {
+  const count = countCommits(git, [from + ".." + head]);
+  if (!count.ok) return refused(count.reason);
+  const commits = count.value;
+  if (!commits && !containsCommit(git, from, head)) return refused("cannot confirm the shared branch contains the lane");
+  if (commits && !containsCommit(git, head, from)) return { kind: "moved" };
+  const problem = saveOwnBranch(git, lane, head, gate);
+  if (problem) return refused(problem);
+  if (!commits) return { kind: "pushed", commits };
+  const hold = gate(lane.specBranch, head);
   if (hold) return { kind: "held", reason: hold.reason, ...(hold.unread && { unread: hold.unread }) };
-  const ref = `refs/heads/${lane.specBranch}`;
-  watch?.before(from, head.value);
-  const landed = leasePush(git, ref, from, `${head.value}:${ref}`);
-  if (landed.kind === "refused") watch?.refused(from, head.value);
-  return landed;
+  const ref = "refs/heads/" + lane.specBranch;
+  watch?.before(from, head);
+  const landed = leasePush(git, ref, from, head + ":" + ref);
+  if (landed.kind === "pushed" || confirmed(git, lane.specBranch, head)) return { kind: "pushed", commits };
+  if (landed.kind === "offline") return refused(landed.reason);
+  watch?.refused(from, head);
+  return { kind: "moved" };
+}
+
+function saveOwnBranch(git: Git, lane: LaneRef, head: string, gate: PushGate): string | undefined {
+  const own = pinDefault(git, lane.branch);
+  if (!own.ok && !own.absent) return own.reason;
+  if (own.ok && containsCommit(git, own.value, head)) return;
+  if (own.ok && !containsCommit(git, head, own.value)) return lane.branch + " diverged";
+  const saved = pushBranch(git, { defaultBranch: lane.defaultBranch, base: lane.specBranch }, {
+    ...SAVE, commit: head, gate: (branch, commit) => branch === lane.branch ? gate(branch, commit) : { reason: "lane checkout changed" },
+  });
+  if (saved.kind === "pushed" || (saved.kind !== "refused" && confirmed(git, lane.branch, head))) return;
+  return "pushing " + lane.branch + " failed: " + saved.reason;
 }
 
 // How many commits came in, or why none did.
 function mergeIn(git: Git, name: string): number | Exclude<LaneMerge, { kind: "merged" }> {
   const ref = `refs/remotes/origin/${name}`;
-  const commits = count(git, `HEAD..${ref}`);
+  const count = countCommits(git, [`HEAD..${ref}`]);
+  if (!count.ok) return refused(count.reason);
+  const commits = count.value;
   if (commits === 0) return 0;
   // Never a fast-forward: other lanes' commits would then look like this worker's own (crew/attempts.ts counts those).
   const merged = git.run(["merge", "-q", "--no-ff", "--no-edit", ref]);
@@ -113,9 +121,4 @@ function notReady(git: Git): string | undefined {
   const edits = uncommitted(git);
   if (!edits.ok) return edits.reason;
   return edits.value.tracked.some((path) => !isJournalPath(path)) ? "uncommitted changes here; commit them first" : undefined;
-}
-
-function count(git: Git, range: string): number {
-  const counted = git.out(["rev-list", "--count", range]);
-  return counted.ok ? Number(counted.value) : 0;
 }

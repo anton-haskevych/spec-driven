@@ -4,11 +4,13 @@ import type { Result } from "../core/result";
 import { NETWORK } from "../core/remote-push";
 import { pushBranch, SAVE, type PushGate } from "../publish/push";
 import type { Brought } from "./actions/deliver-cloud";
+import { changedCheckout, changedRefs } from "./prepare-cloud-branch";
 import { contains } from "./read-landed-work";
 
 // The phase's branch, on origin and in its folder, takes what a cloud worker pushed. Never by force.
 
 export interface PhaseBranch {
+  landed?: { tip: string; branch: string; origin: string };
   branch: string;
   main: string;
   gate: PushGate;
@@ -38,6 +40,14 @@ export function landOnPhaseBranch(git: Git, tip: string, at: PhaseBranch): Lande
   if (landed && landed.kind !== "done") return landed;
   const moved = fastForward(git, `refs/remotes/origin/${branch}`);
   return { kind: "done", ...(!moved.ok && !isAt(git, branch) && { behind: moved.inTheWay.length ? `edits in the way: ${moved.inTheWay.join(", ")}` : moved.reason }) };
+}
+
+export function stillLanded(git: Git, tip: string, { branch, landed }: PhaseBranch): boolean {
+  if (!landed || landed.tip !== tip || landed.branch !== branch || changedCheckout(git, branch, tip)) return false;
+  const origin = git.out(["remote", "get-url", "origin"]);
+  const push = git.out(["remote", "get-url", "--push", "--all", "origin"]);
+  return origin.ok && push.ok && origin.value === landed.origin && push.value === origin.value
+    && !changedRefs(git, new Map([["refs/heads/" + branch, tip]]));
 }
 
 // Whether the folder is exactly where origin is.

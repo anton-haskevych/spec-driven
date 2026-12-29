@@ -38,6 +38,13 @@ export function wrongNow({ store, plan, hosts, jobs, violations }: Computer): st
   ];
 }
 
+export function prerequisitesSettled(phase: Phase, plan: readonly Phase[], crews: Crews) {
+  const active = live(crews);
+  return phase.needs.every(need => plan.some(p => p.spec === phase.spec && p.id === need && p.done)
+    && !active.some(w => w.kind === "execute" && w.spec === phase.spec && w.target === need))
+    && (phase.needsMerged ?? []).every(ref => plan.some(p => p.spec + "#" + p.id === ref && p.merged));
+}
+
 // After a tick that nobody disturbed: a crew that runs, with work it could start and a free slot, has started it.
 export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
   const crews = store.read();
@@ -58,7 +65,7 @@ export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
   // The crew has just tried it in the cloud. The next tick starts it here.
   const wasRefused = (phase: Phase) => { const last = crews.workers.findLast(({ spec, target }) => spec === phase.spec && target === phase.id); return last?.state === "withdrawn" && last.cloud?.filled; };
   const lost = plan.filter((phase) => phase.spec === run.spec && (phase.work ?? "code") === "code" && !phase.done && !phase.asked && !isTheirs(phase) && !wasRefused(phase)
-    && phase.needs.every((need) => plan.some(({ spec, id, done }) => spec === phase.spec && id === need && done))
+    && prerequisitesSettled(phase, plan, crews)
     && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)
     && !folders.includes(`/trees/${phase.spec}-${phase.group}`)
     && !placed.some((worker) => worker.spec === phase.spec && plan.find(({ spec, id }) => spec === worker.spec && id === worker.target)?.group === phase.group)

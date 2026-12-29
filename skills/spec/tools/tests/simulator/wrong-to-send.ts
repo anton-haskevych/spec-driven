@@ -10,7 +10,8 @@ interface World { store: CrewStore; hosts: FakeHosts; plan: readonly Phase[]; no
 
 // Judged from the sessions that really exist, not from our rows.
 export function wrongToSend({ store, hosts, plan, now }: World, by: string, { title, cwd, wakes, tells }: Sent): string[] {
-  const run = store.read().runs.find(({ spec }) => spec === title.split(" ")[0])!;
+  const runsHere = store.read().runs;
+  const run = runsHere.find(({ spec }) => spec === title.split(" ")[0]) ?? runsHere.find(({ spec }) => !spec)!;
   if (tells) return run.overseer === by ? [] : [`${by} told ${title} something, and ${run.overseer ?? "nobody"} directs that crew`];
   // The next overseer takes no slot, and a paused crew moves too.
   if (isOverseers(title)) return [...(run.overseer !== by ? [`${by} started ${title}, and ${run.overseer ?? "nobody"} directs that crew`] : []),

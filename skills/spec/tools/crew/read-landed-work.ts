@@ -14,7 +14,7 @@ import { originTip, pinDefault } from "../publish/snapshot";
 import { hasLanded, unlandedPhases, type LandedWork, type OnBranch, type PhaseCommits, type ReachedCommits, type UnlandedPhase } from "./landed-work";
 import { lastEnded } from "./closed-work";
 import type { Pick } from "./pick";
-import type { Worker } from "./rules/crews";
+import { occupies, type Worker } from "./rules/crews";
 
 export interface LandedWorld {
   gap?: import("../plan/previous-delivery").DeliveryGap;
@@ -152,6 +152,7 @@ export function unlandedWork(world: LandedWorld, specs: Iterable<string>, histor
     }
     if (!layout?.finalPr) return [];
     const phases = layout.finalPr.phases.flatMap(({ id }) => {
+      if (history.workers.some(w => w.kind === "execute" && w.spec === spec && w.target === id && occupies(w))) return [];
       const work = { spec, phase: id };
       const commits = phaseCommits(world, work, lastLaunch(history, work));
       return commits?.done && !commits.shipped ? [commits] : [];
