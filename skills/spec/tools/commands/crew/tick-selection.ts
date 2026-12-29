@@ -1,6 +1,7 @@
 import { prerequisiteRefs } from "../../core/phase-edges";
 import { rowKey } from "../../core/row-key";
-import { approvalOf } from "../../questions/gate";
+import { startApproval } from "../../crew/start-approval";
+import { loadSettings } from "../../playbook/settings";
 import { uncommitted } from "../../workspaces/changes";
 import { TRIES } from "../../crew/attempts";
 import type { ClosedWork } from "../../crew/closed-work";
@@ -143,7 +144,6 @@ function handoffProblem(world: TickWorld, work: Work, deps: SelectionReads, own:
   const plan = (world.plans?.published ?? world.plans)?.joined(work.spec);
   const next = plan?.phases.find(p => p.id === work.phase)?.tasks.find(t => !t.done);
   if (!plan || !next) return "published handoff changed";
-  if (next.gate && !approvalOf(plan, work.phase, next.id)) return "approval required for " + next.id;
   if (placed && path !== placed) return "handoff checkout changed";
   const edits = uncommitted(gitAt(path, deps.runner));
   if (!edits.ok) return "handoff checkout is unreadable: " + edits.reason;
@@ -162,11 +162,14 @@ function publishedWork(world: TickWorld, root: string, deps: SelectionReads, rea
   };
   return ({ spec, phase }: Work) => {
     if (!plans) return true;
-    const edges = world.states.get(spec)?.phases.find(p => p.id === phase)?.edges;
+    const target = world.states.get(spec)?.phases.find(p => p.id === phase);
+    const edges = target?.edges;
     const dependencies = (edges ? prerequisiteRefs(edges) : [])
       .map(ref => parseRef(ref).target).filter(name => world.states.has(name));
     const reason = problem(spec) ?? phasePublicationProblem(plans, spec, phase)
-      ?? dependencies.map(problem).find(Boolean);
+      ?? dependencies.map(problem).find(Boolean)
+      ?? (target && startApproval(source ? plans.joined(spec) : (plans.published ?? plans).joined(spec), target,
+        kind => loadSettings(root, deps.runner).crew.selfApprove.includes(kind)));
     const line = spec + " " + phase + " held · " + reason;
     if (reason && !reasons.includes(line)) reasons.push(line);
     return !reason;
