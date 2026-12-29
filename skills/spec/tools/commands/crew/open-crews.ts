@@ -10,7 +10,7 @@ import { moveClaimsAndChanges } from "../../old-files/claims-and-changes";
 import { ownSessionId } from "../../sessions/own";
 import { sendPlanning } from "../../sync/sender-ports";
 import { sendWhatIsLeft } from "../../sync/start-sender";
-import { workerWorld } from "./crew-workers";
+import { workerWorld } from "./worker-observation";
 import { executionDeps } from "./runtime";
 
 // Which old crew files are moved into the hub before a command runs. The six slots belong to the whole computer, so whoever

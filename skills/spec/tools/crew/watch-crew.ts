@@ -14,7 +14,7 @@ import type { Watch, Workers } from "./wait-loop";
 import { sharedWatch, type SharedWatch } from "./wait-shared";
 import { changeReason } from "./wait-state";
 import type { WatchedWorker } from "./watched-workers";
-import { knownWorker, workerPorts, type Seen } from "./worker-ports";
+import { knownWorker, workerObserver, type Seen } from "./worker-ports";
 
 // Compares what is true now with a crew's last look. Whoever finds a difference looks again as a whole.
 
@@ -87,11 +87,11 @@ function workerReader({ store, hub }: ProjectCrews, deps: CrewDeps) {
     renew: () => kept.clear(),
     async read(workers: readonly Worker[]): Promise<WatchedWorker[]> {
       // It only looks, so nobody asks what a worker made.
-      const ports = workerPorts({ deps, store, sight: cloudSight(hub, deps.runner), folderOf: () => undefined, doneTasks: () => undefined });
+      const ports = workerObserver({ deps, store, sight: cloudSight(hub, deps.runner) });
       return Promise.all(workers.map(async (worker) => {
         if (!kept.has(worker.id)) await ports.liveness(worker);
         const seen = kept.get(worker.id) ?? ports.seen.get(worker.id)!;
-        if (!ports.hostOf(worker).listNow) kept.set(worker.id, seen);
+        if (!ports.listsNow(worker)) kept.set(worker.id, seen);
         return watchedWorker(worker, seen);
       }));
     },

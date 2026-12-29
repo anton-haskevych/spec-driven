@@ -6,7 +6,7 @@ import type { Result } from "../../core/result";
 import { runAction, type RowStore } from "../../core/run-action";
 import { carryAll } from "../../crew/actions/carry-cloud";
 import { closedWork } from "../../crew/closed-work";
-import type { LookAfterPorts } from "../../crew/actions/look-after";
+import type { TickPorts } from "../../crew/actions/tick";
 import { tell } from "../../crew/actions/message";
 import { take as takePlace, tick as tickOf, type Choice } from "../../crew/actions/tick";
 import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
@@ -74,7 +74,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     return livenessOfWorker(worker, reading!, claims, now);
   }
 
-  function ports(self: Process): LookAfterPorts {
+  function ports(self: Process): TickPorts["workers"] {
     const inCloud = cloudPlaces(self, { cloud, plan, store, now: () => now, isOffline: () => origin.offline, claimFor: ({ session = "", cwd = "" }, phase) => pushClaim({ id: session, cwd, turns: 1 }, phase) });
     return {
       me: self.id, hostOf: (worker) => hostOf(self, worker), isGone: jobs.isGone, now: () => now, crews: () => store.read(),

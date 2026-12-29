@@ -26,7 +26,7 @@ import { guardedWrite } from "../../runtime/write-guard";
 import { pushedBranch } from "../../sync/cloud-tips";
 import type { QuestionNow } from "../../crew/actions/talk-to-cloud";
 import { cloudBoard, questionOnBoard } from "./cloud-board";
-import { workerWorld } from "./crew-workers";
+import { folderFinder } from "./worker-observation";
 import { phaseContext } from "../phase/context";
 import { inItsName, phaseBranchOf } from "./in-its-name";
 import type { Report } from "./tick-world";
@@ -53,11 +53,12 @@ export interface BroughtHome {
 }
 
 // Brings home what they pushed. Without a cloud worker nothing is asked and nothing is built.
-export async function carryCloudWork(carrying: Carrying, workers: MessagePorts, report: Report): Promise<BroughtHome> {
+export async function carryCloudWork(carrying: Carrying, workers: MessagePorts & { folderOf: ReturnType<typeof folderFinder> }, report: Report): Promise<BroughtHome> {
   const { crews, deps, run, by } = carrying;
   if (!cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).length) return { waits: false, tips: new Map(), answersWait: () => false };
-  const ports = cloudPorts(carrying, workers);
-  for (const worker of cloudWorkersFor(crews.store.read(), run, deps.now().getTime())) if (occupies(worker) && makeFolderAgain(worker, workerWorld(crews, deps).folderOf(worker), deps))
+  const folderOf = workers.folderOf;
+  const ports = cloudPorts(carrying, workers, folderOf);
+  for (const worker of cloudWorkersFor(crews.store.read(), run, deps.now().getTime())) if (occupies(worker) && makeFolderAgain(worker, folderOf(worker), deps))
     ports.report(worker, `its folder ${worker.cwd} was gone and was made again from its branch`);
   const done = await guardedWrite(() => carryAll(ports, { store: crews.store, by, run }));
   const waiting = done.ok ? done.value.flatMap(whatWaits) : [`Nothing of the cloud workers was brought home: ${done.reason}`];
@@ -86,8 +87,8 @@ function whatWaits({ worker, ran }: Carried): string[] {
   return ran.kind === "waiting" || ran.kind === "failed" ? [waitingLine(worker, ran.reason, "The same after several ticks: look at it yourself")] : [];
 }
 
-export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessagePorts): CarryPorts {
-  const { hub } = crews, { folderOf } = workerWorld(crews, deps);
+export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessagePorts, folderOf = folderFinder(crews)): CarryPorts {
+  const { hub } = crews;
   const as = (worker: Worker): PhaseDeps & CrewDeps => inItsName(deps, worker);
   const folder = ({ cwd, title }: Worker): string => {
     if (cwd === undefined || !existsSync(cwd)) throw Error(`the folder of ${title} is gone`);

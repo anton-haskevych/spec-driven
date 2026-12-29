@@ -157,6 +157,14 @@ test("a question holds its phase until it is answered", async () => {
   expect(answerForCrew([...ALPHA, "1", "yes"], f.crews, f.deps)).toBe("Question 1 is answered");
 });
 
+test("preview, overseer and worker status need no placement service", async () => {
+  const f = await started();
+  Object.defineProperty(f.deps, "place", { get() { throw Error("placement requested"); } });
+  expect(await f.preview()).toContain("assigned 1 until close-out");
+  expect(await f.show()).toContain("dead0001 · started");
+  expect(await f.check("dead0001")).toContain("Checked again on the next tick");
+});
+
 test("a preview names what would start, who holds the rest, and starts nobody", async () => {
   const f = await started({ spec: "alpha", workers: 2 });
   const preview = await f.preview();

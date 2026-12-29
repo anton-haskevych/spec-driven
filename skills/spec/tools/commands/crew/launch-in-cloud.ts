@@ -10,7 +10,7 @@ import { APP_NAMES } from "../../runtime/identity";
 import { cloudReference } from "../../crew/cloud-observer";
 import { reportsSilence } from "../../crew/rules/cloud-times";
 import { RESTART_THEM } from "./cloud-steps";
-import type { CrewWorkers } from "./crew-workers";
+import type { CrewLauncher } from "./crew-launcher";
 import { limitLine, renewLimit } from "./known-limit";
 
 // `crew launch execute … --cloud`, once nothing speaks against it any more.
@@ -21,7 +21,7 @@ interface Launching {
   deps: CrewDeps;
   by: string;
   start: Start;
-  workers: CrewWorkers;
+  workers: CrewLauncher;
 }
 
 export async function launchInCloud(launching: Launching): Promise<string> {

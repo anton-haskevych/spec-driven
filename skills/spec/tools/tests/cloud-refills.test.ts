@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { crewBoard } from "../commands/crew/crew-board";
-import { crewWorkers } from "../commands/crew/crew-workers";
+import { crewLauncher } from "../commands/crew/crew-launcher";
 import { previewCrew } from "../commands/crew/preview-crew";
 import { changeCrew, startOrTakeOver } from "../commands/crew/start-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
@@ -51,7 +51,7 @@ async function refills(count: number) {
     const current = f.runs()[0]!, by = current.overseer!;
     const boards = { world: async () => ({ ok: true as const, value: selectionWorld(board(), deps.now()) }), observe: async () => ({ ok: true as const, value: board() }) };
     const picker = crewBoard({ root, crews, deps, boards, run, by, background, noLaunch: false }, { done: [], forYou: [] });
-    const workers = crewWorkers(crews, root, deps, picker.starting);
+    const workers = crewLauncher(crews, root, deps, picker.starting);
     workers.place = async w => ({ ok: true, value: { cwd: root + "/" + w.target } });
     workers.request = async w => ({ ok: true, value: { title: w.title, cwd: w.cwd!, prompt: "assigned" } });
     return tick({ by, store: crews.store, workers, carry: async () => {}, settle: async () => {},

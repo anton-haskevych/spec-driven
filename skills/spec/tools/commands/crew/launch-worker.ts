@@ -16,7 +16,7 @@ import { launchedLine, launchTitle } from "../../launch/title";
 import { appOf } from "../../runtime/identity";
 import { ownSessionId } from "../../sessions/own";
 import { askingCrew } from "./asking-crew";
-import { crewWorkers, type CrewWorkers } from "./crew-workers";
+import { crewLauncher, type CrewLauncher } from "./crew-launcher";
 import { parseLaunch, type CrewLaunchRequest } from "./launch-request";
 import { secondLook } from "./second-look";
 import { startCheck } from "./start-check";
@@ -25,12 +25,12 @@ import { cloudObjection, noCloudSetup } from "./cloud-objection";
 import { launchInCloud } from "./launch-in-cloud";
 import { changePlace, afterMove } from "./other-place";
 import type { ObserveBoard } from "./tick-world";
-import { crewBoards } from "./tick-crew";
+import { boardObserver } from "./tick-ports";
 import { finalPrReview, unfinishedFinal } from "./unfinished-final";
 
 // `crew launch`: one worker the overseer names.
 
-export async function launchWorker(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, observe: ObserveBoard = crewBoards(root, deps).observe, saved?: WaitingStart): Promise<string> {
+export async function launchWorker(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, observe: ObserveBoard = boardObserver(root, deps), saved?: WaitingStart): Promise<string> {
   const by = ownSessionId(deps.env) ?? "";
   const parsed = parseLaunch(args, by);
   if (!parsed.ok) return parsed.reason;
@@ -75,7 +75,7 @@ async function launchNamed(named: Named): Promise<string> {
       return reason ?? (named.saved && versionProblem(named.saved.versions, worker.cwd ?? root, deps.runner));
     },
   };
-  const workers = crewWorkers(crews, root, deps, launches);
+  const workers = crewLauncher(crews, root, deps, launches);
   const placing = store.read().workers.find(w => w.state === "starting" && w.run === run.id && sameWork(w, { project, kind, spec, target }));
   if (!placing?.cloud) await settleFirst(named, workers);
   const seen = store.read(), history = seen.workers.filter(w => sameWork(w, { project, kind, spec, target }));
@@ -105,7 +105,7 @@ async function launchNamed(named: Named): Promise<string> {
   return startLocal(store, by, workers, start);
 }
 
-async function startLocal(store: ProjectCrews["store"], by: string, workers: CrewWorkers, start: Start) {
+async function startLocal(store: ProjectCrews["store"], by: string, workers: CrewLauncher, start: Start) {
   const admission = admitAndLaunch({ store, by, workers }, () => start);
   if (admission.kind !== "admitted") return `crew launch: ${admission.reason}`;
   const ran = await admission.result;
@@ -130,12 +130,12 @@ function decline({ crews: { store }, by, deps }: Named, start: Start, reason: st
 }
 
 // Somebody who ended a moment ago is not in the way. The next tick says what became of them.
-async function settleFirst({ crews, root, deps, by }: Named, workers: CrewWorkers): Promise<void> {
+async function settleFirst({ crews, root, deps, by }: Named, workers: CrewLauncher): Promise<void> {
   await removeEndedSessions(await lookAfterAll({ store: crews.store, by, workers }), workers);
   await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
 }
 
-async function firstLook({ root, crews, deps, observe, run, request }: Named, check: ReturnType<typeof startCheck>, { seen }: CrewWorkers) {
+async function firstLook({ root, crews, deps, observe, run, request }: Named, check: ReturnType<typeof startCheck>, { seen }: CrewLauncher) {
   const answer = check(await observe(), askingCrew(factsOf(crews, run.id)));
   if (typeof answer === "string") return answer;
   const workers = crews.store.read().workers.filter(({ project }) => project === crews.project);

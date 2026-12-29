@@ -10,7 +10,7 @@ import type { selectionWorld } from "./tick-ports";
 // What a crew would run into, for whoever looks before it starts.
 
 // Why the shared branch of this spec could not be cut now.
-export async function branchProblem(root: string, spec: string, inputs: BoardInputs, deps: CrewDeps, shipAlone: string[]): Promise<string | undefined> {
+export async function branchProblem(root: string, spec: string, inputs: BoardInputs, deps: Pick<CrewDeps, "runner" | "asyncRunner">, shipAlone: string[]): Promise<string | undefined> {
   const plan = inputs.plans.joined(spec);
   if (plan?.spec.specBranch || !plan) return undefined;
   const git = gitAt(root, deps.runner);

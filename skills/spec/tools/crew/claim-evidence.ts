@@ -8,7 +8,7 @@ import { claimantOf } from "./claimant";
 import type { CrewDeps } from "./deps";
 import { projectCrews, type ProjectCrews } from "./project-crews";
 import type { Worker } from "./rules/crews";
-import { workerPorts } from "./worker-ports";
+import { workerObserver } from "./worker-ports";
 
 export type Claimed = Pick<Claim, "spec" | "phase" | "sessionId" | "workspace">;
 
@@ -24,7 +24,7 @@ export async function claimEvidence(deps: CrewDeps, commonDir: string, claims: r
     const crews = projectCrews(hub.value, commonDir, deps.runner, () => deps.now().getTime());
     if (!crews.ok) return new Map();
     const { store } = crews.value;
-    const { liveness } = workerPorts({ deps, store, sight: cloudSight(hub.value, deps.runner), folderOf: () => undefined, doneTasks: () => undefined });
+    const { liveness } = workerObserver({ deps, store, sight: cloudSight(hub.value, deps.runner) });
     return await judgeClaims(crews.value, asked, liveness);
   } finally {
     hub.value.close();

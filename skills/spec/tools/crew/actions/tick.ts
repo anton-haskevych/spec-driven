@@ -15,7 +15,7 @@ export interface TickPorts {
   // The overseer this tick speaks for. One that was replaced meanwhile starts nothing more.
   by: string;
   store: CrewStore;
-  workers: LookAfterPorts;
+  workers: LookAfterPorts & LaunchPorts;
   // Brings home what this crew's cloud workers pushed.
   carry(): Promise<void>;
   // Gives back what the sessions that ended still hold.
@@ -43,9 +43,11 @@ export async function tick(ports: TickPorts, run: string): Promise<{ looked: Loo
 // Somebody may have resumed one that left, or its start arrives late.
 const LEFT_LATELY_MS = 60 * 60_000;
 
+interface LookingAfter { store: CrewStore; by: string; workers: LookAfterPorts }
+
 // Every worker of this computer, also those of other crews and of nobody. A crew without an overseer would keep its slots
 // otherwise. One that can't be looked at stops none of the others.
-export async function lookAfterAll(ports: Pick<TickPorts, "store" | "by" | "workers">): Promise<Looked[]> {
+export async function lookAfterAll(ports: LookingAfter): Promise<Looked[]> {
   const now = ports.workers.now();
   const looked: Looked[] = [];
   for (const worker of ports.store.read().workers)
@@ -53,7 +55,7 @@ export async function lookAfterAll(ports: Pick<TickPorts, "store" | "by" | "work
   return looked;
 }
 
-export async function lookAfterOne({ store, by, workers }: Pick<TickPorts, "store" | "by" | "workers">, worker: Worker): Promise<Looked> {
+export async function lookAfterOne({ store, by, workers }: LookingAfter, worker: Worker): Promise<Looked> {
   const ran = await runAction(workerRow(store, by, worker.id), lookAfter(workers)).catch((error: unknown) => ({ kind: "failed", reason: String(error) } as const));
   return { worker, ran };
 }

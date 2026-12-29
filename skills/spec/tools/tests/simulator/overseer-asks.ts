@@ -2,7 +2,7 @@ import { runAction } from "../../core/run-action";
 import { carryAll } from "../../crew/actions/carry-cloud";
 import { launch } from "../../crew/actions/launch";
 import { askToLeave } from "../../crew/actions/leave-cloud";
-import type { LookAfterPorts } from "../../crew/actions/look-after";
+import type { TickPorts } from "../../crew/actions/tick";
 import { lookAfterAll, take } from "../../crew/actions/tick";
 import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
 import { admit, lastOn } from "../../crew/rules/slots";
@@ -17,7 +17,7 @@ interface Around {
   jobs: Processes;
   cloud: CloudWorld;
   reached: Set<string>;
-  ports(self: Process): LookAfterPorts;
+  ports(self: Process): TickPorts["workers"];
   settleClaims(self: Process): Promise<void>;
   // The rows of those that a person asked for.
   named: Set<string>;

@@ -16,7 +16,7 @@ import { gitAt } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
 import type { Uninspected } from "../../crew/plan-inspection";
 import { releaseFollowUps, releaseLoopLines } from "../../crew/release-check";
-import { eligiblePicks, firstPicks, placedPicks, workKey, type AwaitedWork, type PassedOver, type Pick } from "../../crew/pick";
+import { eligiblePicks, firstPicks, placedPicks, workKey, type AwaitedWork, type PassedOver, type Pick as Work } from "../../crew/pick";
 import { executePicks, type Hold } from "../../crew/holds";
 import { describePassedOver, whyNotOffered } from "./not-offered";
 import { mayStart } from "../../crew/rules/release-hold";
@@ -35,13 +35,15 @@ export function coordinationAdvice(row: import("../../board/model").ReadyRow) {
     ". Inspect the edits. If compatible, use crew launch execute " + row.spec + " " + row.phase + " with --note for coordination.";
 }
 
+type SelectionReads = Pick<CrewDeps, "runner" | "hosts" | "claudeHome" | "now">;
+
 interface Selection {
   world: TickWorld;
   run: CrewTerms;
   // Phases whose plan changed since the overseer read it.
   unread: readonly Uninspected[];
   projectDir: string;
-  deps: CrewDeps;
+  deps: SelectionReads;
   paused: boolean;
   scope: CrewScope;
   holds: readonly Hold[];
@@ -49,7 +51,7 @@ interface Selection {
   slots: number;
   // Only for a crew that keeps some at work in the cloud. It says who goes where, and `slots` counts for nothing then.
   places?: Placing;
-  target?: Pick;
+  target?: Work;
   exceptional?: boolean;
   placed?: string;
   source?: TickWorld["plans"];
@@ -63,24 +65,24 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
   const reasons: string[] = [];
   const loops = "spec" in scope ? releaseLoopLines(world, scope.spec, holds) : [];
   const followUps = "spec" in scope ? releaseFollowUps(world, scope.spec, run.runner) : [];
-  const wanted = (w: Pick) => !target || (w.spec === target.spec && w.phase === target.phase);
+  const wanted = (w: Work) => !target || (w.spec === target.spec && w.phase === target.phase);
   const merging = new Map([...closed.mergeBacks, ...target?.mergeBack ? [target] : []].map(work => [rowKey(work), work]));
   const offered = new Map(closed.again.map(work => [rowKey(work), work]));
   for (const [key, work] of merging) offered.set(key, work);
   const retries = exceptional && target ? [target] : [...offered.values()].filter(w => wanted(w) && inScope(w.spec, scope));
   const eligible = eligibleWorld(world, run, closed, retries, exceptional);
-  const unfinished = (work: Pick) => merging.has(rowKey(work)) || !world.states.get(work.spec)?.phases.find(p => p.id === work.phase)?.done;
+  const unfinished = (work: Work) => merging.has(rowKey(work)) || !world.states.get(work.spec)?.phases.find(p => p.id === work.phase)?.done;
   const { runner } = run;
   const published = publishedWork(world, projectDir, deps, reasons, source);
-  const why = (work: Pick, reason: string) => reasons.push(work.spec + " " + work.phase + " held · " + reason);
-  const release = (work: Pick) => {
+  const why = (work: Work, reason: string) => reasons.push(work.spec + " " + work.phase + " held · " + reason);
+  const release = (work: Work) => {
     const plan = (world.plans?.published ?? world.plans)?.joined(work.spec);
     const answer = plan ? mayStart(plan.spec.release, { ...startOf(plan, work.phase), claim: "new" }) : "yes";
     if (answer === "yes") return true;
     why(work, answer.reason);
     return false;
   };
-  const available = (work: Pick) => {
+  const available = (work: Work) => {
     if (!release(work)) return false;
     const changes = merging.has(rowKey(work)) ? undefined : unread.find(({ phase }) => phase === work.phase);
     if (changes) {
@@ -102,7 +104,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
     if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
     return !issue;
   };
-  const passedOver = (work: Pick, dropped: PassedOver) => { why(work, describePassedOver(dropped, holds, world)); };
+  const passedOver = (work: Work, dropped: PassedOver) => { why(work, describePassedOver(dropped, holds, world)); };
   if (target) eligible.ready = eligible.ready.filter(r => r.phase === target.phase && r.spec === target.spec);
   const relaunches = retries.filter(relaunch => eligible.available(relaunch)
     && (!world.nodes || canContinue(world, relaunch) || eligible.ready.some(row => row.spec === relaunch.spec
@@ -129,13 +131,13 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
   return { picks, questions: eligible.questions, reasons, notices: [...loops.map(({ line }) => line), ...followUps], fallback: queue };
 }
 
-function noProgress({ spec, phase }: Pick, words?: string): string {
+function noProgress({ spec, phase }: Work, words?: string): string {
   const said = words?.trim().replace(/\s+/g, " ");
   return "No progress: " + spec + " execute " + phase + " · " + TRIES + " tries ended with no new commit or task. Not trying again."
     + (said ? ' Last words: "' + said + '".' : "") + " Next: crew launch execute " + spec + " " + phase + ' --note "<what to change>"';
 }
 
-function handoffProblem(world: TickWorld, work: Pick, deps: CrewDeps, own: (path: string) => boolean, placed?: string) {
+function handoffProblem(world: TickWorld, work: Work, deps: SelectionReads, own: (path: string) => boolean, placed?: string) {
   const path = world.handoffs?.get(rowKey(work));
   if (!path) return;
   const plan = (world.plans?.published ?? world.plans)?.joined(work.spec);
@@ -148,7 +150,7 @@ function handoffProblem(world: TickWorld, work: Pick, deps: CrewDeps, own: (path
   if (edits.value.paths.length && !own(path)) return "handoff checkout has edits";
 }
 
-function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: string[], source = world.plans) {
+function publishedWork(world: TickWorld, root: string, deps: SelectionReads, reasons: string[], source = world.plans) {
   const plans = world.plans;
   const git = gitAt(root, deps.runner);
   const checked = new Map<string, string | undefined>();
@@ -157,7 +159,7 @@ function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: 
     if (!checked.has(spec)) checked.set(spec, unpublishedPlan(source ?? plans, git, root, spec));
     return checked.get(spec);
   };
-  return ({ spec, phase }: Pick) => {
+  return ({ spec, phase }: Work) => {
     if (!plans) return true;
     const edges = world.states.get(spec)?.phases.find(p => p.id === phase)?.edges;
     const dependencies = (edges ? prerequisiteRefs(edges) : [])
@@ -170,7 +172,7 @@ function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: 
   };
 }
 
-function eligibleWorld(world: TickWorld, run: CrewTerms, closed: ClosedWork, retries: readonly Pick[], exceptional?: boolean) {
+function eligibleWorld(world: TickWorld, run: CrewTerms, closed: ClosedWork, retries: readonly Work[], exceptional?: boolean) {
   const { states, nodes } = world;
   const open = (spec: string) => {
     if (!nodes) return true;
@@ -188,10 +190,10 @@ function eligibleWorld(world: TickWorld, run: CrewTerms, closed: ClosedWork, ret
     return !target.task || !tasks || tasks.some(t => t.id === target.task && !t.done);
   });
   const parked = phasesHeldByQuestions(askedPhases(run, world.questions), states);
-  const available = (work: Pick, advise = false) => {
+  const available = (work: Work, advise = false) => {
     const { spec } = work;
     if (!open(spec) || parked.has(rowKey(work))) return false;
-    if (!exceptional && (closed.stoodDown(work) || (closed.movesToCloud(work) && !(work as Pick).mergeBack))) return false;
+    if (!exceptional && (closed.stoodDown(work) || (closed.movesToCloud(work) && !(work as Work).mergeBack))) return false;
     if (world.handoffs?.has(rowKey(work))) return (run.spec === spec || retries.some(own => rowKey(own) === rowKey(work))) && (advise || canContinue(world, work));
     return true;
   };
@@ -199,7 +201,7 @@ function eligibleWorld(world: TickWorld, run: CrewTerms, closed: ClosedWork, ret
   return { ...world, available, ready, questions };
 }
 
-function canContinue(world: TickWorld, work: Pick) {
+function canContinue(world: TickWorld, work: Work) {
   const state = world.states.get(work.spec);
   if (!state || !world.nodes || world.claims.some(h => h.claim.spec === work.spec && h.claim.phase === work.phase)) return false;
   return (work.mergeBack || readySet(state, world.nodes).ready.some(p => p.id === work.phase && p.code))

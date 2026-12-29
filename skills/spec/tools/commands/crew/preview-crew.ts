@@ -4,7 +4,7 @@ import { ownerOf } from "../../core/people";
 import type { Result } from "../../core/result";
 import { atWorkNow } from "../../crew/at-work";
 import { factsOf, termsOf, type CrewFacts } from "../../crew/crew-facts";
-import type { CrewDeps } from "../../crew/deps";
+import type { CrewDeps, CrewObservation } from "../../crew/deps";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import { overseerLine } from "../../crew/overseer";
 import { whoDirects } from "../../crew/who-directs";
@@ -26,9 +26,11 @@ import { ownSessionId } from "../../sessions/own";
 import { inspectionOf } from "./asking-crew";
 import { branchProblem, firstConflict } from "./before-start";
 import { stayLine } from "./cloud-filling";
-import { seenNow } from "./crew-workers";
+import { seenNow } from "./worker-observation";
 import { selectionWorld } from "./tick-ports";
 import { initialPicks } from "./cloud-moves";
+
+type Reads = CrewObservation & Pick<CrewDeps, "asyncRunner">;
 
 // What the crew on one spec would start now, also before there is one, and with a plan that was only proposed.
 
@@ -38,7 +40,7 @@ export interface Previewed {
   proposed?: ReadonlyMap<string, JoinedPlan>;
 }
 
-export async function previewCrew(root: string, spec: string, crews: ProjectCrews, deps: CrewDeps, given: Previewed = {}): Promise<string> {
+export async function previewCrew(root: string, spec: string, crews: ProjectCrews, deps: Reads, given: Previewed = {}): Promise<string> {
   try {
     const found = await pickedNow(root, spec, crews, deps, given);
     return found.ok ? found.value : `Crew conditional · ${found.reason}`;
@@ -47,7 +49,7 @@ export async function previewCrew(root: string, spec: string, crews: ProjectCrew
   }
 }
 
-async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: CrewDeps, { board, proposed }: Previewed): Promise<Result<string>> {
+async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: Reads, { board, proposed }: Previewed): Promise<Result<string>> {
   if (crews.notMoved) return { ok: false, reason: crews.notMoved.why };
   const own = ownSessionId(deps.env);
   const read = board ? { ok: true as const, value: board } : await loadBoardInputs(root, { local: false, ownSessionId: own }, deps, deps.now());
@@ -88,7 +90,7 @@ function unpublished(root: string, spec: string, { plans, base }: BoardInputs): 
   return planWriteProblem(root, plans, spec) ?? (base.fetch === "local" || !base.fetch.ok ? "published base unavailable" : undefined);
 }
 
-function newCrew(root: string, spec: string, { project, commonDir }: ProjectCrews, deps: CrewDeps): CrewRun {
+function newCrew(root: string, spec: string, { project, commonDir }: ProjectCrews, deps: Reads): CrewRun {
   const { workers, babysitters } = loadSettings(root).crew;
   return { id: "not started", project, commonDir, spec, runner: boardMe(root, deps.runner) ?? "", state: "running", workers, babysitters, startedAt: deps.now().getTime() };
 }
@@ -97,7 +99,7 @@ interface Preview {
   root: string;
   spec: string;
   crews: ProjectCrews;
-  deps: CrewDeps;
+  deps: Reads;
   facts: CrewFacts;
   world: ReturnType<typeof selectionWorld>;
   inputs: BoardInputs;
@@ -106,7 +108,7 @@ interface Preview {
 async function describe({ root, spec, crews, deps, facts, world, inputs }: Preview): Promise<string> {
   const { run } = facts;
   const workers = facts.crews.workers.filter(({ project }) => project === run.project);
-  const seen = await seenNow(crews, root, deps, workers);
+  const seen = await seenNow(crews, deps, workers);
   const others = atWorkNow({ workers, seen, world, specs: [spec], root, runner: deps.runner });
   const room = Math.max(0, run.workers - phasesOnSlots({ workers }, run));
   const ahead = facts.crews.queue.places.filter(({ demand }) => demand.crew !== run.id).length;

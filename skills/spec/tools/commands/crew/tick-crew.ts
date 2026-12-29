@@ -25,11 +25,9 @@ import { watchedOnTick } from "../../crew/watch-crew";
 import { cloudSight } from "../../crew/cloud-sight";
 import { cloudStep } from "../../crew/cloud-standing";
 import { knownWorker } from "../../crew/worker-ports";
-import { loadBoardInputs } from "../../board/load";
 import { launchedLine } from "../../launch/title";
 import type { QuestionRow } from "../../questions/list";
 import { ownSessionId } from "../../sessions/own";
-import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { hearKept } from "../../workspaces/kept-folders";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
 import { isCloudHeld } from "./cloud-filling";
@@ -37,32 +35,18 @@ import { heldLine } from "./cloud-moves";
 import { awayLine } from "./away-summary";
 import { cloudAddress, startedInCloud } from "./launch-in-cloud";
 import { carryCloudWork, type BroughtHome } from "./cloud-ports";
-import { crewWorkers, workerWorld, type CrewWorkers } from "./crew-workers";
+import { crewLauncher, type CrewLauncher } from "./crew-launcher";
 import { limitLine } from "./known-limit";
 import { leaderlessLines } from "./leaderless-crews";
 import { standstillLine } from "./standstill-line";
 import { tellWorkers, tickAnswer } from "./tell-workers";
 import type { Report } from "./tick-world";
-import { systemBoards } from "./tick-ports";
+import { crewBoards } from "./tick-ports";
 import { renderTick, unavailable, type SchedulingResult } from "./tick-result";
 
 // `crew tick`: looks after every worker, starts what can start and tells the overseer what it needs to know.
 
 type Boards = CrewPass["boards"];
-
-// The folder of a new worker takes a while, and the remote is asked again after it. A session that is asking already can take
-// as long as its lease.
-const PATIENCE_MS = 45_000;
-
-export const crewBoards = (root: string, deps: CrewDeps): Boards => ({
-  ...systemBoards(root, deps),
-  observe: deps.observeBoard ?? (async (after) => {
-    const now = () => deps.now().getTime();
-    const current = await bringUpToDate(root, deps, { now, ...(after !== undefined && { after, patience: PATIENCE_MS }) });
-    if (after !== undefined && !current) return { ok: false, reason: "nobody could read the remote since it was picked" };
-    return loadBoardInputs(root, { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now());
-  }),
-});
 
 export async function tickCrew(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, boards: Partial<Boards> = {}): Promise<string> {
   const flags = parseTickArgs(args);
@@ -91,7 +75,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const { store, heldUp } = crews;
   const report: Report = { done: [], forYou: heldUp === undefined ? [] : [heldUp] };
   const board = crewBoard(pass, report);
-  const workers = crewWorkers(crews, root, deps, board.starting);
+  const workers = crewLauncher(crews, root, deps, board.starting);
   const wordsOf = async (worker: Worker) => worker.session === undefined ? undefined : workers.hostOf(worker).lastWords(knownWorker(worker));
   let listed = new Map<string, string>();
   let home: BroughtHome = { waits: false, tips: new Map(), answersWait: () => false };
@@ -142,7 +126,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const starts = startReport(tried, own, deps);
   report.done.push(...starts.done);
   report.forYou.push(...starts.forYou, ...decided.waits());
-  if (starts.capacity) report.forYou.push(...silentElsewhere(looked, run.id, workers.seen, workerWorld(crews, deps).folderOf));
+  if (starts.capacity) report.forYou.push(...silentElsewhere(looked, run.id, workers.seen, workers.folderOf));
   if (run.state === "paused") report.done.push(`This crew is paused, so nothing new starts. ${resumeStep(run)}`);
   if (noLaunch && run.state === "running") report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
   // Said for one time only. A background tick leaves them, and wakes the overseer for them.
@@ -188,7 +172,7 @@ interface Telling {
   unanswered: boolean;
   tips: BroughtHome["tips"];
   tried: readonly Tried[];
-  workers: Pick<CrewWorkers, "seen">;
+  workers: Pick<CrewLauncher, "seen">;
 }
 
 function remembered({ crews, deps, by, background, run }: CrewPass, { before, decided, own, left, quiet, open, standstill, capacity, unanswered, tips, tried, workers }: Telling) {
@@ -209,7 +193,7 @@ function remembered({ crews, deps, by, background, run }: CrewPass, { before, de
 }
 
 // They keep slots that this crew waits for, and maybe no crew looks after them.
-function silentElsewhere(looked: readonly Looked[], own: string, seen: CrewWorkers["seen"], folderOf: (worker: Worker) => string | undefined): string[] {
+function silentElsewhere(looked: readonly Looked[], own: string, seen: CrewLauncher["seen"], folderOf: (worker: Worker) => string | undefined): string[] {
   return looked.map(({ worker }) => worker).filter((worker) => occupies(worker) && takesSlot(worker) && worker.run !== own && needOf(seen.get(worker.id) ?? { liveness: { kind: "running" } }).kind === "unknown")
     .map((worker) => `Nobody can tell whether the worker on ${nameOf(worker)} still runs, and it keeps a slot. ${giveUpStep(worker, folderOf(worker))}.`);
 }

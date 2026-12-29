@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { roomInCloud, stayLine, whyHere } from "../commands/crew/cloud-filling";
-import { crewWorkers } from "../commands/crew/crew-workers";
+import { crewLauncher } from "../commands/crew/crew-launcher";
 import { launchInCloud } from "../commands/crew/launch-in-cloud";
 import { RESTART_THEM } from "../commands/crew/cloud-steps";
 import { startOrTakeOver } from "../commands/crew/start-crew";
@@ -59,7 +59,7 @@ async function withNumber(cloudWorkers: number, usedPercent: number) {
 test("a pause after the writer check prevents placement, issue and usage refresh", async () => {
   const f = crew = await crewInHub();
   const { crews, root, deps } = f, { store } = crews, { change } = store;
-  const workers = crewWorkers(crews, root, deps), run = f.runs()[0]!;
+  const workers = crewLauncher(crews, root, deps, { toldTo: () => ({ hold: false, notes: [] }), objection: async () => undefined }), run = f.runs()[0]!;
   const start = { id: "1234abcd-1", run: run.id, project: crews.project, host: "claude", kind: "execute", spec: "alpha",
     target: "1", title: "alpha execute 1", sender: workers.me, previous: undefined, cloud: true } as const;
   const calls: string[] = [];

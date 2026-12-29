@@ -10,7 +10,8 @@ import type { Runner } from "../core/run";
 import { bookkeeping } from "../hub/change";
 import { madeBy } from "../plan/send-first";
 import { unsentChanges } from "../record/unsent";
-import { lookAfterOne, type Looked, type TickPorts } from "./actions/tick";
+import type { LookAfterPorts } from "./actions/look-after";
+import { lookAfterOne, type Looked } from "./actions/tick";
 import { claimantOf } from "./claimant";
 import { holdForRelease } from "./crew-store";
 import { traitsOf } from "./host-traits";
@@ -82,7 +83,7 @@ function notOnBoard({ hub, project }: ProjectCrews, { session, spec }: ClaimRow)
 }
 
 // Finds out which sessions of people ended. Those of crews are looked after by their crews.
-export async function lookAfterPeople({ crews: { store, project }, by, workers }: Pick<Settling, "crews" | "by"> & Pick<TickPorts, "workers">): Promise<void> {
+export async function lookAfterPeople({ crews: { store, project }, by, workers }: Pick<Settling, "crews" | "by"> & { workers: LookAfterPorts }): Promise<void> {
   const theirs = store.read().workers.filter((worker) => worker.project === project && worker.run === undefined && worker.session !== undefined && occupies(worker));
   for (const worker of theirs) await lookAfterOne({ store, by, workers }, worker);
 }

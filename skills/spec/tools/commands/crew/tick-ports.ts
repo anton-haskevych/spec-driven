@@ -11,19 +11,31 @@ import { recordViewOf } from "../../record/read";
 import type { LiveSession } from "../../sessions/live";
 import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { ownSessionId } from "../../sessions/own";
-import type { TickBoards } from "./tick-world";
+import type { ObserveBoard, TickBoards } from "./tick-world";
 
-// The board and GitHub as a tick reads them.
-export function systemBoards(projectDir: string, deps: CrewDeps): Required<TickBoards> {
+// The folder of a new worker takes a while, and the remote is asked again after it. A session that is asking already can take
+// as long as its lease.
+const PATIENCE_MS = 45_000;
+
+export function boardObserver(root: string, deps: CrewDeps): ObserveBoard {
+  return deps.observeBoard ?? (async (after) => {
+    const now = () => deps.now().getTime();
+    const current = await bringUpToDate(root, deps, { now, ...(after !== undefined && { after, patience: PATIENCE_MS }) });
+    if (after !== undefined && !current) return { ok: false, reason: "nobody could read the remote since it was picked" };
+    return loadBoardInputs(root, { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now());
+  });
+}
+
+export function crewBoards(root: string, deps: CrewDeps): Required<TickBoards> & { observe: ObserveBoard } {
+  const observe = boardObserver(root, deps);
   return {
+    observe,
     async world() {
-      const own = ownSessionId(deps.env);
-      await bringUpToDate(projectDir, deps, { now: () => deps.now().getTime() });
-      const inputs = await loadBoardInputs(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps, deps.now());
+      const inputs = await observe();
       if (!inputs.ok) return inputs;
       return { ok: true, value: selectionWorld(inputs.value, deps.now()) };
     },
-    lookup: branch => prLookup(ghClient(projectDir, deps.runner), branch),
+    lookup: branch => prLookup(ghClient(root, deps.runner), branch),
   };
 }
 

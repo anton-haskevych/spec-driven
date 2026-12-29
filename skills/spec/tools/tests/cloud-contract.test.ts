@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { cloudPorts as productionPorts } from "../commands/crew/cloud-ports";
-import { workerWorld } from "../commands/crew/crew-workers";
+import { workerWorld } from "../commands/crew/worker-observation";
 import { planning } from "../plan/intents";
 import { tickPlan } from "../plan/ops/tick";
 import { phaseDocPath } from "../plan/kinds";

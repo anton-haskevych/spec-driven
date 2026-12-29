@@ -10,7 +10,7 @@ interface CrewWork {
   specs: readonly string[];
 }
 
-export async function savedWork(root: string, deps: CrewDeps, work: CrewWork): Promise<string[]> {
+export async function savedWork(root: string, deps: Pick<CrewDeps, "observeBoard" | "runner" | "asyncRunner" | "claudeHome" | "env" | "now">, work: CrewWork): Promise<string[]> {
   try {
     const observed = await (deps.observeBoard?.() ?? loadBoardInputs(root,
       { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()));

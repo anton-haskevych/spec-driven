@@ -11,7 +11,7 @@ import type { MessagePorts } from "./actions/message";
 import type { CrewStore } from "./actions/worker-row";
 import { assignmentLine } from "./brief";
 import { ownCommits } from "./finished-work";
-import type { CrewDeps } from "./deps";
+import type { CrewDeps, CrewObservation } from "./deps";
 import { observedCloud, type CloudSight } from "./cloud-observer";
 import { blindness, distrusted } from "./gather-liveness";
 import { traitsOf } from "./host-traits";
@@ -22,7 +22,7 @@ import { livenessOfWorker } from "./worker-liveness";
 // decided elsewhere.
 
 export interface WorkerWorld {
-  deps: Pick<CrewDeps, "hosts" | "runner" | "env" | "now" | "claudeHome" | "claudeAt" | "cloudAt">;
+  deps: CrewObservation;
   store: Pick<CrewStore, "read"> & Partial<Pick<CrewStore, "change">>;
   // The main folder of the clone this worker belongs to. None when it is gone.
   folderOf(worker: Worker): string | undefined;
@@ -43,28 +43,24 @@ export type WorkerPorts = Pick<LaunchPorts, "me" | "isGone"> & ClosePorts & Omit
   stillEnded(worker: Worker): Promise<boolean>;
 };
 
+type Observation = Pick<WorkerWorld, "deps" | "sight"> & { store: Pick<CrewStore, "read"> };
+
 // For one pass: Claude's list is read once and again before anybody is given up.
-export function workerPorts(world: WorkerWorld): WorkerPorts {
+export function workerObserver(world: Observation) {
   const { deps, store } = world;
-  const { runner } = deps;
   const seen = new Map<string, Seen>();
   const lists: ClaudeLists = new Map();
-  const hostOf = (worker: Worker) => hostIn(world.deps, worker, world.sight, store.change, () => deps.now().getTime());
+  const listsNow = (worker: Worker) => !!hostIn(deps, worker, world.sight).listNow;
   async function judge(worker: Worker): Promise<HostReading & { liveness: Liveness }> {
     const reading = await look(world, worker, lists);
     return { ...reading, liveness: livenessOfWorker(worker, reading, store.read().claims, deps.now().getTime()) };
   }
   return {
-    get me() { return thisProcess(runner); },
-    isGone: (sender) => isGone(sender, runner),
-    now: () => deps.now().getTime(),
-    crews: () => store.read(),
-    hostOf,
-    known: knownWorker,
+    listsNow,
     seen,
-    async liveness(worker) {
+    async liveness(worker: Worker) {
       let now = await judge(worker);
-      if (now.liveness.kind === "ended" && hostOf(worker).listNow && occupies(worker)) {
+      if (now.liveness.kind === "ended" && listsNow(worker) && occupies(worker)) {
         lists.clear();
         now = await judge(worker);
       }
@@ -72,11 +68,25 @@ export function workerPorts(world: WorkerWorld): WorkerPorts {
       seen.set(worker.id, { liveness, ...(waitingFor && { waitingFor }), ...(turnEnded && { turnEnded }) });
       return liveness;
     },
-    async stillEnded(worker) {
+    async stillEnded(worker: Worker) {
       lists.clear();
       const { liveness, title, cwd } = await judge(worker);
       return liveness.kind === "ended" && title === worker.title && cwd === worker.cwd;
     },
+  };
+}
+
+export function workerPorts(world: WorkerWorld): WorkerPorts {
+  const { deps, store } = world;
+  const hostOf = (worker: Worker) => hostIn(world.deps, worker, world.sight, store.change, () => deps.now().getTime());
+  return {
+    ...workerObserver(world),
+    get me() { return thisProcess(deps.runner); },
+    isGone: (sender) => isGone(sender, deps.runner),
+    now: () => deps.now().getTime(),
+    crews: () => store.read(),
+    hostOf,
+    known: knownWorker,
     measure: (worker) => measure(world, worker),
     async lateSession(worker) {
       if (worker.sentAt === undefined || worker.cwd === undefined) return undefined;
@@ -110,7 +120,7 @@ const NO_ANSWER: Record<HostKey, HostFacts> = {
 
 type ClaudeLists = Map<WorkerHost, HostSnapshot>;
 
-async function look(world: WorkerWorld, worker: Worker, lists: ClaudeLists = new Map()): Promise<HostReading> {
+async function look(world: Observation, worker: Worker, lists: ClaudeLists = new Map()): Promise<HostReading> {
   return lookAt(world.deps, hostIn(world.deps, worker, world.sight), knownWorker(worker), lists);
 }
 
@@ -139,7 +149,7 @@ export function knownWorker(worker: Worker): KnownWorker {
   } };
 }
 
-async function measure(world: WorkerWorld, worker: Worker): Promise<Closing> {
+export async function measure(world: WorkerWorld, worker: Worker): Promise<Closing> {
   const { deps, folderOf, doneTasks } = world;
   const { kind, enteredAt, claimedAt, launch } = worker;
   const folder = folderOf(worker);
@@ -167,7 +177,7 @@ function endOf({ cwd, branch }: Worker, folder: string | undefined, runner: Runn
 let self: string | undefined;
 
 // Worked out once: a later look finds other processes beside this one, and it would no longer know itself.
-function thisProcess(runner: Runner): string {
+export function thisProcess(runner: Runner): string {
   if (self !== undefined) return self;
   const rows = processTable(runner);
   const own = rows && ownerIn(rows);
@@ -176,7 +186,7 @@ function thisProcess(runner: Runner): string {
 }
 
 // Nobody who can still write a row left text that can't be read, and whoever is named in none is not there to ask.
-function isGone(sender: string, runner: Runner): boolean {
+export function isGone(sender: string, runner: Runner): boolean {
   const owner = parseJson(sender);
   return !isOwner(owner) || ownerNow(owner, runner).kind === "abandoned";
 }

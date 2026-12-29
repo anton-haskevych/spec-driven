@@ -12,7 +12,7 @@ import { beginRotation, counts, openRotation, type Rotation } from "../../crew/r
 import { strangerRefusal } from "../../crew/rules/takeover";
 import { overseerStart } from "../../crew/start-request";
 import { asksBeforeItsFirstStep, livenessOfStarted } from "../../crew/worker-liveness";
-import { lookAt, workerPorts } from "../../crew/worker-ports";
+import { lookAt, isGone, thisProcess } from "../../crew/worker-ports";
 import { inCheckout } from "../../launch/command-line";
 import { openTab } from "../../launch/open-terminal";
 import { overseerTitle, SPEC_NAME } from "../../launch/title";
@@ -21,7 +21,6 @@ import { appOf } from "../../runtime/identity";
 import { howToOpen } from "../../runtime/overseer-chat";
 import { ownSessionId } from "../../sessions/own";
 import { canonicalPath } from "../../workspaces/list";
-import { workerWorld } from "./crew-workers";
 
 // `crew rotate`: the crew goes on in a fresh chat. It runs in the background until that chat took over, and until then
 // nothing changes for the crew. Whoever runs it again goes on from the row.
@@ -89,7 +88,7 @@ async function stop({ deps, by }: Rotating, { session, title }: Rotation): Promi
 async function begin({ crews, deps, by, run }: Rotating): Promise<Result<Rotation>> {
   const chats = chatsOf(crews.hub, run.id);
   if (!chats.ok) return chats;
-  const { me } = workerPorts(workerWorld(crews, deps));
+  const me = thisProcess(deps.runner);
   const wanted = { id: crypto.randomUUID(), run: run.id, by, sender: me, overseers: chats.value.length, titled: (n: number) => overseerTitle(run.spec, n) };
   const begun = crews.store.change((all) => beginRotation(all, wanted, deps.now().getTime()));
   if (!begun.ok) return begun;
@@ -98,7 +97,7 @@ async function begin({ crews, deps, by, run }: Rotating): Promise<Result<Rotatio
 }
 
 function portsOf({ root, crews, deps, by, run }: Rotating): RotatePorts {
-  const { isGone, me } = workerPorts(workerWorld(crews, deps)), app = appOf(by), host = deps.hosts[app], chat = deps.chatOf(by, run.home);
+  const me = thisProcess(deps.runner), app = appOf(by), host = deps.hosts[app], chat = deps.chatOf(by, run.home);
   const now = () => deps.now().getTime();
   const seen = async ({ session, title, start }: Rotation & { session: string }) => {
     const reading = await lookAt(deps, host, { id: session, title });
@@ -106,7 +105,7 @@ function portsOf({ root, crews, deps, by, run }: Rotating): RotatePorts {
     return { liveness: livenessOfStarted(reading, start?.sentAt === undefined ? undefined : Date.parse(start.sentAt), now()), ...(stoppedAt && { stoppedAt }) };
   };
   return {
-    me, isGone, host: chat.next?.(by) ?? host, now,
+    me, isGone: sender => isGone(sender, deps.runner), host: chat.next?.(by) ?? host, now,
     counts: (rotation) => counts(rotation, crews.store.read().runs.find(({ id }) => id === rotation.run)),
     async request({ title }) {
       // The next chat gets what this one has, never a guess. A refusal is a try too, so the hook is quiet for its hour.
@@ -129,8 +128,8 @@ async function moved({ crews, deps, run }: Rotating, { title, session = "" }: Ro
 }
 
 // Only the process that started that chat shows it. Another one that waits for the same move would open a second tab.
-async function inTab({ root, crews, deps }: Rotating, { title, session, sender }: Rotation): Promise<string> {
-  const way = session !== undefined && sender === workerPorts(workerWorld(crews, deps)).me ? await deps.chatOf(session).show(session) : undefined;
+async function inTab({ root, deps }: Rotating, { title, session, sender }: Rotation): Promise<string> {
+  const way = session !== undefined && sender === thisProcess(deps.runner) ? await deps.chatOf(session).show(session) : undefined;
   if (!way || !("command" in way)) return "";
   const opened = openTab(inCheckout(canonicalPath(root), { title, command: way.command }), deps.env, deps.runner);
   switch (opened.kind) {

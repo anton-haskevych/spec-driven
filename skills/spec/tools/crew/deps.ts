@@ -36,6 +36,8 @@ export interface CrewDeps {
   cloudAt?(home: string): WorkerHosts["claude-cloud"];
 }
 
+export type CrewObservation = Pick<CrewDeps, "hosts" | "runner" | "env" | "now" | "claudeHome" | "claudeAt" | "cloudAt">;
+
 let plugin: ReturnType<typeof inspectCandidate> | undefined;
 
 export function systemCrewDeps(hosts: WorkerHosts, chatOf: ChatOf): CrewDeps {
