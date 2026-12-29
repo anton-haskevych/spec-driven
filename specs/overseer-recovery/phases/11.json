@@ -35,7 +35,21 @@
     {
       "id": "11.2",
       "text": "Protect end-to-end behavior under independent observations and overlapping revisions in the normal gate. Verify the installed source layout and both host guides still use one implementation and development-only checks stay out of customer projects. [D5] [D11]",
-      "done": false
+      "done": true,
+      "evidence": "974b5b61b1a39033ee49b47fb73de4f9a36f47fb on origin/feat/overseer-recovery-pr-j",
+      "doneAt": "2026-12-29T07:04:17.436Z",
+      "doneBy": "cloud-70da875d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-70da875d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-j"
     },
     {
       "id": "11.3",
