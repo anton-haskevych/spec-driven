@@ -2,6 +2,7 @@ import type { StartFacts } from "./start-evidence";
 import type { Result } from "../core/result";
 import { launchRequest } from "../launch/request";
 import type { PlaceFn } from "../launch/place-for-launch";
+import type { LaunchObjection } from "./actions/launch-cloud";
 import type { LaunchPorts } from "./actions/tick";
 import type { CrewStore } from "./actions/worker-row";
 import type { CrewDeps } from "./deps";
@@ -27,7 +28,7 @@ export interface LaunchWorld {
   briefs: string;
   toldTo(worker: Worker): Told;
   // Looks at the board again, now that the folder is there. Says why it should not start after all.
-  objection(worker: Worker, remember?: (facts: StartFacts) => void): Promise<string | undefined>;
+  objection(worker: Worker, remember?: (facts: StartFacts) => void): Promise<LaunchObjection | undefined>;
 }
 
 export type PlacementsOf = Pick<LaunchPorts, "place" | "request"> & {
@@ -70,7 +71,7 @@ export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection 
       const plugin = deps.plugin();
       if (!plugin.ok) return plugin;
       const against = await objection(worker);
-      if (against !== undefined) return refuse(against);
+      if (against !== undefined) return refuse(typeof against === "string" ? against : against.reason);
       const brief = writeBrief(deps, briefs, worker, folder, { ...told, overseer, instructions });
       return { ok: true, value: workerStart({ runtime: host, cwd: folder.tree, title, request: words.value, brief, revision: plugin.value.revision }) };
     },

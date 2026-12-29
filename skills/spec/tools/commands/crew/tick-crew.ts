@@ -15,6 +15,7 @@ import { hear, leftMark, type Findings, type Heard } from "../../crew/rules/hear
 import { freeSlots } from "../../crew/rules/slots";
 import { standstillMark } from "../../crew/rules/standstill";
 import { resumeStep, strangerRefusal } from "../../crew/rules/takeover";
+import { interruptedLaunch } from "../../crew/rules/cloud-destination";
 import { giveUpStep } from "../../crew/rules/worker-life";
 import { needOf } from "../../crew/rules/worker-need";
 import { dropUnsaid, remember, unsaidIn } from "../../crew/run-notes";
@@ -215,11 +216,12 @@ function startReport(tried: readonly Tried[], own: readonly Worker[], deps: Crew
       result.done.push(`${spec} ${target} waits for a slot: ${ran.reason}`);
     } else if (row?.state === "withdrawn" && row.cloud?.filled) {
       const next = own.find(worker => worker.id === row.id)?.cloud?.superseded ? "The next tick checks the current request."
+        : interruptedLaunch(row) ? "The next tick checks the original cloud destination and claim."
         : row.cloud.profile ? "Held for a retry or a return here." : "The crew can try this phase here.";
       result.forYou.push(`${spec} ${target} did not start in the cloud: ${row.leftWhy}. ${cloudAddress(row, deps)} · ${next}`);
     } else if (row?.state === "withdrawn" && row.cloud) {
       const command = `crew launch execute ${spec} ${target}`;
-      result.forYou.push(row.sentAt === undefined ? `Needs you: ${spec} ${target} was moved to the cloud and can't start there: ${row.leftWhy}. The ticks try again. To go on here instead: ${command}` : `${heldLine({ spec, phase: target })}. The reason: ${row.leftWhy}`);
+      result.forYou.push(interruptedLaunch(row) ? `Needs you: ${spec} ${target} was moved to the cloud and can't start there: ${row.leftWhy}. The ticks try again. To go on here instead: ${command}` : `${heldLine({ spec, phase: target })}. The reason: ${row.leftWhy}`);
     } else if (row?.state === "withdrawn") {
       result.forYou.push(`${spec} ${target} not launched: ${row.leftWhy}`);
     } else if (ran.kind === "waiting") {

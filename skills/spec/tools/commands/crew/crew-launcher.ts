@@ -7,6 +7,7 @@ import { unseenInCloud } from "../../crew/left-work";
 import type { CrewDeps } from "../../crew/deps";
 import { launchPorts, type LaunchWorld, type PlacementsOf } from "../../crew/launch-ports";
 import type { ProjectCrews } from "../../crew/project-crews";
+import { retryCheckout } from "../../crew/rules/cloud-destination";
 import { clashWith, type Worker } from "../../crew/rules/crews";
 import type { CrewStore } from "../../crew/actions/worker-row";
 import type { PlaceFn } from "../../launch/place-for-launch";
@@ -38,7 +39,13 @@ export function crewLauncher(crews: ProjectCrews, root: string, deps: CrewDeps, 
 // Asked before the claim is taken: somebody can have edited something there since the launch was asked for, or sit there again.
 const folderForCloud = ({ folder }: PlacementsOf, { runner }: CrewDeps, store: CrewStore): PlacementsOf["folder"] => async (worker) => {
   const placed = await folder(worker);
-  const against = placed.ok ? unseenInCloud(placed.value.cwd, runner) ?? clashWith(store.read(), { ...worker, cwd: placed.value.cwd }) : undefined;
+  if (!placed.ok) return placed;
+  const rows = store.read(), there = { ...worker, ...placed.value };
+  const changed = retryCheckout(rows, there);
+  if (changed) return { ok: false, reason: changed };
+  const edits = unseenInCloud(placed.value.cwd, runner);
+  if (edits) return { ok: false, reason: edits, interrupted: placed.value };
+  const against = clashWith(rows, there);
   return against === undefined ? placed : { ok: false, reason: against };
 };
 

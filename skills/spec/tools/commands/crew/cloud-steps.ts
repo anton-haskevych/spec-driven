@@ -122,7 +122,10 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
       if (current.value !== start.shared) return refuse("the shared branch changed during cloud launch");
       const ref = `refs/heads/${branch}`, made = leasePush(git, ref, "", `${base}:${ref}`);
       if (made.kind !== "pushed") return refuse(`${branch} could not be made on origin${made.kind === "offline" ? ` (${made.reason})` : ""}`);
-      const reason = changedRefs(git, new Map(start.refs).set(ref, base)) ?? changedCheckout(git, lane, base) ?? unseenInCloud(cwd, deps.runner)
+      const retry = worker.cloud?.retryOf;
+      const old = retry && crews.store.read().workers.find(row => row.id === retry)?.cloud;
+      if (retry && !old) return refuse("the previous cloud assignment is missing");
+      const reason = changedRefs(git, new Map(start.refs).set(ref, base), old ? "refs/heads/" + old.branch : undefined) ?? changedCheckout(git, lane, base) ?? unseenInCloud(cwd, deps.runner)
         ?? dispatchProblem({ root, deps, crews }, worker, publishedPlansNow(root, deps, deps.now()), selected.get(id));
       return reason ? refuse(reason) : { ok: true, value: undefined };
     },

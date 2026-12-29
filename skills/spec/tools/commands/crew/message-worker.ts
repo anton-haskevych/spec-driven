@@ -68,7 +68,7 @@ async function send({ root, crews, deps, by, worker: { id, title }, resume, text
   if (resume && !occupies(worker) && worker.kind === "execute" && !worker.cloud) {
     const check = startCheck({ root, deps, request: { subCommand: "execute", spec: worker.spec, target: worker.target, notes: [], hold: false } });
     const reason = await secondLook({ root, crews, deps, observe: boardObserver(root, deps), check }, worker);
-    if (reason) return "crew message: " + reason;
+    if (reason) return "crew message: " + (typeof reason === "string" ? reason : reason.reason);
   }
   const plugin = deps.plugin();
   if (!plugin.ok) return `crew message: ${plugin.reason}`;

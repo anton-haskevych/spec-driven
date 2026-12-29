@@ -2,7 +2,7 @@ import type { Result } from "../../core/result";
 import type { Liveness } from "../../runtime/liveness";
 import type { FoundStart, SendLookup } from "../../runtime/worker-host";
 import { claimedBy, clashWith, fullCloud, fullCrew, nameOf, occupies, releasing, withWorker, type Closing, type Crews, type Worker, type WorkerState } from "./crews";
-import { moveProblem, retryProblem } from "./cloud-destination";
+import { moveProblem, retryCheckout } from "./cloud-destination";
 import { changedRefill } from "./refill";
 import { canStillArrive, type StartFate } from "./start-fate";
 import { startRefusal, strangerRefusal } from "./takeover";
@@ -41,10 +41,7 @@ export function changeWorker(crews: Crews, by: string, from: Worker, to: Worker)
 
 function sendRefusal(crews: Crews, by: string, from: Worker, to: Worker): string | undefined {
   if (from.state === "starting" && to.state === "uncertain" && to.cloud?.profile) {
-    const { retryOf } = to.cloud;
-    const previous = retryOf && crews.workers.find(row => row.id === retryOf);
-    if (retryOf && !previous) return "the interrupted cloud worker is missing";
-    const problem = (previous ? retryProblem(previous, to, retryOf) : undefined)
+    const problem = retryCheckout(crews, to)
       ?? moveProblem(crews, to, to.cloud.profile) ?? claimedBy(crews, to);
     if (problem) return problem;
   }

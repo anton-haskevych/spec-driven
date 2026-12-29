@@ -16,8 +16,8 @@ export interface CloudBase {
   refs: ReadonlyMap<string, string>;
 }
 
-export function changedRefs(git: Git, refs: ReadonlyMap<string, string>): string | undefined {
-  const listed = git.out(["ls-remote", "--refs", "origin", ...refs.keys()], NETWORK);
+export function changedRefs(git: Git, refs: ReadonlyMap<string, string>, absent?: string): string | undefined {
+  const listed = git.out(["ls-remote", "--refs", "origin", ...refs.keys(), ...absent ? [absent] : []], NETWORK);
   if (!listed.ok) return listed.reason;
   const lines = new Set(listed.value.split("\n"));
   for (const [ref, sha] of refs) {

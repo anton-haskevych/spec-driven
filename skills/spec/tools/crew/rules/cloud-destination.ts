@@ -43,9 +43,16 @@ export function retryProblem(previous: Worker, next: Worker, reconciled?: string
   if (!interruptedLaunch(previous)) return reconciled ? "the previous cloud launch changed" : undefined;
   if (next.cwd && ((previous.cwd && previous.cwd !== next.cwd) || (previous.branch && previous.branch !== next.branch)))
     return "the original cloud checkout changed";
-  if (!next.cloud || next.run !== previous.run || next.host !== previous.host || next.cloud.profile?.home !== cloud?.profile?.home ||
+  if (!sameWork(previous, next) || !next.cloud || next.run !== previous.run || next.host !== previous.host || next.cloud.profile?.home !== cloud?.profile?.home ||
     next.cloud.profile?.source !== cloud?.profile?.source || next.cloud.filled !== cloud?.filled) return "waiting for the original cloud destination";
   if (previous.id !== reconciled || previous.session === next.session) return "the interrupted cloud launch has not been reconciled";
+}
+
+export function retryCheckout(crews: Crews, worker: Worker) {
+  const retry = worker.cloud?.retryOf;
+  if (!retry) return;
+  const previous = crews.workers.find(row => row.id === retry);
+  return previous ? retryProblem(previous, worker, retry) : "the interrupted cloud worker is missing";
 }
 
 export function heldDestination(history: readonly Worker[]): Worker | undefined {
