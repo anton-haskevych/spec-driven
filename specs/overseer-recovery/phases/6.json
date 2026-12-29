@@ -10,7 +10,21 @@
     {
       "id": "6.1",
       "text": "Split worker observation, folder lookup and placement from the launcher. Give preview and status only the read capabilities they need. Remove throwing placeholder callbacks, repeated worker-world construction and the named launch dependency on the tick command. [D6]",
-      "done": false
+      "done": true,
+      "evidence": "5d61fc612c321cea6904474d0f31cc2bd48a72e4 on origin/feat/overseer-recovery-pr-e",
+      "doneAt": "2026-12-29T03:53:05.021Z",
+      "doneBy": "cloud-a56335fd",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-a56335fd"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-e"
     },
     {
       "id": "6.2",
