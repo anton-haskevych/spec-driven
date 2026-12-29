@@ -48,11 +48,11 @@ export async function planCommand(projectDir: string, args: readonly string[], d
     if (!also) return refused("Invalid scope");
     const draft = readDraft(isAbsolute(file) ? file : join(projectDir, file));
     if (!draft.ok) return refused(draft.reason);
-    // Waits: the revision is checked against the plan on origin, and a change that comes after it could undo part of it.
-    const left = await sendFirst(gitAt(projectDir, deps.runner), deps);
-    if (left) return refused(left);
     try {
-      if (apply) return await saveRevision(projectDir, spec, draft.value, deps, also);
+      if (apply) {
+        const left = await sendFirst(gitAt(projectDir, deps.runner), deps);
+        return left ? refused(left) : await saveRevision(projectDir, spec, draft.value, deps, also);
+      }
       const observed = await observePlans(projectDir, deps, [spec, ...also]);
       const { after, preview, nodes } = prepareRevision(projectDir, spec, draft.value, deps, also, observed.plans);
       const readiness = await planReadiness(projectDir, spec, observed, after, nodes);

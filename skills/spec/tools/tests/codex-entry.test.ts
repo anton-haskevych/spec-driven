@@ -93,10 +93,13 @@ test("a helper only reads, and a merge waits until Codex can say who asks", asyn
   const helper = as({ ok: true, value: true });
   for (const change of [["push"], ["context", "execute", "alpha", "1"], ["phase", "tick", "alpha", "1", "1.1"]]) await expect(helper(...change)).rejects.toThrow("helper");
   expect(await helper("context", "status", "alpha")).toBe("ran");
+  const direct = ["crew", "direct", "--spec", "alpha", "plan", "revise", "alpha", "--file", "draft.json"];
+  expect(await helper(...direct)).toBe("ran");
+  await expect(helper(...direct, "--apply")).rejects.toThrow("helper");
   const silent = as({ ok: false, reason: "no daemon" });
   await expect(silent("pr", "merge", "7")).rejects.toThrow("no daemon");
   expect(await silent("phase", "tick", "alpha", "1", "1.1")).toBe("ran");
-  expect(ran).toEqual(["context", "phase"]);
+  expect(ran).toEqual(["context", "crew", "phase"]);
 });
 
 test("nobody and somebody unclear can't even look", async () => {

@@ -49,6 +49,7 @@ import { SESSION_USAGE, sessionCommand } from "./commands/session";
 import { SHIP_USAGE, shipCommand } from "./commands/ship";
 import { SPEC_STATUS_USAGE, specStatusCommand } from "./commands/spec-status";
 import { TREES_USAGE, treesCommand, systemPlaceDeps } from "./commands/trees";
+import { onlyLooks } from "./runtime/write-guard";
 import { runsFromSource } from "./core/from-source";
 import { findSpecs } from "./core/spec-folders";
 import { bringUpToDate } from "./sync/bring-up-to-date";
@@ -102,12 +103,12 @@ export const COMMANDS: Record<string, Command> = {
   "resolve-docs": { board: (args) => args.includes("--push"), usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
   "merge-back": { board: (args) => args.includes("--push"), usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
   "close-check": { usage: CLOSE_CHECK_USAGE, async run(dir, args, { deps }) {
-    if (!hasCloseEvidence(dir, deps?.runner)) await bringUpToDate(dir, deps);
+    if (!hasCloseEvidence(dir, deps?.runner)) await bringUpToDate(dir, deps, { writes: false });
     return closeCheckReport(dir, args, deps?.runner, deps?.now(), deps?.env);
   } },
   claim: { board: always, usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment !== undefined }) },
   edits: { usage: EDITS_USAGE, run: (dir, args) => editsCommand(dir, args) },
-  crew: { board: ([action]) => !crewAction(action)?.facts.needsNoBoard, usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
+  crew: { board: ([action]) => !crewAction(action)?.facts.needsNoBoard, usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given, onlyLooks(command)), given) },
   focus: { board: always, usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },
   ship: { board: always, usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
   finish: { usage: FINISH_USAGE, run: (dir, args, given) => finishCommand(dir, args, given, given.deps) },
@@ -135,15 +136,16 @@ export const USAGE = `usage: bun spec.ts ${Object.values(COMMANDS)
   .map((command) => command.usage)
   .join(" | ")}`;
 
-export async function run(argv: readonly string[], projectDir: string, deps: CommandDeps = {}): Promise<string> {
+export async function run(argv: readonly string[], projectDir: string, deps: CommandDeps = {}, observed = false): Promise<string> {
   const [name, ...args] = argv;
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (!command) return USAGE;
   if (asksHow(args)) return `usage: bun spec.ts ${command.usage}`;
-  if (command.board?.(args) && !args.includes("--local")) await bringUpToDate(projectDir);
+  const looking = onlyLooks(argv);
+  if (!observed && command.board?.(args) && !args.includes("--local")) await bringUpToDate(projectDir, deps.deps, looking ? { writes: false } : {});
   const act = async () => command.run(projectDir, args, deps);
   const { crews } = deps;
-  if (!crews || crews.notMoved || name === "context" || name === "session") return act();
+  if (looking || !crews || crews.notMoved || name === "context" || name === "session") return act();
   return afterChange(act, () => upkeepSoon(crews.hub, crews.project, projectDir, Date.now(), undefined, deps.deps?.runner));
 }
 
