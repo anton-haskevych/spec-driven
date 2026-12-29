@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { TRAITS } from "../crew/host-traits";
 
-// A worker runs in one of three places, and a fourth may come. What decides by place in the crew has to stop compiling then,
+// A worker runs in one of four places, and another may come. What decides by place in the crew has to stop compiling then,
 // so it is a record over HostKey, a question to the host, or a switch without a default. These three shapes compile with a
 // new place and take it for one of the old ones.
 
@@ -25,18 +25,10 @@ function guesses(source: string): string[] {
 }
 
 test("nothing in the crew guesses where a worker runs", () => {
-  // Remove with the two-host file migration. Repeated comparisons count separately.
   const files = ["crew/**/*.ts", "commands/crew/**/*.ts"].flatMap((pattern) => [...new Bun.Glob(pattern).scanSync({ cwd: tools, absolute: true })]);
   expect(files.length).toBeGreaterThan(100);
   const found = files.flatMap(file => guesses(readFileSync(file, "utf8")).map(guess => relative(tools, file) + ": " + guess));
-  expect(found.sort()).toEqual([
-    'crew/move/old-crews.ts: worker.host === "claude"',
-    'crew/move/old-reservations.ts: runtime !== "claude"',
-    'crew/move/old-reservations.ts: runtime !== "codex"',
-    'crew/move/old-reservations.ts: work.host === "claude"',
-    'crew/move/old-reservations.ts: work.host === "codex"',
-    'crew/move/settle.ts: worker.host === "codex"',
-  ]);
+  expect(found).toEqual([]);
 });
 
 test("each shape of a guess is seen, and what the compiler checks is let through", () => {

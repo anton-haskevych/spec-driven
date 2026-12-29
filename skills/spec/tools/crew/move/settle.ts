@@ -1,3 +1,4 @@
+import { threadBeforeStart } from "./old-reservations";
 import { describeLiveness, type Liveness } from "../../runtime/liveness";
 import { clashWith, type Closing, type CrewRun, type Worker } from "../rules/crews";
 import type { Need } from "../rules/worker-need";
@@ -40,7 +41,7 @@ const runs = (judged: Judged | undefined) => judged?.liveness.kind === "running"
 
 function stillHere(worker: Worker, from: "reservation" | "run note", judged: Judged | undefined, now: number): Worker {
   if (worker.state === "starting") return withdrawn(worker, "nothing was sent before the move to the hub", now);
-  if (worker.state === "uncertain" && worker.host === "codex" && worker.thread === undefined) return withdrawn(worker, "it was never sent", now);
+  if (worker.state === "uncertain" && threadBeforeStart(worker.host) && worker.thread === undefined) return withdrawn(worker, "it was never sent", now);
   if (judged?.liveness.kind === "ended") return ended(worker, describeLiveness(judged.liveness), judged.closing ?? {}, now);
   if (from === "run note" && !runs(judged)) return ended(worker, "nobody saw it run when the crews moved to the hub", {}, now);
   return worker;

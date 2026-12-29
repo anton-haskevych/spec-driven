@@ -1,6 +1,5 @@
 import type { Env } from "../core/env";
 import type { Result } from "../core/result";
-import { claudeFlags, type SessionLaunch } from "./command-line";
 import { terminalWord } from "./request";
 
 export type Terminal = "orca" | "tmux" | "iTerm" | "Terminal" | "kitty";
@@ -11,14 +10,7 @@ export interface TerminalPlan {
 }
 
 // A command line in a folder, in a tab or window of its own.
-export type Tab = Pick<SessionLaunch, "title" | "projectDir" | "command" | "shellLine">;
-
-export function terminalPlan(launch: SessionLaunch, env: Env): Result<TerminalPlan> {
-  if (pickTerminal(env) !== "orca") return tabPlan(launch, env);
-  if (launch.effort && !launch.model) return { ok: false, reason: "orca: --effort needs --model: set SPEC_LAUNCH_MODEL too" };
-  if (!terminalWord(env.ORCA_CLI_COMMAND ?? "")) return INVALID;
-  return { ok: true, value: { terminal: "orca", argv: launchArgv("orca", launch, env) } };
-}
+export interface Tab { title: string; projectDir: string; command: string; shellLine: string }
 
 export function tabPlan(tab: Tab, env: Env): Result<TerminalPlan> {
   const terminal = pickTerminal(env);
@@ -43,11 +35,7 @@ export function pickTerminal(env: Env): Terminal | undefined {
   return undefined;
 }
 
-export function launchArgv(terminal: Terminal, launch: SessionLaunch, env: Env = {}): string[] {
-  return terminal === "orca" ? orcaArgv(launch, env) : tabArgv(terminal, launch, env);
-}
-
-function tabArgv(terminal: Exclude<Terminal, "orca">, tab: Tab, env: Env): string[] {
+export function tabArgv(terminal: Exclude<Terminal, "orca">, tab: Tab, env: Env = {}): string[] {
   switch (terminal) {
     case "tmux":
       return ["tmux", "new-window", "-d", "-n", tab.title, "-c", tab.projectDir, tab.command];
@@ -58,15 +46,6 @@ function tabArgv(terminal: Exclude<Terminal, "orca">, tab: Tab, env: Env): strin
     case "kitty":
       return kittyArgv(tab, env);
   }
-}
-
-// Chat or terminal follows the user's Chat | CLI choice, and Orca titles the tab itself.
-// `--focus` because Orca (seen on 1.4.279) leaves a chat launched in the background out of the
-// sidebar until it is opened from session history: it runs, but nobody can see it.
-// Never a bare `orca` on Linux: that is the GNOME screen reader.
-function orcaArgv(launch: SessionLaunch, env: Env): string[] {
-  const orca = env.ORCA_CLI_COMMAND || "orca";
-  return [orca, "agent", "launch", "--agent", "claude", "--worktree", `path:${launch.projectDir}`, "--focus", ...claudeFlags(launch), "--prompt", launch.prompt];
 }
 
 // With kitty's remote control on (`listen_on`, which puts KITTY_LISTEN_ON in every child's

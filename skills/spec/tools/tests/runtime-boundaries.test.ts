@@ -5,7 +5,7 @@ import { dirname, join, relative } from "node:path";
 import { extensions, files, loadedBy, moduleSpecifier, publicWorkflows, pureRules, shipped, shippedAt, tools, writtenImports } from "./module-graph";
 import { importScanner, runtimeImports } from "./real-git/scan";
 
-const policy = files("{claims,board,trees,crew}/**/*." + extensions);
+const policy = files("{claims,board,trees,crew,launch}/**/*." + extensions);
 const shared = [...policy, ...files("runtime/*." + extensions), join(tools, "sessions/live.ts")];
 
 test("policy and shared runtime modules cannot reach native adapters through helpers", () => {
@@ -116,15 +116,11 @@ const HOST = /^runtime\/(claude|codex)\//;
 const ENTRY = /^(commands|hooks)\//;
 const GIT = /^core\/(git|run|local-git|remote-push|land-on|merge-tree)/;
 
-const HOST_OR_ENTRY_IMPORTS = [
-  "launch/command-line.ts → runtime/claude/launch.ts",
-];
-
 test("only entries and host adapters import commands, hooks or a host adapter, in every folder", () => {
   // Files at the top (spec.ts, codex.ts, dispatch.ts) are entries.
   const shared = shipped.filter((file) => { const path = relative(tools, file); return path.includes("/") && !ENTRY.test(path) && !HOST.test(path); });
   const crossings = shared.flatMap((file) => writtenImports(file).filter((path) => ENTRY.test(path) || HOST.test(path)).map((path) => relative(tools, file) + " → " + path));
-  expect(crossings.sort()).toEqual(HOST_OR_ENTRY_IMPORTS);
+  expect(crossings.sort()).toEqual([]);
 });
 
 test("Codex entry points load only their own adapters and adapters never import entries", () => {

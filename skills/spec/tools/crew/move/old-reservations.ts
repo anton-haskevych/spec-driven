@@ -17,6 +17,19 @@ export interface OldRow {
   runFile?: string;
 }
 
+export function threadBeforeStart(host: Worker["host"]) {
+  switch (host) {
+    case "claude": return false;
+    case "codex": return true;
+  }
+}
+
+function oldRuntime(runtime: unknown) {
+  switch (runtime) {
+    case "claude": case "codex": return runtime;
+  }
+}
+
 type Fields = Record<string, unknown>;
 
 const text = (value: unknown) => typeof value === "string" && value !== "" ? value : undefined;
@@ -33,9 +46,9 @@ interface Identity extends Pick<Worker, "id" | "host" | "kind" | "spec" | "targe
 // Without these nobody can say whose work it is.
 function identityOf(row: Fields): Identity | undefined {
   const { kind, spec, id: target } = fieldsOf(row.target);
-  const { runtime } = fieldsOf(row.source);
+  const runtime = oldRuntime(fieldsOf(row.source).runtime);
   const id = text(row.launchKey), run = text(row.run), about = text(spec), on = text(target);
-  if ((kind !== "execute" && kind !== "babysit") || (runtime !== "claude" && runtime !== "codex") || !id || !run || !about || !on) return undefined;
+  if ((kind !== "execute" && kind !== "babysit") || !runtime || !id || !run || !about || !on) return undefined;
   return { id, run, host: runtime, kind, spec: about, target: on, title: kind === "execute" ? launchTitle(about, kind, on) : `${about} ${kind} ${on}` };
 }
 
@@ -60,10 +73,10 @@ function reservedWorker(row: Fields, project: string, file: OldFile, at: number)
   // Until it was placed, a row named the clone's own folder.
   const cwd = reservation.cwd === reservation.repository ? undefined : text(reservation.cwd);
   const madeAt = time(reservation.dispatchedAt) ?? tabOpenedAt(run) ?? at;
-  const thread = work.host === "codex" ? session : undefined;
+  const thread = threadBeforeStart(work.host) ? session : undefined;
   const branch = text(checkout.branch), turn = text(handle.turn), digest = text(row.inputDigest), shutdown = text(checkout.shutdown);
   // Codex names a thread before the first message goes out, so a thread alone is no arrival. A session of its own is there already.
-  const arrived = known !== undefined && (work.host === "claude" || row.state !== "outcome-unknown" || run.startsWith(INDEPENDENT));
+  const arrived = known !== undefined && (!threadBeforeStart(work.host) || row.state !== "outcome-unknown" || run.startsWith(INDEPENDENT));
   return {
     ...crewOf(run),
     worker: {

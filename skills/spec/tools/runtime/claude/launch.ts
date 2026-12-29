@@ -1,3 +1,4 @@
+import { shellQuote } from "../../launch/command-line";
 import type { Env } from "../../core/env";
 import type { Result } from "../../core/result";
 import { launchPrompt, terminalWord, type LaunchRequest } from "../../launch/request";
@@ -30,10 +31,6 @@ export function prepareClaude(request: LaunchRequest, env: Env): Result<ClaudeCo
   return { ok: true, value: { title, prompt, command, ...settings.value } };
 }
 
-export function inCheckout<T extends Pick<ClaudeCommand, "command">>(projectDir: string, launch: T): T & Pick<SessionLaunch, "projectDir" | "shellLine"> {
-  return { ...launch, projectDir, shellLine: `cd ${shellQuote(projectDir)} && ${launch.command}` };
-}
-
 export function launchSettings(env: Env): Result<Pick<SessionLaunch, "model" | "effort">> {
   const model = env.SPEC_LAUNCH_MODEL?.trim();
   if (model && (model.startsWith("-") || !terminalWord(model))) return { ok: false, reason: "invalid SPEC_LAUNCH_MODEL" };
@@ -44,8 +41,4 @@ export function launchSettings(env: Env): Result<Pick<SessionLaunch, "model" | "
 
 export function claudeFlags(launch: Pick<SessionLaunch, "model" | "effort">): string[] {
   return [...(launch.model ? ["--model", launch.model] : []), ...(launch.effort ? ["--effort", launch.effort] : [])];
-}
-
-export function shellQuote(text: string): string {
-  return `'${text.replaceAll("'", `'\\''`)}'`;
 }
