@@ -12,7 +12,7 @@ import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crew
 import { isSession, occupies, type Worker } from "../../crew/rules/crews";
 import { startRefusal, strangerRefusal } from "../../crew/rules/takeover";
 import { whyNotToCloud } from "../../crew/rules/writing-to-cloud";
-import { knownWorker } from "../../crew/worker-ports";
+import { knownWorker } from "../../crew/worker-identity";
 import { SPEC_NAME } from "../../launch/title";
 import { describeLiveness } from "../../runtime/liveness";
 import type { Message } from "../../runtime/worker-host";

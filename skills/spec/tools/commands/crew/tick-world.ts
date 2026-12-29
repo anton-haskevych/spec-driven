@@ -40,7 +40,7 @@ export interface TickBoards {
 }
 
 // `after`: it confirms a look from then, so it is refused when nobody could read the remote since.
-export type ObserveBoard = (after?: number) => Promise<Result<BoardInputs>>;
+export type ObserveBoard = (after?: number, refresh?: true) => Promise<Result<BoardInputs>>;
 
 export interface Report {
   done: string[];

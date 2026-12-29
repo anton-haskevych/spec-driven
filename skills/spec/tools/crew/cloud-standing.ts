@@ -3,7 +3,7 @@ import type { CloudNative } from "../runtime/worker-host";
 import { stopStatus } from "./rules/cloud-run";
 import { cloudReference, readPushed, type CloudSight } from "./cloud-observer";
 import type { CloudState } from "./rules/cloud-report";
-import { knownWorker } from "./worker-ports";
+import { knownWorker } from "./worker-identity";
 import { APP_NAMES } from "../runtime/identity";
 import type { Worker } from "./rules/crews";
 

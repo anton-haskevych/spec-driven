@@ -37,6 +37,15 @@ describe("plan reads through the command's seams", () => {
     expect(plans.isJoined("alpha")).toBe(true);
   });
 
+  test("a plan reader never resolves the sender or change queue", () => {
+    const { recordPorts } = joinedAlpha();
+    const seams = {
+      get startSender(): never { throw Error("sender requested"); },
+      recordPorts: () => ({ ...recordPorts(), get changes(): never { throw Error("queue requested"); } }),
+    };
+    expect(readPlansAt(boardOn(), { runner: origin(), seams }, NOW).joined("alpha")?.phases[0]?.id).toBe("1");
+  });
+
   test("a shared read does not silently populate a cold checkout", () => {
     const seams = joinedAlpha();
     readPlansAt(boardOn(), { runner: origin(), seams }, NOW);

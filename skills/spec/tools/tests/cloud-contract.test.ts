@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { cloudPorts as productionPorts } from "../commands/crew/cloud-ports";
-import { workerWorld } from "../commands/crew/crew-workers";
+import { workerWorld } from "../commands/crew/worker-observation";
 import { planning } from "../plan/intents";
 import { tickPlan } from "../plan/ops/tick";
 import { phaseDocPath } from "../plan/kinds";
@@ -11,7 +11,8 @@ import { runAction } from "../core/run-action";
 import { launch } from "../crew/actions/launch";
 import { workerRow } from "../crew/actions/worker-row";
 import { carryAll } from "../crew/actions/carry-cloud";
-import { workerPorts, knownWorker } from "../crew/worker-ports";
+import { workerPorts } from "../crew/worker-ports";
+import { knownWorker } from "../crew/worker-identity";
 import { cloudHost } from "../runtime/claude/cloud-host";
 import { codexCloudHost } from "../runtime/codex/cloud-host";
 import { fastCrewDeps } from "./crew-fake-deps";

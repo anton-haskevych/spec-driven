@@ -16,7 +16,7 @@
    - A phase holding two jobs that could run side by side: split it.
    - Ship-alone groups: take the `Ships alone?` suggestions (code another phase needs deployed). Such a group is cut from main and PRs to main, may not need another group's phase, and is frozen once its branch exists.
 
-   Before the crew starts, only plan revisions run: `crew direct --spec <spec> plan revise <spec> --file <changes.json>`, then the saved preview with `--apply`. Afterwards never reorganize a running plan because of a prediction.
+   Before the crew starts, inspect with `crew direct --spec <spec> plan show <spec>`. Preview with `crew direct --spec <spec> plan revise <spec> --file <changes.json>`. Use the saved preview with `--apply` for an authorized correction. Afterwards never reorganize a running plan because of a prediction.
 5. **One message**, ending `Starting.`, never `Go?`: nothing in a one-spec crew is open.
    ```
    Crew for <spec>: <workers> workers, <babysitters> babysitters (settings) · <n> of 6 slots busy.

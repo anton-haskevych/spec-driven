@@ -1,3 +1,4 @@
+import { recordPortsOf } from "../sync/write-ports";
 import { cardDocPath } from "../cards/paths";
 import { cardDoc } from "./record-factories";
 import { cloudSteps } from "../commands/crew/cloud-steps";
@@ -7,7 +8,7 @@ import { valueOf } from "./hub-fixture";
 import { crewAtWork } from "./release-crew";
 import { SESSION } from "./release-repo";
 import { gitAt } from "../core/git";
-import { systemGitSeams, type GitSeams } from "../core/git-seams";
+import type { GitSeams } from "../core/git-seams";
 import { changesHere } from "../record/changes-here";
 import { planning } from "../plan/intents";
 import { tickPlan } from "../plan/ops/tick";
@@ -141,8 +142,8 @@ async function delayed({ getRepo, start, releasesOf, nextBranch }: Replay) {
   const changes = changesHere(gitAt(repo.dir, isolatedRunner), () => {})!;
   const saved = changes.save({ command: "tick", args }, tickPlan(args), planning);
   if (saved.kind !== "saved") throw Error(JSON.stringify(saved));
-  const attempt = (during: () => Promise<void>) => prs.proceed(gh, { recordPorts(git, startSender) {
-    const ports = systemGitSeams.recordPorts(git, startSender)!;
+  const attempt = (during: () => Promise<void>) => prs.proceed(gh, { recordPorts(git) {
+    const ports = recordPortsOf(git, {})!;
     return { ...ports, changes: { ...changes, async letLeave(these) {
       expect(valueOf(changes.waiting()).filter(these).map(row => row.id)).toEqual([saved.id]);
       await during();

@@ -1,5 +1,6 @@
 import type { Git } from "../core/git";
-import { recordPortsOf, type Seamed } from "../core/git-seams";
+import type { Seamed } from "../core/git-seams";
+import { recordPortsOf } from "../sync/write-ports";
 import { isPlainObject } from "../record/document";
 import type { UnsentChange } from "../record/unsent";
 import { crewId } from "../runtime/identity";

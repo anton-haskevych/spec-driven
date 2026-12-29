@@ -1,4 +1,5 @@
 import type { Seamed } from "../core/git-seams";
+import { onDemand } from "../core/on-demand";
 import { join } from "node:path";
 import type { BoardInputs } from "../board/inputs";
 import type { Env } from "../core/env";
@@ -37,7 +38,9 @@ export interface CrewDeps extends Seamed {
   cloudAt?(home: string): WorkerHosts["claude-cloud"];
 }
 
-let plugin: ReturnType<typeof inspectCandidate> | undefined;
+export type CrewObservation = Pick<CrewDeps, "hosts" | "runner" | "env" | "now" | "claudeHome" | "claudeAt" | "cloudAt">;
+
+export const runningPlugin = onDemand(() => inspectCandidate(join(import.meta.dir, "../../../..")));
 
 export function systemCrewDeps(hosts: WorkerHosts, chatOf: ChatOf): CrewDeps {
   const claudeHome = defaultClaudeHome();
@@ -49,7 +52,7 @@ export function systemCrewDeps(hosts: WorkerHosts, chatOf: ChatOf): CrewDeps {
     claudeHome,
     env: process.env,
     now: () => new Date(),
-    plugin: () => (plugin ??= inspectCandidate(join(import.meta.dir, "../../../.."))),
+    plugin: runningPlugin,
     liveSessions: () => loadLiveSessions(claudeHome, psProcStarts(systemRunner), ownSessionId(process.env)),
   };
 }

@@ -5,8 +5,8 @@ import { reachOf } from "./commands/crew/arriving-worker";
 import { executionDeps } from "./commands/crew/runtime";
 import type { Env } from "./core/env";
 import { findProjectDir } from "./core/spec-folders";
-import type { CrewDeps } from "./crew/deps";
-import { runForSession } from "./dispatch";
+import { runningPlugin, type CrewDeps } from "./crew/deps";
+import { printsUsage, runForSession } from "./dispatch";
 import { withInstructions } from "./runtime/codex/entry";
 import { parseInvocation } from "./runtime/codex/invocation";
 import { appOf } from "./runtime/identity";
@@ -14,11 +14,13 @@ import { inspectCandidate } from "./runtime/package/candidate";
 import { ownSessionId } from "./sessions/own";
 
 // Codex's way to the same commands as spec.ts. It says who asks, and what Claude learns while it loads the skill.
-export async function runCodexCommand(argv: readonly string[], project: string, deps: CrewDeps = executionDeps(), run = runForSession): Promise<string> {
-  const session = callerOf(deps.env);
+export async function runCodexCommand(argv: readonly string[], project: string, deps?: CrewDeps, run = runForSession): Promise<string> {
+  const session = callerOf(deps?.env ?? process.env);
   const root = realpathSync(join(import.meta.dir, "../../.."));
   const { command, isBare, revision, hold } = parseInvocation(argv, root);
-  if (revision !== undefined) checkRevision(revision, deps);
+  if (revision !== undefined) checkRevision(revision, deps?.plugin ?? runningPlugin);
+  if (printsUsage(command)) return run(command, project, deps, { hold });
+  deps ??= executionDeps();
   if (reachOf(command) !== "nothing") await refuseHelper(session, command, deps);
   if (!isBare) return run(command, project, deps, { hold });
   let mode: string | undefined;
@@ -34,7 +36,7 @@ function callerOf(env: Env): string {
   return session;
 }
 
-function checkRevision(expected: string, { plugin }: CrewDeps): void {
+function checkRevision(expected: string, plugin: CrewDeps["plugin"]): void {
   const running = plugin();
   if (!running.ok) throw Error(running.reason);
   if (running.value.revision !== expected) throw Error("this is another package than the revision names. Use the skill path you were given");

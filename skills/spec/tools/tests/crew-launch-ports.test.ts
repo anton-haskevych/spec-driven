@@ -6,6 +6,7 @@ import { phaseDoc, specDoc } from "./record-factories";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { lookAfterAll } from "../crew/actions/tick";
 import { launch } from "../crew/actions/launch";
 import { workerRow } from "../crew/actions/worker-row";
 import { runAction } from "../core/run-action";
@@ -23,13 +24,13 @@ let folder: Tree | undefined;
 afterEach(() => folder?.cleanup());
 
 // One worker that has its slot, in a crew whose host is a stub of `claude --bg`.
-function starting({ kind = "execute", target = "1", told = {}, ...world }: Partial<LaunchWorld> & Partial<Pick<Worker, "kind" | "target">> & { told?: Partial<Told> } = {}) {
+function starting({ origin, kind = "execute", target = "1", told = {}, ...world }: Partial<LaunchWorld> & Partial<Pick<Worker, "kind" | "target">> & { origin?: string; told?: Partial<Told> } = {}) {
   folder = createTree("launch-ports-");
   folder.write("tree/.git", "gitdir: elsewhere\n");
   const tree = join(folder.root, "tree"), briefs = join(folder.root, "briefs");
   const deps = fastCrewDeps("/crm", {
     claude: [[["claude", "--bg"], { stdout: "backgrounded · c0ffee12 · tags execute 1\n" }]],
-    gitAnswers: [[["git", "rev-parse", "HEAD"], { stdout: "abc123\n" }], [["git", "remote", "get-url", "origin"], { code: 2, stderr: "No such remote" }], [["ps", "-axo", "pid=,pgid=,ppid=,lstart=,comm="], { stdout: `${process.pid} ${process.pid} 1 Mon Oct 12 21:00:00 2026 bun\n` }]],
+    gitAnswers: [[["git", "rev-parse", "HEAD"], { stdout: "abc123\n" }], [["git", "remote", "get-url", "origin"], origin ? { stdout: origin } : { code: 2, stderr: "No such remote" }], [["ps", "-axo", "pid=,pgid=,ppid=,lstart=,comm="], { stdout: `${process.pid} ${process.pid} 1 Mon Oct 12 21:00:00 2026 bun\n` }]],
   });
   const added: Placement = { kind: "added", path: tree, branch: "feat/tags", how: "created", setup: { copied: [] }, bootstrap: "fresh-tree" };
   const row: Worker = { id: "w1", project: "crm", run: "r1", host: "claude", kind, spec: "tags", target, title: `tags ${kind} ${target}`, madeAt: CREW_NOW.getTime(), state: "starting" };
@@ -38,10 +39,22 @@ function starting({ kind = "execute", target = "1", told = {}, ...world }: Parti
   store.change((crews) => ({ ok: true, value: { ...crews, workers: [{ ...row, sender: asked.me }] } }));
   const ports = launchPorts({ deps, store, briefs, placeTree: async () => ({ ok: true, value: added }),
     toldTo: () => ({ hold: false, notes: ["Merge main first"], ...told }), objection: async () => undefined, ...world });
-  const start = () => runAction(workerRow(store, "o1", "w1"), launch(Object.assign(asked, ports, { instructionsFor: () => ({ ok: true as const, value: { ids: [], lines: [] } }) })));
+  const workers = Object.assign(asked, ports, { instructionsFor: () => ({ ok: true as const, value: { ids: [], lines: [] } }) });
+  const start = () => runAction(workerRow(store, "o1", "w1"), launch(workers));
+  const settle = () => lookAfterAll({ store, workers, by: "o1" });
   const sent = () => deps.runner.calls.find(([command, flag]) => command === "claude" && flag === "--bg");
-  return { start, sent, ports, tree, briefs, deps, saved: () => store.read().workers[0]! };
+  return { start, settle, sent, ports, tree, briefs, deps, saved: () => store.read().workers[0]! };
 }
+
+test("looking after the same process's reservation leaves placement to its launch", async () => {
+  const f = starting();
+  await f.settle();
+  expect(f.saved().state).toBe("starting");
+  expect(f.saved().cwd).toBeUndefined();
+  expect(f.sent()).toBeUndefined();
+  await f.start();
+  expect(f.saved().state).toBe("started");
+});
 
 test("a worker starts in its folder and is told its work, its notes and what is new there", async () => {
   const { start, sent, saved, ports, tree, briefs } = starting();
@@ -79,7 +92,7 @@ test("a new sitter after approval can receive the configured default without a l
 });
 
 test.each([true, false])("board hold present: %s, clearing uses settings despite file auto", async held => {
-  const at = starting();
+  const at = starting({ origin: "/origin.git" });
   const record = fakeRecord();
   Object.assign(at.deps, { seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } } satisfies Seamed);
   seedRecord(record, {

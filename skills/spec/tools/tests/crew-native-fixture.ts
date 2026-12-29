@@ -2,7 +2,7 @@ import { expect } from "bun:test";
 import type { Worker } from "../crew/rules/crews";
 import { assignmentDigest } from "../runtime/codex/worker-start-native";
 import { livenessOf } from "../runtime/liveness";
-import { knownWorker } from "../crew/worker-ports";
+import { knownWorker } from "../crew/worker-identity";
 import { workerStart } from "../crew/start-request";
 import { codexHost } from "../runtime/codex/worker-host";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";

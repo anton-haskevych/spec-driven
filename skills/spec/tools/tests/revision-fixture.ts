@@ -4,13 +4,17 @@ import { fakeRemote } from "./fake-remote";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { planCommand } from "../commands/plan";
+import type { SpecDoc } from "../plan/docs/spec-doc";
 import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { fakeCheckout, joinDeps } from "./command-deps";
 import { seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { joinedFiles, withSettings, type Tree } from "./tree";
 
-export function revisionFixture(tree: Tree) {
+export function revisionFixture(tree: Tree, phases = [
+  phaseDoc({ gate: "outward", tasks: [task({ gate: true, text: "Gate: Publish" })] }),
+  phaseDoc({ id: "2", tasks: [task({ id: "2.1", text: "Hidden implementation detail" })] }),
+], spec: Partial<SpecDoc> = {}) {
   withSettings(tree);
   tree.write(".git/HEAD", "");
   const commonDir = join(realpathSync(tree.root), ".git");
@@ -26,12 +30,8 @@ export function revisionFixture(tree: Tree) {
     [["git", "fetch", "-q", "--stdin", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin"], {}],
     [["git", "--no-replace-objects", "cat-file", "--batch"], { get stdout() { return onOrigin.commits; } }],
   ] });
-  const phases = [
-    phaseDoc({ gate: "outward", tasks: [task({ gate: true, text: "Gate: Publish" })] }),
-    phaseDoc({ id: "2", tasks: [task({ id: "2.1", text: "Hidden implementation detail" })] }),
-  ];
   joinedFiles(tree, phases);
-  seedRecord(checkout.record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT }) });
+  seedRecord(checkout.record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT, ...spec }) });
   const claims = fakeRemote();
   const race = { interrupt: false, beforePush: () => {} };
   const commits = new Map<string, ReadClaim>();

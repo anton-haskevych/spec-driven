@@ -1,32 +1,11 @@
-import { ghClient, prLookup } from "../../pr/gh";
 import type { BoardInputs } from "../../board/inputs";
 import { crewCandidates } from "../../board/lanes";
 import { splitKey } from "../../core/row-key";
-import { loadBoardInputs } from "../../board/load";
 import type { Result } from "../../core/result";
-import type { CrewDeps } from "../../crew/deps";
 import { specLayout } from "../../pr/groups";
 import { questionRows } from "../../questions/list";
 import { recordViewOf } from "../../record/read";
 import type { LiveSession } from "../../sessions/live";
-import { bringUpToDate } from "../../sync/bring-up-to-date";
-import { ownSessionId } from "../../sessions/own";
-import type { TickBoards } from "./tick-world";
-
-// The board and GitHub as a tick reads them.
-export function systemBoards(projectDir: string, deps: CrewDeps): Required<TickBoards> {
-  return {
-    async world(_spec, refresh) {
-      const own = ownSessionId(deps.env);
-      const current = await bringUpToDate(projectDir, deps, { now: () => deps.now().getTime(), ...(refresh && { every: 0 }) });
-      if (refresh && !current) return { ok: false, reason: "cannot refresh the board after the release step" };
-      const inputs = await loadBoardInputs(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps, deps.now());
-      if (!inputs.ok) return inputs;
-      return { ok: true, value: selectionWorld(inputs.value, deps.now()) };
-    },
-    lookup: branch => prLookup(ghClient(projectDir, deps.runner), branch),
-  };
-}
 
 function publishedHandoffs(inputs: BoardInputs) {
   const paths = new Map<string, string>();
@@ -47,10 +26,10 @@ function publishedHandoffs(inputs: BoardInputs) {
   return paths;
 }
 
-export function selectionWorld(inputs: BoardInputs, now: Date, proposed?: ReadonlyMap<string, import("../../plan/state-source").JoinedPlan>) {
+export function selectionWorld(inputs: BoardInputs, now: Date, proposed?: ReadonlyMap<string, import("../../plan/state-source").JoinedPlan>, spec?: string) {
   const sessions: Result<LiveSession[]> = inputs.sessions === "local" ? { ok: false, reason: "sessions not read" } : inputs.sessions;
   const view = recordViewOf(inputs.plans.record);
-  const questions = (view ? questionRows(view) : []).filter(q => !proposed?.has(q.spec));
+  const questions = (view ? questionRows(view) : []).filter(q => proposed?.get(q.spec)?.questions === undefined);
   for (const [spec, plan] of proposed ?? []) {
     for (const q of plan.questions ?? []) if (!q.answer) questions.push({ ...q, spec, version: "proposed" });
   }
@@ -60,5 +39,5 @@ export function selectionWorld(inputs: BoardInputs, now: Date, proposed?: Readon
   const phaseTasks = (name: string, phase: string) => inputs.plans.joined(name)?.phases.find((doc) => doc.id === phase)?.tasks;
   return { knownClaims: inputs.knownClaims, owedMerges: inputs.owedMerges, prFailure: prs !== "local" && !prs.ok ? prs.reason : undefined,
     prs: prs !== "local" && prs.ok ? prs.value : [], plans: inputs.plans, sessions, nodes, claims: inputs.claims,
-    handoffs, joinedActivity: inputs.joinedActivity, ready: crewCandidates(inputs, now, new Set(handoffs.keys())), states, layouts, phaseTasks, questions };
+    handoffs, joinedActivity: inputs.joinedActivity, ready: crewCandidates(inputs, now, new Set(handoffs.keys()), spec), states, layouts, phaseTasks, questions };
 }

@@ -240,9 +240,5 @@ test("every folder must use the public workflow entries, including type imports"
     path.startsWith(from + "/") ? [] : imports.filter(target => target.startsWith(from + "/") && !except.includes(target.slice(from.length + 1))));
   expect(privateImports("new/helper.ts", ["plan/revision/preview.ts", "plan/revision/decision.ts"])).toEqual(["plan/revision/decision.ts"]);
   expect(shipped.flatMap(file => privateImports(relative(tools, file), writtenImports(file))
-    .map(target => relative(tools, file) + " → " + target)).sort()).toEqual([
-    "crew/launch-ports.ts → crew/actions/launch.ts",
-    "crew/worker-ports.ts → crew/actions/close.ts",
-    "crew/worker-ports.ts → crew/actions/launch.ts",
-  ]);
+    .map(target => relative(tools, file) + " → " + target))).toEqual([]);
 });

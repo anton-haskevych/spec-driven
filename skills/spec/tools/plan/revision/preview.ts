@@ -111,7 +111,7 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
   const destination = publication ? publication.destination : destinationOf(gitAt(root, deps.runner));
   const preview = { spec, draft, destination, sources, dependencies, base, assignments, warnings, pending: plans.pending, summary, affected, questions, preferredOrder, publication, outputs };
   const claims = affected.map(({ spec, phase }) => previous.find(p => p.spec === spec && p.phase === phase) ?? { spec, phase });
-  return { preview, before, after, inputs, files, claims };
+  return { preview, before, after, inputs, files, claims, nodes };
 }
 
 export interface RevisionPlans {

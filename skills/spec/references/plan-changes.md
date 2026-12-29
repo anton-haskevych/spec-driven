@@ -27,6 +27,8 @@ For an approved reorganization use [revision](#revise-existing-work-together). F
 
 Use this flow for an agreed reorganization or verified in-scope review corrections. The revision verifies each plan’s current home. Do not run join again for an existing board plan. During discussion only read or preview. Preserve every approval requirement. Leave individual phase commands for a single independent change. Never recreate an existing plan with `plan apply`.
 
+Claude Code and Codex use the same plan and crew recommendations. `plan show`, `ready <spec> --order` and a revision preview leave queued saves in place. They create no checkout and start no worker. A conditional recommendation names evidence the tool could not verify. Keep open decisions and review requirements in the plan until the board shows them resolved.
+
 1. Read `plan show <spec> --json`. Select `--phase <id>` for live task wording in each phase under review. Look at incoming waits, claims, conflicting ticks and open questions. Use `planVersion` from this view.
 2. Put the agreed changes in one JSON file outside the package. Use `plan revise <spec> --file <changes.json>`. For each other plan the user authorized, append `--also <name>`. Keep single-spec reviews within their own spec.
 3. Save the exact JSON output to a separate preview file. Check its summary, resolved tasks, source and destination, required guidance and approvals. Explain the impact in plain words. Stop for a material unresolved choice. Reconcile a pending change if it conflicts with the reviewed work. Independent progress can continue.

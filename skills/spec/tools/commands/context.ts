@@ -51,7 +51,7 @@ import { ownSession, ownSessionId } from "../sessions/own";
 import { boardWriter } from "../sessions/facts";
 import { crewId } from "../runtime/identity";
 import { gitAt } from "../core/git";
-import { recordPortsOf } from "../core/git-seams";
+import { recordPortsOf } from "../sync/write-ports";
 import type { SessionActor } from "../sessions/session-doc";
 import { recordViewOf } from "../record/read";
 
@@ -89,11 +89,8 @@ export function systemContextDeps(): ContextDeps {
   };
 }
 
-export async function contextPack(
-  projectDir: string,
-  request: ContextRequest & { inferredFrom?: string },
-  deps: ContextDeps = systemContextDeps(),
-): Promise<string> {
+export async function contextPack(projectDir: string, request: ContextRequest & { inferredFrom?: string },
+  deps: ContextDeps = systemContextDeps()): Promise<string> {
   if (!PACK_MODES.has(request.mode) || request.mode === "route") deps.onWorkflow?.(request.mode);
   if (!PACK_MODES.has(request.mode)) return "";
   const target = request.name ? { name: request.name, hint: request.hint, inferredFrom: request.inferredFrom } : inferContextTarget(projectDir, request, deps);

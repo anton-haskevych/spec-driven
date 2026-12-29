@@ -13,7 +13,7 @@ import { openRecordView } from "../../record/view";
 import { previewJoin } from "../join";
 import { JOIN_MAX_OPS, newSpecPlan } from "../../plan/new-spec";
 import { gitAt, type Git } from "../../core/git";
-import { recordPortsOf } from "../../core/git-seams";
+import { recordPortsOf } from "../../sync/write-ports";
 import { defaultBranch } from "../../core/run";
 import { cutSpecBranch, existingSpecBranches, startPlan, type StartSeen } from "../../crew/spec-branch-start";
 import { boardGraph, type BoardGraph } from "../../ready/board-graph";

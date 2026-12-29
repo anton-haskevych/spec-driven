@@ -6,7 +6,7 @@ import { quietDeadline, QUIET_MINUTES, reportsSilence } from "../../crew/rules/c
 import { occupies, type Worker } from "../../crew/rules/crews";
 import { needOf } from "../../crew/rules/worker-need";
 import { needLines, waitingLine } from "../../crew/tick-step";
-import { knownWorker } from "../../crew/worker-ports";
+import { knownWorker } from "../../crew/worker-identity";
 import { cloudAddress } from "./launch-in-cloud";
 import type { CrewWorkers } from "./crew-workers";
 

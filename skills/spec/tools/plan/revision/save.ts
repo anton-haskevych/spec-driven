@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { gitAt, type Git } from "../../core/git";
-import { recordPortsOf, type RecordPorts } from "../../core/git-seams";
+import { recordPortsOf } from "../../sync/write-ports";
+import type { RecordPorts } from "../../core/git-seams";
 import type { Env } from "../../core/env";
 import { isPlainObject } from "../../record/document";
 import { gitHistory } from "../../record/git-history";

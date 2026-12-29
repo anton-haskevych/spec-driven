@@ -2,7 +2,7 @@ import { prStatus } from "../commands/pr/status";
 import { prView } from "./pr-factories";
 import { stubRunner } from "./stub-runner";
 import { expect, test } from "bun:test";
-import { knownWorker } from "../crew/worker-ports";
+import { knownWorker } from "../crew/worker-identity";
 import { livenessOf } from "../runtime/liveness";
 import { crewTree } from "./crew-tick-fast";
 import { assignedWorker, codexOn } from "./crew-native-fixture";

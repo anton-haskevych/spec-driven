@@ -21,7 +21,7 @@ import { changeRun } from "../../crew/rules/starting";
 import { finish } from "../../crew/rules/takeover";
 import { remember } from "../../crew/run-notes";
 import { inScope, scopeWorld, type CrewScope } from "../../crew/scope";
-import type { Seen } from "../../crew/worker-ports";
+import type { Seen } from "../../crew/worker-observer";
 import { launchTitle } from "../../launch/title";
 import type { QuestionRow } from "../../questions/list";
 import { appOf } from "../../runtime/identity";

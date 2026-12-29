@@ -189,7 +189,10 @@ test("show has other machines' claims from the last round, and a change asks ori
     const tip = record.tip;
     expect(await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply")).toContain("assigned");
     expect(record.tip).toBe(tip);
-  } finally { process.env.SPEC_HUB = before; }
+  } finally {
+    if (before === undefined) delete process.env.SPEC_HUB;
+    else process.env.SPEC_HUB = before;
+  }
 });
 
 test("a frozen layout and unanswered questions cannot be bypassed through a batch", async () => {

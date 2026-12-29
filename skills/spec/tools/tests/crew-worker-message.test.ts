@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { knownWorker } from "../crew/worker-ports";
+import { knownWorker } from "../crew/worker-identity";
 import type { Worker } from "../crew/rules/crews";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { assignedWorker, codexOn, nativeFixture, ok, worker } from "./crew-native-fixture";

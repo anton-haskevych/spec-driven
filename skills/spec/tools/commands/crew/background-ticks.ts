@@ -15,10 +15,11 @@ import { pluginVersion } from "../../page/process";
 import { systemClock } from "../../pr/babysit/poll";
 import { codexThread } from "../../runtime/identity";
 import { claudeHomeEnv } from "../../sessions/live";
-import { withCrews } from "./open-crews";
+import { withCrews } from "./prepare-crews";
 import { executionDeps } from "./runtime";
 import { isCloudHeld } from "./cloud-filling";
-import { crewBoards, crewPass } from "./tick-crew";
+import { crewBoards } from "./observe-board";
+import { crewPass } from "./tick-crew";
 
 // The coordinator as a process of its own: who starts it, what it asks, and the ticks it starts.
 

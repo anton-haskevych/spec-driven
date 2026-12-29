@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { captureShutdown } from "../runtime/codex/worker-shutdown";
-import { knownWorker } from "../crew/worker-ports";
+import { knownWorker } from "../crew/worker-identity";
 import { nativeThread } from "./codex-fixture";
 import { codexAnswer, codexOn, completedWorker, helperFixture, worker as workerRow } from "./crew-native-fixture";
 

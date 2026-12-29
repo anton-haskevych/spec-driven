@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { knownWorker } from "../crew/worker-ports";
+import { knownWorker } from "../crew/worker-identity";
 import { workerStart } from "../crew/start-request";
 import { checkAssignment } from "../runtime/codex/worker-history";
 import { worker } from "./crew-native-fixture";

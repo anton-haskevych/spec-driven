@@ -1,7 +1,8 @@
 import { ago } from "../board/cells";
 import type { Env } from "../core/env";
 import { gitAt, type Git } from "../core/git";
-import { recordPortsOf, type Seamed } from "../core/git-seams";
+import type { Seamed } from "../core/git-seams";
+import { recordPortsOf } from "../sync/write-ports";
 import { systemRunner, type Runner } from "../core/run";
 import { recordReading } from "../record/shared-record";
 import type { Validate } from "../record/plan-writes";
