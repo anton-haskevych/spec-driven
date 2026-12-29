@@ -84,5 +84,18 @@
       "doneIn": "overseer-recovery-pr-b"
     }
   ],
-  "pr": "B"
+  "pr": "B",
+  "merges": [
+    {
+      "number": 185,
+      "head": "13bd518d62e35061614785d55c7c3bc2697f234e",
+      "mergedSha": "92421bfe154ee70a5c1e912e28ce18da5fc0d5ed",
+      "tasks": [
+        "3.1",
+        "3.2",
+        "3.3",
+        "3.4"
+      ]
+    }
+  ]
 }
