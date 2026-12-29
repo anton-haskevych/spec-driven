@@ -7,7 +7,7 @@ import { sharedBranchSpec } from "../trees/naming";
 import { needsHooks } from "../sync/outgoing-commits";
 import { pushGate, sitsOn } from "../plan/push-gate";
 import type { PhaseDeps } from "../plan/phase-writer";
-import { readLocalPlans } from "../plan/read-plans";
+import { readPlansAt } from "../plan/read-plans";
 import { pushRecorder, type PushRecorder } from "../plan/record-push";
 import { recordWorld } from "../plan/record-send";
 import type { PushWatch } from "../publish/push-watch";
@@ -61,7 +61,7 @@ function sitterRecorder(projectDir: string, deps: PhaseDeps): PushRecorder | und
   const head = gitAt(projectDir, deps.runner).out(["symbolic-ref", "--short", "-q", "HEAD"]);
   const spec = head.ok ? sharedBranchSpec(head.value) : undefined;
   if (!head.ok || spec === undefined) return undefined;
-  const doc = readLocalPlans(projectDir, deps, deps.now()).joined(spec)?.spec;
+  const doc = readPlansAt(projectDir, deps, deps.now()).joined(spec)?.spec;
   if (doc?.specBranch && sitsOn(projectDir, doc, head.value)) return pushRecorder(recordWorld(projectDir, deps), { spec, cutFrom: doc.specBranch.cutFrom, by: "sitter" });
   return undefined;
 }

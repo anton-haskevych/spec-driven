@@ -10,7 +10,7 @@ import type { UnsentChange } from "./unsent";
 import { readRecordSnapshot, recordLayout, type RecordView } from "./view";
 
 export interface RecordReadPort extends Pick<RecordPort, "blobIdsByPath" | "readBlobs"> {
-  fetchTip(): TipRead;
+  fetchTip(shared?: string): TipRead;
   trackingTip(): string | undefined;
   lastFetched(): Date | undefined;
   markFetched(at: Date): void;
@@ -38,18 +38,20 @@ export interface RecordReadOptions {
 // One read per command. Only `origin` touches the network: hooks and the doctor, and every reader while the board is
 // off, use what the last fetch left. So does a command without a hub, or before the first round.
 export function readRecord(port: RecordReadPort, options: RecordReadOptions): RecordRead {
-  const shared = options.from === "hub" ? port.shared() : undefined;
-  if (shared?.view) return sharedRead(shared.view, shared, options.now.getTime());
+  const shared = options.from === "clone" ? undefined : port.shared();
+  if (options.from === "hub" && shared?.view) return sharedRead(shared.view, shared, options.now.getTime());
   // Before the tip: a change that is sent in between shows twice for a moment, never as undone.
-  const unsent = port.unsent();
-  const fetched = options.from === "origin" ? port.fetchTip() : undefined;
+  const unsent = shared?.unsent ?? port.unsent();
+  const known = shared?.view?.tip;
+  const fetched = options.from === "origin" ? port.fetchTip(known?.kind === "at" ? known.sha : undefined) : undefined;
   if (fetched?.kind === "absent") return { kind: "none" };
   if (fetched?.kind === "at") {
+    if (shared?.view && known?.kind === "at" && known.sha === fetched.sha) return readable(shared.view, { live: true, ageMs: 0, unsent });
     port.markFetched(options.now);
-    const stored = port.shared();
-    if (stored?.view?.tip.kind === "at" && stored.view.tip.sha === fetched.sha) return readable(stored.view, { live: true, ageMs: 0, unsent: stored.unsent });
     return snapshot(port, fetched.sha, { live: true, ageMs: 0, unsent });
   }
+  if (fetched && shared?.view?.tip.kind === "at")
+    return readable(shared.view, { live: false, offline: fetched.reason, ageMs: Math.max(0, options.now.getTime() - shared.readAt), unsent });
   const tip = port.trackingTip();
   const reason = fetched && "reason" in fetched ? fetched.reason : shared?.problem;
   if (tip === undefined) return reason === undefined ? { kind: "none" } : { kind: "none", problem: reason };
@@ -100,7 +102,7 @@ export function recordReadPortOn(git: Git, port: RecordPort, fetchTimeoutMs?: nu
     return stamp;
   };
   return {
-    fetchTip: () => fetchRecordTip(git, fetchTimeoutMs),
+    fetchTip: shared => fetchRecordTip(git, fetchTimeoutMs, shared),
     shared: () => recordFromHub(git, port),
     unsent: () => unsentHere(git),
     blobIdsByPath: port.blobIdsByPath,

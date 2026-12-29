@@ -1,3 +1,5 @@
+import { roundFor } from "./after-round";
+import { changedDestination, reviewInPlace } from "./revision-transport";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -44,7 +46,6 @@ function fetchedStamp(): string {
   return stateDirIn(commonDir.value, "record-fetched");
 }
 
-// Unchecked: most of what a reset undoes was never set in the case before.
 const gitIn = (dir: string, ...args: string[]) => isolatedRunner.run(["git", ...args], { cwd: dir });
 
 function resetRecord(): void {
@@ -134,9 +135,9 @@ describe("gitRecordPort adapter", () => {
     }
   });
 
-  test.each(["redirect", "local change", "origin change"])("no stale update after a mid-fetch %s", (change) => {
+  test.each(["redirect", "local change", "origin change"])("one advertised snapshot and protected tracking after a mid-fetch %s", (change) => {
     resetRecord();
-    const sha = landElsewhere([{ path, text: published }]);
+    const sha = landElsewhere([{ path, text: serializeDoc({ change }) }]);
     const head = repo.git("rev-parse", "HEAD");
     const git = gitAt(repo.dir, { run(argv, opts) {
       const result = isolatedRunner.run(argv, opts);
@@ -147,9 +148,9 @@ describe("gitRecordPort adapter", () => {
       }
       return result;
     } });
-    expect(fetchRecordTip(git).kind).toBe(change === "local change" ? "busy" : "failed");
+    expect(fetchRecordTip(git).kind).toBe(change === "origin change" ? "at" : change === "local change" ? "busy" : "failed");
     expect(repo.git("rev-parse", "HEAD")).toBe(head);
-    expect(readAt(repo.dir).trackingTip()).toBe(change === "local change" ? head : undefined);
+    expect(readAt(repo.dir).trackingTip()).toBe(change === "origin change" ? sha : change === "local change" ? head : undefined);
     if (change === "origin change") expect(repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF)).not.toBe(sha);
   });
 
@@ -234,8 +235,13 @@ test("the versions of one document come from another clone's commits, each with 
   at("not this one", "other.json");
   const deleted = at(undefined);
   const tip = at("one");
-  // This clone read none of them yet.
   expect(own().versions("notes.json", first, tip)).toEqual({ ok: true, value: [{ commit: first, text: "one" }, { commit: marked.value, text: "two", marker: "m1" }, { commit: deleted }, { commit: tip, text: "one" }] });
   expect(own().versions("notes.json", tip, first)).toEqual({ ok: true, value: "replaced" });
   expect(own().versions("notes.json", first, "f".repeat(40)).ok).toBe(false);
 });
+
+test("an existing joined review preserves a concurrent update and unrelated local work", async () => {
+  resetRecord();
+  await reviewInPlace({ repo, peer: desktop, runner: isolatedRunner, refresh: roundFor, land: landElsewhere });
+  changedDestination(repo, desktop, portAt(repo.dir));
+}, 60_000);

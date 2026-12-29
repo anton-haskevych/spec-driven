@@ -9,6 +9,7 @@ import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { AsyncRunner } from "../core/run";
 import { directTip, moveTracking } from "../core/tracking-ref";
+import { FIRST_HISTORY_MS, hasBoardCommit } from "../record/ref";
 import type { CloudTip } from "./cloud-tips";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
 
@@ -21,12 +22,15 @@ export interface NewestCommit {
 
 // What the hub has already: claims by commit, and tips by branch name.
 export interface Known {
+  record?: string | undefined;
   claims: ReadonlySet<string>;
   tips: ReadonlyMap<string, string>;
 }
 
 // The remote at one moment. Of main and the branches only those that moved.
 export interface RemoteState {
+  tracked?: boolean;
+  transferProblem?: string;
   record?: string;
   claims: Result<RemoteClaims>;
   main?: NewestCommit;
@@ -71,26 +75,33 @@ export async function readRemote(clone: FetchingClone, { folders, cloud }: Watch
   const mainRef = main && `refs/remotes/origin/${main.name}`;
   const mainBefore = mainRef && directTip(git, mainRef);
   const unread = claims.filter(({ sha }) => !known.claims.has(sha));
-  const missing = missingHere(git, [record, main?.tip, ...branches.map(({ tip }) => tip), ...unread.map(({ sha }) => sha)].flatMap((sha) => sha ?? []));
+  const watched = new Map(seen.value.branches.map(({ name, tip }) => [name, tip]));
+  const observations = cloud.map(branch => ({ branch, tip: watched.get(branch) }));
+  const changed = record && record !== known.record ? record : undefined;
+  const missing = missingHere(git, [changed, main?.tip, ...branches.map(({ tip }) => tip), ...unread.map(({ sha }) => sha)].flatMap((sha) => sha ?? []));
   if (missing.length > 0) {
-    const fetched = await online(clone, [...FETCH_COMMITS, "--stdin", "origin"], missing.map((sha) => sha + "\n").join(""));
-    if (!fetched.ok) return fetched;
+    const cold = changed && recordBefore?.kind === "absent" && missing.includes(changed);
+    const fetched = await online(clone, [...FETCH_COMMITS, "--stdin", "origin"], missing.map(sha => sha + "\n").join(""), cold ? FIRST_HISTORY_MS : undefined);
+    if (!fetched.ok) return { ok: true, value: { transferProblem: fetched.reason, branches: [], cloud: observations,
+      ...(!changed && record && { record }), claims: unread.length ? fetched : readClaims(git, claims, unread) } };
   }
-  if (record && recordBefore) moveTracking(git, RECORD_TRACKING_REF, recordBefore, { kind: "at", sha: record });
+  const uncertain = changed && (!hasBoardCommit(git, changed) || (known.record && !hasBoardCommit(git, known.record)));
+  const tracked = changed && !uncertain && recordBefore && moveTracking(git, RECORD_TRACKING_REF, recordBefore, { kind: "at", sha: changed });
   if (main && mainRef && mainBefore) moveTracking(git, mainRef, mainBefore, { kind: "at", sha: main.tip });
   const moved = newestOf(git, [...(main ? [main] : []), ...branches].filter(({ name, tip }) => known.tips.get(name) !== tip));
   return { ok: true, value: {
-    ...(record && { record }),
+    ...(uncertain ? { transferProblem: "cannot verify board history" } : record && { record }),
+    ...(tracked && tracked.kind === "at" && { tracked: true }),
     claims: readClaims(git, claims, unread),
     ...(main && moved.has(main.name) && { main: moved.get(main.name) }),
     branches: branches.flatMap(({ name }) => (name === main?.name ? [] : moved.get(name) ?? [])),
     has: new Map(folders.filter((name) => name !== main?.name && !inCloud.has(name)).map((name) => [name, branches.some((branch) => branch.name === name)])),
-    cloud: seen.value.branches.flatMap(({ name, tip }) => (inCloud.has(name) ? [{ branch: name, tip }] : [])),
+    cloud: observations,
   } };
 }
 
-async function online({ cwd, network }: FetchingClone, args: readonly string[], stdin?: string): Promise<Result<string>> {
-  const result = await network.run(["git", ...args], { ...NETWORK, cwd, ...(stdin !== undefined && { stdin }) });
+async function online({ cwd, network }: FetchingClone, args: readonly string[], stdin?: string, timeoutMs = NETWORK.timeoutMs): Promise<Result<string>> {
+  const result = await network.run(["git", ...args], { ...NETWORK, timeoutMs, cwd, ...(stdin !== undefined && { stdin }) });
   return result.code === 0 ? { ok: true, value: result.stdout } : { ok: false, reason: gitFailureReason(result.stderr) || `git ${args[0]} exit ${result.code}` };
 }
 
@@ -102,7 +113,10 @@ export function parseAdvertised(text: string, wanted: ReadonlySet<string>): Resu
     if (ref === "HEAD" && sha.startsWith(`ref: ${HEADS}`)) mainName = sha.slice(`ref: ${HEADS}`.length);
     else if (!fullCommit(sha)) return { ok: false, reason: "the remote's answer can't be read" };
     else if (ref === "HEAD" && mainName) seen.main = { name: mainName, tip: sha };
-    else if (ref === RECORD_REF) seen.record = sha;
+    else if (ref === RECORD_REF) {
+      if (seen.record || /^0+$/.test(sha) || line !== sha + "\t" + RECORD_REF) return { ok: false, reason: "ambiguous origin board advertisement" };
+      seen.record = sha;
+    }
     else if (ref.startsWith(`${CLAIM_REFS}/`)) seen.claims.push({ ref, sha });
     else if (wanted.has(ref.slice(HEADS.length)) && ref.startsWith(HEADS)) seen.branches.push({ name: ref.slice(HEADS.length), tip: sha });
   }
@@ -111,7 +125,7 @@ export function parseAdvertised(text: string, wanted: ReadonlySet<string>): Resu
 
 function missingHere(git: Git, shas: readonly string[]): string[] {
   if (shas.length === 0) return [];
-  const checked = git.out(["cat-file", "--batch-check"], { stdin: shas.map((sha) => sha + "\n").join(""), env: { GIT_NO_LAZY_FETCH: "1" } });
+  const checked = git.out(["cat-file", "--batch-check"], { stdin: shas.map((sha) => sha + "\n").join(""), env: { GIT_NO_LAZY_FETCH: "1", GIT_NO_REPLACE_OBJECTS: "1" } });
   const lines = checked.ok ? checked.value.split("\n") : [];
   return [...new Set(shas.filter((_, index) => !lines[index]?.includes(" commit ")))];
 }

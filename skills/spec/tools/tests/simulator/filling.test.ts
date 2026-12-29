@@ -141,6 +141,24 @@ test.each([ALPHA, BETA])("cloud starts tied on time wait one hour from the first
   expect(world.cloud.trouble(world.now()).dead?.id).toBe(alpha.id);
 });
 
+test("a cloud start reserved during another crew's pause can go through after the hour", async () => {
+  const world = withMorePhases(crewsThatFill());
+  await play<FillingEvent>(world, [
+    { what: "tick", crew: ALPHA },
+    { what: "setup breaks", crew: BETA },
+    { what: "wait", seconds: 1900 },
+    { what: "go on", which: 0, luck: "good" },
+    { what: "go on", which: 0, luck: "good" },
+    { what: "wait", seconds: 1900 },
+    { what: "lane moves", which: 0 },
+  ], withFilling);
+  const rows = world.cloud.rows();
+  const expiry = rows.find(row => row.run === BETA)!.leftAt! + 60 * 60_000;
+  const first = rows.find(row => row.run === ALPHA)!;
+  expect(first.madeAt).toBeLessThan(expiry);
+  expect(first.sentAt!).toBeGreaterThanOrEqual(expiry);
+});
+
 test("whatever happens in whatever order, no crew sends more than its number, no phase goes there twice by itself, and everything gets done", async () => {
   const reached = new Set<string>();
   await holdsInEveryOrder(fillingEvents, (steps: readonly FillingEvent[]) => play(withMorePhases(crewsThatFill()), steps, withFilling, reached), 60);

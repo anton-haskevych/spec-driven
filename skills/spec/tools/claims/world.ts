@@ -8,7 +8,7 @@ import { defaultBranch, type AsyncRunner, type Runner } from "../core/run";
 import type { SpecState } from "../core/spec-state";
 import { documentsAt } from "../mainline/main-documents";
 import { prDocsFolder } from "../plan/kinds";
-import { planWriteProblem, readPlans, sourceProblem, type PlanSource } from "../plan/read-plans";
+import { planWriteProblem, readPlansAt, sourceProblem, type PlanSource } from "../plan/read-plans";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { originTip } from "../publish/snapshot";
 import { loadLiveSessions } from "../sessions/live";
@@ -105,7 +105,7 @@ async function claimInputs(checkout: Checkout, deps: Readers, { action, spec }: 
   if (!tip.ok || !tip.value) return { ok: false, reason: `no origin/${branch} ref` };
   const base = documentsAt(git, tip.value);
   if (!base.ok) return base;
-  const plans = readPlans(git, { from: "clone", now: deps.now });
+  const plans = readPlansAt(projectDir, deps, deps.now);
   if (spec) {
     const problem = sourceProblem(base.value, plans, spec)
       ?? (!plans.isJoined(spec) && planWriteProblem(projectDir, plans, spec));

@@ -8,6 +8,7 @@ import { stubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
 const NOW = new Date("2026-11-13T12:00:00Z");
+const origin = () => stubRunner([[["git", "remote", "get-url", "origin"], { stdout: "/origin" }]]);
 const NO_GIT: Runner = {
   run(argv) {
     throw new Error(`no git expected, got: ${argv.join(" ")}`);
@@ -31,15 +32,15 @@ function joinedAlpha() {
 
 describe("plan reads through the command's seams", () => {
   test("a one-spec command reads the joined plan from the injected record", () => {
-    const plans = readPlansAt(boardOn(), { runner: stubRunner([]), seams: joinedAlpha() }, NOW);
+    const plans = readPlansAt(boardOn(), { runner: origin(), seams: joinedAlpha() }, NOW);
     expect(plans.record.kind).toBe("read");
     expect(plans.isJoined("alpha")).toBe(true);
   });
 
-  test("a hook's local read sees the same record without fetching", () => {
+  test("a shared read does not silently populate a cold checkout", () => {
     const seams = joinedAlpha();
-    readPlansAt(boardOn(), { runner: stubRunner([]), seams }, NOW);
-    expect(readLocalPlans(tree.root, { runner: stubRunner([]), seams }, NOW).isJoined("alpha")).toBe(true);
+    readPlansAt(boardOn(), { runner: origin(), seams }, NOW);
+    expect(readLocalPlans(tree.root, { runner: origin(), seams }, NOW).isJoined("alpha")).toBe(false);
   });
 
   test("seams with no record port read the files only and never ask git", () => {

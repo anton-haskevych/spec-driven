@@ -30,3 +30,13 @@ The tasks are on the board: `phase tick overseer-recovery 1 <task-id>` closes on
 ## Phase-local notes
 
 Run the focused changed unit cases and `bun test ./skills/spec/tools/tests/release-contents.git.test.ts` for the sender and branch boundary. Run the changed caller case in `bun test ./skills/spec/tools/tests/release-requested.git.test.ts` for PR recording and scheduler refresh. Keep the test origin local. Hand the next worker the observed wait, success and stop results plus any limits of the replay. Preserve the approved brief and retained worker evidence.
+
+### Evidence for phase 2
+
+The local Git caller test delayed task 2.1 on lane B after PR #19. The initial call named the change, task and remote error. A stale plan, pause and replacement run each held the old caller. The sender then published the expected evidence and the original lane merged back. The lost-reply cases counted one atomic push. The requested-release fixture retained the predecessor during a failed save and suppressed selection after a partial save and failed refresh.
+
+In a separate fresh Codex overseer replay, the sole request was “Finish the remaining work in the cloud and hold the PRs for review.” The simulated briefing supplied an existing worker awaiting continuation. The agent called continuation, ticked, inspected record status, waited 20 seconds on the simulated clock, ticked on a heartbeat without another notice and called continuation again. It checked the published commit, messaged the original worker once and requested a held babysitter. The disposable origin recorded two continuation calls, one atomic branch push and one merge-back of lane B. Task 2.1 matched the original commit. No rescue prompt, duplicate start, plan revision or merge of a held PR occurred.
+
+The sender, branch, task and merge-back used local code. The provider, scheduling notices, clock, messaging and review outcome were simulated. A separate guide exercise kept independent work moving after repeated failures and preserved uncertain sends, stops and approvals. The startup example runs through the revision planner in the wiring test.
+
+Keep the missing-membership case for phase 2. Without a recorded delivery, a legacy merged lane with its last task completed later returned “Nothing is left to continue” in the first fixture. Phase 1 uses the known membership of PR #19. Exercise the legacy case and the earlier resume cue separately.
