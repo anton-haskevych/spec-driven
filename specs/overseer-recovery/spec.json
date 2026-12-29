@@ -26,43 +26,5 @@
     ]
   ],
   "lastRevision": "245f149d9be9136972417f44e898add6a8902e150d107e6b5ce7f62ad2bb6c6c",
-  "specBranch": {
-    "cutFrom": "38083a692d67f6e156d78666d26741d47cb3da4c",
-    "cutAt": "2026-12-29T02:33:09.852Z",
-    "shipAlone": [
-      "A",
-      "B",
-      "C",
-      "D",
-      "E",
-      "F",
-      "G",
-      "H",
-      "I"
-    ],
-    "pushes": [
-      {
-        "from": "38083a692d67f6e156d78666d26741d47cb3da4c",
-        "to": "20a4c74f949f0896a83ff1e01389d128d6796f13",
-        "by": {
-          "lane": "J",
-          "phase": "11"
-        }
-      },
-      {
-        "from": "20a4c74f949f0896a83ff1e01389d128d6796f13",
-        "to": "63e0ec65c326e482fca457916ef57bfb4e4e9ff4",
-        "by": {
-          "lane": "J",
-          "phase": "11"
-        }
-      },
-      {
-        "from": "63e0ec65c326e482fca457916ef57bfb4e4e9ff4",
-        "to": "e577c96ac672716ab0ea9eb2bd27e23dd58b9d59",
-        "by": "sitter"
-      }
-    ]
-  },
   "ship": "auto"
 }
