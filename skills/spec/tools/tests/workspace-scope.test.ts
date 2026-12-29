@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { scanListedWorkspaces } from "../workspaces/scan";
 import { gitAt } from "../core/git";
 import type { AsyncRunner } from "../core/run";
 import { boardObserver } from "../commands/crew/observe-board";
@@ -60,4 +61,14 @@ test("concurrent requests share one observation only within scope and after the 
     await alpha();
     expect(reads).toBe(4);
   } finally { f.tree.cleanup(); }
+});
+
+test("a board-wide crew still checks a registered checkout without visible spec roots at a known commit", async () => {
+  const folder = { ...tree("offline"), locked: true };
+  const known = new Map([[folder.path, { head: folder.head, main: "main", mergeBase: folder.head, committed: [] }]]);
+  const result = valueOf(await scanListedWorkspaces({
+    async run() { return { code: 128, stdout: "", stderr: "cannot access checkout" }; },
+  }, "main", new Set(), [folder], { names: [], known }));
+  expect(result.incomplete).toMatchObject([{ workspace: folder, kind: "unreadable" }]);
+  expect(result.scans).toBeEmpty();
 });

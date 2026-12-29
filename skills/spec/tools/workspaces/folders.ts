@@ -33,7 +33,7 @@ export type FilesRead = Pick<FolderFiles, "edited" | "specs">;
 const NO_MERGE_BASE_EXIT = 1;
 const COMMITTED_SPEC_DOCS = ["docs/specs", ":(glob)*/docs/specs/**"];
 export function specPaths(names: readonly string[]): string[] {
-  if (!names.every(name => SPEC_NAME.test(name))) return COMMITTED_SPEC_DOCS;
+  if (!names.length || !names.every(name => SPEC_NAME.test(name))) return COMMITTED_SPEC_DOCS;
   return names.flatMap(name => [`:(top,literal)docs/specs/${name}`, `:(top,glob)*/docs/specs/${name}/**`]);
 }
 

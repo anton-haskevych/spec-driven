@@ -56,7 +56,7 @@ export async function scanWorkspaces(git: Git, runner: AsyncRunner, baseSha: str
 export async function scanListedWorkspaces(runner: AsyncRunner, baseSha: string, forceLive: ReadonlySet<string>, workspaces: readonly Workspace[], options?: ScanMemory | Scope): Promise<Result<WorkspaceScanResult>> {
   const scope = options && "names" in options ? options : undefined;
   const memory = options && "keep" in options ? options : undefined;
-  const paths = scope?.names.length ? specPaths(scope.names) : undefined;
+  const paths = scope ? specPaths(scope.names) : undefined;
   const { bounded, timeouts } = scanRunner(runner, !!scope);
   const livePaths = scope ? new Set(workspaces.map(w => w.path)) : forceLive;
   const listed = await Promise.all(workspaces.filter(({ prunable }) => !prunable).map(async (workspace) => {
