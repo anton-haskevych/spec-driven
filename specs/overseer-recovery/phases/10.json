@@ -53,7 +53,21 @@
     {
       "id": "10.3",
       "text": "Replay dropped replies, process loss, takeover and a later peer commit through the existing simulator and caller fixtures. Preserve assignments, handoffs and holds with no duplicate launch, tick, branch or PR and no rescue prompt. [D10] [D11]",
-      "done": false
+      "done": true,
+      "evidence": "cd8f057d16704e7863ddec3e0a00cf793ca67a44 on origin/feat/overseer-recovery-pr-i",
+      "doneAt": "2026-12-29T06:32:12.694Z",
+      "doneBy": "cloud-052cd3d6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-052cd3d6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-i"
     }
   ],
   "pr": "I",
