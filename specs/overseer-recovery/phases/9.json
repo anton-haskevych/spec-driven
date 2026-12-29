@@ -53,7 +53,21 @@
     {
       "id": "9.3",
       "text": "Wake only affected successors on new evidence. Exercise five simultaneous completions in two crews, one stalled destination, a genuine conflict and an unrelated review. Verify surviving commits, valid starts and exactly one delivery per outcome. At the production runner boundary prove another delivery and eligible start precede release of the stall. Cover one crew spanning both specs too. Use the real picker and admit three plus two from eligible work in both runs. Protect shared documents and named ownership. [D9] [D11]",
-      "done": false
+      "done": true,
+      "evidence": "61dacbc13338dd756a4ff0d6d3dc903888e69b00 on origin/feat/overseer-recovery-pr-h",
+      "doneAt": "2026-12-29T06:00:40.550Z",
+      "doneBy": "cloud-4de418f0",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-4de418f0"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-h"
     }
   ],
   "pr": "H",
