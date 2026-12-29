@@ -11,7 +11,7 @@ import type { Runner } from "../core/run";
 import { projectCrews } from "../crew/project-crews";
 import { openHub } from "../hub/open";
 import { valueOf } from "./hub-fixture";
-import { crewAtWork } from "./release-crew";
+import { CODEX, crewAtWork } from "./release-crew";
 import { phaseDocPath, prDocPath } from "../plan/kinds";
 import { placeTree } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
@@ -62,8 +62,8 @@ describe("what the shared branch would ship (real git)", () => {
         ]), isolatedRunner);
       },
       crews,
-      proceed(runner: Runner, seams?: Partial<GitSeams>): Promise<string> {
-        const deps = crewDepsOn(runner, { env: { CLAUDE_CODE_SESSION_ID: SESSION }, now: work.deps.now, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }]]) });
+      proceed(runner: Runner, seams?: Partial<GitSeams>, codex = false): Promise<string> {
+        const deps = crewDepsOn(runner, { ...codex ? CODEX : { env: { CLAUDE_CODE_SESSION_ID: SESSION } }, now: work.deps.now, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }]]) });
         return continueShipping(repo.dir, ["--spec", spec], crews, { ...deps, seams });
       },
       async finish(group: string, id: string) {

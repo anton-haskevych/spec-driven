@@ -29,7 +29,7 @@ import type { ReleaseSpec, Lanes } from "./release-repo";
 interface Releases {
   merge(number: number, branch: string, how: string[]): Runner;
   crews: ProjectCrews;
-  proceed(runner: Runner, seams?: Partial<GitSeams>): Promise<string>;
+  proceed(runner: Runner, seams?: Partial<GitSeams>, codex?: boolean): Promise<string>;
   finish(group: string, id: string): Promise<void>;
 }
 
@@ -123,6 +123,18 @@ async function lastTask({ getRepo, start, releasesOf, nextBranch }: Replay) {
   });
 }
 
+function loseContinuationReply(gh: Runner) {
+  let attempts = 0;
+  const lost: Runner = { run(argv, options) {
+    if (argv[0] === "gh" && argv.includes("create")) throw Error("unexpected PR creation");
+    const result = gh.run(argv, options);
+    if (!argv.includes("--atomic") || !argv.includes("push")) return result;
+    attempts++;
+    return { code: 1, stdout: "", stderr: "lost reply" };
+  } };
+  return { runner: lost, attempts: () => attempts };
+}
+
 async function delayed({ getRepo, start, releasesOf, nextBranch }: Replay) {
   const repo = getRepo();
   const work = await start("delayed", { A: { 1: 1 }, B: { 2: 1 } });
@@ -142,14 +154,15 @@ async function delayed({ getRepo, start, releasesOf, nextBranch }: Replay) {
   const changes = changesHere(gitAt(repo.dir, isolatedRunner), () => {})!;
   const saved = changes.save({ command: "tick", args }, tickPlan(args), planning);
   if (saved.kind !== "saved") throw Error(JSON.stringify(saved));
-  const attempt = (during: () => Promise<void>) => prs.proceed(gh, { recordPorts(git) {
+  const lost = loseContinuationReply(gh);
+  const attempt = (during: () => Promise<void>, codex = false) => prs.proceed(lost.runner, { recordPorts(git) {
     const ports = recordPortsOf(git, {})!;
     return { ...ports, changes: { ...changes, async letLeave(these) {
       expect(valueOf(changes.waiting()).filter(these).map(row => row.id)).toEqual([saved.id]);
       await during();
       return valueOf(changes.waiting()).filter(these);
     } } };
-  } });
+  } }, codex);
   valueOf(noteWaiting(prs.crews.hub, [{ id: saved.id, reason: "remote offline" }]));
   const pending = await attempt(async () => {});
   expect(pending).toContain("board change #" + saved.id);
@@ -163,9 +176,11 @@ async function delayed({ getRepo, start, releasesOf, nextBranch }: Replay) {
     runs: rows.runs.map(run => run.spec === work.spec ? { ...run, state: paused ? "paused" as const : "running" as const } : run) } })));
   expect(await attempt(async () => { state(true); })).toContain("paused");
   state(false);
-  expect(await attempt(async () => { crewAtWork(prs.crews, work.spec, SESSION); })).toMatch(/finished|took this crew over/);
+  expect(await attempt(async () => { crewAtWork(prs.crews, work.spec, "codex-" + SESSION); })).toMatch(/finished|took this crew over/);
   expect(repo.git("ls-remote", "origin", "refs/heads/crew/delayed-*")).toBe("");
-  const reply = await attempt(() => sendHere({ commonDir: prs.crews.commonDir }, isolatedRunner));
+  const reply = await attempt(() => sendHere({ commonDir: prs.crews.commonDir }, isolatedRunner), true);
+  expect(lost.attempts()).toBe(1);
+  expect(repo.git("ls-remote", "origin", "refs/heads/crew/delayed-*").split("\n")).toHaveLength(1);
   expect(nextBranch(reply)).toStartWith("crew/delayed-");
   expect(work.phase("2")).toMatchObject({ pr: "B", tasks: [{ done: true, evidence }] });
   await work.mergeBack("B", "2");
