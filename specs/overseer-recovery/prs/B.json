@@ -1,8 +1,8 @@
 {
   "group": "B",
   "branch": "feat/overseer-recovery-pr-b",
-  "state": "open",
   "number": 185,
+  "state": "green",
   "headRefOid": "d84e2d39274dd4dd112434f6551060d576f82198",
   "delivery": {
     "number": 185,
