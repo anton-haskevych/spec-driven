@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { stateDirIn } from "../../core/git";
-import { waitingForDocuments } from "../../hub/document-tables";
+import { pendingDocumentWork } from "../../hub/document-tables";
 import { cloudLaunch } from "../../crew/actions/launch-cloud";
 import { reconcileLaunch } from "../../crew/reconcile-launch";
 import type { CrewDeps } from "../../crew/deps";
@@ -22,7 +22,7 @@ export function crewLauncher(crews: ProjectCrews, root: string, deps: CrewDeps, 
   const asked = crewWorkers(crews, root, deps);
   const checked: typeof launches = { ...launches, async objection(worker, remember) {
     const reason = await launches.objection(worker, remember);
-    return reason ?? (waitingForDocuments(crews.hub.db, crews.project, worker.spec) ? "waiting for publication" : undefined);
+    return reason ?? (pendingDocumentWork(crews.hub.db, crews.project, worker.spec) ? "waiting for publication" : undefined);
   } };
   const starts = launchPorts({ deps, store, ...checked, placeTree: guardedPlace(root, deps), briefs: join(stateDirIn(commonDir, "crew"), "briefs") });
   const inCloud = cloudLaunch(cloudSteps({ crews, root, mainFolder: asked.folderOf, deps, folder: starts.folder, ...checked }), asked.now);

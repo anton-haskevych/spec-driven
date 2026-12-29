@@ -1,3 +1,4 @@
+import { traitsOf } from "../host-traits";
 import { isPhaseId } from "../../context/request";
 import { launchTitle } from "../../launch/title";
 import { isSession, sameWork, type CrewQuestion, type CrewRun, type Worker } from "../rules/crews";
@@ -63,7 +64,7 @@ export function crewsInFiles({ files, project, commonDir, claudeHome, at }: OldF
 const begun = (worker: Worker): Worker => worker.state === "started" ? { enteredAt: worker.madeAt, ...worker } : worker;
 
 const startedIn = (home: string | undefined, worker: Worker): Worker =>
-  home !== undefined && worker.host === "claude" ? { ...worker, launch: { ...worker.launch, home } } : worker;
+  home !== undefined && traitsOf(worker).hasFolders ? { ...worker, launch: { ...worker.launch, home } } : worker;
 
 const uniqueById = (rows: readonly Worker[]) => [...new Map(rows.map((row) => [row.id, row])).values()];
 

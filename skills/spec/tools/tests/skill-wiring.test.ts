@@ -7,7 +7,7 @@ import { PHASE_USAGE } from "../commands/phase";
 import { hasEvidence } from "../core/checkbox";
 import { ON_BOARD, phaseFileText } from "../phases/template";
 import { manualReadLine } from "../plan/banner";
-import { COMMANDS } from "../spec";
+import { COMMANDS } from "../dispatch";
 
 const packaged = (file: string) => readFileSync(join(import.meta.dir, "../../../..", file), "utf8");
 const read = (file: string) => packaged("skills/spec/" + file);

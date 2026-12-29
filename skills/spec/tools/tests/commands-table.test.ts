@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PHASE_USAGE } from "../commands/phase";
-import { COMMANDS, run, USAGE } from "../spec";
+import { COMMANDS, run, USAGE } from "../dispatch";
 import { instructionFiles } from "./instructions";
 
 function unknownCommands(text: string) {

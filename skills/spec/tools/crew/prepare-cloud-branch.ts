@@ -1,5 +1,5 @@
 import { fastForward } from "../core/fast-forward";
-import type { Git } from "../core/git";
+import { activeBranch, headCommit, type Git } from "../core/git";
 import { mergeTree } from "../core/merge-tree";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -27,15 +27,15 @@ export function changedRefs(git: Git, refs: ReadonlyMap<string, string>, absent?
 }
 
 export function changedCheckout(git: Git, branch: string, head: string): string | undefined {
-  const open = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
+  const open = activeBranch(git);
   if (!open.ok || open.value !== branch) return `expected ${branch} in the cloud worker's folder`;
-  const current = git.out(["rev-parse", "HEAD"]);
+  const current = headCommit(git);
   if (!current.ok || current.value !== head) return `${branch} moved during cloud launch`;
   if (git.run(["rev-parse", "--verify", "-q", "MERGE_HEAD"]).code !== 1) return "cannot confirm that the previous merge finished";
 }
 
 export function prepareCloudBranch(git: Git, branch: string, sources: string[], claim: [string, string], facts?: StartFacts): Result<CloudBase> {
-  const head = git.out(["rev-parse", "HEAD"]);
+  const head = headCommit(git);
   if (!head.ok) return head;
   const refs = new Map([claim]);
   let base = head.value;

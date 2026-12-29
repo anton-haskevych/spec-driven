@@ -179,6 +179,7 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     turns: new Map<string, string>(),
     delivering: new Map<string, string>(),
     // By worker and commit.
+    observations: [] as string[][],
     writes,
     snapshots: new Set<string>(),
     sharedPushes: [] as string[],

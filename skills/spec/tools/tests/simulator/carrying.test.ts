@@ -225,6 +225,17 @@ test("a lane moves during a competing cloud launch", async () => {
   ], withCloud);
 });
 
+// #193, seed 977512525. All tasks are ticked before the answer can reach the worker.
+test("the final PR waits for a paused cloud worker to hand back its phase after resume", async () => {
+  await play<CloudEvent>(computer(), [
+    { what: "launch in the cloud", crew: ALPHA, which: 2, nth: 0, luck: "good", arrives: false },
+    { what: "cloud", which: 0, does: "all but done" },
+    { what: "pause", crew: ALPHA },
+    { what: "cloud", which: 0, does: "asks" },
+    { what: "cloud", which: 0, does: "dies" },
+  ], withCloud);
+});
+
 test("whatever happens in whatever order, what cloud workers pushed gets home once and nobody is stuck", async () => {
   const reached = new Set<string>();
   // Half of them begin with two at work, and the others with nobody in the cloud.

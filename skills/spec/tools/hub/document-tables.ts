@@ -25,3 +25,8 @@ export function waitingForDocuments(db: Database, project: string, spec: string,
     )
     .get(project, spec, session ?? null);
 }
+
+export function pendingDocumentWork(db: Database, project: string, spec: string) {
+  return waitingForDocuments(db, project, spec) ||
+    !!db.query("SELECT 1 FROM document_starts WHERE project=? AND spec=? AND result IS NULL").get(project, spec);
+}

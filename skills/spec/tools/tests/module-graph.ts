@@ -40,7 +40,8 @@ export function writtenImports(file: string): string[] {
   const known = written.get(file);
   if (known) return known;
   const root = parse(file.endsWith("x") ? Lang.Tsx : Lang.TypeScript, readFileSync(file, "utf8")).root();
-  const paths = root.findAll({ rule: { kind: "string" } }).filter(moduleSpecifier).map((node) => node.text().slice(1, -1))
+  const literals = root.findAll({ rule: { kind: "string" } }).filter(moduleSpecifier).map((node) => node.text().slice(1, -1));
+  const paths = [...new Set([...literals, ...dependenciesOf(file)])]
     .map((path) => path.startsWith(".") ? relative(tools, Bun.resolveSync(path, dirname(file))) : path);
   written.set(file, paths);
   return paths;

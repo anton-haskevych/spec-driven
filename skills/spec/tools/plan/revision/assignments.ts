@@ -4,13 +4,11 @@ import { decodeClaimRecord } from "../../claims/document";
 import type { SessionRef } from "../../runtime/sessions";
 import { existsSync } from "node:fs";
 import { isHere, knownClaims } from "../../claims/on-this-computer";
-import { originClaimListing } from "../../claims/origin-claims";
-import { decodeOriginClaimListing, type RemoteClaimListing } from "../../claims/remote-read";
+import { claimsIfConnected } from "../../claims/origin-claims";
+import { decodeOriginClaimListing } from "../../claims/remote-read";
 import { claimOfRow, holderOfRow, type ClaimRow } from "../../claims/claim-row";
 import { legacyClaudeRef, sessionRefOf } from "../../sessions/own";
-import { CLAIM_REFS } from "../../claims/remote-payload";
 import { gitCommonDir, type Git } from "../../core/git";
-import type { Result } from "../../core/result";
 import { workersOf } from "../../crew/read-workers";
 import { hostKey, occupies, type Worker } from "../../crew/rules/crews";
 import type { ReadFrom } from "../../record/read";
@@ -39,7 +37,7 @@ export function readAssignments(git: Git, from: Exclude<ReadFrom, "clone">, obse
       rows.push({ spec: worker.spec, phase: worker.target, holder: worker.title + " (" + worker.state + ")", version: worker.id,
         ...(from === "hub" && { display: workerDisplay(worker), holder: workerLabel(worker) }) });
   }
-  const listing = from === "hub" ? undefined : askOrigin(git);
+  const listing = from === "hub" ? undefined : claimsIfConnected(git);
   if (!listing) {
     const known = observed ? { ok: true as const, value: observed } : knownClaims(git);
     if (known.ok) rows.push(...known.value.map(row => from === "hub" ? displayClaim(row) : assignmentOf(row)));
@@ -83,11 +81,4 @@ function displayClaim(row: ClaimRow): Assignment {
 function assignmentOf(row: ClaimRow): Assignment {
   const { user, host } = holderOfRow(row);
   return { spec: row.spec, phase: row.phase, holder: sessionKey(legacyClaudeRef(row.session)) + " at " + user + "@" + host, version: row.sha ?? JSON.stringify(claimOfRow(row)) };
-}
-
-// Undefined: there is no origin to ask.
-function askOrigin(git: Git): Result<RemoteClaimListing> | undefined {
-  const remotes = git.out(["remote"]);
-  if (!remotes.ok) return remotes;
-  return remotes.value.split("\n").includes("origin") ? originClaimListing(git, { remote: "origin", refs: CLAIM_REFS }) : undefined;
 }

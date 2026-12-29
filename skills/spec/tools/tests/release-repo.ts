@@ -1,9 +1,12 @@
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { ghPrViewJson } from "./pr-factories";
 import { hostname } from "node:os";
 import { claimRef } from "../claims/remote-payload";
 import { forgetClaims, holdInHub, pushClaim } from "./claims-in-hub";
 import { mergeBackReport } from "../commands/merge-back";
 import { gitAt } from "../core/git";
-import type { Runner } from "../core/run";
+import type { Runner, RunOptions } from "../core/run";
 import { checkRelease } from "../crew/read-release-contents";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { SpecDoc } from "../plan/docs/spec-doc";
@@ -12,7 +15,7 @@ import type { PhaseDeps } from "../plan/phase-writer";
 import type { RecordOp } from "../record/plan-writes";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
-import type { TestRepo, WorkingCopy } from "./git-repo";
+import { isolatedRunner, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { lookHere, sendsHere } from "./send-here";
 import { joinedFiles } from "./tree";
@@ -122,3 +125,41 @@ export async function releaseSpec(repo: TestRepo, runner: Runner, spec: string, 
 }
 
 export type ReleaseSpec = Awaited<ReturnType<typeof releaseSpec>>;
+
+// Acts right before, or loses the answer right after, the first push of the claim.
+export const aroundClaim = (runner: Runner, spec: string, { before, lost }: { before?: () => void; lost?: true }): Runner => {
+  let first = true;
+  return { run(argv: readonly string[], options?: RunOptions) {
+    const claims = first && argv.includes("push") && argv.some((arg) => arg.includes(`:refs/spec-claims/${spec}/`));
+    if (claims) {
+      first = false;
+      before?.();
+    }
+    const result = runner.run(argv, options);
+    return claims && lost ? { code: 128, stdout: "", stderr: "fatal: the remote end hung up" } : result;
+  } };
+};
+
+// A document written synchronously, from the other clone, as the overseer's machine does it.
+export function writeRequest(second: WorkingCopy, work: ReleaseSpec, release: unknown) {
+  second.git("fetch", "-q", "origin", "+refs/spec-board/record:refs/other-machine");
+  const doc = { ...JSON.parse(second.git("show", `refs/other-machine:${specDocPath(work.spec)}`)), release };
+  second.write("request.json", JSON.stringify(doc));
+  const blob = second.git("hash-object", "-w", "request.json");
+  rmSync(join(second.dir, "request.json"));
+  const index = { env: { GIT_INDEX_FILE: join(second.dir, ".git/request-index") }, cwd: second.dir };
+  const git = (...args: string[]) => isolatedRunner.run(["git", ...args], index).stdout.trim();
+  git("read-tree", "refs/other-machine");
+  git("update-index", "--add", "--cacheinfo", `100644,${blob},${specDocPath(work.spec)}`);
+  const commit = git("commit-tree", git("write-tree"), "-p", "refs/other-machine", "-m", "release");
+  second.git("push", "-q", "origin", `${commit}:refs/spec-board/record`);
+}
+
+export function mergeRelease(repo: TestRepo, work: ReleaseSpec, number: number) {
+  repo.git("fetch", "-q", "origin");
+  const headRefOid = repo.git("rev-parse", `origin/${work.branch}`);
+  repo.git("merge", "-q", "--squash", `origin/${work.branch}`);
+  repo.commitAll(`release ${number}`);
+  repo.git("push", "-q", "origin", "main", `:refs/heads/${work.branch}`);
+  return ghPrViewJson({ number, state: "MERGED", headRefName: work.branch, headRefOid, mergeCommit: repo.git("rev-parse", "HEAD"), closedAt: "2026-12-30T10:00:00Z" });
+}

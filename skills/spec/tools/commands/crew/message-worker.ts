@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { gitAt } from "../../core/git";
+import { branchOrEmpty, gitAt } from "../../core/git";
 import { runAction } from "../../core/run-action";
 import { lookAfter } from "../../crew/actions/look-after";
 import { tell } from "../../crew/actions/message";
@@ -95,7 +95,7 @@ function whyNot(worker: Worker, resume: boolean, deps: CrewDeps): string | undef
   const { title, cwd, branch } = worker;
   if (occupies(worker)) return undefined;
   if (!resume) return `crew message: ${title} has ended. Add --resume to wake it`;
-  const now = cwd === undefined ? undefined : gitAt(cwd, deps.runner).out(["branch", "--show-current"]);
+  const now = cwd === undefined ? undefined : branchOrEmpty(gitAt(cwd, deps.runner));
   return now?.ok && (branch === undefined || now.value === branch) ? undefined : `crew message: ${title} can't go on: its folder is gone or on another branch. Start a new worker instead`;
 }
 

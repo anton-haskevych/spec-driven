@@ -1,6 +1,6 @@
 import { hasBoardBanner } from "../plan/banner";
 import { JOIN_MAX_OPS, newSpecPlan } from "../plan/new-spec";
-import { planWriteProblem, readPlansWith } from "../plan/read-plans";
+import { planWriteProblem, originPlans } from "../plan/read-plans";
 import type { Env } from "../core/env";
 import { gitAt, type Git } from "../core/git";
 import { NO_DEFAULT_BRANCH, defaultBranch, systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
@@ -63,7 +63,7 @@ export async function joinCommand(projectDir: string, args: readonly string[], d
   if (!base.ok) return "join: refused, nothing written. " + base.reason;
   const folders = base.value.docs.named(spec);
   if (folders.length === 1 && hasBoardBanner(folders[0]!.read("progress.md") ?? "")) {
-    const read = readPlansWith(git, deps, { from: "origin", now: deps.now() });
+    const read = originPlans(git, deps, deps.now());
     const plans = read.published ?? read;
     const problem = planWriteProblem(base.value.docs, plans, spec);
     if (problem) return "join: refused, nothing written. " + problem;

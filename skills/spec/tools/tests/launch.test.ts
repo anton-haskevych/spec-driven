@@ -1,9 +1,8 @@
 import { startArguments } from "../runtime/claude/background";
-import { claudeFlags } from "../runtime/claude/launch";
+import { claudeFlags, type SessionLaunch } from "../runtime/claude/launch";
 import { describe, expect, test } from "bun:test";
-import type { SessionLaunch } from "../launch/command-line";
 import { sessionLaunch } from "./session-launch";
-import { launchArgv, pickTerminal } from "../launch/terminal";
+import { tabArgv, pickTerminal } from "../launch/terminal";
 import { launchCommand } from "../commands/launch";
 import { stubRunner } from "./stub-runner";
 
@@ -39,7 +38,8 @@ describe("launchCommand without a phase", () => {
   test("in Orca it names Orca, never the JSON the CLI prints", async () => {
     const cli = "/home/u/.config/orca/linux-orca-cli-shim/orca";
     const runner = stubRunner([[[cli, "agent", "launch"], { stdout: '{"ok":true}\n' }]]);
-    expect(await launchCommand("/work/crm", ["prep", "gift-cards"], { place, env: { ORCA_CLI_COMMAND: cli }, runner: runner })).toBe("Launched: orca — gift-cards prep");
+    expect(await launchCommand("/work/crm", ["prep", "gift-cards"], { place, env: { ORCA_CLI_COMMAND: cli, TMUX: "inherited" }, runner })).toBe("Launched: orca — gift-cards prep");
+    expect(runner.calls).toEqual([[cli, "agent", "launch", "--agent", "claude", "--worktree", "path:/work/crm", "--focus", "--prompt", giftCards.prompt]]);
   });
 
   test("in kitty it names the terminal only, never the window id kitten prints as a tab", async () => {
@@ -84,19 +84,13 @@ describe("pickTerminal", () => {
   });
 });
 
-describe("launchArgv", () => {
-  test("Orca starts the agent in front, in the workspace that holds the project directory, through the CLI it exported", () => {
-    expect(launchArgv("orca", giftCards, { ORCA_CLI_COMMAND: "/home/u/.config/orca/linux-orca-cli-shim/orca" })).toEqual([
-      "/home/u/.config/orca/linux-orca-cli-shim/orca", "agent", "launch", "--agent", "claude", "--worktree", "path:/work/crm", "--focus", "--prompt", giftCards.prompt,
-    ]);
-  });
-
+describe("tabArgv", () => {
   test("tmux opens a named window in the project directory without switching to it", () => {
-    expect(launchArgv("tmux", giftCards)).toEqual(["tmux", "new-window", "-d", "-n", "gift-cards prep", "-c", "/work/crm", giftCards.command]);
+    expect(tabArgv("tmux", giftCards)).toEqual(["tmux", "new-window", "-d", "-n", "gift-cards prep", "-c", "/work/crm", giftCards.command]);
   });
 
   test("iTerm types the line into the tab it created, then selects the tab you were in and finds the new tab's number", () => {
-    const [osascript, flag, script = ""] = launchArgv("iTerm", { ...giftCards, shellLine: `cd '/a "b"\\c' && claude` });
+    const [osascript, flag, script = ""] = tabArgv("iTerm", { ...giftCards, shellLine: `cd '/a "b"\\c' && claude` });
     expect([osascript, flag]).toEqual(["osascript", "-e"]);
     const steps = [
       "set previousTab to current tab of home",
@@ -112,27 +106,27 @@ describe("launchArgv", () => {
   });
 
   test("iTerm with no window open creates one, and has no tab to go back to", () => {
-    const script = launchArgv("iTerm", giftCards)[2] ?? "";
+    const script = tabArgv("iTerm", giftCards)[2] ?? "";
     expect(script).toContain("create window with default profile");
     expect(script).toContain("current session of current tab of newWindow");
   });
 
   test("kitty with remote control opens a split in your tab, in the project directory, keeping your focus", () => {
-    expect(launchArgv("kitty", giftCards, { KITTY_WINDOW_ID: "3", KITTY_LISTEN_ON: "unix:@kitty-9", SHELL: "/usr/bin/zsh" })).toEqual([
+    expect(tabArgv("kitty", giftCards, { KITTY_WINDOW_ID: "3", KITTY_LISTEN_ON: "unix:@kitty-9", SHELL: "/usr/bin/zsh" })).toEqual([
       "kitten", "@", "--to", "unix:@kitty-9", "launch", "--type=window", "--match", "window_id:3", "--keep-focus",
       "--cwd", "/work/crm", "--title", "gift-cards prep", "/usr/bin/zsh", "-ic", giftCards.command,
     ]);
   });
 
   test("kitty without remote control opens a new kitty window in the project directory", () => {
-    expect(launchArgv("kitty", giftCards, { KITTY_WINDOW_ID: "3", SHELL: "/usr/bin/zsh" })).toEqual([
+    expect(tabArgv("kitty", giftCards, { KITTY_WINDOW_ID: "3", SHELL: "/usr/bin/zsh" })).toEqual([
       "kitty", "--detach", "--directory", "/work/crm", "--title", "gift-cards prep", "/usr/bin/zsh", "-ic", giftCards.command,
     ]);
-    expect(launchArgv("kitty", giftCards, { KITTY_WINDOW_ID: "3" }).slice(-3)).toEqual(["/bin/sh", "-ic", giftCards.command]);
+    expect(tabArgv("kitty", giftCards, { KITTY_WINDOW_ID: "3" }).slice(-3)).toEqual(["/bin/sh", "-ic", giftCards.command]);
   });
 
   test("Terminal.app runs the line in a new window, then puts the window you were in back in front", () => {
-    const script = launchArgv("Terminal", giftCards)[2] ?? "";
+    const script = tabArgv("Terminal", giftCards)[2] ?? "";
     expect(script).toContain(`do script "${giftCards.shellLine}"`);
     expect(script).toContain("set previousWindow to id of front window");
     expect(script).toContain("set index of window id previousWindow to 1");
@@ -224,8 +218,10 @@ describe("launch model and effort", () => {
     expect(sessionLaunch("/work/crm", ["prep", "gift-cards"], { SPEC_LAUNCH_MODEL: " ", SPEC_LAUNCH_EFFORT: "" })).toEqual({ ok: true, value: giftCards });
   });
 
-  test("Orca and background workers get the same flags", () => {
-    expect(launchArgv("orca", pinned, { ORCA_CLI_COMMAND: cli })).toEqual([
+  test("Orca and background workers get the same flags", async () => {
+    const runner = stubRunner([[[cli], {}]]);
+    await launchCommand("/work/crm", ["prep", "gift-cards"], { place, env: { ORCA_CLI_COMMAND: cli, SPEC_LAUNCH_MODEL: "opus", SPEC_LAUNCH_EFFORT: "max" }, runner });
+    expect(runner.calls[0]).toEqual([
       cli, "agent", "launch", "--agent", "claude", "--worktree", "path:/work/crm", "--focus", "--model", "opus", "--effort", "max", "--prompt", giftCards.prompt,
     ]);
     expect(startArguments({ title: pinned.title, cwd: "/w", prompt: pinned.prompt }, claudeFlags(pinned))).toEqual(["-n", "gift-cards prep", "--model", "opus", "--effort", "max", giftCards.prompt]);

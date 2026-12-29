@@ -6,6 +6,7 @@ import { isSession, occupies } from "../../crew/rules/crews";
 import { mergeRefusal } from "../../crew/rules/merging";
 import { ownSessionId } from "../../sessions/own";
 import type { CrewsAtHand } from "../crew/open-crews";
+import { plansOnDemandAt } from "../../plan/read-plans";
 import { mergePr, type MergeDeps, type MergeRequest } from "../../pr/actions/merge";
 
 export const PR_MERGE_USAGE = "pr merge [<pr> | <spec-name> [<group>]] [--now] [--method squash|merge|rebase]";
@@ -32,7 +33,7 @@ const systemDeps: PrMergeDeps = { runner: systemRunner, now: () => new Date(), e
 
 export async function prMerge(projectDir: string, args: readonly string[], deps: PrMergeDeps = systemDeps): Promise<string> {
   const request = parseMergeArgs(args);
-  return typeof request === "string" ? request : mergePr(projectDir, request, { ...deps, unsealed: (spec, pr) => unsealedMerge(projectDir, spec, pr, { ...deps, env: deps.env ?? {} }) });
+  return typeof request === "string" ? request : mergePr(projectDir, request, { ...deps, unsealed: (spec, pr) => unsealedMerge(projectDir, spec, pr, { ...deps, env: deps.env ?? {} }) }, plansOnDemandAt(projectDir, deps, deps.now()));
 }
 
 function parseMergeArgs(args: readonly string[]): MergeRequest | string {

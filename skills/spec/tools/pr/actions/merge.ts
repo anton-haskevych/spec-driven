@@ -11,7 +11,7 @@ import { ghClient, type GhClient } from "../gh";
 import { resolvePr, specOfTarget } from "../resolve";
 import { ghWrites } from "./gh-writes";
 import { withMergeLine, type MergeRecord } from "./merge-line";
-import { plansOnDemandAt, type SpecPlans } from "../../plan/read-plans";
+import type { SpecPlans } from "../../plan/read-plans";
 import type { PrObserved } from "../../plan/pr-sync";
 import { recordPr } from "../../plan/pr-sync-send";
 import type { Env } from "../../core/env";
@@ -42,8 +42,7 @@ interface Merged {
 const SHORT_SHA = 7;
 const NO_METHOD = "pr merge: pr.merge is not set; pass --method or set it in docs/specs/_playbook/settings.md";
 
-export async function mergePr(projectDir: string, request: MergeRequest, deps: MergeDeps): Promise<string> {
-  const plans = plansOnDemandAt(projectDir, deps, deps.now());
+export async function mergePr(projectDir: string, request: MergeRequest, deps: MergeDeps, plans: SpecPlans): Promise<string> {
   const gh = ghClient(projectDir, deps.runner);
   const resolved = resolvePr(gh, projectDir, request.target, plans);
   if (!resolved.ok) return `pr merge: ${resolved.reason}`;

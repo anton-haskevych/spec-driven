@@ -15,7 +15,8 @@ import { pendingView, revisionKey, verify } from "./authority";
 import { changes } from "./record-ops";
 import { acceptance, type Receipt } from "./receipt";
 import { prepareRevision } from "./preview";
-import { checkout, destinationOf, publish, reconcile, stage } from "./publication";
+import { checkout, destinationOf } from "../../publish/revision-checkout";
+import { publish, reconcile, stage } from "../../publish/revision";
 
 type Dependencies = PlanReadDeps & { env?: Env };
 type Preview = Record<string, unknown>;

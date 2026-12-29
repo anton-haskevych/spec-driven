@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { createTree } from "./tree";
-import { loadedBy, pureRules, shipped, shippedAt, tools } from "./module-graph";
+import { loadedBy, pureRules, shipped, shippedAt, tools, writtenImports } from "./module-graph";
 import { importScanner } from "./real-git/scan";
 
 const scanner = importScanner(tools);
@@ -30,6 +30,8 @@ test("a helper cannot hide editing with a folded import, or launch with require"
     tree.write("launch/start.ts", "export const launch = 1;");
     tree.write("facts.ts", "export type Fact = string;");
     const root = realpathSync(tree.root);
+    const direct = writtenImports(join(root, "helper.ts"));
+    expect(direct).toContain(relative(tools, join(root, "plan/ops/edit.ts")));
     const reached = loadedBy(realpathSync(rule)).map(module => relative(root, module.file));
     expect(reached).not.toContain("facts.ts");
     expect(reached.filter(isEffect).sort()).toEqual(["launch/start.ts", "plan/ops/edit.ts"]);
@@ -63,7 +65,7 @@ test("workflows cannot reach one another through a helper", () => {
 });
 
 test("previews cannot reach launch or apply through a helper", () => {
-  const execution = (path: string) => launch.test(path) || path === "plan/revision/save.ts";
+  const execution = (path: string) => launch.test(path) || path === "plan/revision/save.ts" || path === "publish/revision.ts";
   expect(reaches(join(tools, "plan/revision/preview.ts"), execution)).toEqual([]);
   for (const entry of ["preview-crew", "proposed-readiness"])
     expect(reaches(join(tools, "commands/crew/" + entry + ".ts"), execution)).toEqual([]);

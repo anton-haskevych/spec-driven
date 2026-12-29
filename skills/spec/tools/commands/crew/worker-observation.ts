@@ -1,6 +1,6 @@
 import { onDemand } from "../../core/on-demand";
 import { existsSync } from "node:fs";
-import { read } from "../../hub/open";
+import { crewClones } from "../../crew/crew-store";
 import { cloudSight } from "../../crew/cloud-sight";
 import { doneTaskIds } from "../../crew/finished-work";
 import type { ProjectCrews } from "../../crew/project-crews";
@@ -33,7 +33,7 @@ export function folderFinder({ hub, store, commonDir }: ProjectCrews): (worker: 
 }
 
 function existingClones(hub: ProjectCrews["hub"]) {
-  const clones = read(hub, (db) => db.query<{ commonDir: string; mainDir: string; project: string }, []>("SELECT common_dir AS commonDir, main_dir AS mainDir, project FROM clones").all());
+  const clones = crewClones(hub);
   if (!clones.ok) throw Error(clones.reason);
   return clones.value.filter(({ mainDir }) => existsSync(mainDir));
 }

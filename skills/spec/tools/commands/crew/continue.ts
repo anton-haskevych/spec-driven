@@ -3,7 +3,7 @@ import { gitAt, type Git } from "../../core/git";
 import { isRecord, stringField } from "../../core/frontmatter";
 import { priorCut } from "../../plan/previous-delivery";
 import { recordPortsOf } from "../../sync/write-ports";
-import { NETWORK } from "../../core/remote-push";
+import { contains } from "../../crew/read-landed-work";
 import { defaultBranch } from "../../core/run";
 import { type CrewDeps } from "../../crew/deps";
 import { joinRelease } from "../../crew/join-release";
@@ -24,7 +24,7 @@ import { failureOf, PLAN_OPS, recordPr } from "../../plan/pr-sync-send";
 import { writeRelease } from "../../plan/write-release";
 import { ghClient, prLookup } from "../../pr/gh";
 import { fetchPrLists } from "../../pr/gh-lists";
-import { atomicPush } from "../../publish/lane-rejection";
+import { pushTogether } from "../../publish/atomic-push";
 import { pinDefault } from "../../publish/snapshot";
 import { RECORD_REF } from "../../record/layout";
 import type { RecordPort } from "../../record/ref";
@@ -41,11 +41,8 @@ function continuationPort(port: RecordPort, git: Git, branch: string, base: stri
   return { ...port, push(commit, lease) {
     const stopped = crew.stopped();
     if (lease.kind !== "at" || stopped) return { kind: "failed", reason: stopped ?? "board lease unavailable" };
-    const refs = [base + ":" + ref, commit + ":" + RECORD_REF];
-    const result = git.run(["push", "--porcelain", "--atomic", "--no-verify", "--no-follow-tags", "--recurse-submodules=no",
-      "--force-with-lease=" + ref + ":", "--force-with-lease=" + RECORD_REF + ":" + lease.sha, "origin", ...refs],
-    { ...NETWORK, env: { ...NETWORK.env, LC_ALL: "C" } });
-    return atomicPush(result, refs, RECORD_REF, uncertain);
+    return pushTogether(git, [{ ref, sha: base, expected: "" }, { ref: RECORD_REF, sha: commit, expected: lease.sha }],
+      RECORD_REF, { hooks: false, uncertain });
   } };
 }
 
@@ -105,15 +102,14 @@ function verified(run: Run, now: Snapshot, expected?: Transition): Continued {
   const cut = now.plan.spec.specBranch;
   if (!cut) return held(uncertain, "verify");
   const head = deliveryBranch(spec, cut);
-  const tip = pinDefault(git, head, NETWORK);
-  const contains = (sha: string, at: string) => git.out(["--no-replace-objects", "merge-base", "--is-ancestor", sha, at]).ok;
-  if (!tip.ok || now.last.branch !== head || now.last.state === "merged" || !contains(cut.cutFrom, tip.value)) return held(uncertain, "verify");
+  const tip = pinDefault(git, head);
+  if (!tip.ok || now.last.branch !== head || now.last.state === "merged" || contains(git, tip.value, cut.cutFrom) !== true) return held(uncertain, "verify");
   if (expected) {
     const { observed, previous } = expected;
     if (now.plan.spec.release || !cut.isolated || previous === cut.cutFrom || observed.branch === head
       || !now.docs.some(doc => isArchivedPr(doc) && matches(doc, observed))
-      || !observed.mergedSha || !observed.headRefOid || !contains(observed.mergedSha, cut.cutFrom)
-      || !contains(observed.headRefOid, cut.cutFrom)) return held(uncertain, "verify");
+      || !observed.mergedSha || !observed.headRefOid || contains(git, cut.cutFrom, observed.mergedSha) !== true
+      || contains(git, cut.cutFrom, observed.headRefOid) !== true) return held(uncertain, "verify");
   }
   const lanes = [...unfinishedGroups(now.plan, now.docs).groups].filter(group => !shipsAloneIn(cut, group)).map(group => prBranch(spec, group));
   const shipped = now.docs.filter(isArchivedPr).toSorted((a, b) => (b.number ?? 0) - (a.number ?? 0))[0];
@@ -134,7 +130,7 @@ async function publishNext(run: Run, before: Snapshot, expected?: Transition): P
   const pr = ghClient(root, deps.runner).prView(last.number);
   if (!pr.ok || pr.value.state !== "MERGED" || pr.value.number !== last.number || pr.value.mergeCommit !== last.mergedSha
     || pr.value.headRefName !== last.branch || pr.value.baseRefName !== branch
-    || git.run(["--no-replace-objects", "merge-base", "--is-ancestor", last.mergedSha, base.value.tip]).code !== 0
+    || contains(git, base.value.tip, last.mergedSha) !== true
     || (last.headRefOid && last.headRefOid !== pr.value.headRefOid)) return held("crew continue: verify the previous PR on " + branch);
   const transition = { observed: prObservedOf(pr.value), previous: cut.cutFrom };
   // The lanes start over below. What this merge shipped has to be on its phases before that.

@@ -1,7 +1,7 @@
 import { startFacts, type StartFacts } from "../../crew/start-evidence";
 import { gitAt } from "../../core/git";
 import { localHeads } from "../../plan/merge-proof";
-import { waitingForDocuments } from "../../hub/document-tables";
+import { pendingDocumentWork } from "../../hub/document-tables";
 import { rowKey } from "../../core/row-key";
 import type { Result } from "../../core/result";
 import { factsOf, scopeOf, termsOf, type CrewFacts } from "../../crew/crew-facts";
@@ -184,7 +184,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const { spec } = run;
     const isOut = (rows: Pick<Crews, "workers">) => workersOfRun(rows, run).some(occupies);
     if (spec === undefined || releaseIn(world, spec) || isOut(crews.store.read()) || questions.some(({ answer }) => answer === undefined)) return false;
-    if (waitingForDocuments(crews.hub.db, crews.project, spec)) return false;
+    if (pendingDocumentWork(crews.hub.db, crews.project, spec)) return false;
     const missing = completionProblem(spec, { ...world, unlanded }, root, deps);
     if (missing && missing !== "unfinished phase") report.forYou.push(`${spec} held · ${missing}`);
     if (missing) return false;

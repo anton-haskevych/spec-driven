@@ -88,8 +88,12 @@ for (const shared of [true, false]) {
   test((shared ? "two crews" : "one crew") + " finish four deliveries during a stall and start B3 only with A1 on main", async () => {
     const five = await finishFive(shared);
     const { world, runs, results } = five, { cloud, jobs, store } = world;
+    const before = cloud.observations.length;
     const job = await stallFirst(five);
     if (shared) await pass(world, runs[1]!.id);
+    const observed = cloud.observations.slice(before);
+    expect(observed.map(ids => ids.length)).toEqual(shared ? [3, 2] : [5]);
+    expect(observed.flat().sort()).toEqual(results.map(({ worker }) => worker.id).sort());
     integrated(five, 1);
     expect(store.read().claims.map(c => c.spec + c.phase)).toEqual(["alpha1"]);
     expect(store.read().workers.some(w => w.title === "beta execute 3")).toBeFalse();

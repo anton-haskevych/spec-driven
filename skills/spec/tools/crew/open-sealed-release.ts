@@ -1,11 +1,11 @@
-import { gitAt } from "../core/git";
+import { headCommit, gitAt } from "../core/git";
 import { dropSeal, savePrNumber } from "../plan/ops/release";
 import type { PhaseDeps } from "../plan/phase-writer";
 import { readRelease } from "../plan/release-request";
 import { writeRelease } from "../plan/write-release";
 import type { SealedOpening } from "../pr/actions/open";
 import type { Env } from "../core/env";
-import { checkRelease } from "./read-release-contents";
+import { checkReleaseAt } from "./read-release-contents";
 import { unsentPush } from "./read-release-situation";
 import { leadsTo, samePhases } from "./rules/release-step";
 
@@ -27,12 +27,12 @@ export function sealedOpening(projectDir: string, spec: string, given: OpeningDe
     accepts: (head) => leadsTo(sealed, moves, head),
     async problem() {
       const now = read();
-      if (now.release === undefined || now.release === "unread" || now.release.id !== id || now.release.sealed?.head !== sealed.head)
+      if (!now.plans || now.release === undefined || now.release === "unread" || now.release.id !== id || now.release.sealed?.head !== sealed.head)
         return "the release changed meanwhile. The overseer's next crew tick goes on with it";
-      const check = checkRelease(projectDir, spec, deps);
+      const check = checkReleaseAt(projectDir, spec, deps, now.plans);
       if (!check?.pinned) return `the branch can't be checked (${check?.contents.kind === "reconcile" ? check.contents.reason : "no answer"}). Try again`;
       const { head } = check.pinned;
-      const here = git.out(["rev-parse", "HEAD"]);
+      const here = headCommit(git);
       const known = leadsTo(sealed, { pushes: now.plan?.spec.specBranch?.pushes ?? [], attributed: now.plan?.spec.specBranch?.attributed ?? [] }, head);
       if (known && (!here.ok || here.value !== head)) return `this folder is not at ${head.slice(0, 7)}, where ${sealed.branch} is on origin. Update it, or push the fix with spec.ts push`;
       if (!known && unsentPush(git, spec)) return "the last push isn't on the board yet. It is sent by itself, so try again in a moment";

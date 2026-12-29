@@ -1,8 +1,9 @@
-import { reply, type PushOutcome } from "../core/remote-push";
+import type { Git } from "../core/git";
+import { NETWORK, NOTHING_ELSE, reply, type PushOutcome } from "../core/remote-push";
 import type { RunResult } from "../core/run";
 
 // An atomic push may reject the sibling updates only because the spec lease lost.
-export function staleSpecLease(result: RunResult, refs: readonly string[], specRef: string) {
+function staleSpecLease(result: RunResult, refs: readonly string[], specRef: string) {
   if (result.code !== 1 || !refs.length) return false;
   const rows = result.stdout.trimEnd().split("\n");
   if (!rows.shift()?.startsWith("To ") || rows.pop() !== "Done" || rows.length !== refs.length) return false;
@@ -19,7 +20,18 @@ export function staleSpecLease(result: RunResult, refs: readonly string[], specR
   return stale && !pending.size;
 }
 
-export function atomicPush(result: RunResult, refs: readonly string[], board: string, uncertain: string, claims: readonly string[] = []): PushOutcome {
+interface Update { ref: string; sha: string; expected: string }
+
+export function pushTogether(git: Git, updates: readonly Update[], board: string,
+  { hooks, uncertain, claims = [] }: { hooks: boolean; uncertain: string; claims?: readonly string[] }): PushOutcome {
+  const refs = updates.map(({ sha, ref }) => sha + ":" + ref);
+  const leases = updates.map(({ ref, expected }) => "--force-with-lease=" + ref + ":" + expected);
+  const result = git.run(["push", "--porcelain", "--atomic", ...NOTHING_ELSE, ...(hooks ? [] : ["--no-verify"]), ...leases, "origin", ...refs],
+    { ...NETWORK, env: { ...NETWORK.env, LC_ALL: "C" } });
+  return atomicPush(result, refs, board, uncertain, claims);
+}
+
+function atomicPush(result: RunResult, refs: readonly string[], board: string, uncertain: string, claims: readonly string[]): PushOutcome {
   if (staleSpecLease(result, refs, board)) return { kind: "refused" };
   const outcomes = refs.map(pair => {
     const ref = pair.slice(pair.indexOf(":") + 1);

@@ -6,11 +6,11 @@ import { samePhase } from "../core/phase-title";
 import { prClaimGroup } from "../claims/pr-claim";
 import { gitAt, type Git } from "../core/git";
 import type { Runner } from "../core/run";
-import { recordReaderOf, type Seamed } from "../core/git-seams";
+import type { Seamed } from "../core/git-seams";
 import { mayStart, type Held, type ReleaseReading, type Start } from "../crew/rules/release-hold";
 import { loadSettings } from "../playbook/settings";
 import { supportsSpecLayout } from "../record/layout";
-import type { RecordReadPort } from "../record/read";
+import { gitRecordReadPort } from "../record/read";
 import { type PrDoc } from "./docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "./docs/default-pr-group";
 import { shipsAloneIn } from "./docs/spec-branch-rules";
@@ -19,7 +19,7 @@ import { FILES_ONLY, readPlans, type PlanSource } from "./read-plans";
 import type { JoinedPlan } from "./state-source";
 
 export interface ReleaseRead {
-  published?: PlanSource;
+  plans?: PlanSource;
   offline?: true;
   release: ReleaseReading;
   // As origin has it, or as last confirmed when the release is unread.
@@ -28,30 +28,20 @@ export interface ReleaseRead {
 }
 
 const NOTHING: ReleaseRead = { release: undefined, docs: [] };
-const BUSY_TRIES = 3;
 
 // Always from origin: a copy can be older than the request. Without an answer only a spec that is known to have a
 // shared branch or a release is held.
 export function readRelease(projectDir: string, git: Git, deps: Seamed & { runner?: Runner }, spec: string): ReleaseRead {
-  const read = recordReaderOf(git, deps);
+  const read = gitRecordReadPort(git, deps);
   if (!read || (!loadSettings(projectDir, deps.runner).board.record && read.trackingTip() === undefined && read.shared()?.view?.tip.kind !== "at")) return NOTHING;
-  const plans = readPlans(git, { from: "origin", now: new Date(), read: patient(read) });
+  const plans = readPlans(read, { from: "origin", now: new Date() });
   const { record, joined, prs } = plans.published ?? plans;
   if (record.kind !== "read") return record.kind === "none" && !record.problem ? NOTHING : { release: "unread", docs: [] };
   const plan = joined(spec);
-  if (!plan) return record.view.version(specDocPath(spec)) === undefined ? { ...NOTHING, published: plans.published ?? plans } : { release: "unread", docs: [] };
-  const known = { plan, published: plans.published ?? plans, docs: prs(spec) ?? [] };
+  if (!plan) return record.view.version(specDocPath(spec)) === undefined ? { ...NOTHING, plans } : { release: "unread", docs: [] };
+  const known = { plan, plans, docs: prs(spec) ?? [] };
   if (!record.live) return { ...known, offline: true, release: plan.spec.specBranch || plan.spec.release ? "unread" : undefined };
   return { ...known, release: supportsSpecLayout(plan.spec.layout) ? plan.spec.release : "unread" };
-}
-
-// Another command fetching at the same moment holds the board's ref for an instant.
-function patient(read: RecordReadPort): RecordReadPort {
-  return { ...read, fetchTip(shared) {
-    let tip = read.fetchTip(shared);
-    for (let tries = 1; tip.kind === "busy" && tries < BUSY_TRIES; tries++) tip = read.fetchTip(shared);
-    return tip;
-  } };
 }
 
 // Why this phase may not start now. For a claim it is asked once origin has it: a release is written first and reads the
@@ -74,7 +64,7 @@ function subject(plan: JoinedPlan, id: string) {
 export function startHold(projectDir: string, deps: Seamed & { runner: Runner }, selection: Selection): Held | undefined {
   const { spec, phase, claim, selected, fileBase } = selection;
   const git = gitAt(projectDir, deps.runner);
-  const { release, plan, offline, published } = readRelease(projectDir, git, deps, spec);
+  const { release, plan, offline, plans } = readRelease(projectDir, git, deps, spec);
   const answer = mayStart(release, { ...startOf(plan, phase), claim });
   if (answer !== "yes") return answer;
   if (prClaimGroup(phase)) return;
@@ -85,7 +75,7 @@ export function startHold(projectDir: string, deps: Seamed & { runner: Runner },
     if (!current.phase || current.phase.retired || !isDeepStrictEqual(subject(selected, phase), current)) return changed;
   }
   if (selection.verify && (selected || fileBase)) {
-    const reason = selection.verify(published ?? FILES_ONLY);
+    const reason = selection.verify(plans?.published ?? plans ?? FILES_ONLY);
     if (reason) return { reason };
   }
   if (fileBase) {

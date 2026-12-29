@@ -1,6 +1,6 @@
 import { claimsOf } from "../../claims/claim-store";
 import { claimRef } from "../../claims/remote-payload";
-import { gitAt } from "../../core/git";
+import { committedText, gitAt } from "../../core/git";
 import { leasePush } from "../../core/remote-push";
 import type { Result } from "../../core/result";
 import { defaultBranch } from "../../core/run";
@@ -141,7 +141,7 @@ export function briefFor(tree: string, deps: CrewDeps, { spec, target, branch = 
   if (typeof folder === "string") return refuse(folder);
   const file = plans.joined(spec)?.phases.find(p => p.id === target)?.file;
   const base = cloud?.base;
-  const text = base && file ? gitAt(folder.dir, deps.runner).out(["show", `${base}:./${file}`]) : undefined;
+  const text = base && file ? committedText(gitAt(folder.dir, deps.runner), base, file) : undefined;
   if (text && (!text.ok || !text.value)) return refuse(`the text of phase ${target} can't be read at ${base}`);
   const state = plans.state(folder, text ? path => path === file ? text.value : docsOf(folder).read(path) : undefined);
   const phase = state.phases.find(({ id }) => id === target);
