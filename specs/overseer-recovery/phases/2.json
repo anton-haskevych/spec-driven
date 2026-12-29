@@ -28,5 +28,20 @@
   ],
   "why": {
     "1": "Reuse the verified continuation result from the same recovery branch."
+  },
+  "handoff": {
+    "at": "2026-12-28T19:12:39-08:00",
+    "by": "01a2bfc0-885c-7b22-b294-6df1a65014b2",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-28\n**Active phase:** 2, Resume before regrouping\n\n## Where things stand\n\n- Transferring to Claude's cloud before implementation. No phase 2 task is complete. All three independent council reviews, recon and preflight are in research/phase-2/2026-12-28-resume-*.md. No open decision.\n- Phase 1 is on this branch with the delayed publication path. Its evidence section in phases/phase-1-recover-handoff.md describes the replay and missing membership case. Preserve other workers' docs if main advances.\n\n## Pick up from here\n\n- Start red in skills/spec/tools/tests/release-credit.test.ts at the late B case. Use Board.open(20, false), close B after merge before reading proofs with exact time. Check B remains B and owed, contrasting unknown and mixed evidence. Follow the adopted council decisions for actual ticks, cloud placement, retained claim and deliverPhase. Replay both starts separately from agent behavior with isolated runners. No hosted actions, PR or merge.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "codex",
+          "key": "configured-local-daemon"
+        },
+        "id": "01a2bfc0-885c-7b22-b294-6df1a65014b2"
+      },
+      "host": "Antons-Laptop.local"
+    }
   }
 }
