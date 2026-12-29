@@ -24,6 +24,8 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | --- | --- | --- |
 | `crew/publication.ts` | Attribute pending changes, recognize release waits and compare completion evidence | 1 |
 | `commands/crew/continuation-plan.ts` | Check the owner, wait once for selected changes and recheck the published plan | 1 |
+| `plan/previous-delivery.ts` | Read the previous cut and identify affected lanes from the published snapshot | 2 |
+| `tests/{release-board,resume-board,release-resume}.ts` | Exercise legacy merges, both scheduling passes and local Git handoff | 2 |
 | `tests/revision-transport.ts` | Joined review with a peer advance and a changed push destination, called by the record Git test | phase 4 |
 | `tests/sync-observation.test.ts` | Partial transfer failures and missing local board history | phase 4 |
 | `plan/revision/{decision,authority,record-ops,receipt}.ts` | Decide the reviewed effects, compare the evidence and recover the accepting commit | phase 3 |
@@ -36,6 +38,8 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | File | Why we care | Ledger |
 | --- | --- | --- |
 | `commands/crew/{continue,advance-release,crew-board}.ts` | Prove the predecessor and successor, then refresh scheduling after possible writes | [Confirmed transition](ledger/principle-confirmed-transition.md) |
+| `plan/{delivery-history,merge-proof,lane-delivery,ops/continue-branch}.ts` | Keep late work on its original lane until delivery is verified | [Merged lane heads](ledger/gotcha-merged-lane-head.md) |
+| `commands/crew/{delivery,start-check,tick-selection,cloud-steps,tick-crew}.ts` | Hold affected starts through dispatch and surface the previous delivery once | [Confirmed transition](ledger/principle-confirmed-transition.md) |
 | `plan/intents.ts` | Keep conflicting same-session ticks available for reconciliation | [Confirmed transition](ledger/principle-confirmed-transition.md) |
 | `record/{ref,read}.ts`, `sync/{fetch,round,cloud-tips}.ts` | One advertised commit per observation. Worker timestamps belong to watched branches. | |
 | `plan/read-plans.ts`, `commands/crew/cloud-ports.ts`, `crew/actions/{carry-cloud,deliver-cloud}.ts` | Shared progress replaces clone tracking. Delivery requires the published report. | [Confirmed delivery](ledger/gotcha-confirmed-delivery.md) |
