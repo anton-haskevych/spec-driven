@@ -1,3 +1,6 @@
+import { selectionWorld } from "../commands/crew/tick-ports";
+import { questionDocPath } from "../plan/kinds";
+import { planSourceOf } from "../plan/read-plans";
 import { run } from "../dispatch";
 import { joinedSpecState } from "../plan/state-source";
 import { documentsAt } from "../mainline/main-documents";
@@ -7,8 +10,8 @@ import { planCommand } from "../commands/plan";
 import { crewInHub } from "./crew-in-hub";
 import { fakeCheckout, joinDeps } from "./command-deps";
 import { withCommits } from "./committed-tree";
-import { seedRecord } from "./fake-record";
-import { joinedDocs, phaseDoc } from "./record-factories";
+import { seedRecord, viewOf } from "./fake-record";
+import { joinedDocs, phaseDoc, questionDoc } from "./record-factories";
 import { createTree, joinedFiles, withSettings } from "./tree";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
@@ -113,5 +116,63 @@ test("a directed plan refreshes once without settling PRs or waking a sender", a
     expect(text).toContain("Crew picks");
     expect(writes).toEqual([false]);
     expect(f.sent()).toBe(0);
+  } finally { f.cleanup(); }
+});
+
+test("show and revision agree before and after review, and keep outstanding decisions", async () => {
+  const f = await crewInHub();
+  try {
+    const board = f.board();
+    const { run } = f.deps.runner;
+    f.deps.runner.run = (argv, options) => ["git remote", "git ls-remote --heads origin",
+      "git for-each-ref --format=%(refname:short) refs/heads/"].includes(argv.join(" "))
+      ? { code: 0, stdout: "", stderr: "" } : run(argv, options);
+    const state = board.states.get("alpha")!;
+    const plan = board.plans.joined("alpha")!;
+    delete plan.spec.specBranch;
+    delete board.nodes.get("alpha")!.specBranch;
+    board.plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs("alpha", plan.phases, plan.spec)) });
+    joinedFiles(f.tree, plan.phases);
+    f.deps.observeBoard = async () => ({ ok: true, value: board });
+    const draft = { planVersion: 1, changes: [{ setPhase: { phase: "1", fields: { title: "Collect" } } }] };
+    const file = f.tree.write("draft.json", JSON.stringify(draft));
+    const prediction = async (...args: string[]) => {
+      const output = await planCommand(f.root, args, f.deps);
+      expect(output).toStartWith("{");
+      return JSON.parse(output).readiness;
+    };
+    const show = () => prediction("show", "alpha", "--json");
+    const preview = () => prediction("revise", "alpha", "--file", file);
+    f.tree.write("docs/specs/alpha/reviews/local.md", "# Local only");
+    state.reviewed = false;
+    expect(await show()).toContain("review first");
+    expect(await preview()).toContain("review first");
+    state.reviewed = true;
+    expect(await show()).toContain("Crew picks 1");
+    expect(await preview()).toContain("Crew picks 1");
+    const question = questionDoc({ about: "alpha#1", kind: "question" });
+    board.plans = planSourceOf({ kind: "read", live: true, view: viewOf({
+      ...joinedDocs("alpha", plan.phases, plan.spec), [questionDocPath("alpha", question.id)]: question,
+    }) });
+    expect(await preview()).toContain("decision alpha#1");
+    expect(f.sent()).toBe(0);
+  } finally { f.cleanup(); }
+});
+
+test("only explicit question changes replace the observed targets", async () => {
+  const f = await crewInHub();
+  try {
+    const board = f.board();
+    const alpha = board.plans.joined("alpha")!;
+    const question = questionDoc({ about: "alpha#1", kind: "question" });
+    board.plans = planSourceOf({ kind: "read", live: true, view: viewOf({
+      ...joinedDocs("alpha", alpha.phases, alpha.spec), [questionDocPath("alpha", question.id)]: question,
+    }) });
+    const proposed = new Map([["alpha", alpha]]);
+    const targets = () => selectionWorld(board, f.deps.now(), proposed).questions.map(q => q.about);
+    expect(targets()).toEqual(["alpha#1"]);
+    proposed.set("alpha", { ...alpha, questions: [] });
+    proposed.set("beta", { ...alpha, spec: { ...alpha.spec, name: "beta" }, questions: [{ ...question, about: "beta#2" }] });
+    expect(targets()).toEqual(["beta#2"]);
   } finally { f.cleanup(); }
 });

@@ -3,6 +3,7 @@
 One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Gotchas
+- `gotcha-projected-holds.md` — [phase 6, 7, 11] — Preserve observed holds when projecting a plan
 - `gotcha-directed-reads.md` — [phase 6, 11] — Classify a directed plan read before opening crews
 - `gotcha-card-reads.md` — [phase 5, 11] — Check indirect card creation dependencies from both readers
 - `gotcha-merged-lane-head.md` — [phase 2, 7, 9, 10] — Match a merged lane to its own PR before checking commits
