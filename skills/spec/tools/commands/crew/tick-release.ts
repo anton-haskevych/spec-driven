@@ -7,7 +7,7 @@ import { advanceRelease, type Advanced } from "./advance-release";
 import type { ReleasingCrew } from "./releasing-crew";
 import type { TickWorld } from "./tick-world";
 
-const STILL: Advanced = { done: [], forYou: [], wrote: false };
+const STILL: Advanced = { done: [], forYou: [], needsRefresh: false };
 
 export function releaseIn(world: Pick<TickWorld, "plans">, spec: string | undefined): ReleaseRequest | undefined {
   return spec === undefined ? undefined : (world.plans?.published ?? world.plans)?.joined(spec)?.spec.release;

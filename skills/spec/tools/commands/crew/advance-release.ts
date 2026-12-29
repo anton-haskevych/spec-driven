@@ -8,7 +8,8 @@ import { dropSeal, endRelease, finishFirst, savePrNumber, sealRelease } from "..
 import { recordPr } from "../../plan/pr-sync-send";
 import { writeRelease } from "../../plan/write-release";
 import { continueOwned } from "./continue";
-import type { ReleasingCrew } from "./releasing-crew";
+import { whileRunning, type ReleasingCrew } from "./releasing-crew";
+import { eligibility } from "./continuation-plan";
 
 export interface Advance {
   root: string;
@@ -20,8 +21,7 @@ export interface Advance {
 }
 
 export interface Advanced extends ReleaseLines {
-  // The board changed, so what was read before is old.
-  wrote: boolean;
+  needsRefresh: boolean;
 }
 
 // These wait for somebody else, so the pass ends with them.
@@ -32,7 +32,7 @@ const isWaiting = (step: ReleaseStep): step is Waiting => ["wait", "ask", "launc
 // Takes a requested release as far as it goes now. Every step is read and decided again after the one before it. For the
 // overseer of a running crew.
 export async function advanceRelease({ root, spec, crew, deps, stuck = new Map() }: Advance): Promise<Advanced> {
-  const result: Advanced = { done: [], forYou: [], wrote: false };
+  const result: Advanced = { done: [], forYou: [], needsRefresh: false };
   const taken = new Set<ReleaseStep["kind"]>();
   for (;;) {
     const read = await readReleaseSituation(root, spec, deps, { sentFor: crew().sentFor, stuck });
@@ -46,20 +46,18 @@ export async function advanceRelease({ root, spec, crew, deps, stuck = new Map()
     // The same step twice settles nothing. The next tick looks again.
     if (taken.has(step.kind)) return result;
     taken.add(step.kind);
-    const { problem, line, over } = await take({ root, spec, crew, deps }, step, read.value);
-    if (problem) return { ...result, forYou: [...result.forYou, `Release of ${spec} · ${problem}. The next tick tries again.`] };
-    result.wrote = true;
-    if (line) result.done.push(`Release of ${spec} · ${line}`);
-    if (over) return result;
+    const owner = crew();
+    const stopped = eligibility(read.value.plan, owner);
+    if (stopped) return { ...result, forYou: [`Release of ${spec} · ${stopped}`] };
+    result.needsRefresh = true;
+    const outcome = await take({ root, spec, crew, deps: whileRunning(deps, owner) }, step, read.value);
+    if ("problem" in outcome) return { ...result, forYou: [...result.forYou, `Release of ${spec} · ${outcome.problem}`] };
+    result.done.push(`Release of ${spec} · ${outcome.line}`);
+    if (outcome.over) return result;
   }
 }
 
-interface Taken {
-  problem?: string;
-  line?: string;
-  // Nothing more to do in this pass.
-  over?: true;
-}
+type Taken = { problem: string } | { line: string; over?: true };
 
 async function take(at: Omit<Advance, "stuck">, step: Doing, now: ReleaseNow): Promise<Taken> {
   const { root, spec, deps } = at;
@@ -77,8 +75,10 @@ async function take(at: Omit<Advance, "stuck">, step: Doing, now: ReleaseNow): P
       return seal(at, now, write);
     case "unseal":
       return write(dropSeal(spec, release.id, release.sealed?.head ?? ""), `not ready after all: ${step.because}. The request stays.`, true);
-    case "save-number":
-      return { ...(await savePr(at, step.number, now)), line: `PR #${step.number} carries ${namePhases(release.sealed?.phases.map(({ id }) => id) ?? [])}.` };
+    case "save-number": {
+      const problem = await savePr(at, step.number, now);
+      return problem ? { problem } : { line: `PR #${step.number} carries ${namePhases(release.sealed?.phases.map(({ id }) => id) ?? [])}.` };
+    }
     case "continue":
       return carryOn(at, step.number, now);
   }
@@ -98,22 +98,30 @@ function leftOutLine(phases: readonly string[]): string {
 }
 
 // The PR document gets what was sealed, also when whoever opened the PR stopped before saying so.
-async function savePr({ root, spec, deps }: Omit<Advance, "stuck">, number: number, { plan, observed, situation: { release } }: ReleaseNow): Promise<Taken> {
+async function savePr({ root, spec, deps }: Omit<Advance, "stuck">, number: number, { plan, observed, situation: { release } }: ReleaseNow): Promise<string | undefined> {
   const { sealed } = release;
   const base = defaultBranch(root, deps.runner);
-  if (!sealed || !observed || !base) return { problem: `PR #${number} can't be saved: the default branch or the seal is missing` };
-  const [problem] = await recordPr(root, plan, observed, "crew release", deps, { number, base, head: sealed.head, phases: sealed.phases });
-  const failed = problem ?? (release.pr === number ? undefined : await writeRelease(root, deps, savePrNumber(spec, release.id, number)));
-  return failed ? { problem: failed } : {};
+  if (!sealed || !observed || !base) return `PR #${number} can't be saved: the default branch or the seal is missing`;
+  const notes = await recordPr(root, plan, observed, "crew release", deps, { number, base, head: sealed.head, phases: sealed.phases });
+  if (notes.length) return notes.join(". ");
+  return release.pr === number ? undefined : writeRelease(root, deps, savePrNumber(spec, release.id, number));
 }
 
 async function carryOn(at: Omit<Advance, "stuck">, number: number, now: ReleaseNow): Promise<Taken> {
   const { root, spec, crew, deps } = at;
+  const { observed, situation: { release } } = now;
+  const { sealed } = release;
+  if (!sealed || !observed || observed.state !== "merged" || observed.number !== number || observed.branch !== sealed.branch
+    || observed.fork || !observed.headRefOid || !observed.mergedSha)
+    return { problem: `Check the merge and head of PR #${number} before continuing.` };
   const saved = await savePr(at, number, now);
-  const next = await continueOwned(root, spec, crew(), deps);
-  if (next.kind === "held") return { problem: [`PR #${number} merged. The next branch isn't ready: ${next.text}`, saved.problem].filter(Boolean).join(". ") };
-  const { sealed } = now.situation.release;
-  const extra = now.observed?.headRefOid && now.observed.headRefOid !== sealed?.head ? ` It merged at ${now.observed.headRefOid.slice(0, 7)}, with commits added after the check at ${sealed?.head.slice(0, 7)}.` : "";
-  const merged = `PR #${number} merged ${namePhases(sealed?.phases.map(({ id }) => id) ?? [])}.${extra}`;
+  const previous = now.plan.spec.specBranch?.cutFrom;
+  const next = await continueOwned(root, spec, crew(), deps, { observed, release: release.id, ...(previous && { previous }) });
+  if (next.kind === "held") {
+    const text = next.action === "wait" ? `Waiting for ${next.text}. Keep supervising. Recheck on the next crew tick.` : next.text;
+    return { problem: [`PR #${number} merged. The next branch isn't ready: ${text}`, saved].filter(Boolean).join(". ") };
+  }
+  const extra = observed.headRefOid !== sealed.head ? ` It merged at ${observed.headRefOid.slice(0, 7)}, with commits added after the check at ${sealed.head.slice(0, 7)}.` : "";
+  const merged = `PR #${number} merged ${namePhases(sealed.phases.map(({ id }) => id))}.${extra}`;
   return { line: next.kind === "nothing-left" ? `${merged} Nothing is left to continue.` : `${merged} The next branch is ready.\n${next.text}`, over: true };
 }

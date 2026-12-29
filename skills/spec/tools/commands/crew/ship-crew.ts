@@ -27,7 +27,10 @@ export async function continueShipping(root: string, args: readonly string[], cr
   const spec = specIn(args);
   if (!spec) return `usage: ${CONTINUE_USAGE}`;
   const at = shipping(root, spec, crews, deps, false);
-  return at.ok ? (await continueOwned(root, spec, at.value.crew(), deps)).text : `crew continue: ${at.reason}`;
+  if (!at.ok) return `crew continue: ${at.reason}`;
+  const next = await continueOwned(root, spec, at.value.crew(), deps);
+  return next.kind === "held" && next.action === "wait"
+    ? `Waiting for ${next.text}. Keep supervising. Recheck crew continue --spec ${spec} after the update.` : next.text;
 }
 
 function shipping(root: string, spec: string, crews: ProjectCrews, deps: CrewDeps, whilePaused: boolean): Result<Advance> {

@@ -5,6 +5,9 @@ import { linkedProcedure } from "./instructions";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { revise } from "../plan/revision/transfer";
+import { phaseDoc, specDoc, task } from "./record-factories";
+import type { JoinedPlan } from "../plan/state-source";
 
 const read = (file: string) => readFileSync(join(import.meta.dir, "../..", file), "utf8");
 
@@ -21,6 +24,22 @@ test("one-spec crew instructions use scoped commands and retain the default revi
   expect(text).toMatch(/`PR moment: <spec> final PR`.*`crew launch babysit <spec> default`/);
   expect(text).toContain("`Finished: <spec>");
   expect(text).toMatch(/`ship:`.*`pr.ship`.*`hold-for-review`/);
+  expect(text).toContain("crew wait --spec <spec> --timeout 20s");
+  expect(text).toContain("crew continue --spec <spec>");
+});
+
+test("the documented startup repair moves only the production check and retains completed work", () => {
+  const text = linkedProcedure(read("oversee-crew.md"), /^## 7\. One spec$/m);
+  const example = text.split("### Dead ends")[1]!.split("```json")[1]!.split("```")[0]!;
+  const { changes }: { changes: unknown[] } = JSON.parse(example);
+  const completed = task({ id: "3.1", done: true, evidence: "shipped work" });
+  const plan: JoinedPlan = { spec: specDoc({ phases: ["3", "4"], planVersion: 7 }), phases: [
+    phaseDoc({ id: "3", tasks: [completed, task({ id: "3.2" })] }), phaseDoc({ id: "4", needs: ["3"] }),
+  ] };
+  const after = revise(new Map([["checkout", plan]]), "checkout", changes).get("checkout")!;
+  expect(after.phases).toMatchObject([{ id: "3", tasks: [completed] },
+    { id: "3a", work: "check", needsDeployed: ["3"], tasks: [{ id: "3.2" }] }, { id: "4", needs: ["3a"] }]);
+  expect(after.phases[2]?.why?.["3a"]).toBeTruthy();
 });
 
 test("the briefing separates a new board run from succession and continuing ownership", () => {

@@ -17,6 +17,7 @@ import type { Pick } from "./pick";
 import type { Worker } from "./rules/crews";
 
 export interface LandedWorld {
+  gap?: import("../plan/previous-delivery").DeliveryGap;
   states: ReadonlyMap<string, SpecState>;
   layouts: ReadonlyMap<string, SpecLayout>;
   phaseTasks?: (spec: string, phase: string) => readonly Task[] | undefined;
@@ -126,6 +127,7 @@ export function destinationOf(world: LandedWorld, { spec, phase }: Pick): string
 const unread = (reason: string): LandedWork => ({ kind: "unknown", reason });
 
 export function phaseLanded(world: LandedWorld, work: Pick, closed: PhaseCommits["closed"], root: string, runner: Runner): LandedWork {
+  if (world.gap?.spec === work.spec && world.gap.phases.has(work.phase)) return unread("the next shared branch is unverified");
   const commits = phaseCommits(world, work, closed);
   if (!commits) return unread("the board does not show this phase");
   if (!commits.done || commits.unpushed || commits.shipped) return hasLanded(commits, { commit: () => true, launch: () => true });
@@ -143,6 +145,11 @@ export function unlandedWork(world: LandedWorld, specs: Iterable<string>, histor
   const git = gitAt(root, runner);
   return [...wanted].flatMap(spec => {
     const layout = world.layouts.get(spec);
+    if (world.gap?.spec === spec) {
+      const gap = world.gap;
+      return (world.states.get(spec)?.phases ?? []).filter(p => p.done && gap.phases.has(p.id))
+        .map(({ id }) => ({ spec, phase: id, landed: { kind: "unknown" as const, reason: "the next shared branch is unverified" } }));
+    }
     if (!layout?.finalPr) return [];
     const phases = layout.finalPr.phases.flatMap(({ id }) => {
       const work = { spec, phase: id };
