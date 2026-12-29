@@ -2,7 +2,7 @@ import type { PhaseStage } from "../plan/phase-stage";
 import { holdsSpecOpen } from "../core/spec-completion";
 import type { WorkKind } from "../core/work-kind";
 import { parseRef, phasesInRef } from "../core/phase-ref";
-import { openTargets } from "./spec-card";
+import { openTargets } from "./read";
 import type { CardDoc } from "./card-doc";
 
 export interface CoveredPhase {

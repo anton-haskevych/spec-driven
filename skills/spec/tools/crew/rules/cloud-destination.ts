@@ -18,6 +18,15 @@ export function providerFor(by: string, requested: boolean, choices: readonly st
   return "invalid";
 }
 
+// One phase, in launch order. A move requested from a resumed row follows all attempts
+// already there. A subsequent start consumes it unless that start was withdrawn.
+export function latestOnPhase(history: readonly Worker[]): Worker | undefined {
+  const last = history.findLastIndex(row => row.state !== "withdrawn");
+  if (last < 0) return;
+  return history.findLast(row => row.moveToCloud?.after !== undefined &&
+    history.findLastIndex(other => other.id === row.moveToCloud?.after) >= last) ?? history[last];
+}
+
 export function heldDestination(history: readonly Worker[]): Worker | undefined {
   const last = history.findLast(row => row.state !== "withdrawn" || (row.cloud?.profile && !row.cloud.superseded));
   if (last?.closing?.declined) return last;

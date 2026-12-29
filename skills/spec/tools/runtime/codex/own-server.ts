@@ -13,10 +13,16 @@ export async function withOwnServer<T>(work: (rpc: ProbeRpc) => Promise<Result<T
     const started = server = Bun.spawn(["codex", "app-server"], { stdin: "pipe", stdout: "pipe", stderr: "ignore" });
     const client = rpcClient({
       isOpen: () => started.exitCode === null,
-      send(frame) { started.stdin.write(frame + "\n"); started.stdin.flush(); },
+      send(frame) {
+        void Promise.all([started.stdin.write(frame + "\n"), started.stdin.flush()])
+          .catch(() => client.lost("Codex RPC send failed"));
+      },
       close: () => started.kill(),
     }, ANSWERS_WITHIN_MS, () => {});
-    void linesTo(started.stdout, client.receive).finally(() => client.lost("Codex's server ended"));
+    void linesTo(started.stdout, client.receive).then(
+      () => client.lost("Codex's server ended"),
+      () => client.lost("Codex RPC read failed"),
+    );
     const connection = await initialize(client, { expectedHome: join(homedir(), ".codex"), experimentalApi: true });
     if (!connection.ok) return connection;
     try { return await work(connection.value); } finally { connection.value.close(); }

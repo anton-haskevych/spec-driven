@@ -38,7 +38,9 @@ export async function recordPlanCommand(world: RecordWorld, spec: SpecFolder, jo
       return { kind: "saved", line: withProse(spec, seen ?? local, command) };
     case "unchanged":
       return { kind: "unchanged", line: (seen ?? local)?.line ?? `${command}: nothing to change` };
-    default:
+    case "conflict":
+    case "invalid":
+    case "refused":
       return storeRefusal(written, `run phase ${phaseCommandName(command)} again`);
   }
 }

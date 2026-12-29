@@ -115,6 +115,8 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
 
   return {
     late, sight, stuck, woken, machines,
+    // Number of rows already present when the overseer requested each move.
+    movedAt: new Map<string, number>(),
     rows: () => workers().filter(({ cloud }) => cloud),
     // A start without an answer never arrived, from now on.
     losesStarts: false,

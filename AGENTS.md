@@ -27,7 +27,8 @@ bun scripts/version.ts --set <version>                      # set all three vers
 
 ## Verification: `bun run verify`, then ship
 
-- **While editing:** run the one unit test file for the behavior you changed.
+- **After every edit** the project Claude and Codex hooks lint the changed JavaScript and TypeScript files together, including scripts and tests. For shell edits or when hooks are unavailable or untrusted, run `bun lint --no-script -- ./path/to/file.ts ./other.ts` directly after the edit with only the affected destinations. Use the new name after a move, omit deletions and never autofix. Fix issues introduced by the edit before continuing.
+- **While editing** run the one unit test file for the behavior you changed.
 - **Before handoff or a PR:** run `bun run verify` once. It aims for under ten seconds.
 - **When it passes, you are done.** Commit, push and move on. Rerun it only if the code changed.
 - **Skip everything else** unless Anton or the phase asks for it by name: the full suite, `test:fast`, real Git sweeps, repeated runs to look for flakes, timings, benchmarks and comparisons with `main`.
@@ -54,6 +55,15 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 | The hub's stores and `sync/` | A host adapter. Stores no Git, `sync/` no `commands/` |
 | Every other folder | `commands/`, `hooks/`, a host adapter |
 
+**Module boundaries.** Bun checks direct imports in `bunfig.toml`. The public files for each workflow are its zone’s `except` list. The runtime and module boundary tests follow helpers and enforce the same entry points in new folders. Keep these responsibilities separate.
+
+| Responsibility | Existing modules | Direction |
+| --- | --- | --- |
+| Domain | Rules above, `core/phase-edges`, `plan/docs/{new-tasks,preferred-groups}`, `plan/revision/approvals` | Decide from facts. No editors, launchers, storage or clock. `plan/ops` owns plan edits. |
+| Workflows | `plan/revision`, `crew/actions`, `pr/actions` | Use rules and supplied capabilities. Compose distinct workflows at the entry. History and priority are shared document and scheduling queries. |
+| Infrastructure | `record`, `sync`, `hub`, Git runners and host adapters | Own storage, Git, SQL and host operations. Keep clone-only reads in checkout diagnostics. |
+| Interface | Commands, hooks and renderers | Assemble capabilities and explain outcomes. Keep presentation out of authorization and identity. |
+
 **Where state lives.** Git is the database, so the plugin works in any repository without a server.
 
 | State | Home |
@@ -77,6 +87,8 @@ A spec's plan is either in files or on the board (*joined*). Code that reads or 
 **Changing commands pass a guard, not a lock.** `runtime/write-guard.ts` stops one when a newer plugin has used the hub (`olderThanHub` in `hub/open.ts`) or when its session lost the work, and lets reads through. A new read-only command must be listed in its `onlyLooks` function. Commands run side by side, so a rule that needs one at a time belongs in a hub transaction or a hub lease (`hub/lease.ts`). Only the moves out of old files still take the lock file older versions stop at (`old-files/older-writers.ts`).
 
 **Git goes through a runner.** Code receives a `Runner` (`core/run.ts`) instead of starting processes, and tests pass a stub or a fake. The fakes for the record and claims are `tests/fake-record.ts`, `tests/fake-ref.ts` and `tests/fake-remote.ts`. Keep decisions in pure functions like `advanceQueue` in `crew/rules/slot-queue.ts`, so they can be tested without Git.
+
+**Verification always runs the architecture tests.** The final set in `scripts/phase-tests.ts` includes module, runtime, host and contributor checks alongside the simulator, even for a configuration change. CI uses the same verify step. Normal lint checks production switches and promises. The project hooks run the direct rules without type analysis.
 
 **Crew rules are tried in random orders.** `tests/simulator/` plays crews with crashes, lost answers and takeovers against `crew/rules/` and `crew/actions/`, two people who save, send and claim (`two-people.test.ts`), and sessions that are told news (`news.test.ts`). `verify` always runs it. When you change a rule there, break it on purpose once and see that the simulator notices.
 

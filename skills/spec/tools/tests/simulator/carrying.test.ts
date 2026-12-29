@@ -192,6 +192,25 @@ test("a takeover retry cannot displace a replacement that has yet to claim", asy
   expect(world.origin.refs.has("alpha/1")).toBeFalse();
 });
 
+// #187, seed 304261910. A manual resume reuses the original row, before its replacement.
+test.each(["finishes", "asks"] as const)("a resumed worker moves after its replacement %s", async does => {
+  const world = computer();
+  const tick = { what: "whole tick", crew: ALPHA } as const;
+  const steps: CloudEvent[] = [
+    tick, { what: "session", which: 1, does: "gives back" }, tick,
+    { what: "session", which: 3, does }, tick, { what: "by hand", which: 0 }, tick,
+    { what: "move", which: 1 }, { what: "session", which: 1, does: "dies" },
+    { what: "wait", seconds: 1900 }, { what: "answer", crew: ALPHA }, tick,
+  ];
+  for (const step of steps) await withCloud.apply(world, step);
+  const rows = world.store.read().workers.filter(row => row.spec === "alpha" && row.target === "2");
+  expect(rows[0]).toMatchObject({ state: "ended", moveToCloud: { notes: [] } });
+  expect(rows[1]).toMatchObject({ state: "ended" });
+  if (does === "finishes") expect(rows).toHaveLength(2);
+  else expect(rows.slice(2)).toMatchObject([{ state: "started", cloud: { base: "c0ffee" } }]);
+  expect(withCloud.wrong?.(world)).toEqual([]);
+});
+
 const withTwo = () => {
   const world = computer();
   workerInTheCloud(world, ALPHA, "1");

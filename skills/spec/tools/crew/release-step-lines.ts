@@ -21,7 +21,12 @@ export function releaseStepLines(spec: string, step: ReleaseStep, { release, con
       return { done: [], forYou: [say(`${release.pr ? `PR #${release.pr}` : `one PR for ${carried}`}: ${step.because} → ${launchLine(spec, step)}`)] };
     case "closed":
       return { done: [], forYou: [say(`PR #${step.number} was closed without merging. Nothing is lost, and none of ${carried} counts as shipped. Work is stopped until someone says "reopen it" (reopen #${step.number} on GitHub) or "carry on without it" (crew release --spec ${spec} --stop)`)] };
-    default:
+    case "continue":
+    case "end":
+    case "finish":
+    case "save-number":
+    case "seal":
+    case "unseal":
       return { done: [], forYou: [] };
   }
 }

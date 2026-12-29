@@ -1,5 +1,7 @@
 import { parseFrontmatter } from "./frontmatter";
 import { outlineMarkdown, type TaskItem } from "./markdown";
+import { countTasks } from "./task-count";
+export { countTasks, allTasksDone } from "./task-count";
 import type { CheckboxCount } from "./progress";
 
 export interface PhaseEntrySummary {
@@ -15,20 +17,6 @@ const IMPLEMENTATION = /^implementation guidance\b/i;
 const SENTENCE_END = /\.\s+(?=[A-Z])/;
 const RUN_LIMIT = 5;
 const WORK_FALLBACK_ITEMS = 3;
-
-export interface DoneFlag {
-  done: boolean;
-}
-
-// The one task-count rule: tick, split, the doctor, the packs and the record all count this way.
-export function countTasks(tasks: readonly DoneFlag[]): CheckboxCount {
-  const checked = tasks.filter((task) => task.done).length;
-  return { checked, unchecked: tasks.length - checked };
-}
-
-export function allTasksDone(count: CheckboxCount): boolean {
-  return count.checked > 0 && count.unchecked === 0;
-}
 
 // A phase entry's tasks are its Deliverables section when it has one, every box otherwise.
 export function entryTaskCount(entry: string): CheckboxCount {
