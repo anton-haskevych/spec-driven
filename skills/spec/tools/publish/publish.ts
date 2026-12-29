@@ -1,3 +1,4 @@
+import { mergeSnapshotBack } from "./snapshot-checkout";
 import type { Git } from "../core/git";
 import { mergeTree } from "../core/merge-tree";
 import { waitForDestination } from "./destination-turn";
@@ -48,9 +49,9 @@ export function publishDocs(git: Git, request: PublishRequest, gate: PushGate = 
     const value = result.value;
     let snapshotMerged: Result<void>;
     try {
-      save.check(save.state.source);
-      snapshotMerged = mergeSnapshotBack(git, value.snapshot);
-      if (snapshotMerged.ok) save.finish();
+      mergeSnapshotBack(save, value.snapshot);
+      save.finish();
+      snapshotMerged = { ok: true, value: undefined };
     } catch (error) {
       snapshotMerged = { ok: false, reason: error instanceof Error ? error.message : "snapshot merge unavailable" };
     }
@@ -78,11 +79,6 @@ export function publishSnapshot(save: Save): { ok: true; value: Prepared } | Not
     return sent === "accepted" ? prepared : "race";
   });
   return outcome === "race" ? { ok: false, reason: "main moved twice while publishing. Branch preserved." } : outcome;
-}
-
-export function mergeSnapshotBack(git: Git, snapshot: string): Result<void> {
-  const merged = git.out(["merge", "-q", "--no-edit", snapshot]);
-  return merged.ok ? { ok: true, value: undefined } : { ok: false, reason: `${merged.reason}; run git merge --no-edit ${snapshot}` };
 }
 
 type Prepared = Exclude<Published, { kind: "published" }> | Omit<Extract<Published, { kind: "published" }>, "snapshotMerged">;
