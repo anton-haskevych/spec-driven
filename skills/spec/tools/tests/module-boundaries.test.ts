@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+import { shipped, tools } from "./module-graph";
 import { importScanner } from "./real-git/scan";
 
-const tools = join(import.meta.dir, "..");
 const scanner = importScanner(tools);
 
 test.each(["cards/confirmed.ts", "board/card-rows.ts"])("%s reads origins without loading creation", entry => {
@@ -16,10 +16,5 @@ test.each(["plan/docs/spec-doc.ts", "plan/revision/history.ts"])("%s validates d
 });
 
 test("no shipped module loads itself through another module", () => {
-  const production = [...new Bun.Glob("**/*.{ts,tsx,js,jsx,mts,mjs,cts,cjs}").scanSync({ cwd: tools })]
-    .filter(path => !path.startsWith("tests/") && !path.split("/").includes("fixtures"));
-  expect(production.filter(path => {
-    const file = join(tools, path);
-    return scanner.reaches(file, [file]);
-  })).toEqual([]);
+  expect(shipped.filter(file => scanner.reaches(file, [file]))).toEqual([]);
 });
