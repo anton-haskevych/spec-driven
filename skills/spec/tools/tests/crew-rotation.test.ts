@@ -36,11 +36,11 @@ test("an open one is joined, one that no longer counts makes room, and no number
 
 // Every row of technical.md §5 that is about what was seen.
 const seen: [string, Rotation, StartFate | Liveness, number, Partial<Rotation> | undefined][] = [
-  ["started", STARTING, { kind: "arrived", start: { id: "bbbbbbbb" } }, 0, { stage: "started", session: "bbbbbbbb" }],
+  ["started", STARTING, { kind: "confirmed", start: { id: "bbbbbbbb" } }, 0, { stage: "started", session: "bbbbbbbb" }],
   ["not started", STARTING, { kind: "never", reason: "no such folder" }, 0, { stage: "cancelled", why: "no such folder" }],
   ["no answer", STARTING, { kind: "unknown", reason: "?" }, 9, undefined],
   ["no answer in time", STARTING, { kind: "unknown", reason: "?" }, 10, { stage: "cancelled" }],
-  ["found late, so that it can be stopped", STARTING, { kind: "arrived", start: { id: "bbbbbbbb" } }, 11, { stage: "started" }],
+  ["found late, so that it can be stopped", STARTING, { kind: "confirmed", start: { id: "bbbbbbbb" } }, 11, { stage: "started" }],
   ["still running", STARTED, running, 9, undefined],
   ["unreadable", STARTED, unknown, 9, undefined],
   ["ended", STARTED, ended, 1, { stage: "cancelled" }],
@@ -48,7 +48,7 @@ const seen: [string, Rotation, StartFate | Liveness, number, Partial<Rotation> |
 ];
 test.each(seen)("what is seen: %s", (_, row, saw, minutes, expected) => {
   const now = MADE + minutes * MINUTE;
-  const after = saw.kind === "arrived" || saw.kind === "never" || row.stage === "starting" ? afterStartOf(row, saw as StartFate, now) : afterLook(row, saw as Liveness, now);
+  const after = saw.kind === "confirmed" || saw.kind === "never" || row.stage === "starting" ? afterStartOf(row, saw as StartFate, now) : afterLook(row, saw as Liveness, now);
   if (expected) expect(after).toMatchObject(expected);
   else expect(after).toBeUndefined();
 });

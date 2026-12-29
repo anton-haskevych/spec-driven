@@ -54,7 +54,7 @@ async function lookUp({ host, me, isGone, now }: RotatePorts, row: Rotation, sta
 
 function afterUnsent({ isGone, now }: RotatePorts, row: Rotation): Answer<Rotation> {
   const fate = isGone(row.sender) ? { kind: "never", reason: "the process that starts it stopped before anything was sent" } as const
-    : { kind: "unknown", reason: "the process that starts it is still at work" } as const;
+    : { kind: "outstanding", reason: "the process that starts it is still at work" } as const;
   return afterwards(afterStartOf(row, fate, now()), "another process starts it");
 }
 

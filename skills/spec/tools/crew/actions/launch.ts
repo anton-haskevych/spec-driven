@@ -92,12 +92,12 @@ async function start({ hostOf, instructionsFor, request, now }: LaunchPorts, wor
     const row = { ...sent, cloud: { ...sent.cloud, session } };
     return gate(row, () => { sent = row; });
   });
-  if (fate.kind === "arrived") return next(arrived(sent, fate.start));
-  return fate.kind === "never" ? next(withdrawn(sent, fate.reason, now())) : wait(fate.reason);
+  if (fate.kind === "confirmed") return next(arrived(sent, fate.start));
+  return fate.kind === "never" || fate.kind === "denied" ? next(withdrawn(sent, fate.reason, now())) : wait(fate.reason);
 }
 
 async function lookUp({ hostOf, isGone, now }: RecoveryPorts, worker: Worker): Promise<Answer<Worker>> {
   const fate = await settleStart(hostOf(worker), startOf(worker), worker.sender === undefined || isGone(worker.sender), now);
   const after = afterStart(worker, fate, now());
-  return after ? next(after) : wait(fate.kind === "unknown" ? fate.reason : "somebody stopped it meanwhile");
+  return after ? next(after) : wait(fate.kind === "unknown" || fate.kind === "outstanding" ? fate.reason : "somebody stopped it meanwhile");
 }
