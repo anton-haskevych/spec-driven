@@ -3,7 +3,7 @@ import type { Action, Answer, Gate } from "../../core/run-action";
 import type { Result } from "../../core/result";
 import type { StartRequest, WorkerHost } from "../../runtime/worker-host";
 import type { Worker } from "../rules/crews";
-import { afterStart, afterTabOpened, arrived, withdrawn } from "../rules/worker-life";
+import { afterStart, afterTabOpened, arrived, interrupted, withdrawn } from "../rules/worker-life";
 import { settleStart, startSession } from "./start-session";
 
 export type Place = Required<Pick<Worker, "cwd">> & Pick<Worker, "branch" | "launch" | "claimedAt" | "cloud">;
@@ -11,6 +11,7 @@ export type Place = Required<Pick<Worker, "cwd">> & Pick<Worker, "branch" | "lau
 export interface LaunchPorts {
   // The process that runs this. It is the sender of what it starts.
   me: string;
+  reconcile?(worker: Worker): Result<void>;
   // The app it runs in, as the person it was started for has it.
   hostOf(worker: Worker): Pick<WorkerHost, "start" | "find">;
   // Finds the folder or makes it. A second time gives the same one.
@@ -54,7 +55,7 @@ export function settleLaunch(ports: RecoveryPorts): Action<Worker> {
 
 function takeOverLaunch({ isGone, now }: RecoveryPorts, worker: Worker): Answer<Worker> {
   if (worker.sender !== undefined && !isGone(worker.sender)) return wait("the process that starts it is still at work");
-  return next(withdrawn(worker, "the process that started it stopped before anything was sent", now()));
+  return next(interrupted(worker, "sender", "the process that started it stopped before anything was sent", now()));
 }
 
 // Nothing was sent yet, so whatever goes wrong here gives the place back.

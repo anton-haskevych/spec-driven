@@ -195,3 +195,39 @@ for (const off of [false, true]) test("a pending move keeps its destination " + 
   expect(f.calls).toEqual(["claude-cloud" + f.lane]);
   expect(f.workers().at(-1)?.target).toBe("1");
 });
+
+test("a dead sender retries only on its bound profile after origin clears the old branch and claim", async () => {
+  const f = await refills(1);
+  await f.start("--cloud", "--cloud-provider", "codex", "--workers", "1");
+  const run = f.runs()[0]!, id = "12345678-interrupted", branch = "cloud/alpha-1-12345678";
+  f.add({ workers: [{ id, project: run.project, run: run.id, host: "codex", kind: "execute", spec: "alpha",
+    target: "1", title: "alpha execute 1", madeAt: 1, state: "starting", sender: "gone", session: "cloud-12345678",
+    cloud: { branch, filled: true, profile: { home: f.root } } }] });
+  const { run: git } = f.deps.runner;
+  let reply = { code: 1, stdout: "", stderr: "offline" };
+  f.deps.runner.run = (args, options) => args.includes("ls-remote") && args.includes("refs/heads/" + branch) &&
+    args.includes("refs/spec-claims/alpha/1") ? reply : git(args, options);
+  await f.dispatch();
+  expect(f.workers()).toMatchObject([{ state: "withdrawn" }]);
+  for (const ref of ["refs/heads/" + branch, "refs/spec-claims/alpha/1"]) {
+    reply = { code: 0, stdout: f.git.head + "\t" + ref, stderr: "" };
+    await f.dispatch();
+    expect(f.workers()).toHaveLength(1);
+  }
+  reply = { code: 0, stdout: "", stderr: "" };
+  f.deps.env = { ...f.deps.env, CODEX_HOME: f.lane };
+  const saved = f.deps.hosts["codex-cloud"];
+  f.deps.hosts["codex-cloud"] = { ...saved, unavailable: "offline" };
+  await f.dispatch();
+  expect(f.workers()).toHaveLength(1);
+  f.deps.hosts["codex-cloud"] = saved;
+  await f.start("--cloud", "--cloud-provider", "claude");
+  await f.dispatch();
+  expect(f.workers()).toHaveLength(1);
+  f.change({ cloudRefill: run.cloudRefill });
+  await f.dispatch();
+  expect(f.calls).toEqual(["codex-cloud" + f.root]);
+  await f.dispatch();
+  expect(f.calls).toHaveLength(1);
+  expect(f.workers()).toMatchObject([{ state: "withdrawn" }, { state: "started", host: "codex" }]);
+});

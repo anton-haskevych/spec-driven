@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { stateDirIn } from "../../core/git";
 import { waitingForDocuments } from "../../hub/document-tables";
 import { cloudLaunch } from "../../crew/actions/launch-cloud";
+import { reconcileLaunch } from "../../crew/reconcile-launch";
 import { unseenInCloud } from "../../crew/left-work";
 import type { CrewDeps } from "../../crew/deps";
 import { launchPorts, type LaunchWorld, type PlacementsOf } from "../../crew/launch-ports";
@@ -28,6 +29,7 @@ export function crewLauncher(crews: ProjectCrews, root: string, deps: CrewDeps, 
   const starts = launchPorts({ deps, store, ...checked, placeTree: guardedPlace(root, deps), briefs: join(stateDirIn(commonDir, "crew"), "briefs") });
   const inCloud = cloudLaunch(cloudSteps({ crews, root, mainFolder: asked.folderOf, deps, folder: folderForCloud(starts, deps, store), ...checked }), asked.now);
   return Object.assign(asked, starts, {
+    reconcile: (worker: Worker) => reconcileLaunch(crews.hub, root, deps, worker),
     place: (worker: Worker) => (worker.cloud ? inCloud : starts).place(worker),
     request: (worker: Worker, instructions: readonly string[]) => (worker.cloud ? inCloud : starts).request(worker, instructions),
   });
