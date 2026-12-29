@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "cloud-212fd763"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "overseer-recovery-pr-g",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-28T21:33:38-08:00",
+  "spec": "overseer-recovery",
+  "branch": "feat/overseer-recovery-pr-g",
+  "planVersion": 4,
+  "ahead": 0,
+  "edited": 0
+}

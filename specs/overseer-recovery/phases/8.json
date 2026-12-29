@@ -10,7 +10,21 @@
     {
       "id": "8.1",
       "text": "Share workspace observations and limit named scans to relevant files. Preserve newer cached facts across partial or out-of-order scans. Distinguish missing, unreadable and removed worktrees and keep unresolved overlap protected. [D8]",
-      "done": false
+      "done": true,
+      "evidence": "703d951a88aab0c93ec8becfea0ea340c5dd260b on origin/feat/overseer-recovery-pr-g",
+      "doneAt": "2026-12-29T05:33:38.801Z",
+      "doneBy": "cloud-212fd763",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-212fd763"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-g"
     },
     {
       "id": "8.2",
