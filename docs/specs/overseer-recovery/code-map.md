@@ -22,11 +22,21 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 
 | File | Role | Phase |
 | --- | --- | --- |
+| `tests/revision-transport.ts` | Joined review with a peer advance and a changed push destination, called by the record Git test | phase 4 |
+| `tests/sync-observation.test.ts` | Partial transfer failures and missing local board history | phase 4 |
+| `plan/revision/{decision,authority,record-ops,receipt}.ts` | Decide the reviewed effects, compare the evidence and recover the accepting commit | phase 3 |
+| `claims/revision-claim.ts` | Publish recoverable phase markers with the revision | phase 3 |
+| `plan/docs/{preferred-groups,new-tasks}.ts` | Validate order and allocate task IDs without importing scheduling or editing | phase 3 |
+| `tests/revision-{review,publication,hosts}.test.ts` | Race claims and progress, lose replies and exercise the two host entries | phase 3 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 | --- | --- | --- |
+| `record/{ref,read}.ts`, `sync/{fetch,round,cloud-tips}.ts` | One advertised commit per observation. Worker timestamps belong to watched branches. | |
+| `plan/read-plans.ts`, `commands/crew/cloud-ports.ts`, `crew/actions/{carry-cloud,deliver-cloud}.ts` | Shared progress replaces clone tracking. Delivery requires the published report. | [Confirmed delivery](ledger/gotcha-confirmed-delivery.md) |
+| `plan/revision/{preview,save,publication}.ts`, `record/git-history.ts` | Keep the proposal fixed and prove paired writes even after later pushes | [Revision identity](ledger/decision-revision-identity.md) |
+| `claims/take-claim.ts`, `plan/release-request.ts` | A claimant can replace a published marker and must recheck the work it selected | [Revision identity](ledger/decision-revision-identity.md) |
 
 ## External references
 
