@@ -1,0 +1,32 @@
+{
+  "id": "1",
+  "title": "Deliver a complete independent review",
+  "outcome": "A direct review and one chosen after creation both get the council question, five reviewer assignments and completion rules.",
+  "file": "phases/phase-1-review.md",
+  "needs": [],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Serve the review procedure once through the existing Codex and Claude entries, preserving exact reports and stops.",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Route the direct request, alias and author handoff through the same independent role while keeping senders out of the panel.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Supply the canonical council call and specialist briefs, preserving selected personas, exact guidance and incomplete results.",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Protect package completeness and demonstrate direct and numbered review outcomes on equivalent isolated plans.",
+      "done": false
+    }
+  ]
+}

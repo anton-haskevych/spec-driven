@@ -1,0 +1,35 @@
+{
+  "id": "3",
+  "title": "Give overseers and PR workers their own procedures",
+  "outcome": "A replacement overseer continues the existing crew, and a worker keeps its assignment and review hold.",
+  "file": "phases/phase-3-crew.md",
+  "needs": [],
+  "needsMerged": [
+    "2"
+  ],
+  "pr": "C",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Choose the board or single-spec operating procedure from the existing live briefing on both hosts.",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Deliver succession, pause and recovery steps through rotation and verify that only the confirmed owner continues.",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Match ordinary and assigned PR monitoring while preserving the hold, group and continuation through wake-up.",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Assemble self-contained cloud instructions for supported providers and verify that local ownership stays with the overseer.",
+      "done": false
+    }
+  ]
+}

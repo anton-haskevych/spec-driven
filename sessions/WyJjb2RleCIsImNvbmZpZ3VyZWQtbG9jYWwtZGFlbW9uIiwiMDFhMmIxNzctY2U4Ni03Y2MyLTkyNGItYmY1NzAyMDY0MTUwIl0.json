@@ -10,10 +10,11 @@
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
   "mode": "create",
-  "lastWriteAt": "2026-12-28T23:36:55-08:00",
+  "lastWriteAt": "2026-12-28T23:40:14-08:00",
   "spec": "workflow-procedures",
   "branch": "main",
   "title": "create workflow-procedures",
+  "planVersion": 1,
   "ahead": 7,
-  "edited": 14
+  "edited": 15
 }

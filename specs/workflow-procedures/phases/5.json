@@ -1,0 +1,36 @@
+{
+  "id": "5",
+  "title": "Deliver the remaining procedures across mode changes",
+  "outcome": "A change of job in the same conversation brings the right instructions without repeating work or approvals.",
+  "file": "phases/phase-5-transitions.md",
+  "needs": [],
+  "needsMerged": [
+    "3",
+    "4"
+  ],
+  "pr": "E",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Deliver resume, update and handoff procedures with one confirmed transition and one final report.",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "Cover card and idea requests, unfinished lists and exact completed reports without expanding write authority.",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Resolve bare requests and automatic destinations with the correct inputs and delegates without repeating side effects.",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "Check every registered workflow and alias through both packaged entries, including stopped, oversized and missing-source cases.",
+      "done": false
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "4",
+  "title": "Carry planning instructions through creation",
+  "outcome": "Starting a plan directly or continuing from prep keeps the agreed scope, research and approval decisions.",
+  "file": "phases/phase-4-planning.md",
+  "needs": [],
+  "needsMerged": [
+    "1"
+  ],
+  "pr": "D",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Deliver the direct and seeded prep procedures with the original scope, brief decision and selected research calls.",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Reuse prepared evidence in create and supply cold creation when needed, preserving design and phase agreement.",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Include the applicable board or file writing path and preserve publication, existing plans and card ownership.",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "Exercise direct creation and continuation through the actual review choice, including deferred or uncertain sends.",
+      "done": false
+    }
+  ]
+}

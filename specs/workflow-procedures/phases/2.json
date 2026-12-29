@@ -1,0 +1,35 @@
+{
+  "id": "2",
+  "title": "Match manual and assigned execution",
+  "outcome": "The same code phase gets the same implementation steps whether started directly or assigned by an overseer.",
+  "file": "phases/phase-2-execute.md",
+  "needs": [],
+  "needsMerged": [
+    "1"
+  ],
+  "pr": "B",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Select the direct or assigned execution procedure from verified phase and worker facts without repeating placement.",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Supply investigation, preflight and code council calls with the selected phase, amended inputs and required outputs.",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Keep limited assignments, non-code work and stopped requests outside the implementation loop.",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Verify paired execution through the real worker brief, distinguishing handoff ownership, approval handling and PR rights.",
+      "done": false
+    }
+  ]
+}
