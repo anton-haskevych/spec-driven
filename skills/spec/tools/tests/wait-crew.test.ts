@@ -168,7 +168,6 @@ test("an answer on the remote ends a wait, and a claim of this crew's own worker
 const PR = { number: 41, headRefName: "feat/alpha", headRefOid: "head", labels: [{ name: HOLD_LABEL }], reviewDecision: "CHANGES_REQUESTED" };
 const review = (id: string) => ({ ...PR, state: "OPEN", latestReviews: [{ id, state: "CHANGES_REQUESTED" }] });
 
-// The board that both the ticks and the waits of a crew read.
 function sharedBoard(f: CrewInHub) {
   const shared = sharedOrigin(f.now), docs = joinedDocs("alpha", [phaseDoc({ tasks: [task()] })]);
   shared.write(docs);
@@ -176,7 +175,6 @@ function sharedBoard(f: CrewInHub) {
   return shared;
 }
 
-// A crew whose last tick saw a held PR, and an origin that still has it.
 async function heldPr() {
   const f = await ticked();
   const shared = sharedBoard(f);
@@ -190,9 +188,11 @@ async function heldPr() {
 
 test("a second review of the same held commit ends a wait once somebody looked, and so does its merge", async () => {
   using f = await heldPr();
-  f.shared.after(20_000, () => f.github("second"));
+  const other = { ...review("elsewhere"), number: 42, headRefName: "feat/beta" };
+  f.shared.after(10_000, () => f.shared.origin.pulls.set(42, { ...toPrRows([], [other], [])[0]!, repository: "o/r" }));
+  f.shared.after(40_000, () => f.github("second"));
   expect(await f.wait()).toBe("PR #41 review changed");
-  expect(f.clock.now()).toBeGreaterThanOrEqual(20_000);
+  expect(f.clock.now()).toBeGreaterThanOrEqual(40_000);
   // GitHub out of reach is no change.
   f.extra.prFailure = "review offline";
   await f.see("first");
@@ -245,13 +245,4 @@ test("one overseer waits once at a time", async () => {
   const first = f.wait("--timeout", "1m");
   expect(await f.wait()).toBe("crew wait: already waiting for this overseer");
   expect(await first).toBe("heartbeat");
-});
-
-test("a review on a different spec leaves the crew waiting for its own PR", async () => {
-  using f = await heldPr();
-  const other = { ...review("elsewhere"), number: 42, headRefName: "feat/beta" };
-  f.shared.after(10_000, () => f.shared.origin.pulls.set(42, { ...toPrRows([], [other], [])[0]!, repository: "o/r" }));
-  f.shared.after(40_000, () => f.github("second"));
-  expect(await f.wait()).toBe("PR #41 review changed");
-  expect(f.clock.now()).toBeGreaterThanOrEqual(40_000);
 });
