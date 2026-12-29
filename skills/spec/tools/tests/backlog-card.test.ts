@@ -1,7 +1,8 @@
 import { parseBacklogItem } from "../backlog/items";
 import { describe, expect, test } from "bun:test";
 import type { BacklogItem } from "../backlog/items";
-import { backlogCardIntent, backlogIndex, importCardPlan, remainingFiles } from "../cards/backlog-card";
+import { backlogIndex, remainingFiles } from "../cards/backlog-origin";
+import { backlogCardIntent, importCardPlan } from "../cards/backlog-card";
 import type { RecordPlan } from "../record/write";
 import { viewOf } from "./fake-record";
 import { cardDoc, sourceDoc } from "./record-factories";

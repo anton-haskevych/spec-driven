@@ -18,7 +18,7 @@ describe("file obligations", () => {
     joinedAt: JOINED_AT, trees: [], onBase: () => true });
 
   test("revision identity, transfers, retired phases and order survive a join", () => {
-    const files = specFiles([{ id: "1", tasks: ["Ship"] }]);
+    const files = specFiles([{ id: "1", tasks: ["Document", "Ship"] }]);
     const history = { version: 4, preferredOrder: [["1"]], phases: [
       { id: "1", file: pointer("1"), title: "P1", needs: [], outcome: "", code: true,
         tasks: [{ id: "2.4", text: "Ship", done: false }], transferred: ["1.2"] },
@@ -29,7 +29,7 @@ describe("file obligations", () => {
     expect(attempt(files)).toMatchObject({ refused: expect.stringContaining("revision.json") });
     files.set("revision.json", JSON.stringify(history));
     expect(attempt(files)).toMatchObject({ spec: { planVersion: 4, preferredOrder: [["1"]] },
-      phases: [{ tasks: [{ id: "2.4" }], transferred: ["1.2"] }, { retired: { reason: "Moved" } }] });
+      phases: [{ tasks: [{ id: "1.3" }, { id: "2.4" }], transferred: ["1.2"] }, { retired: { reason: "Moved" } }] });
   });
 
   test("missing phase prose cannot turn into an empty phase", () => {

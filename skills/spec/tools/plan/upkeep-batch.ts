@@ -1,6 +1,7 @@
 import type { ArchiveCandidate } from "./upkeep-archives";
 import { backlogEntries } from "../backlog/items";
-import { backlogCardIntent, backlogIndex, withImportEvidence } from "../cards/backlog-card";
+import { backlogIndex } from "../cards/backlog-origin";
+import { backlogCardIntent, withImportEvidence } from "../cards/backlog-card";
 import { addCardEdit } from "../cards/plans";
 import { missingSpecCards } from "../cards/spec-card";
 import { IMPORT_SUBJECT, UPKEEP_SUBJECT } from "../record/event-rules";

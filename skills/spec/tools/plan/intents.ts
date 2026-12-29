@@ -1,3 +1,4 @@
+import { cardIntentPlan } from "../cards/intent-plan";
 import { isDeepStrictEqual } from "node:util";
 import { sameSource } from "../runtime/identity";
 import { CLAUDE_CODE_SOURCE, sameActor, type SessionActor } from "../sessions/session-doc";
@@ -9,7 +10,7 @@ import { phaseStatePlan } from "./ops/change";
 import { noteEditOfOldVersions } from "./ops/phase-state";
 import { PLAN_INTENTS, planIntentPlanner, readNoteIntent, type PlanCommand } from "./plan-intents";
 import { EXPLICIT_STATUS, FIELD_COMMAND, fieldPlan, readFieldIntent } from "./ops/field";
-import { CARD_COMMAND, CARD_WORK_COMMAND, cardIntentPlan, readCardIntent } from "../cards/intents";
+import { CARD_COMMAND, CARD_WORK_COMMAND, readCardIntent } from "../cards/intents";
 
 function savedTick(args: unknown, actor?: SessionActor) {
   const intent = readTickIntent(args);

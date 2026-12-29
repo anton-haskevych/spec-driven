@@ -6,8 +6,7 @@ import type { RecordCommit } from "../record/event-rules";
 import type { UnsentChange } from "../record/unsent";
 import { isCardCommand, canRemoveCoverage, readCardIntent } from "./intents";
 import { cardDocPath, sourceDocPath, SOURCES_FOLDER } from "./paths";
-import { readSourceDoc } from "./source-doc";
-import { SPEC_APP } from "./spec-card";
+import { readSourceDoc, SPEC_APP } from "./source-doc";
 
 // A later edit can change the links. The immutable origin and the marked commit still agree.
 export function replacementEvents(project: string, commits: readonly RecordCommit[], documents: readonly DocumentChange[], pending: readonly UnsentChange[]): NewEvent[] {

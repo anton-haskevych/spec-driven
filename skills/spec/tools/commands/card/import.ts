@@ -1,5 +1,6 @@
 import { loadBacklog } from "../../backlog/items";
-import { backlogCardIntent, backlogRef, importCardPlan } from "../../cards/backlog-card";
+import { backlogRef } from "../../cards/backlog-origin";
+import { backlogCardIntent, importCardPlan } from "../../cards/backlog-card";
 import type { PhaseDeps } from "../../plan/phase-writer";
 import { parseFlags } from "../../phases/args";
 import { coverProblems, landNewCard } from "./add";

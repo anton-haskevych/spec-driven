@@ -4,6 +4,7 @@ import { readObject, type DocRead } from "../plan/docs/read";
 import { cardId } from "./card-doc";
 import { contactProblems } from "./contact";
 
+export const SPEC_APP = "spec";
 export const SOURCE_ROLES = ["origin", "mention", "evidence"] as const;
 export type SourceRole = (typeof SOURCE_ROLES)[number];
 

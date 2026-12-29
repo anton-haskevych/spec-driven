@@ -1,3 +1,4 @@
+import { parseRef } from "../core/phase-ref";
 import type { RecordView } from "../record/view";
 import { readCardDoc, type CardDoc } from "./card-doc";
 import { CARDS_FOLDER, cardNumber, sourcesFolder } from "./paths";
@@ -34,4 +35,9 @@ export function readSources(view: RecordView, card: string): SourceDoc[] {
 
 export function originOf(view: RecordView, card: string): SourceDoc | undefined {
   return readSources(view, card).find((source) => source.role === "origin");
+}
+
+export function openTargets(card: CardDoc): string[] {
+  if (card.status !== "open" && card.status !== "doing") return [];
+  return [...new Set(card.coveredBy.map(ref => parseRef(ref).target))];
 }

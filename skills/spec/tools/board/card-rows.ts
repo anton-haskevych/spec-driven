@@ -3,7 +3,7 @@ import { completePlan } from "../plan/state-source";
 import { selectCards } from "../portfolio/cards";
 import { cardAttention, type CardAttention, type CoveredPhase } from "../cards/attention";
 import { hasFinishedStatus, isFinished } from "../graph/nodes";
-import { SPEC_APP } from "../cards/spec-card";
+import { SPEC_APP } from "../cards/source-doc";
 import { originOf, readCards } from "../cards/read";
 import { joinedCoverage } from "../cards/coverage";
 import { recordViewOf } from "../record/read";
