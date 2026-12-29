@@ -60,17 +60,26 @@ test("preview, tick and named launch all wait for the design approval before imp
   expect(f.sent()).toBe(1);
 });
 
-test("waking a worker before its first claim rechecks the producer", async () => {
+test.each([false, true])("waking an ended worker rechecks the producer after an earlier claim: %s", async claimed => {
   const f = await dependent({ needs: ["beta#1"] });
   expect(await f.start()).toContain("Launched:");
+  if (claimed) {
+    const session = "dead0001-1234-4567-8912-123456789abc";
+    const worker = f.session(session);
+    expect(await worker.enter("1")).toBe("in");
+    worker.claimed("1");
+    expect(await worker.leave("1")).toBeTrue();
+    f.close(session);
+  }
   f.later();
   f.jobs.get("dead0001")!.settled = true;
   f.die();
   f.producers[0]!.tasks[0]!.done = false;
-  expect(await f.message("dead0001", "--resume")).toContain("needs beta#1");
+  const name = f.workers()[0]!.session!;
+  expect(await f.message(name, "--resume")).toContain("needs beta#1");
   expect(f.woken).toBeEmpty();
   f.producers[0]!.tasks[0]!.done = true;
-  expect(await f.message("dead0001", "--resume")).toContain("works again");
+  expect(await f.message(name, "--resume")).toContain("works again");
   expect(f.woken).toHaveLength(1);
 });
 

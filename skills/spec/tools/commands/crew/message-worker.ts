@@ -65,7 +65,7 @@ async function send({ root, crews, deps, by, worker: { id, title }, resume, text
   if (worker.message) return `crew message: nobody knows yet whether the last message to ${name} arrived. The next tick checks it. Don't send it again`;
   const against = whyNot(worker, resume, deps) ?? await onlyByHand(worker, workers);
   if (against) return against;
-  if (resume && !occupies(worker) && worker.kind === "execute" && !worker.cloud && worker.claimedAt === undefined) {
+  if (resume && !occupies(worker) && worker.kind === "execute" && !worker.cloud) {
     const check = startCheck({ root, deps, request: { subCommand: "execute", spec: worker.spec, target: worker.target, notes: [], hold: false } });
     const reason = await secondLook({ root, crews, deps, observe: boardObserver(root, deps), check }, worker);
     if (reason) return "crew message: " + reason;

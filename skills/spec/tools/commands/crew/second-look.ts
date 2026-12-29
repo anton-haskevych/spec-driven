@@ -32,6 +32,7 @@ export async function secondLook({ root, crews, deps, observe, check, remember }
   const { branch, tree } = selection;
   if (!cwd || branch !== worker.branch || (tree && tree !== cwd)) return `expected ${branch}${tree ? ` in ${tree}` : ""} but placed ${worker.branch} in ${cwd}`;
   remember?.(selection.facts);
-  if (!worker.cloud && (worker.launch?.head || selection.facts.producers.some(p => p.merges)))
-    return checkoutProblem(gitAt(cwd, deps.runner), branch, selection.facts, worker.launch?.head);
+  const original = worker.claimedAt === undefined ? worker.launch?.head : undefined;
+  if (!worker.cloud && (original || selection.facts.producers.some(p => p.merges)))
+    return checkoutProblem(gitAt(cwd, deps.runner), branch, selection.facts, original);
 }
