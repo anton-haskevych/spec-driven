@@ -1,6 +1,6 @@
 ---
 created: 2026-12-27T18:39:03-08:00
-updated: 2026-12-28T00:55:26-08:00
+updated: 2026-12-28T18:24:24-08:00
 status: draft
 area: [skills, tools, sub-commands]
 domain: [spec-workflow, runtime-integration]
@@ -50,7 +50,7 @@ One request should carry a review or crew through ordinary concurrent changes, i
 10. [Reconcile uncertain operations once](phases/phase-10-reconcile-uncertain-operations-once.md).
 11. [Retire obsolete paths and enforce ownership](phases/phase-11-retire-obsolete-paths-and-enforce-ownership.md).
 
-Numbers preserve the history. The board determines eligibility and groups. Give early priority to review corrections, coherent state and the original delayed handoff. Apply simulator and architecture checks in the release that changes each behavior.
+Numbers preserve the history. The board determines eligibility and groups. Give early priority to review corrections, coherent state and the original delayed handoff. Apply simulator and architecture checks in the release that changes each behavior. Joined phase headers retain historical values. Use live board waits and the [delivery layout](pr-opening.md#spec-state) for current ordering.
 
 ## Files
 

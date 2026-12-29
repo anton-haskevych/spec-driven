@@ -3,8 +3,12 @@
 One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Gotchas
+- `gotcha-concurrent-collection.md` — [phase 4, 9, 10] — Start the five-worker proof before admission
 ## Principles
+- `principle-confirmed-transition.md` — [phase 1, 2, 7, 10] — Tie progress to the requested transition
 ## Domain
 ## Decisions
+- `decision-delivery-order.md` — [phase 2, 5, 6, 7, 8, 9, 10, 11] — Keep separate PRs buildable from their real inputs
+- `decision-revision-identity.md` — [phase 3, 4, 10] — Prove the original revision at one accepting commit
 - `decision-shared-decisions.md` — [phase 3+] — One owner per decision and effect
 ## Workarounds

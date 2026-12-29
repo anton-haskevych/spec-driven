@@ -26,11 +26,21 @@ Domain rules take data and return decisions. Workflows depend on those rules and
 4. An unrelated completion may advance the record. Rebuild on the new base and compare the reviewed effects. Preserve the completion. A competing edit to the reviewed wording, assignment, dependency or approval invalidates the affected proposal. Keep a transfer atomic. Never auto-split a reviewed batch to escape a conflict.
 5. Use stable operation identity distinct from rendering. Preserve array order, exact wording and scope. Recognize older receipts. A matching current lastRevision is useful positive evidence. Its absence after a later revision does not prove the operation never landed. Use the accepted commit directly when possible and reconcile reachable evidence for an ambiguous result. Verify both refs and scoped file outputs for coupled writes. Reconcile local checkout catch-up separately.
 
+Bind identity to the original authorized proposal and its scope. Hold that identity fixed across a retry on a newer base. Exercise a second authorized addition with identical wording from a later preview. It gets its own task ID. Replaying the first preview after both commits must recognize only the first operation and create nothing.
+
+Use the accepted tip from `writeRecord` first. For an uncertain reply trace only affected documents from the original base using `RecordHistory.versions` as in `sync/note-stands.ts`. Preserve the accepting commit ID in the history evidence where needed. A transfer needs one record commit containing both changes. Check the paired file commit and scoped outputs at acceptance, then containment and subsequent edits as in `publish/save-send.ts`. Missing or replaced history leaves the attempt unresolved. Avoid a full log scan on ordinary success or a parallel receipt store.
+
+Order intersecting plan changes and claims at origin. Listing claims immediately before writing the board leaves a race because the refs differ. Reuse recoverable remote claim attempts and the existing conditional writes. Protect each affected phase through publication and revalidate the plan for a later claimant before work starts. A transient reservation must yield to an existing claim, recover after interruption and remain safe for older clients. Leave unrelated phases available.
+
 ### Scheduling and recovery
 
 Use the hub's current observation for prediction. Confirm affected facts again at the external action. Keep caller-visible states for pending, confirmed, missing and unknown. A generic freshness bit cannot authorize a write. Never erase a known restriction solely because a refresh failed.
 
 Collect remote branch IDs once per coherent project observation. Schedule ready operations independently of slow I/O. Reuse leases for worker turns and destination serialization. Maintain queued record ordering, legitimate release barriers, hook checks and approval evidence. Preserve the five-worker case in [design](design.md#five-workers-on-two-specs).
+
+Use the real scheduling and delivery adapters with a controlled runner. Hold one destination open and observe a different delivery and an eligible start before unblocking it. A promise around synchronous Git or a wait for the entire batch still blocks work. Reuse nonblocking runners or isolate blocking operations. Serialize shared document publication even across distinct lane branches. Keep unrelated work outside that turn.
+
+Start with five eligible groups and sufficient capacity, with B3 still waiting. Use the real scope, picker, placement and claim paths. For a board-wide crew use per-group branches and retain the exclusion of named crews and shared layouts. Permit distinct groups of one spec only when independent checkout and publication destinations are established. Serialize shared document writes and keep uncertain overlap held. For two named crews use one shared layout per spec and test two writes to the same branch. Both runs must admit three workers on A and two on B before testing progress. Pre-populated assignments prove only collection.
 
 | External outcome | Required action |
 | --- | --- |
@@ -57,7 +67,7 @@ The names below specify the intended restrictions. Prefer an existing type, Bun 
 | 6. Verify the checkers | Use the actual Bun 1.5 project configuration, AST helpers and both edit registrations. Keep custom plugins development-only. | Demonstrate a violating and allowed example through the configured checker, including an aliased import and a ten-file edit. Distinguish simulated events from confirmed live delivery. |
 | 7. Prevent regression | Include architecture checks in `bun run verify` and ordinary CI even when the selector sees only edited tests. Existing violations have a precise scope and owner. New violations fail immediately. | A new or widened exception fails. Remove healed entries with their old code. No broad exclusions, arbitrary file-size or import quotas, separate toolchain or standalone verification phase. |
 
-Each release identifies the single surviving owner, the deleted path and the behavior that now fails a check if reintroduced. Phase 5 establishes shared enforcement. Every other phase carries its own protection, including phases delivered earlier. Phase 11 removes remaining bypasses across the migrated paths.
+Each release identifies the single surviving owner, the deleted path and the behavior that now fails a check if reintroduced. Phase 5 establishes shared enforcement. Every other phase carries its own protection, including phases delivered earlier. Phase 11 removes remaining bypasses across the migrated paths. Observation can use narrow capabilities and existing boundary tests while the general rules land. Phase 11 consumes the configured checks and removes the remaining exceptions.
 
 ## Evidence and scope
 

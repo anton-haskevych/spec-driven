@@ -40,7 +40,7 @@ These are examples for a material delay or a change of state. Ordinary checks st
 | A person is needed | “The provider requires account approval. I checked the original session and it’s still waiting. Please approve access there. The other workers are continuing.” | Include the verified session link when available. Leave that assignment in place. |
 | A review hold applies | “The PR passed its checks and is ready for your review.” | Keep it open. Continue work that does not depend on its merge. |
 
-A pause prevents new starts and publication. Collect permitted results while paused. A stopped phase stays stopped. A superseded overseer ends its own supervision immediately.
+A pause stops new starts and holds continuation and release by the overseer. Workers can finish handoff. Babysitters and questions remain subject to their original instructions. Keep ticking and report what finished and what stayed held. A stopped phase stays stopped. A superseded overseer stops immediately. Taking over never resumes a paused crew.
 
 ## Decisions
 
@@ -66,6 +66,7 @@ Three workers push to A and two to B. B1 and B2 are independently eligible. A la
 | --- | --- |
 | A1 reports its last task | Show progress. Check the actual merge and the checkout required by B3. A task tick alone cannot supply code. |
 | A1 waits for review | Preserve the hold. Let A2, A3, B1 and B2 continue wherever their destinations are independent. |
+| A1 gets a new push after approval, then the crew changes hands | “The PR changed after approval. It’s open for review again. The other four workers are continuing in the cloud.” Link the PR, keep B3 waiting for the merge and check approval against the new head. Never lift an existing hold. |
 | Two updates target the same branch | Order those writes. Verify the integrated head before giving credit. Respect real conflicts. |
 | A1 is merged, but B3 has an older checkout | Bring in the required result before dispatch. Recheck eligibility and ownership. A production consumer also needs the relevant deployment proof. |
 | A response disappears just before takeover | The successor verifies the original attempt and settles remaining work. The previous owner can no longer act. |

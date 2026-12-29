@@ -20,6 +20,10 @@ Keep the existing `Continued` alternatives. Carry a reason and the supported nex
 
 Retain the actual change number and last error when known. Omit unavailable facts. Keep the existing instruction for a specific repair such as recording a PR merge. Never report that a remote was updated because a process exited successfully.
 
+In the requested-release path carry the observed PR number, head, merge and previous cut through `savePr`, `carryOn` and continuation. The old branch containing its own base cannot prove a successor. Verify that this PR’s merge is recorded and the corresponding new cut exists or that the release settled with no remaining shared work. A lost save reply can still have a proven result. Retain the failure otherwise.
+
+Return whether the board may have changed separately from the outcome of each step. Propagate it through `advanceRelease` and `tick-release.ts` even when the first step returns a problem. In `crew-board.ts` refresh before completion, delivery or selection can use affected facts. Hold those choices if refresh fails.
+
 ## 2. Follow an outstanding change
 
 1. Check session, run, scope and published plan eligibility through `ship-crew.ts`, `releasing-crew.ts` and `continue.ts`. Read the published view from `readPlansNow`. The ordinary view can include local edits. Protect unreadable and ambiguous evidence.
@@ -30,6 +34,8 @@ Retain the actual change number and last error when known. Omit unavailable fact
 6. On re-entry check current authority and plan again, including before merge observation or proof writes and after an intervening wait. If the plan changed, recompute from the new state. If another session took over, the old session stops. The successor uses the published plan and outstanding worker evidence. Keep the guarded atomic push, empty branch lease, board lease and branch ancestry readback. Never queue the branch creation or replay an unknown launch.
 
 The wait above belongs to the foreground overseer. Background passes remain free to supervise workers. Only work eligible under the existing publication, claim, capacity and dependency checks may proceed. A pending plan change can legitimately hold several phases of that spec.
+
+Inspect all applicable rows through the sender’s existing attribution and replay rules. The first pending row is a display shortcut. A held flag can also represent an unsupported command or an earlier blocked change. Exempt only a proven wait for this release or a chain proven to depend solely on it. In either row order, a second unknown hold stays visible and blocks the affected write. Do not parse a stored message to classify it.
 
 ## 3. Recognize the next batch early
 
@@ -44,9 +50,13 @@ A merged default PR, no active shared branch and remaining named code work are a
             → waiting             → follow the affected change
             → conflict            → inspect the specific evidence or decision
 
-Use the existing prior layout check and ship-alone choices in `continue.ts`. Do not infer a shared history for an independent PR. If history cannot be established, explain that uncertainty, leave the layout untouched and keep independent work eligible. Avoid recurring action prompts for unchanged findings. Keep a background or preview pass observational for this operation. A new notification is not a release request.
+Move the prior-cut lookup from `commands/crew/continue.ts` behind one shared plan history reader. Supply its evidence to the pure layout decision and reuse it for continuation and delivery. Preserve the previous ship-alone choices. Do not infer a shared history for an independent PR. If history cannot be established, explain that uncertainty, leave the layout untouched and keep independent work eligible. Avoid recurring action prompts for unchanged findings. Keep a background or preview pass observational for this operation. A new notification is not a release request.
 
 For a confirmed shared delivery gap, surface continuation before competing advice to clear dependencies, rename groups or open a lane PR. Keep distinct missing-merge warnings outside that case. Use `continuePlan` to retain group identity, approvals, tasks and valid assignments. Refresh the board after publication before relying on the new layout. Preserve active cloud sessions and deliver through the existing merge-back path. If the verified layout truly cannot deliver the work, use the existing targeted correction procedure.
+
+Check the same case in `plan/lane-delivery.ts` and `crew/deliver-lane.ts`. Close the last open task after merge, before the next branch exists. The absence of open tasks cannot authorize shipping alone. Share the unfinished-group decision and verify the previous cut’s exclusions once. Keep the lane and claim until the required handoff is proven. Contrast a genuinely independent lane and an unknown layout.
+
+A notice cannot prevent an incorrect start in the same tick. Use the candidate before `finishIfDone` and selection. Carry the affected hold through dispatch, including background work. With a free slot and a reused checkout, start only proven independent lanes until the base is verified. Recheck the base at placement. Existing workers retain their assignments.
 
 ## 4. Instructions and limits
 
@@ -71,7 +81,9 @@ Use the [existing fixtures](research/2026-12-27-craft-crew.md). Keep both proces
 | Ordinary completion delayed beyond the first check | Exact pending reason, no premature publication, eligible independent work continues. After publication, one verified branch and one successful handoff. |
 | Queue clears after rejection or read failure | No false credit or duplicate worker. Retained work and a specific diagnosis remain visible. |
 | Release-dependent hold | Existing continuation still ends the release without waiting on itself. |
-| Pause or takeover during a wait | The former owner makes no further changes. A valid successor or resumed owner can finish once. |
+| Merge observed by number, save fails and branch lookup is unavailable | The old branch remains. No success until the exact successor or settled release is verified. Recover once when evidence returns. |
+| First step saves the merge, then continuation waits | The scheduler discards stale choices and rereads the board even though the step reported a problem. |
+| Pause or takeover during a wait | No further action by the old owner. Transfer preserves a pause. Existing handoffs can finish. Only an authorized resume permits another start or continuation. |
 | Lost response after a successful push | Existing branch verified. No second branch, duplicate PR or changed assignment. |
 | Resumed crew with unfinished and assigned groups | Recovery appears before regrouping. Original groups and real dependencies remain. Independent delivery and requested releases keep their paths. |
 

@@ -13,7 +13,7 @@ code: true
 
 **Files to touch:**
 
-Start under `skills/spec/tools/` unless the path names a repository file. record/{read,ref,shared-record,confirmed,git-history}.ts, sync/{fetch,round,rules,keep-current}.ts, plan/{read-plans,release-request,push-hold}.ts, plan/revision/publication.ts, commands/crew/cloud-ports.ts, tests/fake-record.ts and tests/{record-read,record-fetch-timeout,sync-round,cloud-contract}.test.ts.
+Start under `skills/spec/tools/` unless the path names a repository file. record/{read,ref,shared-record}.ts, sync/{fetch,round,rules,keep-current}.ts, plan/{read-plans,release-request,push-hold}.ts, commands/crew/cloud-ports.ts, tests/fake-record.ts and tests/{record-read,record-fetch-timeout,sync-round,cloud-contract}.test.ts.
 
 ## Implementation guidance
 
@@ -21,7 +21,9 @@ Reproduce the split between a completed task in the hub and a stale worker clone
 
 Reuse the remote listing in sync/fetch.ts. Read exact objects by the advertised IDs and retain the tracking ref's compare-and-swap and symbolic-ref protections. Never advertise an object as locally fetched solely because the hub has its documents. Skip unchanged history when the confirmed snapshot suffices. On a genuinely cold write, use a warm local object store if safely available or allow a bounded transfer without weakening short explicit deadlines. Keep full ancestry for handoff and uncertain writes. Retain successful worker observations when a board refresh fails.
 
-Replay an already joined review with a peer advancing the board between network calls. An existing board-only correction needs no extra clone. File publication must explicitly bind authorized destination, base and paths. Preserve other checkouts, unrelated local commits and the document lease. Update the mid-fetch origin case in tests/record-ref.git.test.ts with a disposable local origin. Keep redirect and local movement cases protected.
+Read through the existing history interface. Phase 3 owns any extensions for receipt evidence. Preserve per-watched-ref presence separately from the last known commit, following `sync/tips.ts`. A successful listing that omits a watched branch, a failed listing and an unwatched branch are distinct. Extend `tests/sync-round.test.ts` after a previously confirmed cloud tip. A newer project timestamp cannot renew that tip.
+
+Replay an already joined review with a peer advancing the board between network calls. An existing board-only correction needs no extra clone. Exercise the existing checkout through the caller. Verify the authorized destination, base and paths against the observed remote, including a changed origin. Phase 3 owns the revision adapter and receipts. Keep project observation and transport here, independently testable through the existing Git and record interfaces. Preserve other checkouts, unrelated local commits and the document lease. Update the mid-fetch origin case in tests/record-ref.git.test.ts with a disposable local origin. Keep redirect and local movement cases protected.
 
 ## Deliverables
 

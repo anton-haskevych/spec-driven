@@ -21,7 +21,7 @@ Start under `skills/spec/tools/` unless the path names a repository file. core/{
 
 Distinguish never issued, in progress, accepted, definite conflict, permanent refusal and unknown. Normalize external replies once at the adapter. Share the outcome vocabulary and keep each operation's evidence specific. An accepted push can prove the write, while a matching provider identity proves a launch. Neither proves a deployment. Keep the existing guarded action and attempt records.
 
-A succeeds, the reply disappears and B advances the shared branch including A. Recognize reverse containment, settle only outstanding docs, tasks and claims, and preserve B. If histories genuinely diverge, keep the integration requirement. Check old and new receipts and uncertain results after a restart. Never treat a missing queue row as success.
+Reuse phase 9’s containment and count decision for a delivery followed by another push. Finish only outstanding documents, tasks and claims. Preserve the newer head and any real divergence. Reuse phase 8’s interrupted launch evidence and phase 3’s revision receipt. Check old and new receipts after restart. A missing queue row cannot prove success.
 
 Retry a proven race on a fresh base, preserve a denied hook's reason without sending five times, and omit a sleep after the last attempt. Uncertain writes require reconciliation before another effect. Recheck pause and owner across waits. Reuse releases A and B to cover delayed handoffs and protected revisions through both hosts.
 

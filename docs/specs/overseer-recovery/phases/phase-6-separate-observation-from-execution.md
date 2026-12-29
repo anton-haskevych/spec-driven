@@ -23,7 +23,9 @@ Start at seenNow and folderFinder. Pass a read-only worker observer or a folder 
 
 Separate reads, writes and sender creation at composition. The reader should not import a concrete sender to supply a plan. Reuse the same observed inputs across a preview and its explanation. Keep named requests narrow while retaining all references capable of changing the answer. Preserve project-wide views and explicit local reads. A preview must not migrate data, start a worker, drain saves or write to origin.
 
-Compare actual imports and calls along the selected path. If help or a local read initializes unused adapters, resolve the requested handler and its dependencies in the existing registry. Preserve help text, bootstrap, startup protections and both host entries. Do not claim a startup win from fewer reachable modules alone.
+Keep review status and open questions when projecting a proposed revision in `proposed-readiness.ts`. For an unstarted, unreviewed spec, compare plan show and preview before and after the review lands. Projected changes alone cannot clear the review requirement.
+
+Compare actual imports and calls along the selected path. If help or a local read initializes unused adapters, resolve the requested handler and its dependencies in the existing registry. Preserve help text, bootstrap, startup protections and both host entries. Do not claim a startup win from fewer reachable modules alone. Protect read capabilities here with focused caller checks. Phase 5 owns general import checks. Phase 3 owns revision preview and apply, including their enrollment rules.
 
 ## Deliverables
 
