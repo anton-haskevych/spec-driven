@@ -35,3 +35,12 @@ test("names tasks added, removed or reworded, and edges changed", () => {
   expect(textOf(base, next)).toEqual(["3.5, 3.6 added to phase 3", "4.1 removed", "3.1 reworded", "phase 5 now needs 3, 4"]);
   expect(textOf(base, base)).toEqual([]);
 });
+
+test("switching to merge and editing reasons keeps every remaining wait visible", () => {
+  const waits = { id: "4", needsMerged: ["3"], needsDeployed: ["2"], sameFilesAs: ["5"], why: { "3": "use the API" } };
+  const next = shape([waits]);
+  const report = textOf(shape([{ id: "4", needs: ["3"] }]), next).join(" ");
+  for (const word of ["needs-merged 3", "needs-deployed 2", "same-files-as 5", "use the API"]) expect(report).toContain(word);
+  expect(report).not.toContain("nothing");
+  expect(textOf(next, shape([{ ...waits, why: { "3": "use the schema" } }])).join(" ")).toContain("use the schema");
+});

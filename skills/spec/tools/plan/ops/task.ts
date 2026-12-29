@@ -2,7 +2,7 @@ import type { PhaseDoc, Task } from "../docs/phase-doc";
 import type { JoinedPlan } from "../state-source";
 import { findPhaseDoc, type Edit, type PlanChange } from "./change";
 import { listIds } from "./id-list";
-import { newTasks } from "./add";
+import { newTasks } from "../docs/new-tasks";
 import { findTask } from "./tick";
 import type { TaskRequest } from "../../phases/task";
 

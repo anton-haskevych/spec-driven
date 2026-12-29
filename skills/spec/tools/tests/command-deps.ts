@@ -8,7 +8,7 @@ import type { AsyncRunner, Runner } from "../core/run";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { PhaseDeps } from "../plan/phase-writer";
 import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
-import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord, type FakeRecord } from "./fake-record";
+import { historyOf, fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord, type FakeRecord } from "./fake-record";
 import { ALPHA_PHASES, joinedDocs } from "./record-factories";
 import { sendsHere } from "./send-here";
 import { joinedFiles, withSettings, type Tree } from "./tree";
@@ -23,7 +23,7 @@ export interface FakeCheckout {
 
 export function fakeCheckout(options: GitStubOptions & { record?: FakeRecord }): FakeCheckout {
   const { record = fakeRecord(), ...stub } = options;
-  return { runner: gitStub(stub), seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) }, record };
+  return { runner: gitStub(stub), seams: { recordPorts: () => ({ port: record, history: historyOf(record), read: fakeRecordReadPort(record), changes: fakeChanges(record) }) }, record };
 }
 
 export function joinedCheckout(tree: Tree, phases: readonly PhaseDoc[] = ALPHA_PHASES) {

@@ -1,13 +1,12 @@
+import { revisionFixture } from "./revision-fixture";
 import { gitAt } from "../core/git";
 import { forgetClaims, holdInHub } from "./claims-in-hub";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { realpathSync } from "node:fs";
-import { join } from "node:path";
 import { planCommand } from "../commands/plan";
 import { phaseCommand } from "../commands/phase";
 import { questionDocPath } from "../plan/kinds";
-import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
-import { fakeCheckout, joinDeps, phaseDeps } from "./command-deps";
+import { RECORD_LAYOUT } from "../record/layout";
+import { joinDeps, phaseDeps } from "./command-deps";
 import { storeTaken } from "../claims/claim-store";
 import { bookkeeping } from "../hub/change";
 import { claim } from "./factories";
@@ -17,32 +16,13 @@ import { hubFolder, valueOf } from "./hub-fixture";
 import { STUB_ORIGIN } from "./stub-runner";
 import { seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
-import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
+import { createTree, joinedFiles, type Tree } from "./tree";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree(); });
 afterEach(() => { forgetClaims(gitAt(tree.root, fixture().runner)); tree.cleanup(); });
 
-function fixture() {
-  withSettings(tree);
-  tree.write(".git/HEAD", "");
-  const commonDir = join(realpathSync(tree.root), ".git");
-  const onOrigin = { listed: "", commits: "", asked: 0 };
-  const checkout = fakeCheckout({ commonDir, answers: [
-    [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { code: 1 }],
-    [["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], { get stdout() { onOrigin.asked++; return onOrigin.listed; } }],
-    [["git", "fetch", "-q", "--stdin", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin"], {}],
-    [["git", "--no-replace-objects", "cat-file", "--batch"], { get stdout() { return onOrigin.commits; } }],
-  ] });
-  const phases = [
-    phaseDoc({ gate: "outward", tasks: [task({ gate: true, text: "Gate: Publish" })] }),
-    phaseDoc({ id: "2", tasks: [task({ id: "2.1", text: "Hidden implementation detail" })] }),
-  ];
-  joinedFiles(tree, phases);
-  seedRecord(checkout.record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT }) });
-  const run = (...args: string[]) => planCommand(tree.root, args, joinDeps(checkout));
-  return { ...checkout, run, phases, commonDir, onOrigin };
-}
+const fixture = () => revisionFixture(tree);
 
 test("show distinguishes answered and pending gates and finds incoming deployment waits without expanding unrelated work", async () => {
   const { run, record, runner } = fixture();

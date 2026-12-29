@@ -80,7 +80,7 @@ export function historyOf(record: FakeRecord): RecordHistory {
     versions: (path, from, tip) => ({ ok: true, value: !chain(tip).includes(from) ? "replaced" : [from, ...chain(tip).slice(0, chain(tip).indexOf(from)).reverse()]
       .flatMap((sha, index) => {
         const text = record.filesAt(sha).get(path), { marker } = commitAt(sha);
-        return index > 0 && text === record.filesAt(record.commits.get(sha)?.parent).get(path) ? [] : [{ ...(text !== undefined && { text }), ...(index > 0 && marker && { marker }) }];
+        return index > 0 && text === record.filesAt(record.commits.get(sha)?.parent).get(path) ? [] : [{ commit: sha, ...(text !== undefined && { text }), ...(index > 0 && marker && { marker }) }];
       }) }),
   };
 }

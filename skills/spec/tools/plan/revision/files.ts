@@ -5,9 +5,9 @@ import { phaseFileText } from "../../phases/template";
 import type { FileChange } from "../../core/land-on-ref";
 import { planExport } from "../export";
 import { historyText, HISTORY } from "./history";
-import type { Revision } from "./preview";
+import type { RevisionPlans } from "./preview";
 
-export function publicationFiles(root: string, revision: Pick<Revision, "inputs" | "after">): FileChange[] {
+export function publicationFiles(root: string, revision: RevisionPlans): FileChange[] {
   const edits: FileChange[] = [];
   for (const { folder, source, plan } of revision.inputs) {
     const next = revision.after.get(folder.name)!;

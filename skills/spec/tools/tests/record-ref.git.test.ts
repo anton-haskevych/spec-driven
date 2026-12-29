@@ -232,10 +232,10 @@ test("the versions of one document come from another clone's commits, each with 
   if (!marked.ok) throw new Error(marked.reason);
   expect(port.push(marked.value, { kind: "at", sha: first })).toEqual({ kind: "pushed" });
   at("not this one", "other.json");
-  at(undefined);
+  const deleted = at(undefined);
   const tip = at("one");
   // This clone read none of them yet.
-  expect(own().versions("notes.json", first, tip)).toEqual({ ok: true, value: [{ text: "one" }, { text: "two", marker: "m1" }, {}, { text: "one" }] });
+  expect(own().versions("notes.json", first, tip)).toEqual({ ok: true, value: [{ commit: first, text: "one" }, { commit: marked.value, text: "two", marker: "m1" }, { commit: deleted }, { commit: tip, text: "one" }] });
   expect(own().versions("notes.json", tip, first)).toEqual({ ok: true, value: "replaced" });
   expect(own().versions("notes.json", first, "f".repeat(40)).ok).toBe(false);
 });
