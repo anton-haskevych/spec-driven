@@ -15,7 +15,21 @@
     {
       "id": "9.1",
       "text": "Collect changed tips from one project observation. Batch missing worker commits separately from board refresh, isolate unavailable branches and preserve intervening tasks, questions, acknowledgements and unfinished obligations. [D9]",
-      "done": false
+      "done": true,
+      "evidence": "217620ba3a0bdc758e50523269fa813e3ca66355 on origin/feat/overseer-recovery-pr-h",
+      "doneAt": "2026-12-29T05:31:04.148Z",
+      "doneBy": "cloud-4de418f0",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-4de418f0"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-h"
     },
     {
       "id": "9.2",
