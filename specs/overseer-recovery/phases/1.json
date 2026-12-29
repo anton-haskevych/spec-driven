@@ -11,7 +11,21 @@
     {
       "id": "1.1",
       "text": "Keep publication reasons through direct continuation and requested releases. Distinguish an unsent change with its number and last error from an unreadable, stale, paused or finished plan. Verify that no held outcome reports success. Bind success to the observed merge and successor even if saving the PR and the next lookup fail.",
-      "done": false
+      "done": true,
+      "evidence": "3069b321a2ddaa5777c9350e06cef28a43d1e89f on origin/feat/overseer-recovery-pr-a",
+      "doneAt": "2026-12-29T03:00:46.232Z",
+      "doneBy": "01a2bfa5-dd0c-76f3-9cca-b95572949064",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bfa5-dd0c-76f3-9cca-b95572949064"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-a"
     },
     {
       "id": "1.2",
