@@ -24,6 +24,7 @@ interface LookRequest {
   baseSha: string;
   now: Date;
   trees: readonly Workspace[];
+  names?: readonly string[];
   forceLive: ReadonlySet<string>;
   thisHost: string;
   // Undefined: nobody could tell who is at work.
@@ -55,13 +56,20 @@ export function startReads({ git, asyncRunner, trees, own, now }: Pick<LookReque
 }
 
 export interface FolderLook extends Pick<WorkspaceScanResult, "scans" | "counts"> {
+  incomplete?: WorkspaceScanResult["incomplete"];
   sessionDocs: SessionDoc[];
   // When the files of the folder that waits longest were read.
   oldestCheck?: number;
 }
 
 // The folders of this clone as they are now. Only those where something can have changed are read again.
-export async function lookAtFolders({ git, asyncRunner, baseSha, now, trees, forceLive, thisHost, sessions, docs, tips, started }: LookRequest): Promise<Result<FolderLook>> {
+export async function lookAtFolders({ git, asyncRunner, baseSha, now, trees, forceLive, thisHost, sessions, docs, tips, started, names }: LookRequest): Promise<Result<FolderLook>> {
+  if (names) {
+    const scoped = await scanListedWorkspaces(asyncRunner, baseSha, forceLive, trees, { names, known: knownFolders(git) });
+    if (!scoped.ok) return scoped;
+    const { scans, counts, incomplete } = scoped.value;
+    return { ok: true, value: { scans, counts, incomplete, sessionDocs: [...docs] } };
+  }
   const paths = trees.map(({ path }) => path);
   const reported = withReportedWork(docs, thisHost, paths);
   // A session writes its document when it writes to the board. Of an app that can't be asked nothing else is known.

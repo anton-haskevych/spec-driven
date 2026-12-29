@@ -4,7 +4,7 @@ import { gitFailureReason } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
 import type { Result } from "../core/result";
 import type { AsyncRunner, RunResult } from "../core/run";
-import { isSpecDocPath, locateSpecFile, specRoots } from "../core/spec-folders";
+import { SPEC_NAME, isSpecDocPath, locateSpecFile, specRoots } from "../core/spec-folders";
 import type { MergeBase } from "./classify";
 import type { FilesChecked } from "./folder-rules";
 import type { Workspace } from "./list";
@@ -32,6 +32,11 @@ export type FilesRead = Pick<FolderFiles, "edited" | "specs">;
 
 const NO_MERGE_BASE_EXIT = 1;
 const COMMITTED_SPEC_DOCS = ["docs/specs", ":(glob)*/docs/specs/**"];
+export function specPaths(names: readonly string[]): string[] {
+  if (!names.every(name => SPEC_NAME.test(name))) return COMMITTED_SPEC_DOCS;
+  return names.flatMap(name => [`:(top,literal)docs/specs/${name}`, `:(top,glob)*/docs/specs/${name}/**`]);
+}
+
 const GIT = ["git", "--no-optional-locks"];
 
 // Takes up to a third of a second in a large repository. The same two commits always have the same answer.
@@ -44,10 +49,10 @@ export async function mergeBaseOf(runner: AsyncRunner, { path, head }: Workspace
 }
 
 // A move leaves both of its paths, because the spec it came from changed too.
-export async function committedSpecs(runner: AsyncRunner, { path, head }: Workspace, mergeBase: string, known: FolderFacts | undefined): Promise<Result<readonly string[]>> {
+export async function committedSpecs(runner: AsyncRunner, { path, head }: Workspace, mergeBase: string, known: FolderFacts | undefined, paths = COMMITTED_SPEC_DOCS): Promise<Result<readonly string[]>> {
   if (mergeBase === head) return { ok: true, value: [] };
   if (known?.head === head && known.mergeBase === mergeBase) return { ok: true, value: known.committed };
-  const diff = await runner.run([...GIT, "diff", "--name-only", "--no-renames", "-z", mergeBase, head, "--", ...COMMITTED_SPEC_DOCS], { cwd: path });
+  const diff = await runner.run([...GIT, "diff", "--name-only", "--no-renames", "-z", mergeBase, head, "--", ...paths], { cwd: path });
   if (diff.code !== 0) return failed("diff", diff);
   return { ok: true, value: specsOf(path, diff.stdout.split("\0").filter(Boolean)) };
 }

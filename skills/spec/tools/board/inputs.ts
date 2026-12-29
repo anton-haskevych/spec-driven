@@ -40,6 +40,7 @@ export interface WorkspaceView {
 }
 
 export interface BoardInputs {
+  incomplete?: readonly import("../workspaces/scan").IncompleteFolder[];
   // Every claim of the project, as the hub had it. Absent: nobody has read them.
   knownClaims?: readonly ClaimRow[];
   repo: string;

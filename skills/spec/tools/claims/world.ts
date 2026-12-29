@@ -15,6 +15,7 @@ import { loadLiveSessions } from "../sessions/live";
 import { mayMissSessions, ownSessionId } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";
 import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
+import { knownFolders } from "../workspaces/folder-store";
 import { scanListedWorkspaces } from "../workspaces/scan";
 import { workspaceStates } from "../workspaces/views";
 import type { Hub } from "../hub/open";
@@ -125,9 +126,10 @@ async function claimInputs(checkout: Checkout, deps: Readers, { action, spec }: 
     if (!prs.ok) return prs;
     return { ok: true, value: { baseStates, layout, selected: plans.published?.joined(spec) ?? joined, activity: joinedActivity([joined], trees, () => prs.value, branch) } };
   }
-  const held = new Set(previous.map(c => c.workspace));
-  const scan = await scanListedWorkspaces(deps.asyncRunner, tip.value, held, trees);
+  const scan = await scanListedWorkspaces(deps.asyncRunner, tip.value, new Set(), trees, { names: [spec], known: knownFolders(git) });
   if (!scan.ok) return scan;
+  const issue = scan.value.incomplete[0];
+  if (issue) return { ok: false, reason: `cannot verify ${spec} in ${issue.workspace.path}: ${issue.reason}` };
   const views = workspaceStates(scan.value.scans, name => name === spec);
   const ownState = views.find(view => view.path === currentPath)?.states.get(spec);
   return { ok: true, value: { baseStates, layout, ownState, fileBase: { branch, tip: tip.value }, activity: phaseActivity(baseStates, views) } };
