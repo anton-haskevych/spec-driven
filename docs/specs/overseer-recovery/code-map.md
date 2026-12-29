@@ -15,7 +15,7 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | Is a read capable of starting work? | `commands/crew/{worker-observation,observe-plans,preview-crew,crew-launcher}.ts`, `runtime/write-guard.ts`, `dispatch.ts` | 6 |
 | Which prerequisite or approval is missing? | `ready/{refs,ready-set}.ts`, `crew/start-approval.ts`, `commands/crew/{tick-selection,before-start}.ts` | 7 |
 | Can this worker still start? | `commands/crew/{start-check,second-look,cloud-steps}.ts`, `commands/take-claim.ts`, `crew/{claim-for-worker,start-evidence,verify-start,required-code,prepare-cloud-branch}.ts` | 7 |
-| What does an interrupted folder or launch check mean? | `workspaces/scan.ts`, `hub/change.ts`, `crew/rules/cloud-destination.ts` | 8 |
+| What does an interrupted folder or launch check mean? | `workspaces/scan.ts`, `hub/change.ts`, `crew/{workspace-overlap,reconcile-launch}.ts`, `crew/rules/cloud-destination.ts` | 8 |
 | Which work can proceed and what landed? | `crew/{scope,pick}.ts`, `sync/cloud-tips.ts`, `crew/actions/{tick,carry-cloud,deliver-cloud}.ts`, `publish/merge-back.ts`, `core/remote-push.ts` | 9, 10 |
 | What proves each behavior? | Existing caller tests, `tests/fake-record.ts` and `tests/simulator/`. See [enforcement](architecture.md#seven-enforcement-commitments). | All |
 
@@ -43,6 +43,9 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | `crew/direction.ts`, `commands/crew/prepare-crews.ts` | Classify both overseer spellings before opening the migration and sender path | 6 |
 | `plan/git-ancestry.ts`, `sync/write-ports.ts` | Keep ancestry reads independent of PR publication and compose the sender at writes | 6 |
 | `tests/observation.test.ts` | Catch duplicate observations, skipped incoming references, premature review clearance and sender or placement access | 6 |
+| `crew/workspace-overlap.ts` | Decide which incomplete reads affect a selection and repeat the decision after placement | 8 |
+| `crew/reconcile-launch.ts` | Check the original account, pending claims and origin refs before another admission | 8 |
+| `tests/{workspace-scope.test,refill-world,isolated-launch.test}.ts` | Replay concurrent reads and a timeout through pickup, placement, outage and recovery | 8 |
 
 ## Existing files touched
 
@@ -63,6 +66,9 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | `mainline/{load,main-documents,committed-files}.ts`, `plan/state-source.ts` | Select peer documents by plan source and defer joined phase prose. Only complete reads update the document cache. | |
 | `dispatch.ts`, `runtime/write-guard.ts`, `commands/crew/{open-crews,worker-hosts}.ts` | Help leaves worker services unopened. Plan queries leave old files and queued saves in place. | [Directed reads](ledger/gotcha-directed-reads.md) |
 | `tests/{start-evidence.test,assigned-claim.test,dependent-cloud}.ts` | Reopen a producer at placement, claim and branch creation. Check the worker, remote claim and ancestry of the dispatched commit. | [Placement scan](ledger/gotcha-placement-scan.md) |
+| `board/{load,folder-look}.ts`, `workspaces/{scan,folders,folder-store}.ts`, `hub/change.ts`, `claims/world.ts` | Scope Git reads, preserve full observations and evict only from a confirmed listing | [Placement scan](ledger/gotcha-placement-scan.md) |
+| `crew/actions/{launch,launch-cloud,tick}.ts`, `crew/launch-ports.ts`, `crew/rules/{cloud-destination,worker-life,slots}.ts`, `commands/crew/cloud-steps.ts` | Persist interruption evidence and recheck the original binding through dispatch | [Branch sweep](ledger/gotcha-branch-sweep.md) |
+| `tests/{board-folder-look,cloud-refills,simulator/cloud-launch}.test.ts` | Catch stale cache writes, replay after refusal and duplicate issues after a lost reply | [Replay](research/phase-8/2026-12-29-isolation-results.md) |
 
 ## External references
 
