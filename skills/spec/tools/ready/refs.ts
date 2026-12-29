@@ -1,4 +1,4 @@
-import { holdsSpecOpen } from "../core/spec-completion";
+import { acceptsDeployment, holdsSpecOpen } from "../core/spec-completion";
 import { needsOf } from "../core/phase-needs";
 import { prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
@@ -45,7 +45,7 @@ export function resolvePhaseRef(rawRef: string, state: SpecState, nodes: Readonl
     return { kind: "ok", phases: [{ spec: target, label: target, until, met: done, done, deployed: false, merged: false }] };
   }
   if (node.phases.some(p => p.incomplete)) return { kind: "unknown", reason: "incomplete plan" };
-  if (until === "deployed" && node.status === "abandoned") return { kind: "unknown", reason: "abandoned producer" };
+  if (until === "deployed" && !acceptsDeployment(node.status)) return { kind: "unknown", reason: "abandoned producer" };
   const ids = phases && phasesInRef(phases, node.phases.map(m => m.id));
   const marks = ids ? node.phases.filter(mark => ids.includes(mark.id)) : node.phases.filter(holdsSpecOpen);
   if (marks.some(mark => mark.retired)) return { kind: "unknown", reason: "Retired phase, check the successor of " + ref };
