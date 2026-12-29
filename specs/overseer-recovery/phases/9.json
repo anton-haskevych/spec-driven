@@ -34,7 +34,21 @@
     {
       "id": "9.2",
       "text": "Separate scheduling and settlement from slow Git and host calls. Replace serial collection and the single-delivery switch with fair work by destination, retaining worker ownership, bounded passes and ordered writes to shared branches. Prove lane containment and distinguish failed counts from zero before increasing concurrency. Reconcile a later worker push before closing or sweeping. [D9]",
-      "done": false
+      "done": true,
+      "evidence": "a0aafa7e5a8150fe3b3cfc9903d2d0dc85c23bf2 on origin/feat/overseer-recovery-pr-h",
+      "doneAt": "2026-12-29T05:42:16.734Z",
+      "doneBy": "cloud-4de418f0",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-4de418f0"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-h"
     },
     {
       "id": "9.3",
