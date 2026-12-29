@@ -3,6 +3,7 @@
 One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Gotchas
+- `gotcha-directed-reads.md` — [phase 6, 11] — Classify a directed plan read before opening crews
 - `gotcha-confirmed-delivery.md` — [phase 4, 6, 9, 10] — Check the published report before delivering a lane
 - `gotcha-concurrent-collection.md` — [phase 4, 9, 10] — Start the five-worker proof before admission
 ## Principles
