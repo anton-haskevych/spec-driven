@@ -29,7 +29,21 @@
     {
       "id": "6.2",
       "text": "Move adapter wiring out of core readers. Reuse one board observation and expand only relevant plans and documents for named requests. Keep full board queries available and preserve incoming references. [D3] [D6]",
-      "done": false
+      "done": true,
+      "evidence": "79d7ac4b9f9aac1b207e0fa6e9cc4a373fbbcb09 on origin/feat/overseer-recovery-pr-e",
+      "doneAt": "2026-12-29T03:57:34.443Z",
+      "doneBy": "cloud-a56335fd",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-a56335fd"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-e"
     },
     {
       "id": "6.3",
