@@ -1,3 +1,4 @@
+import { publishedRevision } from "./claim";
 import type { Database } from "bun:sqlite";
 import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
@@ -18,6 +19,7 @@ const COLUMNS = "project, spec, phase, session, person, machine, cwd, branch, ta
 
 export function claimsIn(db: Database, project?: string): ClaimRow[] {
   return db.query<Stored, [string | null]>(`SELECT ${COLUMNS} FROM claims WHERE ?1 IS NULL OR project = ?1 ORDER BY spec, phase`).all(project ?? null)
+    .filter(row => !publishedRevision(row.session, row.cwd, { user: row.person, host: row.machine }))
     .map(({ branch, sha, body, ...row }) => {
       const { sessionName, takenFrom } = claimFromRecord(parseJson(body ?? "")) ?? {};
       return { ...row, ...(branch !== null && { branch }), ...(sha && { sha }), ...(sessionName !== undefined && { sessionName }), ...(takenFrom !== undefined && { takenFrom }) };

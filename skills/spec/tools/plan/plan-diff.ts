@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
 import type { JoinedPlan } from "./state-source";
 
 // What of a plan is compared.
@@ -93,7 +92,8 @@ function rewordedTasks(before: PhaseShape | undefined, { id: phase, tasks }: Pha
 function newNeeds(before: PhaseShape | undefined, phase: PhaseShape): PlanChange[] {
   const waits = ({ needs, needsMerged = [], needsDeployed = [], sameFilesAs = [], why = {} }: PhaseShape) =>
     ({ needs, "needs-merged": needsMerged, "needs-deployed": needsDeployed, "same-files-as": sameFilesAs, why });
-  if (!before || isDeepStrictEqual(waits(before), waits(phase))) return [];
+  const comparable = (row: PhaseShape) => JSON.stringify({ ...waits(row), why: Object.entries(row.why ?? {}).sort() });
+  if (!before || comparable(before) === comparable(phase)) return [];
   const { why, ...edges } = waits(phase);
   const parts = Object.entries(edges).flatMap(([kind, ids]) => ids.length ? [kind + " " + ids.join(", ")] : []);
   for (const [ref, reason] of Object.entries(why)) parts.push("why " + ref + " " + reason);

@@ -1,10 +1,15 @@
+import { startHold } from "../plan/release-request";
+import { readPlansAt } from "../plan/read-plans";
+import { takeOnRemote } from "../claims/take-claim";
+import { hubFolder } from "./hub-fixture";
+import { claim } from "./factories";
 import { planCommand } from "../commands/plan";
 import { joinDeps } from "./command-deps";
 import { fakeChanges, fakeRecordReadPort, historyOf } from "./fake-record";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { createTree, type Tree } from "./tree";
 import { docOf, recordPhaseOf, seedRecord } from "./fake-record";
-import { task } from "./record-factories";
+import { releaseRequest, specDoc, task } from "./record-factories";
 import { revisionFixture } from "./revision-fixture";
 
 let tree: Tree;
@@ -22,7 +27,7 @@ test("review survives an independent completion during publication", async () =>
   const done = { ...phase, tasks: [phase.tasks[0], task({ id: "1.2", done: true, evidence: "agreed" })] };
   let parent: string | undefined;
   record.racerBeforeNextPush = () => { parent = seedRecord(record, { [path]: done }); };
-  expect(await run("revise", "alpha", "--file", tree.write("reviewed.json", preview), "--apply")).toContain("confirmed");
+  expect(await run("revise", "alpha", "--file", tree.write("reviewed.json", preview), "--apply")).toMatch(/^plan: revision confirmed/);
   expect(parent).toBeDefined();
   expect(record.commits.get(record.tip!)?.parent).toBe(parent);
   expect(docOf(record, path)).toEqual(done);
@@ -73,4 +78,41 @@ test("a lost reply and a later identical addition have distinct accepting commit
   expect(recordPhaseOf(record, "alpha", "2")).toMatchObject({ tasks: [
     { id: "2.1" }, { id: "2.2", text: "Keep these words" }, { id: "2.3", text: "Keep these words" },
   ] });
+});
+
+test.each(["claim first", "revision first"])("%s at the publication boundary", async order => {
+  using home = hubFolder();
+  const fixture = revisionFixture(tree);
+  const { claims, record, race, run } = fixture;
+  const deps = joinDeps(fixture);
+  const selected = readPlansAt(tree.root, deps, new Date()).joined("alpha");
+  const hub = home.open();
+  const take = () => takeOnRemote({ hub, project: "other", remote: claims, pid: process.pid, now: Date.now },
+    { holder: { host: "peer", user: "worker" }, claim: claim({ spec: "alpha", phase: "2", sessionId: "peer" }) });
+  const preview = await run("revise", "alpha", "--file", tree.write("draft.json", JSON.stringify({ planVersion: 1, changes: [addition] })));
+  const before = record.tip;
+  if (order === "claim first") race.beforePush = () => { expect(take().kind).toBe("taken"); };
+  else race.interrupt = true;
+  const answer = await run("revise", "alpha", "--file", tree.write("preview.json", preview), "--apply");
+  if (order === "claim first") {
+    expect(record.tip).toBe(before);
+    expect(answer).toContain("assigned");
+  } else {
+    expect(answer).toMatch(/^plan: revision confirmed/);
+    expect(claims.refs.size).toBe(1);
+    expect(take()).toMatchObject({ kind: "taken" });
+    const hold = (phase: string) => startHold(tree.root, deps, { spec: "alpha", phase, claim: "new", selected });
+    expect(hold("1")).toBeUndefined();
+    expect(hold("2")?.reason).toContain("changed");
+  }
+  expect([...claims.refs.values()].map(c => c.claim.sessionId)).toEqual(["peer"]);
+});
+
+test("a release hold active at preview cannot authorize edits to the frozen work", async () => {
+  const { run, record } = revisionFixture(tree);
+  const path = "specs/alpha/spec.json";
+  const tip = seedRecord(record, { [path]: specDoc({ name: "alpha", phases: ["1", "2"], release: releaseRequest() }) });
+  const output = await run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, changes: [addition] })));
+  expect(output).toContain("waits for the release");
+  expect(record.tip).toBe(tip);
 });

@@ -83,7 +83,7 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
   const filesGraph = projectWaits(nodes, plans.state);
   const graph = view ? boardWaits(view, filesGraph) : filesGraph;
   const { after, affected, dependencies } = decideRevision(before, spec, request, graph, nodes);
-  const { rows, warnings } = readAssignments(gitAt(root, deps.runner), applying ? "origin" : "hub");
+  const { rows, previous, warnings } = readAssignments(gitAt(root, deps.runner), applying ? "origin" : "hub");
   const assignments = rows.filter(r => before.has(r.spec));
   if (assignments.some(r => affected.some(a => a.spec === r.spec && a.phase.toLowerCase() === r.phase.toLowerCase()))) throw Error("Cannot change assigned work");
   const sources = inputs.map(({ plan, folder, source, files }) => {
@@ -106,7 +106,8 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
   const outputs = files.map(f => ({ path: f.path, hash: blobVersion(f.text ?? "") }));
   const base = view?.tip.kind === "at" ? view.tip.sha : undefined;
   const preview = { spec, draft, sources, dependencies, base, assignments, warnings, pending: plans.pending, summary, affected, questions, preferredOrder, publication, outputs };
-  return { preview, before, after, inputs, files };
+  const claims = affected.map(({ spec, phase }) => previous.find(p => p.spec === spec && p.phase === phase) ?? { spec, phase });
+  return { preview, before, after, inputs, files, claims };
 }
 
 export interface RevisionPlans {

@@ -1,3 +1,6 @@
+import { RECORD_REF } from "../record/layout";
+import type { ReadClaim } from "../claims/claim-store";
+import { fakeRemote } from "./fake-remote";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { planCommand } from "../commands/plan";
@@ -24,6 +27,46 @@ export function revisionFixture(tree: Tree) {
   ];
   joinedFiles(tree, phases);
   seedRecord(checkout.record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT }) });
+  const claims = fakeRemote();
+  const race = { interrupt: false, beforePush: () => {} };
+  const commits = new Map<string, ReadClaim>();
+  const { runner, record } = checkout;
+  const runGit = runner.run;
+  runner.run = (argv, options) => {
+    const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });
+    if (argv[1] === "mktree") return ok("tree");
+    if (argv[1] === "commit-tree") {
+      const { holder, ...claim } = JSON.parse(argv.at(-1)!);
+      const result = claims.prepare({ claim, holder });
+      if (!result.ok) throw Error(result.reason);
+      commits.set(result.value.sha, result.value);
+      return ok(result.value.sha);
+    }
+    if (argv[1] !== "push") return runGit(argv, options);
+    const updates = argv.slice(argv.indexOf("origin") + 1).map(pair => {
+      const [sha, ref] = pair.split(":");
+      const expected = argv.find(arg => arg.startsWith("--force-with-lease=" + ref + ":"))?.split(":")[1];
+      return { sha: sha!, ref: ref!, expected, pair };
+    });
+    const board = updates.find(u => u.ref === RECORD_REF);
+    if (board) race.beforePush();
+    const guards = updates.filter(u => u.ref.startsWith("refs/spec-claims/"));
+    const conflict = guards.find(u => (claims.refs.get(u.ref.slice("refs/spec-claims/".length))?.sha ?? "") !== u.expected);
+    const reject = (stale: string) => ({ code: 1, stderr: "", stdout: "To origin\n" +
+      updates.map(u => "!\t" + u.pair + "\t[rejected] (" + (u.ref === stale ? "stale info" : "atomic push failed") + ")").join("\n") + "\nDone\n" });
+    if (conflict) return reject(conflict.ref);
+    if (board) {
+      const answer = record.push(board.sha, { kind: "at", sha: board.expected! });
+      if (answer.kind === "refused") return reject(RECORD_REF);
+      if (answer.kind !== "pushed") return { code: 1, stdout: "", stderr: "no answer" };
+    }
+    for (const { sha, ref } of guards) {
+      const path = ref.slice("refs/spec-claims/".length);
+      if (sha) claims.refs.set(path, commits.get(sha)!);
+      else if (!race.interrupt) claims.refs.delete(path);
+    }
+    return ok();
+  };
   const run = (...args: string[]) => planCommand(tree.root, args, joinDeps(checkout));
-  return { ...checkout, run, phases, commonDir, onOrigin };
+  return { ...checkout, claims, race, run, phases, commonDir, onOrigin };
 }

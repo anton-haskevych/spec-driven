@@ -50,8 +50,8 @@ export async function saveRevision(root: string, spec: string, input: unknown, d
     if (status) return status;
     const docs = prepareFiles(prepare());
     if (!docs) throw Error("Missing document publication");
-    prepare();
-    publish(git, docs);
+    const sent = publish(git, docs, prepare().claims);
+    if (sent.kind === "failed") return "plan: " + sent.reason;
     return documents(git, preview, key, docs.commit) ?? "plan: file publication unconfirmed";
   }
   if (!ports) throw Error("Missing board origin");
@@ -74,8 +74,9 @@ async function saveBoard({ git, ports, prepare, prepareFiles, stamp }: BoardSave
   const { port, read } = ports;
   const accepted = acceptance(port, ports.history ?? gitHistory(git, port), names, key, preview);
   let saved: Receipt | undefined, docs: ReturnType<typeof stage> | undefined;
+  let targets: ReturnType<typeof prepareRevision>["claims"] = [];
   const destination = { ...port, push(commit: string, lease: Parameters<typeof port.push>[1]) {
-    return docs ? publish(git, docs, { commit, lease }) : port.push(commit, lease);
+    return targets.length || docs ? publish(git, docs, targets, { commit, lease }) : port.push(commit, lease);
   } };
   const result = await writeRecord(destination, stamp(view => {
     try {
@@ -84,6 +85,7 @@ async function saveBoard({ git, ports, prepare, prepareFiles, stamp }: BoardSave
       const revision = prepare(view);
       const pending = read.unsent();
       if (pending.length) prepare(pendingView(view, pending, revision));
+      targets = revision.claims;
       docs ??= prepareFiles(revision);
       const receipt = docs ? key + ":" + docs.commit : key;
       return { ops: changes(view, revision, receipt), message: "record: revise " + names.join(", ") };

@@ -1,3 +1,5 @@
+import { mayStart } from "../../crew/rules/release-hold";
+import { shipsAloneIn } from "../docs/spec-branch-rules";
 import { isDeepStrictEqual } from "node:util";
 import { isGateItem } from "../../core/gate";
 import { prerequisiteRefs } from "../../core/phase-edges";
@@ -65,6 +67,13 @@ export function decideRevision(before: Plans, spec: string, { changes, order }: 
     return effects(plan, next);
   });
   const dependencies = affected.map(row => {
+    const { release, specBranch } = before.get(row.spec)!.spec;
+    for (const phase of [row.before, row.after]) {
+      if (!phase || !release) continue;
+      const integrating = phase.code && !shipsAloneIn(specBranch ?? release.sealed, phase.pr);
+      const hold = mayStart(release, { integrating, phase: phase.id, claim: "new", who: "other" });
+      if (hold !== "yes") throw Error(hold.reason);
+    }
     const incoming = incomingRefs(row.spec, row.phase, graph, nodes);
     const whole = incomingRefs(row.spec, undefined, graph, nodes);
     if (row.after.retired && !row.before?.retired) {

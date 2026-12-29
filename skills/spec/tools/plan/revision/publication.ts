@@ -3,10 +3,12 @@ import type { Git } from "../../core/git";
 import type { FileChange, Tip } from "../../core/land-on-ref";
 import type { PushGate } from "../../publish/push";
 import { staleSpecLease } from "../../publish/lane-rejection";
-import { NETWORK, type PushOutcome } from "../../core/remote-push";
+import { NETWORK } from "../../core/remote-push";
 import { fullCommit } from "../../core/commit";
 import { RECORD_REF } from "../../record/layout";
-import type { RecordPort } from "../../record/ref";
+import { clearPublished, revisionClaims, type Target } from "../../claims/revision-claim";
+import { reply, NOTHING_ELSE } from "../../core/remote-push";
+import type { RefPush } from "../../core/land-on-ref";
 import { commitChanges } from "../../publish/commit-onto";
 import { blobVersion, isPlainObject } from "../../record/document";
 
@@ -56,24 +58,26 @@ export function stage(git: Git, base: Publication, files: FileChange[], key: str
 
 type Stage = ReturnType<typeof stage>;
 
-export function publish(git: Git, docs: Stage, board?: { commit: string; lease: Tip }): PushOutcome {
-  const { head, ref, commit, paths } = docs;
-  clean(git, paths);
+export function publish(git: Git, docs: Stage | undefined, targets: Target[], board?: { commit: string; lease: Tip }): RefPush {
   const unknown = { kind: "offline", reason: "Atomic publication unconfirmed" } as const;
-  if (!docs.remote) return board ? unknown : { kind: "pushed" };
-  const pinned = board ? ["--force-with-lease=" + RECORD_REF + ":" + (board.lease.kind === "at" ? board.lease.sha : "")] : [];
-  const refs = [commit + ":" + ref, ...(board ? [board.commit + ":" + RECORD_REF] : [])];
-  const sent = git.run(["push", "--porcelain", "--atomic", "--no-follow-tags", "--recurse-submodules=no",
-    "--force-with-lease=" + ref + ":" + head, ...pinned, "origin", ...refs],
+  if (docs) {
+    clean(git, docs.paths);
+    if (!docs.remote) return board ? unknown : { kind: "pushed" };
+  }
+  const claims = revisionClaims(git, targets);
+  const updates = [...claims];
+  if (docs) updates.push({ ref: docs.ref, sha: docs.commit, expected: docs.head });
+  if (board) updates.push({ ref: RECORD_REF, sha: board.commit, expected: board.lease.kind === "at" ? board.lease.sha : "" });
+  const refs = updates.map(({ sha, ref }) => sha + ":" + ref);
+  const sent = git.run(["push", "--porcelain", "--atomic", ...NOTHING_ELSE, ...docs ? [] : ["--no-verify"],
+    ...updates.map(({ ref, expected }) => "--force-with-lease=" + ref + ":" + expected), "origin", ...refs],
     { ...NETWORK, env: { ...NETWORK.env, LC_ALL: "C" } });
-  if (sent.code === 0) return { kind: "pushed" };
-  // Rebuild only after a definite board-only lease loss. A moved document
-  // branch or an ambiguous reply still requires reconciliation.
+  if (!sent.code) {
+    clearPublished(git, claims);
+    return { kind: "pushed" };
+  }
+  if (claims.some(({ ref }) => reply(sent, ref) === "race")) return { kind: "failed", reason: "Work assigned during publication" };
   return board && staleSpecLease(sent, refs, RECORD_REF) ? { kind: "refused" } : unknown;
-}
-
-export function atomicPort(port: RecordPort, git: Git, docs: Stage): RecordPort {
-  return { ...port, push: (commit, lease) => publish(git, docs, { commit, lease }) };
 }
 
 function matches(git: Git, head: string, tip: string, outputs: unknown) {
