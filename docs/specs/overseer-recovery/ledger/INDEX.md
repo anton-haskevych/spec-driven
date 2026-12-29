@@ -3,6 +3,7 @@
 One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Gotchas
+- `gotcha-card-reads.md` — [phase 5, 11] — Check indirect card creation dependencies from both readers
 - `gotcha-merged-lane-head.md` — [phase 2, 7, 9, 10] — Match a merged lane to its own PR before checking commits
 - `gotcha-confirmed-delivery.md` — [phase 4, 6, 9, 10] — Check the published report before delivering a lane
 - `gotcha-concurrent-collection.md` — [phase 4, 9, 10] — Start the five-worker proof before admission
