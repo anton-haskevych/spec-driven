@@ -3,6 +3,7 @@
 One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Gotchas
+- `gotcha-denied-claims.md` — [phase 10, phase 11] — Keep denied writes outstanding through claim release
 - `gotcha-delivery-cleanup.md` — [phase 9, phase 10, phase 11] — Keep the assignment through the deletion lease
 - `gotcha-branch-sweep.md` — [phase 8, 9, 10, 11] — Check the original branch before resuming an unsent launch
 - `gotcha-placement-scan.md` — [phase 7, 8, 9, 10, 11] — Ask for a scan newer than placement

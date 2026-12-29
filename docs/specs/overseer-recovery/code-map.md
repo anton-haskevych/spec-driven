@@ -48,6 +48,8 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | `tests/{workspace-scope.test,refill-world,isolated-launch.test}.ts` | Replay concurrent reads and a timeout through pickup, placement, outage and recovery | 8 |
 | `commands/crew/{cloud-reader,isolated-turn,worker-turn}.ts`, `crew/rules/delivery-order.ts` | Collect observed tips by clone, isolate blocking work in the existing coordinator and order conflicting checkout operations | 9 |
 | `tests/{cloud-batch,cloud-runner,independent-groups,simulator/five-workers,simulator/late-push}.test.ts` | Start five workers through admission, verify branch ancestry and replay lost responses, stops and takeover | 9 |
+| `core/operation-outcome.ts` | Share typed outcomes across Git replies and guarded host starts | 10 |
+| `publish/snapshot-checkout.ts` | Record and finish the exact checkout merge after document publication | 10 |
 
 ## Existing files touched
 
@@ -74,6 +76,9 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | `crew/{pick,at-work,wait-board}.ts`, `commands/crew/tick-selection.ts` | Check active and newly reserved destinations, preserve named ownership and wake on changed producer merge identity | [Five-worker proof](ledger/gotcha-concurrent-collection.md) |
 | `crew/actions/{tick,carry-cloud,deliver-cloud}.ts`, `commands/crew/{coordinator-main,cloud-ports}.ts` | Settle independent completions during a blocked turn and retain the claim through cleanup | [Cleanup lease](ledger/gotcha-delivery-cleanup.md) |
 | `crew/{land-cloud,deliver-lane}.ts`, `plan/lane-delivery.ts`, `publish/{merge-back,push}.ts` | Check exact branch evidence, serialize shared writes and refuse unknown counts or divergent history | [Caller evidence](research/phase-9/2026-12-29-delivery-results.md) |
+| `core/{remote-push,land-on-ref}.ts`, `publish/{lane-rejection,save-send,merge-back}.ts` | Classify replies, retry proven races and check fresh ancestry before saving a snapshot | [Caller evidence](research/phase-10/2026-12-29-recovery-results.md) |
+| `record/{next-group,unsent}.ts`, `sync/{send,sender}.ts`, `crew/publication.ts` | Preserve the denied batch and claim while independent changes continue | [Denied writes](ledger/gotcha-denied-claims.md) |
+| `crew/actions/{start-session,carry-cloud,deliver-cloud}.ts`, `crew/rules/start-fate.ts` | Distinguish an issued launch and recheck who can finish each handoff step | [Recovery replays](research/phase-10/2026-12-29-recovery-results.md) |
 
 ## External references
 
