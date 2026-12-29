@@ -78,3 +78,21 @@ test("losing the host after issue retains the original assignment through a fail
     expect(issued).toBe(1);
   } finally { f.cleanup(); }
 });
+
+test("a document start queued during placement holds dispatch until settled", async () => {
+  const f = await crewInHub();
+  try {
+    const { project } = f.crews;
+    const { place } = f.deps;
+    f.deps.place = async (...args) => {
+      f.deps.place = place!;
+      f.hub.raw(db => db.run("INSERT INTO document_starts(id,project,spec,saves,request) VALUES ('s',?,'alpha','[]','{}')", [project]));
+      return place!(...args);
+    };
+    await f.pass();
+    expect(f.workers()).toMatchObject([{ state: "withdrawn" }]);
+    f.hub.raw(db => db.run("UPDATE document_starts SET result='settled' WHERE id='s'"));
+    await f.pass();
+    expect(f.workers().filter(w => w.state === "started").map(w => w.title)).toEqual(["alpha execute 1"]);
+  } finally { f.cleanup(); }
+});
