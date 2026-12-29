@@ -1,3 +1,4 @@
+import { whyCommitsStay } from "../../publish/branch-rules";
 import type { Brought } from "../../crew/actions/deliver-cloud";
 import type { CarryPorts } from "../../crew/actions/carry-cloud";
 import type { MessagePorts } from "../../crew/actions/message";
@@ -42,7 +43,8 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       const online = !rows.length || await self.outside("read the worker branches") === "good";
       return new Map(rows.map(worker => {
         const tip = branches.get(worker.cloud!.branch) ?? worker.cloud?.delivered;
-        return [worker.id, online ? { ok: true, value: { commits: [...cloud.lineOf(worker).commits], ...(tip !== undefined && { tip }) } }
+        const commits = tip ? cloud.sight.commits(worker, tip) : { ok: true, value: [] } as const;
+        return [worker.id, online && commits.ok && !cloud.unreadable.has(worker.cloud!.branch) ? { ok: true, value: { commits: commits.value, ...(tip !== undefined && { tip }) } }
           : { ok: false, reason: NO_ANSWER }];
       }));
     },
@@ -52,7 +54,8 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       const luck = await self.outside(`land ${worker.title}`);
       if (luck === "refused" || !isOut(worker)) return waits;
       const there = branches.get(lane(worker))!;
-      if (cloud.isInReview && !cloud.has(there, tip)) return { kind: "waits", reason: "its PR is in review" };
+      const branch = lane(worker), pull = cloud.pulls.get(branch);
+      if ((cloud.isInReview || whyCommitsStay({ branch, isYours: true, ...(pull && { pull }) })) && !cloud.has(there, tip)) return { kind: "waits", reason: "its PR is in review" };
       if (cloud.has(there, tip)) {
         if (worker.cloud?.carried !== tip) reached.add("a landing was found done");
         return { kind: "done" };
@@ -95,6 +98,11 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       if (luck === "refused" || !isOut(worker)) return waits;
       if (wrong === "conflict" || wrong === "doctor") return { kind: "back", about: wrong, text: `${wrong} at ${tip}` };
       if (!cloud.has(branches.get(lane(worker))!, tip)) violations.push(`${tip} was delivered and is not on its branch`);
+      if (cloud.shared.has(worker.spec)) {
+        const destination = "feat/" + worker.spec, head = branches.get(destination);
+        if (head && !cloud.has(tip, head)) return { kind: "back", about: "moved", text: destination + " moved" };
+        branches.set(destination, tip);
+      }
       if (cloud.delivered.has(`${worker.id} ${tip}`)) violations.push("duplicate delivery");
       cloud.delivered.add(`${worker.id} ${tip}`);
       return luck === "good" ? { kind: "done" } : waits;

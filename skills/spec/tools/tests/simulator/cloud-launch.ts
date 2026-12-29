@@ -47,7 +47,7 @@ export function cloudPlaces(self: Process, { cloud, plan, store, now, isOffline,
     },
     claim: async (worker) => await atOrigin(`claim ${worker.title}`, () => claimFor(worker, cloud.phaseOf(worker))) ? { ok: true, value: undefined } : NO_ANSWER,
     async publish(worker) {
-      const base = await atOrigin(`publish the branch of ${worker.title}`, () => cloud.branches.get(laneOf(cloud.phaseOf(worker))));
+      const base = await atOrigin(`publish the branch of ${worker.title}`, () => cloud.prepare(worker));
       return base === undefined ? NO_ANSWER : { ok: true, value: base };
     },
     brief: async ({ title, cwd = "" }) => ({ ok: true, value: { title, cwd, prompt: title } }),

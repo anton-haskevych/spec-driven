@@ -161,6 +161,18 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
         if (tip !== undefined && saved.get(cloud!.branch)?.tip !== tip) saved.set(cloud!.branch, { tip, since: readAt });
       }
     },
+    unreadable: new Set<string>(),
+    pulls: new Map<string, import("../../pr/pull-event-rules").SeenPull>(),
+    shared: new Set<string>(),
+    merge(worker: Worker, destination: string) {
+      branches.set("main", commit(branches.get("main") ?? BASE, branches.get(destination)!));
+      phaseOf(worker).merged = true;
+    },
+    prepare(worker: Worker) {
+      const phase = phaseOf(worker), lane = laneOf(phase), head = branches.get(lane), main = branches.get("main");
+      if (phase.needsMerged?.length && head && main && !has(head, main)) branches.set(lane, commit(head, main));
+      return branches.get(lane);
+    },
     plan, branches, violations, questions, has, phaseOf, isDone, lineOf, act, push,
     // Which process is at a worker, by its turn and in truth.
     turns: new Map<string, string>(),
