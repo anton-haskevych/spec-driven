@@ -2,16 +2,9 @@ import { join } from "node:path";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
-import { readPlans, readPlansAt, type PlanSource } from "../plan/read-plans";
-import type { RecordReadOptions } from "../record/read";
+import { readPlansAt, type PlanSource } from "../plan/read-plans";
 import { specOfBranch } from "../trees/naming";
 import { laneOf, specLayout, type SpecLayout } from "./groups";
-
-// From the record, never from git: no tool asks git whether spec-branch mode is on (principle-one-spec-layout).
-// `clone` reads what the last fetch left, for commands that must stay fast.
-export function loadSpecLayout(projectDir: string, runner: Runner, spec: string, options: RecordReadOptions): SpecLayout | undefined {
-  return layoutIn(readPlans(gitAt(projectDir, runner), options), projectDir, spec);
-}
 
 export function layoutIn(plans: PlanSource, projectDir: string, spec: string): SpecLayout | undefined {
   const joined = plans.joined(spec);

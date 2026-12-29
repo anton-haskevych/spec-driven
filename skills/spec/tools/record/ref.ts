@@ -26,15 +26,23 @@ export function gitRecordPort(raw: Git): RecordPort | undefined {
     run: (args, opts) => raw.run(args, { ...opts, env: { ...opts?.env, GIT_NO_REPLACE_OBJECTS: "1" } }),
     out: (args, opts) => raw.out(args, { ...opts, env: { ...opts?.env, GIT_NO_REPLACE_OBJECTS: "1" } }),
   };
-  if (!git.out(["remote", "get-url", "origin"]).ok) return undefined;
+  const origin = git.out(["remote", "get-url", "origin"]);
+  if (!origin.ok) return undefined;
+  const sameDestination = () => {
+    const fetch = git.out(["remote", "get-url", "--all", "origin"]);
+    const push = git.out(["remote", "get-url", "--push", "--all", "origin"]);
+    return fetch.ok && push.ok && fetch.value === origin.value && push.value === origin.value;
+  };
   const blobs: Pick<RecordPort, "blobIdsByPath" | "readBlobs"> = { blobIdsByPath: (tip) => listBlobIds(git, tip), readBlobs: (versions) => readBlobBatch(git, versions) };
   return {
     ...blobs,
     landed: (tip, began) => confirmWrite(git, blobs, tip, began),
     fetchTip: () => fetchRecordTip(git),
-    commit: (base, changes, message) => commitChanges(git, base, changes, message),
+    commit: (base, changes, message) => sameDestination() ? commitChanges(git, base, changes, message)
+      : { ok: false, reason: "cannot verify the original board destination" },
     push: (commit, lease) => {
-      const result = leasePushRun(git, RECORD_REF, lease.kind === "at" ? lease.sha : "", `${commit}:${RECORD_REF}`);
+      if (!sameDestination()) return { kind: "offline", reason: "cannot verify the original board destination" };
+      const result = leasePushRun(git, RECORD_REF, lease.kind === "at" ? lease.sha : "", `${commit}:${RECORD_REF}`, origin.value);
       // Git can report "=" before checking the lease when two writers produce the same commit.
       const pushed = pushOutcome(result, RECORD_REF, "refused");
       if (pushed.kind === "pushed") moveTracking(git, RECORD_TRACKING_REF, lease, { kind: "at", sha: commit });

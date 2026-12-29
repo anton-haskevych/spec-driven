@@ -1,3 +1,5 @@
+import { roundFor } from "./after-round";
+import { changedDestination, reviewInPlace } from "./revision-transport";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -44,7 +46,6 @@ function fetchedStamp(): string {
   return stateDirIn(commonDir.value, "record-fetched");
 }
 
-// Unchecked: most of what a reset undoes was never set in the case before.
 const gitIn = (dir: string, ...args: string[]) => isolatedRunner.run(["git", ...args], { cwd: dir });
 
 function resetRecord(): void {
@@ -234,8 +235,13 @@ test("the versions of one document come from another clone's commits, each with 
   at("not this one", "other.json");
   at(undefined);
   const tip = at("one");
-  // This clone read none of them yet.
   expect(own().versions("notes.json", first, tip)).toEqual({ ok: true, value: [{ text: "one" }, { text: "two", marker: "m1" }, {}, { text: "one" }] });
   expect(own().versions("notes.json", tip, first)).toEqual({ ok: true, value: "replaced" });
   expect(own().versions("notes.json", first, "f".repeat(40)).ok).toBe(false);
 });
+
+test("an existing joined review preserves a concurrent update and unrelated local work", async () => {
+  resetRecord();
+  await reviewInPlace({ repo, peer: desktop, runner: isolatedRunner, refresh: roundFor, land: landElsewhere });
+  changedDestination(repo, desktop, portAt(repo.dir));
+}, 60_000);
