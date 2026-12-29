@@ -51,7 +51,21 @@
     {
       "id": "2.3",
       "text": "Replay both starting states with isolated hosts, a local origin and the original single request. Verify one branch and handoff, unchanged cloud choice and review holds, no rescue prompt, duplicate launch or unauthorized plan change. Record observed agent behavior separately from caller tests.",
-      "done": false
+      "done": true,
+      "evidence": "89cc8a4fbe124d2aa41ed2dce6bc37ad678b648b on origin/feat/overseer-recovery-pr-a",
+      "doneAt": "2026-12-29T03:40:59.867Z",
+      "doneBy": "cloud-9789f095",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-9789f095"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-a"
     }
   ],
   "why": {
