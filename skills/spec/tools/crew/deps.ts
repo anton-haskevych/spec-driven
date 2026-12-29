@@ -1,3 +1,4 @@
+import type { Seamed } from "../core/git-seams";
 import { join } from "node:path";
 import type { BoardInputs } from "../board/inputs";
 import type { Env } from "../core/env";
@@ -12,7 +13,7 @@ import { defaultClaudeHome, loadLiveSessions, type LiveSession } from "../sessio
 import { ownSessionId } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";
 
-export interface CrewDeps {
+export interface CrewDeps extends Seamed {
   place?: PlaceFn;
   observeBoard?(after?: number): Promise<Result<BoardInputs>>;
   runner: Runner;

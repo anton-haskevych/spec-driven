@@ -1,3 +1,4 @@
+import { continuationNotice } from "./delivery";
 import { digest } from "../../core/digest";
 import { gitAt } from "../../core/git";
 import { factsOf, specCrewsBeside } from "../../crew/crew-facts";
@@ -115,7 +116,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   report.forYou.push(...about.forYou);
   const decided = board.decided();
   // What ended is told by the next tick then.
-  if (!decided) return unavailable([...report.done, `crew tick: ${board.problem() ?? "the board can't be read"}`].join("\n"));
+  if (!decided) return unavailable([...report.done, ...report.forYou, `crew tick: ${board.problem() ?? "the board can't be read"}`].join("\n"));
   const facts = factsOf(crews, pass.run);
   const { run, notes } = facts;
   const before = heardIn(notes.told);
@@ -155,6 +156,8 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const mark = standstillMark({ state: run.state, before: workersOfRun(decided.facts.crews, run), now: own, waits: capacity || noLaunch || crews.heldUp !== undefined });
   const standstill = mark === undefined ? undefined : { mark, line: standstillLine(decided, report.forYou.length > 0) };
   const quiet = quietNotices(own, sight, deps, now);
+  const gap = decided.world.gap;
+  if (gap) quiet.set(digest([gap.spec, gap.number, gap.verifiedLayout, ...gap.groups]), continuationNotice(gap));
   const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, own, left, quiet, open: [...report.forYou, ...background ? unsaid : [], ...background ? ends.filter(({ cloud }) => cloud).map((worker) => `left the cloud ${leftMark(worker)}`) : []], standstill, capacity, tips: home.tips, unanswered: about.waits || home.waits || home.answersWait() || own.some(waitsForAnswer), tried, workers });
   if (!background) for (const [key, line] of quiet) if (fresh.has(key)) report.forYou.push(line);
   if (reviewsChanged && !background) report.forYou.push("Held PR review changed. Check the current head and review before acting.");

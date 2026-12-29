@@ -30,21 +30,35 @@ export function phaseMerged(phase: PhaseDoc): boolean {
   return !!phase.merges?.length && uncoveredTasks(phase).length === 0;
 }
 
-// Whether what is finished in this phase has shipped. Its own proof decides. Where that says nothing, for older merges
-// and for a task without a commit, its group's PR document does, unless the PR's saved membership leaves commits out.
-export function phaseShipped(phase: PhaseDoc, docs: readonly PrDoc[] = []): boolean {
-  const waiting = uncoveredTasks(phase).filter((task) => task.done);
-  if (phase.deployed !== undefined) return true;
-  const bare = (task: Task) => taskCommit(task) === undefined;
-  if (phase.merges?.length && waiting.length === 0) return true;
-  const doc = docs.find((each) => each.group === prGroupOf(phase));
-  if (doc?.state !== "merged") return false;
-  if (phase.merges?.length) return waiting.every(bare);
-  const membership = docs.map(ownDelivery).find((delivery) => delivery !== undefined && delivery.number === doc.number);
-  if (!membership) return true;
-  const named = membership.phases.find(({ id }) => id === phase.id)?.tasks ?? [];
-  const missing = waiting.filter((task) => !named.includes(task.id));
-  return missing.length === 0 || missing.some(bare);
+export type HeadEvidence = Pick<MergeEvidence, "inHead">;
+
+export function shipment(phase: PhaseDoc, docs: readonly PrDoc[], evidence?: HeadEvidence): "shipped" | "owed" | "unknown" {
+  if (phase.deployed !== undefined) return "shipped";
+  const waiting = uncoveredTasks(phase).filter(task => task.done);
+  if (phase.merges?.length && !waiting.length) return "shipped";
+  const doc = docs.find(each => each.group === prGroupOf(phase));
+  if (doc?.state !== "merged") return "owed";
+  const commits = waiting.flatMap(task => taskCommit(task) ?? []);
+  if (!commits.length) return "shipped";
+  if (phase.merges?.length) return "owed";
+
+  // A final PR's lane copies lack the head. A lane that sat out a later release still names its earlier merge.
+  const same = docs.filter(each => each.state === "merged" && each.number === doc.number && each.mergedSha === doc.mergedSha);
+  const membership = same.map(ownDelivery).find(Boolean);
+  if (membership) {
+    const submitted = membership.phases.find(each => each.id === phase.id);
+    return waiting.every(task => !taskCommit(task) || submitted?.tasks.includes(task.id)) ? "shipped" : "owed";
+  }
+  const head = same.find(each => each.headRefOid)?.headRefOid;
+  if (!head || !doc.number || !evidence) return same.length > 1 ? "unknown" : "shipped";
+  const pr = { number: doc.number, head };
+  const answers = commits.map(commit => evidence.inHead(commit, pr));
+  if (answers.includes("unknown")) return "unknown";
+  return answers.includes("no") ? "owed" : "shipped";
+}
+
+export function phaseShipped(phase: PhaseDoc, docs: readonly PrDoc[] = [], evidence?: HeadEvidence): boolean {
+  return shipment(phase, docs, evidence) === "shipped";
 }
 
 // What a PR at this head carries: the finished phases, with the work no earlier release carried.
@@ -87,18 +101,18 @@ export function mergeProofs(phases: readonly PhaseDoc[], docs: readonly PrDoc[],
 
 // What the next PR is about: these phases without the finished ones that shipped before. A deployed phase owes nothing,
 // also with an open task: that is a mistake in the plan, which the doctor names.
-export function phasesToShip<T extends { id: string }>(phases: readonly T[], plan: { phases: readonly PhaseDoc[] } | undefined, docs: readonly PrDoc[] = []): T[] {
+export function phasesToShip<T extends { id: string }>(phases: readonly T[], plan: { phases: readonly PhaseDoc[] } | undefined, docs: readonly PrDoc[] = [], evidence?: HeadEvidence): T[] {
   return phases.filter(({ id }) => {
     const phase = plan?.phases.find((each) => each.id === id);
-    return !phase || (phase.deployed === undefined && !phase.tasks.every((task) => task.done)) || !phaseShipped(phase, docs);
+    return !phase || (phase.deployed === undefined && !phase.tasks.every((task) => task.done)) || !phaseShipped(phase, docs, evidence);
   });
 }
 
 // Finished phases only the group's PR document calls shipped: nothing on the phase would say so once that is replaced.
-export function unprovenShipped(phase: PhaseDoc, docs: readonly PrDoc[], endedAt: string | undefined): boolean {
+export function unprovenShipped(phase: PhaseDoc, docs: readonly PrDoc[], endedAt: string | undefined, evidence?: HeadEvidence): boolean {
   if (!phase.code || phase.retired || phase.deployed !== undefined || !phase.tasks.every((task) => task.done) || uncoveredTasks(phase).length === 0) return false;
   const later = phase.tasks.some((task) => endedAt !== undefined && task.doneAt !== undefined && Date.parse(task.doneAt) >= Date.parse(endedAt));
-  return !later && phaseShipped(phase, docs);
+  return !later && phaseShipped(phase, docs, evidence);
 }
 
 function matchesSubmission(phase: PhaseDoc, id: string, carried: DeliveredPhase): boolean {

@@ -16,9 +16,10 @@ import type { TickBoards } from "./tick-world";
 // The board and GitHub as a tick reads them.
 export function systemBoards(projectDir: string, deps: CrewDeps): Required<TickBoards> {
   return {
-    async world() {
+    async world(_spec, refresh) {
       const own = ownSessionId(deps.env);
-      await bringUpToDate(projectDir, deps, { now: () => deps.now().getTime() });
+      const current = await bringUpToDate(projectDir, deps, { now: () => deps.now().getTime(), ...(refresh && { every: 0 }) });
+      if (refresh && !current) return { ok: false, reason: "cannot refresh the board after the release step" };
       const inputs = await loadBoardInputs(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps, deps.now());
       if (!inputs.ok) return inputs;
       return { ok: true, value: selectionWorld(inputs.value, deps.now()) };

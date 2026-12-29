@@ -1,13 +1,14 @@
+import { gitAt } from "../../core/git";
+import { localHeads } from "../../plan/merge-proof";
 import { waitingForDocuments } from "../../hub/document-tables";
 import { rowKey } from "../../core/row-key";
 import type { Result } from "../../core/result";
 import { factsOf, scopeOf, termsOf, type CrewFacts } from "../../crew/crew-facts";
-import { atWorkNow } from "../../crew/at-work";
+import { atWorkNow, type AtWork } from "../../crew/at-work";
 import type { Choice } from "../../crew/actions/tick";
 import { closedWork, type ClosedWork } from "../../crew/closed-work";
 import { completionProblem, finishedLine } from "../../crew/completion";
 import type { CrewDeps } from "../../crew/deps";
-import type { AtWork } from "../../crew/at-work";
 import type { LaunchWorld } from "../../crew/launch-ports";
 import type { Pick as Work } from "../../crew/pick";
 import { inspectionLine, recordInspection, uninspected } from "../../crew/plan-inspection";
@@ -31,12 +32,11 @@ import { blockedThere, missingSetup } from "./cloud-objection";
 import { unavailable } from "./cloud-profile";
 import { initialPicks, type MovePick } from "./cloud-moves";
 import { renewLimit } from "./known-limit";
-import { deliveryNotices } from "./delivery";
+import { checkPreviousDelivery, deliveryNotices } from "./delivery";
 import { releasingCrew } from "./releasing-crew";
 import { secondLook } from "./second-look";
 import { startCheck } from "./start-check";
-import type { ObserveBoard } from "./tick-world";
-import type { Report, TickBoards, TickWorld } from "./tick-world";
+import type { ObserveBoard, Report, TickBoards, TickWorld } from "./tick-world";
 import { releaseIn, releaseTurn } from "./tick-release";
 import type { selectWork } from "./tick-selection";
 
@@ -89,8 +89,8 @@ export function crewBoard(pass: CrewPass, report: Report) {
   let decided: Decided | undefined;
   let problem: string | undefined;
 
-  async function read(facts: CrewFacts): Promise<TickWorld | undefined> {
-    const loaded = await boards.world(facts.run.spec);
+  async function read(facts: CrewFacts, refresh?: true): Promise<TickWorld | undefined> {
+    const loaded = await boards.world(facts.run.spec, refresh);
     problem = !loaded.ok ? loaded.reason : loaded.value.sessions.ok ? undefined : `can't read sessions (${loaded.value.sessions.reason}); acting on nothing`;
     return loaded.ok && !problem ? loaded.value : undefined;
   }
@@ -100,28 +100,30 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const { run } = facts;
     if (!releaseIn(world, run.spec)) return world;
     const step = await guardedWrite(() => releaseTurn({ root, spec: run.spec, crew: () => releasingCrew(factsOf(crews, run.id), crews, by), deps, world, running: run.state === "running", background }));
-    if (!step.ok) report.forYou.push(`Release of ${run.spec} · ${step.reason}. The next tick tries again.`);
-    if (!step.ok) return world;
+    if (!step.ok) { problem = step.reason; return; }
     report.done.push(...step.value.done);
     report.forYou.push(...step.value.forYou);
-    return step.value.wrote ? read(facts) : world;
+    return step.value.needsRefresh ? read(facts, true) : world;
   }
 
   async function choose(rows: Crews, { seen, wordsOf }: Asked): Promise<Iterable<Choice>> {
-    const facts = factsOf(crews, pass.run, rows);
-    const { run } = facts;
+    const before = factsOf(crews, pass.run, rows);
     const at = deps.now().getTime();
-    const loaded = await read(facts);
-    const fresh = loaded && await afterRelease(loaded, facts);
+    const loaded = await read(before);
+    const fresh = loaded && await afterRelease(loaded, before);
     if (!fresh) return [];
+    if (releaseIn(loaded, before.run.spec)) rows = crews.store.read();
+    const facts = rows === before.crews ? before : factsOf(crews, pass.run, rows);
+    const { run } = facts;
+    if (run.overseer !== by || run.state === "finished") { problem = "this crew changed during the release"; return []; }
     const scope = scopeOf(facts, fresh.layouts);
-    const world = scopeWorld(fresh, scope);
+    const terms = termsOf(facts);
+    const world = checkPreviousDelivery(scopeWorld(fresh, scope), terms, root, runner);
     const workers = rows.workers.filter(({ project }) => project === run.project);
     const inPlay = [...world.ready, ...closedWork({ ok: true, value: workers }, []).again, ...run.spec === undefined ? [] : [{ spec: run.spec }]].map(({ spec }) => spec).filter((spec) => inScope(spec, scope));
     const others = atWorkNow({ workers, seen, world, specs: inPlay, root, runner });
-    const terms = termsOf(facts);
-    const finished = run.state === "running" && finishIfDone(facts, world, others);
-    if (run.state === "running") report.forYou.push(...deliveryNotices({ world, run: terms, scope, unlanded: others.unlanded, lookup: boards.lookup, assigned: workers.filter(occupies) }));
+    const finished = run.state === "running" && !world.gap && finishIfDone(facts, world, others);
+    if (run.state === "running") report.forYou.push(...deliveryNotices({ world, evidence: localHeads(gitAt(root, runner)), run: terms, scope, unlanded: others.unlanded, lookup: boards.lookup, assigned: workers.filter(occupies) }));
     const { unread, toRead } = inspect(facts, world, others);
     const words = await wordsOfStopped(world, others.closed, wordsOf);
     const paused = pass.noLaunch || crews.heldUp !== undefined || run.state !== "running" || finished;

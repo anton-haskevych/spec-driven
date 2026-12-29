@@ -17,6 +17,7 @@ import { inFlightOverlaps, type Overlap } from "../../graph/overlap";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { HOLD_LABEL } from "../../pr/checks/rollup";
 import type { CrewLaunchRequest } from "./launch-request";
+import { checkPreviousDelivery } from "./delivery";
 import { selectionWorld } from "./tick-ports";
 import { coordinationAdvice, selectWork } from "./tick-selection";
 
@@ -83,7 +84,8 @@ function evidence(board: BoardInputs, work: Work, crew: AskingCrew, { root, deps
   if (!state || !phase) return "it is not on the published board";
   if (!phase.code) return "it is a task phase, which no worker runs";
   if (phase.deployed) return "it is already deployed";
-  const world = selectionWorld(board, deps.now());
+  const world = checkPreviousDelivery(selectionWorld(board, deps.now()), crew.run, root, deps.runner);
+  if (world.gap?.phases.has(work.phase)) return "the next shared branch is unverified";
   const group = phase.edges.pr ?? DEFAULT_PR_GROUP;
   const layout = world.layouts.get(work.spec)?.groups.get(group);
   if (!layout) return "PR group " + group + " has no branch";

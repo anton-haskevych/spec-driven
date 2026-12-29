@@ -25,6 +25,7 @@ export interface AwaitedWork extends Pick {
 export type PassedOver = { kind: "lane"; key: string } | { kind: "task phase" } | { kind: "question" } | { kind: "merge-back"; of: AwaitedWork };
 
 export interface PickInputs {
+  gap?: import("../plan/previous-delivery").DeliveryGap;
   ready: readonly ReadyRow[];
   nodes?: ReadonlyMap<string, SpecNode>;
   continuations?: readonly Pick[];
@@ -41,12 +42,12 @@ export interface PickInputs {
 }
 
 // Trees cut from main conflict on shared spec docs; lanes don't, since each merges back through feat/<spec>.
-export function groupKey(spec: string, group: string | undefined, layout: SpecLayout | undefined): string {
-  return layout?.mode === "spec-branch" ? `${spec}#${(group ?? DEFAULT_PR_GROUP).toUpperCase()}` : spec;
+export function groupKey(spec: string, group: string | undefined, layout: SpecLayout | undefined, separate = false): string {
+  return separate || layout?.mode === "spec-branch" ? `${spec}#${(group ?? DEFAULT_PR_GROUP).toUpperCase()}` : spec;
 }
 
-export function workKey(work: Pick, states: ReadonlyMap<string, SpecState>, layouts: ReadonlyMap<string, SpecLayout>): string {
-  return groupKey(work.spec, phaseOf(states, work)?.edges.pr, layouts.get(work.spec));
+export function workKey(work: Pick, states: ReadonlyMap<string, SpecState>, layouts: ReadonlyMap<string, SpecLayout>, gap?: PickInputs["gap"]): string {
+  return groupKey(work.spec, phaseOf(states, work)?.edges.pr, layouts.get(work.spec), gap?.spec === work.spec && gap.verifiedLayout);
 }
 
 // As many as there are slots, or for as long as there is room.
@@ -95,7 +96,7 @@ function startJudge(input: PickInputs) {
   const pass = (work: Pick, why: PassedOver) => input.passedOver?.(work, why);
   const taken = new Set(busy);
   const considered = new Set<string>();
-  const laneOf = (work: Pick) => workKey(work, states, layouts);
+  const laneOf = (work: Pick) => workKey(work, states, layouts, input.gap);
   function mayStart(work: Pick): boolean {
     const key = laneOf(work);
     if (considered.has(rowKey(work))) return false;

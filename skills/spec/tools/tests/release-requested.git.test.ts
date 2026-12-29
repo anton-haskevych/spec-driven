@@ -1,3 +1,6 @@
+import { crewBoards, tickCrew } from "../commands/crew/tick-crew";
+import type { Runner } from "../core/run";
+import { systemGitSeams } from "../core/git-seams";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { phaseDocPath, questionDocPath } from "../plan/kinds";
@@ -56,13 +59,49 @@ describe("one request ships what is finished (real git)", () => {
 
     // An empty crew waits for this PR also without a label on it.
     await here.tick();
-    expect(await here.wait()).toBe("heartbeat");
+    expect(await here.quiet()).toBe("heartbeat");
     // "Update branch" on github.com, then a squash.
     work.commit(tree, "src/whole/updated.ts");
     tree.git("push", "-q", "origin", "HEAD");
+    const before = await crewBoards(here.root, here.deps).world("whole");
+    if (!before.ok) throw Error(before.reason);
+    const cut = crew.spec().specBranch;
     github.squash(42);
-    // GitHub and the board both say it, and whichever is read first ends the wait.
+    const offline = { code: 1, stdout: "", stderr: "connection lost" };
+    const runner: Runner = { run(argv, options) {
+      if (argv[0] === "gh" && argv[2] === "view" && argv[3] === work.branch) return offline;
+      return crew.boardAway.run(argv, options);
+    } };
+    const failed = await tickCrew(here.root, ["--spec", "whole"], here.crews, { ...here.deps, runner }, { world: async () => before });
+    expect(failed).not.toContain("The next branch is ready");
+    expect(failed).toContain("PR #42");
+    expect(failed).toContain("not recorded");
+    expect(crew.spec().specBranch).toEqual(cut);
+    expect(crew.release()?.pr).toBe(42);
+    expect(launched).toEqual([]);
+
     expect(await here.wait()).toMatch(/^(PR #42 review|whole PR default) changed$/);
+
+    const blocked = await tickCrew(here.root, ["--spec", "whole"], here.crews, { ...here.deps,
+      asyncRunner: { run: async (argv, options) => argv[0] === "gh" && argv[2] === "list" ? offline : here.deps.asyncRunner.run(argv, options) },
+    }, { world: async () => crew.spec().specBranch ? before : { ok: false, reason: "refresh unavailable" } });
+    expect(crew.pr().state).toBe("merged");
+    expect(crew.spec().specBranch).toBeUndefined();
+    expect(blocked).toContain("refresh unavailable");
+    expect(blocked).toContain("cannot verify open PRs");
+    expect(blocked).not.toContain("The next branch is ready");
+    expect(launched).toEqual([]);
+    const args = { spec: "whole", task: "2.1", phase: "2", evidence: "a".repeat(40) + " on origin/feat/whole-pr-b", tree: "B", at: "2026-12-31T00:00:00Z" };
+    const pending = { command: "tick", args, marker: "late", id: 38, commonDir: here.crews.commonDir, madeAt: 0, held: false, problem: "remote offline" };
+    const waiting = await tickCrew(here.root, ["--spec", "whole"], here.crews, { ...here.deps, seams: { recordPorts(git, start) {
+      const ports = systemGitSeams.recordPorts(git, start)!;
+      return { ...ports, changes: { ...ports.changes!, waiting: () => ({ ok: true, value: [pending] }),
+        letLeave: async selected => [pending].filter(selected) } };
+    } } });
+    expect(waiting).toMatch(/#38.*2\.1.*remote offline.*crew tick/);
+    expect(waiting).not.toContain("The next branch is ready");
+    expect(crew.release()?.pr).toBe(42);
+    expect(launched).toEqual([]);
     // GitHub deletes the merged branch, and this machine is gone with every folder of the crew.
     repo.git("push", "-q", "origin", "--delete", work.branch);
     const there = crew.at(crew.anotherMachine(), "22222222-2222-3333-4444-555555555555");

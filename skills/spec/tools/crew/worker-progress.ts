@@ -1,4 +1,5 @@
-import { pendingBoardChange } from "../close/board";
+import { changesHere } from "../record/changes-here";
+import { completionProblem, publication } from "./publication";
 import { type Git } from "../core/git";
 import { sourceProblem, type PlanSource } from "../plan/read-plans";
 import { aboutOf } from "../questions/question-doc";
@@ -17,10 +18,17 @@ export function unpublishedPlan(plans: PlanSource, git: Git, cwd: string, spec: 
   const plan = plans.joined(spec);
   if (!plan) return;
   if (plans.record.kind !== "read" || !plans.record.live) return "current published board unavailable";
-  const pending = pendingBoardChange(git, spec, plans.record.view);
+  const changes = changesHere(git, () => {});
+  if (!changes) return;
+  const pending = changes.waiting();
   if (!pending.ok) return pending.reason;
-  // A tick that waits for the release must not stop the continuation that ends it.
-  if (pending.value && pending.value.state !== "waits") return "unpublished board change #" + pending.value.n;
+  const published = plans.published ?? plans;
+  if (published.record.kind !== "read") return "current published board unavailable";
+  const status = publication(pending.value, spec, published.record.view);
+  if (status.kind !== "clear") return status.hold.text;
+  const displaced = changes.displaced();
+  if (!displaced.ok) return displaced.reason;
+  return completionProblem(published.joined(spec) ?? plan, [], displaced.value)?.text;
 }
 
 export function phasePublicationProblem(plans: PlanSource, spec: string, id: string) {

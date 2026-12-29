@@ -8,7 +8,7 @@ import { askRemote } from "../old-files/ask-remote";
 import { bringOlder } from "../old-files/claims-and-changes";
 import { validateRecordDoc } from "../plan/kinds";
 import { pushGateOn } from "../plan/push-hold";
-import { changePlanners, deliveredTick } from "../plan/intents";
+import { deliveryPlanners } from "../plan/intents";
 import { keepHeldCommit, letGoOfHeldCommits } from "../publish/held-commits";
 import { pushCommit } from "../publish/push-commit";
 import { gitHistory } from "../record/git-history";
@@ -41,7 +41,7 @@ export const sendPlanning: Pick<SendPorts, "planners" | "validate" | "stamp" | "
   complete: coverageDelivery(() => undefined),
   dependency: cardDependency,
   validate: validateRecordDoc,
-  planners: { ...changePlanners, tick: deliveredTick, tickWork: deliveredTick },
+  planners: deliveryPlanners,
   stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
 };
 
