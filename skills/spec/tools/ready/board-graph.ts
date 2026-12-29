@@ -14,9 +14,8 @@ export interface BoardGraph {
 
 const stateOf = (plan: JoinedPlan) => joinedSpecState({ name: plan.spec.name, dir: "" }, () => undefined, plan);
 
-// Every plan on this record as it stands at the tip. A spec still in files is unknown here.
-export function boardGraph(view: RecordView): BoardGraph {
-  const names = recordSpecNames(view.paths());
+// Whole-spec waits need every consumer to determine which checks are required.
+export function boardGraph(view: RecordView, names: readonly string[] = recordSpecNames(view.paths())): BoardGraph {
   const plans = new Map(names.flatMap((name) => {
     const plan = readWritablePlan(view, name);
     return plan ? [[name, plan] as const] : [];
@@ -45,7 +44,7 @@ export function avoidableLoop(plan: JoinedPlan, shipAlone: readonly string[], { 
 }
 
 function nodeOf(plan: JoinedPlan): SpecNode {
-  const { name, status, specBranch, owner } = plan.spec;
-  return { spec: { name, dir: "" }, phases: joinedPhaseMarks(plan), codeMapPaths: [], relations: [], meta: { area: [], domain: [], scope: [], ...(owner && { owner }) },
+  const { name, status, specBranch, owner, stale } = plan.spec;
+  return { spec: { name, dir: "" }, phases: joinedPhaseMarks(plan), codeMapPaths: [], relations: [], meta: { area: [], domain: [], scope: [], ...(owner && { owner }), ...(stale && { stale }) },
     ...(status && { status }), ...(specBranch && { specBranch }) };
 }

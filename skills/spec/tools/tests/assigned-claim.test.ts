@@ -9,7 +9,7 @@ import { seedRecord } from "./fake-record";
 import { fakeRemote } from "./fake-remote";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 
-test.each(["reopen", "other task", "checkout"])("the first assigned claim rechecks its producer after push, %s", async change => {
+test.each(["reopen", "other task", "checkout", "review"])("the first assigned claim rechecks its producer after push, %s", async change => {
   const f = await crewInHub();
   try {
     const spec = "alpha", phase = "1", branch = "feat/alpha-pr-a";
@@ -27,6 +27,10 @@ test.each(["reopen", "other task", "checkout"])("the first assigned claim rechec
     const remote = fakeRemote(), { push } = remote;
     remote.push = (...args) => {
       const result = push(...args);
+      if (change === "review") {
+        const plan = plans.joined(spec)!;
+        seedRecord(record, joinedDocs(spec, plan.phases, { ...plan.spec, stale: "review the changed plan" }));
+      }
       seedRecord(record, beta(change === "reopen", true));
       return result;
     };
@@ -41,6 +45,7 @@ test.each(["reopen", "other task", "checkout"])("the first assigned claim rechec
     }, { spec, phase, session: "worker" }, deps);
     expect(remote.refs.size, outcome).toBe(change === "other task" ? 1 : 0);
     expect(f.crews.store.read().claims.length).toBe(remote.refs.size);
+    if (change === "review") expect(outcome).toContain("review");
     if (change === "checkout") expect(outcome).toContain("checkout changed");
     if (change === "reopen") expect(outcome).toContain("needs beta#1");
   } finally { f.cleanup(); }

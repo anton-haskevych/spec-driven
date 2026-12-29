@@ -1,4 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
+import { prerequisiteRefs } from "../core/phase-edges";
+import { normalizedRef, parseRef } from "../core/phase-ref";
 import { gitAt } from "../core/git";
 import { defaultBranch, type Runner } from "../core/run";
 import { requirements } from "../ready/refs";
@@ -35,7 +37,9 @@ function publishedBoard(root: string, runner: Runner, plans: PlanSource, work: S
   const plan = plans.joined(spec);
   const target = plan?.phases.find(p => p.id === phase);
   if (plans.record.kind === "read" && target) {
-    const graph = boardGraph(plans.record.view);
+    const refs = prerequisiteRefs(target).map(raw => parseRef(normalizedRef(raw)));
+    const names = refs.every(ref => ref.phases) ? [...new Set([spec, ...refs.map(ref => ref.target)])] : undefined;
+    const graph = boardGraph(plans.record.view, names);
     const state = graph.neighbors(spec)?.state;
     const consumer = state?.phases.find(p => p.id === phase);
     if (state && consumer && requirements(state, consumer, graph.nodes).every(r => r.resolution.kind === "ok"))
@@ -57,6 +61,7 @@ export function verifyStart(root: string, runner: Runner, plans: PlanSource, wor
   if (plans.record.kind === "read" ? !plans.record.live : !work.local || plans.record.kind !== "none") return "cannot verify the published board";
   const board = publishedBoard(root, runner, plans, work);
   const node = board?.nodes.get(spec);
+  if (node?.meta.stale) return "the plan needs review";
   if (!board || !node || !boardSpecOffered(node, person)) return "the assigned owner or plan changed";
   const { nodes, state } = board;
   const target = state.phases.find(p => p.id === phase);
