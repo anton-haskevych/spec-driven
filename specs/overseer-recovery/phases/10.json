@@ -15,7 +15,21 @@
     {
       "id": "10.1",
       "text": "Use one typed outcome vocabulary at Git and host boundaries. Distinguish never issued, outstanding, confirmed, definite conflict or denial, and unknown. Retry only proven recoverable cases and remove duplicated retry loops and final sleeps. [D10]",
-      "done": false
+      "done": true,
+      "evidence": "1d8f56c549a935ac324db7d82c7c16846b158f0c on origin/feat/overseer-recovery-pr-i",
+      "doneAt": "2026-12-29T06:20:18.756Z",
+      "doneBy": "cloud-052cd3d6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-052cd3d6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-i"
     },
     {
       "id": "10.2",
