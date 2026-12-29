@@ -125,7 +125,7 @@ export const COMMANDS: Record<string, Command> = {
   trees: { usage: TREES_USAGE, run: (dir, args, { assignment }) => treesCommand(dir, args, { ...systemPlaceDeps(), ...(assignment && { assigned: assignment.cwd }) }) },
   record: { usage: RECORD_USAGE, run: (dir, args) => recordCommand(dir, args) },
   join: { usage: JOIN_USAGE, run: (dir, args) => joinCommand(dir, args) },
-  plan: { board: always, usage: PLAN_USAGE, run: (dir, args) => planCommand(dir, args) },
+  plan: { board: ([action]) => action !== "revise", usage: PLAN_USAGE, run: (dir, args, { deps }) => planCommand(dir, args, deps) },
   question: { board: always, usage: QUESTION_USAGE, run: (dir, args) => questionCommand(dir, args) },
   card: { board: always, usage: CARD_USAGE, run: (dir, args) => cardCommand(dir, args) },
   page: { board: (args) => args.includes("--json"), usage: PAGE_USAGE, run: (dir, args) => pageCommand(dir, args) },

@@ -75,7 +75,7 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
     return refuse(taken.reason);
   }
   const { kind, pushed, line } = taken.value;
-  const held = startHold(projectDir, deps, { spec, phase, claim: kind });
+  const held = startHold(projectDir, deps, { spec, phase, claim: kind, ...(pushed && !pushed.isOwn && { selected: world.selected, fileBase: world.fileBase }) });
   if (held && !(held.unread && kind !== "new")) return refuseHeld(world, held, { spec, phase, had, pushed: pushed?.claim }, deps, refuse);
   if (pushed) {
     const stored = storeTaken(world.hub, world.project, pushed.claim, pushed.since, pushed.isOwn);

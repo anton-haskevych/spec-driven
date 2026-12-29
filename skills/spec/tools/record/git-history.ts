@@ -28,15 +28,16 @@ function versionsOf(git: Git, blobs: Blobs, path: string, { from, tip }: { from:
   // A tip brings everything before it, so what is missing here is not before it.
   const passes = hasCommit(git, from) ? git.run(["merge-base", "--is-ancestor", from, tip]) : { code: 1, stderr: "" };
   if (passes.code !== 0) return passes.code === 1 ? { ok: true, value: "replaced" } : { ok: false, reason: `the board's history can't be read: ${passes.stderr.trim()}` };
-  const log = git.out(["log", "--reverse", "--first-parent", "--no-renames", "--raw", "--no-abbrev", `--format=%x1e${MARKER}`, `${from}..${tip}`, "--", path]), first = blobs.blobIdsByPath(from);
+  const log = git.out(["log", "--reverse", "--first-parent", "--no-renames", "--raw", "--no-abbrev", `--format=%x1e%H%x1f${MARKER}`, `${from}..${tip}`, "--", path]), first = blobs.blobIdsByPath(from);
   if (!log.ok) return log;
   if (!first.ok) return first;
   const after = log.value.split("\x1e").slice(1).map((entry) => {
-    const [marker = "", ...rest] = entry.split("\n");
+    const [head = "", ...rest] = entry.split("\n");
+    const [commit, marker] = head.split("\x1f");
     const [, , , blob = "", kind] = rest.find((line) => line.startsWith(":"))?.split(/\s/) ?? [];
-    return { ...(marker && { marker }), blob: kind === "D" ? undefined : blob };
+    return { commit, ...(marker && { marker }), blob: kind === "D" ? undefined : blob };
   });
-  const all: { marker?: string; blob: string | undefined }[] = [{ blob: first.value.get(path) }, ...after];
+  const all: { commit?: string; marker?: string; blob: string | undefined }[] = [{ commit: from, blob: first.value.get(path) }, ...after];
   const texts = blobs.readBlobs([...new Set(all.flatMap(({ blob }) => blob ?? []))]);
   if (!texts.ok) return texts;
   return { ok: true, value: all.map(({ blob, ...marked }) => blob === undefined ? marked : { ...marked, text: texts.value.get(blob) ?? "" }) };

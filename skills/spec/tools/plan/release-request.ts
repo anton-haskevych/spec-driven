@@ -1,3 +1,8 @@
+import { isDeepStrictEqual } from "node:util";
+import { aboutOf } from "../questions/question-doc";
+import { NETWORK } from "../core/remote-push";
+import { pinDefault } from "../publish/snapshot";
+import { samePhase } from "../core/phase-title";
 import { prClaimGroup } from "../claims/pr-claim";
 import { gitAt, type Git } from "../core/git";
 import type { Runner } from "../core/run";
@@ -14,6 +19,7 @@ import { readPlans } from "./read-plans";
 import type { JoinedPlan } from "./state-source";
 
 export interface ReleaseRead {
+  offline?: true;
   release: ReleaseReading;
   // As origin has it, or as last confirmed when the release is unread.
   plan?: JoinedPlan;
@@ -34,7 +40,7 @@ export function readRelease(projectDir: string, git: Git, deps: Seamed & { runne
   const plan = joined(spec);
   if (!plan) return record.view.version(specDocPath(spec)) === undefined ? NOTHING : { release: "unread", docs: [] };
   const known = { plan, docs: prs(spec) ?? [] };
-  if (!record.live) return { ...known, release: plan.spec.specBranch || plan.spec.release ? "unread" : undefined };
+  if (!record.live) return { ...known, offline: true, release: plan.spec.specBranch || plan.spec.release ? "unread" : undefined };
   return { ...known, release: supportsSpecLayout(plan.spec.layout) ? plan.spec.release : "unread" };
 }
 
@@ -49,10 +55,43 @@ function patient(read: RecordReadPort): RecordReadPort {
 
 // Why this phase may not start now. For a claim it is asked once origin has it: a release is written first and reads the
 // claims then, so one of the two sees the other.
-export function startHold(projectDir: string, deps: Seamed & { runner: Runner }, { spec, phase, claim }: { spec: string; phase: string; claim: Start["claim"] }): Held | undefined {
-  const { release, plan } = readRelease(projectDir, gitAt(projectDir, deps.runner), deps, spec);
+interface Selection {
+  spec: string;
+  phase: string;
+  claim: Start["claim"];
+  selected?: JoinedPlan;
+  fileBase?: { branch: string; tip: string };
+}
+
+function subject(plan: JoinedPlan, id: string) {
+  const phase = plan.phases.find(p => samePhase(p.id, id));
+  const questions = plan.questions?.filter(q => aboutOf(q.about)?.phase === phase?.id) ?? [];
+  return { phase, questions };
+}
+
+export function startHold(projectDir: string, deps: Seamed & { runner: Runner }, selection: Selection): Held | undefined {
+  const { spec, phase, claim, selected, fileBase } = selection;
+  const git = gitAt(projectDir, deps.runner);
+  const { release, plan, offline } = readRelease(projectDir, git, deps, spec);
   const answer = mayStart(release, { ...startOf(plan, phase), claim });
-  return answer === "yes" ? undefined : answer;
+  if (answer !== "yes") return answer;
+  if (prClaimGroup(phase)) return;
+  const changed = { reason: "The selected work changed. Read the current phase before starting." };
+  if (selected) {
+    if (!plan || offline) return { reason: "Cannot confirm the selected work on origin", unread: true };
+    const current = subject(plan, phase);
+    if (!current.phase || current.phase.retired || !isDeepStrictEqual(subject(selected, phase), current)) return changed;
+  }
+  if (fileBase) {
+    if (plan) return changed;
+    const ref = "refs/heads/" + fileBase.branch;
+    const head = git.out(["ls-remote", "--refs", "origin", ref], NETWORK);
+    if (head.ok && head.value === fileBase.tip + "\t" + ref) return;
+    const latest = pinDefault(git, fileBase.branch);
+    if (!latest.ok) return { reason: latest.reason, unread: true };
+    if (latest.value !== fileBase.tip && git.run(["diff", "--quiet", fileBase.tip, latest.value, "--",
+      "docs/specs/" + spec + "/revision.json", ":(glob)*/docs/specs/" + spec + "/revision.json"]).code) return changed;
+  }
 }
 
 // `id` is a phase, or `pr-<group>` for the worker of a PR.

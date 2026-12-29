@@ -2,7 +2,7 @@ import { isRecord, type FrontmatterData } from "../../core/frontmatter";
 import { optionalText, requiredText, stringArray, wholeNumber, withoutUndefined } from "../../core/read-fields";
 import { readFocusFields, readLifecycleFields, readShipField, type FocusBand, type ShipMode } from "../../core/spec-meta";
 import { readObject, type DocRead } from "./read";
-import { preferredGroups } from "../revision/priority";
+import { preferredGroups } from "../docs/preferred-groups";
 import { readAttributions, readBranchPushes, type Attribution, type BranchPush } from "./branch-push";
 import { readReleaseRequest, type ReleaseRequest } from "./release-doc";
 

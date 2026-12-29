@@ -1,3 +1,4 @@
+import type { RecordHistory } from "../record/confirmed";
 import type { Git } from "./git";
 import { changesHere, type ChangesHere, type ChangesPlace } from "../record/changes-here";
 import { recordReadPortOn, type RecordReadPort } from "../record/read";
@@ -6,6 +7,7 @@ import { startSender } from "../sync/start-sender";
 
 export interface RecordPorts {
   port: RecordPort;
+  history?: RecordHistory;
   read: RecordReadPort;
   // Undefined where Git can't say which clone this is.
   changes: ChangesHere | undefined;
