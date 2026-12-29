@@ -31,10 +31,12 @@ type Completion = { changes: FileChange[]; recheck?: string[] } | { wait: string
 export interface Group {
   send: { change: UnsentChange; changes: FileChange[]; message: string; recheck?: string[] }[];
   // `behind`: the remote didn't answer, something on the board is in the way, or older changes that aren't here yet.
-  wait: { id: number; reason: string; behind: "remote" | "publication" | "board" | "older changes" }[];
+  wait: { id: number; reason: string; behind: "denied" | "remote" | "publication" | "board" | "older changes" }[];
   // Without a reason it was on the board already.
   drop: { change: UnsentChange; reason?: string; recover?: true }[];
 }
+
+export const deniedOn = (change: UnsentChange, view: RecordView) => view.tip.kind === "at" && change.deniedAt === view.tip.sha;
 
 export const UNKNOWN_COMMAND = "this version doesn't know it, a newer one sends it";
 const TOO_EARLY = "older changes of the version before this one are still in files here and go first, but ";
@@ -55,7 +57,7 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       continue;
     }
     const later = plan(withWaiting), touched = "ops" in later ? later.ops : [];
-    const wait = (reason: string, behind: "remote" | "publication" | "board") => {
+    const wait = (reason: string, behind: "denied" | "remote" | "publication" | "board") => {
       group.wait.push({ id: change.id, reason, behind });
       for (const { path } of touched) heldPaths.add(path);
       if (dependency) heldPaths.add(dependency);
@@ -63,6 +65,10 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       const written = planWrites(withWaiting, touched, validate);
       if (written.kind === "planned") withWaiting = viewWith(withWaiting, written.changes);
     };
+    if (deniedOn(change, confirmed)) {
+      wait(change.problem ?? "board push denied", "denied");
+      continue;
+    }
     if ((dependency && heldPaths.has(dependency)) || touched.some(({ path }) => heldPaths.has(path))) {
       const brought = bring(change, board, group.send);
       if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });

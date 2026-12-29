@@ -77,16 +77,16 @@ async function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>, ow
   if (!owns()) return { kind: "nothing" };
   const pushed = record.push(tip.value, board.tip);
   if (pushed.kind === "refused") return RETRY;
-  if (pushed.kind !== "pushed") return stillQueued(ports, group, pushed.reason);
+  if (pushed.kind !== "pushed") return stillQueued(ports, group, pushed.reason, pushed.kind === "failed" ? sha : undefined);
   storeWrite(hub, project, history(), tip.value, began);
   const specs = new Set(group.send.flatMap(item => item.recheck ?? []));
   if (specs.size && owns()) await ports.recheck?.([...specs]);
   return silent ? { kind: "problem", reason: silent.reason } : { kind: "sent", count: group.send.length };
 }
 
-function stillQueued({ hub }: SendPorts, { send }: Group, reason: string): Sent {
+function stillQueued({ hub }: SendPorts, { send }: Group, reason: string, deniedAt?: string): Sent {
   const noted = noteWaiting(hub, send.map(({ change, changes }) => ({
-    id: change.id, reason: `${changeWords(change)} remains pending (${changes.length} files). ${reason}`,
+    id: change.id, deniedAt, reason: `${changeWords(change)} remains pending (${changes.length} files). ${reason}`,
   })));
   return { kind: "problem", reason: noted.ok ? reason : noted.reason };
 }
@@ -112,7 +112,7 @@ function settle({ hub, project }: SendPorts, { wait, drop }: Group, tip: string)
   const steps = [
     ...(dropped.length ? [giveUp(hub, dropped)] : []),
     noteWaiting(hub, wait.filter(({ behind }) => behind === "board"), tip),
-    noteWaiting(hub, wait.filter(({ behind }) => behind !== "board")),
+    noteWaiting(hub, wait.filter(({ behind }) => behind !== "board" && behind !== "denied")),
   ];
   return steps.flatMap((step) => step.ok ? [] : [step.reason])[0];
 }

@@ -1,3 +1,4 @@
+import { noteWaiting, unsentChanges } from "../record/unsent";
 import { expect, test } from "bun:test";
 import type { Lease } from "../hub/lease";
 import { bookkeeping, change } from "../hub/change";
@@ -179,4 +180,16 @@ test("a session that takes its phase again keeps it, and hears when that comes t
   f.folderIsSent();
   expect((await f.step()).kind).toBe("sent");
   expect(f.origin.refs.size).toBe(0);
+});
+
+test("a denied board write keeps a closing session's claim", async () => {
+  const f = closed();
+  using _home = f.home;
+  f.saveChange();
+  f.close();
+  f.folderIsSent();
+  const [row] = valueOf(unsentChanges(f.hub, f.project));
+  valueOf(noteWaiting(f.hub, [{ id: row!.id, reason: "protected ref", deniedAt: "a".repeat(40) }]));
+  expect((await f.step()).kind).toBe("blocked");
+  expect([f.claims(), f.origin.refs.size, f.left()]).toEqual([1, 1, 1]);
 });
