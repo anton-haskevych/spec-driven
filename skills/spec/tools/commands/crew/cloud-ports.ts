@@ -10,8 +10,7 @@ import { deliverPhase } from "../../crew/deliver-lane";
 import type { CrewDeps } from "../../crew/deps";
 import { landOnPhaseBranch } from "../../crew/land-cloud";
 import type { ProjectCrews } from "../../crew/project-crews";
-import { readCloudBranch } from "../../crew/read-cloud-branch";
-import { isLeavingDue } from "../../crew/rules/cloud-step";
+import { cloudReader } from "./cloud-reader";
 import { cloudKey, occupies, type Worker } from "../../crew/rules/crews";
 import { ask, closeQuestion, keepUnsaid, NOBODY_ASKS, questionsOf } from "../../crew/run-notes";
 import { waitingLine } from "../../crew/tick-step";
@@ -23,6 +22,7 @@ import { boardSeen } from "../../plan/record-note";
 import { recordPortsOf } from "../../sync/write-ports";
 import { madeBy, sendFirst } from "../../plan/send-first";
 import { guardedWrite } from "../../runtime/write-guard";
+import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { pushedBranch } from "../../sync/cloud-tips";
 import type { QuestionNow } from "../../crew/actions/talk-to-cloud";
 import { cloudBoard, questionOnBoard } from "./cloud-board";
@@ -57,6 +57,9 @@ export async function carryCloudWork(carrying: Carrying, workers: MessagePorts &
   const { crews, deps, run, by } = carrying;
   if (!cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).length) return { waits: false, tips: new Map(), answersWait: () => false };
   const folderOf = workers.folderOf;
+  const first = cloudWorkersFor(crews.store.read(), run, deps.now().getTime()).find(occupies);
+  const root = first && folderOf(first);
+  if (root) await bringUpToDate(root, deps, { now: () => deps.now().getTime() });
   const ports = cloudPorts(carrying, workers, folderOf);
   for (const worker of cloudWorkersFor(crews.store.read(), run, deps.now().getTime())) if (occupies(worker) && makeFolderAgain(worker, folderOf(worker), deps))
     ports.report(worker, `its folder ${worker.cwd} was gone and was made again from its branch`);
@@ -110,16 +113,7 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
       const { value } = turn;
       return { giveBack: () => void bookkeeping.giveBackLease(hub, value) };
     },
-    async readBranch(worker) {
-      const { base, branch } = worker.cloud ?? {}, git = gitAt(folder(worker), deps.runner);
-      // It never got as far as a branch, so there is nothing to bring home.
-      if (!base && isLeavingDue(worker, deps.now().getTime())) return { ok: true, value: { commits: [] } };
-      if (!base || !branch) return { ok: false, reason: "nobody knows where it began" };
-      const listed = git.out(["ls-remote", "origin", `refs/heads/${branch}`], NETWORK), tip = listed.ok ? listed.value.split("\t")[0] : undefined;
-      if (!listed.ok || !tip) return listed.ok ? { ok: true, value: { commits: [] } } : listed;
-      const commits = readCloudBranch(git, { base, tip });
-      return commits.ok ? { ok: true, value: { tip, commits: commits.value } } : commits;
-    },
+    readBranches: cloudReader(crews, deps, folderOf),
     ...cloudBoard({ deps, planOf, writerFor, mainFolder: folderOf, report: say,
       boardSeen: (worker) => boardSeen(readPlansAt(folder(worker), deps, deps.now()), worker.spec),
       changes: (worker) => recordPortsOf(gitAt(folder(worker), deps.runner), deps)?.changes }),

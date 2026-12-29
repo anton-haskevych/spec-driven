@@ -25,7 +25,7 @@ type Phases = readonly Pick<PhaseDoc, "id" | "tasks">[];
 export interface CarryPorts extends TalkPorts, EndPorts {
   // One process at a time for each worker. Undefined: another one is at it.
   takeTurn(worker: Worker): { giveBack(): void } | undefined;
-  readBranch(worker: Worker): Promise<Result<CloudBranch>>;
+  readBranches(workers: readonly Worker[]): Promise<ReadonlyMap<string, Result<CloudBranch>>>;
   // The same branch as the last round of this computer saw it. Only that can say how long nothing came.
   lastRound(worker: Worker): PushedBranch | undefined;
   // The week's limit is known to be used up, so nobody there can answer.
@@ -59,10 +59,12 @@ export function cloudWorkersFor({ runs, workers }: Crews, id: string, now: numbe
 
 export async function carryAll(ports: CarryPorts, { store, by, run }: Crew): Promise<Carried[]> {
   const carried: Carried[] = [], pass = { delivered: false };
-  for (const worker of cloudWorkersFor(store.read(), run, ports.now())) {
+  const workers = cloudWorkersFor(store.read(), run, ports.now());
+  const branches = await ports.readBranches(workers.filter(occupies));
+  for (const worker of workers) {
     const turn = ports.takeTurn(worker);
     if (!turn) continue;
-    const one = await carryOne(ports, { store, by, worker, pass }).catch((error: unknown) => ({ ran: { kind: "failed", reason: String(error) } as const }));
+    const one = await carryOne(ports, branches.get(worker.id), { store, by, worker, pass }).catch((error: unknown) => ({ ran: { kind: "failed", reason: String(error) } as const }));
     turn.giveBack();
     carried.push({ worker, ...one });
   }
@@ -72,10 +74,10 @@ export async function carryAll(ports: CarryPorts, { store, by, run }: Crew): Pro
 // A delivery can take minutes and a tick is stopped after five, so each has one at most.
 interface Pass { delivered: boolean }
 
-async function carryOne(ports: CarryPorts, { store, by, worker, pass }: { store: CrewStore; by: string; worker: Worker; pass: Pass }): Promise<Omit<Carried, "worker">> {
+async function carryOne(ports: CarryPorts, observed: Result<CloudBranch> | undefined, { store, by, worker, pass }: { store: CrewStore; by: string; worker: Worker; pass: Pass }): Promise<Omit<Carried, "worker">> {
   const row = workerRow(store, by, worker.id);
   // Nobody reads the branch of one that left.
-  const branch: Result<CloudBranch> = occupies(worker) ? await ports.readBranch(worker) : { ok: true, value: { commits: [] } };
+  const branch: Result<CloudBranch> = occupies(worker) ? observed ?? { ok: false, reason: "no observation" } : { ok: true, value: { commits: [] } };
   if (!branch.ok) return { ran: { kind: "waiting", row: worker, reason: `its branch could not be read (${branch.reason})` } };
   const { tip } = branch.value;
   return { ran: await runAction(row, carry(ports, branch.value, pass)), ...(tip !== undefined && { tip }) };

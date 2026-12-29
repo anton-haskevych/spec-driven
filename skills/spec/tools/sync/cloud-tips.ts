@@ -40,3 +40,12 @@ export function pushedBranch(hub: Hub, project: string, branch: string): Result<
     return last.tip === seen?.tip ? { ...seen, readAt: last.readAt } : { readAt: 0 };
   });
 }
+
+export function observedBranches(hub: Hub, project: string): Result<Map<string, string | null>> {
+  return read(hub, db => {
+    const rows = db.query<{ branch: string; tip: string | null }, [string]>(`SELECT branch, tip FROM cloud_observations
+      WHERE project = ?1 AND read_at = (SELECT MAX(read_at) FROM cloud_observations WHERE project = ?1)
+      AND read_at >= COALESCE((SELECT tried_at FROM synced WHERE project = ?1), 0)`).all(project);
+    return new Map(rows.map(({ branch, tip }) => [branch, tip]));
+  });
+}

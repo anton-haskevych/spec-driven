@@ -38,10 +38,13 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       turns.set(id, self.id);
       return { giveBack: () => void turns.delete(id) };
     },
-    async readBranch(worker) {
-      if (await self.outside(`read the branch of ${worker.title}`) !== "good") return { ok: false, reason: NO_ANSWER };
-      const tip = branches.get(worker.cloud!.branch);
-      return { ok: true, value: { commits: [...cloud.lineOf(worker).commits], ...(tip !== undefined && { tip }) } };
+    async readBranches(rows) {
+      const online = !rows.length || await self.outside("read the worker branches") === "good";
+      return new Map(rows.map(worker => {
+        const tip = branches.get(worker.cloud!.branch);
+        return [worker.id, online ? { ok: true, value: { commits: [...cloud.lineOf(worker).commits], ...(tip !== undefined && { tip }) } }
+          : { ok: false, reason: NO_ANSWER }];
+      }));
     },
     phases,
     publishedPhases: worker => phases(worker, true),

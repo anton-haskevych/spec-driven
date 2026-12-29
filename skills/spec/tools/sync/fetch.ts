@@ -148,3 +148,19 @@ function newestOf(git: Git, tips: readonly { name: string; tip: string }[]): Map
   const said = new Map(log.split("\n").map((line) => line.split("\x1f")).map(([sha = "", person = "", subject = ""]) => [sha, { person, subject }]));
   return new Map(tips.map(({ name, tip }) => [name, { name, tip, person: "", subject: "", ...said.get(tip) }]));
 }
+
+export async function fetchWorkerCommits(clone: FetchingClone, commits: readonly string[]): Promise<Set<string>> {
+  const missing = missingHere(clone.git, [...new Set(commits)]);
+  const fetch = (ids: string[]) => online(clone, [...FETCH_COMMITS, "--stdin", "origin"], ids.join("\n") + "\n");
+  const unavailable = new Set<string>();
+  const batch = 16;
+  for (let i = 0; i < missing.length; i += batch) {
+    const ids = missing.slice(i, i + batch);
+    if ((await fetch(ids)).ok) continue;
+    const left = missingHere(clone.git, ids);
+    await Promise.all(left.map(async id => {
+      if (ids.length === 1 || !(await fetch([id])).ok) unavailable.add(id);
+    }));
+  }
+  return unavailable;
+}
