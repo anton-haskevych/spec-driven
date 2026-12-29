@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { gitAt } from "../core/git";
 import { defaultBranch, type Runner } from "../core/run";
+import { requirements } from "../ready/refs";
 import { nodesFromSpecs } from "../graph/nodes";
 import { documentsAt } from "../mainline/main-documents";
 import { previousDelivery } from "../plan/previous-delivery";
@@ -26,6 +27,7 @@ interface Start {
   selected?: StartFacts;
   progress?: string;
   local?: true;
+  head?: string;
 }
 
 function publishedBoard(root: string, runner: Runner, plans: PlanSource, work: Start) {
@@ -35,8 +37,8 @@ function publishedBoard(root: string, runner: Runner, plans: PlanSource, work: S
   if (plans.record.kind === "read" && target) {
     const graph = boardGraph(plans.record.view);
     const state = graph.neighbors(spec)?.state;
-    const refs = [...target.needs, ...target.needsMerged ?? [], ...target.needsDeployed ?? []];
-    if (state && refs.every(ref => graph.nodes.has(ref.split("#")[0]!) || state.phases.some(p => p.id === ref)))
+    const consumer = state?.phases.find(p => p.id === phase);
+    if (state && consumer && requirements(state, consumer, graph.nodes).every(r => r.resolution.kind === "ok"))
       return { nodes: graph.nodes, state };
   }
   const main = defaultBranch(root, runner);
@@ -52,15 +54,16 @@ function publishedBoard(root: string, runner: Runner, plans: PlanSource, work: S
 
 export function verifyStart(root: string, runner: Runner, plans: PlanSource, work: Start): string | undefined {
   const { spec, phase, branch, selected, person } = work;
-  if (plans.record.kind !== "read" || !plans.record.live) return "cannot verify the published board";
+  if (plans.record.kind === "read" ? !plans.record.live : !work.local || plans.record.kind !== "none") return "cannot verify the published board";
   const board = publishedBoard(root, runner, plans, work);
   const node = board?.nodes.get(spec);
   if (!board || !node || !boardSpecOffered(node, person)) return "the assigned owner or plan changed";
   const { nodes, state } = board;
   const target = state.phases.find(p => p.id === phase);
+  if (!target?.code || target.deployed) return "the target phase changed";
   const layout = specLayout(state, node.specBranch);
-  const group = [...layout.groups.values()].find(g => g.phases.includes(target!));
-  if (!target?.code || target.deployed || !group || group.branch !== branch) return "the target phase or branch changed";
+  const group = [...layout.groups.values()].find(g => g.phases.includes(target));
+  if (!group || group.branch !== branch) return "the target phase or branch changed";
   const plan = plans.joined(spec);
   const allowed = mayStart(plan?.spec.release, { ...startOf(plan, phase), claim: "new" });
   if (allowed !== "yes") return allowed.reason;
@@ -77,5 +80,5 @@ export function verifyStart(root: string, runner: Runner, plans: PlanSource, wor
     const held = unpublishedPlan(plans, git, root, name);
     if (held) return held;
   }
-  if (work.local) return checkoutProblem(git, branch, current);
+  if (work.local) return checkoutProblem(git, branch, current, work.head);
 }

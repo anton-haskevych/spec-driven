@@ -15,10 +15,11 @@ import { type PrDoc } from "./docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "./docs/default-pr-group";
 import { shipsAloneIn } from "./docs/spec-branch-rules";
 import { specDocPath } from "./kinds";
-import { readPlans } from "./read-plans";
+import { FILES_ONLY, readPlans, type PlanSource } from "./read-plans";
 import type { JoinedPlan } from "./state-source";
 
 export interface ReleaseRead {
+  published?: PlanSource;
   offline?: true;
   release: ReleaseReading;
   // As origin has it, or as last confirmed when the release is unread.
@@ -38,8 +39,8 @@ export function readRelease(projectDir: string, git: Git, deps: Seamed & { runne
   const { record, joined, prs } = plans.published ?? plans;
   if (record.kind !== "read") return record.kind === "none" && !record.problem ? NOTHING : { release: "unread", docs: [] };
   const plan = joined(spec);
-  if (!plan) return record.view.version(specDocPath(spec)) === undefined ? NOTHING : { release: "unread", docs: [] };
-  const known = { plan, docs: prs(spec) ?? [] };
+  if (!plan) return record.view.version(specDocPath(spec)) === undefined ? { ...NOTHING, published: plans.published ?? plans } : { release: "unread", docs: [] };
+  const known = { plan, published: plans.published ?? plans, docs: prs(spec) ?? [] };
   if (!record.live) return { ...known, offline: true, release: plan.spec.specBranch || plan.spec.release ? "unread" : undefined };
   return { ...known, release: supportsSpecLayout(plan.spec.layout) ? plan.spec.release : "unread" };
 }
@@ -60,6 +61,7 @@ interface Selection {
   phase: string;
   claim: Start["claim"];
   selected?: JoinedPlan;
+  verify?(plans: PlanSource): string | undefined;
   fileBase?: { branch: string; tip: string };
 }
 
@@ -72,7 +74,7 @@ function subject(plan: JoinedPlan, id: string) {
 export function startHold(projectDir: string, deps: Seamed & { runner: Runner }, selection: Selection): Held | undefined {
   const { spec, phase, claim, selected, fileBase } = selection;
   const git = gitAt(projectDir, deps.runner);
-  const { release, plan, offline } = readRelease(projectDir, git, deps, spec);
+  const { release, plan, offline, published } = readRelease(projectDir, git, deps, spec);
   const answer = mayStart(release, { ...startOf(plan, phase), claim });
   if (answer !== "yes") return answer;
   if (prClaimGroup(phase)) return;
@@ -81,6 +83,10 @@ export function startHold(projectDir: string, deps: Seamed & { runner: Runner },
     if (!plan || offline) return { reason: "Cannot confirm the selected work on origin", unread: true };
     const current = subject(plan, phase);
     if (!current.phase || current.phase.retired || !isDeepStrictEqual(subject(selected, phase), current)) return changed;
+  }
+  if (selection.verify && (selected || fileBase)) {
+    const reason = selection.verify(published ?? FILES_ONLY);
+    if (reason) return { reason };
   }
   if (fileBase) {
     if (plan) return changed;
