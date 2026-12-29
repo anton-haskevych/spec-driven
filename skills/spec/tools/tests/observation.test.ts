@@ -1,3 +1,4 @@
+import { previewCrew } from "../commands/crew/preview-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
 import { questionDocPath } from "../plan/kinds";
 import { planSourceOf } from "../plan/read-plans";
@@ -174,5 +175,17 @@ test("only explicit question changes replace the observed targets", async () => 
     proposed.set("alpha", { ...alpha, questions: [] });
     proposed.set("beta", { ...alpha, spec: { ...alpha.spec, name: "beta" }, questions: [{ ...question, about: "beta#2" }] });
     expect(targets()).toEqual(["beta#2"]);
+  } finally { f.cleanup(); }
+});
+
+test("pending publication in the observed record holds a pick even if the queue has since cleared", async () => {
+  const f = await crewInHub();
+  try {
+    const board = f.board();
+    const record = board.plans.record;
+    if (record.kind !== "read") throw Error("missing record");
+    record.unsent = [{ id: 17, command: "phase set", args: { spec: "alpha" }, held: false, commonDir: f.common, marker: "m", madeAt: f.now() }];
+    const result = await previewCrew(f.root, "alpha", f.crews, f.deps, { board });
+    expect(result).toContain("unpublished board change #17");
   } finally { f.cleanup(); }
 });
