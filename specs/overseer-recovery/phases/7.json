@@ -14,7 +14,21 @@
     {
       "id": "7.1",
       "text": "Use one dependency and eligibility decision for preview, scheduling, named launch and resume. Keep plain completion, merge proof, deployment proof, approval and shared-file ordering distinct for explicit and whole-spec waits. [D7]",
-      "done": false
+      "done": true,
+      "evidence": "970f5f0044dca2b1d9645d80ed7766c0002d2b0a on origin/feat/overseer-recovery-pr-f",
+      "doneAt": "2026-12-29T05:01:45.841Z",
+      "doneBy": "cloud-13351238",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-13351238"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-f"
     },
     {
       "id": "7.2",
