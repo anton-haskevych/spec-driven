@@ -8,7 +8,7 @@ import { loadSettings } from "../playbook/settings";
 import type { LanePush } from "../publish/merge-back";
 import { publishDocs, type Publication } from "../publish/publish";
 import type { Brought } from "./actions/deliver-cloud";
-import { isAt, landOnPhaseBranch, push, type PhaseBranch } from "./land-cloud";
+import { isAt, landOnPhaseBranch, push, stillLanded, type Landed, type PhaseBranch } from "./land-cloud";
 
 // The checks and the way out of a finished phase, for a worker that can't run them itself.
 
@@ -22,7 +22,7 @@ export async function deliverPhase(folder: string, spec: string, tip: string, at
   }
   const git = gitAt(folder, deps.runner);
   // Whoever died here before left commits that only the folder has.
-  const landed = landOnPhaseBranch(git, tip, at);
+  const landed: Landed = stillLanded(git, tip, at) ? { kind: "done" } : landOnPhaseBranch(git, tip, at);
   if (landed.kind !== "done") return landed;
   if (landed.behind || !isAt(git, at.branch)) return waits(`its folder is not at origin's ${at.branch} (${landed.behind ?? "it has something else"})`);
   const found = checkSpecs(folder, spec, deps.runner, { plans: readPlansAt(folder, deps, deps.now()) });

@@ -12,7 +12,7 @@ export async function workerTurn(root: string, crews: ProjectCrews, deps: CrewDe
   const worker = cloudWorkersFor(rows, run, deps.now().getTime()).find(each => each.id === id);
   if (!worker || !owner || owner.project !== crews.project || (owner.overseer && owner.overseer !== by)) return;
   const ports = cloudPorts({ crews, deps, run, by }, crewWorkers(crews, root, deps));
-  const branch = occupies(worker) ? (await ports.readBranches([worker])).get(id) : undefined;
+  const branch = occupies(worker) ? (await ports.readBranches([worker], "local")).get(id) : undefined;
   if (digest([worker, branch?.ok ? branch.value.tip : undefined]) !== expected) throw Error("worker changed during collection");
   return carryObserved(ports, { store: crews.store, run, by }, worker, branch);
 }

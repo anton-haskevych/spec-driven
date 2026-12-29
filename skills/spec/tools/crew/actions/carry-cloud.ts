@@ -29,7 +29,8 @@ export interface CarryPorts extends TalkPorts, DeliveryPorts {
   // One process at a time for each worker. Undefined: another one is at it.
   isolatedTurn?(worker: Worker, tip?: string): Promise<Carried | undefined>;
   takeTurn(worker: Worker): { prepare?(): void; giveBack(): void } | undefined;
-  readBranches(workers: readonly Worker[]): Promise<ReadonlyMap<string, Result<CloudBranch>>>;
+  // The dispatcher prepares objects in the clone. Only the worker process reads their local history.
+  readBranches(workers: readonly Worker[], mode?: "prepare" | "local"): Promise<ReadonlyMap<string, Result<CloudBranch>>>;
   // The same branch as the last round of this computer saw it. Only that can say how long nothing came.
   lastRound(worker: Worker): PushedBranch | undefined;
   // The week's limit is known to be used up, so nobody there can answer.
@@ -62,7 +63,7 @@ export function cloudWorkersFor({ runs, workers }: Crews, id: string, now: numbe
 
 export async function carryAll(ports: CarryPorts, crew: Crew, onClosed?: () => Promise<void>): Promise<Carried[]> {
   const waiting = cloudWorkersFor(crew.store.read(), crew.run, ports.now());
-  const branches = await ports.readBranches(waiting.filter(occupies));
+  const branches = await ports.readBranches(waiting.filter(occupies), ports.isolatedTurn ? "prepare" : undefined);
   const active = new Map<Worker, Promise<Carried | undefined>>(), carried: Carried[] = [];
   function dispatch() {
     while (active.size < MACHINE_WORKERS) {

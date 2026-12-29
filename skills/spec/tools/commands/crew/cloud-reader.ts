@@ -14,8 +14,8 @@ type Observations = Map<string, Result<CloudBranch>>;
 
 export function cloudReader({ hub, project }: ProjectCrews, deps: CrewDeps, folderOf: (worker: Worker) => string | undefined): CarryPorts["readBranches"] {
   const cache = new Map<string, CloudBranch>();
-  return async workers => {
-    const seen = observedBranches(hub, project), results: Observations = new Map();
+  return async (workers, mode) => {
+    const seen = observedBranches(hub, project, mode === "local" ? workers[0]?.cloud?.branch : undefined), results: Observations = new Map();
     const clones = new Map<string, History[]>();
     for (const worker of workers) {
       const { id, cloud } = worker, { base, branch } = cloud!, cwd = folderOf(worker);
@@ -30,17 +30,18 @@ export function cloudReader({ hub, project }: ProjectCrews, deps: CrewDeps, fold
         clones.set(cwd, group);
       }
     }
-    await Promise.all([...clones].map(([cwd, histories]) => readClone(cwd, deps, histories, results, cache)));
+    await Promise.all([...clones].map(([cwd, histories]) => readClone(cwd, deps, histories, results, cache, mode)));
     return results;
   };
 }
 
-async function readClone(cwd: string, deps: CrewDeps, histories: History[], results: Observations, cache: Map<string, CloudBranch>) {
+async function readClone(cwd: string, deps: CrewDeps, histories: History[], results: Observations, cache: Map<string, CloudBranch>, mode?: "prepare" | "local") {
   const git = gitAt(cwd, deps.runner);
-  const missing = await fetchWorkerCommits({ cwd, git, network: deps.asyncRunner }, histories.flatMap(({ base, tip }) => [base, tip]));
+  const missing = mode === "local" ? new Set<string>() : await fetchWorkerCommits({ cwd, git, network: deps.asyncRunner }, histories.flatMap(({ base, tip }) => [base, tip]));
   for (const { id, base, tip } of histories) {
     const key = JSON.stringify([cwd, base, tip]), known = cache.get(key);
     if (missing.has(base) || missing.has(tip)) results.set(id, { ok: false, reason: "origin did not supply this worker’s commits" });
+    else if (mode === "prepare") results.set(id, { ok: true, value: { tip, commits: [] } });
     else if (known) results.set(id, { ok: true, value: known });
     else {
       const log = localCloudHistory(git, base, tip);

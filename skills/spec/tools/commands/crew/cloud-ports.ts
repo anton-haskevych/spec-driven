@@ -8,7 +8,7 @@ import { carryAll, cloudWorkersFor, type Carried, type CarryPorts } from "../../
 import type { MessagePorts } from "../../crew/actions/message";
 import { deliverPhase } from "../../crew/deliver-lane";
 import type { CrewDeps } from "../../crew/deps";
-import { landOnPhaseBranch } from "../../crew/land-cloud";
+import { landOnPhaseBranch, type PhaseBranch } from "../../crew/land-cloud";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { isolatedTurn } from "./isolated-turn";
 import { cloudReader } from "./cloud-reader";
@@ -103,7 +103,11 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     return writer;
   };
   const say = ({ title }: Worker, line: string) => void keepUnsaid(hub, run, `${title} · ${line}`);
-  const phaseBranch = (worker: Worker) => phaseBranchOf(crews, deps, worker, folder(worker));
+  const landings = new Map<string, NonNullable<PhaseBranch["landed"]>>();
+  const phaseBranch = (worker: Worker) => {
+    const landed = landings.get(worker.id);
+    return { ...phaseBranchOf(crews, deps, worker, folder(worker)), ...(landed && { landed }) };
+  };
   return {
     ...workers,
     ...(deps.carryRunner && { isolatedTurn: isolatedTurn(crews, deps.carryRunner, run, by, folderOf) }),
@@ -134,7 +138,10 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
     isResting: ({ launch, host, cloud }) => (deps.hosts[cloudKey(host)].usage.read(cloud?.profile?.home ?? launch?.home ?? deps.claudeHome, deps.now().getTime())?.usedPercent ?? 0) >= 100,
     questionNow: (worker, { on }) => "board" in on ? questionOnBoard(planOf(worker), worker, on.board) : questionOfCrew(hub, worker, on.crew),
     async land(worker, tip) {
-      const landed = landOnPhaseBranch(gitAt(folder(worker), deps.runner), tip, phaseBranch(worker));
+      const git = gitAt(folder(worker), deps.runner), at = phaseBranch(worker);
+      const origin = git.out(["remote", "get-url", "origin"]);
+      const landed = landOnPhaseBranch(git, tip, at);
+      if (landed.kind === "done" && !landed.behind && origin.ok) landings.set(worker.id, { tip, branch: at.branch, origin: origin.value });
       if (landed.kind === "done" && landed.behind) say(worker, `its work is on origin and not in ${worker.cwd} (${landed.behind})`);
       return landed;
     },
