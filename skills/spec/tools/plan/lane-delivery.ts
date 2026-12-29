@@ -1,18 +1,18 @@
 import { systemClaimsHere } from "../context/claims-here";
 import { gitAt } from "../core/git";
-import { NO_DEFAULT_BRANCH, defaultBranch, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH, defaultBranch } from "../core/run";
 import { loadSettings } from "../playbook/settings";
 import { branchOf, laneOf } from "../pr/groups";
-import { loadSpecLayout } from "../pr/load-layout";
+import { layoutIn } from "../pr/load-layout";
 import { mergeLane, pushLane, type LaneMerge, type LanePush, type LaneRef } from "../publish/merge-back";
 import { publishDocs } from "../publish/publish";
 import { DEFAULT_PR_GROUP } from "./docs/default-pr-group";
 import type { PhaseDeps } from "./phase-writer";
 import { pushGate } from "./push-gate";
-import { readLocalPlans, type PlanSource } from "./read-plans";
+import { readLocalPlans, readPlansNow, sourceProblem } from "./read-plans";
 import { pushRecorder, type PushRecorder } from "./record-push";
 import { recordWorld } from "./record-send";
-import { phaseDocDone } from "./state-source";
+import { deliveryGap } from "./previous-delivery";
 
 // How a lane's work gets to the spec's shared branch, for the command and for the crew.
 
@@ -23,12 +23,12 @@ export type NoLane = { ok: false; reason: string; shipsAlone?: true };
 export type OnLane<T> = { ok: true; lane: Lane; value: T } | NoLane;
 
 export function bringIntoLane(folder: string, spec: string, deps: PhaseDeps): OnLane<LaneMerge> {
-  const lane = laneIn(folder, deps.runner, spec, deps.now());
+  const lane = laneIn(folder, spec, deps);
   return lane.ok ? { ...lane, value: mergeLane(gitAt(folder, deps.runner), lane.lane) } : lane;
 }
 
 export async function bringLaneBack(folder: string, spec: string, deps: PhaseDeps): Promise<OnLane<LanePush>> {
-  const found = laneIn(folder, deps.runner, spec, deps.now());
+  const found = laneIn(folder, spec, deps);
   if (!found.ok) return found;
   const { lane } = found, git = gitAt(folder, deps.runner);
   const gate = pushGate(folder, deps, { runsHooks: false });
@@ -51,24 +51,31 @@ function laneRecorder(folder: string, { spec, group }: Lane, deps: PhaseDeps): P
 }
 
 // The branch open in this folder must be a lane of the plan as the record holds it.
-function laneIn(folder: string, runner: Runner, spec: string, now: Date): { ok: true; lane: Lane } | NoLane {
+function laneIn(folder: string, spec: string, deps: PhaseDeps): { ok: true; lane: Lane } | NoLane {
+  const { runner } = deps;
   const main = defaultBranch(folder, runner);
   if (!main) return { ok: false, reason: NO_DEFAULT_BRANCH };
-  const layout = loadSpecLayout(folder, runner, spec, { from: loadSettings(folder, runner).board.record ? "origin" : "clone", now });
-  if (!layout || layout.mode !== "spec-branch") return noSpecBranch(readLocalPlans(folder, { runner }, now), spec);
-  const head = gitAt(folder, runner).out(["symbolic-ref", "--short", "-q", "HEAD"]);
+  const git = gitAt(folder, runner);
+  const source = readPlansNow(folder, deps, deps.now());
+  const plans = source.published ?? source;
+  const problem = sourceProblem(folder, plans, spec);
+  if (problem) return { ok: false, reason: problem };
+  const layout = layoutIn(plans, folder, spec);
+  const head = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
   const branch = head.ok ? head.value : "a detached HEAD";
+  if (!layout || layout.mode !== "spec-branch") {
+    if (layout && loadSettings(folder, runner).board.record && (plans.record.kind !== "read" || !plans.record.live))
+      return { ok: false, reason: "cannot verify the published layout for " + spec };
+    const gap = deliveryGap(git, plans, spec);
+    const group = [...layout?.groups ?? []].find(([, lane]) => lane.branch === branch)?.[0];
+    if (gap && (!group || gap.groups.has(group))) {
+      const reason = gap.verifiedLayout ? "the next shared branch isn't cut yet" : "the previous layout is unverified";
+      return { ok: false, reason: `PR #${gap.number} merged and ${reason}. Your work is safe on this lane: commit it and run this again after the overseer's crew continue` };
+    }
+    return { ok: false, reason: `${spec} has no spec branch`, shipsAlone: true };
+  }
   const group = laneOf(layout, branch);
   if (group !== undefined) return { ok: true, lane: { spec, group, branch, specBranch: branchOf(layout, DEFAULT_PR_GROUP), defaultBranch: main } };
   const shipsAlone = [...layout.groups.values()].some((each) => each.branch === branch && each.shipsAlone);
   return { ok: false, reason: `${branch} is not a lane of ${spec}; push your phase from your lane's tree`, ...(shipsAlone && { shipsAlone }) };
-}
-
-// Recording the final PR's merge ends the shared branch, and the crew cuts the next one a moment later.
-function noSpecBranch(plans: PlanSource, spec: string): NoLane {
-  const shipped = plans.prs(spec)?.find((doc) => doc.group === DEFAULT_PR_GROUP);
-  const plan = plans.joined(spec);
-  const open = plan?.phases.some((phase) => phase.code && phase.pr && !phase.retired && !phaseDocDone(phase));
-  if (shipped?.state !== "merged" || !open) return { ok: false, reason: `${spec} has no spec branch`, shipsAlone: true };
-  return { ok: false, reason: `PR #${shipped.number} merged and the next shared branch isn't cut yet. Your work is safe on this lane: commit it and run this again after the overseer's crew continue` };
 }

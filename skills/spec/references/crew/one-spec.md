@@ -29,6 +29,8 @@
 
 ### Dead ends
 
+On resume or takeover, run the first normal tick before changing groups or clearing any dependency. A recorded release still goes first. If the tick names a merged PR and asks for `crew continue`, follow [continuation](#continue-a-named-run-after-its-integration-pr-merged) first. This also applies when the last box just closed or a cloud worker still has the lane.
+
 A PR can wait for a check that itself waits for that PR to merge. Nobody can finish such a plan, however ready its first phase looks. Look for one before the start, after a takeover or resume, and when the tick asks. A short sound plan needs no change, no extra agent and no question.
 
 1. **Read the open tasks, not just the edges.** For each check ask what has to exist before it can pass. Local Playwright or a sandbox that runs the branch stays in its phase. "Verify on production after the PR merges" can't.
@@ -66,6 +68,8 @@ From then on no new phase of the spec starts. Running workers go on to their han
 
 ### Continue a named run after its integration PR merged
 
+The first notice about a missing shared branch calls for a check. Keep the workers, review policy, groups and dependencies. Leave the affected starts and handoffs on hold while independent work continues. If the previous layout is uncertain, inspect its published history. Never infer a shared branch from an independent PR or let a lane ship alone because all its tasks are done.
+
 When work remains after a merged integration PR, run `crew continue --spec <spec>` in the main checkout. It verifies the merge and publishes the new integration branch and board change together. Workers keep their assignments. Use [crew recovery](../../oversee-crew.md#crew-recovery) on both hosts.
 
 | Result | Next action for the running owner |
@@ -74,7 +78,7 @@ When work remains after a merged integration PR, run `crew continue --spec <spec
 | The same change stays pending or the board is unavailable | Inspect `record status`, the last error and the saved work. Respect sender backoff. Keep the short wait and tick cycle until the evidence changes or a concrete decision is needed. Never enqueue the completion again. |
 | Publication unconfirmed | Check the original branch and board through continuation readback before launching. Keep the same lanes and claims. Never repeat a raw push, start or message. |
 | The change disappeared or was rejected | Compare the published task and evidence with the assignment, retained commit, branch and displaced change in `record status`. Absence alone proves nothing. Hold conflicting work for reconciliation. No speculative tick, discard or regrouping. |
-| Verified branch or nothing left | Confirm the published task and commit before credit. Resume normal handoff on the verified branch or finish the settled release. Tick again under the existing ship mode. |
+| Verified branch or nothing left | Confirm the published task and commit before credit. Resume normal handoff on the verified branch or finish the settled release. Tick again to read the refreshed board and resume the same handoff under the existing ship mode. |
 
 While paused, supervise handoffs only. On takeover the previous owner stops. The new owner checks the live plan and outstanding work before continuing. Keep explicit stops and approval gates.
 

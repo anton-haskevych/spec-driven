@@ -83,7 +83,7 @@ describe("what the shared branch would ship (real git)", () => {
   }
   const nextBranch = (reply: string) => /Spec branch: (\S+)/.exec(reply)?.[1] ?? reply;
 
-  resumeAfterMerge(() => repo, start, releasesOf, nextBranch);
+  resumeAfterMerge({ getRepo: () => repo, start, releasesOf, nextBranch });
 
   test("two releases merged on github.com and read by number are each on their own phase, across a continued branch", async () => {
     const eta = await start("repeat", { A: { 1: 1, 2: 1 }, B: { 3: 1 } });
