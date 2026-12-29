@@ -45,6 +45,9 @@ type IsLanded = () => boolean;
 export async function deliver(ports: EndPorts, worker: Worker, tip: string, isLanded: IsLanded): Promise<Answer<Worker> | Extract<Brought, { kind: "back" }>> {
   const unasked = await ports.passGates(worker) ?? await ports.askApproval(worker);
   if (unasked) return wait(unasked);
+  const pending = await ports.sendSaved(worker);
+  if (pending) return wait(pending);
+  if (!isLanded()) return wait("waiting for confirmed task completion on the board");
   const brought = await ports.deliver(worker, tip);
   if (brought.kind === "waits") return wait(brought.reason);
   if (brought.kind === "back") return brought;

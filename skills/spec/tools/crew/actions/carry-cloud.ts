@@ -32,6 +32,7 @@ export interface CarryPorts extends TalkPorts, EndPorts {
   isResting(worker: Worker): boolean;
   // The phases of its spec as the board shows them now, with what is only saved here. Undefined: the spec is not on it.
   phases(worker: Worker): Phases | undefined;
+  publishedPhases(worker: Worker): Phases | undefined;
   land(worker: Worker, tip: string): Promise<Brought>;
   // Answers with why it was not ticked.
   tick(worker: Worker, task: CloudReport["tasks"][number]): Promise<string | undefined>;
@@ -92,12 +93,12 @@ async function sweep({ removeBranch }: Pick<CarryPorts, "removeBranch">, worker:
   return removed && !removed.ok ? wait(removed.reason) : next({ ...worker, cloud: { ...cloud, swept: true } });
 }
 
-interface Carrying { ports: CarryPorts; pass: Pass; see(worker: Worker): Seen | undefined }
+interface Carrying { ports: CarryPorts; pass: Pass; see(worker: Worker, read?: CarryPorts["phases"]): Seen | undefined }
 
 interface Seen extends CloudSeen { confirmed: number; isLastChance: boolean }
 
 function carry(ports: CarryPorts, branch: CloudBranch, pass: Pass): Action<Worker> {
-  const carrying: Carrying = { ports, pass, see: (worker) => seenNow(ports, worker, branch) };
+  const carrying: Carrying = { ports, pass, see: (worker, read) => seenNow(ports, worker, branch, read) };
   return (worker) => {
     const { cloud } = worker;
     if (!cloud || cloud.swept) return undefined;
@@ -110,9 +111,9 @@ function carry(ports: CarryPorts, branch: CloudBranch, pass: Pass): Action<Worke
 }
 
 // Its commits are read once, the board before every step.
-function seenNow(ports: CarryPorts, worker: Worker, { tip, commits }: CloudBranch): Seen | undefined {
-  const phases = ports.phases(worker), { returned = [], question } = worker.cloud ?? {};
-  if (!phases) return undefined;
+function seenNow(ports: CarryPorts, worker: Worker, { tip, commits }: CloudBranch, read = ports.phases): Seen | undefined {
+  const phases = read(worker), { returned = [], question } = worker.cloud ?? {};
+  if (!phases?.some(phase => phase.id === worker.target)) return undefined;
   const about = reportFor(worker, phases), report = readReport(commits, about);
   const told = returned.filter((each) => each.about === "notes" || each.about === "done");
   const said = new Set(told.flatMap((each) => readReport(commits.slice(0, commits.findIndex(({ sha }) => sha === each.tip) + 1), about).problems));
@@ -134,7 +135,12 @@ function silenceNow(ports: CarryPorts, worker: Worker, report: CloudReport, tip:
 async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: CloudStep; seen: Seen }, gate: Gate<Worker>): Promise<Answer<Worker>> {
   const { ports, pass, see } = carrying;
   // Asked again after everything was sent: a tick that the board did not keep shows its task as open.
-  const isLanded = () => { const now = see(worker); return now !== undefined && nextCloudStep(worker, now, ports.now())?.kind !== "land"; };
+  const isLanded = () => {
+    const now = see(worker, ports.publishedPhases);
+    if (!now) return false;
+    const confirmed = nextCloudStep(worker, now, ports.now());
+    return step.kind === "deliver" ? confirmed?.kind === "deliver" && confirmed.tip === step.tip : confirmed?.kind !== "land";
+  };
   const talking: Talking = { ports, worker, gate, boundary: seen.tip, confirmed: seen.confirmed, isLastChance: seen.isLastChance };
   const leave = (why: Leaving["why"], landed = isLanded) => handOver(ports, worker, { why, answerConfirmed: seen.report.answerConfirmed, ...(seen.tip !== undefined && { tip: seen.tip }), ...(seen.report.lastBody !== undefined && { words: seen.report.lastBody }) }, landed);
   const { leaves } = worker.cloud ?? {}, isOverdue = leaves !== undefined && leaves.by + LANDS_WITHIN_MS <= ports.now();

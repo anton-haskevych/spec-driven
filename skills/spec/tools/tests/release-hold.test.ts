@@ -2,14 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { mayPush, mayStart, type ReleaseReading, type Start } from "../crew/rules/release-hold";
 import { readSpecDoc } from "../plan/docs/spec-doc";
 import { prDocPath, specDocPath } from "../plan/kinds";
-import { pushGateOn } from "../plan/push-hold";
-import { startOf } from "../plan/release-request";
+import { holdOn, pushGateOn } from "../plan/push-hold";
+import { readRelease, startOf } from "../plan/release-request";
 import { pushBranch, SAVE, type PushHold } from "../publish/push";
 import { send } from "../publish/save-send";
 import type { Save } from "../publish/save-attempt";
 import { gitAt } from "../core/git";
 import { stage } from "../plan/revision/publication";
-import { viewOf } from "./fake-record";
+import { fakeCheckout } from "./command-deps";
+import { seedRecord, viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, prDoc, releaseRequest, sealedRelease, specDoc } from "./record-factories";
 import { stubRunner } from "./stub-runner";
 
@@ -71,6 +72,17 @@ describe("who may push", () => {
     expect(board({ specBranch: { cutFrom: CUT, shipAlone: [] } })("feat/checkout")).toBeUndefined();
   });
 
+  test("a cold checkout cannot drop a known seal on a failed read", () => {
+    const checkout = fakeCheckout({ commonDir: "/fake/.git" });
+    const { record, runner } = checkout;
+    record.observed = { tip: seedRecord(record, joinedDocs("checkout", [phaseDoc()], { release: sealed })) };
+    record.offline = true;
+    const read = readRelease("/fake", gitAt("/fake", runner), checkout, "checkout");
+    expect(holdOn(read, "feat/checkout", () => "other")).toMatchObject({ unread: true });
+    expect(holdOn(read, "feat/other", () => "other")).toBeUndefined();
+    expect(record.tracking).toBeUndefined();
+  });
+
   test("after the merge took the branch off the spec, the release still closes it", () => {
     expect(board({ release: sealed })("feat/checkout")).toMatchObject({ reason: expect.stringContaining("#42") });
   });
@@ -84,7 +96,7 @@ describe("a closed branch gets no push", () => {
   test("from the current branch; without an answer it counts as offline", () => {
     const runner = git();
     const push = (gate: PushHold) => pushBranch(gitAt("/w", runner), { defaultBranch: "main" }, { ...SAVE, gate: () => gate });
-    expect(push(held)).toEqual({ kind: "refused", ...held });
+    expect(push(held)).toEqual({ kind: "refused", ...held, hold: held });
     expect(push({ ...held, unread: true })).toMatchObject({ kind: "offline", ...held });
     expect(runner.calls.filter(([, verb]) => verb === "push")).toEqual([]);
   });

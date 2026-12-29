@@ -19,7 +19,7 @@ import type { LaunchWorld } from "../../crew/launch-ports";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { cloudKey, type Worker } from "../../crew/rules/crews";
 import { previousDelivery } from "../../plan/previous-delivery";
-import { readPlansAt, readPlansNow, type PlanSource } from "../../plan/read-plans";
+import { readPlansAt, publishedPlansNow, type PlanSource } from "../../plan/read-plans";
 import { laneSpecBranch } from "../../pr/groups";
 import { layoutIn } from "../../pr/load-layout";
 import { phaseBranchOf } from "./in-its-name";
@@ -41,8 +41,7 @@ export const RESTART_THEM = "Open sessions here with an older plugin can't use t
 
 const refuse = (reason: string) => ({ ok: false, reason } as const);
 
-function cloudLane(root: string, deps: CrewDeps, { spec, target, branch }: Briefed, source: PlanSource): Result<string | undefined> {
-  const plans = source.published ?? source;
+function cloudLane(root: string, deps: CrewDeps, { spec, target, branch }: Briefed, plans: PlanSource): Result<string | undefined> {
   const layout = layoutIn(plans, root, spec);
   if (!layout || plans.record.kind !== "read" || !plans.record.live) return refuse("cannot read the current branch layout for " + spec);
   const group = [...layout.groups.values()].find(g => g.phases.some(p => p.id === target));
@@ -57,7 +56,7 @@ type Prepared = CloudBase & { shared?: string };
 function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | "deps">, worker: Worker): Result<Prepared> {
   const { cwd = root } = worker, git = gitAt(cwd, deps.runner);
   const at = phaseBranchOf(crews, deps, worker, cwd);
-  const lane = cloudLane(root, deps, worker, readPlansNow(root, deps, deps.now()));
+  const lane = cloudLane(root, deps, worker, publishedPlansNow(root, deps, deps.now()));
   if (!lane.ok) return lane;
   const shared = lane.value;
   const claims = claimsOf(crews.hub, worker.project);
@@ -104,7 +103,7 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
       const { cwd = root, id, branch: lane } = worker;
       const start = prepared.get(id), git = gitAt(cwd, deps.runner);
       if (!start || start.head !== base || start.branch !== lane) return refuse("the prepared cloud branch changed");
-      const current = cloudLane(root, deps, worker, readPlansNow(root, deps, deps.now()));
+      const current = cloudLane(root, deps, worker, publishedPlansNow(root, deps, deps.now()));
       if (!current.ok) return current;
       if (current.value !== start.shared) return refuse("the shared branch changed during cloud launch");
       const ref = `refs/heads/${branch}`, made = leasePush(git, ref, "", `${base}:${ref}`);

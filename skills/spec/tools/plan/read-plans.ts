@@ -144,12 +144,19 @@ export function readPlansWith(git: Git, deps: Seamed, options: RecordReadOptions
 
 // A command in a checkout whose settings turn the board on reads what every session here shares.
 export function readPlansAt(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
-  return readPlansWith(gitAt(projectDir, deps.runner), deps, { from: loadSettings(projectDir, deps.runner).board.record ? "hub" : "clone", now });
+  const git = gitAt(projectDir, deps.runner), ports = recordPortsOf(git, deps);
+  if (!ports) return FILES_ONLY;
+  return readPlans(git, { from: loadSettings(projectDir, deps.runner).board.record ? "hub" : "clone", now, read: ports.read });
 }
 
 // As origin has them right now, for what a release or a pull request is decided by.
 export function readPlansNow(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
   return readPlansWith(gitAt(projectDir, deps.runner), deps, { from: loadSettings(projectDir, deps.runner).board.record ? "origin" : "clone", now });
+}
+
+export function publishedPlansNow(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
+  const plans = readPlansNow(projectDir, deps, now);
+  return plans.published ?? plans;
 }
 
 export type SpecPlans = Pick<PlanSource, "state" | "prs" | "joined">;
