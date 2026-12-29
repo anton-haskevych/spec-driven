@@ -99,7 +99,10 @@ describe("publishDocs (real git)", () => {
     const before = originMain();
 
     const outcome = publish();
-    expect(outcome).toEqual({ ok: false, reason: "diverged on main in docs/specs/a/design.md; docs not on main — run spec.ts resolve-docs" });
+    expect(outcome).toEqual({
+      ok: false, diverged: ["docs/specs/a/design.md"],
+      reason: "diverged on main in docs/specs/a/design.md; docs not on main — run spec.ts resolve-docs a",
+    });
     expect(originMain()).toBe(before);
   });
 

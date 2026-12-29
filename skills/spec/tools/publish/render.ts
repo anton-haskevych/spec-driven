@@ -3,8 +3,9 @@ import type { Pushed } from "./push";
 
 const SHORT_SHA = 7;
 
-// The one next step a docs conflict with main names, in every refusal line that can hit one.
-export const RESOLVE_DOCS_STEP = "run spec.ts resolve-docs";
+// The spec is part of the resolution owner key, including when resuming a saved round.
+export const resolveDocsCommand = (spec?: string) => "spec.ts resolve-docs" + (spec ? " " + Bun.$.escape(spec) : "");
+export const RESOLVE_DOCS_STEP = "run " + resolveDocsCommand();
 
 export function remoteLine(pushed: Pushed, defaultBranch: string, docsSha?: string): string {
   const parts = [

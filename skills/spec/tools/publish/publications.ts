@@ -15,7 +15,7 @@ import type { Progress } from "./save-attempt";
 export interface Publishing { commonDir: string; branch: string; key: string; lease?: Lease }
 
 export const OCCUPIED = "publication in progress or ownership changed. Preserve the original save.";
-const RESOLVING = "resolved documents are on main and not in this folder yet. Run spec.ts resolve-docs --push.";
+const RESOLVING = "An earlier resolution is unfinished. In the original session, repeat its resolve-docs command with --push, keeping the same spec name if supplied.";
 
 // Far longer than a push and its hooks take. The process's number can belong to somebody else by now.
 const LONGEST_MS = 30 * 60_000;

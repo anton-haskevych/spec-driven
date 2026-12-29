@@ -7,7 +7,7 @@ import { changedPaths, checkOnlyDocs, commitAt } from "./save-scope";
 import { onLatestMain, reconcile, send } from "./save-send";
 import type { PushGate } from "./push";
 import type { Result } from "../core/result";
-import { RESOLVE_DOCS_STEP } from "./render";
+import { resolveDocsCommand } from "./render";
 import { buildSnapshot } from "./snapshot";
 
 export interface PublishRequest {
@@ -90,7 +90,7 @@ function preparePublication(git: Git, request: PublishRequest, main: string): { 
 
   const { commit, files, deleted } = snapshot.value;
   const tree = mergeTree(git, main, commit);
-  if (tree.kind === "conflict") return { ok: false, reason: `${divergedIn(tree.paths)}; docs not on main — ${RESOLVE_DOCS_STEP}`, diverged: tree.paths };
+  if (tree.kind === "conflict") return { ok: false, reason: `${divergedIn(tree.paths)}; docs not on main — run ${resolveDocsCommand(request.spec)}`, diverged: tree.paths };
   if (tree.kind === "failed") return { ok: false, reason: tree.reason };
   const label = request.spec ? ` ${request.spec}` : "";
   const merged = git.out(["commit-tree", tree.tree, "-p", main, "-p", commit, "-m", `docs(spec): publish${label}`]);

@@ -6,7 +6,7 @@ import { propose } from "./doc-proposal";
 import { divergedIn } from "./publish";
 import type { SendResult } from "./save";
 import type { PushGate } from "./push";
-import { RESOLVE_DOCS_STEP } from "./render";
+import { resolveDocsCommand } from "./render";
 import { openSave, type Save } from "./save-attempt";
 import { publicationScope, requireValue } from "./save-scope";
 import { onLatestMain, reconcile, RetryDelivery, send } from "./save-send";
@@ -38,7 +38,7 @@ function publish(save: Save, capture: CapturedDocs) {
       const result = propose(git, capture, tip);
       if (result.conflict) {
         rememberConflict(owner, capture);
-        throw Error(divergedIn(result.conflict) + " — " + RESOLVE_DOCS_STEP);
+        throw Error(divergedIn(result.conflict) + " — run " + resolveDocsCommand(spec));
       }
       const proposal = { step: "branch" as const, branch: main, expected: tip, commit: result.commit, paths: capture.paths, documents: capture };
       return send(save, proposal, undefined);
