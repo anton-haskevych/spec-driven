@@ -81,6 +81,11 @@ Paths start in `skills/spec/tools/`. The [investigation](research/2026-12-27-wav
 | `record/{next-group,unsent}.ts`, `sync/{send,sender}.ts`, `crew/publication.ts` | Preserve the denied batch and claim while independent changes continue | [Denied writes](ledger/gotcha-denied-claims.md) |
 | `crew/actions/{start-session,carry-cloud,deliver-cloud}.ts`, `crew/rules/start-fate.ts` | Distinguish an issued launch and recheck who can finish each handoff step | [Recovery replays](research/phase-10/2026-12-29-recovery-results.md) |
 
+## Phase 11 caller checks
+
+- [Enforcement](research/phase-11/2026-12-29-enforcement.md) records the rejected helper import and premature continuation. The normal selector keeps package imports, guide parity, both host entries, continuation, cloud batch reads and revision races alongside the simulator.
+- [Recovery comparison](research/phase-11/2026-12-29-results.md) separates simulated observations from Git commands and records the protected work in each case.
+
 ## External references
 
 [Project gates](../_playbook/gates.md)

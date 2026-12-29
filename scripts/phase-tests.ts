@@ -38,7 +38,7 @@ function instructionChecks(path: string) {
 const TESTS = "skills/spec/tools/tests/";
 const ARCHITECTURE = ["runtime-boundaries", "module-boundaries", "lint-boundaries", "host-decisions",
   "contributor-checks", "contributor-hooks", "phase-tests",
-  "packaged-imports", "workflow-parity", "crew-one-spec-wiring", "revision-hosts", "revision-review", "close-board"];
+  "packaged-imports", "workflow-parity", "crew-one-spec-wiring", "revision-hosts", "revision-review", "close-board", "cloud-batch"];
 
 export function phaseTests(changed: string[], index: TestIndex) {
   const selected = focusedTests(changed, index);

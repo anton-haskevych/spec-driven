@@ -57,6 +57,8 @@ export async function reviewInPlace({ repo, peer, runner, refresh, land }: Revie
   const deps = { runner: observed, asyncRunner: { run: async (...params: Parameters<Runner["run"]>) => observed.run(...params) }, now: () => new Date(), env: {} };
   const preview = await planCommand(repo.dir, args, deps);
   expect(preview).toContain("Review once");
+  const network = () => calls.filter(([, verb]) => verb && ["clone", "fetch", "ls-remote", "push"].includes(verb));
+  expect(network()).toEqual([]);
   expect(repo.git("for-each-ref", RECORD_TRACKING_REF)).toBe("");
   expect(runner.run(["git", "cat-file", "-e", initial], { cwd: repo.dir }).code).not.toBe(0);
   writeFileSync(file, preview);
@@ -67,7 +69,13 @@ export async function reviewInPlace({ repo, peer, runner, refresh, land }: Revie
   expect(repo.git("--git-dir", repo.origin, "show", RECORD_REF + ":specs/alpha/phases/1.json").match(/Review once/g)).toHaveLength(1);
   expect(repo.git("rev-parse", "HEAD")).toBe(local);
   expect(repo.git("--git-dir", repo.origin, "rev-parse", "main")).toBe(main);
-  expect(calls.some(argv => argv[1] === "clone")).toBeFalse();
+  const pushes = network().filter(argv => argv[1] === "push");
+  const publications = pushes.filter(args => args.includes("--atomic"));
+  const leases = publications.map(args => args.find(arg => arg.startsWith("--force-with-lease=" + RECORD_REF + ":")));
+  expect(leases).toEqual([initial, advanced].map(tip => "--force-with-lease=" + RECORD_REF + ":" + tip));
+  expect(pushes.filter(args => !args.includes("--atomic")).map(args => args.slice(args.indexOf("origin") + 1)))
+    .toEqual([[expect.stringMatching(/^:refs\/spec-claims\//)]]);
+  expect(network().some(argv => argv[1] === "clone")).toBeFalse();
   expect(calls.filter(argv => argv[1] === "fetch").map(argv => argv.at(-1))).toEqual([initial, advanced!]);
 }
 

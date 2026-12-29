@@ -40,6 +40,7 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       return { giveBack: () => void turns.delete(id) };
     },
     async readBranches(rows) {
+      if (rows.length) cloud.observations.push(rows.map(worker => worker.id));
       const online = !rows.length || await self.outside("read the worker branches") === "good";
       return new Map(rows.map(worker => {
         const tip = branches.get(worker.cloud!.branch) ?? worker.cloud?.delivered;
