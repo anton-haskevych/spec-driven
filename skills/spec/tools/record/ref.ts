@@ -1,3 +1,4 @@
+import { FETCH_COMMITS } from "../core/bring-commit";
 import { validClaimSha } from "../claims/remote-documents";
 import type { Git } from "../core/git";
 import type { RefPort, Tip, TipRead } from "../core/land-on-ref";
@@ -48,22 +49,32 @@ export function gitRecordPort(raw: Git): RecordPort | undefined {
 
 export const directRecordTip = (git: Git): Tip | undefined => directTip(git, RECORD_TRACKING_REF);
 
-export function fetchRecordTip(git: Git, timeoutMs = REMOTE_TIMEOUT_MS): TipRead {
+export const FIRST_HISTORY_MS = 30_000;
+
+function hasBoardCommit(git: Git, sha: string): boolean {
+  const type = git.out(["cat-file", "-t", sha], { env: { GIT_NO_REPLACE_OBJECTS: "1", GIT_NO_LAZY_FETCH: "1" } });
+  return type.ok && type.value === "commit";
+}
+
+// Only a reader can use an advertised commit without its objects. Writers never pass a shared tip.
+export function fetchRecordTip(git: Git, timeoutMs?: number, shared?: string): TipRead {
   const before = directRecordTip(git);
   if (!before) return UNSAFE_TRACKING;
-  const network = { ...NETWORK, timeoutMs };
-  const fetched = git.run(["fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags",
-    "--no-recurse-submodules", "--no-auto-maintenance", "origin", RECORD_REF], network);
-  if (ranOutOfTime(fetched)) return { kind: "offline", reason: fetched.stderr };
+  const network = { ...NETWORK, timeoutMs: timeoutMs ?? REMOTE_TIMEOUT_MS };
   const listed = git.run(["ls-remote", "--refs", "--exit-code", "origin", RECORD_REF], network);
   if (listed.code === LS_REMOTE_NO_MATCH && !listed.stdout) return moveTracking(git, RECORD_TRACKING_REF, before, { kind: "absent" });
   if (listed.code) return { kind: "offline", reason: listed.stderr.trim() || `git ls-remote exit ${listed.code}` };
-  if (fetched.code) return { kind: "failed", reason: fetched.stderr.trim() || `git fetch exit ${fetched.code}` };
   const [sha] = listed.stdout.split("\t");
   if (!sha || !validClaimSha(sha) || listed.stdout !== sha + "\t" + RECORD_REF + "\n")
     return { kind: "failed", reason: "ambiguous origin board advertisement" };
-  const type = git.out(["cat-file", "-t", sha], { env: { GIT_NO_REPLACE_OBJECTS: "1", GIT_NO_LAZY_FETCH: "1" } });
-  if (!type.ok || type.value !== "commit") return { kind: "failed", reason: "cannot verify origin board commit" };
+  if (sha === shared) return { kind: "at", sha };
+  if (!hasBoardCommit(git, sha)) {
+    const transfer = before.kind === "absent" && timeoutMs === undefined ? { ...network, timeoutMs: FIRST_HISTORY_MS } : network;
+    const fetched = git.run([...FETCH_COMMITS, "origin", sha], transfer);
+    if (ranOutOfTime(fetched)) return { kind: "offline", reason: fetched.stderr };
+    if (fetched.code) return { kind: "failed", reason: fetched.stderr.trim() || `git fetch exit ${fetched.code}` };
+    if (!hasBoardCommit(git, sha)) return { kind: "failed", reason: "cannot verify origin board commit" };
+  }
   return moveTracking(git, RECORD_TRACKING_REF, before, { kind: "at", sha });
 }
 

@@ -40,9 +40,9 @@ export function readRelease(projectDir: string, git: Git, deps: Seamed & { runne
 
 // Another command fetching at the same moment holds the board's ref for an instant.
 function patient(read: RecordReadPort): RecordReadPort {
-  return { ...read, fetchTip() {
-    let tip = read.fetchTip();
-    for (let tries = 1; tip.kind === "busy" && tries < BUSY_TRIES; tries++) tip = read.fetchTip();
+  return { ...read, fetchTip(shared) {
+    let tip = read.fetchTip(shared);
+    for (let tries = 1; tip.kind === "busy" && tries < BUSY_TRIES; tries++) tip = read.fetchTip(shared);
     return tip;
   } };
 }

@@ -134,9 +134,9 @@ describe("gitRecordPort adapter", () => {
     }
   });
 
-  test.each(["redirect", "local change", "origin change"])("no stale update after a mid-fetch %s", (change) => {
+  test.each(["redirect", "local change", "origin change"])("one advertised snapshot and protected tracking after a mid-fetch %s", (change) => {
     resetRecord();
-    const sha = landElsewhere([{ path, text: published }]);
+    const sha = landElsewhere([{ path, text: serializeDoc({ change }) }]);
     const head = repo.git("rev-parse", "HEAD");
     const git = gitAt(repo.dir, { run(argv, opts) {
       const result = isolatedRunner.run(argv, opts);
@@ -147,9 +147,9 @@ describe("gitRecordPort adapter", () => {
       }
       return result;
     } });
-    expect(fetchRecordTip(git).kind).toBe(change === "local change" ? "busy" : "failed");
+    expect(fetchRecordTip(git).kind).toBe(change === "origin change" ? "at" : change === "local change" ? "busy" : "failed");
     expect(repo.git("rev-parse", "HEAD")).toBe(head);
-    expect(readAt(repo.dir).trackingTip()).toBe(change === "local change" ? head : undefined);
+    expect(readAt(repo.dir).trackingTip()).toBe(change === "origin change" ? sha : change === "local change" ? head : undefined);
     if (change === "origin change") expect(repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF)).not.toBe(sha);
   });
 
